@@ -55,7 +55,9 @@ export interface Scene {
   /** A band of mist (white, dithered) at this height, this deep (shares), drawn before piece `before`; `dens` its
    *  thickest (0..1, 0.75 if not given). */
   mist?: { y: number; h: number; before: number; dens?: number };
-  /** The Walker (the world's own frame, public/tesu/walker), wading far off in the mist & water: height share, anchor, haze. */
+  /** The Walker (the world's own wade cycle, public/tesu/walker/wade-280), wading in the mist & water: height share (he is
+   *  drawn at the nearest whole-number scale to it), where his feet stand, haze (depth only: the sprite keeps its own
+   *  values, the water's haze touches just his legs). */
   walker?: { fit: number; x: number; y: number; haze: number; before: number };
   /** The same place framed for a wide window (wider than WIDE : 1, across the page): its own pieces (and mist). */
   wide?: Pick<Scene, "pieces"> & Partial<Pick<Scene, "mist" | "water" | "walker">>;
@@ -97,7 +99,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     entry: "sky",
     sky: HIGH,
     water: { y: 0.76, tones: MIST_LAKE },
-    mist: { y: 0.66, h: 0.18, before: 3, dens: 0.82 },
+    // the mist covers his shins and the water, not his thighs or hips (r002: he reads solid, grounded)
+    mist: { y: 0.72, h: 0.13, before: 3, dens: 0.52 },
     walker: { fit: 0.54, x: 0.52, y: 0.84, haze: 0.34, before: 3 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.64, x: 0.32, y: 0.73, sway: 4, speed: 0.03, seed: 5, haze: 0.08 },
@@ -228,6 +231,78 @@ const hash = (a: number, b: number, s = 0): number => {
   h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
+
+/** Value noise across x, 0..1: the hash every `p` px, eased between (billows, not a comb of single columns). */
+const vnoise = (x: number, p: number, s: number): number => {
+  const i = Math.floor(x / p), f = x / p - i, e = (1 - Math.cos(f * Math.PI)) / 2;
+  return hash(i, s, 41) * (1 - e) + hash(i + 1, s, 41) * e;
+};
+
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+/** The mist is built from cells this many art px square; its three steps' colours, thinnest to thickest. */
+export const MIST_CELL = 4;
+const MIST_TONES: Rgb[] = [[234, 246, 252], [240, 249, 254], [246, 252, 255]];
+
+/**
+ * The mist band as pixel cells (pure; checks read it): a step 0..3 for every MIST_CELL-square cell, `cols` across and
+ * `rows` down. Its body is a vertical ramp quantised to three flat steps on the cell rows, their edges wandering a cell
+ * or so along the band; its top is a row of billows built from whole cells with an ordered (4x4 Bayer) dither on their
+ * edge, so it is stepped and ragged, never a smooth arc or a ruled line.
+ */
+export function mistCells(cols: number, rows: number, seed: number): Uint8Array {
+  const out = new Uint8Array(cols * rows);
+  const ch = rows * MIST_CELL;
+  const zone = Math.ceil((ch * 0.35) / MIST_CELL) * MIST_CELL;
+  const rise = MIST_CELL * 2;
+  // billows: round puffs every ~44 px (jittered), their height swelling and sinking along the band (sin x/37), rising
+  // up to `zone` above the body; whole cells, so their tops are stepped like the clouds' pixel art
+  const puffs: [number, number, number][] = [];
+  for (let k = -1, n = Math.ceil((cols * MIST_CELL) / 40) + 1; k <= n; k++) {
+    const r = 12 + hash(k, seed, 53) * 16;
+    const c = k * 40 + (hash(k, seed, 59) - 0.5) * 28;
+    // each puff its own height (neighbours differ, so overlapping puffs never merge into one flat-topped block)
+    const h = r * (0.3 + 0.7 * hash(k, seed, 61)) * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(c / 37)));
+    puffs.push([c, r, Math.min(zone, h)]);
+  }
+  for (let cx = 0; cx < cols; cx++) {
+    const x = cx * MIST_CELL + MIST_CELL / 2;
+    let lift = 0;
+    for (const [c, r, h] of puffs) {
+      const d = (x - c) / r;
+      if (d > -1 && d < 1) lift = Math.max(lift, h * Math.sqrt(1 - d * d));
+    }
+    const lobe = Math.min(zone, Math.round(lift / MIST_CELL) * MIST_CELL);
+    const top = zone - lobe;
+    // its lower steps wander a cell or so along the band, so no step edge runs ruler-straight across it
+    const fall = ch * 0.6 + Math.round((vnoise(x, 52, seed + 7) - 0.5) * 3) * MIST_CELL;
+    for (let cy = 0; cy < rows; cy++) {
+      const yc = cy * MIST_CELL + MIST_CELL / 2;
+      if (yc <= top) continue;
+      const a = Math.min(1, (yc - top) / rise) * Math.min(1, Math.max(0, (ch - yc) / Math.max(MIST_CELL, ch - fall)));
+      // the billows' top edge: an ordered dither over its first rows (a ragged pixel edge); below it flat steps whose
+      // edges stair-step along the band (a 4 px checker through the body reads as pixels bigger than the art's)
+      const th = (BAYER4[(cy & 3) * 4 + (cx & 3)]! + 0.5) / 16;
+      out[cy * cols + cx] = Math.min(3, Math.floor(a * 3 + (yc - top < rise ? th : 0.5)));
+    }
+  }
+  return out;
+}
+
+/** The wade cycle (public/tesu/walker/wade-280/manifest.json): frames, their rate, where his feet are across a frame. */
+const WADE = { dir: "/tesu/walker/wade-280/", n: 48, fps: 2.4, ax: 146 } as const;
+const wadeUrl = (i: number): string => `${WADE.dir}${String(i).padStart(2, "0")}.webp`;
+
+/**
+ * The Walker's scale for a window W x H art px (pure): the nearest whole number to his height share (2x, 3x...), or below
+ * 1x a whole divisor (1/2, 1/3...: each of his art px averaged from a square of the frame's), so every one of his pixels
+ * is the same size; stepped down until he fits across the window.
+ */
+export function walkerScale(fit: number, W: number, H: number, w: number, h: number): number {
+  const t = (fit * H) / Math.max(1, h);
+  let s = t >= Math.SQRT1_2 ? Math.max(1, Math.round(t)) : 1 / Math.max(2, Math.round(1 / Math.max(t, 1e-3)));
+  while (w * s > W && s > 1 / 8) s = s > 1 ? s - 1 : 1 / (Math.round(1 / s) + 1);
+  return s;
+}
 
 /**
  * The window's edge: a hole torn in the white paper by hand (Dex 10-19: "patches of the world punched into a white
@@ -401,7 +476,13 @@ interface Win {
   covering: boolean;
   plan: number[] | null;
   art: (Art | null)[];
+  /** The Walker, one reusable canvas (his frame at his scale, haze on his legs); which frame is in it; the scale; the haze. */
   walker: HTMLCanvasElement | null;
+  walkerFrame: number;
+  walkerS: number;
+  walkerTint: Rgb;
+  /** The wade cycle, once loaded and decoded on idle (null: frame 00 only, and always with reduced motion). */
+  walkerFrames: HTMLImageElement[] | null;
   visible: boolean;
   seen: boolean;
   gen: number;
@@ -426,7 +507,82 @@ function loadImg(src: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-const loadWalker = (): Promise<HTMLImageElement | null> => loadImg("/tesu/walker/wade-280/00.webp");
+const loadWalker = (): Promise<HTMLImageElement | null> => loadImg(wadeUrl(0));
+
+// The whole wade cycle (48 x ~13 KB), fetched and decoded once for every window, only when asked (on idle, after the
+// hero's first paint) and never with reduced motion. Null: not loaded (yet), or a frame failed: he holds frame 00.
+let wadeFrames: HTMLImageElement[] | null = null;
+let wadeLoad: Promise<HTMLImageElement[] | null> | null = null;
+const loadWade = (): Promise<HTMLImageElement[] | null> =>
+  (wadeLoad ??= Promise.all(Array.from({ length: WADE.n }, (_, i) => loadImg(wadeUrl(i)))).then(async (imgs) => {
+    if (imgs.some((im) => !im)) return null;
+    const ok = imgs as HTMLImageElement[];
+    await Promise.all(ok.map((im) => im.decode().catch(() => undefined)));
+    return (wadeFrames = ok);
+  }));
+
+/** Haze only where the Walker meets the water (DEX-EYE 4: the near subject keeps its darkest darks; head, torso,
+ *  ropes and tassels keep their own values). */
+function legHaze(g: CanvasRenderingContext2D, w: number, h: number, rgb: Rgb): void {
+  const c = `${rgb[0]},${rgb[1]},${rgb[2]}`;
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, `rgba(${c},0)`);
+  grad.addColorStop(0.58, `rgba(${c},0)`);
+  grad.addColorStop(0.82, `rgba(${c},0.28)`);
+  grad.addColorStop(1, `rgba(${c},0.5)`);
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = grad;
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = "source-over";
+}
+
+let scratch: CanvasRenderingContext2D | null = null;
+/** A frame shrunk by a whole divisor n: each pixel the average of an n x n square, solid where most of it is (one pixel
+ *  size, no half-clear fringe). Only small windows (phones, page windows) take this path. */
+function boxDown(img: HTMLImageElement, n: number, w: number, h: number): ImageData {
+  const sw = img.naturalWidth, sh = img.naturalHeight;
+  scratch ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const out = new ImageData(w, h);
+  if (!scratch) return out;
+  const sc = scratch.canvas;
+  if (sc.width !== sw || sc.height !== sh) { sc.width = sw; sc.height = sh; } else scratch.clearRect(0, 0, sw, sh);
+  scratch.drawImage(img, 0, 0);
+  const src = scratch.getImageData(0, 0, sw, sh).data, o = out.data;
+  // the grid runs up from his feet (the frame's bottom), so the waterline row is a whole row
+  const oy = sh - h * n;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let a = 0, r = 0, g = 0, b = 0;
+      for (let j = 0; j < n; j++) {
+        const sy = oy + y * n + j;
+        if (sy < 0 || sy >= sh) continue;
+        for (let k = 0; k < n; k++) {
+          const sx = x * n + k;
+          if (sx >= sw) continue;
+          const i = (sy * sw + sx) * 4, al = src[i + 3]!;
+          a += al; r += src[i]! * al; g += src[i + 1]! * al; b += src[i + 2]! * al;
+        }
+      }
+      if (a * 2 < n * n * 255) continue;
+      const i = (y * w + x) * 4;
+      o[i] = Math.round(r / a); o[i + 1] = Math.round(g / a); o[i + 2] = Math.round(b / a); o[i + 3] = 255;
+    }
+  }
+  return out;
+}
+
+/** Put frame `img` into the Walker's one canvas at scale s (whole numbers: nearest neighbour; divisors: boxDown). */
+function bakeWalker(c: HTMLCanvasElement, img: HTMLImageElement, s: number, tint: Rgb): void {
+  const g = c.getContext("2d", { willReadFrequently: s < 1 });
+  if (!g) return;
+  const { width: w, height: h } = c;
+  g.globalCompositeOperation = "source-over";
+  g.clearRect(0, 0, w, h);
+  g.imageSmoothingEnabled = false;
+  if (s >= 1) g.drawImage(img, 0, 0, w, h);
+  else g.putImageData(boxDown(img, Math.round(1 / s), w, h), 0, 0);
+  legHaze(g, w, h, tint);
+}
 
 /** Render a pre-baked WebP pixel-art asset cleanly at integer pixel dimensions with optional flip and sky haze. */
 function rasterImgArt(img: HTMLImageElement, targetH: number, ayShare: number, flip: boolean, haze: number, skyRgb: Rgb): Art {
@@ -458,6 +614,7 @@ const ARRIVE = 0.3;
 export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK[document.documentElement.dataset.motion as Look] ?? STILL): void {
   const els = [...document.querySelectorAll<HTMLElement>("[data-window]")];
   if (!els.length) return;
+  const animated = !reduced.matches;
   // Home page scenes are fixed to the screen: calm gentle life, never fighting scroll
   if (els.some((el) => el.dataset.watch === "band")) motion = { fps: matchMedia("(max-width: 699px)").matches ? 4 : 6 };
   const wins: Win[] = [];
@@ -494,6 +651,33 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   if (typeof requestIdleCallback === "function") requestIdleCallback(warmAssets, { timeout: 1500 });
   else setTimeout(warmAssets, 400);
 
+  // The wade cycle: asked for once, after a Walker's first paint, on idle and never mid-scroll (a scroll in progress
+  // puts it off), so it costs the first scroll nothing; with reduced motion it is never fetched.
+  let wadeAsked = false;
+  const idle = (fn: () => void, timeout: number): void => {
+    if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout });
+    else setTimeout(fn, Math.min(timeout, 1200));
+  };
+  const askWade = (): void => {
+    if (wadeAsked || !animated) return;
+    wadeAsked = true;
+    // quiet: no scroll for QUIET ms (our own watch: the choreography's [data-moving] starts later than the windows do)
+    const QUIET = 900;
+    let lastScroll = performance.now();
+    const onScroll = (): void => { lastScroll = performance.now(); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    const go = (): void => {
+      const wait = lastScroll + QUIET - performance.now();
+      if (wait > 0 || document.documentElement.hasAttribute("data-moving")) { setTimeout(() => idle(go, 2500), Math.max(300, wait)); return; }
+      window.removeEventListener("scroll", onScroll);
+      void loadWade().then((frames) => {
+        if (!frames) return;
+        for (const win of wins) if (win.base.walker) win.walkerFrames = frames;
+      });
+    };
+    setTimeout(() => idle(go, 2500), QUIET);
+  };
+
   const measure = (win: Win): { W: number; H: number; k: number; dpr: number } | null => {
     const dpr = window.devicePixelRatio || 1;
     const r = win.el.getBoundingClientRect();
@@ -508,6 +692,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       win.paintedH = 0;
       win.back = win.mist = null;
       win.walker = null;
+      win.walkerFrame = -1;
     }
     if (m.W !== win.W || m.H !== win.H || m.k !== win.k) {
       win.W = win.st.W = m.W;
@@ -549,28 +734,23 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     });
     if (win.scene.walker) {
       const wk = win.scene.walker;
-      const H = win.H;
+      const { W, H } = win;
       void loadWalker().then((img) => {
         if (!img || H !== win.paintedH || gen !== win.gen) return;
-        const h = Math.max(8, Math.round(wk.fit * H));
-        const w0 = Math.round((img.naturalWidth * h) / Math.max(1, img.naturalHeight));
+        // one pixel size: a whole-number scale (or divisor), his feet placed from the manifest's anchor
+        const s = walkerScale(wk.fit, W, H, img.naturalWidth, img.naturalHeight);
         const c = document.createElement("canvas");
-        c.width = w0;
-        c.height = h;
-        const g = c.getContext("2d")!;
-        g.imageSmoothingEnabled = false;
-        g.drawImage(img, 0, 0, w0, h);
-        // Atmospheric haze thickening toward the wading legs so the Walker sits naturally IN the lake mist
-        g.globalCompositeOperation = "source-atop";
-        const grad = g.createLinearGradient(0, 0, 0, h);
-        grad.addColorStop(0, `rgba(${hazeRgb[0]},${hazeRgb[1]},${hazeRgb[2]},${wk.haze.toFixed(2)})`);
-        grad.addColorStop(0.62, `rgba(${hazeRgb[0]},${hazeRgb[1]},${hazeRgb[2]},${Math.min(0.88, wk.haze + 0.14).toFixed(2)})`);
-        grad.addColorStop(1, `rgba(${hazeRgb[0]},${hazeRgb[1]},${hazeRgb[2]},0.88)`);
-        g.fillStyle = grad;
-        g.fillRect(0, 0, w0, h);
+        c.width = s >= 1 ? img.naturalWidth * s : Math.ceil(img.naturalWidth * s);
+        c.height = s >= 1 ? img.naturalHeight * s : Math.ceil(img.naturalHeight * s);
+        bakeWalker(c, img, s, hazeRgb);
         win.walker = c;
+        win.walkerS = s;
+        win.walkerTint = hazeRgb;
+        win.walkerFrame = 0;
         win.dirty = true;
         kick();
+        if (wadeFrames) win.walkerFrames = wadeFrames;
+        else askWade();
       });
     }
   };
@@ -637,37 +817,33 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (win.mist) return win.mist;
     const { W, H } = win;
     const y0 = Math.round(m.y * H), y1 = Math.round((m.y + m.h) * H);
-    const ch = Math.max(4, y1 - y0);
-    const cw = W + MIST_SLIDE;
+    // Pixel mist: three alpha steps on a 4 px cell grid, dithered step edges, billows of whole cells along its top (no
+    // smooth gradient, no arcs). Built once per window (~0.3 ms) and cached; it drifts by MIST_SLIDE as before.
+    const cols = Math.ceil((W + MIST_SLIDE) / MIST_CELL), rows = Math.max(1, Math.ceil((y1 - y0) / MIST_CELL));
+    const cw = cols * MIST_CELL, ch = rows * MIST_CELL;
+    const cells = mistCells(cols, rows, y0);
+    const dens = Math.min(0.85, (m.dens ?? 0.65) * 0.78);
+    // each step's colour (rgb 234..246, 246..252, 252..255: brighter as it thickens) and alpha, packed little-endian RGBA
+    const tone = [0, ...MIST_TONES.map(([r, g, b], k) => ((Math.round(((dens * (k + 1)) / 3) * 255) << 24) | (b << 16) | (g << 8) | r) >>> 0)];
+    const img = new ImageData(cw, ch);
+    const px = new Uint32Array(img.data.buffer);
+    for (let cy = 0; cy < rows; cy++) {
+      for (let cx = 0; cx < cols; cx++) {
+        const v = tone[cells[cy * cols + cx]!]!;
+        if (!v) continue;
+        for (let dy = 0, i = cy * MIST_CELL * cw + cx * MIST_CELL; dy < MIST_CELL; dy++, i += cw) {
+          px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = v;
+        }
+      }
+    }
     const c = document.createElement("canvas");
     c.width = cw;
     c.height = ch;
-    const g = c.getContext("2d")!;
-    // Soft luminous sky-mist band (zero harsh dotted checkerboard stripe, <0.1 ms canvas paint)
-    const dens = Math.min(0.85, (m.dens ?? 0.65) * 0.78);
-    const grad = g.createLinearGradient(0, 0, 0, ch);
-    grad.addColorStop(0, "rgba(234,246,252,0)");
-    grad.addColorStop(0.32, `rgba(234,246,252,${(dens * 0.65).toFixed(3)})`);
-    grad.addColorStop(0.55, `rgba(242,250,255,${dens.toFixed(3)})`);
-    grad.addColorStop(0.82, `rgba(234,246,252,${(dens * 0.45).toFixed(3)})`);
-    grad.addColorStop(1, "rgba(234,246,252,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, cw, ch);
-    // Gentle billowing mist lobes along the band so it reads as drifting cloud mist, never a flat bar
-    for (let x = 0; x < cw + 64; x += 48) {
-      const rx = 30 + Math.round(hash(x, y0) * 28);
-      const ry = Math.max(4, Math.round(ch * (0.28 + hash(x + 7, y0) * 0.24)));
-      const cy = Math.round(ch * (0.38 + hash(x + 19, y0) * 0.24));
-      g.fillStyle = `rgba(246,252,255,${(dens * 0.32).toFixed(3)})`;
-      g.beginPath();
-      g.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2);
-      g.fill();
-    }
+    c.getContext("2d")!.putImageData(img, 0, 0);
     win.mist = c;
     return c;
   };
 
-  const animated = !reduced.matches;
   const draw = (win: Win, t: number, now: number): void => {
     const { ctx, W, H, scene, st } = win;
     if (!W || !H) return;
@@ -676,7 +852,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     const plan: number[] = [bo ? bo[0] : 0, bo ? bo[1] : 0, scene.water ? Math.floor(tt * 2) : 0];
     const at: ([number, number] | null)[] = [];
     let mist: [number, number] | null = null;
-    let walker: [number, number] | null = null;
+    let walker: [number, number, number] | null = null;
     scene.pieces.forEach((pc, i) => {
       const off = animated && motion.offset ? motion.offset(st, pc, i, now) : null;
       if (scene.mist && i === scene.mist.before) {
@@ -686,11 +862,15 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       if (scene.walker && i === scene.walker.before && win.walker) {
         const wk = scene.walker;
         const wo = animated && motion.offset ? motion.offset(st, { kind: "walker", p: {}, fit: wk.fit, x: wk.x, y: wk.y, haze: wk.haze }, -1, now) : null;
+        // his wade frame (2.4 fps): in the plan, so the window repaints only when it changes (~every 417 ms)
+        const fi = animated && win.walkerFrames ? Math.floor(tt * WADE.fps) % WADE.n : 0;
+        // placed by his feet (the manifest's anchor), not his frame's middle, so the frames never drift sideways
         walker = [
-          Math.round(wk.x * W - win.walker.width / 2 + (animated ? Math.sin(tt * 0.02) * 3 : 0)) + (wo ? wo[0] : 0),
+          Math.round(wk.x * W - Math.round(WADE.ax * win.walkerS) + (animated ? Math.sin(tt * 0.02) * 3 : 0)) + (wo ? wo[0] : 0),
           Math.round(wk.y * H - win.walker.height) + (wo ? wo[1] : 0),
+          fi,
         ];
-        plan.push(walker[0], walker[1]);
+        plan.push(walker[0], walker[1], fi);
       }
       const art = win.art[i];
       if (!art) { at.push(null); plan.push(-1e9); return; }
@@ -715,7 +895,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     else ctx.drawImage(backdrop(win), bo ? bo[0] : 0, -BACK_M + (bo ? bo[1] : 0));
     scene.pieces.forEach((pc, i) => {
       // Draw Walker BEFORE mist band so mist rolls naturally across his wading legs & feet
-      if (walker && scene.walker && i === scene.walker.before && win.walker) ctx.drawImage(win.walker, walker[0], walker[1]);
+      if (walker && scene.walker && i === scene.walker.before && win.walker) {
+        const fr = walker[2] !== win.walkerFrame ? win.walkerFrames?.[walker[2]] : undefined;
+        if (fr) { bakeWalker(win.walker, fr, win.walkerS, win.walkerTint); win.walkerFrame = walker[2]; }
+        ctx.drawImage(win.walker, walker[0], walker[1]);
+      }
       if (mist && scene.mist && i === scene.mist.before) {
         const band = mistBand(win);
         if (band) ctx.drawImage(band, mist[0], mist[1]);
@@ -779,7 +963,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     wins.push({
       el, band, index, cv, ctx, base: scene, scene, W: 0, H: 0, k: 0, paintedH: 0, side, edgeless: fore || el.dataset.edge === "none", fore, watch,
       back: null, edge: null, mist: null,
-      field: null, over: null, covering: !!motion.cover && animated && !fore, plan: null, art: [], walker: null, visible: false, seen: false,
+      field: null, over: null, covering: !!motion.cover && animated && !fore, plan: null, art: [],
+      walker: null, walkerFrame: -1, walkerS: 1, walkerTint: [255, 255, 255], walkerFrames: null, visible: false, seen: false,
       gen: 0, dirty: true, st,
     });
   });
