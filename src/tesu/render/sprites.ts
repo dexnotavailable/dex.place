@@ -53,6 +53,7 @@ uniform vec2 uFoot;                   // (round 5) haze thickening to its foot: 
 uniform float uFlip;
 uniform float uShow;                  // (round 6) share of the plane shown: a dissolve below 1 (as on the plates; round 7: in clumps)
 uniform vec3 uShowAt;                 // (round 7) the plane's frame offset and scale (render/planes.ts SHOW_GLSL)
+uniform float uSolid;                 // (loop r002) a solid mass in the distance: cooler, darker haze; flat foot steps
 out vec4 o;
 float bayer4(vec2 p) {
   ivec2 i = ivec2(mod(floor(p), 4.0));
@@ -102,10 +103,17 @@ void main() {
     float v = k * k * (3.0 - 2.0 * k) * 12.0;
     // (engine 10-18) the dither rides on the sprite (its rect's whole-px origin), not the screen: it moves with it
     vec2 dcell = floor((vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) - uRectF.xy) / max(uCell, 1.0));
-    float st = (floor(v) + step(bayer4(dcell), fract(v))) / 12.0;
+    // (loop r002) a solid mass takes flat steps, no ordered dither (it read as a checker on the legs)
+    float st = uSolid > 0.5 ? floor(v) / 12.0 : (floor(v) + step(bayer4(dcell), fract(v))) / 12.0;
     fade = mix(uFade, uFoot.y, st);
   }
-  col = mix(col, uHaze, fade);
+  if (uSolid > 0.5) {
+    // (loop r002) distance without turning to glass: a little less colour, and a haze cooler and darker
+    // than the sky's, so the mass stays a value step below the sky instead of melting into it
+    float L = dot(col, vec3(0.299, 0.587, 0.114));
+    col = mix(col, vec3(L), 0.22);
+    col = mix(col, uHaze * vec3(0.80, 0.86, 0.95), fade);
+  } else col = mix(col, uHaze, fade);
   col = mix(col, uInk, uInkAmt);
   col = mix(col, vec3(1.0), uWhite);
   o = vec4(col, 1.0);
@@ -522,6 +530,7 @@ export class SpriteRenderer {
       if (u.uRectF) gl.uniform4f(u.uRectF, rx0, ry0, rx1, ry1);
       if (u.uCell) gl.uniform1f(u.uCell, snap ? 2 : 1);
       if (u.uFoot) gl.uniform2f(u.uFoot, def.fadeFoot?.[0] ?? 0, def.fadeFoot?.[1] ?? 0);
+      if (u.uSolid) gl.uniform1f(u.uSolid, def.solid ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
     if (dry) return;
@@ -539,6 +548,7 @@ export class SpriteRenderer {
     gl.uniform3fv(u.uHaze!, look.haze);
     if (u.uGrade) gl.uniform4fv(u.uGrade, look.grade);
     gl.uniform1f(u.uFade!, look.fade);
+    if (u.uSolid) gl.uniform1f(u.uSolid, 0);
     gl.uniform3fv(u.uInk!, look.ink);
     gl.uniform1f(u.uInkAmt!, look.inkAmt);
     gl.uniform1f(u.uShow!, look.show ?? 1);

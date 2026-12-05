@@ -162,6 +162,22 @@ export class TesuGame {
   /** A bout won: the note "it's in your downloads" (the page draws it). */
   onCelebrate: (prize: Prize) => void = () => {};
   private spriteById = new Map<string, SpriteDef>();
+  /** (loop r002) A plane's sprites drawn before its plate (`under`) and after it, refilled per draw (reused, no allocation). */
+  private spUnder: SpriteDef[] = [];
+  private spOver: SpriteDef[] = [];
+  /**
+   * (loop r002) Fills spUnder / spOver with a plane's world sprites (not the cast's), split by `under`;
+   * `reflecting`: only those that show in still water. The arrays are reused: draw them before the next call.
+   */
+  private planeSprites(id: PlaneId, reflecting: boolean): void {
+    const under = this.spUnder, over = this.spOver;
+    under.length = 0;
+    over.length = 0;
+    for (const sp of this.world.sprites) {
+      if (sp.plane !== id || (reflecting && sp.reflect === false) || this.npcs.has(sp)) continue;
+      (sp.under ? under : over).push(sp);
+    }
+  }
   readonly save: TesuSave;
   readonly motes = new Motes({ colours: [[1, 0.98, 0.9], [0.95, 0.97, 1], [1, 0.93, 0.7]], count: 46, drift: [7, -3], sway: 9, size: 1 });
   refl: Target;
@@ -1824,10 +1840,16 @@ export class TesuGame {
           const m = rowOf(cam, PLANES[id].rate, water.y);
           if (m >= Hf + 2) continue;
           const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false);
-          this.sprites.draw(this.world.sprites.filter((sp) => sp.plane === id && sp.reflect !== false && !this.npcs.has(sp)), cam, pd.look, this.time, m, false, true);
+          this.planeSprites(id, true);
+          this.sprites.draw(this.spUnder, cam, pd.look, this.time, m, false, true);
+          this.sprites.draw(this.spOver, cam, pd.look, this.time, m, false, true);
         }
       }
-      for (const id of PLANE_IDS) this.sprites.draw(this.world.sprites.filter((sp) => sp.plane === id && !this.npcs.has(sp)), cam, draws.get(id)!.look, this.time, null, false, true);
+      for (const id of PLANE_IDS) {
+        this.planeSprites(id, false);
+        this.sprites.draw(this.spUnder, cam, draws.get(id)!.look, this.time, null, false, true);
+        this.sprites.draw(this.spOver, cam, draws.get(id)!.look, this.time, null, false, true);
+      }
       return;
     }
     const z = cam.zoom;
@@ -1868,8 +1890,11 @@ export class TesuGame {
         if (m >= Hf + 2) continue;
         const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false);
         fogOn(id, true, true);
+        // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
+        this.planeSprites(id, true);
+        this.sprites.draw(this.spUnder, cam, pd.look, this.time, m, this.manual);
         this.planes.draw(pd.quads, pd.look, W, Hf, m);
-        this.sprites.draw(this.world.sprites.filter((sp) => sp.plane === id && sp.reflect !== false && !this.npcs.has(sp)), cam, pd.look, this.time, m, this.manual);
+        this.sprites.draw(this.spOver, cam, pd.look, this.time, m, this.manual);
         fogOn(id, true);
         if (id === "play" && this.reduceActors(planeXf(cam, 1).s, cam.zoom)) {
           // (engine 10-18) zoomed out (lane C 10-19: or her art px under one world px): the reflection is the actors'
@@ -1964,8 +1989,11 @@ export class TesuGame {
       const nearXf = id === "near" && z > 1.45 ? planeXf(cam, PLANES.near.rate) : null;
       const look = nearXf ? { ...d.look, show: (1.6 - z) / 0.15, showAt: [nearXf.offX, nearXf.offY, nearXf.g] as [number, number, number] } : d.look;
       fogOn(id, false, true);
+      // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
+      this.planeSprites(id, false);
+      this.sprites.draw(this.spUnder, cam, look, this.time, null, this.manual);
       this.planes.draw(d.quads, look, W, Hf);
-      this.sprites.draw(this.world.sprites.filter((sp) => sp.plane === id && !this.npcs.has(sp)), cam, look, this.time, null, this.manual);
+      this.sprites.draw(this.spOver, cam, look, this.time, null, this.manual);
       // banks of mist lying in valleys at this depth
       for (const m of this.world.mists) {
         if (m.after !== id) continue;

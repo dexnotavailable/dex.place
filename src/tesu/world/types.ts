@@ -366,6 +366,17 @@ export interface SpriteDef {
    */
   fadeFoot?: [number, number];
   /**
+   * (loop r002) Atmospheric perspective that keeps the mass solid: its haze is a cooler, darker
+   * tone than the sky's (a value step below it, so the sky never seems to show through) with a
+   * little desaturation, and its `fadeFoot` falloff in flat steps with no ordered dither.
+   */
+  solid?: boolean;
+  /**
+   * (loop r002) Drawn before its plane's plate, not after: the plate's opaque art (the far karst)
+   * hides it, each nearer layer fully covering the one behind it.
+   */
+  under?: boolean;
+  /**
    * (round 7) A door that opens as she comes near: while her feet are within [x0, x1] (3D px) and
    * `dy` of its anchor's height, its frame eases from 0 (shut) to its last (open) over `open`
    * seconds, and back over `close` seconds once she has gone. Visual only: it never touches

@@ -503,6 +503,13 @@ export const wade = definePainter<WadeP>("op.wade", {
   },
 });
 
+/**
+ * (loop r002) The wake's haze, pinned: a step deeper in the haze than the round-5 Walker's body (0.4), a step
+ * clearer than its legs at the water (0.8), i.e. 0.4 + (0.8 - 0.4) * 0.55. The Walker's own haze changed for a
+ * solid body (kagami-place.ts WALKER `solid`); its rings and wet shins keep this.
+ */
+export const WADE_FADE = 0.62;
+
 /** What the Walker's placement needs to follow it: its plane, motion, size and haze (kagami-place.ts WALKER). */
 export interface WalkerMotion { plane: PlaneId; x: number; y: number; frames: number; fps: number; strideSub?: number; path: readonly [number, number]; speed: number; stepMove: boolean; scale: number; fade: number; fadeFoot?: readonly [number, number] }
 
@@ -517,7 +524,9 @@ export function wadeSprites(b: WorldBuilder, w: WalkerMotion, seed: (n: number) 
   // (far off, the fog banks lie round its legs: no mist lobes of its own)
   // (round 5: a step deeper in the haze than the Walker's body, a step clearer than its legs at the
   // water, so the wet shins and the pale disturbance at each leg still read through the fog)
-  const fade = w.fadeFoot ? w.fade + (w.fadeFoot[1] - w.fade) * 0.55 : w.fade;
+  // (loop r002) pinned at the haze the round-5 Walker gave it (0.4 + (0.8 - 0.4) * 0.55), so the rings and
+  // wet shins stay as they were while the Walker's own haze was retuned for a solid body
+  const fade = WADE_FADE;
   b.sprite({ id: "walker-wade", plane: w.plane, kind: "op.wade", x: w.x, y: w.y, p: { sub, scale: w.scale, mist: w.scale >= 1 }, frames: STRIDE * sub, fps: baseFps * sub, path: [w.path[0], w.path[1]], speed: w.speed, stepMove: w.stepMove, fade, seed: seed(1) });
   // (round 4: the clump of cloud pillows wrapped round its body is gone; the low cloud deck it
   // wades through is the sky's own cloud family, kagami-backdrop.ts)

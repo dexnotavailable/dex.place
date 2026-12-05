@@ -47,6 +47,11 @@ export function seedNow(b: WorldBuilder): number {
  * (kagami-backdrop.ts P2) its feet land in open fog in every key frame, no islet's crown at them
  * and no massif's edge along a leg. Its haze thickens down its legs to the water in one dithered
  * falloff (`fadeFoot`), the fog it wades in, instead of the fog banks' strata across them.
+ *
+ * Loop r002: it read as a broken alpha blend (its frames are opaque; the haze toward the pale sky
+ * did it). Now `solid`: a cooler, darker haze than the sky's, less of it, and the foot falloff in
+ * flat steps without dither, so it stays a solid mass in the distance; and `under`: drawn before
+ * the far plate, so the far karst hides it.
  */
 export const WALKER = {
   plane: "far" as const,
@@ -61,10 +66,18 @@ export const WALKER = {
   path: [6750, 6750 + 18750] as [number, number],
   speed: (1.912143386161926 * 2.4) / PLANES.far.rate,
   stepMove: true,
-  /** Its own haze: further off than the far karst's ghosts would leave it, it still reads as the giant. */
-  fade: 0.4,
-  /** Its haze thickening down its legs to the water: over the lower share of its height, to this haze. */
-  fadeFoot: [0.46, 0.8] as [number, number],
+  /**
+   * Its own haze: further off than the far karst's ghosts would leave it, it still reads as the giant.
+   * (loop r002: 0.4 -> 0.3 with `solid`: its haze is a darker, cooler tone than the sky's, so it reads as
+   * a solid mass in the distance, not the sky showing through a ghost)
+   */
+  fade: 0.3,
+  /** Its haze thickening down its legs to the water: over the lower share of its height, to this haze (loop r002: [0.46, 0.8] -> [0.16, 0.55], the legs drawn, not smeared). */
+  fadeFoot: [0.16, 0.55] as [number, number],
+  /** (loop r002) Atmospheric perspective that keeps it solid (render/sprites.ts uSolid). */
+  solid: true,
+  /** (loop r002) Drawn under the far plate, so the far karst peaks hide it and its ropes never cross them. */
+  under: true,
   /** The set's scale against its full-size render (the wake painter follows it). */
   scale: 0.5,
   /** Packed 4-sheet 9.6 fps WebP set (zero eviction, zero mid-walk decode lag). */
