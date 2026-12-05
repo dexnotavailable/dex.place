@@ -5,8 +5,9 @@
 
 import { definePainter } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4, clamp, fbm1, hash, hash1, tone, vnoise, vnoise1 } from "../../raster.ts";
+import { clamp, fbm1, hash, hash1, tone, vnoise, vnoise1 } from "../../raster.ts";
 import { yAt } from "./kit.ts";
+import { MIST_STEP, mistBand, mistCut } from "./mistfoot.ts";
 
 export interface ArchP {
   /** Clear arch opening horizontal span [x0, x1] in local px (x0 < x1). */
@@ -73,18 +74,28 @@ export const arch = definePainter<ArchP>("op.arch", {
     const S = P.stone;
     const M = P.moss;
 
-    for (let x = X0; x < X1; x++) {
+    // the mist line's rolling wave per column, and the fog below it (0 above the line)
+    const fyAt = (lx: number): number => fadeY !== undefined
+      ? fadeY + (vnoise1(lx / 220, seed + 205) - 0.5) * fadeH * 0.42 + (vnoise1(lx / 61, seed + 206) - 0.5) * fadeH * 0.16
+      : Infinity;
+    const fogAt = (fy: number, ly: number): number => (ly > fy ? clamp((ly - fy) / fadeH, 0, 1) : 0);
+    // One column of the arch (null where nothing is painted): its road line and, inside the clear
+    // span, the elliptical opening (open air beneath the intrados between x0 and x1). Shared by the
+    // main pass and the mist pass so both walk the same pixels.
+    const colOf = (x: number): { lx: number; topY: number; inSpan: boolean; openY: number } | null => {
       const lx = c.lx(x + 0.5);
-      if (lx < leftX || lx > rightX) continue;
-      const topY = yAt(p.top, lx);
-      // Elliptical arch opening (open air beneath the intrados between x0 and x1)
+      if (lx < leftX || lx > rightX) return null;
+      // Softly irregular vertical edge on the outer pier tails (buried inside z -1 rock)
+      if (clamp((lx - leftX) / 28, 0, 1) <= 0 || clamp((rightX - lx) / 28, 0, 1) <= 0) return null;
       const u = (lx - cx) / rx;
       const inSpan = Math.abs(u) < 1;
-      const openY = inSpan ? p.springY - ry * Math.sqrt(Math.max(0, 1 - u * u)) : p.botY + 100;
-      // Softly irregular vertical edge on the outer pier tails (buried inside z -1 rock)
-      const outerFadeL = clamp((lx - leftX) / 28, 0, 1);
-      const outerFadeR = clamp((rightX - lx) / 28, 0, 1);
-      if (outerFadeL <= 0 || outerFadeR <= 0) continue;
+      return { lx, topY: yAt(p.top, lx), inSpan, openY: inSpan ? p.springY - ry * Math.sqrt(Math.max(0, 1 - u * u)) : p.botY + 100 };
+    };
+
+    for (let x = X0; x < X1; x++) {
+      const col = colOf(x);
+      if (!col) continue;
+      const { lx, topY, inSpan, openY } = col;
 
       // Cast shadow from flanking karst cliff abutments wrapping the arch ends
       const abutDistL = Math.max(0, lx - (p.x0 - 20));
@@ -98,9 +109,7 @@ export const arch = definePainter<ArchP>("op.arch", {
       const dripStr = drip > 0.66 ? (drip - 0.66) * 0.55 : 0;
 
       // Mist threshold per column matching op.rock's rolling horizon wave
-      const fy = fadeY !== undefined
-        ? fadeY + (vnoise1(lx / 220, seed + 205) - 0.5) * fadeH * 0.42 + (vnoise1(lx / 61, seed + 206) - 0.5) * fadeH * 0.16
-        : Infinity;
+      const fy = fyAt(lx);
 
       const colY0 = Math.max(Y0, Math.floor(c.Y(topY)));
       const colY1 = Math.min(Y1, Math.ceil(c.Y(Math.min(p.botY, inSpan ? openY + 1 : p.botY))));
@@ -109,11 +118,9 @@ export const arch = definePainter<ArchP>("op.arch", {
         if (ly < topY || ly > p.botY) continue;
         if (inSpan && ly > openY) continue;
 
-        let fog = 0;
-        if (fadeY !== undefined && ly > fy) {
-          fog = clamp((ly - fy) / fadeH, 0, 1);
-          if (bayer4(x, y) < fog * 1.25 - 0.25) continue;
-        }
+        // the mist eats the pier feet in torn shreds (mistfoot.ts)
+        const fog = fogAt(fy, ly);
+        if (fog > 0 && mistCut(fog, lx, ly, seed)) continue;
 
         const depth = ly - topY;
         // Normalized distance from the arch intrados curve
@@ -236,6 +243,26 @@ export const arch = definePainter<ArchP>("op.arch", {
         } else {
           b.set(x, y, tone(K, clamp(t, 0.08, 0.96), x, y, 0.12));
         }
+      }
+    }
+
+    // The mist foot, layered: what is left of the piers below the mist line steps paler and cooler
+    // band by band (only the arch's own pixels: the shreds the mist ate show what lies behind)
+    if (fadeY === undefined) return;
+    for (let x = X0; x < X1; x++) {
+      const col = colOf(x);
+      if (!col) continue;
+      const fy = fyAt(col.lx);
+      const colY0 = Math.max(Y0, Math.floor(c.Y(Math.max(col.topY, fy))));
+      const colY1 = Math.min(Y1, Math.ceil(c.Y(Math.min(p.botY, col.inSpan ? col.openY + 1 : p.botY))));
+      for (let y = colY0; y < colY1; y++) {
+        const ly = c.ly(y + 0.5);
+        if (ly < col.topY || ly > p.botY || (col.inSpan && ly > col.openY)) continue;
+        const fog = fogAt(fy, ly);
+        if (fog <= 0 || mistCut(fog, col.lx, ly, seed)) continue;
+        const band = mistBand(fog, col.lx, ly, seed);
+        const v = b.get(x, y);
+        if (band > 0 && v !== 0) b.set(x, y, MIST_STEP[band - 1]!.get(v) ?? v);
       }
     }
   },

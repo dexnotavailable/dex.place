@@ -18,6 +18,7 @@ import { Spans, bayer4, clamp, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } f
 import { boxOf, cached, clump, spansFor, toAbs, yAt } from "./kit.ts";
 import { chunkAt, chunkSides, chunkTop, face, inChunk, limeChunk, nextLedge, type FaceOpts, type LimeChunk } from "./face.ts";
 import { needlePad } from "./flora.ts";
+import { MIST_STEP, mistBand, mistCut } from "./mistfoot.ts";
 import { LX, LY, bladePath, dot, grass, reflOf, stroke } from "./bank.ts";
 import { KERB_DEPTH, KERB_REACH, kerbAt, kerbGrit, kerbPx, kerbRocks, kerbShade, kerbTop, type KerbRock } from "./kerb.ts";
 
@@ -280,6 +281,13 @@ export function paintRock(c: PaintCtx, p: RockP): void {
     const K = P.karst;
     const y0 = Math.max(sp.y0, b.oy), y1 = Math.min(sp.y1, b.y1);
     const fadeY = p.fadeY, fadeH = p.fadeH ?? 80;
+    // the mist foot: organic rolling wave so the cliff never dissolves along a dead-flat ruler row
+    // (0 above the mist line)
+    const fogAt = (lx: number, ly: number): number => {
+      if (fadeY === undefined) return 0;
+      const fy = fadeY + (vnoise1(lx / 220, seed + 205) - 0.5) * fadeH * 0.42 + (vnoise1(lx / 61, seed + 206) - 0.5) * fadeH * 0.16;
+      return ly > fy ? clamp((ly - fy) / fadeH, 0, 1) : 0;
+    };
     for (let y = y0; y < y1; y++) {
       const row = sp.row(y);
       for (let k = 0; k + 1 < row.length; k += 2) {
@@ -289,15 +297,9 @@ export function paintRock(c: PaintCtx, p: RockP): void {
           const inTop = lx >= p.top[0]! && lx <= p.top[p.top.length - 2]!;
           const ty = inTop ? yAt(p.top, lx) : B.box[1];
           const depth = Math.max(0, ly - ty);
-          // the mist foot: organic rolling wave so the cliff never dissolves along a dead-flat ruler row
-          let fog = 0;
-          if (fadeY !== undefined) {
-            const fy = fadeY + (vnoise1(lx / 220, seed + 205) - 0.5) * fadeH * 0.42 + (vnoise1(lx / 61, seed + 206) - 0.5) * fadeH * 0.16;
-            if (ly > fy) {
-              fog = clamp((ly - fy) / fadeH, 0, 1);
-              if (bayer4(x, y) < fog * 1.25 - 0.25) continue;
-            }
-          }
+          // the mist eats the foot in torn shreds (mistfoot.ts)
+          const fog = fogAt(lx, ly);
+          if (fog > 0 && mistCut(fog, lx, ly, seed)) continue;
           const above = sp.inside(x, y - 1);
           const leftIn = sp.inside(x - 1, y), rightIn = sp.inside(x + 1, y), belowIn = sp.inside(x, y + 1);
           // (round 4) a paved road: its stones and the rock breaking over its front edge
@@ -389,6 +391,24 @@ export function paintRock(c: PaintCtx, p: RockP): void {
           if (mat === "moss" && rightIn && belowIn) b.set(x, y, tone(P.moss, clamp(t + 0.1, 0, 1), x, y, 0.12));
           else if (mat === "warm" && t < 0.42 && rightIn && belowIn && leftIn) b.set(x, y, tone(P.stone, clamp(t * 0.9, 0, 1), x, y, 0.12));
           else b.set(x, y, tone(K, clamp(t, 0, 1), x, y, 0.12));
+        }
+      }
+    }
+    // the mist foot, layered: what is left of the rock below the mist line steps paler and cooler
+    // band by band (only this mass's own pixels: the shreds the mist ate show what lies behind)
+    if (fadeY !== undefined) {
+      for (let y = y0; y < y1; y++) {
+        const row = sp.row(y);
+        for (let k = 0; k + 1 < row.length; k += 2) {
+          const xa = Math.max(row[k]!, b.ox), xb = Math.min(row[k + 1]!, b.x1 - 1);
+          for (let x = xa; x <= xb; x++) {
+            const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+            const fog = fogAt(lx, ly);
+            if (fog <= 0 || mistCut(fog, lx, ly, seed)) continue;
+            const band = mistBand(fog, lx, ly, seed);
+            const v = b.get(x, y);
+            if (band > 0 && v !== 0) b.set(x, y, MIST_STEP[band - 1]!.get(v) ?? v);
+          }
         }
       }
     }
