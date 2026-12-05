@@ -53,12 +53,13 @@ export interface Scene {
   pieces: ScenePiece[];
   /** A lake from this height down (share of the window), its colours top to bottom. */
   water?: { y: number; tones: Rgb[] };
-  /** A band of mist (white, dithered) at this height, this deep (shares), drawn before piece `before`; `dens` its
-   *  thickest (0..1, 0.75 if not given). */
+  /** A band of mist (mistMask: flat tones tinted from the sky's last key, an opaque body, wisps torn off its top; no
+   *  dither) from this height, this deep (shares), drawn before piece `before`. With no lake it runs on to the window's
+   *  foot; over a lake it keeps its depth and frays at its foot. `dens` (0..1, 0.75 if not given) sizes its shred zone. */
   mist?: { y: number; h: number; before: number; dens?: number };
   /** The Walker (the world's own wade cycle, public/tesu/walker/wade-280), wading in the mist & water: height share (he is
    *  drawn at the nearest whole-number scale to it), where his feet stand, haze (depth only: the sprite keeps its own
-   *  values, the water's haze touches just his legs). */
+   *  values, solid to his feet; the mist's opaque body hides his shins). */
   walker?: { fit: number; x: number; y: number; haze: number; before: number };
   /** The same place framed for a wide window (wider than WIDE : 1, across the page): its own pieces (and mist). */
   wide?: Pick<Scene, "pieces"> & Partial<Pick<Scene, "mist" | "water" | "walker">>;
@@ -275,58 +276,131 @@ const hash = (a: number, b: number, s = 0): number => {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
 
-/** Value noise across x, 0..1: the hash every `p` px, eased between (billows, not a comb of single columns). */
-const vnoise = (x: number, p: number, s: number): number => {
-  const i = Math.floor(x / p), f = x / p - i, e = (1 - Math.cos(f * Math.PI)) / 2;
-  return hash(i, s, 41) * (1 - e) + hash(i + 1, s, 41) * e;
-};
+/** The mist's three tones' alpha, thinnest to the body (the body is opaque: rock bases sink into it, never into a void). */
+const MIST_ALPHA = [0, 150, 210, 255] as const;
+/** How far each tone is blended from the sky's last key toward the mist's white (scene-tinted: peach at dusk, blue at noon). */
+const MIST_MIX = [0, 0.4, 0.55, 0.7] as const;
+const MIST_WHITE: Rgb = [246, 250, 252];
+/** The mist's drift, art px a second (whole px a step: the plan repaints only when the offset moves). */
+const MIST_DRIFT = 5;
+/** Rows a band with no lake runs on past the window's foot (room for a look's lift: never a gap under it). */
+const MIST_FOOT = 16;
 
-const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-/** The mist is built from cells this many art px square; its three steps' colours, thinnest to thickest. */
-export const MIST_CELL = 4;
-const MIST_TONES: Rgb[] = [[234, 246, 252], [240, 249, 254], [246, 252, 255]];
+export interface MistOpts {
+  /** The band's configured depth, rows (the shred zone and the tone bands are sized from it, not from a band run on to
+   *  the frame). Defaults to all the rows. */
+  depth?: number;
+  /** 0..1: how tall the shred zone (billows and wisps) is (0.75 if not given); the body is opaque whatever it is. */
+  dens?: number;
+  /** Fray its foot too (a band over water keeps its height, the lake shows below); otherwise solid to the last row. */
+  fray?: boolean;
+}
+
+/** The mist's tones as packed little-endian RGBA (index 0 clear), from the sky's last key. Pure. */
+export function mistTones(sky: Rgb[]): number[] {
+  const k = sky[sky.length - 1]!;
+  return MIST_ALPHA.map((a, t) => {
+    if (!t) return 0;
+    const f = MIST_MIX[t]!;
+    const [r, g, b] = [0, 1, 2].map((c) => Math.round(k[c]! + (MIST_WHITE[c]! - k[c]!) * f)) as Rgb;
+    return ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+  });
+}
 
 /**
- * The mist band as pixel cells (pure; checks read it): a step 0..3 for every MIST_CELL-square cell, `cols` across and
- * `rows` down. Its body is a vertical ramp quantised to three flat steps on the cell rows, their edges wandering a cell
- * or so along the band; its top is a row of billows built from whole cells with an ordered (4x4 Bayer) dither on their
- * edge, so it is stepped and ragged, never a smooth arc or a ruled line.
+ * The mist band at the art's own pixel size (pure; checks read it): a tone 0..3 (0 clear) for every art px, W across and
+ * `rows` down, periodic across W (it drifts and wraps with no seam). Top to bottom: billow puffs whose contour is worked
+ * out per column and wanders a px or two (ragged at 1 px, never snapped to cells); above them, in the shred zone, short
+ * 1-2 px wisps of the thinnest tone torn off the bank and floating 1-3 clear rows over it; below, the body as three flat
+ * tone bands (1, 2, then 3 = opaque) whose edges wander along x, so no ruled line. No dither anywhere. With `fray` its
+ * foot mirrors the top: the bands thin out to a ragged edge with a row or two of wisps under it.
  */
-export function mistCells(cols: number, rows: number, seed: number): Uint8Array {
-  const out = new Uint8Array(cols * rows);
-  const ch = rows * MIST_CELL;
-  const zone = Math.ceil((ch * 0.35) / MIST_CELL) * MIST_CELL;
-  const rise = MIST_CELL * 2;
-  // billows: round puffs every ~44 px (jittered), their height swelling and sinking along the band (sin x/37), rising
-  // up to `zone` above the body; whole cells, so their tops are stepped like the clouds' pixel art
+export function mistMask(W: number, rows: number, seed: number, opts: MistOpts = {}): Uint8Array {
+  const out = new Uint8Array(Math.max(0, W * rows));
+  if (W <= 0 || rows <= 0) return out;
+  const depth = Math.max(1, Math.min(rows, Math.round(opts.depth ?? rows)));
+  const dens = Math.min(1, Math.max(0, opts.dens ?? 0.75));
+  const fray = !!opts.fray;
+  // the shred zone (billows rise into it, wisps float in it): ~35% of the band at dens 0.75
+  const zone = Math.max(2, Math.round(depth * (0.2 + 0.2 * dens)));
+  const cap = Math.max(1, Math.round(zone * 0.6));
+  const t1 = Math.max(1, Math.round(depth * 0.06)), t2 = Math.max(1, Math.round(depth * 0.1));
+  const foot = fray ? Math.min(6, Math.floor(depth * 0.2)) : 0;
+  const wrap = (x: number): number => ((x % W) + W) % W;
+  // value noise periodic across W (a whole number of cells about `p` px each), 0..1
+  const pnoise = (x: number, p: number, s: number): number => {
+    const n = Math.max(1, Math.round(W / p)), q = W / n;
+    const u = wrap(x) / q, i = Math.floor(u), f = u - i, e = (1 - Math.cos(f * Math.PI)) / 2;
+    return hash(i % n, s, 41) * (1 - e) + hash((i + 1) % n, s, 41) * e;
+  };
+  const wob = (x: number, p: number, s: number, amp: number): number => Math.round((pnoise(x, p, s) - 0.5) * 2 * amp);
+  // billows: round puffs ~40 px apart (jittered), radius 12-28, each its own height, swelling and sinking along the band
+  const np = Math.max(1, Math.round(W / 40)), sp = W / np, swell = Math.max(1, Math.round(W / 232));
   const puffs: [number, number, number][] = [];
-  for (let k = -1, n = Math.ceil((cols * MIST_CELL) / 40) + 1; k <= n; k++) {
+  for (let k = 0; k < np; k++) {
     const r = 12 + hash(k, seed, 53) * 16;
-    const c = k * 40 + (hash(k, seed, 59) - 0.5) * 28;
-    // each puff its own height (neighbours differ, so overlapping puffs never merge into one flat-topped block)
-    const h = r * (0.3 + 0.7 * hash(k, seed, 61)) * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(c / 37)));
-    puffs.push([c, r, Math.min(zone, h)]);
+    const c = k * sp + (hash(k, seed, 59) - 0.5) * sp * 0.7;
+    const h = r * (0.3 + 0.7 * hash(k, seed, 61)) * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin((c / W) * Math.PI * 2 * swell)));
+    puffs.push([c, r, Math.min(cap, h)]);
   }
-  for (let cx = 0; cx < cols; cx++) {
-    const x = cx * MIST_CELL + MIST_CELL / 2;
+  const top = new Int16Array(W), b1 = new Int16Array(W), b2 = new Int16Array(W), bot = new Int16Array(W);
+  for (let x = 0; x < W; x++) {
     let lift = 0;
     for (const [c, r, h] of puffs) {
-      const d = (x - c) / r;
+      let dx = x + 0.5 - c;
+      dx -= Math.round(dx / W) * W;
+      const d = dx / r;
       if (d > -1 && d < 1) lift = Math.max(lift, h * Math.sqrt(1 - d * d));
     }
-    const lobe = Math.min(zone, Math.round(lift / MIST_CELL) * MIST_CELL);
-    const top = zone - lobe;
-    // its lower steps wander a cell or so along the band, so no step edge runs ruler-straight across it
-    const fall = ch * 0.6 + Math.round((vnoise(x, 52, seed + 7) - 0.5) * 3) * MIST_CELL;
-    for (let cy = 0; cy < rows; cy++) {
-      const yc = cy * MIST_CELL + MIST_CELL / 2;
-      if (yc <= top) continue;
-      const a = Math.min(1, (yc - top) / rise) * Math.min(1, Math.max(0, (ch - yc) / Math.max(MIST_CELL, ch - fall)));
-      // the billows' top edge: an ordered dither over its first rows (a ragged pixel edge); below it flat steps whose
-      // edges stair-step along the band (a 4 px checker through the body reads as pixels bigger than the art's)
-      const th = (BAYER4[(cy & 3) * 4 + (cx & 3)]! + 0.5) / 16;
-      out[cy * cols + cx] = Math.min(3, Math.floor(a * 3 + (yc - top < rise ? th : 0.5)));
+    top[x] = Math.max(0, Math.min(rows - 1, zone - Math.round(lift) + wob(x, 7, seed + 3, 2)));
+    const e1 = zone + t1 + wob(x, 52, seed + 11, 2.4) + wob(x, 13, seed + 12, 1);
+    b1[x] = Math.max(top[x]! + 1, e1);
+    b2[x] = Math.max(b1[x]! + 1, zone + t1 + t2 + wob(x, 52, seed + 23, 2.4) + wob(x, 13, seed + 24, 1));
+    bot[x] = fray ? Math.min(rows - 1, rows - 1 - foot + wob(x, 9, seed + 31, 2)) : rows;
+  }
+  // the bank, a column at a time: flat bands, a 1-2 px rim of thinner tones along its billowed top (and up from a frayed
+  // foot): tone 1 to B1, 2 to B2, 3 to F2, then 2 to F1 and 1 to the foot
+  for (let x = 0; x < W; x++) {
+    const tp = top[x]!, end = Math.min(rows - 1, bot[x]!) + 1;
+    const f1 = fray ? end - 2 : end, f2 = fray ? end - 4 : end;
+    const B1 = Math.min(f2, Math.max(b1[x]!, tp + 2)), B2 = Math.min(f2, Math.max(b2[x]!, tp + 5));
+    let y = tp, i = tp * W + x;
+    for (; y < B1; y++, i += W) out[i] = 1;
+    for (; y < B2; y++, i += W) out[i] = 2;
+    for (; y < f2; y++, i += W) out[i] = 3;
+    for (; y < f1; y++, i += W) out[i] = 2;
+    for (; y < end; y++, i += W) out[i] = 1;
+  }
+  // wisps: runs of the thinnest tone 6-30 px long, 1-2 px tall (a 2 px one's top row shorter: a streak, not a brick),
+  // in a few lanes, kept only where 1-3 clear rows part them from the bank below (above) them
+  const wisps = (lane: number, ly: number, under: boolean, s: number): void => {
+    let x = Math.floor(hash(lane, seed, s) * 24);
+    for (let n = 0; x < W; n++) {
+      const hh = (q: number): number => hash(lane * 977 + n, seed + q, s);
+      x += 10 + Math.floor(hh(1) * 36);
+      const len = 6 + Math.floor(hh(2) * 25);
+      const ht = !under && hh(3) < 0.4 ? 2 : 1;
+      const clear = 1 + Math.floor(hh(4) * 3);
+      const y = ly + (under ? 0 : Math.floor(hh(5) * 3) - 1);
+      const a = 1 + Math.floor(hh(6) * 3), b = 1 + Math.floor(hh(7) * 3);
+      for (let r = 0; r < ht; r++) {
+        const yy = y + r;
+        if (yy < 0 || yy >= rows) continue;
+        const short = ht === 2 && r === 0;
+        for (let xi = x + (short ? a : 0), xe = x + len - (short ? b : 0); xi < xe; xi++) {
+          const X = wrap(xi);
+          const ok = under ? y - clear > bot[X]! : y + ht - 1 + clear < top[X]!;
+          if (ok && !out[yy * W + X]) out[yy * W + X] = 1;
+        }
+      }
+      x += len;
     }
+  };
+  const lanes = Math.min(2 + (hash(seed, 1, 67) < 0.5 ? 1 : 0), Math.floor(zone / 7));
+  for (let j = 0; j < lanes; j++) wisps(j, 1 + Math.round(((zone - 4) * (j + 0.3 + 0.4 * hash(j, seed, 71))) / lanes), false, 73);
+  if (fray && foot >= 3) {
+    wisps(7, rows - 1, true, 79);
+    if (foot >= 6) wisps(8, rows - 3, true, 83);
   }
   return out;
 }
@@ -519,11 +593,10 @@ interface Win {
   covering: boolean;
   plan: number[] | null;
   art: (Art | null)[];
-  /** The Walker, one reusable canvas (his frame at his scale, haze on his legs); which frame is in it; the scale; the haze. */
+  /** The Walker, one reusable canvas (his frame at his scale, solid); which frame is in it; the scale. */
   walker: HTMLCanvasElement | null;
   walkerFrame: number;
   walkerS: number;
-  walkerTint: Rgb;
   /** The wade cycle, once loaded and decoded on idle (null: frame 00 only, and always with reduced motion). */
   walkerFrames: HTMLImageElement[] | null;
   visible: boolean;
@@ -564,21 +637,6 @@ const loadWade = (): Promise<HTMLImageElement[] | null> =>
     return (wadeFrames = ok);
   }));
 
-/** Haze only where the Walker meets the water (DEX-EYE 4: the near subject keeps its darkest darks; head, torso,
- *  ropes and tassels keep their own values). */
-function legHaze(g: CanvasRenderingContext2D, w: number, h: number, rgb: Rgb): void {
-  const c = `${rgb[0]},${rgb[1]},${rgb[2]}`;
-  const grad = g.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, `rgba(${c},0)`);
-  grad.addColorStop(0.58, `rgba(${c},0)`);
-  grad.addColorStop(0.82, `rgba(${c},0.28)`);
-  grad.addColorStop(1, `rgba(${c},0.5)`);
-  g.globalCompositeOperation = "source-atop";
-  g.fillStyle = grad;
-  g.fillRect(0, 0, w, h);
-  g.globalCompositeOperation = "source-over";
-}
-
 let scratch: CanvasRenderingContext2D | null = null;
 /** A frame shrunk by a whole divisor n: each pixel the average of an n x n square, solid where most of it is (one pixel
  *  size, no half-clear fringe). Only small windows (phones, page windows) take this path. */
@@ -614,8 +672,8 @@ function boxDown(img: HTMLImageElement, n: number, w: number, h: number): ImageD
   return out;
 }
 
-/** Put frame `img` into the Walker's one canvas at scale s (whole numbers: nearest neighbour; divisors: boxDown). */
-function bakeWalker(c: HTMLCanvasElement, img: HTMLImageElement, s: number, tint: Rgb): void {
+/** Put frame `img` into the Walker's one canvas at scale s (whole numbers: nearest neighbour; divisors: boxDown), solid. */
+function bakeWalker(c: HTMLCanvasElement, img: HTMLImageElement, s: number): void {
   const g = c.getContext("2d", { willReadFrequently: s < 1 });
   if (!g) return;
   const { width: w, height: h } = c;
@@ -624,7 +682,7 @@ function bakeWalker(c: HTMLCanvasElement, img: HTMLImageElement, s: number, tint
   g.imageSmoothingEnabled = false;
   if (s >= 1) g.drawImage(img, 0, 0, w, h);
   else g.putImageData(boxDown(img, Math.round(1 / s), w, h), 0, 0);
-  legHaze(g, w, h, tint);
+  // (no fade on his legs: r008, an airbrushed gradient on a pixel sprite; the mist's opaque body hides his shins)
 }
 
 /** Render a pre-baked WebP pixel-art asset cleanly at integer pixel dimensions with optional flip and sky haze. */
@@ -785,10 +843,9 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
         const c = document.createElement("canvas");
         c.width = s >= 1 ? img.naturalWidth * s : Math.ceil(img.naturalWidth * s);
         c.height = s >= 1 ? img.naturalHeight * s : Math.ceil(img.naturalHeight * s);
-        bakeWalker(c, img, s, hazeRgb);
+        bakeWalker(c, img, s);
         win.walker = c;
         win.walkerS = s;
-        win.walkerTint = hazeRgb;
         win.walkerFrame = 0;
         win.dirty = true;
         kick();
@@ -834,35 +891,30 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     win.edge = c;
     return c;
   };
-  const MIST_SLIDE = 64;
   const mistBand = (win: Win): HTMLCanvasElement | null => {
     const m = win.scene.mist;
     if (!m) return null;
     if (win.mist) return win.mist;
-    const { W, H } = win;
-    const y0 = Math.round(m.y * H), y1 = Math.round((m.y + m.h) * H);
-    // Pixel mist: three alpha steps on a 4 px cell grid, dithered step edges, billows of whole cells along its top (no
-    // smooth gradient, no arcs). Built once per window (~0.3 ms) and cached; it drifts by MIST_SLIDE as before.
-    const cols = Math.ceil((W + MIST_SLIDE) / MIST_CELL), rows = Math.max(1, Math.ceil((y1 - y0) / MIST_CELL));
-    const cw = cols * MIST_CELL, ch = rows * MIST_CELL;
-    const cells = mistCells(cols, rows, y0);
-    const dens = Math.min(0.85, (m.dens ?? 0.65) * 0.78);
-    // each step's colour (rgb 234..246, 246..252, 252..255: brighter as it thickens) and alpha, packed little-endian RGBA
-    const tone = [0, ...MIST_TONES.map(([r, g, b], k) => ((Math.round(((dens * (k + 1)) / 3) * 255) << 24) | (b << 16) | (g << 8) | r) >>> 0)];
-    const img = new ImageData(cw, ch);
+    const { W, H, scene } = win;
+    const y0 = Math.round(m.y * H);
+    const depth = Math.max(1, Math.round((m.y + m.h) * H) - y0);
+    // Pixel mist at the art's own pixel size (mistMask): flat scene-tinted tones, an opaque body, wisps torn off its top.
+    // A band over a lake keeps its height and frays at its foot (the water shows below); any other runs on to the frame's
+    // foot, so every rock base drawn before it sinks into solid mist. Built once per window (one pass, straight into a
+    // Uint32Array) and cached; one period W wide, so it drifts and wraps with no seam.
+    const fray = !!scene.water;
+    const rows = fray ? depth : Math.max(depth, H - y0 + MIST_FOOT);
+    const mask = mistMask(W, rows, y0, { depth, dens: m.dens, fray });
+    const tone = mistTones(scene.sky);
+    const img = new ImageData(W, rows);
     const px = new Uint32Array(img.data.buffer);
-    for (let cy = 0; cy < rows; cy++) {
-      for (let cx = 0; cx < cols; cx++) {
-        const v = tone[cells[cy * cols + cx]!]!;
-        if (!v) continue;
-        for (let dy = 0, i = cy * MIST_CELL * cw + cx * MIST_CELL; dy < MIST_CELL; dy++, i += cw) {
-          px[i] = v; px[i + 1] = v; px[i + 2] = v; px[i + 3] = v;
-        }
-      }
+    for (let i = 0; i < mask.length; i++) {
+      const t = mask[i]!;
+      if (t) px[i] = tone[t]!;
     }
     const c = document.createElement("canvas");
-    c.width = cw;
-    c.height = ch;
+    c.width = W;
+    c.height = rows;
     c.getContext("2d")!.putImageData(img, 0, 0);
     win.mist = c;
     return c;
@@ -880,7 +932,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     scene.pieces.forEach((pc, i) => {
       const off = animated && motion.offset ? motion.offset(st, pc, i, now) : null;
       if (scene.mist && i === scene.mist.before) {
-        mist = [-Math.floor(tt * 2) % MIST_SLIDE, Math.round(scene.mist.y * H) + (off ? off[1] : 0)];
+        // a whole-px drift, wrapped on the band's period (W): it moves 6 art px in 1.2 s, then repaints only on a step
+        mist = [-(Math.floor(tt * MIST_DRIFT) % W), Math.round(scene.mist.y * H) + (off ? off[1] : 0)];
         plan.push(mist[0], mist[1]);
       }
       if (scene.walker && i === scene.walker.before && win.walker) {
@@ -921,12 +974,15 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       // Draw Walker BEFORE mist band so mist rolls naturally across his wading legs & feet
       if (walker && scene.walker && i === scene.walker.before && win.walker) {
         const fr = walker[2] !== win.walkerFrame ? win.walkerFrames?.[walker[2]] : undefined;
-        if (fr) { bakeWalker(win.walker, fr, win.walkerS, win.walkerTint); win.walkerFrame = walker[2]; }
+        if (fr) { bakeWalker(win.walker, fr, win.walkerS); win.walkerFrame = walker[2]; }
         ctx.drawImage(win.walker, walker[0], walker[1]);
       }
       if (mist && scene.mist && i === scene.mist.before) {
         const band = mistBand(win);
-        if (band) ctx.drawImage(band, mist[0], mist[1]);
+        if (band) {
+          ctx.drawImage(band, mist[0], mist[1]);
+          if (mist[0] < 0) ctx.drawImage(band, mist[0] + band.width, mist[1]);
+        }
       }
       const art = win.art[i], p = at[i];
       if (!art || !p) return;
@@ -958,7 +1014,9 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   // Broad painterly sunlit shimmer ribbons (fast: ~24 rects instead of hundreds per frame)
   const ripples = (win: Win, t: number, dy: number): void => {
     const { ctx, W, H, scene } = win;
-    const top = Math.round(scene.water!.y * H) + dy;
+    // (under the mist's opaque body, not on it: the ripples start where the band ends)
+    const m = scene.mist;
+    const top = Math.max(Math.round(scene.water!.y * H), m ? Math.round((m.y + m.h) * H) : 0) + dy;
     const span = Math.max(1, H - top);
     const frame = Math.floor(t * 2);
     for (let k = 0; k < 22; k++) {
@@ -988,7 +1046,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       el, band, index, cv, ctx, base: scene, scene, W: 0, H: 0, k: 0, paintedH: 0, side, edgeless: fore || el.dataset.edge === "none", fore, watch,
       back: null, edge: null, mist: null,
       field: null, over: null, covering: !!motion.cover && animated && !fore, plan: null, art: [],
-      walker: null, walkerFrame: -1, walkerS: 1, walkerTint: [255, 255, 255], walkerFrames: null, visible: false, seen: false,
+      walker: null, walkerFrame: -1, walkerS: 1, walkerFrames: null, visible: false, seen: false,
       gen: 0, dirty: true, st,
     });
   });
