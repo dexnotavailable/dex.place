@@ -367,6 +367,11 @@ void main() {
   float x3 = (q.x - floor(uRes.x * 0.5 - uCx * s + 0.5)) / s;
   // world-anchored dither cell: rides in lockstep with each water row on horizontal pan so seams never boil
   vec2 dpc = pc + vec2(mod(floor(uCx * s / uCell + 0.5), 4.0), 0.0);
+  // (loop r011) the widest views only: 1 under 0.18x, 0 from 0.34x in, where every r011 change below
+  // is exactly nothing. Out there the rows nearer than the play plane squeeze into a strip a few
+  // dozen px tall over the plateau's rim; they carry on the far water's values, their ends bend as
+  // banks and their front edge wanders over the stone instead of ruling a dark-blue rectangle.
+  float wideK = 1.0 - smoothstep(0.18, 0.34, uZ);
   // (kagami9 r1) the near shore wanders in depth along the lake: coves running in toward the camera,
   // points reaching out (in 1/depth, so it bends as a shore seen in perspective does)
   float nearR = uDepth.x;
@@ -378,6 +383,20 @@ void main() {
     nearR = 1.0 / mix(1.0 / wideR, mix(1.0 / uLip.x, 1.0 / uLip.y, smoothstep(0.2, 0.8, wv)), smoothstep(0.26, 0.38, uZ));
   }
   if (r > nearR) discard;
+  // (r011) across the near strip: tS 0 at its front edge (nearR) .. 1 from the play plane's row on;
+  // eR, frame px this row lies above that front edge; pxS, frame px per 3D px at this row
+  float tS = clamp((1.0 / r - 1.0 / nearR) / max(1e-3, 1.0 - 1.0 / nearR), 0.0, 1.0);
+  float eR = (1.0 / r - 1.0 / nearR) * s * s * denom * uLens;
+  float pxS = s * uLens;
+  // (r011) the front edge, wide only: the plateau's rim hides the last few rows of the water, so its
+  // edge ruled one row across the frame. Coves now stop the water short of the rim's top (the
+  // plateau's stone showing between as a bank), points run on under it; world-anchored, whole cells.
+  float lift = 0.0;
+  if (wideK > 0.0) {
+    float cv = vnoise(vec2(x3 / 180.0, 8.8)) * 0.65 + vnoise(vec2(x3 / 56.0, 2.6)) * 0.35;
+    lift = uCell * floor(wideK * 7.0 * smoothstep(0.32, 0.72, cv) / uCell + 0.5);
+    if (eR < lift) discard;
+  }
   float x0 = mix(uExt.x, uExt.z, u), x1 = mix(uExt.y, uExt.w, u);
   // an irregular shore: coves and points, more of them the further away
   float span = x1 - x0;
@@ -386,6 +405,17 @@ void main() {
   // gentle organic cove variation near the play-plane east shore too so x1 never rules a vertical cut
   float nearShoreWob = (vnoise(vec2(r * 7.5, 4.7)) - 0.5) * 95.0 + (vnoise(vec2(r * 23.0, 8.2)) - 0.5) * 28.0;
   x1 += nearShoreWob * (1.0 - smoothstep(0.0, 0.25, u));
+  // (r011) wide only: the strip's ends bend as banks, curving in toward the camera, with a jog or two
+  // (bands of the strip's rows, fixed in depth), never a ruled vertical; frame px, whole cells
+  float endW = 0.0, endE = 0.0;
+  if (wideK > 0.0) {
+    float sm = wideK * (1.0 - smoothstep(0.85, 1.0, tS));
+    float curve = pow(1.0 - tS, 2.5), tb = floor(tS * 7.0);
+    endW = uCell * floor(sm * (22.0 * curve + 6.0 * (vnoise(vec2(tS * 6.0, 3.7)) - 0.5) + 3.0 * step(0.7, hash2(vec2(tb, 5.1)))) / uCell + 0.5);
+    endE = uCell * floor(sm * (16.0 * curve + 6.0 * (vnoise(vec2(tS * 6.0, 9.2)) - 0.5) + 3.0 * step(0.7, hash2(vec2(tb, 6.3)))) / uCell + 0.5);
+    x0 += endW / pxS;
+    x1 -= endE / pxS;
+  }
   // (round 7) in the rows a land in front holds, the water runs on under that land and ends at the
   // land's own column, behind it: its end never shows as a line of water against the cliff face
   // behind (the near water's depths slide past each other, so a 3D end there drew a ruled diagonal)
@@ -417,6 +447,9 @@ void main() {
       break;
     }
   }
+  // (r011) a held end bends the same way (wide only: there every near row is held, so the hold's
+  // column drew the east end as one vertical line)
+  if (held) dEnd -= endE / pxS;
   if (held ? (dEnd < 0.0 || x3 < x0) : (x3 < x0 || x3 > x1)) discard;
   float westDist = x3 - x0;
   float eastDist = held ? dEnd : (x1 - x3);
@@ -507,10 +540,14 @@ void main() {
   }
   refl *= uMirrorTint;
   // the water's own colour: pale at the horizon, deep jade near
-  vec3 body = mix(uShallow, uBody, smoothstep(0.0, 0.5, k));
-  body = mix(body, uDeep, smoothstep(0.45, 1.1, k));
+  // (r011) wide: the depth ramp compressed, so the near strip lands about at the body, not the deep
+  float kb = mix(k, k * 0.55, wideK);
+  vec3 body = mix(uShallow, uBody, smoothstep(0.0, 0.5, kb));
+  body = mix(body, uDeep, smoothstep(0.45, 1.1, kb));
   // how much it mirrors: nearly all far away, still most of it near (a still lake)
   float rs = mix(0.96, mix(0.55, 0.82, uStill), pow(k, 0.8)) * (1.0 - 0.25 * ruff);
+  // (r011) wide: the strip mirrors the same pale sky and karst as the water above it
+  rs = mix(rs, max(rs, 0.86), wideK);
   float gap;
   if (uLook.w > 0.0) {
     // (kagami9 r1) ripple marks: sparse broken dashes of varied length lying along the water, none
@@ -702,7 +739,7 @@ void main() {
     float crest = smoothstep(0.52, 0.76, laneVal) * waterMask * wideAmt;
     float trough = smoothstep(0.48, 0.24, laneVal) * waterMask * wideAmt;
     c = mix(c, mix(uShallow, uGlint, 0.46), quant(crest * 0.42, 4.0, dpc));
-    c = mix(c, mix(c * vec3(0.78, 0.89, 1.04), uDeep, 0.36), quant(trough * 0.38, 4.0, dpc));
+    c = mix(c, mix(c * vec3(0.78, 0.89, 1.04), uDeep, 0.36 * (1.0 - 0.8 * wideK)), quant(trough * 0.38, 4.0, dpc));
     // soft luminous sunlit shimmer ribbons drifting gently under the sun
     if (uSunW.z > 0.0) {
       float rib1 = vnoise(vec2(x3 / 360.0 + t * 0.045, rDepth * 4.4 + 1.9));
@@ -714,7 +751,7 @@ void main() {
   // (round 6) the near water darker and cooler toward the camera, in a few flat steps
   if (uNear.x > 0.0) {
     float nk = (uLook.x > 0.5 ? smoothstep(0.85, 2.6, r) : smoothstep(1.0, 1.8, r)) * uNear.x;
-    c = mix(c, c * vec3(0.66, 0.77, 0.87), quant(nk, 4.0, dpc));
+    c = mix(c, c * vec3(0.66, 0.77, 0.87), quant(nk * (1.0 - 0.8 * wideK), 4.0, dpc));
   }
   // (kagami9 r1, W1-8) the foreground water darkens further toward the viewer, as reference 4's
   if (uEdge.z > 0.0) {
@@ -725,7 +762,22 @@ void main() {
       float fR2 = (1.0 / r - irB2) / max(0.05, 1.0 - irB2);
       nk2 = max(nk2, 0.8 * (1.0 - smoothstep(0.0, 0.55, fR2)) * smoothstep(0.25, 0.55, uZ));
     }
-    c = mix(c, c * vec3(0.6, 0.7, 0.78), quant(nk2 * uEdge.z, 4.0, dpc));
+    c = mix(c, c * vec3(0.6, 0.7, 0.78), quant(nk2 * uEdge.z * (1.0 - 0.8 * wideK), 4.0, dpc));
+  }
+  // (r011) wide: where the strip meets land. Its ends: the last 2 cells shaded toward the deep (the
+  // contact), one broken cell of foam just off the east end; its front edge: a broken wet light
+  // just over where the water stops (dashes fixed on the water, never a ruler)
+  if (wideK > 0.0) {
+    // the strip lifted toward the far water's pale value, most at the play plane's row and less
+    // toward the viewer: a gentle darkening on, never a saturated band
+    float lift2 = 0.54 * wideK * (0.55 + 0.45 * tS) * smoothstep(0.9, 1.2, r);
+    c = mix(c, mix(uShallow, uBody, 0.2), quant(lift2, 4.0, dpc));
+  }
+  if (wideK > 0.0 && r > 1.0) {
+    float wPx = westDist * pxS, ePx = eastDist * pxS;
+    if (min(wPx, ePx) < 2.0 * uCell) c = mix(c, uDeep * 0.8, 0.6 * wideK);
+    else if (ePx < 3.0 * uCell && hash2(vec2(floor(tS * 9.0), 2.2)) > 0.4) c = mix(c, mix(uShallow, uGlint, 0.6), 0.8 * wideK);
+    if (eR < lift + 2.0 * uCell && hash2(vec2(floor(x3 / 26.0), floor(eR / uCell) + 3.0)) > 0.45) c = mix(c, uGlint, 0.5 * wideK);
   }
   // haze with distance, stepped (round 6: the farthest rows melt into the haze, the edge wandering,
   // so the lake's far edge never rules a line across the frame)
