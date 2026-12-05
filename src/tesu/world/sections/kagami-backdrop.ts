@@ -249,8 +249,26 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // show, so their doubles hung under the mist as a second pair of isles)
   // (round 4 integration: Drum 130 px east and 20 higher, so in play-catch and the pull-back it
   // floats clear of the great massif's crown instead of standing on it as a pagoda on the summit)
-  b.sprite({ id: "isle-bell", plane: "sky", kind: "op.isle", x: 560 / PLANES.sky.rate, y: LAKE_Y - 300 / PLANES.sky.rate, p: { w: 92, h: 120, tower: "bell" }, frames: 8, fps: 1, reflect: false });
-  b.sprite({ id: "isle-drum", plane: "sky", kind: "op.isle", x: 830 / PLANES.sky.rate, y: LAKE_Y - 256 / PLANES.sky.rate, p: { w: 110, h: 96, tower: "drum" }, frames: 8, fps: 0.8, reflect: false });
+  // (r010) Finished pixel art (public/tesu/art/skyisle-*, level 1.0: 1 art px = 1 sky px, the far
+  // haze baked in), static. Back to front: the craggy root hanging from the anchor (sky px, the
+  // painted isle's slab top: the root's top centre), then the tower top, whose mound foot lands
+  // ISLE_OV rows into the root. The roots take explicit seeds; the tops keep the two counter seeds
+  // the painted isles drew, so no seed after them moves. Drum's root is the same rock mirrored
+  // (its seams were cut for the mirrored root, so it stays flipped)
+  const SR = PLANES.sky.rate, ISLE_OV = 4;
+  const isle = (id: string, art: string, x: number, y: number, flip: boolean, seed?: number): void => {
+    b.sprite({
+      id, plane: "sky", kind: "frames", x: x / SR, y: LAKE_Y - y / SR,
+      p: { sets: [{ level: 1.0, base: `/tesu/art/${art}/` }], reach: 200 },
+      frames: 1, fps: 1, frame: 0, flip, reflect: false, ...(seed === undefined ? {} : { seed }),
+    });
+  };
+  isle("isle-bell-root", "skyisle-root-bell", 560, 300, false, seed1(340));
+  isle("isle-bell", "skyisle-bell-top", 560, 300 - ISLE_OV, false);
+  // (r010: Drum 30 higher than the painted isle's slab, so in the pull-back its deeper root floats
+  // clear of the great massif's crown instead of hanging behind its trees)
+  isle("isle-drum-root", "skyisle-root-drum", 830, 286, true, seed1(341));
+  isle("isle-drum", "skyisle-drum-top", 830, 286 - ISLE_OV, false);
 
   // every background plane has ground below its line, so the land never shows a gap; past the
   // lake's east shore that ground is a sea of mist (the valley and the land beyond the palace)
