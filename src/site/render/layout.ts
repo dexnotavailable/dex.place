@@ -103,6 +103,7 @@ export function head(meta: PageMeta): string {
     `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
     `<link rel="alternate" type="application/rss+xml" title="dex blog" href="/blog/feed.xml" />`,
     `<link rel="preload" href="/fonts/tesu-display/TesuDisplay.woff" as="font" type="font/woff" crossorigin />`,
+    `<link rel="preload" href="/fonts/dexgothic-prop/DexGothicProp-latin.woff2" as="font" type="font/woff2" crossorigin />`,
     `<!--site:preload-->`,
     EMBED_FLAG,
     JS_FLAG,
@@ -184,7 +185,7 @@ export function footer(current: PageId): string {
     `<span class="ftr__sleepy" aria-hidden="true">${icon("sleepy", 3)}</span>` +
     `</div></div>` +
     `<div class="ftr__base wrap"><p>Type: <a href="/fonts/tesu-display/LICENSE.txt">Tesu Display</a> (ours) and ` +
-    `<a href="/fonts/OFL-DotGothic16.txt">DotGothic16</a> by Fontworks and ` +
+    `<a href="/fonts/OFL-DotGothic16.txt">DotGothic16</a> by Fontworks (spacing adjusted as DexGothic Prop) and ` +
     `<a href="/fonts/departure-mono/LICENSE.txt">Departure Mono</a> by Helena Zhang (SIL OFL). ` +
     `The dex mark is drawn by hand from <a href="/fonts/Daniel-license.txt">Daniel</a> by Daniel Midgley.</p></div>` +
     `</footer>`

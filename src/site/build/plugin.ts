@@ -21,9 +21,10 @@ const HEAD = "<!--site:head-->";
 const BODY = "<!--site:body-->";
 const PRELOAD = "<!--site:preload-->";
 
-// The body font's Latin file is needed on every page; preload it (Tesu Display, the titles' face, is
-// preloaded from public/ by the page head, render/layout.ts).
-const PRELOAD_FONTS = [/\/dotgothic16-latin-400-normal-[\w-]+\.woff2$/];
+// Hashed font files needed on every page get preloaded here. None at the moment: the body font's Latin file
+// (DexGothic Prop, the re-spaced DotGothic16) and Tesu Display, the titles' face, are preloaded from public/ by the
+// page head (render/layout.ts); DotGothic16's own Latin file is no longer used for Latin text.
+const PRELOAD_FONTS: RegExp[] = [];
 
 /**
  * Moves the page's stylesheet links ahead of every script in <head>. Vite

@@ -104,7 +104,8 @@ test("official YUKI website fonts (yukiai.app) live under /fonts/yuki/ with OFL 
   assert.match(v2, /--yk-red: #e2203f;/);
   // dex.place's own typography stays untouched
   assert.match(v2, /--f-title: "Tesu Display"/);
-  assert.match(v2, /--f-body: "DotGothic16"/);
+  // (site loop r004: DotGothic16 re-spaced as DexGothic Prop for Latin, the original behind it for everything else)
+  assert.match(v2, /--f-body: "DexGothic Prop", "DotGothic16"/);
 });
 
 test("the retired looks left nothing behind (Dex 10-19, the redesign: dust abandoned)", () => {
