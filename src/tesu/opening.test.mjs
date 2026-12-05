@@ -634,7 +634,7 @@ test("rev 5, the ofuda's two jobs: the hat paper's own colours with no line art 
 });
 
 test("the lens (Dex 10-20: following the ofuda closely): the page's size at the press, near the lens the whole way down, her drawing's size at the hand-off", async () => {
-  const { WorldPaper, STRIP } = await import("./opening/paper.ts");
+  const { WorldPaper, STRIP, GRID_H } = await import("./opening/paper.ts");
   const { OFUDA_TEXTURE } = await import("../site/motion/pixel-loader.ts");
   assert.equal(paperLensAt(0), 0, "the press: the page's own size");
   assert.equal(paperLensAt(0.3), 0);
@@ -656,7 +656,8 @@ test("the lens (Dex 10-20: following the ofuda closely): the page's size at the 
   WorldPaper.draw(pose, (x, y) => [x * 2 + 640, y * 2 + 360], null, false, (x, y, c, s) => { sizes.add(s); y0 = Math.min(y0, y); y1 = Math.max(y1, y + s); }, { h: 200, w: 1 });
   assert.equal(sizes.size, 1);
   const B = [...sizes][0];
-  near(B, Math.floor(200 / STRIP.h), 0, "an art px is a block of whole frame px");
+  // (loop r003) on the fine grid (GRID_H cells long, whatever its texels): a cell is a block of whole frame px
+  near(B, Math.floor(200 / GRID_H), 0, "a cell is a block of whole frame px");
   near(y1 - y0, 200, B + 1, "lens.h long");
   // and at w = 0, its own size (a frame px at a time)
   sizes.clear();
@@ -675,6 +676,129 @@ test("the lens (Dex 10-20: following the ofuda closely): the page's size at the 
   const b = t.fall(0, 0, { x: -18, gust: 0.5 });
   assert.equal(b.tex, STRIP);
   assert.equal(b.into, undefined, "the whole paper");
+});
+
+test("loop r003, up close: STRIP_NEAR is the whole paper at 3x its detail in its own colours (no line art, no black), on a grid that steps by whole px and never jumps as it comes in", async () => {
+  const { STRIP, STRIP_NEAR, nearStrip, GRID_H, WorldPaper } = await import("./opening/paper.ts");
+  const { COLORS, EDGE_INDEX, isPaperColor } = await import("../site/motion/pixel-loader.ts");
+  assert.equal(STRIP_NEAR.w, 15);
+  assert.equal(STRIP_NEAR.h, 60);
+  for (const side of [STRIP_NEAR.front, STRIP_NEAR.back]) {
+    assert.equal(side.length, 15 * 60);
+    for (const c of side) {
+      if (!c) continue;
+      assert.ok(isPaperColor(c), `paper colour ${c}`);
+      assert.notEqual(c, EDGE_INDEX, "no line art");
+      assert.notDeepEqual([...COLORS[c]], [0, 0, 0], "no black");
+    }
+  }
+  // built from STRIP alone (the same every load), with real detail: more tones, a torn tip, an untouched tie
+  assert.deepEqual([...nearStrip(STRIP, 3, 29).front], [...STRIP_NEAR.front], "deterministic");
+  assert.ok(new Set(STRIP_NEAR.front).size > new Set(STRIP.front).size + 6, "more tones than the 5 x 20");
+  const torn = [...STRIP_NEAR.front.slice(58 * 15)].filter((c) => !c).length;
+  assert.ok(torn >= 6 && torn <= 8, `torn tip: ${torn} texels gone (4-6 and the two corners)`);
+  assert.equal(STRIP_NEAR.front[59 * 15], 0, "bottom-left corner torn");
+  assert.equal(STRIP_NEAR.front[59 * 15 + 14], 0, "bottom-right corner torn");
+  assert.ok(STRIP_NEAR.front.slice(0, 60 * 15 - 30).every(Boolean), "whole above the tip");
+  // drawn: near the lens on the fine grid as it comes in and goes (B from GRID_H, never from the texels), only
+  // whole-px blocks, its colours all paper; off the lens, exactly as before
+  const wp = new WorldPaper(0.66);
+  wp.startFall();
+  wp.toWhole();
+  wp.turn(1);
+  for (let i = 0; i < 30; i++) wp.fall(0, 0, { x: 0, gust: 0 });
+  const pose = wp.fall(0, 0, { x: 0, gust: 0 });
+  pose.pts.forEach((q, i) => { q[0] = (i % 2 ? 1 : -1) * 2.5 * 0.66; q[1] = (Math.floor(i / 2) * 4 - 10) * 0.66; q[2] = 0; });
+  const toFrame = (x, y) => [x * 2 + 640, y * 2 + 360];
+  const draw = (w, h = 180) => {
+    const cells = [];
+    WorldPaper.draw(pose, toFrame, null, false, (x, y, c, s) => cells.push({ x, y, c, s }), { h, w });
+    return cells;
+  };
+  const rgbPaper = new Set(COLORS.map((c, i) => (i && isPaperColor(i) ? c.map((v) => v / 255).join() : null)).filter(Boolean));
+  let prevB = 0;
+  for (let w = 0.05; w <= 1.0001; w += 0.05) {
+    const cells = draw(w);
+    const sizes = new Set(cells.map((q) => q.s));
+    assert.equal(sizes.size, 1, `one block size at w ${w.toFixed(2)}`);
+    const B = [...sizes][0];
+    const len = Math.max(...cells.map((q) => q.y + q.s)) - Math.min(...cells.map((q) => q.y));
+    assert.equal(B, Math.max(1, Math.floor(len / GRID_H + 0.05)), `B from the fine grid at w ${w.toFixed(2)} (${len} px)`);
+    assert.ok(B >= prevB && B - prevB <= 1, `B steps by whole px (${prevB} -> ${B})`);
+    prevB = B;
+    for (const q of cells) assert.ok(rgbPaper.has(q.c.join()), `paper colour at w ${w.toFixed(2)}`);
+  }
+  // up close, 180 px long: 3 px blocks, the close look's tones and the lit edge
+  const close = draw(1);
+  assert.equal(close[0].s, 3);
+  assert.ok(new Set(close.map((q) => q.c.join())).size >= 8, "at least 8 tones up close");
+  // no outline: the silhouette is never darker than the darkest of its inside
+  const key = (x, y) => `${x},${y}`, at = new Map(close.map((q) => [key(q.x, q.y), q]));
+  const lum = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  const edge = close.filter((q) => [[-3, 0], [3, 0], [0, -3], [0, 3]].some(([dx, dy]) => !at.has(key(q.x + dx, q.y + dy))));
+  const inside = close.filter((q) => !edge.includes(q));
+  assert.ok(Math.min(...edge.map((q) => lum(q.c))) >= Math.min(...inside.map((q) => lum(q.c))) - 1e-9, "no dark outline");
+});
+
+test("loop r003, the afterimage: a fast swing near the lens leaves dithered darker copies behind it; none slow, none off the lens, none in reduced motion", async () => {
+  const { WorldPaper } = await import("./opening/paper.ts");
+  const make = () => {
+    const wp = new WorldPaper(0.66);
+    wp.startFall();
+    wp.toWhole();
+    wp.turn(1);
+    for (let i = 0; i < 30; i++) wp.fall(0, 0, { x: 0, gust: 0 });
+    return wp;
+  };
+  // the paper flat and upright, moved `dx` world px a tick (2 frame px per world px); [cells drawn, cells of the same
+  // pose drawn with no afterimage]
+  const toFrame = (x, y) => [x * 2 + 640, y * 2 + 360];
+  const run = (dx, lens, reduced = false) => {
+    const wp = make();
+    let count = 0, bare = 0;
+    for (let t = 0; t < 5; t++) {
+      const pose = wp.fall(0, 0, { x: 0, gust: 0 });
+      pose.pts.forEach((q, i) => { q[0] = t * dx + (i % 2 ? 1 : -1) * 2.5 * 0.66; q[1] = (Math.floor(i / 2) * 4 - 10) * 0.66; q[2] = 0; });
+      let n = 0, n2 = 0;
+      WorldPaper.draw(pose, toFrame, null, reduced, () => n++, lens);
+      // and a second drawing of the same pose in the frame (the black slab's) the same
+      WorldPaper.draw(pose, toFrame, null, reduced, () => n2++, lens);
+      assert.equal(n2, n, "the same pose drawn twice draws the same");
+      bare = 0;
+      WorldPaper.draw({ ...pose, trail: undefined }, toFrame, null, reduced, () => bare++, lens);
+      count = n;
+    }
+    return [count, bare];
+  };
+  const [fast, paper] = run(6, { h: 180, w: 1 });
+  assert.ok(fast > paper + 20, `a trail on a fast swing (${fast} cells against ${paper})`);
+  for (const [why, [n, b]] of [
+    ["still", run(0, { h: 180, w: 1 })],
+    ["a slow drift", run(1, { h: 180, w: 1 })],
+    ["reduced motion", run(6, { h: 180, w: 1 }, true)],
+    ["only half near", run(6, { h: 180, w: 0.5 })],
+    ["a jump (a cut, not a swing)", run(40, { h: 180, w: 1 })],
+  ]) assert.equal(n, b, `no afterimage: ${why}`);
+  // it comes in past a cell of its grid a tick (3 px at 180 px long), holds a little under it (no flicker on a speed
+  // hovering there), and goes once the swing has slowed
+  const wp = make();
+  let x = 0;
+  const tick = (pxPerTick) => {
+    x += pxPerTick / 2;
+    const pose = wp.fall(0, 0, { x: 0, gust: 0 });
+    pose.pts.forEach((q, i) => { q[0] = x + (i % 2 ? 1 : -1) * 2.5 * 0.66; q[1] = (Math.floor(i / 2) * 4 - 10) * 0.66; q[2] = 0; });
+    WorldPaper.draw(pose, toFrame, null, false, () => {}, { h: 180, w: 1 });
+    return wp.trail.copies;
+  };
+  for (let i = 0; i < 4; i++) tick(2.4);
+  assert.equal(wp.trail.copies, 0, "slow: none");
+  for (let i = 0; i < 4; i++) tick(3.3);
+  assert.equal(wp.trail.copies, 1, "past a cell a tick: one copy");
+  for (let i = 0; i < 4; i++) assert.equal(tick(2.7), 1, "held a little under it");
+  for (let i = 0; i < 3; i++) tick(2.0);
+  assert.equal(wp.trail.copies, 0, "slowed: gone");
+  for (let i = 0; i < 4; i++) tick(6.4);
+  assert.equal(wp.trail.copies, 3, "the first gust's swing: all three");
 });
 
 test("the hand-off: the paper turns the clip paper's way before the steer, so it never folds one end through the other", async () => {

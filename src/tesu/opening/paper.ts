@@ -23,6 +23,13 @@
 // Drawn as pixels on the play plane's grid at the camera's scale (never a smoothly scaled picture): each facet
 // rasterised with its texels (nearest), its back mirrored and darker, lit by how it faces the light. No line art: seen
 // edge-on it is a line of its own gold.
+//
+// - Up close (loop r003: blown up ~9x the 5 x 20 paper read as "a column of tan squares"): while the lens has it, it
+//   is drawn on a grid three times finer (GRID_H cells tall, whatever its texels) from STRIP_NEAR, the same paper at
+//   3x its detail built from STRIP itself (its bands as a dithered gradient, fibre, its lit and shaded edges, a torn
+//   tip; still only the hat paper's colours, no line art, no lettering), dissolved in texel by texel as it comes at the
+//   lens and out again before it leaves (the hand-off sees today's paper). Near enough, its silhouette's sunward edge
+//   is lit from inside, and a fast swing leaves a short dithered afterimage behind it (opaque pixels, no blending).
 
 import {
   COLORS, MID_PAPER, OFUDA_TEXTURE, PaperOfuda, paperShift as shiftPaper, paperTexture, type PaperTexture,
@@ -83,6 +90,101 @@ export const STRIP_CLIP = paperTexture([
   "nYYYY",
 ]);
 
+/** A seeded hash of a texel (0..1): the same on every frame and every load. */
+function hash01(x: number, y: number, seed: number): number {
+  let h = (Math.imul(x, 0x27d4eb2d) ^ Math.imul(y + 0x3c6ef372, 0x165667b1) ^ Math.imul(seed, 0x9e3779b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/**
+ * Fine rows of the paper's gold tie (its top, under the brim on her hat): kept as the hat's own blocks, no dither and
+ * no fibre (dithered, its one deep-gold texel broke into a little dark arch that could read as a mark).
+ */
+const TIE_ROWS = 6;
+/**
+ * The ordered (Bayer) thresholds along a row, (b + 0.5) / 4 by (x + 2 (y & 1)) & 3: the 2 x 2 matrix's levels laid
+ * along the row, so a row's share is its own (a quarter is 1 texel in 4 on every row, not all or none by its parity).
+ */
+const BAYER4 = [0.125, 0.625, 0.375, 0.875];
+
+/**
+ * The whole paper up close (loop r003): `src` at `n` times its detail, built from its own texels so it can never drift
+ * from the hat paper's colours (every index is one of its own, or one of its own a light step or two along its own
+ * ladder; no line art, no lettering, no new colour).
+ * - each texel an n x n block, and toward the next band down its rows take that band's tone on an ordered pattern
+ *   (n = 3: none, 1 in 4, 2 in 4), so the 20 flat bands become a gradient (below the tie: TIE_ROWS);
+ * - fibre (seeded): +-1 light-step specks (~8%) and 2-4 texel vertical streaks a step down (~3%), never in the tie;
+ * - edge tone, not line art: its left column (the lit side: the light is from the upper left) a step up, its right
+ *   column and its bottom edge a step down;
+ * - a torn tip: 4-6 texels of its last two rows gone in a deckled run of notches, and each bottom corner;
+ * - its back as the loader's: mirrored, two light steps darker.
+ */
+export function nearStrip(src: PaperTexture, n = 3, seed = 29): PaperTexture {
+  const w = src.w * n, h = src.h * n, S = src.front;
+  const base = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const by = Math.floor(y / n), share = y >= TIE_ROWS && by + 1 < src.h && n > 1 ? ((y % n) / (n - 1)) * 0.5 : 0;
+    for (let x = 0; x < w; x++) {
+      const bx = Math.floor(x / n);
+      let c = S[by * src.w + bx]!;
+      if (share > 0 && c) {
+        const next = S[(by + 1) * src.w + bx]!;
+        if (next && BAYER4[(x + 2 * (y & 1)) & 3]! < share) c = next;
+      }
+      base[y * w + x] = c;
+    }
+  }
+  // the torn tip: notches in the bottom row (non-adjacent, in the hash's order), one or two of them a texel deeper,
+  // and both corners
+  const gone = new Uint8Array(w * h);
+  const notches = 3 + (hash01(1, 1, seed + 4) < 0.5 ? 1 : 0), deeper = 1 + (hash01(2, 2, seed + 4) < 0.5 ? 1 : 0);
+  const cand = Array.from({ length: Math.max(0, w - 4) }, (_, i) => i + 2).sort((a, b) => hash01(a, h - 1, seed + 3) - hash01(b, h - 1, seed + 3));
+  const cut: number[] = [];
+  for (const x of cand) {
+    if (cut.length >= notches) break;
+    if (cut.every((c) => Math.abs(c - x) > 1)) cut.push(x);
+  }
+  cut.forEach((x, i) => {
+    gone[(h - 1) * w + x] = 1;
+    if (i < deeper) gone[(h - 2) * w + x] = 1;
+  });
+  gone[(h - 1) * w] = 1;
+  gone[(h - 1) * w + w - 1] = 1;
+  // fibre: specks, and streaks running down a column (a streak overrides a speck)
+  const fibre = new Int8Array(w * h);
+  for (let x = 1; x < w - 1; x++) {
+    for (let y = TIE_ROWS; y < h - 1; y++) {
+      const r = hash01(x, y, seed);
+      if (r < 0.04) fibre[y * w + x] = 1;
+      else if (r < 0.08) fibre[y * w + x] = -1;
+    }
+    for (let y = TIE_ROWS; y < h - 1; y++) {
+      if (hash01(x, y, seed + 1) >= 0.01) continue;
+      const len = 2 + Math.floor(hash01(x, y, seed + 2) * 3);
+      for (let k = 0; k < len && y + k < h - 1; k++) fibre[(y + k) * w + x] = -1;
+    }
+  }
+  const front = new Uint8Array(w * h), back = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (gone[i] || !base[i]) continue;
+      // the paper's own edges (after the tear: a notch's floor is bottom edge too) take an edge tone, its inside fibre
+      const bottom = y === h - 1 || !!gone[i + w];
+      const edge = x === 0 || x === w - 1 || bottom;
+      const s = edge ? (x === 0 ? 1 : 0) - (x === w - 1 ? 1 : 0) - (bottom ? 1 : 0) : fibre[i]!;
+      front[i] = shiftPaper(base[i]!, s);
+    }
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) back[y * w + x] = shiftPaper(front[y * w + (w - 1 - x)]!, -2);
+  return { w, h, front, back };
+}
+
+/** The whole paper up close (15 x 60): STRIP at 3x its detail (nearStrip), dissolved in while the lens has it. */
+export const STRIP_NEAR = nearStrip(STRIP, 3, 29);
+
 type RGB = [number, number, number];
 
 const RGB01: RGB[] = COLORS.map((c) => [c[0] / 255, c[1] / 255, c[2] / 255]);
@@ -96,8 +198,29 @@ const LIGHT = (() => {
 const SEG = 5;
 /** The least size it is drawn at, frame px per art px (see draw). */
 const KMIN = 0.42;
-/** Near the lens, an art px of at least this many frame px is drawn as a block of its own (see draw). */
-const BLOCK_MIN = 4;
+/**
+ * (the lens) Its grid's height in cells, whatever its texels: near the lens a cell is B = floor(length / GRID_H) frame
+ * px, so B steps by whole frame px with the zoom and never jumps as STRIP_NEAR comes and goes (STRIP's texels are
+ * whole 3 x 3 runs of cells on it).
+ */
+export const GRID_H = 60;
+/** (the lens) The close look comes in over lens.w from NEAR_FROM to NEAR_FROM + NEAR_OVER (and goes out the same way). */
+const NEAR_FROM = 0.45, NEAR_OVER = 0.4;
+/** (the afterimage) Copies kept behind it: the ring of its last frame-space middles is this long. */
+const TRAIL_N = 3;
+/**
+ * (the afterimage) It shows past this speed, a share of its drawn length per tick: a cell of its fine grid a tick (3
+ * frame px at a 180 px paper), the least that moves a copy out from under it. (Measured at 1600 x 900, game speed:
+ * its swings peak at 6.4 px a tick in the 3.2 s gust, 3.7 in the 7.3 s one, 2.9 in the 13.2 s one, and stay under 2
+ * between them; r003's proposed 6 px would show it for three ticks of the first gust and never in the second.)
+ */
+const TRAIL_SPEED = 1 / GRID_H;
+/** (the afterimage) Copy j comes in past TRAIL_SPEED x (1 + TRAIL_STEP (j - 1)), and goes below TRAIL_HOLD of that. */
+const TRAIL_STEP = 0.15, TRAIL_HOLD = 0.8;
+/** (the afterimage) A frame-space jump of more than this share of its drawn length in a tick is a cut, not motion. */
+const TRAIL_JUMP = 0.25;
+/** A texel the sun's rim light may take (kept beside its palette index while it is drawn). */
+const RIM_BIT = 256;
 /** The whole paper's stiffness against bending and twisting (the loader's paper: 1). */
 const WHOLE_STIFF = 2.5;
 /** Falling, the whole paper turns back to face the viewer by this share a tick (it shows its face, turning now and then). */
@@ -113,6 +236,71 @@ export interface PaperPose {
   tex: PaperTexture;
   /** Dissolving into another look: `to`, a share of its texels (0..1), chosen by a fixed per-texel order. */
   into?: { to: PaperTexture; share: number };
+  /** (falling) Its paper's afterimage ring: where it was drawn on the last ticks (see PaperTrail). */
+  trail?: PaperTrail;
+}
+
+/**
+ * (the afterimage) The falling paper's last TRAIL_N frame-space middles, one per tick it was drawn on: a fixed ring (no
+ * allocation a frame), and its motion over them, frame px per tick. A second drawing of the same pose (the black
+ * slab's, in the same frame) changes nothing; a gap of ticks or a jump (a cut, a scrub) starts it again.
+ */
+export class PaperTrail {
+  /** Ticks of the fall so far (WorldPaper.fall counts them). */
+  tick = 0;
+  /** Its motion now, frame px per tick (0 until it has been drawn on two ticks). */
+  vx = 0;
+  vy = 0;
+  /** Copies drawn behind it this tick (0..TRAIL_N): each comes in past its speed and holds a little below it. */
+  copies = 0;
+  private readonly x = new Float64Array(TRAIL_N);
+  private readonly y = new Float64Array(TRAIL_N);
+  private readonly t = new Float64Array(TRAIL_N);
+  private n = 0;
+  private head = 0;
+  private last: PaperPose | null = null;
+
+  reset(): void {
+    this.n = 0;
+    this.last = null;
+    this.vx = 0;
+    this.vy = 0;
+    this.copies = 0;
+  }
+
+  /**
+   * `pose` drawn with its middle at (mx, my) frame px, `h` frame px long; `most` copies allowed now (0..TRAIL_N: none
+   * off the lens or in reduced motion, fewer while the close look comes in).
+   */
+  see(pose: PaperPose, mx: number, my: number, h: number, most: number): void {
+    if (pose === this.last) return;
+    this.last = pose;
+    if (this.n > 0) {
+      const p = (this.head + TRAIL_N - 1) % TRAIL_N, dt = this.tick - this.t[p]!;
+      if (dt <= 0 || dt > 4 || Math.hypot(mx - this.x[p]!, my - this.y[p]!) > h * TRAIL_JUMP * dt) this.n = 0;
+    }
+    this.x[this.head] = mx;
+    this.y[this.head] = my;
+    this.t[this.head] = this.tick;
+    this.head = (this.head + 1) % TRAIL_N;
+    this.n = Math.min(TRAIL_N, this.n + 1);
+    if (this.n < 2) {
+      this.vx = 0;
+      this.vy = 0;
+    } else {
+      const a = (this.head + TRAIL_N - this.n) % TRAIL_N, b = (this.head + TRAIL_N - 1) % TRAIL_N, dt = this.t[b]! - this.t[a]!;
+      this.vx = (this.x[b]! - this.x[a]!) / dt;
+      this.vy = (this.y[b]! - this.y[a]!) / dt;
+    }
+    const sp = Math.hypot(this.vx, this.vy);
+    let c = 0;
+    for (let j = 1; j <= TRAIL_N; j++) {
+      const th = h * TRAIL_SPEED * (1 + TRAIL_STEP * (j - 1));
+      if (sp > th || (j <= this.copies && sp > th * TRAIL_HOLD)) c = j;
+      else break;
+    }
+    this.copies = Math.min(c, most);
+  }
 }
 
 export class WorldPaper {
@@ -133,6 +321,8 @@ export class WorldPaper {
   private turnPrev: number | null = null;
   /** World px per art px (her drawing's). */
   readonly artPx: number;
+  /** (the afterimage) Where the falling paper was drawn on its last ticks (its poses carry it to draw). */
+  readonly trail = new PaperTrail();
 
   constructor(artPx: number, seed = 11) {
     this.artPx = artPx;
@@ -204,6 +394,7 @@ export class WorldPaper {
     this.slow = this.centroid();
     this.trend = [0, 0];
     this.seeded = true;
+    this.trail.reset();
   }
 
   /** On her hat: held by its tie (the drawing's paper becomes this one when she is the white box). */
@@ -245,6 +436,7 @@ export class WorldPaper {
    */
   fall(wx: number, wy: number, air: { x: number; gust: number }, dt = 1 / 60, steer?: { nodes: readonly (readonly [number, number])[]; u: number; grain?: number; turn?: number }): PaperPose {
     if (!this.seeded || this.mode !== "fall") this.startFall();
+    this.trail.tick++;
     const s = this.sim;
     s.wind.x = air.x;
     s.wind.y = 0;
@@ -314,6 +506,7 @@ export class WorldPaper {
       });
       if (steer.grain && pose.tex === STRIP) pose.into = { to: STRIP_CLIP, share: Math.min(1, steer.grain) };
     }
+    pose.trail = this.trail;
     return pose;
   }
 
@@ -355,12 +548,19 @@ export class WorldPaper {
     // the lens: scaled about its middle; never under a speck of KMIN frame px per art px (the camera's widest frames
     // would shrink it under a pixel: about 3 x 5 px, so the eye can follow it)
     let g = 1;
+    const lensOn = !!lens && lens.w > 0;
     if (len0 > 0 && lens && lens.w > 0 && lens.h > 0) g = Math.exp(Math.log(lens.h / len0) * Math.min(1, lens.w));
     if (len0 > 0 && (len0 * g) / T.h < KMIN) g = (KMIN * T.h) / len0;
-    // its own pixel: near the lens each art px is a square block of B frame px (drawn on a grid B times coarser,
-    // fixed to its middle's frame pixel, so it moves a frame px at a time and its pixels stay square and upright);
-    // off the lens, or once an art px is under BLOCK_MIN frame px, frame px by frame px like her drawing beside it
-    const K = (len0 * g) / T.h, B = lens && lens.w > 0 && K >= BLOCK_MIN ? Math.floor(K + 1e-6) : 1;
+    // its own pixel: near the lens a square block of B frame px (drawn on a grid B times coarser, fixed to its middle's
+    // frame pixel, so it moves a frame px at a time and its pixels stay square and upright), B from its length on the
+    // fine grid (GRID_H cells, whatever its texels: B steps by whole frame px with the zoom, never with the look); off
+    // the lens frame px by frame px like her drawing beside it
+    const K = (len0 * g) / T.h, B = lensOn ? Math.max(1, Math.floor((len0 * g) / GRID_H + 1e-6)) : 1;
+    // (loop r003) up close: the whole paper dissolves (texel by texel, the fixed order) into STRIP_NEAR as the lens takes
+    // it and back before it leaves; under any other dissolve (the turn from the loader's crop, the clip's grain), so it
+    // comes in with the turn rather than all at once after it. Past halfway the sun's rim light comes in the same way.
+    const near = lensOn ? smooth01((lens!.w - NEAR_FROM) / NEAR_OVER) : 0;
+    const close = near > 0 && T === STRIP ? { to: STRIP_NEAR, share: near, rim: Math.max(0, (near - 0.5) / 0.5) } : undefined;
     const m = F.reduce<[number, number]>((a, q) => [a[0] + q[0] / F.length, a[1] + q[1] / F.length], [0, 0]);
     const o: [number, number] = B > 1 ? [Math.floor(m[0]), Math.floor(m[1])] : [0, 0];
     for (const q of F) {
@@ -368,7 +568,8 @@ export class WorldPaper {
       q[1] = (m[1] + (q[1] - m[1]) * g - o[1]) / B;
     }
     const k = Math.max(KMIN, K) / B;
-    const out = new Map<number, number>();
+    const out = OUT;
+    out.clear();
     const set = (x: number, y: number, c: number): void => { out.set((y + 32768) * 65536 + x + 32768, c); };
     const at = (x: number, y: number, c: RGB): void => put(o[0] + x * B, o[1] + y * B, c, B);
     // the spine: a 1 px line of its own gold down its middle, so edge-on it is still a line of paper (no dark line art)
@@ -382,24 +583,58 @@ export class WorldPaper {
     for (const r of order) {
       const a = r * 2, b = a + 1, c = a + 2, d = a + 3;
       const va = r / SEG, vc = (r + 1) / SEG;
-      tri(F, a, b, d, [0, va], [1, va], [1, vc], k, T, set, pose.into);
-      tri(F, a, d, c, [0, va], [1, vc], [0, vc], k, T, set, pose.into);
+      tri(F, a, b, d, [0, va], [1, va], [1, vc], k, T, set, pose.into, close);
+      tri(F, a, d, c, [0, va], [1, vc], [0, vc], k, T, set, pose.into, close);
     }
+    // the rim light: a texel of its silhouette's sunward side (nothing above it or to its left) two light steps up,
+    // lit from inside its edge (nothing drawn outside it, no line art)
+    if (close && close.rim > 0) {
+      for (const [key, v] of out) {
+        if (!(v & RIM_BIT)) continue;
+        const c = v & 255;
+        out.set(key, !out.has(key - 65536) || !out.has(key - 1) ? shiftPaper(c, 2) : c);
+      }
+    }
+    // the afterimage (behind it, so first): on a fast swing near the lens, its drawing again back along its motion (1,
+    // 2 and 3 ticks of it), a light step darker each and fewer of its texels each (a fixed checker on its grid: half,
+    // then a quarter, then the other quarter), opaque pixels; the copies come in one by one with the speed (PaperTrail)
+    const trail = pose.trail;
+    if (trail && lensOn) {
+      // (no copies until the close look is half in, all three once it is three quarters in; none in reduced motion)
+      const most = reduced ? 0 : Math.max(0, Math.min(TRAIL_N, Math.floor(((near - 0.5) / 0.25) * TRAIL_N + 1e-9)));
+      trail.see(pose, m[0], m[1], lens!.h, most);
+      for (let j = trail.copies; j >= 1; j--) {
+        const dx = roundAway((-trail.vx * j) / B), dy = roundAway((-trail.vy * j) / B);
+        if (!dx && !dy) continue;
+        for (const [key, v] of out) {
+          const x = (key % 65536) - 32768 + dx, y = Math.floor(key / 65536) - 32768 + dy;
+          if (out.has((y + 32768) * 65536 + x + 32768)) continue;
+          if (j === 1 ? (x + y) & 1 : j === 2 ? (x & 1) | (y & 1) : !(x & 1 && y & 1)) continue;
+          at(x, y, RGB01[shiftPaper(v & 255, -j)]!);
+        }
+      }
+    }
+    for (const [key, v] of out) at((key % 65536) - 32768, Math.floor(key / 65536) - 32768, RGB01[v & 255]!);
     if (glint !== null) {
       // a 4-point star on the paper: 1 px core, arms growing and shrinking over five drawings
       const arms = reduced ? [3] : [1, 3, 5, 3, 1];
       const n = arms[Math.min(arms.length - 1, Math.floor(glint * arms.length))]!;
       const m = F[4]!, gx = Math.floor((m[0] + F[5]![0]) / 2), gy = Math.floor((m[1] + F[5]![1]) / 2);
-      for (const [key, c] of out) at((key % 65536) - 32768, Math.floor(key / 65536) - 32768, RGB01[c]!);
       for (let dd = 1; dd <= Math.ceil(n / 2); dd++) {
         at(gx + dd, gy, GLINT_ARM); at(gx - dd, gy, GLINT_ARM); at(gx, gy + dd, GLINT_ARM); at(gx, gy - dd, GLINT_ARM);
       }
       at(gx, gy, GLINT_CORE);
-      return;
     }
-    for (const [key, c] of out) at((key % 65536) - 32768, Math.floor(key / 65536) - 32768, RGB01[c]!);
   }
 }
+
+/** The texels being drawn (grid cell -> palette index, RIM_BIT beside it): one map, cleared each drawing. */
+const OUT = new Map<number, number>();
+
+const smooth01 = (u: number): number => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+
+/** Rounded half away from zero (an afterimage the same either way it swings). */
+const roundAway = (v: number): number => Math.sign(v) * Math.round(Math.abs(v));
 
 function zOf(F: [number, number, number][], r: number): number {
   let z = 0;
@@ -407,8 +642,11 @@ function zOf(F: [number, number, number][], r: number): number {
   return z;
 }
 
-/** One facet triangle in frame px, textured from the sprite (nearest texel). */
-function tri(F: [number, number, number][], i: number, j: number, k: number, ti: number[], tj: number[], tk: number[], scale: number, T: PaperTexture, put: (x: number, y: number, c: number) => void, into?: { to: PaperTexture; share: number }): void {
+/**
+ * One facet triangle in frame px, textured from the sprite (nearest texel). `close`: (up close) under `into`, the
+ * texels dissolving into the close look (`share`), and a share of them (`rim`) the rim light may take (RIM_BIT).
+ */
+function tri(F: [number, number, number][], i: number, j: number, k: number, ti: number[], tj: number[], tk: number[], scale: number, T: PaperTexture, put: (x: number, y: number, c: number) => void, into?: { to: PaperTexture; share: number }, close?: { to: PaperTexture; share: number; rim: number }): void {
   const [ax, ay, az] = F[i]!, [bx, by, bz] = F[j]!, [cx, cy, cz] = F[k]!;
   const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   if (Math.abs(area) < 1e-6) return;
@@ -438,6 +676,18 @@ function tri(F: [number, number, number][], i: number, j: number, k: number, ti:
       const ty = Math.min(T.h - 1, Math.max(0, Math.floor(v * T.h)));
       if (!front) tx = T.w - 1 - tx;
       let c = tex[ty * T.w + tx]!;
+      // (up close) the close look under any other dissolve, its texel turned once the share passes its own threshold;
+      // the rim light comes in over the same order (a texel's part of the edge fades in, never flickers)
+      let rim = 0;
+      if (close) {
+        const D = close.to;
+        let dx = Math.min(D.w - 1, Math.max(0, Math.floor(u * D.w)));
+        const dy = Math.min(D.h - 1, Math.max(0, Math.floor(v * D.h)));
+        if (!front) dx = D.w - 1 - dx;
+        const ord = texelOrder(dx, dy);
+        if (ord < close.share) c = (front ? D.front : D.back)[dy * D.w + dx]!;
+        if (ord < close.rim) rim = RIM_BIT;
+      }
       // dissolving into the other look (sampled at its own size): its texel has turned once the share passes the
       // texel's own fixed threshold
       if (into) {
@@ -447,7 +697,7 @@ function tri(F: [number, number, number][], i: number, j: number, k: number, ti:
         if (!front) dx = D.w - 1 - dx;
         if (texelOrder(dx, dy) < into.share) c = (front ? D.front : D.back)[dy * D.w + dx]!;
       }
-      if (c) put(x, y, shiftPaper(c, shift));
+      if (c) put(x, y, shiftPaper(c, shift) | rim);
     }
   }
 }
