@@ -559,7 +559,8 @@
 @media (min-width: 1100px) {
   .band--l.band--projects > .band__fore { left: calc(var(--panel-w) + var(--ban-over) + 32px); }
 }
-/* a top corner (downloads: R, hanging palace banners; donate: R, the pine). Placed in the open world to the left of
+/* a top corner (downloads: R; donate: R). Empty for now (site loop r006: the palace's cloud sat on the pagoda's roof and
+   the pine's tree floated in the sky; their places paint nothing in front). Placed in the open world to the left of
    the paper (and past downloads' overhanging card) and 124 px below the strip hem so upward scroll parallax (foreY
    reaches -120 px) never climbs over the strip or the section's "page" button. */
 .band--r.band--downloads > .band__fore {

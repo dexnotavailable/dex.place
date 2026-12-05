@@ -6,8 +6,9 @@
 //
 // Performance: landmarks use pre-baked, Tesu-palette-locked lossless WebP pixel-art assets
 // (7-28 KB each, cached once across all bands, zero mid-scroll Web Worker raster storms), sky
-// backdrops paint via stepped canvas gradients (<0.3 ms vs 400k-px CPU ImageData loops), and first
-// paints defer cleanly until scroll settles when data-moving is active.
+// backdrops paint once per window as one smooth gradient for the sky and one for the lake, faintly
+// dithered (a 2 x H strip repeated across: no 400k-px CPU ImageData loops), and first paints defer
+// cleanly until scroll settles when data-moving is active.
 
 import { LOOK } from "./looks.ts";
 import type { Look } from "./look-mode.ts";
@@ -47,7 +48,7 @@ export interface ScenePiece {
 export interface Scene {
   /** The worker whose painters draw any procedural pieces (e.g. birds, cliff pine). */
   entry: PainterEntry;
-  /** Sky colours, top to bottom (stepped pixel-art gradient). */
+  /** Sky colours, top to bottom (one smooth gradient through them, faintly dithered: no flat stripes). */
   sky: Rgb[];
   pieces: ScenePiece[];
   /** A lake from this height down (share of the window), its colours top to bottom. */
@@ -61,7 +62,9 @@ export interface Scene {
   walker?: { fit: number; x: number; y: number; haze: number; before: number };
   /** The same place framed for a wide window (wider than WIDE : 1, across the page): its own pieces (and mist). */
   wide?: Pick<Scene, "pieces"> & Partial<Pick<Scene, "mist" | "water" | "walker">>;
-  /** The pieces of it in front of the paper on the home page (.band__fore): shares of the fore box, no sky. */
+  /** The pieces of it in front of the paper on the home page (.band__fore): shares of the fore box, no sky. Atmosphere
+   *  only (clouds, birds), and never in a place with buildings: the fore draws over the whole band, so anything here
+   *  sits in front of the place's own landmarks (r006: a cloud hid the pagoda's roof tiers, a pine floated in the sky). */
   fore?: ScenePiece[];
 }
 
@@ -112,7 +115,6 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
   },
   // 2. The upgraded Summer Palace Foxiang Ge citadel: glazed jade roofs, crimson colonnades, carved white marble terrace
   palace: {
-    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.50, x: 0.46, y: 1.12, sway: 3, speed: 0.03, seed: 72 }],
     entry: "palace",
     sky: DAWN,
     mist: { y: 0.86, h: 0.14, before: 2, dens: 0.58 },
@@ -181,7 +183,6 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
   },
   // 5. Stratified mossy cliff crags and leaning mountain pine over valley mist at dusk
   pine: {
-    fore: [{ kind: "op.pine", p: { h: 260, dir: 1 }, fit: 0.94, x: 0.5, y: 1.0, seed: 83 }],
     entry: "kagami",
     sky: DUSK,
     mist: { y: 0.76, h: 0.16, before: 3, dens: 0.68 },
@@ -222,6 +223,48 @@ function ramp(keys: Rgb[], n: number): Rgb[] {
     const u = (i / (n - 1)) * (keys.length - 1);
     const a = keys[Math.floor(u)]!, b = keys[Math.min(keys.length - 1, Math.floor(u) + 1)]!, f = u - Math.floor(u);
     out.push([Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)]);
+  }
+  return out;
+}
+
+/** The colour `u` (0..1, clamped) of the way down a smooth curve through the key colours (Catmull-Rom: no corner where
+ *  one key meets the next, so no Mach line in the sky), as floats into `out`. */
+function smoothAt(keys: Rgb[], u: number, out: number[]): void {
+  const n = keys.length;
+  if (n === 1) { out[0] = keys[0]![0]; out[1] = keys[0]![1]; out[2] = keys[0]![2]; return; }
+  const v = Math.min(1, Math.max(0, u)) * (n - 1);
+  const i = Math.min(n - 2, Math.floor(v)), t = v - i, t2 = t * t, t3 = t2 * t;
+  const p0 = keys[Math.max(0, i - 1)]!, p1 = keys[i]!, p2 = keys[i + 1]!, p3 = keys[Math.min(n - 1, i + 2)]!;
+  for (let c = 0; c < 3; c++) {
+    out[c] = 0.5 * (2 * p1[c]! + (p2[c]! - p0[c]!) * t + (2 * p0[c]! - 5 * p1[c]! + 4 * p2[c]! - p3[c]!) * t2 + (3 * p1[c]! - p0[c]! - 3 * p2[c]! + p3[c]!) * t3);
+  }
+}
+
+/** The sky's ordered dither: a 2 x 2 Bayer cell, spread this many 8-bit levels (faint: under one level either way). */
+const SKY_DITHER = 1.5;
+const BAYER2 = [0, 2, 3, 1];
+
+/**
+ * The window's backdrop as one column (pure; checks read it): RGBA for a strip 2 art px wide and H + 2M tall (M rows of
+ * margin above and below, for a look that shifts the back), repeated across the window. One smooth gradient through the
+ * sky's colours down to the lake (or the bottom), one through the lake's below it; a faint 2 x 2 ordered dither on top
+ * breaks the leftover 8-bit steps, so no stripe shows and the sky keeps the art's pixel grain.
+ */
+export function backdropColumn(sky: Rgb[], water: Scene["water"], H: number, M: number): Uint8ClampedArray {
+  const HH = H + M * 2;
+  const out = new Uint8ClampedArray(2 * HH * 4);
+  const lakeTop = water ? Math.round(water.y * H) : H;
+  const c = [0, 0, 0];
+  for (let y = 0; y < HH; y++) {
+    const r = y - M;
+    if (water && r >= lakeTop) smoothAt(water.tones, (r - lakeTop + 0.5) / Math.max(1, H - lakeTop), c);
+    else smoothAt(sky, (r + 0.5) / Math.max(1, lakeTop), c);
+    for (let x = 0; x < 2; x++) {
+      const d = ((BAYER2[(y & 1) * 2 + x]! + 0.5) / 4 - 0.5) * SKY_DITHER;
+      const i = (y * 2 + x) * 4;
+      // (a clamped byte array rounds to the nearest level as it stores)
+      out[i] = c[0]! + d; out[i + 1] = c[1]! + d; out[i + 2] = c[2]! + d; out[i + 3] = 255;
+    }
   }
   return out;
 }
@@ -759,44 +802,25 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     wins.forEach((win, i) => { const m = ms[i]; if (m) apply(win, m); });
   };
 
-  // --- Fast stepped sky & lake backdrop (<0.3 ms using fillRect bands instead of 400k-px CPU loops)
+  // --- Smooth sky & lake backdrop: one 2 x HH column (backdropColumn, ~1k px) repeated across the window as a pattern,
+  // painted once per window and cached (no stripes, no 400k-px CPU loop)
   const BACK_M = 12;
   const backdrop = (win: Win): HTMLCanvasElement => {
     if (win.back) return win.back;
     const { W, H, scene } = win;
     const HH = H + BACK_M * 2;
+    const strip = document.createElement("canvas");
+    strip.width = 2;
+    strip.height = HH;
+    strip.getContext("2d")!.putImageData(new ImageData(backdropColumn(scene.sky, scene.water, H, BACK_M) as Uint8ClampedArray<ArrayBuffer>, 2, HH), 0, 0);
     const c = document.createElement("canvas");
     c.width = W;
     c.height = HH;
     const g = c.getContext("2d")!;
-    const sky = ramp(scene.sky, 18);
-    const lakeTop = scene.water ? Math.round(scene.water.y * H) : H;
-    const drawBands = (tones: Rgb[], yStart: number, span: number): void => {
-      if (span <= 0 || !tones.length) return;
-      const n = tones.length;
-      for (let i = 0; i < n; i++) {
-        const col = tones[i]!;
-        const y0 = yStart + Math.floor((i * span) / n);
-        const y1 = yStart + Math.ceil(((i + 1) * span) / n);
-        g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
-        g.fillRect(0, y0, W, Math.max(1, y1 - y0));
-      }
-    };
-    const topCol = sky[0]!;
-    g.fillStyle = `rgb(${topCol[0]},${topCol[1]},${topCol[2]})`;
-    g.fillRect(0, 0, W, BACK_M);
-    drawBands(sky, BACK_M, lakeTop);
-    if (scene.water) {
-      const lake = ramp(scene.water.tones, 10);
-      drawBands(lake, BACK_M + lakeTop, H - lakeTop);
-      const bot = lake[lake.length - 1]!;
-      g.fillStyle = `rgb(${bot[0]},${bot[1]},${bot[2]})`;
-      g.fillRect(0, BACK_M + H, W, BACK_M);
-    } else {
-      const bot = sky[sky.length - 1]!;
-      g.fillStyle = `rgb(${bot[0]},${bot[1]},${bot[2]})`;
-      g.fillRect(0, BACK_M + H, W, BACK_M);
-    }
+    g.imageSmoothingEnabled = false;
+    const pat = g.createPattern(strip, "repeat-x");
+    if (pat) { g.fillStyle = pat; g.fillRect(0, 0, W, HH); }
+    else for (let x = 0; x < W; x += 2) g.drawImage(strip, x, 0);
     win.back = c;
     return c;
   };
