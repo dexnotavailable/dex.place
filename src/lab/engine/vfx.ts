@@ -61,6 +61,8 @@ export interface SpawnOptions extends Placement {
   sprite?: SpriteDraw;
   /** Live sprite of the owner, for trails that snapshot it every few ticks. */
   spriteFn?: () => SpriteDraw | undefined;
+  /** (qdust 10-21) Ticks before it starts (a wave's debris thrown as its front passes). */
+  delay?: number;
 }
 
 interface Effect {
@@ -170,6 +172,11 @@ export class Vfx {
   }
 
   spawn(id: string, o: SpawnOptions): void {
+    if (o.delay && o.delay > 0) {
+      this.delayed.push({ at: this.tick + Math.round(o.delay), id, opts: { ...o, delay: 0 } });
+      trimOldest(this.delayed, VFX_LIMITS.delayed);
+      return;
+    }
     const preset = this.lib.presets[id];
     if (!preset) {
       if (!this.warnings.includes(id)) {
@@ -283,6 +290,7 @@ export class Vfx {
       let sx = o.x + rand(-w / 2, w / 2) * facing;
       let sy = o.y + rand(-h / 2, h / 2);
       const life = Math.round(rand(l0, l1));
+      const size = Math.round(rand(p.sizeMin ?? 1, (p.sizeMax ?? 1) + 0.99));
       if (inward > 0) {
         // converge: start on a circle, travel to the centre over the particle's life
         const ca = rand(0, Math.PI * 2);
@@ -290,12 +298,17 @@ export class Vfx {
         sy = o.y + Math.sin(ca) * inward;
         vx = -Math.cos(ca) * (inward / life);
         vy = -Math.sin(ca) * (inward / life);
+      } else if (kind !== "mote") {
+        // (qdust 10-21) born a little under the floor (spread around a point on it): on it instead
+        const half = particleHalf(kind, size);
+        const g = this.groundAt(sx, sy - 24);
+        if (g <= sy + half) sy = g - half;
       }
       this.particles.push({
         kind,
         x: sx, y: sy,
         vx, vy, age: 0, life,
-        size: Math.round(rand(p.sizeMin ?? 1, (p.sizeMax ?? 1) + 0.99)),
+        size,
         gravity: p.gravity ?? 0.1, drag: p.drag ?? 0.92, colours,
         over: num(p.over, 1), rot: rand(0, Math.PI), vr: rand(-0.3, 0.3), seed: Math.random() * 100,
         layer, bounce: p.bounce ?? 0,
@@ -355,16 +368,32 @@ export class Vfx {
       q.vy = q.vy * q.drag + q.gravity;
       if (q.kind === "feather") q.vx += Math.sin((q.age + q.seed) * 0.18) * 0.06;
       if (q.kind === "ember") q.vx += Math.sin((q.age + q.seed) * 0.3) * 0.03;
+      const py = q.y;
       q.x += q.vx;
       q.y += q.vy;
       q.rot += q.vr;
-      if (q.bounce > 0 && q.vy > 0) {
-        const g = this.groundAt(q.x, q.y - 4);
-        if (q.y >= g) {
-          q.y = g - 0.01;
-          q.vy = -q.vy * q.bounce;
-          q.vx *= 0.6;
-          if (Math.abs(q.vy) < 0.4) q.vy = 0;
+      // (qdust 10-21) every particle knows the floor (Dex: "make sure these effects actually react and know where the
+      // ground and stuff is"): from where it was this tick (a ramp rising under it too), what falls onto the floor
+      // lands there: stones bounce and settle, dust sits on it and spreads, feathers rest, sparks and embers go out.
+      // Nothing sinks into it or is drawn below it.
+      if (q.kind !== "mote") {
+        const half = particleHalf(q.kind, q.size);
+        // the floor near its path this tick (a ramp rising under a piece moving along it is reached too)
+        const g = this.groundAt(q.x, Math.min(py, q.y) - half - 8 - 2 * Math.abs(q.vx));
+        if (q.y + half >= g) {
+          q.y = g - half;
+          if (q.kind === "spark" || q.kind === "ember") {
+            this.particles.splice(i, 1);
+            continue;
+          }
+          if (q.bounce > 0 && q.vy > 0.6) {
+            q.vy = -q.vy * q.bounce;
+            q.vx *= 0.6;
+          } else {
+            q.vy = Math.min(0, q.vy);
+            q.vx *= q.kind === "dust" ? 0.85 : 0.5;
+            q.vr = 0;
+          }
         }
       }
     }
@@ -550,6 +579,14 @@ export class Vfx {
       }
     }
   }
+}
+
+/** (qdust 10-21) How far a particle reaches below its y as drawn (drawParticle): what stands on the floor. */
+function particleHalf(kind: Particle["kind"], size: number): number {
+  if (kind === "dust") return (size + 2) / 2;
+  if (kind === "debris") return size / 2;
+  if (kind === "shard" || kind === "feather") return size / 2 + 1;
+  return 1;
 }
 
 function num(v: unknown, fallback: number): number {

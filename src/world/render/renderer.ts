@@ -14,9 +14,9 @@
 // Vfx call it (sprite, vfx, rect, box, flush, dim, texture, flatNormal, iw,
 // ih, camX, camY), so they draw through it unchanged.
 
-import { compile, nearestTexture, quadIndices, uniforms, type Texture } from "../../lab/engine/gl.ts";
-import { DIM_FS, FULL_VS, MAX_LIGHTS, SPRITE_FS, SPRITE_VS, VFX_FS, VFX_VS } from "../../lab/engine/shaders.ts";
-import type { Lighting, PointLight, RGB, SpriteDraw, VfxQuad } from "../../lab/engine/renderer.ts";
+import { beginCompile, nearestTexture, quadIndices, type ShaderProgram, type Texture } from "../../lab/engine/gl.ts";
+import { DIM_FS, FULL_VS, FX_SPRITE_FS, FX_SPRITE_VS, MAX_LIGHTS, SPRITE_FS, SPRITE_VS, VFX_FS, VFX_VS } from "../../lab/engine/shaders.ts";
+import type { Lighting, PointLight, RGB, SpriteDraw, SpriteSheet, VfxQuad } from "../../lab/engine/renderer.ts";
 import { FRAME, frameWidthFor } from "../config.ts";
 import { Presenter, type PresentOpts } from "./presenter.ts";
 
@@ -30,9 +30,36 @@ export interface Target {
 
 const SPRITE_FLOATS = 12;
 const VFX_FLOATS = 28;
+/** Per effect quad (one instance): its rect, its atlas corners, shift, lo, hi, opacity / rows. */
+const FX_FLOATS = 24;
 const MAX_QUADS = 4096;
 
+/**
+ * (qdust 10-21 r2) One quad of a sprite effect (src/tesu/fx): atlas columns [sx, sx + sw) at transform x (art px), its
+ * drawn rows [vy, vy + vh) (atlas rows, already shifted: a column moved s rows down shows its source row v - s there) at
+ * transform y, its source rows [y0, y1). Per atlas column centre c: shift = round(s0 + s1 c + s2 c^2); source rows above
+ * lo0 + lo1 c + lo2 c^2 gone (loBand rows under it thinning in); drawn rows from hi0 + hi1 c + hi2 c^2 down hidden (hiBand
+ * rows over it thinning out); opacity clamp(op0 + op1 c) x opacity, a dither, or a clumpy noise fixed to the texels
+ * (dissolve).
+ * Its edges land where the transform puts them, so quads side by side meet with no seam under any zoom.
+ */
+export interface FxQuad {
+  sheet: SpriteSheet;
+  sx: number; sw: number; vy: number; vh: number;
+  x: number; y: number;
+  flip: boolean;
+  y0: number; y1: number;
+  s0: number; s1: number; s2: number;
+  lo0: number; lo1: number; lo2: number; loBand: number;
+  hi0: number; hi1: number; hi2: number; hiBand: number;
+  op0: number; op1: number;
+  /** The whole effect's opacity (a fade), times op. */
+  opacity: number;
+  dissolve: boolean;
+}
+
 export function makeTarget(gl: WebGL2RenderingContext, w: number, h: number, linear = false): Target {
+  const tw = Math.max(1, w), th = Math.max(1, h);
   const tex = gl.createTexture()!;
   gl.bindTexture(gl.TEXTURE_2D, tex);
   const filt = linear ? gl.LINEAR : gl.NEAREST;
@@ -40,14 +67,12 @@ export function makeTarget(gl: WebGL2RenderingContext, w: number, h: number, lin
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, tw, th, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
   const fbo = gl.createFramebuffer()!;
   gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`world framebuffer incomplete (${status})`);
-  return { fbo, color: { tex, w, h } };
+  return { fbo, color: { tex, w: tw, h: th } };
 }
 
 /** World-to-target transform: screen = (world - cam) * z + off, optionally mirrored about y = mirror. */
@@ -86,12 +111,16 @@ export class WorldRenderer {
   over: Target;
   private current: Target;
 
-  private spriteProg: WebGLProgram;
-  private spriteU: Record<string, WebGLUniformLocation>;
-  private vfxProg: WebGLProgram;
-  private vfxU: Record<string, WebGLUniformLocation>;
-  private dimProg: WebGLProgram;
-  private dimU: Record<string, WebGLUniformLocation>;
+  private spriteProg: ShaderProgram;
+  private vfxProg: ShaderProgram;
+  private fxProg: ShaderProgram;
+  private fxVao: WebGLVertexArrayObject;
+  private fxBuf: WebGLBuffer;
+  private fxData = new Float32Array(MAX_QUADS * FX_FLOATS);
+  private fxCount = 0;
+  private fxRes: [number, number] = [0, 0];
+  private fxBound = false;
+  private dimProg: ShaderProgram;
   private spriteVao: WebGLVertexArrayObject;
   private spriteBuf: WebGLBuffer;
   private vfxVao: WebGLVertexArrayObject;
@@ -101,7 +130,7 @@ export class WorldRenderer {
   private vfxData = new Float32Array(MAX_QUADS * 4 * VFX_FLOATS);
   private spriteCount = 0;
   private vfxCount = 0;
-  private pending: "sprite" | "vfx" | null = null;
+  private pending: "sprite" | "vfx" | "fx" | null = null;
   private sheet: SpriteDraw["sheet"] | null = null;
   private lights0 = new Float32Array(MAX_LIGHTS * 4);
   private lights1 = new Float32Array(MAX_LIGHTS * 4);
@@ -124,12 +153,10 @@ export class WorldRenderer {
     });
     if (!gl) throw new Error("WebGL2 is not available");
     this.gl = gl;
-    this.spriteProg = compile(gl, SPRITE_VS, SPRITE_FS, "sprite");
-    this.spriteU = uniforms(gl, this.spriteProg);
-    this.vfxProg = compile(gl, VFX_VS, VFX_FS, "vfx");
-    this.vfxU = uniforms(gl, this.vfxProg);
-    this.dimProg = compile(gl, FULL_VS, DIM_FS, "dim");
-    this.dimU = uniforms(gl, this.dimProg);
+    this.spriteProg = beginCompile(gl, SPRITE_VS, SPRITE_FS, "sprite");
+    this.vfxProg = beginCompile(gl, VFX_VS, VFX_FS, "vfx");
+    this.dimProg = beginCompile(gl, FULL_VS, DIM_FS, "dim");
+    this.fxProg = beginCompile(gl, FX_SPRITE_VS, FX_SPRITE_FS, "fx sprite");
 
     const idx = quadIndices(gl, MAX_QUADS);
     this.spriteVao = gl.createVertexArray()!;
@@ -153,6 +180,15 @@ export class WorldRenderer {
     for (const [loc, size, off] of [[0, 2, 0], [1, 2, 2], [2, 4, 4], [3, 4, 8], [4, 4, 12], [5, 4, 16], [6, 4, 20], [7, 4, 24]] as const) {
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, size, gl.FLOAT, false, vStride, off * 4);
+    }
+    this.fxVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.fxVao);
+    this.fxBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.fxBuf);
+    for (let loc = 0; loc < 6; loc++) {
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, FX_FLOATS * 4, loc * 16);
+      gl.vertexAttribDivisor(loc, 1);
     }
     this.emptyVao = gl.createVertexArray()!;
     gl.bindVertexArray(null);
@@ -313,8 +349,8 @@ export class WorldRenderer {
       this.lights0.set([this.sx(Math.round(l.x) - this.camX), this.sy(Math.round(l.y) - this.camY), l.height * z, l.radius * z], i * 4);
       this.lights1.set([l.colour[0], l.colour[1], l.colour[2], l.intensity], i * 4);
     });
-    gl.useProgram(this.spriteProg);
-    const u = this.spriteU;
+    gl.useProgram(this.spriteProg.use()!);
+    const u = this.spriteProg.u;
     gl.uniform2f(u.uRes!, this.iw, this.ih);
     gl.uniform1i(u.uAlbedo!, 0);
     gl.uniform1i(u.uNormal!, 1);
@@ -334,16 +370,16 @@ export class WorldRenderer {
     gl.uniform1i(u.uCount!, this.lightCount);
     if (u.uL0) gl.uniform4fv(u.uL0, this.lights0);
     if (u.uL1) gl.uniform4fv(u.uL1, this.lights1);
-    gl.useProgram(this.vfxProg);
-    gl.uniform2f(this.vfxU.uRes!, this.iw, this.ih);
+    gl.useProgram(this.vfxProg.use()!);
+    gl.uniform2f(this.vfxProg.u.uRes!, this.iw, this.ih);
   }
 
   /** Multiplies everything drawn so far by `mul` (a real darken, no dither). */
   dim(mul: RGB): void {
     this.flush();
     const gl = this.gl;
-    gl.useProgram(this.dimProg);
-    gl.uniform3fv(this.dimU.uMul!, mul);
+    gl.useProgram(this.dimProg.use()!);
+    gl.uniform3fv(this.dimProg.u.uMul!, mul);
     gl.bindVertexArray(this.emptyVao);
     gl.blendFunc(gl.DST_COLOR, gl.ZERO);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -359,7 +395,8 @@ export class WorldRenderer {
     if (!rects.length) return;
     this.flush();
     const gl = this.gl;
-    gl.useProgram(this.dimProg);
+    gl.useProgram(this.dimProg.use()!);
+    const uMul = this.dimProg.u.uMul!;
     gl.bindVertexArray(this.emptyVao);
     gl.blendFunc(gl.DST_COLOR, gl.ZERO);
     gl.enable(gl.SCISSOR_TEST);
@@ -368,7 +405,7 @@ export class WorldRenderer {
       const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(this.iw, sx + Math.round(w)), y1 = Math.min(this.ih, sy + Math.round(h));
       if (x1 <= x0 || y1 <= y0) continue;
       gl.scissor(x0, this.ih - y1, x1 - x0, y1 - y0);
-      gl.uniform3f(this.dimU.uMul!, m, m, m);
+      gl.uniform3f(uMul, m, m, m);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.drawCalls++;
     }
@@ -416,6 +453,34 @@ export class WorldRenderer {
     put(x1, y1, u1, v1);
     put(x0, y1, u0, v1);
     this.spriteCount++;
+  }
+
+  /** (qdust 10-21 r2) One quad of a sprite effect through the effects' program (FxQuad). */
+  fxQuad(d: FxQuad): void {
+    if (this.pending !== "fx" || this.sheet !== d.sheet || this.fxCount >= MAX_QUADS) {
+      this.flush();
+      this.pending = "fx";
+      this.sheet = d.sheet;
+    }
+    const bx = Math.round(d.x) - this.camX;
+    const by = Math.round(d.y) - this.camY;
+    const x0 = this.sx(bx), x1 = this.sx(bx + d.sw);
+    let y0 = this.sy(by), y1 = this.sy(by + d.vh);
+    if (y1 < y0) [y0, y1] = [y1, y0];
+    if (x0 > this.iw || y0 > this.ih || x1 < 0 || y1 < 0 || x1 <= x0 || y1 <= y0) return;
+    let u0 = d.sx, u1 = d.sx + d.sw;
+    if (d.flip) [u0, u1] = [u1, u0];
+    let v0 = d.vy, v1 = d.vy + d.vh;
+    if (this.xf.mirror !== null) [v0, v1] = [v1, v0];
+    const a = this.fxData;
+    let o = this.fxCount * FX_FLOATS;
+    a[o++] = x0; a[o++] = y0; a[o++] = x1; a[o++] = y1;
+    a[o++] = u0; a[o++] = v0; a[o++] = u1; a[o++] = v1;
+    a[o++] = d.s0; a[o++] = d.s1; a[o++] = d.s2; a[o++] = Math.max(1e-3, d.opacity) * (d.dissolve ? -1 : 1);
+    a[o++] = d.lo0; a[o++] = d.lo1; a[o++] = d.lo2; a[o++] = d.loBand;
+    a[o++] = d.hi0; a[o++] = d.hi1; a[o++] = d.hi2; a[o++] = d.hiBand;
+    a[o++] = d.op0; a[o++] = d.op1; a[o++] = d.y0; a[o] = d.y1;
+    this.fxCount++;
   }
 
   vfx(q: VfxQuad): void {
@@ -482,7 +547,7 @@ export class WorldRenderer {
   flush(): void {
     const gl = this.gl;
     if (this.pending === "sprite" && this.spriteCount > 0 && this.sheet) {
-      gl.useProgram(this.spriteProg);
+      gl.useProgram(this.spriteProg.use()!);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.sheet.albedo.tex);
       gl.activeTexture(gl.TEXTURE1);
@@ -493,15 +558,36 @@ export class WorldRenderer {
       gl.drawElements(gl.TRIANGLES, this.spriteCount * 6, gl.UNSIGNED_INT, 0);
       this.drawCalls++;
     } else if (this.pending === "vfx" && this.vfxCount > 0) {
-      gl.useProgram(this.vfxProg);
+      gl.useProgram(this.vfxProg.use()!);
       gl.bindVertexArray(this.vfxVao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vfxBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.vfxData, 0, this.vfxCount * 4 * VFX_FLOATS);
       gl.drawElements(gl.TRIANGLES, this.vfxCount * 6, gl.UNSIGNED_INT, 0);
       this.drawCalls++;
+    } else if (this.pending === "fx" && this.fxCount > 0 && this.sheet) {
+      gl.useProgram(this.fxProg.use()!);
+      const fxU = this.fxProg.u;
+      if (!this.fxBound) {
+        gl.uniform1i(fxU.uAlbedo!, 0);
+        this.fxBound = true;
+      }
+      // (the frame's size only when it changed: a flush is a handful of GL calls, effects flush often)
+      if (this.fxRes[0] !== this.iw || this.fxRes[1] !== this.ih) {
+        gl.uniform2f(fxU.uRes!, this.iw, this.ih);
+        this.fxRes = [this.iw, this.ih];
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.sheet.albedo.tex);
+      gl.bindVertexArray(this.fxVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.fxBuf);
+      // fresh storage each time (sized to what is drawn): never waits on the GPU still drawing the last batch from it
+      gl.bufferData(gl.ARRAY_BUFFER, this.fxData.subarray(0, this.fxCount * FX_FLOATS), gl.STREAM_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.fxCount);
+      this.drawCalls++;
     }
     this.spriteCount = 0;
     this.vfxCount = 0;
+    this.fxCount = 0;
     this.pending = null;
   }
 

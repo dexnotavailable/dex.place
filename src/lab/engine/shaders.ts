@@ -440,3 +440,73 @@ void main() {
   if (uFade.a > 0.0 && bayer(lp) < uFade.a) c = uFade.rgb;
   o = vec4(c, 1.0);
 }`;
+
+// ---------------------------------------------------------------------------
+// (qdust 10-21 r2) The world's sprite effects (src/tesu/fx): one quad per cell of an effect's drawing (or per stretch of
+// it that meets the ground alike), its columns moved and cut on the GPU, so an effect laid along a slope or a lip is a
+// few quads, not one per strip of columns. Per atlas column c (its centre), as polynomials in c:
+//   shift  s(c) = round(s0 + s1 c + s2 c^2)   whole art px down (the column stands on the floor under it)
+//   lo(c)  source rows above it are gone (a spill thinning from the top), loBand rows under it thin in
+//   hi(c)  drawn rows (after the shift) from it down are hidden (the floor's front edge), hiBand rows over it thin out
+//   op     clamp(op0 + op1 c) x |w| opacity (a dither on the screen grid; w < 0: a clumpy noise fixed to the texels)
+// The quad covers the drawn rows (atlas rows, shifted); rows outside the cell's own [y0, y1) are never sampled.
+// Unlit, untinted (as effects are drawn). One instance per quad (its corners from gl_VertexID, a 4-vertex strip).
+// ---------------------------------------------------------------------------
+export const FX_SPRITE_VS = /* glsl */ `#version 300 es
+layout(location=0) in vec4 aRect;  // x0, y0, x1, y1 (target px)
+layout(location=1) in vec4 aUV;    // u0, v0, u1, v1 (atlas, at those corners)
+layout(location=2) in vec4 aShift; // s0, s1, s2, opacity (negative: dissolve)
+layout(location=3) in vec4 aLo;    // lo0, lo1, lo2, loBand
+layout(location=4) in vec4 aHi;    // hi0, hi1, hi2, hiBand
+layout(location=5) in vec4 aOp;    // op0, op1, y0, y1
+uniform vec2 uRes;
+out vec2 vUV;
+flat out vec4 vShift;
+flat out vec4 vLo;
+flat out vec4 vHi;
+flat out vec4 vOp;
+void main() {
+  vec2 k = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
+  vec2 p = mix(aRect.xy, aRect.zw, k);
+  vUV = mix(aUV.xy, aUV.zw, k);
+  vShift = aShift;
+  vLo = aLo;
+  vHi = aHi;
+  vOp = aOp;
+  gl_Position = vec4(p.x / uRes.x * 2.0 - 1.0, 1.0 - p.y / uRes.y * 2.0, 0.0, 1.0);
+}`;
+
+export const FX_SPRITE_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform sampler2D uAlbedo;
+in vec2 vUV;
+flat in vec4 vShift;
+flat in vec4 vLo;
+flat in vec4 vHi;
+flat in vec4 vOp;
+out vec4 o;
+${BAYER}
+void main() {
+  float cx = floor(vUV.x);
+  float c = cx + 0.5;
+  float vs = floor(vUV.y);
+  float hi = vHi.x + c * (vHi.y + c * vHi.z);
+  if (vs >= hi) discard;
+  float v = vs - floor(vShift.x + c * (vShift.y + c * vShift.z) + 0.5);
+  if (v < vOp.z || v >= vOp.w) discard;
+  float up = v + 0.5 - (vLo.x + c * (vLo.y + c * vLo.z));
+  if (up < 0.0) discard;
+  ivec2 tc = ivec2(int(cx), int(v));
+  vec4 a = texelFetch(uAlbedo, tc, 0);
+  if (a.a < 0.5) discard;
+  float op = clamp(vOp.x + vOp.y * c, 0.0, 1.0) * abs(vShift.w);
+  if (vLo.w > 0.0) op *= clamp(up / vLo.w, 0.0, 1.0);
+  if (vHi.w > 0.0) op *= clamp((hi - vs - 0.5) / vHi.w, 0.0, 1.0);
+  if (vShift.w < 0.0) {
+    ivec2 c4 = tc / 4;
+    float n = 0.62 * fract(sin(float(c4.x) * 12.9898 + float(c4.y) * 78.233) * 43758.5453)
+            + 0.38 * fract(sin(float(tc.x) * 39.3468 + float(tc.y) * 11.1351) * 24634.6345);
+    if (n > op) discard;
+  } else if (op < 0.999 && bayer(gl_FragCoord.xy) > op) discard;
+  o = vec4(a.rgb, 1.0);
+}`;

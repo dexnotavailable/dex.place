@@ -594,9 +594,12 @@ test("combat controls: Shift dashes (K and X still do); the controls card lists 
   assert.deepEqual(rows.move, ["A", "D", "←", "→"]);
   assert.deepEqual(rows.jump, ["W", "Space", "↑"]);
   assert.deepEqual(rows.attack, ["J", "Z", "click"]);
-  assert.deepEqual([rows.skill, rows.ofuda, rows.ult, rows.use], [["Q"], ["E"], ["R"], ["F"]]);
+  assert.deepEqual([rows.skill, rows.ofuda, rows.use], [["Q"], ["E"], ["F"]]);
+  // ult removed for now (Dex 12-04): R is unmapped and omitted from the controls card
+  assert.equal(rows.ult, undefined);
+  assert.equal(KEYS.KeyR, undefined);
   // every action the keys can do is on the card (up / down only steer)
-  const listed = new Set(["left", "right", "jump", "m1", "m2", "skill", "e", "ult"]);
+  const listed = new Set(["left", "right", "jump", "m1", "m2", "skill", "e"]);
   for (const acts of Object.values(KEYS)) for (const a of acts) assert.ok(listed.has(a) || a === "up" || a === "down", a);
   assert.equal(capOf("ArrowUp"), "↑");
   // H is free for "hold H": no game key on it
@@ -777,5 +780,5 @@ test("combat FX v2 (Dex 10-20: ship the effects): built effects replace the stan
   assert.ok(jl.played.some((p) => p.id.startsWith("land_dust") && p.y > 0), "her landing blasts dust out at her (dipped) soles");
   assert.ok(!jl.played.some((p) => p.id === "dust_roll_s"), "not the one-way rolling wedge");
   const d = run("m2");
-  assert.ok(d.played.some((p) => p.id === "dust_roll_s"), "the dash's skid rolls dust");
+  assert.ok(d.played.some((p) => p.id === "dust_roll_l"), "the dash's skid rolls dust (the big roll: it reads at play zoom)");
 });

@@ -12,6 +12,7 @@ import { IdxBuf } from "../../raster.ts";
 const CASES = [
   ["op.rock", { top: [0, 0, 300, -12, 600, -30], bottom: [610, 120, 420, 300, 200, 260, -10, 140], cap: "grass", veg: 0.7, fadeY: 200, fadeH: 80, giant: 300, forest: [60] }],
   ["op.rock", { top: [0, 0, 400, -20], bottom: [410, 60, 200, 90, -10, 50], cap: "path", veg: 0.6 }],
+  ["op.arch", { x0: 100, x1: 660, padL: 140, padR: 140, top: [-40, 0, 800, -40], crownY: 70, springY: 310, botY: 480, fadeY: 340, fadeH: 90 }],
   ["op.wall", { w: 600, h: 400, falls: 1.7, fadeY: 240, fadeH: 120, lip: [0, 10, 600, -10] }],
   ["op.karst", { w: 900, h: 230, rows: 3, look: "far", mist: 44 }],
   ["op.karst", { w: 0, h: 300, rows: 1, look: "near", forms: [[0, 300, 240, "massif"], [-170, 60, 150, "pillar"], [190, 110, 110, "cone"]], mist: 34, falls: 0.6 }],
@@ -27,6 +28,7 @@ const CASES = [
   ["op.gate", { kind: "torii", span: 202, h: 355, part: "front" }],
   ["op.palace", { w: 2890, h0: 538, h1: 403, h2: 307, door: [29, 230, 355] }],
   ["op.tower", { h: 960, w: 72 }],
+  ["op.tower", { h: 1018, w: 98 }],
   ["op.stay", { dx: -422, dy: 800 }],
   ["op.banners", { w: 680, drop: 211, n: 5, frame: 2 }],
   ["op.rail", { pts: [0, 0, 300, -20, 600, -30], h: 46, every: 62 }],

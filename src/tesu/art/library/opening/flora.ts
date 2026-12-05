@@ -91,6 +91,7 @@ export function needlePad(c: PaintCtx, cx: number, cy: number, w: number, h: num
   const dk = Math.round(dark * 3);
   const pick = (i: number): number => P.pine[clamp(i + (i > 0 ? dk : 0), 0, 5)]!;
   const sz = Math.max(1.6, h * 0.3);
+  const zoomRf = d < 0.35 ? clamp(d / 0.35, 0.45, 1) : 1;
   // the body: dark under the needles, darker toward its underside and in the creases
   for (let x = Math.max(b.ox, Math.floor(c.X(cx - hw - h * 0.5))); x < Math.min(b.x1, Math.ceil(c.X(cx + hw + h * 0.5))); x++) {
     const lx = c.lx(x + 0.5);
@@ -119,7 +120,7 @@ export function needlePad(c: PaintCtx, cx: number, cy: number, w: number, h: num
     const [T, , k, q] = profile(lx);
     if (k < 0 || T < 0.5) continue;
     const yb = baseAt(lx) + tufts[k]!.r * 0.16 * Math.sqrt(Math.max(0, 1 - q * q));
-    const rf = sz * (0.5 + 0.45 * hash1(i, seed + 21)) * (hash1(i, seed + 22) < 0.1 ? 1.5 : 1);
+    const rf = sz * zoomRf * (0.5 + 0.45 * hash1(i, seed + 21)) * (hash1(i, seed + 22) < 0.1 ? 1.5 : 1);
     fan(lx, yb - rf * 0.3, rf, 0.45, Math.PI - 0.45, () => [bounce > 0.5 && hash1(i, seed + 23) < 0.35 ? P.jade[6]! : pick(u > 0.3 ? 5 : 4), pick(5)], seed + 300 + i);
   }
   // fans inside the mass: needle texture in mid tones
@@ -146,12 +147,12 @@ export function needlePad(c: PaintCtx, cx: number, cy: number, w: number, h: num
       const lx = tf.x + qq * tf.rw;
       const [T, , k] = profile(lx);
       if (k !== ti) continue;
-      const rf = sz * (0.7 + 0.55 * hash1(j, seed + 41 + ti)) * (0.6 + 0.4 * Math.sqrt(1 - qq * qq));
+      const rf = sz * zoomRf * (0.7 + 0.55 * hash1(j, seed + 41 + ti)) * (0.6 + 0.4 * Math.sqrt(1 - qq * qq));
       const fy = base - T + rf * 0.5;
       const sun = (lx - cx) / hw < 0.3 && qq < 0.4;
       fan(lx, fy, rf, -Math.PI + 0.3, -0.3, (a) => {
         const lit = a < -2.2 ? 0 : a < -1.3 ? 1 : 2;
-        if (lit === 0 && sun && hash1(j, seed + 42 + ti) < 0.5 && dark < 0.3) return [P.moss[4]!, pick(2)];
+        if (lit === 0 && sun && d >= 0.35 && hash1(j, seed + 42 + ti) < 0.5 && dark < 0.3) return [P.moss[4]!, pick(2)];
         return [pick(lit + (sun ? 0 : 1)), pick(lit + 2)];
       }, seed + 700 + ti * 31 + j);
     }
@@ -730,8 +731,9 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         const si = Math.floor((lx + off) / len + (vnoise1(lx / 40 + ci, seed + 5) - 0.5) * 0.4);
         const sl = len * (0.75 + 0.5 * hash(si, ci, seed + 8));
         const sx = ((lx + off) - si * len) / Math.max(1, sl);
-        const vj = sx < 1.1 / (len * d) || sx > 1;
-        const hj = sy < 1.1 / d;
+        const dc = Math.max(d, 0.35);
+        const vj = sx < 1.1 / (len * dc) || sx > 1;
+        const hj = sy < 1.1 / dc;
         const sk = hash(si, ci, seed + 10);
         let t = 0.34 + 0.2 * sk + clamp(ly / D, 0, 1) * 0.1 + (footing ? 0.08 : 0);
         if (hj || vj) t = 0.8;

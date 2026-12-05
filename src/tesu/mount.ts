@@ -96,9 +96,17 @@ export function mount(stage: HTMLElement, opts: TesuMountOptions = {}): TesuHand
   frame.tabIndex = -1;
   frame.setAttribute("data-world-frame", "");
   frame.setAttribute("allow", "autoplay");
-  // (engine 10-18, loading) the frame starts loading once the page has loaded and has a quiet moment, so "dex" and
-  // the website get the line and the thread first; the world's own boot then works in short slices (main.ts)
+  // world.ts already waits for afterMark() so "dex" draws on a quiet thread; start the iframe right away on mount
+  // instead of stacking an extra window.load + requestIdleCallback({ timeout: 600 }) waterfall on top.
   let started = false;
+  let paused = false;
+  let destroyed = false;
+  let configured = false;
+  let playable = false;
+  let waitingFocus = false;
+  let pendingPlay: OpeningLink | null | undefined;
+  let waited = 0;
+  let last = performance.now();
   const begin = (): void => {
     if (started || destroyed) return;
     started = true;
@@ -106,18 +114,6 @@ export function mount(stage: HTMLElement, opts: TesuMountOptions = {}): TesuHand
     last = performance.now();
     frame.src = tesuFrameUrl(opts);
   };
-  const idle = (): void => {
-    if (typeof requestIdleCallback === "function") requestIdleCallback(begin, { timeout: 600 });
-    else setTimeout(begin, 100);
-  };
-  if (document.readyState === "complete") idle();
-  else window.addEventListener("load", idle, { once: true });
-  let paused = false;
-  let destroyed = false;
-  let configured = false;
-  let playable = false;
-  let waitingFocus = false;
-  let pendingPlay: OpeningLink | null | undefined;
   const cleanups: (() => void)[] = [];
   const win = (): TesuWindow | null => frame.contentWindow as TesuWindow | null;
   const runtime = (): Runtime | undefined => win()?.__tesu;
@@ -184,6 +180,7 @@ export function mount(stage: HTMLElement, opts: TesuMountOptions = {}): TesuHand
   };
   listen(frame, "load", configure as EventListener);
   stage.append(frame);
+  begin();
 
   let markReady: () => void = () => {};
   let failReady: (error: Error) => void = () => {};
@@ -194,8 +191,6 @@ export function mount(stage: HTMLElement, opts: TesuMountOptions = {}): TesuHand
   const booted = new Promise<void>((resolve) => { markBooted = resolve; });
   let drawn = false;
   let settled = false;
-  let waited = 0;
-  let last = performance.now();
   const stop = (): void => { settled = true; clearInterval(poll); };
   const check = (): void => {
     if (destroyed || settled) return;

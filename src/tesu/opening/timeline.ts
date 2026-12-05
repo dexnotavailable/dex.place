@@ -234,7 +234,7 @@ export function keysAt(T: number, x: number, W: number, Hf: number, way: Way = "
   return { zoom, anchor, horizon: ch((k) => k.horizon), cx: cxH * HPX };
 }
 
-/** The widest frame (the lake on the left, the palace's west gate pinned at 0.8 of the width). */
+/** The widest frame (the lake on the left, the full palace citadel unclipped on the right, west tower pinned). */
 export function widestShot(W: number): Shot {
   const w = cam.widest;
   return { zoom: w.zoom, anchor: w.anchor, horizon: w.horizon, cx: w.pin.xH * HPX - (w.pin.at - 0.5) * (W / w.zoom) };
@@ -272,7 +272,9 @@ export function cameraAt(T: number, k: CameraInputs): Shot | null {
   const easeFrom = Math.min(cam.easeIn.from, k.released ?? Infinity);
   if (T < cam.widest.from) {
     const f0 = keysAt(w.from, herXH(w.from) * HPX, W, Hf, way);
-    const e = clamp01((T - w.from) / (w.to - w.from)) ** w.exp;
+    // Accelerates smoothly into the pull-back and lands with a brief cushion right onto TESU (no abrupt brake jerk)
+    const t = clamp01((T - w.from) / (w.to - w.from)) ** w.exp;
+    const e = t * t * (2.5 - 1.5 * t);
     const zoom = logLerp(f0.zoom, w.toZoom, e);
     const lead = f0.cx - herXH(w.from) * HPX;
     const follow = x + lead * (f0.zoom / zoom) ** 0.5;

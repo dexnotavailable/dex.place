@@ -362,8 +362,10 @@ export class Sound {
     const a = document.createElement("audio");
     this.ext = a.canPlayType('audio/ogg; codecs="opus"') ? "opus" : "m4a";
     this.master = ctx.createGain();
+    // Click-free 20 ms open: opening SFX (T=0) and speech (T=0.3 s) speak cleanly at full level
+    // instead of fading in over 2 s from -80 dB; ambience beds keep their own gentle 0.7 s swell in setBed().
     this.master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    this.master.gain.exponentialRampToValueAtTime(0.9, ctx.currentTime + 2);
+    this.master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 0.02);
     this.master.connect(masterLimiter(ctx, ctx.destination));
     // the music and the beds dip under her voice and the big hits; the effects a little
     this.musicDuck = new Ducker(ctx, this.master);

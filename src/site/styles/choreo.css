@@ -3,14 +3,17 @@
    little. Nothing here hides anything: the script sets back only what is about to play (bands wholly below the
    screen), so without it, or with reduced motion (the chunk never loads), the page is simply all there. */
 
-/* the papers turn on their own side as they whip in */
-.band--l .band__strip-paper, .band--l .band__paper { transform-origin: 0% 50%; }
-.band--r .band__strip-paper, .band--r .band__paper { transform-origin: 100% 50%; }
+/* the papers turn on their own side as they whip in; pre-promoted so GSAP entrance slides never force Skia mid-scroll re-raster */
+.band--l .band__strip-paper, .band--l .band__paper { transform-origin: 0% 50%; will-change: transform; }
+.band--r .band__strip-paper, .band--r .band__paper { transform-origin: 100% 50%; will-change: transform; }
 
 /* the header's scroll progress: a 2 px line across its foot (scaled by the script on the home page), scarlet, then in
-   the tone of the section you are in (--sec-tone, set on the header by the script; the nav's indicator casts it too) */
-.hdr__progress { position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--sec-tone, var(--scarlet)); transform: scaleX(0); transform-origin: 0% 50%; pointer-events: none; transition: background-color 0.45s var(--ease-std); }
-.nav__ind { box-shadow: var(--off-s) var(--off-s) 0 var(--sec-tone, var(--shadow)); transition: translate 320ms var(--ease-spring), width 320ms var(--ease-spring), opacity 120ms linear, box-shadow 0.45s var(--ease-std); }
+   the tone of the section you are in (--sec-tone, set on the header by the script; the nav's indicator casts it too).
+   Keep transitions compositor-only (translate/opacity) so section crossings never force Skia GPU re-raster flushes. */
+.hdr__progress { position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--sec-tone, var(--scarlet)); transform: scaleX(0); transform-origin: 0% 50%; pointer-events: none; will-change: transform; }
+.nav__ind { box-shadow: var(--off-s) var(--off-s) 0 var(--sec-tone, var(--shadow)); transition: translate 320ms var(--ease-spring), width 320ms var(--ease-spring), opacity 120ms linear; }
+/* Prevent CSS hover transitions from fighting GSAP scroll choreography or repainting header links mid-fling. */
+[data-moving] .sh__more, [data-moving] .ftr__kofi, [data-moving] .hdr, [data-moving] .nav__ind, [data-moving] .nav__link, [data-moving] .nav__link .px { transition: none !important; }
 
 /* alive at rest (4.1; site loop v2 round 1: the breath was there but never showed): the shades lift on the wind, twice
    as far as before (translate only: the script's transform and opacity on them are left alone; the paper itself never
@@ -71,7 +74,8 @@
      few pixels the moment you scrolled) */
   [data-moving] .band__shade, [data-moving] .band__strip-shade { animation-play-state: paused !important; }
   [data-moving] .band__spine::after, [data-moving] .sh__rule::after, [data-moving] .band__strip-paper::after, [data-moving] .ftr__paper::after,
-  [data-moving] .ftr__chip .tile, [data-moving] .dlf-bar::after, [data-moving] .dlf-file__ic { animation-play-state: paused !important; }
+  [data-moving] .ftr__chip .tile, [data-moving] .dlf-bar::after, [data-moving] .dlf-file__ic,
+  [data-moving] .sh__caret, [data-moving] .px-f0, [data-moving] .px-f1 { animation-play-state: paused !important; }
 }
 .band--projects { --rule-dot: var(--scarlet); }
 @keyframes band-lift { from { translate: 0 0; } to { translate: var(--lean) 8px; } }
@@ -170,17 +174,8 @@ html.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
 @keyframes tile-hop { 0%, 100% { translate: 0 0; } 25% { translate: 0 -4px; } 50% { translate: 0 -6px; } 75% { translate: 0 -2px; } }
 @keyframes dl-fill { to { background: var(--mint-d); } }
 
-/* the gallery's pieces drift out of phase at rest, a whole pixel at a time (their links: the hover field moves the
-   pieces themselves, motion/gallery.ts) */
-@media (prefers-reduced-motion: no-preference) {
-  .band--gallery .art__link { display: block; animation: art-drift 7.2s steps(1, end) infinite; }
-  .band--gallery .art:nth-child(3n + 2) .art__link { animation-delay: -2.4s; }
-  .band--gallery .art:nth-child(3n) .art__link { animation-delay: -4.8s; }
-  .band--gallery .art:nth-child(2n) .art__link { animation-duration: 8.4s; }
-  .is-off .art__link { animation-play-state: paused; }
-  [data-moving] .band--gallery .art__link { animation-play-state: paused; }
-}
-@keyframes art-drift { 0% { translate: 0 0; } 25% { translate: 0 -1px; } 50% { translate: 0 -2px; } 75% { translate: 0 -1px; } }
+/* gallery artworks stay static on a single layer (animating 9 multi-megapixel art links forced heavy GPU tile re-raster on scroll) */
+.band--gallery .art__link { display: block; }
 /* the header's nav: a hovered link's icon hops */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .nav__link:hover .px { animation: tile-hop 0.42s steps(4, end) 1; }

@@ -42,15 +42,15 @@ export function gateRoad(b: WorldBuilder): void {
   b.walk([leap0, yL, leap1, yL], { surface: "wood", oneWay: true, name: "pilgrims-leap" });
   b.walk(roadC, { surface: "stone", depth: h(2.6), name: "gate-tunnel" });
 
-  // the ridge's rock under the road (art: env-opening): a natural bridge of karst whose
-  // underside arches between the three pillars that carry it, thick where it meets a pillar,
-  // thin at mid-span, with a notch under the leap so the drop is clear
-  const PILLARS = [h(120), h(136), h(152)];
+  // the ridge's rock under the road (art: env-opening): a natural rocky roadbed lip draping smoothly
+  // over the stone-arch viaducts (op.arch at z -2), thickening into craggy rock haunches where it
+  // meets the three massive karst pillars and the gorge cliffs
+  const PILLARS = [h(120), h(136), h(151.5)];
   const under = (x: number): number => {
     let dp = Infinity;
-    for (const px of [...PILLARS, JETTY_X1 - h(4)]) dp = Math.min(dp, Math.abs(x - px));
-    const arch = Math.max(0, dp - h(2.0));
-    return h(1.5) + h(5.5) * Math.exp(-arch / h(1.6)) + h(0.35) * Math.sin(x / h(2.3));
+    for (const px of [...PILLARS, JETTY_X1 - h(1.5)]) dp = Math.min(dp, Math.abs(x - px));
+    const arch = Math.max(0, dp - h(1.8));
+    return h(0.88) + h(2.5) * Math.exp(-arch / h(1.7)) + h(0.22) * Math.sin(x / h(2.1));
   };
   const band = (pts: number[], x0: number, x1: number): void => {
     const top: number[] = [];
@@ -58,7 +58,7 @@ export function gateRoad(b: WorldBuilder): void {
     const bottom: number[] = [];
     for (let x = x1; x >= x0; x -= h(0.6)) bottom.push(x, yOn(pts, x) + under(x));
     bottom.push(x0, yOn(pts, x0) + h(0.8));
-    b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "path", capH: 9, rough: 12, teeth: 0.7, veg: 0.7, fadeY: h(70), fadeH: h(8) }, { z: 0 });
+    b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "path", capH: 9, rough: 11, teeth: 0.45, veg: 0.65, fadeY: h(70), fadeH: h(8) }, { z: 0 });
   };
   band(roadA, JETTY_X1 - h(0.2), leap0);
   band(roadC, leap1, HALL_DOOR_X + h(0.4));
@@ -67,34 +67,32 @@ export function gateRoad(b: WorldBuilder): void {
   // Pilgrims' Leap: a bamboo pole lashed at the plank's end, prayer flags strung back to the rail
   b.sprite({ id: "leap-flags", plane: "play", kind: "op.flags", x: leap1 + h(0.15), y: yL, p: { h: 150, dx: -h(1.7), dy: 92, n: 8 }, frames: 4, fps: 6 });
 
-  // three karst pillars carry the band, standing on Shiraito's terraces far below: towers, not
-  // columns: each swells and pinches as it goes down, leans a little, has a shoulder or a
-  // second mass fused to its flank, and its foot vanishes into the valley's mist
-  ([[h(117.8), h(122.2), 1], [h(133.8), h(138.2), 2], [h(149.8), h(154.2), 3]] as const).forEach(([x0, x1, k]) => {
-    const topY = yOn(ROAD, (x0 + x1) / 2) + h(2.0);
-    const footY = yOn(DIAG, (x0 + x1) / 2) + h(1.2);
+  // three asymmetrical sculpted karst monolith pillars carrying the stone-arch viaducts (z -1, in
+  // front of op.arch at z -2 so every arch springer anchors cleanly inside solid craggy rock)
+  ([[h(117.7), h(122.3), 1], [h(133.6), h(138.4), 2], [h(148.6), h(153.8), 3]] as const).forEach(([x0, x1, k]) => {
+    const topY = yOn(ROAD, (x0 + x1) / 2) + h(1.1);
+    const footY = yOn(DIAG, (x0 + x1) / 2) + h(1.4);
     const cx = (x0 + x1) / 2, half = (x1 - x0) / 2;
-    const lean = (k % 2 ? 1 : -1) * h(0.35);
-    const n = 18;
+    const lean = (k % 2 ? 1 : -1) * h(0.38);
+    const n = 20;
     const widthAt = (u: number, side: number): number => {
-      // a waist a third of the way down, a swelling below it, a flared foot; each side its own
-      const w = 1 - 0.22 * Math.exp(-(((u - 0.33) / 0.14) ** 2)) + 0.16 * Math.exp(-(((u - 0.62 - 0.05 * side) / 0.12) ** 2)) + 0.35 * Math.max(0, u - 0.8) / 0.2;
-      return half * w * (1 + 0.07 * Math.sin(u * 17 + k * 2.1 + side * 1.7) + 0.05 * Math.sin(u * 41 + k));
+      // broad flaring capital at u < 0.22 gripping the arch springers, organic stepped karst ledges below
+      const capital = 0.28 * Math.exp(-((u / 0.16) ** 2));
+      const w = 1 + capital - 0.18 * Math.exp(-(((u - 0.38) / 0.15) ** 2)) + 0.18 * Math.exp(-(((u - 0.65 - 0.06 * side) / 0.13) ** 2)) + 0.38 * Math.max(0, u - 0.78) / 0.22;
+      return half * w * (1 + 0.09 * Math.sin(u * 15 + k * 2.4 + side * 1.9) + 0.06 * Math.sin(u * 37 + k * 1.3));
     };
-    // a fused second mass on one flank in the middle third (the second pillar right, the third left)
-    const shoulder = (u: number): number => (k === 2 ? 1 : k === 3 ? -1 : 0) * h(0.9) * Math.max(0, 1 - Math.abs(u - 0.5) / 0.22);
+    const shoulder = (u: number): number => (k === 1 ? -1 : k === 2 ? 1 : -1) * h(0.85) * Math.max(0, 1 - Math.abs(u - (k === 1 ? 0.44 : 0.52)) / 0.24);
     const at = (u: number): [number, number, number] => {
-      const y = topY + h(1.2) + (footY - topY - h(1.2)) * u;
+      const y = topY + h(0.9) + (footY - topY - h(0.9)) * u;
       const c = cx + lean * Math.sin(u * Math.PI * 0.9);
       return [c + widthAt(u, 1) + Math.max(0, shoulder(u)), c - widthAt(u, -1) + Math.min(0, shoulder(u)), y];
     };
-    const top = [x0 - h(1.2), topY, x0 + half * 0.6, topY - h(0.4), x1 - half * 0.6, topY - h(0.3), x1 + h(1.2), topY];
-    // the outline below the top: down the right side, back up the left
-    const outlineBottom: number[] = [x1 + h(0.6), topY + h(0.7)];
+    const top = [x0 - h(1.4), topY, x0 + half * 0.55, topY - h(0.3), x1 - half * 0.55, topY - h(0.25), x1 + h(1.4), topY];
+    const outlineBottom: number[] = [x1 + h(0.9), topY + h(0.6)];
     for (let i = 0; i <= n; i++) { const [r, , y] = at(i / n); outlineBottom.push(r, y); }
     for (let i = n; i >= 0; i--) { const [, l, y] = at(i / n); outlineBottom.push(l, y); }
-    outlineBottom.push(x0 - h(0.6), topY + h(0.7));
-    b.piece("play", "op.rock", 0, 0, { top, bottom: outlineBottom, cap: "bare", rough: 16, teeth: 0.3, veg: 0.6, shade: 0.25, fadeY: h(72), fadeH: h(9) }, { z: -1 });
+    outlineBottom.push(x0 - h(0.9), topY + h(0.6));
+    b.piece("play", "op.rock", 0, 0, { top, bottom: outlineBottom, cap: "bare", rough: 20, teeth: 0.35, veg: 0.62, shade: 0.24, fadeY: h(72), fadeH: h(9) }, { z: -1 });
   });
 
   // Shiraito's diagonal, laid rough for now (a band on a background cliff): the ground the
@@ -126,9 +124,9 @@ export function gateRoad(b: WorldBuilder): void {
   });
 
   // mist fills Shiraito's valley below the road: one bank over the wall's foot, one over the
-  // feet of the road's pillars and the plateau's cliff (the masses dissolve into it)
-  b.mist({ x0: h(96), x1: h(200), y: h(73), half: h(6), rate: 0.66, after: "back", density: 0.9 });
-  b.mist({ x0: h(40), x1: h(200), y: h(80), half: h(7), rate: 1, after: "play", density: 0.85 });
+  // feet of the road's pillars, the palace massif and the plateau's cliff (masses dissolve cleanly)
+  b.mist({ x0: h(96), x1: h(200), y: h(73), half: h(6.5), rate: 0.66, after: "back", density: 0.92 });
+  b.mist({ x0: h(40), x1: h(200), y: h(79), half: h(8.5), rate: 1, after: "play", density: 0.9 });
 
   // --- the gates (torii-1021, Dex 10-21: "make the tori gates more sparse"; common.ts ROAD_GATE_XS):
   // two framed gates, then three tied by lantern ropes. Seen side-on (they stand across the road):
@@ -187,9 +185,38 @@ export function gateRoad(b: WorldBuilder): void {
   b.prop({ id: "terrace-crate", kind: "crate", p: { w: 40, h: 34 }, x: TERRACE_X1 - h(0.5), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
   b.prop({ id: "terrace-jar", kind: "jar", p: { h: 26, glaze: "celadon" }, x: TERRACE_X1 - h(0.5), y: h(59.3) - 34, cls: "cosmetic", material: "clay", on: "terrace-crate" });
 
+  // Three integrated plate-baked stone-arch viaducts (op.arch at z -2, behind the z -1 karst
+  // pillars and z 0 road/cliff rock so every arch springer anchors seamlessly into solid bedrock
+  // with zero floating feet, zero sticker cut-outs, and exact conformity to the climbing ROAD slope)
+  const roadSlice = (x0: number, x1: number): number[] => {
+    const out: number[] = [];
+    for (let x = x0; x <= x1; x += h(1.0)) out.push(x, yOn(ROAD, x) + h(0.35));
+    if (out[out.length - 2] !== x1) out.push(x1, yOn(ROAD, x1) + h(0.35));
+    return out;
+  };
+  const archDefs = [
+    // Span 1: Kagami east cliff (109.6 H) -> Pillar 1 (120.0 H)
+    { x0: h(110.2), x1: h(118.2), padL: h(2.8), padR: h(2.6), crownY: h(62.4), springY: h(66.1), botY: h(74.5), ring: 54, soffit: 13, seed: 7919 * 6101 },
+    // Span 2: Pillar 1 (120.0 H) -> Pillar 2 (136.0 H)
+    { x0: h(121.6), x1: h(134.2), padL: h(2.6), padR: h(2.6), crownY: h(60.95), springY: h(66.8), botY: h(76.5), ring: 64, soffit: 15, seed: 7919 * 6102 },
+    // Span 3: Pillar 2 (136.0 H) -> Ink Palace corner massif (148.6..151.5 H)
+    { x0: h(137.6), x1: h(148.2), padL: h(2.6), padR: h(3.6), crownY: h(59.6), springY: h(65.0), botY: h(75.5), ring: 62, soffit: 15, seed: 7919 * 6103 },
+  ];
+  for (const a of archDefs) {
+    b.piece("play", "op.arch", 0, 0, {
+      x0: a.x0, x1: a.x1, padL: a.padL, padR: a.padR,
+      top: roadSlice(a.x0 - a.padL, a.x1 + a.padR),
+      crownY: a.crownY, springY: a.springY, botY: a.botY,
+      ring: a.ring, soffit: a.soffit, veg: 0.58, fadeY: h(71), fadeH: h(9),
+    }, { z: -2, reflect: false, seed: a.seed });
+  }
+
   b.spawn({ id: "gate-road", x: GATE_XS[0]! - h(1.5), y: yOn(ROAD, GATE_XS[0]! - h(1.5)), facing: 1 });
   b.spawn({ id: "terrace", x: (TERRACE_X0 + TERRACE_X1) / 2, y: h(59.3), facing: 1 });
   b.spawn({ id: "hall-door", x: HALL_DOOR_X - h(1.2), y: yOn(ROAD, HALL_DOOR_X - h(1.2)), facing: 1 });
   b.spawn({ id: "shiraito-top", x: h(150), y: yOn(DIAG, h(150)), facing: -1 });
-  b.place({ id: "gate-road", name: "Gate Road", x0: JETTY_X1, x1: HALL_DOOR_X, title: "place", spawn: "gate-road" });
+  // (no "place" title banner on Gate Road: it is the opening corridor under the TESU title shot,
+  // so omitting title avoids a bottom-left "GATE ROAD" clash over the cliff; Ink Palace still
+  // announces arrival at the forecourt and gate-road remains a named place for placeAt / spawns)
+  b.place({ id: "gate-road", name: "Gate Road", x0: JETTY_X1, x1: HALL_DOOR_X, spawn: "gate-road" });
 }

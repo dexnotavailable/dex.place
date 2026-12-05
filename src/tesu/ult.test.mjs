@@ -39,10 +39,26 @@ const flat = (wall = Infinity) => ({
   },
   groundBelow: () => ({ y: 0 }),
 });
-const loadZ = async () => (await import("./zhusha/controller.ts")).Zhusha;
+const loadMod = async () => import("./zhusha/controller.ts");
+const loadZ = async () => (await loadMod()).Zhusha;
 const step = (z, inp, w, n = 1) => { for (let i = 0; i < n; i++) { inp.tick++; z.update(inp, w); } };
 const frames = (n, ticks, src) => Array.from({ length: n }, (_, i) => ({ file: `f${String(i).padStart(3, "0")}.png`, ticks, ...(src ? { src: src(i) } : {}) }));
 const def = (id, fr) => ({ id, stage: "pixel", frames: fr, pivot: [64, 140], figure_h: 128 });
+
+test("ult (Dex 12-04): removed for now by default (FEEL.ult.enabled false drops R presses cleanly)", async () => {
+  const { Zhusha, FEEL: liveFeel } = await loadMod();
+  assert.equal(liveFeel.ult.enabled, false);
+  const z = new Zhusha(host(), [0, 0]);
+  const inp = new FakeInput(), w = flat();
+  step(z, inp, w, 5);
+  inp.press("ult");
+  step(z, inp, w, 10);
+  assert.equal(z.state, "free");
+  assert.equal(z.ultForm, false);
+  assert.equal(inp.pressTick("ult"), undefined, "R press is dropped");
+  // Enable in memory for the dormant ult suite tests below so the dormant ult code remains verified
+  liveFeel.ult.enabled = true;
+});
 
 /** Presses R on flat ground and steps until control is back; per tick: the phase, her position, the shot. */
 async function playR({ clipOf = null, input = null, reduced = false, facing = 1, wall = Infinity, log = [] } = {}) {

@@ -3,7 +3,7 @@
 // fade and reflect exactly like the plate they stand on. Frames are painted on demand at
 // the level the camera needs (or loaded from a render later) and kept as RGBA textures.
 
-import { compile, uniforms } from "../../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { hasPainter, painter } from "../art/painter.ts";
 import type { SpriteDone, SpriteJob } from "../plates/store.ts";
 import { PLANES, type SpriteDef } from "../world/types.ts";
@@ -37,6 +37,7 @@ in vec2 vUV;
 in float vS;
 uniform sampler2D uTex;
 uniform vec2 uSize;
+uniform vec2 uOrigin;                   // sub-rect origin inside a packed sprite sheet (0,0 for standalone frames)
 uniform float uReveal;
 uniform float uWhite;
 uniform vec3 uHaze;
@@ -84,12 +85,12 @@ void main() {
     float cy = uMirror >= 0.0 ? 2.0 * uMirror - row : row;
     vec2 a0 = (vec2(floor(gl_FragCoord.x), floor(cy)) - uRectF.xy) * inv;
     if (uFlip > 0.5) a0.x = uSize.x - a0.x - inv.x;
-    c = reduceRGBA(uTex, ivec2(uSize), true, a0, a0 + inv);
+    c = reduceRGBASub(uTex, ivec2(uOrigin), ivec2(uSize), true, a0, a0 + inv);
     if (c.r < 0.0) discard;
     uv = a0 + inv * 0.5;
   } else {
     ivec2 t = clamp(ivec2(floor(uv)), ivec2(0), ivec2(uSize) - 1);
-    c = texelFetch(uTex, t, 0);
+    c = texelFetch(uTex, ivec2(uOrigin) + t, 0);
     if (c.a < 0.5) discard;
   }
   vec3 col = mix(c.rgb, c.rgb * uGrade.rgb, uGrade.a);
@@ -114,6 +115,9 @@ interface Frame {
   tex: WebGLTexture;
   w: number;
   h: number;
+  /** Sub-rect origin in texture px (0,0 for standalone textures; col*w, row*h for packed sheets). */
+  ox?: number;
+  oy?: number;
   /** Anchor offset in this frame's px (where the def's 3D point is). */
   ax: number;
   ay: number;
@@ -122,11 +126,17 @@ interface Frame {
   lv?: number;
 }
 
-/** A rendered frame set (kind "frames"): files `${base}NN.webp` and `${base}manifest.json`. */
+/** A rendered frame set (kind "frames"): files `${base}NN.webp` (or packed sheets) and `${base}manifest.json`. */
 interface FrameSet {
   /** Art density of this set (1: the plane's play-zoom density; 0.5 half of it). */
   level: number;
   base: string;
+}
+
+interface SheetInfo {
+  cols: number;
+  rows: number;
+  files: string[];
 }
 
 interface SetManifest {
@@ -136,6 +146,8 @@ interface SetManifest {
   /** The anchor (the body's centre on the ground row) in the frame. */
   ax: number;
   ay: number;
+  /** Optional packed WebP sprite sheets: eliminates per-frame HTTP churn & texture eviction. */
+  sheet?: SheetInfo;
 }
 
 interface Stream {
@@ -143,20 +155,23 @@ interface Stream {
   manLoading: boolean;
   tex: Map<number, { fr: Frame; used: number }>;
   pending: Set<number>;
+  /** Packed sheet textures (sheet index -> WebGLTexture), kept GPU-resident with zero eviction. */
+  sheets: Map<number, WebGLTexture>;
+  sheetsPending: Set<number>;
   failed: boolean;
 }
 
-/** Decoded frames kept on the GPU per set (the rest stay as small files in the browser cache). */
-const STREAM_KEEP = 10;
+/** Decoded frames kept on the GPU per non-sheet set (the rest stay as small files in the browser cache). */
+const STREAM_KEEP = 64;
 
 export class SpriteRenderer {
   private streams = new Map<string, Stream>();
   private useTick = 0;
 
   /**
-   * A rendered frame set's frame (the Walker's wade): fetched and decoded on demand, a few
-   * kept as textures, the nearest one already decoded shown while the next arrives. Picks the
-   * set whose density is the smallest at or above the art scale g.
+   * A rendered frame set's frame (the Walker's wade, or modular pixel-art assets): fetched and
+   * decoded on demand, with packed WebP sprite-sheet support so animated giants stay 100%
+   * GPU-resident at full frame rate with zero eviction or decode stalls.
    */
   private streamed(def: SpriteDef, f: number, g: number): { fr: Frame; level: number } | null {
     const sets = ((def.p.sets as FrameSet[] | undefined) ?? []).slice().sort((a, b) => b.level - a.level);
@@ -165,7 +180,7 @@ export class SpriteRenderer {
     for (const s of sets) if (s.level >= g - 1e-3) set = s;
     let st = this.streams.get(set.base);
     if (!st) {
-      st = { man: null, manLoading: false, tex: new Map(), pending: new Set(), failed: false };
+      st = { man: null, manLoading: false, tex: new Map(), pending: new Set(), sheets: new Map(), sheetsPending: new Set(), failed: false };
       this.streams.set(set.base, st);
     }
     const s = st;
@@ -182,6 +197,53 @@ export class SpriteRenderer {
     }
     const n = s.man.count;
     const want = ((f % n) + n) % n;
+
+    // Fast path: packed WebP sprite sheets (zero per-frame fetches, zero eviction!)
+    if (s.man.sheet) {
+      const sh = s.man.sheet;
+      const perSheet = sh.cols * sh.rows;
+      const loadSheet = (si: number): void => {
+        if (si < 0 || si >= sh.files.length || s.sheets.has(si) || s.sheetsPending.has(si)) return;
+        s.sheetsPending.add(si);
+        fetch(`${set.base}${sh.files[si]!}`)
+          .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(`${r.status}`))))
+          .then((b) => createImageBitmap(b))
+          .then((bmp) => {
+            const gl = this.gl;
+            const tex = gl.createTexture()!;
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+            bmp.close();
+            s.sheets.set(si, tex);
+            s.sheetsPending.delete(si);
+            this.landed++;
+          })
+          .catch(() => { s.sheetsPending.delete(si); });
+      };
+      const wantSi = Math.floor(want / perSheet);
+      loadSheet(wantSi);
+      // Warm all sheets in cyclic order so once loaded there is NEVER a hitch across loop boundaries
+      for (let k = 1; k < sh.files.length; k++) loadSheet((wantSi + k) % sh.files.length);
+      const makeFrame = (fi: number): Frame | null => {
+        const si = Math.floor(fi / perSheet);
+        const tex = s.sheets.get(si);
+        if (!tex) return null;
+        const local = fi - si * perSheet;
+        const col = local % sh.cols, row = Math.floor(local / sh.cols);
+        return { tex, w: s.man!.w, h: s.man!.h, ox: col * s.man!.w, oy: row * s.man!.h, ax: s.man!.ax, ay: s.man!.ay };
+      };
+      let fr = makeFrame(want);
+      if (!fr) {
+        for (let d = 1; d < n && !fr; d++) fr = makeFrame(((want - d) % n + n) % n);
+      }
+      return fr ? { fr, level: set.level } : null;
+    }
+
     const load = (i: number): void => {
       if (s.tex.has(i) || s.pending.has(i)) return;
       s.pending.add(i);
@@ -202,7 +264,6 @@ export class SpriteRenderer {
           s.tex.set(i, { fr: { tex, w: s.man!.w, h: s.man!.h, ax: s.man!.ax, ay: s.man!.ay }, used: this.useTick });
           s.pending.delete(i);
           this.landed++;
-          // keep only the most recently used few on the GPU
           if (s.tex.size > STREAM_KEEP) {
             let old = -1, oldUse = Infinity;
             for (const [k, v] of s.tex) if (v.used < oldUse && k !== want) { old = k; oldUse = v.used; }
@@ -212,19 +273,20 @@ export class SpriteRenderer {
         .catch(() => { s.pending.delete(i); });
     };
     load(want);
-    load((want + 1) % n);
+    if (n > 1) {
+      load((want + 1) % n);
+      load((want + 2) % n);
+    }
     this.useTick++;
     let got = s.tex.get(want);
     if (!got) {
-      // the nearest earlier frame already decoded stands in for a moment
       for (let d = 1; d < n && !got; d++) got = s.tex.get(((want - d) % n + n) % n);
     }
     if (!got) return null;
     got.used = this.useTick;
     return { fr: got.fr, level: set.level };
   }
-  private prog: WebGLProgram;
-  private u: Record<string, WebGLUniformLocation>;
+  private prog: ShaderProgram;
   private frames = new Map<string, Frame | null>();
   private paintedThisFrame = 0;
   /**
@@ -243,8 +305,7 @@ export class SpriteRenderer {
   landed = 0;
 
   constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
-    this.prog = compile(gl, VS, FS, "tesu-sprites");
-    this.u = uniforms(gl, this.prog);
+    this.prog = beginCompile(gl, VS, FS, "tesu-sprites");
   }
 
   /** Rendered frame sets drawn last frame that had nothing decoded yet (the world waits for them). */
@@ -398,7 +459,7 @@ export class SpriteRenderer {
     // a rendered cycle moves only when its frame changes, so its planted feet stay planted
     if (def.stepMove && def.fps) time = Math.floor(time * def.fps) / def.fps;
     let x = def.x;
-    let flip = false;
+    let flip = !!def.flip;
     if (def.drift && def.path) {
       // the wind: always east, wrapping off screen, never turning round
       const [a, b] = def.path;
@@ -431,8 +492,9 @@ export class SpriteRenderer {
    */
   draw(defs: readonly SpriteDef[], cam: CamState, look: PlaneLook, time: number, mirror: number | null, force = false, dry = false): void {
     if (!defs.length) return;
-    const gl = this.gl, u = this.u;
+    const gl = this.gl;
     if (!dry) this.bindFor(cam, look, mirror);
+    const u = this.prog.u;
     for (const def of defs) {
       if (def.hidden) continue;
       const rate = PLANES[def.plane].rate;
@@ -449,6 +511,7 @@ export class SpriteRenderer {
       gl.bindTexture(gl.TEXTURE_2D, fr.tex);
       gl.uniform1i(u.uTex!, 0);
       gl.uniform2f(u.uSize!, fr.w, fr.h);
+      if (u.uOrigin) gl.uniform2f(u.uOrigin, fr.ox ?? 0, fr.oy ?? 0);
       gl.uniform1f(u.uFlip!, pos.flip ? 1 : 0);
       gl.uniform1f(u.uReveal!, def.reveal ?? 1);
       // (a giant set deep in the distance takes its own haze; everything else its plane's)
@@ -467,8 +530,9 @@ export class SpriteRenderer {
   }
 
   private bindFor(cam: CamState, look: PlaneLook, mirror: number | null): void {
-    const gl = this.gl, u = this.u;
-    gl.useProgram(this.prog);
+    const gl = this.gl;
+    gl.useProgram(this.prog.use()!);
+    const u = this.prog.u;
     gl.disable(gl.BLEND);
     gl.uniform2f(u.uRes!, cam.W, cam.H);
     gl.uniform1f(u.uMirror!, mirror ?? -1);

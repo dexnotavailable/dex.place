@@ -45,5 +45,5 @@
  ],
  "loop": false,
  "with": [],
- "notes": "E (round 2): the blast at her palm (+57 / -82 from her soles): a torn white core, an unequal spike cone with ink spikes off the axis, ONE edge-on shock front breaking into strands, recoil dust rolling back, her spirit smoke. Fires on e_tap f008 (tick 29). Pivot = her soles at the cast; facing right."
+ "notes": "E (round 2): the blast at her palm (+57 / -82 from her soles): a torn white core, an unequal spike cone with ink spikes off the axis, ONE edge-on shock front breaking into strands, recoil dust rolling back, her spirit smoke. Fires on e_tap f008 (tick 29). Pivot = her soles at the cast; facing right. qdust 10-21: its recoil dust (the dark grey roll behind her, cut by the canvas edge) taken out: the game kicks her own floor dust (dust_roll_s) off her heels as the recoil starts."
 }

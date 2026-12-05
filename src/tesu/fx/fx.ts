@@ -4,11 +4,17 @@
 // else in the actor layer, reduced onto her grid). The game plays one with fx.play(id, { x, y, facing }).
 
 import type { SpriteSheet } from "../../lab/engine/renderer.ts";
-import type { WorldRenderer } from "../../world/render/renderer.ts";
+import type { FxQuad, WorldRenderer } from "../../world/render/renderer.ts";
 import { artQuery } from "../zhusha/anims.ts";
+import { FEEL } from "../zhusha/controller.ts";
 import { artTransform, type PlayView } from "../zhusha/units.ts";
 import { H } from "../config.ts";
-import { FxClock, fxCells, fxClipRows, type FxCell, fxErodeKeep, fxFade, fxFrameAt, fxGroundClip, fxGroundEnds, fxGroundStrips, fxMergeLifts, FX_MAX_H, FX_MAX_STORED, FX_MAX_W, validateFx, type FxCarry, type FxDef, type FxHandle, type FxLayer, type FxSpawn } from "./contract.ts";
+import {
+  FxClock, fxCells, fxClipRows, type FxCell, FX_CELL, fxErodeKeep, fxFade, fxFrameAt, FX_FLAT_RUN,
+  FxGround, fxGroundClip, fxGroundEnds, fxGroundStrips, type FxGroundWorld, fxMergeLifts, FxWalk,
+  FX_MAX_H, FX_MAX_STORED, FX_MAX_W, validateFx, type FxCarry, type FxDef, type FxHandle, type FxLayer,
+  type FxLive, type FxRun, type FxSpawn,
+} from "./contract.ts";
 
 /** Effects present at build time (a missing one is never fetched). */
 export const FX_PRESENT: string[] = Object.keys(import.meta.glob("/public/assets/fx/*/fx.json"))
@@ -16,7 +22,14 @@ export const FX_PRESENT: string[] = Object.keys(import.meta.glob("/public/assets
   .filter(Boolean)
   .sort();
 
+/** Ult-only FX (skipped at runtime while FEEL.ult.enabled is false). */
+export const isUltFx = (id: string): boolean => id.startsWith("r_") || id.startsWith("ghost_blade_") || id === "impact_slash_h";
+
 export const FX_BASE = "/assets/fx/";
+/** An effect with no ground to meet: drawn as played. */
+const FLAT: FxRun[] = [FX_FLAT_RUN];
+/** Effects left to their own lane's ground rules (the R: its letter, dive and nuke frame themselves). */
+const OWN_GROUND = ["r_"];
 const ATLAS = 2048;
 
 /** One stored cell of a drawing: its atlas page and rect, and its top-left from the pivot (art px). */
@@ -33,6 +46,8 @@ interface FxLoaded {
   sheets: SpriteSheet[];
   /** Stored px (GPU memory / 4). */
   stored: number;
+  /** The columns its drawings cover, art px from the pivot as drawn: [c0, c1). */
+  cols: [number, number];
 }
 
 function loadImage(url: string): Promise<HTMLImageElement> {
@@ -142,7 +157,9 @@ async function loadFx(r: WorldRenderer, id: string): Promise<FxLoaded> {
   }
   const sheets: SpriteSheet[] = [];
   for (const p of pages) sheets.push(await inTurn(() => ({ albedo: r.texture(usedPart(p)), normal: r.flatNormal, keyInfluence: 0 })));
-  return { def, drawings, sheets, stored };
+  let c0 = Infinity, c1 = -Infinity;
+  for (const d of drawings) for (const p of d) { c0 = Math.min(c0, p.off[0]); c1 = Math.max(c1, p.off[0] + p.r[2]); }
+  return { def, drawings, sheets, stored, cols: c0 < c1 ? [c0, c1] : [0, 0] };
 
   // a page's used part (its cells are placed from its top left; sprites read texels by position, so a cropped page
   // draws the same)
@@ -197,10 +214,11 @@ export class Fx {
     this.clock = new FxClock(new Map([...loaded].map(([id, l]) => [id, l.def])));
   }
 
-  /** Loads every present effect; one that breaks the contract is reported and left out. */
+  /** Loads every active effect (skips ult-only FX while FEEL.ult.enabled is false); one that breaks the contract is left out. */
   static async load(r: WorldRenderer): Promise<Fx> {
     const loaded = new Map<string, FxLoaded>();
-    await Promise.all(FX_PRESENT.map(async (id) => {
+    const list = FEEL.ult.enabled === false ? FX_PRESENT.filter((id) => !isUltFx(id)) : FX_PRESENT;
+    await Promise.all(list.map(async (id) => {
       try {
         loaded.set(id, await loadFx(r, id));
       } catch (e) {
@@ -230,6 +248,7 @@ export class Fx {
 
   clear(): void {
     this.clock.clear();
+    this.walks.clear();
   }
 
   get size(): number {
@@ -300,10 +319,10 @@ export class Fx {
    */
   draw(
     r: WorldRenderer, view: PlayView, layer: FxLayer, a: number, her: { x: number; y: number; facing: number }, reflection = false,
-    ground: { dip: number; ids: readonly string[]; at: (x: number, y: number) => number | null; follow?: readonly string[]; drape?: readonly string[]; erode?: readonly string[]; erodeSpan?: number; erodeH?: number; fine?: readonly string[] } | null = null,
+    ground: FxDrawGround | null = null,
   ): void {
-    // the ground under a column (world x), near the effect's own ground line: a step up or down, not a ledge far below;
-    // `high`: also a slope or a cliff top rising well above the line (a tall effect is hidden behind its front edge)
+    const cut = !reflection && view.mirror === null;
+    const q = this.quad;
     const cols = new Map<number, number | null>();
     const colGround = (x: number, line: number, high: boolean): number | null => {
       const k = (Math.round(x / 2) * 4096 + Math.round(line)) * 2 + (high ? 1 : 0);
@@ -317,28 +336,108 @@ export class Fx {
       return g;
     };
     for (const e of this.clock.live) {
-      // (a stopped effect is gone from the frame at once, even while the clock is frozen: R's letter on the impact)
-      if (e.layer !== layer || e.t < 0 || e.stopped || (reflection && !e.def.reflect)) continue;
+      if (e.t < 0 || e.stopped || (reflection && !e.def.reflect)) continue;
+      const own = OWN_GROUND.some((p) => e.def.id.startsWith(p));
+      const canDemote = !own && e.layer === "front" && e.def.ground?.mode === "anchor" && e.def.ground.x !== 0;
+      if (!canDemote && e.layer !== layer) continue;
       const i = fxFrameAt(e.def, e.t);
       const l = this.loaded.get(e.def.id);
       const pieces = i === null ? undefined : l?.drawings[i];
       if (!pieces || !l || i === null) continue;
       const onHer = e.attach === "her";
       const facing = onHer ? her.facing : e.facing;
-      const px = onHer ? her.x : e.x, py0 = onHer ? her.y : e.y;
-      const clipY = ground && !reflection && view.mirror === null ? fxGroundClip(e.def.id, px, py0, ground.ids, ground.at, ground.dip * a) : null;
-      // dipped like her drawing (an effect spawned at her soleY is dipped already)
-      const py = clipY === null ? py0 : Math.max(py0, clipY + ground!.dip * a);
-      // world px per drawing px (px 2-4: a big world effect seen pulled out)
+      const px0 = onHer ? her.x : e.x, py0 = onHer ? her.y : e.y;
       const A = a * e.def.px;
-      const xf = artTransform(view, r.camX, r.camY, px, py, A);
       const flip = facing < 0, fade = fxFade(e);
-      const opacity = fade < 1 ? (e.def.frames[i]!.opacity ?? 1) * fade : e.def.frames[i]!.opacity;
+      const opacity = (e.def.frames[i]!.opacity ?? 1) * fade;
+      if (opacity <= 0) continue;
+
+      // (qdust 10-21 r2) Non-R effects run through GPU FxQuad + FxGround (column-fitted slopes, wall crash, lip spill)
+      if (!own) {
+        const g = ground ? this.groundOf(e, l, px0, py0, facing, A, ground) : null;
+        if (g && (g.base === null || (g.frames !== null && i >= g.frames))) continue;
+        // When a near wall / lip clamps a down-road boom close to her, render behind her so stacked booms never obscure Zhusha
+        const effLayer: FxLayer = canDemote && g && g.dx !== 0 && Math.abs((e.def.ground!.x + g.dx) * A) < 3.5 * (ground?.H ?? H) ? "back" : e.layer;
+        if (effLayer !== layer) continue;
+        const px = g ? px0 + facing * g.dx * A : px0, py = g ? g.base! : py0;
+        const xf = artTransform(view, r.camX, r.camY, px, py, A);
+        const runs = g ? g.runs : FLAT;
+        q.opacity = opacity;
+        r.setTransform(xf.z, xf.focus, view.mirror);
+        for (const d of pieces) {
+          const sheet = l.sheets[d.sheet];
+          if (!sheet) continue;
+          const [sx, sy, sw, sh] = d.r, ox = d.off[0], oy = d.off[1], cEnd = ox + sw;
+          let lo = 0, hi = runs.length;
+          while (lo < hi) {
+            const m = (lo + hi) >> 1;
+            if (runs[m]!.c1 <= ox) lo = m + 1;
+            else hi = m;
+          }
+          for (let k = lo; k < runs.length && runs[k]!.c0 < cEnd; k++) {
+            const R = runs[k]!, ca = Math.max(R.c0, ox), cb = Math.min(R.c1, cEnd);
+            if (cb <= ca) continue;
+            const t = ox - sx, m = sy - oy, c0 = sx + (ca - ox) + 0.5, c1 = sx + (cb - ox) - 0.5;
+            const Rs = R.s, s2 = Rs[2], s1 = Rs[1] + 2 * s2 * t, s0 = Rs[0] + t * (Rs[1] + s2 * t);
+            const top = sy + Math.floor(ext(s0, s1, s2, c0, c1, false) + 0.5);
+            let bot = sy + sh + Math.floor(ext(s0, s1, s2, c0, c1, true) + 0.5);
+            let h0 = 1e9, h1 = 0, h2 = 0;
+            const Rh = cut ? R.hi : null;
+            if (Rh) {
+              h2 = Rh[2];
+              h1 = Rh[1] + 2 * h2 * t;
+              h0 = Rh[0] + t * (Rh[1] + h2 * t) + m;
+              const hiMax = ext(h0, h1, h2, c0, c1, true);
+              if (top >= hiMax) continue;
+              bot = Math.min(bot, Math.ceil(hiMax));
+            }
+            let l0 = -1e9, l1 = 0, l2 = 0;
+            const Rl = R.lo;
+            if (Rl) {
+              l2 = Rl[2];
+              l1 = Rl[1] + 2 * l2 * t;
+              l0 = Rl[0] + t * (Rl[1] + l2 * t) + m;
+              if (sy + sh - 0.5 < ext(l0, l1, l2, c0, c1, false)) continue;
+            }
+            const op1 = R.op[1], op0 = R.op[0] + op1 * t;
+            if (op1 !== 0 ? Math.max(op0 + op1 * c0, op0 + op1 * c1) <= 0 : op0 <= 0) continue;
+            q.sheet = sheet;
+            q.sx = sx + (ca - ox);
+            q.sw = cb - ca;
+            q.vy = top;
+            q.vh = bot - top;
+            q.flip = flip;
+            q.x = flip ? xf.q[0] - cb : xf.q[0] + ca;
+            q.y = xf.q[1] + oy + (top - sy);
+            q.y0 = sy;
+            q.y1 = sy + sh;
+            q.s0 = s0;
+            q.s1 = s1;
+            q.s2 = s2;
+            q.lo0 = l0;
+            q.lo1 = l1;
+            q.lo2 = l2;
+            q.loBand = Rl ? R.loBand : 0;
+            q.hi0 = h0;
+            q.hi1 = h1;
+            q.hi2 = h2;
+            q.hiBand = Rh ? R.hiBand : 0;
+            q.op0 = op0;
+            q.op1 = op1;
+            q.dissolve = R.dissolve;
+            r.fxQuad(q);
+          }
+        }
+        continue;
+      }
+
+      // Own-ground effects (r_*, preserved for when ult is enabled)
+      const px = px0;
+      const clipY = ground && cut ? fxGroundClip(e.def.id, px, py0, ground.ids, ground.at, ground.dip * a) : null;
+      const py = clipY === null ? py0 : Math.max(py0, clipY + ground!.dip * a);
+      const xf = artTransform(view, r.camX, r.camY, px, py, A);
       const drape = clipY !== null && !!ground!.drape?.some((p) => e.def.id.startsWith(p));
       const follow = drape || (clipY !== null && !!ground!.follow?.some((p) => e.def.id.startsWith(p)));
-      // (round 4) where the ground stops under an eroded piece (the skirt): the ends over the whole drawing (its cells
-      // side by side: a ledge can fall between two of them), in world x, where it tapers off down to the ground over
-      // `erodeSpan` world px, cut to `erodeH` world px x the keep (one line for every piece lying there)
       let ends: [number, number][] | null = null;
       const dir = flip ? -1 : 1;
       if (drape && ground!.erode?.some((p) => e.def.id.startsWith(p))) {
@@ -349,7 +448,6 @@ export class Fx {
         }
         const xs = px + dir * e0 * A;
         const col = (c: number): number | null => colGround(xs + dir * c * A, clipY!, false);
-        // (every column looked at: a ledge anywhere under it, not only where three samples fall)
         const runs: [number, number, number | null][] = [];
         for (let c = 0; c < c1 - e0; c++) {
           const g = col(c + 0.5), last = runs[runs.length - 1];
@@ -361,7 +459,6 @@ export class Fx {
       }
       const span = ground?.erodeSpan ?? 150, eh = ground?.erodeH ?? 140;
       r.setTransform(xf.z, xf.focus, view.mirror);
-      // (the screen column / row a drawing x / y lands on: the renderer's own rounding, world/render/renderer.ts sx, sy)
       const screenX = (xd: number): number => {
         const v = Math.round(xd) - r.camX;
         return xf.z === 1 ? v : Math.round((v - xf.focus[0]) * xf.z + xf.focus[0]);
@@ -370,47 +467,33 @@ export class Fx {
         const v = Math.round(yd) - r.camY;
         return xf.z === 1 ? v : Math.round((v - xf.focus[1]) * xf.z + xf.focus[1]);
       };
-      // every cell on the same pivot transform: the drawing's art px land on one grid, seamless
       for (const d of pieces) {
         const sheet = l.sheets[d.sheet];
         if (!sheet) continue;
         const [sx, sy, sw, sh0] = d.r;
         if (follow) {
-          // cut strip by strip at the ground under it (a step up hides what is behind it, a step down shows it)
-          // (round 4) a rigid draped piece (the rubble: ground.fine) in strips of 2 columns: on a slope or a stair it lies
-          // along the ground as a whole (a fine skew), where 8-column strips each lifted on their own broke its slabs
-          // into a sawtooth; soft dust keeps its 8-column strips (cheap, and a sawtooth does not show in it). Strips
-          // lifted the same whole drawing px are drawn as one
           const x0 = flip ? px - d.off[0] * A : px + d.off[0] * A;
           const fine = drape && !!ground!.fine?.some((p) => e.def.id.startsWith(p));
           let runs = fxGroundStrips(x0, sw, A, dir, (x) => colGround(x, clipY!, !drape), fine ? 2 : 8);
           if (drape && runs.length > 1) runs = fxMergeLifts(runs, clipY!, A);
           for (const [c0, c1, g] of runs) {
-            // draped: the strip moves with the ground under it (whole drawing px) and is cut at its own floor line
             if (drape && g === null) continue;
             const lift = drape ? Math.round((g! - clipY!) / A) : 0;
             const sh = g === null ? sh0 : fxClipRows(sh0, d.off[1], Math.round(py), drape ? clipY! : g, A);
             if (sh <= 0) continue;
             const y = xf.q[1] + d.off[1] + lift;
             if (ends) {
-              // column by column near an end: only its rows up to `keep` of the drawing's height over the floor. A cut
-              // column's top lands on the screen row the renderer rounds it to (world/render/renderer.ts sy) and starts
-              // its texture there (a part of a row), so it samples the very rows the whole drawing does: zoomed out
-              // (reduced) the cut columns showed as vertical streaks, each column sampling its rows at its own phase
               const Y0 = screenY(y);
               const keep = (c: number): number => fxErodeKeep(px + dir * (d.off[0] + c + 0.5) * A, ends!, span, 8 * A);
-              const cut = (c: number): number => {
+              const cutRow = (c: number): number => {
                 const k = keep(c);
                 return k >= 1 ? 0 : Math.max(0, Math.min(sh, Math.ceil((-k * eh) / A - d.off[1])));
               };
               for (let c = c0; c < c1; ) {
-                // (the columns cut alike drawn as one)
-                const skip = cut(c);
+                const skip = cutRow(c);
                 let c2 = c + 1;
-                while (c2 < c1 && cut(c2) === skip) c2++;
+                while (c2 < c1 && cutRow(c2) === skip) c2++;
                 if (skip < sh) {
-                  // its width: up to where the next segment starts on the screen (each quad's own rounding left a 1 px
-                  // gap every few columns at an in-between scale, showing as streaks once reduced)
                   const dx = flip ? xf.q[0] - (d.off[0] + c2) : xf.q[0] + d.off[0] + c;
                   const w = xf.z === 1 ? c2 - c : (screenX(dx + c2 - c) - screenX(dx)) / xf.z;
                   const sf = skip === 0 || xf.z === 1 ? skip : (screenY(y + skip) - Y0) / xf.z;
@@ -420,7 +503,6 @@ export class Fx {
               }
               continue;
             }
-            // (round 4: its width up to where the next strip starts on the screen, no 1 px gap between strips)
             const dx = flip ? xf.q[0] - (d.off[0] + c1) : xf.q[0] + d.off[0] + c0;
             const w = xf.z === 1 || runs.length === 1 ? c1 - c0 : (screenX(dx + c1 - c0) - screenX(dx)) / xf.z;
             if (w > 0) r.sprite({ sheet, sx: sx + c0, sy, sw: w, sh, x: dx, y, flip, lit: 0, opacity });
@@ -430,11 +512,82 @@ export class Fx {
         const sh = clipY === null ? sh0 : fxClipRows(sh0, d.off[1], Math.round(py), clipY, A);
         if (sh <= 0) continue;
         const dx = flip ? xf.q[0] - (d.off[0] + sw) : xf.q[0] + d.off[0];
-        // (cutoffs 10-21) tile: the cell's far edges where the transform puts them, so cells meet with no see-through
-        // hairline where an art px is more than a frame px (the close band, the R's cut-in, 1440p / 4K)
         r.sprite({ sheet, sx, sy, sw, sh, x: dx, y: xf.q[1] + d.off[1], flip, lit: 0, opacity, tile: true });
       }
     }
     r.setTransform(view.s, view.focus, view.mirror);
   }
+
+  private quad: FxQuad = {
+    sheet: null as unknown as FxQuad["sheet"], sx: 0, sw: 0, vy: 0, vh: 0, x: 0, y: 0, flip: false, y0: 0, y1: 0,
+    s0: 0, s1: 0, s2: 0, lo0: 0, lo1: 0, lo2: 0, loBand: 0, hi0: 0, hi1: 0, hi2: 0, hiBand: 0, op0: 1, op1: 0, opacity: 1, dissolve: false,
+  };
+
+  private grounds = new WeakMap<FxLive, { px: number; py: number; facing: number; g: FxGround | null }>();
+  private walks = new Map<string, FxWalk>();
+
+  private groundOf(e: FxLive, l: FxLoaded, px: number, py: number, facing: number, a: number, ground: FxDrawGround): FxGround | null {
+    const had = this.grounds.get(e);
+    if (had && had.px === px && had.py === py && had.facing === facing) return had.g;
+    const id = e.def.id, Hw = ground.H ?? H;
+    const world: FxGroundWorld = ground.blocked ? { at: ground.at, blocked: ground.blocked } : { at: ground.at };
+    const grid = (((-e.def.pivot[0]) % FX_CELL) + FX_CELL) % FX_CELL;
+    const base = { ...world, px, py, facing, a, dip: ground.dip, H: Hw, c0: l.cols[0], c1: l.cols[1], h: e.def.pivot[1], grid };
+    const walkAt = (wx: number, wy: number): FxWalk => {
+      const k = `${wx.toFixed(1)},${wy.toFixed(1)},${facing}`;
+      let w = this.walks.get(k);
+      if (w) this.walks.delete(k);
+      else {
+        w = new FxWalk({ ...world, px: wx, py: wy, facing, a, dip: ground.dip, H: Hw });
+        if (this.walks.size >= 12) this.walks.delete(this.walks.keys().next().value!);
+      }
+      this.walks.set(k, w);
+      return w;
+    };
+    let g: FxGround | null = null;
+    if (ground.ids.some((p) => id.startsWith(p))) {
+      const onFloor = e.attach !== "her" || (() => {
+        const f = ground.at(px, py - ground.dip * a - 2);
+        return f !== null && py - f <= ground.dip * a + 2;
+      })();
+      const gd = e.def.ground;
+      if (onFloor) {
+        g = new FxGround({
+          ...base, mode: gd?.mode ?? "anchor", ax: gd?.x ?? 0, walkAt,
+          ...(gd?.air ? { air: gd.air } : {}), ...(gd?.airFrames !== undefined ? { airFrames: gd.airFrames } : {}),
+        });
+      }
+    } else if (!OWN_GROUND.some((p) => id.startsWith(p))) {
+      g = new FxGround({ ...base, mode: "clip" });
+    }
+    this.grounds.set(e, { px, py, facing, g });
+    return g;
+  }
+}
+
+export interface FxDrawGround {
+  dip: number;
+  ids: readonly string[];
+  at: (x: number, y: number) => number | null;
+  blocked?: (x0: number, x1: number, floor: number, dir: number) => boolean;
+  H?: number;
+  follow?: readonly string[];
+  drape?: readonly string[];
+  erode?: readonly string[];
+  erodeSpan?: number;
+  erodeH?: number;
+  fine?: readonly string[];
+}
+
+function ext(p0: number, p1: number, p2: number, x0: number, x1: number, most: boolean): number {
+  const a = p0 + x0 * (p1 + x0 * p2), b = p0 + x1 * (p1 + x1 * p2);
+  let v = most ? Math.max(a, b) : Math.min(a, b);
+  if (p2 !== 0) {
+    const xv = -p1 / (2 * p2);
+    if (xv > x0 && xv < x1) {
+      const c = p0 + xv * (p1 + xv * p2);
+      v = most ? Math.max(v, c) : Math.min(v, c);
+    }
+  }
+  return v;
 }

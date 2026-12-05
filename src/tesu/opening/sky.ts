@@ -34,7 +34,7 @@
 // - The paper stays readable: the fog opens a torn hole round it, and no wisp, leaf or streak comes near it.
 // Pixel fog in the world's manner (DEX-EYE 6-7: authored in code; no image generation for fog, Dex 10-12).
 
-import { compile, uniforms } from "../../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 import type { Target } from "../../world/render/renderer.ts";
 import { H } from "../config.ts";
@@ -981,40 +981,30 @@ void main() {
 
 /** Draws the fall's air over the frame (after the world and the paper, before the titles). */
 export class Veils {
-  private prog: WebGLProgram | null = null;
-  private u: Record<string, WebGLUniformLocation> = {};
+  private prog: ShaderProgram;
   private gl: WebGL2RenderingContext;
   private vao: WebGLVertexArrayObject;
   private copy: { fbo: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null;
   /** (fall loop r1, integration) the frame with only the sky drawn, taken by skyShot before the planes. */
   private skyCopy: { fbo: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null;
   private skyFresh = false;
-  private hazeProg: WebGLProgram | null = null;
-  private hu: Record<string, WebGLUniformLocation> = {};
+  private hazeProg: ShaderProgram;
 
   constructor(gl: WebGL2RenderingContext, vao: WebGLVertexArrayObject) {
     this.gl = gl;
     this.vao = vao;
     // (a driver that refuses the shader loses the fog, never the world)
-    try {
-      this.prog = compile(gl, FULL_VS, FS, "tesu-opening-veils");
-      this.u = uniforms(gl, this.prog);
-    } catch (e) {
-      console.warn("[opening] the fog layers' shader", e);
-    }
-    try {
-      this.hazeProg = compile(gl, FULL_VS, HAZE_FS, "tesu-opening-haze");
-      this.hu = uniforms(gl, this.hazeProg);
-    } catch (e) {
-      console.warn("[opening] the haze's shader", e);
-    }
+    this.prog = beginCompile(gl, FULL_VS, FS, "tesu-opening-veils", { optional: true });
+    this.hazeProg = beginCompile(gl, FULL_VS, HAZE_FS, "tesu-opening-haze", { optional: true });
   }
 
   /** Draws haze layers at their depth (premultiplied over what is drawn so far; the plane loop calls it). */
   haze(W: number, Hf: number, bands: HazeDraw[], sun: readonly number[] | null): void {
-    if (!bands.length || !this.hazeProg) return;
-    const gl = this.gl, u = this.hu;
-    gl.useProgram(this.hazeProg);
+    if (!bands.length) return;
+    const p = this.hazeProg.use();
+    if (!p) return;
+    const gl = this.gl, u = this.hazeProg.u;
+    gl.useProgram(p);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(u.uRes!, W, Hf);
@@ -1036,7 +1026,7 @@ export class Veils {
    * any plane): the wisps lie only where the finished frame still shows that sky, whatever colours the clouds take.
    */
   skyShot(target: Target): void {
-    if (!this.prog) return;
+    if (!this.prog.use()) return;
     const gl = this.gl;
     const w = target.color.w, h = target.color.h;
     const shot = this.copyOf(w, h, "skyCopy");
@@ -1078,9 +1068,11 @@ export class Veils {
   draw(target: Target, W: number, Hf: number, air: FallAir | null): void {
     const skyFresh = this.skyFresh;
     this.skyFresh = false;
-    if (!air || !this.prog) return;
+    if (!air) return;
+    const p = this.prog.use();
+    if (!p) return;
     if (!air.veils.length && !air.ribbons.length && !air.leaves.length && !air.streaks.length && air.shafts <= 0.003 && air.pocket <= 0.003) return;
-    const gl = this.gl, u = this.u;
+    const gl = this.gl, u = this.prog.u;
     const w = target.color.w, h = target.color.h;
     const copy = this.copyOf(w, h);
     if (!copy) return;
@@ -1089,7 +1081,7 @@ export class Veils {
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.viewport(0, 0, w, h);
-    gl.useProgram(this.prog);
+    gl.useProgram(p);
     gl.disable(gl.BLEND);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, copy.tex);

@@ -93,47 +93,72 @@ export const hallFloor = definePainter<FloorP>("hall.floor", {
         } else if (Math.abs(pv - 0.5) < 0.05 && !worn && !chip) return mt(M.gold, lum(l) * 0.38 - shadow, X, Y, 0.35, 1);
         return mt(M.lacq, lum(l) * 0.55 - shadow + tone + scuff + grain(lx, ly, 3, false) * 0.08, X, Y, 0.1, 1);
       }
-      // the stone floor nearer us: big flags in courses, their joints opening out toward the
-      // camera, the whole floor darkening toward us (the lights are behind)
+      // the foreground timber floor nearer us: perspective dark-lacquered floorboards running along the hall,
+      // widening toward the camera, with staggered butt joints, subtle grain, grounded column-plinth shadows,
+      // and soft plank-broken bounced light under the moon gate, reception desk, offering chest, and lanterns
       const depth = (ly - FACE) / H;
-      const row = Math.floor(Math.sqrt(depth * 9));
-      const rowTop = (row * row) / 9;
-      const fw = (1.6 + row * 0.5) * H;
-      const off = (row % 2) * fw * 0.5 + hash(row, 1, 17) * fw * 0.3;
-      const joint = depth - rowTop < 0.025 + row * 0.006 || (((lx + off) % fw) + fw) % fw < 1.2 + row * 0.4;
-      const lf2 = lf.get(lx, -20);
-      // (round 4, W2-c: the gate's smear read as a lit glass cup, brighter than the desk, and the lamps' as a row of
-      // evenly spaced orange pegs) the lacquered stone doubles what is over it as ref 06's water does: dim vertical
-      // streaks that break up and fade. The gate's day is a broken, mostly cool smear two or three steps under the
-      // gate, narrowing and gone within ~0.6 H; half the lamps leave a streak (the nearer of two close together, then
-      // every other one), each its own length, a few px wide, tapering and broken by the polish
-      let best = 0, day = false;
-      for (const r of reflOf(p.refl ?? [])) {
-        if (depth > r.len) continue;
-        const t = depth / r.len; // 0 at the walkway .. 1 where it is gone
-        const cx = r.x + (vnoise(depth * 9, r.seed, 61) - 0.5) * (r.day ? 3 : 1.4);
-        // (the day's smear narrows to nothing, its edges ragged row by row; a lamp's streak tapers to a hair)
-        const w = r.day ? r.w * (1 - t) * (0.75 + 0.5 * vnoise(depth * 40, r.seed, 63)) : r.w * (1 - t * 0.6);
-        const d = Math.abs(lx - cx) / Math.max(0.8, w);
-        if (d >= 1) continue;
-        // broken by the polish: gaps across it, more of them further down
-        const brk = vnoise(depth * (r.day ? 16 : 22), r.seed, 67);
-        if (brk < (r.day ? 0.2 + 0.4 * t : 0.1 + 0.3 * t)) continue;
-        const v = (1 - d * d) * r.k * (1 - t) * (1 - t * 0.4);
-        if (v > best) { best = v; day = r.day; }
+      const rowF = Math.sqrt(Math.max(0, depth) * 7.2);
+      const row = Math.floor(rowF);
+      const rowFrac = rowF - row; // 0 at far/upper seam of plank .. 1 at near/lower edge
+      const pw = (2.15 + row * 0.58) * H;
+      const rowOff = (row % 2) * pw * 0.48 + hash(row, 1, 17) * pw * 0.36;
+      const pxPos = lx + rowOff;
+      const pIdx = Math.floor(pxPos / pw);
+      const pu = ((pxPos % pw) + pw) % pw;
+      const seamH = rowFrac < 0.055 + row * 0.008;
+      const seamV = pu < 1.3 + row * 0.35;
+      const joint = seamH || seamV;
+      // crisp upper bevel catch-light just below each horizontal plank seam
+      const bevelCatch = !joint && rowFrac < 0.14 + row * 0.01 ? 0.075 : 0;
+      const plankTone = (hash(row, pIdx, 19) - 0.5) * 0.13;
+      const woodGrain = grain(lx, ly * (1.2 - Math.min(0.4, depth * 0.25)), 29 + (row % 5), false) * 0.075;
+      const lf2 = lf.get(lx, -24);
+      // deep recess shadow immediately beneath the walkway fascia
+      const underLip = ly < FACE + 3 ? -0.26 : ly < FACE + 8 ? -0.14 * (1 - (ly - FACE - 3) / 5) : 0;
+      // grounded structural plinth shadows projecting forward from walkway gold caps / bay posts
+      let capShadow = 0;
+      if (depth < 1.15) {
+        for (const cx of p.caps) {
+          const half = 0.26 * H + depth * 0.24 * H;
+          const dist = Math.abs(lx - cx);
+          if (dist < half) {
+            const s = (1 - dist / half) * (1 - depth / 1.15);
+            if (s > capShadow) capShadow = s;
+          }
+        }
       }
-      if (best > 0.08 && !joint) {
-        // the day's smear: the court's paving at its very top, then its sky, dim and cool; the lamps' warm streaks
-        const ramp = day ? (depth < 0.06 ? REFL_DAY : REFL_SKY) : REFL_WARM;
-        const i = best > 0.62 ? 0 : best > 0.4 ? 1 : best > 0.22 ? 2 : 3;
-        return ramp[i]!;
+      // bounced reflections on the polished dark floorboards: subtle plank-aligned specular sheen along the
+      // nearest two plank rows only, broken by grain & plank joints so it reads as hardwood polish, never puddles
+      let dayRefl = 0, warmRefl = 0;
+      if (row <= 1) {
+        const courseDecay = row === 0 ? 1.0 : 0.42 * (1 - rowFrac * 0.78);
+        const grainStreak = 0.42 + 0.58 * vnoise(lx * 0.09, row * 5.1 + rowFrac * 2.2, 63);
+        for (const r of reflOf(p.refl ?? [])) {
+          if (depth > r.len) continue;
+          const spread = r.day ? r.w * (1.15 + row * 0.25) : r.w * (1.0 + row * 0.2);
+          const d = Math.abs(lx - r.x) / Math.max(8, spread);
+          if (d >= 1) continue;
+          const plankSheen = 0.44 + 0.56 * hash(row, pIdx + r.seed, 67);
+          const edgeFade = (1 - d * d) ** 1.45;
+          const fall = edgeFade * courseDecay * plankSheen * grainStreak * r.k;
+          if (r.day) { if (fall > dayRefl) dayRefl = fall; }
+          else { if (fall > warmRefl) warmRefl = fall; }
+        }
       }
-      const gleam = vnoise(lx * 0.02, depth * 3, 9) * 0.08;
-      // (round 3, W2-6) the near floor takes the room's light only dimly (the lights stand behind the walkway): no
-      // pale halo round the gate's or the lamps' feet; their light lies on it as the reflections above
-      // (round 4: the lamps' light on it in a narrow dither band, not a wide one: the wide band laid halftone patches)
-      const lit = lum({ ...lf2, k: Math.min(lf2.k, 0.36) }) * (0.3 - depth * 0.07) + gleam - (joint ? 0.14 : 0) - (ly < FACE + 4 ? 0.2 : 0) - depth * 0.05;
-      return mt(M.stone, lit, X, Y, 0.62, 1, 0.15);
+      if (!joint && dayRefl > 0.18) {
+        const v = dayRefl * (1 + (bevelCatch > 0 ? 0.35 : 0)) + woodGrain * 0.6;
+        const idx = v > 0.48 ? 0 : v > 0.35 ? 1 : v > 0.25 ? 2 : 3;
+        return REFL_SKY[idx]!;
+      }
+      if (!joint && warmRefl > 0.18) {
+        const v = warmRefl * (1 + (bevelCatch > 0 ? 0.32 : 0)) + woodGrain * 0.5;
+        const idx = v > 0.46 ? 0 : v > 0.34 ? 1 : v > 0.24 ? 2 : 3;
+        return REFL_WARM[idx]!;
+      }
+      const nearLift = clamp(1 - depth / 1.35, 0, 1) * 0.12;
+      const roomBounce = lum({ ...lf2, k: Math.min(lf2.k, 0.52) }) * (0.34 - Math.min(0.18, depth * 0.1));
+      const lit = 0.14 + nearLift + roomBounce + plankTone + woodGrain + bevelCatch + underLip - capShadow * 0.14 - (joint ? 0.18 : 0) - depth * 0.055;
+      return mt(M.wood, lit, X, Y, 0.42, 1, 0.12);
     });
   },
 });
@@ -152,17 +177,14 @@ function panelAt(lx: number): { x0: number; w: number; style: number } {
   return { x0: k * run, w: L[0]!, style: 0 };
 }
 
-/** The polish's reflections: of the lanterns and lamps (warm), of the daylight (round 4: two or three steps under the
- *  gate, mostly cool: the court's paving only at the very top). */
-const REFL_WARM = [P.ember[3]!, P.ember[4]!, P.umber[0]!, P.umber[1]!] as const;
-const REFL_DAY = [P.stone[4]!, P.stone[5]!, P.umber[1]!, P.umber[2]!] as const;
-const REFL_SKY = [P.range[6]!, P.tile[2]!, P.tile[3]!, P.dusk[1]!] as const;
+/** The floorboard reflections: subtle warm amber & muted cool-timber specular glints across dark planks. */
+const REFL_WARM = [P.timber[3]!, P.umber[0]!, P.umber[1]!, P.umber[2]!] as const;
+const REFL_SKY = [P.stone[5]!, P.tile[3]!, P.dusk[2]!, P.umber[2]!] as const;
 
 interface Refl { x: number; w: number; k: number; len: number; day: boolean; seed: number }
 const REFLS = new WeakMap<readonly [number, number, number][], Refl[]>();
-/** The reflections to draw (round 4, W2-c): the gate's day (strength >= 0.5) as one broken smear; the lamps thinned to
- *  half (of two within 0.7 H the stronger, then every other one along the floor), each a narrow streak of its own
- *  length (0.3 to 0.85 H down the polish). */
+/** Floorboard reflections (round 5): broad plank-broken daylight sheen beneath the moon gate (fading within ~0.68 H)
+ *  and subtle staggered warm pools beneath major hall lanterns and focal desks (fading smoothly over 0.45..0.9 H). */
 function reflOf(list: readonly [number, number, number][]): Refl[] {
   const hit = REFLS.get(list);
   if (hit) return hit;
@@ -171,16 +193,23 @@ function reflOf(list: readonly [number, number, number][]): Refl[] {
   const merged: [number, number, number][] = [];
   for (const r of lamps) {
     const q = merged[merged.length - 1];
-    if (q && r[0] - q[0] < 0.7 * H) { if (r[2] > q[2]) merged[merged.length - 1] = r; }
+    if (q && r[0] - q[0] < 0.95 * H) { if (r[2] > q[2]) merged[merged.length - 1] = r; }
     else merged.push(r);
   }
   merged.forEach((r, i) => {
-    if (i % 2 === 1) return;
     const sd = Math.round(r[0]);
-    out.push({ x: r[0], w: Math.max(1.6, Math.min(3.2, r[1] * 0.05)), k: Math.min(0.75, 0.32 + r[2] * 2.2), len: 0.3 + 0.55 * hash(sd, 1, 71), day: false, seed: sd % 997 });
+    const odd = i % 2 === 1 ? 0.78 : 1;
+    out.push({
+      x: r[0],
+      w: Math.max(0.32 * H, Math.min(0.88 * H, r[1] * 0.46)),
+      k: Math.min(0.62, (0.28 + r[2] * 1.45) * odd),
+      len: 0.48 + 0.42 * hash(sd, 1, 71),
+      day: false,
+      seed: sd % 997,
+    });
   });
   for (const r of list.filter((q) => q[2] >= 0.5)) {
-    out.push({ x: r[0], w: r[1] * 0.11, k: 0.62, len: 0.64, day: true, seed: Math.round(r[0]) % 997 });
+    out.push({ x: r[0], w: r[1] * 0.46, k: 0.58, len: 0.72, day: true, seed: Math.round(r[0]) % 997 });
   }
   REFLS.set(list, out);
   return out;
@@ -213,9 +242,6 @@ const TRANSOM = [P.paper[2]!, P.paper[3]!, P.paper[4]!, P.stone[4]!, P.stone[5]!
 /** Lime plaster on the end wall in the room's light (round 3). */
 const PLASTER_W = [P.stone[3]!, P.stone[4]!, P.stone[5]!, P.umber[1]!, P.umber[2]!, P.umber[3]!, P.umber[4]!];
 
-/** The end's outer wall's windows: [panel beyond the end, first beam bay, last beam bay] (round 3). */
-const WINDOWS: [number, number, number][] = [[0, 1, 1], [1, 3, 3], [2, 1, 1]];
-
 export const endWall = definePainter<EndWallP>("hall.endwall", {
   bounds(p) {
     const a = p.side < 0 ? -p.out : -p.wall - 40;
@@ -227,93 +253,116 @@ export const endWall = definePainter<EndWallP>("hall.endwall", {
     const s = p.side;
     // local x measured from the end wall line, positive into the room
     const inx = (lx: number): number => lx * -s;
-    // the end's shell, running out to the frame's edge in the entrance shot (round 1, L10: no black void
-    // past the end walls): a timber-framed wall in the cool dark, a tall lattice window with the day
-    // behind its paper, a second one up by the gallery, a long banner hanging between them
+    // the end's shell, running out to the frame's edge in the entrance shot (round 5: mirror-broken between west & east,
+    // richer recessed plaster molding, dado rail, knee braces, crisp 1x ice-ray mullions, and smooth edge falloff)
+    const shellWins: [number, number, number][] = s < 0
+      ? [[0, 1, 1], [1, 3, 3], [2, 1, 1]]
+      : [[0, 2, 2], [1, 1, 1], [2, 3, 3]];
+    const sideSeed = s > 0 ? 6397 : 6301;
     rect(c, s < 0 ? -p.out : 0, -20 * H, s < 0 ? 0 : p.out, 6 * H, (X, Y, lx, ly) => {
       const d = -inx(lx); // distance beyond the end, px
       const l = lf.get(s < 0 ? -10 : 10, Math.min(ly, -20));
       const up = -ly / H;
-      if (ly > 0) return tn(M.dark, 0.88, X, Y, 0.4);
-      const fade = clamp(1 - (d - 3.6 * H) / (3 * H), 0.25, 1);
-      // (round 3, W2-8: a navy void with tall windows floating in it, the frames past both ends) the hall's own
-      // outer wall at a dim value: timber posts every 2.4 H, each with a bracket block under every beam, beams every
-      // 3.1 H, plaster panels between them each a little different, a stone plinth; lattice windows set in the
-      // panels (an ice-ray lattice, a sill board under each, the cool day behind), the room's lamplight catching the
-      // posts' faces turned to it
+      if (ly > 0) {
+        // dark aisle floorboards beneath the outer shell so the edge below floor never becomes a flat slab
+        const seam = (((ly + 8) % 18) + 18) % 18 < 1.5;
+        return mt(M.wood, 0.14 - (seam ? 0.08 : 0) + grain(lx, ly, 37, false) * 0.04, X, Y, 0.65, 1);
+      }
+      const fade = clamp(1 - (d - 3.8 * H) / (3.4 * H), 0.3, 1);
       const PP = 2.4 * H, PW = 0.3 * H, BH = 3.1 * H, BW = 0.24 * H;
       const pd = ((d % PP) + PP) % PP, bi = Math.floor(-ly / BH), bv = ((-ly % BH) + BH) % BH;
       const panel = Math.floor(d / PP);
-      if (up < 0.55) return mt(M.stone, (lum(l) * 0.5 + (up > 0.5 ? 0.1 : 0)) * fade, X, Y, 0.35, 1);
-      for (const [pn, b0, b1] of WINDOWS) {
+      if (up < 0.55) return mt(M.stone, (lum(l) * 0.5 + (up > 0.5 ? 0.12 : 0)) * fade, X, Y, 0.35, 1);
+      for (const [pn, b0, b1] of shellWins) {
         if (panel !== pn || bi < b0 || bi > b1) continue;
         const wx0 = pn * PP + PW + 0.3 * H, wx1 = (pn + 1) * PP - 0.3 * H;
         const wy0 = b0 * BH + BW + 0.35 * H, wy1 = (b1 + 1) * BH - 0.3 * H;
         const hy = -ly;
-        if (d > wx0 - 4 && d < wx1 + 4 && hy > wy0 - 7 && hy < wy0) {
-          // the sill board, its top lit by the window's day
-          return hy > wy0 - 1.5 ? tn(P.tile, 0.55, X, Y, 0) : mt(M.wood, lum(l) * 0.55 * fade, X, Y, 0.3, 1);
+        if (d > wx0 - 5 && d < wx1 + 5 && hy > wy0 - 8 && hy < wy0) {
+          // sill board, top lip catching cool daylight
+          return hy > wy0 - 1.8 ? tn(P.tile, 0.52, X, Y, 0) : mt(M.wood, (lum(l) * 0.52 + 0.06) * fade, X, Y, 0.3, 1);
         }
         if (d > wx0 && d < wx1 && hy > wy0 && hy < wy1) {
           const e = Math.min(d - wx0, wx1 - d, hy - wy0, wy1 - hy);
-          if (e < 4) return mt(M.lacq, (lum(l) * 0.5 + (e < 1.2 ? 0.12 : 0)) * fade, X, Y, 0.2, 1);
-          // (round 4, W2-a) the hall's ice-ray: even bars at T joints, a plain border, each bar's top edge lit
-          if (e < 6) return mt(M.lacq, 0.42 * fade, X, Y, 0.3, 1);
-          const segs = iceRay(wx1 - wx0 - 12, wy1 - wy0 - 12, 6301 + pn * 7 + b0, 0.05 * H * H);
-          const bar = iceBar(segs, d - wx0 - 6, wy1 - hy - 6, 1.5);
-          if (bar) return bar === 1 ? mt(M.wood, (0.5 + lum(l) * 0.3) * fade, X, Y, 0.55, 1, 0) : bar === 2 ? P.umber[4]! : P.umber[5]!;
+          if (e < 4) return mt(M.lacq, (lum(l) * 0.5 + (e < 1.2 ? 0.14 : 0)) * fade, X, Y, 0.2, 1);
+          if (e < 6.5) return mt(M.lacq, 0.4 * fade, X, Y, 0.3, 1);
+          const segs = iceRay(wx1 - wx0 - 13, wy1 - wy0 - 13, sideSeed + pn * 11 + b0 * 3, 0.095 * H * H);
+          const bar = iceBar(segs, d - wx0 - 6.5, wy1 - hy - 6.5, 1.75);
+          if (bar) return bar === 1 ? mt(M.wood, (0.48 + lum(l) * 0.3) * fade, X, Y, 0.5, 1, 0) : bar === 2 ? P.umber[4]! : P.umber[5]!;
           const v = (wy1 - hy) / (wy1 - wy0);
-          return tn(P.tile, clamp(0.32 + v * 0.3 + Math.abs((d - wx0) / (wx1 - wx0) - 0.5) * 0.35, 0, 1), X, Y, 0.5);
+          const skyShift = s > 0 ? 0.08 : 0;
+          return tn(P.tile, clamp(0.42 + skyShift + v * 0.26 + Math.abs((d - wx0) / (wx1 - wx0) - 0.5) * 0.3, 0, 1), X, Y, 0.45);
         }
       }
       const post = pd < PW && d > 0.4 * H;
       const beam = bv < BW;
       if (post) {
-        // the post's face turned to the room catches the lamplight leaking past the end; a bracket block where
-        // each beam meets it
         const toRoom = (PW - pd) / PW;
-        const block = bv > BW && bv < BW + 0.28 * H && pd > -0.06 * H;
-        return mt(M.wood, (lum(l) * (0.48 + toRoom * 0.3) + 0.1 + (block ? 0.1 : 0) + (pd < 2 ? 0.14 : 0) + grain(lx, ly, 41) * 0.1) * fade, X, Y, 0.35, 1);
+        const block = bv > BW && bv < BW + 0.28 * H;
+        return mt(M.wood, (lum(l) * (0.48 + toRoom * 0.32) + 0.12 + (block ? 0.1 : 0) + (pd < 2.2 ? 0.15 : 0) + grain(lx, ly, 41) * 0.1) * fade, X, Y, 0.35, 1);
       }
       if (beam) {
-        const blk = pd > PW && pd < PW + 0.22 * H || pd > PP - 0.22 * H;
-        return mt(M.wood, (lum(l) * 0.5 + 0.08 + (bv < 2 ? 0.16 : 0) + (blk ? 0.08 : 0)) * fade, X, Y, 0.35, 1);
+        const blk = pd > PW && pd < PW + 0.24 * H || pd > PP - 0.24 * H;
+        return mt(M.wood, (lum(l) * 0.5 + 0.1 + (bv < 2 ? 0.16 : 0) + (bv > BW - 2 ? -0.1 : 0) + (blk ? 0.08 : 0)) * fade, X, Y, 0.35, 1);
       }
-      // the bracket blocks under the beam either side of each post
-      if (bv < BW + 0.2 * H && (pd > PW && pd < PW + 0.18 * H || pd > PP - 0.18 * H)) return mt(M.wood, (lum(l) * 0.4) * fade, X, Y, 0.35, 1);
-      // the plaster: each panel its own tone, a recess shadow under the beam over it, damp low down
-      const pt = (hash(panel, bi, 43) - 0.5) * 0.1;
-      const recess = bv < BW + 4 ? -0.08 : 0;
-      const plaster = fbm(lx * 0.05, ly * 0.05, 31, 3);
-      return mt(M.dark, (lum(l) * 0.6 + 0.16 + pt + recess) * fade + (plaster - 0.5) * 0.1, X, Y, 0.35, 1);
+      // stepped diagonal knee braces at every beam-to-post corner
+      const braceY = bv - BW;
+      if (braceY >= 0 && braceY < 0.34 * H) {
+        const nearL = pd >= PW && pd < PW + 0.34 * H - braceY * 0.85;
+        const nearR = pd <= PP && pd > PP - 0.34 * H + braceY * 0.85;
+        if (nearL || nearR) return mt(M.wood, (lum(l) * 0.44 + 0.06) * fade, X, Y, 0.35, 1);
+      }
+      // lower-storey wainscoting dado rail and recessed vertical boarding
+      if (up < 1.55) {
+        if (Math.abs(up - 1.5) < 0.05) return mt(M.wood, (lum(l) * 0.52 + 0.12) * fade, X, Y, 0.3, 1);
+        const slat = (((d) % (0.28 * H)) + 0.28 * H) % (0.28 * H) < 1.4;
+        return mt(M.wood, (lum(l) * 0.36 + 0.08 - (slat ? 0.09 : 0) + grain(lx, ly, 47) * 0.06) * fade, X, Y, 0.42, 1);
+      }
+      // recessed plaster panels: inner shadow border, bay-to-bay tonal variation, and room-edge warm bounce
+      const pxIn = Math.min(pd - PW, PP - pd), pyIn = Math.min(bv - BW, BH - bv);
+      const panelEdge = pxIn > 0 && pxIn < 7 || pyIn > 0 && pyIn < 7;
+      const roomLeak = clamp(1 - d / (2.6 * H), 0, 1) * 0.14;
+      const pt = (hash(panel, bi + (s > 0 ? 13 : 0), 43) - 0.5) * 0.14;
+      const recess = bv < BW + 6 ? -0.1 : panelEdge ? -0.05 : 0;
+      const plaster = fbm(lx * 0.045, ly * 0.045, 31 + (s > 0 ? 7 : 0), 3);
+      return mt(M.dark, (lum(l) * 0.58 + 0.18 + roomLeak + pt + recess) * fade + (plaster - 0.5) * 0.11, X, Y, 0.35, 1);
     });
-    // the corner column at the room's end: vermilion, lit by the doors' daylight
+    // the corner column at the room's end: vermilion, rounded with stronger cylindrical shadow & collar under-shadows
     const colR = 0.3 * H;
     const ccx = -s * colR * 0.6;
     const { k: ck, side: cside } = colLight(lf, ccx, -8 * H, 0);
     colBase(c, ccx, colR, 0.9 * H, ck, cside, 13);
-    lathe(c, ccx, -20 * H, 0, () => colR, (X, Y, u, _lx, ly) => {
+    const COLLARS = [[7.15, 0.2, 0.34], [10.55, 0.16, 0.28], [3.4, 0.14, 0.22], [13.4, 0.14, 0.22]] as const;
+    lathe(c, ccx, -20 * H, 0, () => colR, (X, Y, u, lx, ly) => {
       const hgt = -ly / H;
-      let n = cyl(ck, u, cside, 0.1) - clamp((hgt - 6) / 14, 0, 1) * 0.15;
       if (hgt < 0.9) return 0;
-      // (integration, round 2: high up the column sank into the end's dark with the shell, so in hall-wide the back
-      // wall met the dark on a ruled line from the tie beam down) its edge turned to the room keeps the room's
-      // lamplight all the way up, so the room ends on a column's lit edge, not a cut
-      const toRoom = u * -s;
-      if (toRoom > 0.1) n = Math.max(n, (0.3 + ((toRoom - 0.1) / 0.9) ** 1.5 * 0.42) * (0.85 + clamp((hgt - 7) / 6, 0, 1) * 0.3));
+      const toRoom = u * -s; // -1 outer wall side .. +1 into the room
+      // strong cylindrical falloff: warm room-facing crescent, deep outer-side core shadow, broken by lacquer wear
+      let n = cyl(ck, u, cside, 0.08) - clamp((hgt - 5.5) / 14, 0, 1) * 0.14;
+      if (toRoom > 0.05) {
+        const rim = ((toRoom - 0.05) / 0.95) ** 1.45;
+        n = Math.max(n, (0.26 + rim * 0.52) * (0.88 + clamp((hgt - 7) / 6, 0, 1) * 0.22));
+      } else {
+        n *= 0.72; // deepen outer cylinder side so column reads round rather than ruled flat
+      }
+      // cast shadow just below each protruding collar ring & under the top bracket capital
+      for (const [hg] of COLLARS) {
+        if (hgt < hg && hgt > hg - 0.16) n -= 0.18 * (1 - (hg - hgt) / 0.16);
+      }
+      if (hgt > 15.1 && hgt < 15.5) n -= 0.22 * ((hgt - 15.1) / 0.4);
+      const wear = (hgt < 2.2 ? vnoise(lx * 0.35, ly * 0.15, 19) * 0.12 : 0) + grain(lx, ly, 23) * 0.05;
       const band = (hgt > 1.0 && hgt < 1.2) || (hgt > 6.6 && hgt < 6.8);
-      return band ? mt(M.gold, n * 0.9, X, Y, 0.2, 1) : mt(M.verm, n * 0.75, X, Y, 0.25, 1);
+      return band ? mt(M.gold, n * 0.92, X, Y, 0.2, 1) : mt(M.verm, n * 0.78 - wear, X, Y, 0.24, 1);
     });
-    // (round 3, W2-8: a ruled vertical edge where the room ends) the column's mouldings stand proud of its line: a
-    // banded collar at the gallery's floor, another at the wall plate, and a bracket capital (a bearing block and
-    // two tiers of arms, the inner one reaching into the room) under the tie beam
-    for (const [hg, hh, wide] of [[7.15, 0.2, 0.32], [10.55, 0.16, 0.26], [3.4, 0.12, 0.2]] as const) {
+    // proud bronze/lacquer collars breaking up the column vertical every ~3.4 H
+    for (const [hg, hh, wide] of COLLARS) {
       rect(c, ccx - colR - wide * H * 0.5, -(hg + hh) * H, ccx + colR + wide * H * 0.5, -hg * H, (X, Y, lx, ly) => {
         const v = (-ly - hg * H) / (hh * H); // 0 at its foot .. 1 at its top
         const u = (lx - ccx) / (colR + wide * H * 0.5);
         const l = lf.get(lx, ly);
-        if (v > 0.8 || v < 0.15) return mt(M.gold, lum(l, u * 0.6, v > 0.8 ? -0.7 : 0.5) * 0.85 + 0.1, X, Y, 0.1, 1);
-        return mt(M.lacq, lum(l, u * 0.6, 0) * 0.5 + 0.12 + (Math.abs(u) > 0.92 ? -0.1 : 0), X, Y, 0.2, 1);
+        const roomSide = u * -s > 0.2 ? 0.12 : u * -s < -0.4 ? -0.14 : 0;
+        if (v > 0.78 || v < 0.16) return mt(M.gold, lum(l, u * 0.6, v > 0.78 ? -0.7 : 0.5) * 0.85 + 0.1 + roomSide, X, Y, 0.1, 1);
+        return mt(M.lacq, lum(l, u * 0.6, 0) * 0.52 + 0.12 + roomSide + (Math.abs(u) > 0.92 ? -0.1 : 0), X, Y, 0.2, 1);
       });
     }
     {
@@ -391,30 +440,28 @@ export const endWall = definePainter<EndWallP>("hall.endwall", {
       const g = (k: number) => (X: number, Y: number, lx: number, ly: number) => mt(M.gold, lum(lf.get(lx, ly)) * k, X, Y, 0.05, 1);
       plumCrest(c, Math.round(dcx), Math.round(-(BOARD0 + BOARD1) / 2), Math.round(0.2 * H), g(1.0), (X, Y) => mt(M.lacq, 0.25, X, Y, 0.1, 1), g(1.2));
     }
-    // the high window: a lacquer frame, a sill board, an ice-ray lattice with the day behind, brighter low
+    // the high window: a lacquer frame, a sill board, a clean readable ice-ray lattice with the day behind
     {
       const x0 = dcx - WINW, x1 = dcx + WINW;
-      const segs = iceRay(x1 - x0 - 12, WIN1 - WIN0 - 12, 6411, 0.05 * H * H);
+      const segs = iceRay(x1 - x0 - 13, WIN1 - WIN0 - 13, 6411, 0.095 * H * H);
       rect(c, x0 - 5, -WIN1, x1 + 5, -WIN0 + 7, (X, Y, lx, ly) => {
         const l = lf.get(lx, ly);
         const up = -ly;
-        if (up < WIN0) return up > WIN0 - 2 ? tn(P.tile, 0.5, X, Y, 0) : lx > x0 - 5 && lx < x1 + 5 ? mt(M.wood, lum(l) * 0.6, X, Y, 0.3, 1) : 0;
+        if (up < WIN0) return up > WIN0 - 2 ? tn(P.tile, 0.54, X, Y, 0) : lx > x0 - 5 && lx < x1 + 5 ? mt(M.wood, lum(l) * 0.6, X, Y, 0.3, 1) : 0;
         if (lx < x0 || lx > x1) return 0;
         const e = Math.min(lx - x0, x1 - lx, up - WIN0, WIN1 - up);
         if (e < 4) return mt(M.lacq, lum(l, 0, 0) * 0.5 + (e < 1.2 ? 0.12 : 0), X, Y, 0.2, 1);
-        // (round 4, W2-a) the hall's ice-ray inside a plain border, the day behind it two steps down (the gate is the
-        // one bright opening)
-        if (e < 6) return mt(M.lacq, 0.42, X, Y, 0.3, 1);
-        const bar = iceBar(segs, lx - x0 - 6, WIN1 - 6 - up, 1.5);
-        if (bar) return bar === 1 ? mt(M.wood, 0.5 + lum(l) * 0.3, X, Y, 0.55, 1, 0) : bar === 2 ? P.umber[3]! : P.umber[5]!;
+        if (e < 6.5) return mt(M.lacq, 0.4, X, Y, 0.3, 1);
+        const bar = iceBar(segs, lx - x0 - 6.5, WIN1 - 6.5 - up, 1.75);
+        if (bar) return bar === 1 ? mt(M.wood, 0.48 + lum(l) * 0.3, X, Y, 0.5, 1, 0) : bar === 2 ? P.umber[3]! : P.umber[5]!;
         const v = (WIN1 - up) / (WIN1 - WIN0);
-        return tn(P.tile, clamp(0.5 + (1 - v) * 0.12 + Math.abs((lx - dcx) / WINW) * 0.2 + v * 0.12, 0, 1), X, Y, 0.5);
+        return tn(P.tile, clamp(0.56 + (1 - v) * 0.12 + Math.abs((lx - dcx) / WINW) * 0.2 + v * 0.12, 0, 1), X, Y, 0.45);
       });
-      // its light on the plaster under the sill
-      rect(c, x0 - 0.2 * H, -WIN0 + 7, x1 + 0.2 * H, -WIN0 + 0.4 * H, (X, Y, lx, ly) => {
-        const u = Math.abs(lx - dcx) / (WINW + 0.2 * H), t = (ly + WIN0 - 7) / (0.4 * H - 7);
+      // soft subtle sill daylight bounce on the plaster beneath (no grainy dither scatter)
+      rect(c, x0 - 0.16 * H, -WIN0 + 7, x1 + 0.16 * H, -WIN0 + 0.32 * H, (X, Y, lx, ly) => {
+        const u = Math.abs(lx - dcx) / (WINW + 0.16 * H), t = (ly + WIN0 - 7) / (0.32 * H - 7);
         const v = (1 - u * u) * (1 - t);
-        return v > 0.2 + bayer4(X, Y) * 0.5 ? mt(PLASTER_W, lum(lf.get(lx, ly)) * 0.62 + 0.22, X, Y, 0.0, 1, 0.25) : 0;
+        return v > 0.36 ? mt(PLASTER_W, lum(lf.get(lx, ly)) * 0.62 + 0.14 * v, X, Y, 0.0, 1, 0.2) : 0;
       });
     }
     // the banner pair either side of the window: deep red silk, a gold hem and a gold crest, on a rod
@@ -568,20 +615,21 @@ function doorway(c: PaintCtx, p: EndWallP, dx0: number, dx1: number, sr: number,
     const l = lf.get(lx, ly);
     return mt(M.stone, lum(l, 0, ly < -0.11 * H ? -0.9 : 0) * (ly < -0.11 * H ? 1.25 : 0.85), X, Y, 0.15, 1);
   });
-  // the transom over the lintel: a lattice glowing with the day outside
+  // the transom over the lintel: crisp timber mullions over subdued day-lit paper (round 5: dimmed a notch so it never competes with the moon gate)
   const ty0 = ly0 - 0.62 * H, ty1 = ly0;
-  const tseg = iceRay((dx1 - dx0 + 2 * sr) * 0.94 - 2, (ty1 - ty0) * 0.84 - 2, 6421, 0.045 * H * H);
+  const tw = dx1 - dx0 + 2 * sr, th = ty1 - ty0;
+  const tseg = iceRay(tw * 0.94 - 3, th * 0.84 - 3, 6421, 0.085 * H * H);
   rect(c, dx0 - sr, ty0, dx1 + sr, ty1, (X, Y, lx, ly) => {
     const l = lf.get(lx, ly);
-    const u = (lx - dx0 + sr) / (dx1 - dx0 + 2 * sr), v = (ly - ty0) / (ty1 - ty0);
+    const u = (lx - dx0 + sr) / tw, v = (ly - ty0) / th;
     if (u < 0.03 || u > 0.97 || v < 0.08 || v > 0.92) return mt(M.wood, lum(l) * 0.8, X, Y, 0.2, 1);
-    // (round 3, W2-8: a cream square fret, the brightest thing on the left half) the room's ice-ray lattice over
-    // paper lit by the day outside, a step under the window above it
-    // (round 4, W2-a: even bars at T joints, each with a lit top edge, inside the frame as a plain border)
-    const bar = iceBar(tseg, lx - (dx0 - sr) - (dx1 - dx0 + 2 * sr) * 0.03 - 1, ly - ty0 - (ty1 - ty0) * 0.08 - 1, 1.5);
-    if (bar) return bar === 1 ? mt(M.wood, 0.5 + lum(l) * 0.3, X, Y, 0.55, 1, 0) : bar === 2 ? P.umber[3]! : P.umber[5]!;
-    const glow = 0.18 * p.day + 0.28 * Math.sin(u * Math.PI);
-    return tn(TRANSOM, clamp(1.12 - glow, 0, 1), X, Y, 0.55);
+    const gx = lx - (dx0 - sr) - tw * 0.03 - 1.5;
+    const gy = ly - ty0 - th * 0.08 - 1.5;
+    if (gx < 0 || gx > tw * 0.94 - 3 || gy < 0 || gy > th * 0.84 - 3) return mt(M.lacq, 0.38, X, Y, 0.3, 1);
+    const bar = iceBar(tseg, gx, gy, 1.75);
+    if (bar) return bar === 1 ? mt(M.wood, 0.48 + lum(l) * 0.3, X, Y, 0.5, 1, 0) : bar === 2 ? P.umber[3]! : P.umber[5]!;
+    const glow = 0.14 * p.day + 0.22 * Math.sin(u * Math.PI);
+    return tn(TRANSOM, clamp(1.2 - glow, 0, 1), X, Y, 0.45);
   });
 }
 
@@ -671,18 +719,25 @@ function screenWall(c: PaintCtx, w0: number, w1: number, top: number, s: number,
     }
     if (up >= WIN0 && up < WIN1 && fu > 0.12 && fu < 0.88) {
       const wu = (fu - 0.12) / 0.76, wv = (up - WIN0) / (WIN1 - WIN0);
-      const e = Math.min(wu * 0.76 * FW, (1 - wu) * 0.76 * FW, wv * (WIN1 - WIN0) * H, (1 - wv) * (WIN1 - WIN0) * H);
-      if (e < 4) return mt(M.wood, lum(l, 0, wv > 0.9 ? -0.6 : 0) * 0.55 - dim, X, Y, 0.3, 1);
-      // a deep reveal under its head
-      if (wv > 0.88) return mt(M.lacq, 0.12, X, Y, 0.2, 1);
-      // (round 4, W2-l: a flat bright blue grid in docs-nook's top right corner, an eye magnet) the hall's ice-ray
-      // inside a plain border, the night's sky behind it two steps down
-      if (e < 6) return mt(M.lacq, 0.3 - dim, X, Y, 0.3, 1);
       const ww = 0.76 * FW, wh = (WIN1 - WIN0) * H;
-      const segs = iceRay(ww - 12, wh * 0.88 - 12, 6431, 0.05 * H * H);
-      const bar = iceBar(segs, wu * ww - 6, (1 - wv) * wh - 6, 1.5);
-      if (bar) return bar === 1 ? mt(M.wood, 0.5 + lum(l) * 0.3 - dim, X, Y, 0.55, 1, 0) : bar === 2 ? P.umber[3]! : P.umber[5]!;
-      return tn(P.tile, clamp(0.5 + (1 - wv) * 0.22 + Math.abs(wu - 0.5) * 0.25, 0, 1), X, Y, 0.5);
+      const pyFromBot = wv * wh;
+      const e = Math.min(wu * ww, (1 - wu) * ww, pyFromBot, wh - pyFromBot);
+      if (e < 4) return mt(M.wood, lum(l, 0, wv > 0.9 ? -0.6 : 0) * 0.55 - dim, X, Y, 0.3, 1);
+      // a deep reveal under its head (top 12% of the opening)
+      const revY = 0.88 * wh;
+      if (pyFromBot > revY) return mt(M.lacq, 0.12, X, Y, 0.2, 1);
+      // (round 5: fixed dangling lattice bars! Lattice coordinates run cleanly from under the head reveal
+      // down to the bottom sill inner frame, bounded on all 4 sides by a solid 3 px lacquer bead)
+      const BD = 3;
+      const gw = ww - 8 - BD * 2;
+      const gh = revY - 4 - BD * 2;
+      const gx = wu * ww - 4 - BD;
+      const gy = (revY - pyFromBot) - BD;
+      if (gx < 0 || gx > gw || gy < 0 || gy > gh) return mt(M.lacq, 0.3 - dim, X, Y, 0.3, 1);
+      const segs = iceRay(gw, gh, 6431, 0.095 * H * H);
+      const bar = iceBar(segs, gx, gy, 1.75);
+      if (bar) return bar === 1 ? mt(M.wood, 0.48 + lum(l) * 0.3 - dim, X, Y, 0.5, 1, 0) : bar === 2 ? P.umber[3]! : P.umber[5]!;
+      return tn(P.tile, clamp(0.58 + (1 - wv) * 0.22 + Math.abs(wu - 0.5) * 0.22, 0, 1), X, Y, 0.45);
     }
     // --- the boarding, a long ink scroll on it
     const sw = 0.62 * H;

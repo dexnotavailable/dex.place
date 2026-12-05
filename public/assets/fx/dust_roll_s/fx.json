@@ -3,12 +3,15 @@
  "stage": "pixel",
  "px": 1,
  "pivot": [
-  11,
-  69
+  -2,
+  19
  ],
  "layer": "front",
  "attach": "world",
  "reflect": true,
+ "ground": {
+  "mode": "follow"
+ },
  "frames": [
   {
    "file": "f000.png",
@@ -76,5 +79,5 @@
   }
  ],
  "loop": false,
- "notes": "dust_roll_s: dust rolling along the ground (drawn moving right; the game mirrors it), simulated (Mantaflow, Blender 5.1 CPU) -> celsim: sculpted cel smoke lit from the upper left, the shadow side dark, a lit rim on the light side, a hard dither break-up as it goes. Pivot = where the dust starts."
+ "notes": "dust_roll_s (qdust 10-21, authored): a skid's dust: puffs kicked off the floor under her sliding heels, rolling on ahead the way she slides (drawn moving right; the game mirrors it), swelling and curling up as they slow; each puff cel-shaded from the upper left in four warm dust tones, no outline, breaking up from its edges by a fixed per-puff noise (no regular dither) until a few grains settle on the floor. Pivot = the contact on the floor; ground: follow. Replaces the sim (read as stones)."
 }

@@ -20,7 +20,11 @@ import http from 'node:http';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
+import zlib from 'node:zlib';
+
+const brotliAsync = promisify(zlib.brotliCompress);
+const gzipAsync = promisify(zlib.gzip);
 
 export const DEFAULT_DEPLOY_ROOT = 'D:\\Dex\\Servers\\dex.place';
 export const DEFAULT_SP13_ROOT = 'D:\\Dex\\GameDev\\Deploy\\SP13\\WebGL';
@@ -40,6 +44,13 @@ const SP13_ROOT_FILES = new Set(['index.html', 'sp13-launcher.js', 'sp13.css', '
 const SP13_RELEASE_PATH = /^releases\/[a-z0-9][a-z0-9-]{0,159}\/(?:release\.json|player\/.+)$/;
 // Unity ships pre-compressed player files (player.wasm.br and so on).
 const PRECOMPRESSED = Object.freeze({ '.br': 'br', '.gz': 'gzip' });
+// Text/structured/wasm assets eligible for on-the-fly br/gzip compression (already-compressed media/bin formats skipped).
+const COMPRESSIBLE_EXT = new Set(['.html', '.htm', '.js', '.mjs', '.css', '.json', '.map', '.webmanifest', '.xml', '.txt', '.md', '.svg', '.wasm', '.gltf']);
+const COMPRESS_MIN_BYTES = 512;
+const COMPRESS_CACHE_MAX_FILE = 2 * 1024 * 1024;
+const COMPRESS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+const STATIC_MEDIA_DIRS = new Set(['site', 'gallery', 'audio', 'fonts']);
+const STATIC_MEDIA_EXT = new Set(['.webp', '.png', '.jpg', '.jpeg', '.avif', '.svg', '.woff2', '.woff', '.ttf', '.otf', '.ogg', '.opus', '.mp3', '.wav', '.m4a']);
 
 export const MIME = Object.freeze({
   '.html': 'text/html; charset=utf-8',
@@ -95,6 +106,7 @@ const SECURITY_HEADERS = Object.freeze({
 export const CACHE = Object.freeze({
   html: 'no-cache, no-transform', // no-transform stops Cloudflare injecting scripts into HTML
   immutable: 'public, max-age=31536000, immutable',
+  media: 'public, max-age=86400, stale-while-revalidate=604800',
   revalidate: 'no-cache',
   download: 'private, no-store',
   none: 'no-store',
@@ -323,8 +335,74 @@ export async function resolveFile(base, segments, allowIndex = true) {
 
 // ------------------------------------------------------ conditional + range
 
-const etagFor = (stat) => `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+const etagFor = (stat, enc = null) => `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}${enc ? `-${enc}` : ''}"`;
 const httpDate = (ms) => new Date(Math.floor(ms / 1000) * 1000).toUTCString();
+
+// Bounded LRU cache of compressed buffers (keyed by file path + mtime + size + encoding).
+const compressCache = new Map();
+let compressCacheBytes = 0;
+
+export function pickEncoding(req) {
+  const raw = req.headers['accept-encoding'];
+  if (typeof raw !== 'string' || !raw) return null;
+  let br = -1;
+  let gzip = -1;
+  for (const part of raw.split(',')) {
+    const segs = part.trim().toLowerCase().split(';');
+    const token = segs[0]?.trim();
+    if (!token) continue;
+    let q = 1;
+    for (let i = 1; i < segs.length; i += 1) {
+      const m = /^q\s*=\s*([0-9.]+)$/.exec(segs[i].trim());
+      if (m) {
+        const v = Number(m[1]);
+        if (Number.isFinite(v)) q = v;
+      }
+    }
+    if (q <= 0) continue;
+    if (token === 'br') br = Math.max(br, q);
+    else if (token === 'gzip' || token === 'x-gzip') gzip = Math.max(gzip, q);
+  }
+  if (br > 0 && br >= gzip) return 'br';
+  if (gzip > 0) return 'gzip';
+  return null;
+}
+
+async function compressFile(file, stat, enc, ext) {
+  const key = `${file}:${Math.floor(stat.mtimeMs)}:${stat.size}:${enc}`;
+  const hit = compressCache.get(key);
+  if (hit) {
+    // Refresh LRU order.
+    compressCache.delete(key);
+    compressCache.set(key, hit);
+    return hit;
+  }
+  const raw = await fsp.readFile(file);
+  let out;
+  if (enc === 'br') {
+    const mode = ext === '.wasm' ? zlib.constants.BROTLI_MODE_GENERIC : zlib.constants.BROTLI_MODE_TEXT;
+    out = await brotliAsync(raw, {
+      params: {
+        [zlib.constants.BROTLI_PARAM_QUALITY]: 5,
+        [zlib.constants.BROTLI_PARAM_MODE]: mode,
+        [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length,
+      },
+    });
+  } else {
+    out = await gzipAsync(raw, { level: 6 });
+  }
+  if (out.length <= COMPRESS_CACHE_MAX_BYTES) {
+    while (compressCacheBytes + out.length > COMPRESS_CACHE_MAX_BYTES && compressCache.size > 0) {
+      const oldestKey = compressCache.keys().next().value;
+      const oldest = compressCache.get(oldestKey);
+      compressCache.delete(oldestKey);
+      compressCacheBytes -= oldest.length;
+    }
+    compressCache.set(key, out);
+    compressCacheBytes += out.length;
+  }
+  return out;
+}
 
 function isNotModified(req, etag, mtimeMs) {
   const inm = req.headers['if-none-match'];
@@ -408,17 +486,24 @@ async function sendFile(req, res, found, options) {
     encoding = PRECOMPRESSED[path.extname(mediaName)] || null;
     if (encoding) mediaName = mediaName.slice(0, -path.extname(mediaName).length);
   }
-  const type = MIME[path.extname(mediaName)] || 'application/octet-stream';
-  const etag = etagFor(stat);
+  const ext = path.extname(mediaName);
+  const type = MIME[ext] || 'application/octet-stream';
+  const canCompress = status === 200 && !encoding && !disposition && COMPRESSIBLE_EXT.has(ext);
+  const dynEnc = canCompress && req.headers.range === undefined && stat.size >= COMPRESS_MIN_BYTES
+    && (stat.size <= COMPRESS_CACHE_MAX_FILE || req.method === 'GET')
+    ? pickEncoding(req)
+    : null;
+  const etag = etagFor(stat, dynEnc);
   const lastModified = httpDate(stat.mtimeMs);
 
   res.setHeader('Content-Type', type);
   res.setHeader('Cache-Control', cache);
   if (cdnCache) res.setHeader('Cloudflare-CDN-Cache-Control', cache);
+  if (canCompress) res.setHeader('Vary', 'Accept-Encoding');
   if (status === 200) {
     res.setHeader('ETag', etag);
     res.setHeader('Last-Modified', lastModified);
-    if (ranges) res.setHeader('Accept-Ranges', 'bytes');
+    if (ranges && !dynEnc) res.setHeader('Accept-Ranges', 'bytes');
   }
   if (disposition) res.setHeader('Content-Disposition', disposition);
 
@@ -427,6 +512,35 @@ async function sendFile(req, res, found, options) {
     res.removeHeader('Content-Type');
     res.end();
     return;
+  }
+
+  if (dynEnc) {
+    if (stat.size <= COMPRESS_CACHE_MAX_FILE) {
+      const compressed = await compressFile(file, stat, dynEnc, ext);
+      if (compressed.length < stat.size) {
+        res.statusCode = 200;
+        res.setHeader('Content-Encoding', dynEnc);
+        res.setHeader('Content-Length', compressed.length);
+        res.end(req.method === 'HEAD' ? undefined : compressed);
+        return;
+      }
+      // Incompressible file: fall back to identity with the identity ETag.
+      res.setHeader('ETag', etagFor(stat));
+      if (ranges) res.setHeader('Accept-Ranges', 'bytes');
+    } else if (req.method === 'GET') {
+      res.statusCode = 200;
+      res.setHeader('Content-Encoding', dynEnc);
+      const stream = fs.createReadStream(file);
+      const compressor = dynEnc === 'br'
+        ? zlib.createBrotliCompress({ params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } })
+        : zlib.createGzip({ level: 6 });
+      try {
+        await pipeline(stream, compressor, res);
+      } catch {
+        if (!res.destroyed) res.destroy();
+      }
+      return;
+    }
   }
 
   let start = 0;
@@ -625,6 +739,7 @@ async function route(ctx, req, res) {
   let cache = CACHE.revalidate;
   if (ext === '.html' || ext === '.htm') cache = CACHE.html;
   else if (parsed.segments[0] === 'assets' && parsed.segments.length > 1) cache = CACHE.immutable;
+  else if (parsed.segments.length > 1 && STATIC_MEDIA_DIRS.has(parsed.segments[0]) && STATIC_MEDIA_EXT.has(ext)) cache = CACHE.media;
   await sendFile(req, res, found, { cache });
 }
 

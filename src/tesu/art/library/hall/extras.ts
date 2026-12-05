@@ -179,26 +179,37 @@ export const extra = definePainter<ExtraP>("hall.extra", {
       const side = clamp(l.dx * 1.6, -1, 1);
       // a round body: the normal leans out at its edges
       const nx = clamp((lx / s) * 6, -1, 1) * 0.6;
-      // (they stand in the hall's dim middle distance: a step of fill so a robe reads as a robe, not a hole)
-      const lit = face(l.k, side, nx, 0) * 0.75 * dim + 0.12 + (rim ? 0.42 * Math.min(1, dim + 0.25) : 0) - (back ? 0.08 : 0);
+      // (round 5: figures standing in bright daylight/gate zones keep deep rich robe values instead of turning
+      // ghost-grey, while catching a crisp directional rim on their lit silhouette edge)
+      const deep = dim < 0.85;
+      const robeLo = deep ? 0.34 : 0.12;
+      const lit = face(l.k, side, nx, 0) * 0.72 * dim + (deep ? 0.04 : 0.12) + (rim ? 0.44 * Math.min(1, dim + 0.3) : 0) - (back ? 0.1 : 0);
+      const westRim = deep && at(lx - step, ly) === "none";
+      const eastRim = deep && at(lx + step, ly) === "none";
       switch (pt) {
         case "skin": return mt(P.skin, lit + 0.2, X, Y, 0.15, 1);
         case "hair": return rim ? tn(P.umber, 0.35, X, Y, 0) : tn(P.ink, 0.15, X, Y, 0);
         case "pin": return tn(M.gold, 0.25, X, Y, 0);
-        case "collar": return mt(M.paper, lit + 0.15, X, Y, 0.1, 0.9);
-        case "sash": return mt(sash, lit, X, Y, 0.15, 1);
+        case "collar": return mt(M.paper, lit + (deep ? 0.08 : 0.15), X, Y, deep ? 0.22 : 0.1, 0.92);
+        case "sash": return mt(sash, lit, X, Y, deep ? 0.24 : 0.15, 1);
         case "shoe": return tn(P.ink, 0.1, X, Y, 0);
         case "scroll": return mt(M.paper, lit + 0.2, X, Y, 0.05, 0.85);
         case "scrollEnd": return tn(M.wood, rim ? 0.4 : 0.7, X, Y, 0);
-        case "sleeve": return mt(robe, lit - 0.04, X, Y, 0.12, 0.95);
-        case "cloth": return mt(cloth, lit + 0.05 - (-ly / s < 0.42 ? 0.06 : 0), X, Y, 0.1, 0.9);
-        case "knot": return mt(cloth, lit + 0.15, X, Y, 0.05, 0.85);
+        case "sleeve": {
+          if (westRim) return tn(P.ember, 0.68, X, Y, 0);
+          if (eastRim) return tn(P.tile, 0.45, X, Y, 0);
+          return mt(robe, lit - 0.04, X, Y, robeLo, 0.98);
+        }
+        case "cloth": return mt(cloth, lit + 0.04 - (-ly / s < 0.42 ? 0.06 : 0), X, Y, deep ? 0.26 : 0.1, 0.94);
+        case "knot": return mt(cloth, lit + 0.12, X, Y, deep ? 0.2 : 0.05, 0.9);
         case "crate": return mt(M.wood, lit + 0.08 + (Math.abs(Math.sin((ly / s) * 70)) > 0.92 ? -0.12 : 0), X, Y, 0.15, 1);
         case "crateEdge": return mt(M.wood, lit - 0.08, X, Y, 0.25, 1);
         default: {
+          if (westRim) return tn(P.ember, 0.65, X, Y, 0);
+          if (eastRim) return tn(P.tile, 0.42, X, Y, 0);
           // the robe's long folds: two soft vertical shadows down the skirt
-          const fold = -ly / s < 0.42 && Math.abs(Math.sin((lx / s) * 34 + p.seed)) > 0.9 ? -0.06 : 0;
-          return mt(robe, lit + fold, X, Y, 0.12, 0.95);
+          const fold = -ly / s < 0.42 && Math.abs(Math.sin((lx / s) * 34 + p.seed)) > 0.9 ? -0.08 : 0;
+          return mt(robe, lit + fold, X, Y, robeLo, 0.98);
         }
       }
     });

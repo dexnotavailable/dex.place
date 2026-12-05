@@ -228,53 +228,62 @@
 
 /* whatever plays, rests while its banner, hero, Downloads art, drawn prompt or tile is off screen (motion/pbanner.ts,
    motion/yuki.ts) */
-:is(.pban__in, .ykh, .dlf__art--yuki, .ss, .yktile).is-off :is(.yk *, .ykstage, .ykstage *, .yksnow i, .ss *) { animation-play-state: paused; }
+:is(.pban__in, .ykh, .dlf__art--yuki, .yktile).is-off :is(.yk *, .ykstage, .ykstage *, .yksnow i) { animation-play-state: paused; }
+
+/* ================================================================== YUKI crimson key + brand lockup helpers */
+.btn--yk {
+  --btn-bg: var(--yk-red);
+  --btn-fg: #fff;
+  --btn-edge: var(--yk-ink);
+  --px-a: #fff;
+  --pop-hi: var(--yk-ink);
+  font-family: var(--yk-display);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+@media (hover: hover) {
+  .btn--yk:hover { --btn-bg: #ef2a4a; }
+}
+#p-yuki .pcard__ykline { display: block; height: 24px; width: auto; color: #fff; }
+#p-yuki .pcard__state { font-family: var(--yk-mono); color: #ff9fb6; }
+#p-yuki .pcard__line { font-family: var(--yk-body); }
 
 /* ================================================================== YUKI on Downloads (render/downloads.ts) */
-.dlf__art--yuki { position: relative; min-height: 300px; overflow: hidden; border-right: var(--bw) solid var(--ink); background: #22306e; }
+.dlf__art--yuki { position: relative; min-height: 320px; overflow: hidden; border-right: var(--bw) solid var(--ink); background: #d6e4f2; }
 .dlf__art--yuki .ykart { position: absolute; inset: 0; }
-.dlf__tag { position: absolute; z-index: 3; line-height: 0; }
-.dlf__tag {
-  right: 12px;
-  top: 12px;
+.dlf__art--yuki .dlf__shot { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 54% 52%; display: block; }
+.dlf__ykbadge {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 3;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 8px;
-  background: var(--mint);
-  color: var(--ink);
-  border: 2px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
-  font: 400 1rem / 1 var(--f-label);
-  letter-spacing: 0.08em;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  background: var(--yk-paper);
+  color: var(--yk-ink);
+  border: 2px solid var(--yk-ink);
+  box-shadow: 4px 4px 0 var(--yk-red);
+  font: 700 0.875rem / 1 var(--yk-mono);
+  letter-spacing: 0.04em;
 }
-.dlf__guide { margin: 0; }
-/* before the release (render/downloads.ts): the block and its checksum keep their shape, the values say what isn't out */
-.dlf[data-yuki="none"] .spec dd { color: var(--muted); font-weight: 400; }
-.hash--later { border-style: dashed; color: var(--muted); }
-/* a value not out yet holds the room its released value takes (render/downloads.ts later()): the room is generated
-   content laid out as the value will be, unseen; the words sit over its first line in the surrounding text's font */
-.later, .hash--later { position: relative; }
-.later::before { content: attr(data-room); visibility: hidden; }
-.later__text { position: absolute; left: 0; top: 0; white-space: nowrap; }
-.verify__line code.later .later__text, .spec__sha--later .later__text { font: inherit; font-family: var(--f-body); font-weight: 400; }
-.verify__line code.later .later__text { color: var(--fg-2); }
-.hash--later > i { font-style: normal; }
-.hash--later > i::before { content: "00000000"; visibility: hidden; }
-.hash--later > .later__text { left: 14px; top: 10px; }
-.later__key { flex: none; visibility: hidden; }
-.spec__sha--later { box-shadow: none; }
-.spec__sha--later .px { visibility: hidden; }
-.spec__sha--later .later__text { top: 50%; translate: 0 -50%; }
-/* (the PowerShell line before the release: the released line's room, its wildcard words over it) */
-.cmd--later { position: relative; }
-.cmd--later::before { content: attr(data-room); visibility: hidden; }
-.cmd.cmd--later > .cmd__text { position: absolute; inset: 0; padding: inherit; color: inherit; }
-.dlg__more { margin: 12px 0 0; }
+.dlf__ykbadge img { display: block; width: 28px; height: 28px; }
+.dlf__body--yuki { background: var(--yk-paper); color: var(--yk-ink); font-family: var(--yk-body); }
+.dlf__body--yuki .dlf__line { font-family: var(--yk-display); font-weight: 500; color: var(--yk-ink); font-size: 1.25rem; line-height: 1.3; }
+.dlf__body--yuki .dl-notes { font-family: var(--yk-body); color: var(--yk-ink-2); }
+.dlf__body--yuki .dl-notes li::before { color: var(--yk-red); }
+.dlf__name--yk { line-height: 0; margin: 2px 0; }
+.dlf__yklock { display: block; height: clamp(54px, 6vw, 76px); width: auto; color: var(--yk-ink); }
+.dl-state--yk { font-family: var(--yk-mono); color: var(--yk-red-deep); font-weight: 700; }
+.dl-state--yk .dl-state__dot { background: var(--yk-red); }
+.dlf__tile-mob { display: block; width: 48px; height: 48px; border: 2px solid var(--yk-ink); background: var(--yk-paper); }
+.dlf__guide { margin: 0; font-family: var(--yk-mono); font-size: 0.9375rem; color: var(--yk-ink-2); }
+.dlf__guide .link { color: var(--yk-ink); text-decoration-color: var(--yk-red); }
+.dlf__guide .link:hover { color: var(--yk-red-deep); }
 @media (max-width: 699px) {
-  /* phones keep her: a short strip on top of the block instead of the drawn file */
   .dlf[data-yuki] { grid-template-columns: 1fr; }
-  .dlf[data-yuki] .dlf__art--yuki { display: block; min-height: 180px; border-right: 0; border-bottom: var(--bw) solid var(--ink); }
+  .dlf[data-yuki] .dlf__art--yuki { display: block; min-height: 200px; border-right: 0; border-bottom: var(--bw) solid var(--ink); }
   .dlf[data-yuki] .dlf__badge { display: none; }
 }
 
@@ -306,24 +315,23 @@
 .dgroup--retired .dgroup__count .retired__tag { font-size: inherit; }
 .dgroup--retired .dgroup__head .tile { filter: grayscale(0.6); }
 
-/* ================================================================== /yuki/ */
-.page--yuki { padding-bottom: var(--s-8); }
-.page--yuki .wrap { display: grid; gap: clamp(56px, 8vw, 104px); }
+/* ================================================================== /yuki/ (yukiai.app typography & palette) */
+.page--yuki { padding-bottom: var(--s-8); font-family: var(--yk-body); color: var(--yk-ink); }
+.page--yuki .wrap { display: grid; gap: clamp(56px, 8vw, 96px); }
 
-/* ---- the stage block: an ink banner with her night on the right, a cyan plate behind */
+/* ---- hero: yukiai.app light paper with official stacked lockup & crimson offset plate beside the snow cube */
 .ykh { position: relative; isolation: isolate; margin-top: var(--s-6); }
-.ykh__plate { position: absolute; inset: 0; z-index: -1; background: var(--cyan); border: 2px solid var(--ink); translate: 12px 12px; }
+.ykh__plate { position: absolute; inset: 0; z-index: -1; background: var(--yk-red); border: 2px solid var(--yk-ink); translate: 12px 12px; }
 .ykh__box {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
   min-height: clamp(420px, 40vw, 540px);
-  background: var(--ink);
-  border: 2px solid var(--ink);
-  color: #fff;
+  background: var(--yk-paper);
+  border: 2px solid var(--yk-ink);
+  color: var(--yk-ink);
 }
-.ykh__box::after { content: ""; position: absolute; inset: 4px; z-index: 3; pointer-events: none; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.8); }
-.ykh__text { position: relative; z-index: 2; display: grid; align-content: center; justify-items: start; gap: 14px; padding: clamp(24px, 4vw, 52px); grid-column: 1; grid-row: 1; }
+.ykh__text { position: relative; z-index: 2; display: grid; align-content: center; justify-items: start; gap: 12px; padding: clamp(24px, 4vw, 48px); grid-column: 1; grid-row: 1; }
 .ykh__stage {
   --cols: 72;
   --rows: 50;
@@ -336,40 +344,38 @@
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
+.ykh__stage--media {
+  background: #d8e5f3;
+  cursor: default;
+  border-left: 2px solid var(--yk-ink);
+}
+.ykh__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: 78% 55%;
+  display: block;
+}
 .ykh__art { position: absolute; inset: 0; }
-.ykh__kicker { width: 100%; color: #fff; }
-.ykh__kicker .dh__crumbs a { color: #fff; text-decoration-color: rgb(255 255 255 / 0.5); }
-.ykh__kicker .dh__rule { background: rgb(255 255 255 / 0.3); }
-.ykh__kicker .dh__aside { color: rgb(255 255 255 / 0.85); }
-.ykh__title {
-  margin: 4px 0 0;
-  font: 400 100px / 1 var(--f-title);
-  letter-spacing: 6px;
-  color: #fff;
-  text-shadow: 4px 0 0 var(--ink), -4px 0 0 var(--ink), 0 4px 0 var(--ink), 0 -4px 0 var(--ink), 8px 8px 0 var(--azure);
-  font-synthesis: none;
-  -webkit-font-smoothing: none;
-}
-.ykh__line { margin: 0; font-size: 1.25rem; line-height: 1.5; color: rgb(255 255 255 / 0.92); max-width: 26ch; }
-.ykh__chips { margin: 0; }
-.ykh__chips .chip { border-color: #fff; }
-.ykh__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 6px; }
-.ykh .btn--paper { --btn-edge: #fff; }
-.ykh__soon { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; border: 2px dashed rgb(255 255 255 / 0.6); font: 400 1rem / 1 var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; }
-.ykh__soon .dl-state__dot { background: var(--gold); }
-.ykh__file { margin: 0; font-size: 1rem; color: rgb(255 255 255 / 0.75); }
-.ykh__file code { font: 400 1rem / 1.3 var(--f-mono); color: #fff; }
-.ykh__file .link { color: var(--cyan); white-space: nowrap; }
-.ykh__after:empty { display: none; }
-.ykh__after {
-  margin: 4px 0 0;
-  padding: 10px 12px;
-  max-width: 36ch;
-  background: rgb(255 255 255 / 0.1);
-  border-left: 4px solid var(--mint);
-  font-size: 1rem;
-  line-height: 1.5;
-}
+.ykh__kicker { width: 100%; color: var(--yk-ink); font-family: var(--yk-mono); }
+.ykh__tile-ic { display: block; width: 28px; height: 28px; flex: none; border: 2px solid var(--yk-ink); background: #fff; }
+.ykh__kicker .dh__slash { color: var(--yk-red); }
+.ykh__kicker .dh__crumbs a { color: var(--yk-ink); text-decoration-color: rgb(17 17 20 / 0.4); }
+.ykh__kicker .dh__rule { background: #d6d3cb; }
+.ykh__kicker .dh__aside { color: var(--yk-ink-2); font-family: var(--yk-mono); }
+.ykh__title { margin: 8px 0 4px; line-height: 0; color: var(--yk-ink); }
+.ykh__lockup { display: block; height: clamp(64px, 8vw, 108px); width: auto; color: var(--yk-ink); }
+.ykh__pitch { margin: 4px 0 0; font: 500 clamp(1.375rem, 2.4vw, 1.875rem) / 1.15 var(--yk-display); color: var(--yk-ink); letter-spacing: -0.01em; }
+.ykh__under { margin: -4px 0 0; font: 500 clamp(1rem, 1.5vw, 1.2rem) / 1.3 var(--yk-display); color: var(--yk-ink-2); }
+.ykh__line { margin: 2px 0 0; font: 400 1.0625rem / 1.55 var(--yk-body); color: var(--yk-ink-2); max-width: 34ch; }
+.ykh__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
+.ykh__web { font-family: var(--yk-display); font-weight: 500; }
+.ykh__file { margin: 4px 0 0; font: 400 0.9375rem / 1.5 var(--yk-mono); color: var(--yk-ink-2); }
+.ykh__file .link { color: var(--yk-ink); text-decoration-color: var(--yk-red); white-space: nowrap; }
+.ykh__file .link:hover { color: var(--yk-red-deep); }
 .ykh__stage { z-index: 0; }
 
 /* her face in a tile (the facts, the steps): her bust from the chin up */
@@ -445,20 +451,14 @@
 @keyframes yk-say { from { scale: 0.4; opacity: 0; } to { scale: 1; opacity: 1; } }
 @keyframes yk-say-new { from { scale: 0.4; opacity: 0; } to { scale: 1; opacity: 1; } }
 
-/* the page after the Download click (motion/yuki.ts): the guide is where the page is */
-.page--yuki[data-stage="guide"] .ykstep[data-step="1"] .ykstep__tick { display: grid; }
-.page--yuki[data-stage="guide"] .ykstep[data-step="2"] { background: var(--mint-t); box-shadow: 6px 6px 0 var(--mint); }
+/* ---- section heads & typography on /yuki/ (Tektur display, Instrument Sans body, Geist Mono micro, Archivo Black prices) */
+.yks__h { display: flex; align-items: center; gap: 12px; margin: 0 0 var(--s-5); font: 500 clamp(1.5rem, 2.5vw, 2rem) / 1.1 var(--yk-display); color: var(--yk-ink); letter-spacing: -0.01em; }
+.yks__mark { display: block; width: 28px; height: 28px; flex: none; border: 2px solid var(--yk-ink); }
+.yks__h .sub__aside { margin-left: auto; font: 400 0.875rem / 1 var(--yk-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--yk-ink-2); }
+.yks__note { display: flex; gap: 10px; align-items: flex-start; margin: var(--s-4) 0 0; color: var(--yk-ink-2); font-family: var(--yk-body); }
+.yks__note .px { flex: none; margin-top: 4px; color: var(--yk-red); }
 
-/* ---- the section heads on the page */
-.yks__h { display: flex; align-items: center; gap: 12px; margin: 0 0 var(--s-5); font: 400 2rem / 1.1 var(--f-px); }
-.yks__h .sub__aside { margin-left: auto; font: 400 1rem / 1 var(--f-label); letter-spacing: 0.08em; color: var(--muted); }
-.yks__note { display: flex; gap: 10px; align-items: flex-start; margin: var(--s-4) 0 0; color: var(--fg-2); }
-.yks__note .px { flex: none; margin-top: 4px; color: var(--azure); }
-.yks__note--needs { margin: calc(var(--s-2) - var(--s-5)) 0 var(--s-5); }
-
-/* ---- what she does: four tiles */
-/* one column on a phone, two on a tablet, three wide; a short last row shares the width (two halves, or one whole), so
-   five or six facts never leave a lone tile hanging */
+/* ---- what YUKI includes */
 .ykfacts { display: grid; grid-template-columns: 1fr; gap: 16px; margin: 0; padding: 0; list-style: none; }
 @media (min-width: 640px) {
   .ykfacts { grid-template-columns: repeat(2, 1fr); }
@@ -470,234 +470,195 @@
   .ykfact:nth-child(3n + 1):nth-last-child(2), .ykfact:nth-child(3n + 2):last-child { grid-column: span 3; }
   .ykfact:nth-child(3n + 1):last-child { grid-column: 1 / -1; }
 }
-.ykfact { display: grid; align-content: start; gap: 10px; padding: 18px; background: var(--panel); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
-.ykfact__t { margin: 4px 0 0; font: 400 1.375rem / 1.2 var(--f-px); }
-.ykfact__p { margin: 0; color: var(--fg-2); }
+.ykfact { display: grid; align-content: start; gap: 10px; padding: 18px; background: var(--panel); border: 2px solid var(--yk-ink); box-shadow: 4px 4px 0 var(--yk-ink); }
+.ykfact__t { margin: 4px 0 0; font: 500 1.25rem / 1.2 var(--yk-display); color: var(--yk-ink); }
+.ykfact__p { margin: 0; color: var(--yk-ink-2); line-height: 1.55; }
 
-/* ---- the tiers: a stat sheet, one card a class of PC, its rank on a tone plate */
+/* ---- local setup tiers */
 .yktiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
 .yktier {
-  --t: var(--cyan);
-  --t-d: var(--azure);
+  --t: var(--yk-ink);
+  --t-d: var(--yk-red);
   position: relative;
   display: grid;
   align-content: start;
   gap: 8px;
   padding: 18px 18px 20px;
   background: var(--panel);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--yk-ink);
   box-shadow: 6px 6px 0 var(--t);
 }
-.yktier--magenta { --t: var(--magenta); --t-d: var(--scarlet); }
-.yktier--mint { --t: var(--mint); --t-d: var(--mint-d); }
-.yktier--yellow { --t: var(--gold); --t-d: var(--yellow-d); }
-.yktier--paper { --t: var(--line-2); --t-d: var(--muted); }
+.yktier--magenta { --t: var(--yk-red); --t-d: var(--yk-red); }
+.yktier--cyan { --t: #4f7cf2; --t-d: #4f7cf2; }
+.yktier--mint { --t: var(--mint-d); --t-d: var(--mint-d); }
+.yktier--yellow { --t: var(--amber-d); --t-d: var(--amber-d); }
+.yktier--paper { --t: var(--line-2); --t-d: var(--yk-ink-2); }
 .yktier__rank {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   display: grid;
   place-items: center;
-  background: var(--ink);
-  color: var(--t);
-  border: 2px solid var(--ink);
+  background: var(--yk-ink);
+  color: #fff;
+  border: 2px solid var(--yk-ink);
   box-shadow: 4px 4px 0 var(--t);
-  font: 400 50px / 1 var(--f-title);
-  font-synthesis: none;
-  -webkit-font-smoothing: none;
+  font: 900 1.75rem / 1 var(--yk-heavy);
 }
-.yktier__name { margin: 6px 0 0; font: 400 1.375rem / 1.2 var(--f-px); }
-.yktier__pc { margin: 0; color: var(--fg-2); }
-.yktier__gets { display: flex; gap: 8px; margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
-.yktier__gets .px { flex: none; margin-top: 6px; color: var(--t-d); }
+.yktier__name { margin: 6px 0 0; font: 500 1.25rem / 1.2 var(--yk-display); color: var(--yk-ink); }
+.yktier__pc { margin: 0; color: var(--yk-ink-2); line-height: 1.5; }
+.yktier__gets { display: flex; gap: 8px; margin: 4px 0 0; padding-top: 10px; border-top: 1px solid var(--line); color: var(--yk-ink); }
+.yktier__gets .px { flex: none; margin-top: 5px; color: var(--t-d); }
 
-/* ---- the plans (render/yuki.ts plans, data/yuki.ts YUKI_PLANS): a card a plan, built like the tiers' stat sheet: its
-   tone on the hard shadow, the price big in the title face, what it includes ticked, its keys at its foot (level across
-   a row). Wide, the four subscriptions share a row and the one-time app and what's next share the one under it; two
-   columns on a tablet, one on a phone. Max and Ultra are greyed out until they exist. */
-.yks__lead { margin: calc(var(--s-2) - var(--s-5)) 0 var(--s-5); font-size: 1.25rem; line-height: 1.5; color: var(--fg-2); }
-.ykplans { display: grid; grid-template-columns: 1fr; gap: 18px; margin: 0; padding: 0; list-style: none; }
-@media (min-width: 640px) { .ykplans { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (min-width: 1000px) {
-  .ykplans { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .ykplan--pc, .ykplan--next { grid-column: span 2; }
+/* ---- official screenshots showcase */
+.ykshots { display: grid; grid-template-columns: 1fr; gap: 20px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 860px) {
+  .ykshots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ykshot--lead { grid-column: 1 / -1; }
 }
-.ykplan {
-  --t: var(--cyan);
-  --t-d: var(--azure);
+.ykshot__fig {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  background: var(--panel);
+  border: 2px solid var(--yk-ink);
+  box-shadow: 6px 6px 0 var(--yk-ink);
+}
+.ykshot__frame { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--yk-page); border-bottom: 2px solid var(--yk-ink); }
+.ykshot__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.ykshot__cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 16px; }
+.ykshot__label {
+  padding: 3px 8px 2px;
+  background: var(--yk-ink);
+  border: 1px solid var(--yk-ink);
+  color: #fff;
+  font: 700 0.8125rem / 1.2 var(--yk-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ykshot__text { color: var(--yk-ink-2); line-height: 1.5; }
+
+/* ---- pay-once credit packs */
+.yks--packs { scroll-margin-top: calc(var(--hdr-h) + 16px); outline: none; }
+.yks__lead { margin: calc(var(--s-2) - var(--s-5)) 0 var(--s-5); font-size: 1.0625rem; line-height: 1.6; color: var(--yk-ink-2); max-width: 66ch; }
+.ykpacks { display: grid; grid-template-columns: 1fr; gap: 20px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 900px) {
+  .ykpacks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.ykpack {
+  --t: var(--yk-ink);
+  --t-d: var(--yk-ink);
+  --t-wash: var(--yk-paper);
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  padding: 18px 18px 20px;
+  padding: 20px 20px 22px;
   background: var(--panel);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--yk-ink);
   box-shadow: 6px 6px 0 var(--t);
 }
-.ykplan--mint { --t: var(--mint); --t-d: var(--mint-d); }
-.ykplan--magenta { --t: var(--magenta); --t-d: var(--scarlet); }
-.ykplan--yellow { --t: var(--gold); --t-d: var(--yellow-d); }
-.ykplan--paper { --t: var(--line-2); --t-d: var(--muted); }
-.ykplan__name { display: flex; align-items: center; gap: 10px; margin: 0; font: 400 1.375rem / 1.2 var(--f-px); }
-.ykplan__name .tile { flex: none; }
-.ykplan__price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 6px 0 0; }
-.ykplan__amt { font: 400 50px / 1 var(--f-title); color: var(--ink); font-synthesis: none; -webkit-font-smoothing: none; }
-.ykplan__per { font: 400 1rem / 1 var(--f-label); letter-spacing: 0.06em; color: var(--muted); }
-.ykplan__under { margin: -4px 0 0; color: var(--fg-2); }
-/* (ul.: base.css resets every classed list's padding with ul[class]) */
-ul.ykplan__inc { display: grid; gap: 6px; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); list-style: none; }
-.ykplan__inc li { display: flex; gap: 8px; color: var(--fg-2); }
-.ykplan__inc .px { flex: none; margin-top: 6px; color: var(--t-d); }
-/* (in a narrow card the two keys stack, and the card key wraps its tag under its words rather than spill out) */
-.ykplan__keys { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; margin: auto 0 0; padding-top: 8px; }
-.ykplan__keys .btn { flex: 0 1 auto; min-width: 0; }
-/* paying by card: a key that isn't there yet (a disabled button, no link): no fill, a dashed edge, no pop */
-.ykplan__card { --btn-bg: transparent; --btn-fg: var(--muted); --btn-edge: var(--line-2); flex-wrap: wrap; gap: 6px 8px; padding-block: 6px; white-space: normal; border-style: dashed; cursor: not-allowed; }
-.ykplan__card, .ykplan__card:hover, .ykplan__card:active { transform: none; box-shadow: none; --btn-edge: var(--line-2); }
-.ykplan__later { padding: 3px 6px 2px; border: 1px solid var(--line-2); font: 400 1rem / 1 var(--f-label); letter-spacing: 0.04em; }
-/* what's next: greyed out, a dashed edge and no tone, its name and "Coming soon" in the middle of its slot */
-.ykplan--soon { justify-content: center; align-items: center; background: var(--panel-2); border-style: dashed; border-color: var(--line-2); box-shadow: none; color: var(--muted); }
-.ykplan--soon .tile { filter: grayscale(1); opacity: 0.7; }
-.ykplan__soon { margin: 0; padding: 6px 10px 5px; border: 2px dashed var(--line-2); font: 400 1rem / 1 var(--f-label); letter-spacing: 0.06em; }
+.ykpack--pick { --t: var(--yk-red); --t-d: var(--yk-red); --t-wash: #fff1f3; }
+.ykpack--scarlet { --t: var(--yk-ink); --t-d: var(--yk-red); --t-wash: var(--yk-paper); }
+.ykpack__pick {
+  position: absolute;
+  top: -13px;
+  right: 16px;
+  padding: 4px 10px 3px;
+  background: var(--yk-red);
+  color: #fff;
+  border: 2px solid var(--yk-ink);
+  font: 700 0.8125rem / 1 var(--yk-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.ykpack__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ykpack__name { display: flex; align-items: center; gap: 10px; margin: 0; font: 500 1.4375rem / 1.1 var(--yk-display); color: var(--yk-ink); }
+.ykpack__name .tile { flex: none; }
+.ykpack__bonus {
+  padding: 4px 8px 3px;
+  background: var(--yk-ink);
+  color: #fff;
+  font: 700 0.8125rem / 1 var(--yk-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ykpack__price { display: flex; align-items: baseline; gap: 8px; margin: 4px 0 0; }
+.ykpack__amt { font: 900 2.75rem / 1 var(--yk-heavy); color: var(--yk-ink); letter-spacing: -0.02em; }
+.ykpack__per { font: 700 0.875rem / 1 var(--yk-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--yk-ink-2); }
+.ykpack__topup { margin: -6px 0 0; color: var(--yk-ink-2); font: 400 0.875rem / 1.4 var(--yk-mono); }
+.ykpack__meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  background: var(--t-wash);
+  border: 2px solid var(--yk-ink);
+}
+.ykpack__stat { display: grid; gap: 2px; min-width: 0; }
+.ykpack__stat b { font: 500 1.375rem / 1.1 var(--yk-display); color: var(--yk-ink); font-variant-numeric: tabular-nums; }
+.ykpack__stat span { font: 400 0.75rem / 1.2 var(--yk-mono); letter-spacing: 0.05em; text-transform: uppercase; color: var(--yk-ink-2); }
+.ykpack__eq { font: 700 1.125rem / 1 var(--yk-mono); color: var(--yk-red); text-align: center; }
+ul.ykpack__inc { display: grid; gap: 8px; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); list-style: none; }
+.ykpack__inc li { display: flex; gap: 8px; color: var(--yk-ink-2); line-height: 1.45; }
+.ykpack__inc .px { flex: none; margin-top: 5px; color: var(--yk-red); }
+.ykpack__keys { margin: auto 0 0; padding-top: 10px; }
+.ykpack__keys .btn { width: 100%; justify-content: center; }
 
-/* ---- refunds and cancellations (render/yuki.ts refunds): three plain lines on one panel */
+/* ---- sales and refunds */
 .yks--refunds { scroll-margin-top: calc(var(--hdr-h) + 16px); outline: none; }
-ul.ykrefunds { display: grid; gap: 10px; margin: 0; padding: 18px; background: var(--panel); border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); list-style: none; }
-.ykrefunds li { display: flex; gap: 10px; color: var(--fg-2); }
-.ykrefunds .px { flex: none; margin-top: 6px; color: var(--mint-d); }
+ul.ykrefunds { display: grid; gap: 10px; margin: 0; padding: 18px; background: var(--panel); border: 2px solid var(--yk-ink); box-shadow: 4px 4px 0 var(--yk-ink); list-style: none; }
+.ykrefunds li { display: flex; gap: 10px; color: var(--yk-ink-2); line-height: 1.55; }
+.ykrefunds .px { flex: none; margin-top: 5px; color: var(--yk-red); }
 .ykrefunds .link { overflow-wrap: anywhere; }
 
-/* ---- the page's foot (render/yuki.ts foot): terms, privacy, refunds, contact, in a row over the site's footer */
-.ykfoot { padding-top: var(--s-4); border-top: 2px solid var(--ink); }
-.ykfoot ul { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; padding: 0; list-style: none; }
-/* (each link as the site footer's: a muted glyph, the word; the address shows beside Contact) */
-.ykfoot a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 40px; color: var(--fg-2); text-decoration: none; }
-.ykfoot a:hover { color: var(--fg); }
+/* ---- bottom redirect callout to yukiai.app */
+.ykgo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px 28px;
+  padding: clamp(22px, 3vw, 32px);
+  background: var(--yk-page);
+  color: var(--yk-snow);
+  border: 2px solid var(--yk-ink);
+  box-shadow: 8px 8px 0 var(--yk-red);
+}
+.ykgo__brand { display: flex; align-items: center; gap: 18px; min-width: 0; flex: 1 1 280px; }
+.ykgo__tile { display: block; width: 64px; height: 64px; flex: none; border: 2px solid rgb(243 241 238 / 0.25); background: var(--yk-paper); }
+.ykgo__copy { display: grid; gap: 6px; min-width: 0; }
+.ykgo__title { margin: 0; line-height: 0; color: var(--yk-snow); }
+.ykgo__line { display: block; height: 22px; width: auto; color: var(--yk-snow); }
+.ykgo__text { margin: 0; color: rgb(243 241 238 / 0.78); font-family: var(--yk-body); line-height: 1.5; max-width: 48ch; }
+.ykgo__acts { flex: none; }
+
+/* ---- page foot */
+.ykfoot { display: grid; gap: 14px; padding-top: var(--s-5); border-top: 2px solid var(--yk-ink); }
+.ykfoot__head { display: flex; align-items: baseline; gap: 14px; }
+.ykfoot__mark { display: block; height: 18px; width: auto; color: var(--yk-ink); }
+.ykfoot__sign { font: 400 1.875rem / 1 var(--yk-sign); color: var(--yk-ink-2); }
+.ykfoot ul { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; padding: 0; list-style: none; font-family: var(--yk-mono); font-size: 0.9375rem; }
+.ykfoot a { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 40px; color: var(--yk-ink-2); text-decoration: none; }
+.ykfoot a:hover { color: var(--yk-ink); }
 .ykfoot a:hover > span:not(.ykfoot__mail) { text-decoration: underline; text-underline-offset: 4px; }
-.ykfoot .px { flex: none; color: var(--muted); }
-.ykfoot a:hover .px { color: var(--scarlet); }
-.ykfoot__mail { color: var(--azure); text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
-
-/* ---- the install guide: numbered steps down a rail */
-.yks--install { scroll-margin-top: calc(var(--hdr-h) + 16px); outline: none; }
-.yksteps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
-.ykstep {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 16px;
-  padding: 18px;
-  background: var(--panel);
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-  transition: background-color 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
-}
-.ykstep__no { position: relative; display: grid; place-items: center; width: 56px; height: 56px; background: var(--ink); color: #fff; font: 400 25px / 1 var(--f-title); }
-.ykstep__tick { position: absolute; right: -14px; bottom: -12px; display: none; place-items: center; width: 28px; height: 28px; background: var(--mint); color: var(--ink); border: 2px solid var(--ink); }
-.ykstep__body { display: grid; gap: 8px; min-width: 0; }
-.ykstep__t { display: flex; align-items: center; gap: 10px; margin: 0; font: 400 1.375rem / 1.2 var(--f-px); }
-.ykstep__p { margin: 0; color: var(--fg-2); }
-
-/* ---- a step's per-browser lines (render/downloads.ts waysList): on /yuki/ and in the Downloads guide */
-/* (one column of names for every line: each line is a subgrid of the list) */
-.ways { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; padding: 0; list-style: none; color: var(--fg-2); }
-.ways li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; }
-.ways__who { font: 400 1rem / 1.4 var(--f-label); color: var(--fg); }
-.step__ways { grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: var(--fs-16); }
-.step__ways li { row-gap: 0; }
-/* (phones: the step's tile spans its title and text, and the lines stay in the text's column) */
-@media (max-width: 640px) { .step__ways { grid-column: 2; } }
-@container dlpage (max-width: 520px) { .step__ways { grid-column: 2; } }
-@media (max-width: 559px) {
-  .ykstep { grid-template-columns: 1fr; }
-  .ykstep__no { width: 44px; height: 44px; }
-}
-
-/* ---- the Windows prompt, drawn (render/yuki.ts smartScreen): two faces side by side, a pixel cursor tapping each */
-.ss { margin: 10px 0 0; }
-.ss__pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; gap: 12px; }
-.ss__arrow { align-self: center; color: var(--ink); line-height: 0; }
-.ss__win {
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: 10px;
-  min-height: 220px;
-  padding: 18px 18px 16px;
-  background: #1563b0;
-  color: #fff;
-  border: 2px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-  overflow: hidden;
-}
-.ss__no { position: absolute; right: 10px; top: 8px; margin: 0; font: 400 25px / 1 var(--f-title); color: rgb(255 255 255 / 0.35); }
-.ss__title { margin: 0; padding-right: 22px; font: 400 1.25rem / 1.2 var(--f-px); }
-.ss__lines { display: grid; gap: 6px; }
-.ss__lines i { display: block; height: 6px; background: rgb(255 255 255 / 0.45); }
-.ss__lines i:nth-child(2) { width: 86%; }
-.ss__lines i:nth-child(3) { width: 58%; }
-.ss__more { margin: 0; }
-.ss__more .ss__target { text-decoration: underline; text-underline-offset: 3px; }
-.ss__app { margin: 0; font-size: 0.95rem; line-height: 1.5; color: rgb(255 255 255 / 0.85); overflow-wrap: anywhere; }
-.ss__app span { color: #fff; }
-.ss__btns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: auto 0 0; }
-.ss__btn { padding: 6px 12px 5px; background: rgb(255 255 255 / 0.12); border: 2px solid rgb(255 255 255 / 0.85); font-size: 0.95rem; white-space: nowrap; }
-.ss__btn--go { background: #fff; color: #1563b0; }
-/* each cursor lives inside what it taps (render/yuki.ts), placed in percent of it: its tip (the icon's top-left pixel)
-   lands on the word or the button at any width, wherever the wrap and the flex row put them; low and right in it, so
-   the word it taps stays readable above its body */
-.ss__target { position: relative; display: inline-block; }
-.ss__cursor { position: absolute; z-index: 2; line-height: 0; color: #fff; filter: drop-shadow(2px 2px 0 var(--ink)); pointer-events: none; }
-.ss__cursor--a { left: 66%; top: 66%; }
-.ss__cursor--b { left: 62%; top: 64%; }
-.ss__cursor .px { display: block; }
-.ss__tap { position: absolute; left: -6px; top: -6px; width: 14px; height: 14px; border: 2px solid var(--gold); opacity: 0; }
-.ss__cap { display: flex; align-items: flex-end; gap: 12px; margin-top: 14px; color: var(--fg-2); }
-.ss__cap b { color: var(--fg); font-weight: 400; }
-.ss__peek { flex: none; line-height: 0; }
-@media (max-width: 759px) {
-  .ss__pair { grid-template-columns: 1fr; }
-  .ss__arrow { justify-self: center; rotate: 90deg; }
-}
-/* the taps: cursor 1 comes in from beside "Don't run" and taps "More info"; then cursor 2 comes down from the app's
-   name and taps "Run anyway" (7.2 s, while in view; both moves end on the target, at translate 0) */
-@media (prefers-reduced-motion: no-preference) {
-  .ss__cursor--a { animation: ss-a 7.2s steps(14, end) infinite; }
-  .ss__cursor--b { animation: ss-b 7.2s steps(14, end) infinite; }
-  .ss__cursor--a .ss__tap { animation: ss-tap-a 7.2s steps(1, end) infinite; }
-  .ss__cursor--b .ss__tap { animation: ss-tap-b 7.2s steps(1, end) infinite; }
-  .ss__win--a { animation: ss-dim-a 7.2s steps(1, end) infinite; }
-  .ss__win--b { animation: ss-dim-b 7.2s steps(1, end) infinite; }
-}
-@keyframes ss-a { 0% { translate: 90px 40px; opacity: 0; } 8% { opacity: 1; } 30%, 50% { translate: 0 0; opacity: 1; } 56%, 100% { translate: 0 0; opacity: 0; } }
-@keyframes ss-b { 0%, 50% { translate: -72px -54px; opacity: 0; } 58% { opacity: 1; } 80%, 96% { translate: 0 0; opacity: 1; } 100% { translate: 0 0; opacity: 0; } }
-@keyframes ss-tap-a { 0%, 33% { opacity: 0; scale: 0.4; } 34%, 40% { opacity: 1; scale: 1.4; } 41%, 100% { opacity: 0; } }
-@keyframes ss-tap-b { 0%, 83% { opacity: 0; } 84%, 90% { opacity: 1; scale: 1.4; } 91%, 100% { opacity: 0; } }
-@keyframes ss-dim-a { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.55; } }
-@keyframes ss-dim-b { 0%, 49% { opacity: 0.55; } 50%, 100% { opacity: 1; } }
-/* reduced motion: both cursors rest on their targets */
-@media (prefers-reduced-motion: reduce) {
-  .ss__cursor { opacity: 1; }
-}
-
-/* ---- the live link (data/yuki.ts YUKI_LINK; only in the page when switched on) */
-.yklink { display: flex; align-items: center; gap: 10px; margin-top: var(--s-5); padding: 12px 14px; background: var(--cyan-t); border: 2px solid var(--ink); }
-.yklink__dot { width: 10px; height: 10px; background: var(--gold); }
-.yklink[data-state="ready"] .yklink__dot { background: var(--mint); }
-.yklink__text { margin: 0; }
+.ykfoot .px { flex: none; color: var(--yk-ink-2); }
+.ykfoot a:hover .px { color: var(--yk-red); }
+.ykfoot__mail { color: var(--yk-red-deep); text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
 
 /* ---- phones and tablets: the stage on top, the words under it */
 @media (max-width: 899px) {
   .ykh__box { grid-template-columns: 1fr; min-height: 0; }
-  .ykh__stage { grid-column: 1; grid-row: 1; height: clamp(240px, 62vw, 380px); border-bottom: 2px solid var(--ink); }
+  .ykh__stage { grid-column: 1; grid-row: 1; height: clamp(240px, 62vw, 380px); border-bottom: 2px solid var(--yk-ink); }
+  .ykh__stage--media { border-left: 0; height: auto; aspect-ratio: 16 / 10; }
   .ykh__text { grid-row: 2; padding: 20px 18px 24px; }
-  .ykh__title { font-size: 50px; letter-spacing: 3px; text-shadow: 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 2px 0 var(--ink), 0 -2px 0 var(--ink), 4px 4px 0 var(--azure); }
+  .ykh__lockup { height: 64px; }
   .ykh__plate { translate: 8px 8px; }
 }
-/* stacked, a cell is set by the stage's width (her night covers it), so a fixed height cropped her ring and lifted her
-   line out of the top on tablets (700-899 px). The stage is at least as tall as her line needs: 39 cells (the
-   bubble's foot, just over her ring) plus the bubble and a gap. The box is the container that width is read from. */
 @supports (width: round(up, 1.5px, 1px)) {
   @media (max-width: 899px) {
     .ykh__box { container-type: inline-size; }
-    .ykh__stage { height: max(clamp(240px, 62vw, 380px), calc(39 * round(up, 100cqw / var(--cols), 1px) + 66px)); }
+    .ykh__stage:not(.ykh__stage--media) { height: max(clamp(240px, 62vw, 380px), calc(39 * round(up, 100cqw / var(--cols), 1px) + 66px)); }
   }
 }

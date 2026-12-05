@@ -32,9 +32,10 @@ export function shiraito(b: WorldBuilder): void {
   // where F at the stair's mouth sets her down: a few steps in, facing down the stair
   const inX = STAIRWELL_X0 - h(1.2);
   b.spawn({ id: "prow-stair-in", x: inX, y: topY + ((FLOOR_Y - topY) * (inX - PATH_TOP_X)) / (STAIRWELL_X1 - PATH_TOP_X), facing: -1 });
-  // (the stand-in recess stops at 176 H: from there env-hall's court masonry carries it)
+  // (the stand-in recess stops at 176 H: from there env-hall's court masonry carries it; minLevel
+  // keeps the stair cutaway out of the widest TESU composition while remaining crisp at play zoom)
   const galleryEnd = h(176);
-  b.piece("play", "stairgallery", 0, 0, { pts: [PATH_TOP_X, topY, galleryEnd, topY + ((FLOOR_Y - topY) * (galleryEnd - PATH_TOP_X)) / (STAIRWELL_X1 - PATH_TOP_X)], head: 112 }, { z: 2 });
+  b.piece("play", "stairgallery", 0, 0, { pts: [PATH_TOP_X, topY, galleryEnd, topY + ((FLOOR_Y - topY) * (galleryEnd - PATH_TOP_X)) / (STAIRWELL_X1 - PATH_TOP_X)], head: 112 }, { z: 2, minLevel: 0.45 });
   // (the mouth's newel posts and their lanterns are env-hall's court dressing)
 
   // --- the path: rock ledges at both ends, the steep middle plank walks on brackets bolted
@@ -57,12 +58,11 @@ export function shiraito(b: WorldBuilder): void {
     bottom.push(x0, yOn(DIAG, x0) + (taper0 ? h(0.5) : thick));
     // (drawn over the foot of the Gate Road pillar that stands on it: she walks in front of it)
     if (opening) {
-      // the upper ledge shows in the opening's gates and widest frames under the palace: it is
-      // the opening's rock there, sinking into the valley mist as the rest of the opening does.
-      // At play zoom (her own frames on the path) the same rock, same seed, goes on under the
-      // mist, so the ledge she walks on is always drawn.
+      // the upper ledge shows at approach and play zoom against the palace cliff face; keeping it
+      // at minLevel 0.45 avoids carving a floating diagonal slab across the palace mountain massif
+      // in the widest TESU panorama, while staying rock-solid when she walks or views Shiraito.
       const rock = { top, bottom, cap: "path", capH: 8, rough: 10, teeth: 0.4, veg: 0.6, shade: 0.2 };
-      b.piece("play", "op.rock", 0, 0, { ...rock, fadeY: h(72), fadeH: h(9) }, { z: 1, seed: 31337 });
+      b.piece("play", "op.rock", 0, 0, { ...rock, fadeY: h(72), fadeH: h(9) }, { z: 1, seed: 31337, minLevel: 0.45 });
       b.piece("play", "op.rock", 0, 0, rock, { z: 0, seed: 31337, minLevel: 0.9 });
     } else b.piece("play", "mass", 0, 0, { top, bottom, rock: "karst", flat: true }, { z: 1 });
   };

@@ -92,5 +92,5 @@
   }
  ],
  "loop": false,
- "notes": "the world igniting (round 2): a simulated burst (Mantaflow, take f: a lopsided fireball + jets as cones of ejecta bunched to one side; Blender 5.1 CPU) -> cel2 / celsim; a torn white-hot flash drawn from drawing 1's own silhouette (the burst never shrinks below it), the snap to ~80 % of its size by the third drawing, jets tapering to points, the top licking into tongues as it rises, env fire cooling into pockets inside lobed ember-lit soot that dithers away from its edges inward, debris, spark arcs, embers. Pivot = the ground point under the burst."
+ "notes": "the world igniting (round 2): a simulated burst (Mantaflow, take f: a lopsided fireball + jets as cones of ejecta bunched to one side; Blender 5.1 CPU) -> cel2 / celsim; a torn white-hot flash drawn from drawing 1's own silhouette (the burst never shrinks below it), the snap to ~80 % of its size by the third drawing, jets tapering to points, the top licking into tongues as it rises, env fire cooling into pockets inside lobed ember-lit soot that dithers away from its edges inward, debris, spark arcs, embers. Pivot = the ground point under the burst. qdust 10-21: f013's plume no longer runs into the canvas's right edge (it breaks up before it)."
 }

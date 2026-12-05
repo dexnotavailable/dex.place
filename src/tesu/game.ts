@@ -512,11 +512,45 @@ export class TesuGame {
   }
   /** The opening's link, kept after the opening lets go of it (Track 1 can still sound: the theme fades it). */
   private openingLink: OpeningLink | null = null;
+  private scrollResumeAt = 0;
+  private warmProgAt = -Infinity;
+  private warmProgVal = 0;
+
+  private parentScrolling(): boolean {
+    try {
+      return window.parent !== window && !!window.parent?.document?.documentElement?.hasAttribute("data-moving");
+    } catch {
+      return false;
+    }
+  }
+
+  /** True while the parent page is actively scrolling (when away or holding before play) or within 250ms settle. */
+  private isScrollPaused(now = performance.now()): boolean {
+    if (!this.away && !this.holding) {
+      if (this.store.paused) this.store.setPaused(false);
+      return false;
+    }
+    if (this.parentScrolling()) {
+      this.scrollResumeAt = now + 250;
+      this.store.setPaused(true);
+      return true;
+    }
+    if (now < this.scrollResumeAt) {
+      this.store.setPaused(true);
+      return true;
+    }
+    if (this.store.paused) this.store.setPaused(false);
+    return false;
+  }
 
   setAway(away: boolean): void {
     if (away === this.away) return;
     this.away = away;
     this.sound.setVisible(away ? 0 : 1);
+    if (!away) {
+      this.scrollResumeAt = 0;
+      this.store.setPaused(false);
+    }
   }
 
   /**
@@ -592,8 +626,8 @@ export class TesuGame {
     // (so a world loaded behind the website is ready when she scrolls up to it)
     if (this.away && !this.loading) {
       this.last = now;
-      // (the opening set keeps streaming in while the title covers the world)
-      if (this.warming) this.warmPump();
+      // Pause background plate/sprite warming while the user is actively scrolling the website; resume ~200ms after idle.
+      if (!this.isScrollPaused(now) && this.warming) this.warmPump();
       return;
     }
     const dt = Math.min(100, this.last ? now - this.last : 16.7);
@@ -622,7 +656,7 @@ export class TesuGame {
       // reports itself loading again for a moment whenever a giant's frame set at a new zoom streams in.)
       const size = `${this.r.iw}x${this.r.ih}`;
       if (n === 0 && this.shown && size === this.drawnAt) {
-        this.store.pump();
+        if (!this.isScrollPaused(now)) this.store.pump(6, this.loading ? 16 : 4);
         return;
       }
       this.drawnAt = size;
@@ -1097,7 +1131,7 @@ export class TesuGame {
    */
   private fallWarm = { i: 0, defs: null as SpriteDef[] | null };
   private warmFall(): void {
-    if (!this.holding || this.loading || this.tick % 20) return;
+    if (!this.holding || this.loading || this.tick % 20 || this.isScrollPaused()) return;
     const w = this.fallWarm;
     w.defs ??= this.world.sprites.filter((s) => s.id.startsWith("fall-"));
     // (the fall loop) they are hidden outside the fall (syncFall): warmed all the same
@@ -1137,19 +1171,22 @@ export class TesuGame {
   private kagamiSkyDefs: SpriteDef[] | null = null;
 
   startWarm(): void {
+    if (this.isScrollPaused()) return;
     const [fw, fh] = this.openingFrame();
     const size = `${fw}x${fh}${this.feel.reducedMotion ? "r" : ""}`;
     if (this.warm?.size === size) return;
     this.store.clearKeep();
     const p = this.warmPlan();
     this.warm = { ...p, gate: p.gateMax, done: 0, size };
+    this.warmProgAt = -Infinity;
+    this.warmProgVal = 0;
     this.warmProgress();
     const n = (r: number): number => p.plan.filter((t) => t.rank === r).length;
     console.info(`[opening] the opening set at ${size}: up to ${p.gateMax} plate tiles before "continue" (widest frame ${n(0)}, drift ${n(1)}, skip landing ${n(2)}), ${p.plan.length - p.gateMax} streaming behind (whip ${n(3)}, walk ${n(4)}, ease-in ${n(5)}); the store holds ${this.planes.layers} painted, the opening keeps up to ${p.budget}`);
   }
 
   private warmPump(): void {
-    this.store.pump();
+    this.store.pump(6, 4);
   }
 
   /**
@@ -1159,6 +1196,9 @@ export class TesuGame {
   warmProgress(): number {
     const w = this.warm;
     if (!w) return 0;
+    const now = performance.now();
+    if (now - this.warmProgAt < 100 && this.warmProgVal < 1) return this.warmProgVal;
+    this.warmProgAt = now;
     const st = this.store;
     let room = w.budget - st.keptLayers(), done = 0, i = 0;
     for (; i < w.gateMax; i++) {
@@ -1176,8 +1216,9 @@ export class TesuGame {
     }
     w.gate = i;
     w.done = done;
-    if (this.away && done < i) st.pump();
-    return i ? done / i : 1;
+    if (this.away && done < i && !this.isScrollPaused(now)) st.pump(6, 4);
+    this.warmProgVal = i ? done / i : 1;
+    return this.warmProgVal;
   }
 
   /**
@@ -1534,8 +1575,14 @@ export class TesuGame {
     if (!this.fx.clock.live.length) return;
     const b = this.player.body, s = planeXf(c, 1).s;
     this.r.setTransform(s, focus, mirror);
-    // (zhusha lead 10-20) ground effects dip into the ground with her and stop at its front edge (feel.json draw.groundFx)
-    const ground = { dip: this.zdraw.dip, ids: FEEL.draw.groundFx, follow: FEEL.draw.groundFollow, drape: FEEL.draw.groundDrape, erode: FEEL.draw.groundErode, erodeSpan: FEEL.draw.groundErodeSpan * H, erodeH: FEEL.draw.groundErodeH * H, fine: FEEL.draw.groundDrapeFine, at: (x: number, y: number) => this.collision.groundBelow(x, y)?.y ?? null };
+    // (zhusha lead 10-20 / qdust 10-21) ground effects dip into the ground with her and stop at its front edge / walls
+    const col = this.collision;
+    const ground = {
+      dip: this.zdraw.dip, ids: FEEL.draw.groundFx, follow: FEEL.draw.groundFollow, drape: FEEL.draw.groundDrape,
+      erode: FEEL.draw.groundErode, erodeSpan: FEEL.draw.groundErodeSpan * H, erodeH: FEEL.draw.groundErodeH * H,
+      fine: FEEL.draw.groundDrapeFine, at: (x: number, y: number) => col.groundBelow(x, y)?.y ?? null,
+      blocked: col.fxBlocked.bind(col), H,
+    };
     this.fx.draw(this.r, { s, focus, mirror }, layer, ART_PX, { x: b.x, y: b.y, facing: this.player.facing }, mirror !== null, ground);
     this.r.flush();
   }
@@ -1737,7 +1784,7 @@ export class TesuGame {
   render(): void {
     const r = this.r, gl = r.gl;
     if (this.manual) this.store.drain();
-    else this.store.pump();
+    else if (!this.isScrollPaused()) this.store.pump(6, this.loading ? 16 : 4);
     this.sprites.newFrame();
     this.store.frame++;
     const cam = this.camera.state();

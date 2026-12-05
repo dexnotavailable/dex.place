@@ -107,59 +107,73 @@ export const hallLight = definePainter<HallLightP>("hall.light", {
       const jit = (vnoise(wx * 0.07, wy * 0.07, 7) - 0.5) * 0.05 + (hash(X, Y, 3) - 0.5) * 0.015;
       if (wy > FY + 1) {
         if (!p.play) {
-          // (round 2, W2-6) the back floor's polish under each back-wall lantern: a wide, shallow pool
+          // (round 5) back floor's subtle polish under each back-wall lantern: soft warm graze, no dither fringe
           let fv = 0;
           for (const q of wallPools) {
-            const dx = (wx - q.x) / (q.r * 1.35), dd = (wy - FY) / (0.75 * H);
+            const dx = (wx - q.x) / (q.r * 1.25), dd = (wy - FY) / (0.65 * H);
             const f = 1 - dx * dx - dd * dd;
-            if (f > 0) fv += q.k * f * 0.85;
+            if (f > 0) fv += q.k * f * 0.65;
           }
-          const n = bandsOf(fv + jit + (fv > 0.04 ? (bayer4(X, Y) - 0.5) * 0.14 : 0));
-          return n ? lut("warm", n) : null;
+          const n = bandsOf(fv + jit);
+          return n ? lut("warm", Math.min(2, n)) : null;
         }
-        // --- the floor: pools under the low lights, reflections down the polish, the doors' day
+        // --- the floor (round 5, W2-c / W2-f): clip pools strictly to the walkway's lip & face (FACE = 44 px = 0.458 H)
+        // broken cleanly by vertical board joints so NO beige elliptical bowl ever sags below the floor face; throw a
+        // warm golden wedge across the walkway face in front of Hanko's registration counter (12.6..15.15 H).
         const dep = (wy - FY) / H;
+        if (dep > 0.45) return null;
+        const boardBreak = ((((wx + 1200) % 24) + 24) % 24) < 1.5 ? 0.62 : 1.0;
         let wv = 0, sv = 0;
         for (const q of L.play) {
           const hgt = (FY - q.y) / H;
-          if (hgt > 7) continue;
+          if (hgt > 6.5) continue;
           const dx = (wx - q.x) / ((0.55 + hgt * 0.08) * H);
           if (Math.abs(dx) > 1) continue;
-          // the light catching the walkway's lacquered lip and face just under it (its reflection
-          // down the polish is the floor's own, room.ts)
-          const near = 1.3 - hgt * 0.12;
-          if (dep < 0.13) wv += q.k * near * (1 - dx * dx) * 1.2;
-          else if (dep < 0.46) wv += q.k * near * Math.max(0, 1 - dx * dx * 1.8) * 0.6;
+          const near = 1.25 - hgt * 0.12;
+          if (dep < 0.13) wv += q.k * near * (1 - dx * dx) * 1.15;
+          else if (dep < 0.42) wv += q.k * near * Math.max(0, 1 - dx * dx * 1.7) * (1 - (dep - 0.13) / 0.32) * 0.55 * boardBreak;
+        }
+        // warm focal floor wedge in front of Hanko's registration desk (12.6..15.15 H) and offering chest (10.1..11.4 H)
+        {
+          const deskCx = HALL.x0 + 13.85 * H, deskHw = 1.38 * H;
+          const du = (wx - deskCx) / deskHw;
+          if (Math.abs(du) < 1) {
+            const wedge = (1 - du * du) * (dep < 0.13 ? 0.95 : (1 - (dep - 0.13) / 0.34) * 0.68 * boardBreak);
+            wv = Math.max(wv, wedge);
+          }
+          const boxCx = HALL.x0 + 10.75 * H, boxHw = 0.85 * H;
+          const bu = (wx - boxCx) / boxHw;
+          if (Math.abs(bu) < 1) {
+            const wedge = (1 - bu * bu) * (dep < 0.13 ? 0.72 : (1 - (dep - 0.13) / 0.3) * 0.45 * boardBreak);
+            wv = Math.max(wv, wedge);
+          }
         }
         for (const [d0, d1, , day] of p.doors) {
           const cx = (d0 + d1) / 2, hw = (d1 - d0) / 2;
-          // the day through the doorway: across the walkway's lip and face in front of it (round 3, W2-6: it spread
-          // over the stone floor too as a round beige halo; the floor below takes the day only as its reflection,
-          // a narrow smear straight down, room.ts)
-          if (dep > 0.46) continue;
-          const u = (wx - cx) / (hw * (0.75 + dep * 0.3));
-          sv += day * Math.max(0, 1 - u * u) * (dep < 0.13 ? 1.05 : 0.8 * (1 - (dep - 0.13) / 0.4));
+          // clipped strictly to the walkway lip and upper horizontal face fan, never sagging under the face
+          const fanW = hw * (0.85 + dep * 0.45);
+          const u = (wx - cx) / fanW;
+          if (Math.abs(u) >= 1) continue;
+          const taper = dep < 0.13 ? 1.05 : dep < 0.36 ? 0.62 * (1 - (dep - 0.13) / 0.26) * boardBreak : 0;
+          sv += day * Math.max(0, 1 - u * u) * taper;
         }
-        // the shaft's landing: a bright patch at its foot with the skylight's lattice cast in it
-        const fx = (wx - SHAFT.x1) / SHAFT.pool, fy = (dep - 0.18) / 0.5;
-        const land = Math.max(0, 1 - fx * fx - fy * fy);
+        // the skylight shaft's landing: clipped cleanly inside the walkway's top lip and face (never sagging past 0.45 H)
+        const fx = (wx - SHAFT.x1) / SHAFT.pool, fy = (dep - 0.12) / 0.32;
+        const land = dep < 0.43 ? Math.max(0, 1 - fx * fx - fy * fy) : 0;
         if (land > 0) {
-          // (integration, round 2) the lattice's bars fall straight down the floor's face: slanted with the depth they
-          // read as boards receding into the picture, a floor seen from above in a side-on room
-          const gx = wx;
-          const bar = ((gx % 26) + 26) % 26 < 3.2 || (((wy - FY) % 9) + 9) % 9 < 1.4;
-          sv += SHAFT.k * land * (bar ? 0.25 : 1.15);
+          const bar = ((wx % 26) + 26) % 26 < 3.2 || (((wy - FY) % 9) + 9) % 9 < 1.4;
+          sv += SHAFT.k * land * (bar ? 0.25 : 0.95) * (dep < 0.13 ? 1 : boardBreak);
         }
         const v = Math.max(wv, sv) + jit;
         const n = v > 0.95 ? 3 : v > 0.55 ? 2 : v > 0.22 ? 1 : 0;
         if (!n) return null;
-        return sv >= wv ? sun[n]! : warm[n]!;
+        return sv >= wv ? sun[n]! : (n >= 2 ? amberLut(1) : warm[n]!);
       }
       // --- the room: the shell sinks into the cool dark, the lights' pools lift it
       let shade = 0;
-      // (integration, round 2: each step came on at one height across everything, a level line across the end columns)
-      // each step comes on over a short dithered run
-      const sd = (bayer4(X, Y) - 0.5) * 0.4 * H;
+      // (round 5, W2-j) long organic feathering across the height steps (1.5 H span + slow noise) so no ruled
+      // horizontal cut-off ever appears across the end shells or columns at y ~380
+      const sd = (bayer4(X, Y) - 0.5) * 1.4 * H + (vnoise(wx * 0.015, wy * 0.015, 13) - 0.5) * 0.6 * H;
       if (wy < FY - 10.6 * H + sd) shade = 1;
       if (wy < FY - 13.2 * H + sd) shade = 2;
       // the roof over the tie beam: the coffers and rafters fall away into the dark
@@ -210,47 +224,42 @@ export const hallLight = definePainter<HallLightP>("hall.light", {
           shade = Math.max(shade, Math.min(full, n));
         }
       }
-      // (hall loop round 2, W2-6/W2-8) a loft's box keeps the light its own lamp paints in it (no dusk, no disc);
-      // under it the lamp's light spills a step onto the cornice's face and the tops of the sets, across the
-      // lamp's reach and stopped at the loft's posts
-      // (round 3: it reached down over the red panels between the sets as dithered red patches: now only the cornice and
-      // the sets' top caps)
-      if (LOFTS.length && wy < FY - (UP.sets - 0.12) * H && wy > FY - UP.ceil * H) {
+      // (round 5, W2-g: pale blue saucers under each loft floor) keep the loft interior warm and catch ONLY a warm
+      // amber graze along the cornice beam's top lip directly beneath the loft's lamp (never a blue saucer blob)
+      if (LOFTS.length && wy < FY - (UP.cornice - 0.16) * H && wy > FY - UP.ceil * H) {
         const lo = LOFTS.find((q) => wx > q.x0 && wx < q.x1);
         if (lo) {
           if (wy < FY - UP.cornice * H) return null;
-          const dx = (wx - lo.lamp) / (1.5 * H);
-          // (round 3: a slow noise on its edge drew red blotches on the panels; an ordered dither at its edge instead)
-          const sp = (1 - dx * dx) * (1 - (wy - (FY - UP.cornice * H)) / (0.55 * H)) + (bayer4(X, Y) - 0.5) * 0.18;
-          if (sp > 0.35) return lut("warm", sp > 0.75 ? 2 : 1);
+          const dx = Math.abs(wx - lo.lamp) / (1.05 * H);
+          const dy = (wy - (FY - UP.cornice * H)) / (0.14 * H);
+          if (dx < 1 && dy < 1 && (1 - dx * dx) * (1 - dy) > 0.28) return amberLut(1);
         }
       }
       let v = 0;
-      // (round 2, W2-6: every pool was a round disc) the lantern's cap shades the wall over it, so its pool reaches
-      // further down than up and wider than tall; the nearest column's face turned to it catches it hardest and
-      // further along its length, the face turned away takes little; the painted structure (gold, red, the screens'
-      // timber) takes it a little more than the dark boarding behind
+      // (round 5, W2-a: kill the remaining circular airbrush halo on the back wall and ordered-dither speckle)
+      // lanterns on the back wall light the nearest column's turned face and cast a subtle, wide, low-contrast warm
+      // architectural graze (wider than tall, no bright circular halo)
       if (wallPools.length) {
         const ci = Math.round(((wx - HALL.x0) / H + 15) / 4.25);
         const col = HALL.x0 + (-15 + 4.25 * ci) * H;
         const onCol = Math.abs(wx - col) < COL_R;
-        const mat = umber.has(c.buf.get(X, Y)) ? 0.85 : 1.1;
+        const mat = umber.has(c.buf.get(X, Y)) ? 0.55 : 0.95;
         for (const q of wallPools) {
           const dx = wx - q.x, dy = wy - q.y;
-          const rx = q.r * 1.2, ry = dy < 0 ? q.r * 0.55 : q.r * 1.3;
-          if (Math.abs(dx) > rx * 1.1 || dy > ry * 1.6 || dy < -ry) continue;
+          const rx = q.r * 1.15, ry = dy < 0 ? q.r * 0.36 : q.r * 0.85;
+          if (Math.abs(dx) > rx || dy > ry * 1.35 || dy < -ry) continue;
           let f = 1 - (dx / rx) ** 2 - (dy / ry) ** 2;
           if (onCol) {
             const facing = Math.abs(q.x - col) < COL_R * 0.5 || Math.sign(q.x - col) === Math.sign(wx - col);
-            const fc = 1 - (dx / (rx * 1.1)) ** 2 - (dy / (ry * 1.6)) ** 2;
-            f = facing ? Math.max(f, fc) * 1.3 : f * 0.35;
+            const fc = 1 - (dx / (rx * 1.15)) ** 2 - (dy / (ry * 1.4)) ** 2;
+            f = facing ? Math.max(f, fc) * 1.35 : f * 0.25;
+          } else {
+            f *= 0.58;
           }
-          if (f > 0) v += q.k * f ** 1.5 * mat;
+          if (f > 0) v += q.k * f ** 1.6 * mat;
         }
       }
-      // (integration, round 2: the back-wall lanterns' pools stood on the wall as hard-edged blobs) each band's edge is
-      // dithered over a short run of the falloff, so the pool fades into the wall instead of ending on a line
-      const lift0 = bandsOf(v + jit + (v > 0.04 ? (bayer4(X, Y) - 0.5) * 0.14 : 0));
+      const lift0 = Math.min(2, bandsOf(v + jit));
       let lift = lift0 - shade;
       // (hall loop round 2, W2-4) the shaft: a body of lit air a step or two above the room's air,
       // brightest where it leaves the well and fading as it falls, its edges wandering slowly (no ruled
@@ -420,14 +429,13 @@ export const bayShade = definePainter<BayShadeP>("hall.bayshade", {
     const plaqueY1 = g.CY - g.R - g.RING - 5, plaqueY0 = plaqueY1 - 0.4 * H;
     const inBox = (b: [number, number, number, number], lx: number, ly: number, m = 0): boolean => lx > b[0] - m && lx < b[2] + m && ly > b[1] - m && ly < b[3] + m;
     const night = [null, lut("night", 1), lut("night", 2), lut("night", 3)] as const;
-    const SKY = new Set<number>([...P.range, ...P.blue]);
+    const SKY = new Set<number>([...P.range, ...P.blue, P.tile[2]!, P.tile[3]!, P.tile[4]!, P.dusk[2]!]);
     tint(c, p.l, -p.top, p.r, -1, (X, Y, lx, ly) => {
       const d = Math.hypot(lx, ly - g.CY);
       if (d < clear && ly < -1) return null;
       // the keystone over the ring is the ring's own stone
       if (Math.abs(lx) < 10 && ly > plaqueY1 - 1 && ly < g.CY - g.R + 3) return null;
       const j = (vnoise(lx * 0.045, ly * 0.045, 19) - 0.5) * 0.16 + (vnoise(lx * 0.2, ly * 0.2, 23) - 0.5) * 0.04;
-      const bay = bayer4(X, Y) - 0.5;
       // --- how much it sinks
       let shade = ly > -0.42 * H ? 1 : 2;
       const col0 = c.buf.get(X, Y);
@@ -440,7 +448,8 @@ export const bayShade = definePainter<BayShadeP>("hall.bayshade", {
       if (onScroll >= 0) shade = 1;
       const col = col0;
       const plaque = Math.abs(lx) < 0.8 * H && ly > plaqueY0 - 1 && ly < plaqueY1 + 1;
-      if (accent.has(col)) shade = plaque ? 0 : Math.max(0, shade - 1);
+      const onCanopy = Math.abs(lx) < hb.ew + 8 && ly > hb.beam0 - hb.rise - 20 && ly < hb.beam0 - 6;
+      if (accent.has(col)) shade = plaque ? 0 : onCanopy ? 1 : Math.max(0, shade - 1);
 
       // --- the court's day: a cool spill round the ring, fading over 1.5 H, more low down
       const out = Math.max(0, d - clear);
@@ -463,6 +472,8 @@ export const bayShade = definePainter<BayShadeP>("hall.bayshade", {
         else if (ly > hb.beam0 - 9 && ly < hb.beam0) day = Math.max(day, 0.4 - Math.abs(lx) / (hb.cw * 3));
       }
       if (plaque) day = Math.max(day, 0.5);
+      // (round 5, W2-e) never lay pale dithered day wash on the canopy's tiled roof ends (it read as frost)
+      if (onCanopy) day = 0;
       // (round 4, W2-h) the canopy's cast shadow: across the plaque's top and on the plaster either side of the beam,
       // under the eave, a step down and none of the day's lift
       const eaveY = hb.beam0 - 10;
@@ -480,20 +491,20 @@ export const bayShade = definePainter<BayShadeP>("hall.bayshade", {
       }
       const capTop = Math.abs(ly + DADO_H) < 2.2 || Math.abs(ly - RAIL_LOW) < 1.6;
       if (capTop) day *= 1.45;
-      // (the gate's head, the plaque and the scrolls take it as one even step each: no dither speckle on them)
+      // (round 5, W2-a) drop ordered-dither speckle fringes on the bay plaster: organic vnoise edges only
       const even = plaque || onScroll >= 0 || (Math.abs(lx) < hb.cw + 2 && ly > hb.beam0 - 9 && ly < hb.beam1 + 1);
-      const dv = day + (even ? 0 : j * 0.8 + bay * (day > 0.1 ? 0.14 : 0.03));
+      const dv = day + (even ? 0 : j * 0.65);
       const dayN = dv > 1.0 ? 3 : dv > 0.62 ? 2 : dv > 0.3 ? 1 : 0;
 
-      // --- the lamps (round 4, W2-b): one flat step per panel; the stiles and rails take the brighter panel beside
-      // them, their edge turned to its lamp a step more, the far edge a step less; the hot streak behind a lantern
+      // --- the lamps (round 5, W2-a): NO bright orange flame bullet rising above lanterns!
+      // Instead: warm architectural woodwork spill (panels take subtle layered warmth, nearby timber stiles & rails
+      // catch soft amber-gold bounce on edges turned toward each lantern, and directly around/below each lantern's
+      // glowing core sits a soft, wider-than-tall low-contrast amber wall graze that fades cleanly within ~22 px).
       let ambN = 0;
       const b = bandAt(ly);
       const ci = colAt(lx);
       const sti = st.findIndex((sx) => Math.abs(lx - sx) < SW / 2);
       let lit: Lamp | undefined;
-      // (a member takes the brighter of the panels it stands between: a stile those either side in its band, a rail
-      // those over and under it in its column)
       const nb = b >= 0 ? b : bands.findIndex(([y0]) => ly < y0);
       for (const q of lamps) {
         const v = sti >= 0 && b >= 0 ? Math.max(lampStep(q, sti, b), lampStep(q, sti + 1, b))
@@ -503,29 +514,33 @@ export const bayShade = definePainter<BayShadeP>("hall.bayshade", {
       }
       if (lit && b >= 3) ambN = Math.min(ambN, 1);
       if (lit && sti >= 0) {
-        // a stile's edge turned to the lamp catches it a step harder, its far edge a step less
+        // adjacent timber stiles catch soft amber-gold spill on the face turned toward the lantern
         const e = (lx - st[sti]!) * (Math.sign(lit.x - st[sti]!) || 1);
-        if (e > SW / 2 - 2) ambN += 1;
+        if (e > SW / 2 - 2.5) ambN += 1;
         else if (e < -SW / 2 + 1.5) ambN -= 1;
       } else if (lit && b < 0 && railish(ly)) {
-        // a rail's top edge catches a lamp over it; its underside one under it
+        // timber rails catch soft warm spill along their top or underside facing the lantern
         ambN += lit.y < ly ? (railTopEdge(ly) ? 1 : 0) : railTopEdge(ly) ? -1 : 1;
       } else if (lit && b >= 0 && b < 3) {
-        // the plaster's recess along a panel's edge turned to its lamp is the arris that catches it
         const [x0, x1] = cols[ci]!, [y0, y1] = bands[b]!;
         const edgeX = lit.x < x0 ? lx - x0 : lit.x > x1 ? x1 - lx : Infinity;
         const edgeY = lit.y < y0 ? ly - y0 : lit.y > y1 ? y1 - ly : Infinity;
-        if (Math.min(edgeX, edgeY) < 1.2) ambN += 1;
+        if (Math.min(edgeX, edgeY) < 1.5) ambN += 1;
       }
-      // the hot streak: a narrow upright oval of light on the plaster right behind a hanging lantern (its ends show
-      // over and under the lantern)
+      // soft, wider-than-tall warm wall graze behind each hanging lantern (starts at the cap, extends slightly below
+      // the paper core, fades cleanly within ~22 px via smooth noise — NEVER a tall bullet above the lantern cap!)
       for (const q of lamps) {
         if (!q.hanging) continue;
-        const u = (lx - q.x) / (0.17 * H), v = (ly - q.y) / (0.36 * H);
-        const r2 = u * u + v * v;
-        if (r2 < 1) ambN = Math.max(ambN, r2 < 0.4 ? 5 : 4);
+        const dy = ly - (q.y + 0.04 * H);
+        // cap shades above the lantern: hard attenuation upward so zero glow pokes above the cap as a "flame"
+        const ry = dy < 0 ? 0.14 * H : 0.25 * H;
+        const rx = 0.44 * H;
+        const r2 = (lx - q.x) * (lx - q.x) / (rx * rx) + dy * dy / (ry * ry);
+        const soft = 1 - r2 + (vnoise(lx * 0.07, ly * 0.07, 53) - 0.5) * 0.18;
+        if (soft > 0.35) ambN = Math.max(ambN, 2);
+        else if (soft > 0.05) ambN = Math.max(ambN, 1);
       }
-      ambN = clamp(ambN, 0, 5);
+      ambN = clamp(ambN, 0, 3);
       // a banner hangs in front of the panels: a lamp near lights it as cloth, one even step, never a panel's edge
       // across it
       if (banners.some(([x0, y0, x1, y1]) => lx >= x0 - 1 && lx <= x1 + 1 && ly >= y0 - 4 && ly <= y1 + 0.3 * H)) {
@@ -533,9 +548,8 @@ export const bayShade = definePainter<BayShadeP>("hall.bayshade", {
       }
       const lamp = ambN > 0 ? 0.3 + 0.2 * ambN : 0;
       const base = night[Math.min(3, shade)] ?? null;
-      // (the steps: 1 a warm lift for the panels round a lamp, 2 the lamp's own panel in amber, 3 the edges turned to
-      // it, 4 and 5 the hot ring and core right behind a lantern)
-      if (ambN > 0 && lamp >= day) return chain2(base, ambN === 1 ? lut("warm", 1) : amberLut(ambN === 2 ? 1 : ambN === 3 ? 2 : ambN === 4 ? 3 : 5));
+      // soft graduated amber-gold warmth: 1 gentle warm bounce, 2 warm amber panel/spill, 3 gilded woodwork catch-light
+      if (ambN > 0 && lamp >= day) return chain2(base, ambN === 1 ? lut("warm", 1) : amberLut(ambN === 2 ? 1 : 2));
       // (the plaque's red and the gold keep their colour in the day: a plain lift)
       if (dayN > 0) return chain2(base, accent.has(col) ? lut("sun", dayN) : dayLut(dayN));
       return base;

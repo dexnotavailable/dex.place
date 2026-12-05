@@ -42,19 +42,12 @@ interface WorldModule {
 }
 
 /**
- * While "dex" writes itself, the world's page and its scripts and styles are fetched into the cache (low priority,
- * nothing parsed or run: the build names them content-hashed and immutable under /assets/), so holding its boot until
- * the mark is written costs as little time as it can.
+ * Placeholder hook kept before afterMark(): manual fetch()ing of /tesu/ and its hashed module scripts caused
+ * duplicate requests (different fetch destination / query string than the embedded iframe's <script type="module">).
+ * The iframe now boots directly after the "dex" mark finishes with zero duplicate fetches.
  */
 function prefetchWorld(): void {
-  if (typeof fetch !== "function") return;
-  void fetch("/tesu/", { credentials: "same-origin" })
-    .then((r) => (r.ok ? r.text() : ""))
-    .then((html) => {
-      const urls = new Set([...html.matchAll(/<(?:script|link)\s[^>]*?(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]!));
-      for (const u of urls) void fetch(u, { credentials: "same-origin", priority: "low" } as RequestInit).then((r) => r.arrayBuffer(), () => null).catch(() => null);
-    })
-    .catch(() => {});
+  // Intentionally no-op: avoid redundant /tesu/ and tesu-*.js fetches while "dex" draws.
 }
 
 export function initWorld(_reduced: MediaQueryList): void {

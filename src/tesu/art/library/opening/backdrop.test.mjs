@@ -11,10 +11,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import "./index.ts";
+import "../../painters/index.ts";
 import { painter, ctxFor } from "../../painter.ts";
 import { IdxBuf } from "../../raster.ts";
 import { STRIDE } from "./wade.ts";
 import { P } from "../../palette.ts";
+import { WorldBuilder } from "../../../world/build.ts";
+import { kagamiBackdrop } from "../../../world/sections/kagami-backdrop.ts";
+import { PLANES } from "../../../world/types.ts";
 
 const CASES = [
   // far karst in clusters, the farthest row erased into the haze
@@ -221,4 +225,25 @@ test("op.wade: at half size it paints inside half its bounds", () => {
   for (let i = 0; i < 4; i++) assert.ok(Math.abs(half[i] - full[i] * 0.5) < 1e-6);
   const buf = paintBox("op.wade", { sub: 4, scale: 0.5, mist: false, frame: 2 }, 1, Math.floor(half[0]) - 2, Math.floor(half[1]) - 2, Math.ceil(half[2] - half[0]) + 4, Math.ceil(half[3] - half[1]) + 4);
   assert.ok(buf.px.some((v) => v), "it paints");
+});
+
+test("kagamiBackdrop: back op.sea valley floor extends continuously west of Kagami while bank stays behind Shiraito", () => {
+  const b = new WorldBuilder(24000, 12000);
+  kagamiBackdrop(b);
+  const backSea = b.def.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.sea");
+  assert.ok(backSea, "back op.sea piece exists");
+  const planeX = Math.round(backSea.x * PLANES.back.rate);
+  const bankFrom = Number(backSea.p.bankFrom ?? 0);
+  assert.ok(planeX <= -1000, `back op.sea starts too far east (planeX=${planeX}), risking a vertical seam beneath Kagami`);
+  assert.equal(planeX + bankFrom, 6630, "standing mist bank still begins behind Shiraito's wall at back x=6630");
+  // Verify the floor paints solidly west of bankFrom with zero standing bank above y=0
+  const buf = paintBox("op.sea", backSea.p, 0.25, Math.floor(2000 * 0.25), -20, 80, 90, backSea.seed);
+  for (let y = -20; y < -2; y++) for (let x = Math.floor(2000 * 0.25); x < Math.floor(2000 * 0.25) + 80; x++) {
+    assert.equal(buf.get(x, y), 0, `unexpected standing bank painted west of bankFrom at ${x},${y}`);
+  }
+  let floorPx = 0;
+  for (let y = 4; y < 60; y++) for (let x = Math.floor(2000 * 0.25); x < Math.floor(2000 * 0.25) + 80; x++) {
+    if (buf.get(x, y)) floorPx++;
+  }
+  assert.ok(floorPx > 80 * 50, `back op.sea valley floor has gaps west of Shiraito (${floorPx} px)`);
 });

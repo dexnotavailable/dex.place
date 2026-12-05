@@ -123,7 +123,7 @@ export interface CrowdP {
 // (round 4, W1-h) "banner": a long swallowtail banner held up on a pole over the heads
 type Kind = "robe" | "straw" | "bun" | "cap" | "parasol" | "kid" | "seated" | "fist" | "pennant" | "fan" | "elder" | "lean" | "vendor" | "wave" | "banner";
 const KINDS: Kind[] = ["robe", "straw", "bun", "lean", "cap", "seated", "fist", "robe", "kid", "bun", "fan", "lean", "straw", "parasol", "robe", "wave", "elder", "seated", "pennant", "cap", "lean", "bun"];
-const ROBE_SET: Ramp[] = [P.blue, P.earth, P.jade, M.verm, P.mauve, P.timber, P.blue, P.earth, P.tile, P.moss, P.violet, P.red, P.timber, P.paper];
+const ROBE_SET: Ramp[] = [P.blue, P.earth, P.jade, M.verm, P.mauve, P.timber, P.blue, P.earth, P.tile, P.moss, P.violet, P.red, P.timber, P.stone];
 const HAIR: Ramp = [P.ink[1]!, P.ink[0]!, P.umber[5]!];
 
 /** Lit on the left, turning away on the right, a dark seam at the right edge. */
@@ -292,7 +292,7 @@ export const crowd = definePainter<CrowdP>("court.crowd", {
     const rows = p.rows ?? 3;
     const f = p.frame ?? 0;
     const hw = p.w / 2;
-    const haze = lut("haze", 1), haze2 = lut("haze", 2), shade = lut("day", 1);
+    const haze = lut("haze", 1), shade = lut("day", 1);
     for (let r = rows - 1; r >= 0; r--) {
       const top = -r * 34 - 20, inset = r * 26;
       const x0 = -hw + inset + 12, x1 = hw - inset - 12;
@@ -329,11 +329,8 @@ export const crowd = definePainter<CrowdP>("court.crowd", {
       for (const g of figs) personClipped(c, g, riser, clipTop);
       figs.forEach((g, j) => { if (j % 2 === 1) person(c, g, null); });
       figs.forEach((g, j) => { if (j % 2 === 0) person(c, g, null); });
-      // the rows further back sit in more air: lighter, cooler, flatter
-      // (round 3, W2-10) every row a step back in the air from the near court, the back rows further
-      // (round 4, W2-i) the front row, nearest the ring, a step into the day's shade instead (its people behind the
-      // ring's rope read against the ring, not as the brightest band)
-      tint(c, -hw, top - 60, hw, top, (_X, _Y, _lx, ly) => (ly < top - 1 ? (r > 1 ? haze2 : r > 0 ? haze : shade) : null));
+      // (round 5: keep front and middle crowd rows shaded behind the bright focal combat ring & tower; haze only the top row)
+      tint(c, -hw, top - 60, hw, top, (_X, _Y, _lx, ly) => (ly < top - 1 ? (r > 1 ? haze : shade) : null));
     }
   },
 });

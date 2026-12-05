@@ -129,6 +129,7 @@ export function donateSection(): string {
     `<section class="sec sec--donate" id="donate" aria-labelledby="donate-title">` +
     `<div class="wrap">` +
     sectionHead({ id: "donate-title", kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", aside: "Ko-fi · Personal bank", more: { href: "/donate/", label: "Donate page" } }) +
+    `<p class="donate__lead">Donating never unlocks anything: every file and every part of the world is the same whether you donate or not.</p>` +
     donateBody(3) +
     `</div></section>`
   );

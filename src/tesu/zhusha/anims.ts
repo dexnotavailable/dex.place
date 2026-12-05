@@ -8,10 +8,13 @@
 import type { SpriteSheet } from "../../lab/engine/renderer.ts";
 import type { WorldRenderer } from "../../world/render/renderer.ts";
 import { artMarks, headOf, opaqueBox, timeline, validateAnim, type AnimDef, type ArtMarks } from "./contract.ts";
+import { FEEL } from "./controller.ts";
 import { lipStrips, type Lip } from "./lip.ts";
 import { slotFor, SLOTS, type RoleDef } from "./roles.ts";
 import { artTransform, type PlayView } from "./units.ts";
+import { PHASE1_SLOTS, PHASE2_PRIORITY, isUltSlot, type PackedGroup, type PackedSlot } from "./atlas-types.ts";
 import ART from "virtual:tesu-art";
+import ZHUSHA_ATLAS from "virtual:tesu-zhusha-atlas";
 
 /**
  * (lane C 10-19) The query that versions a drawing folder's files ("/assets/zhusha/idle" -> "?v=<content hash>"): the
@@ -22,7 +25,7 @@ export function artQuery(dir: string): string {
   return v ? `?v=${v}` : "";
 }
 
-export { SLOTS, type RoleDef };
+export { PHASE1_SLOTS, SLOTS, isUltSlot, type RoleDef };
 
 /** Slots present at build time, from public/assets/zhusha/<slot>/anim.json (a missing one is never fetched). */
 export const PRESENT: string[] = Object.keys(import.meta.glob("/public/assets/zhusha/*/anim.json"))
@@ -62,10 +65,13 @@ export interface Slot {
 export class AnimSet {
   readonly slots: Map<string, Slot>;
   readonly failed: string[];
+  /** Resolves once Phase 2 background-streamed slots have finished loading. */
+  readonly ready: Promise<void>;
 
-  constructor(slots: Map<string, Slot>, failed: string[] = []) {
+  constructor(slots: Map<string, Slot>, failed: string[] = [], ready: Promise<void> = Promise.resolve()) {
     this.slots = slots;
     this.failed = failed;
+    this.ready = ready;
   }
 
   /** The slot a role plays in this form (roles.ts: the form's own, else its normal drawing; null: the white box). */
@@ -85,9 +91,24 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.decoding = "async";
-    img.onload = () => resolve(img);
+    img.onload = () => {
+      if (typeof img.decode === "function") img.decode().catch(() => {}).then(() => resolve(img));
+      else resolve(img);
+    };
     img.onerror = () => reject(new Error(`could not load ${url}`));
     img.src = url;
+  });
+}
+
+function yieldTurn(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof MessageChannel !== "undefined") {
+      const c = new MessageChannel();
+      c.port1.onmessage = () => resolve();
+      c.port2.postMessage(0);
+    } else {
+      setTimeout(resolve, 0);
+    }
   });
 }
 
@@ -118,8 +139,108 @@ class Packer {
   }
 }
 
+function slotFromPacked(id: string, packed: PackedSlot, pageSheets: Map<number, SpriteSheet>): Slot {
+  const def = packed.def;
+  const { starts, total } = timeline(def.frames);
+  const sheetMap = new Map<number, number>();
+  const sheets: SpriteSheet[] = [];
+  const drawings: Drawing[] = packed.drawings.map((pd, i) => {
+    let local = sheetMap.get(pd.p);
+    if (local === undefined) {
+      const sh = pageSheets.get(pd.p);
+      if (!sh) throw new Error(`${id}: missing atlas page ${pd.p}`);
+      local = sheets.length;
+      sheetMap.set(pd.p, local);
+      sheets.push(sh);
+    }
+    return {
+      sheet: local,
+      r: pd.r,
+      off: pd.o,
+      ticks: def.frames[i]!.ticks,
+      start: starts[i]!,
+      head: pd.h,
+    };
+  });
+  const marks = artMarks(def);
+  return { id, def, loop: !!def.loop, total, starts, drawings, sheets, hitTicks: marks.hitTicks, marks };
+}
+
+/** Shared per-renderer cache of uploaded atlas page textures by URL so direct loadSlot() calls reuse GPU textures. */
+const atlasSheetCache = new WeakMap<WorldRenderer, Map<string, Promise<SpriteSheet>>>();
+
+function loadAtlasSheet(r: WorldRenderer, url: string, yieldUpload = false): Promise<SpriteSheet> {
+  let byUrl = atlasSheetCache.get(r);
+  if (!byUrl) {
+    byUrl = new Map();
+    atlasSheetCache.set(r, byUrl);
+  }
+  const existing = byUrl.get(url);
+  if (existing) return existing;
+  const pending = loadImage(url).then(async (img) => {
+    if (yieldUpload) await yieldTurn();
+    return { albedo: r.texture(img), normal: r.flatNormal, keyInfluence: 0 };
+  });
+  byUrl.set(url, pending);
+  pending.catch(() => byUrl.delete(url));
+  return pending;
+}
+
+/** Loads a build-packed lossless atlas group, inserting each slot into `slots` as soon as its atlas page(s) finish uploading. */
+async function loadPackedGroup(
+  r: WorldRenderer,
+  group: PackedGroup,
+  slots: Map<string, Slot>,
+  yieldBetweenPages: boolean,
+): Promise<void> {
+  const pageSheets = new Map<number, SpriteSheet>();
+  const pending = new Map<string, { packed: PackedSlot; need: Set<number> }>();
+  for (const [id, packed] of Object.entries(group.slots)) {
+    if (slots.has(id)) continue;
+    pending.set(id, { packed, need: new Set(packed.drawings.map((d) => d.p)) });
+  }
+  if (!pending.size) return;
+
+  const commitReady = (): void => {
+    for (const [id, item] of pending) {
+      let ready = true;
+      for (const p of item.need) if (!pageSheets.has(p)) { ready = false; break; }
+      if (!ready) continue;
+      slots.set(id, slotFromPacked(id, item.packed, pageSheets));
+      pending.delete(id);
+    }
+  };
+
+  await Promise.all(group.pages.map(async (url, idx) => {
+    try {
+      const sheet = await loadAtlasSheet(r, url, yieldBetweenPages && idx > 0);
+      pageSheets.set(idx, sheet);
+      commitReady();
+    } catch (e) {
+      console.warn(`zhusha: atlas page ${url} failed, will fall back to raw frames:`, e instanceof Error ? e.message : e);
+    }
+  }));
+}
+
 /** Loads one slot from `${base}${id}/` (anim.json + its drawings), validated against the contract. */
 export async function loadSlot(r: WorldRenderer, base: string, id: string): Promise<Slot> {
+  // In prod builds, reuse pre-packed lossless Phase 1 atlas if asked directly for a Zhusha Phase 1 slot.
+  const atlas = base === BASE ? ZHUSHA_ATLAS : null;
+  const packed = atlas?.phase1.slots[id];
+  if (packed && atlas) {
+    try {
+      const needed = [...new Set(packed.drawings.map((d) => d.p))];
+      const pageSheets = new Map<number, SpriteSheet>();
+      await Promise.all(needed.map(async (p) => {
+        const url = atlas.phase1.pages[p];
+        if (!url) throw new Error(`missing page ${p}`);
+        pageSheets.set(p, await loadAtlasSheet(r, url));
+      }));
+      return slotFromPacked(id, packed, pageSheets);
+    } catch {
+      /* fall through to raw PNG path */
+    }
+  }
   const q = artQuery(`${base}${id}`);
   // versioned (immutable, cacheable) in a build; fresh from the dev server
   const res = await fetch(`${base}${id}/anim.json${q}`, q ? {} : { cache: "no-cache" });
@@ -163,19 +284,84 @@ export async function loadSlot(r: WorldRenderer, base: string, id: string): Prom
   };
 }
 
-/** Loads every present slot of hers; a slot that fails its contract is reported and left as the white box. */
-export async function loadAnims(r: WorldRenderer): Promise<AnimSet> {
-  const slots = new Map<string, Slot>();
-  const failed: string[] = [];
-  await Promise.all(PRESENT.map(async (id) => {
+/** Slots active in this build (drops ult-only slots when ult is disabled and unused finisherReturn spin). */
+export function activeSlots(present: readonly string[] = PRESENT): string[] {
+  return present.filter((id) => {
+    if (FEEL.ult.enabled === false && isUltSlot(id)) return false;
+    if (!FEEL.windDown.finisherReturn && id === "guard_to_rest") return false;
+    return true;
+  });
+}
+
+async function loadRawSlots(r: WorldRenderer, ids: readonly string[], slots: Map<string, Slot>, failed: string[], batchSize = 0): Promise<void> {
+  const loadOne = async (id: string): Promise<void> => {
+    if (slots.has(id)) return;
     try {
       slots.set(id, await loadSlot(r, BASE, id));
     } catch (e) {
       failed.push(id);
       console.warn(`zhusha: slot ${id} left as the white box:`, e instanceof Error ? e.message : e);
     }
-  }));
-  return new AnimSet(slots, failed);
+  };
+  if (batchSize <= 0) {
+    await Promise.all(ids.map(loadOne));
+    return;
+  }
+  for (let i = 0; i < ids.length; i += batchSize) {
+    await Promise.all(ids.slice(i, i + batchSize).map(loadOne));
+  }
+}
+
+/**
+ * 2-stage Zhusha loader:
+ * - Phase 1 (boot-blocking): essential opening + base locomotion slots (opening_ofuda, idle, walk, run),
+ *   served from a single build-packed lossless atlas in production (~116 KB, 0 getImageData).
+ * - Phase 2 (background streaming): remaining active combat/reaction slots stream immediately after boot
+ *   into the live `AnimSet.slots` map (2 lossless atlas pages in production, batched raw frames in dev).
+ * Set `opts.eager = true` (e.g. `?manual`) to await Phase 2 before returning.
+ */
+export async function loadAnims(r: WorldRenderer, opts: { eager?: boolean } = {}): Promise<AnimSet> {
+  const active = activeSlots();
+  const activeSet = new Set(active);
+  const phase1Ids = PHASE1_SLOTS.filter((id) => activeSet.has(id));
+  const phase1Set = new Set<string>(phase1Ids);
+  const p2Rank = new Map<string, number>(PHASE2_PRIORITY.map((id, i) => [id, i]));
+  const phase2Ids = active
+    .filter((id) => !phase1Set.has(id))
+    .sort((a, b) => (p2Rank.get(a) ?? 999) - (p2Rank.get(b) ?? 999) || (a < b ? -1 : 1));
+
+  const slots = new Map<string, Slot>();
+  const failed: string[] = [];
+
+  // --- Phase 1 (boot-blocking): opening_ofuda, idle, walk, run ---
+  if (ZHUSHA_ATLAS?.phase1.pages.length) {
+    await loadPackedGroup(r, ZHUSHA_ATLAS.phase1, slots, false);
+  }
+  const missingP1 = phase1Ids.filter((id) => !slots.has(id));
+  if (missingP1.length) await loadRawSlots(r, missingP1, slots, failed);
+
+  // --- Phase 2 (background streaming): remaining active slots ---
+  const streamPhase2 = async (): Promise<void> => {
+    if (!phase2Ids.length) return;
+    if (!opts.eager) await yieldTurn();
+    if (ZHUSHA_ATLAS?.phase2Manifest) {
+      try {
+        const res = await fetch(ZHUSHA_ATLAS.phase2Manifest);
+        if (!res.ok) throw new Error(`phase2 manifest HTTP ${res.status}`);
+        const group = (await res.json()) as PackedGroup;
+        await loadPackedGroup(r, group, slots, !opts.eager);
+      } catch (e) {
+        console.warn("zhusha: phase2 atlas failed, falling back to raw frames:", e instanceof Error ? e.message : e);
+      }
+    }
+    const missingP2 = phase2Ids.filter((id) => !slots.has(id));
+    if (missingP2.length) await loadRawSlots(r, missingP2, slots, failed, opts.eager ? 0 : 4);
+  };
+
+  const ready = streamPhase2();
+  const animSet = new AnimSet(slots, failed, ready);
+  if (opts.eager) await ready;
+  return animSet;
 }
 
 /**

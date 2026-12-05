@@ -9,7 +9,7 @@ import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { HALL_LIGHT } from "./lights.ts";
 import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, keep, lathe, mt, poly, rect, tn, vnoise, type At, type Ramp } from "./kit.ts";
-import { lut, tint } from "./tint.ts";
+import { amberLut, lut, tint } from "./tint.ts";
 import { hanzi, hanziSize, scrawl } from "./signs.ts";
 
 const H = 96;
@@ -514,23 +514,22 @@ export const frame = definePainter<FrameP>("hall.frame", {
       // tassels hanging off the frame's bottom corners
       for (const tx of [x0 + 3, x1 - 3]) rect(c, tx - 1, y1, tx + 1, y1 + 14, (X, Y, _lx, ly) => (ly > y1 + 8 ? tn(M.verm, 0.45, X, Y, 0) : tn(M.verm, 0.3, X, Y, 0)));
     } else {
-      // (hall loop round 1) the picture lamp's pool on the wall round the frame, in two bands, and
-      // the frame's cast shadow on the wall, down and away from the lamp: both re-colour the wall
-      const warm1 = lut("warm", 1), warm2 = lut("warm", 2), dark = lut("night", 2);
-      // (hall loop round 2, W2-6: the pool was a round disc) the hood points down at the picture: its light is a
-      // cone from the hood's mouth, brightest just under it, widening and fading down over the frame and the wall
-      // under it, its sides soft; nothing over the hood (it shades the wall above)
+      // (round 5: killed olive/khaki stains under frames & red bleed beside frames) the brass picture lamp
+      // casts a tight, warm amber pool purely from the hood down the upper wall around the frame (stopping cleanly
+      // above the frame's bottom edge so lower dado wood is never tinted olive), with a crisp drop shadow underneath
+      const amb1 = amberLut(1), dark = lut("night", 2);
       const hy0 = y0 - 0.2 * H + 4, hw0 = Math.min(0.32 * H, p.w * 0.22);
-      const reach = y1 - hy0 + 0.45 * H;
-      tint(c, x0 - 0.7 * H, hy0, x1 + 0.7 * H, y1 + 0.6 * H, (_X, _Y, lx, ly) => {
+      const reach = Math.max(12, y1 - hy0 - 6);
+      tint(c, x0 - 0.34 * H, hy0, x1 + 0.34 * H, y1 - 4, (_X, _Y, lx, ly) => {
         const down = (ly - hy0) / reach;
         if (down < 0 || down > 1) return null;
-        const half = hw0 + (ly - hy0) * 0.62;
+        const half = hw0 + (ly - hy0) * 0.42;
         const u = Math.abs(lx) / half;
-        const q = (1 - u * u) * (1 - down) ** 1.3 + (vnoise(lx * 0.06, ly * 0.06, 17) - 0.5) * 0.08;
-        return q > 0.42 ? warm2 : q > 0.12 ? warm1 : null;
+        if (u >= 1) return null;
+        const q = (1 - u * u) * (1 - down) ** 1.45;
+        return q > 0.22 ? amb1 : null;
       });
-      tint(c, x0 + 3, y0 + 5, x1 + 5, y1 + 6, (_X, _Y, lx, ly) => (lx > x1 || ly > y1 ? dark : null));
+      tint(c, x0 + 2, y0 + 4, x1 + 5, y1 + 6, (_X, _Y, lx, ly) => (lx > x1 || ly > y1 ? dark : null));
       // a nail and a cord
       cord(c, x0 + 10, y0 + 2, 0, y0 - 0.28 * H, 0, P.red[4]!);
       cord(c, x1 - 10, y0 + 2, 0, y0 - 0.28 * H, 0, P.red[4]!);

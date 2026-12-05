@@ -7,7 +7,7 @@
 // (src/title-font): drawn at whole-number scales into a small canvas each frame it shows
 // and laid over the frame. Scarlet over daytime skies, paper white at night.
 
-import { compile, uniforms } from "../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../lab/engine/gl.ts";
 import { drawTitle, layoutTitle, loadTitleFont, TITLE_BIG, TITLE_COLOR_DAY, TITLE_COLOR_NIGHT, TITLE_PLACE, type TitleFont, type TitlePreset } from "../title-font/index.ts";
 
 const VS = /* glsl */ `#version 300 es
@@ -62,8 +62,7 @@ interface Card {
 }
 
 export class Titles {
-  private prog: WebGLProgram;
-  private u: Record<string, WebGLUniformLocation>;
+  private prog: ShaderProgram;
   private cards: Card[] = [];
   private font: TitleFont | null = null;
   /** The title face is in (the opening set waits for it). */
@@ -73,8 +72,7 @@ export class Titles {
   reducedMotion = false;
 
   constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
-    this.prog = compile(gl, VS, FS, "tesu-title");
-    this.u = uniforms(gl, this.prog);
+    this.prog = beginCompile(gl, VS, FS, "tesu-title");
     this.tex = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -112,7 +110,9 @@ export class Titles {
    */
   draw(W: number, H: number, layer = "overlay"): void {
     if (!this.cards.length || !this.font) return;
-    const gl = this.gl, u = this.u;
+    const gl = this.gl;
+    const prog = this.prog.use()!;
+    const u = this.prog.u;
     const font = this.font;
     for (const c of this.cards) {
       if (c.after !== layer) continue;
@@ -145,7 +145,7 @@ export class Titles {
       // big: dead centre; place names: lower left
       const x0 = c.big ? Math.round((W - w) / 2) : Math.round(W * 0.045);
       const y0 = c.big ? Math.round((H - cap * scale) / 2) - up * scale : Math.round(H * 0.88 - h);
-      gl.useProgram(this.prog);
+      gl.useProgram(prog);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       gl.uniform2f(u.uRes!, W, H);

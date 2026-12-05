@@ -10,25 +10,18 @@ import { downloads } from "./data/downloads.ts";
 
 const content = { docs: [], posts: [], gallery: [] };
 
-test("card art (Dex 10-19): every project's layers fill its card, back to front, lazily, decorative, and the files exist", () => {
-  // (art drawn in code has no layers on disk: YUKI's, yuki.test.mjs)
-  for (const p of projects.filter((q) => !q.art.rig && !q.art.code)) {
+test("card art: every project's official screenshot or render fills its card lazily and exists on disk", () => {
+  for (const p of projects) {
+    assert.ok(p.art.shot, `${p.id}: has official shot`);
+    const shot = p.art.shot;
+    assert.ok(existsSync(new URL(`../../public${shot.src}`, import.meta.url)), `${shot.src} exists`);
     const html = cardArt(p);
-    assert.match(html, /^<div class="cart" aria-hidden="true" style="--aw:\d+;--ah:\d+">/);
-    const imgs = [...html.matchAll(/<img class="cart__l" data-depth="(\d)" src="([^"]+)" alt="" width="(\d+)" height="(\d+)" loading="lazy" decoding="async"/g)];
-    assert.equal(imgs.length, p.art.layers, `${p.id} layers`);
-    assert.ok(p.art.layers >= 2, `${p.id}: layers to pan`);
-    // back to front: the far layer moves least
-    const depths = imgs.map((m) => +m[1]);
-    assert.deepEqual(depths, [...depths].sort((a, b) => a - b), `${p.id} depths rise to the front`);
-    assert.ok(depths[0] < depths[depths.length - 1]);
-    imgs.forEach((m, i) => {
-      assert.equal(m[2], `/site/cards/${p.id}/${i}.png`);
-      assert.ok(existsSync(new URL(`../../public${m[2]}`, import.meta.url)), `${m[2]} exists`);
-      assert.equal(+m[3], p.art.w);
-      assert.equal(+m[4], p.art.h);
-    });
-    assert.match(html, /<span class="cart__shine"><\/span><\/div>$/);
+    assert.match(html, /^<div class="cart cart--shot(?: cart--px)?" role="img" aria-label="[^"]+">/);
+    assert.match(html, new RegExp(`<img class="cart__shot" src="${shot.src.replaceAll(".", "\\.")}" alt="" width="${shot.w}" height="${shot.h}" loading="lazy" decoding="async"`));
+    // on the card the art is decorative: the card's name says what it is
+    assert.match(cardArt(p, undefined, { card: true, numeral: "01" }), /^<div class="cart cart--shot(?: cart--px)?" aria-hidden="true">/);
+    assert.ok(p.art.alt && p.art.credit, `${p.id}: alt text and credit`);
+    assert.doesNotMatch(p.art.credit, /AI-generated|GPT Image/i, `${p.id}: no raw AI credit`);
   }
 });
 
@@ -59,7 +52,6 @@ test("card rigs v2 (Dex 10-19): webp parts + rig.json in the agreed format (lane
   assert.deepEqual(normaliseRig(asList).parts, asList.parts);
   assert.equal(normaliseRig({ v: 1, size: [1, 1], parts: {} }), null, "v1 (svg) is not read any more");
   const rigged = projects.filter((p) => p.art.rig);
-  assert.ok(rigged.length >= 1, "at least one card plays a rig");
   for (const p of rigged) {
     const dir = new URL(`../../public/site/cards/${p.id}/`, import.meta.url);
     const rig = normaliseRig(JSON.parse(readFileSync(new URL("rig.json", dir), "utf8")));
@@ -170,7 +162,7 @@ test("the seam (DESIGN-1019 7.1): the cards live in their own files, the deck ke
 });
 
 test("the card's DOM (DESIGN-1019 5.2): one owner per wrapper, the hero accents, chrome, foot and the numeral in the art", async () => {
-  const heroes = { yuki: ["Yuki", "cyan"], "dex-place": ["Zhusha", "magenta"] };
+  const heroes = { yuki: ["Yuki", "cyan"], "dex-place": ["Tesu", "magenta"] };
   for (const p of projects) {
     assert.deepEqual([p.hero, p.tone], heroes[p.id], `${p.id}: hero and accent`);
     // (the cards since Dex 10-22: a project page's "other projects")
@@ -181,14 +173,9 @@ test("the card's DOM (DESIGN-1019 5.2): one owner per wrapper, the hero accents,
     // outside in: in > tilt > float > (plate, article), then the ground, last in the li
     assert.match(li, new RegExp(`^<li[^>]*><div class="pcard__in" data-tone="${p.tone}"><div class="pcard__tilt"><div class="pcard__float"><span class="pcard__plate" aria-hidden="true"></span><article class="pcard pcard--${p.tone}" id="p-${p.id}"`));
     assert.match(li, /<\/article><\/div><\/div><\/div><span class="pcard__ground" aria-hidden="true"><\/span><\/li>$/);
-    // the art: the back parts, the numeral, the figure; then the scrim, glare and shine
+    // the art: official shot inside .cart__art with numeral, then scrim, glare and shine
     const no = String(projects.indexOf(p) + 1).padStart(2, "0");
-    if (p.art.code) {
-      // drawn in code (YUKI): her night, the numeral, the snow (behind her), then her; the scrim, glare and shine
-      assert.match(li, new RegExp(`<div class="ykart__stage"><svg class="ykstage".*</svg></div><span class="cart__num">${no}</span><span class="yksnow" aria-hidden="true"[^>]*>.*</span><div class="ykart__stage ykart__stage--her"><svg class="ykstage".*</svg></div><span class="cart__scrim"></span><span class="cart__glare"></span><span class="cart__shine"></span></div>`));
-    } else {
-      assert.match(li, new RegExp(`<div class="cart__art"><div class="rig__box">.*</div><span class="cart__num">${no}</span><div class="rig__box">.*</div></div><span class="cart__scrim"></span><span class="cart__glare"></span><span class="cart__shine"></span></div>`));
-    }
+    assert.match(li, new RegExp(`<div class="cart__art"><img class="cart__shot" [^>]*><span class="cart__num">${no}</span></div><span class="cart__scrim"></span><span class="cart__glare"></span><span class="cart__shine"></span></div>`));
     // chrome: the number chip and the platform, the caption (decorative), four brackets
     assert.match(li, new RegExp(`<span class="pcard__no" aria-hidden="true">${no}</span><p class="pcard__plat">${p.platform}</p>`));
     // (a hero who is the project's name, YUKI's Yuki, is said once: "YUKI", not "YUKI // YUKI")

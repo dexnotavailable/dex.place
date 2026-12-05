@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { landing, projectPage, projectsIndex } from "./render/landing.ts";
 import { routes } from "./render/routes.ts";
 import { projects, projectHref } from "./data/projects.ts";
-import { downloads, RETIRED, YUKI_RELEASE } from "./data/downloads.ts";
+import { downloads, RETIRED, YUKI_SITE_URL } from "./data/downloads.ts";
 
 const content = { docs: [], posts: [], gallery: [] };
 
@@ -13,18 +13,16 @@ test("every project has a page route, a doc link and at least one fact", () => {
   assert.ok(paths.includes("/projects/"));
   for (const p of projects) {
     assert.ok(paths.includes(projectHref(p)), `${p.id} route`);
-    // a doc page, or (YUKI, Dex 10-26) the install guide on its own page
-    if (p.page) assert.ok(p.docs.href.startsWith(`${p.page}#`), `${p.id}: its guide`);
-    else assert.match(p.docs.href, /^\/docs\/[\w-]+\/$/);
+    assert.match(p.docs.href, /^\/docs\/[\w-]+\/$/);
     assert.ok(p.facts.length > 0);
   }
-  // YUKI's page is /yuki/ (under Downloads), not /projects/yuki/; the retired projects' old pages say where they went
+  // YUKI's page is /yuki/, not /projects/yuki/; the retired projects' old pages say where they went
   assert.equal(projectHref(projects[0]), "/yuki/");
   assert.ok(!paths.includes("/projects/yuki/"));
   for (const r of RETIRED) assert.ok(paths.includes(`/projects/${r.id}/`), `/projects/${r.id}/ kept`);
 });
 
-test("landing lists the projects in Dex's order and links each page", () => {
+test("landing lists the projects in Dex's order, renders YUKI's official vector lockup, and redirects YUKI straight to yukiai.app", () => {
   const html = landing(content);
   // Dex 10-26: YUKI the big one, the dex.place world smaller below it
   assert.deepEqual(projects.map((p) => p.name), ["YUKI", "dex.place"]);
@@ -36,10 +34,17 @@ test("landing lists the projects in Dex's order and links each page", () => {
     at = i;
     assert.ok(html.includes(`href="${projectHref(p)}"`));
   }
-  // the banners carry their art (no "placeholder art" plates): YUKI's drawn in code, the others' picked
+  // the banners carry official visuals / real screenshots (no "placeholder art" or raw AI banners)
   const strips = html.slice(html.indexOf('<ul class="pbans"'), html.indexOf("</ul>", html.indexOf('<ul class="pbans"')));
   assert.equal(strips.match(/<div class="cart[ "]/g)?.length, projects.length);
   assert.doesNotMatch(html, /Placeholder art/i);
+  assert.doesNotMatch(html, /\/site\/banners\/|cards\/dex-place\/art\.webp/);
+  // YUKI banner uses official stacked vector lockup inside .pban__nm (preserved by motion/pbanner.ts) and redirects straight to yukiai.app
+  assert.match(strips, /<span class="pban__nm" aria-hidden="true"><span class="pban__ch pban__yklogo"><svg class="yk-lockup pban__yklock"/);
+  assert.ok(strips.includes(`href="${YUKI_SITE_URL}" target="_blank" rel="noopener noreferrer"`));
+  assert.doesNotMatch(strips, /yuki-releases|\.exe|No public download yet/i);
+  // portfolio overview bar renders real counts and jumps
+  assert.match(html, /<div class="poverview">/);
   // dexCode and dexClient: one small line under the strips, nothing else
   assert.match(html, /<p class="retired retired--projects">/);
   assert.doesNotMatch(strips, /dexCode|dexClient/);
@@ -64,10 +69,9 @@ test("no gallery pieces outside the gallery, and #world only on the root page", 
   const pages = projects.filter((p) => !p.page).map(projectPage);
   for (const html of [landing(content), projectsIndex(), ...pages]) {
     assert.ok(!/src="\/gallery\//.test(html));
-    // the only pictures are the projects' own card art and, since Dex 10-22 ("The art can be used for both gallery and
-    // on background layers"), his own layers around it on the project banners (web cuts, decorative)
-    for (const [, src] of html.matchAll(/<img [^>]*src="([^"]+)"/g)) assert.match(src, /^\/site\/(cards|banners)\//);
-    for (const [img] of html.matchAll(/<img [^>]*src="\/site\/banners\/[^>]*>/g)) assert.match(img, /alt="" width="2400" height="720" loading="lazy" decoding="async"/);
+    // the only pictures outside the gallery are official YUKI visuals and real project screenshots under /site/yuki/ and /site/cards/
+    for (const [, src] of html.matchAll(/<img [^>]*src="([^"]+)"/g)) assert.match(src, /^\/site\/(cards|yuki)\//);
+    assert.doesNotMatch(html, /\/site\/banners\/|\/site\/docs\//);
   }
   for (const html of [projectsIndex(), ...pages]) {
     assert.ok(!/href="#world"/.test(html));
@@ -94,30 +98,27 @@ test("home: every section in Dex's order, each with the anchor the nav jumps to"
     at = i;
   }
   assert.deepEqual(NAV.map((n) => n.id), order);
-  // Each section is usable in place: the file, the collage, the docs, the QR.
-  if (YUKI_RELEASE) assert.ok(html.includes(`href="${downloads[0].file.href}"`), "YUKI's file, in one click");
-  else assert.match(html, /<article class="dlf"[^>]* id="yuki" data-yuki="none"/);
+  // Each section is usable in place: YUKI redirects straight to yukiai.app, the collage, the docs, the QR.
+  assert.match(html, /<article class="dlf" data-stitch id="yuki" data-yuki="site"/);
+  assert.ok(html.includes(`href="${YUKI_SITE_URL}" target="_blank" rel="noopener noreferrer"`), "YUKI redirects to yukiai.app");
+  assert.doesNotMatch(html, /yuki-releases|YUKI-Setup-|\.exe"|id="yuki-verify"/);
   assert.match(html, /data-collage/);
   assert.match(html, /data-donate/);
   for (const d of real.docs) assert.ok(html.includes(`href="${d.url}"`), d.url);
   for (const p of real.posts) assert.ok(html.includes(`href="${p.url}"`), p.url);
 });
 
-test("home: the gallery's pieces appear only inside the collage; Dex's layers elsewhere only as decor", () => {
+test("home: the gallery's pieces appear only inside the collage; project/download visuals stay under /site/yuki/ and /site/cards/", () => {
   const html = landing(real);
   const start = html.indexOf(`<div class="collage-box"`);
   const end = html.indexOf(`</ul></div>`, start);
   assert.ok(start > 0 && end > start);
   const outside = html.slice(0, start) + html.slice(end);
-  // (The viewer dialog has two empty <img> slots it fills from the collage.)
-  // (and the projects' card art is the picks from /site/cards/)
-  // (Dex 10-22: "The art can be used for both gallery and on background layers": the project banners' layers, his plate,
-  // ink slash and fx, from /site/banners/, decorative)
+  // (The viewer dialog has two empty <img> slots it fills from the collage; banners, cards, and Downloads use official /site/yuki/ and /site/cards/ assets.)
   assert.doesNotMatch(
     outside
       .replace(/<img class="viewer__(lo|hi)" alt="" data-viewer-(lo|hi) \/>/g, "")
-      .replace(/<img class="(?:cart__l|rig__p)" [^>]*src="\/site\/cards\/[^>]*>/g, "")
-      .replace(/<img class="pban__(?:back|slash|fx)" src="\/site\/banners\/[^>]*alt=""[^>]*>/g, ""),
+      .replace(/<img [^>]*src="\/site\/(?:cards|yuki)\/[^>]*alt=""[^>]*>/g, ""),
     /<img /,
   );
   assert.doesNotMatch(outside, /(src|srcset)="\/gallery\//);

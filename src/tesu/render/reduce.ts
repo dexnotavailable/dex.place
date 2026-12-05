@@ -18,7 +18,7 @@
 // Used by the plates (planes.ts, palette indices across a tile and its neighbours), the plane sprites (sprites.ts,
 // RGBA frames) and the actor layer below (her, her effects and the talisman at zoom < 1).
 
-import { compile, uniforms } from "../../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 import { makeTarget, type Target, type WorldRenderer } from "../../world/render/renderer.ts";
 import { planeXf, type CamState } from "./view.ts";
@@ -44,14 +44,6 @@ function reduceGlsl(o: { name: string; key: string; args: string; fetch: string;
   const K = o.key;
   const skip = o.unknown ? `if (c == ${o.unknown}) continue;` : "";
   const isClr = (v: string): string => (o.unknown ? `(${v} == ${o.clear} || ${v} == ${o.unknown})` : `${v} == ${o.clear}`);
-  const slot = (add: string): string => `
-      int m = -1;
-      for (int q = 0; q < 24; q++) {
-        if (q >= n) break;
-        if (ks[q] == c) { m = q; break; }
-      }
-      if (m < 0 && n < 24) { m = n; ks[n] = c; ws[n] = 0.0; rs[n] = 0.0; n++; }
-      if (m >= 0) ${add}`;
   // thin: missing from both opposite sides of the ring in one direction (rows, columns or a diagonal)
   const thin = (c: string): string =>
     `((${c} != g0 && ${c} != g1 && ${c} != g2 && ${c} != g6 && ${c} != g7 && ${c} != g8) || ` +
@@ -61,36 +53,46 @@ function reduceGlsl(o: { name: string; key: string; args: string; fetch: string;
     `((${isClr("g0")} && ${isClr("g1")} && ${isClr("g2")} && ${isClr("g6")} && ${isClr("g7")} && ${isClr("g8")}) || ` +
     `(${isClr("g0")} && ${isClr("g3")} && ${isClr("g6")} && ${isClr("g2")} && ${isClr("g5")} && ${isClr("g8")}) || ` +
     `(${isClr("g2")} && ${isClr("g6")}) || (${isClr("g0")} && ${isClr("g8")}))`;
-  const ring = (i: number, j: number): string => o.fetch.replace(/\$T/g, `ivec2(floor(vec2(rx[${i}], ry[${j}])))`);
+  const rc = (c: string): string =>
+    `(float(${c} == g0) + float(${c} == g1) + float(${c} == g2) + float(${c} == g3) + float(${c} == g5) + float(${c} == g6) + float(${c} == g7) + float(${c} == g8))`;
+  const ringNExpr = o.unknown
+    ? `float(g0 != ${o.unknown}) + float(g1 != ${o.unknown}) + float(g2 != ${o.unknown}) + float(g3 != ${o.unknown}) + float(g5 != ${o.unknown}) + float(g6 != ${o.unknown}) + float(g7 != ${o.unknown}) + float(g8 != ${o.unknown})`
+    : `8.0`;
   return /* glsl */ `
 ${K} ${o.name}(${o.args}, vec2 a0, vec2 a1) {
-  ${K} ks[24];
-  float ws[24];
-  float rs[24];
+  // Runtime-opaque loop bounds (gl_FragCoord.x is always >= 0.5) keep D3D11 FXC from exploding unrolling 16 x 16 loops.
+  int lim16 = 16 + int(gl_FragCoord.x < -1.0);
+  ${K} ks[16];
+  float ws[16];
   int n = 0;
-  float total = 0.0, opaque = 0.0, ringN = 0.0;
+  float total = 0.0, opaque = 0.0;
   vec2 span = a1 - a0;
   bool exact = max(span.x, span.y) <= 3.0;
   vec2 b = floor(a0);
-  for (int j = 0; j < 4; j++) {
-    for (int i = 0; i < 4; i++) {
-      vec2 tc;
-      float w;
-      if (exact) {
-        vec2 cell = b + vec2(float(i), float(j));
-        vec2 d = min(a1, cell + 1.0) - max(a0, cell);
-        if (d.x <= 0.0 || d.y <= 0.0) continue;
-        w = d.x * d.y;
-        tc = cell;
-      } else {
-        tc = floor(a0 + (vec2(float(i), float(j)) + 0.5) * span * 0.25);
-        w = 1.0;
-      }
-      ${K} c = ${o.fetch.replace(/\$T/g, "ivec2(tc)")};
-      ${skip}
-      total += w;
-      if (c != ${o.clear}) opaque += w;${slot("ws[m] += w;")}
+  for (int idx = 0; idx < lim16; idx++) {
+    vec2 ij = vec2(float(idx & 3), float(idx >> 2));
+    vec2 tc;
+    float w;
+    if (exact) {
+      vec2 cell = b + ij;
+      vec2 d = min(a1, cell + 1.0) - max(a0, cell);
+      if (d.x <= 0.0 || d.y <= 0.0) continue;
+      w = d.x * d.y;
+      tc = cell;
+    } else {
+      tc = floor(a0 + (ij + 0.5) * span * 0.25);
+      w = 1.0;
     }
+    ${K} c = ${o.fetch.replace(/\$T/g, "ivec2(tc)")};
+    ${skip}
+    total += w;
+    if (c != ${o.clear}) opaque += w;
+    int m = -1;
+    for (int q = 0; q < n; q++) {
+      if (ks[q] == c) { m = q; break; }
+    }
+    if (m < 0 && n < 16) { ks[n] = c; ws[n] = w; n++; }
+    else if (m >= 0) { ws[m] += w; }
   }
   if (total <= 0.0 || opaque <= 0.0) return ${o.none};
   // one colour all over (flat areas, the inside of a shape): nothing to decide
@@ -99,40 +101,54 @@ ${K} ${o.name}(${o.args}, vec2 a0, vec2 a1) {
   // (the texels just outside its span: the one before its first, its middle one, the one after its last)
   vec3 rx = vec3(floor(a0.x) - 1.0, floor((a0.x + a1.x) * 0.5), floor(a1.x - 1e-4) + 1.0);
   vec3 ry = vec3(floor(a0.y) - 1.0, floor((a0.y + a1.y) * 0.5), floor(a1.y - 1e-4) + 1.0);
-  ${K} g0 = ${ring(0, 0)}, g1 = ${ring(1, 0)}, g2 = ${ring(2, 0)};
-  ${K} g3 = ${ring(0, 1)}, g5 = ${ring(2, 1)};
-  ${K} g6 = ${ring(0, 2)}, g7 = ${ring(1, 2)}, g8 = ${ring(2, 2)};
-  for (int q8 = 0; q8 < 8; q8++) {
-    ${K} c = q8 == 0 ? g0 : q8 == 1 ? g1 : q8 == 2 ? g2 : q8 == 3 ? g3 : q8 == 4 ? g5 : q8 == 5 ? g6 : q8 == 6 ? g7 : g8;
-    ${skip}
-    ringN += 1.0;${slot("rs[m] += 1.0;")}
+  ${K} rg[8];
+  const ivec2 RIX[8] = ivec2[8](ivec2(0, 0), ivec2(1, 0), ivec2(2, 0), ivec2(0, 1), ivec2(2, 1), ivec2(0, 2), ivec2(1, 2), ivec2(2, 2));
+  int lim8 = 8 + int(gl_FragCoord.x < -1.0);
+  for (int q8 = 0; q8 < lim8; q8++) {
+    ivec2 ri = RIX[q8];
+    float rxx = ri.x == 0 ? rx.x : ri.x == 1 ? rx.y : rx.z;
+    float ryy = ri.y == 0 ? ry.x : ri.y == 1 ? ry.y : ry.z;
+    rg[q8] = ${o.fetch.replace(/\$T/g, "ivec2(floor(vec2(rxx, ryy)))")};
   }
+  ${K} g0 = rg[0], g1 = rg[1], g2 = rg[2], g3 = rg[3], g5 = rg[4], g6 = rg[5], g7 = rg[6], g8 = rg[7];
   // clear under a third (the opaque part thin) or under half (an edge)
   if (opaque < total * (${opThin} ? RED_OPAQUE : RED_OPAQUE_EDGE)) return ${o.none};
-  int bg = 0, mn = -1, solid = 0;
-  float bgS = -1.0;
-  for (int q = 0; q < 24; q++) {
-    if (q >= n) break;
-    float sc = ws[q] / total + (ringN > 0.0 ? rs[q] / ringN : 0.0);
-    if (sc > bgS) { bgS = sc; bg = q; }
-    if (ks[q] != ${o.clear} && ws[q] > 0.0) {
+  float ringN = ${ringNExpr};
+  float invTot = 1.0 / total;
+  float invRing = ringN > 0.0 ? 1.0 / ringN : 0.0;
+  ${K} bgK = ks[0], mnK = ${o.none};
+  float bgS = -1.0, mnW = -1.0;
+  int solid = 0;
+  for (int q = 0; q < n; q++) {
+    ${K} c = ks[q];
+    float sc = ws[q] * invTot + ${rc("c")} * invRing;
+    if (sc > bgS) { bgS = sc; bgK = c; }
+    if (c != ${o.clear}) {
       solid++;
-      if (mn < 0 || ws[q] > ws[mn]) mn = q;
+      if (ws[q] > mnW) { mnW = ws[q]; mnK = c; }
     }
   }
-  if (mn < 0) return ${o.none};
-  if (solid == 1) return ks[mn];
-  float ref = ks[bg] != ${o.clear} ? ${o.luma.replace(/\$K/g, "ks[bg]")} : ${o.luma.replace(/\$K/g, "ks[mn]")};
-  int pick = mn;
-  float ps = -1.0;
-  for (int q = 0; q < 24; q++) {
-    if (q >= n) break;
-    if (ks[q] == ${o.clear} || ws[q] <= 0.0) continue;
-    ${K} c = ks[q];
-    float sc = ws[q] * (abs(${o.luma.replace(/\$K/g, "c")} - ref) > RED_FEAT && ${thin("c")} ? RED_BOOST : 1.0);
-    if (sc > ps) { ps = sc; pick = q; }
+  if (solid <= 0) return ${o.none};
+  if (solid == 1) return mnK;
+  // A ring-only key can beat bgS only when bgS < 1.0 (any core key already scored ws/total + rc/ringN > rc/ringN).
+  if (ringN > 0.0 && bgS < 1.0) {
+    for (int q8 = 0; q8 < lim8; q8++) {
+      ${K} c = q8 == 0 ? g0 : q8 == 1 ? g1 : q8 == 2 ? g2 : q8 == 3 ? g3 : q8 == 4 ? g5 : q8 == 5 ? g6 : q8 == 6 ? g7 : g8;
+      ${skip}
+      float sc = ${rc("c")} * invRing;
+      if (sc > bgS) { bgS = sc; bgK = c; }
+    }
   }
-  return ks[pick];
+  float ref = bgK != ${o.clear} ? ${o.luma.replace(/\$K/g, "bgK")} : ${o.luma.replace(/\$K/g, "mnK")};
+  ${K} pick = mnK;
+  float ps = -1.0;
+  for (int q = 0; q < n; q++) {
+    ${K} c = ks[q];
+    if (c == ${o.clear}) continue;
+    float sc = ws[q] * (abs(${o.luma.replace(/\$K/g, "c")} - ref) > RED_FEAT && ${thin("c")} ? RED_BOOST : 1.0);
+    if (sc > ps) { ps = sc; pick = c; }
+  }
+  return pick;
 }
 `;
 }
@@ -142,16 +158,31 @@ ${K} ${o.name}(${o.args}, vec2 a0, vec2 a1) {
  * when it spans at most 3 texels a side (4 touched), else a 4 x 4 grid of samples. `clearA`: clear below alpha 0.5
  * (painted frames); otherwise clear only where all four channels are 0 (a premultiplied layer with additive light).
  * Texels outside the texture are clear. Returns the picked texel, or vec4(-1) when the footprint is clear.
+ * RGBA8 texels are packed into a single uint key (bit-identical, 4x fewer registers and instant integer equality).
  * Needs REDUCE_CONST_GLSL.
  */
 export const REDUCE_RGBA_GLSL = /* glsl */ `
-vec4 redFetchRGBA(sampler2D tex, ivec2 size, ivec2 t, bool clearA) {
-  if (t.x < 0 || t.y < 0 || t.x >= size.x || t.y >= size.y) return vec4(0.0);
-  vec4 c = texelFetch(tex, t, 0);
-  if (clearA ? c.a < 0.5 : max(max(c.r, c.g), max(c.b, c.a)) < 0.002) return vec4(0.0);
-  return c;
+uint redPackRGBA(vec4 c) {
+  uvec4 u = uvec4(c * 255.0 + 0.5);
+  return u.r | (u.g << 8u) | (u.b << 16u) | (u.a << 24u);
 }
-${reduceGlsl({ name: "reduceRGBA", key: "vec4", args: "sampler2D tex, ivec2 size, bool clearA", fetch: "redFetchRGBA(tex, size, $T, clearA)", clear: "vec4(0.0)", unknown: null, none: "vec4(-1.0)", luma: "redLum($K.rgb)" })}`;
+vec4 redUnpackRGBA(uint k) {
+  return vec4(float(k & 255u), float((k >> 8u) & 255u), float((k >> 16u) & 255u), float(k >> 24u)) * (1.0 / 255.0);
+}
+uint redFetchRGBA(sampler2D tex, ivec2 origin, ivec2 size, ivec2 t, bool clearA) {
+  if (t.x < 0 || t.y < 0 || t.x >= size.x || t.y >= size.y) return 0u;
+  vec4 c = texelFetch(tex, origin + t, 0);
+  if (clearA ? c.a < 0.5 : max(max(c.r, c.g), max(c.b, c.a)) < 0.002) return 0u;
+  return redPackRGBA(c);
+}
+${reduceGlsl({ name: "reduceRGBAKey", key: "uint", args: "sampler2D tex, ivec2 origin, ivec2 size, bool clearA", fetch: "redFetchRGBA(tex, origin, size, $T, clearA)", clear: "0u", unknown: null, none: "0u", luma: "redLum(redUnpackRGBA($K).rgb)" })}
+vec4 reduceRGBASub(sampler2D tex, ivec2 origin, ivec2 size, bool clearA, vec2 a0, vec2 a1) {
+  uint k = reduceRGBAKey(tex, origin, size, clearA, a0, a1);
+  return k == 0u ? vec4(-1.0) : redUnpackRGBA(k);
+}
+vec4 reduceRGBA(sampler2D tex, ivec2 size, bool clearA, vec2 a0, vec2 a1) {
+  return reduceRGBASub(tex, ivec2(0), size, clearA, a0, a1);
+}`;
 
 /**
  * The reduction of a plate (palette indices; planes.ts supplies `int tileIdx(ivec2)`, -1 for a texel not painted yet,
@@ -195,8 +226,8 @@ void main() {
  */
 export class ActorLayer {
   private target: Target | null = null;
-  private prog: WebGLProgram;
-  private u: Record<string, WebGLUniformLocation>;
+  private prog: ShaderProgram;
+  private maxTexSize: number;
   /** The layer's world origin (whole world px) and size. */
   x0 = 0;
   y0 = 0;
@@ -213,8 +244,8 @@ export class ActorLayer {
   constructor(gl: WebGL2RenderingContext, vao: WebGLVertexArrayObject) {
     this.gl = gl;
     this.vao = vao;
-    this.prog = compile(gl, FULL_VS, COMPOSITE_FS, "tesu-actor-reduce");
-    this.u = uniforms(gl, this.prog);
+    this.maxTexSize = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
+    this.prog = beginCompile(gl, FULL_VS, COMPOSITE_FS, "tesu-actor-reduce");
   }
 
   /** Whether the actors go through the layer at this camera: wider than play zoom. */
@@ -231,8 +262,7 @@ export class ActorLayer {
    */
   begin(r: WorldRenderer, cam: CamState, view: { cx: number; cy: number }, her: [number, number], artD = 1, fit = false): CamState {
     const gl = this.gl;
-    const max = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
-    const plan = actorLayerPlan(cam.W, cam.H, cam.zoom, artD, max, fit);
+    const plan = actorLayerPlan(cam.W, cam.H, cam.zoom, artD, this.maxTexSize, fit);
     const { w, h, d } = plan;
     if (!this.target || this.target.color.w !== w || this.target.color.h !== h) {
       if (this.target) { gl.deleteFramebuffer(this.target.fbo); gl.deleteTexture(this.target.color.tex); }
@@ -269,11 +299,13 @@ export class ActorLayer {
    */
   composite(frameW: number, frameH: number, xf: { s: number; offX: number; offY: number }, anchor: [number, number], mirror: number | null = null): void {
     if (!this.target) return;
-    const gl = this.gl, u = this.u;
+    const gl = this.gl;
+    const p = this.prog.use()!;
+    const u = this.prog.u;
     // frame px n reads the layer's footprint [(n - off) inv + c, ...), inv = d / s, phased so that her anchor starts one
     const m = actorMap(this.xf, xf, this.w, this.h, anchor);
     const [fx0, fy0, fx1, fy1] = m.rect;
-    gl.useProgram(this.prog);
+    gl.useProgram(p);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(gl.TEXTURE0);

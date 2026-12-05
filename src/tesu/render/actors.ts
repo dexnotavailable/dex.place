@@ -16,7 +16,7 @@
 // the frame's, their quads snapped to whole screen px, so the uneven nearest pattern is fixed per drawing (no
 // shimmer as she moves). k = 1 (a 1080p screen): no layer, the actors are drawn straight onto the frame.
 
-import { compile, uniforms } from "../../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 import { makeTarget, type Target, type WorldRenderer } from "../../world/render/renderer.ts";
 export { screenCam } from "./grid.ts";
@@ -45,8 +45,7 @@ export class ScreenActors {
   private layer: Target | null = null;
   private scratch: Target | null = null;
   private front: Target | null = null;
-  private prog: WebGLProgram;
-  private u: Record<string, WebGLUniformLocation>;
+  private prog: ShaderProgram;
   private k = 1;
   private w = 0;
   private h = 0;
@@ -58,8 +57,7 @@ export class ScreenActors {
   constructor(gl: WebGL2RenderingContext, vao: WebGLVertexArrayObject) {
     this.gl = gl;
     this.vao = vao;
-    this.prog = compile(gl, FULL_VS, BLIT_FS, "tesu-actors-blit");
-    this.u = uniforms(gl, this.prog);
+    this.prog = beginCompile(gl, FULL_VS, BLIT_FS, "tesu-actors-blit");
   }
 
   /** Whether the actors get their own screen-res layer at this whole presentation scale (2x to 4x). */
@@ -94,13 +92,14 @@ export class ScreenActors {
     r.flush();
     r.bindTarget(this.layer, false);
     const gl = this.gl;
-    gl.useProgram(this.prog);
+    gl.useProgram(this.prog.use()!);
+    const u = this.prog.u;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.scratch.color.tex);
-    gl.uniform1i(this.u.uTex!, 0);
-    gl.uniform1f(this.u.uK!, this.k);
+    gl.uniform1i(u.uTex!, 0);
+    gl.uniform1f(u.uK!, this.k);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

@@ -31,14 +31,14 @@ export function capOf(code: string): string {
   return arrows[code] ?? code;
 }
 
-/** The card's rows from a key map: each action's keys as caps, letters first, no repeats. */
+/** The card's rows from a key map: each action's keys as caps, letters first, no repeats; actions with no mapped keys are omitted. */
 export function controlRows(keys: KeyMap): { what: string; caps: string[] }[] {
   return ROWS.map((r) => {
     const codes = Object.keys(keys).filter((c) => r.acts.some((a) => keys[c]!.includes(a)));
     // letters and Shift / Space before the arrows (the arrows read as a pair after them)
     const caps = [...new Set(codes.map(capOf))].sort((a, b) => Number(/[←→↑↓]/.test(a)) - Number(/[←→↑↓]/.test(b)));
     return { what: r.what, caps: [...caps, ...(r.extra ?? [])] };
-  });
+  }).filter((r) => r.caps.length > 0);
 }
 
 export class ControlsHint {

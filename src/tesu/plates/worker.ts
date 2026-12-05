@@ -15,12 +15,15 @@ let idx: PlateIndex | null = null;
 let bake: BakeInfo | null = null;
 let bakeIndex: Promise<BakeIndex | null> | null = null;
 let bakedWorld: Promise<WorldDef | null> | null = null;
+let resolveWorld: ((def: WorldDef | null) => void) | null = null;
 const packs = new Map<number, Promise<Uint8Array | null>>();
 const post = (m: unknown, t?: Transferable[]): void => (self as unknown as Worker).postMessage(m, t ?? []);
 
-interface TileMsg { key: string; plane: PlaneId; level: number; tx: number; ty: number }
+interface TileMsg { key: string; plane: PlaneId; level: number; tx: number; ty: number; baked?: ArrayBuffer; check?: boolean }
 interface WorldMsg { world: true }
 interface BoundsMsg { bounds: true }
+interface ExpectWorldMsg { expectWorld: true }
+interface BakeWorldMsg { bakeWorld: WorldDef | null }
 interface BakeMsg { bake: BakeInfo | null }
 interface SpriteMsg { sprite: true; key: string; kind: string; p: Record<string, unknown>; seed: number; frame: number; level: number }
 
@@ -58,8 +61,12 @@ async function tile(m: TileMsg): Promise<void> {
   let px: Uint8Array | null | undefined;
   let chk = 0;
   try {
-    px = await bakedTile(key);
-    if (px && bake?.check) {
+    if (m.baked) {
+      px = (await inflateTile(new Uint8Array(m.baked))) ?? undefined;
+    } else {
+      px = await bakedTile(key);
+    }
+    if (px && (m.check || bake?.check)) {
       const painted = paintTile(await plateIndex(), plane, level, tx, ty);
       chk = painted && painted.length === px.length && painted.every((v, i) => v === px![i]) ? 1 : -1;
     }
@@ -72,8 +79,22 @@ async function tile(m: TileMsg): Promise<void> {
   else post({ key, px: null, ms, chk });
 }
 
-self.onmessage = (e: MessageEvent<TileMsg | SpriteMsg | WorldMsg | BakeMsg | BoundsMsg>) => {
+self.onmessage = (e: MessageEvent<TileMsg | SpriteMsg | WorldMsg | BakeMsg | ExpectWorldMsg | BakeWorldMsg | BoundsMsg>) => {
   const m = e.data;
+  if ("expectWorld" in m) {
+    if (!bakedWorld) bakedWorld = new Promise<WorldDef | null>((resolve) => { resolveWorld = resolve; });
+    return;
+  }
+  if ("bakeWorld" in m) {
+    if (resolveWorld) {
+      const done = resolveWorld;
+      resolveWorld = null;
+      done(m.bakeWorld);
+    } else {
+      bakedWorld = Promise.resolve(m.bakeWorld);
+    }
+    return;
+  }
   if ("bake" in m) {
     bake = m.bake;
     bakeIndex = bake?.index ? fetchText(bake.index).then((t) => (t ? (JSON.parse(t) as BakeIndex) : null)) : null;

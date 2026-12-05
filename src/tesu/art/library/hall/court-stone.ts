@@ -20,8 +20,8 @@ import { M, clamp, face, fbm, hash, mt, rect, tn, vnoise, type Ramp } from "./ki
 const H = 96;
 const SIDE = -1;
 
-/** The podium's stone, a step into the morning's air: cooler and paler than the foundation in front. */
-const HAZE_STONE: Ramp = [P.karst[0]!, P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!];
+/** The podium's stone (round 5): cool mid-stone in morning air, stepped down a notch so the ring & tower pop cleanly against it. */
+const HAZE_STONE: Ramp = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
 
 /** A row of jittered joints: which block a point lies in, and how far into it. */
 export function blockAt(lx: number, bw: number, off: number, seed: number, jit = 0.5): { j: number; inX: number; w: number } {

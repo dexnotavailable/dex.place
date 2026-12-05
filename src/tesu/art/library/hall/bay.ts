@@ -108,7 +108,7 @@ function meetAngle(p: Poly, q: [number, number], dx: number, dy: number): number
  * wedges), and lands a few px clear of every joint already there (two cuts meeting a bar at one point from either
  * side read as a crossing). Cells end about `cell` px in area.
  */
-export function iceRay(w: number, h: number, seed: number, cell = 560): Seg[] {
+export function iceRay(w: number, h: number, seed: number, cell = 640): Seg[] {
   const key = `${Math.round(w)}|${Math.round(h)}|${seed}|${cell}`;
   const hit = ICE.get(key);
   if (hit) return hit;
@@ -117,33 +117,40 @@ export function iceRay(w: number, h: number, seed: number, cell = 560): Seg[] {
   // (breadth first: the big cells are cut before the small ones, so the joints spread evenly over the window)
   const queue: [Poly, number][] = [[[[0, 0], [w, 0], [w, h], [0, h]], 1]];
   const s0 = Math.sqrt(cell);
+  // (round 5, W2-b) enforce readable architectural cells at 1x play zoom: no tiny slivers or sharp triangles
+  const minSpan = Math.min(Math.min(w, h) * 0.34, Math.max(9.5, Math.min(13.5, s0 * 0.44)));
   while (queue.length) {
     const [pg, id] = queue.shift()!;
     const A = areaOf(pg);
-    if (A < cell * (0.8 + 0.55 * hash(id, 7, seed)) || id > 1 << 14) continue;
+    if (A < cell * (0.85 + 0.5 * hash(id, 7, seed)) || id > 1 << 14) continue;
     const [cx, cy] = centroidOf(pg);
     const s = Math.sqrt(A);
-    const longAng = shapeOf(pg).ang;
-    const gap = Math.max(3.5, 0.24 * Math.min(s, s0 * 1.4));
+    const shP = shapeOf(pg);
+    if (shP.minW < minSpan * 1.45) continue;
+    const longAng = shP.ang;
+    const gap = Math.max(4.5, 0.28 * Math.min(s, s0 * 1.4));
     let best: [Poly, Poly, Seg] | null = null, bestScore = -Infinity;
-    // (three tries, each a little more forgiving, so no big cell is left uncut: a joint may come closer, a half a little
-    // longer or smaller)
+    // (three tries, each a little more forgiving, while holding hard 2.5:1 aspect and min-width bounds)
     for (let tier = 0; tier < 3 && !best; tier++) {
-    const gapT = gap * [1, 0.65, 0.45][tier]!, aspT = [2.6, 3.0, 3.4][tier]!, balT = [0.3, 0.26, 0.22][tier]!, angT = [0.6, 0.52, 0.45][tier]!;
-    for (let tr = 0; tr < 36; tr++) {
+    const gapT = gap * [1, 0.72, 0.55][tier]!, aspT = [2.25, 2.4, 2.5][tier]!, balT = [0.34, 0.3, 0.28][tier]!, angT = [0.68, 0.6, 0.54][tier]!;
+    for (let tr = 0; tr < 40; tr++) {
       const r = (k: number): number => hash(id, tr * 7 + k + tier * 401, seed);
-      // across the cell's long span, give or take 40 degrees; never quite level or plumb
-      let a = longAng + Math.PI / 2 + (r(1) - 0.5) * 1.4;
+      // across the cell's long span, give or take ~35 degrees; crisp diagonal joinery, never hairline grazes
+      let a = longAng + Math.PI / 2 + (r(1) - 0.5) * 1.25;
       const m = ((a % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2);
-      if (m < 0.12 || m > Math.PI / 2 - 0.12) a += 0.2;
-      const px = cx + (r(2) - 0.5) * s * 0.3, py = cy + (r(3) - 0.5) * s * 0.3;
+      if (m < 0.14 || m > Math.PI / 2 - 0.14) a += 0.22;
+      const px = cx + (r(2) - 0.5) * s * 0.26, py = cy + (r(3) - 0.5) * s * 0.26;
       const q = split(pg, px, py, a);
       if (!q) continue;
       const [P0, P1, sg] = q;
       if (P0.length > 5 || P1.length > 5) continue;
-      const bal = Math.min(areaOf(P0), areaOf(P1)) / A;
+      const a0 = areaOf(P0), a1 = areaOf(P1);
+      const bal = Math.min(a0, a1) / A;
       if (bal < balT) continue;
+      // reject tiny triangular wedges that read as cracked glass at 1x
+      if ((P0.length === 3 && a0 < cell * 0.65) || (P1.length === 3 && a1 < cell * 0.65)) continue;
       const sh0 = shapeOf(P0), sh1 = shapeOf(P1);
+      if (sh0.minW < minSpan || sh1.minW < minSpan) continue;
       const asp = Math.max(sh0.dia / Math.max(1e-6, sh0.minW), sh1.dia / Math.max(1e-6, sh1.minW));
       if (asp > aspT) continue;
       const dx = sg.x1 - sg.x0, dy = sg.y1 - sg.y0;
@@ -154,7 +161,8 @@ export function iceRay(w: number, h: number, seed: number, cell = 560): Seg[] {
         if (!ok) break;
       }
       if (!ok) continue;
-      const score = 1 / asp + 0.7 * bal - (0.15 * Math.hypot(dx, dy)) / s + 0.05 * r(4);
+      const quadBonus = (P0.length >= 4 ? 0.12 : 0) + (P1.length >= 4 ? 0.12 : 0);
+      const score = 1 / asp + 0.75 * bal + quadBonus - (0.14 * Math.hypot(dx, dy)) / s + 0.04 * r(4);
       if (score > bestScore) { bestScore = score; best = q; }
     }
     }
@@ -204,7 +212,7 @@ export function iceDist(segs: readonly Seg[], x: number, y: number): [number, bo
  * room's high light, up and a little left), 2 its body, 3 its dark lower edge. Every bar is one even width; where a bar
  * butts into another its body runs on into the joint, so the other's edge breaks there as a real joint does.
  */
-export function iceBar(segs: readonly Seg[], x: number, y: number, hw = 1.5): 0 | 1 | 2 | 3 {
+export function iceBar(segs: readonly Seg[], x: number, y: number, hw = 1.75): 0 | 1 | 2 | 3 {
   let best = Infinity, side = 0;
   for (const s of nearBars(segs, x, y)) {
     const dx = s.x1 - s.x0, dy = s.y1 - s.y0;
@@ -220,7 +228,7 @@ export function iceBar(segs: readonly Seg[], x: number, y: number, hw = 1.5): 0 
     }
   }
   if (best >= hw) return 0;
-  return side > hw - 1 ? 1 : side < -(hw - 1) ? 3 : 2;
+  return side > hw - 1.05 ? 1 : side < -(hw - 0.85) ? 3 : 2;
 }
 
 // ===========================================================================
@@ -424,17 +432,25 @@ export function couplets(c: PaintCtx, cw: number, clY0: number, lf: LitField): v
  *   from the tie beam, or the signboard's cords would cross it.
  */
 /** The bay's banners: [x0, top, x1, hem] local (the hem's tips hang 0.24 H lower), for the bay's shade to light them
- *  as cloth, not as the panels behind them. */
+ *  as cloth, not as the panels behind them. (Round 5, W2-d: paired with a west-side banner tucked cleanly west of the
+ *  register signboard so both ends of the upper bay carry big architectural shapes.) */
 export function bannerBoxes(cw: number, clY0: number): [number, number, number, number][] {
-  const top = clY0 - 0.3 * H + 3, bot = -3.6 * H, w = 0.4 * H;
-  // (2.47 H east of the head's beam end: clear of the couplet and of the map lantern's cord)
-  return [cw + 2.47 * H].map((cx) => [cx - w / 2, top, cx + w / 2, bot] as [number, number, number, number]);
+  const top = clY0 - 0.3 * H + 3;
+  const eW = 0.4 * H, eCx = cw + 2.47 * H;
+  // west side: clear of the bay post (-5.9 H) and clear west of the 登記 signboard (-4.925 H)
+  const wW = 0.38 * H, wCx = -5.34 * H;
+  return [
+    [wCx - wW / 2, top, wCx + wW / 2, -3.95 * H],
+    [eCx - eW / 2, top, eCx + eW / 2, -3.6 * H],
+  ];
 }
 
 export function bayBanners(c: PaintCtx, cw: number, clY0: number, lf: LitField): void {
   bannerBoxes(cw, clY0).forEach(([x0, top, x1, bot], i) => {
     const w = x1 - x0, cx = (x0 + x1) / 2;
     const tail = 0.24 * H;
+    // west banner: deep ceremonial indigo silk with gold clouds; east banner: old lacquer-red silk
+    const cloth = i === 0 ? P.blue : M.verm;
     // the shadow on the plaster
     rect(c, x0 + 2, top + 6, x1 + 4, bot + 4, (X, Y, lx, ly) => {
       if (lx < x1 && ly < bot - tail + 2) return 0;
@@ -460,32 +476,30 @@ export function bayBanners(c: PaintCtx, cw: number, clY0: number, lf: LitField):
       const k = face(l.k, -0.5, fold * -0.55, 0);
       const e = Math.min(lx - x0, x1 - lx);
       // the gold-thread border, worn in places
-      if (e < 1.2) return mt(M.verm, 0.12 + k * 0.5, X, Y, 0.4, 1, 0);
+      if (e < 1.2) return mt(cloth, 0.12 + k * 0.5, X, Y, 0.4, 1, 0);
       if (e > 2 && e < 3.2 && fbm(lx * 0.3, ly * 0.05, 821 + i, 2) < 0.7) return mt(M.gold, 0.25 + k * 0.6, X, Y, 0.3, 1, 0);
       if (hemY - ly < 3 && hemY - ly > 1.5) return mt(M.gold, 0.22 + k * 0.6, X, Y, 0.3, 1, 0);
-      // a column of cloud scrolls embroidered a step darker down its middle, under the crest
+      // a column of cloud scrolls embroidered down its middle, under the crest
       const cy0 = top + 0.75 * H;
       if (ly > cy0 && ly < hemY - 8) {
-        const rv = ruyiCol(lx - cx, ly - cy0, w * 0.3, 827 + i);
-        // (gold thread: the cloud's body couched in gold, its outline a darker red stitch)
-        if (rv === 2) return mt(M.verm, 0.16 + k * 0.5, X, Y, 0.4, 1, 0);
+        const rv = ruyiCol(lx - cx, ly - cy0, w * 0.3, 827 + i * 19);
+        if (rv === 2) return mt(cloth, 0.16 + k * 0.5, X, Y, 0.4, 1, 0);
         if (rv === 1) return mt(M.gold, 0.22 + k * 0.55 - fold * 0.05, X, Y, 0.3, 1, 0);
       }
-      // the silk: old red going brown, a sheen line down the lit face of the middle fold, a little fading low
+      // the silk: a sheen line down the lit face of the middle fold, a little fading low
       const sheen = fold < -0.85 && Math.abs(u - 0.5) < 0.3 ? 0.08 : 0;
-      // (round 4: under the bay's dusk the first silk read as a black ribbon) old red silk a value step over the plaster
-      return mt(M.verm, 0.34 + k * 0.6 - fold * 0.07 + sheen - (ly - top) / (bot - top) * 0.06, X, Y, 0.3, 1, 0.25);
+      return mt(cloth, (i === 0 ? 0.3 : 0.34) + k * 0.6 - fold * 0.07 + sheen - (ly - top) / (bot - top) * 0.06, X, Y, 0.3, 1, 0.25);
     });
     // the crest in a roundel near the top
     const g = (kk: number) => (X: number, Y: number, lx: number, ly: number) => mt(M.gold, face(lf.get(lx, ly).k, -0.5) * kk, X, Y, 0.1, 1, 0);
-    plumCrest(c, Math.round(cx), Math.round(top + 0.36 * H), Math.round(0.14 * H), g(0.85), (X, Y) => mt(M.verm, 0.25, X, Y, 0.55, 1, 0), g(1.05));
+    plumCrest(c, Math.round(cx), Math.round(top + 0.36 * H), Math.round(0.14 * H), g(0.85), (X, Y) => mt(cloth, 0.25, X, Y, 0.55, 1, 0), g(1.05));
     // the tassels at the tail's tips
     for (const tx of [x0 + 1.5, x1 - 1.5]) {
       rect(c, tx - 1.5, bot - 1, tx + 1.5, bot + 0.2 * H, (X, Y, lx, ly) => {
         const t = (ly - bot) / (0.2 * H);
         if (t < 0.18) return Math.abs(lx - tx) < 1.4 ? mt(M.gold, face(lf.get(lx, ly).k, -0.5) * 0.85, X, Y, 0.15, 1, 0) : 0;
         if (Math.abs(lx - tx) > 0.6 + t * 1.0) return 0;
-        return mt(M.verm, face(lf.get(lx, ly).k, -0.5, (lx - tx) * 0.5, 0) * 0.6, X, Y, 0.45, 1, 0);
+        return mt(cloth, face(lf.get(lx, ly).k, -0.5, (lx - tx) * 0.5, 0) * 0.6, X, Y, 0.45, 1, 0);
       });
     }
   });

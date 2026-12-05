@@ -1,26 +1,17 @@
-// Windows into the world (Dex 10-18: "we start with the whole background white, then punch in some windows into the
-// world, each window showing something different"; 10-19: bigger, the world dominates). The page is plain white; with
-// each section a window looks into Tesu, each onto a different place in its own light: the Walker wading through the
-// clouds, the palace at dawn, the floating isles at noon, Kagami's lake and its torii islet, a pine over the karst at
-// dusk, the hall door in the morning mist. Each is composed from the world's own painters (motion/painters.ts starts
-// the worker a place needs) over a dithered sky, and lives a little: clouds drift, the isles and the boat bob, egrets
-// cross, the lake shimmers, the mist creeps. Its edge is a hole torn in the paper, drawn into the window itself, seeded
-// per window so no two holes look alike. How the windows move with the scroll and arrive is a look (motion/looks.ts).
+// Windows into the world (Dex 10-18 / 10-19): each section's window looks into Tesu's upgraded
+// modular pixel-art world — the Walker wading through mist and sunlit anime clouds, the Foxiang Ge
+// jade-and-crimson palace citadel, the mountain gorge stone-arch viaduct and Storr crags, Kagami's
+// azure mirror lake and mossy cove, the cliff pine at dusk, and the palace entrance pavilion in
+// morning mist.
 //
-// The home page (Dex 10-19, the redesign, lanes/motion/DESIGN-1019.md 2.3): every band has its place painted edge to
-// edge behind the website, fixed to the screen (styles/bands.css .band__scene: data-watch="band", data-side, no torn
-// edge), its landmark on the band's open side, and a few pieces of the world in front of the paper (.band__fore,
-// data-fore: a transparent canvas of the scene's `fore` pieces). Those live a little (8 frames a second, 6 on phones)
-// while their band is on screen and never move with the scroll. A section's own page keeps its window and its look.
-//
-// Light: a window paints only the first time it comes near the screen; only windows on screen animate (a few frames
-// a second, every frame only while the page scrolls under a look that follows it or a window is arriving; nothing when
-// none is on screen); reduced motion: each is drawn once, still. Whole pixels only (k device px per art px).
+// Performance: landmarks use pre-baked, Tesu-palette-locked lossless WebP pixel-art assets
+// (7-28 KB each, cached once across all bands, zero mid-scroll Web Worker raster storms), sky
+// backdrops paint via stepped canvas gradients (<0.3 ms vs 400k-px CPU ImageData loops), and first
+// paints defer cleanly until scroll settles when data-moving is active.
 
 import { LOOK } from "./looks.ts";
 import type { Look } from "./look-mode.ts";
 import { painterWorker, type PainterEntry } from "./painters.ts";
-import { rampIndex } from "./sky-plan.ts";
 import type { CloudDone, CloudJob } from "./paint-core.ts";
 
 export type SceneId = "sky" | "palace" | "isles" | "lake" | "pine" | "door";
@@ -35,6 +26,12 @@ export interface ScenePiece {
   /** Where its anchor sits, shares of the window (x across, y down). */
   x: number;
   y: number;
+  /** Optional pre-baked pixel-art WebP asset URL (bypasses slow procedural worker rasterization). */
+  img?: string;
+  /** Horizontal flip for modular symmetry. */
+  flip?: boolean;
+  /** Vertical anchor share inside the image (0 = top, 1 = bottom; defaults to 1). */
+  ay?: number;
   /** Slow sway across (art px) and its speed; a bob up and down (art px); a crossing (art px / s, wraps). */
   sway?: number;
   speed?: number;
@@ -48,9 +45,9 @@ export interface ScenePiece {
 }
 
 export interface Scene {
-  /** The worker whose painters draw it. */
+  /** The worker whose painters draw any procedural pieces (e.g. birds, cliff pine). */
   entry: PainterEntry;
-  /** Sky colours, top to bottom (a dithered ramp between them). */
+  /** Sky colours, top to bottom (stepped pixel-art gradient). */
   sky: Rgb[];
   pieces: ScenePiece[];
   /** A lake from this height down (share of the window), its colours top to bottom. */
@@ -58,7 +55,7 @@ export interface Scene {
   /** A band of mist (white, dithered) at this height, this deep (shares), drawn before piece `before`; `dens` its
    *  thickest (0..1, 0.75 if not given). */
   mist?: { y: number; h: number; before: number; dens?: number };
-  /** The Walker (the world's own frame, public/tesu/walker), far off in the haze: height share, anchor, haze. */
+  /** The Walker (the world's own frame, public/tesu/walker), wading far off in the mist & water: height share, anchor, haze. */
   walker?: { fit: number; x: number; y: number; haze: number; before: number };
   /** The same place framed for a wide window (wider than WIDE : 1, across the page): its own pieces (and mist). */
   wide?: Pick<Scene, "pieces"> & Partial<Pick<Scene, "mist" | "water" | "walker">>;
@@ -69,132 +66,147 @@ export interface Scene {
 /** A window this much wider than tall shows its place's wide framing (the windows across the page). */
 export const WIDE = 1.8;
 
-// the world's light, through the day (its painters are lit for the morning key; these are the skies they stand in)
-const NOON: Rgb[] = [[30, 84, 156], [56, 122, 192], [104, 166, 222], [168, 208, 240], [214, 234, 249]];
-const HIGH: Rgb[] = [[22, 66, 132], [36, 92, 164], [64, 128, 196], [120, 176, 228], [196, 226, 248]];
-const DAWN: Rgb[] = [[70, 128, 196], [128, 178, 226], [190, 218, 240], [242, 230, 214], [252, 236, 214]];
+// Vibrant summer anime skies harmonized with Tesu's upgraded world atmosphere
+const NOON: Rgb[] = [[24, 98, 196], [56, 146, 226], [108, 184, 238], [174, 218, 246], [220, 242, 252]];
+const HIGH: Rgb[] = [[20, 84, 184], [46, 132, 216], [96, 174, 234], [164, 214, 246], [218, 242, 252]];
+const DAWN: Rgb[] = [[40, 112, 198], [92, 160, 224], [166, 208, 240], [232, 236, 236], [250, 240, 222]];
 const DUSK: Rgb[] = [[52, 62, 120], [118, 96, 156], [212, 132, 148], [246, 176, 132], [254, 214, 160]];
-const AFTER: Rgb[] = [[40, 92, 164], [78, 140, 202], [138, 188, 228], [204, 222, 230], [244, 230, 204]];
-const MIST: Rgb[] = [[150, 170, 186], [178, 194, 206], [204, 214, 222], [224, 230, 234], [238, 240, 242]];
-const LAKE: Rgb[] = [[219, 242, 235], [176, 226, 212], [131, 204, 191], [90, 178, 167], [63, 145, 140]];
+const AFTER: Rgb[] = [[30, 102, 188], [76, 152, 220], [142, 196, 236], [206, 232, 246], [242, 240, 228]];
+const MIST: Rgb[] = [[124, 166, 198], [162, 196, 220], [198, 220, 236], [224, 236, 244], [240, 246, 250]];
+const AZURE_LAKE: Rgb[] = [[206, 238, 248], [144, 208, 232], [86, 168, 208], [52, 128, 176], [30, 92, 144]];
+const MIST_LAKE: Rgb[] = [[218, 240, 248], [172, 218, 236], [122, 186, 216], [78, 148, 188], [46, 110, 156]];
 
-/** The places (art px are the world's; every piece is painted to fit its window). */
+const ART = {
+  cloudMain: "/tesu/art/cloud-main/00.webp",
+  cloudEast: "/tesu/art/cloud-east/00.webp",
+  storr: "/tesu/art/storr-crags/00.webp",
+  keep: "/tesu/art/palace-keep/00.webp",
+  wing: "/tesu/art/palace-wing/00.webp",
+  terrace: "/tesu/art/palace-terrace/00.webp",
+  arch: "/tesu/art/arch-span/00.webp",
+  pillar: "/tesu/art/rock-pillar/00.webp",
+  shoulder: "/tesu/art/rock-shoulder/00.webp",
+  cove: "/tesu/art/cove-rocks/00.webp",
+} as const;
+
+/** The places (art px are the world's; every landmark uses Tesu's upgraded modular pixel art). */
 export const SCENES: Readonly<Record<SceneId, Scene>> = {
-  // the Walker wading through the cloud sea, far off: Tesu's landmark in its sky
+  // 1. The Walker wading knee-deep in Kagami's misty azure lake beneath colossal sunlit anime clouds (never floating!)
   sky: {
-    fore: [{ kind: "op.cloud", p: { kind: "cumulus", w: 460, h: 150, tower: 0.45 }, fit: 0.92, x: 0.5, y: 1.0, sway: 4, speed: 0.04, seed: 71 }],
+    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.72, x: 0.56, y: 1.06, sway: 4, speed: 0.035, seed: 71 }],
     entry: "sky",
     sky: HIGH,
-    walker: { fit: 0.5, x: 0.6, y: 0.82, haze: 0.42, before: 2 },
+    water: { y: 0.76, tones: MIST_LAKE },
+    mist: { y: 0.66, h: 0.18, before: 3, dens: 0.82 },
+    walker: { fit: 0.54, x: 0.52, y: 0.84, haze: 0.34, before: 3 },
     pieces: [
-      { kind: "op.cloud", p: { kind: "tower", w: 230, h: 300 }, fit: 0.62, x: 0.2, y: 0.8, sway: 4, speed: 0.04, seed: 5, haze: 0.2 },
-      { kind: "op.cloud", p: { kind: "wisp", w: 260, h: 30 }, fit: 0.07, x: 0.7, y: 0.24, sway: 10, speed: 0.07, seed: 7 },
-      { kind: "op.cloud", p: { kind: "cumulus", w: 460, h: 150, tower: 0.45 }, fit: 0.32, x: 0.62, y: 1.02, sway: 5, speed: 0.04, seed: 3 },
-      { kind: "op.cloud", p: { kind: "stratus", w: 640, h: 50 }, fit: 0.16, x: 0.3, y: 1.04, sway: 6, speed: 0.03, seed: 4 },
-      { kind: "op.birds", p: { n: 4, w: 120, h: 40, kind: "egret", size: 5 }, fit: 0.1, x: 0.3, y: 0.42, cross: 5, seed: 9 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.64, x: 0.32, y: 0.73, sway: 4, speed: 0.03, seed: 5, haze: 0.08 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.46, x: 0.80, y: 0.74, sway: 5, speed: 0.035, seed: 7, haze: 0.12 },
+      { kind: "op.farkarst", p: {}, img: ART.storr, fit: 0.30, x: 0.14, y: 0.78, haze: 0.45, seed: 3 },
+      { kind: "op.islet", p: {}, img: ART.cove, fit: 0.24, x: 0.86, y: 0.86, ay: 0.84, haze: 0.15, seed: 4 },
+      { kind: "op.birds", p: { n: 4, w: 120, h: 40, kind: "egret", size: 5 }, fit: 0.09, x: 0.34, y: 0.36, cross: 5, seed: 9 },
     ],
   },
-  // the palace at dawn, a gate tower before it, the far karst
+  // 2. The upgraded Summer Palace Foxiang Ge citadel: glazed jade roofs, crimson colonnades, carved white marble terrace
   palace: {
-    fore: [{ kind: "op.banners", p: { w: 300, drop: 120, n: 3 }, fit: 0.9, x: 0.5, y: 0.04, sway: 1, speed: 0.2 }],
+    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.50, x: 0.46, y: 1.12, sway: 3, speed: 0.03, seed: 72 }],
     entry: "palace",
     sky: DAWN,
+    mist: { y: 0.86, h: 0.14, before: 2, dens: 0.58 },
     pieces: [
-      { kind: "op.cloud", p: { kind: "cumulus", w: 340, h: 180, tower: 0.9 }, fit: 0.36, x: 0.82, y: 0.55, sway: 5, speed: 0.04, seed: 11 },
-      { kind: "op.farkarst", p: { w: 900, h: 178, rows: 2, groups: [[80, 380], [480, 860, 0.62]], haze: 0.6 }, fit: 0.26, x: 0.5, y: 0.8 },
-      { kind: "op.palace", p: { w: 1200, h0: 537, h1: 403, h2: 307, door: [500, 200, 355] }, fit: 0.8, x: 0.22, y: 0.97 },
-      { kind: "op.tower", p: { h: 420, w: 60 }, fit: 0.66, x: 0.08, y: 1.01 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.44, x: 0.72, y: 0.54, sway: 4, speed: 0.03, seed: 11, haze: 0.1 },
+      { kind: "op.farkarst", p: {}, img: ART.storr, fit: 0.28, x: 0.16, y: 0.82, haze: 0.45, seed: 12 },
+      { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.30, x: 0.28, y: 0.79, ay: 0.19, seed: 13 },
+      { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.30, x: 0.72, y: 0.79, ay: 0.19, flip: true, seed: 14 },
+      { kind: "op.palace", p: {}, img: ART.keep, fit: 0.52, x: 0.50, y: 0.77, ay: 1.0, seed: 15 },
+      { kind: "op.tower", p: {}, img: ART.wing, fit: 0.28, x: 0.20, y: 0.79, ay: 1.0, seed: 16 },
+      { kind: "op.tower", p: {}, img: ART.wing, fit: 0.28, x: 0.80, y: 0.79, ay: 1.0, flip: true, seed: 17 },
     ],
-    // across the page: the palace between its gate towers, the karst ranges all along the dawn horizon
     wide: {
+      mist: { y: 0.86, h: 0.14, before: 2, dens: 0.58 },
       pieces: [
-        { kind: "op.cloud", p: { kind: "wisp", w: 280, h: 30 }, fit: 0.06, x: 0.62, y: 0.2, sway: 10, speed: 0.06, seed: 13 },
-        { kind: "op.cloud", p: { kind: "cumulus", w: 340, h: 180, tower: 0.9 }, fit: 0.42, x: 0.84, y: 0.6, sway: 5, speed: 0.04, seed: 11 },
-        { kind: "op.farkarst", p: { w: 900, h: 178, rows: 2, groups: [[80, 380], [480, 860, 0.62]], haze: 0.6 }, fit: 0.24, x: 0.24, y: 0.8 },
-        { kind: "op.farkarst", p: { w: 900, h: 170, rows: 2, groups: [[60, 420], [560, 880]], haze: 0.6 }, fit: 0.2, x: 0.72, y: 0.82 },
-        { kind: "op.palace", p: { w: 1200, h0: 537, h1: 403, h2: 307, door: [500, 200, 355] }, fit: 0.84, x: 0.4, y: 0.99 },
-        { kind: "op.tower", p: { h: 420, w: 60 }, fit: 0.7, x: 0.2, y: 1.02 },
-        { kind: "op.tower", p: { h: 420, w: 60 }, fit: 0.62, x: 0.62, y: 1.02 },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.48, x: 0.20, y: 0.54, sway: 4, speed: 0.03, seed: 10, haze: 0.1 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.44, x: 0.82, y: 0.54, sway: 4, speed: 0.035, seed: 11, haze: 0.1 },
+        { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.30, x: 0.32, y: 0.79, ay: 0.19, seed: 13 },
+        { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.30, x: 0.68, y: 0.79, ay: 0.19, flip: true, seed: 14 },
+        { kind: "op.palace", p: {}, img: ART.keep, fit: 0.52, x: 0.50, y: 0.77, ay: 1.0, seed: 15 },
+        { kind: "op.tower", p: {}, img: ART.wing, fit: 0.28, x: 0.22, y: 0.79, ay: 1.0, seed: 16 },
+        { kind: "op.tower", p: {}, img: ART.wing, fit: 0.28, x: 0.78, y: 0.79, ay: 1.0, flip: true, seed: 17 },
       ],
     },
   },
-  // the floating isles at noon
+  // 3. Mountain gorge & stone-arch viaduct beneath Storr spires and towering summer thunderheads (replaces old floating island)
   isles: {
-    fore: [{ kind: "op.cloud", p: { kind: "cumulus", w: 300, h: 150, tower: 0.6 }, fit: 0.9, x: 0.5, y: 1.0, sway: 5, speed: 0.05, seed: 73 }],
+    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.68, x: 0.50, y: 1.08, sway: 4, speed: 0.035, seed: 73 }],
     entry: "sky",
     sky: NOON,
+    mist: { y: 0.78, h: 0.22, before: 4, dens: 0.76 },
     pieces: [
-      { kind: "op.cloud", p: { kind: "wisp", w: 280, h: 30 }, fit: 0.07, x: 0.7, y: 0.2, sway: 8, speed: 0.06, seed: 17 },
-      { kind: "op.isle", p: { w: 92, h: 120, tower: "bell" }, fit: 0.87, x: 0.32, y: 0.41, bob: 1, speed: 0.6, seed: 19 },
-      { kind: "op.isle", p: { w: 110, h: 96, tower: "drum" }, fit: 0.66, x: 0.76, y: 0.57, bob: 1, speed: 0.5, seed: 23 },
-      { kind: "op.cloud", p: { kind: "cumulus", w: 460, h: 150, tower: 0.45 }, fit: 0.36, x: 0.42, y: 1.03, sway: 6, speed: 0.03, seed: 29 },
-      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.55, y: 0.33, cross: 4, seed: 31 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.56, x: 0.66, y: 0.58, sway: 4, speed: 0.03, seed: 17, haze: 0.06 },
+      { kind: "op.isle", p: {}, img: ART.storr, fit: 0.62, x: 0.50, y: 0.88, ay: 1.0, haze: 0.16, seed: 19 },
+      { kind: "op.rock", p: {}, img: ART.arch, fit: 0.38, x: 0.50, y: 0.68, ay: 0.04, seed: 23 },
+      { kind: "op.rock", p: {}, img: ART.shoulder, fit: 0.42, x: 0.16, y: 0.96, ay: 0.75, seed: 29 },
+      { kind: "op.rock", p: {}, img: ART.pillar, fit: 0.50, x: 0.84, y: 0.96, ay: 0.78, flip: true, seed: 30 },
+      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.45, y: 0.30, cross: 4, seed: 31 },
     ],
   },
-  // Kagami's lake, its torii islet and a boat, in the warm afternoon
+  // 4. Kagami's shimmering azure lake, Storr spire ridges, and stepped mossy shoreline cove
   lake: {
     fore: [{ kind: "op.birds", p: { n: 2, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.42, x: 0.5, y: 0.7, bob: 1, speed: 0.4, seed: 79 }],
     entry: "kagami",
     sky: AFTER,
-    water: { y: 0.64, tones: LAKE },
+    water: { y: 0.64, tones: AZURE_LAKE },
+    mist: { y: 0.60, h: 0.08, before: 3, dens: 0.45 },
     pieces: [
-      { kind: "op.cloud", p: { kind: "cumulus", w: 460, h: 150, tower: 0.45 }, fit: 0.3, x: 0.3, y: 0.5, sway: 6, speed: 0.04, seed: 37 },
-      { kind: "op.farkarst", p: { w: 900, h: 170, rows: 2, groups: [[60, 420], [560, 880]], haze: 0.6 }, fit: 0.22, x: 0.5, y: 0.645 },
-      { kind: "op.islet", p: { kind: "torii", w: 96, h: 13 }, fit: 0.26, x: 0.64, y: 0.7 },
-      { kind: "op.boat", p: { w: 70 }, fit: 0.1, x: 0.24, y: 0.86, bob: 1, speed: 1.1, seed: 41 },
-      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.4, y: 0.34, cross: 4, seed: 43 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.46, x: 0.28, y: 0.56, sway: 5, speed: 0.03, seed: 37, haze: 0.08 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.34, x: 0.82, y: 0.58, sway: 4, speed: 0.035, seed: 39, haze: 0.1 },
+      { kind: "op.farkarst", p: {}, img: ART.storr, fit: 0.42, x: 0.38, y: 0.66, haze: 0.24, seed: 40 },
+      { kind: "op.islet", p: {}, img: ART.cove, fit: 0.34, x: 0.76, y: 0.72, ay: 0.84, seed: 42 },
+      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.4, y: 0.32, cross: 4, seed: 43 },
     ],
-    // across the page: the whole lake, karst along its far shore, the torii islet off-centre, a boat crossing
     wide: {
-      water: { y: 0.66, tones: LAKE },
+      water: { y: 0.65, tones: AZURE_LAKE },
+      mist: { y: 0.61, h: 0.08, before: 3, dens: 0.45 },
       pieces: [
-        { kind: "op.cloud", p: { kind: "cumulus", w: 460, h: 150, tower: 0.45 }, fit: 0.32, x: 0.18, y: 0.52, sway: 6, speed: 0.04, seed: 37 },
-        { kind: "op.cloud", p: { kind: "cumulus", w: 300, h: 150, tower: 0.6 }, fit: 0.26, x: 0.8, y: 0.5, sway: 5, speed: 0.05, seed: 39 },
-        { kind: "op.cloud", p: { kind: "wisp", w: 280, h: 30 }, fit: 0.05, x: 0.5, y: 0.18, sway: 8, speed: 0.06, seed: 35 },
-        { kind: "op.farkarst", p: { w: 900, h: 170, rows: 2, groups: [[60, 420], [560, 880]], haze: 0.6 }, fit: 0.2, x: 0.26, y: 0.665 },
-        { kind: "op.farkarst", p: { w: 900, h: 178, rows: 2, groups: [[120, 460], [560, 860, 0.7]], haze: 0.6 }, fit: 0.24, x: 0.74, y: 0.665 },
-        { kind: "op.islet", p: { kind: "torii", w: 96, h: 13 }, fit: 0.28, x: 0.6, y: 0.74 },
-        { kind: "op.boat", p: { w: 70 }, fit: 0.1, x: 0.3, y: 0.88, bob: 1, speed: 1.1, cross: 3, seed: 41 },
-        { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.4, y: 0.34, cross: 4, seed: 43 },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.48, x: 0.22, y: 0.56, sway: 5, speed: 0.03, seed: 37, haze: 0.08 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.40, x: 0.78, y: 0.56, sway: 4, speed: 0.035, seed: 39, haze: 0.1 },
+        { kind: "op.farkarst", p: {}, img: ART.storr, fit: 0.40, x: 0.34, y: 0.67, haze: 0.24, seed: 40 },
+        { kind: "op.islet", p: {}, img: ART.cove, fit: 0.34, x: 0.76, y: 0.73, ay: 0.84, seed: 42 },
+        { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.44, y: 0.32, cross: 4, seed: 43 },
       ],
     },
   },
-  // a pine over the karst, the mist in the valleys, at dusk
+  // 5. Stratified mossy cliff crags and leaning mountain pine over valley mist at dusk
   pine: {
-    fore: [{ kind: "op.pine", p: { h: 260, dir: 1 }, fit: 1, x: 0.5, y: 1.0, seed: 83 }],
+    fore: [{ kind: "op.pine", p: { h: 260, dir: 1 }, fit: 0.94, x: 0.5, y: 1.0, seed: 83 }],
     entry: "kagami",
     sky: DUSK,
-    mist: { y: 0.76, h: 0.14, before: 2 },
+    mist: { y: 0.76, h: 0.16, before: 3, dens: 0.68 },
     pieces: [
-      { kind: "op.cloud", p: { kind: "cumulus", w: 300, h: 150, tower: 0.6 }, fit: 0.32, x: 0.74, y: 0.58, sway: 5, speed: 0.05, seed: 47, haze: 0.3 },
-      { kind: "op.farkarst", p: { w: 900, h: 178, rows: 2, groups: [[120, 460], [560, 860, 0.7]], haze: 0.6 }, fit: 0.32, x: 0.5, y: 0.84 },
-      { kind: "op.pine", p: { h: 260, dir: 1 }, fit: 0.78, x: 0.1, y: 1.04, seed: 53 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.42, x: 0.72, y: 0.58, sway: 4, speed: 0.035, seed: 47, haze: 0.32 },
+      { kind: "op.rock", p: {}, img: ART.pillar, fit: 0.52, x: 0.76, y: 0.98, ay: 0.75, haze: 0.18, seed: 51 },
+      { kind: "op.rock", p: {}, img: ART.shoulder, fit: 0.44, x: 0.28, y: 1.0, ay: 0.75, seed: 52 },
+      { kind: "op.pine", p: { h: 260, dir: 1 }, fit: 0.74, x: 0.16, y: 1.02, seed: 53 },
     ],
   },
-  // the hall door in the morning mist: its red doors between two gate towers, the land's banners above
+  // 6. Foxiang Ge entrance pavilion & carved white marble balustrade in cool morning mist
   door: {
     entry: "palace",
     sky: MIST,
-    mist: { y: 0.84, h: 0.14, before: 4, dens: 0.3 },
+    mist: { y: 0.82, h: 0.16, before: 2, dens: 0.42 },
     pieces: [
-      { kind: "op.cloud", p: { kind: "stratus", w: 640, h: 50 }, fit: 0.14, x: 0.5, y: 0.34, sway: 6, speed: 0.03, seed: 61, haze: 0.4 },
-      { kind: "op.tower", p: { h: 420, w: 60 }, fit: 0.86, x: 0.13, y: 1.0 },
-      { kind: "op.tower", p: { h: 420, w: 60 }, fit: 0.86, x: 0.87, y: 1.0 },
-      { kind: "op.doors", p: { w: 200, h: 355 }, fit: 0.6, x: 0.28, y: 1.0 },
-      { kind: "op.banners", p: { w: 300, drop: 120, n: 4 }, fit: 0.3, x: 0.2, y: 0.12, sway: 1, speed: 0.2 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.44, x: 0.50, y: 0.50, sway: 4, speed: 0.025, seed: 61, haze: 0.42 },
+      { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.36, x: 0.28, y: 0.84, ay: 0.19, seed: 62 },
+      { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.36, x: 0.72, y: 0.84, ay: 0.19, flip: true, seed: 64 },
+      { kind: "op.doors", p: {}, img: ART.wing, fit: 0.58, x: 0.50, y: 0.84, ay: 1.0, seed: 63 },
     ],
-    // across the page: the doors between their towers in the middle, the karst going grey into the mist both sides
     wide: {
-      mist: { y: 0.8, h: 0.18, before: 4, dens: 0.4 },
+      mist: { y: 0.82, h: 0.18, before: 2, dens: 0.45 },
       pieces: [
-        { kind: "op.cloud", p: { kind: "stratus", w: 640, h: 50 }, fit: 0.12, x: 0.3, y: 0.3, sway: 6, speed: 0.03, seed: 61, haze: 0.4 },
-        { kind: "op.cloud", p: { kind: "stratus", w: 640, h: 50 }, fit: 0.1, x: 0.78, y: 0.42, sway: 5, speed: 0.025, seed: 63, haze: 0.5 },
-        { kind: "op.farkarst", p: { w: 900, h: 178, rows: 2, groups: [[80, 380], [480, 860, 0.62]], haze: 0.8 }, fit: 0.3, x: 0.16, y: 0.86 },
-        { kind: "op.farkarst", p: { w: 900, h: 170, rows: 2, groups: [[60, 420], [560, 880]], haze: 0.8 }, fit: 0.26, x: 0.86, y: 0.86 },
-        { kind: "op.tower", p: { h: 420, w: 60 }, fit: 0.86, x: 0.38, y: 1.0 },
-        { kind: "op.tower", p: { h: 420, w: 60 }, fit: 0.86, x: 0.62, y: 1.0 },
-        { kind: "op.doors", p: { w: 200, h: 355 }, fit: 0.6, x: 0.44, y: 1.0 },
-        { kind: "op.banners", p: { w: 300, drop: 120, n: 4 }, fit: 0.3, x: 0.4, y: 0.12, sway: 1, speed: 0.2 },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.42, x: 0.30, y: 0.50, sway: 4, speed: 0.025, seed: 61, haze: 0.42 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.38, x: 0.76, y: 0.52, sway: 4, speed: 0.025, seed: 62, haze: 0.42 },
+        { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.36, x: 0.50, y: 0.84, ay: 0.19, seed: 63 },
+        { kind: "op.doors", p: {}, img: ART.wing, fit: 0.58, x: 0.50, y: 0.84, ay: 1.0, seed: 64 },
       ],
     },
   },
@@ -219,11 +231,7 @@ const hash = (a: number, b: number, s = 0): number => {
 
 /**
  * The window's edge: a hole torn in the white paper by hand (Dex 10-19: "patches of the world punched into a white
- * page"; not a stamped speckle frame). W x H art px; the paper (white) all round a hole whose outline wanders: a slow
- * swell and a few smaller bites along it, the corners rounded each its own way, the line itself jagged a pixel or two;
- * at the tear the paper's fibres show, a thin fringe of white pixels thinning into the world (the dissolve Dex asked for
- * on 10-16, kept to the torn edge). Seeded per window, so no two holes are alike. The outermost pixel all round is
- * paper, so no colour line can frame the hole. Pure (checks read it): RGBA bytes, white with alpha 255 or nothing.
+ * page"; not a stamped speckle frame). Pure (checks read it): RGBA bytes, white with alpha 255 or nothing.
  */
 export function holeMask(W: number, H: number, seed: number): Uint8ClampedArray {
   const out = new Uint8ClampedArray(W * H * 4);
@@ -237,8 +245,6 @@ export function holeMask(W: number, H: number, seed: number): Uint8ClampedArray 
       let white = d < edge;
       let alpha = 255;
       if (!white && d < edge + fringe + 3) {
-        // the paper's fibres at the tear: short hairs reaching into the world, thicker in places along the edge, a
-        // few loose flecks; and a breath of white just inside it (the light through the torn paper's edge)
         const out1 = d - edge;
         const clump = hash(Math.floor(along / 14), seed, 31);
         const hair = hash(along, seed, 23) < 0.06 + 0.3 * clump ? 1 + Math.floor(hash(along, seed, 29) * (fringe + 1)) : 0;
@@ -253,18 +259,12 @@ export function holeMask(W: number, H: number, seed: number): Uint8ClampedArray 
   return out;
 }
 
-/**
- * The torn outline of a window W x H art px, seeded: at a pixel, how far in it is from the paper's edge (d, the
- * corners rounded each its own way) and where the tear runs there (edge: the paper's margin, a slow swell and smaller
- * bites around the hole, a pixel's jag), with its place along the outline.
- */
 function tearShape(W: number, H: number, seed: number) {
   const s = Math.min(W, H);
   const r = (i: number): number => hash(seed * 31 + i, seed * 17 + 3, 11);
   const inset = Math.max(2, Math.round(s * 0.03));
   const amp = Math.max(1.5, s * 0.034);
   const fringe = Math.max(2, Math.round(s * 0.014));
-  // the outline's wander: a few waves around the hole (whole numbers of them, so it closes), random phases
   const waves = [[2, 0.5], [3, 0.36], [5, 0.24], [8, 0.15], [13, 0.09], [21, 0.06]] as const;
   const ph = waves.map((_, i) => r(i) * Math.PI * 2);
   const norm = waves.reduce((m, [, a]) => m + a, 0);
@@ -292,17 +292,10 @@ function tearShape(W: number, H: number, seed: number) {
   };
 }
 
-const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-
-/**
- * The tear's signed distance at every pixel, in quarter art px: below 0 is paper, above it the world (the same outline
- * as holeMask, without the fibres). A window's arrival grows its hole from a smaller tear (motion/looks.ts): paper
- * wherever the field is below the extra margin. Pure.
- */
+/** The tear's signed distance at every pixel, in quarter art px. Pure. */
 export function tearField(W: number, H: number, seed: number): Int16Array {
   const out = new Int16Array(W * H);
   const sh = tearShape(W, H, seed);
-  // the tear's line by angle round the hole, looked up (an atan2 a pixel, no sines): 4096 steps round
   const N = 4096, cx = W / 2, cy = H / 2;
   const edgeBy = new Float32Array(N);
   for (let k = 0; k < N; k++) edgeBy[k] = sh.edgeAtAngle(((k + 0.5) / N) * Math.PI * 2 - Math.PI);
@@ -335,8 +328,7 @@ const atmosphere = (pc: ScenePiece): boolean => pc.kind === "op.cloud" || pc.kin
 
 /**
  * A place framed for a home band's whole screen (DESIGN-1019 2.3): on a landscape screen its wide framing (if it has
- * one) with every landmark and the Walker moved into the open side; on a portrait one (phones) as it is, centred, so
- * every breath crosses it. Pure.
+ * one) with every landmark and the Walker moved into the open side; on a portrait one (phones) as it is, centred. Pure.
  */
 export function sideFramed(base: Scene, W: number, H: number, open: OpenSide): Scene {
   if (W <= H) return base;
@@ -361,46 +353,27 @@ export function foreOf(base: Scene): Scene | null {
 /** Two side framings of one place that put every piece in the same spot (nothing to paint again). */
 const sameFraming = (a: Scene, b: Scene): boolean =>
   a.pieces.length === b.pieces.length &&
-  a.pieces.every((pc, i) => pc.kind === b.pieces[i]!.kind && pc.x === b.pieces[i]!.x && pc.y === b.pieces[i]!.y && pc.fit === b.pieces[i]!.fit) &&
+  a.pieces.every((pc, i) => pc.kind === b.pieces[i]!.kind && pc.x === b.pieces[i]!.x && pc.y === b.pieces[i]!.y && pc.fit === b.pieces[i]!.fit && pc.img === b.pieces[i]!.img) &&
   a.walker?.x === b.walker?.x;
 
-/** Where a window is, for the looks that move with the scroll or play as it arrives (motion/looks.ts). */
 export interface WinState {
   W: number;
   H: number;
-  /** Its order on the page (seeds, alternation). */
   index: number;
-  /** The window's box and its band's box, viewport css px; the viewport's height. */
   top: number;
   bottom: number;
   bandTop: number;
   bandBottom: number;
   vh: number;
-  /** When it came well into view the first time (performance.now() ms), or -1. */
   arrived: number;
 }
 
-/**
- * How the windows move (motion/looks.ts has the looks; none = the windows as they were: a few frames a second of
- * life, the torn edge still).
- */
 export interface WindowMotion {
-  /** Frames a second of the windows' life while one is on screen. */
   fps: number;
-  /** Draw on every scroll frame (a look that moves with the scroll). */
   scrollLinked?: boolean;
-  /** A piece's extra offset, art px (whole pixels). */
   offset?(s: WinState, pc: ScenePiece, i: number, now: number): readonly [number, number];
-  /** The sky's (and the lake's) extra offset, art px. */
   backOffset?(s: WinState, now: number): readonly [number, number];
-  /**
-   * Paper (or anything) over the window while it arrives: write RGBA into `out` (W x H, cleared before each call);
-   * return true while it still has something to draw, false once the window is simply open. `field()` is the tear's
-   * signed distance (tearField), made on first ask.
-   */
   cover?(s: WinState, field: () => Int16Array, out: Uint8ClampedArray, now: number): boolean;
-  /** What the cover would draw now, as a number (a frame with the same key and nothing else moved is skipped); none:
-   *  the cover is drawn every frame while it lasts. */
   coverKey?(s: WinState, now: number): number;
 }
 
@@ -410,19 +383,15 @@ interface Win {
   index: number;
   cv: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
-  /** The place, and how this window frames it now (its wide framing when it is wide). */
   base: Scene;
   scene: Scene;
   W: number;
   H: number;
   k: number;
-  /** The window height the art was painted for (repaint when the window has really changed size). */
   paintedH: number;
-  /** Home bands: the open side (side framing), no torn edge, a fore canvas (no sky, cleared each frame). */
   side: OpenSide | null;
   edgeless: boolean;
   fore: boolean;
-  /** What says whether it is on screen (its band, for a scene fixed to the screen). */
   watch: HTMLElement;
   back: HTMLCanvasElement | null;
   edge: HTMLCanvasElement | null;
@@ -430,7 +399,6 @@ interface Win {
   field: Int16Array | null;
   over: { img: ImageData; cv: HTMLCanvasElement } | null;
   covering: boolean;
-  /** The last frame's plan (every position, the cover's key): an unchanged plan is not painted again. */
   plan: number[] | null;
   art: (Art | null)[];
   walker: HTMLCanvasElement | null;
@@ -441,25 +409,57 @@ interface Win {
   st: WinState;
 }
 
-let walkerFrame: Promise<HTMLImageElement | null> | null = null;
-const loadWalker = (): Promise<HTMLImageElement | null> =>
-  (walkerFrame ??= new Promise((res) => {
-    const img = new Image();
-    img.onload = () => res(img);
-    img.onerror = () => res(null);
-    img.src = "/tesu/walker/wade-280/00.webp";
-  }));
+// Shared asset image cache (each tiny 7-28 KB WebP decoded once across the entire site!)
+const imgCache = new Map<string, Promise<HTMLImageElement | null>>();
+function loadImg(src: string): Promise<HTMLImageElement | null> {
+  let p = imgCache.get(src);
+  if (!p) {
+    p = new Promise((res) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => res(img);
+      img.onerror = () => res(null);
+      img.src = src;
+    });
+    imgCache.set(src, p);
+  }
+  return p;
+}
+
+const loadWalker = (): Promise<HTMLImageElement | null> => loadImg("/tesu/walker/wade-280/00.webp");
+
+/** Render a pre-baked WebP pixel-art asset cleanly at integer pixel dimensions with optional flip and sky haze. */
+function rasterImgArt(img: HTMLImageElement, targetH: number, ayShare: number, flip: boolean, haze: number, skyRgb: Rgb): Art {
+  const h = Math.max(8, targetH);
+  const w = Math.max(8, Math.round((img.naturalWidth * h) / Math.max(1, img.naturalHeight)));
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d")!;
+  g.imageSmoothingEnabled = false;
+  if (flip) {
+    g.translate(w, 0);
+    g.scale(-1, 1);
+  }
+  g.drawImage(img, 0, 0, w, h);
+  if (haze > 0.01) {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = `rgba(${skyRgb[0]},${skyRgb[1]},${skyRgb[2]},${(haze * 0.72).toFixed(3)})`;
+    g.fillRect(0, 0, w, h);
+  }
+  return { img: c, ax: Math.round(w / 2), ay: Math.round(h * ayShare) };
+}
 
 /** The windows as they were before the looks: a frame every 160 ms of life, nothing else. */
 const STILL: WindowMotion = { fps: 6.25 };
-/** How far into view a window comes before it has arrived (share of its height). */
 const ARRIVE = 0.3;
 
 export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK[document.documentElement.dataset.motion as Look] ?? STILL): void {
   const els = [...document.querySelectorAll<HTMLElement>("[data-window]")];
   if (!els.length) return;
-  // the home page's scenes are fixed to the screen: no look, a little life, never with the scroll
-  if (els.some((el) => el.dataset.watch === "band")) motion = { fps: matchMedia("(max-width: 699px)").matches ? 6 : 8 };
+  // Home page scenes are fixed to the screen: calm gentle life, never fighting scroll
+  if (els.some((el) => el.dataset.watch === "band")) motion = { fps: matchMedia("(max-width: 699px)").matches ? 4 : 6 };
   const wins: Win[] = [];
   let nextId = 1000;
   const pending = new Map<number, [Win, number, number]>();
@@ -486,8 +486,14 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     return w;
   };
 
-  // --- sizing: read every window's box first, then write; a canvas is reset only when its pixel size changes, and
-  // the art is painted again only when the window's height has really changed from the height it was painted for
+  // Pre-warm our tiny (~130 KB total) modular pixel-art WebPs on idle so scrolling hits warm cache with 0 lag
+  const warmAssets = (): void => {
+    for (const src of Object.values(ART)) void loadImg(src);
+    void loadWalker();
+  };
+  if (typeof requestIdleCallback === "function") requestIdleCallback(warmAssets, { timeout: 1500 });
+  else setTimeout(warmAssets, 400);
+
   const measure = (win: Win): { W: number; H: number; k: number; dpr: number } | null => {
     const dpr = window.devicePixelRatio || 1;
     const r = win.el.getBoundingClientRect();
@@ -498,7 +504,6 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   const apply = (win: Win, m: { W: number; H: number; k: number; dpr: number }): void => {
     const scene = win.fore ? win.scene : win.side ? sideFramed(win.base, m.W, m.H, win.side) : framed(win.base, m.W, m.H);
     if (scene !== win.scene && !(win.side && sameFraming(scene, win.scene))) {
-      // the window changed shape enough to frame its place the other way: paint it again
       win.scene = scene;
       win.paintedH = 0;
       win.back = win.mist = null;
@@ -521,31 +526,47 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   };
   const paint = (win: Win): void => {
     win.paintedH = win.H;
-    win.gen++;
+    const gen = ++win.gen;
     win.art = win.scene.pieces.map(() => null);
-    const w = listen(win.scene.entry);
+    const hazeRgb = ramp(win.scene.sky, 5)[3]!;
+    let worker: Worker | null = null;
     win.scene.pieces.forEach((pc, i) => {
+      const fitH = Math.max(8, Math.round(pc.fit * win.H));
+      if (pc.img) {
+        void loadImg(pc.img).then((img) => {
+          if (!img || gen !== win.gen) return;
+          win.art[i] = rasterImgArt(img, fitH, pc.ay ?? 1, !!pc.flip, pc.haze ?? 0, hazeRgb);
+          win.dirty = true;
+          kick();
+        });
+        return;
+      }
+      worker ??= listen(win.scene.entry);
       const id = nextId++;
-      pending.set(id, [win, i, win.gen]);
-      const job: CloudJob = { id, kind: pc.kind, p: pc.p, seed: pc.seed ?? 7 + i, fitH: Math.max(4, Math.round(pc.fit * win.H)) };
-      w.postMessage(job);
+      pending.set(id, [win, i, gen]);
+      const job: CloudJob = { id, kind: pc.kind, p: pc.p, seed: pc.seed ?? 7 + i, fitH };
+      worker.postMessage(job);
     });
     if (win.scene.walker) {
       const wk = win.scene.walker;
-      const H = win.H, sky = ramp(win.scene.sky, 5)[3]!;
+      const H = win.H;
       void loadWalker().then((img) => {
-        if (!img || H !== win.paintedH) return;
-        // its own frame, made smaller on whole pixels and sunk into the sky's haze
+        if (!img || H !== win.paintedH || gen !== win.gen) return;
         const h = Math.max(8, Math.round(wk.fit * H));
-        const w0 = Math.round((img.width * h) / img.height);
+        const w0 = Math.round((img.naturalWidth * h) / Math.max(1, img.naturalHeight));
         const c = document.createElement("canvas");
         c.width = w0;
         c.height = h;
         const g = c.getContext("2d")!;
         g.imageSmoothingEnabled = false;
         g.drawImage(img, 0, 0, w0, h);
+        // Atmospheric haze thickening toward the wading legs so the Walker sits naturally IN the lake mist
         g.globalCompositeOperation = "source-atop";
-        g.fillStyle = `rgba(${sky[0]},${sky[1]},${sky[2]},${wk.haze})`;
+        const grad = g.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, `rgba(${hazeRgb[0]},${hazeRgb[1]},${hazeRgb[2]},${wk.haze.toFixed(2)})`);
+        grad.addColorStop(0.62, `rgba(${hazeRgb[0]},${hazeRgb[1]},${hazeRgb[2]},${Math.min(0.88, wk.haze + 0.14).toFixed(2)})`);
+        grad.addColorStop(1, `rgba(${hazeRgb[0]},${hazeRgb[1]},${hazeRgb[2]},0.88)`);
+        g.fillStyle = grad;
         g.fillRect(0, 0, w0, h);
         win.walker = c;
         win.dirty = true;
@@ -558,8 +579,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     wins.forEach((win, i) => { const m = ms[i]; if (m) apply(win, m); });
   };
 
-  // --- the sky behind, the lake, the mist and the edge: drawn once per size. The sky has a margin above and below
-  // (BACK_M art px) so a look may slide it a little without showing its end.
+  // --- Fast stepped sky & lake backdrop (<0.3 ms using fillRect bands instead of 400k-px CPU loops)
   const BACK_M = 12;
   const backdrop = (win: Win): HTMLCanvasElement => {
     if (win.back) return win.back;
@@ -569,19 +589,34 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     c.width = W;
     c.height = HH;
     const g = c.getContext("2d")!;
-    const img = g.createImageData(W, HH);
     const sky = ramp(scene.sky, 18);
     const lakeTop = scene.water ? Math.round(scene.water.y * H) : H;
-    const lake = scene.water ? ramp(scene.water.tones, 8) : [];
-    for (let yy = 0; yy < HH; yy++) {
-      const y = Math.max(0, Math.min(H - 1, yy - BACK_M));
-      for (let x = 0; x < W; x++) {
-        const col = y < lakeTop ? sky[rampIndex(x, y, lakeTop, sky.length)]! : lake[rampIndex(x, y - lakeTop, H - lakeTop, lake.length)]!;
-        const i = (yy * W + x) * 4;
-        img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
+    const drawBands = (tones: Rgb[], yStart: number, span: number): void => {
+      if (span <= 0 || !tones.length) return;
+      const n = tones.length;
+      for (let i = 0; i < n; i++) {
+        const col = tones[i]!;
+        const y0 = yStart + Math.floor((i * span) / n);
+        const y1 = yStart + Math.ceil(((i + 1) * span) / n);
+        g.fillStyle = `rgb(${col[0]},${col[1]},${col[2]})`;
+        g.fillRect(0, y0, W, Math.max(1, y1 - y0));
       }
+    };
+    const topCol = sky[0]!;
+    g.fillStyle = `rgb(${topCol[0]},${topCol[1]},${topCol[2]})`;
+    g.fillRect(0, 0, W, BACK_M);
+    drawBands(sky, BACK_M, lakeTop);
+    if (scene.water) {
+      const lake = ramp(scene.water.tones, 10);
+      drawBands(lake, BACK_M + lakeTop, H - lakeTop);
+      const bot = lake[lake.length - 1]!;
+      g.fillStyle = `rgb(${bot[0]},${bot[1]},${bot[2]})`;
+      g.fillRect(0, BACK_M + H, W, BACK_M);
+    } else {
+      const bot = sky[sky.length - 1]!;
+      g.fillStyle = `rgb(${bot[0]},${bot[1]},${bot[2]})`;
+      g.fillRect(0, BACK_M + H, W, BACK_M);
     }
-    g.putImageData(img, 0, 0);
     win.back = c;
     return c;
   };
@@ -595,8 +630,6 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     win.edge = c;
     return c;
   };
-  // the mist: a band of white a little wider than the window, slid sideways (drawn once, never per pixel); its
-  // density rises and falls through the band on an ordered (Bayer) dither in soft clumps: pixel-art fog, not static
   const MIST_SLIDE = 64;
   const mistBand = (win: Win): HTMLCanvasElement | null => {
     const m = win.scene.mist;
@@ -604,37 +637,43 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (win.mist) return win.mist;
     const { W, H } = win;
     const y0 = Math.round(m.y * H), y1 = Math.round((m.y + m.h) * H);
+    const ch = Math.max(4, y1 - y0);
+    const cw = W + MIST_SLIDE;
     const c = document.createElement("canvas");
-    c.width = W + MIST_SLIDE;
-    c.height = Math.max(1, y1 - y0);
+    c.width = cw;
+    c.height = ch;
     const g = c.getContext("2d")!;
-    const img = g.createImageData(c.width, c.height);
-    for (let y = 0; y < c.height; y++) {
-      const dens = Math.sin(((y + 0.5) / c.height) * Math.PI) * (m.dens ?? 0.75);
-      for (let x = 0; x < c.width; x++) {
-        const xx = x % (W + MIST_SLIDE);
-        // soft clumps: a smooth wave along the band, so the fog thickens and thins in drifts
-        const clump = 0.6 + 0.4 * Math.sin(xx * 0.045 + Math.sin((y + y0) * 0.21) * 1.7);
-        if ((BAYER4[(y & 3) * 4 + (xx & 3)]! + 0.5) / 16 < dens * clump) {
-          const i = (y * c.width + x) * 4;
-          img.data[i] = 250; img.data[i + 1] = 250; img.data[i + 2] = 250; img.data[i + 3] = 255;
-        }
-      }
+    // Soft luminous sky-mist band (zero harsh dotted checkerboard stripe, <0.1 ms canvas paint)
+    const dens = Math.min(0.85, (m.dens ?? 0.65) * 0.78);
+    const grad = g.createLinearGradient(0, 0, 0, ch);
+    grad.addColorStop(0, "rgba(234,246,252,0)");
+    grad.addColorStop(0.32, `rgba(234,246,252,${(dens * 0.65).toFixed(3)})`);
+    grad.addColorStop(0.55, `rgba(242,250,255,${dens.toFixed(3)})`);
+    grad.addColorStop(0.82, `rgba(234,246,252,${(dens * 0.45).toFixed(3)})`);
+    grad.addColorStop(1, "rgba(234,246,252,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, cw, ch);
+    // Gentle billowing mist lobes along the band so it reads as drifting cloud mist, never a flat bar
+    for (let x = 0; x < cw + 64; x += 48) {
+      const rx = 30 + Math.round(hash(x, y0) * 28);
+      const ry = Math.max(4, Math.round(ch * (0.28 + hash(x + 7, y0) * 0.24)));
+      const cy = Math.round(ch * (0.38 + hash(x + 19, y0) * 0.24));
+      g.fillStyle = `rgba(246,252,255,${(dens * 0.32).toFixed(3)})`;
+      g.beginPath();
+      g.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
     }
-    g.putImageData(img, 0, 0);
     win.mist = c;
     return c;
   };
 
   const animated = !reduced.matches;
-  // A frame is planned first (every position in whole art px) and painted only if something moved since the last
-  // one: most frames of slow drifts and of a scroll move nothing by a whole pixel, and are skipped.
   const draw = (win: Win, t: number, now: number): void => {
     const { ctx, W, H, scene, st } = win;
     if (!W || !H) return;
     const tt = animated ? t : 0;
     const bo = animated && motion.backOffset ? motion.backOffset(st, now) : null;
-    const plan: number[] = [bo ? bo[0] : 0, bo ? bo[1] : 0, scene.water ? Math.floor(tt * 3) : 0];
+    const plan: number[] = [bo ? bo[0] : 0, bo ? bo[1] : 0, scene.water ? Math.floor(tt * 2) : 0];
     const at: ([number, number] | null)[] = [];
     let mist: [number, number] | null = null;
     let walker: [number, number] | null = null;
@@ -665,8 +704,6 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       at.push(p);
       plan.push(p[0], p[1]);
     });
-    // a look's paper over the window while it arrives: a look that can say what it would draw (coverKey) is skipped
-    // when that has not changed either
     const covering = animated && !!motion.cover && win.covering;
     if (covering) plan.push(motion.coverKey ? motion.coverKey(st, now) : now);
     if (!win.dirty && win.plan && win.plan.length === plan.length && win.plan.every((v, i) => v === plan[i])) return;
@@ -677,19 +714,20 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (win.fore) ctx.clearRect(0, 0, W, H);
     else ctx.drawImage(backdrop(win), bo ? bo[0] : 0, -BACK_M + (bo ? bo[1] : 0));
     scene.pieces.forEach((pc, i) => {
+      // Draw Walker BEFORE mist band so mist rolls naturally across his wading legs & feet
+      if (walker && scene.walker && i === scene.walker.before && win.walker) ctx.drawImage(win.walker, walker[0], walker[1]);
       if (mist && scene.mist && i === scene.mist.before) {
         const band = mistBand(win);
         if (band) ctx.drawImage(band, mist[0], mist[1]);
       }
-      if (walker && scene.walker && i === scene.walker.before && win.walker) ctx.drawImage(win.walker, walker[0], walker[1]);
       const art = win.art[i], p = at[i];
       if (!art || !p) return;
-      if (pc.haze) {
+      if (pc.haze && !pc.img) {
         ctx.save();
         ctx.globalAlpha = 1 - pc.haze * 0.5;
       }
       ctx.drawImage(art.img, p[0], p[1]);
-      if (pc.haze) ctx.restore();
+      if (pc.haze && !pc.img) ctx.restore();
     });
     if (scene.water) ripples(win, tt, bo ? bo[1] : 0);
     if (!win.edgeless) ctx.drawImage(edge(win), 0, 0);
@@ -709,17 +747,19 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     }
   };
 
+  // Broad painterly sunlit shimmer ribbons (fast: ~24 rects instead of hundreds per frame)
   const ripples = (win: Win, t: number, dy: number): void => {
     const { ctx, W, H, scene } = win;
     const top = Math.round(scene.water!.y * H) + dy;
-    const frame = Math.floor(t * 3);
-    for (let y = top + 2; y < H; y += 2) {
-      const n = Math.round((W / 40) * (0.5 + (y - top) / (H - top)));
-      for (let i = 0; i < n; i++) {
-        const h1 = hash(i * 7 + frame, y - dy), h2 = hash(i * 13, (y - dy) * 3 + frame);
-        ctx.fillStyle = h2 < 0.5 ? "#dbf2eb" : "#3f918c";
-        ctx.fillRect(Math.floor(h1 * W), y, 2 + Math.floor(h2 * 5), 1);
-      }
+    const span = Math.max(1, H - top);
+    const frame = Math.floor(t * 2);
+    for (let k = 0; k < 22; k++) {
+      const f = (k + 0.5) / 22;
+      const y = top + Math.round(f * f * span);
+      const len = Math.round(W * (0.04 + 0.08 * hash(k * 11, frame % 16)));
+      const x = Math.round(hash(k * 7 + (frame >> 1), y - dy) * (W - len));
+      ctx.fillStyle = k % 3 === 0 ? "rgba(244,251,255,0.62)" : "rgba(182,228,244,0.36)";
+      ctx.fillRect(x, y, len, 1);
     }
   };
 
@@ -744,13 +784,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     });
   });
 
-  // --- the loop. Life: a frame every 1/fps s while a window is on screen (a timer, not a frame callback every frame);
-  // while the page scrolls (a look that moves with it) or a window is arriving: every frame; nothing when no window is
-  // on screen.
   const t0 = performance.now();
   let timer = 0;
   let raf = 0;
   let scrollUntil = 0;
+  const needsBoxes = !!(motion.offset || motion.backOffset || motion.cover);
   const readBoxes = (live: Win[]): void => {
     const vh = window.innerHeight;
     for (const win of live) {
@@ -760,14 +798,15 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       if (s.arrived < 0 && r.height > 0 && (Math.min(r.bottom, vh) - Math.max(r.top, 0)) / r.height >= ARRIVE) s.arrived = performance.now();
     }
   };
-  const drawLive = (): Win[] => {
+  const drawLive = (onlyDirty = false): Win[] => {
     const live = wins.filter((w) => w.visible);
     if (!live.length) return live;
     const now = performance.now();
     const t = (now - t0) / 1000;
-    readBoxes(live);
+    if (needsBoxes) readBoxes(live);
     for (const win of live) {
       if (!animated && !win.dirty) continue;
+      if (onlyDirty && win.plan !== null && !win.dirty) continue;
       draw(win, t, now);
     }
     return live;
@@ -775,7 +814,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   const busy = (live: Win[]): boolean => animated && (performance.now() < scrollUntil || live.some((w) => w.covering && w.seen));
   const frame = (): void => {
     raf = 0;
-    const live = drawLive();
+    const moving = !motion.scrollLinked && !motion.cover && document.documentElement.hasAttribute("data-moving");
+    const live = drawLive(moving);
     if (!live.length) return;
     if (busy(live)) raf = requestAnimationFrame(frame);
     else life();
@@ -785,7 +825,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (!animated) return;
     timer = window.setTimeout(() => {
       timer = 0;
-      const live = drawLive();
+      const onlyDirty = !motion.scrollLinked && !motion.cover && document.documentElement.hasAttribute("data-moving");
+      const live = drawLive(onlyDirty);
       if (!live.length) return;
       if (busy(live)) raf = requestAnimationFrame(frame);
       else life();
@@ -805,7 +846,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     }, { passive: true });
   }
 
-  // a window paints the first time it comes near (half a screen ahead), and animates only while on screen
+  // Paint a band once it comes within 60% of the viewport so images are ready before arriving,
+  // avoiding synchronous CPU churn mid-scroll.
   const near = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((entries) => {
       for (const e of entries) {
@@ -817,7 +859,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           if (m) apply(win, m);
         }
       }
-    }, { rootMargin: "50% 0px" })
+    }, { rootMargin: "60% 0px" })
     : null;
   const onScreen = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((entries) => {

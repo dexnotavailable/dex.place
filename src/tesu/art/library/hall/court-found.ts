@@ -29,6 +29,7 @@ export interface FoundationArgs {
   well?: [number, number];
   pilasters: number[];
   centre?: number;
+  seamOnly?: boolean;
 }
 
 type PanelKind = "scroll" | "cartouche" | "lost" | "repair" | "relief" | "sun";
@@ -73,29 +74,78 @@ function drains(p: FoundationArgs): number[] {
 }
 
 /**
- * (round 3, W2-10: gold spirals on black read as a generic motif) a run of ruyi clouds carved in the stone: 0 the
- * sunk field, 1 the cloud's face, 2 its lit upper edge, 3 its undercut (the sun is up and to the left).
+ * (round 5: distinct stone relief panels so the frieze never reads as one stamped cloud across the whole prow)
+ * 0 sunk field, 1 raised face, 2 sunlit upper-left bevel, 3 dark undercut.
  */
 function carvedCloud(x: number, y: number, r: number, seed: number): number {
   const at = (xx: number, yy: number): boolean => {
-    const per = r * 3.3;
+    const per = r * 3.6;
     const i = Math.floor(xx / per + 0.5);
-    const cx = i * per + (hash(i, 1, seed) - 0.5) * r * 0.5, flip = hash(i, 2, seed) < 0.5 ? -1 : 1;
+    if (hash(i, 7, seed) < 0.18) {
+      // wandering stone scroll tendril in open stretches
+      const ty = Math.sin(xx / (r * 1.4) + hash(i, 8, seed) * 5) * r * 0.34;
+      return Math.abs(yy - ty) < 0.16 * r;
+    }
+    const cx = i * per + (hash(i, 1, seed) - 0.5) * r * 0.75, flip = hash(i, 2, seed) < 0.5 ? -1 : 1;
     const dx = (xx - cx) * flip, dy = yy - (hash(i, 3, seed) - 0.5) * r * 0.35;
-    const R = r * (0.5 + 0.1 * hash(i, 4, seed));
+    const R = r * (0.46 + 0.16 * hash(i, 4, seed));
     if (Math.hypot(dx, dy + 0.15 * R) < R || Math.hypot(dx + 0.95 * R, dy - 0.4 * R) < 0.62 * R || Math.hypot(dx - 0.95 * R, dy - 0.4 * R) < 0.62 * R) {
       const cr = Math.hypot(dx, dy + 0.15 * R);
       return !(Math.abs(cr - 0.5 * R) < 0.9 && Math.atan2(dy + 0.15 * R, dx) > -1.2);
     }
     const tx = dx - 1.45 * R, ty = dy - 0.2 * R;
-    return tx > 0 && tx < 1.7 * R && Math.abs(ty + Math.sin(tx / R * 2.2) * 0.3 * R) < 0.17 * R;
+    return tx > 0 && tx < 1.75 * R && Math.abs(ty + Math.sin(tx / R * 2.2) * 0.3 * R) < 0.17 * R;
   };
   if (!at(x, y)) return at(x - 1.2, y - 1.6) ? 3 : 0;
   return at(x + 1.2, y + 1.6) ? 1 : 2;
 }
 
+/** Carved traditional seigaiha overlapping wave-crest scales (upper arches only, no bubble rings). */
+function carvedWaves(x: number, y: number, r: number): number {
+  const at = (xx: number, yy: number): boolean => {
+    const per = r * 2.1;
+    // two overlapping staggered rows of half-moon wave crests (front row clips back row cleanly)
+    const testRow = (ox: number, cy: number): boolean => {
+      const i = Math.floor((xx - ox) / per);
+      const u = (xx - ox) - (i + 0.5) * per;
+      if (yy > cy) return false;
+      const d = Math.hypot(u, yy - cy);
+      if (d > per * 0.52) return false;
+      return Math.abs(d - per * 0.46) < 1.35 || Math.abs(d - per * 0.27) < 1.25;
+    };
+    const inFront = (() => {
+      const i = Math.floor(xx / per);
+      const u = xx - (i + 0.5) * per;
+      return yy <= r * 0.72 && Math.hypot(u, yy - r * 0.72) <= per * 0.5;
+    })();
+    if (inFront) return testRow(0, r * 0.72);
+    return testRow(per * 0.5, r * 0.16);
+  };
+  if (!at(x, y)) return at(x - 1.1, y - 1.4) ? 3 : 0;
+  return at(x + 1.1, y + 1.4) ? 1 : 2;
+}
+
+/** Stepped geometric stone fretwork cartouche relief for "cartouche" frieze panels. */
+function carvedFret(u: number, pw: number, vy: number, r: number): number {
+  const at = (xx: number, yy: number): boolean => {
+    const e = Math.min(xx - 4, pw - 4 - xx, r * 0.78 - Math.abs(yy));
+    if (e > 0 && e < 2.2) return true;
+    const per = r * 1.9;
+    const cx = Math.floor(xx / per) * per + per * 0.5;
+    const ax = Math.abs(xx - cx), ay = Math.abs(yy);
+    const dia = ax + ay;
+    return (Math.abs(dia - r * 0.48) < 1.5) || (Math.abs(ay) < 1.3 && ax > r * 0.52);
+  };
+  if (!at(u, vy)) return at(u - 1.1, vy - 1.4) ? 3 : 0;
+  return at(u + 1.1, vy + 1.4) ? 1 : 2;
+}
+
 export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
   const COPE = 14, FRIEZE = 0.62 * H, F1 = COPE + FRIEZE;
+  if (p.seamOnly) {
+    paintSeamBridge(c, p, COPE, FRIEZE, F1);
+    return;
+  }
   const centre = p.centre ?? p.w * 0.36;
   const lacq = M.lacqDay;
   const { panels, pils } = friezePanels(p, centre);
@@ -149,8 +199,60 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     }
     return best;
   };
-  rect(c, 0, -2, p.w, p.depth + 0.8 * H, (X, Y, lx, ly) => {
+  // (round 5: blend the hard vertical rock-to-frieze seam at lx = 0) paint west to -0.78 H with stepped toothed
+  // masonry quoins interlocking into the palace cliff, overlapping karst boulders, hanging moss/vines, and a
+  // soft palace-corner overhang shadow so the masonry emerges organically from the cliff rock
+  rect(c, -0.78 * H, -2, p.w, p.depth + 0.8 * H, (X, Y, lx, ly) => {
     if (p.well && lx > p.well[0] && lx < p.well[1] && ly < COPE + 2) return 0;
+    // --- western seam transition (lx < 0): stepped weathered masonry return + overhanging cliff karst boulders + ivy
+    if (lx < 0) {
+      const fW = foot(0);
+      if (ly > fW + 14) return 0;
+      // coping cornice returns gently 0.36 H into the palace terrace foot
+      if (ly < COPE) {
+        const endC = -0.36 * H + (vnoise(ly * 0.25, 3, 371) - 0.5) * 4;
+        if (lx < endC) return 0;
+        const westBevel = lx < endC + 3 ? -0.18 : 0;
+        return mt(M.stone, face(0.95, SIDE, westBevel ? -0.7 : 0, ly < 4 ? -0.7 : 0.4) - 0.14 + westBevel, X, Y, 0.08, 1);
+      }
+      // overhanging ivy draping across the masonry corner right at the palace-terrace transition
+      if (lx > -0.45 * H && ly < F1 + 0.65 * H) {
+        const dropW = 0.5 * H + 0.5 * H * vnoise(lx * 0.22, 9, 377);
+        const strandW = Math.sin(lx * 0.38 + Math.sin(ly * 0.09) * 1.4) > 0.22;
+        if (ly - COPE < dropW && strandW && fbm(lx * 0.25, ly * 0.2, 379, 2) > 0.43) {
+          return tn(P.moss, clamp(0.28 + (ly - COPE) / Math.max(12, dropW) * 0.48, 0, 1), X, Y, 0.25);
+        }
+      }
+      // stepped frieze abutment meeting the palace terrace cleanly
+      if (ly < F1) {
+        const stepOut = ly < COPE + FRIEZE * 0.48 ? -0.34 * H : -0.46 * H;
+        const wob = (vnoise(ly * 0.18, 7, 373) - 0.5) * 3;
+        if (lx < stepOut + wob) return 0;
+        const joint = Math.abs(ly - (COPE + FRIEZE * 0.48)) < 1.5;
+        const shade = -0.18 - (lx < stepOut + wob + 4 ? 0.12 : 0);
+        return mt(M.stone, (joint ? 0.36 : 0.64) + shade + (fbm(lx * 0.15, ly * 0.15, 375, 2) - 0.5) * 0.1, X, Y, 0.15, 1);
+      }
+      // cliff karst outcrop climbing up the western edge to bridge solidly into the palace cliff (no sky gap!)
+      let riW = 0;
+      while (riW + 1 < rows.length && ly >= rows[riW]![1]) riW++;
+      const [wr0, wr1] = rows[riW]!;
+      const tooth = (riW % 2 === 0 ? 0.58 : 0.34) * H + (hash(riW, 3, 381) - 0.5) * 10;
+      const cliffRise = F1 + 0.12 * H + (vnoise(lx * 0.05, 2, 383) - 0.5) * 20;
+      if (ly > cliffRise && lx > -0.78 * H + (vnoise(ly * 0.08, 5, 385) - 0.5) * 12) {
+        const topMoss = ly - cliffRise < 5 && fbm(lx * 0.3, ly * 0.3, 387, 2) > 0.26;
+        if (topMoss) return tn(P.moss, 0.28 + (ly - cliffRise) * 0.11, X, Y, 0.25);
+        const kShade = clamp((ly - cliffRise) / (2.2 * H), 0, 0.32);
+        const crack = fbm(lx * 0.12, ly * 0.18, 389, 2) > 0.68 ? -0.16 : 0;
+        return mt(P.karst, 0.62 - kShade + crack + (lx < -0.62 * H ? -0.1 : 0), X, Y, 0.15, 1);
+      }
+      if (lx < -tooth) return 0;
+      const inYW = ly - wr0;
+      const westEdge = lx < -tooth + 2.5;
+      if (inYW < 1.6 || westEdge) return mt(M.stone, 0.34, X, Y, 0.2, 1);
+      const qTone = (hash(riW, 9, 391) - 0.5) * 0.24 - 0.14;
+      const bevW = inYW < 3 ? 0.09 : wr1 - ly < 3 ? -0.08 : 0;
+      return mt(M.stone, 0.68 + qTone + bevW + (fbm(lx * 0.14, ly * 0.14, 393, 2) - 0.5) * 0.1, X, Y, 0.12, 1);
+    }
     const f = foot(lx);
     if (ly > f) {
       // where it meets the rock: rubble, soil and moss packed under the footing, ragged
@@ -162,6 +264,16 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
       if (stone < 0.4 && under < pile * 0.7) return tn(P.moss, 0.45 + (under / pile) * 0.4, X, Y, 0.25);
       return tn(P.earth, 0.62 + (under / pile) * 0.3, X, Y, 0.3);
     }
+    // hanging ivy/vine tendrils draping across the palace-to-court seam (lx in 0..0.45 H)
+    if (lx < 0.45 * H && ly >= COPE - 2 && ly < F1 + 0.55 * H) {
+      const dropLen = (0.35 + 0.65 * Math.max(0, 1 - lx / (0.45 * H))) * (0.65 * H + 0.45 * H * vnoise(lx * 0.18, 4, 397));
+      const strand = Math.sin(lx * 0.42 + Math.sin(ly * 0.08) * 1.4) > 0.28;
+      if (ly - COPE < dropLen && strand && fbm(lx * 0.26, ly * 0.2, 399, 2) > 0.42) {
+        return tn(P.moss, clamp(0.28 + (ly - COPE) / Math.max(12, dropLen) * 0.46, 0, 1), X, Y, 0.25);
+      }
+    }
+    // subtle shadow cast eastward from the palace corner onto the west end of the foundation
+    const westShadow = lx < 0.52 * H ? -0.18 * (1 - lx / (0.52 * H)) : 0;
     // moss hanging off the coping's nose
     if (ly >= COPE - 2 && ly < COPE + 12) {
       const m = clump(lx, 1, 1.9 * H, 51);
@@ -173,56 +285,59 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     }
     if (ly < COPE) {
       // the coping: a lit top, a rounded nose, worn smooth along the front, chipped here and there
-      if (ly < 2) return mt(M.stone, 1.1, X, Y, 0.0, 1);
+      if (ly < 2) return mt(M.stone, 1.1 + westShadow * 0.5, X, Y, 0.0, 1);
       const chip = fbm(lx * 0.12, 1, 61, 2) > 0.72 && ly > 9 ? -0.16 : 0;
-      return mt(M.stone, face(0.95, SIDE, 0, ly < 6 ? -0.6 : 0.5) - (vnoise(lx * 0.2, 1, 3) > 0.7 ? 0.08 : 0) + chip, X, Y, 0.0, 1);
+      return mt(M.stone, face(0.95, SIDE, 0, ly < 6 ? -0.6 : 0.5) - (vnoise(lx * 0.2, 1, 3) > 0.7 ? 0.08 : 0) + chip + westShadow * 0.6, X, Y, 0.0, 1);
     }
     const along = 0.82 + 0.28 * vnoise(lx / (2.6 * H), 9, 77);
     // --- the frieze
     if (ly < F1) {
       const v = (ly - COPE) / FRIEZE;
-      // (round 3, W2-10) the coping's overhang throws a hard shadow along the frieze's top
       const overhang = ly < COPE + 5 ? -0.36 : ly < COPE + 7 && bayer4(X, Y) < 0.5 ? -0.36 : 0;
-      // the coping's drips run down over the frieze too, here and there
-      const drip = vnoise(lx * 0.15, 11, 325) > 0.72 && v < 0.2 + 0.7 * vnoise(lx * 0.04, 12, 327) ? -0.08 : 0;
-      if (v < 0.08 || v > 0.92) return mt(M.stone, face(0.9, SIDE, 0, v < 0.08 ? -0.6 : 0.6) * 0.85 * along + overhang, X, Y, 0.1, 1);
+      const drip = vnoise(lx * 0.15, 11, 325) > 0.72 && v < 0.2 + 0.7 * vnoise(lx * 0.04, 12, 327) ? -0.09 : 0;
+      if (v < 0.08 || v > 0.92) return mt(M.stone, face(0.9, SIDE, 0, v < 0.08 ? -0.6 : 0.6) * 0.85 * along + overhang + westShadow, X, Y, 0.1, 1);
       // the pilasters' heads: a plain block with a carved lotus boss, worn
       const pc = pils.find((x) => Math.abs(lx - x) < PILW);
       if (pc !== undefined) {
         const e = Math.abs(lx - pc);
-        if (e > PILW - 2) return mt(M.stone, lx < pc ? 0.95 : 0.42, X, Y, 0.1, 1);
+        if (e > PILW - 2) return mt(M.stone, (lx < pc ? 0.95 : 0.42) + westShadow, X, Y, 0.1, 1);
         const d = Math.hypot(lx - pc, (v - 0.5) * FRIEZE);
         const petal = d < 0.11 * H && Math.sin(Math.atan2((v - 0.5) * FRIEZE, lx - pc) * 6 + hash(Math.round(pc), 1, 3) * 3) > 0.1;
         const worn = fbm(lx * 0.2, ly * 0.2, 13, 2) > 0.62;
-        if (petal && !worn) return mt(M.stone, face(0.92, SIDE, (lx - pc) / (0.12 * H), (v - 0.5) * 2) * 0.95 * along, X, Y, 0.0, 1);
-        return mt(M.stone, 0.66 * along + overhang + drip, X, Y, 0.1, 1);
+        if (petal && !worn) return mt(M.stone, face(0.92, SIDE, (lx - pc) / (0.12 * H), (v - 0.5) * 2) * 0.95 * along + westShadow, X, Y, 0.0, 1);
+        return mt(M.stone, 0.66 * along + overhang + drip + westShadow, X, Y, 0.1, 1);
       }
       const pn = panels.find((q) => lx >= q.x0 && lx < q.x1);
-      if (!pn) return mt(M.stone, 0.62 * along + overhang, X, Y, 0.1, 1);
+      if (!pn) return mt(M.stone, 0.62 * along + overhang + westShadow, X, Y, 0.1, 1);
       const pw = pn.x1 - pn.x0, u = lx - pn.x0;
       const vy = (v - 0.5) * FRIEZE;
-      // the panel's sunk field inside its border
       const inner = Math.min(u - (pils.includes(pn.x0) ? PILW : 6), pw - u - (pils.includes(pn.x1) ? PILW : 6), FRIEZE * 0.4 - Math.abs(vy));
-      if (inner < 0) return mt(M.stone, 0.62 * along + overhang + drip, X, Y, 0.1, 1);
+      if (inner < 0) return mt(M.stone, 0.62 * along + overhang + drip + westShadow, X, Y, 0.1, 1);
       if (pn.kind === "repair") {
-        // a later repair: plain newer stone, sharper and paler, a mortar line round it
-        if (inner < 1.5) return mt(M.stone, 0.5, X, Y, 0.1, 1);
-        return mt(M.stone, 0.9 + (fbm(lx * 0.1, ly * 0.1, 329, 2) - 0.5) * 0.06 + overhang, X, Y, 0.0, 1);
+        if (inner < 1.5) return mt(M.stone, 0.48 + westShadow, X, Y, 0.1, 1);
+        return mt(M.stone, 0.9 + (fbm(lx * 0.1, ly * 0.1, 329, 2) - 0.5) * 0.07 + overhang + westShadow, X, Y, 0.0, 1);
       }
-      // (round 4, W2-i: the navy-and-gold lacquered plaques, L 60 on stone at 139, read as stuck on and pulled the eye
-      // below the fight) every panel is carved in the frieze's own stone, clouds lit on their upper edges and undercut
-      // below (round 3, W2-10), worn; the gilt is kept only on the court's crest at the middle (painted after)
-      if (inner < 2) return mt(M.stone, 0.48 * along, X, Y, 0.1, 1);
+      if (inner < 2) return mt(M.stone, 0.46 * along + westShadow, X, Y, 0.1, 1);
       const sun = pn.kind === "sun";
       if (sun && Math.hypot(lx - centre, vy) < 0.27 * H) return mt(M.stone, 0.5 * along + overhang, X, Y, 0.05, 1);
-      const k = sun
-        ? carvedCloud(Math.abs(lx - centre) - 0.3 * H, vy, FRIEZE * 0.36, 351)
-        : carvedCloud(lx - pn.x0 + hash(pn.seed, 6, 335) * 0.6 * H, vy, FRIEZE * 0.34, 361 + pn.seed);
-      const worn = fbm(lx * 0.3, ly * 0.3, 331, 2) > 0.75 ? -0.08 : 0;
-      if (k === 2) return mt(M.stone, 0.98 * along + overhang + drip + worn, X, Y, 0.05, 1);
-      if (k === 1) return mt(M.stone, 0.74 * along + overhang + drip + worn, X, Y, 0.05, 1);
-      if (k === 3) return mt(M.stone, 0.34 * along + overhang, X, Y, 0.05, 1);
-      return mt(M.stone, 0.56 * along + overhang + drip + worn, X, Y, 0.05, 1);
+      // distinct carved relief per panel kind (clouds, sea-waves, stepped key-fret, weathered cracked stone)
+      let k = 0;
+      if (sun) k = carvedCloud(Math.abs(lx - centre) - 0.3 * H, vy, FRIEZE * 0.36, 351);
+      else if (pn.kind === "relief") k = carvedWaves(u + hash(pn.seed, 3, 337) * 28, vy, FRIEZE * 0.36);
+      else if (pn.kind === "cartouche") k = carvedFret(u, pw, vy, FRIEZE * 0.38);
+      else if (pn.kind === "lost") {
+        // weathered panel: half its carved clouds flaked away, vertical fissure through the stone
+        const fissure = Math.abs(u - pw * 0.44 - Math.sin(vy * 0.25) * 2.5) < 1.1;
+        if (fissure) return mt(M.stone, 0.28 * along + overhang + westShadow, X, Y, 0.1, 1);
+        k = fbm(lx * 0.05, ly * 0.07, 349 + pn.seed, 2) > 0.52 ? 0 : carvedCloud(u + 19, vy, FRIEZE * 0.34, 361 + pn.seed);
+      } else {
+        k = carvedCloud(u + hash(pn.seed, 6, 335) * 0.6 * H, vy, FRIEZE * 0.34, 361 + pn.seed);
+      }
+      const worn = fbm(lx * 0.3, ly * 0.3, 331, 2) > 0.74 ? -0.09 : 0;
+      if (k === 2) return mt(M.stone, 0.98 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1);
+      if (k === 1) return mt(M.stone, 0.74 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1);
+      if (k === 3) return mt(M.stone, 0.34 * along + overhang + westShadow, X, Y, 0.05, 1);
+      return mt(M.stone, 0.54 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1);
     }
     // --- the spouts: a stone dragon's head under the frieze, its mouth dark, lit on top
     for (const sx of spouts) {
@@ -267,35 +382,32 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     const blk = quoin ? { j: 9000 + ri, inX: quoin.inX, w: quoin.w } : blockAt(lx, bw, (ri % 2) * bw * 0.5 + (patch ? 11 : 0), 31 + ri * 7 + (patch ? 3 : 0), 0.6);
     // the patch is laid in thinner courses
     const subY = patch ? inY % (0.17 * H) : inY;
-    if (blk.inX < (quoin ? 2 : 1.5) || subY < 1.5 || (base && blk.inX < 2.5)) {
-      // the joints: moss and dark where the water runs
-      if (w > 0.3) return tn(P.moss, 0.6, X, Y, 0.3);
-      return mt(M.stone, 0.4 - (base ? 0.06 : 0) - w * 0.1, X, Y, 0.2, 1);
+    // skip the vertical mortar line right at lx = 0 so western toothed quoins bridge continuously across x = 0
+    const seamBreak = lx < 2 && quoin !== null;
+    if ((!seamBreak && blk.inX < (quoin ? 2 : 1.5)) || subY < 1.5 || (base && blk.inX < 2.5)) {
+      if (w > 0.25) return tn(P.moss, 0.55, X, Y, 0.3);
+      return mt(M.stone, 0.36 - (base ? 0.06 : 0) - w * 0.12 + westShadow * 0.5, X, Y, 0.2, 1);
     }
-    // (round 3, W2-10: L 141, sd 41: too even) each block its own value over a wider range
-    const tone = (hash(blk.j, ri, 11) - 0.5) * 0.34 + (patch ? 0.08 : 0) + (quoin ? 0.1 : 0);
+    // bolder course-to-course and block-to-block tonal steps
+    const courseShift = (hash(ri, 7, 13) - 0.5) * 0.14;
+    const tone = (hash(blk.j, ri, 11) - 0.5) * 0.38 + courseShift + (patch ? 0.08 : 0) + (quoin ? 0.08 : 0);
     const bev = quoin ? 4 : Math.max(2, Math.min(4, (Math.min(r1, f) - r0) * 0.12));
-    const edge = subY < bev ? 0.12 : blk.inX < bev ? 0.07 : blk.w - blk.inX < bev ? -0.08 : r1 - ly < bev ? -0.07 : 0;
-    const rough = base ? (fbm(lx * 0.09, ly * 0.12, 47, 3) - 0.5) * 0.3 : (fbm(lx * 0.15, ly * 0.15, 43, 2) - 0.5) * 0.1;
-    const chipped = (base ? fbm(lx * 0.3, ly * 0.3, 53, 2) > 0.74 : fbm(lx * 0.3, ly * 0.3, 343, 2) > 0.8) ? -0.14 : 0;
-    // a crack through a few blocks
-    if (hash(blk.j, ri, 345) > 0.86 && Math.abs(blk.inX - blk.w * 0.5 - Math.sin(inY * 0.3) * 3 - inY * 0.3) < 0.8) return mt(M.stone, 0.3, X, Y, 0.2, 1);
-    const ledgeShade = ly < F1 + 4 + 3 * hash(blk.j, 5, 3) ? -0.2 : 0;
-    const damp = Math.max(0, 1 - (f - ly) / (0.6 * H)) * (0.12 + 0.12 * fbm(lx * 0.05, ly * 0.08, 59, 2));
+    const edge = subY < bev ? 0.13 : (!seamBreak && blk.inX < bev) ? 0.08 : blk.w - blk.inX < bev ? -0.09 : r1 - ly < bev ? -0.08 : 0;
+    const rough = base ? (fbm(lx * 0.09, ly * 0.12, 47, 3) - 0.5) * 0.32 : (fbm(lx * 0.15, ly * 0.15, 43, 2) - 0.5) * 0.12;
+    const chipped = (base ? fbm(lx * 0.3, ly * 0.3, 53, 2) > 0.74 : fbm(lx * 0.3, ly * 0.3, 343, 2) > 0.78) ? -0.15 : 0;
+    if (hash(blk.j, ri, 345) > 0.85 && Math.abs(blk.inX - blk.w * 0.5 - Math.sin(inY * 0.3) * 3 - inY * 0.3) < 0.85) return mt(M.stone, 0.28, X, Y, 0.2, 1);
+    const ledgeShade = ly < F1 + 5 + 3 * hash(blk.j, 5, 3) ? -0.22 : 0;
+    const damp = Math.max(0, 1 - (f - ly) / (0.65 * H)) * (0.14 + 0.14 * fbm(lx * 0.05, ly * 0.08, 59, 2));
     if (base && inY < 9) {
       const mm = clump(lx, 3, 1.4 * H, 71);
       if (mm > 0 && inY < mm * 0.7) return tn(P.moss, 0.3 + (inY / (mm * 0.7)) * 0.45, X, Y, 0.3);
     }
-    if (w > 0.55 && fbm(lx * 0.2, ly * 0.2, 347, 2) > 0.45) return tn(P.moss, 0.5 + (1 - w) * 0.4, X, Y, 0.3);
-    if (damp > 0.14 && fbm(lx * 0.14, ly * 0.14, 67, 2) > 0.6) return tn(P.moss, 0.55 + damp, X, Y, 0.35);
-    // (round 3, W2-10) a wet band right under the frieze where the coping's water runs, streaked; the lowest courses
-    // darker and greener with the damp coming up out of the rock
-    const wetBand = ly - F1 < 0.2 * H + 0.08 * H * vnoise(lx * 0.05, 3, 357) && vnoise(lx * 0.12, ly * 0.02, 359) > 0.32 ? 0.16 : 0;
-    const low = clamp((ly - (baseTop - 0.9 * H)) / (0.9 * H), 0, 1);
-    const v0 = 0.72 + tone + edge + rough + chipped + ledgeShade - w * 0.3 - damp - wetBand - ((ly - F1) / H) * 0.025;
-    // (round 4, W2-n: an ordered dither drew a fine checker over every block face and the green foot) each block a flat
-    // face in a narrow dither band; the damp's green comes up the foot in patches that follow the stone's own grain
-    if (low > 0.15 && fbm(lx * 0.06, ly * 0.09, 361, 3) < low * 0.82) return mt(GREEN_STONE, v0 - low * 0.12, X, Y, 0.05, 1, 0.15);
+    if (w > 0.5 && fbm(lx * 0.2, ly * 0.2, 347, 2) > 0.42) return tn(P.moss, 0.48 + (1 - w) * 0.4, X, Y, 0.3);
+    if (damp > 0.14 && fbm(lx * 0.14, ly * 0.14, 67, 2) > 0.58) return tn(P.moss, 0.52 + damp, X, Y, 0.35);
+    const wetBand = ly - F1 < 0.22 * H + 0.08 * H * vnoise(lx * 0.05, 3, 357) && vnoise(lx * 0.12, ly * 0.02, 359) > 0.3 ? 0.18 : 0;
+    const low = clamp((ly - (baseTop - 0.95 * H)) / (0.95 * H), 0, 1);
+    const v0 = 0.71 + tone + edge + rough + chipped + ledgeShade + westShadow - w * 0.36 - damp - wetBand - ((ly - F1) / H) * 0.03;
+    if (low > 0.15 && fbm(lx * 0.06, ly * 0.09, 361, 3) < low * 0.84) return mt(GREEN_STONE, v0 - low * 0.14, X, Y, 0.05, 1, 0.15);
     return mt(M.stone, v0, X, Y, 0.05, 1, 0.15);
   });
   // (round 3, W2-10) the court's crest at the frieze's middle: crossed blades in a gold ring on the old lacquer
@@ -310,4 +422,91 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     });
     crossedBlades(c, centre, cy, r - 6, (X, Y, _lx, ly) => tn(M.gold, ly < cy ? 0.05 : 0.35, X, Y, 0), (X, Y) => tn(lacq, 0.6, X, Y, 0), (X, Y) => tn(lacq, 0.55, X, Y, 0));
   }
+}
+
+/**
+ * (round 5) Drawn at z: 4.5 directly across the palace-to-court junction (where op.palace's z: 4 terrace edge meets
+ * court.foundation around lx = +0.10..0.18 H): stepped interlocking masonry quoins across the frieze & upper courses,
+ * mossy karst boulders climbing across the lower cliff rock transition, and cascading ivy/moss vines erasing the hard
+ * straight vertical seam cleanly without modifying palace.ts.
+ */
+function paintSeamBridge(c: PaintCtx, p: FoundationArgs, COPE: number, FRIEZE: number, F1: number): void {
+  const seamX = 0.08 * H; // exact world junction where op.palace's terrace stone meets court.foundation
+  const qRows: [number, number, number, number][] = [
+    // [y0, y1, westEdge, eastEdge] — staggered long-and-short interlocking quoins spanning across seamX
+    [COPE, COPE + FRIEZE * 0.34, -0.34 * H, 0.34 * H],
+    [COPE + FRIEZE * 0.34, COPE + FRIEZE * 0.68, -0.2 * H, 0.24 * H],
+    [COPE + FRIEZE * 0.68, F1 + 0.06 * H, -0.4 * H, 0.38 * H],
+    [F1 + 0.06 * H, F1 + 0.38 * H, -0.24 * H, 0.28 * H],
+    [F1 + 0.38 * H, F1 + 0.72 * H, -0.44 * H, 0.36 * H],
+  ];
+  // 1. weathered stone coping cap & interlocking corner quoins + cast shadow onto the frieze
+  rect(c, -0.58 * H, -2, 0.56 * H, p.depth + 0.65 * H, (X, Y, lx, ly) => {
+    // unified coping cap stone spanning across the terrace-to-court joint
+    if (ly < COPE) {
+      if (lx < -0.28 * H || lx > 0.32 * H) return 0;
+      const e = Math.min(lx + 0.28 * H, 0.32 * H - lx);
+      if (e < 1.5) return mt(M.stone, 0.42, X, Y, 0.15, 1);
+      if (ly < 2) return mt(M.stone, 1.05, X, Y, 0.0, 1);
+      const chip = fbm(lx * 0.15, ly * 0.2, 411, 2) > 0.72 ? -0.14 : 0;
+      return mt(M.stone, face(0.95, SIDE, 0, ly < 6 ? -0.6 : 0.45) - 0.04 + chip, X, Y, 0.05, 1);
+    }
+    // interlocking corner quoins across the frieze & upper wall
+    for (let i = 0; i < qRows.length; i++) {
+      const [y0, y1, x0, x1] = qRows[i]!;
+      if (ly < y0 || ly >= y1) continue;
+      // soft drop shadow cast east onto the frieze/ashlar from each protruding quoin
+      if (lx >= x1 && lx < x1 + 6 && ly > y0 + 2) {
+        return mt(M.stone, 0.42, X, Y, 0.2, 1);
+      }
+      if (lx < x0 || lx > x1) break;
+      const inL = lx - x0, inR = x1 - lx, inT = ly - y0, inB = y1 - ly;
+      if (inT < 1.4 || inL < 1.4 || inR < 1.4) return mt(M.stone, 0.36, X, Y, 0.2, 1);
+      const bev = inT < 3.2 ? 0.12 : inL < 3 ? 0.1 : inR < 3 ? -0.1 : inB < 2.5 ? -0.08 : 0;
+      const tone = (hash(i, 5, 419) - 0.5) * 0.24 - 0.06;
+      const rough = (fbm(lx * 0.14, ly * 0.14, 421 + i, 2) - 0.5) * 0.12;
+      const chip = fbm(lx * 0.3, ly * 0.3, 423 + i, 2) > 0.76 ? -0.15 : 0;
+      return mt(M.stone, 0.72 + tone + bev + rough + chip, X, Y, 0.08, 1);
+    }
+    // 2. overlapping mossy karst cliff boulders hugging the lower rock-to-masonry transition (ly > F1 + 0.35 H)
+    const rocks: [number, number, number, number, number][] = [
+      // [x0, x1, yTop, yBot, seed]
+      [-0.56 * H, 0.24 * H, F1 + 0.42 * H, p.depth + 0.52 * H, 431],
+      [-0.22 * H, 0.46 * H, F1 + 0.84 * H, p.depth + 0.58 * H, 433],
+      [-0.48 * H, 0.36 * H, F1 + 1.32 * H, p.depth + 0.62 * H, 437],
+    ];
+    for (let k = rocks.length - 1; k >= 0; k--) {
+      const [rx0, rx1, ry0, ry1, rsd] = rocks[k]!;
+      const L = rx0 + (vnoise(ly * 0.07, k, rsd) - 0.5) * 9;
+      const R = rx1 + (vnoise(ly * 0.07, k + 17, rsd) - 0.5) * 9;
+      const T = ry0 + (lx - rx0) * 0.06 + (vnoise(lx * 0.1, k + 31, rsd) - 0.5) * 6;
+      if (lx >= L && lx <= R && ly >= T && ly <= ry1) {
+        const d = ly - T;
+        if (lx - L < 1.2 || R - lx < 1.2) return tn(P.karst, 0.88, X, Y, 0);
+        // flat mossy top ledge on each cliff boulder
+        const drip = hash(Math.floor(lx / 3), k, rsd + 3) > 0.8 ? 3 + 5 * hash(Math.floor(lx / 3), k, rsd + 5) : 0;
+        if (d < 3.5 + drip && fbm(lx * 0.35, k, rsd + 7, 2) > 0.24) return tn(P.moss, d < 1.6 ? 0.24 : 0.48 + (drip ? 0.14 : 0), X, Y, 0.28);
+        const u = (lx - L) / Math.max(1, R - L);
+        const depth = clamp(d / Math.max(12, ry1 - ry0), 0, 1);
+        const crack = fbm(lx * 0.12, ly * 0.18, rsd + 11, 2) > 0.7 ? -0.16 : 0;
+        const v = (u < 0.16 ? 0.76 : u > 0.84 ? 0.4 : 0.62) - depth * 0.2 + crack + (fbm(lx * 0.08, ly * 0.08, rsd + 13, 2) - 0.5) * 0.12;
+        return mt(P.karst, v, X, Y, 0.1, 1);
+      }
+    }
+    return 0;
+  });
+  // 3. lush hanging ivy & moss tendrils draping right across seamX over both coping & quoins
+  rect(c, seamX - 0.44 * H, COPE - 3, seamX + 0.42 * H, F1 + 1.2 * H, (X, Y, lx, ly) => {
+    const dx = Math.abs(lx - seamX) / (0.42 * H);
+    if (dx > 1) return 0;
+    const drop = (1 - dx * 0.7) * (0.62 * H + 0.52 * H * vnoise(lx * 0.14, 7, 449));
+    const yIn = ly - (COPE - 2);
+    if (yIn < 0 || yIn > drop) return 0;
+    // organic clustered ivy trails + leafy canopy along the coping lip
+    const lipCap = yIn < 8 + 6 * vnoise(lx * 0.25, 2, 451) && fbm(lx * 0.3, ly * 0.3, 453, 2) > 0.34;
+    const tendril = Math.sin((lx - seamX) * 0.34 + Math.sin(ly * 0.08) * 1.6) > 0.36 && fbm(lx * 0.24, ly * 0.18, 457, 2) > 0.42;
+    if (!lipCap && !tendril) return 0;
+    const sun = lx < seamX + 4 && yIn < drop * 0.55 ? -0.14 : 0.1;
+    return tn(P.moss, clamp(0.32 + (yIn / Math.max(12, drop)) * 0.42 + sun, 0.1, 0.92), X, Y, 0.25);
+  });
 }

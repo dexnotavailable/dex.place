@@ -10,7 +10,7 @@
 //
 // Everything is stepped and ordered-dithered: no smooth gradients on screen.
 
-import { compile, uniforms } from "../../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 import type { Water } from "../world/types.ts";
 import { planeXf, rowOf, type CamState } from "./view.ts";
@@ -365,14 +365,17 @@ void main() {
   // (engine 10-18) each row is a depth with its own scale s: its offset is whole px, as a plane's, so a pan moves
   // it by whole px instead of re-sampling its ripples at a new sub-px phase
   float x3 = (q.x - floor(uRes.x * 0.5 - uCx * s + 0.5)) / s;
+  // world-anchored dither cell: rides in lockstep with each water row on horizontal pan so seams never boil
+  vec2 dpc = pc + vec2(mod(floor(uCx * s / uCell + 0.5), 4.0), 0.0);
   // (kagami9 r1) the near shore wanders in depth along the lake: coves running in toward the camera,
   // points reaching out (in 1/depth, so it bends as a shore seen in perspective does)
   float nearR = uDepth.x;
   if (uLip.y > 0.0) {
     float wv = vnoise(vec2(x3 / max(1.0, uLip.z), 2.9)) * 0.7 + vnoise(vec2(x3 / max(1.0, uLip.z * 0.31), 5.3)) * 0.3;
-    // (only from about 0.3x in: further out the plateau's own lip, drawn in front of the water,
-    // ends the lake, and the water must not run on over the cliff below it)
-    nearR = 1.0 / mix(1.0 / uDepth.x, mix(1.0 / uLip.x, 1.0 / uLip.y, smoothstep(0.2, 0.8, wv)), smoothstep(0.26, 0.38, uZ));
+    // gentle cove variation even at wide zoom so the near edge never rules a straight line
+    float wideR = uDepth.x * (0.9 + 0.22 * smoothstep(0.15, 0.85, wv));
+    // (only from about 0.3x in: further out the plateau's rim ends the lake, and the water stays on the plateau)
+    nearR = 1.0 / mix(1.0 / wideR, mix(1.0 / uLip.x, 1.0 / uLip.y, smoothstep(0.2, 0.8, wv)), smoothstep(0.26, 0.38, uZ));
   }
   if (r > nearR) discard;
   float x0 = mix(uExt.x, uExt.z, u), x1 = mix(uExt.y, uExt.w, u);
@@ -380,6 +383,9 @@ void main() {
   float span = x1 - x0;
   x0 += ((vnoise(vec2(u * 24.0, 3.1)) - 0.5) * 0.3 + (vnoise(vec2(u * 85.0, 7.7)) - 0.5) * 0.1) * span * u;
   x1 += ((vnoise(vec2(u * 21.0, 9.4)) - 0.5) * 0.3 + (vnoise(vec2(u * 77.0, 1.3)) - 0.5) * 0.1) * span * u;
+  // gentle organic cove variation near the play-plane east shore too so x1 never rules a vertical cut
+  float nearShoreWob = (vnoise(vec2(r * 7.5, 4.7)) - 0.5) * 95.0 + (vnoise(vec2(r * 23.0, 8.2)) - 0.5) * 28.0;
+  x1 += nearShoreWob * (1.0 - smoothstep(0.0, 0.25, u));
   // (round 7) in the rows a land in front holds, the water runs on under that land and ends at the
   // land's own column, behind it: its end never shows as a line of water against the cliff face
   // behind (the near water's depths slide past each other, so a 3D end there drew a ruled diagonal)
@@ -412,36 +418,43 @@ void main() {
     }
   }
   if (held ? (dEnd < 0.0 || x3 < x0) : (x3 < x0 || x3 > x1)) discard;
+  float westDist = x3 - x0;
+  float eastDist = held ? dEnd : (x1 - x3);
   // closeness 0 (horizon) .. 1 (at the play plane and nearer)
   float k = clamp(r, 0.0, 1.0);
   // world-anchored wave coordinates (px on the water's own surface)
   float wx = x3 / 9.0;
   float t = uTime;
   float zz = 600.0 / r;
+  // analytical depth-derivative Nyquist filter & low-zoom calm factor so ripples never alias/crawl on zoom-out
+  float dzz = 600.0 * uCell / max(4.0, (q.y - uHz) * s);
+  float rippleVis = 1.0 / (1.0 + max(0.0, dzz - 3.5) * 0.22);
+  float zSoft = smoothstep(0.14, 0.55, uZ);
   // (round 6) a few long slow ripple bands on the near water, wind lines fixed on the water: thin
   // and long, thicker nearer, broken along their length, only some of the rows where they could lie
   float band = 0.0;
   if (uNear.z > 0.0 && r > 0.45) {
-    float phase = s * 4.6 + 0.6 * vnoise(vec2(x3 / 1100.0 + t * 0.005, 2.3)) + 0.3 * vnoise(vec2(x3 / 260.0 - t * 0.008, 7.1)) + 0.08 * vnoise(vec2(x3 / 70.0, 3.3));
+    // anchored to world depth rate r (equals s at play zoom) so wind bands stay glued to the lake on zoom-out
+    float phase = r * 4.6 + 0.6 * vnoise(vec2(x3 / 1100.0 + t * 0.005, 2.3)) + 0.3 * vnoise(vec2(x3 / 260.0 - t * 0.008, 7.1)) + 0.08 * vnoise(vec2(x3 / 70.0, 3.3));
     float row = floor(phase);
     float along = vnoise(vec2(x3 / 520.0 + row * 3.7 - t * 0.006, row));
     // (each band swells in its middle and tapers to nothing at its ends)
     float w = (0.04 + 0.05 * hash2(vec2(row, 4.4))) * smoothstep(0.5, 0.75, along);
-    band = step(fract(phase), w) * step(0.4, hash2(vec2(row, 9.1))) * smoothstep(0.45, 0.9, r) * uNear.z;
+    band = step(fract(phase), w) * step(0.4, hash2(vec2(row, 9.1))) * smoothstep(0.45, 0.9, r) * uNear.z * smoothstep(0.18, 0.48, uZ);
   }
   float ruff = vnoise(vec2(wx / 60.0 + t * 0.03, r * 9.0));
-  ruff = stepd(ruff, 3.0, pc) * (1.0 - uStill * 0.6);
-  // ripple shear: whole cells, bigger toward the viewer (in the bands, more)
-  float amp = mix(0.4, 3.2, pow(k, 1.3)) * (0.35 + ruff) * (1.2 - uStill * 0.5) * (1.0 + 0.8 * band);
-  float ph = wx * 0.9 + pc.y * uCell * 0.55 + t * 1.6;
-  float dx = floor(sin(ph) * amp * (0.6 + 0.4 * vnoise(vec2(wx * 0.2, pc.y * uCell * 0.3))) / uCell + 0.5) * uCell;
+  ruff = stepd(ruff, 3.0, dpc) * (1.0 - uStill * 0.6);
+  // ripple shear: world-anchored in x3 & zz, whole cells, damped cleanly at wide zoom
+  float amp = mix(0.4, 3.2, pow(k, 1.3)) * (0.35 + ruff) * (1.2 - uStill * 0.5) * (1.0 + 0.8 * band) * mix(0.24, 1.0, zSoft) * mix(0.35, 1.0, rippleVis);
+  float ph = wx * 0.9 + zz * 0.32 + t * 1.6;
+  float dx = floor(sin(ph) * amp * (0.6 + 0.4 * vnoise(vec2(wx * 0.2, zz * 0.16))) / uCell + 0.5) * uCell;
   float dy = floor(sin(ph * 0.5 + 1.7) * amp * 0.25 / uCell + 0.5) * uCell;
   // (kagami9 r1) the mirror wavers up and down too, in long soft swells fixed on the water, so a
   // level edge in the mirror (a deck, a ledge) bends and breaks into the ripples instead of ruling a
   // line across the lake; none in the far mirror zone, more toward the viewer
   if (uLook.y > 0.0) {
     float sw = vnoise(vec2(x3 / 46.0 + t * 0.02, zz / 9.0)) * 0.65 + vnoise(vec2(x3 / 13.0 - t * 0.03, zz / 4.0)) * 0.35;
-    dy += floor((sw - 0.5) * 2.0 * uLook.y * smoothstep(0.35, 1.2, r) * (1.0 + band) + 0.5) * uCell;
+    dy += floor((sw - 0.5) * 2.0 * uLook.y * smoothstep(0.35, 1.2, r) * (1.0 + band) * smoothstep(0.18, 0.55, uZ) * rippleVis + 0.5) * uCell;
   }
   // (round 7) the contact: just under a background plane's waterline what stands on it holds its
   // reflection crisp (the ripples are smallest at the shore), to its own depth along the shore, so
@@ -481,7 +494,7 @@ void main() {
   // (round 6) the mirror drawn down in soft streaks: what stands over the water stretches its
   // reflection toward the viewer, darker under the masses, as on the lake in reference 4
   if (uNear.y > 0.0) {
-    float L = uNear.y * mix(3.0, 30.0, smoothstep(0.35, 1.6, r));
+    float L = uNear.y * mix(3.0, 30.0, smoothstep(0.35, 1.6, r)) * clamp(uZ, 0.2, 1.0);
     vec3 acc = refl;
     for (int j = 1; j <= 4; j++) {
       float yy = clamp(rp.y - L * float(j) / 4.0, 0.0, uRes.y - 1.0);
@@ -501,16 +514,15 @@ void main() {
   float gap;
   if (uLook.w > 0.0) {
     // (kagami9 r1) ripple marks: sparse broken dashes of varied length lying along the water, none
-    // in the far mirror, a few more toward the viewer (in the bands, most)
+    // in the far mirror, a few more toward the viewer (in the bands, most), calmed on zoom-out
     float lane = floor(zz / max(0.6, 1.2 * r));
     float len = 10.0 + 34.0 * hash2(vec2(lane, 3.3));
     float seg = floor((x3 + 97.0 * hash2(vec2(lane, 7.9)) + t * (1.0 + 2.0 * hash2(vec2(lane, 1.1)))) / len);
-    float dens = mix(0.0, 0.06, smoothstep(0.5, 1.5, r)) * (1.0 + 4.0 * band);
+    float dens = mix(0.0, 0.06, smoothstep(0.5, 1.5, r)) * (1.0 + 4.0 * band) * smoothstep(0.20, 0.52, uZ) * rippleVis;
     gap = step(1.0 - dens, hash2(vec2(seg, lane))) * smoothstep(0.42, 0.7, r);
   } else {
-    // short gaps where a ripple faces the sky (round 6: on the near water only in the ripple bands,
-    // never a sprinkle of dashes over the whole lake)
-    gap = step(0.86 - 0.08 * k, vnoise(vec2(wx * 1.3 + t * 0.4, pc.y * uCell * 0.9)));
+    // short gaps where a ripple faces the sky (world-anchored in x3 & zz, Nyquist-damped)
+    gap = step(0.86 - 0.08 * k, vnoise(vec2(wx * 1.3 + t * 0.4, zz * 0.45))) * rippleVis;
     if (uNear.z > 0.0) gap *= mix(1.0, band, smoothstep(0.4, 0.8, k));
   }
   rs *= 1.0 - gap * 0.35;
@@ -524,25 +536,19 @@ void main() {
     ledge = dEnd < w1 ? 2.0 : dEnd < w2 ? 1.0 : 0.0;
     rs *= 1.0 - 0.12 * ledge * uShore.x;
   }
-  float rl = foot > 0.0 ? 1.0 : quant(rs, 5.0, pc);
+  float rl = foot > 0.0 ? 1.0 : quant(rs, 5.0, dpc);
   vec3 c = mix(body, refl, rl);
   // (kagami9 r1, the critic's W1-8; reference 4's foreground water) the broken reflections of the
-  // near foliage overhanging the water beyond the frame's top: dark jade masses rising from the
-  // frame's bottom edge in the nearest water, their tops the canopies' undersides upside down
-  // (crowns of their own widths and reach, open water between the trees), lighter specks where the
-  // sky shows through the leaves, each ripple lane shearing it a little and the ripple marks
-  // cutting it into broken rows. Fixed on the water along the shore; its reach is a share of the
-  // water between the play plane's line and the frame's bottom (in depth), so it reads at every zoom
-  if (uLip.w > 0.0 && r > 1.0) {
+  // near foliage overhanging the water beyond the frame's top: fade out cleanly as the camera pulls
+  // back into the sky so zoomed-out water stays clear of sub-pixel canopy specks
+  float lipW = uLip.w * smoothstep(0.42, 0.78, uZ);
+  if (lipW > 0.0 && r > 1.0) {
     float qBy = uFocus.y + (uRes.y - uFocus.y) / uLens;
     float irB = max(0.0, denom / max(1.0, qBy - uHz) - 1.0 / uZ + 1.0);
     float fR = (1.0 / r - irB) / max(0.05, 1.0 - irB);
     if (fR < 0.5) {
       float laneC = floor(zz / max(0.6, 1.4 * r));
       float X = x3 + (hash2(vec2(laneC, 4.2)) - 0.5) * 10.0 * smoothstep(1.05, 1.8, r);
-      // (director, round 1: the stand of trees was a smooth envelope multiplying every crown's reach,
-      // so at the catch's 2x the edge of a stand drew one smooth stepped dome; now the stand only
-      // decides which crowns are there and how tall, each crown keeping its own lobed edge)
       float cw = 72.0, j0 = floor(X / cw), top = 0.0;
       for (int kk = -2; kk <= 2; kk++) {
         float j = j0 + float(kk);
@@ -555,8 +561,6 @@ void main() {
         float uu = (X - cx) / hw;
         if (abs(uu) < 1.0) top = max(top, hh * pow(1.0 - uu * uu, 0.8));
       }
-      // (the leaf clusters along a crown's edge: smaller crowns of their own on it, scalloped, never
-      // a smooth arc; a few sprigs hanging further)
       float cw2 = 17.0, i0 = floor(X / cw2), bump = 0.0;
       for (int kk = -1; kk <= 1; kk++) {
         float j = i0 + float(kk);
@@ -565,8 +569,6 @@ void main() {
         float uu = (X - cx) / hw;
         if (abs(uu) < 1.0) bump = max(bump, (0.3 + 0.7 * hash2(vec2(j, 13.3))) * sqrt(1.0 - uu * uu));
       }
-      // (director, round 1: at the catch's 2x one crown filled the bottom centre as a smooth stepped
-      // dome; deeper clusters plus a finer scale of leaf tufts break every crown's edge into lobes)
       float cw3 = 6.0, i3 = floor(X / cw3), tuft = 0.0;
       for (int kk = -1; kk <= 1; kk++) {
         float j = i3 + float(kk);
@@ -580,32 +582,24 @@ void main() {
       float reachC = max(top, top + sprig) * 0.36;
       if (fR < reachC) {
         float into = 1.0 - fR / max(0.01, reachC);
-        // its body: darkest deep inside, the leaf clusters in two values drawn down in streaks
         vec3 leaf = mix(uDeep * vec3(0.42, 0.56, 0.5), vec3(0.13, 0.24, 0.21), 0.35);
         float cl = vnoise(vec2(X / 6.0, fR * 40.0)) * 0.6 + vnoise(vec2(X / 2.5, fR * 14.0)) * 0.4;
         leaf *= mix(1.12, 0.84, smoothstep(0.25, 0.75, into)) * (0.9 + 0.2 * step(0.55, cl));
-        // sky through the leaves: a few specks, most near the canopy's edge
         float hole = step(mix(0.86, 0.975, smoothstep(0.0, 0.5, into)), hash2(vec2(floor(X / 3.0), floor(fR * 120.0))));
-        float a = uLip.w * mix(0.5, 0.9, smoothstep(0.0, 0.3, into)) * (1.0 - 0.8 * hole);
-        // the ripple marks and bands cut it into rows
+        float a = lipW * mix(0.5, 0.9, smoothstep(0.0, 0.3, into)) * (1.0 - 0.8 * hole);
         a *= 1.0 - 0.75 * max(gap, band);
-        c = mix(c, leaf, quant(a, 4.0, pc));
+        c = mix(c, leaf, quant(a, 4.0, dpc));
       }
     }
   }
-  // (kagami9 r1, W1-2) the land's foot under the water past the hand-over: the water runs in under
-  // the rock and lies dark there (its submerged foot in its own shade, the mirror lost in it),
-  // deepest right under the rock, thinning out over a reach that wanders along the shore
+  // (kagami9 r1, W1-2) the land's foot under the water past the hand-over
   if (hand > 0.0 && q.y >= hand) {
     float under = (q.x - uHold[0].x) / max(0.3, s);
     float reachF = 16.0 + 48.0 * vnoise(vec2(x3 / 19.0, 3.7)) + 8.0 * hash2(vec2(floor(x3 / 4.0), 5.5));
     float sub = (1.0 - smoothstep(0.0, reachF, (q.y - hand) / max(0.3, s))) * smoothstep(-36.0, 6.0, under);
-    c = mix(c, uDeep * vec3(0.5, 0.58, 0.62), quant(sub * 0.85, 4.0, pc));
+    c = mix(c, uDeep * vec3(0.5, 0.58, 0.62), quant(sub * 0.85, 4.0, dpc));
   }
-  // (W1-3) under the back plane's waterline the land standing in the lake goes on down under the
-  // surface: its foot seen through the water (its own colour just above the line, darker, cooler,
-  // melting into the deep water), each block reaching its own depth (stepped, block by block, a
-  // few hardly at all), so a heap of chunks never shares one waterline (not under mist or foam)
+  // (W1-3) under the back plane's waterline the land standing in the lake goes on down under the surface
   if (uEdge.x > 0.0 && uFeet.x > 0.0) {
     float dd = q.y - uFeet.x;
     float bw = 7.0 + 9.0 * vnoise(vec2(x3 / 37.0, 2.2));
@@ -616,16 +610,15 @@ void main() {
       if (mb.a > 0.5 && dot(mb.rgb, vec3(0.3, 0.55, 0.15)) < 0.8) {
         float sub = 1.0 - dd / kS;
         vec3 under = mix(mb.rgb * vec3(0.5, 0.62, 0.68), uDeep * 0.7, 0.25 + 0.45 * (1.0 - sub));
-        c = mix(c, under, quant(0.9 * pow(sub, 0.7), 3.0, pc));
+        c = mix(c, under, quant(0.9 * pow(sub, 0.7), 3.0, dpc));
       }
     }
   }
-  // (W1-7) the land holding the water shades the water at its feet: a dark margin whose width
-  // wanders from row to row (each block's own), so no block stands in a bright pool of its own
+  // (W1-7) the land holding the water shades the water at its feet
   if (uEdge.w > 0.0 && held && dEnd >= 0.0) {
     float wS = 6.0 + 46.0 * vnoise(vec2(zz / 3.0, 1.1)) * vnoise(vec2(zz / 11.0, 7.4));
     float sh = (1.0 - smoothstep(0.0, wS, dEnd)) * uEdge.w;
-    c = mix(c, c * vec3(0.56, 0.64, 0.7), quant(sh, 3.0, pc));
+    c = mix(c, c * vec3(0.56, 0.64, 0.7), quant(sh, 3.0, dpc));
   }
   if (ledge > 0.0) {
     // pale, warm stone seen through the shallows, the inner step paler
@@ -636,82 +629,112 @@ void main() {
   if (shelfW > 0.0 && uShore.y > 0.0 && dEnd < w2 * 1.3) {
     float lr = floor(zz / 1.5);
     float on = step(0.72, hash2(vec2(lr, 6.7))) * step(fract(zz / 1.5), 0.45);
-    // (kagami9 r1, W1-7: with the feet's shade on, only short glints, a few, never one line per block)
     float rare = uEdge.w > 0.0 ? 0.86 : 0.62, sl = uEdge.w > 0.0 ? 0.45 : 1.0;
     float seg = hash2(vec2(lr * 1.9, floor((dEnd + t * 2.5 + 40.0 * hash2(vec2(lr, 8.1))) / ((9.0 + 9.0 * hash2(vec2(lr, 3.9))) * sl))));
-    float lap = on * step(rare, seg) * (1.0 - smoothstep(w2 * 0.5, w2 * 1.3, dEnd));
+    float lap = on * step(rare, seg) * (1.0 - smoothstep(w2 * 0.5, w2 * 1.3, dEnd)) * rippleVis;
     c = mix(c, mix(uShallow, uGlint, 0.4), 0.5 * lap * uShore.y);
   }
-  // sun glints on the ripples nearer the viewer
-  float cell = floor(pc.x * uCell / max(2.0, floor(mix(2.0, 7.0, k))));
-  float gl = hash2(vec2(cell, floor(pc.y * uCell / max(1.0, floor(k * 2.0 + 1.0))) + floor(t * 0.7 + hash2(vec2(cell, pc.y)) * 9.0)));
+  // sun glints on the ripples nearer the viewer (world-anchored in x3 & zz so pan/zoom never crawls)
+  float gw = max(4.0, mix(14.0, 6.0, k));
+  float gz = max(3.0, mix(16.0, 4.5, k));
+  float gcx = floor(x3 / gw);
+  float gcz = floor(zz / gz);
+  float gl = hash2(vec2(gcx, gcz + floor(t * 0.55 + hash2(vec2(gcx, gcz)) * 9.0)));
   float lum = dot(refl, vec3(0.3, 0.55, 0.15));
-  // (kagami9 r1, W1-12) the one sun's path on the water: under the sun a soft, ragged column of
-  // brighter water widening toward the viewer, and in it a little of the sun's glitter: ripple
-  // crests one row thick lying in lanes of depth fixed on the water (each lane starts where the
-  // depth crosses its line), broken into dashes of their own lengths along it, twinkling; sparse,
-  // none in the far mirror, most down the middle of the path and in the ripple bands
+  // (kagami9 r1, W1-12) the one sun's path on the water: world-anchored constant lane spacing
   float sunPath = 0.0;
   if (uSunW.z > 0.0) {
     float hw = mix(40.0, 240.0, smoothstep(0.05, 1.6, r)) * (0.8 + 0.4 * vnoise(vec2(zz / 6.0, 8.8)));
     float dxs = (q.x - uSunW.x + 0.3 * hw * (vnoise(vec2(zz / 3.0, 4.1)) - 0.5)) / hw;
     sunPath = exp(-dxs * dxs * 2.0) * uSunW.z;
   }
-  float glOn = 0.993 - 0.01 * k * lum;
-  if (gl > glOn && k > 0.15 && (uNear.z <= 0.0 || band > 0.0 || k < 0.6)) c = mix(c, uGlint, 0.8);
+  float glVis = smoothstep(0.24, 0.55, uZ) * rippleVis;
+  float glOn = mix(1.0, 0.993 - 0.01 * k * lum, glVis);
+  if (gl > glOn && k > 0.15 && (uNear.z <= 0.0 || band > 0.0 || k < 0.6)) c = mix(c, uGlint, 0.8 * glVis);
   if (sunPath > 0.01) {
-    c = mix(c, vec3(0.96, 0.95, 0.89), quant(0.13 * sunPath * (1.0 - 0.4 * k), 3.0, pc));
+    c = mix(c, vec3(0.96, 0.95, 0.89), quant(0.13 * sunPath * (1.0 - 0.4 * k), 3.0, dpc));
     float sA = (q.y - uCell / uLens - uHz) / denom;
-    if (r > 0.42 && sA > 0.0) {
+    if (r > 0.42 && sA > 0.0 && glVis > 0.02) {
       float zA = 600.0 * (1.0 / sA - 1.0 / uZ + 1.0);
-      // (a lane is never thinner than about three rows: far off they merge)
-      float LW = max(7.0, (zA - zz) * 3.0);
+      // constant world-depth lane spacing so lanes never slide or strobe as zoom changes
+      float LW = 9.0;
+      float glFade = smoothstep(LW * 0.95, LW * 0.25, zA - zz) * glVis;
       float lane = floor(zz / LW);
-      if (floor(zA / LW) != lane) {
+      if (glFade > 0.01 && floor(zA / LW) != lane) {
         float lenD = 3.0 + 13.0 * hash2(vec2(lane, 5.1)) * hash2(vec2(lane, 6.3)) + 6.0 * smoothstep(1.0, 2.0, r);
         float segD = floor((x3 + 53.0 * hash2(vec2(lane, 2.3)) + t * 2.0 * (hash2(vec2(lane, 7.7)) - 0.5)) / lenD);
         float tw = floor(t * (0.5 + 0.9 * hash2(vec2(segD, lane))) + 7.0 * hash2(vec2(lane, segD + 0.5)));
         float hG = hash2(vec2(segD * 1.31 + tw * 0.173, lane * 0.71 + tw * 3.1));
         // (in patches where the ripples happen to face the sun, drifting slowly)
         float patchG = smoothstep(0.38, 0.72, vnoise(vec2(x3 / 46.0 + t * 0.04, zz / 14.0)));
-        float dens = 0.3 * sunPath * smoothstep(0.42, 0.8, r) * (1.0 - 0.45 * smoothstep(1.2, 2.2, r)) * (1.0 + 1.5 * band) * (0.15 + 1.25 * patchG) * step(0.38, hash2(vec2(lane, 9.9)));
-        if (hG > 1.0 - dens) c = mix(c, vec3(1.0, 0.975, 0.9), mix(0.55, 0.85, hash2(vec2(segD, lane + 0.3))));
+        float dens = 0.3 * sunPath * smoothstep(0.42, 0.8, r) * (1.0 - 0.45 * smoothstep(1.2, 2.2, r)) * (1.0 + 1.5 * band) * (0.15 + 1.25 * patchG) * step(0.38, hash2(vec2(lane, 9.9))) * glFade;
+        if (hG > 1.0 - dens) c = mix(c, vec3(1.0, 0.975, 0.9), mix(0.55, 0.85, hash2(vec2(segD, lane + 0.3))) * glFade);
       }
     }
   }
   // (round 6) the ripple bands: a lighter, cooler line where the wind roughens the mirror
-  c = mix(c, mix(uShallow, uHaze, 0.5), 0.13 * band * step(0.45, vnoise(vec2(x3 / 30.0 + t * 0.3, pc.y * 0.7))));
+  c = mix(c, mix(uShallow, uHaze, 0.5), 0.13 * band * step(0.45, vnoise(vec2(x3 / 30.0 + t * 0.3, zz * 0.35))));
+  // graduated azure-to-emerald-cyan shoreline depth transition + painterly wide-zoom water life
+  float wideAmt = 1.0 - smoothstep(0.10, 0.44, uZ);
+  {
+    float shoreDist = min(westDist, eastDist);
+    float coveWob = 260.0 * (vnoise(vec2(x3 / 440.0, r * 3.8 + 1.4)) - 0.5);
+    float shallowBelt = (1.0 - smoothstep(0.0, 920.0, shoreDist + coveWob)) * smoothstep(0.16, 0.72, r);
+    vec3 emeraldShallow = mix(uShallow, vec3(0.36, 0.84, 0.82), 0.42);
+    c = mix(c, mix(c, emeraldShallow, 0.46), quant(shallowBelt * mix(0.42, 0.82, wideAmt), 4.0, dpc));
+    // soft feathered shoreline lap & foam near the east rocky cove so water never cuts off flat
+    float eastWob = 36.0 * (vnoise(vec2(r * 11.0 + t * 0.08, 6.3)) - 0.5);
+    float eastLap = (1.0 - smoothstep(0.0, 140.0, eastDist + eastWob)) * smoothstep(0.28, 0.9, r);
+    if (eastLap > 0.01) {
+      float foamBand = smoothstep(0.52, 0.88, eastLap) * step(0.42, vnoise(vec2(x3 / 38.0 + t * 0.14, r * 14.0)));
+      c = mix(c, mix(uDeep * vec3(0.76, 0.88, 0.92), uShallow, 0.35), quant(eastLap * 0.42, 3.0, dpc));
+      c = mix(c, mix(uShallow, uGlint, 0.65), foamBand * 0.48);
+    }
+  }
+  if (wideAmt > 0.01) {
+    // broad low-frequency world-anchored wind-sheen light lanes & deeper cerulean troughs (zero 1px shimmer)
+    float rDepth = 1.0 / max(0.10, r);
+    float warpW = 0.42 * (vnoise(vec2(x3 / 1900.0 + t * 0.008, 2.7)) - 0.5);
+    float w1 = vnoise(vec2(x3 / 1050.0 + t * 0.014, rDepth * 1.45 + warpW));
+    float w2 = vnoise(vec2(x3 / 440.0 - t * 0.020, rDepth * 2.9 + 5.1));
+    float laneVal = w1 * 0.64 + w2 * 0.36;
+    float waterMask = smoothstep(0.09, 0.36, r);
+    float crest = smoothstep(0.52, 0.76, laneVal) * waterMask * wideAmt;
+    float trough = smoothstep(0.48, 0.24, laneVal) * waterMask * wideAmt;
+    c = mix(c, mix(uShallow, uGlint, 0.46), quant(crest * 0.42, 4.0, dpc));
+    c = mix(c, mix(c * vec3(0.78, 0.89, 1.04), uDeep, 0.36), quant(trough * 0.38, 4.0, dpc));
+    // soft luminous sunlit shimmer ribbons drifting gently under the sun
+    if (uSunW.z > 0.0) {
+      float rib1 = vnoise(vec2(x3 / 360.0 + t * 0.045, rDepth * 4.4 + 1.9));
+      float rib2 = vnoise(vec2(x3 / 160.0 - t * 0.06, rDepth * 7.2 + 8.4));
+      float rib = smoothstep(0.54, 0.78, rib1 * 0.65 + rib2 * 0.35) * sunPath * smoothstep(0.11, 0.44, r) * wideAmt;
+      c = mix(c, mix(uGlint, vec3(1.0, 0.985, 0.93), 0.58), quant(rib * 0.64, 4.0, dpc));
+    }
+  }
   // (round 6) the near water darker and cooler toward the camera, in a few flat steps
   if (uNear.x > 0.0) {
     float nk = (uLook.x > 0.5 ? smoothstep(0.85, 2.6, r) : smoothstep(1.0, 1.8, r)) * uNear.x;
-    c = mix(c, c * vec3(0.66, 0.77, 0.87), quant(nk, 4.0, pc));
+    c = mix(c, c * vec3(0.66, 0.77, 0.87), quant(nk, 4.0, dpc));
   }
   // (kagami9 r1, W1-8) the foreground water darkens further toward the viewer, as reference 4's
-  // (and over the frame's bottom sixth at any zoom: at the catch's 2x the frame's bottom is hardly
-  // nearer than the jetty, and its foreground water stayed as pale as the far lake)
   if (uEdge.z > 0.0) {
     float nk2 = smoothstep(1.02, 1.85, r);
     if (r > 1.0) {
       float qBy2 = uFocus.y + (uRes.y - uFocus.y) / uLens;
       float irB2 = max(0.0, denom / max(1.0, qBy2 - uHz) - 1.0 / uZ + 1.0);
       float fR2 = (1.0 / r - irB2) / max(0.05, 1.0 - irB2);
-      nk2 = max(nk2, 0.8 * (1.0 - smoothstep(0.0, 0.55, fR2)));
+      nk2 = max(nk2, 0.8 * (1.0 - smoothstep(0.0, 0.55, fR2)) * smoothstep(0.25, 0.55, uZ));
     }
-    c = mix(c, c * vec3(0.6, 0.7, 0.78), quant(nk2 * uEdge.z, 4.0, pc));
+    c = mix(c, c * vec3(0.6, 0.7, 0.78), quant(nk2 * uEdge.z, 4.0, dpc));
   }
   // haze with distance, stepped (round 6: the farthest rows melt into the haze, the edge wandering,
   // so the lake's far edge never rules a line across the frame)
   float fog = (1.0 - smoothstep(0.03, 0.9, r)) * 0.7;
-  // (into the haze's own value, the sky's at the horizon, over a band of frame rows below the
-  // lake's far edge whose depth wanders along it: never a ruled line or a paler strip)
   if (uNear.w > 0.0) {
     float rowFar = uHz + denom / (1.0 / uDepth.y + 1.0 / uZ - 1.0);
     float reach = 26.0 + 30.0 * vnoise(vec2(x3 / 2400.0, 1.7)) + 12.0 * vnoise(vec2(x3 / 600.0, 4.2));
     fog = max(fog, uNear.w * (1.0 - smoothstep(0.0, reach, q.y - rowFar)));
   }
-  // (kagami9 r1, W1-9) the haze lying on the water at the far shore (the far plane's waterline)
-  // and thinning toward the viewer over a reach that wanders along the shore, so the far karst's
-  // feet and the water meet in mist, never on a ruled horizon line
   if (uEdge.y > 0.0) {
     float rowF = uHz + denom / (1.0 / uEdge.y + 1.0 / uZ - 1.0);
     float reachH = (16.0 + 64.0 * vnoise(vec2(x3 / 1500.0, 5.1)) + 18.0 * vnoise(vec2(x3 / 330.0, 8.3))) * clamp(uZ, 0.4, 2.0);
@@ -719,13 +742,12 @@ void main() {
   }
   vec3 haze = uHaze;
   if (uSunW.w > 0.0) {
-    // (kagami9 r1) the haze brightens and warms toward the light: under the sun the far water lifts
     float dsx = (q.x - uSunW.x) / (uRes.x * 0.2);
     float under = exp(-dsx * dsx) * uSunW.w;
     haze = mix(haze, vec3(1.0, 0.975, 0.92), under * 0.7);
     fog = min(1.0, fog + 0.22 * under * (1.0 - smoothstep(0.05, 0.6, r)));
   }
-  c = mix(c, haze, quant(fog * (1.0 - 0.6 * foot), 6.0, pc));
+  c = mix(c, haze, quant(fog * (1.0 - 0.6 * foot), 6.0, dpc));
   o = vec4(c, 1.0);
 }`;
 
@@ -835,29 +857,22 @@ export interface FogDraw {
 }
 
 export class Atmos {
-  private sky: WebGLProgram;
-  private skyU: Record<string, WebGLUniformLocation>;
-  private mist: WebGLProgram;
-  private mistU: Record<string, WebGLUniformLocation>;
-  private water: WebGLProgram;
-  private waterU: Record<string, WebGLUniformLocation>;
-  private fog: WebGLProgram;
-  private fogU: Record<string, WebGLUniformLocation>;
+  private sky: ShaderProgram;
+  private mist: ShaderProgram;
+  private water: ShaderProgram;
+  private fog: ShaderProgram;
 
   constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
-    this.sky = compile(gl, FULL_VS, SKY_FS, "tesu-sky");
-    this.skyU = uniforms(gl, this.sky);
-    this.mist = compile(gl, FULL_VS, MIST_FS, "tesu-mist");
-    this.mistU = uniforms(gl, this.mist);
-    this.water = compile(gl, FULL_VS, WATER_FS, "tesu-water");
-    this.waterU = uniforms(gl, this.water);
-    this.fog = compile(gl, FULL_VS, FOG_FS, "tesu-fog");
-    this.fogU = uniforms(gl, this.fog);
+    this.sky = beginCompile(gl, FULL_VS, SKY_FS, "tesu-sky");
+    this.mist = beginCompile(gl, FULL_VS, MIST_FS, "tesu-mist");
+    this.water = beginCompile(gl, FULL_VS, WATER_FS, "tesu-water");
+    this.fog = beginCompile(gl, FULL_VS, FOG_FS, "tesu-fog");
   }
 
   drawSky(w: number, h: number, hz: number, top: number[], mid: number[], low: number[], sun: [number, number, number], mirrored: boolean, glow?: SkyGlow): void {
-    const gl = this.gl, u = this.skyU;
-    gl.useProgram(this.sky);
+    const gl = this.gl;
+    gl.useProgram(this.sky.use()!);
+    const u = this.sky.u;
     gl.disable(gl.BLEND);
     gl.uniform2f(u.uRes!, w, h);
     gl.uniform1f(u.uHz!, hz);
@@ -875,8 +890,9 @@ export class Atmos {
 
   drawMist(w: number, h: number, bands: MistBand[], colour: number[], time: number, camX: number, span: [number, number] = [-1e6, 1e6]): void {
     if (!bands.length) return;
-    const gl = this.gl, u = this.mistU;
-    gl.useProgram(this.mist);
+    const gl = this.gl;
+    gl.useProgram(this.mist.use()!);
+    const u = this.mist.u;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(u.uRes!, w, h);
@@ -895,8 +911,9 @@ export class Atmos {
   /** A bank of fog at a plane's waterline (premultiplied over what is drawn). */
   drawFog(w: number, h: number, d: FogDraw): void {
     if (d.density <= 0) return;
-    const gl = this.gl, u = this.fogU;
-    gl.useProgram(this.fog);
+    const gl = this.gl;
+    gl.useProgram(this.fog.use()!);
+    const u = this.fog.u;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(u.uRes!, w, h);
@@ -925,8 +942,9 @@ export class Atmos {
   }
 
   drawWater(w: number, h: number, refl: WebGLTexture, d: WaterDraw): void {
-    const gl = this.gl, u = this.waterU;
-    gl.useProgram(this.water);
+    const gl = this.gl;
+    gl.useProgram(this.water.use()!);
+    const u = this.water.u;
     gl.disable(gl.BLEND);
     gl.uniform2f(u.uRes!, w, h);
     gl.activeTexture(gl.TEXTURE0);

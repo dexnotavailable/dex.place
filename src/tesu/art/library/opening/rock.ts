@@ -41,6 +41,10 @@ export interface RockP {
   veg?: number;
   /** Extra shade over the whole face, 0..1 (default 0). */
   shade?: number;
+  /** Atmospheric gorge haze (0..1) for distant canyon walls so foreground arches stand out cleanly. */
+  haze?: number;
+  /** Extra overhang shadow just below the cliff top (0..1), blending terrace crags into the cliff. */
+  topShade?: number;
   /** The face dissolves into mist from this local y over `fadeH` px. */
   fadeY?: number;
   fadeH?: number;
@@ -165,6 +169,8 @@ function build(p: RockP, seed: number): Built {
       const patch = vnoise1(x / 29, seed + 81);
       const y = yAt(top, x);
       const k = r(), rr = r(), sd = Math.floor(r() * 1e6);
+      // never hang lip bushes or moss strands underwater beneath a lake surface
+      if (p.water !== undefined && y > p.water + 6) continue;
       if (k < 0.34 * veg && patch > 0.5) plants.push({ kind: "bush", x, y: y + capH * 0.5, r: (4 + rr * 12 * rich) * (0.5 + (patch - 0.5) * 2), seed: sd });
       else if (k < 0.6 && patch > 0.3) plants.push({ kind: "strand", x, y: y + capH * 0.6, r: 6 + rr * 34 * rich * rich, seed: sd });
     }
@@ -223,9 +229,9 @@ function build(p: RockP, seed: number): Built {
       if (rich < 0.45) continue;
       const fy = fd + (fbm1(x / 260, seed + 93 + Math.round(fd), 3) - 0.5) * 150 + (vnoise1(x / 60, seed + 94) - 0.5) * 30;
       const rr = (7 + r() * 14) * (0.6 + rich * 0.6), sd = Math.floor(r() * 1e6);
-      // (round 3) green only on a chunk's top ledge: the forest stands on the nearest ledge
+      // (round 3) green only on a chunk's top ledge: the forest stands on the nearest ledge inside the rock
       const L = nextLedge(x, yAt(top, x) + fy - 40, p, seed);
-      if (L && Math.abs(L.y - (yAt(top, x) + fy)) < 70) plants.push({ kind: "bush", x, y: L.y + 1, r: rr, seed: sd });
+      if (L && Math.abs(L.y - (yAt(top, x) + fy)) < 70 && inOutline.inside(Math.floor(x), Math.floor(L.y + 3))) plants.push({ kind: "bush", x, y: L.y + 1, r: rr, seed: sd });
     }
   }
   return { outline, box, plants, road };
@@ -283,11 +289,14 @@ export function paintRock(c: PaintCtx, p: RockP): void {
           const inTop = lx >= p.top[0]! && lx <= p.top[p.top.length - 2]!;
           const ty = inTop ? yAt(p.top, lx) : B.box[1];
           const depth = Math.max(0, ly - ty);
-          // the mist foot: lighter, then thinning out by dither
+          // the mist foot: organic rolling wave so the cliff never dissolves along a dead-flat ruler row
           let fog = 0;
-          if (fadeY !== undefined && ly > fadeY) {
-            fog = clamp((ly - fadeY) / fadeH, 0, 1);
-            if (bayer4(x, y) < fog * 1.25 - 0.25) continue;
+          if (fadeY !== undefined) {
+            const fy = fadeY + (vnoise1(lx / 220, seed + 205) - 0.5) * fadeH * 0.42 + (vnoise1(lx / 61, seed + 206) - 0.5) * fadeH * 0.16;
+            if (ly > fy) {
+              fog = clamp((ly - fy) / fadeH, 0, 1);
+              if (bayer4(x, y) < fog * 1.25 - 0.25) continue;
+            }
           }
           const above = sp.inside(x, y - 1);
           const leftIn = sp.inside(x - 1, y), rightIn = sp.inside(x + 1, y), belowIn = sp.inside(x, y + 1);
@@ -342,10 +351,12 @@ export function paintRock(c: PaintCtx, p: RockP): void {
                 t = depth < 1.2 / d ? 0.1 : ramp === P.earth ? 0.3 + 0.3 * u + (hash(x >> 1, y, seed) < 0.07 ? 0.25 : 0) : 0.5 + 0.3 * u;
               } else {
                 // grass: a sunlit top, a body that darkens into its own shade, a dark hem
-                t = depth < 1.2 / d ? 0.08 : u < 0.3 ? 0.24 : u < 0.62 ? 0.4 : 0.6;
+                // (clamp density floor so thin grass caps stay cohesive on zoom-out instead of snapping dark)
+                const dc = Math.max(d, 0.5);
+                t = depth < 1.2 / dc ? 0.08 : u < 0.3 ? 0.24 : u < 0.62 ? 0.4 : 0.6;
                 if (d >= 0.5 && u > 0.3 && hash(x, Math.floor(y / 2), seed + 7) < 0.12) t -= 0.18;
               }
-              if (!belowIn || depth > hem - 1 / d) t = Math.max(t, 0.86);
+              if (!belowIn || depth > hem - 1 / Math.max(d, 0.5)) t = Math.max(t, 0.86);
               b.set(x, y, tone(ramp, clamp(t, 0, 1), x, y, 0.3));
               continue;
             }
@@ -362,10 +373,11 @@ export function paintRock(c: PaintCtx, p: RockP): void {
           }
           const F = face(lx, ly, depth, p, seed, d);
           let t = F.t;
+          const hz = p.haze ?? 0;
           // edges: the shadow side and the underside go dark, the sunward side catches light
-          if (!rightIn || !belowIn) t = Math.max(t + 0.28, 0.78);
-          else if (!leftIn || (!above && !inTop)) t -= 0.16;
-          else if (d >= 0.5 && (!sp.inside(x + 2, y + 2) || !sp.inside(x, y + 3))) t += 0.14;
+          if (!rightIn || !belowIn) t = Math.max(t + 0.28 * (1 - hz * 0.6), 0.78 - hz * 0.34);
+          else if (!leftIn || (!above && !inTop)) t -= 0.16 * (1 - hz * 0.55);
+          else if (d >= 0.5 && (!sp.inside(x + 2, y + 2) || !sp.inside(x, y + 3))) t += 0.14 * (1 - hz * 0.55);
           // a wet band where the rock meets still water
           if (p.water !== undefined && ly > p.water - 7 && ly < p.water + 1) t += 0.22;
           if (fog > 0) t = t * (1 - fog * 0.7);

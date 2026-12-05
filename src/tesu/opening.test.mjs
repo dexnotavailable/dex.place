@@ -168,7 +168,13 @@ test("the camera: high in the sky at the press, closing in on the paper as it dr
   near(camAt(BEATS.bars[10] + 2.1).zoom, 2, 1e-3, "the close band's end");
   const wide = camAt(BEATS.title.at + 0.001);
   assert.deepEqual(wide, widestShot(1280));
-  near((143 * H - wide.cx) * wide.zoom + 640, 0.8 * 1280, 1e-6, "the palace's west gate pinned at 0.8");
+  const pin = BEATS.camera.widest.pin;
+  near((pin.xH * H - wide.cx) * wide.zoom + 640, pin.at * 1280, 1e-6, "the palace's west gate pinned at its authored share");
+  // on 16:9 (1536 frame), the entire Ink Palace complex (143 H .. 175.6 H) fits cleanly inside the frame unclipped,
+  // stopping right past the east eave before the Prize Court's gate roof (~175.9 H)
+  const wide16 = widestShot(1536);
+  const rightH = (wide16.cx + 768 / wide16.zoom) / H;
+  assert.ok(rightH >= 175.6 && rightH <= 176.0, `full palace fits cleanly on 16:9 without Prize Court bleed (right edge ${rightH.toFixed(2)} H)`);
   assert.equal(camAt(BEATS.ui.handBack), null);
   near(camAt(BEATS.ui.handBack - 1e-4).zoom, 0.5, 0.001, "eased in to the world's framing");
 });
@@ -244,7 +250,7 @@ test("the camera, reduced motion: held frames, cut on their beats", () => {
   near(r(10).zoom, 0.5, 1e-3, "the postcard");
   near(r(10).anchor, 0.8, 1e-3, "the postcard's feet row");
   near(r(18).zoom, camAt(BEATS.bars[8]).zoom, 1e-3, "the catch's frame");
-  assert.equal(r(33).zoom, 0.125);
+  assert.equal(r(33).zoom, BEATS.camera.widest.zoom);
   assert.equal(r(BEATS.ui.handBack), null);
 });
 

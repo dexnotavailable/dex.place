@@ -4,7 +4,8 @@ import type { KeyMap } from "../lab/engine/input.ts";
 
 /**
  * The fixed keys (GDK 5.4, Appendix B): WASD and the arrows both move from the start;
- * J, Z or click attack; Shift, K or X dash; Q, E, R her kit; F (or Enter) uses things; holding H shows the controls.
+ * J, Z or click attack; Shift, K or X dash; Q and E her kit (R/ult removed for now per Dex 12-04);
+ * F (or Enter) uses things; holding H shows the controls.
  * Shift dashes too since 10-19 (Dex had "no clue how to dash": Shift is the key most players try first); the GDK had
  * kept it off Shift because five quick Shift presses can raise Windows' Sticky Keys prompt (K and X never do).
  */
@@ -26,5 +27,4 @@ export const KEYS: KeyMap = {
   KeyX: ["m2"],
   KeyQ: ["skill"],
   KeyE: ["e"],
-  KeyR: ["ult"],
 };

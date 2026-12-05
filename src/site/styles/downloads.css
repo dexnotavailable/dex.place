@@ -328,9 +328,7 @@
   .dlp .tile--l { width: 56px; height: 56px; }
   .dlp .tile--l .px { width: 36px; height: auto; }
 }
-/* Phones: no drawn file; a small mint tile heads the block (like the
-   "not yet" card below it) and the key spans the block, so the file is one
-   thumb-press from the top of the section. */
+/* Phones: hide the drawn file art; YUKI's redirect card keeps its top snow-cube strip via yuki.css. */
 @media (max-width: 700px) {
   .dlf { grid-template-columns: minmax(0, 1fr); box-shadow: 6px 6px 0 var(--shadow); }
   .dlf__art { display: none; }
@@ -342,7 +340,7 @@
   .dlf__title { gap: 8px; }
   .dlf__line { font-size: var(--fs-16, 1rem); }
   .dlf__cta { display: grid; width: 100%; gap: 10px; margin: 4px 0 2px; }
-  .dlf__cta .btn--dl { justify-content: center; width: 100%; }
+  .dlf__cta .btn--dl, .dlf__cta .dlf__go { justify-content: center; width: 100%; }
   .dlf__file { grid-auto-flow: column; justify-content: space-between; align-items: baseline; gap: 12px; }
 }
 @media (max-width: 640px) {

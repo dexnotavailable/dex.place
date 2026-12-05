@@ -52,6 +52,18 @@ export interface FxDef {
   loop: boolean;
   /** Effects that start with this one, at the same point, facing and clock (one effect authored in parts). */
   with: string[];
+  /**
+   * (qdust 10-21) How a ground effect (feel.json draw.groundFx) sits on the floor (FxGround): "follow", every column on
+   * the floor under it (a wave, a dust skirt, a fire band rolling along the ground); "anchor", the drawing kept whole,
+   * stood on the floor under its column `x` (art px from the pivot, drawn facing right; an explosion, a flame); a lip or
+   * a wall on the way to `x` moves it back to burst at that lip / against that wall (a boom down the wave's road).
+   * (qdust 10-22 r4) With no floor within AIR H under where it was played (a Q cast high in the air): `air` "spill", it
+   * spills off its pivot as off a lip into a void (drooping, its top thinning first, crumbling away within its spill);
+   * "burst" (an anchor), it stands on a floor under its own column if one is in reach, else it bursts whole in the air
+   * there, its bottom rounded off and crumbling (never a flat bottom in the air), only its first `airFrames` drawings
+   * (the burst and its smoke: the fire it leaves burning on a floor is not drawn); absent, nothing is drawn.
+   */
+  ground?: { mode: "follow" | "anchor"; x: number; air?: "spill" | "burst"; airFrames?: number };
   notes?: string;
 }
 
@@ -95,10 +107,29 @@ export function validateFx(json: unknown, id: string): FxDef {
       if ("opacity" in fr && (!num(fr.opacity) || fr.opacity < 0 || fr.opacity > 1)) bad.push(`frames[${i}].opacity must be in [0, 1]`);
     });
   }
+  let ground: FxDef["ground"];
+  if ("ground" in o) {
+    const g = o.ground as Record<string, unknown> | null;
+    const whole = (k: string): boolean => !(k in g!) || (num(g![k]) && Number.isInteger(g![k]));
+    if (!g || typeof g !== "object" || (g.mode !== "follow" && g.mode !== "anchor") || !whole("x")) {
+      bad.push(`ground must be { "mode": "follow" | "anchor", "x"?: whole art px }`);
+    } else {
+      ground = { mode: g.mode as "follow" | "anchor", x: (g.x as number | undefined) ?? 0 };
+      if ("air" in g) {
+        if (g.air === (g.mode === "follow" ? "spill" : "burst")) ground.air = g.air as "spill" | "burst";
+        else bad.push(`ground.air must be "${g.mode === "follow" ? "spill" : "burst"}" for a ${String(g.mode)} effect`);
+      }
+      if ("airFrames" in g) {
+        if (ground.air === "burst" && num(g.airFrames) && Number.isInteger(g.airFrames) && g.airFrames >= 1) ground.airFrames = g.airFrames;
+        else bad.push(`ground.airFrames must be a whole number >= 1, with air "burst"`);
+      }
+    }
+  }
   if (bad.length) throw new FxError(`${id}: ${bad.join("; ")}`);
   return {
     id, stage: "pixel", px: o.px as number, pivot: [pv[0] as number, pv[1] as number], layer: layer as FxLayer, attach: attach as FxAttach,
     reflect: o.reflect !== false, frames: (frames as FxFrame[]).map((f) => ({ ...f })), loop: o.loop === true, with: [...(wth as string[])],
+    ...(ground ? { ground } : {}),
     ...(typeof o.notes === "string" ? { notes: o.notes } : {}),
   };
 }
@@ -424,4 +455,507 @@ export function fxErodeKeep(x: number, ends: readonly [number, number][], span: 
     keep = Math.min(keep, Math.sin((u * Math.PI) / 2) * lump);
   }
   return keep;
+}
+
+/** (qdust 10-21) Columns of an effect looked at together on the ground (art px): the walk's strip width. */
+export const FX_STRIP = 4;
+
+/** How an effect meets the ground (FxGround): see FxDef.ground; "clip" = any other effect, only cut at the floor. */
+export type FxGroundMode = "follow" | "anchor" | "clip";
+
+/** The ground as the effects ask it (game.ts: the collision). */
+export interface FxGroundWorld {
+  /** The nearest ground at or below (x, y), world px; null: none. */
+  at: (x: number, y: number) => number | null;
+  /**
+   * Going from x0 to x1 (world direction dir) along a floor at world y `floor`: stopped by a wall (not a railing: a wave
+   * rolls over that) or solid ground's mass (a cliff face too high to climb). Absent: nothing stops it.
+   */
+  blocked?: (x0: number, x1: number, floor: number, dir: number) => boolean;
+}
+
+/**
+ * (qdust 10-21 r2) The ground rules, in H (world px) unless named:
+ * - RISE: a step up a ground effect climbs (its columns rise with it, at most RAMP art px a column, after its edge: the
+ *   step's front edge hides them while they climb); higher is a wall (collide.ts fxBlocked): a wave crashes into its
+ *   face, what would have gone on thrown up the face in a steep spray (SPLASH: ~2x its crumble length up by its end)
+ *   and crumbling away within CRASH H (or half its height), never a straight cut at the wall; a boom down the road
+ *   bursts against it, drawn whole;
+ * - DROP: a step down it pours down onto: past the lip its columns droop d^2 / (DROOP H) (d world px past the lip) until
+ *   they meet the lower floor, then follow it; deeper (a void, a gap), it spills: falling off the lip d^2 / (SPILL Lv)
+ *   (Lv its spill's length, from its height: a dust puff drops off within a few px, the wave arcs over ~2.6 H), its top
+ *   thinning first and the rest crumbling away within its spill, never a straight cut, a flat bottom or a dangling
+ *   sliver in the air;
+ * - AIR: played up to this over the floor (a Q from a jump), it comes down onto the floor; higher, nothing to stand on
+ *   (FxDef.ground.air: a wave spills off her blade as off a lip, a boom bursts whole in the air; else not drawn).
+ */
+const RISE = 1.2, DROP = 2, DROOP = 1, SPILL = 0.8, RAMP = 1, AIR = 4, CRASH = 1.25, SPLASH = 1;
+const FIT = 0.75;
+
+/** A walk's strips: gone (behind a wall, past a spill), on a floor, poured over a lip onto a floor below, spilled over a void. */
+export const FX_GONE = 0, FX_FLOOR = 1, FX_POUR = 2, FX_VOID = 3;
+
+export interface FxLip {
+  col: number;
+  floor: number;
+  lands: boolean;
+}
+
+interface WalkSide {
+  kind: number[];
+  g: number[];
+  lip: (FxLip | null)[];
+  f: number;
+  at: FxLip | null;
+  done: boolean;
+  wall: number | null;
+}
+
+export interface FxWalkOpts extends FxGroundWorld {
+  px: number;
+  py: number;
+  facing: number;
+  a: number;
+  dip: number;
+  H: number;
+}
+
+/** (qdust 10-21 r2) The floor along both sides of a point, strip by strip (FX_STRIP art px), walked out as far as asked. */
+export class FxWalk {
+  readonly g0: number | null;
+  readonly o: FxWalkOpts;
+  private readonly sides: [WalkSide, WalkSide];
+
+  constructor(o: FxWalkOpts) {
+    this.o = o;
+    const top = o.py - o.dip * o.a;
+    let g0 = o.at(o.px, top - 0.3 * o.H);
+    if (g0 !== null && g0 - top > AIR * o.H) g0 = null;
+    this.g0 = g0;
+    const side = (): WalkSide => ({ kind: [], g: [], lip: [], f: g0 ?? 0, at: null, done: g0 === null, wall: null });
+    this.sides = [side(), side()];
+  }
+
+  x(col: number): number {
+    return this.o.px + this.o.facing * col * this.o.a;
+  }
+
+  private rec(k: number): [WalkSide, number] {
+    const right = k >= 0, sd = this.sides[right ? 0 : 1], i = right ? k : -1 - k;
+    while (sd.kind.length <= i) this.step(sd, right);
+    return [sd, i];
+  }
+
+  kind(k: number): number {
+    const [sd, i] = this.rec(k);
+    return sd.kind[i]!;
+  }
+
+  g(k: number): number {
+    const [sd, i] = this.rec(k);
+    return sd.g[i]!;
+  }
+
+  lip(k: number): FxLip | null {
+    const [sd, i] = this.rec(k);
+    return sd.lip[i]!;
+  }
+
+  wall(k: number): number | null {
+    return this.rec(k)[0].wall;
+  }
+
+  private step(sd: WalkSide, right: boolean): void {
+    const o = this.o, H = o.H, a = o.a, S = FX_STRIP, i = sd.kind.length;
+    const k = right ? i : -1 - i, col = (k + 0.5) * S, x = this.x(col), sg = right ? 1 : -1;
+    const push = (kind: number, g: number, lip: FxLip | null): void => {
+      sd.kind.push(kind);
+      sd.g.push(g);
+      sd.lip.push(lip);
+    };
+    if (sd.done) return push(FX_GONE, NaN, null);
+    if (!sd.at) {
+      const f = sd.f, edge = right ? k * S : (k + 1) * S, cont = 1.5 * S * a + 0.5;
+      if (o.blocked?.(this.x(i === 0 ? 0 : col - sg * S), x, f, sg * o.facing)) {
+        sd.done = true;
+        sd.wall = edge;
+        return push(FX_GONE, NaN, null);
+      }
+      const p1 = o.at(x, f - 0.3 * H);
+      let g: number | null = null;
+      if (p1 !== null && p1 <= f + cont) g = p1;
+      else {
+        const p2 = o.at(x, f - RISE * H);
+        if (p2 !== null && p2 < f - cont) g = p2;
+      }
+      if (g !== null) {
+        sd.f = g;
+        return push(FX_FLOOR, g, null);
+      }
+      const lip: FxLip = { col: edge, floor: f, lands: false };
+      const reach = (Math.sqrt(DROP * DROOP) * H) / a;
+      for (let c = col; Math.abs(c - edge) <= reach; c += sg * S) {
+        const d = Math.abs(c - edge) * a, gb = o.at(this.x(c), f);
+        if (gb !== null && (d * d) / (DROOP * H) >= gb - f) {
+          lip.lands = true;
+          break;
+        }
+      }
+      sd.at = lip;
+    }
+    const lip = sd.at, d = Math.abs(col - lip.col) * a, gb = o.at(x, lip.floor);
+    if (lip.lands && gb !== null && (d * d) / (DROOP * H) >= gb - lip.floor) {
+      sd.at = null;
+      sd.f = gb;
+      return push(FX_FLOOR, gb, null);
+    }
+    push(lip.lands ? FX_POUR : FX_VOID, gb ?? NaN, lip);
+  }
+}
+
+/** p(x + t) as a polynomial in x. */
+export function fxPolyShift(p: readonly [number, number, number], t: number): [number, number, number] {
+  return [p[0] + p[1] * t + p[2] * t * t, p[1] + 2 * p[2] * t, p[2]];
+}
+
+/** The least and most of p over [x0, x1]. */
+export function fxPolyRange(p: readonly [number, number, number], x0: number, x1: number): [number, number] {
+  const f = (x: number): number => p[0] + x * (p[1] + x * p[2]);
+  let lo = Math.min(f(x0), f(x1)), hi = Math.max(f(x0), f(x1));
+  if (p[2] !== 0) {
+    const xv = -p[1] / (2 * p[2]);
+    if (xv > x0 && xv < x1) {
+      lo = Math.min(lo, f(xv));
+      hi = Math.max(hi, f(xv));
+    }
+  }
+  return [lo, hi];
+}
+
+export interface FxRun {
+  c0: number;
+  c1: number;
+  s: [number, number, number];
+  lo: [number, number, number] | null;
+  loBand: number;
+  hi: [number, number, number] | null;
+  hiBand: number;
+  op: [number, number];
+  dissolve: boolean;
+}
+
+export const FX_FLAT_RUN: FxRun = { c0: -Infinity, c1: Infinity, s: [0, 0, 0], lo: null, loBand: 0, hi: null, hiBand: 0, op: [1, 0], dissolve: false };
+
+export interface FxGroundOpts extends FxWalkOpts {
+  mode: FxGroundMode;
+  ax?: number;
+  c0: number;
+  c1: number;
+  h: number;
+  grid?: number;
+  walkAt?: (px: number, py: number) => FxWalk;
+  air?: "spill" | "burst";
+  airFrames?: number;
+}
+
+interface Ana {
+  s: [number, number, number];
+  lo: [number, number, number] | null;
+  loBand: number;
+  hi: [number, number, number] | null;
+  hiBand: number;
+  op: [number, number];
+  len: number;
+  dissolve?: boolean;
+}
+
+/** (qdust 10-21 r2) Where an effect meets the ground, as runs of columns (FxRun). */
+export class FxGround {
+  readonly base: number | null = null;
+  readonly dx: number = 0;
+  readonly frames: number | null = null;
+  readonly runs: FxRun[] = [];
+  private readonly walk: FxWalk | null = null;
+  private readonly wOff: number = 0;
+  private readonly grid: number | null = null;
+
+  constructor(o: FxGroundOpts) {
+    const { a, H } = o, S = FX_STRIP, dipW = o.dip * a;
+    const walkAt = o.walkAt ?? ((px: number, py: number) => new FxWalk({ ...o, px, py }));
+    if (o.grid !== undefined) this.grid = o.grid;
+    if (o.mode === "clip") {
+      this.base = o.py;
+      this.clipRuns(o);
+      return;
+    }
+    const w0 = walkAt(o.px, o.py);
+    let w = w0;
+    const ax = o.mode === "anchor" ? (o.ax ?? 0) : 0;
+    if (w0.g0 === null) {
+      if (o.mode === "follow" && o.air === "spill") {
+        this.base = o.py;
+        this.airSpill(o);
+      } else if (o.mode === "anchor" && o.air === "burst") {
+        const x = w0.x(ax), top = o.py - dipW, g = o.at(x, top - 0.3 * H);
+        const wa = g !== null && g - top <= AIR * H ? walkAt(x, g + dipW) : null;
+        if (wa && wa.g0 !== null) {
+          this.wOff = ax;
+          this.walk = wa;
+          this.base = wa.g0 + dipW;
+          this.groundRuns(o, wa);
+        } else {
+          this.base = o.py;
+          if (o.airFrames !== undefined) this.frames = o.airFrames;
+          this.airBurst(o, ax);
+        }
+      }
+      return;
+    }
+    if (ax !== 0) {
+      let col = ax;
+      const ka = Math.floor(ax / S), kind = w0.kind(ka);
+      if (kind !== FX_FLOOR) {
+        const sg = ax >= 0 ? 1 : -1;
+        const ob = kind === FX_GONE ? w0.wall(ka) : (w0.lip(ka)?.col ?? null);
+        if (ob === null) return;
+        // Stagger later booms slightly tighter against a wall so stacked wall-booms don't pile on one exact pixel
+        const wallBack = Math.abs(ax) > 1800 ? 0.22 : Math.abs(ax) > 1000 ? 0.31 : 0.4;
+        col = ob - (sg * ((kind === FX_GONE ? wallBack : 0.25) * H)) / a;
+        if (w0.kind(Math.floor(col / S)) !== FX_FLOOR) col = ob - (sg * S) / 2;
+        if (w0.kind(Math.floor(col / S)) !== FX_FLOOR) return;
+        col = ax + Math.round(col - ax);
+        this.dx = col - ax;
+      }
+      w = walkAt(w0.x(col), w0.g(Math.floor(col / S)) + dipW);
+      if (w.g0 === null) return;
+      this.wOff = ax;
+    }
+    this.walk = w;
+    this.base = w.g0! + dipW;
+    this.groundRuns(o, w);
+  }
+
+  floorAt(c: number): number | null {
+    if (!this.walk || this.base === null) return null;
+    const k = Math.floor((c - this.wOff) / FX_STRIP);
+    return this.walk.kind(k) === FX_FLOOR ? this.walk.g(k) : null;
+  }
+
+  private clipRuns(o: FxGroundOpts): void {
+    const S = FX_STRIP, pyR = Math.round(o.py), top = o.py - o.dip * o.a - 0.3 * o.H;
+    const k0 = Math.floor(o.c0 / S), k1 = Math.floor((o.c1 - 1) / S);
+    const hi: number[] = [];
+    for (let k = k0; k <= k1; k++) {
+      const g = o.at(o.px + o.facing * (k + 0.5) * S * o.a, top);
+      hi.push(g === null ? NaN : (g - pyR) / o.a);
+    }
+    this.fit(k0, hi.map(() => 1), hi.map(() => 0), hi, hi.map(() => null));
+  }
+
+  private groundRuns(o: FxGroundOpts, w: FxWalk): void {
+    const S = FX_STRIP, a = o.a, H = o.H, pyR = Math.round(this.base!), g0 = w.g0!, follow = o.mode === "follow";
+    const k0 = Math.floor((o.c0 - this.wOff) / S), k1 = Math.floor((o.c1 - 1 - this.wOff) / S);
+    const n = k1 - k0 + 1;
+    if (n <= 0) return;
+    const type = new Array<number>(n).fill(0), s = new Array<number>(n).fill(0), hi = new Array<number>(n).fill(NaN);
+    const ana = new Array<Ana | null>(n).fill(null);
+    const { Hd, Lv, Hmax, band } = this.dims(o);
+    for (const right of [true, false]) {
+      const sg = right ? 1 : -1, kEnd = right ? k1 : k0;
+      if (right ? kEnd < 0 : kEnd >= 0) continue;
+      let sPrev = 0, gLast = g0, firstLip: FxLip | null = null, cur: Ana | null = null, curLip: FxLip | null = null, crash: Ana | null = null;
+      for (let k = right ? 0 : -1; right ? k <= kEnd : k >= kEnd; k += sg) {
+        const kind = w.kind(k), g = w.g(k), lip = w.lip(k), xw = (k + 0.5) * S, j = k - k0, inside = j >= 0 && j < n;
+        if (kind === FX_GONE) {
+          const L = w.wall(k);
+          if (L === null || firstLip) break;
+          if (!crash) {
+            const hiW: [number, number, number] = [(gLast - pyR) / a, 0, 0];
+            if (follow) {
+              const F = Math.min(CRASH * H, 0.5 * Hd) / a, op = fxPolyShift([1.5, (-1.5 * sg) / F, 0], -L);
+              const sp = fxPolyShift([sPrev, -SPLASH * sg, -SPLASH / F], -L);
+              crash = { s: sp, lo: null, loBand: 0, hi: hiW, hiBand: 0, op: [op[0], op[1]], len: F, dissolve: true };
+            } else crash = { s: [0, 0, 0], lo: null, loBand: 0, hi: hiW, hiBand: 0, op: [1, 0], len: Infinity, dissolve: false };
+          }
+          if (sg * (xw - L) >= crash.len) break;
+          if (inside) {
+            type[j] = 5;
+            ana[j] = crash;
+          }
+          continue;
+        }
+        if (kind === FX_FLOOR) gLast = g;
+        if (follow) {
+          if (kind === FX_FLOOR) {
+            const v = Math.max((g - g0) / a, sPrev - RAMP * S);
+            sPrev = v;
+            if (inside) {
+              type[j] = 1;
+              s[j] = v;
+              hi[j] = (g - pyR) / a;
+            }
+            continue;
+          }
+          if (lip !== curLip) {
+            curLip = lip;
+            cur = this.spill(lip!, sg, sPrev, pyR, a, H, kind === FX_VOID, Lv, Hmax, band);
+          }
+          const u = xw - lip!.col;
+          if (kind === FX_VOID && sg * u >= cur!.len) break;
+          sPrev = cur!.s[0] + xw * (cur!.s[1] + xw * cur!.s[2]);
+          if (inside) {
+            type[j] = kind === FX_VOID ? 3 : 2;
+            ana[j] = cur;
+            hi[j] = Number.isNaN(g) ? NaN : (g - pyR) / a;
+          }
+        } else {
+          if (kind === FX_FLOOR && !firstLip) {
+            if (inside) {
+              type[j] = 1;
+              hi[j] = (g - pyR) / a;
+            }
+            continue;
+          }
+          if (!firstLip) {
+            firstLip = lip;
+            const L = firstLip!.col;
+            cur = {
+              s: [0, 0, 0], lo: null, loBand: 0, hi: fxPolyShift([(firstLip!.floor - pyR) / a, -0.25 * sg, 0], -L),
+              hiBand: Math.min((0.3 * H) / a, Math.max(4, 0.3 * o.h)), op: [1, 0], len: Infinity,
+            };
+          }
+          if (inside) {
+            type[j] = 4;
+            ana[j] = cur;
+          }
+        }
+      }
+    }
+    this.fit(k0, type, s, hi, ana);
+  }
+
+  private dims(o: FxGroundOpts): { Hd: number; Lv: number; Hmax: number; band: number } {
+    const { a, H } = o, Hd = Math.max(1, o.h) * a;
+    return { Hd, Lv: Math.min(2.6 * H, Math.max(0.2 * H, 0.5 * Hd + 0.1 * H)), Hmax: Math.min(Hd, 6 * H), band: Math.min(0.35 * H, Math.max(4, 0.3 * Hd)) / a };
+  }
+
+  private airSpill(o: FxGroundOpts): void {
+    const { a, H } = o, S = FX_STRIP, top = o.py - o.dip * a;
+    const pyR = Math.round(o.py), { Lv, Hmax, band } = this.dims(o);
+    const k0 = Math.floor(o.c0 / S), k1 = Math.floor((o.c1 - 1) / S), n = k1 - k0 + 1;
+    if (n <= 0) return;
+    const type = new Array<number>(n).fill(0), s = new Array<number>(n).fill(0), hi = new Array<number>(n).fill(NaN);
+    const ana = new Array<Ana | null>(n).fill(null);
+    for (const sg of [1, -1]) {
+      const A = this.spill({ col: 0, floor: top, lands: false }, sg, 0, pyR, a, H, true, Lv, Hmax, band);
+      for (let j = 0; j < n; j++) {
+        const xw = (k0 + j + 0.5) * S;
+        if (sg * xw < 0 || sg * xw >= A.len) continue;
+        type[j] = 3;
+        ana[j] = A;
+      }
+    }
+    this.fit(k0, type, s, hi, ana);
+  }
+
+  private airBurst(o: FxGroundOpts, ax: number): void {
+    const { a, H } = o;
+    const R = Math.max(8, (o.c1 - o.c0) / 4), h0 = (o.py - o.dip * a - Math.round(o.py)) / a;
+    const hi: [number, number, number] = [h0 - (ax * ax) / (2 * R), ax / R, -1 / (2 * R)];
+    const hiBand = Math.min((0.3 * H) / a, Math.max(4, 0.3 * o.h));
+    this.runs.push({ c0: o.c0, c1: o.c1, s: [0, 0, 0], lo: null, loBand: 0, hi, hiBand, op: [1, 0], dissolve: true });
+  }
+
+  private spill(lip: FxLip, sg: number, sLip: number, pyR: number, a: number, H: number, isVoid: boolean, Lv: number, Hmax: number, band: number): Ana {
+    const L = lip.col, c = a / (isVoid ? SPILL * Lv : DROOP * H);
+    const s = fxPolyShift([sLip, 0, c], -L);
+    if (!isVoid) return { s, lo: null, loBand: 0, hi: null, hiBand: 0, op: [1, 0], len: Infinity };
+    const b = (sg * a) / Lv, K = (lip.floor - pyR) / a - sLip, m = Hmax / a;
+    const lo = fxPolyShift([K - m, m * b, 0], -L);
+    const op = fxPolyShift([1.4, -1.8 * b, 0], -L);
+    return { s, lo, loBand: band, hi: null, hiBand: 0, op: [op[0], op[1]], len: (0.8 * Lv) / a };
+  }
+
+  private fit(k0: number, type: number[], s: number[], hi: number[], ana: (Ana | null)[]): void {
+    const S = FX_STRIP, n = type.length, off = this.wOff;
+    const mid = (l: number, h: number): number => (Number.isFinite(l) && Number.isFinite(h) ? (l + h) / 2 : 0);
+    for (let i = 0; i < n;) {
+      const t = type[i]!;
+      if (t === 0) {
+        i++;
+        continue;
+      }
+      const A = ana[i], cut = !Number.isNaN(hi[i]!), x0 = (k0 + i + 0.5) * S;
+      let sl = -Infinity, sh = Infinity, hl = -Infinity, hh = Infinity, e = i;
+      for (let j = i + 1; j < n; j++) {
+        if (type[j] !== t || ana[j] !== A || Number.isNaN(hi[j]!) === cut) break;
+        const dx = (j - i) * S;
+        const nsl = t === 1 ? Math.max(sl, (s[j]! - s[i]! - FIT) / dx) : sl, nsh = t === 1 ? Math.min(sh, (s[j]! - s[i]! + FIT) / dx) : sh;
+        const nhl = cut ? Math.max(hl, (hi[j]! - hi[i]! - FIT) / dx) : hl, nhh = cut ? Math.min(hh, (hi[j]! - hi[i]! + FIT) / dx) : hh;
+        if (nsl > nsh || nhl > nhh) break;
+        sl = nsl;
+        sh = nsh;
+        hl = nhl;
+        hh = nhh;
+        e = j;
+      }
+      const line = (v: number, m: number): [number, number, number] => fxPolyShift([v - m * x0, m, 0], -off);
+      const hiLine = cut ? line(hi[i]!, mid(hl, hh)) : null;
+      const run: FxRun = A
+        ? {
+          c0: 0, c1: 0, s: fxPolyShift(A.s, -off), lo: A.lo ? fxPolyShift(A.lo, -off) : null, loBand: A.loBand,
+          hi: A.hi ? fxPolyShift(A.hi, -off) : hiLine, hiBand: A.hiBand, op: [A.op[0] - A.op[1] * off, A.op[1]], dissolve: A.dissolve ?? t >= 3,
+        }
+        : { c0: 0, c1: 0, s: line(s[i]!, t === 1 ? mid(sl, sh) : 0), lo: null, loBand: 0, hi: hiLine, hiBand: 0, op: [1, 0], dissolve: false };
+      run.c0 = (k0 + i) * S + off;
+      run.c1 = (k0 + e + 1) * S + off;
+      this.runs.push(run);
+      i = e + 1;
+    }
+    if (this.grid !== null) this.snap(k0, type, s, hi);
+  }
+
+  private snap(k0: number, type: number[], s: number[], hi: number[]): void {
+    const S = FX_STRIP, off = this.wOff, n = type.length, C = FX_CELL, fitted = this.runs.splice(0);
+    if (!fitted.length) return;
+    const first = fitted[0]!.c0, last = fitted[fitted.length - 1]!.c1;
+    const xc = (i: number): number => (k0 + i + 0.5) * S + off;
+    const at = (v: number[], x: number, i0: number, i1: number): number => {
+      let a = Math.floor((x - off) / S - 0.5 - k0);
+      a = Math.max(i0, Math.min(i1 - 1, a));
+      if (i1 <= i0) return v[i0]!;
+      return v[a]! + ((v[a + 1]! - v[a]!) * (x - xc(a))) / S;
+    };
+    let r = 0;
+    for (let L = this.grid! + Math.floor((first - this.grid!) / C) * C; L < last; L += C) {
+      const R = L + C;
+      const i0 = Math.max(0, Math.ceil((L - off) / S - 0.5 - k0)), i1 = Math.min(n - 1, Math.ceil((R - off) / S - 0.5 - k0) - 1);
+      let one = i0 <= i1 && xc(i0) - S / 2 <= Math.max(L, first) && xc(i1) + S / 2 >= Math.min(R, last);
+      const cut = one && !Number.isNaN(hi[i0]!);
+      for (let i = i0; one && i <= i1; i++) one = type[i] === 1 && Number.isNaN(hi[i]!) !== cut;
+      if (one) {
+        let a = i0, b = i1;
+        while (a > 0 && type[a - 1] === 1 && Number.isNaN(hi[a - 1]!) !== cut) a--;
+        while (b < n - 1 && type[b + 1] === 1 && Number.isNaN(hi[b + 1]!) !== cut) b++;
+        const sL = at(s, L, a, b), sR = at(s, R, a, b), hL = cut ? at(hi, L, a, b) : 0, hR = cut ? at(hi, R, a, b) : 0;
+        const ms = (sR - sL) / C, mh = (hR - hL) / C;
+        for (let i = i0; one && i <= i1; i++) {
+          const x = xc(i) - L;
+          one = Math.abs(s[i]! - (sL + ms * x)) <= FIT && (!cut || Math.abs(hi[i]! - (hL + mh * x)) <= FIT);
+        }
+        if (one) {
+          this.runs.push({
+            c0: Math.max(L, first), c1: Math.min(R, last), s: [sL - ms * L, ms, 0], lo: null, loBand: 0,
+            hi: cut ? [hL - mh * L, mh, 0] : null, hiBand: 0, op: [1, 0], dissolve: false,
+          });
+          continue;
+        }
+      }
+      while (r < fitted.length && fitted[r]!.c1 <= L) r++;
+      for (let j = r; j < fitted.length && fitted[j]!.c0 < R; j++) {
+        const f = fitted[j]!;
+        this.runs.push({ ...f, c0: Math.max(f.c0, L), c1: Math.min(f.c1, R) });
+      }
+    }
+  }
 }

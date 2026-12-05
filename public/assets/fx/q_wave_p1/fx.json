@@ -9,6 +9,10 @@
  "layer": "front",
  "attach": "world",
  "reflect": true,
+ "ground": {
+  "mode": "follow",
+  "air": "spill"
+ },
  "frames": [
   {
    "file": "f000.png",

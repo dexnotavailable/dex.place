@@ -3,21 +3,24 @@
 // the live link that stays off (data/yuki.ts), and the motion's rules (motion/yuki.ts, styles/yuki.css).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { blinkVars, eyesLayer, OPEN_EYES, STRONG_BLUSH, YUKI_EYES, YUKI_MOUTHS, YUKI_TIMING, yukiSprite } from "./yuki-sprite.ts";
 import { BACK, BLUSH, BODY, EXPRESSIONS, EYES, FACE, FRONT, HEAD, LAND, MOUTHS, PALETTE, PROPS, YUKI_FACES_SOURCE } from "./yuki-faces.ts";
 import { bandPath, discPath, GROW, ORB, ringCells, snowLayer, yukiArt, yukiStage } from "./render/yukiart.ts";
-import { smartScreen, YUKI_SAYS, yukiPage } from "./render/yuki.ts";
-import { releaseAsset, YUKI_RELEASE, yukiEntry } from "./data/downloads.ts";
+import { yukiLockupLine, yukiLockupStacked, yukiPage, yukiSplitLogo } from "./render/yuki.ts";
+import { YUKI_RELEASE, yukiEntry } from "./data/downloads.ts";
 import {
-  readLinkStatus, YUKI_CONTACT_EMAIL, YUKI_FACTS, YUKI_FOOT, YUKI_HAND, YUKI_HAND_LIVE, YUKI_LINK, YUKI_NEEDS, YUKI_PLAN_KEYS, YUKI_PLANS,
-  YUKI_PLANS_INTRO, YUKI_PLANS_NOTE, YUKI_REFUNDS, YUKI_TIERS, YUKI_TIERS_LIVE, YUKI_TIERS_NOTE, YUKI_WEB, yukiFacts,
+  readLinkStatus, YUKI_CONTACT_EMAIL, YUKI_FACTS, YUKI_FOOT, YUKI_LINK, YUKI_PACKS, YUKI_PACKS_EXPIRY_MONTHS,
+  YUKI_PACKS_INTRO, YUKI_PACKS_NOTE, YUKI_PACKS_URL, YUKI_REFUNDS, YUKI_SHOTS, YUKI_SITE_URL, YUKI_TIERS, YUKI_TIERS_LIVE,
+  YUKI_TIERS_NOTE, YUKI_WEB, yukiFacts,
 } from "./data/yuki.ts";
 import { projects } from "./data/projects.ts";
+import { downloadsPage } from "./render/downloads.ts";
+import { landing } from "./render/landing.ts";
 import { routes } from "./render/routes.ts";
 
-const SAMPLE = { version: "0.2.0", file: "YUKI-Setup-0.2.0.exe", bytes: 312_456_789, sha256: "ab".repeat(32) };
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const pub = (p) => new URL(`../../public${p}`, import.meta.url);
 
 // ------------------------------------------------------------------ the sprite
 
@@ -277,10 +280,10 @@ test("pixel Yuki's clocks: seeded per stage and per Yuki (a blink every 4.1 to 6
   for (const k of ["0", "l", "r"]) {
     assert.match(css, new RegExp(`\\.yk:not\\(\\[data-look\\]\\) \\.yk__look--${k} \\{[^}]*animation: yk-look-${k} var\\(--look, 16s\\) steps\\(1, end\\) var\\(--look-at, 0s\\) infinite;`), k);
   }
-  // the page's tiles and the prompt's peek each have their own
-  const page = yukiPage(yukiEntry(null));
-  const all = [...page.matchAll(/<svg class="yk[" ][^>]*>/g)].map((m) => clock(m[0])).filter(Boolean);
-  assert.ok(all.length >= 3, `${all.length} Yukis with a clock`);
+  // multiple seeded sprites stay out of step
+  const seeded = ["tile-a", "tile-b", "tile-c"].map((seed) => clock(yukiSprite({ seed }))).filter(Boolean);
+  assert.equal(seeded.length, 3);
+  assert.equal(new Set(seeded.map((c) => c[0])).size, 3);
 });
 
 // ------------------------------------------------------------------ the stage
@@ -341,8 +344,8 @@ test("snow on her grid, behind her: a flake is one cell, falling a cell at a tim
   assert.match(css, /\.yksnow i \{[^}]*width: var\(--u\); height: var\(--u\);/);
   assert.match(css, /\.yksnow i \{ animation: yk-fall var\(--d, 9s\) steps\(var\(--n, 50\), end\)/);
   assert.match(css, /@keyframes yk-fall \{ from \{ translate: 0 0; \} to \{ translate: 0 calc\(var\(--n, 50\) \* var\(--u\)\); \} \}/);
-  // behind her wherever she stands: between the stage's night and her, never after her
-  for (const html of [yukiArt(), yukiArt({ numeral: "01", card: true }), yukiPage(yukiEntry(SAMPLE))]) {
+  // behind her on her pixel stage: between the stage's night and her, never after her
+  for (const html of [yukiArt(), yukiArt({ numeral: "01", card: true })]) {
     const at = html.indexOf('class="yksnow"');
     assert.ok(at > 0 && at < html.indexOf('class="ykstage__her"'), "the snow before her");
   }
@@ -413,58 +416,50 @@ test("/yuki/ is a route under Downloads, its description plain", () => {
   assert.equal(body.match(/<h1[\s>]/g).length, 1);
 });
 
-test("/yuki/, not released: she sleeps, no file link, the guide still reads in full", () => {
-  const html = yukiPage(yukiEntry(null));
-  assert.match(html, /data-release="none"/);
-  assert.match(html, /<h1 class="ykh__title" id="page-title">YUKI<\/h1>/);
-  assert.match(html, /data-eyes="asleep"/);
-  assert.ok(html.includes(YUKI_SAYS.none));
-  assert.match(html, /No public download yet/);
-  assert.doesNotMatch(html, /href="[^"]+\.exe"|yuki-releases|class="[^"]*ykh__dl/);
-  assert.doesNotMatch(html, /id="yuki-verify"/);
-  assert.equal(html.match(/<li class="ykstep" data-step="\d">/g).length, 4);
-  assert.match(html, /<section class="yks yks--install" id="install"/);
-});
-
-test("/yuki/, released: one key straight to the release asset, then the guide with the Windows prompt and the checksum", () => {
-  const html = yukiPage(yukiEntry(SAMPLE));
-  const href = releaseAsset(SAMPLE);
-  assert.match(html, /data-release="ready"/);
-  const keys = html.match(new RegExp(`<a class="btn btn--mint btn--l btn--dl ykh__dl" href="${href.replaceAll(".", "\\.")}" download aria-label="Download YUKI 0\\.2\\.0 for Windows, [^"]+">`, "g")) ?? [];
-  assert.equal(keys.length, 1, "one download key");
-  assert.match(html, /href="#install"/);
-  assert.ok(html.includes(YUKI_SAYS.ready));
-  assert.ok(html.includes(`data-say-guide="${YUKI_SAYS.guide}"`));
-  assert.match(html, /<p class="ykh__after" data-yuki-after role="status"><\/p>/);
-  // the Windows prompt, both faces: the words a visitor has to find, and the file's own name
-  const ss = html.slice(html.indexOf('<figure class="ss"'), html.indexOf("</figure>"));
-  for (const words of ["Windows protected your PC", "More info", "Run anyway", "Don't run", "Unknown publisher", SAMPLE.file]) assert.ok(ss.includes(words), words);
-  assert.match(ss, /<figcaption class="ss__cap" id="ss-cap">/);
-  assert.match(html, /id="yuki-verify"/);
-  assert.ok(html.replace(/<\/?span>/g, "").includes(SAMPLE.sha256));
-  // made with code: no picture files anywhere on her page
-  assert.doesNotMatch(html, /<img /);
-});
-
-test("the Windows prompt: each cursor sits inside what it taps, placed in percent of it, so its tip stays on it at any width", () => {
-  const ss = smartScreen("YUKI-Setup-0.2.0.exe");
-  // (Don't run sits beside Run anyway and the row wraps on phones: a cursor placed from the window landed on Don't run)
-  assert.match(ss, /<span class="ss__target">More info<span class="ss__cursor ss__cursor--a" aria-hidden="true">/);
-  assert.match(ss, /<span class="ss__btn ss__btn--go ss__target">Run anyway<span class="ss__cursor ss__cursor--b" aria-hidden="true">/);
-  assert.equal(ss.match(/class="ss__cursor /g).length, 2);
-  assert.doesNotMatch(ss, /<span class="ss__btn">Don't run<span class="ss__cursor/);
-  const css = read("./styles/yuki.css");
-  assert.match(css, /\n\.ss__target \{ position: relative; display: inline-block; \}/, "the target is the cursor's frame");
-  for (const k of ["a", "b"]) {
-    const m = css.match(new RegExp(`\\n\\.ss__cursor--${k} \\{ left: (\\d+)%; top: (\\d+)%; \\}`));
-    assert.ok(m, `cursor ${k}: placed in percent of its target`);
-    // its tip (the icon's top-left pixel) well inside the target, not on an edge
-    for (const v of [+m[1], +m[2]]) assert.ok(v >= 25 && v <= 75, `cursor ${k}: ${v}%`);
+test("official YUKI website lockups & vector assets: stacked YU/KI+雪, inline YUKi, split logotype, yuki-tile.svg, favicon.svg", () => {
+  const stacked = yukiLockupStacked();
+  assert.match(stacked, /viewBox="0 0 424 208"/);
+  assert.match(stacked, /fill="#e2203f"/);
+  assert.match(stacked, /M91\.85 106\.18/);
+  const line = yukiLockupLine();
+  assert.match(line, /viewBox="0 0 357\.33 100"/);
+  assert.match(line, /class="yk-line__dot"[^>]*fill="#e2203f"/);
+  const split = yukiSplitLogo();
+  assert.match(split, /viewBox="-478\.4 -861\.3 1001\.8 1052\.5"/);
+  for (const f of ["/site/yuki/yuki-tile.svg", "/site/yuki/favicon.svg"]) {
+    assert.ok(existsSync(pub(f)), `${f} exists on disk`);
   }
-  assert.doesNotMatch(css, /\.ss__cursor--[ab] \{[^}]*(right|bottom):/, "never from the window's edges");
-  // both moves end on the target: the resting keyframes are translate 0
-  assert.match(css, /@keyframes ss-a \{[^\n]*30%, 50% \{ translate: 0 0; opacity: 1; \}/);
-  assert.match(css, /@keyframes ss-b \{[^\n]*80%, 96% \{ translate: 0 0; opacity: 1; \}/);
+});
+
+test("/yuki/: official yukiai.app lockup, brand pitch, snow-cube hero, screenshots, and direct redirect to https://yukiai.app (zero remade download flow)", () => {
+  const html = yukiPage(yukiEntry());
+  assert.equal(YUKI_RELEASE, null, "dex.place redirects downloads to yukiai.app");
+  // official stacked lockup in <h1> + official brand pitch
+  assert.match(html, /<h1 class="ykh__title ykh__title--lockup" id="page-title"><svg class="yk-lockup ykh__lockup"/);
+  assert.ok(html.includes('<p class="ykh__pitch">AI that is yours.</p>'));
+  assert.ok(html.includes('<p class="ykh__under">All in one, built for design.</p>'));
+  // direct redirect to https://yukiai.app with target="_blank" rel="noopener noreferrer"
+  assert.match(html, /<a class="btn btn--yk btn--l ykh__go" href="https:\/\/yukiai\.app" target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /<section class="yks yks--go"/);
+  // official Blender snow-cube hero with responsive srcset + official SVG icons
+  assert.match(html, /<img class="ykh__img" src="\/site\/yuki\/hero-1280\.webp" srcset="\/site\/yuki\/hero-720\.webp 720w, \/site\/yuki\/hero-1280\.webp 1280w, \/site\/yuki\/hero-1920\.webp 1920w"/);
+  assert.ok(html.includes('src="/site/yuki/yuki-tile.svg"'), "official yuki-tile.svg rendered");
+  assert.ok(html.includes('src="/site/yuki/favicon.svg"'), "official favicon.svg rendered");
+  for (const f of ["/site/yuki/hero-720.webp", "/site/yuki/hero-1280.webp", "/site/yuki/hero-1920.webp"]) {
+    assert.ok(existsSync(pub(f)), `${f} exists`);
+  }
+  // official screenshots section: every shot rendered and exists on disk
+  assert.equal(YUKI_SHOTS.length, 3);
+  assert.match(html, /<section class="yks yks--shots" id="screens"/);
+  for (const s of YUKI_SHOTS) {
+    assert.ok(existsSync(pub(s.src)), `${s.src} exists`);
+    assert.ok(html.includes(`src="${s.src}"`), `${s.id} rendered`);
+  }
+  // ZERO remade download flow, checksum widget, SmartScreen walkthrough, or .exe download
+  assert.doesNotMatch(html, /href="[^"]+\.exe"|yuki-releases|id="yuki-verify"|Get-FileHash|class="ss"|id="install"|Windows protected your PC|No public download yet/i);
+  for (const [tag] of html.matchAll(/<a\b[^>]*>/g)) {
+    assert.doesNotMatch(tag.replace(/aria-label="[^"]*"/g, ""), /\sdownload(?:\s|=|>)/i, `no download attribute on ${tag}`);
+  }
 });
 
 test("motion after the hatch: her hop is the sprite's own (whole pixels, never fighting the pop), a new line's pop wins over the first, and both replay", () => {
@@ -513,8 +508,8 @@ test("/yuki/ on a tablet: the stacked stage is tall enough for her ring and her 
   assert.equal(foot, 39);
   const clamp = css.match(/bottom: min\(calc\(39 \* var\(--u\)\), calc\(100% - (\d+)px\)\);/);
   assert.ok(clamp, "the bubble stays in the stage, just over the ring");
-  // stacked, the stage is at least those 39 cells plus the bubble
-  const m = css.match(/@media \(max-width: 899px\) \{\n    \.ykh__box \{ container-type: inline-size; \}\n    \.ykh__stage \{ height: max\(clamp\(240px, 62vw, 380px\), calc\(39 \* round\(up, 100cqw \/ var\(--cols\), 1px\) \+ (\d+)px\)\); \}/);
+  // stacked, the pixel stage is at least those 39 cells plus the bubble (the photo hero uses aspect-ratio instead)
+  const m = css.match(/@media \(max-width: 899px\) \{\n    \.ykh__box \{ container-type: inline-size; \}\n    \.ykh__stage:not\(\.ykh__stage--media\) \{ height: max\(clamp\(240px, 62vw, 380px\), calc\(39 \* round\(up, 100cqw \/ var\(--cols\), 1px\) \+ (\d+)px\)\); \}/);
   assert.ok(m, "the stacked stage's height follows its cells");
   const room = +m[1], at = +clamp[1];
   // (the bubble: 43 px tall with its border, 4 more of shadow; the stage's 2 px foot border)
@@ -522,104 +517,56 @@ test("/yuki/ on a tablet: the stacked stage is tall enough for her ring and her 
   assert.match(css, /\.ykh__stage \{\n  --cols: 72;\n  --rows: 50;/);
 });
 
-test("what it is and the tiers come from YUKI's docs and code (data/yuki.ts): seven facts, the app's five tiers S to D", () => {
-  assert.equal(YUKI_FACTS.length, 7);
-  // the app's own tiers (YUKI packages/engine/src/catalogue/hardware.ts TIER_RULES): S to D; below A a small brain
-  // where the RAM lets it (p2/small-brain's brains.ts), else the free cloud brain
+test("Dec 2026 workspace facts and hardware tiers: six real capabilities, five tiers S to D, synced with projects list", () => {
+  assert.equal(YUKI_FACTS.length, 6);
+  const titles = yukiFacts().map((f) => f.title);
+  assert.deepEqual(titles, [
+    "Built-in creative studios",
+    "Library and Flows",
+    "Any task on your PC",
+    "Local and cloud models",
+    "Folders, search and voice",
+    "Your machine, your data",
+  ]);
+  const allFactText = YUKI_FACTS.map((f) => `${f.title} ${f.text}`).join(" ");
+  for (const feature of ["Dex Browser", "Paint", "Video Editor", "3D and VRM", "DAW", "Eagle-style Library", "Flows", "Android companion", "voice"]) {
+    assert.ok(allFactText.includes(feature), `workspace includes ${feature}`);
+  }
+  // projects list stays in sync with YUKI_FACTS
+  assert.deepEqual(projects.find((p) => p.id === "yuki").facts.map((f) => f.text), yukiFacts().map((f) => f.text));
+  // hardware tiers S to D
   assert.deepEqual(YUKI_TIERS.map((t) => t.rank), ["S", "A", "B", "C", "D"]);
-  for (const t of YUKI_TIERS) assert.ok(t.name && t.pc && t.gets, t.rank);
-  for (const t of YUKI_TIERS.slice(0, 4)) assert.match(t.pc, /^An NVIDIA card with \d+ GB/, `${t.rank}: only NVIDIA counts for now`);
-  for (const t of YUKI_TIERS.slice(2)) assert.match(t.gets, /small brain/, `${t.rank}: a small brain where it fits`);
-  for (const t of YUKI_TIERS.slice(2, 4)) assert.match(t.gets, /If not, the brain runs on a free cloud model\.$/, `${t.rank}: else the brain in the cloud`);
-  // D: only an NVIDIA card runs the small brain (llama.cpp is a CUDA build); AMD, Intel or no card get the cloud brain
-  assert.match(YUKI_TIERS[4].gets, /^A 6 GB NVIDIA card with 16 GB of RAM still runs a small brain\./);
-  assert.match(YUKI_TIERS[4].gets, /Less than that, AMD or Intel graphics, or no card: the brain runs on a free cloud model\.$/);
-  for (const t of YUKI_TIERS) assert.doesNotMatch(t.name, /\bGB\b/, `${t.rank}: a name, not a spec`);
-  assert.match(YUKI_TIERS_NOTE, /only NVIDIA/);
-  const html = yukiPage(yukiEntry(null), { tiers: true });
+  for (const t of YUKI_TIERS) {
+    assert.ok(t.name && t.pc && t.gets, t.rank);
+    assert.doesNotMatch(t.name, /\bGB\b/, `${t.rank}: a name, not a spec`);
+  }
+  assert.match(YUKI_TIERS_NOTE, /free forever/);
+  assert.equal(YUKI_TIERS_LIVE, true);
+  const html = yukiPage(yukiEntry());
   for (const t of YUKI_TIERS) assert.ok(html.includes(`<span class="sr">${t.rank} tier: </span>`), `${t.rank}: its rank read out`);
   assert.ok(html.includes(YUKI_TIERS_NOTE));
   for (const f of YUKI_FACTS) assert.ok(html.includes(f.title.replaceAll("'", "&#39;")) || html.includes(f.title), f.title);
 });
 
-test("v0.2's extras, only as far as it ships them (Dex 10-26): dex inference as it is, the hand and the deck, the free radar, a brain that fits", () => {
-  // dex inference: optional, a chat source on PCs the community hosts (no pictures through it in v0.2), hosting from
-  // yours, invite-only for now
-  const dex = YUKI_FACTS.find((f) => f.title === "dex inference");
-  assert.ok(dex, "dex inference is among what she does");
-  assert.match(dex.text, /^Optional: sign in with a dex account/);
-  assert.match(dex.text, /PCs the community hosts/);
-  assert.match(dex.text, /Invite-only for now/);
-  assert.doesNotMatch(dex.text, /picture|image|video|subscri|\$|free/i, "no more than v0.2's dex inference does, no price");
-  // the hand and the deck (W6, on the YUKI main line since 10-27, merge 78dc72e): after "Models are tools", the radar
-  // (which fills the deck) right after it
-  assert.equal(YUKI_HAND_LIVE, true);
-  assert.ok(!YUKI_FACTS.includes(YUKI_HAND));
-  const facts = (html) => [...html.matchAll(/<h3 class="ykfact__t">([^<]*)<\/h3>/g)].map((m) => m[1]);
-  const titles = yukiFacts().map((f) => f.title.replaceAll("'", "&#39;"));
-  assert.deepEqual(titles.slice(0, 5), ["Any task on your PC", "Models are tools", YUKI_HAND.title, "A free radar", "A brain that fits"]);
-  for (const html of [yukiPage(yukiEntry(null)), yukiPage(yukiEntry(SAMPLE))]) assert.deepEqual(facts(html), titles);
-  assert.match(YUKI_HAND.text, /deck/);
-  assert.match(YUKI_HAND.text, /hand/);
-  // the projects list says the same as the page
-  assert.deepEqual(projects.find((p) => p.id === "yuki").facts.map((f) => f.text), yukiFacts().map((f) => f.text));
-  // with the hand off (a release without it), no word of it
-  assert.doesNotMatch(facts(yukiPage(yukiEntry(SAMPLE), { hand: false })).join(" "), new RegExp(YUKI_HAND.title));
-  // the free radar as v0.2's engine has it (routing/radar.ts): free sources and new free models, one offer a day at
-  // most, a key's cards free first; no promise of free use itself
-  const radar = YUKI_FACTS.find((f) => f.title === "A free radar");
-  assert.match(radar.text, /one tip a day at most/);
-  assert.match(radar.text, /free ones first/);
-  assert.doesNotMatch(radar.text, /unlimited|always free|no key/i);
-  // a brain that fits (p2/small-brain, brains.ts adviseBrain): the catalogue's best fit, a small one down to a 6 GB
-  // NVIDIA card with 16 GB of RAM, else the free cloud brain
-  const brain = YUKI_FACTS.find((f) => f.title === "A brain that fits");
-  assert.match(brain.text, /catalogue/);
-  assert.match(brain.text, /6 GB NVIDIA card with 16 GB of RAM/);
-  assert.match(brain.text, /Where none fits, the brain runs on a free cloud model\.$/);
-  assert.equal(yukiFacts().length, 8, "three even rows' worth: 3, 3 and a shared 2");
-  // the facts' grid shares a short last row (no lone tile)
-  const css = read("./styles/yuki.css");
-  assert.match(css, /\.ykfact:nth-child\(3n \+ 1\):nth-last-child\(2\), \.ykfact:nth-child\(3n \+ 2\):last-child \{ grid-column: span 3; \}/);
-});
-
-test("the tiers wait for the release that has the first run that picks them; what it needs is always there", () => {
-  // (switched on at release, with YUKI_RELEASE: the release fill in data/downloads.ts; never before it)
-  if (YUKI_TIERS_LIVE) assert.ok(YUKI_RELEASE, "the tiers only with a release");
-  for (const html of [yukiPage(yukiEntry(null)), yukiPage(yukiEntry(SAMPLE))]) {
-    assert.equal(/yks--tiers|yktier/.test(html), YUKI_TIERS_LIVE, "the tiers as data/yuki.ts YUKI_TIERS_LIVE says");
-    assert.ok(html.includes(YUKI_NEEDS), "what the installer needs");
-    // the first run as v0.2 has it, in its install step; nothing it doesn't do
-    assert.match(html, /offers the setup that fits it/);
-    assert.doesNotMatch(html, /Hugging Face|licen[cs]e shows/);
-  }
-  assert.match(YUKI_TIERS_NOTE, /offers the setup that fits it/);
-  assert.match(yukiPage(yukiEntry(null), { tiers: true }), /<section class="yks yks--tiers"/);
-  // the browsers' own words under step one, on her page too
-  const html = yukiPage(yukiEntry(SAMPLE));
-  assert.equal(html.match(/<ul class="ways ykstep__ways">/g).length, 1);
-  for (const who of ["Chrome", "Edge", "Firefox"]) assert.ok(html.includes(`<b class="ways__who">${who}</b>`), who);
-});
-
 // ------------------------------------------------------------------ the live link
 
-test("the live link stays off: no markup, no request, until the engine answers dex.place", () => {
+test("the live link stays off and motion/yuki.ts has zero download-interception or loopback polling", () => {
   assert.equal(YUKI_LINK.enabled, false);
   assert.equal(YUKI_LINK.base, "http://127.0.0.1:47800");
-  assert.doesNotMatch(yukiPage(yukiEntry(SAMPLE)), /data-yuki-link/);
+  assert.doesNotMatch(yukiPage(yukiEntry()), /data-yuki-link/);
   const ts = read("./motion/yuki.ts");
-  assert.match(ts, /if \(!YUKI_LINK\.enabled \|\| !box\) return;/);
-  // the answer is read tolerantly: anything unknown is "none", progress is clamped, versions are short
+  assert.doesNotMatch(ts, /toGuide|startLink|downloading from GitHub|ykh__dl|data-yuki-link|preventDefault/);
+  // readLinkStatus helper stays tolerant
   assert.deepEqual(readLinkStatus(null), { kind: "none" });
   assert.deepEqual(readLinkStatus({ ok: false }), { kind: "none" });
   assert.deepEqual(readLinkStatus("<html>"), { kind: "none" });
-  assert.deepEqual(readLinkStatus({ ok: true, engineVersion: "0.2.0" }), { kind: "ready", version: "0.2.0" });
+  assert.deepEqual(readLinkStatus({ ok: true, engineVersion: "0.8.0-beta.2" }), { kind: "ready", version: "0.8.0-beta.2" });
   assert.deepEqual(readLinkStatus({ ok: true, stage: "setup", progress: 1.7 }), { kind: "setup", progress: 1, version: null });
   assert.deepEqual(readLinkStatus({ ok: true, stage: "downloading", progress: "x" }), { kind: "setup", progress: null, version: null });
   assert.equal(readLinkStatus({ ok: true, engineVersion: "v".repeat(99) }).version.length, 32);
 });
 
-// ------------------------------------------------------------------ plans, refunds, the page's foot
+// ------------------------------------------------------------------ pay-once credit packs, refunds, the page's foot
 
 /** A section of the page by its class, up to its end. */
 const sectionOf = (html, cls) => {
@@ -627,101 +574,91 @@ const sectionOf = (html, cls) => {
   return at < 0 ? "" : html.slice(at, html.indexOf("</section>", at) + "</section>".length);
 };
 
-test("the plans (the Lemon Squeezy review, Dex 10-28): what's sold, its prices, Free to Pro, the one-time app, Max and Ultra greyed out", () => {
-  // the brief's prices: a year is ten months; the app is $19 once; Max and Ultra aren't on sale
-  const by = Object.fromEntries(YUKI_PLANS.map((p) => [p.id, p]));
-  assert.deepEqual(YUKI_PLANS.map((p) => p.name), ["Free", "YUKI Lite", "YUKI Plus", "YUKI Pro", "YUKI for your PC", "Max and Ultra"]);
-  assert.deepEqual(by.free.price, { usd: 0 });
-  for (const [id, m] of [["lite", 5], ["plus", 12], ["pro", 30]]) assert.deepEqual(by[id].price, { usd: m, per: "month", yearUsd: m * 10 }, id);
-  assert.deepEqual(by.pc.price, { usd: 19, per: "once", note: "yours forever" });
-  assert.equal(by.next.price, null);
-  assert.deepEqual(by.next.includes, []);
-  assert.equal(YUKI_PLANS_INTRO, "Start free. Upgrade when you want more of her.");
-  assert.equal(YUKI_PLANS_NOTE, "Unlimited means fair use: heavy use queues only when we're busy. YUKI is in beta, so some features are still rolling out and limits may change.");
-  // the app is priced but not on sale until 0.3 (Dex 10-28: 0.2.0 stays a free download)
-  assert.equal(by.pc.soon, "On sale with YUKI 0.3");
-  assert.equal(YUKI_PLAN_KEYS.kofi.href, "https://ko-fi.com/dexdonation/tiers");
-  for (const html of [yukiPage(yukiEntry(null)), yukiPage(yukiEntry(SAMPLE))]) {
-    const sec = sectionOf(html, "yks--plans");
-    assert.match(sec, /<section class="yks yks--plans" id="plans" aria-labelledby="yk-plans"/);
-    assert.match(sec, /<h2 class="yks__h" id="yk-plans">.*<span>Plans<\/span><span class="sub__aside">05 plans<\/span><\/h2>/);
-    assert.ok(sec.includes(YUKI_PLANS_INTRO) && sec.includes(YUKI_PLANS_NOTE));
-    const cards = sec.match(/<li class="ykplan [^"]*"[^]*?(?=<li class="ykplan |<\/ul><p class="yks__note">)/g);
-    assert.equal(cards.length, 6);
-    const [free, lite, plus, pro, pc, next] = cards;
-    // the prices as a visitor reads them
-    assert.match(free, /<span class="ykplan__amt">\$0<\/span><\/p>/);
-    for (const [c, m, y] of [[lite, 5, 50], [plus, 12, 120], [pro, 30, 300]]) {
-      assert.match(c, new RegExp(`<span class="ykplan__amt">\\$${m}</span><span class="ykplan__per">/month</span></p><p class="ykplan__under">or \\$${y}/year</p>`));
+test("pay-once credit packs (Dec 2026): Standard, Pro (Our pick), Ultra via PayPal on yukiai.app, no subscriptions", () => {
+  assert.equal(YUKI_SITE_URL, "https://yukiai.app");
+  assert.equal(YUKI_PACKS_URL, "https://yukiai.app/#packs");
+  assert.equal(YUKI_PACKS_EXPIRY_MONTHS, 12);
+  assert.deepEqual(
+    YUKI_PACKS.map((p) => [p.id, p.name, p.priceUsd, p.topUpUsd, p.credits, p.bonusPct, p.hours]),
+    [
+      ["standard", "Standard", 10, 5, 5000, 0, 6],
+      ["pro", "Pro", 25, 20, 23000, 15, 26],
+      ["ultra", "Ultra", 55, 50, 65000, 30, 75],
+    ],
+  );
+  assert.equal(YUKI_PACKS.find((p) => p.pick)?.id, "pro");
+  assert.match(YUKI_PACKS_NOTE, /Models on your own PC are free forever/);
+  assert.match(YUKI_PACKS_NOTE, /Credits last 12 months/);
+  assert.match(YUKI_PACKS_NOTE, /Sales are final\. This doesn't take away a right that the law of your country gives you and that can't be excluded\./);
+  const html = yukiPage(yukiEntry());
+  {
+    const sec = sectionOf(html, "yks--packs");
+    assert.match(sec, /<section class="yks yks--packs" id="packs" aria-labelledby="yk-packs"/);
+    assert.ok(sec.includes('id="plans"'), "legacy #plans anchor preserved");
+    assert.match(sec, /<h2 class="yks__h" id="yk-packs">.*<span>Credit packs<\/span><span class="sub__aside">03 packs · pay once<\/span><\/h2>/);
+    assert.ok(sec.includes(YUKI_PACKS_INTRO) && sec.includes(YUKI_PACKS_NOTE));
+    const cards = sec.match(/<li class="ykpack [^"]*"[^]*?(?=<li class="ykpack |<\/ul><p class="yks__note">)/g);
+    assert.equal(cards.length, 3);
+    const [std, pro, ultra] = cards;
+    assert.match(std, /\$10<\/span><span class="ykpack__per">once<\/span>/);
+    assert.match(std, /\$5 top-up for app owners/);
+    assert.match(std, /<b>5,000<\/b><span>credits<\/span>/);
+    assert.match(std, /<b>6 h<\/b><span>of agent work<\/span>/);
+    assert.match(pro, /Our pick/);
+    assert.match(pro, /\+15% bonus/);
+    assert.match(pro, /\$25<\/span><span class="ykpack__per">once<\/span>/);
+    assert.match(pro, /\$20 top-up for app owners/);
+    assert.match(pro, /<b>23,000<\/b><span>credits<\/span>/);
+    assert.match(pro, /<b>26 h<\/b><span>of agent work<\/span>/);
+    assert.match(ultra, /\+30% bonus/);
+    assert.match(ultra, /\$55<\/span><span class="ykpack__per">once<\/span>/);
+    assert.match(ultra, /\$50 top-up for app owners/);
+    assert.match(ultra, /<b>65,000<\/b><span>credits<\/span>/);
+    assert.match(ultra, /<b>75 h<\/b><span>of agent work<\/span>/);
+    for (const c of cards) {
+      assert.ok(c.includes(`href="${YUKI_PACKS_URL}" target="_blank" rel="noopener noreferrer"`), "pack button links yukiai.app/#packs");
+      assert.doesNotMatch(c, /ko-fi|\/month|\/year|Lemon Squeezy|On sale with YUKI 0\.3/i);
     }
-    assert.match(pc, /<span class="ykplan__amt">\$19<\/span><span class="ykplan__per">one-time<\/span><\/p><p class="ykplan__under">yours forever<\/p>/);
-    // Free starts on the web app; each paid plan joins on Ko-fi, and paying by card is a disabled key with no link
-    assert.match(free, /<a class="btn btn--mint btn--m" href="\/yuki\/app\/"><span class="btn__label">Start free<\/span>/);
-    assert.doesNotMatch(free, /ko-fi|Pay with card/);
-    assert.doesNotMatch(pc, /ko-fi|Pay with card|href=/);
-    assert.match(pc, /<button class="btn btn--paper btn--m ykplan__card" type="button" disabled><span class="btn__label">On sale with YUKI 0\.3<\/span><\/button>/);
-    for (const c of [lite, plus, pro]) {
-      assert.equal(c.match(/href="https:\/\/ko-fi\.com\/dexdonation\/tiers" rel="noopener" aria-label="Join on Ko-fi: [^"]+"><span class="btn__label">Join on Ko-fi<\/span>/g).length, 1);
-      assert.match(c, /<button class="btn btn--paper btn--m ykplan__card" type="button" disabled><span class="btn__label">Pay with card<\/span><span class="ykplan__later">Coming soon<\/span><\/button>/);
-      assert.equal(c.match(/href=/g).length, 1, "the card key has no link");
-    }
-    // what each includes, word for word
-    for (const [c, p] of [[free, by.free], [lite, by.lite], [plus, by.plus], [pro, by.pro], [pc, by.pc]]) {
-      assert.deepEqual([...c.matchAll(/<li><svg[^]*?<\/svg><span>([^<]*)<\/span><\/li>/g)].map((m) => m[1]), [...p.includes]);
-    }
-    // Max and Ultra: greyed out, coming soon, no price, nothing to press
-    assert.match(next, /^<li class="ykplan ykplan--paper ykplan--next ykplan--soon"/);
-    assert.match(next, /<p class="ykplan__soon">Coming soon<\/p>/);
-    assert.doesNotMatch(next, /ykplan__amt|href=|<button/);
-  }
-  // greyed out, and the card key reads as one that isn't there yet (no pop, a dashed edge)
-  const css = read("./styles/yuki.css");
-  assert.match(css, /\.ykplan--soon \{[^}]*border-style: dashed;[^}]*box-shadow: none;[^}]*color: var\(--muted\);/);
-  assert.match(css, /\.ykplan__card, \.ykplan__card:hover, \.ykplan__card:active \{ transform: none; box-shadow: none;/);
-});
-
-test("refunds and cancellations: the three lines, the contact address as a mail link, the app's refund at the app's price", () => {
-  assert.equal(YUKI_REFUNDS.length, 3);
-  assert.equal(YUKI_REFUNDS[0], "Cancel any time; you keep access until the end of the period you paid for.");
-  assert.equal(YUKI_REFUNDS[1], "If something didn't work, email us at {email} within 14 days of a payment and we'll refund it.");
-  // (the $19 in the line is the app's price)
-  const pc = YUKI_PLANS.find((p) => p.id === "pc");
-  assert.equal(YUKI_REFUNDS[2], `The $${pc.price.usd} app has a 14-day refund if it can't run a brain on your PC.`);
-  for (const html of [yukiPage(yukiEntry(null)), yukiPage(yukiEntry(SAMPLE))]) {
-    const sec = sectionOf(html, "yks--refunds");
-    assert.match(sec, /<section class="yks yks--refunds" id="refunds" aria-labelledby="yk-refunds"/);
-    assert.match(sec, /<span>Refunds and cancellations<\/span><span class="sub__aside">14 days<\/span><\/h2>/);
-    assert.equal(sec.match(/<li>/g).length, 3);
-    const mail = `<a class="link" href="mailto:${YUKI_CONTACT_EMAIL}">${YUKI_CONTACT_EMAIL}</a>`;
-    assert.ok(sec.includes(`If something didn't work, email us at ${mail} within 14 days of a payment and we'll refund it.`));
-    assert.doesNotMatch(sec, /\{email\}/);
-    // right under the plans, so what's sold and how refunds work read together
-    assert.ok(html.indexOf("yks--plans") < html.indexOf("yks--refunds"));
   }
 });
 
-test("the page's foot: terms and privacy (the pages the YUKI web app links), refunds on this page, and the contact address", () => {
+test("sales and refunds: pay-once terms, consumer-rights final-sale wording, and live dex@yukiai.app contact", () => {
+  assert.equal(YUKI_CONTACT_EMAIL, "dex@yukiai.app");
+  assert.equal(YUKI_REFUNDS.length, 4);
+  assert.ok(YUKI_REFUNDS.some((l) => l.includes("Sales are final. This doesn't take away a right that the law of your country gives you and that can't be excluded.")));
+  const html = yukiPage(yukiEntry());
+  const sec = sectionOf(html, "yks--refunds");
+  assert.match(sec, /<section class="yks yks--refunds" id="refunds" aria-labelledby="yk-refunds"/);
+  assert.match(sec, /<span>Sales and refunds<\/span><span class="sub__aside">Pay once<\/span><\/h2>/);
+  assert.equal(sec.match(/<li>/g).length, 4);
+  const mail = `<a class="link" href="mailto:${YUKI_CONTACT_EMAIL}">${YUKI_CONTACT_EMAIL}</a>`;
+  assert.ok(sec.includes(mail));
+  assert.doesNotMatch(sec, /\{email\}/);
+  assert.ok(html.indexOf("yks--packs") < html.indexOf("yks--refunds"));
+});
+
+test("the page's foot: official YUKi lockup, yukiai.app, YUKI Web, terms, privacy, sales & refunds, and contact address", () => {
   assert.deepEqual(YUKI_FOOT.map((l) => [l.label, l.href]), [
+    ["yukiai.app", "https://yukiai.app"],
+    ["YUKI Web", "/yuki/app/"],
     ["Terms", "/api/legal/terms"],
     ["Privacy", "/api/legal/privacy"],
-    ["Refunds", "#refunds"],
+    ["Sales & refunds", "#refunds"],
     ["Contact", `mailto:${YUKI_CONTACT_EMAIL}`],
   ]);
-  for (const html of [yukiPage(yukiEntry(null)), yukiPage(yukiEntry(SAMPLE))]) {
-    const foot = html.slice(html.indexOf('<nav class="ykfoot"'), html.indexOf("</nav>", html.indexOf('<nav class="ykfoot"')));
-    assert.match(foot, /^<nav class="ykfoot" aria-label="YUKI: terms, privacy, refunds and contact"><ul>/);
-    const links = [...foot.matchAll(/<a href="([^"]+)">[^]*?<span>([^<]+)<\/span>/g)].map((m) => [m[2], m[1]]);
-    assert.deepEqual(links, YUKI_FOOT.map((l) => [l.label, l.href]));
-    // the address shows, not only behind the word
-    assert.ok(foot.includes(`<span class="ykfoot__mail">${YUKI_CONTACT_EMAIL}</span>`));
-    // the anchor it points at is on the page; the foot is the page's last block
-    assert.match(html, /id="refunds"/);
-    assert.ok(html.indexOf('<nav class="ykfoot"') > html.indexOf('id="install"'));
-  }
+  const html = yukiPage(yukiEntry());
+  const foot = html.slice(html.indexOf('<nav class="ykfoot"'), html.indexOf("</nav>", html.indexOf('<nav class="ykfoot"')));
+  assert.match(foot, /^<nav class="ykfoot" aria-label="YUKI: site, web app, terms, privacy, refunds and contact">/);
+  assert.match(foot, /<svg class="yk-line ykfoot__mark"/, "official inline YUKi wordmark in footer");
+  const links = [...foot.matchAll(/<a href="([^"]+)"[^>]*>[^]*?<span>([^<]+)<\/span>/g)].map((m) => [m[2].replaceAll("&amp;", "&"), m[1]]);
+  assert.deepEqual(links, YUKI_FOOT.map((l) => [l.label, l.href]));
+  assert.ok(foot.includes(`<span class="ykfoot__mail">${YUKI_CONTACT_EMAIL}</span>`));
+  assert.match(html, /id="refunds"/);
+  assert.ok(html.indexOf('<nav class="ykfoot"') > html.indexOf('yks--go'));
 });
 
-test("the contact address is written in one place (data/yuki.ts YUKI_CONTACT_EMAIL), so swapping it is one edit", () => {
-  assert.match(YUKI_CONTACT_EMAIL, /^[^@\s]+@[^@\s]+\.[a-z]+$/);
+test("the contact address is written in one place under src/site (data/yuki.ts YUKI_CONTACT_EMAIL), so swapping it is one edit", () => {
+  assert.equal(YUKI_CONTACT_EMAIL, "dex@yukiai.app");
   const files = readdirSync(new URL(".", import.meta.url), { recursive: true })
     .filter((f) => /\.(ts|mjs|css|html|json|md)$/.test(f) && !/\.test\.mjs$/.test(f));
   const hits = files.flatMap((f) => {
@@ -731,64 +668,79 @@ test("the contact address is written in one place (data/yuki.ts YUKI_CONTACT_EMA
   assert.deepEqual(hits, [["data/yuki.ts", 1]]);
 });
 
-test("the plans' words follow the copy rules: plain, sentence case, nothing about filters, no model names or hosting talk", () => {
-  const html = yukiPage(yukiEntry(SAMPLE));
-  const words = [sectionOf(html, "yks--plans"), sectionOf(html, "yks--refunds"), html.slice(html.indexOf('<nav class="ykfoot"'))]
+test("YUKI pages and docs follow YUKI BRAND.md NEVER words and strict copy rules", () => {
+  const html = yukiPage(yukiEntry());
+  const dlHtml = downloadsPage();
+  const homeHtml = landing({ docs: [], posts: [], gallery: [] });
+  const yukiBanner = homeHtml.slice(homeHtml.indexOf('id="p-yuki"'), homeHtml.indexOf("</article>", homeHtml.indexOf('id="p-yuki"')));
+  const yukiDoc = readFileSync(new URL("../../content/docs/yuki.md", import.meta.url), "utf8");
+  const installDoc = readFileSync(new URL("../../content/docs/installing-yuki.md", import.meta.url), "utf8");
+  const strip = (s) => s.replace(/<[^>]+>/g, " ");
+  for (const [name, words] of [
+    ["/yuki/", strip(html)],
+    ["/downloads/", strip(dlHtml)],
+    ["home YUKI banner", strip(yukiBanner)],
+    ["content/docs/yuki.md", yukiDoc],
+    ["content/docs/installing-yuki.md", installDoc],
+  ]) {
+    assert.doesNotMatch(words, /@gmail\.com|lemon squeezy|0\.2\.0|on sale with yuki 0\.3/i, `${name}: no stale contact/pricing/version`);
+    assert.doesNotMatch(
+      words,
+      /\b(uncensored|abliterat|unfiltered|nsfw|no rails|no filters|adds no filters|token|context window|context size|working memory|memory across|fast inference|at once|cute|moe|made by)\b/i,
+      `${name}: no BRAND.md NEVER words or filter/adult wording`,
+    );
+    assert.doesNotMatch(
+      words,
+      /\b(openai|anthropic|claude|gpt-?\d|gemini|ollama|llama\.cpp|qwen|deepseek|mistral|comfyui|runpod|cloudflare|openrouter)\b/i,
+      `${name}: no underlying model/provider/host names`,
+    );
+  }
+  const packsAndRefunds = [sectionOf(html, "yks--packs"), sectionOf(html, "yks--refunds"), html.slice(html.indexOf('<nav class="ykfoot"'))]
     .join(" ").replace(/<[^>]+>/g, " ");
-  assert.doesNotMatch(words, /uncensored|unfiltered|nsfw/i);
-  assert.doesNotMatch(words, /qwen|llama|gpt|claude|gemini|deepseek|mistral|\bAA\b|artificial analysis|gpu|vram|cuda|runpod|cloudflare|server|host/i);
-  // headings in sentence case: a capital to start, then lower case but for YUKI's name
-  for (const h of ["Plans", "Refunds and cancellations"]) assert.ok(html.includes(`<span>${h}</span>`), h);
-  for (const p of YUKI_PLANS) {
+  assert.doesNotMatch(packsAndRefunds, /gpu|vram|cuda|server|host/i, "packs/refunds stay clear of hardware/hosting talk");
+  for (const h of ["What YUKI includes", "Screenshots", "Credit packs", "Sales and refunds"]) assert.ok(html.includes(`<span>${h}</span>`), h);
+  for (const p of YUKI_PACKS) {
     for (const line of p.includes) assert.match(line, /^[A-Z0-9]/, `${p.id}: "${line}" starts with a capital`);
   }
 });
 
 // ------------------------------------------------------------------ YUKI on the web
 
-test("YUKI on the web: one plain link to dex.place/yuki/app/ under what she does, and the Free plan's key, released or not", () => {
-  // (YUKI packages/webapp: its own Worker on dex.place/yuki/app*, so the site only links it)
+test("YUKI on the web and yukiai.app: plain links in hero, under what YUKI includes, and in the page foot", () => {
   assert.equal(YUKI_WEB.href, "/yuki/app/");
-  for (const html of [yukiPage(yukiEntry(null)), yukiPage(yukiEntry(SAMPLE))]) {
-    const at = html.indexOf('<section class="yks yks--what"');
-    const what = html.slice(at, html.indexOf("</section>", at));
-    assert.match(what, /<p class="yks__note yks__note--web">.*<a class="link" href="\/yuki\/app\/">YUKI on the web<\/a> is a remote for YUKI on your PC/);
-    assert.equal(what.match(/href="\/yuki\/app\/"/g).length, 1, "linked once under what she does");
-    // (the Free plan starts there: data/yuki.ts YUKI_PLAN_KEYS.free)
-    assert.equal(html.match(/href="\/yuki\/app\/"/g).length, 2, "and once more, as the Free plan's key");
-  }
-  // what the web app does in v0.2, no more: a remote paired like the phone, dex inference for dex members
-  assert.match(YUKI_WEB.text, /paired like a phone/);
-  assert.match(YUKI_WEB.text, /dex members/);
-  assert.doesNotMatch(YUKI_WEB.text, /free|subscri|\$|soon|price/i);
+  assert.equal(YUKI_WEB.siteUrl, "https://yukiai.app");
+  const html = yukiPage(yukiEntry());
+  const at = html.indexOf('<section class="yks yks--what"');
+  const what = html.slice(at, html.indexOf("</section>", at));
+  assert.match(what, /<p class="yks__note yks__note--web">.*<a class="link" href="\/yuki\/app\/">YUKI on the web<\/a>/);
+  assert.ok(what.includes('href="https://yukiai.app" target="_blank" rel="noopener noreferrer"'), "links yukiai.app under what YUKI includes");
+  assert.equal(html.match(/href="\/yuki\/app\/"/g).length, 3, "linked in hero, under what YUKI includes, and in the page foot");
 });
 
-// ------------------------------------------------------------------ motion
+// ------------------------------------------------------------------ motion & styles
 
-test("motion: the click never stops the download, the chunk loads only where she is, every loop waits for motion and rests off screen", () => {
+test("motion & styles: YUKI website fonts applied on YUKI surfaces, animations respect reduced motion and rest off screen", () => {
   const ts = read("./motion/yuki.ts");
-  assert.doesNotMatch(ts, /preventDefault\(\)/, "the Download click's default action (the file) always runs");
-  assert.match(ts, /if \(e\.defaultPrevented \|\| e\.button !== 0 \|\| e\.metaKey/);
+  assert.doesNotMatch(ts, /preventDefault\(\)/);
+  assert.match(ts, /restOffScreen\(document\.querySelectorAll\("\.ykh, \.dlf__art--yuki, \.yktile"\)\)/);
   const main = read("./main.ts");
   assert.match(main, /if \(!document\.querySelector\("svg\.yk"\)\) return;\n\s*import\("\.\/motion\/yuki\.ts"\)/);
   const css = read("./styles/yuki.css");
+  const pbanCss = read("./styles/pbanner.css");
+  // YUKI's real website fonts applied to /yuki/, Downloads YUKI card, and YUKI project banner
+  assert.match(css, /\.page--yuki \{[^}]*font-family: var\(--yk-body\);/);
+  assert.match(css, /\.ykh__pitch \{[^}]*var\(--yk-display\)/);
+  assert.match(css, /\.ykpack__amt \{[^}]*var\(--yk-heavy\)/);
+  assert.match(css, /\.dlf__body--yuki \{[^}]*font-family: var\(--yk-body\);/);
+  assert.match(pbanCss, /\.pban\[data-pcard="yuki"\] \.pban__in \{ --tone: var\(--yk-red\);/);
+  assert.match(pbanCss, /\.pban\[data-pcard="yuki"\] \.pban__line \{ font-family: var\(--yk-body\);/);
   const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}\n/g, "");
   assert.doesNotMatch(outside, /animation:/, "every loop and entrance waits for motion to be allowed");
-  assert.match(css, /:is\(\.pban__in, \.ykh, \.dlf__art--yuki, \.ss, \.yktile\)\.is-off :is\(\.yk \*, \.ykstage, \.ykstage \*, \.yksnow i, \.ss \*\) \{ animation-play-state: paused; \}/);
-  // the whole hero rests off screen; on Downloads her art, not its tall block (the art leaves the screen while the
-  // block's foot is still on it)
-  assert.match(ts, /restOffScreen\(document\.querySelectorAll\("\.ykh, \.dlf__art--yuki, \[data-ss\], \.yktile"\)\)/);
-  // the hero's snow falls on her stage, between her night and her (in front of her, a speck crossed her face)
-  const hero = yukiPage(yukiEntry(SAMPLE));
-  const art = hero.slice(hero.indexOf('<div class="ykh__art" data-hatch>'), hero.indexOf("data-yuki-say"));
-  assert.match(art, /^<div class="ykh__art" data-hatch><svg class="ykstage"[^]*?<\/svg><span class="yksnow" aria-hidden="true" style="--cols:72;--rows:50">[^]*?<\/span><svg class="ykstage"[^>]*><g class="ykstage__her"/);
-  assert.doesNotMatch(hero, /ykfx|ykh__snow|ykh__burst/);
-  // idles step on whole pixels, and so does everything the snow, the banner's window and the hatch move
+  assert.match(css, /:is\(\.pban__in, \.ykh, \.dlf__art--yuki, \.yktile\)\.is-off :is\(\.yk \*, \.ykstage, \.ykstage \*, \.yksnow i\) \{ animation-play-state: paused; \}/);
   for (const name of ["yk-blink-open", "yk-blink-half", "yk-blink-shut", "yk-look-0", "yk-bob", "yk-fa", "yk-fb", "yk-fc", "yk-za", "yk-zb", "yk-lift", "yk-below", "yk-hop", "yk-land-on", "yk-land-off", "yk-shard", "yk-fall", "yk-sway", "yk-hfloat", "yk-cfloat", "yk-frame", "yk-burst", "yk-ring-in"]) {
     assert.match(css, new RegExp(`${name} [^;]*steps\\(`), name);
   }
   assert.doesNotMatch(css, /border-radius|backdrop-filter/);
-  // the sheet sits before the deep pages' sheet (pages.test.mjs: that one loads last)
   const site = read("./styles/site.css");
   assert.ok(site.indexOf('@import "./yuki.css";') > site.indexOf('@import "./bands.css";'));
 });
@@ -798,5 +750,5 @@ test("the privacy tile never overclaims (Dex 10-26: routing can send a chat to a
   assert.ok(tile);
   assert.match(tile.text, /your chats stay there unless you pick a cloud model/);
   assert.doesNotMatch(tile.text, /keeps your chats there\.|never leave|stays? on (your|the) PC\./);
-  for (const html of [yukiPage(yukiEntry(null)), yukiPage(yukiEntry(SAMPLE))]) assert.ok(html.includes("unless you pick a cloud model"));
+  assert.ok(yukiPage(yukiEntry()).includes("unless you pick a cloud model"));
 });

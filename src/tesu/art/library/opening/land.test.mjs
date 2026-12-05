@@ -35,6 +35,8 @@ const CASES = [
   ["op.bank", { w: 900, h: 160, masses: [{ kind: "lantern", x: 200, w: 240, h: 136, lean: -0.1 }, { kind: "boulder", x: 520, w: 230, h: 96 }] }],
   ["op.bank", { w: 1100, h: 160, masses: [{ kind: "hummock", x: 60, w: 300, h: 90 }, { kind: "crag", x: 500, w: 260, h: 90, drop: -1 }, { kind: "tuft", x: 860, w: 90, h: 22 }, { kind: "knoll", x: 960, w: 120, h: 50 }] }],
   ["op.bank", { w: 1600, h: 150, reeds: 0.55, endR: 300, startR: 300 }],
+  ["op.bank", { w: 1200, h: 240, masses: [{ kind: "rim", x: 60, w: 1080, h: 52, amp: 28, deep: 240, line: [[60, 80], [600, 96], [1140, 74]] }] }],
+  ["op.bank", { w: 720, h: 290, masses: [{ kind: "shore", x: 60, w: 600, h: 0, foot: 190, deep: 560, line: [[60, 80], [360, 120], [660, 180]] }] }],
   ["op.islet", { kind: "piles", w: 150, h: 12 }],
   ["op.islet", { kind: "reedbed", w: 170, h: 9 }],
   ["op.islet", { kind: "crag", w: 110, h: 62, dir: 1 }],
@@ -249,4 +251,33 @@ test("op.islet (round 3): the torii's islet stands on a base that meets the wate
   }
   assert.ok(base > 40, `its base hardly meets the water (${base} px)`);
   assert.ok(high > 10, `its base has no height (${high} columns above 6 px)`);
+});
+
+test("op.bank (zoom-out continuity): deep vista shore prevents bottom sky leak; wide rim crowns lip without hanging blocks", () => {
+  const p = { w: 11400, h: 290, masses: NEAR_MASSES };
+  // Vista level (~0.4255, zoom 0.45): shore extends continuously west-to-east and deep past the old 470 px cutoff
+  const lvVista = 0.4255;
+  for (const lx of [300, 3200, 6800, 8200]) {
+    const ax = Math.floor(lx * lvVista);
+    const y0 = Math.floor(520 * lvVista), y1 = Math.ceil(980 * lvVista);
+    const buf = paintBox("op.bank", p, lvVista, ax, y0, 4, y1 - y0, 7919 * 3000);
+    for (let y = y0; y < y1; y++) {
+      assert.ok(buf.get(ax, y) > 0, `vista shore hole below old 470 cutoff at lx=${lx}, ay=${y} (ly=${(y / lvVista).toFixed(0)})`);
+    }
+  }
+  // Wide TESU level (~0.0957, zoom 0.125): alpine rim paints along Kagami's lip and no deep shelf hangs below y=260
+  const lvWide = 0.0957;
+  const rx0 = Math.floor(800 * lvWide), rx1 = Math.ceil(9000 * lvWide);
+  const rimBuf = paintBox("op.bank", p, lvWide, rx0, Math.floor(80 * lvWide), rx1 - rx0, Math.ceil(220 * lvWide), 7919 * 3000);
+  let coveredCols = 0;
+  for (let x = rx0; x < rx1; x++) {
+    let hit = false;
+    for (let y = Math.floor(90 * lvWide); y < Math.ceil(200 * lvWide); y++) if (rimBuf.get(x, y)) { hit = true; break; }
+    if (hit) coveredCols++;
+  }
+  assert.ok(coveredCols > (rx1 - rx0) * 0.9, `wide rim covers only ${coveredCols} of ${rx1 - rx0} columns`);
+  // East end below y=260: no hanging chopped-off shelf blocks at wide zoom
+  const hangBuf = paintBox("op.bank", p, lvWide, Math.floor(9150 * lvWide), Math.ceil(260 * lvWide), Math.ceil(380 * lvWide), Math.ceil(160 * lvWide), 7919 * 3000);
+  const hangingPx = hangBuf.px.reduce((s, v) => s + (v ? 1 : 0), 0);
+  assert.equal(hangingPx, 0, `wide zoom painted ${hangingPx} hanging px below rim at east end`);
 });

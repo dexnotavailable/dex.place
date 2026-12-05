@@ -77,11 +77,14 @@ export interface FoundationP {
   pilasters: number[];
   /** (hall loop round 1) Where the frieze breaks for its one carved panel (local x; default 0.36 of w). */
   centre?: number;
+  /** (round 5) When true, paints only the western palace-to-court seam transition over op.palace's terrace edge. */
+  seamOnly?: boolean;
 }
 
 export const foundation = definePainter<FoundationP>("court.foundation", {
   bounds(p) {
-    return [-6, -4, p.w + 6, p.depth + 0.8 * H];
+    if (p.seamOnly) return [-0.75 * H, -4, 0.72 * H, p.depth + 0.8 * H];
+    return [-0.85 * H, -4, p.w + 6, p.depth + 0.8 * H];
   },
   paint(c, p) {
     // (hall loop round 2, W2-11: round 1's was a uniform ashlar tile under a stamped frieze) chunks, never a
@@ -110,16 +113,74 @@ export const gatehouse = definePainter<GateP>("court.gatehouse", {
     void lf;
     // the wall the doors sit in: dark lacquer panels behind
     woodBox(c, 0, -D - 0.6 * H, W, 0, lacq, 3, 0.25, 1, 2);
-    // the doors: two leaves ajar, warm light from the hall between them
-    const d0 = 0.22 * W, d1 = 0.78 * W;
+    // (round 5: rebuilt flat polka-dot board into full built doors matching west doors — stiles, rails, raised
+    // beveled lower panels, domed shaded bronze/gold studs with drop shadows, lion-head ring knockers, lintel
+    // shadow, hand-push wear, stone threshold, and a deep warm ajar seam)
+    const d0 = 0.2 * W, d1 = 0.8 * W, dW = d1 - d0, dcx = (d0 + d1) / 2, leafW = dW / 2;
+    const stile = Math.max(4, leafW * 0.1), rail = Math.max(5, D * 0.06);
+    const lock0 = D * 0.58, lock1 = lock0 + rail * 0.9, low1 = D - rail * 1.5;
+    const cols = 4, rows = 5;
     rect(c, d0, -D, d1, 0, (X, Y, lx, ly) => {
-      const u = (lx - d0) / (d1 - d0), v = (ly + D) / D;
-      if (Math.abs(u - 0.5) < 0.07) return tn(M.glow, clamp(0.15 + v * 0.35, 0, 1), X, Y, 0.4);
-      const leaf = u < 0.5 ? u / 0.43 : (1 - u) / 0.43;
-      const stud = Math.hypot((((leaf * (d1 - d0) * 0.43) % 14) + 14) % 14 - 7, (((v * D) % 16) + 16) % 16 - 8) < 2.2 && v > 0.05 && v < 0.95;
-      if (stud) return mt(M.gold, face(0.9, SIDE, 0, -0.5) * 0.9, X, Y, 0.1, 1);
-      return mt(M.verm, face(0.9, SIDE, u < 0.5 ? -0.2 : 0.4, 0) * 0.75 + grain(lx, ly, 5, false) * 0.05, X, Y, 0.2, 1);
+      const y = ly + D, v = y / D;
+      const li = Math.abs(lx - dcx), lu = leafW - li;
+      const sideS = lx < dcx ? -1 : 1;
+      // ajar center gap: warm hall glow receding into shadowed interior depth (not a flat orange stripe)
+      if (li < 4.2) {
+        const edgeDark = li > 2.8;
+        if (edgeDark) return tn(M.ink, 0.0, X, Y, 0);
+        const depthFade = Math.abs(li / 2.8) * 0.45 + (1 - v) * 0.35;
+        return tn(M.glow, clamp(0.32 + depthFade, 0, 1), X, Y, 0.35);
+      }
+      // deep two-step morning cast shadow from the heavy lintel overhead
+      const lintel = y < D * 0.06 ? -0.34 : y < D * 0.14 + Math.sin(lx * 0.3) * 0.6 ? -0.18 : 0;
+      // shadowed jamb rebate thickness
+      if (lu < 3.5) return lu > 2.2 ? mt(M.verm, face(0.9, SIDE) * 0.72 + lintel, X, Y, 0.2, 1) : mt(M.verm, 0.24 + lintel, X, Y, 0.35, 1);
+      // door frame: proud stiles and top / lock / bottom rails
+      const inStile = lu < 3.5 + stile || li < 4.2 + stile * 0.8;
+      const inRail = y < rail || (y > lock0 && y < lock1) || y > low1;
+      if (inStile || inRail) {
+        const ein = Math.min(Math.abs(lu - 3.5 - stile), Math.abs(li - 4.2 - stile * 0.8), Math.abs(y - rail), Math.abs(y - lock0), Math.abs(y - lock1), Math.abs(y - low1));
+        const arris = ein < 1.2 ? 0.1 : 0;
+        const turn = sideS < 0 ? 0.04 : -0.06;
+        return mt(M.verm, face(0.92, SIDE) * 0.76 + turn + arris + lintel + grain(lx, ly, 23, !inRail) * 0.05, X, Y, 0.2, 1);
+      }
+      // hand-push wear near center seam
+      const handZone = Math.max(0, 1 - Math.abs(y - D * 0.56) / (D * 0.13)) * Math.max(0, 1 - li / (leafW * 0.44));
+      if (handZone > 0 && fbm(lx * 0.14, ly * 0.14, 37, 2) < handZone * 0.7 - 0.1) return mt(M.wood, face(0.9, SIDE) * 0.66 + lintel, X, Y, 0.25, 1);
+      const px0 = sideS < 0 ? d0 + 3.5 + stile : dcx + 4.2 + stile * 0.8;
+      const px1 = sideS < 0 ? dcx - 4.2 - stile * 0.8 : d1 - 3.5 - stile;
+      // lower raised beveled panel
+      if (y > lock1 && y < low1) {
+        const e = Math.min(lx - px0, px1 - lx, y - lock1, low1 - y);
+        if (e < 3.8) {
+          const topLeft = Math.min(lx - px0, y - lock1) < Math.min(px1 - lx, low1 - y);
+          return mt(M.verm, face(0.92, SIDE) * (topLeft ? 0.96 : 0.46) + lintel, X, Y, 0.2, 1);
+        }
+        return mt(M.verm, face(0.92, SIDE) * 0.72 + lintel + grain(lx, ly, 29, false) * 0.04 + (y > low1 - 6 ? -0.08 : 0), X, Y, 0.2, 1);
+      }
+      // upper studded field: domed shaded studs with lower-right cast shadows
+      const fw = Math.max(8, px1 - px0), fh = Math.max(8, lock0 - rail);
+      const fu = (lx - px0) / fw, fv = (y - rail) / fh;
+      const gi = Math.round(fu * cols - 0.5), gj = Math.round(fv * rows - 0.5);
+      const sx = px0 + ((gi + 0.5) / cols) * fw, sy = rail + ((gj + 0.5) / rows) * fh;
+      const ddx = lx - sx, ddy = y - sy, sr2 = 2.6;
+      if (gi >= 0 && gi < cols && gj >= 0 && gj < rows) {
+        const sd = Math.hypot(ddx, ddy);
+        if (sd < sr2) {
+          const lit = -(ddx + ddy) / (sr2 * 1.4);
+          return mt(M.gold, face(0.95, SIDE) * (0.62 + lit * 0.5) + (lit > 0.42 ? 0.16 : 0) + lintel * 0.5, X, Y, 0.05, 1);
+        }
+        if (Math.hypot(ddx - 1.3, ddy - 1.5) < sr2 && ddx > -0.4 && ddy > -0.4) return mt(M.verm, face(0.9, SIDE) * 0.42 + lintel, X, Y, 0.25, 1);
+      }
+      // bronze lion-head knockers with golden rings near the seam
+      const rx = dcx + sideS * leafW * 0.26, ry = D * 0.49;
+      const rd = Math.hypot(lx - rx, y - ry);
+      if (rd < 9.5 && rd > 6.5 && y > ry) return mt(M.gold, face(0.95, SIDE, (lx - rx) / 9.5, 0.3), X, Y, 0.05, 1);
+      if (Math.hypot(lx - rx, y - ry + 4) < 7) return mt(M.bronze, face(0.95, SIDE, (lx - rx) / 7, (y - ry) / 7), X, Y, 0.08, 1);
+      return mt(M.verm, face(0.92, SIDE, sideS < 0 ? -0.15 : 0.35, 0) * 0.72 + lintel + grain(lx, ly, 5, false) * 0.05, X, Y, 0.2, 1);
     });
+    // stone threshold step at the door foot
+    rect(c, d0 - 6, -10, d1 + 6, 0, (X, Y, _lx, ly) => mt(M.stone, face(0.95, SIDE, 0, ly < -7 ? -0.9 : 0.3) * (ly < -7 ? 1.15 : 0.85), X, Y, 0.08, 1));
     // posts on stone bases
     for (const px of [0.1 * W, 0.9 * W]) {
       colBase(c, px, 0.13 * H, 0.42 * H, 0.95, SIDE, 7);
@@ -326,24 +387,65 @@ function lionThread(u: number, v: number, lx: number, ly: number, lit: number, X
   return 0;
 }
 
+/**
+ * YUKI's embroidered crest for the overhead release banner: crooked violet mage hat satin-stitched in gold wire
+ * with a crimson jewel on its gold band, encircled by a fine gold embroidery ring and frost stars — rendered
+ * directly inside the folded silk pass so it bends and catches the morning light with the cloth folds.
+ */
+function yukiThread(u: number, v: number, lx: number, ly: number, lit: number, X: number, Y: number): number {
+  const r = Math.hypot(u, v);
+  const groove = (dir: number): number => ((((lx * dir + ly) % 3) + 3) % 3 < 1 ? -0.06 : 0);
+  const hatCone = (uu: number, vv: number): boolean => {
+    if (vv > 0.26 || vv < -0.78) return false;
+    const t = (0.26 - vv) / 1.04;
+    const axis = 0.06 + t * t * 0.34;
+    return Math.abs(uu - axis) < 0.32 * (1 - t) + 0.035;
+  };
+  const hatBrim = (uu: number, vv: number): boolean => Math.hypot(uu / 0.72, (vv - 0.3) / 0.13) < 1;
+  const inHat = (uu: number, vv: number): boolean => hatCone(uu, vv) || hatBrim(uu, vv);
+  // gold embroidery medallion ring framing YUKI's hat
+  if (Math.abs(r - 1.06) < 0.075) return mt(M.gold, lit * 0.96 + groove(0.8), X, Y, 0.08, 1);
+  if (Math.abs(r - 0.92) < 0.03) return mt(M.gold, lit * 0.72, X, Y, 0.14, 1);
+  // subtle corner frost stars embroidered in bright ice-white thread
+  for (const [sx, sy, sr] of [[-0.58, -0.34, 0.16], [0.58, -0.52, 0.12], [-0.46, 0.6, 0.11], [0.54, 0.52, 0.09]] as const) {
+    const ax = Math.abs(u - sx), ay = Math.abs(v - sy);
+    if ((ax < 0.028 && ay < sr) || (ay < 0.028 && ax < sr) || ax + ay < 0.045) {
+      return mt(P.snow, clamp(lit * 1.15 - (ax + ay) * 2, 0.2, 1.1), X, Y, 0.0, 1);
+    }
+  }
+  const wire = inHat(u, v) && !(inHat(u - 0.065, v) && inHat(u + 0.065, v) && inHat(u, v - 0.065) && inHat(u, v + 0.065));
+  if (wire) return mt(M.gold, lit * 1.02 + groove(1.1), X, Y, 0.05, 1);
+  if (hatBrim(u, v)) return mt(P.violet, lit * (0.86 - (v > 0.34 ? 0.16 : 0)) + groove(0.6), X, Y, 0.05, 1);
+  if (hatCone(u, v)) {
+    const band = v > 0.06 && v < 0.21;
+    if (band) {
+      if (Math.hypot(u - 0.09, v - 0.13) < 0.095) return mt(M.verm, lit * (Math.hypot(u - 0.06, v - 0.1) < 0.035 ? 1.15 : 0.92), X, Y, 0.0, 1);
+      return mt(M.gold, lit * 0.95 + groove(-0.5), X, Y, 0.05, 1);
+    }
+    const t = (0.26 - v) / 1.04, axis = 0.06 + t * t * 0.34;
+    const across = (u - axis) / (0.32 * (1 - t) + 0.035);
+    return mt(P.violet, lit * (0.94 - across * 0.18) + groove(-0.8), X, Y, 0.05, 1);
+  }
+  return 0;
+}
+
 /** The prize cards' paper where it turns from the sun (round 3): a cool grey cream. */
 const CARD_COOL: Ramp = [P.cloud[2]!, P.stone[1]!, P.stone[2]!, P.stone[3]!];
 
-/** The release banner's silk: an old red, faded a step, its folds going into the warm dark. */
+/** The release banner's silk: royal midnight indigo for YUKI, or antique lacquer red. */
 const SILK: Ramp = [P.red[2]!, P.red[3]!, P.red[4]!, P.red[5]!, P.umber[1]!, P.umber[2]!, P.umber[3]!];
+const YUKI_SILK: Ramp = [P.blue[2]!, P.blue[3]!, P.blue[4]!, P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.dusk[5]!];
 
 export const board = definePainter<BoardP>("court.board", {
   bounds() {
     return [-1.5 * H, -4.4 * H, 1.5 * H, 4];
   },
   paint(c, p) {
-    const plaques = p.plaques.length ? p.plaques : ["dexclient", "dexcode"];
-    // (round 2, W1-8: the board is the court's first read) a bigger board under a lit header with a gold prize
-    // cup, two large framed prize cards each pinned with an award rosette and named in pixel letters; the
-    // release banner over it a step smaller and darker, so it reads second
+    const plaques = p.plaques.length ? p.plaques : ["yuki"];
+    const isYuki = plaques[0] === "yuki";
     const bw = 2.4 * H, bh = 1.62 * H, by1 = -0.62 * H, by0 = by1 - bh;
     const hh = 0.36 * H, hx0 = -bw / 2 - 0.12 * H, hx1 = bw / 2 + 0.12 * H, hy0 = by0 - hh, hy1 = by0 + 3;
-    // the banner's poles (behind) and the banner: red silk, gold border, the champion's face
+    // the banner's poles (behind) and the banner: folded silk, gold border, YUKI's embroidered crest
     const poleTop = -4.12 * H;
     for (const px of [-0.98 * H, 0.92 * H]) {
       lathe(c, px, poleTop, 0, () => 4, (X, Y, u) => mt(lacq, cyl(0.95, u, SIDE, 0.2), X, Y, 0.0, 1));
@@ -351,18 +453,15 @@ export const board = definePainter<BoardP>("court.board", {
     }
     woodBox(c, -1.05 * H, poleTop + 0.05 * H, 1.05 * H, poleTop + 0.15 * H, lacq, 2, 0.05, 1, 2);
     const bx0 = -0.76 * H, bx1 = 0.76 * H, ty0 = poleTop + 0.15 * H, ty1 = hy0 - 0.5 * H;
-    // (hall loop round 1) the release banner as cloth: heavy red silk hanging from the bar in soft
-    // folds that open toward a weighted hem, the morning wind pushing its lower half to the right,
-    // a twill weave, a gold fringe; the champion's face embroidered in gold thread on it
     const bwid = bx1 - bx0, drop = ty1 - ty0;
-    const LION_S = 3.15 * (drop / (1.9 * H)), LION_CY = ty0 + drop * 0.46;
+    const CREST_S = 3.15 * (drop / (1.9 * H)), CREST_CY = ty0 + drop * 0.46;
     const wind = (v: number): number => 4 * v ** 1.5 + 1.0 * Math.sin(v * 5);
     const foldAt = (u: number, v: number): [number, number] => {
-      // the surface's height across (folds) and its slope (which way it faces)
       const A = 2.0 + 1.4 * Math.sin(v * 2.4);
       const ph = u * Math.PI * 2 * 2.6 + Math.sin(u * 7.1) * 0.9 + v * 0.8;
       return [A * Math.sin(ph), A * Math.cos(ph) * (Math.PI * 2 * 2.6) / bwid];
     };
+    const bannerSilk = isYuki ? YUKI_SILK : SILK;
     rect(c, bx0 - 4, ty0, bx1 + 12, ty1 + 0.3 * H, (X, Y, lx, ly) => {
       const v = (ly - ty0) / drop;
       if (v < 0 || v > 1.16) return 0;
@@ -371,34 +470,30 @@ export const board = definePainter<BoardP>("court.board", {
       const [hgt, slope] = foldAt(u0, v);
       const u = (ex + hgt * 0.35 * (Math.abs(u0 - 0.5) > 0.42 ? 1 : 0) - bx0) / bwid;
       if (u < 0 || u > 1) return 0;
-      // the fringe under the hem: gold threads of uneven length, swinging with the wind
       if (v > 1.0) {
         const th = Math.floor(ex / 2.2);
         const len = 0.07 + 0.08 * hash(th, 3, 17);
         if (v - 1.0 > len || ((ex % 2.2) + 2.2) % 2.2 > 1.3) return 0;
         return mt(M.gold, 0.62 - (v - 1) * 2.5 - slope * 0.6, X, Y, 0.15, 1);
       }
-      // light: the side facing the sun (slope < 0 faces left) brighter, the far half in shade; (round 2) the
-      // whole banner a step darker than before, so the board under it is the brightest thing here
       const lit = face(0.95, SIDE) * (0.82 - u * 0.16) - slope * 0.7 - (v > 0.03 && v < 0.07 ? 0.12 : 0);
       const weave = (X + Y) % 3 === 0 ? -0.035 : 0;
-      // the gold border and the weighted hem band (a heavier double hem), following the folds
       if (u < 0.05 || u > 0.95 || v < 0.03 || (v > 0.9 && v < 0.97)) return mt(M.gold, lit * 0.9 + weave, X, Y, 0.15, 1);
       if (v >= 0.97) return mt(M.verm, lit * 0.6, X, Y, 0.35, 1);
       if (u < 0.08 || u > 0.92 || (v > 0.86 && v <= 0.9)) return mt(M.gold, lit * 0.55, X, Y, 0.25, 1);
-      const cx = (ex - 0) / (LION_S * 15), cy = (ly - LION_CY) / (LION_S * 13);
-      if (plaques[0] === "dexclient") {
+      const cx = (ex - 0) / (CREST_S * 15), cy = (ly - CREST_CY) / (CREST_S * 13);
+      if (isYuki) {
+        const st = yukiThread(cx, cy, lx, ly, lit, X, Y);
+        if (st) return st;
+      } else if (plaques[0] === "dexclient") {
         const st = lionThread(cx, cy, lx, ly, lit, X, Y);
         if (st) return st;
       }
-      // the silk: a damask of faint rays round the emblem, woven in
       const ang = Math.atan2(v - 0.42, (u - 0.5) * 1.1);
       const ray = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 18) % 2 === 0;
-      // (round 3, W2-11: the banner was the most saturated thing in the frame, S 0.72) old silk, its red faded a step
-      // and going into the warm dark in the folds
-      return mt(SILK, lit * (ray ? 0.84 : 0.78) + weave, X, Y, 0.0, 1);
+      return mt(bannerSilk, lit * (ray ? 0.84 : 0.78) + weave, X, Y, 0.0, 1);
     });
-    if (plaques[0] !== "dexclient") emblem(c, plaques[0]!, 0, LION_CY, LION_S);
+    if (!isYuki && plaques[0] !== "dexclient") emblem(c, plaques[0]!, 0, CREST_CY, CREST_S);
     // the board's legs, its frame
     for (const lx0 of [-1.1 * H, 1.0 * H]) woodBox(c, lx0, by0 + 0.2 * H, lx0 + 0.11 * H, 0, lacq, 3, 0.05, 1, 2);
     rect(c, -1.1 * H, -0.28 * H, 1.11 * H, -0.24 * H, (X, Y) => mt(lacq, 0.6, X, Y, 0.1, 1));
@@ -408,33 +503,44 @@ export const board = definePainter<BoardP>("court.board", {
       return e < 2 ? mt(M.gold, face(0.95, SIDE) * 0.9, X, Y, 0.05, 1) : 0;
     });
     for (const [fx, fy, sx, sy] of [[-bw / 2, by1, 1, -1], [bw / 2, by1, -1, -1]] as const) fitting(c, fx, fy, sx, sy, 9);
-    // the downloads (they must read as THE downloads, as prizes): a large lit card per product, cream paper in a
-    // double gold frame, its icon large, an award rosette pinned at its head, its name in pixel letters on a red
-    // nameplate
+    // when displaying a single flagship release (YUKI), flank the central showcase plaque with gilt cloud-scroll filigree
+    if (plaques.length === 1) {
+      const goldF = (X: number, Y: number): number => tn(M.gold, 0.2, X, Y, 0);
+      for (const sgn of [-1, 1] as const) {
+        const fx = sgn * bw * 0.425;
+        cloudScroll(c, fx, by0 + bh * 0.34, 6, (sgn > 0 ? -1 : 1) as 1 | -1, 12, goldF);
+        cloudScroll(c, fx, by0 + bh * 0.66, 6, (sgn > 0 ? -1 : 1) as 1 | -1, 12, goldF);
+      }
+    }
+    // the prize card(s): large lit card per product, cream silk-paper in a double gold frame, cloisonné emblem,
+    // award rosette, and crisp gold pixel letters on a red-lacquer nameplate
     plaques.forEach((id, i) => {
       const n = plaques.length;
+      const single = n === 1;
       const cx = -bw / 2 + ((i + 0.5) / n) * bw;
-      const pw = (bw / n) * 0.86, ph = bh * 0.84;
+      const pw = single ? bw * 0.68 : (bw / n) * 0.86, ph = bh * (single ? 0.86 : 0.84);
       const py0 = by0 + (bh - ph) / 2 + 3;
+      const plateY0 = single ? 0.72 : 0.78, plateY1 = single ? 0.93 : 0.94;
       rect(c, cx - pw / 2, py0, cx + pw / 2, py0 + ph, (X, Y, lx, ly) => {
         const u = (lx - cx + pw / 2) / pw, v = (ly - py0) / ph;
         const e = Math.min(u, 1 - u) * pw;
         const f = Math.min(v, 1 - v) * ph;
         const d = Math.min(e, f);
         if (d < 2) return mt(M.gold, face(0.95, SIDE, u < 0.5 ? -0.5 : 0.5, v < 0.5 ? -0.5 : 0.5), X, Y, 0.0, 1);
-        if (d < 3) return mt(lacq, 0.5, X, Y, 0.1, 1);
-        if (d < 5) return mt(M.gold, 0.72, X, Y, 0.1, 1);
-        // the nameplate
-        if (v > 0.78 && v < 0.94 && Math.abs(u - 0.5) < 0.42) {
-          const pe = Math.min((0.42 - Math.abs(u - 0.5)) * pw, Math.min(v - 0.78, 0.94 - v) * ph);
-          if (pe < 1.5) return mt(M.gold, 0.85, X, Y, 0.05, 1);
+        if (d < 3.2) return mt(lacq, 0.5, X, Y, 0.1, 1);
+        if (d < 5.2) return mt(M.gold, 0.74, X, Y, 0.1, 1);
+        // subtle gilded corner notches on the showcase card
+        if (single && e < 13 && f < 13 && Math.abs(e - 10) < 1.2) return mt(M.gold, 0.78, X, Y, 0.08, 1);
+        // the red-lacquer nameplate
+        if (v > plateY0 && v < plateY1 && Math.abs(u - 0.5) < (single ? 0.38 : 0.42)) {
+          const hwN = single ? 0.38 : 0.42;
+          const pe = Math.min((hwN - Math.abs(u - 0.5)) * pw, Math.min(v - plateY0, plateY1 - v) * ph);
+          if (pe < 1.8) return mt(M.gold, 0.88, X, Y, 0.05, 1);
           return mt(M.verm, face(0.95, SIDE) * 0.62, X, Y, 0.2, 1);
         }
-        // the card: (round 3, W2-10: flat cream) silk-backed paper set back in its frame: the frame's shadow along its
-        // top and left inner edges (the sun is up and to the left: the frame's lit lip throws it down and right), the
-        // sun warm on its upper left, cooler toward the lower right, a fine weave, brightest round the icon
-        const r = Math.hypot((u - 0.5) * pw, (v - 0.44) * ph) / (0.5 * pw);
-        const rays = Math.floor(((Math.atan2(v - 0.44, u - 0.5) + Math.PI) / (Math.PI * 2)) * 16) % 2 === 0 && r > 0.55 ? 0.05 : 0;
+        const cyE = single ? 0.4 : 0.44;
+        const r = Math.hypot((u - 0.5) * pw, (v - cyE) * ph) / (0.5 * pw);
+        const rays = Math.floor(((Math.atan2(v - cyE, u - 0.5) + Math.PI) / (Math.PI * 2)) * 16) % 2 === 0 && r > 0.52 ? 0.05 : 0;
         const shadowT = f < 5 + 4 + (u < 0.2 ? 2 : 0), shadowL = e < 5 + 3;
         const shade = shadowT || shadowL ? 0.22 : 0;
         const weave = (X % 2 === 0) && (Y % 3 === 0) ? 0.03 : 0;
@@ -442,13 +548,26 @@ export const board = definePainter<BoardP>("court.board", {
         if (cool > 0.12 && !shade && bayer4(X, Y) < cool * 0.7) return mt(CARD_COOL, 1.0 - r * 0.25 - rays - shade, X, Y, 0.0, 1);
         return mt(M.paper, 1.0 - r * 0.22 - rays - shade - weave, X, Y, 0.0, 0.8);
       });
-      emblem(c, id, cx, py0 + ph * 0.45, 1.75);
-      // the name, in gold pixel letters on the nameplate
-      const name = id === "dexclient" ? "DEXCLIENT" : id === "dexcode" ? "DEXCODE" : id.toUpperCase();
-      const tw = textWidth(name);
-      text(c, cx - tw / 2, py0 + ph * 0.86 - 3.5, name, (X, Y) => tn(M.gold, 0.08, X, Y, 0), { shadow: (X, Y) => tn(M.verm, 0.85, X, Y, 0) });
+      emblem(c, id, cx, py0 + ph * (single ? 0.4 : 0.45), single ? 2.15 : 1.75);
+      // flanking miniature frost stars inside the single showcase card
+      if (single && id === "yuki") {
+        for (const sgn of [-1, 1]) {
+          const sx = cx + sgn * pw * 0.34, sy = py0 + ph * 0.4;
+          rect(c, sx - 5, sy - 5, sx + 5, sy + 5, (X, Y, lx, ly) => {
+            const ax = Math.abs(lx - sx), ay = Math.abs(ly - sy);
+            return (ax < 1 && ay < 5) || (ay < 1 && ax < 5) || ax + ay < 2.2 ? tn(M.gold, 0.14, X, Y, 0) : 0;
+          });
+        }
+      }
+      // the product name in crisp gold pixel letters on the nameplate ("YUKI" at 2x scale on the showcase card!)
+      const name = id === "yuki" ? "YUKI" : id.toUpperCase();
+      const sc = single ? 2 : 1;
+      const tw = textWidth(name, false, sc);
+      const th = 7 * sc;
+      const plateMidY = py0 + ph * ((plateY0 + plateY1) / 2);
+      text(c, cx - tw / 2, plateMidY - th / 2, name, (X, Y) => tn(M.gold, 0.06, X, Y, 0), { shadow: (X, Y) => tn(M.verm, 0.88, X, Y, 0), scale: sc });
       // the award rosette pinned over the card's head
-      rosette(c, cx, py0 + 4, 8, (X, Y) => tn(M.verm, 0.3, X, Y, 0), (X, Y) => tn(M.gold, 0.1, X, Y, 0), (X, Y) => tn(M.verm, 0.6, X, Y, 0));
+      rosette(c, cx, py0 + 4, single ? 9 : 8, (X, Y) => tn(M.verm, 0.3, X, Y, 0), (X, Y) => tn(M.gold, 0.1, X, Y, 0), (X, Y) => tn(M.verm, 0.6, X, Y, 0));
     });
     // the header across the board's head: red lacquer in a gold frame, a gold prize cup between two cloud
     // scrolls; a paper lantern at each end, lit, so the header is the lit line the eye finds first
@@ -496,8 +615,8 @@ export interface TowerP {
   gongY: number;
 }
 
-/** Lacquered timber by day (round 3): the sky caught on its lit side, into the warm dark on its shade side. */
-const POST: Ramp = [P.tile[1]!, P.tile[2]!, P.lacquer[0]!, P.lacquer[1]!, P.lacquer[2]!, P.lacquer[3]!, P.umber[3]!, P.lacquer[4]!];
+/** Lacquered timber by day (round 5): warm sunlit highlight on west edge, cool core shadow, subtle court-floor bounce on east rim. */
+const POST: Ramp = [P.timber[1]!, P.timber[2]!, P.lacquer[0]!, P.lacquer[1]!, P.lacquer[2]!, P.lacquer[3]!, P.umber[3]!, P.lacquer[4]!];
 /** The sky seen through the tower's far lattice (round 3). */
 const FAR_SKY: Ramp = [P.cloud[2]!, P.range[2]!, P.range[3]!, P.range[4]!, P.range[5]!, P.tile[3]!];
 
@@ -509,47 +628,49 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
     const lf = new LitField(COURT_LIGHT, undefined, 16);
     const r = 0.17 * H;
     const S = p.storey ?? 3.6;
-    // the upper storeys: dark lacquer panels between the posts, a ladder up the middle,
-    // a balcony and a little roof every 3.6 H
+    // the upper storeys (round 5): stronger directional warm morning light, deep slanted eave cast shadows,
+    // interior cross-beams & back-wall shadow muntins behind the vermilion diamond lattice for true 3D depth
     const tw = p.half * 0.62;
     rect(c, -tw, -p.h, tw, -p.gongY - 1.32 * H - 0.26 * H, (X, Y, lx, ly) => {
       const hgt = -ly / H;
       const u = (lx + tw) / (2 * tw);
-      // (hall loop round 1) the face turns from the sun: lit on its left, in shade on its right
-      const k = 0.98 - u * 0.3;
+      // stronger directional morning gradient across the tower facade: warm sunlit left -> deep cool right
+      const k = 1.04 - u * 0.44;
       const storey = ((hgt - 3.2) % S + S) % S;
-      if (storey < 0.12) return mt(M.gold, face(k, SIDE, 0, storey < 0.04 ? -0.8 : 0.2) * 0.9, X, Y, 0.1, 1);
-      // the storey's balcony throws a shadow down the panels under it (round 3, W2-10: deeper, its edge dithered)
-      const under = storey < 0.22 ? -0.3 : storey < 0.42 && bayer4(X, Y) < (0.42 - storey) / 0.2 ? -0.3 : 0;
-      // vermilion lattice panels set back in lacquer frames: the frame shades each panel's top
-      // and left inside edge; the lattice's bars catch the morning only on their upper-left faces
+      if (storey < 0.12) return mt(M.gold, face(k, SIDE, 0, storey < 0.04 ? -0.8 : 0.2) * 0.95, X, Y, 0.06, 1);
+      // deep slanted cast shadow thrown down from each storey balcony eave (reaches lower on the east/right side)
+      const eaveCut = 0.24 + u * 0.22;
+      const under = storey < eaveCut ? -0.36 : storey < eaveCut + 0.16 && bayer4(X, Y) < (eaveCut + 0.16 - storey) / 0.16 ? -0.32 : 0;
       const pu = (u * 3) % 1, pv = ((hgt - 3.2) % 1.2 + 1.2) % 1.2 / 1.2;
-      const frame = pu < 0.08 || pu > 0.92 || pv < 0.07;
+      const frame = pu < 0.09 || pu > 0.91 || pv < 0.08;
       if (frame) {
-        const nx = pu < 0.04 ? -0.7 : pu > 0.96 ? 0.7 : 0;
-        return mt(lacq, face(k, SIDE, nx, pv < 0.035 ? -0.7 : 0) * 0.9 + under * 0.5, X, Y, 0.0, 1);
+        const nx = pu < 0.045 ? -0.8 : pu > 0.955 ? 0.8 : 0;
+        // warm golden sunlit edge on left jambs of each recessed bay
+        if (pu > 0.065 && pu < 0.09 && under === 0 && u < 0.72) return mt(M.wood, face(k, SIDE, -0.7, -0.3) * 0.92, X, Y, 0.08, 1);
+        return mt(lacq, face(k, SIDE, nx, pv < 0.04 ? -0.7 : 0) * 0.9 + under * 0.55, X, Y, 0.0, 1);
       }
-      const recess = pu < 0.16 || pv < 0.17;
+      const recess = pu < 0.17 || pv < 0.18;
       const a = (((lx * 0.9 + ly) % 9) + 9) % 9, b = (((lx * 0.9 - ly) % 9) + 9) % 9;
-      const bar = a < 1.6 || b < 1.6;
+      const bar = a < 1.7 || b < 1.7;
       if (bar) {
-        const litFace = a < 0.8 || b > 0.8;
-        const sun = recess ? 0.45 : litFace ? 1.0 : 0.55;
-        return mt(M.verm, face(k, SIDE) * sun + under, X, Y, 0.2, 1);
+        const litFace = a < 0.85 || b > 0.85;
+        const sun = recess ? 0.42 : litFace ? 1.06 : 0.52;
+        return mt(M.verm, face(k, SIDE) * sun + under, X, Y, 0.15, 1);
       }
-      // (round 3, W2-10: depth behind the net) through the gaps, the tower's dark inside, and here and there the sky
-      // through the lattice on its far side, paler higher up
-      // the far side's lattice lets the sky through as a soft band across the storey, under its floor's shadow, the
-      // inside dark below it
-      const band = 1 - Math.abs(pv - 0.42) / 0.26;
-      if (!recess && under === 0 && band > 0.15 + bayer4(X, Y) * 0.5) return tn(FAR_SKY, clamp(0.3 + (1 - band) * 0.35 + u * 0.25, 0, 1), X, Y, 0.4);
-      return mt(lacq, face(k, SIDE) * (recess ? 0.08 : 0.18) + under * 0.3, X, Y, 0.1, 1);
+      // interior architectural depth seen through the front lattice: dark central ladder/post + recessed far muntins
+      const inLadder = Math.abs(u - 0.5) < 0.12 && (Math.abs(Math.abs(u - 0.5) - 0.095) < 0.025 || (((ly % 11) + 11) % 11) < 2);
+      if (inLadder) return mt(lacq, 0.16, X, Y, 0.2, 1);
+      const farBar = ((((lx * 0.9 + ly + 4.5) % 9) + 9) % 9) < 1.3 || ((((lx * 0.9 - ly + 4.5) % 9) + 9) % 9) < 1.3;
+      const band = 1 - Math.abs(pv - 0.46) / 0.28;
+      if (!recess && under === 0 && band > 0.12) {
+        if (farBar) return mt(lacq, 0.26, X, Y, 0.18, 1);
+        return tn(FAR_SKY, clamp(0.32 + (1 - band) * 0.35 + u * 0.28, 0, 1), X, Y, 0.38);
+      }
+      return mt(lacq, face(k, SIDE) * (recess ? 0.06 : 0.16) + under * 0.35, X, Y, 0.1, 1);
     });
     for (let s = 3.2 + S; s * H < p.h - 0.5 * H; s += S) {
       tileRoof(c, lf, SIDE, -tw - 0.55 * H, tw + 0.55 * H, -s * H, 0.55 * H, Math.floor(s));
     }
-    // (round 2, W1-7) its crown: a hipped roof on the top storey and a gold finial, so the tower stands whole
-    // in both court frames instead of running off the top edge
     if (p.crown) {
       tileRoof(c, lf, SIDE, -tw - 0.6 * H, tw + 0.6 * H, -p.h + 0.06 * H, 0.52 * H, 11);
       const fy0 = -p.h + 0.06 * H - 0.52 * H - 0.5 * H, fy1 = -p.h + 0.06 * H - 0.52 * H - 0.08 * H;
@@ -560,23 +681,23 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
     }
     // the tower's own corner posts above the gong's frame
     const frameTop = -p.gongY - 1.32 * H - 0.5 * H;
-    // (round 3, W2-10: the posts were L 74 in ten colours over 290 px, no lit or shade side) lacquer in the morning:
-    // the sky's blue caught along the lit side, a core shadow, the shade side warm-dark with a little bounce; each
-    // storey's eave and each beam throws a shadow down the post under it, darkest at the joint; rain streaks
-    // down it, grime at the foot
     const beams = [-p.gongY - 1.32 * H, -0.95 * H];
     const postLit = (X: number, Y: number, u: number, lx: number, ly: number, rr: number): number => {
       const hgt = -ly / H;
-      let n = cyl(1.0, u, SIDE, 0.35) * 1.02;
+      // warm sunlit west rim + crisp cylindrical core + warm stone-floor bounce on east edge low down
+      let n = cyl(1.04, u, SIDE, 0.32) * 1.04;
+      if (u < -0.55) n += 0.14;
+      const bounce = u > 0.58 ? clamp(1 - hgt / 4.2, 0.15, 1) * 0.14 : 0;
       const storey = ((hgt - 3.2) % S + S) % S;
-      if (hgt > 3.2 + S - 0.2 && storey < 0.36) n -= storey < 0.2 ? 0.28 : bayer4(X, Y) < (0.36 - storey) / 0.16 ? 0.28 : 0;
+      const eaveDrop = 0.28 + (rr > 0 ? 0.12 : 0);
+      if (hgt > 3.2 + S - 0.2 && storey < eaveDrop + 0.14) n -= storey < eaveDrop ? 0.34 : bayer4(X, Y) < (eaveDrop + 0.14 - storey) / 0.14 ? 0.3 : 0;
       for (const by of beams) {
-        const dy = ly - by; // below the beam's underside: positive
-        if (dy > 0 && dy < 0.3 * H) n -= dy < 0.08 * H ? 0.32 : bayer4(X, Y) < (0.3 * H - dy) / (0.22 * H) ? 0.22 : 0;
+        const dy = ly - by;
+        if (dy > 0 && dy < 0.36 * H) n -= dy < 0.1 * H ? 0.38 : bayer4(X, Y) < (0.36 * H - dy) / (0.26 * H) ? 0.24 : 0;
       }
-      const streak = vnoise(lx * 0.45 + rr, ly * 0.015, 87) > 0.68 ? -0.07 : 0;
-      const grime = hgt < 1.6 ? -(1.6 - hgt) * 0.08 : 0;
-      return mt(POST, n * 0.95 + streak + grime, X, Y, 0.0, 1);
+      const streak = vnoise(lx * 0.45 + rr, ly * 0.015, 87) > 0.65 ? -0.09 : 0;
+      const grime = hgt < 1.8 ? -(1.8 - hgt) * 0.1 : 0;
+      return mt(POST, n * 0.94 + bounce + streak + grime, X, Y, 0.0, 1);
     };
     for (const px of [-tw, tw]) {
       lathe(c, px, -p.h, frameTop + 4, () => r * 0.7, (X, Y, u, lx, ly) => {
@@ -585,19 +706,34 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
         return band ? mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1) : postLit(X, Y, u, lx, ly, px);
       });
     }
-    // the great posts of the gong's frame, a finial on each
+    // the great posts of the gong's frame, a finial on each, weathered carved stone bases
     for (const px of [-p.half, p.half]) {
       lathe(c, px, frameTop - 0.32 * H, frameTop, (ly) => r * (0.4 + 0.6 * Math.sin(((ly - frameTop + 0.32 * H) / (0.32 * H)) * Math.PI)), (X, Y, u) => mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1));
       colBase(c, px, r, 0.5 * H, 0.95, SIDE, 3);
+      // subtle stone wear, cracks & moss fleck on the plinth base
+      rect(c, px - r * 1.4, -0.5 * H, px + r * 1.4, 0, (X, Y, lx, ly) => {
+        if (!c.buf.get(X, Y)) return 0;
+        if (ly > -9 && fbm(lx * 0.22, ly * 0.25, 93, 2) > 0.66) return tn(P.moss, 0.5, X, Y, 0.25);
+        if (fbm(lx * 0.35, ly * 0.35, 97, 2) > 0.79) return mt(M.stone, 0.38, X, Y, 0.2, 1);
+        return 0;
+      });
       lathe(c, px, frameTop, -0.5 * H, () => r, (X, Y, u, lx, ly) => {
         const hgt = -ly / H;
         const band = (hgt > 1.0 && hgt < 1.18) || (((hgt - 3.2) % S + S) % S < 0.16 && hgt > 3);
         return band ? mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1) : postLit(X, Y, u, lx, ly, px);
       });
     }
-    // the gong's beam (it hangs from this) and a lower brace, gold medallions at their middles
-    for (const [by, dep] of [[-p.gongY - 1.32 * H, 0.26 * H], [-0.95 * H, 0.14 * H]] as const) {
+    // the gong's beam and lower brace: carved gilt cloud-scroll reliefs flanking central medallions & sunlit top edges
+    for (const [bi, [by, dep]] of ([[-p.gongY - 1.32 * H, 0.26 * H], [-0.95 * H, 0.14 * H]] as const).entries()) {
       woodBox(c, -p.half - 0.3 * H, by - dep, p.half + 0.3 * H, by, lacq, 7, 0.0, 1, 3);
+      // warm sunlit gold fillet along beam's upper edge and carved relief cloud scrolls along its span
+      rect(c, -p.half - 0.28 * H, by - dep, p.half + 0.28 * H, by - dep + 2.2, (X, Y, lx) => mt(M.gold, 0.95 - (lx + p.half) / (2.6 * p.half) * 0.22, X, Y, 0.05, 1));
+      if (bi === 0) {
+        const cyB = by - dep * 0.5;
+        const goldR = (X: number, Y: number, lx: number): number => mt(M.gold, 0.92 - (lx + p.half) / (2.6 * p.half) * 0.24, X, Y, 0.06, 1);
+        cloudScroll(c, Math.round(-p.half * 0.62), Math.round(cyB), 5, 1, Math.round(p.half * 0.34), goldR);
+        cloudScroll(c, Math.round(p.half * 0.62), Math.round(cyB), 5, -1, Math.round(p.half * 0.34), goldR);
+      }
       rect(c, -0.17 * H, by - dep - 4, 0.17 * H, by + 4, (X, Y, lx, ly) => (Math.hypot(lx, (ly - by + dep / 2) * 1.2) < 0.17 * H ? mt(M.gold, face(0.95, SIDE, lx / (0.17 * H), (ly - by + dep / 2) / (0.17 * H)), X, Y, 0.0, 1) : 0));
       for (const ex of [-p.half - 0.3 * H, p.half + 0.3 * H]) fitting(c, ex, by - dep, ex < 0 ? 1 : -1, 1, 8);
     }
@@ -868,43 +1004,104 @@ export interface NearPineP {
 
 export const nearPine = definePainter<NearPineP>("court.nearpine", {
   bounds(p) {
-    return [-p.h * 0.9, -p.h - 20, p.h * 0.9, 4];
+    return [-p.h * 0.95, -p.h - 24, p.h * 0.95, 4];
   },
   paint(c, p) {
     const sd = p.seed ?? 1;
-    // the trunk: a bent line of decreasing width from the root (0, 0) up and out
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= 30; i++) {
-      const t = i / 30;
-      pts.push([p.lean * p.h * 0.45 * Math.sin(t * Math.PI * 0.7) + Math.sin(t * 7 + sd) * 6, -p.h * 0.78 * t]);
+    const BARK: Ramp = [P.timber[2]!, P.timber[4]!, P.umber[2]!, P.umber[3]!, P.umber[4]!, P.umber[5]!];
+    const NEEDLE_LIT: Ramp = [P.moss[1]!, P.moss[2]!, P.pine[0]!, P.pine[1]!];
+    const NEEDLE_BODY: Ramp = [P.pine[1]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!, P.ink[1]!];
+    // (round 5: rebuilt flat green slab ellipses into a graceful gnarled cliff pine with twisted furrowed bark,
+    // articulated boughs reaching every foliage crown, and organic multi-lobed tufted needle clusters with rim highlights)
+    const trunkAt = (t: number): [number, number] => [
+      p.lean * p.h * 0.42 * Math.sin(t * Math.PI * 0.72) + Math.sin(t * 6.2 + sd) * 14 * t + Math.cos(t * 3.1 + sd) * 5,
+      -p.h * 0.8 * t,
+    ];
+    const strokeLimb = (x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, sag: number, kSeed: number): void => {
+      const steps = Math.max(12, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 3));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const cx = x0 + (x1 - x0) * t + Math.sin(t * Math.PI * 2 + kSeed) * 2.5 * t;
+        const cy = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag;
+        const rad = r0 + (r1 - r0) * t;
+        rect(c, cx - rad - 1, cy - rad - 1, cx + rad + 1, cy + rad + 1, (X, Y, lx, ly) => {
+          const dx = (lx - cx) / Math.max(1, rad), dy = (ly - cy) / Math.max(1, rad);
+          if (dx * dx + dy * dy > 1) return 0;
+          const sunRim = dx * -0.75 + dy * -0.65;
+          const plate = fbm(lx * 0.24, ly * 0.16, sd + kSeed, 2) > 0.62 ? -0.14 : 0;
+          const fissure = Math.sin(ly * 0.45 + lx * 0.25 + fbm(lx * 0.1, ly * 0.1, sd + 3, 2) * 3) > 0.72 ? -0.16 : 0;
+          return mt(BARK, 0.56 + sunRim * 0.36 + plate + fissure, X, Y, 0.1, 1);
+        });
+      }
+    };
+    // main gnarled trunk built in smooth segments with exposed elbow twists
+    const N = 22;
+    for (let i = 0; i < N; i++) {
+      const t0 = i / N, t1 = (i + 1) / N;
+      const [ax, ay] = trunkAt(t0), [bx, by] = trunkAt(t1);
+      strokeLimb(ax, ay, bx, by, 17 * (1 - t0 * 0.68), 17 * (1 - t1 * 0.68), 0, i + 1);
     }
-    for (let i = 0; i < pts.length; i++) {
-      const [x, y] = pts[i]!;
-      const w = 14 * (1 - (i / pts.length) * 0.7);
-      rect(c, x - w, y - 4, x + w, y + 4, (X, Y, lx) => {
-        const u = (lx - x) / w;
-        const bark = Math.sin(Y * 0.7 + lx * 0.3) > 0.6 ? -0.08 : 0;
-        return mt(M.wood, face(0.8, SIDE, u, 0) * 0.55 + bark, X, Y, 0.35, 1);
-      });
+    // layered needle cluster painter: scalloped multi-lobe fans with sunlit upper needle strokes and deep shadow bellies
+    const paintCluster = (cx: number, cy: number, rw: number, rh: number, cSeed: number): void => {
+      // 3 overlapping scalloped sub-lobes per bough crown so silhouette feels organic, never a flat ellipse
+      const subLobes: [number, number, number, number][] = [
+        [-rw * 0.42, rh * 0.1, rw * 0.56, rh * 0.78],
+        [rw * 0.42, rh * 0.12, rw * 0.54, rh * 0.75],
+        [0, -rh * 0.14, rw * 0.68, rh * 0.9],
+      ];
+      // dark under-clusters first, sunlit crown tufts on top
+      for (const [ox, oy, lxR, lyR] of subLobes) {
+        const px = cx + ox, py = cy + oy;
+        rect(c, px - lxR - 6, py - lyR - 10, px + lxR + 6, py + lyR * 0.55 + 4, (X, Y, lx, ly) => {
+          const du = (lx - px) / lxR;
+          if (Math.abs(du) > 1.02) return 0;
+          const dome = Math.sqrt(Math.max(0, 1 - du * du));
+          // radiating tufted pine-needle fans along the crown silhouette
+          const fan = Math.pow(0.5 + 0.5 * Math.cos((lx - px) * 0.42 + vnoise(lx * 0.08, 3, cSeed) * 3.8 + cSeed), 2.2);
+          const jagged = (vnoise(lx * 0.55, ly * 0.15, cSeed + 7) - 0.5) * 4.5;
+          const topY = py - dome * lyR - fan * 9 * dome + jagged;
+          const botY = py + dome * lyR * 0.36 + 3 - fan * 2.5 + (vnoise(lx * 0.2, 9, cSeed) - 0.5) * 3;
+          if (ly < topY || ly > botY) return 0;
+          const depth = (ly - topY) / Math.max(1, botY - topY);
+          const leftSun = clamp(0.5 - du * 0.45, 0, 1);
+          // fine diagonal radiating pine-needle strokes
+          const ang = Math.atan2(ly - (py + lyR * 0.2), lx - px);
+          const needle = (((ang * 24 + fbm(lx * 0.16, ly * 0.16, cSeed + 11, 2) * 2.5) % 1) + 1) % 1;
+          const tip = depth < 0.28 + leftSun * 0.12;
+          if (tip && (fan > 0.32 || needle < 0.38)) {
+            const hl = clamp(0.15 + depth * 1.4 - leftSun * 0.25 + (needle > 0.6 ? 0.18 : 0), 0, 1);
+            return tn(NEEDLE_LIT, hl, X, Y, 0.25);
+          }
+          const belly = depth > 0.68 ? 0.25 : 0;
+          const stroke = needle < 0.28 ? -0.1 : needle > 0.78 ? 0.12 : 0;
+          const shade = clamp(0.18 + depth * 0.62 - leftSun * 0.18 + belly + stroke, 0, 1);
+          return tn(NEEDLE_BODY, shade, X, Y, 0.28);
+        });
+      }
+    };
+    // primary sweeping boughs branching from the trunk, each carrying its own tufted foliage crown
+    const branches: [number, number, number, number, number][] = [
+      [0.44, -1, 56, 46, 22],
+      [0.54, 1, 64, 52, 24],
+      [0.64, -1, 52, 48, 22],
+      [0.74, 1, 58, 50, 23],
+      [0.86, -1, 40, 44, 21],
+    ];
+    for (const [bi, [t, dir, reach, rw, rh]] of branches.entries()) {
+      const [bx, by] = trunkAt(t);
+      const jitter = (hash(bi, 1, sd) - 0.5) * 18;
+      const ex = bx + dir * (reach + jitter) + p.lean * 22;
+      const ey = by - 10 - hash(bi, 2, sd) * 16;
+      strokeLimb(bx, by, ex, ey + 6, 6.2 - t * 2.4, 2.2, 7, 30 + bi * 7);
+      // secondary twig fork carrying a smaller companion tuft
+      const fx = bx + (ex - bx) * 0.58, fy = by + (ey - by) * 0.58 - 6;
+      strokeLimb(fx, fy + 4, fx + dir * 24, fy - 12, 3.0, 1.4, 3, 60 + bi * 5);
+      paintCluster(ex, ey, rw + hash(bi, 3, sd) * 16, rh + hash(bi, 4, sd) * 6, sd * 13 + bi * 19 + 5);
+      paintCluster(fx + dir * 24, fy - 14, rw * 0.66, rh * 0.72, sd * 17 + bi * 23 + 11);
     }
-    // pads: flat clouds of needles along the upper trunk and on short branches
-    const pads: [number, number, number][] = [];
-    for (let k = 0; k < 6; k++) {
-      const t = 0.45 + k * 0.1;
-      const [bx, by] = pts[Math.min(30, Math.round(t * 30))]!;
-      const dir = k % 2 ? 1 : -1;
-      pads.push([bx + dir * (20 + 30 * hash(k, 1, sd)) + p.lean * 20, by - 6 - 12 * hash(k, 2, sd), 34 + 26 * hash(k, 3, sd)]);
-    }
-    const top = pts[30]!;
-    pads.push([top[0], top[1] - 10, 48]);
-    for (const [cx, cy, rr] of pads) {
-      rect(c, cx - rr, cy - rr * 0.55, cx + rr, cy + rr * 0.3, (X, Y, lx, ly) => {
-        const q = Math.hypot((lx - cx) / rr, (ly - cy) / (rr * (ly < cy ? 0.5 : 0.28))) + (fbm(lx * 0.12, ly * 0.12, sd, 3) - 0.5) * 0.55;
-        if (q > 1) return 0;
-        const v = (ly - cy) / (rr * 0.5);
-        const lit = v < -0.4 && lx < cx ? 0.75 : v < 0 ? 0.55 : 0.3;
-        return mt(P.pine, lit + (hash(X, Y, 3) > 0.9 ? 0.1 : 0), X, Y, 0.1, 1);
-      });
-    }
+    // crowning apex tuft atop the trunk
+    const [tx, ty] = trunkAt(1);
+    strokeLimb(tx, ty + 8, tx + p.lean * 14, ty - 14, 4.8, 1.8, -3, 99);
+    paintCluster(tx + p.lean * 14, ty - 18, 58, 28, sd * 31 + 7);
   },
 });

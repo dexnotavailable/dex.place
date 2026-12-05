@@ -1,28 +1,20 @@
-// The Ink Palace 墨宮 from the road (A.3, "Frame, front"; reference 6 turned side-on): the Hall of
-// Works' long face in black lacquer and gold, one red of the seal. Three storeys, each set back
-// on the roof below; deep eaves on rows of gold brackets; black-tiled roofs with gold ridges and
-// up-turned corners; black lacquer columns on stone drums; lattice screens between them, warm
-// paper glowing behind; the stone platform grown into the rock under it (moss and stains at its
-// foot, so the hall stands in the land).
+// The Ink Palace 墨宮 (Foxiang Ge 佛香阁 Imperial Mountain Citadel, A.3):
+// Procedural painter suite locked strictly to Tesu's live palette (P) matching the modular Foxiang Ge
+// WebP citadel assets: glazed jade-emerald curved tiled roofs (P.jade + P.pine), painted teal-and-gold
+// dougong eave brackets, gleaming golden lotus-urn finials (P.gold), deep Imperial Crimson colonnades
+// (P.red), dark carved rosewood/cedar lattice bays (P.umber + P.timber), carved white hanbaiyu marble
+// balustrades (P.paper + P.stone), and dressed limestone retaining masonry fusing into mossy karst crags.
 //
-// Round 7 (the architecture lane; Dex: "no palace would put a front-facing door all the way on
-// the left: either that camera-facing door is in the middle, or it goes flat-ish"): the long hall
-// has no door in its face. The way in is its GATE HALL, a porch building standing out in front of
-// the hall's west end, symmetric about the doors: the doors in its middle bay under a cusped
-// karahafu gable with a gold pendant, a round lattice window glowing in each side bay, lanterns
-// either side, its own roof on a bracket frieze, its podium and steps. The doors themselves are
-// a sprite (op.doors) that swings open as she comes near; this plate holds the lit hall behind
-// them.
-//
-// Also the twin gate towers that flank the way in, their cable stays slanting to the road, and
-// the festival banners strung between them. Anchors: the hall's floor line at its west end; a
-// tower's foot; a stay's top; the banners' left hanging point.
+// Used for:
+//   - The ceremonial West Watchtower (op.tower) flanking the modular Foxiang Ge citadel on Gate Road.
+//   - The homepage / Downloads dawn vignette band (windows.ts: op.palace + op.tower, cliff = 0).
+//   - The tucked-in structural plate backing under the modular Foxiang Ge sprites in world/sections/palace.ts.
+//   - The animated swinging palace doors (op.doors), cable stays (op.stay), and festival banners (op.banners).
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { glyph, row } from "./glyphs.ts";
 import { P } from "../../palette.ts";
-import { bayer4, clamp, hash, hash1, tone, vnoise } from "../../raster.ts";
-
+import { bayer4, clamp, hash, hash1, tone, vnoise, vnoise1 } from "../../raster.ts";
 
 function fill(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, col: (x: number, y: number, u: number, v: number) => number): void {
   const X0 = Math.round(c.X(x0)), X1 = Math.max(Math.round(c.X(x0)) + 1, Math.round(c.X(x1)));
@@ -36,167 +28,630 @@ function fill(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, col: 
   }
 }
 
-/** A round lacquered column: lit stripe left, shade right; t0 shifts the whole. */
-const roundT = (u: number, t0: number): number => t0 + (u < 0.18 ? -0.25 : u < 0.42 ? -0.08 : u < 0.72 ? 0.08 : u < 0.9 ? 0.22 : 0.4);
+/** A round lacquered column: sunlit west highlight, core shadow, warm bounce, shade rim. */
+const roundT = (u: number, t0: number): number =>
+  t0 + (u < 0.16 ? -0.26 : u < 0.38 ? -0.1 : u < 0.68 ? 0.08 : u < 0.88 ? 0.22 : 0.36);
+
+/** Ordered Bayer fade into Shiraito valley mist below startY, dissolving cleanly by endY. */
+function mistFaded(x: number, y: number, ly: number, startY: number, endY: number): boolean {
+  if (ly <= startY) return false;
+  if (ly >= endY) return true;
+  const f = (ly - startY) / Math.max(1, endY - startY);
+  return bayer4(x, y) < f * f * 0.96 + f * 0.04;
+}
+
+export interface RoofOpts {
+  /** Sculpted jade-and-gold imperial lotus finial crest at the ridge centre. */
+  crest?: boolean;
+  /** Gleaming golden lotus-urn baoding finial rising from the ridge centre, px (0: none). */
+  spire?: number;
+  /** Subtle antique-gold ornament on upturned flying corner tips (default true). */
+  hipGold?: boolean;
+  /** Upturned flying-eave lift share of rh (default 0.44). */
+  liftK?: number;
+  /** Horizontal corner wing flare share of half-span (default 0.105). */
+  eaveOver?: number;
+  /** Optional per-side ridge horn toggles. */
+  hornL?: boolean;
+  hornR?: boolean;
+  /** Depth of the shadowed overhanging soffit & painted teal/gold rafters beneath the eave. */
+  soffit?: number;
+  /** Subtle damp cliffside moss flecks near the eave (off by default). */
+  moss?: boolean;
+}
 
 /**
- * A black-tiled roof in side elevation: the slope facing us from the eave line (y) up to the ridge
- * (y - rh), x0..x1 at the eave. Vertical runs of round tiles lit on their left, a row of tile-end
- * caps along the eave, corners swept up, a gold-trimmed ridge with horned ends.
+ * Foxiang Ge glazed jade-emerald curved imperial tile roof (liuliwa / xieshan) in side elevation:
+ * luminous celadon-jade upper-west sunlight sheen, crisp vertical cylindrical imperial bamboo-tile
+ * ribs in P.jade[1..7] & P.pine[3..5], deep shadowed emerald-pine soffit studded with painted
+ * teal-and-gold rafter tails, upturned jade flying corners with curling chiwen dragon-tail finials,
+ * and an optional gleaming golden lotus-urn baoding crown!
  */
-export function roof(c: PaintCtx, x0: number, x1: number, y: number, rh: number, inset: number, seed: number, horns = true): void {
+export function roof(
+  c: PaintCtx,
+  x0: number,
+  x1: number,
+  y: number,
+  rh: number,
+  inset: number,
+  seed: number,
+  horns = true,
+  opts: RoofOpts = {},
+): void {
   const d = c.d;
-  const cx = (x0 + x1) / 2, span = (x1 - x0) / 2;
-  const ridgeH = Math.max(8, rh * 0.12);
-  const Y0 = Math.round(c.Y(y - rh - ridgeH * 1.6)), Y1 = Math.round(c.Y(y + 6));
-  const X0 = Math.round(c.X(x0 - span * 0.06)), X1 = Math.round(c.X(x1 + span * 0.06));
+  const cx = (x0 + x1) / 2, span = Math.max(1, (x1 - x0) / 2);
+  const ridgeH = Math.max(6, rh * 0.11);
+  const eaveOver = opts.eaveOver ?? 0.105;
+  const liftK = opts.liftK ?? 0.44;
+  const spireH = opts.spire ?? 0;
+  const crestH = opts.crest ? Math.max(12, ridgeH * 1.75) : 0;
+  const hornL = opts.hornL ?? horns;
+  const hornR = opts.hornR ?? horns;
+  const soffitH = opts.soffit ?? Math.max(8, Math.min(24, rh * 0.13));
+  const cornerGold = opts.hipGold ?? true;
+  const topExtra = Math.max(ridgeH * 2.6, crestH + ridgeH * 1.3, spireH + ridgeH * 1.25);
+  const Y0 = Math.round(c.Y(y - rh - topExtra - 4)), Y1 = Math.round(c.Y(y + soffitH + 8));
+  const X0 = Math.round(c.X(x0 - span * (eaveOver + 0.045) - 4)), X1 = Math.round(c.X(x1 + span * (eaveOver + 0.045) + 4));
   if (!c.buf.touches(X0, Y0, X1, Y1)) return;
+
+  const ridgeHalf = Math.max(0.05, 1 - inset);
+  const hipBand = Math.max(0.028, 11.5 / span);
+  const liftStart = 0.54;
+
   for (let yy = Math.max(Y0, c.buf.oy); yy < Math.min(Y1, c.buf.y1); yy++) {
     const ly = c.ly(yy + 0.5);
     const u = (y - ly) / rh; // 0 eave .. 1 ridge
     for (let x = Math.max(X0, c.buf.ox); x < Math.min(X1, c.buf.x1); x++) {
       const lx = c.lx(x + 0.5);
-      const k = (lx - cx) / span; // -1 .. 1 along the eave
+      const k = (lx - cx) / span; // -1 .. 1 along eave
       const ak = Math.abs(k);
-      // the half width of the slope at this height (a concave sweep), the corners turned up
-      const hw = 1 - inset * Math.pow(Math.max(0, u), 0.75);
-      const lift = Math.pow(Math.max(0, ak - 0.7) / 0.3, 2.2) * rh * 0.32;
-      const eave = y - lift;
-      if (ly > eave + 4 || ak > hw + 0.05 * Math.max(0, 1 - u * 4)) continue;
+
+      const uc = clamp(u, 0, 1);
+      const cornerFlare = eaveOver * Math.pow(Math.max(0, 1 - uc * 2.35), 2.05);
+      const hw = 1 - inset * Math.pow(uc, 0.62) + cornerFlare;
+
+      const sag = rh * 0.028 * (1 - ak * ak);
+      const tipU = clamp((ak - liftStart) / Math.max(0.05, 1 + eaveOver - liftStart), 0, 1);
+      const lift = Math.pow(tipU, 2.25) * rh * liftK;
+      const eave = y + sag - lift;
+
+      // 1. Above the ridge: gleaming Foxiang Ge golden lotus-urn baoding crown, jade ridge beam & curling chiwen finials
       if (u > 1) {
-        // the ridge: a thick beam, gold trimmed, its ends rising into horns
-        const ridgeHalf = 1 - inset;
-        if (ak > ridgeHalf + 0.02) continue;
-        const v = (y - rh - ly) / ridgeH;
-        const horn = horns ? Math.pow(Math.max(0, ak - (ridgeHalf - 0.08)) / 0.1, 1.5) * 1.6 : 0;
-        if (v > 1 + horn) continue;
-        const col = v < 0.2 || v > 0.85 + horn ? tone(P.gold, 0.3 + (k > 0 ? 0.2 : 0), x, yy, 0.3) : tone(P.lacquer, 0.55, x, yy, 0.3);
+        const dy = y - rh - ly;
+        if (spireH > 0 && dy > ridgeH * 0.45 && dy <= ridgeH + spireH) {
+          const sp = (dy - ridgeH * 0.45) / spireH;
+          const ax = Math.abs(lx - cx);
+          const urnScale = Math.min(26, Math.max(10, span * 0.145), spireH * 0.34);
+          let sw = 0;
+          if (sp < 0.28) {
+            // Sculpted carved golden lotus petal pedestal flaring out at the roof peak
+            sw = urnScale * (1.15 - sp * 1.45) + Math.sin(sp * 24) * 1.4;
+          } else if (sp < 0.42) {
+            // Pinched golden waist collar with lotus rings
+            sw = urnScale * (0.58 + 0.12 * Math.sin(((sp - 0.28) / 0.14) * Math.PI));
+          } else if (sp < 0.88) {
+            // Plump gleaming imperial golden lotus-urn bulb (iconic Foxiang Ge baoding silhouette!)
+            const bu = (sp - 0.65) / 0.23;
+            sw = urnScale * 0.84 * Math.sqrt(Math.max(0, 1 - bu * bu * 0.82));
+          } else {
+            // Delicate golden pinnacle jewel bud on top of the urn
+            const tu = (sp - 0.88) / 0.12;
+            sw = urnScale * 0.32 * Math.sqrt(Math.max(0, 1 - tu * tu));
+          }
+          if (ax <= Math.max(sw, 0.6 / d)) {
+            const relX = (lx - cx) / Math.max(1, sw); // -1 west .. 1 east
+            // Specular highlight on upper-west cheek of golden urn, deep antique gold east
+            const spec = sp > 0.44 && sp < 0.86 && Math.hypot(relX + 0.36, (sp - 0.68) * 3.4) < 0.36;
+            if (spec) {
+              c.buf.set(x, yy, P.gold[0]!);
+            } else {
+              const gt = clamp(0.28 + (relX + 0.45) * 0.36 + (sp < 0.28 ? 0.16 : 0) + (Math.abs(sp - 0.35) < 0.04 ? 0.22 : 0), 0, 1);
+              c.buf.set(x, yy, tone(P.gold, gt, x, yy, 0.28));
+            }
+            continue;
+          }
+        }
+        if (opts.crest && dy > ridgeH * 0.55 && dy <= ridgeH + crestH) {
+          const cv = (dy - ridgeH * 0.55) / crestH;
+          const ax = Math.abs(lx - cx);
+          const cw = (13 * Math.sin(Math.min(1, cv * 1.15) * Math.PI) + 6 * (1 - cv)) * (1 - 0.45 * cv);
+          if (ax < cw) {
+            c.buf.set(x, yy, tone(P.gold, lx < cx ? 0.18 + cv * 0.2 : 0.52 + cv * 0.2, x, yy, 0.28));
+            continue;
+          }
+        }
+        // Sculpted curling jade-glazed chiwen dragon-tail finials at ridge ends
+        const showHorn = k < 0 ? hornL : hornR;
+        if (showHorn && ak > ridgeHalf - 0.12 && ak < ridgeHalf + 0.13 && dy > ridgeH * 0.2 && dy < ridgeH * 2.35) {
+          const hv = (dy - ridgeH * 0.2) / (ridgeH * 2.15);
+          const hook = ridgeHalf + 0.022 * Math.sin(hv * Math.PI * 1.15) - 0.052 * hv * hv;
+          const thick = (0.032 + 0.016 * (1 - hv)) * (1 - 0.52 * hv * hv) + 2.6 / span;
+          if (Math.abs(ak - hook) < thick) {
+            const litEdge = (k < 0 ? ak > hook + thick * 0.42 : ak < hook - thick * 0.42) || hv > 0.8;
+            const col = litEdge
+              ? tone(P.jade, k < 0 ? 0.16 + hv * 0.18 : 0.48 + hv * 0.18, x, yy, 0.28)
+              : tone(P.jade, k < 0 ? 0.52 : 0.82, x, yy, 0.28);
+            c.buf.set(x, yy, col);
+            continue;
+          }
+        }
+        if (ak > ridgeHalf + 0.016) continue;
+        const v = dy / ridgeH;
+        if (v > 1.02) continue;
+        // Glazed jade main ridge beam with sunlit celadon top bevel & deep shadowed base
+        let col: number;
+        if (v > 0.8) col = tone(P.jade, k < 0 ? 0.1 : 0.34, x, yy, 0.26);
+        else if (v < 0.22) col = P.jade[7]!;
+        else col = tone(P.jade, k < 0 ? 0.44 : 0.72, x, yy, 0.26);
         c.buf.set(x, yy, col);
         continue;
       }
+
+      if (ly > eave + soffitH || ak > hw + 0.014) continue;
+
+      // 2. Sculpted glazed jade drip caps (wadang) + deep emerald shadowed soffit with painted teal/gold rafters
       if (ly > eave) {
-        // the eave's edge: a row of round tile-end caps over a dark fascia
-        const cap = Math.floor(lx / 6);
-        const f = lx / 6 - cap - 0.5;
-        const capDisc = (ly - eave) < 3.4 * Math.sqrt(Math.max(0, 1 - 4 * f * f));
-        c.buf.set(x, yy, capDisc ? tone(P.tile, f < 0 ? 0.35 : 0.65, x, yy, 0.3) : P.lacquer[4]!);
+        const ey = ly - eave;
+        if (ey > 5 && ak > hw - 0.012 - (ey / soffitH) * 0.025) continue;
+        if (ey < 4.2) {
+          const capPitch = d < 0.25 ? 10 : 6.2;
+          const cap = Math.floor(lx / capPitch);
+          const f = lx / capPitch - cap - 0.5;
+          const disc = ey < 3.5 * Math.sqrt(Math.max(0, 1 - 4 * f * f));
+          if (disc) {
+            const litTile = k < 0 ? 0.22 : 0.54;
+            c.buf.set(x, yy, tone(P.jade, clamp(litTile + (f > 0 ? 0.22 : -0.1), 0, 1), x, yy, 0.28));
+          } else {
+            c.buf.set(x, yy, P.pine[5]!);
+          }
+          continue;
+        }
+        if (ey < 6.2) {
+          c.buf.set(x, yy, P.jade[7]!);
+          continue;
+        }
+        const sv = (ey - 6.2) / Math.max(1, soffitH - 6.2);
+        const rafPitch = d < 0.25 ? 15 : 10;
+        const rafU = (((lx - cx) / rafPitch) % 1 + 1) % 1;
+        if (sv < 0.78 && rafU < 0.42) {
+          const isGoldBoss = sv > 0.35 && sv < 0.65 && rafU > 0.12 && rafU < 0.3;
+          if (isGoldBoss) {
+            c.buf.set(x, yy, tone(P.gold, clamp(0.46 + (k > 0.2 ? 0.2 : 0), 0, 1), x, yy, 0.28));
+          } else {
+            c.buf.set(x, yy, tone(P.jade, clamp(0.62 + sv * 0.28 + (k > 0.2 ? 0.12 : 0), 0, 1), x, yy, 0.28));
+          }
+        } else {
+          c.buf.set(x, yy, sv > 0.65 ? P.pine[5]! : P.jade[7]!);
+        }
         continue;
       }
-      // tile runs: vertical, each lit on its left; darker toward the eave and the corners
-      const run = lx / 5;
+
+      // 3. Glazed jade sweeping diagonal hip ridges (chuiji) + subtle gold tip at very upturned corner
+      const edgeDist = hw - ak;
+      if (edgeDist < hipBand) {
+        const hU = edgeDist / hipBand;
+        if (cornerGold && tipU > 0.85 && u < 0.15 && hU < 0.5) {
+          c.buf.set(x, yy, tone(P.gold, k < 0 ? 0.24 : 0.54, x, yy, 0.28));
+          continue;
+        }
+        if (hU < 0.25) {
+          c.buf.set(x, yy, tone(P.jade, k < 0 ? 0.1 + (1 - u) * 0.18 : 0.52 + (1 - u) * 0.22, x, yy, 0.26));
+          continue;
+        }
+        if (hU > 0.76) {
+          c.buf.set(x, yy, P.pine[5]!);
+          continue;
+        }
+        c.buf.set(x, yy, tone(P.jade, k < 0 ? 0.36 + (1 - u) * 0.18 : 0.7 + (1 - u) * 0.18, x, yy, 0.26));
+        continue;
+      }
+
+      // 4. Glazed jade-emerald imperial tile slope (liuliwa): crisp cylindrical bamboo-tile runs catching
+      //    bright sunlit celadon sheen on upper-west curve and falling into rich deep emerald-pine east!
+      const westLight = clamp((-k + 0.44) / 1.44, 0, 1);
+      const concaveSheen = Math.exp(-Math.pow((u - 0.62) / 0.38, 2));
+      let t = 0.78 - concaveSheen * (0.32 + 0.24 * westLight) - westLight * 0.2;
+      if (u > 0.91) t += 0.14 * ((u - 0.91) / 0.09);
+      if (u < 0.12) t += 0.12 * (1 - u / 0.12);
+
+      // Iconic imperial vertical cylindrical jade tile ribs (matching palace-keep & palace-wing)
+      const pitch = d < 0.25 ? 11 : 6.4;
+      const run = (lx - cx) / pitch;
       const fr = run - Math.floor(run);
-      let t = 0.55 + (1 - u) * 0.12 + ak * 0.08 + (fr < 0.3 ? -0.2 : fr > 0.78 ? 0.18 : 0);
-      if (d >= 0.5 && hash(Math.floor(run), Math.floor(ly / 3), seed) < 0.04) t -= 0.15;
-      if (ly < y - rh + 3) t -= 0.15;
-      c.buf.set(x, yy, tone(P.tile, clamp(t, 0, 1), x, yy, 0.3));
+      const ribAmp = d < 0.25 ? 0.09 : 0.14;
+      t += fr < 0.28 ? -ribAmp : fr > 0.74 ? ribAmp * 1.05 : 0;
+
+      // Subtle overlapping horizontal tile courses curving gently with eave sag
+      const coursePitch = d < 0.25 ? 22 : 16;
+      const cf = (((y + sag * 0.55 - ly) / coursePitch) % 1 + 1) % 1;
+      if (cf < 0.12) t += 0.09;
+      else if (cf > 0.88) t -= 0.045;
+
+      // Subtle broad glaze tone variation
+      t += (vnoise(lx / 40, ly / 26, seed + 5) - 0.5) * 0.08;
+
+      if (opts.moss && d >= 0.5 && u < 0.15 && vnoise(lx / 14, ly / 9, seed + 9) > 0.78) {
+        c.buf.set(x, yy, tone(P.moss, 0.6 + (1 - westLight) * 0.22, x, yy, 0.3));
+        continue;
+      }
+      // Deepest shaded east-lower valleys shift into deep cool pine-emerald
+      if (t > 0.94) {
+        c.buf.set(x, yy, tone(P.pine, clamp(0.62 + (t - 0.94) * 3.0, 0, 1), x, yy, 0.26));
+        continue;
+      }
+      c.buf.set(x, yy, tone(P.jade, clamp(t, 0.05, 0.99), x, yy, 0.25));
     }
   }
 }
 
-/** A frieze of brackets (dougong) under an eave: gold blocks on black lacquer, a red-tipped arm. */
+/**
+ * Painted Foxiang Ge teal-and-gold dougong eave bracket frieze under an imperial jade roof:
+ * rich emerald-teal painted bracket arms (P.jade[4..6]), gleaming antique imperial gold bosses &
+ * scrollwork trim (P.gold[2..4]), deep pine shadow pockets, and crimson architrave rail.
+ */
 function brackets(c: PaintCtx, x0: number, x1: number, y: number, h: number, pitch: number): void {
-  fill(c, x0, y, x1, y + h, (x, yy, _u, v) => {
+  fill(c, x0, y, x1, y + h, (x, yy, u, v) => {
     const lx = c.lx(x + 0.5);
     const k = (((lx - x0) % pitch) + pitch) % pitch / pitch;
-    if (v < 0.16) return P.lacquer[4]!;
-    if (k < 0.5) {
-      if (v < 0.5) return tone(P.gold, k < 0.12 ? 0.15 : 0.5, x, yy, 0.3);
-      if (v < 0.8 && k > 0.1 && k < 0.4) return tone(P.gold, 0.7, x, yy, 0.3);
-      return P.lacquer[3]!;
+    const eastShade = u * 0.2;
+    if (v < 0.18) return P.pine[5]!;
+    if (v > 0.86) return v > 0.93 ? tone(P.gold, clamp(0.42 + eastShade, 0, 1), x, yy, 0.28) : P.red[4]!;
+    // Painted teal & gold imperial hexihui bracket clusters
+    if (k < 0.58) {
+      if (v < 0.44) return tone(P.jade, clamp((k < 0.16 ? 0.36 : k < 0.42 ? 0.56 : 0.78) + eastShade, 0, 1), x, yy, 0.28);
+      if (v < 0.68 && k > 0.08 && k < 0.5) {
+        if (k > 0.2 && k < 0.38 && v > 0.48 && v < 0.64) return tone(P.gold, clamp(0.32 + eastShade, 0, 1), x, yy, 0.28);
+        return tone(P.jade, clamp(0.5 + eastShade, 0, 1), x, yy, 0.28);
+      }
+      if (v >= 0.68 && k > 0.16 && k < 0.42) return tone(P.gold, clamp(0.44 + eastShade, 0, 1), x, yy, 0.28);
+      return P.pine[5]!;
     }
-    if (k < 0.58 && v > 0.3 && v < 0.6) return P.red[3]!;
-    return v > 0.85 ? P.lacquer[4]! : P.lacquer[2]!;
+    // Deep recessed crimson & gold painted beam cartouche between brackets
+    if (v > 0.32 && v < 0.72) {
+      if (k > 0.68 && k < 0.86 && Math.abs(v - 0.52) < 0.12) return tone(P.gold, clamp(0.38 + eastShade, 0, 1), x, yy, 0.28);
+      return tone(P.red, clamp(0.54 + eastShade, 0, 1), x, yy, 0.28);
+    }
+    return P.jade[7]!;
   });
-}
-
-/** One storey's face from x0 to x1, top y0 to floor y1: columns on drums, lattice screens. */
-function storey(c: PaintCtx, x0: number, x1: number, y0: number, y1: number, bay: number, seed: number, warm: number): void {
-  const d = c.d;
-  const H = y1 - y0;
-  const n = Math.max(1, Math.round((x1 - x0) / bay));
-  const bw = (x1 - x0) / n;
-  const colW = Math.max(12, bw * 0.13);
-  fill(c, x0, y0, x1, y1, (x, y, _u, v) => {
-    const lx = c.lx(x + 0.5);
-    const i = Math.floor((lx - x0) / bw);
-    const bx = lx - x0 - i * bw; // 0 .. bw in this bay
-    // a column at the start of every bay (and at the end)
-    const cu = (bx + colW / 2) % bw;
-    if (cu < colW || lx > x1 - colW / 2) {
-      const u = lx > x1 - colW / 2 ? (lx - (x1 - colW / 2)) / colW : cu / colW;
-      if (v > 0.92) return tone(P.stone, u < 0.3 ? 0.2 : 0.5, x, y, 0.3);
-      if (Math.abs(v - 0.06) < 0.025 || Math.abs(v - 0.88) < 0.012) return tone(P.gold, u < 0.4 ? 0.2 : 0.55, x, y, 0.3);
-      return tone(P.lacquer, clamp(roundT(u, 0.45), 0, 1), x, y, 0.3);
-    }
-    // the bay: a lintel band, then the lattice screen, then a solid lacquer wainscot
-    const inner = (bx - colW / 2) / (bw - colW);
-    if (v < 0.09) return tone(P.lacquer, 0.6 + (v < 0.02 ? -0.3 : 0), x, y, 0.3);
-    if (v > 0.74) {
-      if (v < 0.765) return tone(P.gold, 0.45, x, y, 0.3);
-      return tone(P.lacquer, 0.5 + (inner < 0.04 || inner > 0.96 ? 0.25 : 0) + (v > 0.97 ? 0.2 : 0), x, y, 0.3);
-    }
-    // lattice: a frame, then a grid of small panes; warm paper glows behind in some bays
-    const fx = Math.min(inner, 1 - inner) * (bw - colW), fy = Math.min(v - 0.09, 0.74 - v) * H;
-    if (fx < 4 || fy < 4) return tone(P.lacquer, fx < 1.2 || fy < 1.2 ? 0.75 : 0.45, x, y, 0.3);
-    const pane = Math.max(5, 7 * Math.min(1.2, H / 400));
-    const gx = (lx - x0) / pane, gy = (c.ly(y + 0.5) - y0) / pane;
-    const bar = (gx - Math.floor(gx)) < 0.24 || (gy - Math.floor(gy)) < 0.24;
-    // the eave's shadow falls across the top of the screens
-    const shade = v < 0.3 ? (0.3 - v) / 0.3 : 0;
-    if (bar && d >= 0.25) return P.lacquer[shade > 0.3 ? 4 : 3]!;
-    const lit = hash1(i, seed) < warm;
-    if (lit) {
-      // paper lit from inside: a warm even glow, dimmer under the eave's shadow and at the sides
-      const side = Math.abs(inner - 0.5) * 2;
-      const k = clamp(0.35 + shade * 0.5 + side * side * 0.35 - (v - 0.3) * 0.25, 0, 1);
-      if (k < 0.45) return tone(P.paper, clamp(0.25 + k * 0.8, 0, 1), x, y, 0.35);
-      return tone(P.gold, clamp(0.35 + (k - 0.45) * 1.1, 0, 1), x, y, 0.35);
-    }
-    return tone(P.lacquer, clamp(0.55 + shade * 0.3 + (bayer4(x, y) < 0.15 ? -0.1 : 0), 0, 1), x, y, 0.3);
-  });
-}
-
-/** A hanging lantern: red paper ribs, gold caps, a warm core; its cord from (x, y0). */
-function lantern(c: PaintCtx, x: number, y0: number, drop: number, r: number): void {
-  fill(c, x - 1, y0, x + 1, y0 + drop, () => P.ink[0]!);
-  const top = y0 + drop, H = r * 2.6;
-  fill(c, x - r, top, x + r, top + H, (xx, y, u, v) => {
-    const k = Math.abs(u - 0.5) * 2;
-    if (v > 0.1 && v < 0.9 && k > Math.sqrt(Math.max(0, 1 - Math.pow(v * 2 - 1, 2))) * 1.03) return 0;
-    if (v < 0.1 || v > 0.9) return k > 0.62 ? 0 : tone(P.gold, u < 0.4 ? 0.3 : 0.6, xx, y, 0.3);
-    if (Math.abs(((v * 6) % 1) - 0.5) < 0.07) return P.red[4]!;
-    // the warm core glows through the paper on the side away from the sun's glare
-    const core = Math.hypot(u - 0.45, (v - 0.5) * 1.2);
-    if (core < 0.2) return tone(P.ember, 0.25 + core * 2, xx, y, 0.3);
-    return tone(P.red, u < 0.3 ? 0.0 : u < 0.62 ? 0.16 : 0.42, xx, y, 0.3);
-  });
-  fill(c, x - 1, top + H, x + 1, top + H + r * 0.9, (xx, y, _u, v) => (v > 0.6 ? tone(P.red, 0.3, xx, y, 0.3) : P.gold[3]!));
 }
 
 /**
- * The lit hall seen through the open doors (the plate under the door sprite): warm lamplight, the
- * floor's polished boards catching it in a long pool, two columns and a hanging lamp inside, the
- * far wall's gold screen; the reveals (the doorway's inner sides) lit warm at their inner edges.
+ * Imperial balustrade in three Foxiang Ge architectural modes:
+ *   - "marble": carved white hanbaiyu limestone balustrade (P.paper + P.stone) with cloud-head posts
+ *   - "gold": Foxiang Ge's iconic gilded imperial mezzanine belt (P.gold + P.bronze + P.red)
+ *   - "crimson": deep imperial crimson lacquered timber gallery rail (P.red + P.jade/P.gold trim)
+ */
+function balcony(
+  c: PaintCtx,
+  x0: number,
+  x1: number,
+  y: number,
+  h: number,
+  pitch = 94,
+  style: "marble" | "gold" | "crimson" = "crimson",
+): void {
+  if (style === "marble") {
+    // Carved white marble plinth cornice + hanbaiyu pierced stone railing
+    fill(c, x0 - 6, y, x1 + 6, y + h + 6, (x, yy, u, v) => {
+      const lx = c.lx(x + 0.5);
+      const eastS = u * 0.2;
+      if (v > 0.78) {
+        if (v < 0.84) return tone(P.paper, clamp(0.18 + eastS, 0, 1), x, yy, 0.26);
+        return tone(P.stone, clamp(0.22 + (v - 0.84) * 2.2 + eastS, 0, 1), x, yy, 0.26);
+      }
+      const mod = (((lx - x0) % pitch) + pitch) % pitch;
+      const postDist = Math.min(mod, pitch - mod);
+      const postW = Math.max(4.5, pitch * 0.085);
+      if (postDist < postW || lx < x0 + 2 || lx > x1 - 2) {
+        const pu = postDist / postW;
+        if (v < 0.18) return tone(P.paper, clamp(0.08 + pu * 0.35 + eastS, 0, 1), x, yy, 0.26);
+        return tone(P.stone, clamp(0.12 + pu * 0.36 + eastS, 0, 1), x, yy, 0.26);
+      }
+      if (v < 0.16) return 0;
+      if (v < 0.28) return tone(P.paper, clamp(0.14 + eastS, 0, 1), x, yy, 0.26);
+      if (v > 0.66) return tone(P.stone, clamp(0.28 + eastS, 0, 1), x, yy, 0.26);
+      // Carved cloud-scroll cutout window in each marble panel
+      const panelU = mod / pitch;
+      const inHole = v > 0.32 && v < 0.54 && panelU > 0.24 && panelU < 0.76 && Math.abs(panelU - 0.5) > 0.07;
+      if (inHole) return 0;
+      return tone(P.stone, clamp(0.18 + eastS + (v > 0.55 ? 0.14 : 0), 0, 1), x, yy, 0.26);
+    });
+    return;
+  }
+
+  if (style === "gold") {
+    // Foxiang Ge's iconic carved gilded bronze & crimson mid-keep imperial belt!
+    fill(c, x0 - 10, y, x1 + 10, y + h + 8, (x, yy, u, v) => {
+      const lx = c.lx(x + 0.5);
+      const eastS = u * 0.2;
+      if (v < 0.18) return tone(P.gold, clamp(0.18 + eastS, 0, 1), x, yy, 0.28);
+      if (v > 0.84) return tone(P.bronze, clamp(0.62 + eastShadeOr(eastS), 0, 1), x, yy, 0.28);
+      const cell = ((((lx - x0) % 24) + 24) % 24) / 24;
+      if (Math.abs(v - 0.5) < 0.24) {
+        if (cell < 0.16 || cell > 0.84) return tone(P.gold, clamp(0.26 + eastS, 0, 1), x, yy, 0.28);
+        if (Math.abs(cell - 0.5) < 0.16 && Math.abs(v - 0.5) < 0.12) return tone(P.jade, clamp(0.45 + eastS, 0, 1), x, yy, 0.28);
+        return tone(P.red, clamp(0.48 + eastS, 0, 1), x, yy, 0.28);
+      }
+      return tone(P.gold, clamp(0.36 + eastS + (cell > 0.5 ? 0.12 : 0), 0, 1), x, yy, 0.28);
+    });
+    return;
+  }
+
+  // Deep Imperial Crimson timber viewing balcony with jade/gold corbels
+  fill(c, x0 - 10, y + h - 7, x1 + 10, y + h + 11, (x, yy, u, v) => {
+    const lx = c.lx(x + 0.5);
+    const eastS = u * 0.18;
+    if (v < 0.26) return tone(P.gold, clamp(0.38 + eastS, 0, 1), x, yy, 0.28);
+    if (v < 0.54) return tone(P.jade, clamp(0.62 + eastS, 0, 1), x, yy, 0.28);
+    const corbel = ((((lx - x0) % 24) + 24) % 24) / 24;
+    if (corbel < 0.34) return tone(P.jade, clamp((corbel < 0.14 ? 0.45 : 0.78) + eastS, 0, 1), x, yy, 0.28);
+    return v < 0.68 ? P.pine[5]! : 0;
+  });
+  fill(c, x0 - 8, y, x1 + 8, y + h - 5, (x, yy, u, v) => {
+    const lx = c.lx(x + 0.5);
+    const eastS = u * 0.18;
+    const mod = (((lx - x0) % pitch) + pitch) % pitch;
+    const postDist = Math.min(mod, pitch - mod);
+    if (postDist < 5.0 || lx < x0 + 2 || lx > x1 - 2) {
+      if (v < 0.2) return tone(P.gold, clamp((postDist < 2 ? 0.2 : 0.52) + eastS, 0, 1), x, yy, 0.28);
+      return tone(P.red, clamp((postDist < 2.2 ? 0.26 : 0.64) + eastS, 0, 1), x, yy, 0.28);
+    }
+    if (v < 0.14) return 0;
+    if (v < 0.32) return tone(P.red, clamp((v < 0.21 ? 0.22 : 0.5) + eastS, 0, 1), x, yy, 0.28);
+    if (v < 0.38) return P.red[5]!;
+    if (v > 0.84) return tone(P.red, clamp(0.62 + eastS, 0, 1), x, yy, 0.28);
+    const k = ((((lx - x0) % 14) + 14) % 14) / 14;
+    if (Math.abs(v - 0.58) < 0.085 && k > 0.16 && k < 0.84) return tone(P.red, clamp(0.46 + eastS, 0, 1), x, yy, 0.28);
+    return k < 0.26 ? tone(P.red, clamp(0.56 + eastS, 0, 1), x, yy, 0.28) : 0;
+  });
+}
+const eastShadeOr = (v: number): number => v;
+
+/** A hanging imperial silk-tasseled vermilion lantern with subtle warm ember heart and gold caps. */
+function lantern(c: PaintCtx, x: number, y0: number, drop: number, r: number): void {
+  fill(c, x - 1, y0, x + 1, y0 + drop, () => P.ink[0]!);
+  const top = y0 + drop, H = r * 2.45;
+  fill(c, x - r, top, x + r, top + H, (xx, y, u, v) => {
+    const k = Math.abs(u - 0.5) * 2;
+    if (v > 0.11 && v < 0.89 && k > Math.sqrt(Math.max(0, 1 - Math.pow(v * 2 - 1, 2))) * 1.04) return 0;
+    if (v < 0.11 || v > 0.89) return k > 0.62 ? 0 : tone(P.gold, u < 0.4 ? 0.22 : 0.56, xx, y, 0.28);
+    if (c.d >= 0.5 && Math.abs(((v * 6) % 1) - 0.5) < 0.07) return P.red[5]!;
+    const core = Math.hypot(u - 0.44, (v - 0.5) * 1.15);
+    if (core < 0.24) return tone(P.ember, 0.22 + core * 1.8, xx, y, 0.28);
+    return tone(P.red, u < 0.3 ? 0.14 : u < 0.62 ? 0.34 : 0.6, xx, y, 0.28);
+  });
+  fill(c, x - 1.4, top + H, x + 1.4, top + H + r * 0.9, (xx, y, _u, v) => (v > 0.45 ? tone(P.red, 0.42, xx, y, 0.28) : P.gold[2]!));
+}
+
+interface StoreyOpts {
+  /** Bay layout: "corridor" opens sky between crimson pillars; "imperial" draws carved rosewood/crimson lattices. */
+  openCorridor?: boolean;
+  /** Subtle warm interior lantern glow depth (0 = quiet dark carved wood lattice, 0.3..0.8 = recessed warm candlelight). */
+  lit?: (bayIndex: number, bayCount: number) => number;
+  /** Hanging imperial red silk lanterns under alternating bay eaves. */
+  lanterns?: boolean;
+  /** Carved crimson railing along bottom of upper stories. */
+  rail?: boolean;
+}
+
+/**
+ * One Foxiang Ge imperial storey from x0 to x1, top y0 to floor y1:
+ * deep Imperial Crimson lacquered round columns on pale marble plinths, painted teal-and-gold
+ * upper lintel architrave under deep cool eave shadow, and dark carved rosewood/cedar lattice
+ * screens (P.umber + P.timber + P.red frames) with dignified restrained interior warmth —
+ * or an open-pillared crimson covered corridor showing morning sky cleanly between columns!
+ */
+function storey(c: PaintCtx, x0: number, x1: number, y0: number, y1: number, bay: number, seed: number, opts: StoreyOpts = {}): void {
+  const d = c.d;
+  const H = Math.max(1, y1 - y0);
+  const n = Math.max(1, Math.round((x1 - x0) / bay));
+  const bw = (x1 - x0) / n;
+  const colW = Math.max(11, Math.min(24, bw * 0.15));
+
+  fill(c, x0, y0, x1, y1, (x, y, spanU, v) => {
+    const lx = c.lx(x + 0.5);
+    const i = clamp(Math.floor((lx - x0) / bw), 0, n - 1);
+    const bx = lx - x0 - i * bw;
+    const eastShade = spanU * 0.22;
+    const eaveShade = v < 0.3 ? Math.pow((0.3 - v) / 0.3, 1.2) : 0;
+
+    // 1. Round Imperial Crimson lacquered columns on carved pale limestone plinths
+    const cu = (bx + colW / 2) % bw;
+    const isEndCol = lx > x1 - colW / 2 || lx < x0 + colW / 2;
+    if (cu < colW || isEndCol) {
+      const u = lx > x1 - colW / 2
+        ? (lx - (x1 - colW / 2)) / colW
+        : lx < x0 + colW / 2
+          ? (lx - x0) / (colW / 2) * 0.5 + 0.5
+          : cu / colW;
+      if (v > 0.91) return tone(P.stone, clamp((u < 0.35 ? 0.1 : 0.45) + eastShade, 0, 1), x, y, 0.28);
+      if (Math.abs(v - 0.08) < 0.018 || Math.abs(v - 0.88) < 0.014) {
+        return tone(P.gold, clamp((u < 0.4 ? 0.25 : 0.6) + eaveShade * 0.25, 0, 1), x, y, 0.28);
+      }
+      return tone(P.red, clamp(roundT(u, 0.5) + eaveShade * 0.28 + eastShade, 0, 1), x, y, 0.28);
+    }
+
+    const innerW = Math.max(1, bw - colW);
+    const inner = clamp((bx - colW / 2) / innerW, 0, 1);
+
+    // 2. Painted teal-and-gold imperial upper architrave frieze (hexihui beam under the dougong!)
+    if (v < 0.145) {
+      if (v < 0.04) return P.pine[5]!;
+      if (v > 0.125) return tone(P.gold, clamp(0.4 + eastShade, 0, 1), x, y, 0.28);
+      const motif = Math.abs(((inner * 3) % 1) - 0.5);
+      if (v > 0.06 && v < 0.11 && motif < 0.16) return tone(P.gold, clamp(0.36 + eastShade, 0, 1), x, y, 0.28);
+      return tone(P.jade, clamp(0.56 + eaveShade * 0.25 + eastShade, 0, 1), x, y, 0.28);
+    }
+
+    // 3. Open-pillared Foxiang Ge crimson covered corridor (morning sky shines cleanly between posts!)
+    if (opts.openCorridor) {
+      // Delicate pierced upper fretwork valance (gualuo) under the teal lintel
+      if (v < 0.24) {
+        const fx = (((inner * 8) % 1) + 1) % 1;
+        const fy = (v - 0.145) / 0.095;
+        if (fy > 0.82 || fx < 0.22 || Math.abs(fy - 0.45) < 0.15) {
+          return tone(P.umber, clamp(0.45 + eastShade, 0, 1), x, y, 0.28);
+        }
+        return 0;
+      }
+      // Low carved crimson bench railing along bottom of corridor
+      if (v > 0.78) {
+        if (v < 0.83) return tone(P.red, clamp(0.38 + eastShade, 0, 1), x, y, 0.28);
+        if (v > 0.94) return tone(P.stone, clamp(0.28 + eastShade, 0, 1), x, y, 0.28);
+        const bal = (((inner * 10) % 1) + 1) % 1;
+        return bal < 0.26 || Math.abs(v - 0.89) < 0.03 ? tone(P.red, clamp(0.5 + eastShade, 0, 1), x, y, 0.28) : 0;
+      }
+      return 0;
+    }
+
+    // 4. Lower imperial crimson wainscot dado (carved dark-red wood base panels matching palace-keep & palace-wing)
+    if (v > 0.77) {
+      if (v < 0.8) return tone(P.red, clamp(0.42 + eastShade, 0, 1), x, y, 0.28);
+      if (v > 0.95) return tone(P.stone, clamp(0.26 + eastShade, 0, 1), x, y, 0.28);
+      const ex = Math.min(inner, 1 - inner) * innerW;
+      const wv = (v - 0.8) / 0.15;
+      if (ex < 6 || wv < 0.16 || wv > 0.84) return tone(P.red, clamp(0.58 + eastShade, 0, 1), x, y, 0.28);
+      if (d >= 0.5 && (ex < 8.5 || wv < 0.22 || wv > 0.78)) return tone(P.bronze, clamp(0.44 + eastShade, 0, 1), x, y, 0.28);
+      return tone(P.red, clamp(0.72 + eastShade, 0, 1), x, y, 0.28);
+    }
+
+    // 5. Recessed dark carved rosewood/cedar geshan lattice bays (authentic Foxiang Ge palace screens!)
+    const wy = (v - 0.145) / 0.625;
+    const bayH = H * 0.625;
+    const fx = Math.min(inner, 1 - inner) * innerW;
+    const fy = Math.min(wy, 1 - wy) * bayH;
+
+    // Crimson outer screen frame
+    if (fx < 6 || fy < 5) {
+      return tone(P.red, clamp(0.56 + eaveShade * 0.26 + eastShade, 0, 1), x, y, 0.28);
+    }
+
+    const leaves = innerW > 95 ? 3 : 2;
+    const leafU = ((inner - 0.06) / 0.88) * leaves;
+    const lf = leafU - Math.floor(leafU);
+    const majorStile = lf < 0.11 || lf > 0.89;
+    const majorTransom = Math.abs(wy - 0.22) < 0.032 || Math.abs(wy - 0.74) < 0.032;
+
+    if (majorStile || majorTransom) {
+      return tone(P.red, clamp(0.64 + eaveShade * 0.24 + eastShade, 0, 1), x, y, 0.28);
+    }
+
+    // Fine carved dark wood geometric lattice fretwork (matching Foxiang Ge's dense carved dark doors!)
+    const subX = (((lf * 4) % 1) + 1) % 1;
+    const subY = (((wy * 9) % 1) + 1) % 1;
+    const inLattice = d >= 0.5
+      ? (subX < 0.24 || subY < 0.22)
+      : (d >= 0.25 && (Math.abs(lf - 0.5) < 0.09 || Math.abs(wy - 0.5) < 0.04));
+
+    if (inLattice) {
+      return tone(P.umber, clamp(0.32 + eaveShade * 0.35 + eastShade, 0, 1), x, y, 0.28);
+    }
+
+    // Deep shadowed interior behind carved lattice (quiet dark rosewood, or subtle warm amber depth if lit)
+    const warm = clamp(opts.lit ? opts.lit(i, n) : 0, 0, 1);
+    const sideShadow = Math.pow(Math.abs(inner - 0.5) * 2, 2.1) * 0.28;
+    if (warm > 0.2) {
+      const rad = Math.hypot((inner - 0.5) * 1.2, (wy - 0.48) * 1.4);
+      const k = clamp(0.38 + rad * 0.72 + eaveShade * 0.48 + sideShadow + (1 - warm) * 0.42, 0, 1);
+      if (k < 0.48) return tone(P.ember, clamp(0.58 + k * 0.8, 0, 1), x, y, 0.3);
+      return tone(P.umber, clamp(0.28 + (k - 0.48) * 1.25, 0, 1), x, y, 0.3);
+    }
+    const baseDark = clamp(0.56 + eaveShade * 0.32 + sideShadow + eastShade + (hash(i, Math.floor(wy * 4), seed) - 0.5) * 0.08, 0, 1);
+    return tone(P.umber, baseDark, x, y, 0.28);
+  });
+
+  if (opts.rail) {
+    balcony(c, x0 - 4, x1 + 4, y1 - Math.max(16, H * 0.2), Math.max(16, H * 0.2), Math.max(36, bw * 0.75), "crimson");
+  }
+
+  if (opts.lanterns && d >= 0.25) {
+    const lr = Math.max(7, Math.min(11, bw * 0.065));
+    const step = n >= 6 ? 2 : 1;
+    for (let i = 0; i < n; i += step) {
+      lantern(c, x0 + (i + 0.5) * bw, y0 + 16, 18, lr);
+    }
+  }
+}
+
+/**
+ * Foxiang Ge carved white hanbaiyu marble balustrade + warm dressed limestone retaining terrace +
+ * organic mossy dark-karst crag base (matching palace-terrace/00.webp!).
+ */
+function marbleTerraceFoundation(c: PaintCtx, x0: number, x1: number, seed: number, cliff = 0): void {
+  const d = c.d;
+  const botY = cliff > 0 ? Math.min(cliff + 20, 480) : 104;
+  const mistStart = cliff > 0 ? cliff * 0.72 : 1e6;
+  const mistEnd = cliff > 0 ? cliff + 18 : 1e6;
+
+  // 1. Warm dressed cut-limestone retaining masonry + organic jagged mossy crags below
+  fill(c, x0 - 22, 0, x1 + 22, botY, (x, y, u, v) => {
+    const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+    if (mistFaded(x, y, ly, mistStart, mistEnd)) return 0;
+    const batter = 12 * Math.pow(v, 1.4);
+    if (lx < x0 - batter || lx > x1 + batter) return 0;
+
+    const footWave = botY - 12 + 12 * vnoise1(lx / 42, seed + 71) + 5 * vnoise1(lx / 14, seed + 73);
+    if (ly > footWave) return 0;
+
+    // Top white marble terrace deck cornice directly supporting the hanbaiyu balustrade
+    if (ly < 2.2 / d + 1.4) return P.paper[1]!;
+    if (ly < 6.5) return tone(P.paper, 0.36 + u * 0.18, x, y, 0.26);
+    if (ly < 9.5) return P.stone[5]!;
+
+    // Mossy dark-karst rocky crags rising irregularly up over the lower masonry
+    const rockRise = botY * 0.58 + 18 * vnoise1(lx / 48, seed + 77) + 9 * vnoise1(lx / 16, seed + 79);
+    if (ly > rockRise) {
+      const col = Math.floor(lx / 24);
+      const colF = (lx / 24) - col;
+      const kt = 0.44 + 0.22 * hash1(col, seed + 81) + (colF > 0.72 ? 0.24 : colF < 0.2 ? -0.14 : 0) + v * 0.18;
+      if (ly < rockRise + 8 && vnoise1(lx / 9, seed + 83) > 0.36) {
+        return tone(P.pine, clamp(0.28 + v * 0.45, 0, 1), x, y, 0.3);
+      }
+      if (vnoise(lx / 10, ly / 6, seed + 85) > 0.64) {
+        return tone(P.moss, clamp(0.45 + v * 0.32, 0, 1), x, y, 0.3);
+      }
+      return tone(P.karst, clamp(kt, 0, 1), x, y, 0.28);
+    }
+
+    // Warm cut-limestone ashlar masonry courses (matching palace-terrace/00.webp!)
+    const courseH = 14;
+    const course = Math.floor((ly - 9) / courseH);
+    const rowTop = (ly - 9) % courseH;
+    const bx = (lx + course * 33) / 52;
+    const blockId = Math.floor(bx);
+    const joint = (bx - blockId) < 0.034 || rowTop < 1.15 / d;
+    let t = 0.28 + 0.18 * hash(blockId, course, seed + 61) + v * 0.22 + u * 0.1;
+    if (rowTop < 2.2 && !joint) t -= 0.1;
+    if (ly < 22) t += 0.18 * (1 - (ly - 9) / 13);
+    if (joint) t = 0.84;
+    if (v > 0.44 && vnoise(lx / 12, ly / 6, seed + 63) > 0.68 - v * 0.16) {
+      return tone(P.moss, clamp(0.5 + v * 0.28, 0, 1), x, y, 0.3);
+    }
+    return tone(hash(blockId, course, seed + 67) > 0.68 ? P.earth : P.stone, clamp(t, 0, 1), x, y, 0.28);
+  });
+
+  // 2. Carved white hanbaiyu marble balustrade running cleanly along the terrace deck (y = -32 .. 0)
+  balcony(c, x0, x1, -30, 28, 72, "marble");
+}
+
+/**
+ * The lit hall seen through the open doors (the plate under the op.doors sprite): warm lamplight,
+ * polished boards catching a bright pool, interior red-umber columns, hanging lamp, gold far screen.
  */
 function hallBeyond(c: PaintCtx, x0: number, w: number, y1: number, h: number): void {
   fill(c, x0, y1 - h, x0 + w, y1, (x, y, u, v) => {
     const lx = c.lx(x + 0.5) - x0, ly = c.ly(y + 0.5) - (y1 - h);
-    // the reveals: the wall's thickness either side, lacquer, warm toward the light
     const rev = Math.min(u, 1 - u) * w;
     if (rev < 6) return tone(P.umber, rev < 2 ? 0.95 : 0.55 - v * 0.2, x, y, 0.3);
-    // the floor: polished boards, a bright pool of light down the middle
     if (v > 0.84) {
       const pool = 1 - Math.abs(u - 0.5) * 2.2;
       const t = 0.9 - pool * 0.7 - (v - 0.84) * 0.8;
       return tone(P.ember, clamp(t, 0, 1), x, y, 0.35);
     }
-    // two columns inside, dark red against the light
     for (const cu of [0.22, 0.78]) if (Math.abs(u - cu) * w < 9) return tone(P.umber, Math.abs(u - cu) * w < 3 ? 0.25 : 0.5, x, y, 0.3);
-    // a lamp hanging in the middle, high
     const lr = Math.hypot(lx - w / 2, ly - h * 0.24);
     if (lr < 9) return lr < 4 ? P.ember[0]! : tone(P.ember, 0.3 + lr / 20, x, y, 0.3);
     if (Math.abs(lx - w / 2) < 0.8 && ly < h * 0.24) return P.umber[4]!;
-    // the far wall's gold screen, low; the dark beams above, the light rising from the floor
     if (v > 0.5 && v <= 0.84 && u > 0.3 && u < 0.7) return tone(P.gold, 0.45 + (v - 0.5) * 0.4 + (bayer4(x, y) < 0.2 ? 0.15 : 0), x, y, 0.3);
     const t = v < 0.12 ? 0.98 : 0.3 + (1 - v) * 0.6 + Math.abs(u - 0.5) * 0.25;
     return tone(v < 0.35 ? P.umber : P.ember, clamp(v < 0.35 ? 0.4 + (0.35 - v) * 1.6 : t, 0, 1), x, y, 0.35);
@@ -204,138 +659,102 @@ function hallBeyond(c: PaintCtx, x0: number, w: number, y1: number, h: number): 
 }
 
 /**
- * The gate hall: a porch building standing out in front of the hall, symmetric about the doors
- * (dx..dx+dw, dh tall, their foot 12 px up on its podium). Black lacquer columns on stone drums,
- * a round lattice window glowing in each side bay over a lacquer wainscot, the plaque over the
- * doors, a bracket frieze, its roof, and over the doors a cusped karahafu gable with a gold pendant.
+ * Foxiang Ge ceremonial entrance pavilion centered on the crimson doors (dx..dx+dw, dh tall, seated at y = -12):
+ * carved white hanbaiyu marble entrance steps, Imperial Crimson columns, dark carved rosewood lattice side bays,
+ * carved 墨宮 imperial plaque, painted teal-and-gold dougong frieze, and glazed jade-emerald curved roof.
  */
-function gateHall(c: PaintCtx, dx: number, dw: number, dh: number, seed: number): void {
+function gateHall(c: PaintCtx, dx: number, dw: number, dh: number, seed: number, scale = 1): void {
   const d = c.d;
   const gc = dx + dw / 2;
-  const cw = 24, sb = 112;
+  const cw = Math.max(12, Math.round(24 * scale));
+  const sb = Math.max(48, Math.round(108 * scale));
   const half = dw / 2 + cw + sb + cw;
   const x0 = gc - half, x1 = gc + half;
   const fl = -12, doorTop = fl - dh;
-  const lintel = doorTop - 56, frieze = lintel - 30;
-  // the podium: a low dressed-stone base, its top edge lit, steps up to the doors
-  fill(c, x0 - 16, fl, x1 + 16, 0, (x, y, u, v) => {
+  const lintel = doorTop - Math.round(52 * scale);
+  const friezeH = Math.max(14, Math.round(30 * scale));
+  const frieze = lintel - friezeH;
+
+  // Carved white marble entrance platform & stepped stairs
+  fill(c, x0 - 14, fl, x1 + 14, 12, (x, y, u, v) => {
     const lx = c.lx(x + 0.5);
-    if (v < 0.18) return tone(P.stone, u < 0.5 ? 0.05 : 0.2, x, y, 0.3);
-    const joint = (((lx - x0) / 58) % 1 + 1) % 1 < 0.03;
-    return tone(P.stone, clamp(0.36 + v * 0.25 + (joint ? 0.3 : 0) + (u > 0.94 ? 0.2 : 0), 0, 1), x, y, 0.3);
+    if (v < 0.18) return tone(P.paper, u < 0.5 ? 0.1 : 0.28, x, y, 0.26);
+    const joint = (((lx - x0) / 52) % 1 + 1) % 1 < 0.032;
+    return tone(P.stone, clamp(0.24 + v * 0.28 + (joint ? 0.3 : 0) + (u > 0.92 ? 0.18 : 0), 0, 1), x, y, 0.26);
   });
-  for (const [sy, ext] of [[-6, 34], [0, 54]] as const) {
-    fill(c, dx - ext, sy - 6, dx + dw + ext, sy, (x, y, u, v) => tone(P.stone, v < 0.3 ? 0.04 : u > 0.96 ? 0.6 : 0.34, x, y, 0.3));
+  for (const [sy, ext] of [[-6, 32 * scale], [0, 52 * scale]] as const) {
+    fill(c, dx - ext, sy - 6, dx + dw + ext, sy, (x, y, u, v) =>
+      tone(P.paper, v < 0.3 ? 0.1 : u > 0.94 ? 0.65 : 0.34, x, y, 0.26));
   }
-  // the lit hall beyond the doorway (the door sprite's leaves cover it until they open)
+
+  // Warm illuminated interior plate behind the swinging doors
   hallBeyond(c, dx, dw, fl, dh);
-  // the walls of the side bays: a lacquer wainscot under a gold rail, a dark panel above with a
-  // round window: gold ring, lattice, warm paper glowing behind
+
+  // Flanking dark carved rosewood lattice bays framed in Imperial Crimson (matching palace-wing/00.webp!)
   for (const side of [-1, 1]) {
     const b0 = side < 0 ? x0 + cw : dx + dw + cw, b1 = b0 + sb;
-    const wc = (b0 + b1) / 2, wy = fl - dh * 0.55, wr = sb * 0.36;
-    fill(c, b0, lintel, b1, fl, (x, y, u) => {
-      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      const rr = Math.hypot(lx - wc, ly - wy);
-      if (rr < wr + 4) {
-        if (rr > wr) return tone(P.gold, ly < wy ? 0.25 : 0.6, x, y, 0.3);
-        if (rr > wr - 2.2) return P.lacquer[4]!;
-        const gx = (lx - wc) / 7, gy = (ly - wy) / 7;
-        if (d >= 0.5 && ((gx - Math.floor(gx)) < 0.22 || (gy - Math.floor(gy)) < 0.22)) return P.lacquer[3]!;
-        const k = rr / wr;
-        return k < 0.55 ? tone(P.gold, 0.15 + k * 0.4, x, y, 0.35) : tone(P.paper, clamp(0.2 + (k - 0.55) * 1.4, 0, 1), x, y, 0.35);
-      }
-      const ex = Math.min(u, 1 - u) * sb;
-      if (ly > fl - 100) {
-        if (ly < fl - 96) return tone(P.gold, 0.45, x, y, 0.3);
-        // the wainscot: raised lacquer panels with a gold bead
-        if (ex < 10 || ly > fl - 12) return tone(P.lacquer, 0.55, x, y, 0.3);
-        if (ex < 12 || ly > fl - 15 || ly < fl - 82) return tone(P.gold, 0.6, x, y, 0.3);
-        return tone(P.lacquer, 0.38 + (u > 0.85 ? 0.2 : 0), x, y, 0.3);
-      }
-      // the panel: lacquer, its edges darker, faint vertical boards
-      let t = 0.5 + (ex < 5 ? 0.25 : 0) + (((lx / 14) % 1 + 1) % 1 < 0.08 ? 0.12 : 0);
-      if (ly < lintel + 40) t += 0.12 * (1 - (ly - lintel) / 40);
-      return tone(P.lacquer, clamp(t, 0, 1), x, y, 0.3);
+    storey(c, b0, b1, lintel, fl, sb, seed + (side < 0 ? 11 : 12), {
+      lit: () => 0.15,
     });
   }
-  // the transom over the doors: dark lacquer, the plaque on it
-  fill(c, dx, lintel, dx + dw, doorTop, (x, y, _u, v) => tone(P.lacquer, v > 0.9 ? 0.85 : 0.6, x, y, 0.3));
-  fill(c, gc - 70, doorTop - 46, gc + 70, doorTop - 12, (x, y, u, v) => {
-    const ex = Math.min(u, 1 - u) * 140, ey = Math.min(v, 1 - v) * 34;
-    if (ex < 1 || ey < 1) return P.ink[0]!;
-    if (ex < 4 || ey < 4) return tone(P.gold, u < 0.4 ? 0.15 : 0.5, x, y, 0.3);
-    return tone(P.lacquer, 0.55, x, y, 0.3);
+
+  // Painted teal-and-gold lintel spandrel over doorway + carved 墨宮 imperial plaque
+  fill(c, dx, lintel, dx + dw, doorTop, (x, y, _u, v) => tone(P.jade, v > 0.84 ? 0.9 : 0.7, x, y, 0.28));
+  const pw = Math.min(dw * 0.68, 144 * scale), ph = Math.max(18, 36 * scale);
+  fill(c, gc - pw / 2, doorTop - ph - 8 * scale, gc + pw / 2, doorTop - 8 * scale, (x, y, u, v) => {
+    const ex = Math.min(u, 1 - u) * pw, ey = Math.min(v, 1 - v) * ph;
+    if (ex < 1.2 || ey < 1.2) return P.ink[0]!;
+    if (ex < 4 || ey < 4) return tone(P.gold, u < 0.4 ? 0.18 : 0.52, x, y, 0.28);
+    if (ex < 6 || ey < 6) return P.red[4]!;
+    return tone(P.jade, 0.78, x, y, 0.28);
   });
-  // its name in gold, hand-lettered: 墨宮, the Ink Palace (a shadow stroke under the gold)
-  if (d >= 0.25) {
-    const gs = 24, gx = gc - gs - 5, gy = doorTop - 41;
-    row(c, "墨宮", gx + 1, gy + 1, gs, P.lacquer[4]!, 0.42, 0.11);
+  if (d >= 0.25 && ph >= 22) {
+    const gs = Math.round(ph * 0.66), gx = gc - gs - 4, gy = doorTop - ph - 3 * scale;
+    row(c, "墨宮", gx + 1, gy + 1, gs, P.ink[0]!, 0.42, 0.11);
     row(c, "墨宮", gx, gy, gs, P.gold[1]!, 0.42, 0.11);
   }
-  // the doorframe: a black lacquer surround with a gold inner bead
+
+  // Crimson & antique-gold doorway frame
   fill(c, dx - 8, doorTop - 8, dx + dw + 8, fl, (x, y) => {
     const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-    const inX = lx > dx && lx < dx + dw, inY = ly > doorTop;
-    if (inX && inY) return 0;
+    if (lx > dx && lx < dx + dw && ly > doorTop) return 0;
     const e = Math.min(Math.abs(lx - dx), Math.abs(lx - dx - dw), Math.abs(ly - doorTop));
-    return e < 2 ? tone(P.gold, 0.5, x, y, 0.3) : tone(P.lacquer, 0.72, x, y, 0.3);
+    if (e < 2.2) return tone(P.gold, 0.34, x, y, 0.28);
+    if (e < 4.8) return tone(P.red, 0.44, x, y, 0.28);
+    return P.umber[4]!;
   });
-  // the lintel, a gold line along it
-  fill(c, x0 - 6, lintel - 14, x1 + 6, lintel, (x, y, _u, v) => (Math.abs(v - 0.45) < 0.12 ? tone(P.gold, 0.4, x, y, 0.3) : tone(P.lacquer, v < 0.2 ? 0.3 : 0.62, x, y, 0.3)));
-  // the columns: black lacquer, gold bands, on stone drums
-  for (const cx of [x0 + cw / 2, dx - cw / 2, dx + dw + cw / 2, x1 - cw / 2]) {
+
+  // Four Imperial Crimson lacquered entrance columns on pale carved marble plinths
+  const cols = [x0 + cw / 2, dx - cw / 2, dx + dw + cw / 2, x1 - cw / 2];
+  cols.forEach((cx, ci) => {
+    const eastS = (ci / 3) * 0.18;
     fill(c, cx - cw / 2, lintel, cx + cw / 2, fl, (x, y, u, v) => {
-      if (v > 0.95) return tone(P.stone, u < 0.3 ? 0.15 : 0.45, x, y, 0.3);
-      if (Math.abs(v - 0.05) < 0.012 || Math.abs(v - 0.9) < 0.01) return tone(P.gold, u < 0.4 ? 0.2 : 0.55, x, y, 0.3);
-      return tone(P.lacquer, clamp(roundT(u, 0.45), 0, 1), x, y, 0.3);
+      if (v > 0.93) return tone(P.paper, clamp((u < 0.35 ? 0.14 : 0.48) + eastS, 0, 1), x, y, 0.26);
+      if (Math.abs(v - 0.08) < 0.016 || Math.abs(v - 0.89) < 0.015) {
+        return tone(P.gold, clamp((u < 0.4 ? 0.22 : 0.56) + eastS, 0, 1), x, y, 0.28);
+      }
+      const topShade = v < 0.2 ? (0.2 - v) / 0.2 * 0.26 : 0;
+      return tone(P.red, clamp(roundT(u, 0.48) + topShade + eastS, 0, 1), x, y, 0.28);
     });
-  }
-  // the bracket frieze and the roof
-  brackets(c, x0 - 14, x1 + 14, frieze, 30, 30);
-  const eave = frieze - 4;
-  roof(c, x0 - 96, x1 + 96, eave, 150, 0.3, seed + 1);
-  // the karahafu over the doors: a bargeboard swept up in a cusped bell, gold-trimmed, tile ends
-  // along its top, the gable under it dark with a gold pendant at the crown
-  const kh = dw / 2 + cw + 46, A = 96, band = 15;
-  const bell = (x: number): number => {
-    const u = Math.min(1, Math.abs(x - gc) / kh);
-    return Math.pow(0.5 * (1 + Math.cos(Math.PI * u)), 1.15);
-  };
-  fill(c, gc - kh, eave - A - 12, gc + kh, eave + 8, (x, y) => {
-    const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-    const top = eave + 4 - A * bell(lx);
-    if (ly < top - 7) return 0;
-    if (ly < top) {
-      // tile ends along the curve's top, the roof's tiles behind them
-      const cap = (lx - gc) / 7;
-      const f = cap - Math.floor(cap) - 0.5;
-      return Math.abs(f) < 0.34 ? tone(P.tile, f < 0 ? 0.3 : 0.6, x, y, 0.3) : P.lacquer[4]!;
-    }
-    if (ly < top + band) {
-      const v = (ly - top) / band;
-      if (v < 0.16 || v > 0.84) return tone(P.gold, v < 0.16 ? 0.25 : 0.6, x, y, 0.3);
-      return tone(P.lacquer, lx < gc ? 0.42 : 0.6, x, y, 0.3);
-    }
-    if (ly > eave + 4) return 0;
-    // the gable under the curve: dark, a gold pendant (gegyo) hanging from the crown
-    const px = lx - gc, py = ly - (eave + 4 - A + band);
-    const pw = 26 * (1 - Math.pow(Math.max(0, py) / 38, 1.6));
-    if (py > 0 && py < 38 && Math.abs(px) < pw) {
-      if (Math.abs(px) < 3 && py > 24) return P.red[2]!;
-      return tone(P.gold, px < 0 ? 0.2 : 0.55, x, y, 0.3);
-    }
-    // carved gold scrolls either side of it, low in the gable
-    const sx = Math.abs(px) - kh * 0.42, sy = ly - (eave - 18);
-    if (d >= 0.5 && Math.abs(Math.hypot(sx, sy) - 9) < 1.4 && sy < 4) return tone(P.gold, 0.5, x, y, 0.3);
-    return tone(P.lacquer, 0.78, x, y, 0.3);
   });
-  // two lanterns hang from the eave either side of the doors
-  if (d >= 0.25) for (const side of [-1, 1]) lantern(c, gc + side * (dw / 2 + cw + sb * 0.5), eave + 2, 30, 15);
+
+  // Painted teal-and-gold dougong bracket frieze + sweeping glazed jade-emerald roof
+  brackets(c, x0 - 12 * scale, x1 + 12 * scale, frieze, friezeH, Math.max(16, Math.round(28 * scale)));
+  const eave = frieze - 3;
+  roof(c, x0 - 82 * scale, x1 + 82 * scale, eave, Math.max(58, Math.round(158 * scale)), 0.31, seed + 1, true, {
+    crest: true,
+    liftK: 0.46,
+    eaveOver: 0.105,
+    soffit: Math.max(10, Math.round(20 * scale)),
+  });
+
+  if (d >= 0.25 && scale >= 0.65) {
+    for (const side of [-1, 1]) lantern(c, gc + side * (dw / 2 + cw + sb * 0.5), eave + 6, 22 * scale, Math.max(8, 14 * scale));
+  }
 }
 
 export interface PalaceP {
-  /** Length of the hall, px; the anchor is the floor line at its west end. */
+  /** Length of the hall complex, px; the anchor is the floor line at its west end. */
   w: number;
   /** Ground storey, upper storey and top pavilion heights, px. */
   h0: number;
@@ -343,80 +762,208 @@ export interface PalaceP {
   h2: number;
   /** The entrance: x from the west end, width, height, px. */
   door: [number, number, number];
+  /** Optional cliff depth below y = 0 (omit/0 on website & tucked backing piece). */
+  cliff?: number;
 }
 
 export const palace = definePainter<PalaceP>("op.palace", {
   bounds(p) {
-    return [-280, -(p.h0 + p.h1 + p.h2 + 820), p.w + 200, 64];
+    const sc = clamp(p.h0 / 538, 0.35, 1.35);
+    const y1 = p.cliff && p.cliff > 0 ? Math.ceil(p.cliff + 40) : 112;
+    const xPadL = Math.max(160, Math.round(360 * sc));
+    const xPadR = Math.max(120, Math.round(180 * sc));
+    return [-xPadL, -(p.h0 + p.h1 + p.h2 + Math.round(1220 * sc)), p.w + xPadR, y1];
   },
   paint(c, p) {
     const w = p.w, seed = c.seed;
-    const r0 = 230, r1 = 220, r2 = 290;
-    const g0 = -p.h0;
-    const s1 = 160;
-    const g1top = g0 - r0 * 0.55;
-    const g1 = g1top - p.h1;
-    const s2 = w * 0.3;
-    const g2top = g1 - r1 * 0.55;
-    const g2 = g2top - p.h2;
-    // the stone platform: big ashlar courses, a lit top edge, grown into the rock below
-    fill(c, -44, 0, w + 44, 52, (x, y, _u, v) => {
-      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      if (ly < 1.2 / c.d) return P.stone[0]!;
-      const course = Math.floor(ly / 17);
-      const bx = (lx + course * 37) / 64;
-      const joint = (bx - Math.floor(bx)) < 0.025 || (ly % 17) < 1.1 / c.d;
-      let t = 0.4 + 0.18 * hash(Math.floor(bx), course, seed) + v * 0.15;
-      if (joint) t = 0.78;
-      if ((ly % 17) < 2.5 && !joint) t -= 0.12;
-      // moss and stains creeping up from the rock
-      if (v > 0.55 && vnoise(lx / 9, ly / 4, seed + 3) > 0.62 - v * 0.2) return tone(P.moss, 0.55 + v * 0.3, x, y, 0.35);
-      if (vnoise(lx / 2.5, ly / 30, seed + 4) > 0.75) t += 0.1;
-      return tone(P.stone, clamp(t, 0, 1), x, y, 0.3);
-    });
     const [dx, dw, dh] = p.door;
-    // the storeys, top down (each one's foot is hidden by the roof below it)
-    storey(c, s2, w - s2, g2, g2top + 30, 128, seed + 7, 0.6);
-    storey(c, s1, w - s1, g1, g1top + 30, 150, seed + 8, 0.5);
-    storey(c, 0, w, g0, -6, 154, seed + 9, 0.35);
-    brackets(c, -10, w + 10, g0 - 4, 26, 32);
-    brackets(c, s1 - 8, w - s1 + 8, g1 - 4, 24, 30);
-    brackets(c, s2 - 8, w - s2 + 8, g2 - 4, 22, 28);
-    // the gallery's balustrade along the second storey's foot
-    fill(c, s1 - 20, g1top + 8, w - s1 + 20, g1top + 30, (x, y, _u, v) => {
-      if (v < 0.18) return tone(P.lacquer, v < 0.06 ? 0.15 : 0.5, x, y, 0.3);
-      const k = (c.lx(x + 0.5) / 9) % 1;
-      if (v > 0.85) return P.lacquer[3]!;
-      return k < 0.35 ? tone(P.lacquer, 0.45, x, y, 0.3) : 0;
-    });
-    // the seal: the one red, under the top eave
-    const sealX = w / 2;
-    fill(c, sealX - 32, g2 + 36, sealX + 32, g2 + 100, (x, y, u, v) => {
-      const ex = Math.min(u, 1 - u) * 64, ey = Math.min(v, 1 - v) * 64;
-      if (ex < 3 || ey < 3) return P.gold[1]!;
-      // the seal is the emperor's: a carved inner border only (its mark is the title lane's)
-      if (c.d >= 0.5 && (Math.abs(ex - 8) < 1 || Math.abs(ey - 8) < 1) && ex >= 7.5 && ey >= 7.5) return P.red[1]!;
-      return tone(P.red, 0.3 + 0.2 * v, x, y, 0.3);
-    });
-    // the roofs, top tier first, each lapping over the foot of the storey above
-    roof(c, s2 - 140, w - s2 + 140, g2 - 22, r2, 0.42, seed + 11);
-    roof(c, s1 - 120, w - s1 + 120, g1 - 22, r1, 0.24, seed + 12);
-    roof(c, -120, w + 120, g0 - 22, r0, 0.18, seed + 13);
-    // lanterns under the first eave, every other bay: red paper, gold caps, a warm core
-    if (c.d >= 0.25) {
-      for (let lx = 77; lx < w - 40; lx += 308) {
-        fill(c, lx - 1, g0 + 20, lx + 1, g0 + 40, () => P.ink[0]!);
-        fill(c, lx - 13, g0 + 40, lx + 13, g0 + 78, (x, y, u, v) => {
-          const r = Math.abs(u - 0.5) * 2;
-          if (r > Math.sqrt(Math.max(0, 1 - Math.pow(v * 2 - 1, 2))) * 1.02 && v > 0.12 && v < 0.88) return 0;
-          if (v < 0.12 || v > 0.88) return tone(P.gold, 0.6, x, y, 0.3);
-          if (Math.abs(((v * 5) % 1) - 0.5) < 0.08) return P.red[4]!;
-          return tone(P.red, u < 0.35 ? 0.0 : u < 0.65 ? 0.18 : 0.45, x, y, 0.3);
+    const cliff = p.cliff && p.cliff > 0 ? p.cliff : 0;
+    const sc = clamp(p.h0 / 538, 0.35, 1.35);
+
+    // ---------------------------------------------------------------------------------------------
+    // MODE A: WIDE FOXING GE IMPERIAL COMPOUND (w >= 2000, e.g. opening.test.mjs w = 2890)
+    // Symmetrical-inspired imperial layout matching the Beijing Summer Palace / Foxiang Ge silhouette:
+    // carved white hanbaiyu marble terrace + limestone base, soaring 4-tiered jade-roofed central
+    // octagonal keep with gilded imperial belt & golden lotus-urn baoding, linked by open-pillared
+    // crimson covered corridors to flanking two-story jade-roofed pavilions!
+    // ---------------------------------------------------------------------------------------------
+    if (w >= 2000) {
+      marbleTerraceFoundation(c, -64, w - 18, seed, cliff);
+
+      const keepCx = w * 0.52;
+      // 1. Open-pillared Imperial Crimson Covered Corridors linking the central keep to flanking pavilions
+      const corrTop = -p.h0 * 0.54;
+      const wCorrL = w * 0.16, wCorrR = keepCx - w * 0.175;
+      const eCorrL = keepCx + w * 0.175, eCorrR = w * 0.835;
+      for (const [cx0, cx1, sOff] of [[wCorrL, wCorrR, 31], [eCorrL, eCorrR, 32]] as const) {
+        storey(c, cx0, cx1, corrTop, -6, 118, seed + sOff, { openCorridor: true });
+        brackets(c, cx0 - 4, cx1 + 4, corrTop - 14, 16, 22);
+        roof(c, cx0 - 22, cx1 + 22, corrTop - 16, 108, 0.12, seed + sOff + 10, false, {
+          liftK: 0.2,
+          eaveOver: 0.04,
+          soffit: 13,
         });
       }
+
+      // 2. Flanking Two-Story Jade-Roofed East Pavilion (matching palace-wing/00.webp!)
+      const epL = w * 0.805, epR = w - 98;
+      const epH0 = p.h0 * 0.58, epH1 = p.h1 * 0.58;
+      storey(c, epL, epR, -epH0, -6, 134, seed + 33, { lit: () => 0.18, lanterns: true });
+      brackets(c, epL - 6, epR + 6, -epH0 - 16, 18, 24);
+      const ep2L = epL + 26, ep2R = epR - 26;
+      const ep2Bot = -epH0 - 82, ep2Top = ep2Bot - epH1;
+      storey(c, ep2L, ep2R, ep2Top, ep2Bot + 16, 120, seed + 34, { lit: () => 0.22, rail: true });
+      brackets(c, ep2L - 6, ep2R + 6, ep2Top - 14, 16, 22);
+      roof(c, ep2L - 74, ep2R + 74, ep2Top - 16, 152, 0.34, seed + 35, true, { liftK: 0.45, eaveOver: 0.1, soffit: 16 });
+      roof(c, epL - 62, epR + 62, -epH0 - 18, 136, 0.24, seed + 36, true, { liftK: 0.44, eaveOver: 0.08, hornL: false, soffit: 16 });
+
+      // 3. SOARING 4-TIERED OCTAGONAL FOXING GE CENTRAL KEEP (glazed jade roofs + Imperial Crimson + gold belt + golden baoding urn!)
+      const k0L = keepCx - w * 0.205, k0R = keepCx + w * 0.205;
+      const g0 = -p.h0 * 0.98;
+      const r0 = Math.round(226 * sc);
+
+      const k1L = keepCx - w * 0.165, k1R = keepCx + w * 0.165;
+      const g1Bot = g0 - r0 * 0.54;
+      const g1 = g1Bot - p.h1 * 0.96;
+      const r1 = Math.round(206 * sc);
+
+      const k2L = keepCx - w * 0.125, k2R = keepCx + w * 0.125;
+      const g2Bot = g1 - r1 * 0.56;
+      const g2 = g2Bot - p.h2 * 0.88;
+      const r2 = Math.round(192 * sc);
+
+      const k3L = keepCx - w * 0.082, k3R = keepCx + w * 0.082;
+      const g3Bot = g2 - r2 * 0.58;
+      const g3 = g3Bot - p.h2 * 0.68;
+      const r3 = Math.round(218 * sc);
+
+      // Top-down storeys so each lower sweeping jade roof overlaps upper bases cleanly
+      storey(c, k3L, k3R, g3, g3Bot + 22, 118, seed + 41, { lit: () => 0.28, rail: true });
+      brackets(c, k3L - 6, k3R + 6, g3 - 16, 18, 22);
+
+      storey(c, k2L, k2R, g2, g2Bot + 24, 124, seed + 42, { lit: () => 0.24, rail: true });
+      brackets(c, k2L - 8, k2R + 8, g2 - 20, 22, 24);
+
+      storey(c, k1L, k1R, g1, g1Bot + 26, 134, seed + 43, { lit: () => 0.22, rail: true, lanterns: true });
+      brackets(c, k1L - 10, k1R + 10, g1 - 22, 24, 26);
+
+      // Raised carved white marble podium under the Central Keep
+      balcony(c, k0L - 22, k0R + 22, -46, 40, 68, "marble");
+      storey(c, k0L, k0R, g0, -34, 146, seed + 44, { lit: (i, n) => (Math.abs(i - (n - 1) / 2) <= 1 ? 0.32 : 0.14), lanterns: true });
+      brackets(c, k0L - 12, k0R + 12, g0 - 24, 26, 28);
+
+      // Sweeping jade roofs + iconic gilded imperial mezzanine belt + gleaming golden lotus-urn crown!
+      roof(c, k3L - 124 * sc, k3R + 124 * sc, g3 - 18, r3, 0.58, seed + 51, true, {
+        spire: Math.round(155 * sc),
+        liftK: 0.48,
+        eaveOver: 0.11,
+        soffit: 20,
+      });
+      balcony(c, k3L - 14, k3R + 14, g3Bot - 16, 26, 76, "crimson");
+
+      roof(c, k2L - 134 * sc, k2R + 134 * sc, g2 - 22, r2, 0.36, seed + 52, true, {
+        liftK: 0.46,
+        eaveOver: 0.105,
+        soffit: 22,
+      });
+      balcony(c, k2L - 18, k2R + 18, g2Bot - 18, 28, 86, "crimson");
+
+      roof(c, k1L - 144 * sc, k1R + 144 * sc, g1 - 24, r1, 0.28, seed + 53, true, {
+        liftK: 0.45,
+        eaveOver: 0.105,
+        soffit: 24,
+      });
+      // Iconic carved golden mezzanine frieze belt wrapping the middle of Foxiang Ge!
+      balcony(c, k1L - 20, k1R + 20, g1Bot - 22, 34, 92, "gold");
+
+      roof(c, k0L - 138 * sc, k0R + 138 * sc, g0 - 26, r0, 0.24, seed + 54, true, {
+        liftK: 0.44,
+        eaveOver: 0.105,
+        soffit: 26,
+      });
+
+      // 4. Ceremonial West Entrance Pavilion centered on op.doors
+      gateHall(c, dx, dw, dh, seed + 20, sc);
+      return;
     }
-    // the gate hall stands out in front of the hall's west end, the doors in its middle
-    gateHall(c, dx, dw, dh, seed + 20);
+
+    // ---------------------------------------------------------------------------------------------
+    // MODE B: COMPACT FOXING GE PAGODA CITADEL (w < 2000, e.g. windows.ts Dawn band w = 1200,
+    // AND tucked-in structural plate backing in world/sections/palace.ts w ~ 806)
+    // Scales every roof, bracket, spire & overhang cleanly with `sc = clamp(h0 / 538, 0.35, 1.35)`!
+    // ---------------------------------------------------------------------------------------------
+    marbleTerraceFoundation(c, -Math.round(52 * sc), w - Math.round(14 * sc), seed, cliff);
+
+    const cx = w * 0.5;
+    const k0L = cx - w * 0.42, k0R = cx + w * 0.42;
+    const g0 = -p.h0 * 0.98;
+    const r0 = Math.round(196 * sc);
+
+    const k1L = cx - w * 0.34, k1R = cx + w * 0.34;
+    const g1Bot = g0 - r0 * 0.54;
+    const g1 = g1Bot - p.h1 * 0.94;
+    const r1 = Math.round(182 * sc);
+
+    const k2L = cx - w * 0.24, k2R = cx + w * 0.24;
+    const g2Bot = g1 - r1 * 0.56;
+    const g2 = g2Bot - p.h2 * 0.9;
+    const r2 = Math.round(168 * sc);
+
+    const k3L = cx - w * 0.155, k3R = cx + w * 0.155;
+    const g3Bot = g2 - r2 * 0.58;
+    const g3 = g3Bot - p.h2 * 0.72;
+    const r3 = Math.round(186 * sc);
+
+    const b1 = Math.max(10, Math.round(22 * sc));
+    const b2 = Math.max(9, Math.round(20 * sc));
+    const b3 = Math.max(8, Math.round(16 * sc));
+
+    storey(c, k3L, k3R, g3, g3Bot + 18 * sc, Math.max(64, 112 * sc), seed + 41, { lit: () => 0.3, rail: true });
+    brackets(c, k3L - 6 * sc, k3R + 6 * sc, g3 - b3 + 2, b3, Math.max(12, 22 * sc));
+
+    storey(c, k2L, k2R, g2, g2Bot + 20 * sc, Math.max(70, 122 * sc), seed + 42, { lit: () => 0.24, rail: true });
+    brackets(c, k2L - 8 * sc, k2R + 8 * sc, g2 - b2 + 2, b2, Math.max(14, 24 * sc));
+
+    storey(c, k1L, k1R, g1, g1Bot + 22 * sc, Math.max(76, 134 * sc), seed + 43, { lit: () => 0.22, rail: true, lanterns: sc >= 0.7 });
+    brackets(c, k1L - 8 * sc, k1R + 8 * sc, g1 - b1 + 2, b1, Math.max(15, 26 * sc));
+
+    balcony(c, k0L - 14 * sc, k0R + 14 * sc, -Math.round(38 * sc), Math.round(34 * sc), Math.max(42, 64 * sc), "marble");
+    storey(c, k0L, k0R, g0, -Math.round(28 * sc), Math.max(82, 144 * sc), seed + 44, { lit: () => 0.24, lanterns: sc >= 0.7 });
+    brackets(c, k0L - 10 * sc, k0R + 10 * sc, g0 - b1 + 2, b1, Math.max(16, 28 * sc));
+
+    // Draw each roof cleanly followed by the gallery balustrade crowning its upper ridge
+    // (top-to-bottom order ensures lower roofs never obscure upper storeys, while the iconic
+    // Foxiang Ge gilded mid-belt & crimson upper balustrades gleam cleanly above each jade roof!)
+    roof(c, k3L - 98 * sc, k3R + 98 * sc, g3 - b3, r3, 0.58, seed + 51, true, {
+      spire: Math.round(138 * sc),
+      liftK: 0.48,
+      eaveOver: 0.11,
+      soffit: Math.max(9, Math.round(18 * sc)),
+    });
+
+    roof(c, k2L - 108 * sc, k2R + 108 * sc, g2 - b2, r2, 0.36, seed + 52, true, {
+      liftK: 0.46,
+      eaveOver: 0.105,
+      soffit: Math.max(10, Math.round(20 * sc)),
+    });
+    balcony(c, k3L - 12 * sc, k3R + 12 * sc, g2 - b2 - r2 - 20 * sc, Math.round(24 * sc), Math.max(36, 70 * sc), "crimson");
+
+    roof(c, k1L - 114 * sc, k1R + 114 * sc, g1 - b1, r1, 0.28, seed + 53, true, {
+      liftK: 0.45,
+      eaveOver: 0.105,
+      soffit: Math.max(11, Math.round(22 * sc)),
+    });
+    balcony(c, k2L - 14 * sc, k2R + 14 * sc, g1 - b1 - r1 - 22 * sc, Math.round(26 * sc), Math.max(40, 80 * sc), "crimson");
+
+    roof(c, k0L - 108 * sc, k0R + 108 * sc, g0 - b1, r0, 0.24, seed + 54, true, {
+      liftK: 0.44,
+      eaveOver: 0.105,
+      soffit: Math.max(12, Math.round(24 * sc)),
+    });
+    // Signature Foxiang Ge gilded gold mid-gallery belt crowning the grand first-tier jade roof!
+    balcony(c, k1L - 16 * sc, k1R + 16 * sc, g0 - b1 - r0 - 26 * sc, Math.round(30 * sc), Math.max(44, 86 * sc), "gold");
+
+    gateHall(c, dx, dw, dh, seed + 20, sc);
   },
 });
 
@@ -430,13 +977,11 @@ export interface DoorsP {
 }
 
 /**
- * The gate hall's doors (round 7; Dex: "door opening anims should exist"): two leaves of red
- * lacquer studded in gold, a ring handle on a lion mask by the meeting edge, each hung from its
- * outer jamb. They swing IN, away from us: a leaf's face narrows as it turns (seen from the side
- * camera it foreshortens), darkening as it turns out of the light, its meeting edge catching the
- * lamplight from inside, and the lit hall opens between them; light spills out across the steps
- * and warms the doorframe. Shut, a thread of light shows at the seam and under the doors. The
- * frame is chosen by the game from where she stands (visual only).
+ * The gate hall's doors (round 7; Dex: "door opening anims should exist"): two leaves hand-matched
+ * to Foxiang Ge's West Entrance Pavilion (carved dark rosewood upper latticework matching the
+ * flanking colonnade screens, deep imperial dark-crimson lacquer lower panels, and subtle antique
+ * bronze studs & ring handles). They swing IN cleanly between the pavilion's crimson columns,
+ * revealing the dimly lantern-lit Hall of Works interior behind them.
  */
 export const doors = definePainter<DoorsP>("op.doors", {
   bounds(p) {
@@ -446,10 +991,9 @@ export const doors = definePainter<DoorsP>("op.doors", {
     const d = c.d;
     const n = Math.max(2, p.frames ?? 12);
     const k = clamp((p.frame ?? 0) / (n - 1), 0, 1);
-    const ang = k * 1.38;
+    const ang = k * 1.42;
     const lw = p.w / 2, cos = Math.cos(ang), sin = Math.sin(ang);
     const W = p.w, Hh = p.h;
-    // the leaves
     for (const side of [-1, 1]) {
       const hinge = side < 0 ? 0 : W;
       const span = lw * cos;
@@ -457,55 +1001,65 @@ export const doors = definePainter<DoorsP>("op.doors", {
       if (span < 0.4 / d) continue;
       fill(c, xa, -Hh, xb, 0, (x, y, _u, v) => {
         const lx = c.lx(x + 0.5);
-        // where this pixel is on the leaf, measured from its hinge in the leaf's own width
-        const sl = (Math.abs(lx - hinge) / Math.max(1e-3, cos)) / lw; // 0 hinge .. 1 meeting edge
+        const sl = (Math.abs(lx - hinge) / Math.max(1e-3, cos)) / lw;
         if (sl > 1.001) return 0;
         const sw = sl * lw;
         const ey = Math.min(v, 1 - v) * Hh;
-        // the meeting edge catches the lamplight from inside once it opens
-        if (k > 0.04 && (1 - sl) * lw * cos < 1.6 / d) return tone(P.ember, 0.35 + (1 - k) * 0.3, x, y, 0.3);
-        // a dark frame round each leaf
-        if (sw < 2.5 || lw - sw < 1.8 || ey < 2.5) return P.lacquer[4]!;
-        // the porch roof's shadow over the top of the doors
-        const shade = v < 0.24 ? (0.24 - v) / 0.24 : 0;
-        // studs: nine rows, five across a leaf, small gold domes lit on their upper west
-        const row = v * 9.6 - 0.8, col = (side < 0 ? sl : sl) * 5.6 - 0.8;
-        const ry = (row - Math.round(row)) * (Hh / 9.6), rx = (col - Math.round(col)) * (lw / 5.6) * cos;
-        if (d >= 0.5 && row > -0.4 && row < 8.4 && col > -0.4 && col < 4.4 && (rx * rx) / Math.max(0.2, cos * cos) + ry * ry < 6.5) {
-          return (side < 0 ? rx : -rx) + ry < -0.5 ? P.gold[k > 0.6 ? 2 : 1]! : P.gold[3]!;
+        // Thin warm lantern rim on the meeting stile only while the leaf swings inward
+        if (k > 0.06 && (1 - sl) * lw * cos < 1.3 / d) return tone(P.bronze, 0.42 + (1 - k) * 0.25, x, y, 0.25);
+        // Outer & meeting stiles in deep shadowed umber-lacquer
+        if (sw < 3.0 || lw - sw < 2.4 || ey < 3.0) return P.umber[4]!;
+        const lintelShade = v < 0.22 ? (0.22 - v) / 0.22 : 0;
+        const inUpperLattice = v >= 0.06 && v < 0.50 && sl >= 0.12 && sl <= 0.88;
+        if (inUpperLattice) {
+          // Two carved rosewood latticework panels per leaf matching palace-wing's native screens
+          const pu = (sl - 0.12) / 0.76;
+          const pv = (v - 0.06) / 0.44;
+          const isMidMullion = Math.abs(pu - 0.5) < 0.055;
+          const isOuterFrame = pu < 0.06 || pu > 0.94 || pv < 0.07 || pv > 0.93;
+          if (isOuterFrame || isMidMullion) return tone(P.red, clamp(0.86 + lintelShade * 0.12 + sin * 0.1, 0.75, 1), x, y, 0.2);
+          const gx = ((pu * 2) % 1) * 4, gy = pv * 6;
+          const onBar = (gx - Math.floor(gx) < 0.24) || (gy - Math.floor(gy) < 0.22);
+          return onBar ? P.umber[3]! : P.umber[5]!;
         }
-        // a ring handle on a lion mask by the meeting edge, at mid height
-        const hx = (0.86 - sl) * lw * cos, hy = (v - 0.5) * Hh;
-        const rr = Math.hypot(hx / Math.max(0.25, cos), hy - 3);
-        if (Math.abs(rr - 6) < 1.1) return P.gold[2]!;
-        if (Math.hypot(hx / Math.max(0.25, cos), hy + 3) < 4.5) return tone(P.gold, 0.55, x, y, 0.3);
-        // the lacquer: the leaf darkens as it turns out of the light (and away from us)
-        let t = 0.6 + v * 0.12 + shade * 0.3 + sin * 0.22;
-        if (sl > 0.94) t += 0.12;
-        if (sl < 0.06) t -= 0.06;
-        return tone(P.red, clamp(t, 0, 1), x, y, 0.35);
+        // Horizontal rail dividing upper lattice from lower imperial crimson panels
+        if (v >= 0.50 && v < 0.56) {
+          return v < 0.525 ? P.red[4]! : P.umber[4]!;
+        }
+        // Antique bronze ring handle & escutcheon plate near meeting edge
+        const hx = (0.84 - sl) * lw * cos, hy = (v - 0.57) * Hh;
+        const rr = Math.hypot(hx / Math.max(0.25, cos), hy - 4);
+        if (Math.abs(rr - 5.2) < 1.1) return P.bronze[2]!;
+        if (Math.hypot(hx / Math.max(0.25, cos), hy + 2) < 3.8) return P.bronze[3]!;
+        // Lower carved imperial crimson panel with recessed dark-umber molding & subtle bronze studs
+        const inInset = v >= 0.61 && v <= 0.91 && sl >= 0.14 && sl <= 0.86;
+        const onInsetEdge = inInset && (v < 0.635 || v > 0.885 || sl < 0.18 || sl > 0.82);
+        if (onInsetEdge) return P.umber[4]!;
+        if (d >= 0.5 && inInset && !onInsetEdge) {
+          const row = (v - 0.64) / 0.24 * 3.0, col = (sl - 0.20) / 0.60 * 3.0;
+          const ry = (row - Math.round(row)) * (Hh * 0.08), rx = (col - Math.round(col)) * (lw * 0.20) * cos;
+          if (row > -0.35 && row < 3.35 && col > -0.35 && col < 3.35 && (rx * rx) / Math.max(0.2, cos * cos) + ry * ry < 3.2) {
+            return (side < 0 ? rx : -rx) + ry < -0.3 ? P.bronze[2]! : P.bronze[4]!;
+          }
+        }
+        let t = 0.78 + v * 0.10 + lintelShade * 0.18 + sin * 0.16;
+        if (sl > 0.92) t += 0.08;
+        return tone(P.red, clamp(t, 0.72, 1), x, y, 0.25);
       });
     }
-    // shut: a thread of light at the seam and under the doors
     if (k < 0.04) {
-      fill(c, W / 2 - 0.6, -Hh + 3, W / 2 + 0.6, 0, (x, y, _u, v) => (bayer4(x, y) < 0.35 + v * 0.5 ? P.gold[1]! : P.ember[2]!));
-      fill(c, 3, -1.2, W - 3, 0, (x, y) => (bayer4(x, y) < 0.6 ? P.ember[1]! : 0));
+      // Subtle dark meeting seam with a tiny antique-bronze glint when shut
+      fill(c, W / 2 - 0.7, -Hh + 4, W / 2 + 0.7, 0, () => P.umber[5]!);
       return;
     }
-    // the doorframe's inner edges warm in the light
-    for (const ex of [-8, W]) fill(c, ex, -Hh - 8, ex + 8, 0, (x, y, u, v) => {
-      const inner = ex < 0 ? 1 - u : u;
-      if (inner > 0.35 || bayer4(x, y) > k * (1 - inner * 2.2) * (0.4 + v * 0.6)) return 0;
-      return inner < 0.15 ? P.ember[2]! : P.ember[3]!;
-    });
-    // light pours out across the steps and the forecourt stones in front of the doors
-    fill(c, -60, 0, W + 60, 13, (x, y, _u, v) => {
+    // Gentle warm lantern threshold spill onto the marble steps when the doors swing open
+    fill(c, -22, 0, W + 22, 10, (x, y, _u, v) => {
       const lx = c.lx(x + 0.5);
-      const core = 1 - Math.abs(lx - W / 2) / (W / 2 + 60 * k);
+      const core = 1 - Math.abs(lx - W / 2) / (W / 2 + 22 * k);
       if (core <= 0) return 0;
-      const a = k * core * (1 - v * 0.55);
-      if (bayer4(x, y) > a * 1.15) return 0;
-      return a > 0.62 ? P.paper[1]! : a > 0.38 ? P.ember[1]! : P.ember[2]!;
+      const a = k * core * (1 - v * 0.65) * 0.72;
+      if (bayer4(x, y) > a) return 0;
+      return a > 0.45 ? P.ember[2]! : P.ember[3]!;
     });
   },
 });
@@ -513,61 +1067,136 @@ export const doors = definePainter<DoorsP>("op.doors", {
 export interface TowerP {
   /** Height to the tip of the finial, px; the anchor is its foot. */
   h: number;
-  /** Width of the shaft, px. */
+  /** Width of the main watch-chamber shaft, px. */
   w?: number;
 }
 
 /**
- * A gate tower (reference 6): a battered stone base with a lantern niche, a timber shaft of
- * lacquer and gold with lattice panels and a round window, two small roofs, a gold finial.
+ * Foxiang Ge Imperial Gate Pagoda Watchtower (matching the modular Summer Palace aesthetic):
+ * battered warm limestone bastion base topped with a carved white hanbaiyu marble balustrade,
+ * deep Imperial Crimson colonnades & dark carved rosewood lattice watch-chambers, painted
+ * teal-and-gold dougong brackets, gilded imperial mid-belt, sweeping glazed jade-emerald curved
+ * pagoda roofs with hanging silk corner lanterns, and a gleaming golden lotus-urn baoding crown!
  */
 export const tower = definePainter<TowerP>("op.tower", {
   bounds(p) {
     const w = p.w ?? 72;
-    return [-w - 60, -p.h - 70, w + 60, 6];
+    const half = w / 2;
+    const ov2 = Math.max(20, half * 1.04);
+    const reach = Math.ceil((half * 0.86 + ov2) * 1.25 + 24);
+    return [-reach, -p.h - 48, reach, 14];
   },
   paint(c, p) {
-    const w = p.w ?? 72, half = w / 2, seed = c.seed;
-    const baseH = p.h * 0.24;
-    // the stone base, battered (wider at the foot), coursed, a lantern niche glowing
-    fill(c, -half - 16, -baseH, half + 16, 0, (x, y, _u, v) => {
+    const w = p.w ?? 72, half = w / 2, H = p.h, seed = c.seed;
+    const sc = clamp(H / 960, 0.38, 1.35);
+    const baseH = H * 0.27;
+    const ySkirt = -H * 0.5;
+    const yMain = -H * 0.725;
+    const yCupola = -H * 0.858;
+    const halfMid = half * 0.86;
+    const halfTop = half * 0.56;
+    const ov1 = Math.max(16, half * 0.86);
+    const ov2 = Math.max(20, half * 1.04);
+    const ov3 = Math.max(14, half * 0.74);
+
+    // 1. Warm dressed limestone battered bastion base + mossy foot + carved recessed shrine arch
+    const footFlare = Math.max(11, half * 0.48);
+    fill(c, -half - footFlare - 12, -baseH - 9 * sc, half + footFlare + 12, 6, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      const bat = (half + 6) + 10 * v;
+      // White marble coping cornice crowning the stone bastion
+      if (ly < -baseH) {
+        const capW = half + Math.max(7, 14 * sc);
+        if (Math.abs(lx) > capW) return 0;
+        const u = (lx + capW) / (2 * capW);
+        return tone(P.paper, ly < -baseH - 5 * sc ? (u < 0.45 ? 0.1 : 0.32) : (u < 0.3 ? 0.34 : 0.68), x, y, 0.26);
+      }
+      const bv = clamp((ly + baseH) / baseH, 0, 1);
+      const bat = half + Math.max(5, 9 * sc) + footFlare * Math.pow(bv, 1.48);
       if (Math.abs(lx) > bat) return 0;
       const u = (lx + bat) / (2 * bat);
-      if (Math.abs(lx) < 11 && v > 0.32 && v < 0.62) return Math.abs(lx) < 6 && v > 0.38 && v < 0.58 ? (bayer4(x, y) < 0.5 ? P.gold[0]! : P.gold[1]!) : P.ink[0]!;
-      const course = Math.floor(-ly / 14);
-      const joint = (-ly % 14) < 1.1 / c.d || (((lx + course * 19) / 34) % 1 + 1) % 1 < 0.04;
-      let t = u < 0.2 ? 0.15 : u < 0.7 ? 0.4 : 0.65;
-      if (joint) t += 0.3;
-      if (v > 0.8 && vnoise(lx / 5, ly / 3, seed) > 0.55) return tone(P.moss, 0.6, x, y, 0.3);
-      return tone(P.stone, clamp(t + v * 0.1, 0, 1), x, y, 0.3);
+
+      // Deep Imperial Crimson arched shrine niche with subtle warm interior depth
+      const nw = Math.min(15, half * 0.36);
+      const nTop = -baseH * 0.66, nBot = -baseH * 0.24;
+      if (Math.abs(lx) < nw + 3.5 && ly > nTop - 4 && ly < nBot + 3) {
+        const archY = nTop + (lx * lx) / Math.max(1, nw * 1.35);
+        if (ly > archY - 3 && ly < nBot + 2) {
+          if (Math.abs(lx) > nw || ly < archY || ly > nBot) return tone(P.red, 0.56, x, y, 0.28);
+          if (c.d >= 0.5 && Math.abs(lx) < 1.3) return P.red[4]!;
+          const glow = clamp(Math.abs(lx) / nw * 0.6 + (nBot - ly) / (nBot - nTop) * 0.4, 0, 1);
+          return glow < 0.38 ? tone(P.ember, 0.48 + glow, x, y, 0.3) : tone(P.umber, 0.34 + glow * 0.5, x, y, 0.3);
+        }
+      }
+
+      const courseH = Math.max(9, Math.round(15 * sc));
+      const course = Math.floor(-ly / courseH);
+      const joint = (-ly % courseH) < 1.15 / c.d || (((lx + course * 21) / Math.max(20, 34 * sc)) % 1 + 1) % 1 < 0.045;
+      const quoinL = lx < -bat + (course % 2 === 0 ? 16 * sc : 10 * sc);
+      const quoinR = lx > bat - (course % 2 === 1 ? 16 * sc : 10 * sc);
+      let t = u < 0.18 ? 0.18 : u < 0.64 ? 0.38 : 0.66;
+      if (quoinL) t -= 0.14;
+      if (quoinR) t += 0.18;
+      if (ly < -baseH + 8 * sc) t += 0.22;
+      if (joint) t += 0.28;
+      if (bv > 0.72 && vnoise(lx / 6, ly / 4, seed) > 0.5) return tone(P.moss, 0.52 + bv * 0.22, x, y, 0.3);
+      return tone(P.stone, clamp(t + bv * 0.12, 0, 1), x, y, 0.28);
     });
-    // the shaft: lacquer frame, gold bands, lattice panels, a round window with warm light
-    const top = -p.h + 120;
-    fill(c, -half, top, half, -baseH, (x, y, u, v) => {
-      if (u < 0.09 || u > 0.91) return tone(P.lacquer, u < 0.05 ? 0.2 : u > 0.95 ? 0.8 : 0.5, x, y, 0.3);
-      const band = Math.abs(((v * 6) % 1) - 0.02) < 0.025;
-      if (band) return tone(P.gold, u < 0.4 ? 0.2 : 0.5, x, y, 0.3);
-      const pu = (u - 0.09) / 0.82;
-      if (pu < 0.08 || pu > 0.92) return P.lacquer[3]!;
-      const gx = c.lx(x + 0.5) / 6, gy = c.ly(y + 0.5) / 6;
-      if ((gx - Math.floor(gx)) < 0.25 || (gy - Math.floor(gy)) < 0.25) return P.lacquer[3]!;
-      return tone(P.lacquer, 0.35 + pu * 0.3, x, y, 0.3);
+    // Carved white hanbaiyu marble balustrade crowning the stone bastion!
+    balcony(c, -half - Math.max(6, 10 * sc), half + Math.max(6, 10 * sc), -baseH - Math.max(12, 22 * sc), Math.max(11, 20 * sc), Math.max(20, half * 0.85), "marble");
+
+    // 2. Lower Watch-Chamber: Imperial Crimson colonnade + carved dark rosewood lattice (Foxiang Ge style!)
+    storey(c, -half, half, ySkirt, -baseH - Math.max(6, 10 * sc), w, seed + 19, {
+      lit: () => 0.24,
     });
-    const wy = top + 60;
-    fill(c, -18, wy - 18, 18, wy + 18, (x, y) => {
-      const r = Math.hypot(c.lx(x + 0.5), c.ly(y + 0.5) - wy);
-      if (r > 18) return 0;
-      return r > 15 ? P.gold[2]! : r > 12 ? P.ink[0]! : bayer4(x, y) < 0.5 ? P.gold[0]! : P.paper[0]!;
+
+    // 3. Upper Lantern Watch-Chamber: Imperial Crimson posts + painted teal lintel + dark carved lattice
+    storey(c, -halfMid, halfMid, yMain, ySkirt + 6 * sc, halfMid * 2, seed + 23, {
+      lit: () => 0.3,
     });
-    brackets(c, -half - 6, half + 6, top - 4, 16, 14);
-    roof(c, -half - 40, half + 40, top - 6, 56, 0.35, seed + 3, true);
-    // the upper pavilion and its roof, a gold finial
-    fill(c, -half * 0.6, top - 96, half * 0.6, top - 40, (x, y, u) => tone(P.lacquer, roundT(u, 0.45), x, y, 0.3));
-    roof(c, -half * 0.6 - 34, half * 0.6 + 34, top - 96, 50, 0.45, seed + 4, true);
-    fill(c, -3, -p.h, 3, top - 150, (x, y, u) => tone(P.gold, u < 0.4 ? 0.2 : 0.55, x, y, 0.3));
-    fill(c, -7, -p.h + 8, 7, -p.h + 16, (x, y, u) => tone(P.gold, u < 0.4 ? 0.15 : 0.5, x, y, 0.3));
+
+    // 4. First sweeping glazed jade skirt roof + painted teal/gold dougong + gilded imperial belt balustrade!
+    const brk1 = Math.max(8, 17 * sc);
+    const skirtRh = Math.max(24, H * 0.066);
+    brackets(c, -half - 4, half + 4, ySkirt - 2, brk1, Math.max(10, 16 * sc));
+    roof(c, -half - ov1, half + ov1, ySkirt - 4 * sc, skirtRh, 0.35, seed + 2, true, {
+      liftK: 0.45,
+      eaveOver: 0.095,
+      soffit: Math.max(6, 13 * sc),
+    });
+    const balH = Math.max(11, 22 * sc);
+    balcony(c, -halfMid - 8 * sc, halfMid + 8 * sc, ySkirt - skirtRh * 0.72 - balH * 0.32, balH, Math.max(20, halfMid), "gold");
+
+    // 5. Top Cupola Lantern Chamber (Imperial Crimson columns + dark carved wood lattice + warm candle depth)
+    storey(c, -halfTop, halfTop, yCupola, yMain + 5 * sc, halfTop * 2, seed + 29, {
+      lit: () => 0.38,
+    });
+
+    // 6. Wide sweeping glazed jade main pagoda roof + painted teal/gold dougong + hanging red silk corner lanterns
+    const brk2 = Math.max(8, 17 * sc);
+    const mainRh = Math.max(30, H * 0.078);
+    brackets(c, -halfMid - 4, halfMid + 4, yMain - 2, brk2, Math.max(10, 16 * sc));
+    roof(c, -halfMid - ov2, halfMid + ov2, yMain - 4 * sc, mainRh, 0.37, seed + 3, true, {
+      liftK: 0.47,
+      eaveOver: 0.1,
+      soffit: Math.max(7, 15 * sc),
+    });
+    if (c.d >= 0.25) {
+      const tipX = halfMid + ov2 - 2;
+      const tipY = yMain - mainRh * 0.34;
+      for (const side of [-1, 1]) lantern(c, side * tipX, tipY, Math.max(8, 15 * sc), Math.max(4.5, Math.min(8.5, half * 0.15)));
+    }
+
+    // 7. Steep crowning glazed jade pagoda roof + gleaming golden lotus-urn baoding crown reaching -p.h!
+    const brk3 = Math.max(6, 13 * sc);
+    const topRh = Math.max(22, H * 0.064);
+    brackets(c, -halfTop - 3, halfTop + 3, yCupola - 2, brk3, Math.max(9, 14 * sc));
+    const spireSpan = Math.max(24, H + (yCupola - 4 * sc - topRh));
+    roof(c, -halfTop - ov3, halfTop + ov3, yCupola - 4 * sc, topRh, 0.56, seed + 4, true, {
+      spire: spireSpan,
+      liftK: 0.48,
+      eaveOver: 0.095,
+      soffit: Math.max(5, 11 * sc),
+    });
   },
 });
 
@@ -593,7 +1222,6 @@ export const stay = definePainter<StayP>("op.stay", {
       c.buf.set(X, Y + 1, P.earth[4]!);
       if (c.d >= 0.5) c.buf.set(X, Y + 2, P.earth[5]!);
     }
-    // small pennants hanging along it, paper white and blue with the odd red
     if (c.d >= 0.25) {
       const k = Math.floor(len / 46);
       for (let i = 1; i < k; i++) {
@@ -640,7 +1268,6 @@ export const banners = definePainter<BannersP>("op.banners", {
       const drop = p.drop * (0.8 + 0.2 * hash(i, 1, c.seed));
       const red = i % 2 === 1;
       const ramp = red ? P.red : P.paper;
-      // the sway: the hem swings while the top stays put (sprite frames)
       const swing = Math.sin((f / 4) * Math.PI * 2 + i * 1.3) * 3;
       fill(c, bx - bw / 2 - 6, top + 2, bx + bw / 2 + 6, top + drop + 2, (x, y, _u, v) => {
         const off = swing * v * v;
@@ -653,7 +1280,6 @@ export const banners = definePainter<BannersP>("op.banners", {
         if (Math.abs(v - 0.06) < 0.035 || Math.abs(v - 0.86) < 0.025) return tone(P.gold, 0.4, x, y, 0.3);
         return tone(ramp, u < 0.3 ? 0.12 : u < 0.7 ? 0.3 : 0.55, x, y, 0.3);
       });
-      // a place name down the banner, hand-lettered: ink on the paper ones, gold on the red
       if (c.d >= 0.25) {
         const text = NAMES[i % NAMES.length]!;
         const gs = Math.min(22, bw * 0.62);

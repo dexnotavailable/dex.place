@@ -21,7 +21,7 @@ import type { SpriteDef } from "./world/types.ts";
 
 /** What a bout wins: the product picked on the board and the file its download is. */
 export interface Prize {
-  /** The plaque picked (dexCode's plaque installs through dexClient). */
+  /** The plaque picked on the Prize Board. */
   picked: DownloadEntry;
   /** The entry that owns the file (the same, or the one it installs through). */
   owner: DownloadEntry;
@@ -52,9 +52,9 @@ interface ChampionDef {
   glint: [number, number];
 }
 
-/** dexClient's champion: a lion-dance Lion (a proposal). Entrance: it installs itself. Move: the Update Pounce. */
+/** The Prize Court's guardian champion (guards YUKI's release download). Entrance: it installs itself. Move: the Update Pounce. */
 const LION: ChampionDef = {
-  product: "dexclient",
+  product: "yuki",
   kind: "lion",
   hp: 120,
   body: { x: -170, y: -165, w: 345, h: 165 },
@@ -126,7 +126,7 @@ export class Court {
   summon(prize: Prize): void {
     if (this.busy) return;
     this.prize = prize;
-    this.def = LION; // one champion today; Yuki (dexCode's) comes with her own def
+    this.def = LION; // guardian champion for the active release
     this.hp = this.def.hp;
     this.x = LION_X;
     this.facing = -1;

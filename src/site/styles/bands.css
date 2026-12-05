@@ -161,16 +161,17 @@
    Site loop v3 round 1 (Dex 10-20: "the UI elements ... come in from under the top one ... layer it"): the strip is a
    layer above its panel (its shade falls on the panel's paper too, and what lands in the panel slides out from under its
    hem); it clips only its top edge, so its head drops in from under the paper above it */
-.band__strip { position: relative; z-index: 2; display: flex; align-items: center; min-height: var(--strip-h); clip-path: inset(0 -100vw -100vh); }
+.band__strip { position: relative; z-index: 2; display: flex; align-items: center; min-height: var(--strip-h); clip-path: inset(0 -96px -120px); }
 .band__strip-paper {
   position: absolute;
   inset: 0;
   z-index: 2;
+  will-change: transform;
   /* a wash of its tone (Dex 10-20: "more potent, more vibrant"; ink and the deep tones stay AA on it), and on its top
      edge the hand-off: the tone of the section above runs into its own across the seam (from the side the paper above
      was docked to) */
   background:
-    var(--dither) 0 4px / 8px 8px repeat-x,
+    var(--dither) 0 4px / 8px 4px repeat-x,
     var(--hand, none) 0 0 / 100% 8px no-repeat,
     var(--wash);
   /* (site loop v4 round 1: 6 px, full strength: the strips' one potent line, as the footer's five-tone hem is) */
@@ -181,13 +182,13 @@
   box-shadow: 0 4px 0 var(--hem-s1), 0 8px 0 var(--hem-s2);
 }
 /* the hand-off hem (site loop v3 round 2: 4 px was all but invisible at 1920): 8 px, its lower half dithered into this
-   section's wash in a 4 px checker, the world's pixel language */
+   section's wash in a 4 px checker (linear-gradient avoids slow conic-gradient Skia shaders across strips) */
 .band {
   --tone-up: var(--tone);
   /* (site loop v4 round 1, the critic: "washed pastels"): a step deeper; the strip's small tone text takes a deeper
      twin to stay AA on it (--tone-dd, below) */
   --wash: color-mix(in srgb, var(--tone) 22%, #fff);
-  --dither: conic-gradient(var(--wash) 25%, transparent 0 50%, var(--wash) 0 75%, transparent 0);
+  --dither: repeating-linear-gradient(90deg, var(--wash) 0 4px, transparent 4px 8px);
   --hem-s1: color-mix(in srgb, var(--tone-d, #162c60) 30%, transparent);
   --hem-s2: color-mix(in srgb, var(--tone-d, #162c60) 12%, transparent);
 }
@@ -200,10 +201,28 @@
 .band--l { --hand: linear-gradient(270deg, var(--tone-up) 25%, var(--tone) 75%); }
 .sheet .band.sec:first-child { --hand: none; }
 /* the shades: the papers' soft shadows on the world, in their band's deep tone (site loop v2 round 1: each paper glows
-   its colour onto its place, not a grey). Three hands move them and never collide: the slide (xPercent) and the
-   pointer (x / y: the light follows it, motion/choreo.ts) on the transform, the breath (choreo.css) on translate */
+   its colour onto its place, not a grey). Painted as lightweight multi-stop linear/radial gradients on pseudo-elements
+   rather than huge blurred box-shadows so Skia never runs a full-viewport Gaussian blur pass during scroll. Three hands
+   move them and never collide: the slide (xPercent) and the pointer (x / y: motion/choreo.ts) on the transform, the
+   breath (choreo.css) on translate */
 .band { --shade-c: color-mix(in srgb, var(--tone-d, #162c60) 38%, transparent); }
-.band__strip-shade { position: absolute; inset: 0; z-index: 1; box-shadow: 0 24px 56px -20px var(--shade-c); }
+.band__strip-shade { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.band__strip-shade::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 16px);
+  left: 0;
+  right: 0;
+  height: 72px;
+  background: linear-gradient(
+    180deg,
+    var(--shade-c) 0 16px,
+    color-mix(in srgb, var(--shade-c) 46%, transparent) 42%,
+    color-mix(in srgb, var(--shade-c) 12%, transparent) 74%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
 /* the section's place in the page, giant and outlined in its tone on the strip's world side, bleeding off the screen's
    edge (site loop v2 round 1: the zig-zag gets an anchor where the right-docked strips had dead paper); part of the
    paper: it whips in with it, clipped to it */
@@ -343,8 +362,77 @@
 /* the shade falls past the open edge and down past the foot (the paper lies on the world, never looks clipped); (Dex
    10-22, "a little more dominant") a step deeper and longer, so the wider paper reads as lying over the world */
 .band { --panel-shade-c: color-mix(in srgb, var(--tone-d, #162c60) 50%, transparent); }
-.band__shade { position: absolute; inset: 0; z-index: 1; box-shadow: 32px 24px 72px -26px var(--panel-shade-c); }
-.band--r .band__shade { box-shadow: -32px 24px 72px -26px var(--panel-shade-c); }
+.band__shade { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.band__shade::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% - 16px);
+  width: 84px;
+  background: linear-gradient(
+    90deg,
+    var(--panel-shade-c) 0 16px,
+    color-mix(in srgb, var(--panel-shade-c) 48%, transparent) 44%,
+    color-mix(in srgb, var(--panel-shade-c) 14%, transparent) 74%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+.band--r .band__shade::before {
+  left: auto;
+  right: calc(100% - 16px);
+  background: linear-gradient(
+    270deg,
+    var(--panel-shade-c) 0 16px,
+    color-mix(in srgb, var(--panel-shade-c) 48%, transparent) 44%,
+    color-mix(in srgb, var(--panel-shade-c) 14%, transparent) 74%,
+    transparent 100%
+  );
+}
+.band__shade::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 16px);
+  left: 0;
+  right: -68px;
+  height: 72px;
+  background:
+    linear-gradient(
+      180deg,
+      var(--panel-shade-c) 0 16px,
+      color-mix(in srgb, var(--panel-shade-c) 46%, transparent) 44%,
+      color-mix(in srgb, var(--panel-shade-c) 12%, transparent) 74%,
+      transparent 100%
+    ) 0 0 / calc(100% - 68px) 100% no-repeat,
+    radial-gradient(
+      ellipse 100% 100% at 0% 0%,
+      var(--panel-shade-c) 0%,
+      color-mix(in srgb, var(--panel-shade-c) 44%, transparent) 38%,
+      color-mix(in srgb, var(--panel-shade-c) 10%, transparent) 72%,
+      transparent 100%
+    ) 100% 16px / 68px 56px no-repeat;
+  pointer-events: none;
+}
+.band--r .band__shade::after {
+  left: -68px;
+  right: 0;
+  background:
+    linear-gradient(
+      180deg,
+      var(--panel-shade-c) 0 16px,
+      color-mix(in srgb, var(--panel-shade-c) 46%, transparent) 44%,
+      color-mix(in srgb, var(--panel-shade-c) 12%, transparent) 74%,
+      transparent 100%
+    ) 100% 0 / calc(100% - 68px) 100% no-repeat,
+    radial-gradient(
+      ellipse 100% 100% at 100% 0%,
+      var(--panel-shade-c) 0%,
+      color-mix(in srgb, var(--panel-shade-c) 44%, transparent) 38%,
+      color-mix(in srgb, var(--panel-shade-c) 10%, transparent) 72%,
+      transparent 100%
+    ) 0 16px / 68px 56px no-repeat;
+}
 /* the spine glows its tone onto the world (a still shadow: it rides the paper's own layer) */
 .band__spine { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: var(--tone, var(--gold)); }
 .band--r .band__spine { left: 0; right: auto; }
@@ -372,9 +460,9 @@
   height: var(--breath);
   background: var(--paper);
   border-right: 6px solid var(--tone);
-  box-shadow: 16px 16px 40px -20px var(--shade-c);
+  box-shadow: 8px 8px 0 var(--shade-c);
 }
-.band--r .band__paper::after { left: auto; right: 0; border-right: 0; border-left: 6px solid var(--tone); box-shadow: -16px 16px 40px -20px var(--shade-c); }
+.band--r .band__paper::after { left: auto; right: 0; border-right: 0; border-left: 6px solid var(--tone); box-shadow: -8px 8px 0 var(--shade-c); }
 @media (min-width: 700px) {
   .band__paper::after { display: none; }
 }
@@ -382,7 +470,8 @@
    numeral, as on a desktop strip, standing in the tab and bleeding off the screen's edge (drawn by the spine, which runs
    on down the tab's edge: its light with it) */
 @media (max-width: 699px) {
-  .band__spine { z-index: 1; clip-path: inset(0 -100vw calc(-1 * var(--breath)) -100vw); }
+  .band__spine { z-index: 1; clip-path: inset(0 -16px calc(-1 * var(--breath)) calc(-1 * var(--panel-w))); }
+  .band--r .band__spine { clip-path: inset(0 calc(-1 * var(--panel-w)) calc(-1 * var(--breath)) -16px); }
   .band__spine::before {
     content: counter(band, decimal-leading-zero) / "";
     position: absolute;
@@ -470,16 +559,21 @@
 @media (min-width: 1100px) {
   .band--l.band--projects > .band__fore { left: calc(var(--panel-w) + var(--ban-over) + 32px); }
 }
-/* a top corner (downloads: R, the banners hang; donate: R, the pine) */
+/* a top corner (downloads: R, hanging palace banners; donate: R, the pine). Placed in the open world to the left of
+   the paper (and past downloads' overhanging card) and 124 px below the strip hem so upward scroll parallax (foreY
+   reaches -120 px) never climbs over the strip or the section's "page" button. */
 .band--r.band--downloads > .band__fore {
-  right: calc(var(--panel-w) - var(--edge-in) * 0.8);
-  top: calc(var(--strip-h) - 6px);
+  right: calc(var(--panel-w) + var(--overhang) + 24px);
+  top: calc(var(--strip-h) + 124px);
 }
-/* (Dex 10-21, donate docks right now: the strip's "page" key sits by the paper's edge, so the pine stands from the
-   strip's foot, clear of the key, not over it) */
 .band--r.band--donate > .band__fore {
-  right: calc(var(--panel-w) - var(--edge-in) * 0.8);
-  top: calc(var(--strip-h) - 6px);
+  right: calc(var(--panel-w) + 24px);
+  top: calc(var(--strip-h) + 124px);
+}
+/* tablets (700-1099 px): the open world gutter beside the right-docked panels is 48 px, too narrow for top fore pieces
+   without clipping onto the cards */
+@media (min-width: 700px) and (max-width: 1099px) {
+  .band--r.band--downloads > .band__fore, .band--r.band--donate > .band__fore { display: none; }
 }
 /* phones: one small piece per band at its foot corner (the open side is only 20 px) */
 @media (max-width: 699px) {
@@ -497,7 +591,23 @@
    together (motion/choreo.ts footerRise), clipped at the footer's own foot; its content on the bands' edge */
 .sheet--home .ftr { background: transparent; border-top: 0; clip-path: inset(-96px 0 0 0); }
 .ftr__paper, .ftr__shade { position: absolute; inset: 0; pointer-events: none; }
-.ftr__shade { z-index: 0; box-shadow: 0 -24px 56px -20px rgb(22 44 96 / 0.3); }
+.ftr__shade { z-index: 0; }
+.ftr__shade::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% - 16px);
+  left: 0;
+  right: 0;
+  height: 72px;
+  background: linear-gradient(
+    0deg,
+    rgb(22 44 96 / 0.3) 0 16px,
+    rgb(22 44 96 / 0.14) 44%,
+    rgb(22 44 96 / 0.04) 76%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
 .ftr__paper { z-index: 1; background: #fff; border-top: 4px solid transparent; border-image: var(--spectrum) 1; }
 .sheet--home .ftr > .wrap { position: relative; z-index: 2; max-width: none; margin: 0; padding-inline: var(--edge-out); }
 .sheet--home .ftr__in { padding-top: 0; }
@@ -604,5 +714,53 @@
 [data-choreo] .band [data-reveal] { opacity: 1; animation: none; }
 
 /* the header takes a wash of the section you are in (site loop v3 round 1: the page's colour follows you up to the top
-   edge; --sec-tone is set on the header by motion/choreo.ts on the home page only, so every other page keeps it white) */
-.hdr { background-color: color-mix(in srgb, var(--sec-tone, #fff) 16%, #fff); transition: background-color 0.45s var(--ease-std); }
+   edge; --sec-tone is set on the header by motion/choreo.ts on the home page only, so every other page keeps it white).
+   Instant swap instead of a 450ms background-color transition avoids 25+ full-width fixed-header Skia GPU re-rasters on scroll. */
+.hdr { background-color: color-mix(in srgb, var(--sec-tone, #fff) 16%, #fff); }
+
+/* ---- portfolio overview strip at the top of #projects (render/landing.ts portfolioOverview) */
+.poverview {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 var(--s-6);
+  padding: 18px 20px;
+  background: #fff;
+  border: var(--bw) solid var(--ink);
+  box-shadow: 5px 5px 0 var(--tone-d, var(--ink));
+}
+.poverview__lead { margin: 0; max-width: 62ch; color: var(--fg-2); line-height: 1.65; }
+.poverview__lead b { font-weight: 400; color: var(--ink); border-bottom: 3px solid var(--amber); }
+.poverview__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pstat {
+  --pop-off: 3px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 10px;
+  background: var(--paper, #fff);
+  border: var(--bw) solid var(--ink);
+  color: var(--ink);
+  text-decoration: none;
+}
+.pstat .px { flex: none; color: var(--tone-d, var(--ink)); }
+.pstat__meta { display: grid; gap: 2px; min-width: 0; }
+.pstat__k { font: 400 0.75rem / 1.1 var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pstat__v { font: 400 1rem / 1.2 var(--f-px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1520px) {
+  .poverview__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .poverview { padding: 14px; }
+  .poverview__stats { grid-template-columns: 1fr; }
+}
+
+/* ---- honest one-liner above Donate cards on the home page */
+.donate__lead { margin: 0 0 var(--s-5); max-width: 58ch; color: var(--fg-2); line-height: 1.65; }

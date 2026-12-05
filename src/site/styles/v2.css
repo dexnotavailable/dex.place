@@ -28,6 +28,153 @@
   size-adjust: 68.75%;
 }
 
+/* Official YUKI website faces (yukiai.app, SIL Open Font License 1.1; licences in /fonts/yuki/) with metric-matched
+   fallbacks. Scoped strictly to YUKI sections via --yk-* tokens; dex.place's own pixel typography stays untouched. */
+@font-face {
+  font-family: "Tektur";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/yuki/tektur-500.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "Tektur Fallback";
+  font-style: normal;
+  font-weight: 500;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 107.42%;
+  ascent-override: 93.09%;
+  descent-override: 27.93%;
+  line-gap-override: 0.00%;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/yuki/instrument-400.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "Instrument Sans Fallback";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Liberation Sans");
+  size-adjust: 102.72%;
+  ascent-override: 94.44%;
+  descent-override: 24.34%;
+  line-gap-override: 0.00%;
+}
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/yuki/instrument-700.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "Instrument Sans Fallback";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Bold"), local("Liberation Sans Bold");
+  size-adjust: 99.24%;
+  ascent-override: 97.74%;
+  descent-override: 25.19%;
+  line-gap-override: 0.00%;
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/yuki/geist-mono-400.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192-2193, U+2198, U+2212, U+25BC;
+}
+@font-face {
+  font-family: "Geist Mono Fallback";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Courier New"), local("CourierNewPSMT"), local("Courier");
+  size-adjust: 99.98%;
+  ascent-override: 100.52%;
+  descent-override: 29.50%;
+  line-gap-override: 0.00%;
+}
+@font-face {
+  font-family: "Geist Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/yuki/geist-mono-700.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+2192-2193, U+2198, U+2212, U+25BC;
+}
+@font-face {
+  font-family: "Geist Mono Fallback";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Courier New Bold"), local("CourierNewPS-BoldMT"), local("Courier Bold");
+  size-adjust: 99.98%;
+  ascent-override: 100.52%;
+  descent-override: 29.50%;
+  line-gap-override: 0.00%;
+}
+@font-face {
+  font-family: "Archivo Black";
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url("/fonts/yuki/archivo-black-400.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "Archivo Black Fallback";
+  font-style: normal;
+  font-weight: 400 900;
+  src: local("Arial Black"), local("ArialBlack");
+  size-adjust: 99.99%;
+  ascent-override: 87.81%;
+  descent-override: 21.00%;
+  line-gap-override: 0.00%;
+}
+@font-face {
+  font-family: "League Spartan";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/yuki/league-spartan-700.woff2") format("woff2");
+  unicode-range: U+0020-007E, U+00A0, U+00A9, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "League Spartan Fallback";
+  font-style: normal;
+  font-weight: 700;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Helvetica Bold"), local("Liberation Sans Bold");
+  size-adjust: 90.44%;
+  ascent-override: 77.40%;
+  descent-override: 24.33%;
+  line-gap-override: 0.00%;
+}
+@font-face {
+  font-family: "YUKI Sign";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/yuki/sign-400.woff2") format("woff2");
+  unicode-range: U+0020-005D, U+005F-007E, U+00A9, U+00B7, U+00D7, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+@font-face {
+  font-family: "YUKI Sign Fallback";
+  font-style: normal;
+  font-weight: 400;
+  src: local("Segoe Script"), local("SegoeScript"), local("Snell Roundhand"), local("Brush Script MT");
+  size-adjust: 57.21%;
+  ascent-override: 161.70%;
+  descent-override: 86.88%;
+  line-gap-override: 0.00%;
+}
+
 :root {
   --ink: #1f1729;
   --scarlet: #c9304f;
@@ -85,6 +232,19 @@
   --f-label: "Departure Mono", "DotGothic16", ui-monospace, monospace;
   --f-body: "DotGothic16", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "Departure Mono", "DotGothic16", ui-monospace, monospace;
+  /* Official YUKI website brand tokens (yukiai.app kit/tokens.css) — applied only inside YUKI surfaces */
+  --yk-display: "Tektur", "Tektur Fallback", system-ui, sans-serif;
+  --yk-body: "Instrument Sans", "Instrument Sans Fallback", system-ui, sans-serif;
+  --yk-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
+  --yk-heavy: "Archivo Black", "Archivo Black Fallback", system-ui, sans-serif;
+  --yk-sign: "YUKI Sign", "YUKI Sign Fallback", cursive;
+  --yk-red: #e2203f;
+  --yk-red-deep: #a3142b;
+  --yk-snow: #f3f1ee;
+  --yk-paper: #f7f6f2;
+  --yk-ink: #111114;
+  --yk-ink-2: #5b5b66;
+  --yk-page: #07080b;
   /* DotGothic16 is drawn on a 16 px grid: every text size sits on it (16 px, headings 32 px), never in between */
   --fs-12: 1rem;
   --fs-14: 1rem;

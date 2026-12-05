@@ -84,7 +84,20 @@ export function initColumn(reduced: MediaQueryList): void {
   const slot = hdr?.querySelector<HTMLElement>("[data-ofuda-slot]") ?? null;
   // the game screen is sticky (its own offsetTop follows the scroll): measure from the empty anchor above it
   const anchor = document.querySelector<HTMLElement>(".world-top");
-  const coverOf = (): number => Math.max(0, Math.min(1, (window.scrollY - (anchor?.offsetTop ?? 0)) / (gs.offsetHeight || innerHeight)));
+  let gsH = gs.offsetHeight || innerHeight;
+  let anchorTop = anchor?.offsetTop ?? 0;
+  let slotBox: DOMRect | null = null;
+  let hdrBottom = 0;
+  const syncMetrics = (): void => {
+    gsH = gs.offsetHeight || innerHeight;
+    anchorTop = anchor?.offsetTop ?? 0;
+    slotBox = null;
+    hdrBottom = 0;
+  };
+  window.addEventListener("resize", syncMetrics, { passive: true });
+  void document.fonts?.ready?.then(syncMetrics);
+  if (typeof ResizeObserver === "function") new ResizeObserver(syncMetrics).observe(gs);
+  const coverOf = (): number => Math.max(0, Math.min(1, (window.scrollY - anchorTop) / (gsH || innerHeight)));
   const root = document.documentElement;
   const home = sheet.dataset.page === "home";
   const t0 = performance.now();
@@ -276,6 +289,15 @@ export function initColumn(reduced: MediaQueryList): void {
   let grow: { at: number; rect: { left: number; top: number; width: number; height: number }; top: number } | null = null;
   let liveTop = 0;
   let held = "";
+  let lastWinKey = "";
+  const jettyScene = jetty?.querySelector<HTMLElement>("[data-jetty-scene]") ?? null;
+  let jettyNear = !jetty || typeof IntersectionObserver !== "function";
+  if (jetty && typeof IntersectionObserver === "function") {
+    new IntersectionObserver((entries) => {
+      for (const e of entries) jettyNear = e.isIntersecting;
+    }, { rootMargin: "150px 0px" }).observe(jetty);
+  }
+  let lastMoveAt = 0;
   const ease = (u: number): number => (u < 0.5 ? 16 * u ** 5 : 1 - (-2 * u + 2) ** 5 / 2);
   const setLive = (on: boolean): void => {
     if (root.classList.contains("world-window") === on) return;
@@ -283,11 +305,12 @@ export function initColumn(reduced: MediaQueryList): void {
     document.dispatchEvent(new CustomEvent("dex:worldwindow"));
     if (!on) {
       held = "";
+      lastWinKey = "";
       (world as ColumnWorld & { hold?: ColumnWorld["hold"] } | null)?.hold?.("top");
     }
   };
-  const liveTick = (now: number): void => {
-    const scene = jetty?.querySelector<HTMLElement>("[data-jetty-scene]") ?? null;
+  const liveTick = (now: number, scrolling: boolean): void => {
+    const scene = jettyScene;
     const w = world as ColumnWorld | null;
     const canLive = !!scene && !!w?.hold && worldReady && !failed && !root.hasAttribute("data-world-ask");
     if (grow) {
@@ -307,20 +330,29 @@ export function initColumn(reduced: MediaQueryList): void {
       }
       return;
     }
+    const wasLive = live !== null;
     live = null;
-    if (!canLive || state !== "loaded" || drift || climbing) { setLive(false); return; }
+    if (!canLive || state !== "loaded" || drift || climbing || (!wasLive && !jettyNear)) { setLive(false); return; }
+    // Wait briefly for scroll inertia to settle before opening the live world window for the first time,
+    // avoiding a mid-scroll WebGL iframe layout/FBO resize stall while scrolling down the homepage.
+    if (!wasLive && (scrolling || (lastMoveAt > 0 && now - lastMoveAt < 120))) return;
     const r = scene.getBoundingClientRect();
-    const hb = hdr?.getBoundingClientRect().bottom ?? 0;
+    const hb = hdr ? (hdrBottom || (hdrBottom = hdr.getBoundingClientRect().bottom)) : 0;
     if (r.bottom <= Math.max(r.top, hb) + 8 || r.top >= innerHeight || r.width < 8) { setLive(false); return; }
     // the window reaches up under the header when the scene starts at its foot (the header covers it; as the header
     // slides off at the press the world is already there, never the page's black)
     const top = r.top <= hb + 1 ? 0 : r.top;
     live = r;
     liveTop = top;
-    ws.setProperty("--win-t", `${top.toFixed(2)}px`);
-    ws.setProperty("--win-l", `${r.left.toFixed(2)}px`);
-    ws.setProperty("--win-r", `${(innerWidth - r.right).toFixed(2)}px`);
-    ws.setProperty("--win-b", `${(innerHeight - r.bottom).toFixed(2)}px`);
+    const wt = top.toFixed(2), wl = r.left.toFixed(2), wr = (innerWidth - r.right).toFixed(2), wb = (innerHeight - r.bottom).toFixed(2);
+    const winKey = `${wt},${wl},${wr},${wb}`;
+    if (winKey !== lastWinKey) {
+      lastWinKey = winKey;
+      ws.setProperty("--win-t", `${wt}px`);
+      ws.setProperty("--win-l", `${wl}px`);
+      ws.setProperty("--win-r", `${wr}px`);
+      ws.setProperty("--win-b", `${wb}px`);
+    }
     // her soles and size as the jetty draws her (motion/sky.ts), in shares of the world's (full-screen) frame
     const sol = scene.dataset.soles?.split(",").map(Number), art = Number(scene.dataset.art ?? 0);
     if (sol && sol.length === 2) {
@@ -369,8 +401,15 @@ export function initColumn(reduced: MediaQueryList): void {
     }, true);
     window.addEventListener("pagehide", () => goHome());
   }
-  const route = (vh: number): void => {
+  let lastRouteY = -1;
+  let lastRouteAt = -Infinity;
+  const route = (vh: number, now: number, scrolling: boolean): void => {
     if (!home) return;
+    const sy = window.scrollY;
+    if (sy === lastRouteY) return;
+    if (scrolling && now - lastRouteAt < 120) return;
+    lastRouteY = sy;
+    lastRouteAt = now;
     const st = history.state as { gallery?: string } | null;
     if (st && typeof st === "object" && "gallery" in st) return; // the gallery's viewer owns the address
     let path = "/";
@@ -382,36 +421,55 @@ export function initColumn(reduced: MediaQueryList): void {
   };
 
   // --- the frame loop
+  // Tight 64x64 art-px overlay canvas positioned via translate3d around the ofuda/loader (100x fewer pixels than
+  // a full-viewport canvas, and zero pixel uploads while the ofuda is parked during website scroll).
+  const LAYER_ART = 64;
+  let cvBox = 0;
+  let cvDpr = 0;
+  let cvTx = NaN;
+  let cvTy = NaN;
+  let cvHidden = false;
+  let lastDrawAt = -Infinity;
+  let stepAcc = 0;
+  let staticDrawKey = "";
+  let lastSetCheck = -Infinity;
+  let cornerBox = "";
+  let awayOn = false;
   let last = performance.now();
   const pos = { x: innerWidth / 2, y: innerHeight * STAGE_Y };
   let placed = false;
-  let drawn = true;
+  let drawn = false;
   let paperFresh = false;
   const tick = (now: number): void => {
     // after a stall (the world's loading can hold the page for seconds) it snaps to where it belongs
     const stalled = now - last > 100;
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const frameDt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const dpr = window.devicePixelRatio || 1;
     const vw = innerWidth, vh = innerHeight;
-    if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) {
-      cv.width = Math.round(vw * dpr);
-      cv.height = Math.round(vh * dpr);
-    }
-    const gsH = gs.offsetHeight || vh;
+    const scrolling = root.hasAttribute("data-moving");
+    if (scrolling) lastMoveAt = now;
+    const h = gsH || vh;
     const cover = coverOf();
     const p = (now - t0) / 1000;
     if (cover < 0.98) startMark();
     // opened covered (a deep link, a restored scroll): no mark now, so nothing waits for one
     else if (!intro) quietDone();
-    root.classList.toggle("gs-away", cover > 0.5);
+    const away = cover > 0.5;
+    if (away !== awayOn) {
+      awayOn = away;
+      root.classList.toggle("gs-away", away);
+    }
     opening.covered(cover >= 0.999);
 
-    // loading -> loaded
-    if (state === "loading" && !failed && isSetIn()) {
-      setState("loaded");
-      landing = true;
-      void loader.landOnOfuda().then(() => { landing = false; landed = true; paperFresh = true; });
+    // loading -> loaded (poll world progress at most every 100 ms instead of 180x/s)
+    if (state === "loading" && !failed && now - lastSetCheck >= 100) {
+      lastSetCheck = now;
+      if (isSetIn()) {
+        setState("loaded");
+        landing = true;
+        void loader.landOnOfuda().then(() => { landing = false; landed = true; paperFresh = true; });
+      }
     }
     if (state === "loading") {
       if (failed) {
@@ -433,8 +491,23 @@ export function initColumn(reduced: MediaQueryList): void {
     const kc = k / dpr;
     if (cover > 0.9) wentDown = true;
 
-    // where it wants to be
-    const homeAt = { x: vw / 2, y: Math.round(gs.getBoundingClientRect().top + gsH * STAGE_Y) };
+    const boxDev = LAYER_ART * k;
+    if (boxDev !== cvBox || dpr !== cvDpr) {
+      cvBox = boxDev;
+      cvDpr = dpr;
+      cv.width = boxDev;
+      cv.height = boxDev;
+      const css = `${boxDev / dpr}px`;
+      cv.style.width = css;
+      cv.style.height = css;
+      drawn = false;
+      staticDrawKey = "";
+    }
+
+    // where it wants to be (skip layout read when covered and sticky header has locked at top)
+    const headerStuck = cover >= 1 && window.scrollY > anchorTop + h + 8;
+    const gsTop = headerStuck ? 0 : gs.getBoundingClientRect().top;
+    const homeAt = { x: vw / 2, y: Math.round(gsTop + h * STAGE_Y) };
     // the website's corner: the slot in the header (right of World, or left of Menu), the thing centred in it;
     // never lower than home (it rides up with the website as it comes up)
     const f = trail(cover);
@@ -442,7 +515,8 @@ export function initColumn(reduced: MediaQueryList): void {
     const kL = landed || !inSlot ? k : Math.max(1, Math.round(k / 2));
     const kcL = kL / dpr;
     // (positions are the ofuda's tie: the middle of its top edge; the box is drawn round it)
-    const sr = slot?.getBoundingClientRect();
+    if (!headerStuck) slotBox = null;
+    const sr = slot ? (slotBox ?? (headerStuck ? (slotBox = slot.getBoundingClientRect()) : slot.getBoundingClientRect())) : undefined;
     const cornerAt = sr && sr.width
       ? {
         x: sr.left + sr.width / 2,
@@ -456,7 +530,7 @@ export function initColumn(reduced: MediaQueryList): void {
     else if (f >= 0.98) { wind = 4; gust = 0.3; }
 
     // way 4, live: the world laid over the jetty's window (and, after the press, opening to the full screen)
-    liveTick(now);
+    liveTick(now, scrolling);
 
     // way 2: up to the game screen, then the same cutscene
     if (climbing) {
@@ -516,41 +590,89 @@ export function initColumn(reduced: MediaQueryList): void {
       if (placed && stalled && paper) { paper.moveTie(target.x / kc, target.y / kc); paper.reset(); }
       placed = true;
     } else {
-      const ease = drift ? 1 - Math.pow(0.00002, dt) : 1 - Math.pow(0.004, dt);
+      const ease = drift ? 1 - Math.pow(0.00002, frameDt) : 1 - Math.pow(0.004, frameDt);
       pos.x += (target.x - pos.x) * ease;
       pos.y += (target.y - pos.y) * ease;
     }
 
     // the loader and the ofuda
-    // (in game, once the gust has gone, the layer is cleared once and left alone)
-    const idle = state === "ingame" && !show;
-    if (!idle || drawn) ctx.clearRect(0, 0, cv.width, cv.height);
-    drawn = !idle;
+    // (in game, once the gust has gone, the layer is cleared once and hidden so Skia skips it completely)
     const asking = !asked || !!failed;
-    ctx.globalAlpha = failed ? 0.4 : 1;
-    if (!landed) {
-      // the loader (gathering into the ofuda once the world is in), its tie at `pos`
-      if (!asking || state !== "loading") loader.tick(dt);
-      if (show && (!asking || landing)) {
-        loader.drawTo(ctx, Math.round((pos.x - TIE.x * kcL) * dpr / kL) * kL, Math.round((pos.y - TIE.y * kcL) * dpr / kL) * kL, kL);
+    const hideCanvas = !show || (!landed && asking && !landing);
+    if (hideCanvas) {
+      if (drawn) {
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        drawn = false;
+        staticDrawKey = "";
       }
+      if (!cvHidden) {
+        cv.style.display = "none";
+        cvHidden = true;
+      }
+      stepAcc = 0;
     } else {
-      // the paper alone, from where the loader's paper hangs at the landing (at rest then: no jump)
-      if (!paper || paperFresh) {
-        paper = new PaperOfuda({ tie: { x: pos.x / kc, y: pos.y / kc }, seed });
-        paperFresh = false;
+      if (cvHidden) {
+        cv.style.display = "";
+        cvHidden = false;
       }
-      paper.wind.x = wind;
-      paper.wind.y = 0;
-      paper.gust = Math.max(gust, 1.4 * Math.max(0, 1 - (now - pokeAt) / 600));
-      paper.moveTie(pos.x / kc, pos.y / kc);
-      // reduced motion: it never moves (it hangs straight from its tie)
-      if (reduced.matches) paper.reset();
-      // (at the press it holds the pose the world took over, until the world draws it)
-      else if (handAt < 0) paper.step(dt);
-      if (show) paper.drawTo(ctx, 0, 0, k);
+      const orgX = Math.round((pos.x * dpr) / k) * k - 32 * k;
+      const orgY = Math.round((pos.y * dpr) / k) * k - 24 * k;
+      const parked = landed && f >= 0.98 && !drift && !climbing && handAt < 0
+        && now - pokeAt > 650
+        && Math.abs(target.x - pos.x) < 0.25 && Math.abs(target.y - pos.y) < 0.25;
+      stepAcc = Math.min(0.05, stepAcc + frameDt);
+      let shouldDraw: boolean;
+      let nextStaticKey = "";
+      if (parked && scrolling && drawn && !paperFresh) {
+        // Pause corner talisman redraws while the website is actively scrolling: zero 2D canvas uploads.
+        shouldDraw = false;
+        stepAcc = 0;
+      } else if (reduced.matches && landed && drawn && !paperFresh) {
+        nextStaticKey = `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${failed ? 1 : 0}`;
+        shouldDraw = nextStaticKey !== staticDrawKey;
+      } else {
+        const minGap = parked ? 33 : 16;
+        shouldDraw = !drawn || paperFresh || stalled || now - lastDrawAt >= minGap;
+      }
+      if (shouldDraw) {
+        const dt = stepAcc;
+        stepAcc = 0;
+        lastDrawAt = now;
+        const tx = orgX / dpr, ty = orgY / dpr;
+        if (tx !== cvTx || ty !== cvTy) {
+          cvTx = tx;
+          cvTy = ty;
+          cv.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+        }
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        ctx.globalAlpha = failed ? 0.4 : 1;
+        if (!landed) {
+          // the loader (gathering into the ofuda once the world is in), its tie at `pos`
+          if (!asking || state !== "loading") loader.tick(dt);
+          const drawX = Math.round(((pos.x - TIE.x * kcL) * dpr) / kL) * kL;
+          const drawY = Math.round(((pos.y - TIE.y * kcL) * dpr) / kL) * kL;
+          loader.drawTo(ctx, drawX - orgX, drawY - orgY, kL);
+        } else {
+          // the paper alone, from where the loader's paper hangs at the landing (at rest then: no jump)
+          if (!paper || paperFresh) {
+            paper = new PaperOfuda({ tie: { x: pos.x / kc, y: pos.y / kc }, seed });
+            paperFresh = false;
+          }
+          paper.wind.x = wind;
+          paper.wind.y = 0;
+          paper.gust = Math.max(gust, 1.4 * Math.max(0, 1 - (now - pokeAt) / 600));
+          paper.moveTie(pos.x / kc, pos.y / kc);
+          // reduced motion: it never moves (it hangs straight from its tie)
+          if (reduced.matches) paper.reset();
+          // (at the press it holds the pose the world took over, until the world draws it)
+          else if (handAt < 0) paper.step(dt);
+          paper.drawTo(ctx, -orgX, -orgY, k);
+          if (reduced.matches) staticDrawKey = nextStaticKey || `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${failed ? 1 : 0}`;
+        }
+        ctx.globalAlpha = 1;
+        drawn = true;
+      }
     }
-    ctx.globalAlpha = 1;
 
     // the poke zone (on the game screen only)
     const szW = (landed ? 16 : BOX_W) * kc, szH = (landed ? OFUDA_H + 6 : BOX_H) * kc;
@@ -579,13 +701,18 @@ export function initColumn(reduced: MediaQueryList): void {
       // the button covers the slot (a steady target), kept inside the screen
       const b = sr && sr.width ? { x0: sr.left, y0: sr.top, x1: sr.right, y1: sr.bottom } : { x0: pos.x - 12, y0: pos.y - 4, x1: pos.x + 12, y1: pos.y + OFUDA_H * kc + 4 };
       const x0 = Math.max(0, Math.round(b.x0 - 4)), y0 = Math.max(0, Math.round(b.y0 - 2));
-      corner.style.left = `${x0}px`;
-      corner.style.top = `${y0}px`;
-      corner.style.width = `${Math.min(vw - x0, Math.round(b.x1 - b.x0 + 8))}px`;
-      corner.style.height = `${Math.round(b.y1 - b.y0 + 4)}px`;
+      const bw = Math.min(vw - x0, Math.round(b.x1 - b.x0 + 8)), bh = Math.round(b.y1 - b.y0 + 4);
+      const nextBox = `${x0},${y0},${bw},${bh}`;
+      if (nextBox !== cornerBox) {
+        cornerBox = nextBox;
+        corner.style.left = `${x0}px`;
+        corner.style.top = `${y0}px`;
+        corner.style.width = `${bw}px`;
+        corner.style.height = `${bh}px`;
+      }
     }
 
-    route(vh);
+    route(vh, now, scrolling);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

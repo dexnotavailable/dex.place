@@ -8,7 +8,7 @@
 // A smooth per-row ramp in fine steps, each step's edge an interleaved-gradient-noise dither (no ordered seams, no
 // rows of dots behind the paper at 4x, no vertical seams); the sun's warm bloom from the upper left over it.
 
-import { compile, uniforms } from "../../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 
 type RGB = readonly [number, number, number];
@@ -140,8 +140,7 @@ void main() {
 
 /** Draws the fall's sky over the world's sky (opaque where its share keeps it; before every plane). */
 export class FallSky {
-  private prog: WebGLProgram | null = null;
-  private u: Record<string, WebGLUniformLocation> = {};
+  private prog: ShaderProgram;
   private gl: WebGL2RenderingContext;
   private vao: WebGLVertexArrayObject;
 
@@ -149,18 +148,15 @@ export class FallSky {
     this.gl = gl;
     this.vao = vao;
     // (a driver that refuses the shader keeps the world's own sky)
-    try {
-      this.prog = compile(gl, FULL_VS, FS, "tesu-fall-sky");
-      this.u = uniforms(gl, this.prog);
-    } catch (e) {
-      console.warn("[opening] the fall's sky shader", e);
-    }
+    this.prog = beginCompile(gl, FULL_VS, FS, "tesu-fall-sky", { optional: true });
   }
 
   draw(W: number, Hf: number, s: FallSkyDraw): void {
-    if (s.share <= 0.002 || !this.prog) return;
-    const gl = this.gl, u = this.u;
-    gl.useProgram(this.prog);
+    if (s.share <= 0.002) return;
+    const p = this.prog.use();
+    if (!p) return;
+    const gl = this.gl, u = this.prog.u;
+    gl.useProgram(p);
     gl.disable(gl.BLEND);
     gl.uniform2f(u.uRes!, W, Hf);
     gl.uniform1f(u.uHz!, s.hz);

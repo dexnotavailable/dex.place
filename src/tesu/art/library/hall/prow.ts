@@ -209,8 +209,9 @@ export const buttress = definePainter<ButtressP>("court.buttress", {
     const W = p.w / 2;
     if (p.kind === "pier") {
       const dy = p.dy ?? Math.round(0.14 * H);
-      // the foundation's courses (court-found.ts paintFoundation: under the coping and the frieze, rows of these
-      // heights), so each of the buttress's courses lies on a line of the wall behind it
+      // (round 5: replaced abrupt stacked-box ledges with a continuously battered sloped masonry buttress,
+      // subtle beveled water-table drip courses, a curved corbel shoulder tying into the stair wall, and
+      // uneven karst cliff boulders organically swallowing its base)
       const F1 = 14 + 0.62 * H;
       const HEIGHTS = [0.2, 0.42, 0.24, 0.17, 0.36, 0.28, 0.46, 0.2];
       const rows: [number, number][] = [];
@@ -219,56 +220,64 @@ export const buttress = definePainter<ButtressP>("court.buttress", {
         rows.push([y - dy, y + hh - dy]);
         y += hh;
       }
-      const t0 = F1 - dy, len = p.h - t0;
-      const steps = [t0, t0 + Math.round(len * 0.36), t0 + Math.round(len * 0.64)];
-      const halfAt = (ly: number): number => (ly < steps[1]! ? W : ly < steps[2]! ? W + 0.09 * H : W + 0.17 * H);
-      // its shadow on the wall east of it (the sun is up and to the left): the wall's own courses a step darker, the
-      // shadow's head slanting down away from the buttress's weathering
-      const SH = 0.2 * H;
-      rect(c, W, t0 + 4, W + 0.17 * H + SH, p.h, (X, Y, lx, ly) => {
+      const t0 = F1 - dy - 4, len = Math.max(24, p.h - t0);
+      const waterTables = [t0, t0 + Math.round(len * 0.34), t0 + Math.round(len * 0.68)];
+      // continuous graceful outward batter (concave flared stone slope, widest at the cliff foot)
+      const halfAt = (ly: number): number => {
+        const t = clamp((ly - t0) / len, 0, 1);
+        return W * 0.86 + (t ** 1.35) * 0.36 * H;
+      };
+      // east cast shadow slanting cleanly down the battered profile
+      const SH = 0.22 * H;
+      rect(c, W * 0.7, t0 + 4, W + 0.4 * H + SH, p.h, (X, Y, lx, ly) => {
         const half = halfAt(ly);
         const e = lx - half;
         if (e < 0 || e > SH || ly < t0 + 6 + e * 0.8) return 0;
         let ri = 0;
         while (ri + 1 < rows.length && ly >= rows[ri]![1]) ri++;
         const joint = ly - rows[ri]![0] < 1.5;
-        return mt(M.stone, (joint ? 0.3 : 0.55 + (hash(ri, 9, p.seed) - 0.5) * 0.1) - (e > SH - 3 ? -0.08 : 0), X, Y, 0.2, 1);
+        return mt(M.stone, (joint ? 0.28 : 0.52 + (hash(ri, 9, p.seed) - 0.5) * 0.1) - (e > SH - 3 ? -0.08 : 0), X, Y, 0.2, 1);
       });
-      rect(c, -W - 0.2 * H, t0 - 1, W + 0.2 * H, p.h + 6, (X, Y, lx, ly) => {
+      rect(c, -W - 0.45 * H, t0 - 2, W + 0.42 * H, p.h + 6, (X, Y, lx, ly) => {
         const half = halfAt(ly);
-        if (Math.abs(lx) > half || ly > p.h || ly < t0) return 0;
-        // the weathering at its head and on each set-off: a sloped top seen from the front, lit, its foot a drip line
-        for (const sy of steps) {
+        // subtle arched corbel shoulder projecting west just under the top coping to tie into the stair arcade
+        const corbelT = clamp((ly - t0) / (0.45 * H), 0, 1);
+        const corbelW = ly >= t0 && ly < t0 + 0.45 * H ? (1 - corbelT) ** 1.6 * 0.16 * H : 0;
+        const leftEdge = -half - corbelW;
+        if (lx < leftEdge || lx > half || ly > p.h || ly < t0) return 0;
+        // sloped beveled water-table weatherings (cap + two gentle drip courses with moss streaks)
+        for (const sy of waterTables) {
           const e = ly - sy;
-          if (e >= 0 && e < 7) {
-            if (e > 5.5) return mt(M.stone, 0.35, X, Y, 0.2, 1);
-            if (e < 1.5 && sy > t0 && fbm(lx * 0.3, sy, p.seed + 13, 2) > 0.5) return tn(P.moss, 0.35, X, Y, 0.3);
-            return mt(M.stone, face(0.95, SIDE, lx < -half + 3 ? -0.6 : lx > half - 3 ? 0.6 : 0, -0.9) * (1.0 - e * 0.03), X, Y, 0.05, 1);
+          if (e >= 0 && e < 6.5) {
+            if (e > 5.0) return mt(M.stone, 0.34, X, Y, 0.2, 1);
+            if (e < 1.8 && sy > t0 && fbm(lx * 0.28, sy, p.seed + 13, 2) > 0.48) return tn(P.moss, 0.36, X, Y, 0.3);
+            return mt(M.stone, face(0.95, SIDE, lx < leftEdge + 3.5 ? -0.65 : lx > half - 3.5 ? 0.65 : 0, -0.92) * (1.0 - e * 0.035), X, Y, 0.05, 1);
           }
         }
-        // the courses: the foundation's rows; in each, a long and a short block by turns (the joint off the middle)
+        // masonry courses aligned with the foundation behind, long-and-short dressed batter blocks
         let ri = 0;
         while (ri + 1 < rows.length && ly >= rows[ri]![1]) ri++;
         const [r0, r1] = rows[ri]!;
-        const jx = (ri % 2 ? -0.3 : 0.38) * half;
+        const jx = (ri % 2 ? -0.28 : 0.34) * half;
         const inY = ly - r0;
-        if (inY < 1.5 || Math.abs(lx - jx) < 0.8) return ly > p.h * 0.6 && fbm(lx * 0.2, ly * 0.2, p.seed + 3, 2) > 0.6 ? tn(P.moss, 0.6, X, Y, 0.3) : mt(M.stone, 0.4, X, Y, 0.2, 1);
-        // its west arris catches the sun, its east arris turns away (it stands proud of the wall)
-        if (lx < -half + 2) return mt(M.stone, 1.0, X, Y, 0.0, 1);
-        if (lx > half - 2) return mt(M.stone, 0.42, X, Y, 0.2, 1);
-        const nx = lx < -half + 4 ? -0.8 : lx > half - 5 ? 0.9 : 0;
-        const tone = (hash(ri, lx < jx ? 0 : 1, p.seed + 15) - 0.5) * 0.3;
-        const rough = (fbm(lx * 0.15, ly * 0.15, 43, 2) - 0.5) * 0.1;
-        const chipped = fbm(lx * 0.3, ly * 0.3, p.seed + 17, 2) > 0.8 ? -0.14 : 0;
-        const edge = inY < 3 ? 0.1 : r1 - ly < 3 ? -0.07 : 0;
-        return mt(M.stone, face(0.95, SIDE, nx, 0) * 0.9 + tone + edge + rough + chipped, X, Y, 0.1, 1);
+        if (inY < 1.5 || Math.abs(lx - jx) < 0.85) return ly > p.h * 0.56 && fbm(lx * 0.2, ly * 0.2, p.seed + 3, 2) > 0.56 ? tn(P.moss, 0.55, X, Y, 0.3) : mt(M.stone, 0.38, X, Y, 0.2, 1);
+        // crisp sunlit battered west bevel vs shadowed east return face
+        if (lx < leftEdge + 2.6) return mt(M.stone, 1.0, X, Y, 0.0, 1);
+        if (lx > half - 2.6) return mt(M.stone, 0.4, X, Y, 0.2, 1);
+        const nx = lx < leftEdge + 6 ? -0.82 : lx > half - 7 ? 0.88 : -0.15;
+        const tone = (hash(ri, lx < jx ? 0 : 1, p.seed + 15) - 0.5) * 0.32;
+        const rough = (fbm(lx * 0.15, ly * 0.15, 43, 2) - 0.5) * 0.11;
+        const chipped = fbm(lx * 0.3, ly * 0.3, p.seed + 17, 2) > 0.78 ? -0.15 : 0;
+        const edge = inY < 3 ? 0.11 : r1 - ly < 3 ? -0.08 : 0;
+        const baseDamp = clamp((ly - (p.h - 0.85 * H)) / (0.85 * H), 0, 1) * 0.16;
+        return mt(M.stone, face(0.95, SIDE, nx, 0) * 0.88 + tone + edge + rough + chipped - baseDamp, X, Y, 0.1, 1);
       });
-      // its foot in the rock: three wide, low chunks of the cliff's karst, the one in front lowest
-      const RW = W + 0.4 * H, q = (n: number): number => Math.round(n * H);
+      // asymmetric staggered karst cliff boulders swallowing the splayed foot unevenly
+      const RW = W + 0.45 * H, q = (n: number): number => Math.round(n * H);
       chunkStack(c, [
-        [-RW, q(0.05), p.h - q(0.62), p.h + 8],
-        [q(-0.2), RW, p.h - q(0.5), p.h + 8],
-        [-RW + q(0.25), RW - q(0.3), p.h - q(0.3), p.h + 8],
+        [-RW - q(0.06), q(0.08), p.h - q(0.76), p.h + 8],
+        [q(-0.14), RW + q(0.04), p.h - q(0.54), p.h + 8],
+        [-RW + q(0.18), RW - q(0.22), p.h - q(0.32), p.h + 8],
       ], p.seed + 21, P.karst, 0.1);
       return;
     }
@@ -323,26 +332,32 @@ export const leap = definePainter<{ w: number }>("court.leap", {
   },
 });
 
-/** Prayer flags on a line from a pole at the leap's root out over the drop (a sprite: 8 frames). */
+/** Prayer flags on a line slung cleanly between the root mast and a shorter mast anchored at the leap plank's tip (a sprite: 8 frames). */
 export const flags = definePainter<{ w: number; h: number; n: number; frame?: number }>("court.flags", {
   bounds(p) {
-    return [-6, -p.h - 8, p.w + 12, 4];
+    return [-6, -p.h - 10, p.w + 12, 4];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
     const ph = (f / 8) * Math.PI * 2;
-    lathe(c, 0, -p.h, 0, () => 2.2, (X, Y, u) => mt(M.wood, cyl(0.92, u, SIDE, 0.2), X, Y, 0.1, 1));
-    const y0 = -p.h + 4, y1 = -0.35 * H;
+    const xEnd = p.w * 0.86;
+    const hEnd = Math.round(p.h * 0.56);
+    // tall timber mast at the leap root & shorter anchored mast near the plank tip (keeps bunting framed inside the prow)
+    lathe(c, 0, -p.h, 0, () => 2.4, (X, Y, u) => mt(M.wood, cyl(0.92, u, SIDE, 0.2), X, Y, 0.1, 1));
+    lathe(c, 0, -p.h - 5, -p.h, () => 3.2, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
+    lathe(c, xEnd, -hEnd, 0, () => 2.1, (X, Y, u) => mt(M.wood, cyl(0.92, u, SIDE, 0.2), X, Y, 0.1, 1));
+    lathe(c, xEnd, -hEnd - 4, -hEnd, () => 2.8, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
+    const y0 = -p.h + 6, y1 = -hEnd + 6;
     const cols = [M.verm, P.blue, M.paper, P.moss, P.gold];
-    const n = Math.ceil(p.w * c.d);
+    const n = Math.ceil(xEnd * c.d);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const x = t * p.w, y = y0 + (y1 - y0) * t + 10 * Math.sin(t * Math.PI);
+      const x = t * xEnd, y = y0 + (y1 - y0) * t + 14 * Math.sin(t * Math.PI);
       c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.umber[3]!);
     }
     for (let k = 0; k < p.n; k++) {
-      const t = (k + 0.6) / (p.n + 0.4);
-      const x = t * p.w, y = y0 + (y1 - y0) * t + 10 * Math.sin(t * Math.PI);
+      const t = (k + 0.55) / (p.n + 0.1);
+      const x = t * xEnd, y = y0 + (y1 - y0) * t + 14 * Math.sin(t * Math.PI);
       const ramp = cols[k % cols.length]!;
       rect(c, x - 4, y, x + 8, y + 14, (X, Y, lx, ly) => {
         const v = (ly - y) / 14;
@@ -372,37 +387,32 @@ export const tiers = definePainter<TiersP>("court.tiers", {
   },
   paint(c, p) {
     const hw = p.w / 2;
-    // the base below the first row: ashlar running down out of sight behind the arena
+    // (round 5: balanced cool-shaded stone bleachers clearly quieter than the focal gong tower & combat ring,
+    // without crushing risers to black)
     rect(c, -hw, -20, hw, 120, (X, Y, lx, ly) => {
       const course = Math.floor((ly + 20) / 14);
       const joint = (((ly + 20) % 14) + 14) % 14 < 1 || ((((lx + (course % 2) * 20) % 40) + 40) % 40) < 1;
-      // (round 4, W2-i: the stands' pale slabs, L 173-179, were the brightest big mass in both court frames) two steps
-      // down: their risers in the stands' own shade, only the tread noses lit, so the ring is the lightest band at the
-      // fighters' height
-      return mt(M.stone, face(0.9, SIDE) * (joint ? 0.36 : 0.5) - (ly > 0 ? 0.1 : 0), X, Y, 0.25, 1);
+      return mt(M.stone, face(0.88, SIDE) * (joint ? 0.34 : 0.48) - (ly > 0 ? 0.1 : 0), X, Y, 0.28, 1);
     });
     for (let r = p.rows - 1; r >= 0; r--) {
       const top = -r * 34 - 20, inset = r * 26;
       const x0 = -hw + inset, x1 = hw - inset;
-      // the step's riser and its lit tread nose
       rect(c, x0, top, x1, top + 34, (X, Y, lx, ly) => {
-        if (ly < top + 3) return mt(M.stone, 0.82, X, Y, 0.1, 1);
+        if (ly < top + 2.5) return mt(M.stone, 0.7, X, Y, 0.18, 1);
         const k = (((lx - x0) % 46) + 46) % 46;
-        return mt(M.stone, face(0.9, SIDE) * (k < 1 ? 0.36 : 0.52) - (ly - top) / 34 * 0.12, X, Y, 0.25, 1);
+        return mt(M.stone, face(0.88, SIDE) * (k < 1 ? 0.34 : 0.5) - (ly - top) / 34 * 0.12, X, Y, 0.28, 1);
       });
-      // the rail: vermilion, posts every 46 px
       rect(c, x0, top - 9, x1, top - 1, (X, Y, lx, ly) => {
         const k = (((lx - x0) % 46) + 46) % 46;
-        if (k < 3) return mt(M.verm, face(0.9, SIDE, -0.5, 0) * 0.85, X, Y, 0.2, 1);
-        return ly < top - 7 ? mt(M.verm, face(0.9, SIDE, 0, -0.8) * 0.95, X, Y, 0.2, 1) : 0;
+        if (k < 3) return mt(M.verm, face(0.88, SIDE, -0.5, 0) * 0.76, X, Y, 0.26, 1);
+        return ly < top - 7 ? mt(M.verm, face(0.88, SIDE, 0, -0.8) * 0.82, X, Y, 0.24, 1) : 0;
       });
-      // the steps' end walls: a carved stone cheek at each end of the row
-      for (const sx of [x0, x1 - 10]) rect(c, sx, top - 4, sx + 10, top + 34, (X, Y, lx) => mt(M.stone, face(0.9, SIDE, lx - sx < 5 ? -0.6 : 0.6, 0) * 0.6, X, Y, 0.2, 1));
+      for (const sx of [x0, x1 - 10]) rect(c, sx, top - 4, sx + 10, top + 34, (X, Y, lx) => mt(M.stone, face(0.88, SIDE, lx - sx < 5 ? -0.6 : 0.6, 0) * 0.54, X, Y, 0.24, 1));
     }
     // lacquer posts carrying the lantern strings, and the strings themselves sagging between
     const ptop = -p.rows * 34 - 60;
     const posts = [-hw + 4, -hw / 3, hw / 3, hw - 4];
-    for (const px of posts) lathe(c, px, ptop, -p.rows * 34 - 20 + 34, () => 2.2, (X, Y, u) => mt(M.lacqDay, cyl(0.92, u, SIDE, 0.2), X, Y, 0.0, 1));
+    for (const px of posts) lathe(c, px, ptop, -p.rows * 34 - 20 + 34, () => 2.2, (X, Y, u) => mt(M.lacqDay, cyl(0.9, u, SIDE, 0.2), X, Y, 0.05, 1));
     for (let i = 0; i + 1 < posts.length; i++) {
       const a = posts[i]!, b = posts[i + 1]!;
       const n = Math.ceil((b - a) * c.d);
@@ -416,12 +426,12 @@ export const tiers = definePainter<TiersP>("court.tiers", {
         const x = a + (b - a) * t, y = ptop + 4 + 14 * Math.sin(t * Math.PI);
         rect(c, x - 4, y + 2, x + 4, y + 12, (X, Y, lx, ly) => {
           const q = Math.hypot((lx - x) / 4, (ly - y - 7) / 5);
-          return q > 1 ? 0 : mt(k % 3 === 0 ? M.paper : M.verm, face(0.95, SIDE, (lx - x) / 4, (ly - y - 7) / 5), X, Y, 0.1, 1);
+          return q > 1 ? 0 : mt(k % 3 === 0 ? M.stone : M.verm, face(0.9, SIDE, (lx - x) / 4, (ly - y - 7) / 5) * 0.86, X, Y, 0.2, 1);
         });
       }
     }
-    // (round 3, W2-10: the stands took no haze step from the near court) the whole stands sit a step back in the air
-    tint(c, -hw - 10, -p.rows * 34 - 80, hw + 10, 120, () => HAZE1);
+    // gentle aerial haze on upper distant tiers so the bleachers recede cleanly behind the foreground combat ring
+    tint(c, -hw - 10, -p.rows * 34 - 80, hw + 10, -54, () => HAZE1);
   },
 });
 const HAZE1 = lut("haze", 1);

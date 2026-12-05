@@ -9,6 +9,12 @@
  "layer": "front",
  "attach": "world",
  "reflect": true,
+ "ground": {
+  "mode": "anchor",
+  "x": 1553,
+  "air": "burst",
+  "airFrames": 15
+ },
  "frames": [
   {
    "file": "f000.png",

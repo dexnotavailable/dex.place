@@ -3,12 +3,15 @@
  "stage": "pixel",
  "px": 1,
  "pivot": [
-  45,
-  29
+  50,
+  26
  ],
  "layer": "front",
  "attach": "world",
  "reflect": true,
+ "ground": {
+  "mode": "follow"
+ },
  "frames": [
   {
    "file": "f000.png",
@@ -32,15 +35,15 @@
   },
   {
    "file": "f005.png",
-   "ticks": 1
+   "ticks": 2
   },
   {
    "file": "f006.png",
-   "ticks": 1
+   "ticks": 2
   },
   {
    "file": "f007.png",
-   "ticks": 1
+   "ticks": 2
   },
   {
    "file": "f008.png",
@@ -52,21 +55,13 @@
   },
   {
    "file": "f010.png",
-   "ticks": 2
-  },
-  {
-   "file": "f011.png",
-   "ticks": 2
-  },
-  {
-   "file": "f012.png",
    "ticks": 3
   },
   {
-   "file": "f013.png",
+   "file": "f011.png",
    "ticks": 3
   }
  ],
  "loop": false,
- "notes": "B3 (10-21): her landing dust: a 2D gas sim of the floor dust her soles blast out on touchdown, two low curls spreading sideways along the floor from the contact point (forward = her travel, drawn facing right, harder and farther than back), grit kicked out, thinning by dither. Pivot = her soles on the floor at the landing tick"
+ "notes": "land_dust_s (qdust 10-21, authored): her landing dust: two low curls of round dust puffs thrown both ways along the floor from her soles (the bigger forward, drawn facing right), rolling out and swelling, rising a little as they slow; each puff cel-shaded from the upper left in four warm dust tones, no outline, breaking up from its edges by a fixed per-puff noise (no regular dither) until a few grains settle on the floor. Pivot = the contact on the floor; ground: follow. Replaces the sim (read as stones)."
 }

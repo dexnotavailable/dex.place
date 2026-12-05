@@ -85,9 +85,9 @@ export const BEATS = {
    ]
   },
   /** The whip-out on the crash, time-locked: from where the keys stand at its start to the widest frame on 0:32. */
-  "whip": { "from": 30.4464, "to": 32.4176, "toZoom": 0.125, "exp": 2.2, "anchor": [0.68, 0.71], "horizon": [0.33, 0.5] },
-  /** The widest frame: the lake on the left, the palace's west gate pinned at 0.8 of the width; TESU in the sky. */
-  "widest": { "from": 32.4176, "zoom": 0.125, "anchor": 0.71, "horizon": 0.5, "pin": { "xH": 143, "at": 0.8 } },
+  "whip": { "from": 30.4464, "to": 32.4176, "toZoom": 0.116, "exp": 1.4, "anchor": [0.68, 0.74], "horizon": [0.33, 0.51] },
+  /** The widest frame: Kagami and the karst lake on the left, the entire Ink Palace citadel + twin towers unclipped on the right (stopping right past the east wing eave, clear of the Prize Court); TESU framed cleanly in the open sky between. */
+  "widest": { "from": 32.4176, "zoom": 0.116, "anchor": 0.74, "horizon": 0.51, "pin": { "xH": 143, "at": 0.762 } },
   "easeIn": { "from": 36.3508, "to": 38.3148 },
   /** The widest frame lets go early only if she has run past the tunnel's first gate. */
   "releaseXH": 130.4,
@@ -176,7 +176,7 @@ export const BEATS = {
    ] }
   ]
  },
- "title": { "text": "TESU", "at": 32.4176, "hold": 3.9332, "fade": 0.6, "maxWidth": 0.56, "after": "mid" },
+ "title": { "text": "TESU", "at": 32.4176, "hold": 3.9332, "fade": 0.6, "maxWidth": 0.44, "after": "mid" },
  "ui": {
   "bars": { "vh": 11, "in": 0.3, "out": 0.25 },
   "skipTo": 27.49,

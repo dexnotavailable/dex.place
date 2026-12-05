@@ -154,22 +154,30 @@ export const roof = definePainter<RoofP>("hall.roof", {
       const span = Math.max(0.01, above - below);
       const u = (hgt - below) / span; // 0 just over the purlin below .. 1 under the one above
       const gi = PURLINS.findIndex(([ph]) => ph > hgt);
-      // (round 4, W2-g: one slat rhythm across the whole roof) each bay between two frames laid by its own hand: its own
-      // rafter pitch and phase, a board tone of its own; the rows darker the higher they go
+      const tier = gi < 0 ? PURLINS.length : gi;
+      // (round 5: break up the regular slat repeat) vary rafter pitch, phase, width, and board tone per bay AND tier,
+      // with heavier principal rafters every few spans and darker grading toward the ridge and corners
       const rb = Math.floor(lx / (BAY * H));
-      const pitch = Math.round(0.34 * H * (1 - (gi < 0 ? PURLINS.length : gi) * 0.03) * (0.88 + 0.24 * hash(rb, 1, 5151)));
-      const rx = (((lx + hash(rb, gi, 5153) * pitch) % pitch) + pitch) % pitch;
-      const rafter = rx < pitch * (0.36 + 0.12 * hash(rb, 2, 5151));
-      dk += (hash(rb, 3, 5151) - 0.5) * 0.08 + clamp((hgt - 17.2) / 4.8, 0, 1) * 0.1;
+      const pitch = Math.round(0.32 * H * (1 - tier * 0.025) * (0.8 + 0.42 * hash(rb, tier + 11, 5151)));
+      const phase = hash(rb, tier * 5 + 3, 5153) * pitch;
+      const ri = Math.floor((lx + phase) / pitch);
+      const rx = (((lx + phase) % pitch) + pitch) % pitch;
+      const principal = ((ri + rb + tier) % 4 + 4) % 4 === 0;
+      const rWidth = pitch * ((principal ? 0.44 : 0.31) + 0.08 * hash(rb, ri + 7, 5151));
+      const rafter = rx < rWidth;
+      const boardTone = (hash(ri, tier * 13 + rb, 5159) - 0.5) * 0.14;
+      dk += (hash(rb, 3, 5151) - 0.5) * 0.09 + clamp((hgt - 17.0) / 4.6, 0, 1) * 0.13;
       const day = dayAt(lx, ly);
-      if (hgt > RIDGE) return wood(1, 0.55 + vnoise(lx * 0.01, 3, 5103) * 0.15, X, Y);
+      const gl = glowAt(lx, ly);
+      if (hgt > RIDGE) return wood(1, 0.58 + vnoise(lx * 0.01, 3, 5103) * 0.15, X, Y);
       if (rafter) {
-        // the rafter's underside: lit along its lower end where it leaves the purlin's shadow
-        const v = 0.42 - day * 0.25 - glowAt(lx, ly) * 0.45 + (u < 0.25 ? 0.25 : 0) + (rx < 1.2 ? -0.1 : rx > pitch * 0.42 - 1.2 ? 0.15 : 0);
-        return wood(Math.min(1, hz + 0.05 - glowAt(lx, ly) * 0.25), v, X, Y);
+        // the rafter's underside: lit along its lower end and left arris, warmed by nearby roof lanterns
+        const bevel = rx < 1.5 ? -0.14 : rx > rWidth - 1.5 ? 0.16 : 0;
+        const v = 0.44 - day * 0.28 - gl * 0.48 + (u < 0.24 ? 0.22 : 0) + bevel + (principal ? -0.05 : 0) + boardTone * 0.4;
+        return wood(Math.min(1, hz + 0.04 - gl * 0.3), v, X, Y);
       }
-      // the boards: darkest, a step into the haze beyond the rafters
-      return wood(Math.min(1, hz + 0.1 - glowAt(lx, ly) * 0.25), 0.92 - day * 0.25 - glowAt(lx, ly) * 0.35 - hz * 0.3 - (u > 0.8 ? 0 : 0.05), X, Y);
+      // the boards: recessed behind the rafters, varied plank-to-plank so the roof feels handcrafted
+      return wood(Math.min(1, hz + 0.1 - gl * 0.25), 0.9 - day * 0.24 - gl * 0.34 - hz * 0.26 - (u > 0.8 ? 0 : 0.05) + boardTone, X, Y);
     });
     dk = 0;
     wellShaft(c, sx0, sx1, wellTop, wellMouth, b0);
@@ -179,7 +187,7 @@ export const roof = definePainter<RoofP>("hall.roof", {
   },
 });
 
-/** The tie beam: lacquer with gold beads; each bay's panel its own; straps at the joints. */
+/** The tie beam: cohesive palace caihua & carved timber plaques with gold beads and iron straps at the joints. */
 function tieBeam(X: number, Y: number, lx: number, v: number, k: number, depth: number): number {
   if (v > 0.88) return mt(M.gold, face(k, 0, 0, 0.9) * 0.75, X, Y, 0.3, 1, 0);
   if (v < 0.07) return mt(M.gold, face(k, 0, 0, -0.9) * 0.45, X, Y, 0.35, 1, 0);
@@ -191,61 +199,58 @@ function tieBeam(X: number, Y: number, lx: number, v: number, k: number, depth: 
     const rivet = Math.abs(v - 0.3) < 0.08 || Math.abs(v - 0.7) < 0.08;
     return rivet && ek > 0.05 * H && ek < 0.08 * H ? P.lacquer[0]! : ek < 0.03 * H ? P.ink[0]! : P.lacquer[3]!;
   }
-  // the beam's painted ends over each frame: a red band with a gold line inside it (round 4, W2-e: at 0.32 of a dark
-  // ramp they went black under the room's shade, a ragged black patch with a lone line in it right under the skylight's
-  // shaft; now a red lacquer that stays red in the dark, an even field, the gold line a step under the beads)
+  // the beam's painted ends over each frame: deep red lacquer band with gilt dividing line
   if (ek < 0.4 * H) {
     if (Math.abs(ek - 0.3 * H) < 0.03 * H) return mt(M.gold, 0.3 + face(k, 0) * 0.4, X, Y, 0.3, 1, 0);
     return mt(M.verm, 0.42 + face(k, 0) * 0.3, X, Y, 0.2, 1, 0);
   }
-  // (round 4, W2-g: plain and medallion panels read as empty boxes at 0.5x; only one bay carried the clouds) the cloud
-  // band runs the beam's length, broken only at the joints: painted teal clouds and carved gilt-edged ones by turns,
-  // a pair of medallions in a few bays (the hung black tablet went: at 0.5x it was a ragged black patch under the
-  // skylight's shaft)
-  const style = [0, 3, 0, 1, 3, 0, 3, 1, 0, 3, 0, 3][((bay % 12) + 12) % 12]!;
+  // (round 5: killed the UI "record button" red-circle cartouches and unified the patchy brown-vs-teal bay alternation)
+  // Every bay shares the same deep jade-lacquer caihua ground with a continuous gilded cloud scroll; every 4th bay
+  // carries a full-height carved lacquered timber plaque (recessed oxblood-ebony ground, beveled carved gilt molding,
+  // carved lotus-cloud medallion — zero red dot in an outline box)
   const w = 0.5 - Math.abs(kk - 0.5); // 0 at the ends .. 0.5 in the middle
   const bu = (kk - 0.5) * BAY * H, bv = (v - 0.5) * depth; // px from the panel's middle
-  if (style === 0) {
-    // (round 3, W2-7: the long teal cartouches read as empty boxes at 0.5x) a long cartouche, teal with a gold edge,
-    // a run of ruyi clouds painted along it in two lighter teals with gold outlines
-    const e = Math.min((w - 0.1) * BAY * H, (0.3 - Math.abs(v - 0.5)) * depth);
+  const plaqueBay = ((bay % 4) + 4) % 4 === 3;
+  if (plaqueBay) {
+    const pw = 0.26 * BAY * H, ph = 0.34 * depth;
+    const ax = Math.abs(bu), ay = Math.abs(bv);
+    const e = Math.min(pw - ax, ph - ay);
     if (e > 0) {
-      if (e < 1.5) return mt(M.gold, face(k, 0) * 0.6, X, Y, 0.3, 1, 0);
-      const cl = ruyi(bu, bv, 0.3 * depth, bay);
-      if (cl === 2) return mt(M.gold, face(k, 0) * 0.5, X, Y, 0.35, 1, 0);
-      if (cl === 1) return tn(P.jade, clamp(0.5 + (1 - k) * 0.12 + (bv > 0 ? 0.12 : 0), 0, 1), X, Y, 0);
-      return tn(P.jade, clamp(0.86 + (1 - k) * 0.12, 0, 1), X, Y, 0);
+      // beveled carved timber & gilt frame: lit upper lip, shadowed bottom undercut, corner notch accents
+      const corner = ax > pw - 8 && ay > ph - 7;
+      if (e < 1.6) return bv < 0 ? mt(M.gold, 0.38 + face(k, 0, 0, -0.7) * 0.45, X, Y, 0.2, 1, 0) : mt(M.lacq, 0.16, X, Y, 0.35, 1, 0);
+      if (e < 3.4 || (corner && e < 5.2)) return mt(M.wood, 0.38 + face(k, 0, 0, bv < 0 ? -0.4 : 0.4) * 0.38, X, Y, 0.3, 1, 0);
+      if (e < 4.8) return mt(M.lacq, 0.2, X, Y, 0.35, 1, 0);
+      // carved gilded lotus-cloud relief filling the plaque (warm timber + gold, no red record-button dot!)
+      const mr = Math.hypot(bu * 0.72, bv);
+      const ang = Math.atan2(bv, bu * 0.72);
+      const R = 0.24 * depth;
+      const lotus = mr < R * (0.76 + 0.24 * Math.cos(ang * 8));
+      const innerBead = Math.abs(mr - R * 0.38) < 1.3;
+      const sideScroll = ax > R * 1.15 && cloudRun(bu + bay * 31, bv, 0.22 * depth, bay + 23);
+      if (innerBead) return mt(M.gold, 0.38 + face(k, 0, 0, -0.5) * 0.45, X, Y, 0.2, 1, 0);
+      if (lotus && mr > R * 0.22) {
+        const upLit = bv < 0 ? 0.12 : -0.06;
+        return mt(M.gold, 0.28 + face(k, 0, Math.cos(ang) * 0.3, Math.sin(ang) * 0.3) * 0.42 + upLit, X, Y, 0.25, 1, 0);
+      }
+      if (mr <= R * 0.22) return mt(M.wood, 0.44 + face(k, 0, 0, -0.4) * 0.35, X, Y, 0.25, 1, 0);
+      if (sideScroll === 2) return mt(M.gold, 0.34 + face(k, 0, 0, -0.3) * 0.38, X, Y, 0.25, 1, 0);
+      if (sideScroll === 1) return mt(M.wood, 0.34 + face(k, 0, 0, -0.2) * 0.32, X, Y, 0.3, 1, 0);
+      return mt(M.lacq, 0.26 + face(k, 0) * 0.22 + grain(lx, v * depth, 5129 + bay, false) * 0.05, X, Y, 0.2, 1, 0);
     }
-  } else if (style === 1) {
-    // two short cartouches, each with a gilt medallion (a flower in a ring)
-    // (round 4, director: the beam is unlit there (k ~ 0), so the gold and red ran to the ramps' last umber and the
-    // pair rendered as two flat black boxes; now the field is the teal cartouches' own dark teal and the gilt holds a
-    // floor of light, as the red end bands do)
-    const cc = Math.abs(kk - 0.35) < Math.abs(kk - 0.65) ? 0.35 : 0.65;
-    const e = Math.min((0.09 - Math.abs(kk - cc)) * BAY * H, (0.28 - Math.abs(v - 0.5)) * depth);
-    if (e > 0) {
-      if (e < 1.5) return mt(M.gold, 0.3 + face(k, 0) * 0.4, X, Y, 0.3, 1, 0);
-      const mr = Math.hypot((kk - cc) * BAY * H, bv);
-      const ang = Math.atan2(bv, (kk - cc) * BAY * H);
-      const petal = mr < 0.13 * depth * (0.75 + 0.25 * Math.cos(ang * 6));
-      if (Math.abs(mr - 0.19 * depth) < 1.2) return mt(M.gold, 0.34 + face(k, -0.5, Math.cos(ang) * 0.4, Math.sin(ang) * 0.4) * 0.45 - (bv > 0 ? 0.1 : 0), X, Y, 0.25, 1, 0);
-      if (petal && mr > 0.05 * depth) return mt(M.gold, 0.26 + face(k, -0.5, Math.cos(ang) * 0.4, Math.sin(ang) * 0.4) * 0.4 - (bv > 0 ? 0.08 : 0), X, Y, 0.3, 1, 0);
-      if (mr <= 0.05 * depth) return mt(M.verm, 0.45 + face(k, 0) * 0.3, X, Y, 0.2, 1, 0);
-      return tn(P.jade, clamp(0.84 + (1 - k) * 0.12 + (bv > 0 ? 0.04 : 0), 0, 1), X, Y, 0);
+  }
+  // cohesive teal-and-gilt cloud scroll cartouche across every bay (and flanking the carved plaque)
+  const e = Math.min((w - 0.095) * BAY * H, (0.31 - Math.abs(v - 0.5)) * depth);
+  if (e > 0) {
+    if (e < 1.6) return bv < 0 ? mt(M.gold, 0.3 + face(k, 0) * 0.45, X, Y, 0.25, 1, 0) : mt(M.lacq, 0.2, X, Y, 0.3, 1, 0);
+    const cl = cloudRun(bu + bay * 79, bv, 0.27 * depth, bay + 17);
+    const up = cloudRun(bu + bay * 79, bv + 1.4, 0.27 * depth, bay + 17);
+    if (cl === 2) return up ? mt(M.gold, 0.32 + face(k, 0, 0, -0.4) * 0.48, X, Y, 0.25, 1, 0) : tn(P.jade, clamp(0.92 + (1 - k) * 0.06, 0, 1), X, Y, 0);
+    if (cl === 1) {
+      const shade = ((bay % 2) === 0 ? 0.52 : 0.58) + (1 - k) * 0.1 + (bv > 0 ? 0.1 : -0.04);
+      return tn(P.jade, clamp(shade, 0, 1), X, Y, 0);
     }
-  } else if (style === 3) {
-    // (round 3, W2-7: the flaked-paint patch read as navy camouflage blotches, the look Codex's patch was rejected for)
-    // a carved cloud band: the clouds raised out of the lacquer, lit on their top edges, their undercuts dark, three
-    // values and no paint
-    if (w > 0.1 && Math.abs(bv) < 0.32 * depth) {
-      const cl = ruyi(bu, bv, 0.32 * depth, bay + 7);
-      const up = ruyi(bu, bv + 1.5, 0.32 * depth, bay + 7);
-      // (round 4: the relief in lacquer alone read as black blobs at 0.5x) the raised clouds in old timber, their
-      // outlines gilt, the undercut under each dark
-      if (cl === 2) return up ? mt(M.gold, face(k, 0, 0, -0.4) * 0.72, X, Y, 0.25, 1, 0) : mt(M.lacq, face(k, 0, 0, 0.9) * 0.15, X, Y, 0.3, 1, 0);
-      if (cl) return up ? mt(M.wood, face(k, 0, 0, -0.2) * 0.62, X, Y, 0.35, 1, 0) : mt(M.lacq, face(k, 0, 0, 0.9) * 0.2, X, Y, 0.3, 1, 0);
-      if (up) return mt(M.wood, face(k, 0, 0, -0.9) * 0.62, X, Y, 0.3, 1, 0);
-    }
+    return tn(P.jade, clamp(0.86 + (1 - k) * 0.1 + (bv < -0.18 * depth ? 0.06 : 0), 0, 1), X, Y, 0);
   }
   return mt(M.lacq, face(k, 0) * 0.42 + grain(lx, v * depth, 5121, false) * 0.06, X, Y, 0.15, 1, 0);
 }
@@ -345,12 +350,17 @@ function frame(X: number, Y: number, fx: number, hgt: number, haze: number, day:
       return wood(haze, (px > hw2 - 0.02 ? 0.75 : 0.45) - day * 0.25, X, Y);
     }
   }
-  // (round 3, W2-7) a pair of raking braces on some frames, from over the bracket set up to the ridge's struts: they
-  // cross the purlins' rows and break the roof's level rhythm
-  if (hash(bay, 3, 5131) < 0.55 && hgt > 17.05 && hgt < RIDGE - 0.4) {
-    const t = (hgt - 17.05) / (RIDGE - 0.4 - 17.05);
-    const bxp = 1.75 - t * 1.55;
-    if (Math.abs(a - bxp) < 0.07) return wood(Math.min(1, haze + 0.02), (fx < 0 ? 0.42 : 0.7) - day * 0.25 + (Math.abs(a - bxp) > 0.045 ? 0.15 : 0), X, Y);
+  // (round 5: chamfered structural timber raking braces with slight per-bay angle variation, lit upper-left arris & shadow edge)
+  if (hash(bay, 3, 5131) < 0.52 && hgt > 17.05 && hgt < RIDGE - 0.35) {
+    const t = (hgt - 17.05) / (RIDGE - 0.35 - 17.05);
+    const startX = 1.62 + hash(bay, 9, 5131) * 0.28;
+    const bxp = startX - t * (startX - 0.22);
+    const d = a - bxp;
+    const hwB = 0.088;
+    if (Math.abs(d) < hwB) {
+      const litEdge = d < -hwB * 0.45 ? -0.14 : d > hwB * 0.45 ? 0.18 : 0;
+      return wood(Math.min(1, haze + 0.02), (fx < 0 ? 0.42 : 0.66) - day * 0.26 + litEdge, X, Y);
+    }
   }
   // above: beam ends (wide, flat) and struts (narrow) alternating, narrowing toward the ridge
   if (hgt > RIDGE + 0.2) return 0;
@@ -401,13 +411,18 @@ function wellShaft(c: Parameters<typeof roof.paint>[0], sx0: number, sx1: number
   });
 }
 
-/** A lantern hung up in the roof's haze on a long cord, its glow on the cord's foot; k sets its haze. */
+/** A lantern hung up in the roof's haze on a long cord, with warm glow catching the cord's foot and cap underside; k sets its haze. */
 function roofLantern(c: Parameters<typeof roof.paint>[0], x: number, hook: number, cord: number, k: number): void {
   const r = 13 - 2 * k, cy = hook + cord + r;
-  rect(c, x - 0.5, hook, x + 0.5, cy - r, (_X, _Y) => (k < 2 ? P.umber[5]! : P.dusk[5]!));
+  rect(c, x - 0.5, hook, x + 0.5, cy - r, (_X, _Y, _lx, ly) => {
+    const aboveCap = (cy - r) - ly;
+    if (aboveCap < 4) return k < 2 ? P.ember[3]! : P.umber[1]!;
+    if (aboveCap < 10) return k < 2 ? P.umber[2]! : P.umber[4]!;
+    return k < 2 ? P.umber[5]! : P.dusk[5]!;
+  });
   rect(c, x - r - 1, cy - r - 2, x + r + 1, cy + r + 4, (X, Y, lx, ly) => {
     const dx = (lx - x) / r, dy = (ly - cy) / r;
-    if (ly < cy - r) return Math.abs(lx - x) < r * 0.55 ? P.umber[4]! : 0;
+    if (ly < cy - r) return Math.abs(lx - x) < r * 0.55 ? (ly > cy - r - 1.2 ? P.ember[4]! : P.umber[4]!) : 0;
     if (ly > cy + r) return Math.abs(lx - x) < 1 && ly < cy + r + 4 ? P.red[4]! : 0;
     const d = dx * dx + dy * dy * 1.1;
     if (d > 1) return 0;

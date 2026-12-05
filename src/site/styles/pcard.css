@@ -234,6 +234,8 @@
    no rig yet) are blown up by a whole number of pixels to cover the card (CSS round()). */
 .cart { position: absolute; inset: 0; overflow: hidden; container-type: size; background: var(--ink); }
 .cart__art { position: absolute; inset: 0; transform-origin: 50% 40%; }
+.cart--shot .cart__shot { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; display: block; }
+.cart--px .cart__shot { image-rendering: pixelated; }
 .cart__l {
   --w: max(round(up, 100cqw + 28px, calc(var(--aw) * 1px)), calc(round(up, 100cqh + 28px, calc(var(--ah) * 1px)) * var(--aw) / var(--ah)));
   position: absolute;

@@ -45,7 +45,10 @@ export class Touch {
   private base: HTMLDivElement;
   private held = new Set<Action>();
 
-  constructor(private input: Input, private root: HTMLElement, private surface: HTMLElement) {
+  private ultEnabled: boolean;
+
+  constructor(private input: Input, private root: HTMLElement, private surface: HTMLElement, opts: { ult?: boolean } = {}) {
+    this.ultEnabled = opts.ult ?? false;
     this.base = document.createElement("div");
     this.base.className = "stick-base";
     this.knob = document.createElement("div");
@@ -101,7 +104,7 @@ export class Touch {
     btn("jump", "▲", "jump", "jump", "jump");
     btn("m2", "»", "dash", "dash", "dash");
     btn("skill", "Q", "vermilion brush", "kit q", "skill");
-    btn("ult", "R", "decree of the vermilion seal", "kit r", "ult");
+    if (this.ultEnabled) btn("ult", "R", "decree of the vermilion seal", "kit r", "ult");
     this.addTab();
   }
 

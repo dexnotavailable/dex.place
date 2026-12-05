@@ -74,6 +74,39 @@ test("Departure Mono (Dex 10-19: yes): in the repo with its OFL licence beside i
   assert.match(footer("home"), /<a href="\/fonts\/departure-mono\/LICENSE\.txt">Departure Mono<\/a> by Helena Zhang/);
 });
 
+test("official YUKI website fonts (yukiai.app) live under /fonts/yuki/ with OFL licences and stay scoped to YUKI via --yk-* tokens", async () => {
+  const { existsSync, statSync } = await import("node:fs");
+  const dir = new URL("../../public/fonts/yuki/", import.meta.url);
+  for (const woff of [
+    "tektur-500.woff2",
+    "instrument-400.woff2",
+    "instrument-700.woff2",
+    "geist-mono-400.woff2",
+    "geist-mono-700.woff2",
+    "archivo-black-400.woff2",
+    "league-spartan-700.woff2",
+    "sign-400.woff2",
+  ]) {
+    const u = new URL(woff, dir);
+    assert.ok(existsSync(u) && statSync(u).size > 2000, `${woff} present`);
+  }
+  for (const lic of ["Tektur-OFL.txt", "InstrumentSans-OFL.txt", "GeistMono-OFL.txt", "ArchivoBlack-OFL.txt", "LeagueSpartan-OFL.txt", "HerrVonMuellerhoff-OFL.txt"]) {
+    assert.match(readFileSync(new URL(lic, dir), "utf8"), /SIL Open Font License/i, lic);
+  }
+  const v2 = readFileSync(new URL("./styles/v2.css", import.meta.url), "utf8");
+  for (const fam of ["Tektur", "Instrument Sans", "Geist Mono", "Archivo Black", "League Spartan", "YUKI Sign"]) {
+    assert.ok(v2.includes(`font-family: "${fam}"`), `@font-face for ${fam}`);
+  }
+  assert.match(v2, /--yk-display: "Tektur"/);
+  assert.match(v2, /--yk-body: "Instrument Sans"/);
+  assert.match(v2, /--yk-mono: "Geist Mono"/);
+  assert.match(v2, /--yk-heavy: "Archivo Black"/);
+  assert.match(v2, /--yk-red: #e2203f;/);
+  // dex.place's own typography stays untouched
+  assert.match(v2, /--f-title: "Tesu Display"/);
+  assert.match(v2, /--f-body: "DotGothic16"/);
+});
+
 test("the retired looks left nothing behind (Dex 10-19, the redesign: dust abandoned)", () => {
   const all = sheets.map((s) => s.css).join("\n");
   assert.doesNotMatch(all, /look-dust|look-cut|data-motion="(?:dust|cuts)"/);

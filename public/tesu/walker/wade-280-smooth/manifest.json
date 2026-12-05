@@ -1,0 +1,22 @@
+{
+ "action": "wade",
+ "count": 192,
+ "fps": 9.6,
+ "w": 271,
+ "h": 282,
+ "ax": 146.0,
+ "ay": 282,
+ "heightPx": 280,
+ "groundPxPerFrame": 0.4780358465404815,
+ "facing": "right",
+ "sheet": {
+  "cols": 6,
+  "rows": 8,
+  "files": [
+   "sheet-0.webp",
+   "sheet-1.webp",
+   "sheet-2.webp",
+   "sheet-3.webp"
+  ]
+ }
+}

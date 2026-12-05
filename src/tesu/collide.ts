@@ -160,15 +160,24 @@ export class Collision {
     return false;
   }
 
-  /** The first wall between x0 and x1 (moving in direction dir) overlapping [top, bottom). */
-  private wallBetween(x0: number, x1: number, top: number, bottom: number, dir: number): Wall | null {
+  /**
+   * (qdust 10-21 r2) An effect rolling along a floor at y `floor` from x0 to x1 (direction dir; fx/contract.ts FxWalk)
+   * is stopped there: by a wall across its lower body (a railing is not one: a wave rolls over it), or by solid ground's
+   * mass at x1 rising more than a climbable step (1.2 H) and reaching down past 1.5 H over the floor (a cliff face).
+   */
+  fxBlocked(x0: number, x1: number, floor: number, dir: number): boolean {
+    return this.wallBetween(x0, x1, floor - 1.5 * H, floor - 0.2 * H, dir, true) !== null || this.massBlocks(x1, floor - 1.5 * H, floor - 1.2 * H);
+  }
+
+  /** The first wall between x0 and x1 (moving in direction dir) overlapping [top, bottom); `noRails`: railings left out. */
+  private wallBetween(x0: number, x1: number, top: number, bottom: number, dir: number, noRails = false): Wall | null {
     const a = Math.min(x0, x1), c = Math.max(x0, x1);
     let best: Wall | null = null;
     for (let bk = Math.floor(a / BUCKET); bk <= Math.floor(c / BUCKET); bk++) {
       for (const w of this.lb.get(bk) ?? []) {
         if (w.x < a - EPS || w.x > c + EPS) continue;
         if (w.y1 <= top + EPS || w.y0 >= bottom - EPS) continue;
-        if (this.offWalls.has(w)) continue;
+        if (this.offWalls.has(w) || (noRails && w.reason === "rail")) continue;
         if (w.from === "left" && dir < 0) continue;
         if (w.from === "right" && dir > 0) continue;
         if (!best || (dir > 0 ? w.x < best.x : w.x > best.x)) best = w;

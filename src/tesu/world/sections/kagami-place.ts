@@ -53,8 +53,11 @@ export const WALKER = {
   x: 6750,
   /** (its hooves stand 8.06 art px under the far waterline, as the render's 16.13 at full size) */
   y: LAKE_Y + 8.06 / PLANES.far.rate,
-  frames: 48,
-  fps: 2.4,
+  /** 192 motion-compensated frames at 9.6 fps (4x smoother than original 2.4 fps, same 20 s 2-stride loop). */
+  frames: 192,
+  fps: 9.6,
+  /** Original stride frames multiplier (192 / 48 = 4) so wade ripples keep exact 1:1 leg sync. */
+  strideSub: 4,
   path: [6750, 6750 + 18750] as [number, number],
   speed: (1.912143386161926 * 2.4) / PLANES.far.rate,
   stepMove: true,
@@ -64,6 +67,6 @@ export const WALKER = {
   fadeFoot: [0.46, 0.8] as [number, number],
   /** The set's scale against its full-size render (the wake painter follows it). */
   scale: 0.5,
-  /** Its frame set: 280 px tall at play zoom on P1. */
-  sets: [{ level: 1, base: "/tesu/walker/wade-280/" }],
+  /** Packed 4-sheet 9.6 fps WebP set (zero eviction, zero mid-walk decode lag). */
+  sets: [{ level: 1, base: "/tesu/walker/wade-280-smooth/" }],
 } as const;

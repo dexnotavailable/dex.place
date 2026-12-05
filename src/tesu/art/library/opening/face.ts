@@ -22,8 +22,62 @@
 // - Giant masses (optional) group the blocks into big buttresses and gullies for the wide frames.
 
 import type { PaintCtx } from "../../painter.ts";
-import { P } from "../../palette.ts";
-import { clamp, fbm1, hash, hash1, tone, vnoise, vnoise1 } from "../../raster.ts";
+import { P, paletteRGBA } from "../../palette.ts";
+import { clamp, fbm, fbm1, hash, hash1, tone, vnoise, vnoise1 } from "../../raster.ts";
+import { ROCK_TEX_H, ROCK_TEX_W, rockTexData } from "./rock-tex.ts";
+
+// Precomputed 256-entry LUT mapping Tesu palette indices from rock-tex.ts -> { tone, material }
+// so plate baking stays blazing fast with zero per-pixel palette scans.
+const MAT_ROCK = 0;
+const MAT_MOSS = 1;
+const MAT_WARM = 2;
+const ROCK_LUT_T = new Float32Array(256);
+const ROCK_LUT_M = new Uint8Array(256);
+(() => {
+  const rgba = paletteRGBA();
+  const mossTone = new Map<number, number>();
+  P.moss.forEach((id, i) => mossTone.set(id, (i / Math.max(1, P.moss.length - 1)) * 0.78));
+  P.bamboo.forEach((id, i) => mossTone.set(id, (i / Math.max(1, P.bamboo.length - 1)) * 0.68));
+  P.pine.forEach((id, i) => mossTone.set(id, 0.52 + (i / Math.max(1, P.pine.length - 1)) * 0.44));
+  const warmSet = new Set<number>([...P.stone, ...P.paper, ...P.earth, ...P.timber]);
+  for (let i = 1; i < 256; i++) {
+    const mt = mossTone.get(i);
+    if (mt !== undefined) {
+      ROCK_LUT_M[i] = MAT_MOSS;
+      ROCK_LUT_T[i] = mt;
+      continue;
+    }
+    const r = rgba[i * 4]! / 255, g = rgba[i * 4 + 1]! / 255, b = rgba[i * 4 + 2]! / 255;
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    ROCK_LUT_T[i] = clamp(1 - (lum - 0.1) / 0.84, 0.02, 0.98);
+    ROCK_LUT_M[i] = warmSet.has(i) && lum > 0.48 ? MAT_WARM : MAT_ROCK;
+  }
+})();
+
+function rockTexAt(tx: number, ty: number): number {
+  const x = ((tx % ROCK_TEX_W) + ROCK_TEX_W) % ROCK_TEX_W;
+  const y = ((ty % ROCK_TEX_H) + ROCK_TEX_H) % ROCK_TEX_H;
+  return rockTexData()[y * ROCK_TEX_W + x]!;
+}
+
+/** Samples rock-tex.ts per irregular geological slab with randomized offset, mirror, and scale (zero tiling repeat). */
+function sampleSlabGrain(lx: number, sy: number, row: number, sid: number, seed: number, d: number): { t: number; mat: number } {
+  const u0 = hash(row, sid, seed + 330) * ROCK_TEX_W;
+  const v0 = hash(row, sid, seed + 331) * ROCK_TEX_H;
+  const fx = hash(row, sid, seed + 332) < 0.5 ? 1 : -1;
+  const fy = hash(row, sid, seed + 333) < 0.5 ? 1 : -1;
+  const sc = 0.85 + 0.35 * hash(row, sid, seed + 334);
+  const wx = u0 + fx * lx * sc + (vnoise1(sy / 72 + row * 1.9, seed + 335) - 0.5) * 14;
+  const wy = v0 + fy * sy * sc + (vnoise1(lx / 84 + sid * 2.3, seed + 336) - 0.5) * 10;
+  const ix = Math.floor(wx), iy = Math.floor(wy);
+  const idx = rockTexAt(ix, iy);
+  const t0 = ROCK_LUT_T[idx]!, m0 = ROCK_LUT_M[idx]!;
+  if (d >= 0.35) return { t: t0, mat: m0 };
+  const i1 = rockTexAt(ix + 1, iy), i2 = rockTexAt(ix, iy + 1);
+  const t = t0 * 0.5 + ROCK_LUT_T[i1]! * 0.25 + ROCK_LUT_T[i2]! * 0.25;
+  const mat = m0 === MAT_WARM && t < 0.42 ? MAT_WARM : MAT_ROCK;
+  return { t, mat };
+}
 
 export interface FaceOpts {
   /** Base width of a joint cell, px (columns are runs of 1 to 4 cells). */
@@ -36,6 +90,10 @@ export interface FaceOpts {
   veg?: number;
   /** Extra shade over the whole face, 0..1. */
   shade?: number;
+  /** Atmospheric gorge haze (0..1): softens contrast on recessed background cliffs so foreground bridges pop. */
+  haze?: number;
+  /** Extra overhang shadow just below the cliff top (0..1, decays over ~320 px), for palace/terrace lips. */
+  topShade?: number;
 }
 
 export type FaceMat = "rock" | "moss" | "warm";
@@ -153,12 +211,115 @@ export function chunkAt(lx: number, ly: number, o: FaceOpts, seed: number): { c:
   return { c, left: at(j - 1, c.xl - 0.5), right: at(j + 1, c.xr + 0.5) };
 }
 
-/** What the face shows at a level-1 point; depth is px below the mass's top line. */
+/**
+ * What the face shows at a level-1 point; depth is px below the mass's top line.
+ * Sculpted from non-repeating irregular horizontal karst strata slabs (wide, gently folded beds
+ * with staggered short fissures, never vertical barcode stripes) modulated by per-slab randomized
+ * rock-tex micro-grain (random UV offset, flipX/Y, scale -> zero periodic tiling), macro mountain
+ * buttress/gully relief, overhang shadows, ledge-hugging moss, and optional atmospheric gorge haze.
+ */
 export function face(lx: number, ly: number, depth: number, o: FaceOpts, seed: number, d: number): FaceOut {
-  const { c: C, left: Lc, right: Rc } = chunkAt(lx, ly, o, seed);
-  const above = chunkIn(C.L, C.w, C.xl, C.xr, lx, C.yt - 0.5, o, seed, C.xc);
-  const below = chunkIn(C.L, C.w, C.xl, C.xr, lx, C.yb + 0.5, o, seed, C.xc);
-  return shadeBlock(C, Lc.z, Rc.z, above.z, below.z, lx, ly, depth, o, seed, d);
+  const veg = o.veg ?? 0.6;
+  const shade = o.shade ?? 0;
+  const haze = o.haze ?? 0;
+  const topShade = o.topShade ?? 0;
+
+  // 1. Irregular folded horizontal strata rows (zero uniform grid)
+  const bedH = Math.max(48, (o.bed ?? 76) * 0.96);
+  const slabW = Math.max(104, (o.col ?? 22) * 6.8);
+  const foldY = (fbm1(lx / 520, seed + 301, 2) - 0.5) * 78 + (vnoise1(lx / 155, seed + 302) - 0.5) * 22;
+  const sy = ly + foldY;
+  const bedLine = (r: number): number =>
+    (r + (hash1(r, seed + 310) - 0.5) * 0.48) * bedH +
+    (vnoise1(lx / 46 + r * 3.7, seed + 311) - 0.5) * 11;
+  let row = Math.floor(sy / bedH);
+  let yt = bedLine(row), yb = bedLine(row + 1);
+  if (sy < yt) { yb = yt; row--; yt = bedLine(row); }
+  else if (sy >= yb) { yt = yb; row++; yb = bedLine(row + 1); }
+  const dyTop = sy - yt;
+  const dyBot = yb - sy;
+
+  // 2. Staggered horizontal rock slabs inside this stratum (some cracks merged into broad ledges)
+  const rw = slabW * (0.72 + 0.68 * hash1(row, seed + 314));
+  const rPhase = hash1(row, seed + 315) * rw * 4.7;
+  const sx = lx + rPhase;
+  const crackAt = (c: number): number =>
+    (c + (hash(row, c, seed + 316) - 0.5) * 0.52) * rw +
+    (vnoise1(ly / 32 + c * 2.9 + row * 5.3, seed + 317) - 0.5) * 14;
+  let col = Math.floor(sx / rw);
+  let xl = crackAt(col), xr = crackAt(col + 1);
+  if (sx < xl) { xr = xl; col--; xl = crackAt(col); }
+  else if (sx >= xr) { xl = xr; col++; xr = crackAt(col + 1); }
+  const hasLeftCrack = hash(row, col, seed + 318) > 0.38;
+  let sid = col;
+  if (!hasLeftCrack) {
+    sid--;
+    if (hash(row, sid, seed + 318) <= 0.38) sid--;
+  }
+
+  // 3. Macro mountain buttresses + per-slab relief + per-slab randomized micro-grain (zero tiling!)
+  const mz = macroZ(lx, ly, o, seed);
+  const broad = fbm(lx / 340, ly / 230, seed + 320, 2);
+  const zSlab = clamp(0.5 + (mz - 0.5) * 0.92 + (broad - 0.5) * 0.44 + (hash(row, sid, seed + 321) - 0.5) * 0.34, 0, 1);
+  const tex = sampleSlabGrain(lx, sy, row, sid, seed, d);
+  const depthDark = 0.14 * (1 - Math.exp(-depth / 380));
+  const topLipShadow = topShade > 0 ? topShade * 0.38 * Math.exp(-depth / 210) : 0;
+
+  let t = 0.70 - 0.42 * zSlab + (tex.t - 0.52) * 0.42 + depthDark + shade * 0.30 + topLipShadow;
+  let mat: FaceMat = tex.mat === MAT_WARM && zSlab > 0.56 && t < 0.40 ? "warm" : "rock";
+
+  // 4. Crisp bedding seams, overhang shadows, outward sunlit shelves & natural ledge-hugging moss
+  const px = 1 / Math.max(d, 0.25);
+  const shelfStep = hash(row, sid, seed + 322) - 0.46;
+  if (dyTop < Math.max(1.8, px * 1.1)) {
+    // recessed horizontal bedding crevice
+    t += 0.23;
+    mat = "rock";
+  } else if (shelfStep <= 0.08) {
+    // protruding bed above casts an overhang shadow on this slab's upper band
+    const ov = 7 + 5 * hash(row, sid, seed + 323);
+    if (dyTop < ov) t += 0.16 * (1 - dyTop / ov);
+  } else {
+    // this slab steps outward: catches upper-left key light and grows natural shelf moss
+    const lip = 8 + 5 * hash(row, sid, seed + 324);
+    if (dyTop < lip) {
+      t -= 0.15 * (1 - dyTop / lip);
+      if (veg > 0.08) {
+        const mossReach = (3.5 + 8.5 * veg) * (0.55 + 0.7 * vnoise1(lx / 26 + row * 7.1, seed + 340));
+        const patch = vnoise1(lx / 68 + row * 3.3, seed + 341);
+        if (dyTop < mossReach && patch > 0.68 - veg * 0.48) {
+          const mt = clamp(0.30 + (dyTop / Math.max(1, mossReach)) * 0.34 + (0.5 - mz) * 0.20 + shade * 0.22 + topLipShadow * 0.6, 0.12, 0.92);
+          if (haze > 0.05) {
+            return { t: clamp(mt * (1 - haze * 0.45) + 0.36 * haze, 0.18, 0.88), mat: haze > 0.38 && patch < 0.62 ? "rock" : "moss" };
+          }
+          return { t: mt, mat: "moss" };
+        }
+      }
+    }
+  }
+
+  // 5. Staggered short vertical rock fissures (terminating cleanly at bedding seams)
+  if (hasLeftCrack) {
+    const dxL = sx - xl;
+    if (dxL < Math.max(1.6, px * 0.9)) t += 0.20;
+    else if (dxL < 6) t -= 0.08 * (1 - dxL / 6);
+  }
+  if (dyBot < 4.5) t += 0.09 * (1 - dyBot / 4.5);
+
+  // 6. Sparse organic vertical water-seepage darkening
+  const stain = vnoise(lx / 16, ly / 190, seed + 345);
+  if (stain > 0.72) t += (stain - 0.72) * 0.38;
+
+  // 7. Subtle micro-grit so wide flats never look synthetic
+  t += (vnoise(lx / 14, ly / 10, seed + 347) - 0.5) * 0.07;
+
+  // 8. Atmospheric gorge haze (compresses far cliffs smoothly into cool mist so foreground arches pop)
+  if (haze > 0) {
+    t = t * (1 - haze * 0.56) + 0.24 * haze;
+    if (haze > 0.3) mat = "rock";
+  }
+
+  return { t: clamp(t, 0.04, 0.96), mat };
 }
 
 /**
@@ -253,13 +414,11 @@ export function shadeBlock(C: Chunk, zL: number, zR: number, zA: number, zB: num
     const cx2 = (qx ? jx + (w - jx) * 0.5 : jx * 0.45) + (vnoise1(ly / 8, seed + 217 + qx) - 0.5) * 3;
     if (d >= 0.5 && hash1(id * 3 + qx, seed + 220) < 0.6 && Math.abs(xIn - cx2) < px * 0.6 && (qy ? ey : s) < S * 0.4) t += 0.22;
   }
-  // the stone's own surface: weathering runs down it in long vertical streaks (never blotches)
-  const m = vnoise(lx / 5 + C.k * 7.3, ly / 70 + C.L * 1.7, seed + 206) * 0.7 + vnoise1(lx / 23 + C.k * 3.3, seed + 207) * 0.3;
-  if (m > 0.68) t += 0.07;
-  else if (m < 0.26) t -= 0.05;
-  // warm light on the sunlit upper part of a block standing forward (round 6: its upper rim only, a
-  // broad warm band across a big block read as a flat beige stripe)
-  if (z > 0.7 && t < 0.34 && s < Math.min(S * 0.5, 16)) mat = "warm";
+  // stratified karst micro-relief randomized per chunk (zero tiling repeat)
+  const tex = sampleSlabGrain(lx, ly, C.k, C.L, seed, d);
+  t += (tex.t - 0.52) * 0.34;
+  // warm light on the sunlit upper part of a block standing forward
+  if ((z > 0.7 || tex.mat === MAT_WARM) && t < 0.36 && s < Math.min(S * 0.55, 18)) mat = "warm";
   // --- water's marks: grooves and stains only where it runs down from a green ledge or the lip
   const wet = dzA < -0.1 || depth < S + 4;
   if (wet && d >= 0.5) {

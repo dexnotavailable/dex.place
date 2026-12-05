@@ -24,11 +24,11 @@ export interface ZhushaAssets {
   loadMs: number;
 }
 
-export async function loadZhusha(r: WorldRenderer): Promise<ZhushaAssets> {
+export async function loadZhusha(r: WorldRenderer, opts: { eager?: boolean } = {}): Promise<ZhushaAssets> {
   const t0 = performance.now();
   const tuning = JSON.parse(tuningRaw) as { feel: { maxHitstop: number; impactCooldown: number } };
   const vfx = validateVfxLibrary(JSON.parse(vfxRaw));
-  const [anims, cast] = await Promise.all([loadAnims(r), loadCast(r)]);
+  const [anims, cast] = await Promise.all([loadAnims(r, opts), loadCast(r)]);
   performance.mark("tesu:sprite-1x");
   return { anims, cast, feel: tuning.feel, vfx, loadMs: Math.round(performance.now() - t0) };
 }

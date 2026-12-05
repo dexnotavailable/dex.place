@@ -230,8 +230,8 @@ export function dressHall(b: WorldBuilder): void {
       [X(9.2), GY, "read", -1, 8, 3.5],
       [land + h(1.25), landY, "scrolls", -1, 5, 2.5],
       [X(6.25), FY, "read", -1, 13, 4.5],
-      [X(15.33), FY, "lean", -1, 21, 5.5, { robe: 1, dim: 0.6 }],
-      [X(15.76), FY, "bundle", -1, 34, 5.5, { robe: 4, dim: 0.6 }],
+      [X(15.16), FY, "lean", -1, 21, 5.5, { robe: 3, dim: 0.52 }],
+      [X(15.54), FY, "bundle", -1, 34, 5.5, { robe: 0, dim: 0.52 }],
       [X(20.45), FY, "point", 1, 61, 4.5, { k: 0.68, robe: 2 }],
       [X(32.72), FY, "crate", -1, 52, 4.5, { robe: 5 }],
       [X(31.3), FY, "doze", -1, 77, 5.5, { robe: 1 }],
@@ -383,15 +383,19 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // --- the foundation under the floor's front edge, the stairwell's mouth left open
   const pil: number[] = [];
   for (let x = CX0 + h(1.3); x < CX1; x += h(2.6)) if (x < WELL0 - h(0.5) || x > WELL1 + h(0.5)) pil.push(x - (CX0 - h(0.3)));
-  b.piece("play", "court.foundation", CX0 - h(0.3), Y, { w: CX1 - CX0 + h(0.5), depth: h(2.7), well: [WELL0 - (CX0 - h(0.3)), WELL1 - (CX0 - h(0.3))], pilasters: pil, centre: MID - (CX0 - h(0.3)) }, { z: 1 });
+  const foundP = { w: CX1 - CX0 + h(0.5), depth: h(2.7), well: [WELL0 - (CX0 - h(0.3)), WELL1 - (CX0 - h(0.3))] as [number, number], pilasters: pil, centre: MID - (CX0 - h(0.3)) };
+  b.piece("play", "court.foundation", CX0 - h(0.3), Y, foundP, { z: 1 });
+  // (round 5) stepped masonry quoins, overlapping mossy karst boulders & hanging vines drawn at z: 4.5 right across
+  // the palace terrace edge (op.palace z: 4 ends at ~176.1 H) to erase the hard straight vertical rock-to-frieze seam
+  b.piece("play", "court.foundation", CX0 - h(0.3), Y, { ...foundP, seamOnly: true }, { z: 4.5 });
 
   // --- the gatehouse porch against the hall's east wall
   const cd = usable(b, "court-doors");
   b.piece("play", "court.gatehouse", cd.x0 - h(0.25), Y, { w: cd.x1 - cd.x0 + h(0.5), h: Y - cd.y0 }, { z: 3 });
 
-  // --- the Prize Board under the newest release's banner
+  // --- the Prize Board under the newest release's banner (YUKI)
   const pb = usable(b, "prize-board");
-  b.piece("play", "court.board", (pb.x0 + pb.x1) / 2, Y, { plaques: ["dexclient", "dexcode"] }, { z: 4 });
+  b.piece("play", "court.board", (pb.x0 + pb.x1) / 2, Y, { plaques: ["yuki"] }, { z: 4 });
 
   // --- Bao's gong tower and the gong (a sprite the bout drives: gongFrame in index.ts)
   const gongY = h(1.45), gr = Math.round(0.72 * H);
@@ -557,9 +561,10 @@ function courtCasters(b: WorldBuilder, CX0: number, Y: number, o: { gongX: numbe
       rod(px, h(0.15), 0, h(1.45));
       box(px - 5, px + 5, h(1.45), h(1.65));
       if (!o.poles[i]) continue;
-      const qx = px + out * h(0.36);
-      rod(qx, 3, 0, h(3.3));
-      box(qx - h(0.2), qx + h(0.2), h(1.65), h(3.2));
+      const qx = px + out * h(0.42);
+      box(qx - 13, qx + 13, 0, h(0.18));
+      rod(qx, 9, h(0.18), h(0.78));
+      box(qx - 11, qx + 11, h(0.78), h(1.06));
     }
     box(r0 - h(0.16), r1 + h(0.16), h(1.27), h(1.33));
   }

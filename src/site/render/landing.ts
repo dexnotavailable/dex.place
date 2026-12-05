@@ -7,29 +7,85 @@
 // (motion/nav.ts); each section also has its own full page for deep links.
 // Every page is complete without JavaScript; motion only adds reveal and pops.
 
-import { downloads, formatBytes, type RetiredEntry } from "../data/downloads.ts";
+import { downloads, formatBytes, YUKI_SITE_URL, type RetiredEntry } from "../data/downloads.ts";
 import { projectHref, projects, type Project } from "../data/projects.ts";
 import { docsSection } from "./docs.ts";
 import { donateSection } from "./donate.ts";
 import { downloadsSection, retiredNote } from "./downloads.ts";
 import { gallerySection } from "./gallery.ts";
-import { button, counter, pageHead, sectionHead, tile } from "./glyphs.ts";
+import { button, counter, icon, pageHead, sectionHead, tile } from "./glyphs.ts";
 import { bannerHeader, projectBanners } from "./pbanner.ts";
 import { primaryAction, projectCards } from "./pcard.ts";
 import { cx, esc, pad2 } from "./html.ts";
 import type { SiteContent } from "./types.ts";
+import { yukiLockupLine, yukiLockupStacked } from "./yuki.ts";
+
+// ------------------------------------------------------------------ YUKI brand lockup & yukiai.app redirect
+
+/** Applies YUKI's official stacked vector lockup and direct yukiai.app redirect CTA to YUKI's banner strip. */
+function brandYukiBanner(html: string): string {
+  const lockup =
+    `<a class="pban__link" href="/yuki/">` +
+    `<span class="pban__nm" aria-hidden="true"><span class="pban__ch pban__yklogo">${yukiLockupStacked({ className: "pban__yklock" })}</span></span>` +
+    `<span class="pban__sr">YUKI</span></a>`;
+  const cta =
+    `<a class="btn btn--yk btn--m pban__main pban__main--external" href="${esc(YUKI_SITE_URL)}" target="_blank" rel="noopener noreferrer" aria-label="Download YUKI on yukiai.app — Meet Yuki">` +
+    `<span class="btn__label">Get YUKI on yukiai.app</span><span class="btn__ic">${icon("external", 2)}</span></a>`;
+  return html
+    .replace(`<a class="pban__link" href="/yuki/">YUKI</a>`, lockup)
+    .replace(`<p class="pban__state">No public download yet</p>`, `<p class="pban__state">yukiai.app · Official website</p>`)
+    .replace(
+      new RegExp(`<a class="btn [^"]*pban__main [^"]*" href="${YUKI_SITE_URL.replaceAll(".", "\\.")}"[^>]*>[\\s\\S]*?</a>`),
+      cta,
+    );
+}
+
+/** Applies YUKI's official inline lockup and direct yukiai.app redirect CTA to YUKI's "Other projects" card. */
+function brandYukiCard(html: string): string {
+  const lockup = `<a class="pcard__link" href="/yuki/">${yukiLockupLine({ className: "pcard__ykline" })}<span class="sr">YUKI</span></a>`;
+  const cta =
+    `<a class="btn btn--yk btn--m pcard__main pcard__main--external" href="${esc(YUKI_SITE_URL)}" target="_blank" rel="noopener noreferrer" aria-label="Download YUKI on yukiai.app">` +
+    `<span class="btn__label">yukiai.app</span><span class="btn__ic">${icon("external", 2)}</span></a>`;
+  return html
+    .replace(`<a class="pcard__link" href="/yuki/">YUKI</a>`, lockup)
+    .replace(`<p class="pcard__state">No public download yet</p>`, `<p class="pcard__state">yukiai.app</p>`)
+    .replace(
+      new RegExp(`<a class="btn [^"]*pcard__main [^"]*" href="${YUKI_SITE_URL.replaceAll(".", "\\.")}"[^>]*>[\\s\\S]*?</a>`),
+      cta,
+    );
+}
 
 // ------------------------------------------------------------------ home
 
-/** The first section of the website: the head, one banner strip per project (Dex 10-22: "make the projects more like
- *  banners, have them going in strips all the way down"). (The page's h1, "dex", is on the game screen.) */
-function projectsSection(): string {
+/** Plain factual overview at the top of the scroll-down website: real counts only, direct section jumps, zero hype. */
+function portfolioOverview(content: SiteContent): string {
+  const items: { href: string; icon: "external" | "frame" | "book" | "page"; label: string; value: string; external?: boolean }[] = [
+    { href: YUKI_SITE_URL, icon: "external", label: "YUKI site", value: "yukiai.app", external: true },
+    { href: "#gallery", icon: "frame", label: "Illustrations", value: `${pad2(content.gallery.length)} pieces` },
+    { href: "#docs", icon: "book", label: "Docs", value: `${pad2(content.docs.length)} pages` },
+    { href: "#blog", icon: "page", label: "Devlogs", value: `${pad2(content.posts.length)} posts` },
+  ];
+  return (
+    `<div class="poverview">` +
+    `<p class="poverview__lead">Projects, illustrations, documentation, and devlogs by <b>dex</b>. Everything below works straight from the page, with no game or sign-in in the way.</p>` +
+    `<ul class="poverview__stats">` +
+    items.map((x) => {
+      const ext = x.external ? ' target="_blank" rel="noopener noreferrer"' : "";
+      return `<li><a class="pstat pop" href="${esc(x.href)}"${ext}>${icon(x.icon, 2)}<span class="pstat__meta"><span class="pstat__k">${esc(x.label)}</span><span class="pstat__v">${esc(x.value)}</span></span></a></li>`;
+    }).join("") +
+    `</ul></div>`
+  );
+}
+
+/** The first section of the website: factual portfolio overview and one showcase banner per project. (The page's h1,
+ *  "dex", is on the world screen above.) */
+function projectsSection(content: SiteContent): string {
   return (
     `<section class="sec sec--projects" id="projects" aria-labelledby="projects-title">` +
     `<div class="wrap">` +
     sectionHead({ id: "projects-title", kicker: "projects", title: "Projects", tone: "yellow", icon: "grid", aside: `${pad2(projects.length)} items`, more: { href: "/projects/", label: "Projects page" } }) +
-    projectBanners(projects, { level: 3, here: "home" }) +
-    // (Dex 10-26: dexCode and dexClient are retired; said once, small, where their banners were)
+    portfolioOverview(content) +
+    brandYukiBanner(projectBanners(projects, { level: 3, here: "home" })) +
     retiredNote("projects") +
     `</div></section>`
   );
@@ -125,7 +181,7 @@ export function homeBand(b: HomeBand, i: number, n: number, section: string): st
 }
 
 export function landing(content: SiteContent): string {
-  const sections = [projectsSection(), downloadsSection(), gallerySection(content), donateSection(), docsSection(content)];
+  const sections = [projectsSection(content), downloadsSection(), gallerySection(content), donateSection(), docsSection(content)];
   return sections.map((html, i) => homeBand(HOME_BANDS[i]!, i, sections.length, html)).join("");
 }
 
@@ -136,7 +192,7 @@ export function projectsIndex(): string {
     `<div class="page page--projects">` +
     `<div class="wrap">` +
     pageHead({ kicker: "projects", title: "Projects", tone: "yellow", icon: "grid", aside: `${pad2(projects.length)} items` }) +
-    projectBanners(projects, { level: 2, here: "page" }) +
+    brandYukiBanner(projectBanners(projects, { level: 2, here: "page" })) +
     retiredNote("projects") +
     `</div></div>`
   );
@@ -149,19 +205,22 @@ function getIt(p: Project): string {
   if (!entry) return "";
   const f = entry.file;
   const notes = entry.notes.map((n) => `<li>${esc(n)}</li>`).join("");
-  const body = f
-    ? `<dl class="pspec">` +
-      `<div><dt>Version</dt><dd>${esc(f.version)}</dd></div>` +
-      `<div><dt>Size</dt><dd>${formatBytes(f.bytes)}</dd></div>` +
-      `<div><dt>Platform</dt><dd>${esc(f.platform)}</dd></div></dl>` +
-      `<ul class="get__notes">${notes}</ul>` +
-      `<div class="get__actions">${button(primaryAction(p, "l", "page"))}` +
-      `<a class="link" href="/downloads/#${p.id}">SHA-256 and all downloads</a></div>`
-    : `<ul class="get__notes">${notes}</ul>` +
-      `<div class="get__actions">${button({ href: `/downloads/#${p.id}`, label: "Downloads", icon: "arrow", size: "m" })}</div>`;
+  const body = entry.website
+    ? `<ul class="get__notes">${notes}</ul>` +
+      `<div class="get__actions"><a class="btn btn--yk btn--l" href="${esc(entry.website)}" target="_blank" rel="noopener noreferrer">` +
+      `<span class="btn__label">Download on ${esc(entry.website.replace(/^https?:\/\//, ""))}</span><span class="btn__ic">${icon("external", 3)}</span></a></div>`
+    : f
+      ? `<dl class="pspec">` +
+        `<div><dt>Version</dt><dd>${esc(f.version)}</dd></div>` +
+        `<div><dt>Size</dt><dd>${formatBytes(f.bytes)}</dd></div>` +
+        `<div><dt>Platform</dt><dd>${esc(f.platform)}</dd></div></dl>` +
+        `<ul class="get__notes">${notes}</ul>` +
+        `<div class="get__actions">${button(primaryAction(p, "l", "page"))}</div>`
+      : `<ul class="get__notes">${notes}</ul>` +
+        `<div class="get__actions">${button({ href: `/downloads/#${p.id}`, label: "Downloads", icon: "arrow", size: "m" })}</div>`;
   return (
-    `<section class="${cx("get", f ? "get--file" : "get--none")}" aria-labelledby="get-title" data-reveal>` +
-    `<h2 class="proj__h2" id="get-title">${tile(f ? "download" : "window", f ? p.tone : "paper", "s")}<span>Download</span></h2>` +
+    `<section class="${cx("get", f || entry.website ? "get--file" : "get--none")}" aria-labelledby="get-title" data-reveal>` +
+    `<h2 class="proj__h2" id="get-title">${tile(f || entry.website ? "download" : "window", f || entry.website ? p.tone : "paper", "s")}<span>Download</span></h2>` +
     body +
     `</section>`
   );
@@ -171,7 +230,7 @@ function others(p: Project): string {
   return (
     `<nav class="others" aria-labelledby="others-title">` +
     `<h2 class="proj__h2" id="others-title">${tile("grid", "paper", "s")}<span>Other projects</span></h2>` +
-    projectCards(projects.filter((o) => o.id !== p.id), { level: 3, here: "page", className: "pcards--two" }) +
+    brandYukiCard(projectCards(projects.filter((o) => o.id !== p.id), { level: 3, here: "page", className: "pcards--two" })) +
     `</nav>`
   );
 }

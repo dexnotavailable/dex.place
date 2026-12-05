@@ -37,7 +37,7 @@ Donating never unlocks anything. Every file and every part of the world is the s
 
 ## Accounts
 
-You don't need an account for anything here. YUKI and [YUKI on the web](/yuki/app/) can sign in to a **dex account** (it's optional in both); the rest of this site doesn't use it yet.
+You don't need an account for anything here. YUKI, [yukiai.app](https://yukiai.app), and [YUKI on the web](/yuki/app/) can sign in to a **dex account** (optional for local use); the rest of this site doesn't use it yet.
 
 ## What the site keeps about you
 

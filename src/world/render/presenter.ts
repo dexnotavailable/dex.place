@@ -13,7 +13,7 @@
 // Also here: black cinematic bars, impact frames (invert / mono), the death
 // and door fades (dithered per world pixel), and the close-up overlay.
 
-import { compile, uniforms } from "../../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 import { FRAME } from "../config.ts";
 import type { Target } from "./renderer.ts";
@@ -122,16 +122,14 @@ void main() {
 }`;
 
 export class Presenter {
-  private prog: WebGLProgram;
-  private u: Record<string, WebGLUniformLocation>;
+  private prog: ShaderProgram;
   /** Output rect in device px (top-left origin), scale, and whether sharp-bilinear is on. */
   rect = { x: 0, y: 0, scale: 1, sharp: false, w: 0, h: 0 };
   private leftInset = 0;
   private rightInset = 0;
 
   constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
-    this.prog = compile(gl, FULL_VS, PRESENT_FS, "present");
-    this.u = uniforms(gl, this.prog);
+    this.prog = beginCompile(gl, FULL_VS, PRESENT_FS, "present");
   }
 
   /** Touch gutters affect only presentation; the world target stays FRAME. */
@@ -179,12 +177,12 @@ export class Presenter {
     gl.viewport(0, 0, cw, ch);
     gl.disable(gl.BLEND);
     gl.disable(gl.SCISSOR_TEST);
-    gl.useProgram(this.prog);
+    gl.useProgram(this.prog.use()!);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, scene.color.tex);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, (over ?? scene).color.tex);
-    const u = this.u;
+    const u = this.prog.u;
     gl.uniform1i(u.uScene!, 0);
     gl.uniform1i(u.uOver!, 1);
     gl.uniform2f(u.uIRes!, FRAME.w, FRAME.h);

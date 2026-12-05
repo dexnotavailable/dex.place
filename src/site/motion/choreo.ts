@@ -106,6 +106,10 @@ export function initChoreo(fine: MediaQueryList): void {
     const speed = { n: 0 };
     const toN = gsap.quickTo(speed, "n", { duration: 0.4, ease: "power3.out" });
     let lastY = window.scrollY;
+    let lastSpeed = 0;
+    let lastPx = NaN, lastPy = NaN;
+    let wasGoing = false;
+    let tickDirty = true;
     const bands: Band[] = [];
     // --- the pointer (fine pointers; not on a low-end device): the world shifts against it in whole art pixels, the
     // shades the other way (the light follows it); the keys pull toward it
@@ -118,15 +122,28 @@ export function initChoreo(fine: MediaQueryList): void {
     let moving = false;
     const tick = (): void => {
       const y = window.scrollY;
-      toN(speedOf(y - lastY, phone));
+      const dy = y - lastY;
       lastY = y;
+      const s = speedOf(dy, phone);
+      if (s !== lastSpeed) {
+        lastSpeed = s;
+        toN(s);
+      }
       const n = Math.round(speed.n * 200) / 200;
       // the idle loops rest while the page moves (styles/choreo.css [data-moving]): they are for when you stop
       const going = n !== 0;
       if (going !== moving) { moving = going; root.toggleAttribute("data-moving", going); }
-      const wx =ptr && !lowEnd ? worldShift(ptr.x, ax, artPx) : 0, wy = ptr && !lowEnd ? worldShift(ptr.y, ay, artPx) : 0;
-      const sx = ptr ? Math.round(-ptr.x * 16) / 2 : 0, sy = ptr ? Math.round(-ptr.y * 16) / 2 : 0;
-      const gx = ptr ? Math.round((ptr.x + 1) * 0.5 * innerWidth) : 0;
+      const px = ptr ? ptr.x : 0, py = ptr ? ptr.y : 0;
+      const ptrMoved = ptr !== null && (px !== lastPx || py !== lastPy);
+      if (!going && !wasGoing && !ptrMoved && !tickDirty) return;
+      wasGoing = going;
+      tickDirty = false;
+      if (ptr) { lastPx = px; lastPy = py; }
+      const wx = ptr && !lowEnd ? worldShift(px, ax, artPx) : 0, wy = ptr && !lowEnd ? worldShift(py, ay, artPx) : 0;
+      const sx = ptr ? Math.round(-px * 16) / 2 : 0, sy = ptr ? Math.round(-py * 16) / 2 : 0;
+      const gx = ptr ? Math.round((px + 1) * 0.5 * innerWidth) : 0;
+      const tn = Math.round(n * 40) / 40;
+      const nq = Math.round(n * 20) / 20;
       for (const b of bands) {
         if (!b.on) continue;
         // the strip's light follows the pointer along it (shown while the strip is hovered: styles/choreo.css)
@@ -136,34 +153,41 @@ export function initChoreo(fine: MediaQueryList): void {
             b.scene ??= b.el.querySelector<HTMLCanvasElement>(".band__scene > canvas");
             if (b.scene) { b.scene.style.translate = wx || wy ? `${wx}px ${wy}px` : ""; b.lastWx = wx; b.lastWy = wy; }
           }
-          if (sx !== b.lastSx || sy !== b.lastSy) {
+          if (!going && (sx !== b.lastSx || sy !== b.lastSy)) {
             // (x / y: the slide owns xPercent, the breath is CSS on their ::before; the three add up)
             gsap.set(b.shades, { x: sx, y: sy });
             b.lastSx = sx; b.lastSy = sy;
           }
         }
         const fy = b.fore ? Math.round(b.foreBase + n * (phone ? 14 : 28)) : 0;
-        if (n === b.lastN && fy === b.lastFore) continue;
-        b.lastN = n;
-        b.lastFore = fy;
-        // the whole site leans on a fling, not only the cards: the strip titles drift (desktop) and tip with the scroll
-        // (site loop v4 round 1: 1.5 degrees read as nothing in a fling's frames; now 3.5 at full speed, eased back with n)
-        if (b.stripTitle && b.headPlayed) gsap.set(b.stripTitle, desktop ? { x: n * 24, skewY: n * 3.5 } : { skewY: n * 2.5 });
-        const nq = Math.round(n * 20) / 20;
+        if (tn !== b.lastN) {
+          b.lastN = tn;
+          // the whole site leans on a fling, not only the cards: the strip titles drift (desktop) and tip with the scroll
+          // (site loop v4 round 1: 1.5 degrees read as nothing in a fling's frames; now 3.5 at full speed, eased back with n)
+          if (b.stripTitle && b.headPlayed) {
+            b.stripTitle.style.transform = tn
+              ? (desktop ? `translate3d(${(tn * 24).toFixed(2)}px, 0, 0) skewY(${(tn * 3.5).toFixed(2)}deg)` : `skewY(${(tn * 2.5).toFixed(2)}deg)`)
+              : "";
+          }
+        }
         if (desktop && b.sp >= 1 && b.stripOn && nq !== b.lastNq) {
           b.lastNq = nq;
           gsap.set(b.stripSurfaces, { scaleX: 1 + Math.abs(nq) * 0.015 });
           // ...and its giant number shears with the scroll (styles/choreo.css: a transform on its own layer)
           b.stripSurfaces[0]!.style.setProperty("--n", String(nq));
         }
-        if (b.fore) gsap.set(b.fore, { y: fy });
+        if (b.fore && fy !== b.lastFore) {
+          b.lastFore = fy;
+          b.fore.style.transform = fy ? `translate3d(0, ${fy}px, 0)` : "";
+        }
       }
     };
     if (!OFF.has("tick")) gsap.ticker.add(tick);
 
+    const markDirty = (): void => { tickDirty = true; };
     for (const el of document.querySelectorAll<HTMLElement>(".band")) {
       if (!el.querySelector(".band__strip")) continue;
-      bands.push(band(el, phone, desktop, T, speed, () => ptr?.dirty()));
+      bands.push(band(el, phone, desktop, T, speed, () => ptr?.dirty(), markDirty));
     }
     // (site loop v4 round 1, the critic: "the cursor does nothing outside cards and keys") a soft light on each strip's
     // paper under a fine pointer, on its own layer (a translate per pointer frame, no repaint of the strip)
@@ -419,7 +443,11 @@ export function initChoreo(fine: MediaQueryList): void {
       hdr?.style.removeProperty("--sec-tone");
       document.querySelector(".hdr__pip")?.remove();
       for (const c of lifts) c.style.transform = "";
-      for (const b of bands) b.glare?.remove();
+      for (const b of bands) {
+        b.glare?.remove();
+        if (b.fore) b.fore.style.transform = "";
+        if (b.stripTitle) b.stripTitle.style.transform = "";
+      }
       ptr?.destroy();
       gone = true;
       if (lenis) { (lenis as Lenis).destroy(); useSmooth(null); }
@@ -431,7 +459,7 @@ export function initChoreo(fine: MediaQueryList): void {
 
 /** One band's choreography (3.1). speed: the scroll's speed n (a band entered fast lands its content with its paper);
  *  moved: its content has landed (the keys' boxes are read again). */
-function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, speed: { n: number }, moved: () => void): Band {
+function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, speed: { n: number }, moved: () => void, markDirty: () => void): Band {
   const s: Side = el.classList.contains("band--r") ? 1 : -1;
   const q = <E extends HTMLElement>(sel: string): E | null => el.querySelector<E>(sel);
   const strip = q(".band__strip")!, stripPaper = q(".band__strip-paper")!, stripShade = q(".band__strip-shade")!;
@@ -483,11 +511,12 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     }
     if (ul) headTl.fromTo(ul, { scaleX: 0 }, { scaleX: 1, transformOrigin: origin, duration: 0.6 * T, ease: "expo.out" }, 0.18 * T);
     if (more) {
-      headTl.fromTo(more, { y: under(more) }, { y: 0, duration: 0.6 * T, ease: "expo.out" }, 0.1 * T)
+      headTl.set(more, { transition: "none" }, 0)
+        .fromTo(more, { y: under(more) }, { y: 0, duration: 0.6 * T, ease: "expo.out" }, 0.1 * T)
         .fromTo(more, { scaleX: 1.12, scaleY: 0.84 }, { scaleX: 1, scaleY: 1, transformOrigin: "50% 100%", duration: 0.5, ease: "elastic.out(1, 0.45)", immediateRender: false }, 0.34 * T);
     }
     const parts = [kicker, line, ul, rule, more, tile, ...chars].filter((x): x is Element => x !== null);
-    headTl.eventCallback("onComplete", () => { gsap.set(parts, { clearProps: CLEAR }); });
+    headTl.eventCallback("onComplete", () => { gsap.set(parts, { clearProps: `${CLEAR},transition` }); });
   }
 
   const b0title = head?.querySelector<HTMLElement>(".sh__title") ?? null;
@@ -652,6 +681,8 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     gsap.set(sheet, { xPercent: panelFrom(s), force3D: true });
     gsap.set(shade, { opacity: 0 });
     headTl.invalidate().timeScale(1).pause(0);
+    if (b.stripTitle) b.stripTitle.style.transform = "";
+    b.lastN = NaN;
     if (spine) gsap.set(spine, { scaleY: 0, transformOrigin: "50% 0%" });
     gsap.set(items, from);
     for (const x of items) landedItems.delete(x);
@@ -670,6 +701,8 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     gsap.set(sheet, { xPercent: 0 });
     gsap.set(shade, { opacity: 1 });
     headTl.progress(1).pause();
+    if (b.stripTitle) b.stripTitle.style.transform = "";
+    b.lastN = NaN;
     if (spine) gsap.set(spine, { scaleY: 1 });
     gsap.set([...items, ...(unroll ? [unroll] : [])], { clearProps: `${CLEAR},clipPath` });
     for (const x of items) landedItems.add(x);
@@ -738,7 +771,7 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
   if (fore && !OFF.has("fore")) {
     ScrollTrigger.create({
       trigger: el, start: "top bottom", end: "bottom top",
-      onUpdate: (st) => { b.foreBase = foreY(st.progress, phone); },
+      onUpdate: (st) => { b.foreBase = foreY(st.progress, phone); markDirty(); },
     });
   }
   // leaving (desktop): the paper backs off toward its own edge, the world widens
@@ -750,12 +783,13 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     trigger: el, start: "top bottom", end: "bottom top",
     onToggle: (st) => {
       b.on = st.isActive;
+      if (b.on) markDirty();
       if (!b.landed || b.sp < 1) return;
       for (const x of keep) x.style.willChange = b.on ? "transform" : "";
     },
     onLeaveBack: () => b.reset(),
   });
-  ScrollTrigger.create({ trigger: strip, start: "top bottom", end: "bottom top", onToggle: (st) => { b.stripOn = st.isActive; } });
+  ScrollTrigger.create({ trigger: strip, start: "top bottom", end: "bottom top", onToggle: (st) => { b.stripOn = st.isActive; if (b.stripOn) markDirty(); } });
   // focus inside settles it (playing out what is left)
   el.addEventListener("focusin", () => { b.settle(); });
   return b;

@@ -219,14 +219,13 @@ function lowBay(c: PaintCtx, p: BackWallP, b: Bay, lf: LitField): void {
   }
 }
 
-/** Paper lit from behind for the ice-ray screens (round 3): cream to a warm tan, no orange (orange in the cells read
- *  as lava behind cracked glass), into the warm dark. */
-const PAPER_LIT = [P.ember[0]!, P.ember[1]!, P.paper[2]!, P.paper[3]!, P.timber[2]!, P.umber[0]!, P.umber[1]!, P.umber[2]!];
+/** Paper lit from behind for the shoji/ice-ray screens (round 5): serene warm cream-parchment to tan, calm contrast behind dark timber mullions. */
+const PAPER_LIT = [P.ember[1]!, P.paper[2]!, P.paper[3]!, P.paper[4]!, P.timber[2]!, P.umber[0]!, P.umber[1]!, P.umber[2]!];
 
 /** One screen door: a frame, a lattice over glowing paper, a kick panel below. */
 function screenDoor(c: PaintCtx, p: BackWallP, x0: number, y0: number, x1: number, y1: number, pat: number, seed: number, lf: LitField, glowK: number): void {
   const U = p.u;
-  const fr = 0.07 * U;
+  const fr = 0.075 * U;
   const kick = y1 - 0.85 * U;
   rect(c, x0, y0, x1, y1, (X, Y, lx, ly) => {
     const l = lf.get(lx, ly);
@@ -242,27 +241,22 @@ function screenDoor(c: PaintCtx, p: BackWallP, x0: number, y0: number, x1: numbe
     const pu = (lx - x0 - fr), pv = (ly - y0 - fr);
     const bar = lattice(pat, pu, pv, U, seed, (x1 - x0 - 2 * fr), (kick - y0 - fr));
     if (bar) {
-      // the lattice bars: dark timber against the glow; an ice-ray bar's top edge takes the room's light and its lower
-      // edge sinks (round 4, W2-a)
-      return bar === 1 ? mt(M.wood, 0.45 + lum(l) * 0.4, X, Y, 0.5, 1, 0) : mt(M.wood, lum(l) * (bar === 3 ? 0.15 : 0.4), X, Y, 0.55, 1);
+      // crisp dark timber mullions against the warm parchment; lit top arris, deep body and lower shadow edge
+      return bar === 1 ? mt(M.wood, 0.42 + lum(l) * 0.36, X, Y, 0.45, 1, 0) : mt(M.wood, lum(l) * (bar === 3 ? 0.1 : 0.28), X, Y, 0.52, 1);
     }
     // paper lit from behind by a lamp low in the corridor: a soft warm bloom, darker edges
     const bloom = Math.exp(-(((u - 0.5) / 0.55) ** 2 + ((v - 0.62) / 0.6) ** 2));
     let g = glowK * (0.35 + 0.65 * bloom) - (vnoise(lx * 0.05, ly * 0.05, seed) > 0.8 ? 0.1 : 0);
-    // (round 3, W2-3c) the room behind the paper as soft shapes: a tall cupboard's dark mass on one side, a low table's
-    // line, the lamp's own hot spot; their edges dithered soft (paper diffuses them)
-    // (round 4, W2-n: the other lattices kept the orange glow ramp, and its bloom read as fires behind the gallery's
-    // windows) every screen's paper is the cream PAPER_LIT, with the same shapes behind it
+    // soft room silhouettes behind the diffused paper: cupboard, table, lamp
     const cu = hash(seed, 11, 97) < 0.5 ? 0.18 : 0.8, cwid = 0.16 + 0.1 * hash(seed, 12, 97);
     const cab = clamp((cwid - Math.abs(u - cu)) / 0.06, 0, 1) * clamp((v - 0.22) / 0.08, 0, 1);
     const tab = clamp((0.05 - Math.abs(v - 0.8)) / 0.04, 0, 1) * clamp((0.3 - Math.abs(u - 0.5)) / 0.06, 0, 1);
     g -= 0.28 * Math.max(cab, tab) * (0.6 + 0.4 * bayer4(X, Y));
     const lampU = cu < 0.5 ? 0.62 : 0.4;
     const lamp = Math.hypot((u - lampU) / 0.12, (v - 0.55) / 0.08);
-    if (lamp < 1) g += 0.18 * (1 - lamp);
-    if (pat === 1) return tn(PAPER_LIT, clamp(1.05 - g * 1.25, 0, 1), X, Y, 0.55);
-    // (hall loop round 1) the hall's life behind the paper: now and then someone in the corridor
-    // between the lamp and the screen, their shadow soft on the paper (a head, shoulders, a sleeve)
+    if (lamp < 1) g += 0.16 * (1 - lamp);
+    if (pat === 1) return tn(PAPER_LIT, clamp(1.04 - g * 1.18, 0, 1), X, Y, 0.4);
+    // someone in the corridor between the lamp and the screen
     if (hash(seed, 5, 97) > 0.62) {
       const fx = 0.3 + 0.4 * hash(seed, 6, 97), fh = 0.55 + 0.25 * hash(seed, 7, 97);
       const hx = (u - fx) * (x1 - x0), hy = (v - (1 - fh)) * (kick - y0);
@@ -270,38 +264,37 @@ function screenDoor(c: PaintCtx, p: BackWallP, x0: number, y0: number, x1: numbe
       const head = Math.hypot(hx, hy - headR) < headR;
       const body = hy > headR * 1.6 && Math.abs(hx) < headR * (1.2 + Math.min(1, (hy - headR * 1.6) / (0.3 * U)) * 0.9);
       const sleeve = hash(seed, 8, 97) > 0.5 && hy > headR * 2 && hy < headR * 3.2 && hx > headR && hx < headR * 3.4;
-      if (head || body || sleeve) return tn(PAPER_LIT, clamp(1.05 - g * 0.62, 0, 1), X, Y, 0.3);
+      if (head || body || sleeve) return tn(PAPER_LIT, clamp(1.04 - g * 0.6, 0, 1), X, Y, 0.28);
     }
-    return tn(PAPER_LIT, clamp(1.05 - g * 1.25, 0, 1), X, Y, 0.55);
+    return tn(PAPER_LIT, clamp(1.04 - g * 1.18, 0, 1), X, Y, 0.4);
   });
 }
 
 /** Lattice patterns: 0 a stepped fret, 1 ice-ray, 2 a diamond grid. 0 off a bar; on one, 1 its lit top edge, 2 its
  *  body, 3 its dark lower edge (only the ice-ray shades its bars; the others are all body). */
 function lattice(pat: number, x: number, y: number, U: number, seed: number, w: number, h: number): number {
-  const bw = 0.03 * U;
+  const bw = 0.036 * U;
   if (pat === 0) {
-    const s = 0.26 * U;
+    const s = 0.28 * U;
     const gx = ((x % s) + s) % s, gy = ((y % s) + s) % s;
     const cx = Math.floor(x / s), cy = Math.floor(y / s);
     if (gx < bw || gy < bw) return 2;
     // a little stepped inner square in alternate cells
     if ((cx + cy) % 2 === 0) {
       const ix = Math.abs(gx - s / 2), iy = Math.abs(gy - s / 2);
-      return Math.abs(Math.max(ix, iy) - s * 0.24) < bw * 0.5 ? 2 : 0;
+      return Math.abs(Math.max(ix, iy) - s * 0.24) < bw * 0.52 ? 2 : 0;
     }
     return 0;
   }
   if (pat === 1) {
-    // (round 3, W2-3c: round cells of jittered points read as cracked glass with lava behind; round 4, W2-a: then
-    // its crossings and slivers read as shattered glass) the ice-ray lattice the whole hall uses (bay.ts): bars of
-    // one width meeting at T joints only, compact cells, a plain border round the field
-    const hw = Math.max(1.2, bw * 0.6);
-    if (x < hw * 2 || y < hw * 2 || x > w - hw * 2 || y > h - hw * 2) return 2;
-    const segs = iceRay(Math.max(8, w - 4 * hw), Math.max(8, h - 4 * hw), seed, 0.05 * U * U);
-    return iceBar(segs, x - 2 * hw, y - 2 * hw, hw);
+    // (round 5: crisp, spacious traditional timber mullions at 1x — wider bars + generous pane area so zero crazed-glass splinters)
+    const hw = Math.max(1.65, bw * 0.72);
+    const bd = Math.max(3, hw * 1.9);
+    if (x < bd || y < bd || x > w - bd || y > h - bd) return 2;
+    const segs = iceRay(Math.max(12, w - 2 * bd), Math.max(12, h - 2 * bd), seed, Math.max(460, 0.14 * U * U));
+    return iceBar(segs, x - bd, y - bd, hw);
   }
-  const s = 0.3 * U;
+  const s = 0.32 * U;
   const a = ((x + y) % s + s) % s, b2 = ((x - y) % s + s) % s;
   return a < bw * 0.9 || b2 < bw * 0.9 ? 2 : 0;
 }

@@ -60,7 +60,7 @@ test("home and /projects/ show the banner strips, in Dex's order (YUKI leads, de
   }
 });
 
-test("a banner's layers, back to front (PLAN 5.4): ink base, Dex's plate, the numeral, his ink slash, the hero window, his fx, the scrim, then the words", () => {
+test("a banner's layers, back to front: ink base, official backdrop, numeral, slanted showcase window, ink scrim, then copy and brackets", () => {
   const html = landing(content);
   for (const p of projects) {
     const at = html.indexOf(`<li class="pban pban--${p.size}" data-pcard="${p.id}"`);
@@ -68,7 +68,7 @@ test("a banner's layers, back to front (PLAN 5.4): ink base, Dex's plate, the nu
     const no = String(projects.indexOf(p) + 1).padStart(2, "0");
     // outside in: one owner per wrapper (the deck, the touch tilt, the hover lift)
     assert.match(li, new RegExp(`^<li class="pban pban--${p.size}" data-pcard="${p.id}" style="--i:\\d"><div class="pban__in" data-tone="${p.tone}"><div class="pban__tilt"><div class="pban__lift"><span class="pban__plate" aria-hidden="true"></span><article class="pban__b pban--${p.tone}" id="p-${p.id}"`));
-    const order = ["pban__back", "pban__num", "pban__slash", "pban__hero", "pban__cart", "pban__front", "pban__scrim", "pban__info", "pban__brackets"];
+    const order = ["pban__back", "pban__num", "pban__hero", "pban__cart", "pban__front", "pban__scrim", "pban__info", "pban__brackets"];
     const where = order.map((k) => li.indexOf(`class="${k}`) >= 0 ? li.indexOf(`class="${k}`) : li.indexOf(` ${k}`));
     for (let i = 0; i < order.length; i++) {
       if (order[i] === "pban__back" && !bannerArt(p).back) continue;
@@ -76,52 +76,56 @@ test("a banner's layers, back to front (PLAN 5.4): ink base, Dex's plate, the nu
       if (i) assert.ok(where[i] > where[i - 1] || where[i - 1] < 0, `${p.id}: ${order[i]} after ${order[i - 1]}`);
     }
     assert.match(li, new RegExp(`<span class="pban__num">${no}</span>`));
-    // the hero is the card's own art (its rig, pixels unchanged), decorative here, and like the rest of the art a pointer
-    // shortcut to the project's page (it sits above .pban__hit; a click on it went nowhere)
-    if (p.art.code) {
-      // YUKI's hero is drawn in code (Dex 10-26): her stage, decorative here; her night stands in for Dex's plate. The
-      // snow falls on each one's own grid, behind her: in her night, and in her window between its night and her
-      // (nothing falls in front of the window, where a speck crossed her face)
-      assert.match(li, new RegExp(`<a class="pban__hero" href="${projectHref(p)}" tabindex="-1" aria-hidden="true">.*<div class="cart cart--code ykart pban__cart" aria-hidden="true"`));
-      assert.match(li, /<span class="pban__bk"><span class="ykback"><svg class="ykstage"[^]*?<\/svg><span class="yksnow" aria-hidden="true" style="--cols:160;--rows:48">/);
-      const win = li.slice(li.indexOf('class="pban__hero"'), li.indexOf('class="pban__front"'));
-      assert.ok(win.indexOf('class="yksnow"') > win.indexOf('<div class="ykart__stage">') && win.indexOf('class="yksnow"') < win.indexOf("ykart__stage--her"), "the window's snow between her night and her");
-      assert.doesNotMatch(li.slice(li.indexOf('class="pban__front"')), /yksnow|ykfx/);
-      assert.doesNotMatch(li, /<img class="pban__(?:back|fx)"/);
-    } else {
-      assert.match(li, new RegExp(`<a class="pban__hero" href="${projectHref(p)}" tabindex="-1" aria-hidden="true">.*<div class="cart cart--rig[^"]* pban__cart" data-rig="/site/cards/${p.id}/"[^>]* aria-hidden="true"`));
-    }
+    // no raw AI banner overlays (/site/banners/, fx, slash)
+    assert.doesNotMatch(li, /pban__(?:slash|fx)|\/site\/banners\//);
+    // the hero window holds a clean official screenshot/render (.cart--shot), decorative here
+    assert.ok(p.art.shot, `${p.id}: has official shot`);
+    assert.match(li, new RegExp(`<a class="pban__hero" href="${projectHref(p)}" tabindex="-1" aria-hidden="true">.*<div class="cart cart--shot(?: cart--px)? pban__cart" aria-hidden="true"`));
     assert.ok(!/<(?:a|button)\b/.test(li.slice(li.indexOf('class="pban__hero"'), li.indexOf('class="pban__front"'))), `${p.id}: nothing interactive inside the hero link`);
-    // every Dex layer is lazy and decorative, with its phone cut
-    for (const [img] of li.matchAll(/<img class="pban__(?:back|slash|fx)"[^>]*>/g)) {
-      assert.match(img, /alt="" width="2400" height="720" loading="lazy" decoding="async"/);
-      assert.match(img, /srcset="\/site\/banners\/[\w/-]+-p\.webp 800w, \/site\/banners\/[\w/-]+\.webp 2400w" sizes="\(max-width: 699px\) 100vw, 64vw"/);
+    for (const [img] of li.matchAll(/<img class="pban__back[^"]*"[^>]*>/g)) {
+      assert.match(img, /alt="" width="\d+" height="\d+" loading="lazy" decoding="async"/);
     }
   }
 });
 
-test("Dex's banner layers: web cuts only (2400 x 720 and 800 x 340 webp, no metadata), within the budget, every one he drew", () => {
-  const BUDGET = { back: 140, "back-p": 45, fx: 60, "fx-p": 30, ink: 90, "ink-p": 30 };
-  const files = [];
-  // (YUKI's layers are drawn in code, Dex 10-26: no files of hers here)
-  for (const p of projects.filter((q) => !q.art.code)) {
-    const a = bannerArt(p);
-    assert.ok(a.back, `${p.id}: Dex's plate`);
-    assert.ok(a.ink, "the ink slash");
-    for (const base of [a.back, a.fx, a.ink].filter(Boolean)) for (const f of [`${base}.webp`, `${base}-p.webp`]) files.push(f);
+test("official project visuals: WebP assets exist on disk without metadata, within size budgets, and dead raw-AI folders are gone", () => {
+  // Dead/raw AI art folders and legacy card assets must not return
+  for (const dead of [
+    "/site/banners",
+    "/site/docs",
+    "/site/cards/dexclient",
+    "/site/cards/dexcode",
+    "/site/cards/dex-place/art.webp",
+    "/site/cards/dex-place/rig.json",
+  ]) {
+    assert.equal(existsSync(pub(dead)), false, `${dead} removed`);
   }
-  for (const f of new Set(files)) {
+  const files = new Set();
+  for (const p of projects) {
+    if (p.art.shot) files.add(p.art.shot.src);
+    if (p.art.backdrop) files.add(p.art.backdrop.src);
+  }
+  assert.ok(files.has("/site/cards/dex-place/tesu-shot.webp"), "dex.place uses real Tesu screenshot");
+  assert.ok(files.has("/site/yuki/cube-portrait.webp"), "YUKI card uses official snow-cube render");
+  assert.ok(files.has("/site/yuki/app-workspace.webp"), "YUKI banner uses official workspace screenshot");
+  for (const f of files) {
     assert.ok(existsSync(pub(f)), `${f} exists`);
-    const kind = f.match(/\/([\w]+(?:-p)?)\.webp$/)[1];
     const kb = statSync(pub(f)).size / 1024;
-    assert.ok(kb <= BUDGET[kind], `${f}: ${kb.toFixed(0)} KB (budget ${BUDGET[kind]})`);
-    assert.deepEqual(sizeOf(pub(f)), kind.endsWith("-p") ? [800, 340] : [2400, 720], f);
+    assert.ok(kb <= 300, `${f}: ${kb.toFixed(0)} KB (budget 300 KB)`);
+    const [w, h] = sizeOf(pub(f));
+    assert.ok(w >= 400 && h >= 400, `${f}: ${w}x${h}`);
     const c = chunks(pub(f));
     assert.ok(!c.some((id) => id === "EXIF" || id === "XMP"), `${f}: no metadata (${c.join(" ")})`);
   }
-  // the banners' own files only: no sources, nothing else in the folder
-  const all = readdirSync(pub("/site/banners/"), { recursive: true }).filter((f) => /\.\w+$/.test(f));
-  for (const f of all) assert.match(f.replaceAll("\\", "/"), /^(?:[\w-]+\/)?(?:back|fx|ink)(?:-p)?\.webp$/, f);
+  // Every WebP under /site/yuki/ is clean (no EXIF/XMP) and lightweight
+  const yukiFiles = readdirSync(pub("/site/yuki/")).filter((f) => f.endsWith(".webp"));
+  assert.ok(yukiFiles.length >= 6, `expected official YUKI webps (${yukiFiles.length})`);
+  for (const f of yukiFiles) {
+    const u = pub(`/site/yuki/${f}`);
+    const c = chunks(u);
+    assert.ok(!c.some((id) => id === "EXIF" || id === "XMP"), `/site/yuki/${f}: no metadata`);
+    assert.ok(statSync(u).size / 1024 <= 150, `/site/yuki/${f}: lightweight`);
+  }
 });
 
 test("sizes (PLAN 5.4): ~10:3 strips sized off their own width, the hero a 4:5 window lifted 8% and slanted, a phone's art strip 168 tall with the words under it", () => {
@@ -152,7 +156,8 @@ test("the plate (PLAN 5.3, Dex 10-22 'a little more dominant'): wider papers on 
   assert.match(bands, /\.band--downloads, \.band--docs \{ --panel-w: 64vw; \}/);
   assert.match(bands, /\.band--downloads, \.band--docs \{ --panel-w: 62vw; \}/);
   assert.match(bands, /\.band__spine \{ position: absolute; top: 0; bottom: 0; right: 0; width: 6px;/);
-  assert.match(bands, /\.band__shade \{ position: absolute; inset: 0; z-index: 1; box-shadow: 32px 24px 72px -26px var\(--panel-shade-c\); \}/);
+  assert.match(bands, /\.band__shade \{ position: absolute; inset: 0; z-index: 1; pointer-events: none; \}/);
+  assert.match(bands, /\.band__shade::before \{[^}]*var\(--panel-shade-c\)/);
   // the strip numerals: whole (no clip, nothing sunk past the hem)
   const num = bands.slice(bands.indexOf(".band--r .band__strip-paper::before {\n    margin-left: max("));
   assert.doesNotMatch(num.slice(0, num.indexOf("}")), /clip-path|margin-bottom: -/);
@@ -197,7 +202,7 @@ test("a project's page: its banner is the header (P2), the name its h1, the art 
     assert.match(html, /^<div class="page page--project"><div class="wrap"><header class="pbans pbans--head" data-pcards="page" data-pban>/);
     assert.match(html, new RegExp(`<h1 class="pban__name" id="p-${p.id}-name">${p.name.replace(".", "\\.")}</h1>`));
     assert.equal(html.match(/<h1\b/g).length, 1);
-    assert.match(html, /<div class="pban__hero"><span class="pban__hplate"[^>]*><\/span><div class="pban__win"><div class="pban__hfloat"><div class="cart cart--rig[^"]*" data-rig="[^"]+"(?: data-lines)? role="img" aria-label="[^"]+"/);
+    assert.match(html, /<div class="pban__hero"><span class="pban__hplate"[^>]*><\/span><div class="pban__win"><div class="pban__hfloat"><div class="cart cart--shot(?: cart--px)? pban__cart" role="img" aria-label="[^"]+"/);
     assert.match(html, /<nav class="dh__crumbs" aria-label="Breadcrumb"><a href="\/projects\/">Projects<\/a><\/nav>/);
   }
 });

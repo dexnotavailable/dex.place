@@ -3,6 +3,7 @@
 // "op.*"). Placement stays the world builder's layout; the section files place the pieces.
 
 import "./rock.ts";
+import "./arch.ts";
 import "./wall.ts";
 import "./bank.ts";
 import "./karst.ts";

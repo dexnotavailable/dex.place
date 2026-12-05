@@ -5,7 +5,7 @@
 // or magnified, and between levels (zoomed out) the palette-keeping reduction of the
 // texels each frame px covers (render/reduce.ts), across the tile's edges into its neighbours.
 
-import { compile, uniforms } from "../../lab/engine/gl.ts";
+import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { TILE } from "../config.ts";
 import { paletteRGBA } from "../art/palette.ts";
 import { REDUCE_CONST_GLSL, REDUCE_INDEX_GLSL } from "./reduce.ts";
@@ -176,8 +176,7 @@ export class PlaneRenderer {
   readonly tiles: WebGLTexture;
   readonly layers: number;
   private pal: WebGLTexture;
-  private prog: WebGLProgram;
-  private u: Record<string, WebGLUniformLocation>;
+  private prog: ShaderProgram;
   private vao: WebGLVertexArrayObject;
   private rectBuf: WebGLBuffer;
   private layerBuf: WebGLBuffer;
@@ -192,8 +191,7 @@ export class PlaneRenderer {
   constructor(gl: WebGL2RenderingContext, layers: number) {
     this.gl = gl;
     this.layers = layers;
-    this.prog = compile(gl, VS, FS, "planes");
-    this.u = uniforms(gl, this.prog);
+    this.prog = beginCompile(gl, VS, FS, "planes");
     this.tiles = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tiles);
     gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -273,9 +271,9 @@ export class PlaneRenderer {
       this.offs[i * 2] = off[0];
       this.offs[i * 2 + 1] = off[1];
     }
-    gl.useProgram(this.prog);
+    gl.useProgram(this.prog.use()!);
     gl.disable(gl.BLEND);
-    const u = this.u;
+    const u = this.prog.u;
     gl.uniform2f(u.uRes!, w, h);
     gl.uniform1f(u.uMirror!, mirror ?? -1);
     gl.uniform3fv(u.uHaze!, look.haze);

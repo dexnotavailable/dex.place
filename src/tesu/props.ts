@@ -185,7 +185,9 @@ export class Props {
     l.hp -= 1;
     if (l.hp > 0) {
       this.host.feel.sound(`${m}.hit`);
-      this.host.vfx.spawn("dust.kick", { x: l.x, y: this.bottomOf(l), facing: dir });
+      // dust off the floor it stands on (qdust 10-21: none from a hung prop's bottom in the air)
+      const bot = this.bottomOf(l), fl = this.host.ground(l.x, bot - 0.5 * H);
+      if (fl !== null && Math.abs(fl - bot) < 0.5 * H) this.host.vfx.spawn("dust.kick", { x: l.x, y: fl, facing: dir });
       this.host.camera.shake(1.5, 6);
       return;
     }
@@ -218,10 +220,16 @@ export class Props {
     const base = this.bottomOf(l);
     this.host.feel.sound(`${m}.break`, quiet ? 0.6 : 1);
     if (!quiet) this.host.camera.shake(Math.min(6, 2.5 * force), 10);
-    // the Q / E's destruction (force 2+): the world ignites where it stood (FX v2: explosion, pivot = the ground under it)
-    if (force >= 1.8) this.host.player.playFx(l.bounds[2] - l.bounds[0] > 60 ? "explosion" : "ignite_flash", { x: l.x + (l.bounds[0] + l.bounds[2]) / 2, y: base, facing: dir });
-    this.host.vfx.spawn("dust.kick", { x: l.x, y: base, facing: dir });
-    this.host.vfx.spawn(m === "paper" ? "feathers" : m === "metal" ? "sparks.heavy" : "debris.stone", { x: l.x, y: (l.y + this.boxOf(l).y + base) / 2, facing: dir });
+    // the Q / E's destruction (force 2+): the world ignites where it stood (FX v2: explosion, pivot = the ground under it;
+    // qdust 10-21: the floor under its middle, not its own bottom, which a hung or perched prop holds off the floor)
+    const mx = l.x + (l.bounds[0] + l.bounds[2]) / 2;
+    // (from half an H up: a prop sunk a few px into the planks still finds their top)
+    const floor = this.host.ground(mx, base - 0.5 * H);
+    if (force >= 1.8 && floor !== null && floor - base < 4 * H) this.host.player.playFx(l.bounds[2] - l.bounds[0] > 60 ? "explosion" : "ignite_flash", { x: mx, y: floor, facing: dir });
+    if (floor !== null && Math.abs(floor - base) < 0.5 * H) this.host.vfx.spawn("dust.kick", { x: l.x, y: floor, facing: dir });
+    // its bits from its middle (qdust 10-21: boxOf already counts l.y; they were thrown from ~1.5x its y, under the world)
+    const box = this.boxOf(l);
+    this.host.vfx.spawn(m === "paper" ? "feathers" : m === "metal" ? "sparks.heavy" : "debris.stone", { x: l.x, y: box.y + box.h / 2, facing: dir });
     if (l.d.cls === "permanent") this.host.setFlag(`broke:${l.d.id}`, true);
     // the pieces: the prop's own pixels, cut into ragged cells
     // big props break into more pieces (about one per 40 x 40 px), never fewer than asked

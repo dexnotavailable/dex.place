@@ -54,12 +54,16 @@ export const lantern = definePainter<LanternP>("hall.lantern", {
     const sway = Math.round(ang * 1.6 * Math.min(1.5, p.cord / 300 + 0.6));
     const flick = 0.86 + 0.14 * hash(f, 7, Math.floor(ph * 997));
     const cx = sway, top = p.cord;
-    // the cord: from the hook, leaning with the swing
+    // the cord: from the hook, leaning with the swing; the last ~14 px above the cap catch warm amber light from
+    // the lantern itself (round 5, W2-a: lights the cord and cap instead of a wall "flame" bullet)
     const n = Math.ceil(p.cord * c.d);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const X = Math.round(c.X(cx * t)), Y = Math.round(c.Y(top * t));
-      c.buf.set(X, Y, P.umber[4]!);
+      const lx = cx * t, ly = top * t;
+      const X = Math.round(c.X(lx)), Y = Math.round(c.Y(ly));
+      const dist = top - ly;
+      const col = dist < 4 && lit > 0.3 ? P.gold[2]! : dist < 10 && lit > 0.3 ? P.ember[4]! : dist < 16 && lit > 0.3 ? P.umber[1]! : P.umber[4]!;
+      c.buf.set(X, Y, col);
     }
     // (hall loop round 1) no dithered halo: the lantern's light is painted where it lands, on the
     // walls, things and floor round it (hall-light.ts); the lantern itself is the hot shape
@@ -73,12 +77,12 @@ function body(c: PaintCtx, p: LanternP, cx: number, top: number, d: { w: number;
   const red: Ramp = [P.ember[1]!, P.ember[2]!, P.red[1]!, P.red[2]!, P.red[3]!, P.red[4]!, P.umber[2]!];
   // the body's light: bright core, darker toward the rim (it is lit from inside)
   const core = (u: number, v: number): number => clamp(1 - (u * u * 0.8 + (v - 0.05) * (v - 0.05) * 0.6) - (1 - glow) * 0.5, 0, 1);
-  // top cap and hook
-  rect(c, cx - 1, top - 1, cx + 1, top + capH, (X, Y) => tn(M.gold, 0.5, X, Y, 0));
+  // top cap and hook: warm underside catches the lantern's own glow (round 5, W2-a)
+  rect(c, cx - 1, top - 1, cx + 1, top + capH, (X, Y, _lx, ly) => tn(M.gold, ly > top + capH * 0.45 ? 0.22 : 0.45, X, Y, 0));
   if (p.kind === "round" || p.kind === "drum") {
     const ry = d.h / 2, rx = d.w / 2;
     const cy = top + capH + ry;
-    rect(c, cx - rx * 0.55, top + capH * 0.4, cx + rx * 0.55, top + capH * 1.3, (X, Y, lx) => tn(M.gold, (lx - cx) / rx > 0.2 ? 0.55 : 0.25, X, Y, 0));
+    rect(c, cx - rx * 0.55, top + capH * 0.4, cx + rx * 0.55, top + capH * 1.3, (X, Y, lx, ly) => tn(M.gold, ly > top + capH * 0.9 ? 0.14 : (lx - cx) / rx > 0.2 ? 0.45 : 0.22, X, Y, 0));
     lathe(c, cx, cy - ry, cy + ry, (ly) => {
       const t = (ly - cy) / ry;
       return rx * Math.sqrt(Math.max(0, 1 - t * t * (p.kind === "drum" ? 0.55 : 0.95)));
@@ -110,10 +114,11 @@ function body(c: PaintCtx, p: LanternP, cx: number, top: number, d: { w: number;
   } else {
     // the palace lantern: a lacquer frame, six paper panels (two seen), red corner ribs, tassels
     const rx = d.w / 2, y0 = top + capH + 2 * s, y1 = y0 + d.h * 0.78;
-    // a little roof cap
+    // a little roof cap, its lower eaves catching warm light from the paper core below
     for (let i = 0; i < Math.ceil(4 * s); i++) {
       const w = rx * (0.55 + i / (4 * s) * 0.6);
-      rect(c, cx - w, top + capH + i - 2 * s, cx + w, top + capH + i + 1 - 2 * s, (X, Y, lx) => tn(M.lacq, (lx - cx) / w > 0.3 ? 0.7 : 0.45, X, Y, 0));
+      const low = i >= Math.ceil(4 * s) - 1;
+      rect(c, cx - w, top + capH + i - 2 * s, cx + w, top + capH + i + 1 - 2 * s, (X, Y, lx) => low ? tn(M.gold, Math.abs(lx - cx) / w < 0.7 ? 0.28 : 0.48, X, Y, 0) : tn(M.lacq, (lx - cx) / w > 0.3 ? 0.65 : 0.38, X, Y, 0));
     }
     rect(c, cx - rx, y0, cx + rx, y1, (X, Y, lx, ly) => {
       const u = (lx - cx) / rx, v = ((ly - y0) / (y1 - y0)) * 2 - 1;

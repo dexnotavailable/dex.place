@@ -22,6 +22,7 @@ import type { WorldBox } from "../../lab/game/events.ts";
 import type { Body } from "../collide.ts";
 import { H } from "../config.ts";
 import { timeline, type AnimDef } from "./contract.ts";
+import { FX_FLOOR, FX_GONE, FX_STRIP, FX_VOID, FxWalk } from "../fx/contract.ts";
 import type { DerivedSlot, Rect } from "./derive.ts";
 import { clipToMove, diveClip, diveSlot, hopSpeed, lockEase, lockTarget, resolveMove, windClock, type BreakDef, type DiveSlot, type DiveSplash, type HitDef, type MoveDef, type ResolvedMove, type Weight } from "./timing.ts";
 import { UltDirector, type UltCtx, type UltPhase } from "./ult.ts";
@@ -58,6 +59,8 @@ export interface FeelFile {
   defeat: { ticks: number; fadeFrom: number };
   respawn: { ticks: number };
   ult: {
+    /** Whether R / the ult form is enabled (Dex 12-04: removed for now; true brings it back). */
+    enabled?: boolean;
     /** The form's E (Dex 10-20: removed for now; true brings it back). */
     e?: boolean;
     callTicks: number; flurryTicks: number; flurryCuts: number; flurryReach: number; flurryDmg: number;
@@ -150,6 +153,8 @@ export interface MoveWorld {
   move(b: Body, dx: number, dy: number): { landed: boolean };
   /** The ground at or below y at x (collide.ts has it; a ride's car or a charm does not). */
   groundBelow?(x: number, y: number): { y: number } | null;
+  /** (qdust 10-21 r2) A wall or a cliff face stopping an effect rolling along a floor from x0 to x1 (collide.ts). */
+  fxBlocked?(x0: number, x1: number, floor: number, dir: number): boolean;
 }
 
 /** Effects, feel and camera, as game.ts wires them. */
@@ -330,6 +335,67 @@ export class Zhusha {
   readonly cueLog: Cue[] = [];
 
   private host: ZhushaHost;
+  /** The Q's shockwave origin (world x), for its fire's embers. */
+  private qx: number | null = null;
+
+  /**
+   * (qdust 10-21) The Q's thrown floor: stones off the floor along the wave's road as its front passes (q_wave's front:
+   * +750 art px at tick 11, +1553 at 23, +2565 at 39), heavier at its three booms, on real arcs that land, bounce and
+   * settle on the floor (vfx.ts); the drawings' frozen shards are gone. Only where the floor carries on from her soles
+   * (fx/contract.ts FxWalk, as the wave stands on it): none over a drop, none behind a wall.
+   */
+  private qDebris(g: FxWalk, qx: number, dir: 1 | -1): void {
+    if (g.g0 === null) return;
+    const front: [number, number][] = [[0, 0], [750, 11], [1553, 23], [2565, 39]];
+    const tickAt = (c: number): number => {
+      for (let i = 1; i < front.length; i++) {
+        const [c0, t0] = front[i - 1]!, [c1, t1] = front[i]!;
+        if (c <= c1) return t0 + ((c - c0) / (c1 - c0)) * (t1 - t0);
+      }
+      return 39;
+    };
+    for (const [c, boom] of [[220, false], [480, false], [750, true], [1150, false], [1553, true], [2050, false], [2565, true]] as const) {
+      const k = Math.floor(c / FX_STRIP);
+      if (g.kind(k) !== FX_FLOOR) continue;
+      const params = boom ? { count: 18, speedMin: 2, speedMax: 5.4, angle: -72, areaW: 70 } : { count: 8, speedMin: 1.4, speedMax: 3.4, angle: -70, areaW: 50 };
+      this.host.vfx.spawn("debris.stone", { x: qx + dir * c * ART_PX, y: g.g(k) - 1, facing: dir, params, delay: tickAt(c) });
+    }
+  }
+
+  /** The floor along the Q wave's road from where it starts (fx/contract.ts FxWalk, as fx.ts stands the wave on it). */
+  private qRoad(qx: number, dir: 1 | -1): FxWalk | null {
+    const w = this.world;
+    if (!w?.groundBelow) return null;
+    return new FxWalk({
+      px: qx, py: this.soleY, facing: dir, a: ART_PX, dip: FEEL.draw.dip, H, at: (x, y) => w.groundBelow!(x, y)?.y ?? null,
+      ...(w.fxBlocked ? { blocked: w.fxBlocked.bind(w) } : {}),
+    });
+  }
+
+  /**
+   * (qdust 10-22 r4) Where the wave's road ends short of its reach (q_wave stops at +2717 art px), world px from its
+   * start: a wall it crashes into (its booms go off there) or a lip over a void (it spills, its booms burst at the lip);
+   * null: it runs its whole reach (or has no floor: its booms burst along it in the air).
+   */
+  private qRoadEnd(g: FxWalk): number | null {
+    if (g.g0 === null) return null;
+    for (let k = 0; k * FX_STRIP < 2717; k++) {
+      const kind = g.kind(k);
+      if (kind === FX_GONE) return (g.wall(k) ?? k * FX_STRIP) * ART_PX;
+      if (kind === FX_VOID) return (g.lip(k)?.col ?? k * FX_STRIP) * ART_PX;
+    }
+    return null;
+  }
+
+  /** Where the Q's warp puts her soles down: the rest of the warp from this tick, then the creep (tickMove's carry). */
+  private qWaveX(): number {
+    const m = this.move, b = this.body;
+    if (!m || m.id !== "skill_q") return b.x;
+    const wt = m.def.warpTicks ?? 3, step = ((m.def.warp ?? 0) * H) / wt;
+    const left = Math.max(0, wt - this.t + 1) * step;
+    const creep = (step * 0.08) / (1 - (b.grounded ? 0.6 : 0.85));
+    return b.x + m.dir * (left + (left > 0 ? creep : 0));
+  }
   /**
    * The move playing: `carry` is her speed along it that is not her planted foot's (a lunge's or recoil's, momentum);
    * `lock` is m1_3's lunge: from x0, `travel` px along the move, homing on a foe (`foe`, last seen centred at fx).
@@ -1007,13 +1073,14 @@ export class Zhusha {
     b.vx = this.dashDir * this.dashProfile[i]!;
     const peak = Math.max(...this.dashProfile);
     if (b.grounded) {
-      // the burst: dust off the driving foot; the skid: her heels bite as the speed bleeds off (Dex 10-14)
+      // the burst: dust off the driving foot; the skid: her heels bite as the speed bleeds off (Dex 10-14), only past the
+      // peak (qdust 10-21: the ramp-up's first tick is slow too, and the skid's dust played at her start)
       if (i === D.rampTicks) this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -this.dashDir });
-      if (this.dashProfile[i]! < D.skidFrom * peak) {
+      if (i > this.dashProfile.indexOf(peak) && this.dashProfile[i]! < D.skidFrom * peak) {
         if (!this.dashSkid) {
           this.dashSkid = true;
           this.cue("skid", 0.7, "dash", "move", "light");
-          this.playFx("dust_roll_s", { x: b.x, y: this.soleY, facing: this.dashDir });
+          this.playFx("dust_roll_l", { x: b.x, y: this.soleY, facing: this.dashDir });
         }
         if (i % D.skidDustEvery === 0) this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: this.dashDir });
       }
@@ -1264,8 +1331,13 @@ export class Zhusha {
         const cx = m.startX + m.dir * 1.9 * H;
         // the shockwave (Worker B 10-21, Dex: "a whole beam makes no sense, it's supposed to be a huge shockwave
         // forward"): q_wave runs along the floor from her blade, the booms / ignitions / her fire with it as parts;
-        // pivot = her soles at the cast
-        if (!this.playFx("q_wave", { x: b.x, y: this.soleY, facing: m.dir })) {
+        // pivot = her soles where the warp puts her down (qdust 10-21: at the cast tick she still has the warp's last
+        // step and its creep ahead, and the wave started a full H behind her); fx.ts stands it on the floor under her
+        const qx = this.qWaveX(), road = this.qRoad(qx, m.dir);
+        this.qx = qx;
+        if (this.playFx("q_wave", { x: qx, y: this.soleY, facing: m.dir })) {
+          if (road) this.qDebris(road, qx, m.dir);
+        } else {
           s.vfx.spawn("burst.big", { x: cx, y: m.startY - 0.6 * H, facing: m.dir, scale: 1.6 });
           s.vfx.spawn("burst.red", { x: cx + m.dir * 1.2 * H, y: m.startY - 0.8 * H, facing: m.dir, scale: 1.5 });
           s.vfx.spawn("streak.markRed", { x: cx, y: m.startY - 0.55 * H, facing: m.dir, scale: [3, 1.4] });
@@ -1277,13 +1349,26 @@ export class Zhusha {
         if (Q.flash > 0) s.feel.impactFrame("invert", Q.flash);
         this.shake(0.7);
         s.camera.zoomPunch(1);
-        // the pull-out: centred on the blast's reach (its middle), held, then back to her framing
+        // the pull-out: centred on the blast's reach (its middle), held, then back to her framing; (qdust 10-22 r4, the
+        // critic: at a closed gate it panned over the empty facade past it) a road stopped short by a wall or a void:
+        // centred between her and where it ends, where the wave crashes / spills and its booms go off
         const r = h.break?.reach;
         const mid = r ? (r[0] + r[2] / 2) * H : 4 * H;
-        this.qCam = { x: m.startX + m.dir * mid, x0: b.x, t: Q.camTicks };
+        let camX = m.startX + m.dir * mid;
+        const end = road ? this.qRoadEnd(road) : null;
+        if (end !== null) camX = qx + m.dir * Math.min(m.dir * (camX - qx), Math.max(H, end / 2 + 0.5 * H));
+        this.qCam = { x: camX, x0: b.x, t: Q.camTicks };
         break;
       }
-      case "burn": s.vfx.spawn("embers.gold", { x: m.startX + m.dir * 1.9 * H, y: m.startY - 0.3 * H, facing: m.dir, scale: 1.5 }); break;
+      case "burn": {
+        // (qdust 10-21) the fire's embers rise out of the burning floor along the wave (not a cloud in the air behind her)
+        const x0 = this.qx ?? m.startX;
+        for (const k of i % 2 ? [1.4, 3.6] : [2.4, 5]) {
+          const x = x0 + m.dir * k * H, g = this.floorAt(x, m.startY, 1, 1.5);
+          if (g !== null) s.vfx.spawn("embers.gold", { x, y: g - 2, facing: m.dir, params: { areaH: 0, areaW: 50 } });
+        }
+        break;
+      }
       case "rail": {
         // the E (Dex 10-19: Misaka's railgun): the tap fires; the frame holds a beat on the discharge, then she is
         // kicked back (feel.json e_tap.recoil). The beam is a stand-in streak along its reach until lane B2's lands.
@@ -1454,6 +1539,10 @@ export class Zhusha {
   // --- R ------------------------------------------------------------------------
 
   private tryUlt(input: Input, world: MoveWorld): boolean {
+    if (FEEL.ult.enabled === false) {
+      if (input.pressTick("ult") !== undefined) input.consume("ult");
+      return false;
+    }
     if (this.live(input, "ult", FEEL.buffer.skill)) {
       if (this.ultForm) {
         // R again ends the form early

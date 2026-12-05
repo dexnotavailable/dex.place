@@ -258,6 +258,8 @@
     "ticks": 64
   },
   "ult": {
+    "enabled": false,
+    "enabledAbout": "Dex 12-04: \"for zhusha remove the ult for now\". false: R is disabled (press dropped, hidden from keys/controls/touch, ult-only sprite slots and FX skipped at runtime); true brings it back.",
     "about": "R (Dex 07:10): r_call > r_flurry > the nuke dive (ours, procedural) > the smoke fades into the transform and r_reveal. Beat lengths from motion/moves/ult_decree.md.",
     "callTicks": 30,
     "flurryTicks": 60,

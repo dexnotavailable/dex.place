@@ -18,7 +18,7 @@ import type { CamState } from "../render/view.ts";
  * a laptop's 1366 x 768, a 2x laptop's 1440 x 800, a 21:9 at 2x, a phone held sideways). A size not here still gets
  * every baked tile it shares with these; the rest are painted, as before.
  */
-export const BAKE_SIZES: readonly [number, number][] = [[1920, 1080], [1280, 720], [1366, 768], [1440, 800], [1720, 720], [1264, 584]];
+export const BAKE_SIZES: readonly [number, number][] = [[1920, 1080], [1600, 900], [1280, 720], [1366, 768], [1440, 800], [1720, 720], [1264, 584]];
 
 /** The index of a bake: packs, and per tile key its pack, offset and length (deflate-raw of TILE x TILE indices). */
 export interface BakeIndex {

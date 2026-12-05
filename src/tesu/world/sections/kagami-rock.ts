@@ -42,12 +42,13 @@ export function kagamiRock(b: WorldBuilder): void {
     // the shore shelves under the water, the plateau's rim just below the lake, the east lip
     h(45), h(62.75), h(48), h(62.85), h(104), h(62.85), h(107.4), h(62.7), h(109.2), h(62.4),
   ];
-  // the massif's east face goes down and back to the West Shore (map 540,348 ... 352,945)
+  // the massif's east face steps down into Shiraito's gorge in rugged karst ledges (no straight diagonal cut)
   const bottom = [
-    h(109.6), h(63.6), h(108.9), h(66.5), h(107.6), h(70), h(104), h(78), h(97), h(92), h(90.4), h(106), h(83), h(120),
+    h(110.8), h(63.6), h(110.2), h(66.2), h(108.6), h(68.4), h(109.0), h(71.4), h(106.2), h(74.8), h(103.5), h(78.5),
+    h(97), h(92), h(90.4), h(106), h(83), h(120),
     h(76), h(134), h(72.4), h(160), h(70.4), h(190), h(8), h(190), h(12), h(150), h(8), h(110), h(4), h(80), h(0), h(66),
   ];
-  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 14, teeth: 0.5, veg: 0.75, shade: 0.2, fadeY: h(72), fadeH: h(9), water: h(62.6) - h(0), joinL: h(1), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
+  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 18, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(72), fadeH: h(9), water: h(62.6) - h(0), joinL: h(1), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
   // the west shore where the jetty leaves it (play-west): limestone steps going down from the
   // walk line to the water, mud and pebbles, sunk stones, a fallen trunk (in front of the rock;
   // the walk line itself is the rock's and stays exact)
@@ -85,4 +86,24 @@ export function kagamiRock(b: WorldBuilder): void {
   b.piece("play", "op.spring", h(97), h(65.4), { mw: 80, mh: 50, w: 44, drop: h(11) }, { z: 1, reflect: false });
   // its flow (12 fps over four frames)
   b.sprite({ id: "kagami-spring-flow", plane: "play", kind: "op.spring", x: h(97), y: h(65.4), p: { mw: 80, mh: 50, w: 44, drop: h(11), fallOnly: true }, frames: 4, fps: 12, reflect: false });
+  // recessed background karst flank bridging Kagami's east cliff into Shiraito's wall (back plane,
+  // behind op.wall at z 2 and strictly below LAKE_Y so lake views and reflections stay untouched;
+  // matches op.wall's rock grain and depth so op.wall has no vertical knife-cut on its left edge,
+  // while its west side stays tucked behind Kagami's sloping cliff and liftcable)
+  const r3 = PLANES.back.rate;
+  b.piece("back", "op.rock", h(103), LAKE_Y, {
+    top: [0, 8, h(4.5) * r3, 8, h(9.5) * r3, 6],
+    bottom: [h(9.5) * r3, h(42) * r3, h(5) * r3, h(42) * r3, h(2.5) * r3, h(23) * r3, 0, h(13) * r3],
+    cap: "bare", rough: 10, teeth: 0.2, col: 14, bed: 58, veg: 0.35, shade: 0.06, haze: 0.48,
+    fadeY: h(34) * r3, fadeH: h(10) * r3,
+  }, { z: 1, reflect: false, seed: 7919 * 3028 });
+  // stepped mossy shoreline boulders & white water-lip foam right at Kagami's east shore (front plane)
+  // so the lake laps naturally into stepping limestone rocks; sized below road level so Zhusha stays
+  // 100% visible walking onto Gate Road, with gate-shoulder-0 wrapping its east edge cleanly
+  b.sprite({
+    id: "kagami-east-cove-rocks", plane: "front", kind: "frames",
+    x: h(108.55), y: LAKE_Y + h(0.68),
+    p: { sets: [{ level: 1.0, base: "/tesu/art/cove-rocks/" }], reach: 450 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3029,
+  });
 }

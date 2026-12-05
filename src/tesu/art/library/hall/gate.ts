@@ -140,20 +140,20 @@ export function bayWall(c: PaintCtx, g: GateGeo): void {
     }
     // the timber frame: stiles, a top rail under the frieze, a mid rail, a low rail over the dado
     const sti = st.find((sx) => Math.abs(lx - sx) < SW / 2);
-    // (round 3, W2-5) the sill rail under the clerestories: a carved timber rail, a lozenge boss every 26 px between
-    // two bead lines, its top lit, its underside throwing a short shadow on the plaster
+    // (round 5, W2-d) the sill rail under the clerestories: a long carved timber board with a fine gilt top bead,
+    // alternating ruyi/lozenge bosses, and a crisp shadow line beneath it so it anchors the upper bay wall
     if (ly >= SR0 && ly < SR1) {
       const v = (ly - SR0) / (SR1 - SR0);
-      const q = ((((lx + 1300) % 26) + 26) % 26) - 13;
-      const loz = Math.abs(q) / 6 + Math.abs(v - 0.5) / 0.32;
+      const q = ((((lx + 1300) % 28) + 28) % 28) - 14;
+      const loz = Math.abs(q) / 7 + Math.abs(v - 0.52) / 0.3;
+      if (v < 0.16) return mt(M.gold, face(k, -0.6, 0, -1) * 0.72 - shade * 0.5, X, Y, 0.25, 1, 0);
       let n = 0, ny = 0;
-      if (v < 0.2) ny = -1;
-      else if (v > 0.82) ny = 1;
-      else if (loz < 1) { n = q < 0 === v < 0.5 ? 0.12 : -0.1; ny = v < 0.5 ? -0.6 : 0.6; }
-      else if (Math.abs(v - 0.5) < 0.07) n = -0.12;
-      return mt(M.wood, face(k, -0.6, 0, ny) * 0.72 + n - shade + grain(lx, ly, 291, false) * 0.08, X, Y, 0.45, 1, 0.3);
+      if (v > 0.84) ny = 1;
+      else if (loz < 1) { n = q < 0 === v < 0.52 ? 0.16 : -0.12; ny = v < 0.52 ? -0.7 : 0.6; }
+      else if (Math.abs(v - 0.52) < 0.08) n = -0.14;
+      return mt(M.wood, face(k, -0.6, 0, ny) * 0.78 + n - shade + grain(lx, ly, 291, false) * 0.08, X, Y, 0.35, 1, 0.2);
     }
-    if (ly >= SR1 && ly < SR1 + 2.5) shade += 0.12;
+    if (ly >= SR1 && ly < SR1 + 3.5) shade += ly < SR1 + 1.5 ? 0.22 : 0.11;
     const rail = (fromTop < FRIEZE + 0.08 * H) || (Math.abs(ly - RAIL_MID) < 0.045 * H && d > ringOut + 0.1 * H) || (ly > RAIL_LOW && ly < -DADO);
     if (sti !== undefined || rail) {
       // a lit left / top edge, a dark right / bottom one: a member standing proud of the plaster
@@ -164,29 +164,56 @@ export function bayWall(c: PaintCtx, g: GateGeo): void {
         const r1 = fromTop < FRIEZE + 0.08 * H ? -g.top + FRIEZE + 0.08 * H : Math.abs(ly - RAIL_MID) < 0.045 * H ? RAIL_MID + 0.045 * H : -DADO;
         ny = ly < r0 + 1.5 ? -1 : ly > r1 - 1.5 ? 1 : 0;
       }
-      // (round 3, W2-5) edge wear: the lit arris chipped back to pale wood, the foot of each stile darkened by hands
-      // and brooms
+      // edge wear: the lit arris chipped back to pale wood, the foot of each stile darkened by hands and brooms
       const chip = sti !== undefined && nx !== 0 && fbm(lx * 0.25, ly * 0.07, 293, 2) > 0.66 ? (nx < 0 ? 0.16 : 0.08) : 0;
       const foot = sti !== undefined ? clamp((ly + 1.3 * H) / (0.9 * H), 0, 1) * 0.08 : 0;
-      const v = face(k, -0.6, nx, ny) * 0.7 - shade + grain(lx, ly, 227, sti !== undefined) * 0.14 + chip - foot;
-      return mt(M.wood, v, X, Y, 0.45, 1, 0.3);
+      const v = face(k, -0.6, nx, ny) * 0.74 - shade + grain(lx, ly, 227, sti !== undefined) * 0.14 + chip - foot;
+      return mt(M.wood, v, X, Y, 0.38, 1, 0.25);
     }
-    // the plaster: lime over lath, mottled in broad soft patches, a hairline crack here and there,
-    // darker and stained low down where the damp rises and hands and brooms have worn it
-    const mot = fbm(lx * 0.011, ly * 0.014, 229, 2) - 0.5;
+    // (round 5, W2-d) recessed architectural plaster panels and lower timber wainscoting between stiles and rails:
+    // each panel has its own plaster skim tone, recessed inner molding shadow (top & left dark, bottom & right soft
+    // bounced lip), broad troweled value variation, and subtle horizontal lath bands — no flat 9-colour field and no
+    // lone stray hair-crack.
+    const si = st.findIndex((sx) => sx > lx);
+    const px0 = si <= 0 ? g.l : st[si - 1]! + SW / 2;
+    const px1 = si < 0 ? g.r : st[si]! - SW / 2;
+    const band = ly < SR0 ? 0 : ly < RAIL_MID ? 1 : 2;
+    const py0 = band === 0 ? -g.top + FRIEZE + 0.08 * H : band === 1 ? SR1 : RAIL_MID + 0.045 * H;
+    const py1 = band === 0 ? SR0 : band === 1 ? RAIL_MID - 0.045 * H : RAIL_LOW;
+    const inL = lx - px0, inR = px1 - lx, inT = ly - py0, inB = py1 - ly;
+    // lower band (between mid rail and dado): dark recessed timber wainscoting panels with vertical tongue-and-groove
+    // boards and a recessed inner bevel frame, giving the lower bay warm architectural richness
+    if (band === 2 && inT >= 0 && inB >= 0) {
+      const m = Math.min(inL, inR, inT, inB);
+      if (m < 2.2) {
+        const litEdge = inB < 2.2 || inR < 2.2;
+        return mt(M.wood, face(k, -0.6, 0, litEdge ? -0.5 : 0.8) * (litEdge ? 0.62 : 0.3) - shade, X, Y, 0.4, 1, 0.15);
+      }
+      if (m > 7 && m < 9) {
+        const innerLit = inB < 9 || inR < 9;
+        return mt(M.wood, face(k, -0.6) * (innerLit ? 0.56 : 0.28) - shade, X, Y, 0.4, 1, 0.15);
+      }
+      const bw = 18;
+      const bq = (((lx - px0) % bw) + bw) % bw;
+      const bjoint = bq < 1.2;
+      const btone = (hash(Math.floor((lx - px0) / bw), si + 11, 297) - 0.5) * 0.12;
+      const bounce = clamp((ly - py0) / Math.max(1, py1 - py0), 0, 1) * 0.1;
+      return mt(M.wood, face(k, -0.6) * (bjoint ? 0.26 : 0.5) + btone + bounce - shade + grain(lx, ly, 299) * 0.09, X, Y, 0.38, 1, 0.2);
+    }
+    const mot = fbm(lx * 0.014, ly * 0.018, 229, 3) - 0.5;
+    const fine = (vnoise(lx * 0.06, ly * 0.06, 231) - 0.5) * 0.07;
+    const lath = Math.sin(ly * 0.22 + vnoise(lx * 0.02, 1, 237) * 2) * 0.035;
     const low = clamp((ly + 1.1 * H) / (0.6 * H), 0, 1);
     const stain = low * (0.06 + 0.08 * fbm(lx * 0.03, ly * 0.015, 233, 2));
-    const crack = Math.abs(vnoise(lx * 0.035, ly * 0.009, 239) - 0.5) < 0.01 && fbm(lx * 0.02, ly * 0.02, 241, 2) > 0.74;
-    // a recess line round each panel (the plaster set back from the frame)
-    const near = st.some((sx) => Math.abs(lx - sx) < SW / 2 + 2) || Math.abs(ly - RAIL_MID) < 0.045 * H + 2 || (ly > RAIL_LOW - 2 && ly < RAIL_LOW);
-    // (round 3, W2-5: the bay read as one flat navy field, sd 1.1, 4 colours) each panel between the stiles and
-    // rails was skimmed on its own day, a step lighter or darker than its neighbours; the broad mottling a little
-    // stronger; under each clerestory the rain has run down the plaster from the sill in streaks, dark, fading,
-    // a pale tide line where each stopped
-    const si = st.findIndex((sx) => sx > lx);
-    const band = ly < SR1 ? 0 : ly < RAIL_MID ? 1 : 2;
-    // (round 4, W2-d: the panels take the gate's day from below: each band a step lighter than the one over it)
-    const ptone = (hash(si, band, 281) - 0.5) * 0.2 + (band === 2 ? 0.1 : band === 1 ? 0.05 : 0);
+    // recessed panel molding: dark shadow under top & left stile, subtle warm bounce lip at bottom & right, plus an
+    // inner recessed plaster frame step 9 px inside each panel so tall bays carry layered architectural value steps
+    const outerShadow = inT < 3.5 || inL < 3 ? -0.14 : inT < 6 ? -0.06 : 0;
+    const outerBounce = (inB < 2.2 || inR < 2) && !(inT < 3.5 || inL < 3) ? 0.08 : 0;
+    const innerStep = inL > 9 && inR > 9 && inT > 9 && inB > 9;
+    const innerEdge = innerStep ? (inL < 10.6 || inT < 10.6 ? -0.09 : inR < 10.6 || inB < 10.6 ? 0.07 : 0) : 0;
+    // ambient bounce from the gate & lanterns lifts lower bands subtly and creates warm-to-cool panel value hierarchy
+    const panelTone = (hash(si, band, 281) - 0.5) * 0.24 + (innerStep ? 0.045 : -0.02) + (band === 1 ? 0.08 : 0.02);
+    const vGrad = clamp((ly - py0) / Math.max(1, py1 - py0), 0, 1) * 0.1;
     let damp = 0;
     for (const [x0, , x1, y1] of cls) {
       if (lx < x0 + 3 || lx > x1 - 3 || ly < SR1) continue;
@@ -197,8 +224,8 @@ export function bayWall(c: PaintCtx, g: GateGeo): void {
       else if (t >= 1 && t < 1 + 2 / len && streak) damp = -0.06;
       void y1;
     }
-    const v = face(k, -0.6) * 0.8 + 0.07 + mot * 0.16 + ptone - stain - damp - shade - (crack ? 0.1 : 0) - (near ? 0.07 : 0);
-    return mt(PLASTER, v, X, Y, 0.0, 1, 0.2);
+    const v = face(k, -0.6) * 0.8 + 0.07 + mot * 0.22 + fine + lath + panelTone + vGrad + outerShadow + outerBounce + innerEdge - stain - damp - shade;
+    return mt(PLASTER, v, X, Y, 0.0, 1, 0.18);
   });
 }
 
@@ -729,22 +756,25 @@ export function gateHead(c: PaintCtx, g: GateGeo, lf: LitField, lfg: LitField): 
     const col = Math.floor((lx + 605) / TP);
     const q = ((((lx + 605) % TP) + TP) % TP);
     const v = (y - ridge) / Math.max(1, eave - ridge);
-    const seg = 7 + Math.floor(hash(col, 1, 4721) * 3);
-    const sy = (((y - ridge + hash(col, 2, 4721) * seg) % seg) + seg) % seg;
-    const lip = sy > seg - 1.4, joint = sy < 1;
-    const under = v < 0.2 ? 1 : 0; // the ridge's shade over the top courses
-    const age = hash(col, Math.floor((y - ridge + hash(col, 2, 4721) * seg) / seg), 4723);
-    const old = age > 0.86 ? 1 : 0;
-    if (q < 2.5) return pick(P.tile, 5); // the pan tiles in the channel
-    if (age > 0.985) return pick(P.tile, 5); // a broken one
-    if (joint) return pick(P.tile, 4 + under);
-    // (round 4, director: every column lit the same at full size, still a regular comb of stripes) the slope falls off
-    // from the eave, which the room's light reaches, into the ridge's dark: over its upper half the tiles a step down
-    // and no shoulder lit; below it only some columns' shoulders catch, so the light breaks along the eave in runs
-    const upper = v < 0.45 ? 1 : 0;
-    const catchL = !upper && hash(col, 7, 4725) < 0.62;
-    const shoulder = q < 4 ? (catchL ? 2 : 3) : q < 8.5 ? 3 + upper : 4;
-    return pick(P.tile, shoulder + under + old - (lip && q < 9 && !upper ? 1 : 0));
+    const seg = 7 + Math.floor(hash(col, 1, 4721) * 4);
+    const rowY = y - ridge + hash(col, 2, 4721) * seg;
+    const row = Math.floor(rowY / seg);
+    const sy = ((rowY % seg) + seg) % seg;
+    const lipSpan = 5.5 + hash(col, row, 4729) * 3.5;
+    const lip = sy > seg - 1.4 && q < lipSpan, joint = sy < 1;
+    const under = v < 0.22 ? 1 : 0; // the ridge's shade over the top courses
+    const age = hash(col, row, 4723);
+    // (round 5, W2-e) break the vertical tile comb: ~1 column in 6 steps darker or carries a chipped tile, and lit
+    // shoulder/lip lengths vary column to column so no regular fence of stripes forms
+    const colDark = hash(col, 11, 4727) < 0.18 ? 1 : 0;
+    const old = age > 0.82 ? 1 : 0;
+    if (q < 2.8) return pick(P.tile, 5); // the pan tiles in the channel
+    if (age > 0.96) return pick(P.tile, 5); // a broken / recessed tile
+    if (joint) return pick(P.tile, Math.min(5, 4 + under));
+    const upper = v < 0.48 ? 1 : 0;
+    const catchL = !upper && !colDark && hash(col, row + 7, 4725) < 0.56;
+    const shoulder = q < 4.2 ? (catchL ? 2 : 3) : q < 8.5 ? 3 + upper : 4;
+    return pick(P.tile, shoulder + under + old + colDark - (lip && !upper && !colDark ? 1 : 0));
   });
   // the ridge's curled ends and the pearl
   for (const sx of [-1, 1]) {
@@ -804,10 +834,11 @@ export function clerestories(c: PaintCtx, g: GateGeo, lf: LitField): void {
     const FR = 4, REV = 3;
     const ix0 = x0 + FR + REV, ix1 = x1 - FR - REV, iy0 = y0 + FR + REV + 1, iy1 = y1 - FR - REV;
     const seed = 4601 + (x0 < 0 ? 0 : 7);
-    // (round 4, W2-a: one lattice per window inside a plain border; the round-3 four panes crossed at an X and their
-    // thin dark bars on a bright sky read as shattered glass) bars of one even width, T joints only (bay.ts)
-    const BD = 3;
-    const segs = iceRay(ix1 - ix0 - 2 * BD, iy1 - iy0 - 2 * BD, seed, 300);
+    // (round 5, W2-b) larger compact cells, solid 2-3 px timber mullions with a 1 px lit top edge, a crisp plain inner
+    // border, and sky panes stepped two notches darker so clerestories read as traditional carpentry at 1x (never
+    // crazed glass or bright shards cut by the gallery frame's bottom edge)
+    const BD = 4;
+    const segs = iceRay(ix1 - ix0 - 2 * BD, iy1 - iy0 - 2 * BD, seed, 540);
     rect(c, x0, y0, x1, y1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       const ex = Math.min(lx - x0, x1 - lx), ey = Math.min(ly - y0, y1 - ly);
@@ -819,30 +850,29 @@ export function clerestories(c: PaintCtx, g: GateGeo, lf: LitField): void {
         return mt(M.wood, face(l.k, -0.6, bev ? nx : 0, bev ? ny : 0) * (bev ? 0.85 : 0.55), X, Y, 0.35, 1, 0);
       }
       // the reveal: its soffit darkest, its sides a step lighter, the sill's top lit by the day coming through
-      if (ly >= iy1) return ly < iy1 + 1 ? P.stone[3]! : ly < iy1 + 2 ? P.stone[4]! : P.dusk[2]!;
-      if (ly < iy0) return ly < iy0 - 2 ? P.dusk[4]! : P.dusk[3]!;
-      if (lx < ix0 || lx >= ix1) return lx < ix0 ? (lx < ix0 - 1.5 ? P.dusk[3]! : P.dusk[2]!) : P.dusk[3]!;
+      if (ly >= iy1) return ly < iy1 + 1 ? P.stone[4]! : ly < iy1 + 2 ? P.stone[5]! : P.dusk[3]!;
+      if (ly < iy0) return ly < iy0 - 2 ? P.dusk[5]! : P.dusk[4]!;
+      if (lx < ix0 || lx >= ix1) return lx < ix0 ? (lx < ix0 - 1.5 ? P.dusk[4]! : P.dusk[3]!) : P.dusk[4]!;
       const gx = lx - ix0, gy = ly - iy0;
-      // the lattice's plain border: a flat timber band, its inner top edge and left edge catching the room's lamps
+      // the lattice's plain inner border: solid timber framing all four edges cleanly
       const eb = Math.min(gx, gy, ix1 - ix0 - gx, iy1 - iy0 - gy);
       if (eb < BD) {
-        const inner = eb > BD - 1;
+        const inner = eb > BD - 1.2;
         const lit = inner && (gy > iy1 - iy0 - BD || gx > ix1 - ix0 - BD);
         const dark = inner && !lit;
         return lit ? P.umber[1]! : dark ? P.umber[5]! : P.umber[3]!;
       }
-      // the bars: dark timber against the light, the top edge of each warm from the room, the lower edge darkest
-      const bar = iceBar(segs, gx - BD, gy - BD, 1.5);
-      if (bar) return bar === 1 ? P.umber[1]! : bar === 2 ? P.umber[3]! : P.umber[5]!;
+      // the bars: sturdy carved timber mullions with a 1 px lit upper-left edge and dark shadow lip
+      const bar = iceBar(segs, gx - BD, gy - BD, 1.75);
+      if (bar) return bar === 1 ? P.umber[0]! : bar === 2 ? P.umber[3]! : P.umber[5]!;
       const fu = gx / (ix1 - ix0), fv = gy / (iy1 - iy0);
-      // beyond: the court's sky two steps under the gate's (round 4, W2-a: at L 98 the clerestories were the brightest
-      // shapes over the gate; the gate is the bay's one bright opening), deeper at the top, a far range in the haze low
-      const kars = fv > 0.7 + 0.13 * Math.abs(Math.sin(fu * 4.6 + seed)) + 0.05 * Math.sin(fu * 15 + seed);
-      if (kars) return fv > 0.92 ? P.tile[3]! : P.tile[2]!;
-      const t = fv + (bayer4(X, Y) - 0.5) * 0.08;
+      // beyond: quiet dusk-cool sky panes so the timber joinery reads clearly without competing with the gate
+      const kars = fv > 0.72 + 0.12 * Math.abs(Math.sin(fu * 4.6 + seed)) + 0.04 * Math.sin(fu * 15 + seed);
+      if (kars) return fv > 0.92 ? P.tile[4]! : P.tile[3]!;
+      const t = fv + (bayer4(X, Y) - 0.5) * 0.06;
       const cl = Math.hypot((fu - (x0 < 0 ? 0.32 : 0.68)) * 1.5, (fv - 0.5) * 2.6);
-      if (cl < 0.36) return cl < 0.24 && fv < 0.52 ? P.range[5]! : P.range[6]!;
-      return t < 0.3 ? P.blue[3]! : t < 0.55 ? P.tile[2]! : P.range[6]!;
+      if (cl < 0.34) return cl < 0.22 && fv < 0.52 ? P.tile[2]! : P.tile[3]!;
+      return t < 0.32 ? P.blue[4]! : t < 0.6 ? P.tile[3]! : P.dusk[2]!;
     });
     // the sill board on the sill rail: its top lit by the day from the window, its front in the room's dusk, a
     // short shadow under it

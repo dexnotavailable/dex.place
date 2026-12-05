@@ -3,12 +3,15 @@
  "stage": "pixel",
  "px": 1,
  "pivot": [
-  -96,
-  259
+  -236,
+  186
  ],
  "layer": "front",
  "attach": "world",
  "reflect": true,
+ "ground": {
+  "mode": "follow"
+ },
  "frames": [
   {
    "file": "f000.png",
@@ -197,5 +200,5 @@
  ],
  "loop": false,
  "with": [],
- "notes": "Q part: her blue fire licking up out of the wound after the world's fire, blown forward, roots on the wound's top edge (fire_spirit loops) (B1 10-21: pivot lowered so the roots stand on the floor, not on the old floating wound)"
+ "notes": "Q part (qdust 10-21, authored): her blue fire left burning on the floor behind the wave, stitched from her spirit-fire loops (fire_spirit_s / m / l: roots on the floor row), one flame site every ~70-150 art px from +97 to ~+2560, lit as the fire front reaches it (~50 art px a tick), growing s -> m -> l, dying back from the tail and breaking up into its last sparks. Replaces the sim band that floated over the floor (sheared tongues, 1 px cut lines, a domain wall at column 1). ground: follow."
 }

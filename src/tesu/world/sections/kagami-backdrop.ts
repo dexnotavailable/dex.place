@@ -26,20 +26,20 @@ function lakeAt(rate: number): [number, number] {
 }
 const local = (r: [number, number], x: number): [number, number] => [r[0] - x, r[1] - x];
 
-/** The morning key the rest of the world keeps (Kagami's own, below, is a glassier lake). */
+/** The morning key the rest of the world keeps (vibrant anime summer cobalt-to-crystal-azure sky). */
 const MORNING = {
-  sky: ["#8fb6cf", "#d3e6e3", "#edf5ef"] as [string, string, string],
-  haze: "#dce9e4",
-  mistColour: "#f2f7f2",
+  sky: ["#226fc8", "#70baed", "#def2fb"] as [string, string, string],
+  haze: "#d4eaf6",
+  mistColour: "#eef7fc",
   sun: [0.2, 0.11] as [number, number],
 };
 
 /**
- * Kagami's own sky (round 4): a clear zenith blue deepening overhead, a pale warm haze at the
- * horizon, the low band under it; the sun's bloom warm cream round the one sun at (0.2, 0.11).
+ * Kagami's own sky: vibrant summer cobalt zenith stepping cleanly into luminous crystal azure and
+ * sunlit horizon air, with a warm cream bloom around the sun at (0.2, 0.11).
  */
-const KAGAMI_SKY: [string, string, string] = ["#79a8cf", "#d7e7e1", "#eef4ed"];
-const KAGAMI_GLOW = { radius: 0.26, strength: 0.5, colour: "#fff1d8" };
+const KAGAMI_SKY: [string, string, string] = ["#1b68c6", "#64b3ea", "#daf1fb"];
+const KAGAMI_GLOW = { radius: 0.28, strength: 0.48, colour: "#fff5dc" };
 
 /**
  * Fog banks lying on the water (round 4): thickest and highest far off, where they wrap the far
@@ -93,8 +93,9 @@ const WALKER_BEHIND: Veil[] = [
 const MID_POOLS: [number, number, number][] = [
   // the karst standing in the lake (P2 below): pools at their feet, their size by the karst's
   // (kagami9 r1, the critic's W1-9: "every far karst sits on a foam pillow on the same waterline")
-  // no longer one pillow each: some feet deep in a bank, some nearly clear, wet and mirrored
-  [700, 120, 1.2], [1230, 70, 0.35], [1820, 190, 1.05], [2930, 100, 0.3], [3230, 260, 1.25], [4020, 150, 0.5], [4520, 160, 1.1], [5250, 130, 0.45],
+  // no longer one pillow each: some feet deep in a bank, some nearly clear, wet and mirrored;
+  // pools at 2680/2950 and 3610 also wrap the feet and side flanks of the Storr crag spires into mist
+  [700, 120, 1.2], [1230, 70, 0.35], [1820, 190, 1.05], [2680, 140, 0.95], [2950, 125, 1.38], [3230, 260, 1.25], [3610, 120, 1.35], [4020, 150, 0.5], [4520, 160, 1.1], [5250, 130, 0.45],
 ];
 /**
  * (kagami9 r1, W1-9; reference 4's three depths of fog) Mist drifting over the open water between
@@ -128,22 +129,22 @@ const BACK_POOLS: [number, number, number][] = [
  * rolling up the falls, and a ragged plume drifting off it.
  */
 const FALLS_FOOT: FogLayer = {
-  plane: "back", density: 0.8, height: 58, apron: 26, roll: 0.95, size: 64, drift: 1.4, colour: "#eef4f1",
+  plane: "back", density: 0.8, height: 58, apron: 26, roll: 0.95, size: 64, drift: 1.4, colour: "#eff7fc",
   pools: [[6622, 44, 1.2], [6585, 22, 0.6]], cover: 0, foot: 0.42,
   veils: [[6652, 58, 46, 9, 0.5, 0.75, 0.6, 0.18], [6600, 40, 70, 7, 0.32, 0.85, 0.5, 0.1]],
 };
 const KAGAMI_FOG: FogLayer[] = [
   // (round 6: the sky's own low haze thinned to torn patches: the horizon's body lies behind the
-  // far karst now, in pools)
-  { plane: "sky", density: 0.32, height: 46, apron: 0, roll: 0.7, size: 520, drift: 0.4, colour: "#e2ece7", cover: 0.3 },
-  { plane: "far", behind: true, density: 0.62, height: 92, apron: 0, roll: 0.85, size: 300, drift: 0.6, colour: "#e4ede9", pools: HORIZON_POOLS, cover: 0.1, veils: WALKER_BEHIND },
-  { plane: "far", density: 0.82, height: 80, apron: 22, roll: 0.75, size: 260, drift: 1, colour: "#e6eeea", pools: FAR_POOLS, cover: 0.4, foot: 0.3, veils: WALKER_VEILS },
+  // far karst now, in pools; crisp luminous sky-mist harmonized to the summer azure sky)
+  { plane: "sky", density: 0.32, height: 46, apron: 0, roll: 0.7, size: 520, drift: 0.4, colour: "#dff0f8", cover: 0.3 },
+  { plane: "far", behind: true, density: 0.62, height: 92, apron: 0, roll: 0.85, size: 300, drift: 0.6, colour: "#e2f1f9", pools: HORIZON_POOLS, cover: 0.1, veils: WALKER_BEHIND },
+  { plane: "far", density: 0.82, height: 80, apron: 22, roll: 0.75, size: 260, drift: 1, colour: "#e5f3fa", pools: FAR_POOLS, cover: 0.4, foot: 0.3, veils: WALKER_VEILS },
   // (round 6, S7: its foot lies solid on the water at the karst's feet and out over the line in
   // front, so the fog swallows where rock meets water)
   // (kagami9 r1, W1-9: its foot thinner and reaching further out over the water, each pool its own
   // strength, and veils drifting between the karst)
-  { plane: "mid", density: 0.72, height: 60, apron: 52, roll: 0.8, size: 190, drift: 1.8, colour: "#ecf2ee", pools: MID_POOLS, cover: 0.22, foot: 0.2, veils: MID_VEILS },
-  { plane: "back", density: 0.42, height: 18, apron: 16, roll: 0.85, size: 120, drift: 2.4, colour: "#f0f5f1", pools: BACK_POOLS, cover: 0, foot: 0.4, veils: BACK_VEILS },
+  { plane: "mid", density: 0.72, height: 60, apron: 52, roll: 0.8, size: 190, drift: 1.8, colour: "#eaf5fb", pools: MID_POOLS, cover: 0.22, foot: 0.2, veils: MID_VEILS },
+  { plane: "back", density: 0.42, height: 18, apron: 16, roll: 0.85, size: 120, drift: 2.4, colour: "#eef7fc", pools: BACK_POOLS, cover: 0, foot: 0.4, veils: BACK_VEILS },
   FALLS_FOOT,
 ];
 
@@ -212,40 +213,33 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // - (round 4, the sky lane) the sky deepens to a clear zenith over a pale, warm horizon in
   //   flat bands, the sun blooms in stepped warm rings, and fog lies on the water at every
   //   background plane's waterline, thicker with distance (depth by rendering)
-  b.atmos({ x: 0, y1: h(90), blend: h(4), ...MORNING, sky: KAGAMI_SKY, mist: 0, water: { deep: "#528995", body: "#76a6a6", shallow: "#c6e4dc", glint: "#6a9fa4", mirror: [0.58, 0.76, 0.75], near: KAGAMI_NEAR_WATER, ...KAGAMI_LAKE }, glow: KAGAMI_GLOW, fog: KAGAMI_FOG, fades: KAGAMI_FADES });
-  // (past the lake's east end the world's morning again: Gate Road and on; round 5: the same sun
-  // as the lake's, its small bright core and bloom, over the morning's own sky gradient)
-  b.atmos({ x: h(111), blend: h(4), ...MORNING, mist: 0.8, water: { deep: "#235f60", body: "#4a9a90", shallow: "#c3e2d9", glint: "#fffbe8" }, glow: { ...KAGAMI_GLOW, plain: true } });
+  b.atmos({ x: 0, y1: h(90), blend: h(4), ...MORNING, sky: KAGAMI_SKY, mist: 0, water: { deep: "#1e5d8f", body: "#3d91be", shallow: "#96d7e6", glint: "#f4fbff", mirror: [0.66, 0.83, 0.91], near: KAGAMI_NEAR_WATER, ...KAGAMI_LAKE }, glow: KAGAMI_GLOW, fog: KAGAMI_FOG, fades: KAGAMI_FADES });
+  // (past the lake's east end the world's morning again: Gate Road and on; harmonized summer azure water & sun)
+  b.atmos({ x: h(111), blend: h(4), ...MORNING, mist: 0.8, water: { deep: "#1d5b8a", body: "#3b8eb9", shallow: "#98d8e6", glint: "#f4fbff" }, glow: { ...KAGAMI_GLOW, plain: true } });
 
-  // the sky (round 4, the sky lane): ONE cloud family (Dex: never four kinds), every cloud a heap of
-  // billows lit by the one sun, varied in size and how much it towers: the great cumulus holding
-  // the postcard's sky (above every play frame's top edge), middling and small heaps across the
-  // play frames' sky (the one beside the sun lit full on its flank), and decks of small flattened
-  // heaps lying low over the far karst (the stratocumulus under the big clouds in Dex's
-  // reference), hazier with distance. All drift east on the wind. Sky plane y is px above the lake
-  // line (the sky barely moves, 0.02 of the camera; the play frames see dy 0 to -312, the
-  // postcard to about -715).
-  const skyWrap: [number, number] = [-1700, 2500];
+  // the sky: colossal anime cumulonimbus pixel-art cloud formations (strict Tesu P palette) slowly
+  // drifting east across the summer azure sky (explicit seeds so isle-bell / isle-drum / karst never reseed;
+  // omit `frame` so SpriteRenderer.position executes east drift while frames=1 keeps frame index 0)
+  const skyWrap: [number, number] = [-2200, 3000];
   const rs = PLANES.sky.rate;
-  // (the big one does not reflect: the sky mirrors about the horizon, so its flat base would lie
-  // across the bottom of the postcard's lake as a ruled line)
-  // (round 5: 130 px west and 15 higher, so the Bell isle's pagoda hangs clear of its base in the
-  // postcard)
-  b.sprite({ id: "sky-cumulus", plane: "sky", kind: "op.cloud", x: 120 / rs, y: LAKE_Y - 345 / rs, p: { kind: "cumulus", w: 760, h: 345, tower: 0.9 }, frames: 4, fps: 1, path: [skyWrap[0] / rs, skyWrap[1] / rs], drift: 1.2, reflect: false, seed: seed1(301) });
-  // (round 6, the critic's S5, "stop sprinkling", and S2/S6, no cloud base on a crown: the sun's
-  // companion heap, the torn wisp off it (a flying saucer), the low deck (a row of lenses at one
-  // height), the lone heap high on the postcard's left and the small heap off the tower are gone,
-  // and the tower rises above every play frame's top edge, where in the play frames its base sat
-  // on the great massif's crown and a far tower rose into it. The play frames' sky is the sun, the
-  // isles and the far Walker in the weather, a clear hazy sky like reference 4's; the postcard's is
-  // the great cumulus with its two companions of the same family: a small heap off its right
-  // shoulder and the tower over the gates. No reflections: the play frames' lake would show the
-  // doubles of clouds they cannot see.)
-  ([
-    // [id, x, dy, params, drift, seed]
-    ["sky-heap-e", 1000, -332, { kind: "tower", w: 150, h: 170, tower: 1 }, 1.4, 32],
-    ["sky-cu-b", 655, -462, { kind: "cumulus", w: 190, h: 66, tower: 0.55 }, 1.3, 39],
-  ] as const).forEach(([id, x, dy, p, dr, n]) => b.sprite({ id, plane: "sky", kind: "op.cloud", x: x / rs, y: LAKE_Y + dy / rs, p: { ...p }, frames: 4, fps: 1, path: [skyWrap[0] / rs, skyWrap[1] / rs], drift: dr, reflect: false, seed: seed1(n) }));
+  b.sprite({
+    id: "sky-cumulus", plane: "sky", kind: "frames",
+    x: 240 / rs, y: LAKE_Y - 120 / rs,
+    p: { sets: [{ level: 1.0, base: "/tesu/art/cloud-main/" }], reach: 1200 },
+    frames: 1, fps: 1, path: [skyWrap[0] / rs, skyWrap[1] / rs], drift: 1.0, reflect: false, fade: 0, seed: seed1(301),
+  });
+  b.sprite({
+    id: "sky-heap-e", plane: "sky", kind: "frames",
+    x: 1200 / rs, y: LAKE_Y - 120 / rs,
+    p: { sets: [{ level: 1.0, base: "/tesu/art/cloud-east/" }], reach: 1200 },
+    frames: 1, fps: 1, path: [skyWrap[0] / rs, skyWrap[1] / rs], drift: 1.3, reflect: false, fade: 0, seed: seed1(32),
+  });
+  b.sprite({
+    id: "sky-cu-b", plane: "sky", kind: "frames",
+    x: -760 / rs, y: LAKE_Y - 110 / rs,
+    p: { sets: [{ level: 1.5, base: "/tesu/art/cloud-main/" }], reach: 1200 },
+    frames: 1, fps: 1, flip: true, path: [skyWrap[0] / rs, skyWrap[1] / rs], drift: 1.1, reflect: false, fade: 0, seed: seed1(39),
+  });
   // (seed1(31), (33) to (38) were the dropped heaps, wisp and deck)
   // (the old pieces' seeds are kept: the cumulus, the heap and the two strata used the block's
   // counter, then the high streak's)
@@ -260,8 +254,9 @@ export function kagamiBackdrop(b: WorldBuilder): void {
 
   // every background plane has ground below its line, so the land never shows a gap; past the
   // lake's east shore that ground is a sea of mist (the valley and the land beyond the palace)
-  // (the far plain's foot stops short of the harbour far below, so from Hoài Phố it never shows)
-  bg(b, "far", -2600, "plain", { w: 9000, foot: 560, ramp: "range", amp: 4 }, LAKE_Y, -5);
+  // (the far plain's foot stops short of the harbour far below, so from Hoài Phố it never shows,
+  // while extending past the bottom of the widest TESU frame)
+  bg(b, "far", -2600, "plain", { w: 9000, foot: 620, ramp: "range", amp: 4 }, LAKE_Y, -5);
   // (their tops sit just under the waterline: no line of land along the lake's far shores)
   // (from about 370 H, behind the palace at the widest frame's edge, it thins away into the
   // mist: Shanshui's East Pavilion stands over a sea of mist, not the lake's far shore)
@@ -312,7 +307,9 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // past the lake's west end at this depth the mid plain's flat top would show between the lake
   // and the west shore: the lake runs on west under its low mist instead, ever more torn by it
   bg(b, "mid", 0, "op.sea", { w: 900, depth: 160, swell: 10, ends: 60, floorWest: 0, wetFloor: 70, wetFrom: Math.round(MID_LAKE[0]), veilTo: 380, bank: false }, LAKE_Y, -4, seed1(3));
-  bg(b, "back", 6300, "op.sea", { w: 4200, depth: 1400, swell: 16, ends: 80, west: 160, torn: 0.3, bankFrom: 330, floorWest: 0 }, LAKE_Y, -4);
+  // back cloud-sea floor runs continuously beneath Kagami's massif and Gate Road (no vertical seam in
+  // the widest frame's valley mist); its standing bank still begins at back x = 6630 behind Shiraito's wall
+  bg(b, "back", -2000, "op.sea", { w: 12500, depth: 1400, swell: 16, ends: 80, west: 160, torn: 0.3, bankFrom: 8630, floorWest: 0 }, LAKE_Y, -4);
   // spray blooming where Shiraito's first veil reaches the lake at the wall's foot (P3; the wall
   // itself is Gate Road's piece, from back x 6577; that veil falls at about 6595 to 6645)
   // (with the wet foot of the wall's west end, which stands in the lake at this depth: fallen
@@ -351,6 +348,22 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   drifting(b, "far-birds", "far", "op.birds", 1100, -140, { n: 5, w: 150, h: 50, kind: "speck", size: 2 }, farWrap, 3, 8, 10, seed1(12));
   // (the mid wisps too: the fog banks lie there now)
   seedAt(b, seedNow(b) + 3);
+  // Old Man of Storr craggy spire landmarks on mid plane (reflecting into Kagami's azure lake;
+  // positioned clear of the Walker's silhouette, with fadeFoot + MID_POOLS mist pools wrapping
+  // their base and outer slope flank cleanly into the lake mist; explicit seeds so nothing reseeds)
+  const rm = PLANES.mid.rate;
+  b.sprite({
+    id: "storr-crags-west", plane: "mid", kind: "frames",
+    x: 2740 / rm, y: LAKE_Y + 6 / rm,
+    p: { sets: [{ level: 1.0, base: "/tesu/art/storr-crags/" }], reach: 650 },
+    frames: 1, fps: 1, frame: 0, reflect: true, fadeFoot: [0.22, 0.82], seed: seed1(320),
+  });
+  b.sprite({
+    id: "storr-crags-east", plane: "mid", kind: "frames",
+    x: 3820 / rm, y: LAKE_Y + 6 / rm,
+    p: { sets: [{ level: 1.0, base: "/tesu/art/storr-crags/" }], reach: 650 },
+    frames: 1, fps: 1, frame: 0, flip: true, reflect: true, fadeFoot: [0.22, 0.82], seed: seed1(321),
+  });
 }
 
 /**

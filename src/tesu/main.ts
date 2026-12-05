@@ -10,6 +10,7 @@
 // the press runs the same opening (opening/conductor.ts) here. ?skip: no opening.
 
 import { Input, type Action } from "../lab/engine/input.ts";
+import { waitShaders } from "../lab/engine/gl.ts";
 import { ContractError } from "../lab/contracts.ts";
 import { WorldRenderer } from "../world/render/renderer.ts";
 import { H } from "./config.ts";
@@ -34,6 +35,7 @@ import { hasPainter } from "./art/painter.ts";
 import { Fx } from "./fx/fx.ts";
 import { BEATS } from "./opening/beats.ts";
 import { KEYS } from "./keys.ts";
+import { FEEL } from "./zhusha/controller.ts";
 
 const canvas = document.getElementById("view") as HTMLCanvasElement;
 const debugEl = document.getElementById("debug") as HTMLPreElement;
@@ -96,7 +98,7 @@ async function boot(): Promise<void> {
   watchSize(r);
   performance.mark("tesu:gl");
   await yieldTask();
-  const assets = await loadZhusha(r);
+  const assets = await loadZhusha(r, { eager: q.has("manual") });
   performance.mark("tesu:assets");
   const def = pool ? await pool.world : null;
   if (def) adoptWorld(def);
@@ -114,7 +116,7 @@ async function boot(): Promise<void> {
   performance.mark("tesu:world");
   await yieldTask();
   const input = new Input(canvas, KEYS);
-  const touch = new Touch(input, document.getElementById("touch") as HTMLElement, canvas);
+  const touch = new Touch(input, document.getElementById("touch") as HTMLElement, canvas, { ult: FEEL.ult.enabled !== false });
   // the controls card: the first time she is playable, then on H or the "?" (controls.ts)
   const hint = new ControlsHint(document.getElementById("stage") as HTMLElement, KEYS, canvas);
   const embedded = q.get("embed") === "site" && window.parent !== window;
@@ -142,7 +144,7 @@ async function boot(): Promise<void> {
     fxArmed = true;
     const wait = window.setInterval(() => {
       const o = game.opening;
-      if (game.awaitingPress || (o.state === "cine" && o.T < BEATS.her.clip.slap)) return;
+      if (game.loading || game.awaitingPress || (o.state === "cine" && o.T < BEATS.her.clip.slap)) return;
       clearInterval(wait);
       fxAsked = true;
       void Fx.load(r).then((fx) => { game.fx = fx; });
@@ -175,6 +177,9 @@ async function boot(): Promise<void> {
     // the talisman tab (touch): down to the website
     touch.setTab(() => window.parent.document.getElementById("site")?.scrollIntoView({ behavior: "smooth" }));
   }
+  // All 16 shaders from WorldRenderer + TesuGame were submitted non-blockingly via beginCompile();
+  // poll KHR_parallel_shader_compile across short yields so ANGLE compiles them in parallel off the main thread.
+  await waitShaders(r.gl);
   performance.mark("tesu:game");
   if (q.has("x")) game.place(Number(q.get("x")) * H);
   game.debug = q.has("debug");

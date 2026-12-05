@@ -15,7 +15,7 @@
 // Reduced motion: all of it still.
 
 import { existsSync, readFileSync } from "node:fs";
-import type { Project } from "../data/projects.ts";
+import type { Project, ProjectShot } from "../data/projects.ts";
 import { normaliseRig, type RigPartV2, type RigV2 } from "../motion/rig-read.ts";
 import { esc } from "./html.ts";
 import { yukiArt } from "./yukiart.ts";
@@ -143,8 +143,26 @@ export function popArt(p: Project): string {
   );
 }
 
+/** Real official project artwork or screenshot inside .cart (banner hero window, project card, project page). */
+function shotArt(p: Project, shot: ProjectShot, className?: string, extras: CardArtExtras = {}): string {
+  const srcset = shot.srcset ? ` srcset="${esc(shot.srcset)}"` : "";
+  const sizes = shot.sizes ? ` sizes="${esc(shot.sizes)}"` : "";
+  const pos = shot.pos ? ` style="object-position:${esc(shot.pos)}"` : "";
+  return (
+    `<div class="cart cart--shot${shot.pixelated ? " cart--px" : ""}${className ? ` ${className}` : ""}" ${a11y(p, extras)}>` +
+    `<div class="cart__art">` +
+    `<img class="cart__shot" src="${esc(shot.src)}"${srcset}${sizes} alt="" width="${shot.w}" height="${shot.h}" loading="lazy" decoding="async"${pos}>` +
+    (extras.numeral !== undefined ? `<span class="cart__num">${esc(extras.numeral)}</span>` : "") +
+    `</div>` +
+    (extras.card ? `<span class="cart__scrim"></span><span class="cart__glare"></span>` : "") +
+    (extras.decor ? "" : `<span class="cart__shine"></span>`) +
+    `</div>`
+  );
+}
+
 export function cardArt(p: Project, className?: string, extras: CardArtExtras = {}): string {
-  // art made with code (YUKI, Dex 10-26): its own stage, a picture only where the rig's would be one
+  if (p.art.shot) return shotArt(p, p.art.shot, className, extras);
+  // art made with code (YUKI fallback stage): its own stage, a picture only where the rig's would be one
   if (p.art.code === "yuki") {
     const picture = !extras.card && !extras.decor && p.art.alt;
     return yukiArt({
