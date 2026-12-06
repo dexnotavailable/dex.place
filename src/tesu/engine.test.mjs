@@ -519,3 +519,25 @@ test("the flume from Tsuji to Yuemen and the Kite Line to the Peak: one-way ride
     if (Math.abs(x - RING_CX) < RING_R) assert.ok(y < ringTop(x) - 1.5 * H, `above the ring at ${(x / H).toFixed(1)} H`);
   }
 });
+
+test("sky isles float: a whole-sky-px bob, root and top together, Bell and Drum out of step", async () => {
+  const { bobOffset } = await import("./render/bob.ts");
+  const rate = 0.02, b = { ay: 6, py: 7.4, ax: 2, px: 11.0, ph: 0 };
+  assert.equal(bobOffset(b, 0, rate)[1], 0, "at rest at t = 0");
+  assert.equal(bobOffset(b, b.py / 4, rate)[1], b.ay / rate, "full swing at a quarter period");
+  assert.ok(Math.abs(bobOffset(b, b.py / 2, rate)[1]) < 1e-6, "back through rest at half a period");
+  for (let t = 0; t < 30; t += 0.37) {
+    const [dx, dy] = bobOffset(b, t, rate);
+    for (const d of [dx, dy]) assert.ok(Math.abs(d * rate - Math.round(d * rate)) < 1e-9, `whole sky px at ${t.toFixed(2)} s`);
+    assert.ok(Math.abs(dy * rate) <= b.ay && Math.abs(dx * rate) <= b.ax, "within its amplitude");
+    assert.ok(Math.abs(bobOffset(b, t, rate, 0.25)[1] * rate) <= Math.ceil(b.ay / 4), "reduced motion floats at a quarter");
+  }
+  const sprites = new Map(buildWorld().sprites.map((s) => [s.id, s]));
+  for (const name of ["bell", "drum"]) {
+    const top = sprites.get(`isle-${name}`), root = sprites.get(`isle-${name}-root`);
+    assert.ok(top?.bob && root?.bob, `isle-${name} and its root bob`);
+    assert.deepEqual(top.bob, root.bob, `isle-${name}'s root and top share one bob (no seam)`);
+    assert.ok(top.bob.ay <= 8, "calm, not seasick");
+  }
+  assert.notEqual(sprites.get("isle-bell").bob.py, sprites.get("isle-drum").bob.py, "Bell and Drum keep different periods");
+});

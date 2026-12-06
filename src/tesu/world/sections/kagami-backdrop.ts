@@ -4,6 +4,7 @@
 // the drifting wisps between them; and what follows the wading Walker on the water.
 
 import { h } from "../../config.ts";
+import type { Bob } from "../../render/bob.ts";
 import type { WorldBuilder } from "../build.ts";
 import { LAKE_Y } from "./common.ts";
 import { PLANES, type FogLayer } from "../types.ts";
@@ -266,20 +267,27 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // ISLE_OV rows into the root. The roots take explicit seeds; the tops keep the two counter seeds
   // the painted isles drew, so no seed after them moves. Drum's root is the same rock mirrored
   // (its seams were cut for the mirrored root, so it stays flipped)
+  // (r025c) No longer nailed to the screen: each isle bobs and sways weightlessly, root and top
+  // sharing one bob so their seam never opens. Bell and Drum keep different periods and a phase
+  // apart, so the pair drifts in and out of step instead of moving as matched twins. Calm, not
+  // seasick: at most a few screen px at any TESU zoom (keep ay at 8 or under)
   const SR = PLANES.sky.rate, ISLE_OV = 4;
-  const isle = (id: string, art: string, x: number, y: number, flip: boolean, seed?: number): void => {
+  const BELL: Bob = { ay: 6, py: 7.4, ax: 2, px: 11.0, ph: 0 };
+  const DRUM: Bob = { ay: 5, py: 6.1, ax: 2, px: 9.3, ph: 2.1 };
+  const isle = (id: string, art: string, x: number, y: number, flip: boolean, seed?: number, bob?: Bob): void => {
     b.sprite({
       id, plane: "sky", kind: "frames", x: x / SR, y: LAKE_Y - y / SR,
       p: { sets: [{ level: 1.0, base: `/tesu/art/${art}/` }], reach: 200 },
       frames: 1, fps: 1, frame: 0, flip, reflect: false, ...(seed === undefined ? {} : { seed }),
+      ...(bob ? { bob } : {}),
     });
   };
-  isle("isle-bell-root", "skyisle-root-bell", 560, 300, false, seed1(340));
-  isle("isle-bell", "skyisle-bell-top", 560, 300 - ISLE_OV, false);
+  isle("isle-bell-root", "skyisle-root-bell", 560, 300, false, seed1(340), BELL);
+  isle("isle-bell", "skyisle-bell-top", 560, 300 - ISLE_OV, false, undefined, BELL);
   // (r010: Drum 30 higher than the painted isle's slab, so in the pull-back its deeper root floats
   // clear of the great massif's crown instead of hanging behind its trees)
-  isle("isle-drum-root", "skyisle-root-drum", 830, 286, true, seed1(341));
-  isle("isle-drum", "skyisle-drum-top", 830, 286 - ISLE_OV, false);
+  isle("isle-drum-root", "skyisle-root-drum", 830, 286, true, seed1(341), DRUM);
+  isle("isle-drum", "skyisle-drum-top", 830, 286 - ISLE_OV, false, undefined, DRUM);
 
   // every background plane has ground below its line, so the land never shows a gap; past the
   // lake's east shore that ground is a sea of mist (the valley and the land beyond the palace)

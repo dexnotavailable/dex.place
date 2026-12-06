@@ -7,6 +7,7 @@ import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { hasPainter, painter } from "../art/painter.ts";
 import type { SpriteDone, SpriteJob } from "../plates/store.ts";
 import { PLANES, type SpriteDef } from "../world/types.ts";
+import { bobOffset } from "./bob.ts";
 import type { SpritePixels } from "./sprite-paint.ts";
 import { SHOW_GLSL, type PlaneLook } from "./planes.ts";
 import { REDUCE_CONST_GLSL, REDUCE_RGBA_GLSL } from "./reduce.ts";
@@ -470,7 +471,12 @@ export class SpriteRenderer {
   static driftScale = 1;
 
   static position(def: SpriteDef, time: number): { x: number; y: number; frame: number; flip: boolean } {
-    if (def.frame !== undefined) return { x: def.x, y: def.y, frame: def.frame, flip: !!def.flip };
+    if (def.frame !== undefined) {
+      if (!def.bob) return { x: def.x, y: def.y, frame: def.frame, flip: !!def.flip };
+      // (r025c) a sky isle floats: whole sky px, the same for its root and top
+      const [dx, dy] = bobOffset(def.bob, time, PLANES[def.plane].rate, SpriteRenderer.driftScale);
+      return { x: def.x + dx, y: def.y + dy, frame: def.frame, flip: !!def.flip };
+    }
     // a rendered cycle moves only when its frame changes, so its planted feet stay planted
     if (def.stepMove && def.fps) time = Math.floor(time * def.fps) / def.fps;
     let x = def.x;
@@ -518,7 +524,10 @@ export class SpriteRenderer {
       if (!got || dry) continue;
       const { fr, level, pos, snap } = got;
       const k = xf.g / level;
-      const ax = pos.x * rate * xf.g + xf.offX, ay = pos.y * rate * xf.g + xf.offY;
+      // (r025c) a bob lands in whole screen px on top of the sprite's resting place, so a sky isle's
+      // root and top (rounded each on its own below) always move by the same px: the seam never shears
+      const bx = def.bob ? Math.round((pos.x - def.x) * rate * xf.g) : 0, by = def.bob ? Math.round((pos.y - def.y) * rate * xf.g) : 0;
+      const ax = (def.bob ? def.x : pos.x) * rate * xf.g + xf.offX + bx, ay = (def.bob ? def.y : pos.y) * rate * xf.g + xf.offY + by;
       const x0 = ax - (pos.flip ? fr.w - fr.ax : fr.ax) * k, y0 = ay - fr.ay * k;
       const x1 = x0 + fr.w * k, y1 = y0 + fr.h * k;
       if (x1 < 0 || x0 > cam.W || (mirror === null && (y1 < 0 || y0 > cam.H))) continue;

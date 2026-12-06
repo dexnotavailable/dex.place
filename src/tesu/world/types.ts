@@ -339,6 +339,8 @@ export interface SpriteDef {
    * ever turning round; choose a path wider than any frame the plane is seen in.
    */
   drift?: number;
+  /** Weightless float (sky isles): sky-px amplitudes, seconds per cycle, phase in radians. */
+  bob?: { ay: number; py: number; ax?: number; px?: number; ph?: number };
   /** Driven from code (a bout's champion, Bao): the frame shown, its facing, hidden or not. */
   frame?: number;
   flip?: boolean;
