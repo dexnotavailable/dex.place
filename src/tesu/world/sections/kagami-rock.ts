@@ -122,30 +122,45 @@ export function kagamiRock(b: WorldBuilder): void {
  * only from the wide frames (about 0.12x), where that draws it about 1:1 (a touch magnified, plain
  * texel path); any coarser and the renderer's palette-keeping reduction beats into a dot moire,
  * any finer and a native-density part would be a speck.
+ *
+ * (loop r021, Dex steer #1 / D04: "stone and rock mismatch textures... pillars... clearly of different
+ * material") One stone under Kagami: every placement has its own art and none is mirrored (no
+ * outline repeats), all seven share the cliff's cool slate-limestone value (the four new parts d..g
+ * are eroded, fluted karst with ragged tops; a..c were pulled down to the same material value
+ * through the same `rock` palette lock), and each part's top is tucked up under the lake's near lip
+ * so it grows out of the wall instead of standing in front of it as a slab with a ruled top (the
+ * near water, drawn after the play plane, covers whatever reaches past the lip). The depth-2 parts
+ * keep their quarter haze; the depth-1 parts stay unhazed and darkest; no two feet share a falloff.
  */
 const BUTTRESS_LEVEL = 0.11;
 /** The parts' anchors (manifest.json ay, art px): the base row the anchor stands on. */
-const BUTTRESS_AY: Record<string, number> = { "kagami-buttress-a": 159.08, "kagami-buttress-b": 126.1, "kagami-buttress-c": 104.76 };
+const BUTTRESS_AY: Record<string, number> = {
+  "kagami-buttress-a": 159.08, "kagami-buttress-b": 126.1, "kagami-buttress-c": 104.76,
+  "kagami-buttress-d": 166.84, "kagami-buttress-e": 155.2, "kagami-buttress-f": 96.96, "kagami-buttress-g": 101.76,
+};
 
 function kagamiButtresses(b: WorldBuilder): void {
-  const part = (id: string, art: string, x: number, topBelow: number, o: { flip?: boolean; fade?: number; foot: [number, number] }, seed: number): void => {
+  const part = (id: string, art: string, x: number, topBelow: number, o: { fade?: number; foot: [number, number] }, seed: number): void => {
     b.sprite({
       id, plane: "play", kind: "frames",
       // the part's top `topBelow` px under the waterline (its anchor sits ay art px below its top)
       x, y: LAKE_Y + topBelow + BUTTRESS_AY[art]! / BUTTRESS_LEVEL,
       p: { sets: [{ level: BUTTRESS_LEVEL, base: `/tesu/art/${art}/` }], reach: 900 },
-      frames: 1, fps: 1, frame: 0, reflect: false, flip: o.flip, fade: o.fade, solid: true, fadeFoot: o.foot, seed,
+      frames: 1, fps: 1, frame: 0, reflect: false, fade: o.fade, solid: true, fadeFoot: o.foot, seed,
     });
   };
-  // depth 2 (behind, hazed a little): a pillar pair under the west shore, the low ledge (mirrored)
-  // west of mid-lake, the pillar pair mid-lake, a second pillar pair (mirrored) west of the spring,
-  // the low ledge under the east lip (east of the spring)
-  part("kagami-buttress-w", "kagami-buttress-b", h(45), 300, { fade: 0.18, foot: [0.42, 0.8] }, 7919 * 3030);
-  part("kagami-buttress-west", "kagami-buttress-c", h(66.5), 330, { flip: true, fade: 0.18, foot: [0.4, 0.78] }, 7919 * 3031);
-  part("kagami-buttress-mid", "kagami-buttress-b", h(78), 265, { fade: 0.18, foot: [0.44, 0.8] }, 7919 * 3032);
-  part("kagami-buttress-east", "kagami-buttress-b", h(90), 345, { flip: true, fade: 0.18, foot: [0.46, 0.82] }, 7919 * 3033);
-  part("kagami-buttress-lip", "kagami-buttress-c", h(103.6), 315, { fade: 0.18, foot: [0.42, 0.8] }, 7919 * 3036);
-  // depth 1 (nearest): the wide stepped massif shoulder, the low broken ledge
-  part("kagami-buttress-shoulder", "kagami-buttress-a", h(56), 185, { foot: [0.34, 0.78] }, 7919 * 3034);
-  part("kagami-buttress-ledge", "kagami-buttress-c", h(84.5), 235, { foot: [0.36, 0.78] }, 7919 * 3035);
+  // The tops sit 20..40 px above the cliff's moss line under the lake's lip (about 103 px under the
+  // waterline at the widest frame, where the near water ends about 95 px under it), staggered, so the
+  // near water hides every top edge and the rock reads as running on up under the lake.
+  // depth 2 (behind, hazed a little): a twin-fluted pillar pair under the west shore, the low
+  // three-lobed ledge west of mid-lake, the leaning spire mid-lake, the cleft massif west of the
+  // spring (126 art px wide so it stays clear of the fall), the low ledge under the east lip
+  part("kagami-buttress-w", "kagami-buttress-d", h(45), 72, { fade: 0.18, foot: [0.42, 0.8] }, 7919 * 3030);
+  part("kagami-buttress-west", "kagami-buttress-f", h(66.5), 80, { fade: 0.18, foot: [0.4, 0.78] }, 7919 * 3031);
+  part("kagami-buttress-mid", "kagami-buttress-e", h(78), 66, { fade: 0.18, foot: [0.44, 0.81] }, 7919 * 3032);
+  part("kagami-buttress-east", "kagami-buttress-g", h(90), 76, { fade: 0.18, foot: [0.46, 0.82] }, 7919 * 3033);
+  part("kagami-buttress-lip", "kagami-buttress-c", h(103.6), 82, { fade: 0.18, foot: [0.43, 0.79] }, 7919 * 3036);
+  // depth 1 (nearest): the wide stepped massif shoulder, the pillar pair over the ledge
+  part("kagami-buttress-shoulder", "kagami-buttress-a", h(56), 70, { foot: [0.34, 0.78] }, 7919 * 3034);
+  part("kagami-buttress-ledge", "kagami-buttress-b", h(84.5), 78, { foot: [0.37, 0.77] }, 7919 * 3035);
 }
