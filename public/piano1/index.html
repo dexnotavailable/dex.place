@@ -231,6 +231,28 @@
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 2px 10px rgba(244,162,97,0.3);
   }
 
+  /* Hero Play / Pause transport button */
+  .btn.btn-play-hero {
+    min-height: 44px;
+    min-width: 112px;
+    padding: 0 18px;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    border-radius: 12px;
+    gap: 8px;
+  }
+  .btn.btn-play-hero .ic {
+    width: 20px;
+    height: 20px;
+  }
+  .btn.btn-play-hero.primary {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 4px 18px rgba(76,201,240,0.42);
+  }
+  .btn.btn-play-hero.playing {
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.48), 0 4px 18px rgba(244,162,97,0.44);
+  }
+
   .dot {
     width: 7px; height: 7px; border-radius: 50%;
     background: #5b728a;
@@ -489,22 +511,22 @@
 
   /* ============ BOTTOM TRANSPORT DOCK ============ */
   .dock {
-    min-height: 58px;
+    min-height: 56px;
     background: linear-gradient(180deg, var(--panel-top) 0%, var(--panel-bot) 100%);
     border-top: 1px solid var(--border);
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 12px calc(6px + var(--safe-b));
-    gap: 10px;
+    padding: 6px 10px calc(6px + var(--safe-b));
+    gap: 6px;
     flex-shrink: 0;
     flex-wrap: wrap;
   }
   .dock-group {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 5px;
   }
   .slider-group {
     display: flex;
@@ -532,13 +554,13 @@
     box-shadow: 0 1px 6px rgba(76,201,240,0.55);
     cursor: pointer;
   }
-  .slider-group input[type="range"] { width: 88px; }
+  .slider-group input[type="range"] { width: 66px; }
   .val {
     color: var(--ink);
     font-variant-numeric: tabular-nums;
     font-weight: 650;
-    min-width: 72px;
-    font-size: 12px;
+    min-width: 66px;
+    font-size: 11.5px;
   }
   .loop-inputs {
     display: inline-flex;
@@ -660,6 +682,9 @@
   .app.zen .dock { display: none; }
 
   /* ============ RESPONSIVE: MEDIUM DESKTOP ============ */
+  @media (max-width: 1460px) {
+    .hide-lg { display: none !important; }
+  }
   @media (max-width: 1180px) {
     .brand-sub { display: none; }
     .hide-md { display: none !important; }
@@ -688,8 +713,10 @@
       justify-content: space-between;
     }
     .dock-group { width: 100%; justify-content: space-between; gap: 5px; }
-    .dock .btn { min-height: 36px; padding: 5px 6px; font-size: 11.5px; flex: 1; min-width: 0; gap: 4px; }
-    .dock #restartBtn { flex: 0 0 38px; }
+    .dock .btn { min-height: 38px; padding: 5px 6px; font-size: 11.5px; flex: 1; min-width: 0; gap: 4px; }
+    .dock #playBtn.btn-play-hero { min-height: 46px; min-width: 0; flex: 1.95; padding: 0 14px; font-size: 15px; border-radius: 11px; gap: 8px; }
+    .dock #playBtn.btn-play-hero .ic { width: 19px; height: 19px; }
+    .dock #restartBtn { flex: 0 0 40px; }
     .dock #restartBtn span { display: none; }
     .dock .seg { flex: 1.9; justify-content: space-between; min-width: 0; }
     .dock .seg button { flex: 1; justify-content: center; min-height: 32px; padding: 4px 3px; font-size: 11px; gap: 3px; }
@@ -699,7 +726,7 @@
 
   /* ============ RESPONSIVE: PHONE LANDSCAPE (short height <= 500px!) ============ */
   @media (max-height: 500px) {
-    .topbar { height: 40px; padding: 0 8px; gap: 6px; }
+    .topbar { height: 44px; padding: 0 8px; gap: 6px; }
     .brand, .top-controls { display: none !important; }
     .ls-controls { display: flex !important; }
     .section-bar { display: none; }
@@ -711,7 +738,9 @@
     .hud-bar, .hud-chord { font-size: 12.5px; }
     .hud-badge { padding: 3px 8px; font-size: 11px; }
     .hud-wait { bottom: 8px; padding: 4px 12px; font-size: 11.5px; }
-    .ls-controls .btn { padding: 4px 8px; font-size: 11.5px; min-height: 29px; }
+    .ls-controls .btn { padding: 4px 8px; font-size: 11.5px; min-height: 30px; }
+    .ls-controls #lsPlayBtn.btn-play-hero { min-height: 36px; min-width: 92px; padding: 0 14px; font-size: 13.5px; border-radius: 9px; gap: 6px; }
+    .ls-controls #lsPlayBtn.btn-play-hero .ic { width: 17px; height: 17px; }
     .ls-controls .seg button { padding: 3px 7px; font-size: 11px; }
   }
 
@@ -777,7 +806,7 @@
     <!-- Phone Landscape Ultra-Compact Strip (ONLY visible <= 500px height!) -->
     <div class="ls-controls">
       <div class="ls-group">
-        <button id="lsPlayBtn" class="btn primary">
+        <button id="lsPlayBtn" class="btn btn-play-hero primary">
           <svg class="ic fill" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"/></svg>
           <span>Play</span>
         </button>
@@ -858,7 +887,7 @@
   <footer class="dock">
     <!-- Row 1 (Desktop left + Portrait top row) -->
     <div class="dock-group">
-      <button id="playBtn" class="btn primary">
+      <button id="playBtn" class="btn btn-play-hero primary">
         <svg id="playIcon" class="ic fill" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"/></svg>
         <span id="playText">Play</span>
       </button>
@@ -892,7 +921,7 @@
         <input id="speedSlider" type="range" min="25" max="115" step="5" value="75">
         <span id="speedVal" class="val">75% · 94 bpm</span>
       </div>
-      <div class="seg">
+      <div class="seg hide-lg">
         <button data-spd="50">50%</button>
         <button data-spd="75" class="active">75%</button>
         <button data-spd="100">100%</button>
@@ -920,6 +949,7 @@
         <svg class="ic" viewBox="0 0 24 24"><polygon points="6 21 18 21 14 3 10 3"/><line x1="12" y1="17" x2="17" y2="7"/></svg>
         <span>Click</span>
       </button>
+      <button id="noteStyleBtn" class="btn active" title="Toggle short beat-hit tiles vs full hold bars (H)">Hits</button>
       <button id="labelBtn" class="btn active" title="Cycle note labels: Names / 1–7 / Clean">Names</button>
     </div>
   </footer>
@@ -959,6 +989,13 @@
             <button data-dzoom="auto">Auto Fit</button>
             <button data-dzoom="focus" class="active">F1–C7</button>
             <button data-dzoom="full">88 Keys</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><strong>Note Shape</strong><small>Short beat-hit blocks for fast reading, or full sustain bars</small></div>
+          <div class="seg">
+            <button data-nstyle="hit" class="active rh-accent">Beat Hits</button>
+            <button data-nstyle="full">Full Holds</button>
           </div>
         </div>
         <div class="row">
@@ -1178,6 +1215,7 @@ const state = {
   countIn: false,
   countInLeft: 0,
   labelMode: 'name', // 'name' | 'deg' | 'off'
+  noteStyle: 'hit',  // 'hit' (short strike tiles on exact hit beat!) | 'full' (full hold duration bars)
   pxPerBeat: 100,    // 1.0x = 100 px/beat (range 45..265 = 0.45x..2.65x!)
   zoomMode: isCompactScreen() ? 'auto' : 'focus', // 'auto' | 'focus' | 'full'
   autoRange: [36, 84],
@@ -2119,13 +2157,18 @@ function drawRoll() {
       }
 
       const yBot = hitY - (n.b - state.beat) * pxPerBeat;
-      const rawH = Math.max(10, n.d * pxPerBeat - 3);
+      const isHitOnly = (state.noteStyle === 'hit');
+      const hitCap = Math.min(26, Math.max(18, Math.round(pxPerBeat * 0.23)));
+      const rawH = isHitOnly
+        ? Math.min(hitCap, Math.max(14, n.d * pxPerBeat - 3))
+        : Math.max(10, n.d * pxPerBeat - 3);
       const yTop = yBot - rawH;
       const pad = k.isBlack ? 1 : Math.min(2.5, k.w * 0.08);
       const nx = k.x + pad;
       const nw = Math.max(7, k.w - pad * 2);
 
-      const hitting = (n.b <= state.beat + 0.025 && n.b + n.d > state.beat + 0.005);
+      const visDur = isHitOnly ? Math.min(n.d, 0.24) : n.d;
+      const hitting = (n.b <= state.beat + 0.025 && n.b + visDur > state.beat - 0.015);
       const waiting = state.waitMode && state.waitingBeat !== null && Math.abs(n.b - state.waitingBeat) < 0.03 && active;
 
       ctx.save();
@@ -2173,20 +2216,26 @@ function drawRoll() {
       // Crisp luminous bottom strike bar (exact timing cue!)
       if (active && rawH >= 10) {
         ctx.fillStyle = waiting ? '#b7ffda' : strikeCol;
-        ctx.fillRect(nx + 2.5, yBot - 3.2, Math.max(2, nw - 5), 2.2);
+        const barH = isHitOnly ? 3.0 : 2.2;
+        ctx.fillRect(nx + 2.0, yBot - barH - 0.8, Math.max(2, nw - 4), barH);
       }
 
-      // High-legibility note label (auto-adapts compact letter on narrow mobile keys!)
-      if (active && state.labelMode !== 'off' && rawH >= 15 && nw >= 12) {
+      // High-legibility note label (centered cleanly inside short Hit tiles, bottom-anchored on Full Hold bars!)
+      if (active && state.labelMode !== 'off' && rawH >= 13 && nw >= 9.5) {
         let lbl;
         if (state.labelMode === 'deg') lbl = midiDegree(p);
         else lbl = nw >= 22 ? midiName(p) : NOTE_NAMES[p % 12];
-        const fs = nw >= 28 ? 11.5 : (nw >= 20 ? 10 : 9);
+        const fs = nw >= 28 ? 11.5 : (nw >= 20 ? 10 : (nw >= 13 ? 9 : 8.5));
         ctx.fillStyle = textCol;
-        ctx.font = `750 ${fs}px Inter, Segoe UI, sans-serif`;
+        ctx.font = `800 ${fs}px Inter, Segoe UI, sans-serif`;
         ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        ctx.fillText(lbl, nx + nw * 0.5, yBot - 4.5);
+        if (isHitOnly) {
+          ctx.textBaseline = 'middle';
+          ctx.fillText(lbl, nx + nw * 0.5, yTop + (rawH - 3) * 0.5);
+        } else {
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(lbl, nx + nw * 0.5, yBot - 4.5);
+        }
       }
       ctx.restore();
     }
@@ -2575,12 +2624,12 @@ function syncPlayButtons() {
   const pTxt = document.getElementById('playText');
   const pIcon = document.getElementById('playIcon');
   const lsBtn = document.getElementById('lsPlayBtn');
-  pBtn.className = 'btn ' + (state.playing ? 'playing' : 'primary');
+  pBtn.className = 'btn btn-play-hero ' + (state.playing ? 'playing' : 'primary');
   pTxt.textContent = state.playing ? 'Pause' : 'Play';
   pIcon.innerHTML = state.playing
-    ? '<rect x="5" y="4" width="4.5" height="16" rx="1"/><rect x="14.5" y="4" width="4.5" height="16" rx="1"/>'
-    : '<polygon points="6,4 20,12 6,20"/>';
-  lsBtn.className = 'btn ' + (state.playing ? 'playing' : 'primary');
+    ? '<rect x="5" y="4" width="4.8" height="16" rx="1.2"/><rect x="14.2" y="4" width="4.8" height="16" rx="1.2"/>'
+    : '<polygon points="6,3.5 20.5,12 6,20.5"/>';
+  lsBtn.className = 'btn btn-play-hero ' + (state.playing ? 'playing' : 'primary');
   lsBtn.querySelector('span').textContent = state.playing ? 'Pause' : 'Play';
   lsBtn.querySelector('svg').innerHTML = pIcon.innerHTML;
 }
@@ -2808,6 +2857,21 @@ function toggleWait() {
   drawAll();
 }
 
+function setNoteStyle(st) {
+  state.noteStyle = st;
+  const btn = document.getElementById('noteStyleBtn');
+  if (btn) {
+    btn.textContent = st === 'hit' ? 'Hits' : 'Holds';
+    btn.classList.toggle('active', st === 'hit');
+  }
+  document.querySelectorAll('[data-nstyle]').forEach(b => {
+    const on = b.dataset.nstyle === st;
+    b.classList.toggle('active', on);
+    b.classList.toggle('rh-accent', on);
+  });
+  drawAll();
+}
+
 function setLabelMode(m) {
   state.labelMode = m;
   const labels = { name: 'Names', deg: '1–7', off: 'Clean' };
@@ -2934,6 +2998,8 @@ document.getElementById('exprBtn').addEventListener('click', toggleGrandFeel);
 document.getElementById('drawerExprBtn').addEventListener('click', toggleGrandFeel);
 document.getElementById('drawerPedalBtn').addEventListener('click', togglePedal);
 
+document.getElementById('noteStyleBtn').addEventListener('click', () => setNoteStyle(state.noteStyle === 'hit' ? 'full' : 'hit'));
+document.querySelectorAll('[data-nstyle]').forEach(b => b.addEventListener('click', () => setNoteStyle(b.dataset.nstyle)));
 document.getElementById('labelBtn').addEventListener('click', () => {
   const order = ['name', 'deg', 'off'];
   setLabelMode(order[(order.indexOf(state.labelMode) + 1) % order.length]);
@@ -3174,6 +3240,7 @@ window.addEventListener('keydown', e => {
   else if (e.key === '-' || e.key === '_') setTimelineZoom(state.pxPerBeat - 20);
   else if (e.key === '=' || e.key === '+') setTimelineZoom(state.pxPerBeat + 20);
   else if (e.key === 's' || e.key === 'S') toggleSnapQuarter();
+  else if (e.key === 'h' || e.key === 'H') setNoteStyle(state.noteStyle === 'hit' ? 'full' : 'hit');
   else if (e.key === '1') setTier(1);
   else if (e.key === '2') setTier(2);
   else if (e.key === '3') setTier(3);
