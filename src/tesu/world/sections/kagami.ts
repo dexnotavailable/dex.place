@@ -83,11 +83,14 @@ export function kagami(b: WorldBuilder): void {
   // when its frame changes, 1.91 plane px a frame (the render's ground speed at that size), so
   // its planted feet stay planted.
   seedAt(b, s0 + BLOCK.walker);
+  // (loop r013, the judge's D05) no mirror of its body: the lake mirrors about the waterline, and its double
+  // hung down under the horizon's mist as a pale ghost in the fog sea (as the sky isles' did). Its contact
+  // with the water stays: the rings and wet shins that follow it (kagamiWade) still show and mirror.
   b.sprite({
     id: "walker-kagami", plane: WALKER.plane, kind: "frames", x: WALKER.x, y: WALKER.y,
     p: { sets: WALKER.sets.map((s) => ({ ...s })), reach: 400 },
     frames: WALKER.frames, fps: WALKER.fps, path: [...WALKER.path], speed: WALKER.speed, stepMove: WALKER.stepMove, fade: WALKER.fade, fadeFoot: [...WALKER.fadeFoot],
-    solid: WALKER.solid, under: WALKER.under,
+    solid: WALKER.solid, under: WALKER.under, reflect: false,
   });
   // what follows it on the water (kagami-backdrop.ts; explicit seeds only)
   kagamiWade(b);

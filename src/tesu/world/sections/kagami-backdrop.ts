@@ -69,19 +69,30 @@ const HORIZON_POOLS: [number, number, number][] = [
 /**
  * (round 6, the critic's S1; Dex: "the walker further back with the clouds", the clump of clouds
  * near him "executed poorly") The weather the far Walker wades through is the fog itself, not
- * cloud sprites stuck on him: veils of the far bank's own haze floating at different heights, each
- * its own shape, drifting east slower than he walks, so they slide across him over the walk
- * cycle. In the key frames he stands at far x 540 (his legs from about 400 to 620, his belly about
- * 140 above the line, his back 250): [x, half width, height, thickness, strength, tear, lit top].
+ * cloud sprites stuck on him. In the key frames he stands at far x 540 (his legs from about 400
+ * to 620, his dark shins from the line to about 74 above it, his belly about 140, his back 250).
+ * [x, half width, height, thickness, strength, tear, lit top, slope].
+ *
+ * (loop r013, the judge's D05: "veils across the body read as see-through") Round 6's three veils
+ * crossed him (a streamer over his legs at 84, a scrap at his shoulder, a faint sky-valued veil
+ * over his flank): pale horizontal bands over an opaque body, so he read as glass, a compositing
+ * bug. None crosses his body now. What is left is one low skirt torn on the water round his
+ * hooves, a touch higher behind him (west) where he has churned it up. The bank behind him
+ * (WALKER_BEHIND) still has him standing in the weather.
+ *
+ * Its height: the pale haze lying on the water, drawn over this fog, covers the far plane from its
+ * line up to about 20 above it in every frame that shows him (measured in the loop's shots: a skirt
+ * centred at 10 or 22 changed next to no pixels), so the line seen under his shins is that haze's
+ * top, not the far waterline. Centred at 28, the skirt's foot sinks into that haze and its torn,
+ * lit top rises about 20 to 25 over it (about 45 above the waterline at most, his knees about 74):
+ * his hooves break into mist instead of standing on a ruled line. It drifts with the fog (1 far px
+ * a second) while he wades at about 4.6, so over the first minute he walks through it from its west
+ * end toward its east.
  */
 type Veil = [number, number, number, number, number, number, number, number];
 const WALKER_VEILS: Veil[] = [
-  // a long streamer across his legs, rising downwind, torn into rags at its ends, lit along its top
-  [560, 230, 84, 9, 0.8, 0.6, 0.35, -0.07],
-  // a ragged scrap at his front shoulder
-  [668, 70, 178, 10, 0.72, 0.85, 0.45, 0.05],
-  // a broad faint veil over his flank: the sky's own value, it shows only where it crosses him
-  [450, 150, 140, 16, 0.4, 0.35, 0, 0.03],
+  // the mist skirt round his hooves: wide, low, torn into rags, lit along its top
+  [600, 260, 28, 12, 0.85, 0.75, 0.4, -0.02],
 ];
 /**
  * Behind him (drawn before the far plane, with the horizon's haze): a long bank of cloud at his
@@ -352,7 +363,8 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // seeds are kept)
   seedAt(b, seedNow(b) + 3);
   // (round 6: the low cloud deck far out over the lake and the wisps round the Walker are gone:
-  // the weather he wades through is the far fog's own veils, KAGAMI_FOG's WALKER_VEILS)
+  // the weather he wades through is the far fog's own, KAGAMI_FOG's WALKER_BEHIND and, since loop
+  // r013, only a low mist skirt round his hooves in WALKER_VEILS)
 
   // P2 (falls on the great faces are veils with a spray bloom where they reach the mist)
   const FALLS: Record<number, number[]> = { 1880: [0], 3230: [0, 1] };

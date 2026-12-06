@@ -71,9 +71,18 @@ export const WALKER = {
    * (loop r002: 0.4 -> 0.3 with `solid`: its haze is a darker, cooler tone than the sky's, so it reads as
    * a solid mass in the distance, not the sky showing through a ghost)
    */
-  fade: 0.3,
-  /** Its haze thickening down its legs to the water: over the lower share of its height, to this haze (loop r002: [0.46, 0.8] -> [0.16, 0.55], the legs drawn, not smeared). */
-  fadeFoot: [0.16, 0.55] as [number, number],
+  /**
+   * (loop r013, the judge's D05: it still read as a ghost: 0.3 -> 0.22) Cooler and lighter with distance,
+   * never transparent: the mass keeps its own values.
+   */
+  fade: 0.22,
+  /**
+   * Its haze thickening down its legs to the water: over the lower share of its height, to this haze (loop r002:
+   * [0.46, 0.8] -> [0.16, 0.55], the legs drawn, not smeared). (loop r013: -> [0.12, 0.32]: at 0.55 the shins went
+   * to flat grey slabs of sky; now they keep a darker value than the sky, and the low mist skirt on the water,
+   * kagami-backdrop.ts WALKER_VEILS, hides the hooves.)
+   */
+  fadeFoot: [0.12, 0.32] as [number, number],
   /** (loop r002) Atmospheric perspective that keeps it solid (render/sprites.ts uSolid). */
   solid: true,
   /** (loop r002) Drawn under the far plate, so the far karst peaks hide it and its ropes never cross them. */

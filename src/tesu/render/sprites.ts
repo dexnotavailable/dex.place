@@ -110,9 +110,11 @@ void main() {
   if (uSolid > 0.5) {
     // (loop r002) distance without turning to glass: a little less colour, and a haze cooler and darker
     // than the sky's, so the mass stays a value step below the sky instead of melting into it
+    // (loop r013: the tint a touch cooler and closer to the sky's, (0.80, 0.86, 0.95) -> (0.84, 0.90, 1.0): far
+    // layers cool and compress toward the haze without a value collapse; only the Walker is solid)
     float L = dot(col, vec3(0.299, 0.587, 0.114));
     col = mix(col, vec3(L), 0.22);
-    col = mix(col, uHaze * vec3(0.80, 0.86, 0.95), fade);
+    col = mix(col, uHaze * vec3(0.84, 0.90, 1.0), fade);
   } else col = mix(col, uHaze, fade);
   col = mix(col, uInk, uInkAmt);
   col = mix(col, vec3(1.0), uWhite);
