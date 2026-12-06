@@ -38,6 +38,11 @@ export const WAY_IN_EVENT = "dex:enter";
 
 /** What GSAP leaves on a thing it moved, taken off once it has landed (so the CSS has it back). */
 const CLEAR = "transform,opacity,visibility,translate,rotate,scale";
+/** Round 017: a band's head starts this far through its strip's slide (it waited for the whole slide, so the title only
+ *  began as the band reached the reading zone)... */
+const HEAD_AT = 0.35;
+/** ...and a head whose top is above this share of the screen is simply finished (a fling, a jump, a capture). */
+const HEAD_SNAP = 0.85;
 
 interface Band {
   el: HTMLElement;
@@ -466,42 +471,42 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
   const from = contentFrom(variant, s, phone);
   const sheet = [paper, shade];
 
-  // the strip's head, out from under the paper above it (the strip clips its top edge): the kicker drops in, the title's
-  // letters drop in their line mask and it squashes a pixel row as they land, its underline and the rule draw from the
-  // band's side, the key drops and lands like a hanko pressed (a squash, a hop), the icon blinks.
-  // Every part lands on its own place (explicit ends) and gives its transform back once
-  // the head has played (the key's pixel pop and the rule's travelling dot are CSS on the same elements)
+  // the strip's head, out from under the paper above it (the strip clips its top edge): the kicker drops in, the title
+  // rises and fades in as one whole line, its underline and the rule draw from the band's side, the key drops in, the
+  // icon blinks. Every part lands on its own place (explicit ends) and gives its transform back once the head has played
+  // (the key's pixel pop and the rule's travelling dot are CSS on the same elements)
   // Site loop v4 round 1 (Dex 10-20 16:30Z: "the UI elements ... come in from under the top one"): the whole head comes
-  // out from under the paper above as one beat, solid (no fade: the strip's top edge hides each part until it is out):
-  // the kicker row with its rule drawing as it comes, the title's letters, and the key riding with them (it used to fade
-  // in ~0.3 s late, a ghost; the rule drew ~0.4 s after the title)
+  // out from under the paper above as one beat, the kicker row with its rule drawing as it comes, the title, and the key
+  // riding with them.
+  // Round 017 (D03, the torn "GHLL▀▀" title in rounds 012/014/016): the title is never split into letters (a still frame
+  // of a letter-by-letter drop showed glyphs cut at random heights). It moves as one block, its line mask lifted while it
+  // does (no glyph is ever clipped), and the whole head is done in 0.35 s x T, started HEAD_AT into the strip's slide
   const headTl = gsap.timeline({ paused: true });
   if (head) {
     const kicker = head.querySelector<HTMLElement>(".sh__kicker"), line = head.querySelector<HTMLElement>(".sh__txt"), ul = head.querySelector(".sh__ul");
     const rule = head.querySelector(".sh__rule"), more = head.querySelector<HTMLElement>(".sh__more"), tile = head.querySelector(".sh__kicker .tile");
+    const mask = line?.parentElement?.classList.contains("sh__line") ? line.parentElement : null;
     const origin = s < 0 ? "0% 50%" : "100% 50%";
-    const chars = line ? splitChars(line) : [];
+    // a title left split into letters by an older run goes back to its plain, authored text (one copy, no letter boxes)
+    if (line?.querySelector(".sh__ch")) line.textContent = line.querySelector(".sr")?.textContent ?? line.querySelector("[aria-hidden]")?.textContent ?? "";
     // how far up a part sits wholly above the strip's top edge (layout boxes, never the moved ones)
     const under = (x: HTMLElement) => (): number => -(topIn(x, strip) + x.offsetHeight + 6);
-    if (kicker) headTl.fromTo(kicker, { y: under(kicker) }, { y: 0, duration: 0.7 * T, ease: "expo.out" }, 0);
-    if (rule) headTl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, transformOrigin: origin, duration: 0.8 * T, ease: "expo.out" }, 0.04 * T);
-    if (tile) headTl.fromTo(tile, { scale: 1 }, { keyframes: { scale: [1, 1.3, 0.92, 1] }, duration: 0.42, ease: "power2.out" }, 0.3 * T);
-    // the title's letters drop in its line mask, rippling from the band's side (3.1: 22 ms apart)
-    if (chars.length) headTl.fromTo(chars, { yPercent: -110 }, { yPercent: 0, duration: 0.8 * T, ease: "expo.out", stagger: { each: 0.022, from: s < 0 ? "start" : "end" } }, 0.05 * T);
-    else if (line) headTl.fromTo(line, { yPercent: -110 }, { yPercent: 0, duration: 0.8 * T, ease: "expo.out" }, 0.05 * T);
-    // ...and it lands with a squash of one pixel row (the last letter is nearly in by then)
-    if (line) {
-      headTl.to(line, { scaleY: 0.95, transformOrigin: "50% 100%", duration: 0.07, ease: "power2.in" }, (0.05 + 0.22) * T + chars.length * 0.022)
-        .to(line, { scaleY: 1, duration: 0.42, ease: "back.out(4)" });
-    }
-    if (ul) headTl.fromTo(ul, { scaleX: 0 }, { scaleX: 1, transformOrigin: origin, duration: 0.6 * T, ease: "expo.out" }, 0.18 * T);
+    if (kicker) headTl.fromTo(kicker, { y: under(kicker) }, { y: 0, duration: 0.3 * T, ease: "expo.out" }, 0);
+    if (rule) headTl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, transformOrigin: origin, duration: 0.3 * T, ease: "expo.out" }, 0.02 * T);
+    if (tile) headTl.fromTo(tile, { scale: 1 }, { keyframes: { scale: [1, 1.15, 1] }, duration: 0.3 * T, ease: "power2.out" }, 0);
+    // the title: one solid line, up and in (no stagger, no squash, no overshoot: every frame shows whole letters)
+    if (mask) headTl.set(mask, { overflowY: "visible" }, 0);
+    if (line) headTl.fromTo(line, { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.28 * T, ease: "power2.out" }, 0);
+    if (ul) headTl.fromTo(ul, { scaleX: 0 }, { scaleX: 1, transformOrigin: origin, duration: 0.28 * T, ease: "expo.out" }, 0.06 * T);
     if (more) {
       headTl.set(more, { transition: "none" }, 0)
-        .fromTo(more, { y: under(more) }, { y: 0, duration: 0.6 * T, ease: "expo.out" }, 0.1 * T)
-        .fromTo(more, { scaleX: 1.12, scaleY: 0.84 }, { scaleX: 1, scaleY: 1, transformOrigin: "50% 100%", duration: 0.5, ease: "elastic.out(1, 0.45)", immediateRender: false }, 0.34 * T);
+        .fromTo(more, { y: under(more) }, { y: 0, duration: 0.28 * T, ease: "expo.out" }, 0.04 * T);
     }
-    const parts = [kicker, line, ul, rule, more, tile, ...chars].filter((x): x is Element => x !== null);
-    headTl.eventCallback("onComplete", () => { gsap.set(parts, { clearProps: `${CLEAR},transition` }); });
+    const parts = [kicker, line, ul, rule, more, tile].filter((x): x is Element => x !== null);
+    headTl.eventCallback("onComplete", () => {
+      gsap.set(parts, { clearProps: `${CLEAR},transition` });
+      if (mask) gsap.set(mask, { clearProps: "overflowY" });
+    });
   }
 
   const b0title = head?.querySelector<HTMLElement>(".sh__title") ?? null;
@@ -557,6 +562,13 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     if (b.headPlayed) return;
     b.headPlayed = true;
     headTl.timeScale(fast ? 3 : 1).play();
+  };
+  // (round 017) a head already in the reading zone is finished, never caught mid-reveal (a fling, an anchor or key jump,
+  // a jump-then-screenshot): it is simply set to its end (onComplete gives every transform back)
+  const snapHead = (): void => {
+    if (!head || headTl.progress() >= 1 || head.getBoundingClientRect().top >= innerHeight * HEAD_SNAP) return;
+    b.headPlayed = true;
+    headTl.progress(1).pause();
   };
 
   // content lands in batches as it comes up, but only once the panel is (nearly) in; the stitch flies in solid
@@ -704,10 +716,11 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
       const o = { p: b.sp };
       stripRun = gsap.to(o, {
         p: 1, duration: SETTLE_TIME, ease: "power2.out",
-        onUpdate: () => { if (o.p > b.sp) { b.sp = o.p; setStrip(o.p); } },
+        onUpdate: () => { if (o.p > b.sp) { b.sp = o.p; setStrip(o.p); if (o.p >= HEAD_AT) playHead(); } },
         onComplete: () => { b.sp = 1; setStrip(1); playHead(); done(); },
       });
     } else playHead();
+    snapHead();
     playPanel(SETTLE_TIME, true);
     if (b.gateOpen) land(items, true);
   };
@@ -733,7 +746,9 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
       if (p === b.sp) return;
       b.sp = p;
       setStrip(p);
+      if (p >= HEAD_AT) playHead(Math.abs(st.getVelocity()) >= FAST_V || Math.abs(speed.n) >= FAST_N);
       if (p >= 1) { playHead(Math.abs(st.getVelocity()) >= FAST_V || Math.abs(speed.n) >= FAST_N); done(); }
+      snapHead();
     },
   });
   // the panel: plays once its top crosses PANEL_AT (or the scroll jumps past it)
@@ -766,7 +781,9 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
   // on screen (the speed reactions run only here); set back once it is wholly below the screen again
   ScrollTrigger.create({
     trigger: el, start: "top bottom", end: "bottom top",
+    onUpdate: snapHead,
     onToggle: (st) => {
+      snapHead();
       b.on = st.isActive;
       if (b.on) markDirty();
       if (!b.landed || b.sp < 1) return;
@@ -785,35 +802,6 @@ function topIn(el: HTMLElement, box: HTMLElement): number {
   let y = 0;
   for (let e: HTMLElement | null = el; e && e !== box; e = e.offsetParent as HTMLElement | null) y += e.offsetTop;
   return y;
-}
-
-/** A strip title's words as letters (each its own box, so each can rise in the line mask), the words kept whole for
- *  line breaks; the title is read once, from a copy for screen readers. Only while the choreography runs. */
-function splitChars(line: HTMLElement): HTMLElement[] {
-  const text = line.textContent ?? "";
-  if (!text.trim() || line.querySelector(".sh__ch")) return Array.from(line.querySelectorAll<HTMLElement>(".sh__ch"));
-  const read = document.createElement("span");
-  read.className = "sr";
-  read.textContent = text;
-  const shown = document.createElement("span");
-  shown.setAttribute("aria-hidden", "true");
-  const chars: HTMLElement[] = [];
-  for (const part of text.split(/(\s+)/)) {
-    if (!part) continue;
-    if (/^\s+$/.test(part)) { shown.append(" "); continue; }
-    const word = document.createElement("span");
-    word.className = "sh__w";
-    for (const c of part) {
-      const ch = document.createElement("span");
-      ch.className = "sh__ch";
-      ch.textContent = c;
-      word.append(ch);
-      chars.push(ch);
-    }
-    shown.append(word);
-  }
-  line.replaceChildren(read, shown);
-  return chars;
 }
 
 /** The footer, the last strip (3.2): its paper rises over the lake (the last band's place reaches under it while the

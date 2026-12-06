@@ -187,3 +187,33 @@ test("way 4's slide-off (lane F's ask): every surface leaves the screen away fro
   assert.match(choreo, /if \(isBelow\(b\.el\.getBoundingClientRect\(\)\.top, vh\)\) b\.reset\(\);/);
 });
 const src_ = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+
+test("round 017 (D03, the torn GALLERY title): a section title lands whole, as one line, early, and is finished once it is in the reading zone", () => {
+  const choreo = src("./motion/choreo.ts");
+  const plan = src("./motion/choreo-plan.ts");
+  // never letters: no split, no letter boxes, no stagger, no squash or overshoot on the title
+  assert.doesNotMatch(choreo, /splitChars|sh__w"|className = "sh__ch"/, "the title is never split into letters");
+  assert.doesNotMatch(choreo, /stagger: \{ each: 0\.022/, "no letter ripple");
+  assert.doesNotMatch(choreo, /back\.out\(4\)|elastic\.out\(1, 0\.45\)/, "no squash on the title, no wobble on the key");
+  // one tween moves the whole line up and in, its mask lifted while it does (no glyph is ever clipped), given back after
+  assert.ok(choreo.includes('headTl.fromTo(line, { yPercent: 60, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.28 * T, ease: "power2.out" }, 0)'));
+  assert.ok(choreo.includes('headTl.set(mask, { overflowY: "visible" }, 0)'));
+  assert.ok(choreo.includes('gsap.set(mask, { clearProps: "overflowY" })'));
+  assert.ok(choreo.includes("keyframes: { scale: [1, 1.15, 1] }, duration: 0.3 * T"), "the kicker's icon finishes with the title");
+  // every head part ends by 0.35 s x T (start + duration, both read off the source)
+  const block = choreo.slice(choreo.indexOf("const headTl = gsap.timeline"), choreo.indexOf("const b0title"));
+  const ends = [...block.matchAll(/duration: ([\d.]+) \* T[^)]*\}, ([\d.]+)(?: \* T)?\)/g)].map((m) => Number(m[1]) + Number(m[2]));
+  assert.ok(ends.length >= 6, `head tweens found: ${ends.length}`);
+  for (const e of ends) assert.ok(e <= 0.35 + 1e-9, `a head part ends at ${e} x T`);
+  // the title is done before the content's gate opens (the title still leads)
+  const lead = Number(plan.match(/export const HEAD_LEAD = ([\d.]+);/)[1]);
+  assert.ok(0.28 <= lead, "the gate opens after the title has landed");
+  // it starts early in the strip's slide (it waited for the whole slide), in both the scroll and the settle paths
+  assert.match(choreo, /const HEAD_AT = 0\.35;/);
+  assert.match(choreo, /if \(p >= HEAD_AT\) playHead\(/);
+  assert.match(choreo, /if \(o\.p >= HEAD_AT\) playHead\(\)/);
+  // ...and a head already in the reading zone is simply finished (a fling, a jump, a capture)
+  assert.match(choreo, /const HEAD_SNAP = 0\.85;/);
+  assert.match(choreo, /head\.getBoundingClientRect\(\)\.top >= innerHeight \* HEAD_SNAP\) return;\n\s+b\.headPlayed = true;\n\s+headTl\.progress\(1\)\.pause\(\);/);
+  assert.match(choreo, /onUpdate: snapHead,\n\s+onToggle: \(st\) => \{\n\s+snapHead\(\);/);
+});
