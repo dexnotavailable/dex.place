@@ -215,6 +215,12 @@
     color: #b7ffda;
     box-shadow: 0 0 14px rgba(61,224,146,0.22);
   }
+  .btn.mem-active {
+    border-color: rgba(182, 128, 255, 0.85);
+    background: linear-gradient(180deg, rgba(168,104,255,0.28), rgba(92,42,168,0.24));
+    color: #ead7ff;
+    box-shadow: 0 0 14px rgba(168,104,255,0.28);
+  }
   .btn.primary {
     background: linear-gradient(180deg, #6bd7f7 0%, #3bb9e3 100%);
     border-color: #8ee5ff;
@@ -492,6 +498,17 @@
     background: rgba(52, 38, 10, 0.95);
     color: #fff0bd;
   }
+  .hud-wait.memory {
+    border-color: rgba(182, 128, 255, 0.82);
+    background: rgba(22, 13, 38, 0.94);
+    color: #ebd9ff;
+  }
+  .hud-chip-btn.purple {
+    border-color: rgba(182, 128, 255, 0.72);
+    background: rgba(168, 104, 255, 0.22);
+    color: #f0e2ff;
+  }
+  .hud-chip-btn.purple:hover { background: rgba(168, 104, 255, 0.36); border-color: rgba(210, 174, 255, 0.95); }
   .hud-chip-btn {
     border: 1px solid rgba(61, 224, 146, 0.45);
     background: rgba(61, 224, 146, 0.14);
@@ -728,6 +745,15 @@
   /* ============ RESPONSIVE: MEDIUM DESKTOP ============ */
   @media (max-width: 1460px) {
     .hide-lg { display: none !important; }
+    .dock { padding: 6px 8px calc(6px + var(--safe-b)); gap: 4px; }
+    .dock-group { gap: 4px; }
+    .dock .btn { padding: 5px 7.5px; gap: 4px; font-size: 11.5px; }
+    .dock .btn.btn-play-hero { min-width: 94px; padding: 0 13px; font-size: 14px; }
+    .dock .seg button { padding: 4px 7px; font-size: 11.5px; }
+    .slider-group { gap: 5px; }
+    .slider-group input[type="range"] { width: 52px; }
+    .slider-group .val { min-width: 58px; font-size: 11px; }
+    .loop-inputs input { width: 38px; padding: 4px 3px; }
   }
   @media (max-width: 1180px) {
     .brand-sub { display: none; }
@@ -858,6 +884,7 @@
           <svg class="ic" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         </button>
         <button id="lsWaitBtn" class="btn">Learn</button>
+        <button id="lsMemBtn" class="btn">Mem</button>
         <button id="lsLoopBtn" class="btn">Loop</button>
       </div>
       <div class="ls-group">
@@ -917,6 +944,7 @@
         <div id="hudWait" class="hud-wait">
           <span id="hudWaitText">Learn — play highlighted key(s)</span>
           <span id="hudStreak" class="hud-streak" style="display:none"></span>
+          <button id="hudFlashBtn" class="hud-chip-btn purple" style="display:none" title="Flash the current bar for 0.5s (F)">Flash</button>
           <button id="hudMissResetBtn" class="hud-chip-btn" title="When a wrong note is hit, slide back to the start of the current bar">Reset: Bar</button>
           <button id="hudCalibBtn" class="hud-chip-btn gold" title="Tap then press physical Middle C (C4) on your keyboard to auto-sync transpose">Sync C4</button>
         </div>
@@ -948,6 +976,10 @@
         <svg class="ic" viewBox="0 0 24 24"><path d="M12 3L2 8.5l10 5.5 10-5.5L12 3z"/><path d="M6 11v5.5c0 1.4 2.7 3 6 3s6-1.6 6-3V11"/></svg>
         <span>Learn</span>
       </button>
+      <button id="memBtn" class="btn" title="Memory Mode: flashes each bar for 0.5s, then hides notes so you recall from memory (E · F to re-flash)">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>
+        <span>Memory</span>
+      </button>
       <button id="loopBtnMob" class="btn dock-mobile-only" title="Toggle section loop">Loop</button>
     </div>
 
@@ -966,7 +998,7 @@
     <!-- Desktop Speed Group -->
     <div class="dock-group dock-desktop-only">
       <div class="slider-group">
-        <span>Speed</span>
+        <span class="hide-lg">Speed</span>
         <input id="speedSlider" type="range" min="25" max="115" step="5" value="75">
         <span id="speedVal" class="val">75% · 94 bpm</span>
       </div>
@@ -1173,6 +1205,14 @@
           <span id="lastMidiNote" style="font-size:12px;color:var(--ok);font-variant-numeric:tabular-nums">Last key: —</span>
         </div>
         <div class="row">
+          <div><strong>Memory Flash Duration</strong><small>How long each bar flashes before fading out in Memory Mode (hotkey F to re-flash)</small></div>
+          <div class="seg">
+            <button data-mflash="500" class="active">0.5s</button>
+            <button data-mflash="900">0.9s</button>
+            <button data-mflash="1400">1.4s</button>
+          </div>
+        </div>
+        <div class="row">
           <div><strong>Chord Timing Window</strong><small>All notes of a chord must land within this window (prevents stale partial chords)</small></div>
           <div class="seg">
             <button data-cwin="100" class="active">100ms</button>
@@ -1250,6 +1290,8 @@
       <div class="drawer-box shortcut-grid">
         <div><span>Play / Pause</span><span class="kbd">Space</span></div>
         <div><span>Learn Mode (Hit-to-Scroll)</span><span class="kbd">W</span></div>
+        <div><span>Memory Mode (0.5s Flash)</span><span class="kbd">E</span></div>
+        <div><span>Re-Flash Current Bar</span><span class="kbd">F</span></div>
         <div><span>Loop On/Off</span><span class="kbd">L</span></div>
         <div><span>Restart Section</span><span class="kbd">R</span></div>
         <div><span>Back / Fwd Bar</span><span class="kbd">← / →</span></div>
@@ -1290,6 +1332,12 @@ const _savedMidiOff = (() => {
 const state = {
   playing: false,
   waitMode: false,       // Pure Learn Mode: pauses auto-play, hit-to-scroll, lightweight bar-checkpoint reset
+  memoryMode: false,     // Memory Mode: flashes current bar for 0.5s, then hides notes & key hints for pure recall!
+  memoryBar: 1,
+  memoryFlashMs: 500,    // Default 500ms (0.5s) bar flash duration
+  memoryFlashUntil: 0,
+  memoryBarTotalSteps: 0,
+  memoryBarDoneSteps: 0,
   waitingNotes: new Set(),
   waitingBeat: null,
   learnStep: null,       // { beat, bar, allRequired:Set, required:Set, collected:Set, backingNotes:[], minPitch, maxPitch }
@@ -2245,22 +2293,26 @@ function drawRoll() {
     if (isVisibleNote(n)) visBuf.push(n);
   }
 
-  // 2. Subtle Approach Guide Ribbons (from tiny visBuf!)
-  for (let i = 0; i < visBuf.length; i++) {
-    const n = visBuf[i];
-    if (n.b > state.beat + 1.35) break;
-    if (n.b < state.beat - 0.05 || !isActiveHand(n)) continue;
-    const k = map.get(visualPitch(n));
-    if (!k) continue;
-    const dist = Math.max(0, n.b - state.beat);
-    const alpha = (1 - dist / 1.35) * 0.14;
-    const yBot = hitY - (n.b - state.beat) * pxPerBeat;
-    ctx.fillStyle = n.h === 1 ? `rgba(76, 201, 240, ${alpha.toFixed(3)})` : `rgba(244, 162, 97, ${alpha.toFixed(3)})`;
-    ctx.fillRect(k.x + 1, Math.max(0, yBot), k.w - 2, Math.max(0, hitY - yBot));
+  // 2. Subtle Approach Guide Ribbons (from tiny visBuf! Hidden during Memory recall so it never spoils the next key!)
+  const nowRollMs = performance.now();
+  const memAlpha = state.memoryMode ? getMemoryFlashAlpha(nowRollMs) : 1.0;
+  if (!state.memoryMode || memAlpha > 0.04) {
+    for (let i = 0; i < visBuf.length; i++) {
+      const n = visBuf[i];
+      if (n.b > state.beat + 1.35) break;
+      if (n.b < state.beat - 0.05 || !isActiveHand(n)) continue;
+      if (state.memoryMode && n.m !== state.memoryBar) continue;
+      const k = map.get(visualPitch(n));
+      if (!k) continue;
+      const dist = Math.max(0, n.b - state.beat);
+      const alpha = (1 - dist / 1.35) * 0.14 * memAlpha;
+      const yBot = hitY - (n.b - state.beat) * pxPerBeat;
+      ctx.fillStyle = n.h === 1 ? `rgba(76, 201, 240, ${alpha.toFixed(3)})` : `rgba(244, 162, 97, ${alpha.toFixed(3)})`;
+      ctx.fillRect(k.x + 1, Math.max(0, yBot), k.w - 2, Math.max(0, hitY - yBot));
+    }
   }
 
   // 2b. Subtle red lane flash for any wrong key just pressed so you immediately see which key triggered a miss!
-  const nowRollMs = performance.now();
   if (state.wrongKeys.size > 0) {
     for (const [wm, exp] of state.wrongKeys) {
       if (exp <= nowRollMs) continue;
@@ -2445,7 +2497,7 @@ function drawRoll() {
   const isHitOnly = (state.noteStyle === 'hit');
   const hitCap = Math.min(30, Math.max(18, Math.round(pxPerBeat * 0.23)));
 
-  if (state.waitMode && state.learnStep && state.learnStep.allRequired.size >= 2) {
+  if (state.waitMode && state.learnStep && state.learnStep.allRequired.size >= 2 && (!state.memoryMode || memAlpha > 0.05)) {
     const step = state.learnStep;
     const xs = [];
     for (const p of step.allRequired) {
@@ -2461,6 +2513,7 @@ function drawRoll() {
       const xR = xs[xs.length - 1].x;
 
       ctx.save();
+      ctx.globalAlpha = memAlpha;
       ctx.lineCap = 'round';
       // Soft glowing outer emerald beam (zero shadowBlur perf hit!)
       ctx.strokeStyle = 'rgba(61, 224, 146, 0.34)';
@@ -2494,11 +2547,12 @@ function drawRoll() {
   }
 
   // 6b. Draw Falling Note Pills from compact visBuf (ZERO shadowBlur, ZERO per-note createLinearGradient!)
-
+  if (!state.memoryMode || memAlpha > 0.01) {
   for (let pass = 0; pass < 3; pass++) {
-    ctx.globalAlpha = pass === 0 ? 0.22 : 1.0;
+    ctx.globalAlpha = (pass === 0 ? 0.22 : 1.0) * memAlpha;
     for (let i = 0; i < visBuf.length; i++) {
       const n = visBuf[i];
+      if (state.memoryMode && n.m !== state.memoryBar) continue;
       const active = isActiveHand(n);
       const p = visualPitch(n);
       const isBlackNote = IS_BLACK[p % 12] === 1;
@@ -2590,14 +2644,17 @@ function drawRoll() {
       }
     }
   }
+  }
   ctx.globalAlpha = 1.0;
 
-  // 7. Luminous Hit-Line + Live Sustain Pedal / Miss Flash Bar
+  // 7. Luminous Hit-Line + Live Sustain Pedal / Memory Flash Bar / Miss Flash Bar
   const nowMs = performance.now();
   ctx.fillStyle = '#070c12';
   ctx.fillRect(0, hitY, rollW, rollH - hitY);
   if (nowMs < state.wrongFlashUntil) {
     ctx.fillStyle = '#ff5a5f';
+  } else if (state.memoryMode) {
+    ctx.fillStyle = memAlpha > 0.01 ? '#c292ff' : 'rgba(182, 128, 255, 0.58)';
   } else if (state.waitMode && state.waitingNotes.size > 0) {
     ctx.fillStyle = '#58eba5';
   } else if (state.pedalOn && state.pedalDown) {
@@ -2606,6 +2663,12 @@ function drawRoll() {
     ctx.fillStyle = 'rgba(130, 182, 224, 0.45)';
   }
   ctx.fillRect(0, hitY - 1.5, rollW, 3.2);
+  // Crisp 0.5s shrinking violet flash bar during Memory Mode bar snapshot
+  if (state.memoryMode && state.memoryFlashUntil > nowMs) {
+    const remFrac = Math.max(0, Math.min(1, (state.memoryFlashUntil - nowMs) / Math.max(1, state.memoryFlashMs)));
+    ctx.fillStyle = '#e2c4ff';
+    ctx.fillRect(0, hitY - 2.5, rollW * remFrac, 4.2);
+  }
 
   if (blackAhead !== lastBlackAhead) {
     lastBlackAhead = blackAhead;
@@ -2632,12 +2695,15 @@ function drawKeyboard(force = false) {
     }
   }
   const nowMs = performance.now();
-  const collectedSet = (state.waitMode && state.learnStep) ? state.learnStep.collected : null;
+  const hideMemHints = state.memoryMode && (getMemoryFlashAlpha(nowMs) <= 0.05);
+  const collectedSet = (!hideMemHints && state.waitMode && state.learnStep) ? state.learnStep.collected : null;
 
-  let sig = '';
+  let sig = hideMemHints ? 'M1' : 'M0';
   for (const m of state.activeUserKeys) sig += 'u' + m;
-  for (const m of state.waitingNotes) sig += 'w' + m;
-  if (collectedSet) for (const m of collectedSet) sig += 'c' + m;
+  if (!hideMemHints) {
+    for (const m of state.waitingNotes) sig += 'w' + m;
+    if (collectedSet) for (const m of collectedSet) sig += 'c' + m;
+  }
   for (const [m, exp] of state.wrongKeys) if (exp > nowMs) sig += 'x' + m;
   for (const m of hitRHSet) sig += 'r' + m;
   for (const m of hitLHSet) sig += 'l' + m;
@@ -2647,7 +2713,7 @@ function drawKeyboard(force = false) {
   const ctx = kCtx;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(keysBgCanvas, 0, 0);
-  if (!sig) return;
+  if (sig.length <= 2) return;
 
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const { list } = keyLayout;
@@ -2659,7 +2725,7 @@ function drawKeyboard(force = false) {
     const isWrong = (state.wrongKeys.get(k.midi) || 0) > nowMs;
     const isCol = collectedSet && collectedSet.has(k.midi);
     const isUser = state.activeUserKeys.has(k.midi);
-    const isWait = state.waitingNotes.has(k.midi);
+    const isWait = !hideMemHints && state.waitingNotes.has(k.midi);
     const isRH = hitRHSet.has(k.midi);
     const isLH = hitLHSet.has(k.midi);
     if (!isWrong && !isCol && !isUser && !isWait && !isRH && !isLH) continue;
@@ -2693,7 +2759,7 @@ function drawKeyboard(force = false) {
     const isWrong = (state.wrongKeys.get(k.midi) || 0) > nowMs;
     const isCol = collectedSet && collectedSet.has(k.midi);
     const isUser = state.activeUserKeys.has(k.midi);
-    const isWait = state.waitingNotes.has(k.midi);
+    const isWait = !hideMemHints && state.waitingNotes.has(k.midi);
     const isRH = hitRHSet.has(k.midi);
     const isLH = hitLHSet.has(k.midi);
     let touches = isWrong || isCol || isUser || isWait || isRH || isLH;
@@ -2711,8 +2777,8 @@ function drawKeyboard(force = false) {
     ctx.stroke();
   }
 
-  // Green top-rail chord connector bar across the keyboard keys for multi-note Learn Mode chords!
-  if (state.waitMode && state.learnStep && state.learnStep.allRequired.size >= 2) {
+  // Green top-rail chord connector bar across the keyboard keys for multi-note Learn Mode chords (hidden during dark Memory recall)!
+  if (!hideMemHints && state.waitMode && state.learnStep && state.learnStep.allRequired.size >= 2) {
     const kxs = [];
     for (const p of state.learnStep.allRequired) {
       const kp = keyLayout.map.get(p);
@@ -2759,6 +2825,7 @@ const elHudPedal = document.getElementById('hudPedal');
 const elHudWait = document.getElementById('hudWait');
 const elHudWaitText = document.getElementById('hudWaitText');
 const elHudStreak = document.getElementById('hudStreak');
+const elHudFlashBtn = document.getElementById('hudFlashBtn');
 const elHudMissResetBtn = document.getElementById('hudMissResetBtn');
 const elHudCalibBtn = document.getElementById('hudCalibBtn');
 const elScrubFill = document.getElementById('scrubberFill');
@@ -2848,6 +2915,7 @@ function updateHUD(force = false) {
   const nowMs = performance.now();
   const isMissFlash = nowMs < state.wrongFlashUntil;
   const activeMiss = (state.lastMissInfo && nowMs < state.lastMissInfo.untilMs) ? state.lastMissInfo : null;
+  const memFlashing = state.memoryMode && nowMs < state.memoryFlashUntil;
   if (state.calibratingMiddleC) {
     waitSig = 'CALIB';
   } else if (state.waitMode) {
@@ -2857,15 +2925,16 @@ function updateHUD(force = false) {
       ? reqList.map(m => (colSet && colSet.has(m) ? '✓' : '') + midiName(m)).join(' + ')
       : 'Done';
     const missKey = activeMiss ? `${activeMiss.pressed}:${activeMiss.needed.join(',')}` : '';
-    waitSig = `L|${notesTxt}|${state.learnStreak}|${isMissFlash ? 1 : 0}|${missKey}|${state.learnMissReset ? 1 : 0}`;
+    waitSig = `${state.memoryMode ? 'M' : 'L'}|${memFlashing ? 1 : 0}|${state.memoryBar}|${state.memoryBarDoneSteps}/${state.memoryBarTotalSteps}|${notesTxt}|${state.learnStreak}|${isMissFlash ? 1 : 0}|${missKey}|${state.learnMissReset ? 1 : 0}`;
   }
   if (force || waitSig !== hudCache.waitSig) {
     hudCache.waitSig = waitSig;
+    if (elHudFlashBtn) elHudFlashBtn.style.display = (state.memoryMode && !state.calibratingMiddleC) ? 'inline-block' : 'none';
     if (state.calibratingMiddleC) {
       elHudWaitText.textContent = 'Press physical Middle C (C4) on your keyboard…';
       elHudStreak.style.display = 'none';
       elHudWait.classList.add('show', 'calibrating');
-      elHudWait.classList.remove('miss');
+      elHudWait.classList.remove('miss', 'memory');
     } else if (state.waitMode) {
       const reqList = state.learnStep ? [...state.learnStep.allRequired].sort((a, b) => a - b) : [];
       const colSet = state.learnStep ? state.learnStep.collected : null;
@@ -2878,6 +2947,10 @@ function updateHUD(force = false) {
         elHudWaitText.textContent = state.learnMissReset
           ? `Hit ${hitName} (needed ${needTxt}) → Bar ${state.learnCheckpointBar}`
           : `Hit ${hitName} · Needed ${needTxt}`;
+      } else if (state.memoryMode) {
+        elHudWaitText.textContent = memFlashing
+          ? `Memory · Bar ${state.memoryBar} · Memorize!`
+          : `Memory · Bar ${state.memoryBar} · Recall (${state.memoryBarDoneSteps}/${state.memoryBarTotalSteps || '?'})`;
       } else {
         elHudWaitText.textContent = `Learn · ${notesTxt}`;
       }
@@ -2889,11 +2962,46 @@ function updateHUD(force = false) {
       }
       elHudWait.classList.add('show');
       elHudWait.classList.remove('calibrating');
+      elHudWait.classList.toggle('memory', state.memoryMode && !isMissFlash && !activeMiss);
       elHudWait.classList.toggle('miss', isMissFlash || !!activeMiss);
     } else {
-      elHudWait.classList.remove('show', 'miss', 'calibrating');
+      elHudWait.classList.remove('show', 'miss', 'calibrating', 'memory');
     }
   }
+}
+
+function getMemoryFlashAlpha(nowMs) {
+  if (!state.memoryMode) return 1.0;
+  const rem = state.memoryFlashUntil - nowMs;
+  if (rem <= 0) return 0.0;
+  const fadeMs = Math.min(140, state.memoryFlashMs * 0.35);
+  return rem < fadeMs ? Math.max(0, rem / fadeMs) : 1.0;
+}
+
+function updateMemoryBarProgress(barNum, currentStepBeat = null) {
+  const bStart = (barNum - 1) * 4;
+  const bEnd = barNum * 4;
+  let total = 0, done = 0;
+  let cursor = bStart;
+  while (cursor < bEnd - 0.005) {
+    const s = findLearnStepAtOrAfter(cursor, false);
+    if (!s || s.beat >= bEnd - 0.005) break;
+    if (currentStepBeat !== null && s.beat < currentStepBeat - 0.005) done++;
+    total++;
+    cursor = s.beat + LEARN_STEP_EPS;
+  }
+  state.memoryBarTotalSteps = total;
+  state.memoryBarDoneSteps = done;
+}
+
+function triggerMemoryFlash(barNum = null) {
+  const targetBar = barNum !== null
+    ? barNum
+    : (state.learnStep ? state.learnStep.bar : Math.min(SONG.measures, Math.max(1, Math.floor(state.beat / 4) + 1)));
+  state.memoryBar = Math.min(SONG.measures, Math.max(1, targetBar));
+  state.memoryFlashUntil = performance.now() + state.memoryFlashMs;
+  updateMemoryBarProgress(state.memoryBar, state.learnStep ? state.learnStep.beat : null);
+  drawAll(true);
 }
 
 function drawAll(force = false) {
@@ -3035,6 +3143,10 @@ function jumpToBeat(b) {
   updatePedalState(state.beat);
   if (state.waitMode) {
     syncLearnFromCurrentBeat(false);
+    if (state.memoryMode) {
+      triggerMemoryFlash(state.learnStep ? state.learnStep.bar : state.learnCheckpointBar);
+      return;
+    }
   }
   drawAll(true);
 }
@@ -3179,7 +3291,15 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
           if (nextStep) {
             const distBeats = Math.abs(nextStep.beat - step.beat);
             const durMs = Math.min(210, Math.max(95, Math.round(90 + distBeats * 42)));
+            const changedBar = nextStep.bar !== step.bar || nextStep.beat < step.beat;
             applyLearnStep(nextStep, true, durMs);
+            if (state.memoryMode) {
+              if (changedBar) {
+                triggerMemoryFlash(nextStep.bar);
+              } else {
+                state.memoryBarDoneSteps = Math.min(state.memoryBarTotalSteps, state.memoryBarDoneSteps + 1);
+              }
+            }
           } else {
             applyLearnStep(null, false);
           }
@@ -3213,6 +3333,9 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
                 resetPartialChord(step);
               } else {
                 applyLearnStep(ckptStep, true, 180);
+              }
+              if (state.memoryMode) {
+                triggerMemoryFlash(ckptStep.bar);
               }
             }
           } else {
@@ -3253,6 +3376,15 @@ function tick(now) {
   if (state.waitMode && state.learnStep && state.chordWindowMs > 0 && state.learnStep.windowStartMs > 0) {
     if ((now - state.learnStep.windowStartMs) > state.chordWindowMs) {
       resetPartialChord(state.learnStep);
+      needRedraw = true;
+    }
+  }
+  // Drive smooth 60fps fade-out and exact expiry of the 0.5s Memory Mode bar flash!
+  if (state.memoryMode && state.memoryFlashUntil > 0) {
+    if (now >= state.memoryFlashUntil) {
+      state.memoryFlashUntil = 0;
+      needRedraw = true;
+    } else {
       needRedraw = true;
     }
   }
@@ -3594,7 +3726,10 @@ function setKeyMode(mode) {
     if (ALL_NOTES[i].b < state.beat - 0.01) state.triggeredIdx.add(i);
     else break;
   }
-  if (state.waitMode) syncLearnFromCurrentBeat(false);
+  if (state.waitMode) {
+    syncLearnFromCurrentBeat(false);
+    if (state.memoryMode) { triggerMemoryFlash(); return; }
+  }
   drawAll(true);
 }
 
@@ -3625,7 +3760,10 @@ function setTier(t) {
     if (ALL_NOTES[i].b < state.beat - 0.01) state.triggeredIdx.add(i);
     else break;
   }
-  if (state.waitMode) syncLearnFromCurrentBeat(false);
+  if (state.waitMode) {
+    syncLearnFromCurrentBeat(false);
+    if (state.memoryMode) { triggerMemoryFlash(); return; }
+  }
   drawAll(true);
 }
 
@@ -3655,7 +3793,10 @@ function setHand(h) {
     if (ALL_NOTES[i].b < state.beat - 0.01) state.triggeredIdx.add(i);
     else break;
   }
-  if (state.waitMode) syncLearnFromCurrentBeat(false);
+  if (state.waitMode) {
+    syncLearnFromCurrentBeat(false);
+    if (state.memoryMode) { triggerMemoryFlash(); return; }
+  }
   drawAll(true);
 }
 
@@ -3667,10 +3808,19 @@ function setLoop(on) {
   drawAll();
 }
 
-function setLearnMode(on) {
+function syncLearnMemButtons() {
+  const learnOn = state.waitMode && !state.memoryMode;
+  const memOn = state.waitMode && state.memoryMode;
+  document.getElementById('waitBtn').classList.toggle('wait-active', learnOn);
+  document.getElementById('lsWaitBtn').classList.toggle('wait-active', learnOn);
+  document.getElementById('memBtn').classList.toggle('mem-active', memOn);
+  document.getElementById('lsMemBtn').classList.toggle('mem-active', memOn);
+}
+
+function setLearnMode(on, asMemory = false) {
   state.waitMode = !!on;
-  document.getElementById('waitBtn').classList.toggle('wait-active', state.waitMode);
-  document.getElementById('lsWaitBtn').classList.toggle('wait-active', state.waitMode);
+  state.memoryMode = !!(on && asMemory);
+  syncLearnMemButtons();
   if (!state.waitMode) {
     state.waitingNotes.clear();
     state.waitingBeat = null;
@@ -3679,8 +3829,9 @@ function setLearnMode(on) {
     state.wrongKeys.clear();
     state.wrongFlashUntil = 0;
     state.lastMissInfo = null;
+    state.memoryFlashUntil = 0;
   } else {
-    // Pure Learn Mode: does NOT auto-play — pauses playback and locks onto the current bar/note!
+    // Pure Learn / Memory Mode: pauses auto-play and locks onto the current bar/note!
     if (state.playing) setPlaying(false);
     if (state.loopOn) {
       const sBeat = (state.loopStartBar - 1) * 4;
@@ -3689,12 +3840,26 @@ function setLearnMode(on) {
     }
     state.learnStreak = 0;
     syncLearnFromCurrentBeat(true);
+    if (state.memoryMode) {
+      triggerMemoryFlash(state.learnStep ? state.learnStep.bar : state.learnCheckpointBar);
+      return;
+    } else {
+      state.memoryFlashUntil = 0;
+    }
   }
   drawAll(true);
 }
 
 function toggleWait() {
-  setLearnMode(!state.waitMode);
+  // If currently in Memory Mode, clicking Learn switches cleanly to visible Learn Mode!
+  if (state.waitMode && state.memoryMode) setLearnMode(true, false);
+  else setLearnMode(!state.waitMode, false);
+}
+
+function toggleMemory() {
+  // Separate Memory Mode button: switches cleanly into 0.5s-flash Memory Mode (or turns off if already active)!
+  if (state.waitMode && state.memoryMode) setLearnMode(false, false);
+  else setLearnMode(true, true);
 }
 
 function toggleMissReset() {
@@ -3793,6 +3958,9 @@ document.getElementById('restartBtn').addEventListener('click', restartSection);
 document.getElementById('lsRestartBtn').addEventListener('click', restartSection);
 document.getElementById('waitBtn').addEventListener('click', toggleWait);
 document.getElementById('lsWaitBtn').addEventListener('click', toggleWait);
+document.getElementById('memBtn').addEventListener('click', toggleMemory);
+document.getElementById('lsMemBtn').addEventListener('click', toggleMemory);
+document.getElementById('hudFlashBtn').addEventListener('click', () => { if (state.memoryMode) triggerMemoryFlash(); });
 
 document.getElementById('keyLiftBtn').addEventListener('click', () => setKeyMode('lift'));
 document.getElementById('keyFlatBtn').addEventListener('click', () => setKeyMode('flat'));
@@ -3965,6 +4133,13 @@ document.querySelectorAll('[data-cwin]').forEach(btn => {
     document.querySelectorAll('[data-cwin]').forEach(b => b.classList.toggle('active', b === btn));
   });
 });
+document.querySelectorAll('[data-mflash]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.memoryFlashMs = parseInt(btn.dataset.mflash, 10);
+    document.querySelectorAll('[data-mflash]').forEach(b => b.classList.toggle('active', b === btn));
+    if (state.memoryMode) triggerMemoryFlash();
+  });
+});
 document.getElementById('scrollSlider').addEventListener('input', e => {
   setTimelineZoom(parseInt(e.target.value, 10), false);
 });
@@ -4106,6 +4281,8 @@ window.addEventListener('keydown', e => {
   else if (e.code === 'ArrowRight') { e.preventDefault(); jumpToBeat(state.beat + (e.shiftKey ? 1 : 4)); }
   else if (e.key === 'r' || e.key === 'R') restartSection();
   else if (e.key === 'w' || e.key === 'W') toggleWait();
+  else if (e.key === 'e' || e.key === 'E') toggleMemory();
+  else if (e.key === 'f' || e.key === 'F') { if (state.memoryMode) triggerMemoryFlash(); }
   else if (e.key === 'l' || e.key === 'L') setLoop(!state.loopOn);
   else if (e.key === 'm' || e.key === 'M') toggleMetronome();
   else if (e.key === '[') setSpeed(state.speedPct - 5);
@@ -4141,7 +4318,8 @@ if (_params.has('tz')) {
   if (Number.isFinite(tz)) setTimelineZoom(tz * 100, false);
 }
 if (_params.get('drawer') === '1') openDrawer();
-if (_params.get('learn') === '1') setLearnMode(true);
+if (_params.get('memory') === '1') setLearnMode(true, true);
+else if (_params.get('learn') === '1') setLearnMode(true, false);
 
 samplesReadyPromise = loadGrandPianoSamples();
 const warmAudioOnce = () => { try { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch {} };
@@ -4157,7 +4335,8 @@ const _wantPersistentBridge = (
   location.hostname === '127.0.0.1' ||
   location.hostname === 'localhost' ||
   _params.get('bridge') === '1' ||
-  _params.get('learn') === '1'
+  _params.get('learn') === '1' ||
+  _params.get('memory') === '1'
 );
 if (location.protocol !== 'file:') {
   connectMidiBridge(_wantPersistentBridge);
