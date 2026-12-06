@@ -465,23 +465,63 @@
   .hud-alert.show { display: inline-flex; align-items: center; gap: 5px; }
 
   .hud-wait {
-    position: absolute;
-    bottom: 16px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(11, 20, 26, 0.94);
-    border: 1px solid rgba(61, 224, 146, 0.7);
+    background: rgba(10, 22, 24, 0.92);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(61, 224, 146, 0.72);
     color: #c8ffe3;
-    border-radius: 999px;
-    padding: 7px 16px;
-    font-size: 13px;
+    border-radius: 9px;
+    padding: 5px 10px;
+    font-size: 12px;
     font-weight: 650;
-    pointer-events: none;
+    pointer-events: auto;
     display: none;
+    align-items: center;
+    gap: 8px;
     white-space: nowrap;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
   }
-  .hud-wait.show { display: block; }
+  .hud-wait.show { display: inline-flex; }
+  .hud-wait.miss {
+    border-color: rgba(255, 92, 92, 0.9);
+    background: rgba(54, 14, 18, 0.94);
+    color: #ffd0d0;
+  }
+  .hud-wait.calibrating {
+    border-color: rgba(246, 196, 83, 0.92);
+    background: rgba(52, 38, 10, 0.95);
+    color: #fff0bd;
+  }
+  .hud-chip-btn {
+    border: 1px solid rgba(61, 224, 146, 0.45);
+    background: rgba(61, 224, 146, 0.14);
+    color: #d7ffeb;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 650;
+    padding: 2px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .hud-chip-btn:hover { background: rgba(61, 224, 146, 0.28); border-color: rgba(61, 224, 146, 0.85); }
+  .hud-chip-btn.off {
+    border-color: rgba(142, 165, 188, 0.45);
+    background: rgba(142, 165, 188, 0.12);
+    color: var(--muted);
+  }
+  .hud-chip-btn.gold {
+    border-color: rgba(246, 196, 83, 0.72);
+    background: rgba(246, 196, 83, 0.18);
+    color: #ffe6a3;
+  }
+  .hud-streak {
+    font-size: 11px;
+    font-weight: 750;
+    color: #ffe49e;
+    font-variant-numeric: tabular-nums;
+  }
 
   .hud-countin {
     position: absolute;
@@ -741,7 +781,7 @@
     .hud-pill { padding: 4px 8px; gap: 7px; }
     .hud-bar, .hud-chord { font-size: 12.5px; }
     .hud-badge { padding: 3px 8px; font-size: 11px; }
-    .hud-wait { bottom: 8px; padding: 4px 12px; font-size: 11.5px; }
+    .hud-wait { padding: 3px 8px; font-size: 11px; gap: 5px; }
     .ls-controls .btn { padding: 4px 8px; font-size: 11.5px; min-height: 30px; }
     .ls-controls #lsPlayBtn.btn-play-hero { min-height: 36px; min-width: 92px; padding: 0 14px; font-size: 13.5px; border-radius: 9px; gap: 6px; }
     .ls-controls #lsPlayBtn.btn-play-hero .ic { width: 17px; height: 17px; }
@@ -817,7 +857,7 @@
         <button id="lsRestartBtn" class="btn icon-only" title="Restart section">
           <svg class="ic" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         </button>
-        <button id="lsWaitBtn" class="btn">Wait</button>
+        <button id="lsWaitBtn" class="btn">Learn</button>
         <button id="lsLoopBtn" class="btn">Loop</button>
       </div>
       <div class="ls-group">
@@ -874,11 +914,16 @@
       </div>
 
       <div class="hud-right">
+        <div id="hudWait" class="hud-wait">
+          <span id="hudWaitText">Learn — play highlighted key(s)</span>
+          <span id="hudStreak" class="hud-streak" style="display:none"></span>
+          <button id="hudMissResetBtn" class="hud-chip-btn" title="When a wrong note is hit, slide back to the start of the current bar">Reset: Bar</button>
+          <button id="hudCalibBtn" class="hud-chip-btn gold" title="Tap then press physical Middle C (C4) on your keyboard to auto-sync transpose">Sync C4</button>
+        </div>
         <div id="hudPedal" class="hud-badge">Pedal</div>
       </div>
     </div>
 
-    <div id="hudWait" class="hud-wait">Wait Mode — play highlighted key(s)</div>
     <div id="hudCountin" class="hud-countin">4</div>
   </main>
 
@@ -899,9 +944,9 @@
         <svg class="ic" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         <span>Restart</span>
       </button>
-      <button id="waitBtn" class="btn" title="Pause at every note until you play it on MODX8 or tap (W)">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
-        <span>Wait</span>
+      <button id="waitBtn" class="btn" title="Learn Mode: hit each note/chord to scroll smoothly; wrong key slides back to bar start (W)">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 3L2 8.5l10 5.5 10-5.5L12 3z"/><path d="M6 11v5.5c0 1.4 2.7 3 6 3s6-1.6 6-3V11"/></svg>
+        <span>Learn</span>
       </button>
       <button id="loopBtnMob" class="btn dock-mobile-only" title="Toggle section loop">Loop</button>
     </div>
@@ -934,9 +979,9 @@
 
     <!-- Desktop Loop, Timeline Zoom, Snap, Click, Labels -->
     <div class="dock-group dock-desktop-only">
-      <div class="seg" title="Stretch or compress note timeline (hotkeys - / + or Ctrl+Wheel)">
+      <div class="seg" title="Stretch or compress note timeline (hotkeys - / + or Ctrl+Wheel; click center to fit 1 Bar)">
         <button id="tzOutBtn" title="Shorten notes (-)">−</button>
-        <button id="tzResetBtn" style="font-variant-numeric:tabular-nums;min-width:44px" title="Reset timeline zoom to 1.0×">1.0×</button>
+        <button id="tzResetBtn" style="font-variant-numeric:tabular-nums;min-width:48px" title="Fit 1 full bar to vertical screen height">1 Bar</button>
         <button id="tzInBtn" title="Stretch notes (+)">+</button>
       </div>
       <button id="snapBtn" class="btn active" title="Snap scrubbing & beat grid to 1/4 notes (S)">1/4 Grid</button>
@@ -1055,8 +1100,8 @@
           </div>
         </div>
         <div class="row">
-          <span>Timeline Zoom (<span id="drawerTzVal">1.0×</span>)</span>
-          <input id="scrollSlider" type="range" min="45" max="265" step="5" value="100" style="width:155px">
+          <span>Timeline Zoom (<span id="drawerTzVal">1 Bar</span>)</span>
+          <input id="scrollSlider" type="range" min="45" max="340" step="5" value="140" style="width:155px">
         </div>
         <div class="row">
           <span>Speed (<span id="drawerSpdVal">75%</span>)</span>
@@ -1114,21 +1159,35 @@
       </div>
     </div>
 
-    <!-- Yamaha MODX8 / Web MIDI -->
+    <!-- Yamaha MODX8 / Web MIDI & Local Bridge -->
     <div class="drawer-section">
-      <h3>Yamaha MODX8 / USB MIDI</h3>
+      <h3>Yamaha MODX8 · Learn Mode &amp; MIDI</h3>
       <div class="drawer-box">
-        <div id="midiStatusText" style="color:var(--muted);font-size:12px">No MIDI device connected. Plug MODX8 via USB in Brave/Chrome and click Connect MIDI.</div>
+        <div id="midiStatusText" style="color:var(--muted);font-size:12px">No MIDI device connected yet. Plug MODX8 via USB or run the local loopback MIDI bridge.</div>
         <div class="row" style="margin-top:6px">
-          <button id="connectMidiBtn" class="btn primary">Connect MIDI</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="connectMidiBtn" class="btn primary">Web MIDI</button>
+            <button id="connectBridgeBtn" class="btn">Local Bridge</button>
+            <button id="calibC4Btn" class="btn gold-active" title="Tap then press physical Middle C (C4) on your keyboard">Sync C4</button>
+          </div>
           <span id="lastMidiNote" style="font-size:12px;color:var(--ok);font-variant-numeric:tabular-nums">Last key: —</span>
         </div>
         <div class="row">
-          <span style="font-size:12px;color:var(--muted)">MIDI input offset (if MODX Transpose is on):</span>
+          <div><strong>Wrong Note Reset (Learn)</strong><small>Lightweight reset to the start of the current bar on a miss</small></div>
+          <button id="drawerMissResetBtn" class="btn wait-active">Reset: Bar</button>
+        </div>
+        <div class="row">
+          <div><strong>Mute Browser Piano on MODX8</strong><small>Prevents double-piano echo when playing on your hardware keyboard</small></div>
+          <button id="drawerMidiMuteBtn" class="btn active">Auto-Mute On</button>
+        </div>
+        <div class="row">
+          <span style="font-size:12px;color:var(--muted)">MIDI input offset (<span id="midiOffsetVal">0</span>):</span>
           <div class="seg">
             <button data-moff="-5">-5</button>
             <button data-moff="-4">-4</button>
             <button data-moff="0" class="active">0</button>
+            <button data-moff="4">+4</button>
+            <button data-moff="5">+5</button>
           </div>
         </div>
       </div>
@@ -1181,7 +1240,7 @@
       <h3>Keyboard Shortcuts</h3>
       <div class="drawer-box shortcut-grid">
         <div><span>Play / Pause</span><span class="kbd">Space</span></div>
-        <div><span>Wait Mode</span><span class="kbd">W</span></div>
+        <div><span>Learn Mode (Hit-to-Scroll)</span><span class="kbd">W</span></div>
         <div><span>Loop On/Off</span><span class="kbd">L</span></div>
         <div><span>Restart Section</span><span class="kbd">R</span></div>
         <div><span>Back / Fwd Bar</span><span class="kbd">← / →</span></div>
@@ -1212,11 +1271,33 @@ function midiDegree(m) { return C_DEGREE[m % 12]; }
 const isCompactScreen = () => window.innerWidth <= 820 || window.innerHeight <= 500;
 
 // === STATE ===
+const _savedMidiOff = (() => {
+  try {
+    const v = parseInt(localStorage.getItem('piano1_midi_offset') || '0', 10);
+    return Number.isFinite(v) && v >= -24 && v <= 24 ? v : 0;
+  } catch { return 0; }
+})();
+
 const state = {
   playing: false,
-  waitMode: false,
+  waitMode: false,       // Pure Learn Mode: pauses auto-play, hit-to-scroll, lightweight bar-checkpoint reset
   waitingNotes: new Set(),
   waitingBeat: null,
+  learnStep: null,       // { beat, bar, allRequired:Set, required:Set, collected:Set, backingNotes:[], minPitch, maxPitch }
+  learnCheckpointBar: 1,
+  learnMissReset: true,  // Lightweight wrong-note reset to start of current bar (1-tap toggleable)
+  learnStreak: 0,
+  scrollAnim: null,      // { from, to, startMs, durMs } silky 60fps glide between Learn steps
+  wrongKeys: new Map(),  // midi -> expireTimestampMs (red flash on wrong key)
+  wrongFlashUntil: 0,
+  lastGoodHitMap: new Map(), // midi -> lastCorrectTimestampMs (240ms bounce forgiveness)
+  calibratingMiddleC: false,
+  midiMuteLocal: true,   // Auto-mute browser piano on live MODX8 MIDI input (no double-piano echo)
+  bridgeConnected: false,
+  bridgeDevice: '',
+  bridgeRttMs: null,
+  webMidiConnected: false,
+  webMidiName: '',
   beat: 0,
   lastTime: 0,
   speedPct: 75,
@@ -1239,11 +1320,12 @@ const state = {
   countInLeft: 0,
   labelMode: 'name', // 'name' | 'deg' | 'off'
   noteStyle: 'hit',  // 'hit' (short strike tiles on exact hit beat!) | 'full' (full hold duration bars)
-  pxPerBeat: 100,    // 1.0x = 100 px/beat (range 45..265 = 0.45x..2.65x!)
+  timelineZoomAuto: true, // Default ON: 1 full bar (4 beats) stretches entire vertical height of stage!
+  pxPerBeat: 135,    // Dynamically fitted to 1 bar on resize while timelineZoomAuto is true (range 45..340)
   zoomMode: isCompactScreen() ? 'auto' : 'focus', // 'auto' | 'focus' | 'full'
   autoRange: [36, 84],
   volume: 0.85,
-  midiOffset: 0,
+  midiOffset: _savedMidiOff,
   activeUserKeys: new Set(),
   triggeredIdx: new Set(),
   lastMetBeat: -1,
@@ -2086,6 +2168,11 @@ function buildStaticCaches() {
   lastKeySig = '__force__';
 }
 
+function getOneBarPxPerBeat() {
+  // Fit 1 full 4-beat bar across the full vertical height of the falling-notes stage!
+  return Math.max(45, Math.min(340, Math.round((Math.max(180, rollH) - 32) / 4)));
+}
+
 function resizeCanvases() {
   dpr = Math.min(2, window.devicePixelRatio || 1);
   const rRect = rollCanvas.parentElement.getBoundingClientRect();
@@ -2100,7 +2187,10 @@ function resizeCanvases() {
   keysCanvas.width = Math.floor(keysW * dpr);
   keysCanvas.height = Math.floor(keysH * dpr);
 
-  if (rollH < 260 && state.pxPerBeat > 76) state.pxPerBeat = 68;
+  if (state.timelineZoomAuto) {
+    state.pxPerBeat = getOneBarPxPerBeat();
+    syncTimelineZoomLabels();
+  }
   updateAutoRangeForBar(Math.max(1, Math.floor(state.beat / 4) + 1));
   computeKeyLayout(rollW);
   buildStaticCaches();
@@ -2274,21 +2364,22 @@ function drawRoll() {
     if (bt < SONG.totalBeats && y > 24 && y < hitY - 4) {
       if (isBar) {
         const ch = SONG.chords[String(mnum)] || '';
+        const isLearnCkpt = state.waitMode && mnum === state.learnCheckpointBar;
         const barTag = mnum === MOD_BAR
           ? (state.keyMode === 'lift' ? `Bar 99 · ↑ KEY CHANGE (+1) · White Keys` : (state.keyMode === 'orig' ? 'Bar 99 · Key Change → F Major' : 'Bar 99 · White Keys'))
-          : `Bar ${mnum} · 1`;
+          : (isLearnCkpt ? `⚑ Bar ${mnum} · 1` : `Bar ${mnum} · 1`);
         const fullTxt = (ch && state.keyMode !== 'orig' && mnum !== MOD_BAR) ? `${barTag}   ${ch}` : barTag;
         ctx.font = '700 11px Inter, Segoe UI, sans-serif';
         const wTxt = ctx.measureText(fullTxt).width;
         roundRect(ctx, 6, y - 20, wTxt + 14, 18, 5);
-        ctx.fillStyle = mnum === MOD_BAR ? 'rgba(54, 39, 9, 0.92)' : 'rgba(10, 17, 25, 0.84)';
+        ctx.fillStyle = mnum === MOD_BAR ? 'rgba(54, 39, 9, 0.92)' : (isLearnCkpt ? 'rgba(12, 42, 30, 0.90)' : 'rgba(10, 17, 25, 0.84)');
         ctx.fill();
-        ctx.strokeStyle = mnum === MOD_BAR ? 'rgba(246,196,83,0.7)' : 'rgba(92,140,184,0.32)';
-        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = mnum === MOD_BAR ? 'rgba(246,196,83,0.7)' : (isLearnCkpt ? 'rgba(61, 224, 146, 0.78)' : 'rgba(92,140,184,0.32)');
+        ctx.lineWidth = isLearnCkpt ? 1.2 : 0.9;
         ctx.stroke();
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = mnum === MOD_BAR ? '#ffe49e' : '#edf6ff';
+        ctx.fillStyle = mnum === MOD_BAR ? '#ffe49e' : (isLearnCkpt ? '#b7ffda' : '#edf6ff');
         ctx.fillText(barTag, 13, y - 11);
         if (ch && state.keyMode !== 'orig' && mnum !== MOD_BAR) {
           const bw = ctx.measureText(barTag + '  ').width;
@@ -2328,7 +2419,7 @@ function drawRoll() {
   // 6. Draw Falling Note Pills from compact visBuf (ZERO shadowBlur, ZERO per-note createLinearGradient!)
   let blackAhead = false;
   const isHitOnly = (state.noteStyle === 'hit');
-  const hitCap = Math.min(26, Math.max(18, Math.round(pxPerBeat * 0.23)));
+  const hitCap = Math.min(30, Math.max(18, Math.round(pxPerBeat * 0.23)));
 
   for (let pass = 0; pass < 3; pass++) {
     ctx.globalAlpha = pass === 0 ? 0.22 : 1.0;
@@ -2351,7 +2442,7 @@ function drawRoll() {
 
       const yBot = hitY - (n.b - state.beat) * pxPerBeat;
       const rawH = isHitOnly
-        ? Math.min(hitCap, Math.max(14, n.d * pxPerBeat - 3))
+        ? Math.min(hitCap, Math.max(15, n.d * pxPerBeat - 3))
         : Math.max(10, n.d * pxPerBeat - 3);
       const yTop = yBot - rawH;
       const pad = k.isBlack ? 1 : Math.min(2.5, k.w * 0.08);
@@ -2359,25 +2450,30 @@ function drawRoll() {
       const nw = Math.max(7, k.w - pad * 2);
 
       const visDur = isHitOnly ? Math.min(n.d, 0.24) : n.d;
-      const hitting = (n.b <= state.beat + 0.025 && n.b + visDur > state.beat - 0.015);
-      const waiting = state.waitMode && state.waitingBeat !== null && Math.abs(n.b - state.waitingBeat) < 0.03 && active;
+      const hitting = !state.waitMode && (n.b <= state.beat + 0.025 && n.b + visDur > state.beat - 0.015);
+      const onLearnStep = state.waitMode && state.learnStep && Math.abs(n.b - state.learnStep.beat) <= LEARN_STEP_EPS && active;
+      const collected = onLearnStep && state.learnStep.collected.has(p);
+      const waiting = onLearnStep && state.learnStep.required.has(p);
 
       let fillCol, strikeCol, textCol;
-      if (state.keyMode !== 'orig' && isBlackNote && active) {
-        fillCol = hitting ? '#ff9c84' : '#e66347';
+      if (collected) {
+        fillCol = '#35e08a';
+        strikeCol = '#d8ffeb'; textCol = '#031d10';
+      } else if (state.keyMode !== 'orig' && isBlackNote && active) {
+        fillCol = (hitting || waiting) ? '#ff9c84' : '#e66347';
         strikeCol = '#ffe3db'; textCol = '#1c0602';
       } else if (n.h === 1) {
-        fillCol = hitting ? '#9de9ff' : (k.isBlack ? '#2aa3cf' : '#43bde8');
+        fillCol = (hitting || waiting) ? '#9de9ff' : (k.isBlack ? '#2aa3cf' : '#43bde8');
         strikeCol = '#e6faff'; textCol = '#04141f';
       } else {
-        fillCol = hitting ? '#ffd5ae' : (k.isBlack ? '#c97836' : '#ec9c58');
+        fillCol = (hitting || waiting) ? '#ffd5ae' : (k.isBlack ? '#c97836' : '#ec9c58');
         strikeCol = '#fff0df'; textCol = '#1f0d02';
       }
 
-      // Fast zero-blur luminous outer halo for active hits / Wait Mode targets!
-      if (waiting || (hitting && active)) {
-        roundRect(ctx, nx - 2.2, yTop - 2.2, nw + 4.4, rawH + 4.4, 6.5);
-        ctx.fillStyle = waiting ? 'rgba(61, 224, 146, 0.34)' : (n.h === 1 ? 'rgba(76, 201, 240, 0.34)' : 'rgba(244, 162, 97, 0.34)');
+      // Fast zero-blur luminous outer halo for active hits / Learn Mode targets!
+      if (waiting || collected || (hitting && active)) {
+        roundRect(ctx, nx - 2.4, yTop - 2.4, nw + 4.8, rawH + 4.8, 6.5);
+        ctx.fillStyle = collected ? 'rgba(53, 224, 138, 0.45)' : (waiting ? 'rgba(61, 224, 146, 0.36)' : (n.h === 1 ? 'rgba(76, 201, 240, 0.34)' : 'rgba(244, 162, 97, 0.34)'));
         ctx.fill();
       }
 
@@ -2392,13 +2488,13 @@ function drawRoll() {
       }
 
       // Crisp dark frame so adjacent chords never smear together!
-      ctx.lineWidth = waiting ? 2.2 : 1.05;
-      ctx.strokeStyle = waiting ? '#3de092' : (hitting ? '#ffffff' : 'rgba(5, 11, 18, 0.78)');
+      ctx.lineWidth = (waiting || collected) ? 2.2 : 1.05;
+      ctx.strokeStyle = collected ? '#d8ffeb' : (waiting ? '#3de092' : (hitting ? '#ffffff' : 'rgba(5, 11, 18, 0.78)'));
       ctx.stroke();
 
       // Crisp luminous bottom strike bar (or gold accent bar on dead-stop / marcato hits!)
       if (active && rawH >= 10) {
-        ctx.fillStyle = waiting ? '#b7ffda' : (n.stac > 0 ? '#ffe49e' : strikeCol);
+        ctx.fillStyle = (waiting || collected) ? '#b7ffda' : (n.stac > 0 ? '#ffe49e' : strikeCol);
         const barH = isHitOnly ? 3.0 : 2.2;
         ctx.fillRect(nx + 2.0, yBot - barH - 0.8, Math.max(2, nw - 4), barH);
       }
@@ -2422,10 +2518,13 @@ function drawRoll() {
   }
   ctx.globalAlpha = 1.0;
 
-  // 7. Luminous Hit-Line + Live Sustain Pedal Bar
+  // 7. Luminous Hit-Line + Live Sustain Pedal / Miss Flash Bar
+  const nowMs = performance.now();
   ctx.fillStyle = '#070c12';
   ctx.fillRect(0, hitY, rollW, rollH - hitY);
-  if (state.waitMode && state.waitingNotes.size > 0) {
+  if (nowMs < state.wrongFlashUntil) {
+    ctx.fillStyle = '#ff5a5f';
+  } else if (state.waitMode && state.waitingNotes.size > 0) {
     ctx.fillStyle = '#58eba5';
   } else if (state.pedalOn && state.pedalDown) {
     ctx.fillStyle = '#7adbf8';
@@ -2446,20 +2545,26 @@ function drawKeyboard(force = false) {
   if (keysW <= 0 || keysH <= 0 || !keyLayout.list.length) return;
   hitRHSet.clear();
   hitLHSet.clear();
-  const kStart = lowerBoundNotes(Math.max(0, state.beat - 4.5));
-  for (let i = kStart; i < ALL_NOTES.length; i++) {
-    const n = ALL_NOTES[i];
-    if (n.b > state.beat + 0.03) break;
-    if (n.b + n.d > state.beat + 0.005 && n.b <= state.beat + 0.025 && isVisibleNote(n)) {
-      if (!isActiveHand(n) && !state.backingHand) continue;
-      const p = visualPitch(n);
-      if (n.h === 1) hitRHSet.add(p); else hitLHSet.add(p);
+  if (!state.waitMode) {
+    const kStart = lowerBoundNotes(Math.max(0, state.beat - 4.5));
+    for (let i = kStart; i < ALL_NOTES.length; i++) {
+      const n = ALL_NOTES[i];
+      if (n.b > state.beat + 0.03) break;
+      if (n.b + n.d > state.beat + 0.005 && n.b <= state.beat + 0.025 && isVisibleNote(n)) {
+        if (!isActiveHand(n) && !state.backingHand) continue;
+        const p = visualPitch(n);
+        if (n.h === 1) hitRHSet.add(p); else hitLHSet.add(p);
+      }
     }
   }
+  const nowMs = performance.now();
+  const collectedSet = (state.waitMode && state.learnStep) ? state.learnStep.collected : null;
 
   let sig = '';
   for (const m of state.activeUserKeys) sig += 'u' + m;
   for (const m of state.waitingNotes) sig += 'w' + m;
+  if (collectedSet) for (const m of collectedSet) sig += 'c' + m;
+  for (const [m, exp] of state.wrongKeys) if (exp > nowMs) sig += 'x' + m;
   for (const m of hitRHSet) sig += 'r' + m;
   for (const m of hitLHSet) sig += 'l' + m;
   if (!force && sig === lastKeySig) return;
@@ -2477,14 +2582,16 @@ function drawKeyboard(force = false) {
   const litWhiteX = [];
   for (const k of list) {
     if (k.isBlack) continue;
+    const isWrong = (state.wrongKeys.get(k.midi) || 0) > nowMs;
+    const isCol = collectedSet && collectedSet.has(k.midi);
     const isUser = state.activeUserKeys.has(k.midi);
     const isWait = state.waitingNotes.has(k.midi);
     const isRH = hitRHSet.has(k.midi);
     const isLH = hitLHSet.has(k.midi);
-    if (!isUser && !isWait && !isRH && !isLH) continue;
+    if (!isWrong && !isCol && !isUser && !isWait && !isRH && !isLH) continue;
     litWhiteX.push(k.x - 1, k.x + k.w + 1);
 
-    ctx.fillStyle = isUser ? '#3dd98d' : (isWait ? '#8cf5c1' : (isRH ? '#66d6f8' : '#f7b980'));
+    ctx.fillStyle = isWrong ? '#ff646b' : (isCol ? '#28d884' : (isUser ? '#3dd98d' : (isWait ? '#8cf5c1' : (isRH ? '#66d6f8' : '#f7b980'))));
     roundRect(ctx, k.x + 0.7, 0, k.w - 1.4, keysH - 2, 4);
     ctx.fill();
     ctx.strokeStyle = '#14202d';
@@ -2509,18 +2616,20 @@ function drawKeyboard(force = false) {
 
   for (const k of list) {
     if (!k.isBlack) continue;
+    const isWrong = (state.wrongKeys.get(k.midi) || 0) > nowMs;
+    const isCol = collectedSet && collectedSet.has(k.midi);
     const isUser = state.activeUserKeys.has(k.midi);
     const isWait = state.waitingNotes.has(k.midi);
     const isRH = hitRHSet.has(k.midi);
     const isLH = hitLHSet.has(k.midi);
-    let touches = isUser || isWait || isRH || isLH;
+    let touches = isWrong || isCol || isUser || isWait || isRH || isLH;
     if (!touches) {
       for (let j = 0; j < litWhiteX.length; j += 2) {
         if (k.x + k.w >= litWhiteX[j] && k.x <= litWhiteX[j + 1]) { touches = true; break; }
       }
     }
     if (!touches) continue;
-    ctx.fillStyle = isUser ? '#2cc47a' : (isWait ? '#ef6f53' : (isRH ? '#35b4df' : (isLH ? '#e08b43' : '#18222e')));
+    ctx.fillStyle = isWrong ? '#ff4b55' : (isCol ? '#1fd078' : (isUser ? '#2cc47a' : (isWait ? '#3de092' : (isRH ? '#35b4df' : (isLH ? '#e08b43' : '#18222e')))));
     roundRect(ctx, k.x, 0, k.w, bh, 3.5);
     ctx.fill();
     ctx.strokeStyle = '#060a10';
@@ -2538,6 +2647,10 @@ const elHudTranspose = document.getElementById('hudTranspose');
 const elHudAlert = document.getElementById('hudAlert');
 const elHudPedal = document.getElementById('hudPedal');
 const elHudWait = document.getElementById('hudWait');
+const elHudWaitText = document.getElementById('hudWaitText');
+const elHudStreak = document.getElementById('hudStreak');
+const elHudMissResetBtn = document.getElementById('hudMissResetBtn');
+const elHudCalibBtn = document.getElementById('hudCalibBtn');
 const elScrubFill = document.getElementById('scrubberFill');
 const elScrubLoop = document.getElementById('scrubberLoop');
 let secChipEls = [];
@@ -2622,16 +2735,45 @@ function updateHUD(force = false) {
   elScrubFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
 
   let waitSig = '';
-  if (state.waitMode && state.waitingNotes.size > 0) {
-    waitSig = [...state.waitingNotes].sort((a, b) => a - b).map(midiName).join(' + ');
+  const nowMs = performance.now();
+  const isMissFlash = nowMs < state.wrongFlashUntil;
+  if (state.calibratingMiddleC) {
+    waitSig = 'CALIB';
+  } else if (state.waitMode) {
+    const reqList = state.learnStep ? [...state.learnStep.allRequired].sort((a, b) => a - b) : [];
+    const colSet = state.learnStep ? state.learnStep.collected : null;
+    const notesTxt = reqList.length
+      ? reqList.map(m => (colSet && colSet.has(m) ? '✓' : '') + midiName(m)).join(' + ')
+      : 'Done';
+    waitSig = `L|${notesTxt}|${state.learnStreak}|${isMissFlash ? 1 : 0}|${state.learnMissReset ? 1 : 0}`;
   }
   if (force || waitSig !== hudCache.waitSig) {
     hudCache.waitSig = waitSig;
-    if (waitSig) {
-      elHudWait.textContent = `Wait Mode — play ${waitSig}`;
+    if (state.calibratingMiddleC) {
+      elHudWaitText.textContent = 'Press physical Middle C (C4) on your keyboard…';
+      elHudStreak.style.display = 'none';
+      elHudWait.classList.add('show', 'calibrating');
+      elHudWait.classList.remove('miss');
+    } else if (state.waitMode) {
+      const reqList = state.learnStep ? [...state.learnStep.allRequired].sort((a, b) => a - b) : [];
+      const colSet = state.learnStep ? state.learnStep.collected : null;
+      const notesTxt = reqList.length
+        ? reqList.map(m => (colSet && colSet.has(m) ? '✓' : '') + midiName(m)).join(' + ')
+        : 'End of song';
+      elHudWaitText.textContent = isMissFlash
+        ? (state.learnMissReset ? `Miss → Bar ${state.learnCheckpointBar} · ${notesTxt}` : `Miss · Try ${notesTxt}`)
+        : `Learn · ${notesTxt}`;
+      if (state.learnStreak >= 3) {
+        elHudStreak.textContent = `${state.learnStreak}×`;
+        elHudStreak.style.display = 'inline';
+      } else {
+        elHudStreak.style.display = 'none';
+      }
       elHudWait.classList.add('show');
+      elHudWait.classList.remove('calibrating');
+      elHudWait.classList.toggle('miss', isMissFlash);
     } else {
-      elHudWait.classList.remove('show');
+      elHudWait.classList.remove('show', 'miss', 'calibrating');
     }
   }
 }
@@ -2644,12 +2786,103 @@ function drawAll(force = false) {
   updateHUD(force);
 }
 
-// === PLAYBACK & WAIT MODE ENGINE (O(1) MONOTONIC SCHEDULER!) ===
+// === PLAYBACK & PURE LEARN MODE ENGINE (O(1) MONOTONIC SCHEDULER + HIT-TO-SCROLL!) ===
+const LEARN_STEP_EPS = 0.045;
 let nextTrigIdx = 0;
+
+function findLearnStepAtOrAfter(startBeat, respectLoop = false) {
+  const loopEndBeat = (respectLoop && state.loopOn) ? state.loopEndBar * 4 : SONG.totalBeats;
+  let scanFrom = lowerBoundNotes(Math.max(0, startBeat - 0.008));
+  let stepBeat = null;
+  for (let i = scanFrom; i < ALL_NOTES.length; i++) {
+    const n = ALL_NOTES[i];
+    if (n.b >= loopEndBeat) break;
+    if (n.b < startBeat - 0.008) continue;
+    if (!isNoteActiveInMode(n)) continue;
+    if (isActiveHand(n)) { stepBeat = n.b; break; }
+  }
+  if (stepBeat === null) {
+    if (respectLoop && state.loopOn) {
+      const loopStartBeat = (state.loopStartBar - 1) * 4;
+      if (startBeat > loopStartBeat + 0.01) return findLearnStepAtOrAfter(loopStartBeat, false);
+    }
+    return null;
+  }
+  const allRequired = new Set();
+  const backingNotes = [];
+  let minPitch = 127, maxPitch = 0;
+  const gStart = lowerBoundNotes(Math.max(0, stepBeat - 0.01));
+  for (let i = gStart; i < ALL_NOTES.length; i++) {
+    const n = ALL_NOTES[i];
+    if (n.b > stepBeat + LEARN_STEP_EPS) break;
+    if (n.b < stepBeat - 0.01 || !isNoteActiveInMode(n)) continue;
+    if (isActiveHand(n)) {
+      const vp = visualPitch(n);
+      allRequired.add(vp);
+      if (vp < minPitch) minPitch = vp;
+      if (vp > maxPitch) maxPitch = vp;
+    } else if (state.backingHand) {
+      backingNotes.push(n);
+    }
+  }
+  return {
+    beat: stepBeat,
+    bar: Math.min(SONG.measures, Math.max(1, Math.floor(stepBeat / 4) + 1)),
+    allRequired,
+    required: new Set(allRequired),
+    collected: new Set(),
+    backingNotes,
+    minPitch,
+    maxPitch,
+  };
+}
+
+function applyLearnStep(step, animateToStep = false, animDurMs = 150) {
+  state.learnStep = step;
+  state.waitingNotes.clear();
+  if (step) {
+    state.waitingBeat = step.beat;
+    for (const p of step.required) state.waitingNotes.add(p);
+    state.learnCheckpointBar = step.bar;
+    if (animateToStep) {
+      startScrollAnim(step.beat, animDurMs);
+    }
+  } else {
+    state.waitingBeat = null;
+  }
+}
+
+function startScrollAnim(targetBeat, durMs = 150) {
+  const clamped = Math.max(0, Math.min(SONG.totalBeats - 0.01, targetBeat));
+  if (Math.abs(clamped - state.beat) < 0.004) {
+    state.beat = clamped;
+    state.scrollAnim = null;
+    return;
+  }
+  state.scrollAnim = {
+    from: state.beat,
+    to: clamped,
+    startMs: performance.now(),
+    durMs: Math.max(70, Math.min(260, durMs)),
+  };
+}
+
+function syncLearnFromCurrentBeat(snapView = false) {
+  if (!state.waitMode) return;
+  state.scrollAnim = null;
+  const step = findLearnStepAtOrAfter(state.beat, false);
+  applyLearnStep(step, false);
+  state.learnCheckpointBar = Math.min(SONG.measures, Math.max(1, Math.floor(state.beat / 4) + 1));
+  if (snapView && step) {
+    startScrollAnim(step.beat, 160);
+  }
+}
+
 function clearTriggers() {
   state.triggeredIdx.clear();
   state.waitingNotes.clear();
   state.waitingBeat = null;
+  state.learnStep = null;
   state.lastMetBeat = -1;
   state.lastPedalIdx = -1;
   nextTrigIdx = lowerBoundNotes(Math.max(0, state.beat - 0.01));
@@ -2657,9 +2890,13 @@ function clearTriggers() {
 }
 
 function jumpToBeat(b) {
+  state.scrollAnim = null;
   state.beat = Math.max(0, Math.min(SONG.totalBeats - 0.01, b));
   clearTriggers();
   updatePedalState(state.beat);
+  if (state.waitMode) {
+    syncLearnFromCurrentBeat(false);
+  }
   drawAll(true);
 }
 
@@ -2669,7 +2906,7 @@ function triggerNotesUpTo(prevBeat, curBeat) {
   const rubato = getRubatoMultiplier(curBeat);
   const bpm = SONG.bpm * (state.speedPct / 100) * rubato;
   const secPerBeat = 60 / bpm;
-  const lookBeats = state.waitMode ? 0.005 : (AUDIO_LOOKAHEAD_SEC / secPerBeat);
+  const lookBeats = AUDIO_LOOKAHEAD_SEC / secPerBeat;
 
   updatePedalState(curBeat);
 
@@ -2679,39 +2916,6 @@ function triggerNotesUpTo(prevBeat, curBeat) {
       state.lastMetBeat = nextBeatInt;
       const delay = Math.max(0, (nextBeatInt - curBeat) * secPerBeat);
       playClick(nextBeatInt % 4 === 0, delay);
-    }
-  }
-
-  // Wait Mode check (binary-searched!)
-  if (state.waitMode && state.waitingNotes.size === 0) {
-    let nextWaitBeat = null;
-    for (let i = nextTrigIdx; i < ALL_NOTES.length; i++) {
-      const n = ALL_NOTES[i];
-      if (n.b > curBeat + 0.005) break;
-      if (state.triggeredIdx.has(i) || !isNoteActiveInMode(n)) continue;
-      if (isActiveHand(n)) { nextWaitBeat = n.b; break; }
-    }
-    if (nextWaitBeat !== null) {
-      state.beat = nextWaitBeat;
-      state.waitingBeat = nextWaitBeat;
-      state.waitingNotes.clear();
-      for (let i = nextTrigIdx; i < ALL_NOTES.length; i++) {
-        const n = ALL_NOTES[i];
-        if (n.b > nextWaitBeat + 0.025) break;
-        if (state.triggeredIdx.has(i) || !isNoteActiveInMode(n)) continue;
-        if (Math.abs(n.b - nextWaitBeat) <= 0.025) {
-          if (isActiveHand(n)) {
-            const vp = visualPitch(n);
-            if (!state.activeUserKeys.has(vp)) state.waitingNotes.add(vp);
-          } else if (state.backingHand) {
-            playPianoNote(soundPitch(n), n.d * secPerBeat, n.v, 0.55, 0, false, null, false, n.stac);
-            state.triggeredIdx.add(i);
-          }
-        }
-      }
-      if (state.waitingNotes.size > 0) return;
-      releaseWaitingOnset();
-      return;
     }
   }
 
@@ -2739,36 +2943,136 @@ function triggerNotesUpTo(prevBeat, curBeat) {
   }
 }
 
-function releaseWaitingOnset() {
-  const wb = state.waitingBeat;
-  if (wb === null) return;
-  const sIdx = lowerBoundNotes(Math.max(0, wb - 0.05));
-  for (let i = sIdx; i < ALL_NOTES.length; i++) {
-    const n = ALL_NOTES[i];
-    if (n.b > wb + 0.025) break;
-    if (Math.abs(n.b - wb) <= 0.025 && isNoteActiveInMode(n)) state.triggeredIdx.add(i);
-  }
-  state.waitingNotes.clear();
-  state.waitingBeat = null;
+function setMidiOffset(off) {
+  state.midiOffset = Math.max(-24, Math.min(24, Math.round(off)));
+  try { localStorage.setItem('piano1_midi_offset', String(state.midiOffset)); } catch {}
+  const valEl = document.getElementById('midiOffsetVal');
+  if (valEl) valEl.textContent = (state.midiOffset > 0 ? '+' : '') + state.midiOffset;
+  document.querySelectorAll('[data-moff]').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.moff, 10) === state.midiOffset);
+  });
+}
+
+function startCalibrateC4() {
+  state.calibratingMiddleC = !state.calibratingMiddleC;
+  const btn1 = document.getElementById('hudCalibBtn');
+  const btn2 = document.getElementById('calibC4Btn');
+  if (btn1) btn1.textContent = state.calibratingMiddleC ? 'Press C4…' : 'Sync C4';
+  if (btn2) btn2.textContent = state.calibratingMiddleC ? 'Press C4 on MODX8…' : 'Sync C4';
+  updateHUD(true);
 }
 
 function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
+  const now = performance.now();
+
+  // 1-tap Middle C (C4 = MIDI 60) transpose calibration!
+  if (fromMidi && state.calibratingMiddleC) {
+    const newOff = 60 - midi;
+    state.calibratingMiddleC = false;
+    setMidiOffset(newOff);
+    const btn1 = document.getElementById('hudCalibBtn');
+    const btn2 = document.getElementById('calibC4Btn');
+    if (btn1) btn1.textContent = 'Sync C4';
+    if (btn2) btn2.textContent = 'Sync C4';
+    const noteEl = document.getElementById('lastMidiNote');
+    if (noteEl) noteEl.textContent = `Synced C4! (${midiName(midi)} → C4, offset ${newOff >= 0 ? '+' : ''}${newOff})`;
+    updateMidiBadgeUI();
+    drawAll(true);
+    return;
+  }
+
   let visualP = fromMidi ? (midi + state.midiOffset) : midi;
   // In White +1 Lift mode after Bar 99, if user tapped Transpose +1 on MODX8, accept both shifted & unshifted key!
-  const curBar = Math.floor(state.beat / 4) + 1;
-  if (fromMidi && state.keyMode === 'lift' && curBar >= MOD_BAR && state.waitingNotes.has(visualP - 1) && !state.waitingNotes.has(visualP)) {
-    visualP -= 1;
+  const stepBar = state.learnStep ? state.learnStep.bar : (Math.floor(state.beat / 4) + 1);
+  if (fromMidi && state.keyMode === 'lift' && stepBar >= MOD_BAR && state.learnStep) {
+    if (state.learnStep.required.has(visualP - 1) && !state.learnStep.required.has(visualP)) {
+      visualP -= 1;
+    } else if (state.learnStep.collected.has(visualP - 1) && !state.learnStep.collected.has(visualP)) {
+      visualP -= 1;
+    }
   }
-  state.activeUserKeys.add(visualP);
-  if (fromMidi) document.getElementById('lastMidiNote').textContent = `Last key: ${midiName(visualP)}`;
-  const playMidi = (state.keyMode === 'lift' && curBar >= MOD_BAR && !fromMidi) ? (visualP + 1) : visualP;
-  playPianoNote(playMidi, 1.35, vel, 1.0, 0, false, 1.65);
 
-  if (state.waitMode && state.waitingNotes.has(visualP)) {
-    state.waitingNotes.delete(visualP);
-    if (state.waitingNotes.size === 0) {
-      releaseWaitingOnset();
-      state.lastTime = performance.now();
+  state.activeUserKeys.add(visualP);
+  if (fromMidi) {
+    const noteEl = document.getElementById('lastMidiNote');
+    if (noteEl) {
+      noteEl.textContent = state.midiOffset !== 0
+        ? `Last: ${midiName(visualP)} (raw ${midiName(midi)}, off ${state.midiOffset > 0 ? '+' : ''}${state.midiOffset})`
+        : `Last key: ${midiName(visualP)}`;
+    }
+  }
+
+  // Smart Audio: auto-mute browser piano on live MODX8 MIDI input so there is zero double-piano echo!
+  if (!(fromMidi && state.midiMuteLocal)) {
+    const playMidi = (state.keyMode === 'lift' && stepBar >= MOD_BAR && !fromMidi) ? (visualP + 1) : visualP;
+    playPianoNote(playMidi, 1.35, vel, 1.0, 0, false, 1.65);
+  }
+
+  // PURE LEARN MODE: Hit-to-scroll with rolled-chord leniency + lightweight bar-checkpoint reset!
+  if (state.waitMode) {
+    if (!state.learnStep) syncLearnFromCurrentBeat(false);
+    const step = state.learnStep;
+    if (step) {
+      if (step.required.has(visualP)) {
+        step.required.delete(visualP);
+        step.collected.add(visualP);
+        state.waitingNotes.delete(visualP);
+        state.lastGoodHitMap.set(visualP, now);
+        state.wrongKeys.delete(visualP);
+
+        if (step.required.size === 0) {
+          state.learnStreak++;
+          // If practicing single hand with Backing ON, play the opposite hand's backing note(s) gently!
+          if (state.handMode !== 'both' && state.backingHand && step.backingNotes.length > 0) {
+            const secPerBeat = 60 / (SONG.bpm * (state.speedPct / 100));
+            for (const bn of step.backingNotes) {
+              playPianoNote(soundPitch(bn), bn.d * secPerBeat, bn.v, 0.52, 0, false, null, false, bn.stac);
+            }
+          }
+          const nextStep = findLearnStepAtOrAfter(step.beat + LEARN_STEP_EPS, true);
+          if (nextStep) {
+            const distBeats = Math.abs(nextStep.beat - step.beat);
+            const durMs = Math.min(210, Math.max(95, Math.round(90 + distBeats * 42)));
+            applyLearnStep(nextStep, true, durMs);
+          } else {
+            applyLearnStep(null, false);
+          }
+        }
+      } else {
+        // Forgiveness checks before counting a wrong note:
+        // 1) Already collected in this rolled chord (double-tap / finger bounce)
+        // 2) Played cleanly within the last 240ms (staggered roll carryover)
+        // 3) Out-of-hand touch during single-hand practice (RH ignores LH range, LH ignores RH range)
+        const isBounce = step.collected.has(visualP) || ((now - (state.lastGoodHitMap.get(visualP) || 0)) < 240);
+        const isOtherHand =
+          (state.handMode === 'rh' && visualP < Math.min(55, step.minPitch - 5)) ||
+          (state.handMode === 'lh' && visualP > Math.max(67, step.maxPitch + 5));
+
+        if (!isBounce && !isOtherHand) {
+          state.wrongKeys.set(visualP, now + 260);
+          state.wrongFlashUntil = now + 260;
+          state.learnStreak = 0;
+
+          if (state.learnMissReset) {
+            // Lightweight reset back to the start of whichever bar is currently your checkpoint!
+            const ckptBar = state.loopOn
+              ? Math.max(state.loopStartBar, step.bar)
+              : step.bar;
+            const ckptStep = findLearnStepAtOrAfter((ckptBar - 1) * 4, false);
+            if (ckptStep) {
+              if (Math.abs(ckptStep.beat - step.beat) < 0.01) {
+                // Already on Beat 1 of the bar: gently reset partial chord without jarring scroll
+                step.required = new Set(step.allRequired);
+                step.collected.clear();
+                state.waitingNotes.clear();
+                for (const p of step.required) state.waitingNotes.add(p);
+              } else {
+                applyLearnStep(ckptStep, true, 180);
+              }
+            }
+          }
+        }
+      }
     }
   }
   drawAll();
@@ -2783,6 +3087,35 @@ function handleUserNoteOff(midi, fromMidi = false) {
 
 function tick(now) {
   requestAnimationFrame(tick);
+
+  // 1. Always service silky Learn Mode scroll glide & lightweight red flash expiry even when auto-play is paused!
+  let needRedraw = false;
+  if (state.scrollAnim) {
+    const a = state.scrollAnim;
+    const t = Math.min(1, (now - a.startMs) / a.durMs);
+    const ease = 1 - Math.pow(1 - t, 3); // crisp cubic ease-out
+    state.beat = a.from + (a.to - a.from) * ease;
+    if (t >= 1) {
+      state.beat = a.to;
+      state.scrollAnim = null;
+    }
+    needRedraw = true;
+  }
+  if (state.wrongKeys.size > 0) {
+    let expired = false;
+    for (const [m, exp] of state.wrongKeys) {
+      if (now >= exp) { state.wrongKeys.delete(m); expired = true; }
+    }
+    if (expired) needRedraw = true;
+  }
+  if (state.wrongFlashUntil > 0 && now >= state.wrongFlashUntil) {
+    state.wrongFlashUntil = 0;
+    needRedraw = true;
+  }
+  if (needRedraw && !state.playing) {
+    drawAll();
+  }
+
   if (!state.playing) return;
 
   const dt = Math.min(0.06, (now - state.lastTime) / 1000);
@@ -2798,8 +3131,6 @@ function tick(now) {
     if (state.countInLeft <= 0) { state.countInLeft = 0; el.classList.remove('show'); }
     return;
   }
-
-  if (state.waitMode && state.waitingNotes.size > 0) return;
 
   const rubato = getRubatoMultiplier(state.beat);
   const bpm = SONG.bpm * (state.speedPct / 100) * rubato;
@@ -2847,6 +3178,11 @@ async function setPlaying(val) {
     return;
   }
 
+  if (val && state.waitMode) {
+    // Pressing Play smoothly exits Learn Mode so normal playback runs freely
+    setLearnMode(false);
+  }
+
   // ZERO-POP-IN STARTUP: await AudioContext wake + real 3-layer Steinway samples BEFORE scrolling a single pixel!
   ensureAudio();
   const pTxt = document.getElementById('playText');
@@ -2890,13 +3226,123 @@ async function setPlaying(val) {
   drawAll();
 }
 
-// === WEB MIDI API ===
-async function connectMIDI() {
-  const statusEl = document.getElementById('midiStatusText');
+// === WEB MIDI API + LOCAL LOOPBACK WEBSOCKET MIDI BRIDGE ===
+function updateMidiBadgeUI() {
   const dotEl = document.getElementById('midiDot');
   const lblEl = document.getElementById('midiLabel');
+  const statusEl = document.getElementById('midiStatusText');
+  const bridgeBtn = document.getElementById('connectBridgeBtn');
+  if (state.bridgeConnected) {
+    dotEl.classList.add('live');
+    const dev = (state.bridgeDevice || 'MODX8').slice(0, 12);
+    const rtt = state.bridgeRttMs !== null ? ` · ${state.bridgeRttMs}ms` : '';
+    lblEl.textContent = dev + rtt;
+    if (bridgeBtn) { bridgeBtn.textContent = 'Bridge Live'; bridgeBtn.classList.add('wait-active'); }
+    if (statusEl) {
+      statusEl.textContent = '';
+      const b = document.createElement('b');
+      b.style.color = 'var(--ok)';
+      b.textContent = 'Local Bridge Live: ';
+      statusEl.appendChild(b);
+      statusEl.appendChild(document.createTextNode(
+        (state.bridgeDevice || 'MIDI waiting…') + (state.bridgeRttMs !== null ? ` (${state.bridgeRttMs} ms RTT)` : '')
+      ));
+    }
+  } else if (state.webMidiConnected) {
+    dotEl.classList.add('live');
+    lblEl.textContent = (state.webMidiName || 'MODX8').slice(0, 14);
+    if (bridgeBtn) { bridgeBtn.textContent = 'Local Bridge'; bridgeBtn.classList.remove('wait-active'); }
+  } else {
+    dotEl.classList.remove('live');
+    lblEl.textContent = 'MODX8';
+    if (bridgeBtn) { bridgeBtn.textContent = 'Local Bridge'; bridgeBtn.classList.remove('wait-active'); }
+  }
+}
+
+let bridgeWs = null;
+let bridgeRetryTimer = null;
+let bridgePingTimer = null;
+let bridgePingSeq = 0;
+let bridgePingSentAt = new Map();
+let bridgeKeepTrying = false;
+
+function getBridgeWsUrl() {
+  if ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && location.port) {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${proto}//${location.host}/ws`;
+  }
+  return 'ws://127.0.0.1:8765/ws';
+}
+
+function connectMidiBridge(autoRetry = false) {
+  if (autoRetry) bridgeKeepTrying = true;
+  if (bridgeRetryTimer) { clearTimeout(bridgeRetryTimer); bridgeRetryTimer = null; }
+  if (bridgeWs && (bridgeWs.readyState === WebSocket.OPEN || bridgeWs.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  const url = getBridgeWsUrl();
+  let ws;
+  try {
+    ws = new WebSocket(url);
+  } catch {
+    return;
+  }
+  bridgeWs = ws;
+
+  ws.onopen = () => {
+    bridgeKeepTrying = true; // Once seen once, auto-reconnect if Wi-Fi/tunnel ever hiccups
+    state.bridgeConnected = true;
+    updateMidiBadgeUI();
+    if (bridgePingTimer) clearInterval(bridgePingTimer);
+    const sendPing = () => {
+      if (ws.readyState !== WebSocket.OPEN) return;
+      const id = ++bridgePingSeq;
+      bridgePingSentAt.set(id, performance.now());
+      try { ws.send(JSON.stringify({ t: 'ping', id })); } catch {}
+    };
+    sendPing();
+    bridgePingTimer = setInterval(sendPing, 5000);
+  };
+
+  ws.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    if (msg.t === 'on') {
+      handleUserNoteOn(msg.m, msg.v || 96, true);
+    } else if (msg.t === 'off') {
+      handleUserNoteOff(msg.m, true);
+    } else if (msg.t === 'hello' || msg.t === 'status') {
+      state.bridgeDevice = msg.connected ? (msg.device || 'MIDI Bridge') : 'Bridge (waiting for MODX8)';
+      updateMidiBadgeUI();
+    } else if (msg.t === 'pong') {
+      const sent = bridgePingSentAt.get(msg.id);
+      if (sent !== undefined) {
+        bridgePingSentAt.delete(msg.id);
+        state.bridgeRttMs = Math.max(1, Math.round(performance.now() - sent));
+        updateMidiBadgeUI();
+      }
+    }
+  };
+
+  ws.onerror = () => {};
+  ws.onclose = () => {
+    if (bridgeWs === ws) bridgeWs = null;
+    if (bridgePingTimer) { clearInterval(bridgePingTimer); bridgePingTimer = null; }
+    state.bridgeConnected = false;
+    state.bridgeRttMs = null;
+    updateMidiBadgeUI();
+    if (bridgeKeepTrying) {
+      bridgeRetryTimer = setTimeout(() => connectMidiBridge(true), 2500);
+    }
+  };
+}
+
+async function connectMIDI() {
+  const statusEl = document.getElementById('midiStatusText');
   if (!navigator.requestMIDIAccess) {
-    statusEl.textContent = 'Web MIDI is not supported in this browser. Open in Brave or Chrome to connect MODX8.';
+    if (!state.bridgeConnected) {
+      statusEl.textContent = 'Web MIDI is not supported in this browser. Use Brave/Chrome or click Local Bridge.';
+    }
     return;
   }
   try {
@@ -2904,9 +3350,12 @@ async function connectMIDI() {
     const bindInputs = () => {
       const inputs = [...access.inputs.values()];
       if (inputs.length === 0) {
-        dotEl.classList.remove('live');
-        lblEl.textContent = 'MODX8';
-        statusEl.textContent = 'Web MIDI ready — no keyboard detected yet. Power on MODX8 via USB and it auto-connects.';
+        state.webMidiConnected = false;
+        state.webMidiName = '';
+        updateMidiBadgeUI();
+        if (!state.bridgeConnected) {
+          statusEl.textContent = 'Web MIDI ready — no USB keyboard detected locally. Click Local Bridge if tunneling from another PC.';
+        }
         return;
       }
       inputs.forEach(inp => {
@@ -2918,19 +3367,22 @@ async function connectMIDI() {
         };
       });
       const modx = inputs.find(i => /modx|yamaha/i.test(i.name)) || inputs[0];
-      dotEl.classList.add('live');
-      lblEl.textContent = modx.name.slice(0, 14);
-      statusEl.textContent = '';
-      const b = document.createElement('b');
-      b.style.color = 'var(--ok)';
-      b.textContent = 'Connected: ';
-      statusEl.appendChild(b);
-      statusEl.appendChild(document.createTextNode(inputs.map(i => i.name).join(', ')));
+      state.webMidiConnected = true;
+      state.webMidiName = modx.name;
+      updateMidiBadgeUI();
+      if (!state.bridgeConnected) {
+        statusEl.textContent = '';
+        const b = document.createElement('b');
+        b.style.color = 'var(--ok)';
+        b.textContent = 'Connected: ';
+        statusEl.appendChild(b);
+        statusEl.appendChild(document.createTextNode(inputs.map(i => i.name).join(', ')));
+      }
     };
     bindInputs();
     access.onstatechange = bindInputs;
   } catch (err) {
-    statusEl.textContent = 'MIDI permission denied or unavailable: ' + err.message;
+    if (!state.bridgeConnected) statusEl.textContent = 'MIDI permission denied or unavailable: ' + err.message;
   }
 }
 
@@ -2982,7 +3434,8 @@ function setKeyMode(mode) {
     if (ALL_NOTES[i].b < state.beat - 0.01) state.triggeredIdx.add(i);
     else break;
   }
-  drawAll();
+  if (state.waitMode) syncLearnFromCurrentBeat(false);
+  drawAll(true);
 }
 
 function setSpeed(pct) {
@@ -3012,7 +3465,8 @@ function setTier(t) {
     if (ALL_NOTES[i].b < state.beat - 0.01) state.triggeredIdx.add(i);
     else break;
   }
-  drawAll();
+  if (state.waitMode) syncLearnFromCurrentBeat(false);
+  drawAll(true);
 }
 
 function setZoom(z) {
@@ -3041,7 +3495,8 @@ function setHand(h) {
     if (ALL_NOTES[i].b < state.beat - 0.01) state.triggeredIdx.add(i);
     else break;
   }
-  drawAll();
+  if (state.waitMode) syncLearnFromCurrentBeat(false);
+  drawAll(true);
 }
 
 function setLoop(on) {
@@ -3052,13 +3507,52 @@ function setLoop(on) {
   drawAll();
 }
 
-function toggleWait() {
-  state.waitMode = !state.waitMode;
+function setLearnMode(on) {
+  state.waitMode = !!on;
   document.getElementById('waitBtn').classList.toggle('wait-active', state.waitMode);
   document.getElementById('lsWaitBtn').classList.toggle('wait-active', state.waitMode);
-  if (!state.waitMode) { state.waitingNotes.clear(); state.waitingBeat = null; }
-  else if (!state.playing) setPlaying(true);
-  drawAll();
+  if (!state.waitMode) {
+    state.waitingNotes.clear();
+    state.waitingBeat = null;
+    state.learnStep = null;
+    state.scrollAnim = null;
+    state.wrongKeys.clear();
+    state.wrongFlashUntil = 0;
+  } else {
+    // Pure Learn Mode: does NOT auto-play — pauses playback and locks onto the current bar/note!
+    if (state.playing) setPlaying(false);
+    if (state.loopOn) {
+      const sBeat = (state.loopStartBar - 1) * 4;
+      const eBeat = state.loopEndBar * 4;
+      if (state.beat < sBeat || state.beat >= eBeat) state.beat = sBeat;
+    }
+    state.learnStreak = 0;
+    syncLearnFromCurrentBeat(true);
+  }
+  drawAll(true);
+}
+
+function toggleWait() {
+  setLearnMode(!state.waitMode);
+}
+
+function toggleMissReset() {
+  state.learnMissReset = !state.learnMissReset;
+  const txt = state.learnMissReset ? 'Reset: Bar' : 'Reset: Off';
+  const b1 = document.getElementById('hudMissResetBtn');
+  const b2 = document.getElementById('drawerMissResetBtn');
+  if (b1) { b1.textContent = txt; b1.classList.toggle('off', !state.learnMissReset); }
+  if (b2) { b2.textContent = txt; b2.classList.toggle('wait-active', state.learnMissReset); }
+  updateHUD(true);
+}
+
+function toggleMidiMuteLocal() {
+  state.midiMuteLocal = !state.midiMuteLocal;
+  const b = document.getElementById('drawerMidiMuteBtn');
+  if (b) {
+    b.textContent = state.midiMuteLocal ? 'Auto-Mute On' : 'Play Browser Piano';
+    b.classList.toggle('active', state.midiMuteLocal);
+  }
 }
 
 function setNoteStyle(st) {
@@ -3210,15 +3704,20 @@ document.getElementById('labelBtn').addEventListener('click', () => {
 });
 document.querySelectorAll('[data-dlbl]').forEach(b => b.addEventListener('click', () => setLabelMode(b.dataset.dlbl)));
 
-function setTimelineZoom(px) {
-  state.pxPerBeat = Math.max(45, Math.min(265, Math.round(px)));
-  const mult = (state.pxPerBeat / 100).toFixed(1) + '×';
+function syncTimelineZoomLabels() {
+  const lbl = state.timelineZoomAuto ? '1 Bar' : ((state.pxPerBeat / 100).toFixed(1) + '×');
   const rBtn = document.getElementById('tzResetBtn');
-  if (rBtn) rBtn.textContent = mult;
+  if (rBtn) rBtn.textContent = lbl;
   const dVal = document.getElementById('drawerTzVal');
-  if (dVal) dVal.textContent = mult;
+  if (dVal) dVal.textContent = state.timelineZoomAuto ? `1 Bar (${state.pxPerBeat}px)` : lbl;
   const sl = document.getElementById('scrollSlider');
   if (sl) sl.value = state.pxPerBeat;
+}
+
+function setTimelineZoom(px, autoOneBar = false) {
+  state.timelineZoomAuto = !!autoOneBar;
+  state.pxPerBeat = autoOneBar ? getOneBarPxPerBeat() : Math.max(45, Math.min(340, Math.round(px)));
+  syncTimelineZoomLabels();
   drawAll();
 }
 
@@ -3250,11 +3749,17 @@ function setVoiceMode(vm) {
   applyPianoVoicing();
 }
 
-document.getElementById('tzOutBtn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat - 20));
-document.getElementById('tzInBtn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat + 20));
-document.getElementById('tzResetBtn').addEventListener('click', () => setTimelineZoom(100));
-document.getElementById('lsTzOut').addEventListener('click', () => setTimelineZoom(state.pxPerBeat - 20));
-document.getElementById('lsTzIn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat + 20));
+document.getElementById('tzOutBtn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat - 20, false));
+document.getElementById('tzInBtn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat + 20, false));
+document.getElementById('tzResetBtn').addEventListener('click', () => setTimelineZoom(getOneBarPxPerBeat(), true));
+document.getElementById('lsTzOut').addEventListener('click', () => setTimelineZoom(state.pxPerBeat - 20, false));
+document.getElementById('lsTzIn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat + 20, false));
+document.getElementById('hudMissResetBtn').addEventListener('click', toggleMissReset);
+document.getElementById('drawerMissResetBtn').addEventListener('click', toggleMissReset);
+document.getElementById('drawerMidiMuteBtn').addEventListener('click', toggleMidiMuteLocal);
+document.getElementById('hudCalibBtn').addEventListener('click', startCalibrateC4);
+document.getElementById('calibC4Btn').addEventListener('click', startCalibrateC4);
+document.getElementById('connectBridgeBtn').addEventListener('click', () => connectMidiBridge(true));
 document.getElementById('snapBtn').addEventListener('click', toggleSnapQuarter);
 document.querySelectorAll('[data-grid]').forEach(b => b.addEventListener('click', () => setGridMode(b.dataset.grid)));
 document.querySelectorAll('[data-voice]').forEach(b => b.addEventListener('click', () => setVoiceMode(b.dataset.voice)));
@@ -3285,19 +3790,16 @@ function openDrawer() { document.getElementById('drawer').classList.add('open');
 function closeDrawer() { document.getElementById('drawer').classList.remove('open'); document.getElementById('drawerBackdrop').classList.remove('open'); }
 document.getElementById('guideBtn').addEventListener('click', openDrawer);
 document.getElementById('lsGuideBtn').addEventListener('click', openDrawer);
-document.getElementById('midiBtn').addEventListener('click', () => { connectMIDI(); openDrawer(); });
+document.getElementById('midiBtn').addEventListener('click', () => { connectMidiBridge(true); connectMIDI(); openDrawer(); });
 document.getElementById('connectMidiBtn').addEventListener('click', connectMIDI);
 document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
 document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
 
 document.querySelectorAll('[data-moff]').forEach(btn => {
-  btn.addEventListener('click', () => {
-    state.midiOffset = parseInt(btn.dataset.moff, 10);
-    document.querySelectorAll('[data-moff]').forEach(b => b.classList.toggle('active', b === btn));
-  });
+  btn.addEventListener('click', () => setMidiOffset(parseInt(btn.dataset.moff, 10)));
 });
 document.getElementById('scrollSlider').addEventListener('input', e => {
-  setTimelineZoom(parseInt(e.target.value, 10));
+  setTimelineZoom(parseInt(e.target.value, 10), false);
 });
 document.getElementById('countinBtn').addEventListener('click', e => {
   state.countIn = !state.countIn;
@@ -3454,10 +3956,11 @@ window.addEventListener('keydown', e => {
 // Init
 buildSections();
 setSpeed(75);
+setMidiOffset(state.midiOffset);
 resizeCanvases();
 setZoom(state.zoomMode);
 setGridMode('1/4');
-setTimelineZoom(rollH < 260 ? 70 : 100);
+setTimelineZoom(getOneBarPxPerBeat(), true);
 window.addEventListener('resize', resizeCanvases);
 window.addEventListener('orientationchange', () => setTimeout(resizeCanvases, 120));
 
@@ -3468,9 +3971,10 @@ if (_params.has('bar')) {
 }
 if (_params.has('tz')) {
   const tz = parseFloat(_params.get('tz'));
-  if (Number.isFinite(tz)) setTimelineZoom(tz * 100);
+  if (Number.isFinite(tz)) setTimelineZoom(tz * 100, false);
 }
 if (_params.get('drawer') === '1') openDrawer();
+if (_params.get('learn') === '1') setLearnMode(true);
 
 samplesReadyPromise = loadGrandPianoSamples();
 const warmAudioOnce = () => { try { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch {} };
@@ -3479,6 +3983,17 @@ window.addEventListener('keydown', warmAudioOnce, { once: true, passive: true })
 requestAnimationFrame(tick);
 if (navigator.requestMIDIAccess) {
   navigator.permissions?.query?.({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMIDI(); }).catch(() => {});
+}
+// Auto-connect to local loopback MODX8 bridge if served on 127.0.0.1/localhost or requested via ?bridge=1/?learn=1,
+// plus one silent probe on normal loads so a running local bridge pairs with zero clicks!
+const _wantPersistentBridge = (
+  location.hostname === '127.0.0.1' ||
+  location.hostname === 'localhost' ||
+  _params.get('bridge') === '1' ||
+  _params.get('learn') === '1'
+);
+if (location.protocol !== 'file:') {
+  connectMidiBridge(_wantPersistentBridge);
 }
 </script>
 </body>
