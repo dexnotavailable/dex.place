@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<link rel="preload" href="/piano1/samples/grand-steinway.bin" as="fetch" crossorigin>
 <meta name="theme-color" content="#0b121a">
 <title>That's Why I Gave Up on Music — Grand C Major Piano Roll</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -731,7 +732,7 @@
         <div class="brand-sub">
           <span>だから僕は音楽をやめた · Yorushika</span>
           <span id="audioEngineBadge" style="display:inline-flex;align-items:center;gap:4px;color:var(--rh-hi)">
-            <span id="audioDot" class="dot loading"></span><span id="audioLabel">Loading Yamaha C5…</span>
+            <span id="audioDot" class="dot loading"></span><span id="audioLabel">Loading Steinway Grand…</span>
           </span>
         </div>
       </div>
@@ -973,28 +974,28 @@
 
     <!-- Grand Piano Audio & Phrasing -->
     <div class="drawer-section">
-      <h3>Yamaha C5 Grand Piano &amp; Phrasing</h3>
+      <h3>Steinway Concert Grand (3-Layer) &amp; Phrasing</h3>
       <div class="drawer-box">
         <div class="row">
-          <div><strong>Yamaha Piano Voicing</strong><small>Sharp concert-grand attack, deep bass, spatial stereo hall</small></div>
+          <div><strong>Concert Grand Voicing</strong><small>3 real velocity layers (PP · MF · FF) with crisp hammer snap &amp; deep bass</small></div>
           <div class="seg">
-            <button data-voice="yamaha" class="active rh-accent">Yamaha Grand</button>
+            <button data-voice="yamaha" class="active rh-accent">Concert Grand</button>
             <button data-voice="studio">Sharp Studio</button>
             <button data-voice="felt">Warm Felt</button>
           </div>
         </div>
         <div class="row">
-          <div><strong>Spatial Reverb</strong><small>Calibrated 3D stereo hall (high-passed so bass stays tight)</small></div>
+          <div><strong>Room &amp; Reverb</strong><small>Tight stereo stage air (high-passed at 180 Hz so bass stays punchy)</small></div>
           <div class="seg">
-            <button data-rev="spatial" class="active">Hall</button>
-            <button data-rev="film">Cinematic</button>
+            <button data-rev="spatial" class="active">Stage</button>
+            <button data-rev="film">Hall</button>
             <button data-rev="room">Studio</button>
             <button data-rev="dry">Dry</button>
           </div>
         </div>
         <div class="row">
-          <span>Reverb Depth (<span id="revAmtVal">65%</span>)</span>
-          <input id="revSlider" type="range" min="0" max="100" step="5" value="65" style="width:155px">
+          <span>Reverb Depth (<span id="revAmtVal">35%</span>)</span>
+          <input id="revSlider" type="range" min="0" max="100" step="5" value="35" style="width:155px">
         </div>
         <div class="row">
           <div><strong>Grand Feel (Phrasing &amp; Rubato)</strong><small>Cantabile melody voicing, chord rolls &amp; cadence breaths</small></div>
@@ -1032,7 +1033,7 @@
           </div>
         </div>
         <div style="font-size:11px;color:var(--muted);margin-top:8px;">
-          Acoustic samples: Salamander Grand Piano V3 (Yamaha C5, Alexander Holm, CC-BY 3.0), self-hosted at <code>/piano1/samples/</code>.
+          Acoustic samples: Splendid Grand Piano (Akai Steinway Concert Grand, 3 velocity layers PP/MF/FF, Public Domain), packed in 1 fast bundle at <code>/piano1/samples/grand-steinway.bin</code>.
         </div>
       </div>
     </div>
@@ -1165,9 +1166,9 @@ const state = {
   backingHand: true,
   grandFeel: true,   // Cantabile voicing + chord rolls + continuous phrase rubato
   pedalOn: true,     // Syncopated legato damper sustain pedal
-  voiceMode: 'yamaha', // 'yamaha' | 'studio' | 'felt'
-  reverbMode: 'spatial',// 'spatial' | 'film' | 'room' | 'dry'
-  reverbPct: 65,     // 0..100 wet spatial depth!
+  voiceMode: 'yamaha', // 'yamaha' (Concert Grand) | 'studio' (Sharp Studio) | 'felt' (Warm Felt)
+  reverbMode: 'spatial',// 'spatial' (Stage) | 'film' (Hall) | 'room' (Studio) | 'dry'
+  reverbPct: 35,     // 0..100 tasteful tight stage depth (default 35% = ~-10 dB wet-to-dry!)
   gridMode: '1/4',   // '1/4' | '1/8' | '1/16'
   snapQuarter: true, // Snap scrubbing & nudges cleanly to 1/4 beats!
   loopOn: false,
@@ -1279,14 +1280,7 @@ function updateAutoRangeForBar(barNum) {
   return false;
 }
 
-// === YAMAHA C5 SALAMANDER CONCERT GRAND + CONVOLUTION REVERB + DAMPER PEDAL ===
-const SAMPLE_MAP = [
-  [21,'A0'],[24,'C1'],[27,'Ds1'],[30,'Fs1'],[33,'A1'],[36,'C2'],[39,'Ds2'],[42,'Fs2'],
-  [45,'A2'],[48,'C3'],[51,'Ds3'],[54,'Fs3'],[57,'A3'],[60,'C4'],[63,'Ds4'],[66,'Fs4'],
-  [69,'A4'],[72,'C5'],[75,'Ds5'],[78,'Fs5'],[81,'A5'],[84,'C6'],[87,'Ds6'],[90,'Fs6'],
-  [93,'A6'],[96,'C7'],[99,'Ds7'],[102,'Fs7'],[105,'A7'],[108,'C8']
-];
-
+// === AKAI SPLENDID STEINWAY CONCERT GRAND (3 REAL VELOCITY LAYERS: PP · MF · FF) + TIGHT STAGE REVERB ===
 let audioCtx = null;
 let masterGain = null;
 let dryBus = null;
@@ -1295,71 +1289,66 @@ let earlyConv = null, earlyGain = null;
 let hallConv = null, hallGain = null;
 let compressor = null, limiter = null;
 let eqSub = null, eqLow = null, eqMud = null, eqPres = null, eqAir = null;
-const sampleBuffers = new Map(); // midi -> AudioBuffer
-let samplesLoaded = 0;
+
+// 3-layer velocity sample bank: { pp: Map<midi, {buf, gain}>, mf: ..., ff: ... }
+const sampleBank = { pp: new Map(), mf: new Map(), ff: new Map() };
 let sampleEngineReady = false;
+let samplesReadyPromise = null;
+let packCache = null; // { items, payload: ArrayBuffer } fallback if OAC pre-decode blocked on iOS
+let decodePromise = null;
 const activeVoices = [];
 
-// Stage 1: Wooden Piano Lid + Asymmetric Stereo Concert-Stage Early Reflections (3D room width & acoustic body!)
+// Stage 1: Crisp Wooden Soundboard + Tight Stereo Stage Early Reflections
 function buildEarlyReflectionsIR(ctx) {
   const rate = ctx.sampleRate;
-  const len = Math.floor(rate * 0.16);
+  const len = Math.floor(rate * 0.11);
   const buf = ctx.createBuffer(2, len, rate);
-  const tapsL = [
-    [0.004, 0.18], [0.009, -0.16], [0.015, 0.25], [0.023, -0.21],
-    [0.034, 0.18], [0.049, -0.15], [0.068, 0.12], [0.092, -0.09], [0.118, 0.06]
-  ];
-  const tapsR = [
-    [0.005, -0.17], [0.011, 0.16], [0.018, -0.24], [0.028, 0.20],
-    [0.040, -0.17], [0.056, 0.14], [0.076, -0.11], [0.102, 0.08], [0.129, -0.05]
-  ];
+  const tapsL = [[0.006, 0.22], [0.014, -0.20], [0.024, 0.17], [0.038, -0.14], [0.056, 0.10], [0.078, -0.07]];
+  const tapsR = [[0.008, -0.21], [0.017, 0.19], [0.029, -0.16], [0.044, 0.13], [0.064, -0.09], [0.086, 0.06]];
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
     let sumSq = 0;
     for (const [sec, amp] of (ch === 0 ? tapsL : tapsR)) {
       const idx = Math.floor(rate * sec);
-      if (idx + 4 < len) {
-        d[idx]     += amp * 0.44;
-        d[idx + 1] += amp * 0.28;
-        d[idx + 2] += amp * 0.16;
-        d[idx + 3] += amp * 0.08;
-        d[idx + 4] += amp * 0.04;
+      if (idx + 3 < len) {
+        d[idx]     += amp * 0.48;
+        d[idx + 1] += amp * 0.30;
+        d[idx + 2] += amp * 0.15;
+        d[idx + 3] += amp * 0.07;
       }
     }
     for (let i = 0; i < len; i++) sumSq += d[i] * d[i];
-    const norm = 0.85 / (Math.sqrt(sumSq) || 1);
+    const norm = 0.62 / (Math.sqrt(sumSq) || 1);
     for (let i = 0; i < len; i++) d[i] *= norm;
   }
   return buf;
 }
 
-// Stage 2: Calibrated Lush Stereo Diffuse Concert Hall Tail (normalize=false -> unmistakable spatial hall bloom!)
-function buildDiffuseHallIR(ctx, duration = 3.4, decay = 2.45) {
+// Stage 2: Tight, Clean 1.85s Stereo Studio-Stage Tail (normalize=false -> crisp air behind piano, NEVER muddy/wet!)
+function buildDiffuseHallIR(ctx, duration = 1.85, decay = 2.85) {
   const rate = ctx.sampleRate;
   const len = Math.floor(rate * duration);
   const buf = ctx.createBuffer(2, len, rate);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
-    const preDelay = Math.floor(rate * (0.022 + ch * 0.008));
+    const preDelay = Math.floor(rate * (0.018 + ch * 0.006));
     let lp1 = 0, lp2 = 0;
     let sumSq = 0;
     for (let i = preDelay; i < len; i++) {
       const t = (i - preDelay) / (len - preDelay);
-      // Smooth 50ms bloom-in so dry Yamaha hammer hits razor-clean first, then lush hall wraps wide around it!
-      const bloom = Math.min(1, (i - preDelay) / (rate * 0.050));
+      // 32ms bloom so dry Steinway hammer hits completely upfront first!
+      const bloom = Math.min(1, (i - preDelay) / (rate * 0.032));
       const env = Math.pow(1 - t, decay) * bloom;
       const white = (Math.random() * 2 - 1);
-      // Warm progressive air absorption over 3.4s (shimmering airy start, silky warm concert fade!)
-      const damp = 0.26 + t * 0.56;
+      const damp = 0.30 + t * 0.54;
       lp1 = lp1 * damp + white * (1 - damp);
       lp2 = lp2 * 0.24 + lp1 * 0.76;
       const s = lp2 * env;
       d[i] = s;
       sumSq += s * s;
     }
-    // Calibrate IR energy directly to exact target acoustic loudness (independent of Convolver auto-norm!)
     const energy = Math.sqrt(sumSq) || 1;
-    const targetGain = 0.78 / energy;
+    const targetGain = 0.52 / energy;
     for (let i = preDelay; i < len; i++) d[i] *= targetGain;
   }
   return buf;
@@ -1369,26 +1358,26 @@ function applyPianoVoicing() {
   if (!audioCtx || !eqSub) return;
   const now = audioCtx.currentTime;
   if (state.voiceMode === 'yamaha') {
-    // Signature Yamaha CFX / C5 Concert Grand: tight chesty bass, uncluttered mids, sharp crystalline hammer sheen!
-    eqSub.gain.setTargetAtTime(2.4, now, 0.03);
-    eqLow.gain.setTargetAtTime(3.2, now, 0.03);
-    eqMud.gain.setTargetAtTime(-2.8, now, 0.03);
-    eqPres.gain.setTargetAtTime(4.4, now, 0.03);
-    eqAir.gain.setTargetAtTime(3.4, now, 0.03);
+    // Punchy Modern Concert Grand: tight chesty bass, clean mids, crisp hammer brilliance!
+    eqSub.gain.setTargetAtTime(2.2, now, 0.03);
+    eqLow.gain.setTargetAtTime(1.8, now, 0.03);
+    eqMud.gain.setTargetAtTime(-2.4, now, 0.03);
+    eqPres.gain.setTargetAtTime(3.0, now, 0.03);
+    eqAir.gain.setTargetAtTime(2.2, now, 0.03);
   } else if (state.voiceMode === 'studio') {
-    // Ultra-sharp close-mic J-pop studio grand (razor hammer attack & bright sparkle!)
+    // Razor-sharp close-mic J-pop / anime piano cover bite!
     eqSub.gain.setTargetAtTime(1.8, now, 0.03);
-    eqLow.gain.setTargetAtTime(2.4, now, 0.03);
-    eqMud.gain.setTargetAtTime(-3.4, now, 0.03);
-    eqPres.gain.setTargetAtTime(5.6, now, 0.03);
-    eqAir.gain.setTargetAtTime(4.2, now, 0.03);
+    eqLow.gain.setTargetAtTime(1.4, now, 0.03);
+    eqMud.gain.setTargetAtTime(-3.2, now, 0.03);
+    eqPres.gain.setTargetAtTime(4.5, now, 0.03);
+    eqAir.gain.setTargetAtTime(3.2, now, 0.03);
   } else {
-    // Warm Felt late-night intimate piano
-    eqSub.gain.setTargetAtTime(1.4, now, 0.03);
-    eqLow.gain.setTargetAtTime(2.4, now, 0.03);
-    eqMud.gain.setTargetAtTime(-1.2, now, 0.03);
-    eqPres.gain.setTargetAtTime(-2.6, now, 0.03);
-    eqAir.gain.setTargetAtTime(-5.4, now, 0.03);
+    // Warm Felt late-night mellow piano
+    eqSub.gain.setTargetAtTime(1.2, now, 0.03);
+    eqLow.gain.setTargetAtTime(1.8, now, 0.03);
+    eqMud.gain.setTargetAtTime(-1.0, now, 0.03);
+    eqPres.gain.setTargetAtTime(-3.0, now, 0.03);
+    eqAir.gain.setTargetAtTime(-5.8, now, 0.03);
   }
   updateReverbMix();
 }
@@ -1397,17 +1386,16 @@ function updateReverbMix() {
   const amt = state.reverbPct / 100;
   if (hallGain && earlyGain && audioCtx) {
     const now = audioCtx.currentTime;
-    // Open-harp sympathetic lift when sustain pedal is held down!
-    const pedalBloom = (state.pedalOn && state.pedalDown) ? 1.14 : 1.0;
-    const hallLvl  = (state.reverbMode === 'dry' ? 0.0 : (state.reverbMode === 'film' ? 0.68 : (state.reverbMode === 'spatial' ? 0.45 : 0.20))) * (amt / 0.65) * pedalBloom;
-    const earlyLvl = (state.reverbMode === 'dry' ? 0.0 : (state.reverbMode === 'room' ? 0.34 : 0.25)) * Math.min(1.3, amt / 0.65);
-    hallGain.gain.setTargetAtTime(Math.min(0.95, hallLvl), now, 0.05);
-    earlyGain.gain.setTargetAtTime(Math.min(0.48, earlyLvl), now, 0.05);
+    const pedalBloom = (state.pedalOn && state.pedalDown) ? 1.07 : 1.0;
+    const hallScale  = state.reverbMode === 'dry' ? 0.0 : (state.reverbMode === 'room' ? 0.50 : (state.reverbMode === 'film' ? 1.05 : 0.78));
+    const earlyScale = state.reverbMode === 'dry' ? 0.0 : (state.reverbMode === 'room' ? 0.60 : 0.44);
+    hallGain.gain.setTargetAtTime(Math.min(0.85, amt * hallScale * pedalBloom), now, 0.05);
+    earlyGain.gain.setTargetAtTime(Math.min(0.38, amt * earlyScale), now, 0.05);
   }
   const lbl = document.getElementById('audioLabel');
   if (sampleEngineReady && lbl) {
-    const vName = state.voiceMode === 'yamaha' ? 'Yamaha C5 Grand' : (state.voiceMode === 'studio' ? 'Sharp Studio C5' : 'Warm Felt C5');
-    const rName = state.reverbMode === 'spatial' ? 'Spatial Hall' : (state.reverbMode === 'film' ? 'Cinematic Hall' : (state.reverbMode === 'room' ? 'Studio Room' : 'Dry'));
+    const vName = state.voiceMode === 'yamaha' ? 'Steinway Grand' : (state.voiceMode === 'studio' ? 'Sharp Studio' : 'Warm Felt');
+    const rName = state.reverbMode === 'spatial' ? 'Stage' : (state.reverbMode === 'film' ? 'Hall' : (state.reverbMode === 'room' ? 'Studio' : 'Dry'));
     lbl.textContent = `${vName} · ${rName}`;
   }
 }
@@ -1417,36 +1405,36 @@ function ensureAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AC();
 
-    // 5-band Yamaha CFX/C5 Concert Grand Mastering Chain
+    // 5-band Concert Grand Mastering Chain
     eqSub = audioCtx.createBiquadFilter();
-    eqSub.type = 'peaking'; eqSub.frequency.value = 65; eqSub.Q.value = 0.85; eqSub.gain.value = 2.4;
+    eqSub.type = 'peaking'; eqSub.frequency.value = 65; eqSub.Q.value = 0.85; eqSub.gain.value = 2.2;
 
     eqLow = audioCtx.createBiquadFilter();
-    eqLow.type = 'lowshelf'; eqLow.frequency.value = 145; eqLow.gain.value = 3.2;
+    eqLow.type = 'lowshelf'; eqLow.frequency.value = 140; eqLow.gain.value = 1.8;
 
     eqMud = audioCtx.createBiquadFilter();
-    eqMud.type = 'peaking'; eqMud.frequency.value = 290; eqMud.Q.value = 1.25; eqMud.gain.value = -2.8;
+    eqMud.type = 'peaking'; eqMud.frequency.value = 290; eqMud.Q.value = 1.25; eqMud.gain.value = -2.4;
 
     eqPres = audioCtx.createBiquadFilter();
-    eqPres.type = 'peaking'; eqPres.frequency.value = 3300; eqPres.Q.value = 1.0; eqPres.gain.value = 4.4;
+    eqPres.type = 'peaking'; eqPres.frequency.value = 3100; eqPres.Q.value = 1.0; eqPres.gain.value = 3.0;
 
     eqAir = audioCtx.createBiquadFilter();
-    eqAir.type = 'highshelf'; eqAir.frequency.value = 7800; eqAir.gain.value = 3.4;
+    eqAir.type = 'highshelf'; eqAir.frequency.value = 8500; eqAir.gain.value = 2.2;
 
     compressor = audioCtx.createDynamicsCompressor();
-    compressor.threshold.value = -9.5;
-    compressor.knee.value = 14;
-    compressor.ratio.value = 2.6;
-    compressor.attack.value = 0.016; // 16ms lets crisp Yamaha hammer strike punch clean without pumping!
-    compressor.release.value = 0.17;
+    compressor.threshold.value = -8.0;
+    compressor.knee.value = 12;
+    compressor.ratio.value = 2.4;
+    compressor.attack.value = 0.018; // lets full Steinway hammer snap punch straight through!
+    compressor.release.value = 0.15;
 
-    // Transparent mastering peak-guard limiter (guarantees 0 digital clipping even on ff Final Chorus in Cinematic Hall!)
+    // Transparent mastering peak-guard limiter (0 digital clipping on ff chorus!)
     limiter = audioCtx.createDynamicsCompressor();
-    limiter.threshold.value = -1.8;
+    limiter.threshold.value = -1.5;
     limiter.knee.value = 2;
     limiter.ratio.value = 16;
     limiter.attack.value = 0.002;
-    limiter.release.value = 0.07;
+    limiter.release.value = 0.06;
 
     masterGain = audioCtx.createGain();
     masterGain.gain.value = state.volume * 0.90;
@@ -1454,24 +1442,23 @@ function ensureAudio() {
     dryBus = audioCtx.createGain();
     dryBus.gain.value = 1.0;
 
-    // Dual-Stage Spatial Reverb Bus (high-passed at 140Hz so deep bass stays dry & chesty while mids/treble bloom wide!)
+    // Tight Stage Reverb Bus (high-passed at 180Hz so bass stays dry, chesty & razor-tight!)
     wetSendHPF = audioCtx.createBiquadFilter();
     wetSendHPF.type = 'highpass';
-    wetSendHPF.frequency.value = 140;
+    wetSendHPF.frequency.value = 180;
 
     earlyConv = audioCtx.createConvolver();
     earlyConv.normalize = false;
     earlyConv.buffer = buildEarlyReflectionsIR(audioCtx);
     earlyGain = audioCtx.createGain();
-    earlyGain.gain.value = 0.25;
+    earlyGain.gain.value = 0.16;
 
     hallConv = audioCtx.createConvolver();
     hallConv.normalize = false;
-    hallConv.buffer = buildDiffuseHallIR(audioCtx, 3.4, 2.45);
+    hallConv.buffer = buildDiffuseHallIR(audioCtx, 1.85, 2.85);
     hallGain = audioCtx.createGain();
-    hallGain.gain.value = 0.45;
+    hallGain.gain.value = 0.28;
 
-    // Route Dry through full Yamaha EQ, Spatial Early + Hall directly into Compressor -> Limiter!
     dryBus.connect(eqSub);
     eqSub.connect(eqLow);
     eqLow.connect(eqMud);
@@ -1479,7 +1466,6 @@ function ensureAudio() {
     eqPres.connect(eqAir);
     eqAir.connect(compressor);
 
-    // Send post-EQ mids/highs into Dual-Stage Spatial Hall!
     eqAir.connect(wetSendHPF);
     wetSendHPF.connect(earlyConv);
     earlyConv.connect(earlyGain);
@@ -1494,7 +1480,50 @@ function ensureAudio() {
     masterGain.connect(audioCtx.destination);
     applyPianoVoicing();
   }
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function bankTotalCount() {
+  return sampleBank.pp.size + sampleBank.mf.size + sampleBank.ff.size;
+}
+
+async function decodePackBuffers(ctx) {
+  if (!packCache) return;
+  if (bankTotalCount() >= packCache.items.length) return;
+  if (decodePromise) return decodePromise;
+
+  decodePromise = (async () => {
+    const lbl = document.getElementById('audioLabel');
+    const items = packCache.items;
+    const payload = packCache.payload;
+    const BATCH = 12; // Parallel decode in fast 12-clip waves (~180-300ms total!)
+    let done = bankTotalCount();
+    for (let i = 0; i < items.length; i += BATCH) {
+      const slice = items.slice(i, i + BATCH);
+      await Promise.all(slice.map(async (it) => {
+        const layerMap = sampleBank[it.l];
+        if (!layerMap || layerMap.has(it.m)) return;
+        try {
+          const chunk = payload.slice(it.o, it.o + it.s);
+          const buf = await ctx.decodeAudioData(chunk);
+          layerMap.set(it.m, { buf, gain: it.g || 1.0 });
+        } catch { /* retry later if OAC blocked */ }
+        done++;
+      }));
+      if (lbl && !sampleEngineReady) {
+        const pct = Math.min(99, Math.round((done / items.length) * 100));
+        lbl.textContent = `Decoding Grand… ${pct}%`;
+      }
+    }
+    if (sampleBank.ff.size >= 12) {
+      sampleEngineReady = true;
+      const dot = document.getElementById('audioDot');
+      if (dot) dot.className = 'dot live';
+      updateReverbMix();
+    }
+    decodePromise = null;
+  })();
+  return decodePromise;
 }
 
 async function loadGrandPianoSamples() {
@@ -1505,60 +1534,44 @@ async function loadGrandPianoSamples() {
     lbl.textContent = 'Warm Synth Grand (local file)';
     return;
   }
-  const rawBuffers = new Map();
   const basePath = location.pathname.includes('/piano1') ? '/piano1/samples/' : 'samples/';
-  await Promise.all(SAMPLE_MAP.map(async ([midi, fname]) => {
-    try {
-      const resp = await fetch(basePath + fname + '.mp3');
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const ab = await resp.arrayBuffer();
-      rawBuffers.set(midi, ab);
-      samplesLoaded++;
-      lbl.textContent = `Loading Yamaha C5… ${samplesLoaded}/${SAMPLE_MAP.length}`;
-    } catch { /* fallback if missing */ }
-  }));
-  if (rawBuffers.size >= 12) {
-    window.__rawPianoSamples = rawBuffers;
-    sampleEngineReady = true;
-    dot.className = 'dot live';
-    lbl.textContent = 'Yamaha C5 Grand · Spatial Hall';
-    // Pre-decode immediately using OfflineAudioContext so Note 1 Millisecond 1 is 100% real Yamaha C5!
+  try {
+    lbl.textContent = 'Loading Steinway Grand…';
+    const resp = await fetch(basePath + 'grand-steinway.bin');
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const ab = await resp.arrayBuffer();
+    const view = new DataView(ab);
+    const hdrLen = view.getUint32(0, true);
+    const hdrStr = new TextDecoder().decode(new Uint8Array(ab, 4, hdrLen));
+    const manifest = JSON.parse(hdrStr);
+    const payload = ab.slice(4 + hdrLen);
+    packCache = { items: manifest.items, payload };
+
+    // Pre-decode ALL 78 clips in parallel immediately using OfflineAudioContext so pressing Play is 0ms instant!
     const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-    if (OAC && !decodingStarted) {
-      decodePendingSamples(new OAC(2, 1, 44100));
+    if (OAC) {
+      await decodePackBuffers(new OAC(2, 1, 44100));
     } else if (audioCtx) {
-      decodePendingSamples(audioCtx);
+      await decodePackBuffers(audioCtx);
     }
-  } else {
+    if (!sampleEngineReady && packCache) {
+      // Browser deferred decode until first user gesture; ready to decode instantly on Play!
+      dot.className = 'dot live';
+      lbl.textContent = 'Steinway Grand · Ready';
+    }
+  } catch {
     dot.className = 'dot live';
     lbl.textContent = 'Warm Synth Grand';
   }
 }
 
-let decodingStarted = false;
-async function decodePendingSamples(ctxOverride = null) {
-  const ctx = ctxOverride || audioCtx;
-  if (decodingStarted || !window.__rawPianoSamples || !ctx) return;
-  decodingStarted = true;
-  const entries = [...window.__rawPianoSamples.entries()];
-  // Decode center octaves first for instant first-note response!
-  entries.sort((a, b) => Math.abs(a[0] - 60) - Math.abs(b[0] - 60));
-  for (const [midi, ab] of entries) {
-    try {
-      const buf = await ctx.decodeAudioData(ab.slice(0));
-      sampleBuffers.set(midi, buf);
-    } catch { /* ignore individual decode issue */ }
-  }
-  if (sampleBuffers.size === 0) decodingStarted = false;
-}
-
-function findNearestSample(midi) {
+function findNearestInLayer(layerMap, midi) {
   let bestMidi = null, bestDist = 999;
-  for (const sm of sampleBuffers.keys()) {
+  for (const sm of layerMap.keys()) {
     const d = Math.abs(midi - sm);
     if (d < bestDist) { bestDist = d; bestMidi = sm; }
   }
-  return bestMidi;
+  return bestMidi === null ? null : { midi: bestMidi, entry: layerMap.get(bestMidi) };
 }
 
 function stopAllVoices(now) {
@@ -1578,115 +1591,134 @@ function getAcousticEndBeat(note) {
     if (keyEnd >= p0 - 0.08 && keyEnd <= p1 + 0.06) {
       const isBassOrMel = (note.c < 54 || note.mel === 1);
       if (st < 0.7 && !isBassOrMel) {
-        // Authentic pianist half-pedaling: shimmering 16th-note accompaniment stays clean without muddying!
-        return { endBeat: Math.max(keyEnd, Math.min(p1 + 0.02, note.b + 1.35)), halfPedal: true };
+        return { endBeat: Math.max(keyEnd, Math.min(p1 + 0.02, note.b + 1.30)), halfPedal: true };
       }
-      // Syncopated legato pedaling: hold string cleanly +0.08 beat (~40ms) PAST chord change for zero dry gap!
-      return { endBeat: Math.max(keyEnd, p1 + (st >= 0.7 ? 0.08 : 0.03)), halfPedal: st < 0.7 };
+      return { endBeat: Math.max(keyEnd, p1 + (st >= 0.7 ? 0.07 : 0.02)), halfPedal: st < 0.7 };
     }
     if (p0 > keyEnd + 0.1) break;
   }
   return { endBeat: keyEnd, halfPedal: false };
 }
 
+function triggerSampleLayer(layerName, weight, midi, startAt, hold, releaseTime, peak, cents, dest) {
+  const map = sampleBank[layerName];
+  if (!map || map.size === 0 || weight <= 0.01) return;
+  const hit = findNearestInLayer(map, midi);
+  if (!hit) return;
+
+  const src = audioCtx.createBufferSource();
+  src.buffer = hit.entry.buf;
+  src.playbackRate.value = Math.pow(2, (midi - hit.midi + cents / 100) / 12);
+
+  // Preserve 100% of the real Steinway hammer bite! Only filter softly in Warm Felt mode.
+  let chainOut = src;
+  if (state.voiceMode === 'felt') {
+    const filt = audioCtx.createBiquadFilter();
+    filt.type = 'lowpass';
+    filt.frequency.setValueAtTime(1400 + peak * 2600, startAt);
+    filt.Q.value = 0.5;
+    src.connect(filt);
+    chainOut = filt;
+  }
+
+  const layerPeak = peak * weight * (hit.entry.gain || 1.0);
+  const atkSec = state.voiceMode === 'felt' ? 0.008 : 0.0008; // 0.8ms anti-click ONLY -> full crisp hammer snap!
+  const relStart = Math.max(startAt + atkSec + 0.004, startAt + hold);
+
+  const env = audioCtx.createGain();
+  env.gain.setValueAtTime(0.0001, startAt);
+  env.gain.linearRampToValueAtTime(layerPeak, startAt + atkSec);
+  env.gain.setValueAtTime(layerPeak, relStart);
+  env.gain.exponentialRampToValueAtTime(0.0001, relStart + releaseTime);
+
+  chainOut.connect(env);
+  env.connect(dest);
+  src.start(startAt);
+  src.stop(relStart + releaseTime + 0.05);
+
+  activeVoices.push({
+    midi,
+    startAt,
+    endAt: relStart + releaseTime + 0.05,
+    damped: false,
+    dampAt(t, dur = 0.12) {
+      if (this.damped) return;
+      this.damped = true;
+      try {
+        if (env.gain.cancelAndHoldAtTime) {
+          env.gain.cancelAndHoldAtTime(t);
+        } else {
+          env.gain.cancelScheduledValues(t);
+          env.gain.setValueAtTime(Math.max(0.0005, env.gain.value || layerPeak * 0.5), t);
+        }
+        env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        src.stop(t + dur + 0.02);
+      } catch {}
+    },
+    dampNow(t) { this.dampAt(t, 0.11); }
+  });
+}
+
 function playPianoNote(midi, durSec = 0.5, velocity = 85, gainScale = 1.0, delaySec = 0, isMelody = false, sustainSec = null, halfPedal = false) {
   ensureAudio();
-  if (sampleEngineReady && sampleBuffers.size === 0) decodePendingSamples(audioCtx);
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  if (packCache && sampleBank.ff.size === 0) decodePackBuffers(audioCtx);
 
-  const startAt = Math.max(audioCtx.currentTime + 0.002, audioCtx.currentTime + delaySec);
-  // Subtle organic human velocity breath (±3.5%) in Grand Feel mode to kill sterile machine uniformity!
-  const velJitter = state.grandFeel ? (1.0 + (Math.random() - 0.5) * 0.07) : 1.0;
-  const velNorm = Math.max(0.11, Math.min(1.0, (velocity * velJitter) / 122));
+  const startAt = Math.max(audioCtx.currentTime + 0.003, audioCtx.currentTime + delaySec);
+  const velJitter = state.grandFeel ? (1.0 + (Math.random() - 0.5) * 0.06) : 1.0;
+  const effVel = Math.max(18, Math.min(127, velocity * velJitter));
+  const velNorm = Math.max(0.14, Math.min(1.0, effVel / 122));
 
-  // Legato melody singing overlap + real pedal sustain duration!
-  const baseHold = Math.max(0.12, Math.min(durSec, 4.0));
-  const acousticHold = sustainSec !== null ? Math.max(baseHold, Math.min(sustainSec, 5.4)) : baseHold;
-  const hold = acousticHold + (isMelody && state.grandFeel ? 0.14 : 0.025);
-  // Realistic pitch-dependent felt damper release (longer on bass strings, crisp on high treble!)
-  const baseRel = midi < 48 ? 0.44 : (midi < 68 ? 0.32 : 0.22);
-  const releaseTime = halfPedal ? baseRel * 0.80 : baseRel;
+  const baseHold = Math.max(0.12, Math.min(durSec, 3.8));
+  const acousticHold = sustainSec !== null ? Math.max(baseHold, Math.min(sustainSec, 5.0)) : baseHold;
+  const hold = acousticHold + (isMelody && state.grandFeel ? 0.12 : 0.02);
+  const baseRel = midi < 48 ? 0.40 : (midi < 68 ? 0.28 : 0.19);
+  const releaseTime = halfPedal ? baseRel * 0.78 : baseRel;
 
-  // Prune finished voices + smoothly re-damp older instance of SAME key (prevents metallic comb-filter phasing!)
+  // Prune finished voices + smoothly crossfade-damp older strike of the exact same key!
   const nowCheck = audioCtx.currentTime;
   for (let i = activeVoices.length - 1; i >= 0; i--) {
     const v = activeVoices[i];
     if (v.endAt < nowCheck || v.damped) {
       activeVoices.splice(i, 1);
     } else if (v.midi === midi && v.startAt < startAt - 0.015) {
-      // Real acoustic string re-strike: soft 50ms overlap crossfade into new hammer strike!
-      v.dampAt(startAt, 0.055);
+      v.dampAt(startAt, 0.048);
     }
   }
 
-  const nearMidi = sampleBuffers.size > 0 ? findNearestSample(midi) : null;
-  if (nearMidi !== null) {
-    const src = audioCtx.createBufferSource();
-    src.buffer = sampleBuffers.get(nearMidi);
-    // Tiny organic string-unison micro-detune (±1.5 cents + slight pitch rise on hard strikes like real steel strings!)
-    const cents = state.grandFeel ? ((Math.random() - 0.5) * 3.0 + (velNorm - 0.6) * 1.4) : 0;
-    src.playbackRate.value = Math.pow(2, (midi - nearMidi + cents / 100) / 12);
-
-    // Dynamic Yamaha CFX/C5 timbre: soft notes feel silky & intimate, loud melody/chords shimmer razor-bright!
-    const filt = audioCtx.createBiquadFilter();
-    filt.type = 'lowpass';
-    const isFelt = state.voiceMode === 'felt';
-    const brightCut = isFelt ? (820 + velNorm * 2900) : Math.min(20000, 1600 + Math.pow(velNorm, 1.45) * 18400);
-    filt.frequency.setValueAtTime(Math.min(20000, brightCut * (isMelody ? 1.35 : 1.12)), startAt);
-    filt.frequency.exponentialRampToValueAtTime(Math.max(700, brightCut * 0.78), startAt + 0.32);
-    filt.Q.value = isFelt ? 0.45 : (isMelody ? 0.90 : 0.62);
-
-    // True concert-grand dynamic range (pow 1.52 -> ~10-12 dB section breath, audible on phone & headphones!) + chesty bass!
-    const bassBoost = midi < 45 ? 1.24 : (midi < 52 ? 1.12 : 1.0);
-    const melLift = isMelody ? 1.16 : 1.0;
-    const peak = Math.pow(velNorm, 1.52) * 0.86 * bassBoost * melLift * gainScale;
-
-    // Real velocity-coupled hammer attack: silky felt (8-11ms) on pp/mp, razor-sharp Yamaha strike (2.0-3.2ms) on f/ff!
-    const atkSec = isFelt ? (0.014 - velNorm * 0.006) : Math.max(0.0020, 0.0105 - velNorm * 0.0085);
-    const relStart = Math.max(startAt + atkSec + 0.004, startAt + hold);
-
-    // CLICK-FREE ENVELOPE: let the authentic 16-second Yamaha C5 recording carry its own real acoustic decay!
-    const env = audioCtx.createGain();
-    env.gain.setValueAtTime(0.0001, startAt);
-    env.gain.linearRampToValueAtTime(peak, startAt + atkSec);
-    env.gain.setValueAtTime(peak, relStart);
-    env.gain.exponentialRampToValueAtTime(0.0001, relStart + releaseTime);
+  if (sampleBank.ff.size > 0) {
+    // Punchy, expressive dynamic curve (1.24 -> clear 9-11 dB breath while keeping soft notes warm & present!)
+    const bassBoost = midi < 45 ? 1.18 : (midi < 52 ? 1.08 : 1.0);
+    const melLift = isMelody ? 1.15 : 1.0;
+    const peak = Math.pow(velNorm, 1.24) * 0.52 * bassBoost * melLift * gainScale;
+    const cents = state.grandFeel ? ((Math.random() - 0.5) * 2.6 + (velNorm - 0.6) * 1.2) : 0;
 
     let dest = dryBus;
     if (audioCtx.createStereoPanner) {
       const pan = audioCtx.createStereoPanner();
-      // Natural pianist-seat stereo field: bass warm left, treble sparkling right!
-      pan.pan.value = Math.max(-0.68, Math.min(0.68, ((midi - 60) / 30) * 0.58));
+      pan.pan.value = Math.max(-0.62, Math.min(0.62, ((midi - 60) / 30) * 0.52));
       pan.connect(dryBus);
       dest = pan;
     }
 
-    src.connect(filt);
-    filt.connect(env);
-    env.connect(dest);
-    src.start(startAt);
-    src.stop(relStart + releaseTime + 0.06);
-
-    activeVoices.push({
-      midi,
-      startAt,
-      endAt: relStart + releaseTime + 0.06,
-      damped: false,
-      dampAt(t, dur = 0.14) {
-        if (this.damped) return;
-        this.damped = true;
-        try {
-          if (env.gain.cancelAndHoldAtTime) {
-            env.gain.cancelAndHoldAtTime(t);
-          } else {
-            env.gain.cancelScheduledValues(t);
-            env.gain.setValueAtTime(Math.max(0.0005, env.gain.value || peak * 0.6), t);
-          }
-          env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-          src.stop(t + dur + 0.02);
-        } catch {}
-      },
-      dampNow(t) { this.dampAt(t, 0.12); }
-    });
+    // TRUE 3-LAYER EQUAL-POWER VELOCITY SWITCHING & CROSSFADE (PP -> MF -> FF)!
+    const hasPP = sampleBank.pp.size > 0;
+    const hasMF = sampleBank.mf.size > 0;
+    if (effVel >= 102 || (!hasMF && !hasPP)) {
+      triggerSampleLayer('ff', 1.0, midi, startAt, hold, releaseTime, peak, cents, dest);
+    } else if (effVel >= 80 && hasMF) {
+      const t = (effVel - 80) / 22; // 0..1 from MF to FF
+      triggerSampleLayer('mf', Math.cos(t * Math.PI * 0.5), midi, startAt, hold, releaseTime, peak, cents, dest);
+      triggerSampleLayer('ff', Math.sin(t * Math.PI * 0.5), midi, startAt, hold, releaseTime, peak, cents, dest);
+    } else if (effVel >= 56 && hasMF && hasPP) {
+      const t = (effVel - 56) / 24; // 0..1 from PP to MF
+      triggerSampleLayer('pp', Math.cos(t * Math.PI * 0.5), midi, startAt, hold, releaseTime, peak, cents, dest);
+      triggerSampleLayer('mf', Math.sin(t * Math.PI * 0.5), midi, startAt, hold, releaseTime, peak, cents, dest);
+    } else if (hasPP) {
+      triggerSampleLayer('pp', 1.0, midi, startAt, hold, releaseTime, peak, cents, dest);
+    } else {
+      triggerSampleLayer('ff', 1.0, midi, startAt, hold, releaseTime, peak, cents, dest);
+    }
     return;
   }
 
@@ -2449,7 +2481,7 @@ function triggerNotesUpTo(prevBeat, curBeat) {
       // Exact sub-millisecond timing + human chord roll & Rubinstein bass-leads-melody micro-timing!
       const baseDelay = Math.max(0, (n.b - curBeat) * secPerBeat);
       const microSec = state.grandFeel ? (n.roll / 1000) : 0;
-      const delaySec = Math.max(0.002, baseDelay + microSec);
+      const delaySec = Math.max(0.012, baseDelay + microSec);
       const acoustic = getAcousticEndBeat(n);
       const sustainSec = Math.max(n.d, acoustic.endBeat - n.b) * secPerBeat;
       playPianoNote(soundPitch(n), n.d * secPerBeat, vel, scale, delaySec, n.mel === 1, sustainSec, acoustic.halfPedal);
@@ -2553,29 +2585,59 @@ function syncPlayButtons() {
   lsBtn.querySelector('svg').innerHTML = pIcon.innerHTML;
 }
 
-function setPlaying(val) {
-  ensureAudio();
-  if (sampleEngineReady && sampleBuffers.size === 0) decodePendingSamples();
-  state.playing = val;
-  syncPlayButtons();
-  if (state.playing) {
-    if (state.loopOn) {
-      const sBeat = (state.loopStartBar - 1) * 4;
-      const eBeat = state.loopEndBar * 4;
-      if (state.beat < sBeat || state.beat >= eBeat) jumpToBeat(sBeat);
-    }
-    if (state.countIn) {
-      state.countInLeft = 4.0;
-      const el = document.getElementById('hudCountin');
-      el.textContent = '4'; el.classList.add('show');
-      playClick(true);
-    }
-    state.lastTime = performance.now();
-  } else {
+let playReqSeq = 0;
+async function setPlaying(val) {
+  const reqId = ++playReqSeq;
+  if (!val) {
+    state.playing = false;
     state.countInLeft = 0;
     document.getElementById('hudCountin').classList.remove('show');
     if (audioCtx) stopAllVoices(audioCtx.currentTime);
+    syncPlayButtons();
+    drawAll();
+    return;
   }
+
+  // ZERO-POP-IN STARTUP: await AudioContext wake + real 3-layer Steinway samples BEFORE scrolling a single pixel!
+  ensureAudio();
+  const pTxt = document.getElementById('playText');
+  const lsSpan = document.getElementById('lsPlayBtn')?.querySelector('span');
+  const needWait = (location.protocol !== 'file:' && !sampleEngineReady);
+  if (needWait) {
+    if (pTxt) pTxt.textContent = 'Loading…';
+    if (lsSpan) lsSpan.textContent = 'Loading…';
+  }
+
+  try {
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
+    if (samplesReadyPromise) await samplesReadyPromise;
+    if (packCache && !sampleEngineReady) await decodePackBuffers(audioCtx);
+  } catch { /* proceed gracefully if offline */ }
+
+  if (reqId !== playReqSeq) return; // User clicked Pause while loading
+
+  // Smooth 20ms master fade-in guarantees zero audio pop when resuming!
+  if (masterGain && audioCtx) {
+    const now = audioCtx.currentTime;
+    masterGain.gain.cancelScheduledValues(now);
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.linearRampToValueAtTime(state.volume * 0.90, now + 0.020);
+  }
+
+  state.playing = true;
+  syncPlayButtons();
+  if (state.loopOn) {
+    const sBeat = (state.loopStartBar - 1) * 4;
+    const eBeat = state.loopEndBar * 4;
+    if (state.beat < sBeat || state.beat >= eBeat) jumpToBeat(sBeat);
+  }
+  if (state.countIn) {
+    state.countInLeft = 4.0;
+    const el = document.getElementById('hudCountin');
+    el.textContent = '4'; el.classList.add('show');
+    playClick(true);
+  }
+  state.lastTime = performance.now();
   drawAll();
 }
 
@@ -2930,8 +2992,10 @@ document.querySelectorAll('[data-voice]').forEach(b => b.addEventListener('click
 document.querySelectorAll('[data-rev]').forEach(b => {
   b.addEventListener('click', () => {
     state.reverbMode = b.dataset.rev;
-    if (state.reverbMode === 'film') { state.reverbPct = 85; document.getElementById('revSlider').value = 85; document.getElementById('revAmtVal').textContent = '85%'; }
-    else if (state.reverbMode === 'spatial' && state.reverbPct === 0) { state.reverbPct = 65; document.getElementById('revSlider').value = 65; document.getElementById('revAmtVal').textContent = '65%'; }
+    if (state.reverbMode === 'film') { state.reverbPct = 55; document.getElementById('revSlider').value = 55; document.getElementById('revAmtVal').textContent = '55%'; }
+    else if (state.reverbMode === 'spatial') { state.reverbPct = 35; document.getElementById('revSlider').value = 35; document.getElementById('revAmtVal').textContent = '35%'; }
+    else if (state.reverbMode === 'room') { state.reverbPct = 25; document.getElementById('revSlider').value = 25; document.getElementById('revAmtVal').textContent = '25%'; }
+    else if (state.reverbMode === 'dry') { state.reverbPct = 0; document.getElementById('revSlider').value = 0; document.getElementById('revAmtVal').textContent = '0%'; }
     document.querySelectorAll('[data-rev]').forEach(x => x.classList.toggle('active', x === b));
     updateReverbMix();
   });
@@ -3137,7 +3201,10 @@ if (_params.has('tz')) {
 }
 if (_params.get('drawer') === '1') openDrawer();
 
-loadGrandPianoSamples();
+samplesReadyPromise = loadGrandPianoSamples();
+const warmAudioOnce = () => { try { ensureAudio(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch {} };
+window.addEventListener('pointerdown', warmAudioOnce, { once: true, passive: true });
+window.addEventListener('keydown', warmAudioOnce, { once: true, passive: true });
 requestAnimationFrame(tick);
 if (navigator.requestMIDIAccess) {
   navigator.permissions?.query?.({ name: 'midi' }).then(p => { if (p.state === 'granted') connectMIDI(); }).catch(() => {});
