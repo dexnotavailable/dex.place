@@ -827,7 +827,7 @@
 
       <div class="seg hide-md hide-portrait" title="Keyboard Zoom">
         <button id="zoomAutoBtn">Auto Fit</button>
-        <button id="zoomFocusBtn" class="active">F1–C7</button>
+        <button id="zoomFocusBtn" class="active">A0–A7</button>
         <button id="zoomFullBtn">88 Keys</button>
       </div>
 
@@ -1036,7 +1036,7 @@
           <div><strong>Keyboard Zoom</strong><small>Auto Fit frames each section huge</small></div>
           <div class="seg">
             <button data-dzoom="auto">Auto Fit</button>
-            <button data-dzoom="focus" class="active">F1–C7</button>
+            <button data-dzoom="focus" class="active">A0–A7</button>
             <button data-dzoom="full">88 Keys</button>
           </div>
         </div>
@@ -1173,6 +1173,15 @@
           <span id="lastMidiNote" style="font-size:12px;color:var(--ok);font-variant-numeric:tabular-nums">Last key: —</span>
         </div>
         <div class="row">
+          <div><strong>Chord Timing Window</strong><small>All notes of a chord must land within this window (prevents stale partial chords)</small></div>
+          <div class="seg">
+            <button data-cwin="100" class="active">100ms</button>
+            <button data-cwin="150">150ms</button>
+            <button data-cwin="220">220ms</button>
+            <button data-cwin="0">Off</button>
+          </div>
+        </div>
+        <div class="row">
           <div><strong>Wrong Note Reset (Learn)</strong><small>Lightweight reset to the start of the current bar on a miss</small></div>
           <button id="drawerMissResetBtn" class="btn wait-active">Reset: Bar</button>
         </div>
@@ -1286,11 +1295,13 @@ const state = {
   learnStep: null,       // { beat, bar, allRequired:Set, required:Set, collected:Set, backingNotes:[], minPitch, maxPitch }
   learnCheckpointBar: 1,
   learnMissReset: true,  // Lightweight wrong-note reset to start of current bar (1-tap toggleable)
+  chordWindowMs: 100,    // All notes in a chord must land within 100ms (0 = unlimited); expires cleanly so mistakes never leave stale partial chords!
   learnStreak: 0,
   scrollAnim: null,      // { from, to, startMs, durMs } silky 60fps glide between Learn steps
   wrongKeys: new Map(),  // midi -> expireTimestampMs (red flash on wrong key)
   wrongFlashUntil: 0,
-  lastGoodHitMap: new Map(), // midi -> lastCorrectTimestampMs (240ms bounce forgiveness)
+  lastMissInfo: null,    // { pressed:midi, needed:[midi,...], untilMs } crystal-clear miss diagnostic!
+  lastGoodHitMap: new Map(), // midi -> lastCorrectTimestampMs (110ms micro-bounce forgiveness)
   calibratingMiddleC: false,
   midiMuteLocal: true,   // Auto-mute browser piano on live MODX8 MIDI input (no double-piano echo)
   bridgeConnected: false,
@@ -1446,7 +1457,7 @@ function isVisibleNote(n) {
 }
 function getKeyRange() {
   if (state.zoomMode === 'full') return [21, 108];
-  if (state.zoomMode === 'focus') return [29, 96]; // F1..C7
+  if (state.zoomMode === 'focus') return [21, 105]; // A0..A7 (100% of all song notes visible — zero hidden bass/treble keys!)
   return state.autoRange;
 }
 
@@ -2248,6 +2259,19 @@ function drawRoll() {
     ctx.fillRect(k.x + 1, Math.max(0, yBot), k.w - 2, Math.max(0, hitY - yBot));
   }
 
+  // 2b. Subtle red lane flash for any wrong key just pressed so you immediately see which key triggered a miss!
+  const nowRollMs = performance.now();
+  if (state.wrongKeys.size > 0) {
+    for (const [wm, exp] of state.wrongKeys) {
+      if (exp <= nowRollMs) continue;
+      const wk = map.get(wm);
+      if (!wk) continue;
+      const frac = Math.max(0, Math.min(1, (exp - nowRollMs) / 550));
+      ctx.fillStyle = `rgba(255, 90, 95, ${(0.22 * frac).toFixed(3)})`;
+      ctx.fillRect(wk.x, 0, wk.w, hitY);
+    }
+  }
+
   // 3. Bar 98 -> 99 TRANSPOSE WINDOW HIGHLIGHT ZONE (when in White Keys modes!)
   if (state.keyMode !== 'orig' && TRANSPOSE_WIN_END >= minBeat && TRANSPOSE_WIN_START <= maxBeat) {
     const yStart = hitY - (TRANSPOSE_WIN_START - state.beat) * pxPerBeat;
@@ -2737,6 +2761,7 @@ function updateHUD(force = false) {
   let waitSig = '';
   const nowMs = performance.now();
   const isMissFlash = nowMs < state.wrongFlashUntil;
+  const activeMiss = (state.lastMissInfo && nowMs < state.lastMissInfo.untilMs) ? state.lastMissInfo : null;
   if (state.calibratingMiddleC) {
     waitSig = 'CALIB';
   } else if (state.waitMode) {
@@ -2745,7 +2770,8 @@ function updateHUD(force = false) {
     const notesTxt = reqList.length
       ? reqList.map(m => (colSet && colSet.has(m) ? '✓' : '') + midiName(m)).join(' + ')
       : 'Done';
-    waitSig = `L|${notesTxt}|${state.learnStreak}|${isMissFlash ? 1 : 0}|${state.learnMissReset ? 1 : 0}`;
+    const missKey = activeMiss ? `${activeMiss.pressed}:${activeMiss.needed.join(',')}` : '';
+    waitSig = `L|${notesTxt}|${state.learnStreak}|${isMissFlash ? 1 : 0}|${missKey}|${state.learnMissReset ? 1 : 0}`;
   }
   if (force || waitSig !== hudCache.waitSig) {
     hudCache.waitSig = waitSig;
@@ -2760,9 +2786,15 @@ function updateHUD(force = false) {
       const notesTxt = reqList.length
         ? reqList.map(m => (colSet && colSet.has(m) ? '✓' : '') + midiName(m)).join(' + ')
         : 'End of song';
-      elHudWaitText.textContent = isMissFlash
-        ? (state.learnMissReset ? `Miss → Bar ${state.learnCheckpointBar} · ${notesTxt}` : `Miss · Try ${notesTxt}`)
-        : `Learn · ${notesTxt}`;
+      if (activeMiss) {
+        const hitName = midiName(activeMiss.pressed);
+        const needTxt = activeMiss.needed.map(midiName).join(' + ');
+        elHudWaitText.textContent = state.learnMissReset
+          ? `Hit ${hitName} (needed ${needTxt}) → Bar ${state.learnCheckpointBar}`
+          : `Hit ${hitName} · Needed ${needTxt}`;
+      } else {
+        elHudWaitText.textContent = `Learn · ${notesTxt}`;
+      }
       if (state.learnStreak >= 3) {
         elHudStreak.textContent = `${state.learnStreak}×`;
         elHudStreak.style.display = 'inline';
@@ -2771,7 +2803,7 @@ function updateHUD(force = false) {
       }
       elHudWait.classList.add('show');
       elHudWait.classList.remove('calibrating');
-      elHudWait.classList.toggle('miss', isMissFlash);
+      elHudWait.classList.toggle('miss', isMissFlash || !!activeMiss);
     } else {
       elHudWait.classList.remove('show', 'miss', 'calibrating');
     }
@@ -2831,10 +2863,20 @@ function findLearnStepAtOrAfter(startBeat, respectLoop = false) {
     allRequired,
     required: new Set(allRequired),
     collected: new Set(),
+    windowStartMs: 0,
     backingNotes,
     minPitch,
     maxPitch,
   };
+}
+
+function resetPartialChord(step) {
+  if (!step) return;
+  step.required = new Set(step.allRequired);
+  step.collected.clear();
+  step.windowStartMs = 0;
+  state.waitingNotes.clear();
+  for (const p of step.required) state.waitingNotes.add(p);
 }
 
 function applyLearnStep(step, animateToStep = false, animDurMs = 150) {
@@ -2844,6 +2886,16 @@ function applyLearnStep(step, animateToStep = false, animDurMs = 150) {
     state.waitingBeat = step.beat;
     for (const p of step.required) state.waitingNotes.add(p);
     state.learnCheckpointBar = step.bar;
+    // Safety net: if user is in Auto Fit and a step reaches outside current autoRange, expand immediately so NO required key is ever off-screen!
+    if (state.zoomMode === 'auto' && (step.minPitch < state.autoRange[0] || step.maxPitch > state.autoRange[1])) {
+      let lo = Math.min(state.autoRange[0], Math.max(21, step.minPitch - 2));
+      let hi = Math.max(state.autoRange[1], Math.min(108, step.maxPitch + 2));
+      while (IS_BLACK[lo % 12] && lo > 21) lo--;
+      while (IS_BLACK[hi % 12] && hi < 108) hi++;
+      state.autoRange = [lo, hi];
+      computeKeyLayout(rollW);
+      buildStaticCaches();
+    }
     if (animateToStep) {
       startScrollAnim(step.beat, animDurMs);
     }
@@ -2891,6 +2943,7 @@ function clearTriggers() {
 
 function jumpToBeat(b) {
   state.scrollAnim = null;
+  state.lastMissInfo = null;
   state.beat = Math.max(0, Math.min(SONG.totalBeats - 0.01, b));
   clearTriggers();
   updatePedalState(state.beat);
@@ -3008,17 +3061,24 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
     playPianoNote(playMidi, 1.35, vel, 1.0, 0, false, 1.65);
   }
 
-  // PURE LEARN MODE: Hit-to-scroll with rolled-chord leniency + lightweight bar-checkpoint reset!
+  // PURE LEARN MODE: Hit-to-scroll with crisp 100ms chord timing window + lightweight bar-checkpoint reset!
   if (state.waitMode) {
     if (!state.learnStep) syncLearnFromCurrentBeat(false);
     const step = state.learnStep;
     if (step) {
+      // Expire stale partial chord immediately if outside chord timing window!
+      if (state.chordWindowMs > 0 && step.windowStartMs > 0 && (now - step.windowStartMs) > state.chordWindowMs) {
+        resetPartialChord(step);
+      }
+
       if (step.required.has(visualP)) {
+        if (step.collected.size === 0) step.windowStartMs = now;
         step.required.delete(visualP);
         step.collected.add(visualP);
         state.waitingNotes.delete(visualP);
         state.lastGoodHitMap.set(visualP, now);
         state.wrongKeys.delete(visualP);
+        state.lastMissInfo = null;
 
         if (step.required.size === 0) {
           state.learnStreak++;
@@ -3040,17 +3100,20 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
         }
       } else {
         // Forgiveness checks before counting a wrong note:
-        // 1) Already collected in this rolled chord (double-tap / finger bounce)
-        // 2) Played cleanly within the last 240ms (staggered roll carryover)
+        // 1) Already collected inside the ACTIVE chord window (finger bounce on the same key)
+        // 2) Micro-bounce within 110ms of a just-played correct key
         // 3) Out-of-hand touch during single-hand practice (RH ignores LH range, LH ignores RH range)
-        const isBounce = step.collected.has(visualP) || ((now - (state.lastGoodHitMap.get(visualP) || 0)) < 240);
+        const inActiveWindow = step.collected.has(visualP) && (state.chordWindowMs === 0 || (now - step.windowStartMs) <= state.chordWindowMs);
+        const isBounce = inActiveWindow || ((now - (state.lastGoodHitMap.get(visualP) || 0)) < 110);
         const isOtherHand =
-          (state.handMode === 'rh' && visualP < Math.min(55, step.minPitch - 5)) ||
-          (state.handMode === 'lh' && visualP > Math.max(67, step.maxPitch + 5));
+          (state.handMode === 'rh' && visualP < step.minPitch - 5) ||
+          (state.handMode === 'lh' && visualP > step.maxPitch + 5);
 
         if (!isBounce && !isOtherHand) {
-          state.wrongKeys.set(visualP, now + 260);
-          state.wrongFlashUntil = now + 260;
+          const neededBeforeReset = [...step.required].sort((a, b) => a - b);
+          state.wrongKeys.set(visualP, now + 550);
+          state.wrongFlashUntil = now + 380;
+          state.lastMissInfo = { pressed: visualP, needed: neededBeforeReset, untilMs: now + 1800 };
           state.learnStreak = 0;
 
           if (state.learnMissReset) {
@@ -3061,15 +3124,14 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
             const ckptStep = findLearnStepAtOrAfter((ckptBar - 1) * 4, false);
             if (ckptStep) {
               if (Math.abs(ckptStep.beat - step.beat) < 0.01) {
-                // Already on Beat 1 of the bar: gently reset partial chord without jarring scroll
-                step.required = new Set(step.allRequired);
-                step.collected.clear();
-                state.waitingNotes.clear();
-                for (const p of step.required) state.waitingNotes.add(p);
+                resetPartialChord(step);
               } else {
                 applyLearnStep(ckptStep, true, 180);
               }
             }
+          } else {
+            // Even when Reset is Off, clear any broken partial chord cleanly so your retry starts fresh!
+            resetPartialChord(step);
           }
         }
       }
@@ -3101,15 +3163,27 @@ function tick(now) {
     }
     needRedraw = true;
   }
+  // Expire partial chord cleanly once the chord timing window passes (no stale half-collected chords!)
+  if (state.waitMode && state.learnStep && state.chordWindowMs > 0 && state.learnStep.windowStartMs > 0) {
+    if ((now - state.learnStep.windowStartMs) > state.chordWindowMs) {
+      resetPartialChord(state.learnStep);
+      needRedraw = true;
+    }
+  }
   if (state.wrongKeys.size > 0) {
     let expired = false;
     for (const [m, exp] of state.wrongKeys) {
       if (now >= exp) { state.wrongKeys.delete(m); expired = true; }
     }
     if (expired) needRedraw = true;
+    else needRedraw = true; // smooth wrong-lane fade animation while active!
   }
   if (state.wrongFlashUntil > 0 && now >= state.wrongFlashUntil) {
     state.wrongFlashUntil = 0;
+    needRedraw = true;
+  }
+  if (state.lastMissInfo && now >= state.lastMissInfo.untilMs) {
+    state.lastMissInfo = null;
     needRedraw = true;
   }
   if (needRedraw && !state.playing) {
@@ -3518,6 +3592,7 @@ function setLearnMode(on) {
     state.scrollAnim = null;
     state.wrongKeys.clear();
     state.wrongFlashUntil = 0;
+    state.lastMissInfo = null;
   } else {
     // Pure Learn Mode: does NOT auto-play — pauses playback and locks onto the current bar/note!
     if (state.playing) setPlaying(false);
@@ -3797,6 +3872,12 @@ document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer)
 
 document.querySelectorAll('[data-moff]').forEach(btn => {
   btn.addEventListener('click', () => setMidiOffset(parseInt(btn.dataset.moff, 10)));
+});
+document.querySelectorAll('[data-cwin]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.chordWindowMs = parseInt(btn.dataset.cwin, 10);
+    document.querySelectorAll('[data-cwin]').forEach(b => b.classList.toggle('active', b === btn));
+  });
 });
 document.getElementById('scrollSlider').addEventListener('input', e => {
   setTimelineZoom(parseInt(e.target.value, 10), false);
