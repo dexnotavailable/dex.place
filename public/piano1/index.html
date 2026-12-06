@@ -370,6 +370,21 @@
     font-variant-numeric: tabular-nums;
     color: var(--ink);
   }
+  .bdot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(142, 165, 188, 0.25);
+    display: inline-block;
+    transition: background 0.08s, transform 0.08s;
+  }
+  .bdot.on {
+    background: var(--rh-hi);
+    box-shadow: 0 0 7px rgba(76, 201, 240, 0.85);
+    transform: scale(1.22);
+  }
+  .bdot.beat1.on {
+    background: var(--gold);
+    box-shadow: 0 0 8px rgba(246, 196, 83, 0.9);
+  }
   .hud-chord {
     font-size: 14.5px;
     font-weight: 750;
@@ -778,6 +793,10 @@
           <button id="lsHandLh" class="lh-accent">LH</button>
         </div>
         <button id="lsSpdBtn" class="btn" style="font-variant-numeric:tabular-nums">75%</button>
+        <div class="seg" title="Stretch or shorten timeline notes">
+          <button id="lsTzOut">−</button>
+          <button id="lsTzIn">+</button>
+        </div>
         <button id="lsTierBtn" class="btn">Full</button>
         <button id="lsPrevSec" class="btn icon-only" title="Previous section">
           <svg class="ic" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
@@ -810,6 +829,9 @@
       <div class="hud-left">
         <div class="hud-pill">
           <span id="hudBar" class="hud-bar">Bar 1 / 126</span>
+          <span id="hudBeatDots" style="display:inline-flex;align-items:center;gap:3px;margin:0 2px" title="1/4 beat pulse (1-2-3-4)">
+            <span class="bdot on"></span><span class="bdot"></span><span class="bdot"></span><span class="bdot"></span>
+          </span>
           <span id="hudChord" class="hud-chord">F → G</span>
           <span id="hudSec" class="hud-sec">Intro</span>
         </div>
@@ -876,8 +898,14 @@
       </div>
     </div>
 
-    <!-- Desktop Loop, Click, Labels, Zen -->
+    <!-- Desktop Loop, Timeline Zoom, Snap, Click, Labels -->
     <div class="dock-group dock-desktop-only">
+      <div class="seg" title="Stretch or compress note timeline (hotkeys - / + or Ctrl+Wheel)">
+        <button id="tzOutBtn" title="Shorten notes (-)">−</button>
+        <button id="tzResetBtn" style="font-variant-numeric:tabular-nums;min-width:44px" title="Reset timeline zoom to 1.0×">1.0×</button>
+        <button id="tzInBtn" title="Stretch notes (+)">+</button>
+      </div>
+      <button id="snapBtn" class="btn active" title="Snap scrubbing & beat grid to 1/4 notes (S)">1/4 Grid</button>
       <button id="loopBtn" class="btn" title="Loop bar range (L)">
         <svg class="ic" viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
         <span>Loop</span>
@@ -948,6 +976,22 @@
       <h3>Yamaha C5 Grand Piano &amp; Phrasing</h3>
       <div class="drawer-box">
         <div class="row">
+          <div><strong>Yamaha Piano Voicing</strong><small>Sharp concert-grand attack, deep bass, spatial stereo hall</small></div>
+          <div class="seg">
+            <button data-voice="yamaha" class="active rh-accent">Yamaha Grand</button>
+            <button data-voice="studio">Sharp Studio</button>
+            <button data-voice="felt">Warm Felt</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><strong>Spatial Reverb</strong><small>High-passed stereo hall (tight deep bass, lush top)</small></div>
+          <div class="seg">
+            <button data-rev="spatial" class="active">Spatial Hall</button>
+            <button data-rev="room">Studio Room</button>
+            <button data-rev="dry">Dry</button>
+          </div>
+        </div>
+        <div class="row">
           <div><strong>Grand Feel (Phrasing &amp; Rubato)</strong><small>Cantabile melody voicing, chord rolls &amp; cadence breaths</small></div>
           <button id="drawerExprBtn" class="btn active">Grand Feel</button>
         </div>
@@ -956,20 +1000,20 @@
           <button id="drawerPedalBtn" class="btn active">Pedal On</button>
         </div>
         <div class="row">
-          <div><strong>Acoustic Reverb</strong><small>Stereo concert hall convolution</small></div>
+          <div><strong>Timing Grid &amp; 1/4 Snap</strong><small>Clear 1-2-3-4 beat lines &amp; snap while scrubbing</small></div>
           <div class="seg">
-            <button data-rev="hall" class="active">Concert Hall</button>
-            <button data-rev="room">Studio</button>
-            <button data-rev="dry">Dry</button>
+            <button data-grid="1/4" class="active">1/4</button>
+            <button data-grid="1/8">1/8</button>
+            <button data-grid="1/16">1/16</button>
           </div>
+        </div>
+        <div class="row">
+          <span>Timeline Zoom (<span id="drawerTzVal">1.0×</span>)</span>
+          <input id="scrollSlider" type="range" min="45" max="265" step="5" value="100" style="width:155px">
         </div>
         <div class="row">
           <span>Speed (<span id="drawerSpdVal">75%</span>)</span>
           <input id="drawerSpdSlider" type="range" min="25" max="115" step="5" value="75" style="width:155px">
-        </div>
-        <div class="row">
-          <span>Fall Speed (lookahead)</span>
-          <input id="scrollSlider" type="range" min="160" max="460" step="20" value="285" style="width:155px">
         </div>
         <div class="row">
           <span>Audio Volume</span>
@@ -1076,7 +1120,9 @@
         <div><span>Restart Section</span><span class="kbd">R</span></div>
         <div><span>Back / Fwd Bar</span><span class="kbd">← / →</span></div>
         <div><span>Speed -5 / +5%</span><span class="kbd">[ / ]</span></div>
+        <div><span>Stretch / Shorten Notes</span><span class="kbd">+ / -</span></div>
         <div><span>Core / Groove / Full</span><span class="kbd">1 2 3</span></div>
+        <div><span>1/4 Grid &amp; Snap</span><span class="kbd">S</span></div>
         <div><span>Metronome</span><span class="kbd">M</span></div>
       </div>
     </div>
@@ -1114,7 +1160,10 @@ const state = {
   backingHand: true,
   grandFeel: true,   // Cantabile voicing + chord rolls + cadence rubato
   pedalOn: true,     // Syncopated damper sustain pedal
-  reverbMode: 'hall',// 'hall' | 'room' | 'dry'
+  voiceMode: 'yamaha', // 'yamaha' | 'studio' | 'felt'
+  reverbMode: 'spatial',// 'spatial' | 'room' | 'dry'
+  gridMode: '1/4',   // '1/4' | '1/8' | '1/16'
+  snapQuarter: true, // Snap scrubbing & nudges cleanly to 1/4 beats!
   loopOn: false,
   loopStartBar: 1,
   loopEndBar: 8,
@@ -1122,7 +1171,7 @@ const state = {
   countIn: false,
   countInLeft: 0,
   labelMode: 'name', // 'name' | 'deg' | 'off'
-  pxPerBeat: 95,
+  pxPerBeat: 100,    // 1.0x = 100 px/beat (range 45..265 = 0.45x..2.65x!)
   zoomMode: isCompactScreen() ? 'auto' : 'focus', // 'auto' | 'focus' | 'full'
   autoRange: [36, 84],
   volume: 0.85,
@@ -1234,43 +1283,94 @@ const SAMPLE_MAP = [
 let audioCtx = null;
 let masterGain = null;
 let dryBus = null;
+let wetSendHPF = null;
 let wetGain = null;
 let convolver = null;
 let compressor = null;
-let warmthEQ = null;
+let eqSub = null, eqLow = null, eqMud = null, eqPres = null, eqAir = null;
 const sampleBuffers = new Map(); // midi -> AudioBuffer
 let samplesLoaded = 0;
 let sampleEngineReady = false;
-const activeVoices = []; // { midi, stopAt, release(t), released }
+const activeVoices = [];
 
-function buildHallIR(ctx, duration = 2.15, decay = 2.8) {
+// Psychoacoustic 3D Spatial Concert Hall Impulse Response:
+// Distinct asymmetric L/R early reflections (side walls, stage floor, canopy) + smooth 2.65s diffused stereo bloom.
+function buildSpatialHallIR(ctx, duration = 2.65, decay = 2.45) {
   const rate = ctx.sampleRate;
   const len = Math.floor(rate * duration);
   const buf = ctx.createBuffer(2, len, rate);
+  const earlyTapsL = [[0.013, 0.36], [0.024, -0.28], [0.037, 0.22], [0.053, -0.17], [0.071, 0.13]];
+  const earlyTapsR = [[0.016, -0.34], [0.029, 0.27], [0.043, -0.21], [0.061, 0.16], [0.079, -0.12]];
+
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
-    let lp = 0;
-    const preDelay = Math.floor(rate * (0.016 + ch * 0.004));
-    for (let i = 0; i < len; i++) {
-      if (i < preDelay) { d[i] = 0; continue; }
+    const taps = ch === 0 ? earlyTapsL : earlyTapsR;
+    // Place crisp early reflections (slightly softened over 3 samples for realistic wood/plaster absorption)
+    for (const [sec, amp] of taps) {
+      const idx = Math.floor(rate * sec);
+      if (idx + 2 < len) {
+        d[idx] += amp * 0.65;
+        d[idx + 1] += amp * 0.28;
+        d[idx + 2] += amp * 0.07;
+      }
+    }
+    // Diffuse stereo hall tail starting after 22ms pre-delay with gradual treble air damping
+    const preDelay = Math.floor(rate * (0.022 + ch * 0.005));
+    let lp1 = 0, lp2 = 0;
+    for (let i = preDelay; i < len; i++) {
       const t = (i - preDelay) / (len - preDelay);
-      // Warm diffused concert-hall noise with gentle high-frequency damping
-      const env = Math.pow(1 - t, decay);
+      // Smooth fade-in of diffuse tail over first 40ms so attack stays razor-sharp!
+      const swell = Math.min(1, (i - preDelay) / (rate * 0.04));
+      const env = Math.pow(1 - t, decay) * swell;
       const white = (Math.random() * 2 - 1);
-      lp = lp * 0.72 + white * 0.28;
-      // Add a couple subtle early concert reflections
-      let early = 0;
-      if (i === preDelay + 900 || i === preDelay + 2100 || i === preDelay + 3600) early = 0.22 * (ch ? -1 : 1);
-      d[i] = (lp * 0.42 + early) * env;
+      // Gentle progressive darkening over time (keeps initial shimmer bright like a real wood hall!)
+      const damp = 0.42 + t * 0.46;
+      lp1 = lp1 * damp + white * (1 - damp);
+      lp2 = lp2 * 0.35 + lp1 * 0.65;
+      d[i] += lp2 * 0.36 * env;
     }
   }
   return buf;
 }
 
+function applyPianoVoicing() {
+  if (!audioCtx || !eqSub) return;
+  const now = audioCtx.currentTime;
+  if (state.voiceMode === 'yamaha') {
+    // Signature Yamaha CFX / C5 Concert Grand: chesty deep bass, clear mids, sharp crystalline hammer presence!
+    eqSub.gain.setTargetAtTime(3.0, now, 0.03);
+    eqLow.gain.setTargetAtTime(4.2, now, 0.03);
+    eqMud.gain.setTargetAtTime(-2.6, now, 0.03);
+    eqPres.gain.setTargetAtTime(4.2, now, 0.03);
+    eqAir.gain.setTargetAtTime(3.4, now, 0.03);
+  } else if (state.voiceMode === 'studio') {
+    // Ultra-sharp close-mic J-pop studio grand (punchy attack, crisp clarity!)
+    eqSub.gain.setTargetAtTime(2.2, now, 0.03);
+    eqLow.gain.setTargetAtTime(3.0, now, 0.03);
+    eqMud.gain.setTargetAtTime(-3.2, now, 0.03);
+    eqPres.gain.setTargetAtTime(5.4, now, 0.03);
+    eqAir.gain.setTargetAtTime(4.2, now, 0.03);
+  } else {
+    // Warm Felt late-night mellow piano
+    eqSub.gain.setTargetAtTime(1.5, now, 0.03);
+    eqLow.gain.setTargetAtTime(2.5, now, 0.03);
+    eqMud.gain.setTargetAtTime(-1.0, now, 0.03);
+    eqPres.gain.setTargetAtTime(-2.5, now, 0.03);
+    eqAir.gain.setTargetAtTime(-5.0, now, 0.03);
+  }
+  updateReverbMix();
+}
+
 function updateReverbMix() {
   if (!wetGain || !audioCtx) return;
-  const lvl = state.reverbMode === 'hall' ? 0.36 : (state.reverbMode === 'room' ? 0.16 : 0.0);
+  const lvl = state.reverbMode === 'spatial' ? 0.44 : (state.reverbMode === 'room' ? 0.19 : 0.0);
   wetGain.gain.setTargetAtTime(lvl, audioCtx.currentTime, 0.04);
+  const lbl = document.getElementById('audioLabel');
+  if (sampleEngineReady && lbl) {
+    const vName = state.voiceMode === 'yamaha' ? 'Yamaha C5 Grand' : (state.voiceMode === 'studio' ? 'Sharp Studio C5' : 'Warm Felt C5');
+    const rName = state.reverbMode === 'spatial' ? 'Spatial Hall' : (state.reverbMode === 'room' ? 'Room' : 'Dry');
+    lbl.textContent = `${vName} · ${rName}`;
+  }
 }
 
 function ensureAudio() {
@@ -1278,37 +1378,59 @@ function ensureAudio() {
     const AC = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AC();
 
-    warmthEQ = audioCtx.createBiquadFilter();
-    warmthEQ.type = 'lowshelf';
-    warmthEQ.frequency.value = 185;
-    warmthEQ.gain.value = 1.8;
+    // 5-band Yamaha Concert Grand Mastering Chain
+    eqSub = audioCtx.createBiquadFilter();
+    eqSub.type = 'peaking'; eqSub.frequency.value = 68; eqSub.Q.value = 0.85; eqSub.gain.value = 3.0;
+
+    eqLow = audioCtx.createBiquadFilter();
+    eqLow.type = 'lowshelf'; eqLow.frequency.value = 140; eqLow.gain.value = 4.2;
+
+    eqMud = audioCtx.createBiquadFilter();
+    eqMud.type = 'peaking'; eqMud.frequency.value = 295; eqMud.Q.value = 1.2; eqMud.gain.value = -2.6;
+
+    eqPres = audioCtx.createBiquadFilter();
+    eqPres.type = 'peaking'; eqPres.frequency.value = 3300; eqPres.Q.value = 1.05; eqPres.gain.value = 4.2;
+
+    eqAir = audioCtx.createBiquadFilter();
+    eqAir.type = 'highshelf'; eqAir.frequency.value = 7800; eqAir.gain.value = 3.4;
 
     compressor = audioCtx.createDynamicsCompressor();
-    compressor.threshold.value = -12;
-    compressor.knee.value = 18;
-    compressor.ratio.value = 4.2;
-    compressor.attack.value = 0.005;
-    compressor.release.value = 0.18;
+    compressor.threshold.value = -10;
+    compressor.knee.value = 14;
+    compressor.ratio.value = 3.5;
+    compressor.attack.value = 0.012; // 12ms lets the crisp piano hammer transient punch straight through!
+    compressor.release.value = 0.16;
 
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = state.volume * 0.85;
+    masterGain.gain.value = state.volume * 0.92;
 
     dryBus = audioCtx.createGain();
     dryBus.gain.value = 1.0;
 
-    convolver = audioCtx.createConvolver();
-    convolver.buffer = buildHallIR(audioCtx);
-    wetGain = audioCtx.createGain();
-    wetGain.gain.value = 0.36;
+    // High-pass the reverb send at 145Hz so deep bass stays chest-tight while mids/highs bloom spatially!
+    wetSendHPF = audioCtx.createBiquadFilter();
+    wetSendHPF.type = 'highpass';
+    wetSendHPF.frequency.value = 145;
 
-    dryBus.connect(warmthEQ);
-    dryBus.connect(convolver);
+    convolver = audioCtx.createConvolver();
+    convolver.buffer = buildSpatialHallIR(audioCtx);
+    wetGain = audioCtx.createGain();
+    wetGain.gain.value = 0.44;
+
+    dryBus.connect(eqSub);
+    dryBus.connect(wetSendHPF);
+    wetSendHPF.connect(convolver);
     convolver.connect(wetGain);
-    wetGain.connect(warmthEQ);
-    warmthEQ.connect(compressor);
+    wetGain.connect(eqSub);
+
+    eqSub.connect(eqLow);
+    eqLow.connect(eqMud);
+    eqMud.connect(eqPres);
+    eqPres.connect(eqAir);
+    eqAir.connect(compressor);
     compressor.connect(masterGain);
     masterGain.connect(audioCtx.destination);
-    updateReverbMix();
+    applyPianoVoicing();
   }
   if (audioCtx.state === 'suspended') audioCtx.resume();
 }
@@ -1338,7 +1460,7 @@ async function loadGrandPianoSamples() {
     window.__rawPianoSamples = rawBuffers;
     sampleEngineReady = true;
     dot.className = 'dot live';
-    lbl.textContent = 'Yamaha C5 Grand · Hall';
+    lbl.textContent = 'Yamaha C5 Grand · Spatial Hall';
     if (audioCtx) decodePendingSamples();
   } else {
     dot.className = 'dot live';
@@ -1397,23 +1519,31 @@ function playPianoNote(midi, durSec = 0.5, velocity = 85, gainScale = 1.0, delay
     src.buffer = sampleBuffers.get(nearMidi);
     src.playbackRate.value = Math.pow(2, (midi - nearMidi) / 12);
 
-    // Dynamic velocity-to-brightness filter (pp = soft felt, ff = sparkling concert grand!)
+    // Dynamic Yamaha velocity-to-brightness filter:
+    // Opens WIDE on mf-ff so the crisp Yamaha hammer brilliance sings cleanly (plus subtle transient attack snap!)
     const filt = audioCtx.createBiquadFilter();
     filt.type = 'lowpass';
-    const cutoff = Math.min(16500, 950 + Math.pow(velNorm, 1.45) * 14500);
-    filt.frequency.setValueAtTime(cutoff, now);
-    filt.Q.value = 0.55;
+    const isFelt = state.voiceMode === 'felt';
+    const baseCut = isFelt ? (900 + velNorm * 3200) : Math.min(19500, 2400 + Math.pow(velNorm, 1.15) * 17200);
+    filt.frequency.setValueAtTime(Math.min(20000, baseCut * 1.25), now);
+    filt.frequency.exponentialRampToValueAtTime(Math.max(850, baseCut * 0.88), now + 0.22);
+    filt.Q.value = isFelt ? 0.45 : 0.72;
+
+    // Extra authoritative bass weight where it matters (low bass octaves & chord roots < C3!)
+    const bassBoost = midi < 48 ? 1.24 : (midi < 55 ? 1.10 : 1.0);
+    // Slight melody presence lift in treble
+    const trebleLift = midi >= 72 ? 1.08 : 1.0;
 
     const env = audioCtx.createGain();
-    const peak = Math.pow(velNorm, 1.25) * 0.72 * gainScale;
+    const peak = Math.pow(velNorm, 1.18) * 0.76 * bassBoost * trebleLift * gainScale;
     env.gain.setValueAtTime(0.0001, now);
-    env.gain.linearRampToValueAtTime(peak, now + 0.005);
+    env.gain.linearRampToValueAtTime(peak, now + 0.003); // razor-crisp 3ms hammer strike!
 
-    // Stereo concert-grand imaging (bass left, treble right)
+    // Realistic concert-grand player-perspective stereo imaging (wider spatial stage!)
     let dest = dryBus;
     if (audioCtx.createStereoPanner) {
       const pan = audioCtx.createStereoPanner();
-      pan.pan.value = Math.max(-0.55, Math.min(0.55, ((midi - 60) / 36) * 0.42));
+      pan.pan.value = Math.max(-0.62, Math.min(0.62, ((midi - 60) / 34) * 0.52));
       pan.connect(dryBus);
       dest = pan;
     }
@@ -1704,58 +1834,114 @@ function drawRoll() {
     ctx.fillText(msg, px, cy);
   }
 
-  // 4. Horizontal Measure & Beat Lines
+  // 4. Horizontal Measure & Crisp 1/4-Beat Timing Grid (1 · 2 · 3 · 4 + optional 1/8 & 1/16!)
   const firstBeatInt = Math.max(0, Math.floor(minBeat));
   const lastBeatInt = Math.min(SONG.totalBeats, Math.ceil(maxBeat));
+  const showEighths = state.gridMode === '1/8' || state.gridMode === '1/16' || pxPerBeat >= 125;
+  const showSixteenths = state.gridMode === '1/16' || pxPerBeat >= 185;
+
   for (let bt = firstBeatInt; bt <= lastBeatInt; bt++) {
     const y = hitY - (bt - state.beat) * pxPerBeat;
-    const isBar = (bt % 4 === 0);
-    const mnum = bt / 4 + 1;
+    const beatInBar = (bt % 4) + 1; // 1, 2, 3, 4
+    const isBar = (beatInBar === 1);
+    const isHalf = (beatInBar === 3);
+    const mnum = Math.floor(bt / 4) + 1;
+
+    // Subtle alternating half-bar shading so 1-2 vs 3-4 pulse jumps right off the screen!
+    if (isHalf && bt < SONG.totalBeats) {
+      const yNextBar = hitY - (bt + 2 - state.beat) * pxPerBeat;
+      ctx.fillStyle = 'rgba(76, 201, 240, 0.024)';
+      ctx.fillRect(0, yNextBar, rollW, Math.max(0, y - yNextBar));
+    }
 
     if (isBar && mnum === MOD_BAR) {
-      ctx.strokeStyle = 'rgba(246, 196, 83, 0.95)';
-      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = 'rgba(246, 196, 83, 0.96)';
+      ctx.lineWidth = 2.6;
     } else if (isBar && state.loopOn && (mnum === state.loopStartBar || mnum === state.loopEndBar + 1)) {
-      ctx.strokeStyle = 'rgba(244, 162, 97, 0.85)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(244, 162, 97, 0.88)';
+      ctx.lineWidth = 2.2;
+    } else if (isBar) {
+      ctx.strokeStyle = 'rgba(176, 214, 248, 0.44)';
+      ctx.lineWidth = 1.6;
+    } else if (isHalf) {
+      ctx.strokeStyle = 'rgba(148, 196, 238, 0.25)';
+      ctx.lineWidth = 1.15;
     } else {
-      ctx.strokeStyle = isBar ? 'rgba(155, 192, 228, 0.30)' : 'rgba(155, 192, 228, 0.08)';
-      ctx.lineWidth = isBar ? 1.2 : 0.8;
+      ctx.strokeStyle = 'rgba(148, 196, 238, 0.17)';
+      ctx.lineWidth = 0.95;
+      ctx.setLineDash([4, 4]);
     }
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(rollW, y);
     ctx.stroke();
+    ctx.setLineDash([]);
 
-    // Subtle 8th-beat subdivisions when practicing slow (<= 70%)
-    if (state.speedPct <= 70 && bt < SONG.totalBeats) {
-      const yHalf = hitY - (bt + 0.5 - state.beat) * pxPerBeat;
-      if (yHalf > 0 && yHalf < hitY) {
-        ctx.strokeStyle = 'rgba(155, 192, 228, 0.04)';
-        ctx.lineWidth = 0.7;
-        ctx.beginPath(); ctx.moveTo(0, yHalf); ctx.lineTo(rollW, yHalf); ctx.stroke();
+    // 1/8 (&) and 1/16 (e, a) sub-grid lines when enabled or zoomed in!
+    if (bt < SONG.totalBeats) {
+      if (showEighths) {
+        const yHalf = hitY - (bt + 0.5 - state.beat) * pxPerBeat;
+        if (yHalf > 0 && yHalf < hitY) {
+          ctx.strokeStyle = 'rgba(155, 196, 234, 0.09)';
+          ctx.lineWidth = 0.75;
+          ctx.setLineDash([2, 5]);
+          ctx.beginPath(); ctx.moveTo(0, yHalf); ctx.lineTo(rollW, yHalf); ctx.stroke();
+          ctx.setLineDash([]);
+          if (pxPerBeat >= 110) {
+            ctx.font = '600 9.5px Inter, Segoe UI, sans-serif';
+            ctx.fillStyle = 'rgba(142, 165, 188, 0.48)';
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.fillText('&', 9, yHalf - 6);
+          }
+        }
+      }
+      if (showSixteenths) {
+        for (const sub of [0.25, 0.75]) {
+          const ySub = hitY - (bt + sub - state.beat) * pxPerBeat;
+          if (ySub > 0 && ySub < hitY) {
+            ctx.strokeStyle = 'rgba(155, 196, 234, 0.055)';
+            ctx.lineWidth = 0.65;
+            ctx.beginPath(); ctx.moveTo(0, ySub); ctx.lineTo(rollW, ySub); ctx.stroke();
+          }
+        }
       }
     }
 
-    if (isBar && bt < SONG.totalBeats) {
-      const ch = SONG.chords[String(mnum)] || '';
-      const barTag = mnum === MOD_BAR
-        ? (state.keyMode === 'lift' ? `Bar 99 · ↑ KEY CHANGE (+1) · White Keys` : (state.keyMode === 'orig' ? 'Bar 99 · Key Change → F Major' : 'Bar 99 · White Keys'))
-        : `Bar ${mnum}`;
-      const fullTxt = (ch && state.keyMode !== 'orig' && mnum !== MOD_BAR) ? `${barTag}   ${ch}` : barTag;
-      ctx.font = '650 11px Inter, Segoe UI, sans-serif';
-      const wTxt = ctx.measureText(fullTxt).width;
-      roundRect(ctx, 6, y - 19, wTxt + 14, 17, 5);
-      ctx.fillStyle = mnum === MOD_BAR ? 'rgba(54, 39, 9, 0.90)' : 'rgba(10, 17, 25, 0.78)';
-      ctx.fill();
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = mnum === MOD_BAR ? '#ffe49e' : 'rgba(195, 220, 244, 0.88)';
-      ctx.fillText(barTag, 13, y - 10.5);
-      if (ch && state.keyMode !== 'orig' && mnum !== MOD_BAR) {
-        const bw = ctx.measureText(barTag + '  ').width;
-        ctx.fillStyle = '#9be8ff';
-        ctx.fillText(ch, 13 + bw, y - 10.5);
+    // Crisp 1/4 beat numbers along the left rail so you can yell "1 - 2 - 3 - 4!" effortlessly!
+    if (bt < SONG.totalBeats && y > 24 && y < hitY - 4) {
+      if (isBar) {
+        const ch = SONG.chords[String(mnum)] || '';
+        const barTag = mnum === MOD_BAR
+          ? (state.keyMode === 'lift' ? `Bar 99 · ↑ KEY CHANGE (+1) · White Keys` : (state.keyMode === 'orig' ? 'Bar 99 · Key Change → F Major' : 'Bar 99 · White Keys'))
+          : `Bar ${mnum} · 1`;
+        const fullTxt = (ch && state.keyMode !== 'orig' && mnum !== MOD_BAR) ? `${barTag}   ${ch}` : barTag;
+        ctx.font = '700 11px Inter, Segoe UI, sans-serif';
+        const wTxt = ctx.measureText(fullTxt).width;
+        roundRect(ctx, 6, y - 20, wTxt + 14, 18, 5);
+        ctx.fillStyle = mnum === MOD_BAR ? 'rgba(54, 39, 9, 0.92)' : 'rgba(10, 17, 25, 0.84)';
+        ctx.fill();
+        ctx.strokeStyle = mnum === MOD_BAR ? 'rgba(246,196,83,0.7)' : 'rgba(92,140,184,0.32)';
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = mnum === MOD_BAR ? '#ffe49e' : '#edf6ff';
+        ctx.fillText(barTag, 13, y - 11);
+        if (ch && state.keyMode !== 'orig' && mnum !== MOD_BAR) {
+          const bw = ctx.measureText(barTag + '  ').width;
+          ctx.fillStyle = '#9be8ff';
+          ctx.fillText(ch, 13 + bw, y - 11);
+        }
+      } else if (pxPerBeat >= 52) {
+        // Quarter-note beat marker pill ("2", "3", "4") right on the left edge!
+        roundRect(ctx, 6, y - 16, 17, 14, 4);
+        ctx.fillStyle = isHalf ? 'rgba(20, 42, 62, 0.86)' : 'rgba(11, 18, 27, 0.75)';
+        ctx.fill();
+        ctx.font = '700 10px Inter, Segoe UI, sans-serif';
+        ctx.fillStyle = isHalf ? '#9be8ff' : 'rgba(165, 198, 228, 0.78)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(beatInBar), 14.5, y - 9);
       }
     }
   }
@@ -1991,9 +2177,14 @@ function drawKeyboard() {
 
 function updateHUD() {
   const curBar = Math.min(SONG.measures, Math.max(1, Math.floor(state.beat / 4) + 1));
+  const curBeatInBar = Math.floor(state.beat % 4); // 0, 1, 2, 3
   updateAutoRangeForBar(curBar);
 
   document.getElementById('hudBar').textContent = `Bar ${curBar} / ${SONG.measures}`;
+  const bdots = document.getElementById('hudBeatDots').children;
+  for (let i = 0; i < 4; i++) {
+    bdots[i].className = 'bdot' + (i === 0 ? ' beat1' : '') + (i === curBeatInBar ? ' on' : '');
+  }
   const chordTxt = state.keyMode === 'orig'
     ? (curBar < MOD_BAR ? 'E Major' : 'F Major')
     : (SONG.chords[String(curBar)] || '—').replace('  (HOLD PEDAL · +1)', '');
@@ -2573,13 +2764,60 @@ document.getElementById('labelBtn').addEventListener('click', () => {
 });
 document.querySelectorAll('[data-dlbl]').forEach(b => b.addEventListener('click', () => setLabelMode(b.dataset.dlbl)));
 
+function setTimelineZoom(px) {
+  state.pxPerBeat = Math.max(45, Math.min(265, Math.round(px)));
+  const mult = (state.pxPerBeat / 100).toFixed(1) + '×';
+  const rBtn = document.getElementById('tzResetBtn');
+  if (rBtn) rBtn.textContent = mult;
+  const dVal = document.getElementById('drawerTzVal');
+  if (dVal) dVal.textContent = mult;
+  const sl = document.getElementById('scrollSlider');
+  if (sl) sl.value = state.pxPerBeat;
+  drawAll();
+}
+
+function setGridMode(mode) {
+  state.gridMode = mode;
+  document.querySelectorAll('[data-grid]').forEach(b => b.classList.toggle('active', b.dataset.grid === mode));
+  const sBtn = document.getElementById('snapBtn');
+  if (sBtn) sBtn.textContent = state.snapQuarter ? `${mode} Snap` : `${mode} Free`;
+  drawAll();
+}
+
+function toggleSnapQuarter() {
+  state.snapQuarter = !state.snapQuarter;
+  const sBtn = document.getElementById('snapBtn');
+  if (sBtn) {
+    sBtn.classList.toggle('active', state.snapQuarter);
+    sBtn.textContent = state.snapQuarter ? `${state.gridMode} Snap` : `${state.gridMode} Free`;
+  }
+  if (state.snapQuarter) jumpToBeat(Math.round(state.beat));
+}
+
+function setVoiceMode(vm) {
+  state.voiceMode = vm;
+  document.querySelectorAll('[data-voice]').forEach(b => {
+    const on = b.dataset.voice === vm;
+    b.classList.toggle('active', on);
+    b.classList.toggle('rh-accent', on);
+  });
+  applyPianoVoicing();
+}
+
+document.getElementById('tzOutBtn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat - 20));
+document.getElementById('tzInBtn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat + 20));
+document.getElementById('tzResetBtn').addEventListener('click', () => setTimelineZoom(100));
+document.getElementById('lsTzOut').addEventListener('click', () => setTimelineZoom(state.pxPerBeat - 20));
+document.getElementById('lsTzIn').addEventListener('click', () => setTimelineZoom(state.pxPerBeat + 20));
+document.getElementById('snapBtn').addEventListener('click', toggleSnapQuarter);
+document.querySelectorAll('[data-grid]').forEach(b => b.addEventListener('click', () => setGridMode(b.dataset.grid)));
+document.querySelectorAll('[data-voice]').forEach(b => b.addEventListener('click', () => setVoiceMode(b.dataset.voice)));
+
 document.querySelectorAll('[data-rev]').forEach(b => {
   b.addEventListener('click', () => {
     state.reverbMode = b.dataset.rev;
     document.querySelectorAll('[data-rev]').forEach(x => x.classList.toggle('active', x === b));
     updateReverbMix();
-    const lbl = document.getElementById('audioLabel');
-    if (sampleEngineReady) lbl.textContent = `Yamaha C5 Grand · ${state.reverbMode === 'hall' ? 'Hall' : (state.reverbMode === 'room' ? 'Studio' : 'Dry')}`;
   });
 });
 
@@ -2600,8 +2838,7 @@ document.querySelectorAll('[data-moff]').forEach(btn => {
   });
 });
 document.getElementById('scrollSlider').addEventListener('input', e => {
-  state.pxPerBeat = parseInt(e.target.value, 10) / 3;
-  drawAll();
+  setTimelineZoom(parseInt(e.target.value, 10));
 });
 document.getElementById('countinBtn').addEventListener('click', e => {
   state.countIn = !state.countIn;
@@ -2630,28 +2867,65 @@ let scrubbing = false;
 function scrubAt(clientX) {
   const rect = scrubber.getBoundingClientRect();
   const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-  jumpToBeat(frac * SONG.totalBeats);
+  let b = frac * SONG.totalBeats;
+  if (state.snapQuarter) b = Math.round(b);
+  jumpToBeat(b);
 }
 scrubber.addEventListener('pointerdown', e => { scrubbing = true; scrubber.setPointerCapture(e.pointerId); scrubAt(e.clientX); });
 scrubber.addEventListener('pointermove', e => { if (scrubbing) scrubAt(e.clientX); });
 scrubber.addEventListener('pointerup', () => { scrubbing = false; });
 
-// Roll canvas vertical drag-to-scrub (works with mouse AND touch!)
+// Roll canvas vertical drag-to-scrub + 2-finger pinch-to-zoom timeline (works with mouse AND touch!)
 let dragRoll = false, dragStartY = 0, dragStartBeat = 0;
+const rollTouches = new Map();
+let pinchStartDist = null, pinchStartPx = 100;
+
 rollCanvas.addEventListener('pointerdown', e => {
-  dragRoll = true;
   rollCanvas.setPointerCapture(e.pointerId);
-  dragStartY = e.clientY;
-  dragStartBeat = state.beat;
+  rollTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (rollTouches.size === 1) {
+    dragRoll = true;
+    dragStartY = e.clientY;
+    dragStartBeat = state.beat;
+  } else if (rollTouches.size === 2) {
+    dragRoll = false;
+    const pts = [...rollTouches.values()];
+    pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    pinchStartPx = state.pxPerBeat;
+  }
 });
 rollCanvas.addEventListener('pointermove', e => {
+  if (rollTouches.has(e.pointerId)) rollTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (rollTouches.size === 2 && pinchStartDist > 10) {
+    const pts = [...rollTouches.values()];
+    const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+    setTimelineZoom(pinchStartPx * (dist / pinchStartDist));
+    return;
+  }
   if (!dragRoll) return;
-  jumpToBeat(dragStartBeat + (e.clientY - dragStartY) / state.pxPerBeat);
+  let b = dragStartBeat + (e.clientY - dragStartY) / state.pxPerBeat;
+  if (state.snapQuarter) b = Math.round(b);
+  jumpToBeat(b);
 });
-rollCanvas.addEventListener('pointerup', () => { dragRoll = false; });
+const endRollPtr = (e) => {
+  rollTouches.delete(e.pointerId);
+  if (rollTouches.size < 2) pinchStartDist = null;
+  if (rollTouches.size === 0) dragRoll = false;
+};
+rollCanvas.addEventListener('pointerup', endRollPtr);
+rollCanvas.addEventListener('pointercancel', endRollPtr);
+
 rollCanvas.addEventListener('wheel', e => {
   e.preventDefault();
-  jumpToBeat(state.beat - (e.deltaY > 0 ? 1 : -1) * (e.shiftKey ? 0.5 : 2));
+  if (e.ctrlKey || e.metaKey) {
+    // Ctrl+Wheel stretches/shortens notes on the timeline!
+    setTimelineZoom(state.pxPerBeat + (e.deltaY < 0 ? 15 : -15));
+    return;
+  }
+  const step = e.shiftKey ? 1 : (state.snapQuarter ? 1 : 2);
+  let b = state.beat - (e.deltaY > 0 ? 1 : -1) * step;
+  if (state.snapQuarter) b = Math.round(b);
+  jumpToBeat(b);
 }, { passive: false });
 
 // Multi-touch Interactive Piano Keyboard!
@@ -2708,6 +2982,9 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'm' || e.key === 'M') toggleMetronome();
   else if (e.key === '[') setSpeed(state.speedPct - 5);
   else if (e.key === ']') setSpeed(state.speedPct + 5);
+  else if (e.key === '-' || e.key === '_') setTimelineZoom(state.pxPerBeat - 20);
+  else if (e.key === '=' || e.key === '+') setTimelineZoom(state.pxPerBeat + 20);
+  else if (e.key === 's' || e.key === 'S') toggleSnapQuarter();
   else if (e.key === '1') setTier(1);
   else if (e.key === '2') setTier(2);
   else if (e.key === '3') setTier(3);
@@ -2719,6 +2996,8 @@ buildSections();
 setSpeed(75);
 resizeCanvases();
 setZoom(state.zoomMode);
+setGridMode('1/4');
+setTimelineZoom(rollH < 260 ? 70 : 100);
 window.addEventListener('resize', resizeCanvases);
 window.addEventListener('orientationchange', () => setTimeout(resizeCanvases, 120));
 
@@ -2726,6 +3005,10 @@ const _params = new URLSearchParams(window.location.search);
 if (_params.has('bar')) {
   const bnum = Math.max(1, Math.min(SONG.measures, parseInt(_params.get('bar'), 10) || 1));
   jumpToBeat((bnum - 1) * 4);
+}
+if (_params.has('tz')) {
+  const tz = parseFloat(_params.get('tz'));
+  if (Number.isFinite(tz)) setTimelineZoom(tz * 100);
 }
 if (_params.get('drawer') === '1') openDrawer();
 
