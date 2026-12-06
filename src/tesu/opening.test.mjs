@@ -12,6 +12,7 @@ import { TileStore } from "./plates/store.ts";
 import { HeardClock, onGrid } from "./opening/clock.ts";
 import { pressContinues } from "./opening/press.ts";
 import { FALL_CLOUDS, REF, cloudBounds, fallPoint } from "./world/sections/opening-sky.ts";
+import { PIXEL_CLOUDS } from "./art/library/opening/pixel-clouds.ts";
 import { fallSkyOf, fallSkyShare } from "./opening/fall-sky.ts";
 import { PLANES } from "./world/types.ts";
 import { planeXf } from "./render/view.ts";
@@ -314,6 +315,32 @@ test("the fall's clouds: each where the camera sees it (on Dex's 1920 x 1080 fra
   const a0 = thick(6.95), a1 = thick(7.35);
   assert.ok(a0 && a1 && a0.cy - a1.cy >= 300 && a0.cy - a1.cy <= 600, `thick fog travel ${a0 && a1 ? a0.cy - a1.cy : "none"}`);
   assert.equal(thick(8.6), undefined, "the thick fog has left the frame by 8.6");
+});
+
+test("the fall's clouds are the hand-pixelled family (r019b): every piece in PIXEL_CLOUDS, every set on disk", () => {
+  const ids = new Set(Object.keys(PIXEL_CLOUDS));
+  const seen = new Set();
+  for (const c of FALL_CLOUDS) {
+    assert.ok(c.id.startsWith("fall-"), `${c.id}: syncFall hides the fall's clouds by the fall- prefix`);
+    assert.ok(!seen.has(c.id), `${c.id} placed twice`);
+    seen.add(c.id);
+    assert.ok(ids.has(c.cloud), `${c.id}: ${c.cloud} is not in pixel-clouds.ts`);
+    assert.ok(!/^(cu|st|ci|deck)-/.test(c.cloud), `${c.id}: still the 3D library's ${c.cloud}`);
+  }
+  for (const [id, e] of Object.entries(PIXEL_CLOUDS)) {
+    assert.ok(e.sets.some((s) => s.level === 1), `${id}: a level-1 set`);
+    for (const s of e.sets) {
+      const m = JSON.parse(readFileSync(new URL(`../../public${s.base}manifest.json`, import.meta.url), "utf8"));
+      assert.equal(m.count, 1, `${s.base}: one frame`);
+      if (s.level === 1) assert.deepEqual([m.w, m.h, m.ax, m.ay], [e.w, e.h, e.ax, e.ay], `${id}: the entry is its level-1 manifest`);
+      // (a quarter set may lose a streak tip px or two to the cleanup)
+      else near(m.w / e.w, s.level, 0.12 * s.level, `${s.base}: its level's width`);
+    }
+  }
+  // (D02) the streaks carry a half set for the 2 px cells the far plane draws on through the fall
+  for (const id of ["px-st-l", "px-st-m", "px-ci-l", "px-ci-s"]) {
+    assert.deepEqual(PIXEL_CLOUDS[id].sets.map((s) => s.level), [1, 0.5, 0.25], `${id}: its ladder`);
+  }
 });
 
 test("the fall's sky: deep while high, eased into the place's own sky under the deck, gone by the break-out", () => {

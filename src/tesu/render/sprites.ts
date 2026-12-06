@@ -183,11 +183,16 @@ export class SpriteRenderer {
    * decoded on demand, with packed WebP sprite-sheet support so animated giants stay 100%
    * GPU-resident at full frame rate with zero eviction or decode stalls.
    */
-  private streamed(def: SpriteDef, f: number, g: number): { fr: Frame; level: number } | null {
+  private streamed(def: SpriteDef, f: number, g: number, cell = 1): { fr: Frame; level: number } | null {
     const sets = ((def.p.sets as FrameSet[] | undefined) ?? []).slice().sort((a, b) => b.level - a.level);
     if (!sets.length) return null;
     let set = sets[0]!;
-    for (const s of sets) if (s.level >= g - 1e-3) set = s;
+    if (def.p.native) {
+      // (r019b, the fall's hand-pixelled clouds) the set whose art px is nearest one frame cell (g / cell), so a
+      // set drawn on the 2 px cells never has every other row dropped (a thin streak's barcode banding)
+      const want = Math.log(g / cell);
+      for (const s of sets) if (Math.abs(Math.log(s.level) - want) < Math.abs(Math.log(set.level) - want)) set = s;
+    } else for (const s of sets) if (s.level >= g - 1e-3) set = s;
     let st = this.streams.get(set.base);
     if (!st) {
       st = { man: null, manLoading: false, tex: new Map(), pending: new Set(), sheets: new Map(), sheetsPending: new Set(), failed: false };
@@ -574,7 +579,7 @@ export class SpriteRenderer {
         const reach = Number(def.p.reach ?? 700) * xf.g;
         const sx = pos.x * rate * xf.g + xf.offX;
         if (sx + reach < 0 || sx - reach > cam.W) return null;
-        const got = this.streamed(def, pos.frame, xf.g);
+        const got = this.streamed(def, pos.frame, xf.g, snap ? 2 : 1);
         fr = got?.fr ?? null;
         if (got) level = got.level;
         else this.waitingNow++;
