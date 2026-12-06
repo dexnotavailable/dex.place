@@ -152,8 +152,11 @@ export function gateRoad(b: WorldBuilder): void {
     b.piece("front", "op.gate", x, y + 2, { ...p, key: x, part: "front" }, { z: 1 });
     for (const [dx, hw] of gateFeet(p)) feet.push([x + dx, hw]);
   };
-  gateAt(GATE_XS[0]!, { kind: "torii", span: h(3.2), h: h(4.7), legs: true });
-  gateAt(GATE_XS[1]!, { kind: "paifang", span: h(3.4), h: h(5.6) });
+  // (r023) the threshold gates at a believable size (they were 5.3x and 6.4x her drawn height, an "oil
+  // derrick" whose roofs sat on the east sky isle): the ryōbu's cap at ~3.5x her drawn height (H x
+  // charScale), the paifang the tallest by ~1.15x through its roof stack, its ridge clear under the isle
+  gateAt(GATE_XS[0]!, { kind: "torii", span: h(2.6), h: h(2.9), legs: true });
+  gateAt(GATE_XS[1]!, { kind: "paifang", span: h(2.8), h: h(3.1) });
   // (the tunnel's gates tied into one way through by a rope of paper lanterns along the road's middle)
   TUNNEL_GATE_XS.forEach((x, i) => {
     const next = TUNNEL_GATE_XS[i + 1];

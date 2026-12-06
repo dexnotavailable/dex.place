@@ -29,6 +29,15 @@ import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { clamp, hash, hash1, tone, vnoise, vnoise1 } from "../../raster.ts";
 
+// (r023) the red lacquer aged toward the Ink Palace's crimson: every P.red tone here is pushed this far
+// down the ramp, so the shafts sit in #ca3220/#9c2217 with #ee4c31 for the lit stripe, and the two
+// palest steps survive only as the 1-px lit bevels (the direct P.red[1] picks). P.red itself is shared.
+const LACQUER_AGE = 0.14;
+const redT = (t: number): number => clamp(t + LACQUER_AGE, 0, 1);
+// (r023) a paifang's fore-and-aft braces: short steep knee props socketed at the foot, not an A-frame
+// across the road (the head at a share of the outer post's height, the foot's reach a share of the gate's)
+const BRACE_TOP = 0.26, BRACE_D = 0.11;
+
 export interface GateP {
   kind?: "torii" | "paifang";
   /** Distance between the pillar centres across the road, px. */
@@ -205,7 +214,7 @@ function pillarPx(c: PaintCtx, u: number, a: number, k: number, X: number, Y: nu
   if (o.wet) {
     const wh = 4 + 2 * hash1(o.seed, 3);
     if (a < 0.7 / c.d) return P.cloud[2]!;
-    if (a < wh) return tone(P.red, clamp(0.8 + rt * 0.5, 0, 1), X, Y, 0.3);
+    if (a < wh) return tone(P.red, redT(0.8 + rt * 0.5), X, Y, 0.3);
   }
   const sleeve = a < o.sleeve;
   if (o.sleeve > 0 && Math.abs(a - o.sleeve) < 1.3 / c.d) return tone(P.gold, u < 0.4 ? 0.3 : u < 0.8 ? 0.55 : 0.8, X, Y, 0.3);
@@ -234,7 +243,7 @@ function pillarPx(c: PaintCtx, u: number, a: number, k: number, X: number, Y: nu
       t = 0.82;
     }
   }
-  return tone(ramp, clamp(t, 0, 1), X, Y, 0.3);
+  return tone(ramp, ramp === P.red ? redT(t) : clamp(t, 0, 1), X, Y, 0.3);
 }
 
 /**
@@ -433,30 +442,30 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
             // the ends past the leg cut square, a darker end grain; lit along the top, the
             // underside in shade; a wedge driven down beside the main pillar; rain stains
             const outer = lx < 0 ? along : len - along, inner = lx < 0 ? len - along : along;
-            if (outer < legR * 0.6) return tone(P.red, clamp(0.62 + (far ? 0.1 : 0) + (w < 0.2 ? -0.2 : 0), 0, 1), X, Y, 0.3);
+            if (outer < legR * 0.6) return tone(P.red, redT(0.62 + (far ? 0.1 : 0) + (w < 0.2 ? -0.2 : 0)), X, Y, 0.3);
             if (Math.abs(inner - pw * 0.52) < Math.max(1, legR * 0.2) && w > 0.15) return tone(P.lacquer, 0.55, X, Y, 0.3);
             let t = w < 0.16 ? 0.06 : w < 0.3 ? 0.28 : w < 0.72 ? 0.42 : 0.62;
             if (w > 0.3 && vnoise(along / 9, w * 2, seed + Math.round(lx) + 7) > 0.72) t += 0.08;
             if (far) t += 0.12;
-            return tone(P.red, clamp(t, 0, 1), X, Y, 0.3);
+            return tone(P.red, redT(t), X, Y, 0.3);
           });
         }
         // the leg's cap: a small black rain cover running along the road, seen along its length
         // from this side (a little kasagi face-on: its ends swept up), a red layer under it
-        const capL = legR * 3.4, capT = Math.max(2, legR * 0.85), redT = Math.max(1.5, legR * 0.6);
+        const capL = legR * 3.4, capT = Math.max(2, legR * 0.85), capRed = Math.max(1.5, legR * 0.6);
         const zc = zs * half - legR * 1.2;
         const ya = y - legH;
         const Xa = Math.max(D.X0, Math.floor(c.X(x + lx + o.s * zc - capL - 1))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(x + lx + o.s * zc + capL + 1)));
-        const Ya = Math.max(D.Y0, Math.floor(c.Y(ya - redT - capT * 2.4))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(ya + 1)));
+        const Ya = Math.max(D.Y0, Math.floor(c.Y(ya - capRed - capT * 2.4))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(ya + 1)));
         for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
           const sx = c.lx(X + 0.5) - (x + lx + o.s * zc), ly = c.ly(Y + 0.5) - ya;
           const k = Math.abs(sx) / capL;
           if (k > 1) continue;
           const up = capT * 1.1 * Math.pow(Math.max(0, k - 0.35) / 0.65, 2.2);
-          const redTop = -redT, capTop = redTop - capT - up * 0.6;
+          const redTop = -capRed, capTop = redTop - capT - up * 0.6;
           const lipBot = redTop - up * 0.6 + (k > 0.7 ? 0 : 0);
           let col = 0;
-          if (ly < 0 && ly >= redTop && k < 0.78) col = tone(P.red, ly < redTop + 1 / d ? 0.1 : 0.42 + (far ? 0.12 : 0), X, Y, 0.3);
+          if (ly < 0 && ly >= redTop && k < 0.78) col = tone(P.red, redT(ly < redTop + 1 / d ? 0.1 : 0.42 + (far ? 0.12 : 0)), X, Y, 0.3);
           else if (ly < lipBot && ly >= capTop - capT * 0.25 * (1 - k * k)) {
             const w = (ly - (capTop - capT * 0.25 * (1 - k * k))) / (lipBot - capTop + capT * 0.25 * (1 - k * k));
             col = w < 0.22 ? tone(P.lacquer, 0.1, X, Y, 0.3) : w > 0.82 ? P.lacquer[4]! : tone(P.lacquer, (sx < 0 ? 0.42 : 0.58) + (far ? 0.12 : 0), X, Y, 0.3);
@@ -472,9 +481,9 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
     if (end) {
       if (u > 0.84 || w > 0.84) return P.red[5]!;
       if (w < 0.14) return P.red[1]!;
-      return tone(P.red, u < 0.3 ? 0.5 : 0.62, X, Y, 0.3);
+      return tone(P.red, redT(u < 0.3 ? 0.5 : 0.62), X, Y, 0.3);
     }
-    return tone(P.red, w < 0.18 ? 0.08 : w > 0.8 ? 0.5 : 0.24, X, Y, 0.3);
+    return tone(P.red, redT(w < 0.18 ? 0.08 : w > 0.8 ? 0.5 : 0.24), X, Y, 0.3);
   });
   if (!o.small) {
     for (const zs of [1, -1]) {
@@ -498,10 +507,10 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
       const u = (sx + shimW / 2) / shimW, w = sy / redH;
       if (u > 0.9 || w > 0.86) return P.red[5]!;
       if (w < 0.14) return P.red[1]!;
-      return tone(P.red, u < 0.12 ? 0.36 : 0.54, X, Y, 0.3);
+      return tone(P.red, redT(u < 0.12 ? 0.36 : 0.54), X, Y, 0.3);
     }
     const w = sy / redH;
-    return tone(P.red, w < 0.2 ? 0.02 : w > 0.78 ? 0.42 : 0.16, X, Y, 0.3);
+    return tone(P.red, redT(w < 0.2 ? 0.02 : w > 0.78 ? 0.42 : 0.16), X, Y, 0.3);
   });
   // the kasagi: a heavy black cap, crowned, its lip overhanging the shimaki both sides; its ends
   // sweep up (the cap's underside lifts at both ends of the profile); gold end plates
@@ -585,7 +594,7 @@ function garland(v: View, x: number, y: number, to: [number, number], seed: numb
       let col: number;
       if (core < 0.2) col = tone(P.ember, 0.15 + core * 2.5, X, Y, 0.3);
       else if (d >= 1 && Math.abs(((vv * 5) % 1) - 0.5) < 0.1) col = white ? P.paper[3]! : P.red[4]!;
-      else col = white ? tone(P.paper, u < 0.3 ? 0.05 : u < 0.7 ? 0.25 : 0.55, X, Y, 0.3) : tone(P.red, u < 0.3 ? 0.05 : u < 0.7 ? 0.2 : 0.5, X, Y, 0.3);
+      else col = white ? tone(P.paper, u < 0.3 ? 0.05 : u < 0.7 ? 0.25 : 0.55, X, Y, 0.3) : tone(P.red, redT(u < 0.3 ? 0.05 : u < 0.7 ? 0.2 : 0.5), X, Y, 0.3);
       D.put(X, Y, 0.2, col);
     }
   }
@@ -631,7 +640,7 @@ function roofEnd(v: View, x: number, z0: number, z1: number, eave: number, rise:
     }
     // the gable: a red board with a gold rim, high under the ridge
     const gab = 0.5 * (1 - (sy + rise) / (rise * 0.62));
-    if (a < gab && sy < -rise * 0.36) return a > gab - 0.06 ? tone(P.gold, 0.4, X, Y, 0.3) : tone(P.red, 0.48 + (sx > 0 ? 0.1 : 0), X, Y, 0.3);
+    if (a < gab && sy < -rise * 0.36) return a > gab - 0.06 ? tone(P.gold, 0.4, X, Y, 0.3) : tone(P.red, redT(0.48 + (sx > 0 ? 0.1 : 0)), X, Y, 0.3);
     // the hip slope: tile runs falling toward us, each lit on its west side
     const run = (sx + R) / 3.4;
     const fr = run - Math.floor(run);
@@ -677,7 +686,7 @@ function strut(v: View, x: number, z: number, top: number, dx: number, r: number
       const a = gy - cy;
       let col: number;
       if (a < 9) col = tone(P.lacquer, clamp(0.45 + roundT(u) * 0.8 + (far ? 0.12 : 0), 0, 1), X, Y, 0.3);
-      else col = tone(P.red, clamp(0.44 + roundT(u) * (far ? 0.5 : 1) + (far ? 0.24 : 0) + (vnoise(u * 6, a / 30, seed) > 0.72 ? 0.08 : 0), 0, 1), X, Y, 0.3);
+      else col = tone(P.red, redT(0.44 + roundT(u) * (far ? 0.5 : 1) + (far ? 0.24 : 0) + (vnoise(u * 6, a / 30, seed) > 0.72 ? 0.08 : 0)), X, Y, 0.3);
       D.put(X, Y, z - rr * Math.sqrt(Math.max(0, 1 - (q / rr) ** 2)) - 0.5, col);
     }
   }
@@ -706,7 +715,7 @@ function paifang(c: PaintCtx, p: GateP, s: number, pw: number, seed: number): vo
   // four posts across the road (the middle pair taller), each held in a pair of stone clamps and
   // braced fore and aft along the road by a raking strut
   const posts = [-half, -half * 0.36, half * 0.36, half];
-  const braceTop = h * 0.36, braceD = h * 0.2;
+  const braceTop = (h - 74) * BRACE_TOP, braceD = h * BRACE_D;
   posts.forEach((zp, i) => {
     const tall = Math.abs(zp) < half;
     const top = -h + (tall ? 50 : 74);
@@ -714,7 +723,7 @@ function paifang(c: PaintCtx, p: GateP, s: number, pw: number, seed: number): vo
     const shadows: [number, number][] = [[h - 84 - 18, pw * 0.7], [-top, pw * 0.8]];
     shaft(v, 0, zp, 0, -top, pw * (tall ? 0.56 : 0.5), pw * (tall ? 0.5 : 0.45), 0, (u, a, k, X, Y) => pillarPx(c, u, a, k, X, Y, { sleeve: 16, seed: seed + i * 13, far, shadows }));
     // the outer posts carry the struts (the ones that take the wind)
-    if (!tall) for (const dir of [-1, 1]) strut(v, 0, zp + (far ? 2 : -2), braceTop, dir * braceD, pw * 0.2, far, seed + i * 13 + dir, groundAt(p.ground, dir * braceD));
+    if (!tall) for (const dir of [-1, 1]) strut(v, 0, zp + (far ? 2 : -2), braceTop, dir * braceD, pw * 0.24, far, seed + i * 13 + dir, groundAt(p.ground, dir * braceD));
     // the clamp stones: tall blocks either side of the post along the road, their tops rounded
     // (torii-1021) their feet bedded in the road where it is (GateP.ground), not level over its slope
     const ch = Math.max(14, h * 0.1), cw = pw * 1.1;
@@ -739,12 +748,12 @@ function paifang(c: PaintCtx, p: GateP, s: number, pw: number, seed: number): vo
   const lin = (z0: number, z1: number, y: number, th: number, w: number): void => {
     sweep(v, 0, z0, z1, () => y, [-w / 2, w / 2, 0, th], (sx, sy, end, X, Y) => {
       const u = (sx + w / 2) / w, k = sy / th;
-      if (!end) return tone(P.red, k < 0.2 ? 0.08 : k > 0.8 ? 0.5 : 0.24, X, Y, 0.3);
+      if (!end) return tone(P.red, redT(k < 0.2 ? 0.08 : k > 0.8 ? 0.5 : 0.24), X, Y, 0.3);
       if (u > 0.88 || k > 0.84) return P.red[5]!;
       // the painted end: a gold ring on dark lacquer, the beam's mark
       const r = Math.hypot((u - 0.48) * w, (k - 0.5) * th);
       if (c.d >= 0.5 && r < th * 0.36) return Math.abs(r - th * 0.26) < 0.8 ? P.gold[1]! : r < th * 0.12 ? P.gold[2]! : P.lacquer[3]!;
-      return tone(P.red, k < 0.15 ? 0.25 : 0.48, X, Y, 0.3);
+      return tone(P.red, redT(k < 0.15 ? 0.25 : 0.48), X, Y, 0.3);
     });
   };
   lin(-half - 18, half + 18, -h + 84, 18, pw * 0.9);
@@ -777,7 +786,7 @@ function pwOf(p: GateP): number {
 export function gateFeet(p: GateP): [number, number][] {
   const pw = pwOf(p);
   if (p.kind === "paifang") {
-    const braceD = p.h * 0.2;
+    const braceD = p.h * BRACE_D;
     return [[0, pw * 1.3], [-braceD, pw * 0.6], [braceD, pw * 0.6]];
   }
   const T = toriiDims({ span: p.span, h: p.h, pw });
@@ -790,8 +799,8 @@ export const gate = definePainter<GateP>("op.gate", {
   bounds(p) {
     const pw = pwOf(p);
     if (p.kind === "paifang") {
-      const reach = Math.max(pw * 2.9 + 0.06 * (p.span / 2 + 34) + 6, p.h * 0.2 + pw * 0.7);
-      const sink = Math.max(0, groundAt(p.ground, -p.h * 0.2), groundAt(p.ground, p.h * 0.2));
+      const reach = Math.max(pw * 2.9 + 0.06 * (p.span / 2 + 34) + 6, p.h * BRACE_D + pw * 0.7);
+      const sink = Math.max(0, groundAt(p.ground, -p.h * BRACE_D), groundAt(p.ground, p.h * BRACE_D));
       return [-reach - 4, -p.h - 52 - 52 * 0.16 * 2.8 - 6, reach + pw * 1.3 + 4, 8 + Math.ceil(sink)];
     }
     return toriiBounds({ span: p.span, h: p.h, pw, s: Math.max(0.07, Math.abs(p.turn ?? 0)), legs: p.legs, garland: p.garland, ground: p.ground });

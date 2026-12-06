@@ -42,6 +42,11 @@ const CASES = [
   ["op.gate", { kind: "torii", span: 307, h: 451, legs: true, key: 11040, ground: [-0.229, -0.2] }],
   ["op.gate", { kind: "paifang", span: 326, h: 538, key: 11424, ground: [-0.175, -0.156] }],
   ["op.gate", { kind: "torii", span: 202, h: 326, pw: 33, key: 12518, garland: [461, -58], ground: [-0.125, -0.125] }],
+  // r023: the threshold gates at their shipped size (h(2.9), h(3.1); the paifang's knee braces), on the climbing
+  // road, whole and the paifang's front part
+  ["op.gate", { kind: "torii", span: 250, h: 278, legs: true, key: 11040, ground: [-0.229, -0.2] }],
+  ["op.gate", { kind: "paifang", span: 269, h: 298, key: 11424, ground: [-0.175, -0.156] }],
+  ["op.gate", { kind: "paifang", span: 269, h: 298, key: 11424, ground: [-0.175, -0.156], part: "front" }],
   ["op.rail", { pts: [0, 0, 300, -20, 600, -30], h: 50, every: 56, breaks: [[200, 45], [80, 20]] }],
   ["op.doors", { w: 230, h: 355, frames: 12, frame: 6 }],
   ["op.doors", { w: 230, h: 355, frames: 12, frame: 0 }],
