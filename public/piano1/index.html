@@ -509,6 +509,12 @@
     color: #f0e2ff;
   }
   .hud-chip-btn.purple:hover { background: rgba(168, 104, 255, 0.36); border-color: rgba(210, 174, 255, 0.95); }
+  .hud-chip-btn.cyan {
+    border-color: rgba(76, 201, 240, 0.65);
+    background: rgba(76, 201, 240, 0.16);
+    color: #c2f1ff;
+  }
+  .hud-chip-btn.cyan:hover { background: rgba(76, 201, 240, 0.30); border-color: rgba(130, 224, 255, 0.92); }
   .hud-chip-btn {
     border: 1px solid rgba(61, 224, 146, 0.45);
     background: rgba(61, 224, 146, 0.14);
@@ -944,6 +950,7 @@
         <div id="hudWait" class="hud-wait">
           <span id="hudWaitText">Learn — play highlighted key(s)</span>
           <span id="hudStreak" class="hud-streak" style="display:none"></span>
+          <button id="hudFlowBtn" class="hud-chip-btn cyan" title="Adaptive Live-BPM Flow: plays in-between notes & real rhythm at your average playing BPM, pausing at your next note (click for Instant Step)">Flow · 94 bpm</button>
           <button id="hudFlashBtn" class="hud-chip-btn purple" style="display:none" title="Flash the current bar for 0.5s (F)">Flash</button>
           <button id="hudMissResetBtn" class="hud-chip-btn" title="When a wrong note is hit, slide back to the start of the current bar">Reset: Bar</button>
           <button id="hudCalibBtn" class="hud-chip-btn gold" title="Tap then press physical Middle C (C4) on your keyboard to auto-sync transpose">Sync C4</button>
@@ -1205,6 +1212,13 @@
           <span id="lastMidiNote" style="font-size:12px;color:var(--ok);font-variant-numeric:tabular-nums">Last key: —</span>
         </div>
         <div class="row">
+          <div><strong>Learn Rhythm Flow</strong><small>Live BPM flows in real rhythm &amp; plays the other hand between your notes at your average speed</small></div>
+          <div class="seg">
+            <button data-lflow="live" class="active rh-accent">Live BPM</button>
+            <button data-lflow="step">Instant Step</button>
+          </div>
+        </div>
+        <div class="row">
           <div><strong>Memory Flash Duration</strong><small>How long each bar flashes before fading out in Memory Mode (hotkey F to re-flash)</small></div>
           <div class="seg">
             <button data-mflash="500" class="active">0.5s</button>
@@ -1343,6 +1357,15 @@ const state = {
   learnStep: null,       // { beat, bar, allRequired:Set, required:Set, collected:Set, backingNotes:[], minPitch, maxPitch }
   learnCheckpointBar: 1,
   learnMissReset: true,  // Lightweight wrong-note reset to start of current bar (1-tap toggleable)
+  learnFlowMode: 'live', // 'live' (flows in real musical time at your average playing BPM + plays in-between backing notes!) | 'step' (instant glide)
+  learnFlowing: false,   // True while beat is flowing smoothly toward learnStep.beat at adaptiveBpm
+  learnFlowTarget: null, // Target beat the live flow stops & waits at
+  learnFlowLastMs: 0,    // Last rAF timestamp for live flow dt
+  learnBackingCursor: -1,// Beat cursor up to which in-between backing notes have already played
+  adaptiveBpm: 94,       // Live rolling average BPM adapted from your actual playing speed!
+  bpmSamples: [],        // Recent valid step-to-step BPM readings (trimmed average)
+  lastStepDoneBeat: null,
+  lastStepDoneMs: 0,
   chordWindowMs: 100,    // All notes in a chord must land within 100ms (0 = unlimited); expires cleanly so mistakes never leave stale partial chords!
   learnStreak: 0,
   scrollAnim: null,      // { from, to, startMs, durMs } silky 60fps glide between Learn steps
@@ -2549,7 +2572,8 @@ function drawRoll() {
   // 6b. Draw Falling Note Pills from compact visBuf (ZERO shadowBlur, ZERO per-note createLinearGradient!)
   if (!state.memoryMode || memAlpha > 0.01) {
   for (let pass = 0; pass < 3; pass++) {
-    ctx.globalAlpha = (pass === 0 ? 0.22 : 1.0) * memAlpha;
+    const basePassAlpha = pass === 0 ? (state.waitMode && state.learnFlowMode === 'live' ? 0.38 : 0.22) : 1.0;
+    ctx.globalAlpha = basePassAlpha * memAlpha;
     for (let i = 0; i < visBuf.length; i++) {
       const n = visBuf[i];
       if (state.memoryMode && n.m !== state.memoryBar) continue;
@@ -2578,7 +2602,9 @@ function drawRoll() {
       const nw = Math.max(7, k.w - pad * 2);
 
       const visDur = isHitOnly ? Math.min(n.d, 0.24) : n.d;
-      const hitting = !state.waitMode && (n.b <= state.beat + 0.025 && n.b + visDur > state.beat - 0.015);
+      const backingHitting = !active && state.waitMode && state.learnFlowing && (n.b <= state.beat + 0.03 && n.b + Math.min(n.d, 0.22) > state.beat - 0.02);
+      const hitting = (!state.waitMode && (n.b <= state.beat + 0.025 && n.b + visDur > state.beat - 0.015)) || backingHitting;
+      if (pass === 0) ctx.globalAlpha = (backingHitting ? 0.88 : basePassAlpha) * memAlpha;
       const onLearnStep = state.waitMode && state.learnStep && Math.abs(n.b - state.learnStep.beat) <= LEARN_STEP_EPS && active;
       const collected = onLearnStep && state.learnStep.collected.has(p);
       const waiting = onLearnStep && state.learnStep.required.has(p);
@@ -2682,12 +2708,13 @@ function drawKeyboard(force = false) {
   if (keysW <= 0 || keysH <= 0 || !keyLayout.list.length) return;
   hitRHSet.clear();
   hitLHSet.clear();
-  if (!state.waitMode) {
+  if (!state.waitMode || (state.learnFlowing && state.backingHand && state.handMode !== 'both')) {
     const kStart = lowerBoundNotes(Math.max(0, state.beat - 4.5));
     for (let i = kStart; i < ALL_NOTES.length; i++) {
       const n = ALL_NOTES[i];
       if (n.b > state.beat + 0.03) break;
       if (n.b + n.d > state.beat + 0.005 && n.b <= state.beat + 0.025 && isVisibleNote(n)) {
+        if (state.waitMode && isActiveHand(n)) continue; // During Learn live-flow, only light backing hand keys!
         if (!isActiveHand(n) && !state.backingHand) continue;
         const p = visualPitch(n);
         if (n.h === 1) hitRHSet.add(p); else hitLHSet.add(p);
@@ -2825,6 +2852,7 @@ const elHudPedal = document.getElementById('hudPedal');
 const elHudWait = document.getElementById('hudWait');
 const elHudWaitText = document.getElementById('hudWaitText');
 const elHudStreak = document.getElementById('hudStreak');
+const elHudFlowBtn = document.getElementById('hudFlowBtn');
 const elHudFlashBtn = document.getElementById('hudFlashBtn');
 const elHudMissResetBtn = document.getElementById('hudMissResetBtn');
 const elHudCalibBtn = document.getElementById('hudCalibBtn');
@@ -2925,11 +2953,17 @@ function updateHUD(force = false) {
       ? reqList.map(m => (colSet && colSet.has(m) ? '✓' : '') + midiName(m)).join(' + ')
       : 'Done';
     const missKey = activeMiss ? `${activeMiss.pressed}:${activeMiss.needed.join(',')}` : '';
-    waitSig = `${state.memoryMode ? 'M' : 'L'}|${memFlashing ? 1 : 0}|${state.memoryBar}|${state.memoryBarDoneSteps}/${state.memoryBarTotalSteps}|${notesTxt}|${state.learnStreak}|${isMissFlash ? 1 : 0}|${missKey}|${state.learnMissReset ? 1 : 0}`;
+    waitSig = `${state.memoryMode ? 'M' : 'L'}|${memFlashing ? 1 : 0}|${state.memoryBar}|${state.memoryBarDoneSteps}/${state.memoryBarTotalSteps}|${notesTxt}|${state.learnStreak}|${isMissFlash ? 1 : 0}|${missKey}|${state.learnMissReset ? 1 : 0}|${state.learnFlowMode}:${state.adaptiveBpm}`;
   }
   if (force || waitSig !== hudCache.waitSig) {
     hudCache.waitSig = waitSig;
     if (elHudFlashBtn) elHudFlashBtn.style.display = (state.memoryMode && !state.calibratingMiddleC) ? 'inline-block' : 'none';
+    if (elHudFlowBtn) {
+      elHudFlowBtn.style.display = state.calibratingMiddleC ? 'none' : 'inline-block';
+      elHudFlowBtn.textContent = state.learnFlowMode === 'live' ? `Flow · ${state.adaptiveBpm} bpm` : 'Step';
+      elHudFlowBtn.classList.toggle('cyan', state.learnFlowMode === 'live');
+      elHudFlowBtn.classList.toggle('off', state.learnFlowMode !== 'live');
+    }
     if (state.calibratingMiddleC) {
       elHudWaitText.textContent = 'Press physical Middle C (C4) on your keyboard…';
       elHudStreak.style.display = 'none';
@@ -3113,9 +3147,68 @@ function startScrollAnim(targetBeat, durMs = 150) {
   };
 }
 
+function stopLearnFlow() {
+  state.learnFlowing = false;
+  state.learnFlowTarget = null;
+  state.learnFlowLastMs = 0;
+}
+
+function updateAdaptiveBpm(curStepBeat, nowMs) {
+  if (state.lastStepDoneBeat !== null && state.lastStepDoneMs > 0) {
+    const dBeats = curStepBeat - state.lastStepDoneBeat;
+    const dtSec = (nowMs - state.lastStepDoneMs) / 1000;
+    // Ignore thinking pauses (>3.5s) or ultra-short double steps (<60ms); adapt cleanly to real rhythm!
+    if (dBeats >= 0.12 && dBeats <= 4.0 && dtSec >= 0.06 && dtSec <= 3.5) {
+      const inst = Math.max(36, Math.min(155, (dBeats / dtSec) * 60));
+      state.bpmSamples.push(inst);
+      if (state.bpmSamples.length > 6) state.bpmSamples.shift();
+      const sorted = [...state.bpmSamples].sort((a, b) => a - b);
+      // Trimmed mean (drops highest & lowest outlier once we have >=4 readings) so one slip never spikes BPM!
+      const core = sorted.length >= 4 ? sorted.slice(1, -1) : sorted;
+      const avg = core.reduce((acc, v) => acc + v, 0) / core.length;
+      state.adaptiveBpm = Math.max(36, Math.min(155, Math.round(state.adaptiveBpm * 0.65 + avg * 0.35)));
+    }
+  }
+  state.lastStepDoneBeat = curStepBeat;
+  state.lastStepDoneMs = nowMs;
+}
+
+function triggerBackingNotesBetween(fromBeat, toBeat) {
+  if (state.handMode === 'both' || !state.backingHand || toBeat <= fromBeat) return;
+  const secPerBeat = 60 / Math.max(36, state.adaptiveBpm);
+  const startIdx = lowerBoundNotes(Math.max(0, fromBeat - 0.01));
+  for (let i = startIdx; i < ALL_NOTES.length; i++) {
+    const n = ALL_NOTES[i];
+    if (n.b > toBeat) break;
+    if (n.b <= fromBeat) continue;
+    if (!isNoteActiveInMode(n) || isActiveHand(n)) continue;
+    const acoustic = getAcousticEndBeat(n);
+    const sustainSec = Math.max(n.d, Math.min(2.5, acoustic.endBeat - n.b)) * secPerBeat;
+    playPianoNote(soundPitch(n), n.d * secPerBeat, n.v, 0.56, 0, false, sustainSec, !!acoustic.halfPedal, acoustic.stacMode || 0);
+  }
+}
+
+function startLiveFlowTo(targetBeat, prevStepBeat) {
+  state.scrollAnim = null;
+  if (targetBeat <= state.beat + 0.004 || targetBeat < prevStepBeat) {
+    // Backwards jump (e.g. loop wrap) -> smooth glide and wait cleanly
+    stopLearnFlow();
+    startScrollAnim(targetBeat, 180);
+    return;
+  }
+  state.learnFlowing = true;
+  state.learnFlowTarget = targetBeat;
+  state.learnFlowLastMs = performance.now();
+  // Advance backing cursor past the just-completed step so only strictly in-between notes play during flow!
+  state.learnBackingCursor = Math.max(prevStepBeat + 0.03, state.beat);
+}
+
 function syncLearnFromCurrentBeat(snapView = false) {
   if (!state.waitMode) return;
   state.scrollAnim = null;
+  stopLearnFlow();
+  state.lastStepDoneBeat = null;
+  state.lastStepDoneMs = 0;
   const step = findLearnStepAtOrAfter(state.beat, false);
   applyLearnStep(step, false);
   state.learnCheckpointBar = Math.min(SONG.measures, Math.max(1, Math.floor(state.beat / 4) + 1));
@@ -3280,19 +3373,27 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
 
         if (step.required.size === 0) {
           state.learnStreak++;
-          // If practicing single hand with Backing ON, play the opposite hand's backing note(s) gently!
+          updateAdaptiveBpm(step.beat, now);
+          // If practicing single hand with Backing ON, play the opposite hand's simultaneous backing note(s) gently!
           if (state.handMode !== 'both' && state.backingHand && step.backingNotes.length > 0) {
-            const secPerBeat = 60 / (SONG.bpm * (state.speedPct / 100));
+            const secPerBeat = 60 / Math.max(36, state.learnFlowMode === 'live' ? state.adaptiveBpm : (SONG.bpm * (state.speedPct / 100)));
             for (const bn of step.backingNotes) {
-              playPianoNote(soundPitch(bn), bn.d * secPerBeat, bn.v, 0.52, 0, false, null, false, bn.stac);
+              playPianoNote(soundPitch(bn), bn.d * secPerBeat, bn.v, 0.56, 0, false, null, false, bn.stac);
             }
           }
           const nextStep = findLearnStepAtOrAfter(step.beat + LEARN_STEP_EPS, true);
           if (nextStep) {
-            const distBeats = Math.abs(nextStep.beat - step.beat);
-            const durMs = Math.min(210, Math.max(95, Math.round(90 + distBeats * 42)));
             const changedBar = nextStep.bar !== step.bar || nextStep.beat < step.beat;
-            applyLearnStep(nextStep, true, durMs);
+            if (state.learnFlowMode === 'live' && nextStep.beat > step.beat) {
+              // Real musical rhythm flow at your live average BPM! Plays all in-between backing notes & pauses cleanly at nextStep!
+              applyLearnStep(nextStep, false);
+              startLiveFlowTo(nextStep.beat, step.beat);
+            } else {
+              stopLearnFlow();
+              const distBeats = Math.abs(nextStep.beat - step.beat);
+              const durMs = Math.min(210, Math.max(95, Math.round(90 + distBeats * 42)));
+              applyLearnStep(nextStep, true, durMs);
+            }
             if (state.memoryMode) {
               if (changedBar) {
                 triggerMemoryFlash(nextStep.bar);
@@ -3301,6 +3402,7 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
               }
             }
           } else {
+            stopLearnFlow();
             applyLearnStep(null, false);
           }
         }
@@ -3324,6 +3426,9 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
 
           if (state.learnMissReset) {
             // Lightweight reset back to the start of whichever bar is currently your checkpoint!
+            stopLearnFlow();
+            state.lastStepDoneBeat = null;
+            state.lastStepDoneMs = 0;
             const ckptBar = state.loopOn
               ? Math.max(state.loopStartBar, step.bar)
               : step.bar;
@@ -3359,8 +3464,31 @@ function handleUserNoteOff(midi, fromMidi = false) {
 function tick(now) {
   requestAnimationFrame(tick);
 
-  // 1. Always service silky Learn Mode scroll glide & lightweight red flash expiry even when auto-play is paused!
+  // 1. Always service Live-BPM Learn Flow, silky scroll glide & lightweight flash expiry even when auto-play is paused!
   let needRedraw = false;
+  if (state.waitMode && state.learnFlowing && state.learnFlowTarget !== null) {
+    const fdt = Math.min(0.05, Math.max(0, (now - (state.learnFlowLastMs || now)) / 1000));
+    state.learnFlowLastMs = now;
+    // Soft catch-up if player hit early before roll finished traveling, otherwise steady live adaptive BPM!
+    const catchingUp = state.beat < state.learnBackingCursor - 0.04;
+    const effBpm = catchingUp ? Math.min(240, state.adaptiveBpm * 2.4) : state.adaptiveBpm;
+    const prevBeat = state.beat;
+    state.beat = Math.min(state.learnFlowTarget, state.beat + fdt * (effBpm / 60));
+
+    // Fire any in-between backing-hand notes (strictly before learnFlowTarget) in exact rhythm!
+    const safeHorizon = Math.min(state.beat, state.learnFlowTarget - 0.03);
+    if (safeHorizon > state.learnBackingCursor) {
+      triggerBackingNotesBetween(state.learnBackingCursor, safeHorizon);
+      state.learnBackingCursor = safeHorizon;
+    }
+    updatePedalState(state.beat);
+
+    if (state.beat >= state.learnFlowTarget - 0.0005) {
+      state.beat = state.learnFlowTarget;
+      stopLearnFlow();
+    }
+    needRedraw = true;
+  }
   if (state.scrollAnim) {
     const a = state.scrollAnim;
     const t = Math.min(1, (now - a.startMs) / a.durMs);
@@ -3736,6 +3864,8 @@ function setKeyMode(mode) {
 function setSpeed(pct) {
   state.speedPct = Math.max(25, Math.min(115, pct));
   const effBpm = Math.round(SONG.bpm * state.speedPct / 100);
+  state.adaptiveBpm = effBpm;
+  state.bpmSamples = [];
   document.getElementById('speedSlider').value = state.speedPct;
   document.getElementById('drawerSpdSlider').value = state.speedPct;
   document.getElementById('speedVal').textContent = `${state.speedPct}% · ${effBpm} bpm`;
@@ -3826,6 +3956,9 @@ function setLearnMode(on, asMemory = false) {
     state.waitingBeat = null;
     state.learnStep = null;
     state.scrollAnim = null;
+    stopLearnFlow();
+    state.lastStepDoneBeat = null;
+    state.lastStepDoneMs = 0;
     state.wrongKeys.clear();
     state.wrongFlashUntil = 0;
     state.lastMissInfo = null;
@@ -3860,6 +3993,21 @@ function toggleMemory() {
   // Separate Memory Mode button: switches cleanly into 0.5s-flash Memory Mode (or turns off if already active)!
   if (state.waitMode && state.memoryMode) setLearnMode(false, false);
   else setLearnMode(true, true);
+}
+
+function setLearnFlowMode(mode) {
+  state.learnFlowMode = mode === 'step' ? 'step' : 'live';
+  if (state.learnFlowMode !== 'live') stopLearnFlow();
+  document.querySelectorAll('[data-lflow]').forEach(b => {
+    const on = b.dataset.lflow === state.learnFlowMode;
+    b.classList.toggle('active', on);
+    b.classList.toggle('rh-accent', on);
+  });
+  updateHUD(true);
+}
+
+function toggleLearnFlow() {
+  setLearnFlowMode(state.learnFlowMode === 'live' ? 'step' : 'live');
 }
 
 function toggleMissReset() {
@@ -3961,6 +4109,8 @@ document.getElementById('lsWaitBtn').addEventListener('click', toggleWait);
 document.getElementById('memBtn').addEventListener('click', toggleMemory);
 document.getElementById('lsMemBtn').addEventListener('click', toggleMemory);
 document.getElementById('hudFlashBtn').addEventListener('click', () => { if (state.memoryMode) triggerMemoryFlash(); });
+document.getElementById('hudFlowBtn').addEventListener('click', toggleLearnFlow);
+document.querySelectorAll('[data-lflow]').forEach(b => b.addEventListener('click', () => setLearnFlowMode(b.dataset.lflow)));
 
 document.getElementById('keyLiftBtn').addEventListener('click', () => setKeyMode('lift'));
 document.getElementById('keyFlatBtn').addEventListener('click', () => setKeyMode('flat'));
