@@ -18,7 +18,7 @@ import { Spans, bayer4, clamp, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } f
 import { boxOf, cached, clump, spansFor, toAbs, yAt } from "./kit.ts";
 import { chunkAt, chunkSides, chunkTop, face, inChunk, limeChunk, nextLedge, type FaceOpts, type LimeChunk } from "./face.ts";
 import { needlePad } from "./flora.ts";
-import { MIST_STEP, mistBand, mistCut } from "./mistfoot.ts";
+import { MIST_STEP, VAPOUR_MIX, vapourBand } from "./mistfoot.ts";
 import { LX, LY, bladePath, dot, grass, reflOf, stroke } from "./bank.ts";
 import { KERB_DEPTH, KERB_REACH, kerbAt, kerbGrit, kerbPx, kerbRocks, kerbShade, kerbTop, type KerbRock } from "./kerb.ts";
 
@@ -297,9 +297,10 @@ export function paintRock(c: PaintCtx, p: RockP): void {
           const inTop = lx >= p.top[0]! && lx <= p.top[p.top.length - 2]!;
           const ty = inTop ? yAt(p.top, lx) : B.box[1];
           const depth = Math.max(0, ly - ty);
-          // the mist eats the foot in torn shreds (mistfoot.ts)
-          const fog = fogAt(lx, ly);
-          if (fog > 0 && mistCut(fog, lx, ly, seed)) continue;
+          // (loop r017, D08) the foot sinks into vapour in hard value bands, no hole-punch dither
+          // (mistfoot.ts vapourBand): band 3 is the mist's, the mass ends there
+          const vb = fadeY === undefined ? 0 : vapourBand(fogAt, lx, ly, fadeH, seed);
+          if (vb === 3) continue;
           const above = sp.inside(x, y - 1);
           const leftIn = sp.inside(x - 1, y), rightIn = sp.inside(x + 1, y), belowIn = sp.inside(x, y + 1);
           // (round 4) a paved road: its stones and the rock breaking over its front edge
@@ -382,7 +383,7 @@ export function paintRock(c: PaintCtx, p: RockP): void {
           else if (d >= 0.5 && (!sp.inside(x + 2, y + 2) || !sp.inside(x, y + 3))) t += 0.14 * (1 - hz * 0.55);
           // a wet band where the rock meets still water
           if (p.water !== undefined && ly > p.water - 7 && ly < p.water + 1) t += 0.22;
-          if (fog > 0) t = t * (1 - fog * 0.7);
+          if (vb === 1) t = t * (1 - 0.25);
           const mat = F.mat;
           // hard ramp steps, dithered only along a thin seam where two steps meet; a little slow
           // noise in the tone so no wide area sits on a seam (no checker fields, no moire when
@@ -394,8 +395,8 @@ export function paintRock(c: PaintCtx, p: RockP): void {
         }
       }
     }
-    // the mist foot, layered: what is left of the rock below the mist line steps paler and cooler
-    // band by band (only this mass's own pixels: the shreds the mist ate show what lies behind)
+    // the mist foot, layered (loop r017, D08): band 2 of the vapour is the rock mixed 55% toward
+    // the mist, one flat step (only this mass's own pixels; band 3 left what lies behind showing)
     if (fadeY !== undefined) {
       for (let y = y0; y < y1; y++) {
         const row = sp.row(y);
@@ -403,11 +404,9 @@ export function paintRock(c: PaintCtx, p: RockP): void {
           const xa = Math.max(row[k]!, b.ox), xb = Math.min(row[k + 1]!, b.x1 - 1);
           for (let x = xa; x <= xb; x++) {
             const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-            const fog = fogAt(lx, ly);
-            if (fog <= 0 || mistCut(fog, lx, ly, seed)) continue;
-            const band = mistBand(fog, lx, ly, seed);
+            if (vapourBand(fogAt, lx, ly, fadeH, seed) !== 2) continue;
             const v = b.get(x, y);
-            if (band > 0 && v !== 0) b.set(x, y, MIST_STEP[band - 1]!.get(v) ?? v);
+            if (v !== 0) b.set(x, y, VAPOUR_MIX.get(v) ?? MIST_STEP[1]!.get(v) ?? v);
           }
         }
       }
