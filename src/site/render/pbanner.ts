@@ -15,7 +15,7 @@ import { projectHref, projects, type Project, type ProjectShot } from "../data/p
 import { cardArt } from "./cardart.ts";
 import { button, chip, icon } from "./glyphs.ts";
 import { cx, esc, pad2 } from "./html.ts";
-import { captionOf, docsKey, fileOf, primaryAction, stateText } from "./pcard.ts";
+import { docsKey, fileOf, primaryAction, stateText } from "./pcard.ts";
 import { yukiBack } from "./yukiart.ts";
 
 /** A banner's real backdrop visual (null when none is configured). */
@@ -87,8 +87,7 @@ function banner(p: Project, i: number, level: 2 | 3, here: "home" | "page"): str
     heroWindow(p) +
     front() +
     `<div class="pban__info">` +
-    `<div class="pban__top"><span class="pban__no" aria-hidden="true">${no}</span><p class="pban__plat">${esc(p.platform)}</p>` +
-    `<span class="pban__cap" aria-hidden="true">${esc(captionOf(p))}</span></div>` +
+    `<div class="pban__top"><span class="pban__no" aria-hidden="true">${no}</span><p class="pban__plat">${esc(p.platform)}</p></div>` +
     `<${h} class="pban__name" id="p-${p.id}-name"><a class="pban__link" href="${href}">${esc(p.name)}</a></${h}>` +
     (state ? `<p class="pban__state">${esc(state)}</p>` : "") +
     `<p class="pban__line">${esc(p.line)}</p>` +

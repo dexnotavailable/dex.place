@@ -49,11 +49,11 @@ function dateText(e: Entry): string {
 
 // ----------------------------------------------------------- docs index
 
-function docLink(e: Entry, i: number): string {
+function docLink(e: Entry, i: number, sums = true): string {
   return (
-    `<li><a class="dlink" href="${e.url}" data-reveal style="--i:${Math.min(i, 5)}">` +
+    `<li><a class="dlink" href="${e.url}"${!sums && e.summary ? ` title="${esc(e.summary)}"` : ""} data-reveal style="--i:${Math.min(i, 5)}">` +
     `<span class="dlink__main"><span class="dlink__title">${esc(e.title)}</span>` +
-    (e.summary ? `<span class="dlink__sum">${esc(e.summary)}</span>` : "") +
+    (sums && e.summary ? `<span class="dlink__sum">${esc(e.summary)}</span>` : "") +
     `</span>` +
     (e.placeholder ? placeholderTag() : "") +
     `<span class="dlink__go" aria-hidden="true">${icon("arrow", 2)}</span>` +
@@ -65,9 +65,10 @@ function docLink(e: Entry, i: number): string {
  * The docs catalogue: one row per project group (tone edge, tile, name, real
  * count), its docs as full-width index lines beside it that pop on hover. Rows
  * grow with the docs, so a group with one page never leaves an empty box.
- * Group titles at `level`.
+ * Group titles at `level`. sums: each doc's summary under its title (the home page shows titles only, r022d; the
+ * summary rides on the row's hover title there).
  */
-function docGroups(content: SiteContent, level: 2 | 3 | 4): string {
+function docGroups(content: SiteContent, level: 2 | 3 | 4, sums = true): string {
   const groups = groupedDocs(content.docs);
   const h = `h${level}`;
   if (!groups.length) return `<p class="empty">Nothing here yet.</p>`;
@@ -79,7 +80,7 @@ function docGroups(content: SiteContent, level: 2 | 3 | 4): string {
         `<header class="dgroup__head">${tile(group.icon, group.tone, "s")}` +
         `<${h} class="dgroup__title" id="g-${group.id}">${esc(group.label)}</${h}>` +
         `<span class="dgroup__count">${group.retired ? `<span class="retired__tag">Retired</span>` : ""}${plural(docs.length, "page", "pages")}</span></header>` +
-        `<ol class="dgroup__list">${docs.map(docLink).join("")}</ol>` +
+        `<ol class="dgroup__list">${docs.map((d, i) => docLink(d, i, sums)).join("")}</ol>` +
         `</section>`,
       )
       .join("") +
@@ -120,15 +121,16 @@ export function docsIndex(content: SiteContent): string {
 
 // ----------------------------------------------------------- blog index
 
-/** One post as an index row: date block, title and summary, facts, arrow. The whole row is the link. */
-function postItem(e: Entry, i: number, level: 2 | 3 | 4 = 3): string {
+/** One post as an index row: date block, title and summary (sums: off on the home page, r022d), facts, arrow. The whole
+ *  row is the link. */
+function postItem(e: Entry, i: number, level: 2 | 3 | 4 = 3, sums = true): string {
   const h = `h${level}`;
   return (
     `<li class="bpost" data-reveal style="--i:${Math.min(i, 5)}">` +
     dateBlock(e) +
     `<div class="bpost__main">` +
-    `<${h} class="bpost__title"><a class="bpost__link" href="${e.url}">${esc(e.title)}</a></${h}>` +
-    (e.summary ? `<p class="bpost__sum">${esc(e.summary)}</p>` : "") +
+    `<${h} class="bpost__title"><a class="bpost__link" href="${e.url}"${!sums && e.summary ? ` title="${esc(e.summary)}"` : ""}>${esc(e.title)}</a></${h}>` +
+    (sums && e.summary ? `<p class="bpost__sum">${esc(e.summary)}</p>` : "") +
     `</div>` +
     `<p class="bpost__meta">${e.nsfw ? nsfwTag() : ""}${e.placeholder ? placeholderTag() : ""}` +
     `<span class="when">${dateText(e)}<span aria-hidden="true"> · </span><span>${e.minutes} min read</span></span></p>` +
@@ -226,20 +228,20 @@ export function docsSection(content: SiteContent): string {
   return (
     `<section class="sec sec--docs" id="docs" aria-labelledby="docs-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "docs-title", kicker: "docs · blog", title: "Docs & blog", tone: "cyan", icon: "book", more: { href: "/docs/", label: "Docs page" } }) +
+    sectionHead({ id: "docs-title", kicker: "docs · blog", title: "Docs & blog", tone: "cyan", icon: "book", more: { href: "/docs/", label: "See all" } }) +
     `<div class="dpart">` +
     `<div class="btools"><h3 class="sub" id="docs-sub">${tile("book", "cyan", "s")}<span>Docs</span></h3>` +
     `<span class="btools__count">${plural(content.docs.length, "page", "pages")}</span></div>` +
-    docGroups(content, 4) +
+    docGroups(content, 4, false) +
     `</div>` +
     `<div class="blogpart" id="blog">` +
     `<div class="btools"><h3 class="sub" id="blog-title">${tile("page", "cyan", "s")}<span>${more > 0 ? "Latest posts" : "Blog"}</span></h3>` +
     `<span class="btools__count">${plural(posts.length, "post", "posts")}</span>` +
     `<span class="btools__keys">` +
     button({ href: "/blog/feed.xml", label: "RSS feed", icon: "rss", iconFirst: true, size: "s", tone: "paper" }) +
-    button({ href: "/blog/", label: more > 0 ? `All ${pad2(posts.length)} posts` : "Blog page", icon: "arrow", size: "s", tone: "paper" }) +
+    button({ href: "/blog/", label: "See all", icon: "arrow", size: "s", tone: "paper" }) +
     `</span></div>` +
-    (latest.length ? `<ol class="bposts">${latest.map((p, i) => postItem(p, i, 4)).join("")}</ol>` : `<p class="empty">Nothing here yet.</p>`) +
+    (latest.length ? `<ol class="bposts">${latest.map((p, i) => postItem(p, i, 4, false)).join("")}</ol>` : `<p class="empty">Nothing here yet.</p>`) +
     (more > 0 ? olderPosts(posts.slice(HOME_POSTS)) : "") +
     `</div>` +
     `</div></section>`

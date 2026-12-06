@@ -135,7 +135,6 @@
 .pban__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font: 400 1rem / 1 var(--f-label); letter-spacing: 0.08em; }
 .pban__no { flex: none; padding: 6px 8px 5px; background: var(--tone); color: var(--ink); box-shadow: 2px 2px 0 #fff; }
 .pban__plat { margin: 0; padding: 6px 8px 5px; background: rgb(255 255 255 / 0.14); color: #fff; text-transform: uppercase; }
-.pban__cap { margin-left: 4px; color: rgb(255 255 255 / 0.72); letter-spacing: 0.2em; white-space: nowrap; }
 .pban__b .pban__name { margin: 2px 0 0; font: 400 32px / 1 var(--f-px); letter-spacing: 0.01em; text-shadow: none; }
 @container pban (min-width: 900px) {
   .pban__b .pban__name { font-size: 48px; }
@@ -217,7 +216,6 @@
 .pban[data-pcard="yuki"] .pban__link { padding-bottom: 10px; }
 .pban[data-pcard="yuki"] .pban__yklogo { display: block; line-height: 0; }
 .pban[data-pcard="yuki"] .pban__yklock { display: block; height: clamp(46px, 7cqw, 78px); width: auto; color: var(--yk-snow); }
-.pban[data-pcard="yuki"] .pban__state { font-family: var(--yk-mono); color: #ff9fb6; font-size: 0.9375rem; }
 .pban[data-pcard="yuki"] .pban__line { font-family: var(--yk-body); color: var(--yk-snow); font-size: 17px; line-height: 1.5; }
 .pban[data-pcard="yuki"] .pban__tag { font-family: var(--yk-mono); font-size: 0.8125rem; }
 .pban[data-pcard="yuki"] .pban__acts .btn { font-family: var(--yk-display); font-weight: 500; letter-spacing: 0.02em; }
@@ -234,7 +232,6 @@
   .pban__scrim { right: calc(var(--hero-r) + var(--hero-w)); background: linear-gradient(to top, rgb(31 23 41 / 0.7), rgb(31 23 41 / 0) 45%); }
   .pban__num { --np: 4px; font-size: 100px; left: 10px; right: auto; bottom: -0.04em; }
   .pban__info { width: auto; padding: 14px var(--pad) var(--pad); }
-  .pban__cap { display: none; }
   .pban__tags { gap: 4px; }
   .pban__acts { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }
   .pban__acts .pban__main { flex: 1 1 9rem; min-width: 0; }
@@ -243,7 +240,6 @@
 /* a tablet's banner: the words take a little more of it */
 @container pban (min-width: 560px) and (max-width: 899px) {
   .pban__info { width: min(60%, 30rem); gap: 6px; }
-  .pban__cap { display: none; }
 }
 
 /* ---- a project's page: its banner is the page's header (the name its h1) */

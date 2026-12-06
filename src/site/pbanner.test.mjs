@@ -107,7 +107,8 @@ test("official project visuals: WebP assets exist on disk without metadata, with
   }
   assert.ok(files.has("/site/cards/dex-place/tesu-shot.webp"), "dex.place uses real Tesu screenshot");
   assert.ok(files.has("/site/yuki/cube-portrait.webp"), "YUKI card uses official snow-cube render");
-  assert.ok(files.has("/site/yuki/app-workspace.webp"), "YUKI banner uses official workspace screenshot");
+  // r022d (D04): YUKI's banner has no backdrop; its workspace screenshot behind the copy read as a ghost UI and a second logo
+  assert.equal(projects.find((p) => p.id === "yuki").art.backdrop, undefined, "YUKI banner: no busy backdrop behind the copy");
   for (const f of files) {
     assert.ok(existsSync(pub(f)), `${f} exists`);
     const kb = statSync(pub(f)).size / 1024;

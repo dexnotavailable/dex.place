@@ -128,8 +128,8 @@ export function donateSection(): string {
   return (
     `<section class="sec sec--donate" id="donate" aria-labelledby="donate-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "donate-title", kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", aside: "Ko-fi · Personal bank", more: { href: "/donate/", label: "Donate page" } }) +
-    `<p class="donate__lead">Donating never unlocks anything: every file and every part of the world is the same whether you donate or not.</p>` +
+    sectionHead({ id: "donate-title", kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", more: { href: "/donate/", label: "See all" } }) +
+    `<p class="donate__lead">Donating never unlocks anything.</p>` +
     donateBody(3) +
     `</div></section>`
   );
@@ -140,7 +140,7 @@ export function donatePage(): string {
     `<div class="page page--donate">` +
     `<div class="wrap">` +
     // the one fact a donor needs before giving (content/docs/about-dex-place.md, "Donating")
-    pageHead({ kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", aside: "Ko-fi · Personal bank", lead: "Donating never unlocks anything: every file and every part of the world is the same whether you donate or not." }) +
+    pageHead({ kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", lead: "Donating never unlocks anything." }) +
     donateBody(2) +
     `</div></div>`
   );

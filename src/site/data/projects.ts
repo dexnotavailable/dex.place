@@ -1,8 +1,8 @@
 // Projects on the landing and their pages, in Dex's order.
 //   YUKI      the flagship Windows local-first AI workspace (v0.8.0-beta.2, https://yukiai.app)
 //   dex.place this interactive 2D pixel world (Tesu) and static portfolio website
-// Visuals: official non-AI project art & real screenshots only — YUKI uses its official Blender snow-cube render and
-// real desktop workspace screenshot (/site/yuki/*); dex.place uses a real in-world Tesu screenshot
+// Visuals: official non-AI project art & real screenshots only — YUKI uses its official Blender snow-cube render
+// (/site/yuki/*); dex.place uses a real in-world Tesu screenshot
 // (/site/cards/dex-place/tesu-shot.webp). No raw AI art.
 // Download state comes from data/downloads.ts so a release updates in one place.
 
@@ -81,7 +81,7 @@ export const projects: readonly Project[] = [
   {
     id: "yuki",
     name: "YUKI",
-    line: "AI that is yours. All in one, built for design.",
+    line: "AI that is yours, built for design.",
     platform: "Windows · Web",
     tags: ["Creative Studios", "Local + Cloud", "Pay-once Packs"],
     facts: yukiFacts().map((f) => ({ icon: f.icon, text: f.text })),
@@ -99,14 +99,9 @@ export const projects: readonly Project[] = [
         h: 900,
         pos: "54% 52%",
       },
-      backdrop: {
-        src: "/site/yuki/app-workspace.webp",
-        w: 1440,
-        h: 900,
-        pos: "52% 45%",
-      },
-      credit: "Official YUKI 3D snow-cube render and Windows desktop app screenshot",
-      alt: "Official YUKI snow-cube 3D render: a frosted dark cube in sunlit snow displaying Yuki's portrait, paired with the YUKI desktop workspace.",
+      // no backdrop (r022d, D04): the app screenshot behind the copy read as a ghost UI and a second YUKI logo
+      credit: "Official YUKI 3D snow-cube render",
+      alt: "Official YUKI snow-cube 3D render: a frosted dark cube in sunlit snow displaying Yuki's portrait.",
     },
     page: "/yuki/",
     size: "lead",
@@ -114,14 +109,14 @@ export const projects: readonly Project[] = [
   {
     id: "dex-place",
     name: "dex.place",
-    line: "An interactive 2D pixel world on top, with this portfolio site underneath.",
+    line: "A pixel world on top, this site underneath.",
     platform: "Web · Canvas",
     tags: ["2D Pixel World", "Static Site", "Illustrations"],
     facts: [
-      { icon: "grid", text: "A 2D side-view pixel world (Tesu) built on HTML5 Canvas with custom procedural painters, clouds, water reflections, and parallax." },
-      { icon: "download", text: "A complete prerendered website underneath: every file, doc, gallery piece, and devlog works directly with no game or sign-in in the way." },
-      { icon: "frame", text: "Justified multi-resolution illustration gallery with responsive WebP sets, a click-in viewer, and keyboard navigation." },
-      { icon: "heart", text: "In-browser VietQR donation generator and a markdown docs/devlog pipeline with spoiler-blurred NSFW safeguards." },
+      { icon: "grid", text: "Tesu, a side-view pixel world painted live in your browser." },
+      { icon: "download", text: "A full website underneath that works without ever touching the game." },
+      { icon: "frame", text: "A gallery of illustrations you can click into and page through." },
+      { icon: "heart", text: "Docs, devlogs and a VietQR donate page, with NSFW posts blurred until you choose." },
     ],
     docs: { href: "/docs/about-dex-place/", label: "About dex.place" },
     tone: "magenta",

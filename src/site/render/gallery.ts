@@ -678,7 +678,7 @@ export function gallerySection(content: SiteContent): string {
   return (
     `<section class="sec sec--gallery" id="gallery" aria-labelledby="gallery-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "gallery-title", kicker: "gallery", title: "Gallery", tone: "yellow", icon: "frame", aside: `${pad2(n)} pieces`, more: { href: "/gallery/", label: "Gallery page" } }) +
+    sectionHead({ id: "gallery-title", kicker: "gallery", title: "Gallery", tone: "yellow", icon: "frame", aside: `${pad2(n)} pieces`, more: { href: "/gallery/", label: "See all" } }) +
     collageBlock(content, false) +
     `</div></section>`
   );

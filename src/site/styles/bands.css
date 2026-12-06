@@ -686,8 +686,6 @@
   border: var(--bw) solid var(--ink);
   box-shadow: 5px 5px 0 var(--tone-d, var(--ink));
 }
-.poverview__lead { margin: 0; max-width: 62ch; color: var(--fg-2); line-height: 1.65; }
-.poverview__lead b { font-weight: 400; color: var(--ink); border-bottom: 3px solid var(--amber); }
 .poverview__stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

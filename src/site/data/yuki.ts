@@ -22,27 +22,27 @@ export const YUKI_FACTS: readonly YukiFact[] = [
   {
     icon: "frame",
     title: "Built-in creative studios",
-    text: "Dex Browser, Paint with pen pressure and tilt, a Video Editor, a 3D and VRM studio, and a DAW with plugin support, all inside one workspace.",
+    text: "Dex Browser, Paint, a Video Editor, a 3D and VRM studio and a DAW, all in one app.",
   },
   {
     icon: "grid",
     title: "Library and Flows",
-    text: "An Eagle-style Library with full undo for every asset you make, plus visual Flows for repeatable multi-step work.",
+    text: "An Eagle-style Library for everything you make, plus Flows for work you repeat.",
   },
   {
     icon: "window",
     title: "Any task on your PC",
-    text: "Files, the shell, desktop apps, and the built-in browser. Talk to Yuki while helper agents handle long tasks in the background.",
+    text: "Yuki works across your files, shell, apps and browser while helpers run long tasks.",
   },
   {
     icon: "cards",
     title: "Local and cloud models",
-    text: "Run local models on your own PC free forever, or switch to cloud models with pay-once credits. Every model stays open to anyone with credits.",
+    text: "Run local models free forever, or cloud models with pay-once credits.",
   },
   {
     icon: "sparkle",
     title: "Folders, search and voice",
-    text: "Keep work tidy with chat folders and cross-chat search, speak hands-free with built-in voice, and pick up from the Android companion or the web.",
+    text: "Sort chats into folders, search them, talk by voice, and carry on from the Android companion or the web.",
   },
   {
     icon: "heart",
@@ -131,7 +131,7 @@ export const YUKI_TIERS: readonly YukiTier[] = [
   },
 ];
 
-export const YUKI_TIERS_NOTE = "YUKI checks your PC on first run and offers a local setup that fits it. Models on your own PC stay free forever; cloud models work on any Windows 10 or 11 PC.";
+export const YUKI_TIERS_NOTE = "YUKI checks your PC on first run and suggests a local setup that fits; local models stay free forever.";
 
 export const YUKI_TIERS_LIVE = true;
 
@@ -141,7 +141,7 @@ export const YUKI_WEB = {
   label: "YUKI on the web",
   siteUrl: YUKI_SITE_URL,
   siteLabel: "yukiai.app",
-  text: "runs in any browser as a remote for YUKI on your PC or with cloud credits.",
+  text: "runs in any browser; the app itself is on",
 } as const;
 
 export const YUKI_NEEDS = "For Windows 10 or 11, 64-bit.";
@@ -180,7 +180,7 @@ export interface YukiPack {
 
 export const YUKI_PACKS_EXPIRY_MONTHS = 12;
 
-export const YUKI_PACKS_INTRO = "Pay once with PayPal on yukiai.app. No subscriptions, nothing renews. Your first pack includes YUKI for Windows, yours to keep.";
+export const YUKI_PACKS_INTRO = "Pay once with PayPal on yukiai.app; nothing ever renews.";
 
 export const YUKI_PACKS: readonly YukiPack[] = [
   {

@@ -197,7 +197,7 @@ function what(): string {
       `<h3 class="ykfact__t">${esc(x.title)}</h3><p class="ykfact__p">${esc(x.text)}</p></li>`,
     ).join("") +
     `</ul>` +
-    `<p class="yks__note yks__note--web">${icon("window", 2)}<span><a class="link" href="${esc(YUKI_WEB.href)}">${esc(YUKI_WEB.label)}</a> ${esc(YUKI_WEB.text)} Official site and downloads: <a class="link" href="${esc(YUKI_SITE_URL)}" target="_blank" rel="noopener noreferrer">${esc(YUKI_WEB.siteLabel)}</a>.</span></p>` +
+    `<p class="yks__note yks__note--web">${icon("window", 2)}<span><a class="link" href="${esc(YUKI_WEB.href)}">${esc(YUKI_WEB.label)}</a> ${esc(YUKI_WEB.text)} <a class="link" href="${esc(YUKI_SITE_URL)}" target="_blank" rel="noopener noreferrer">${esc(YUKI_WEB.siteLabel)}</a>.</span></p>` +
     `</section>`
   );
 }

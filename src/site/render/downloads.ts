@@ -42,7 +42,6 @@ function externalCard(d: DownloadEntry, level: Level): string {
     `<div class="dlf__head">` +
     (isYuki ? `<span class="dlf__badge" aria-hidden="true"><img class="dlf__tile-mob" src="/site/yuki/yuki-tile.svg" width="48" height="48" alt="" loading="lazy" decoding="async"></span>` : "") +
     `<div class="dlf__title">` +
-    `<p class="dl-state dl-state--yk"><span class="dl-state__dot" aria-hidden="true"></span>${esc(host)} · Official website</p>` +
     (isYuki
       ? `<${h} class="dlf__name dlf__name--yk" id="${d.id}-name">${yukiLockupStacked({ className: "dlf__yklock" })}<span class="sr">${esc(d.name)}</span></${h}>`
       : `<${h} class="dlf__name" id="${d.id}-name">${esc(d.name)}</${h}>`) +
@@ -54,9 +53,9 @@ function externalCard(d: DownloadEntry, level: Level): string {
     `</div>` +
     (d.notes.length ? `<ul class="dl-notes">${d.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>` : "") +
     (isYuki
-      ? `<p class="dlf__guide"><a class="link" href="/yuki/">YUKI overview</a>` +
-        ` · <a class="link" href="/yuki/app/">YUKI on the web</a>` +
-        ` · <a class="link" href="/docs/yuki/">YUKI docs</a></p>`
+      ? `<p class="dlf__guide"><a class="link" href="/yuki/">Overview</a>` +
+        ` · <a class="link" href="/yuki/app/">On the web</a>` +
+        ` · <a class="link" href="/docs/yuki/">Docs</a></p>`
       : "") +
     `</div></article>`
   );
@@ -107,7 +106,7 @@ export function downloadsSection(list: readonly DownloadEntry[] = downloads): st
   return (
     `<section class="sec sec--downloads" id="downloads" aria-labelledby="downloads-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "downloads-title", kicker: "downloads", title: "Downloads", tone: "mint", icon: "download", aside: "yukiai.app", more: { href: "/downloads/", label: "Downloads page" } }) +
+    sectionHead({ id: "downloads-title", kicker: "downloads", title: "Downloads", tone: "mint", icon: "download", more: { href: "/downloads/", label: "See all" } }) +
     downloadsBody(3, list) +
     `</div></section>`
   );
@@ -117,7 +116,7 @@ export function downloadsPage(list: readonly DownloadEntry[] = downloads): strin
   return (
     `<div class="page page--downloads">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "downloads", title: "Downloads", tone: "mint", icon: "download", aside: "yukiai.app" }) +
+    pageHead({ kicker: "downloads", title: "Downloads", tone: "mint", icon: "download" }) +
     downloadsBody(2, list) +
     `</div></div>`
   );

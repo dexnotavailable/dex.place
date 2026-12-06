@@ -86,10 +86,7 @@ export function yukiEntry(r: YukiRelease | null = YUKI_RELEASE): DownloadEntry {
     name: "YUKI",
     file: releaseFile(r),
     website: YUKI_SITE_URL,
-    notes: [
-      "Downloads, setup, and auto-updates live directly on yukiai.app.",
-      "Windows 10 or 11 (64-bit) desktop app and web access.",
-    ],
+    notes: ["Windows 10 or 11 (64-bit), or any browser."],
     guide: YUKI_SITE_URL,
   };
 }

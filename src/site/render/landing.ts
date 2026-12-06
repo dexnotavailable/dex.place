@@ -33,7 +33,7 @@ function brandYukiBanner(html: string): string {
     `<span class="btn__label">Get YUKI on yukiai.app</span><span class="btn__ic">${icon("external", 2)}</span></a>`;
   return html
     .replace(`<a class="pban__link" href="/yuki/">YUKI</a>`, lockup)
-    .replace(`<p class="pban__state">No public download yet</p>`, `<p class="pban__state">yukiai.app · Official website</p>`)
+    .replace(`<p class="pban__state">No public download yet</p>`, "")
     .replace(
       new RegExp(`<a class="btn [^"]*pban__main [^"]*" href="${YUKI_SITE_URL.replaceAll(".", "\\.")}"[^>]*>[\\s\\S]*?</a>`),
       cta,
@@ -48,7 +48,7 @@ function brandYukiCard(html: string): string {
     `<span class="btn__label">yukiai.app</span><span class="btn__ic">${icon("external", 2)}</span></a>`;
   return html
     .replace(`<a class="pcard__link" href="/yuki/">YUKI</a>`, lockup)
-    .replace(`<p class="pcard__state">No public download yet</p>`, `<p class="pcard__state">yukiai.app</p>`)
+    .replace(`<p class="pcard__state">No public download yet</p>`, "")
     .replace(
       new RegExp(`<a class="btn [^"]*pcard__main [^"]*" href="${YUKI_SITE_URL.replaceAll(".", "\\.")}"[^>]*>[\\s\\S]*?</a>`),
       cta,
@@ -67,7 +67,6 @@ function portfolioOverview(content: SiteContent): string {
   ];
   return (
     `<div class="poverview">` +
-    `<p class="poverview__lead">Projects, illustrations, documentation, and devlogs by <b>dex</b>. Everything below works straight from the page, with no game or sign-in in the way.</p>` +
     `<ul class="poverview__stats">` +
     items.map((x) => {
       const ext = x.external ? ' target="_blank" rel="noopener noreferrer"' : "";
@@ -83,7 +82,7 @@ function projectsSection(content: SiteContent): string {
   return (
     `<section class="sec sec--projects" id="projects" aria-labelledby="projects-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "projects-title", kicker: "projects", title: "Projects", tone: "yellow", icon: "grid", aside: `${pad2(projects.length)} items`, more: { href: "/projects/", label: "Projects page" } }) +
+    sectionHead({ id: "projects-title", kicker: "projects", title: "Projects", tone: "yellow", icon: "grid", aside: `${pad2(projects.length)} items`, more: { href: "/projects/", label: "See all" } }) +
     portfolioOverview(content) +
     brandYukiBanner(projectBanners(projects, { level: 3, here: "home" })) +
     retiredNote("projects") +
