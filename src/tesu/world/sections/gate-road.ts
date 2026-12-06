@@ -115,6 +115,8 @@ export function gateRoad(b: WorldBuilder): void {
     // (east of the hall its top sinks away under the prow, out of the court's frames; it reaches
     // down to Shiraito's terraces, the valley's mist lying across it in the opening's frames)
     lip: [0, h(1.2) * r3, h(10) * r3, h(0.4) * r3, h(30) * r3, -h(0.4) * r3, h(50) * r3, 0, h(62) * r3, h(6) * r3, h(75) * r3, h(30) * r3, h(90) * r3, h(60) * r3],
+    // (loop r028, Dex bug_01) the west veil lands in Kagami's surface
+    land: [0, h(1.25) * r3, Math.round(h(3) * r3) + 1],
   };
   const wall = b.piece("back", "op.wall", h(110.5), h(59.6), wallP as unknown as Record<string, unknown>, { z: 2 });
   // the threads flow (12 fps over four frames): one sprite per small group of them
@@ -179,6 +181,11 @@ export function gateRoad(b: WorldBuilder): void {
   b.piece("play", "op.terrace", TERRACE_X0 - h(0.5), h(59.3), { w: TERRACE_X1 - TERRACE_X0 + h(1), depth: h(1.3) }, { z: 1 });
   b.piece("play", "op.pine", h(111.6), yOn(ROAD, h(111.6)) + 6, { h: 230, dir: -1 }, { z: 1 });
   b.piece("play", "op.pine", h(129.9), yOn(ROAD, h(129.9)) + 8, { h: 260, dir: 1 }, { z: 1 });
+  // (loop r028, Dex bug_01) wet limestone between the rope posts and behind the east pine's roots,
+  // so the west veil's foot ends on stone and spray, never a straight edge of lake
+  b.piece("play", "op.heap", h(110.7), yOn(ROAD, h(111.05)) + 5, {
+    w: 70, plan: [[0, 0.3, 13, 0.35], [0.22, 0.6, 22, 0.55], [0.52, 0.84, 10, 0.8], [0.76, 1.04, 17, 0.45]], haze: 0.15,
+  }, { z: 0.5, seed: 7919 * 3061 });
   b.sprite({ id: "forecourt-bamboo", plane: "play", kind: "op.bamboo", x: h(143.9), y: yOn(ROAD, h(143.9)) + 2, p: { w: 70, h: 420 }, frames: 4, fps: 4 });
   // the viewing terrace: a stone bench and two water barrels, Zhusha small at the rail
   b.piece("play", "op.bench", TERRACE_X0 + h(0.6), h(59.3), { w: h(1.5) }, { z: 3 });

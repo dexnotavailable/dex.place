@@ -32,6 +32,8 @@ export interface WallP {
   /** Column width and ledge spacing at this plane's density (default 16 and 70). */
   col?: number;
   bed?: number;
+  /** (loop r027, Dex bug_01) where the face stands in the lake: [x0, x1, y] local px; threads leaving the lip between x0 and x1 stop at y */
+  land?: [number, number, number];
 }
 
 export interface Thread {
@@ -131,21 +133,23 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
   const fadeH = p.fadeH ?? p.h * 0.2;
   const C = P.cloud;
   // the veils' bodies first (the static plate only), their threads over them
+  const landAt = (x: number): number => (p.land && x >= p.land[0] && x <= p.land[1] ? p.land[2] : Infinity);
   if (frame < 0) for (const t of threads) {
     if (!t.lead || !t.vw) continue;
     const top = yAt(lip, t.x) + 3;
     const end = top + (fadeY + fadeH - top) * (0.15 + 0.85 * t.life) + 20;
-    paintVeilBody(c, t, top, end, ledgesOf(t, end - top), p.w);
+    paintVeilBody(c, t, top, end, ledgesOf(t, end - top), p.w, landAt(t.vx ?? t.x));
   }
   for (const t of threads) {
     const top = yAt(lip, t.x) + 3;
     const end = top + (fadeY + fadeH - top) * (0.15 + 0.85 * t.life) + 20;
+    const land = landAt(t.vx ?? t.x);
     const vw = t.vw ?? 0;
     const reach = t.w + 8 + (t.lead ? vw * 2.6 : 0);
     const cxv = t.vx ?? t.x;
     if (!b.touches(Math.floor(c.X(Math.min(t.x, cxv) - reach)), Math.floor(c.Y(top)), Math.ceil(c.X(Math.max(t.x, cxv) + reach)), Math.ceil(c.Y(end)))) continue;
     const ledges = t.veil !== undefined ? ledgesOf(t, end - top) : [];
-    const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, top + flowH))));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, top + flowH, land))));
     for (let y = Y0; y < Y1; y++) {
       const ly = c.ly(y + 0.5);
       const below = ly - top;
@@ -196,13 +200,13 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
 }
 
 /** Between a veil's threads a thin screen of falling water; below, the spray blooming into the mist. */
-function paintVeilBody(c: PaintCtx, t: Thread, top: number, end: number, ledges: [number, number][], w: number): void {
+function paintVeilBody(c: PaintCtx, t: Thread, top: number, end: number, ledges: [number, number][], w: number, stop = Infinity): void {
   const b = c.buf, d = c.d;
   const C = P.cloud;
   const vw = t.vw ?? 0, vx = t.vx ?? t.x;
   const lead = { ...t, x: vx };
   if (!b.touches(Math.floor(c.X(vx - vw * 3.5)), Math.floor(c.Y(top)), Math.ceil(c.X(vx + vw * 3.5)), Math.ceil(c.Y(end)))) return;
-  const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(end)));
+  const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, stop))));
   for (let y = Y0; y < Y1; y++) {
     const ly = c.ly(y + 0.5);
     const below = ly - top;

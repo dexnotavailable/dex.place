@@ -355,7 +355,9 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // (vista round 1, W1-8: its plumes hung at the road's level in the whip-out, a flat-bottomed puff in
   // mid-air with the veil running on below it; the wet foot and the chunks stay, the plumes are gone: the
   // veils' spray is the valley mist's, where they reach it)
-  bg(b, "back", 6560, "op.spray", { w: 120, h: 84, at: [], foot: [-3, 66], chunks: [6, 78] }, LAKE_Y, 3, seed1(2));
+  // (loop r028, Dex bug_01) two low plumes again where the west veil lands in the lake, kept under the
+  // road's level so nothing hangs in mid-air in the wide frames)
+  bg(b, "back", 6560, "op.spray", { w: 120, h: 40, at: [[61, 17], [84, 22]], foot: [-3, 66], chunks: [6, 78] }, LAKE_Y, 3, seed1(2));
 
   // P1: far karst rising out of the haze (round 6, the sky and atmosphere lane, the critic's S3:
   // the old far look read as skyscrapers in fog, and its cluster at far x 330 to 760 stood right
