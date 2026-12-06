@@ -251,9 +251,9 @@
   pointer-events: none;
 }
 .band--r .band__strip-paper::before { justify-content: flex-start; margin-right: 0; margin-left: var(--edge-out); }
-/* (whole font pixels: 4 css px each on a laptop, 6 on a wide screen; --num-vis: where the right-docked strips' kicker
-   row starts; --num-end: what the left-docked strips' head keeps clear of, the whole numeral and its margin) */
-.band { --num-px: 4; --num-vis: calc(var(--num-px) * 29px); --num-end: calc(var(--num-px) * 38px + var(--edge-out)); }
+/* (whole font pixels: 4 css px each on a laptop, 6 on a wide screen; --num-end: what the left-docked strips' head keeps
+   clear of, the whole numeral and its margin) */
+.band { --num-px: 4; --num-end: calc(var(--num-px) * 38px + var(--edge-out)); }
 @media (min-width: 1600px) {
   .band { --num-px: 6; }
 }
@@ -313,34 +313,33 @@
 .sh__w { white-space: nowrap; }
 .sh--strip .sh__title::after { display: none; }
 .sh__ul { display: block; width: 48px; height: 8px; margin-top: 10px; background: var(--tone); box-shadow: 4px 4px 0 var(--tone-d, var(--ink)); }
-/* desktop, the right-docked bands (downloads, donate): the head starts where its panel's content does (the zig-zag runs
-   through the titles too); the "page" key goes to the world side, as on the left-docked bands */
+/* desktop: one grid for every strip's head (site loop r018b, D08 + D09: the numeral ran into its kicker, and on the
+   right-docked bands the "page" key sat wedged between the numeral and the title). Each part has its own slot, mirrored
+   only by which side the numeral stands on:
+     left-docked:  [kicker / TITLE ......... key] [numeral]
+     right-docked: [numeral] [kicker / TITLE ......... key]
+   The kicker row starts on the title's left line and its rule runs to the head's end; the key stays in the title row's
+   flow (.sh__row: space-between, wrapping under the title when the row is short), never positioned. */
 @media (min-width: 1100px) {
-  .band--r .band__in { padding-left: calc(100% - var(--panel-w) + var(--edge-in)); }
+  /* the right-docked bands (downloads, donate): the head starts where its panel's content does (the zig-zag runs
+     through the titles too), never closer to the screen's edge than the numeral and its 56 px gap (at 1366 the panel's
+     own line can come close) */
+  .band--r { --num-w: calc(var(--num-px) * 38px); }
+  .band--r .band__in { padding-left: max(calc(100% - var(--panel-w) + var(--edge-in)), calc(var(--edge-out) + var(--num-w) + 56px)); }
   .band--r .sh--strip { position: static; }
-  /* the key sits beside the section's giant number (site loop v2 round 1: no lone key in a far corner); on the
-     left-docked bands the head ends before the number */
-  .band--r .sh--strip .sh__more { position: absolute; left: calc(var(--num-vis) + 28px); bottom: 12px; }
-  /* (site loop v3 round 3: ~540 px of bare strip still lay between the key and the title at 1920): the key docks
-     right beside the title, and the giant numeral comes out of its bleed to stand beside the key, so the number, the
-     key and the title read as one group along the strip */
-  .band--r { --key-w: 168px; --num-w: calc(var(--num-px) * 38px); }
-  .band--donate { --key-w: 148px; }
-  .band--r .sh--strip .sh__more { left: auto; right: calc(var(--panel-w) - var(--edge-in) + 28px); }
+  /* the giant numeral comes out of its bleed to stand 56 px before the title (site loop v3 round 3: ~540 px of bare
+     strip lay between the title and the screen's edge at 1920), so the number and the head read as one group */
   .band--r .band__strip-paper::before {
-    margin-left: max(0px, calc(100% - var(--panel-w) + var(--edge-in) - 56px - var(--key-w) - var(--num-w)));
+    margin-left: max(var(--edge-out), calc(100% - var(--panel-w) + var(--edge-in) - 56px - var(--num-w)));
     /* (standing on the strip's foot it clears the kicker's rule above) (Dex 10-22, PLAN 5.3: sunk into the hem they read
        as cut off) whole, their foot just above the hem */
     align-items: flex-end;
     padding-bottom: 0;
     margin-bottom: 0.06em;
   }
-  /* ...and its kicker row (the index, the rule, the aside) starts right over the key (site loop v3 round 1: on a wide
-     screen ~590 px of bare strip lay between the key and the title): the rule runs the strip's width, as on the
-     left-docked bands; the title stays where its panel's content starts. (100vw, not the strip's width: off by a
-     scrollbar at most, in where the row starts) */
-  .band--r .sh--strip .sh__kicker { margin-left: calc(var(--num-vis) + 28px + var(--panel-w) - var(--edge-in) - 100vw); }
-  .band--l .band__in { padding-right: calc(var(--num-end) + 28px); }
+  /* the left-docked bands: the head (its aside, its key) ends the same 56 px before the numeral (at 28 px the key and the
+     aside all but touched the digits) */
+  .band--l .band__in { padding-right: calc(var(--num-end) + 56px); }
 }
 
 /* ---- the panel: docked flush to its side, the paper behind the content, a spine on its open edge */
