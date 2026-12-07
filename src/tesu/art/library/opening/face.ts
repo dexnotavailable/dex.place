@@ -1016,10 +1016,11 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
       // deep crevice shadow tucked beneath the draping moss overhang, then sunlit stone bevel below
       if (cap > 0 && s < hem + 1.8) t = Math.max(t + 0.24, 0.78);
       else if (s < hem + (cap > 0 ? 3.4 : 2.0)) t -= 0.34;
-      // its lit left flank and the right side turning into deep cool-slate shade
-      if (u < 0.11) t -= 0.22;
-      else if (u < 0.22) t -= 0.09;
-      else t += 0.28 * Math.pow(clamp((u - 0.48) / 0.52, 0, 1), 1.15);
+      // its sunlit left bevel (stronger crisp rim on foreground boulders z >= 0.45) & deep cool-slate right shade
+      const fgRim = k.z >= 0.45 ? 1.24 : 1.0;
+      if (u < 0.095) t -= 0.23 * fgRim;
+      else if (u < 0.22) t -= 0.09 * fgRim;
+      else t += 0.30 * Math.pow(clamp((u - 0.46) / 0.54, 0, 1), 1.15);
       // darker toward its foot; the wet zone over the water dark with a film of algae
       t += 0.18 * clamp((s - H * 0.42) / (H * 0.58), 0, 1);
       if (k.water !== undefined) {
@@ -1068,8 +1069,12 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
         if (Math.abs(ly - by) < 0.65 && u > 0.12 + 0.3 * hash1(6, s0) && u < 0.97) t = Math.max(t + 0.30, 0.82);
         else if (ly - by > 0.5 && ly - by < 1.6 && u < 0.9) t -= 0.08;
       }
-      // a nearer chunk's shadow on it, down and to the right
-      for (const q of casters) if (!inChunk(q, lx, ly) && inChunk(q, lx - 4, ly - 3)) { t = Math.max(t + 0.32, 0.84); break; }
+      // Round 30 W9: layered 2-step cast occlusion shadow from nearer foreground chunks (crisp core + soft penumbra)
+      for (const q of casters) {
+        if (inChunk(q, lx, ly)) continue;
+        if (inChunk(q, lx - 4, ly - 3)) { t = Math.max(t + 0.34, 0.86); break; }
+        if (inChunk(q, lx - 8, ly - 5)) { t = Math.min(0.94, t + 0.16); break; }
+      }
       b.set(x, y, tone(P.karst, clamp((0.12 + t * 0.86) * (1 - hz * 0.52), 0, 1), x, y, 0));
     }
   }

@@ -465,19 +465,19 @@ export const pillar = definePainter<PillarP>("pillar", {
         const fluteSlope = (((fs0A + (fs0B - fs0A) * ssf0) * 0.5 + (fs1A + (fs1B - fs1A) * ssf1) * 0.25) / 0.75) - fluteN;
         t -= fluteSlope * 0.65;
         if (fluteN < 0.26) t += 0.16;
-        // Directional cylindrical-crag lighting: bold sunlit west bevel, deep cool-slate east shadow on play spires
-        const nearBoost = pHaze < 0.15 ? 1.18 : 1 - pHaze * 0.35;
-        if (u < 0.08) t -= 0.22 * nearBoost;
-        else if (u < 0.22) t -= 0.12 * nearBoost * (1 - (u - 0.08) / 0.14);
-        else if (u > 0.56) t += 0.28 * nearBoost * Math.pow((u - 0.56) / 0.44, 1.14);
-        // Round 29 Directive 3: deep cast occlusion shadow beneath stone decks/copings & overhanging moss crowns
-        // so foreground walkable spires & decks project boldly forward in 3D relief off the rock shafts!
-        if (depth < 24) {
-          const aoDepth = crown ? 18 : 24;
-          if (depth < aoDepth) {
-            const aoK = 1 - depth / aoDepth;
-            t += (crown ? 0.18 : (pHaze < 0.15 ? 0.24 : 0.14)) * aoK * aoK;
-          }
+        // Directional cylindrical-crag lighting: bold sunlit west rim bevel (extra crisp on foreground play & Pillar Hop spires!),
+        // deep cool-slate east shadow separating foreground rock planes from recessed abyss monoliths behind them!
+        const nearBoost = pHaze < 0.15 ? (p.w <= 260 && !crown ? 1.28 : 1.22) : 1 - pHaze * 0.38;
+        if (u < 0.08) t -= 0.24 * nearBoost;
+        else if (u < 0.22) t -= 0.13 * nearBoost * (1 - (u - 0.08) / 0.14);
+        else if (u > 0.54) t += 0.30 * nearBoost * Math.pow((u - 0.54) / 0.46, 1.14);
+        // Round 29/30 Directive 3: deep cast occlusion shadow beneath stone decks, Kumoji viaduct arch piers (`spur`),
+        // East Pavilion bridge abutments (`shoulderOpt`/`monumental`), and overhanging moss crowns!
+        const aoDepth = spur ? 36 : (shoulderOpt || monumental) ? 34 : crown ? 18 : 26;
+        if (depth < aoDepth) {
+          const aoK = 1 - depth / aoDepth;
+          const aoStr = spur ? 0.30 : (shoulderOpt || monumental) ? 0.26 : crown ? 0.18 : (pHaze < 0.15 ? 0.25 : 0.14);
+          t += aoStr * aoK * aoK;
         }
         const leftShelf = lx - flA < 6 && fl < flA - 1.5;
         const rightShelf = frA - lx < 6 && fr > frA + 1.5;

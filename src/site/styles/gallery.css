@@ -306,10 +306,10 @@ html:not(.js) .film__link img[data-defer] { display: none; }
 .film__link {
   display: block;
   height: 50px;
-  border: 1px solid var(--line-2);
-  box-shadow: none;
-  opacity: 0.65;
-  transition: opacity var(--d-hover) var(--ease-std), transform var(--d-pop) var(--ease-spring), border-color var(--d-hover) var(--ease-std);
+  border: 0;
+  box-shadow: 0 2px 8px rgb(31 23 41 / 0.12);
+  opacity: 0.72;
+  transition: opacity var(--d-hover) var(--ease-std), transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out);
 }
 .film__link img { width: auto; height: 100%; }
 .film__link:hover { opacity: 1; transform: translateY(-2px) scale(1.04); box-shadow: 0 4px 10px rgb(31 23 41 / 0.16); }

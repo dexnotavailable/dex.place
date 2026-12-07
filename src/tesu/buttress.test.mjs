@@ -1054,12 +1054,12 @@ test("Round 25 W3 + W4: Shiraito ramp rock-toe taper, live world animations (Shi
   for (let i = 0; i < ch0.px.length; i++) if (ch0.px[i] !== ch1.px[i]) chDiff++;
   assert.ok(chDiff >= 250, `upgraded Pillar Hop charm must whip vigorously between f0 and f1 (diff=${chDiff}px)`);
 
-  // Phase 2 NPC hooks (@gameplay #490 + Round 26 W5 kite-master slide clear of drying fish rack to 91.45 H!)
+  // Phase 2 NPC hooks (@gameplay #490 + Round 30 W9 kite-master/mizuha shifted cleanly west of drying fish rack onto 88.25 H dark-slate clearing!)
   const kmNpc = world.sprites.find((s) => s.id === "kite-master");
   const rkNpc = world.sprites.find((s) => s.id === "ropeway-keeper");
   const rackSpr = world.sprites.find((s) => s.id === "shiraito-rack");
-  assert.ok(kmNpc && kmNpc.plane === "play" && kmNpc.seed === 7919 * 7510 && Math.abs(kmNpc.x - h(91.45)) < 1, "kite-master NPC anchored cleanly at 91.45 H");
-  assert.ok(rackSpr && kmNpc.x >= rackSpr.x + rackSpr.p.w + 60, `kite-master must stand cleanly east of drying fish rack (gap=${(kmNpc.x - (rackSpr.x + rackSpr.p.w)).toFixed(1)}px)`);
+  assert.ok(kmNpc && kmNpc.plane === "play" && kmNpc.seed === 7919 * 7510 && Math.abs(kmNpc.x - h(88.25)) < 1, "kite-master (mizuha) NPC anchored cleanly at 88.25 H dark-slate clearing");
+  assert.ok(rackSpr && rackSpr.x - kmNpc.x >= 40, `kite-master (mizuha) must stand cleanly clear west of drying fish rack (gap=${(rackSpr.x - kmNpc.x).toFixed(1)}px)`);
   assert.ok(rkNpc && rkNpc.plane === "play" && rkNpc.seed === 7919 * 7511 && Math.abs(rkNpc.x - h(264.6)) < 1, "ropeway-keeper NPC anchored at 264.6 H");
 
   // Round 26 W5: live waterfall lip crest boil & swaying canyon bluff/arch vines animate across frames
@@ -1228,4 +1228,49 @@ test("Round 29 W8: Kagami cove water caustics, Shiraito waterfall plunge mist pl
     }
   }
   assert.ok(bwShadowPx >= 250, `Boardwalk must cast a feathered occlusion shadow beneath its timber stringer (shadowPx=${bwShadowPx})`);
+});
+
+test("Round 30 W9: Shiraito mizuha dark-slate clearing contrast & Shading Depth Pass 2 (Kumoji spurs, Pillar Hop rim, op.heap 2-step AO)", () => {
+  const world = buildWorld();
+
+  // 1. Mizuha (id "kite-master") shifted off 91.45 H bright waterfall onto open dark-slate village clearing (88.0..88.5 H)
+  const mizuha = world.sprites.find((s) => s.id === "kite-master");
+  assert.ok(mizuha && mizuha.plane === "play" && mizuha.kind === "seo" && mizuha.reflect === false, "Shiraito mizuha (kite-master) anchor present");
+  assert.ok(mizuha.x >= h(88.0) && mizuha.x <= h(88.5), `Mizuha shifted into open dark-slate village clearing 88.0..88.5 H (got ${(mizuha.x / 96).toFixed(2)} H)`);
+
+  // 2. Kumoji viaduct karst spur (`spur: true`) casts deep pier-contact occlusion in its top 30px vs sunlit lower shaft
+  const spurBuf = new IdxBuf(220, 180, -110, 0);
+  painter("pillar").paint(ctxFor(spurBuf, 1, 0, 0, 7919 * 6201), { w: h(1.85), h: 280, spur: true });
+  const karstIdx = new Map(P.karst.map((v, i) => [v, i]));
+  let topSum = 0, topN = 0, midSum = 0, midN = 0;
+  for (let y = 4; y < 28; y++) {
+    for (let x = 75; x < 145; x++) {
+      const ki = karstIdx.get(spurBuf.px[y * spurBuf.w + x]);
+      if (ki !== undefined) { topSum += ki; topN++; }
+    }
+  }
+  for (let y = 85; y < 145; y++) {
+    for (let x = 55; x < 165; x++) {
+      const ki = karstIdx.get(spurBuf.px[y * spurBuf.w + x]);
+      if (ki !== undefined) { midSum += ki; midN++; }
+    }
+  }
+  const topAvg = topSum / Math.max(1, topN), midAvg = midSum / Math.max(1, midN);
+  assert.ok(topN >= 300 && midN >= 1000 && topAvg > midAvg + 0.45, `Kumoji viaduct spur top pier-contact zone must be visibly darker in AO shadow than lower shaft (topAvg=${topAvg.toFixed(2)}, midAvg=${midAvg.toFixed(2)})`);
+
+  // 3. Foreground op.heap boulders show both bright sunlit left bevel (karst[0..3]) & deep inter-chunk cast occlusion (karst[7..8])
+  const heapBuf = new IdxBuf(240, 130, -20, -118);
+  painter("op.heap").paint(ctxFor(heapBuf, 1, 0, 0, 7919 * 521), {
+    w: 200,
+    plan: [[0.14, 0.66, 82, 0.25], [0.50, 0.94, 52, 0.55], [0.04, 0.44, 62, 0.78]],
+  });
+  let rimBright = 0, aoDark = 0;
+  for (let i = 0; i < heapBuf.px.length; i++) {
+    const ki = karstIdx.get(heapBuf.px[i]);
+    if (ki !== undefined) {
+      if (ki <= 3) rimBright++;
+      if (ki >= 7) aoDark++;
+    }
+  }
+  assert.ok(rimBright >= 180 && aoDark >= 800, `Foreground op.heap boulders must exhibit sunlit bevel contrast & deep cast occlusion (rimBright=${rimBright}, aoDark=${aoDark})`);
 });

@@ -560,4 +560,10 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   }
   const abbot = w.sprites.find((s) => s.id === "abbot-gen");
   assert.ok(abbot && abbot.x >= Math.round(388.9 * 96), `giant abbot-gen cleanly clear of Tsuji shrine east eave (x=${abbot?.x})`);
+
+  // Round 30 P10: Final 2 canon legends (`black-lotus` in Yuemen, `pon` in Hall West) placed cleanly on play plane
+  for (const id of ["black-lotus", "pon"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.plane === "play");
+    assert.ok(sp, `Round 30 P10 canon legend '${id}' placed on play plane`);
+  }
 });

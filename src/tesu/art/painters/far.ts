@@ -838,15 +838,16 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
           b.set(x, y, mn > 0.62 ? P.cloud[1]! : mn > 0.38 ? P.cloud[2]! : P.cloud[3]!);
           continue;
         }
-        // Volumetric cool blue-slate canyon wall: crisper sculpted karst relief above, deeper aerial mist below
+        // Volumetric cool blue-slate canyon wall: deeper wet chasm shadow contrast (Round 30 W9) so sunlit foreground
+        // Shiraito cottages, waterwheel & Mizuha pop boldly forward off the recessed gorge rock behind them!
         const F = faceCached(fc, ix, lx, ly, below, faceOpts, d, expTopCol[ix]!);
         const depthHaze = clamp((vFrac - 0.36) / 0.42, 0, 1);
-        let t = F.t * 0.88 + 0.08 + canyonCol[ix]! * 1.25 + (sampleRowNoise(rnGrain, lx / 7, seed + 201) - 0.5) * 0.05;
-        if (below < capH + 8) t = Math.max(t, 0.64 - (below - capH) * 0.02);
+        let t = F.t * 0.90 + 0.11 + canyonCol[ix]! * 1.32 + (sampleRowNoise(rnGrain, lx / 7, seed + 201) - 0.5) * 0.05;
+        if (below < capH + 10) t = Math.max(t, 0.68 - (below - capH) * 0.02);
         const wetK = wetChute > 0.02
-          ? clamp(wetChute * 0.92 + (F.t - 0.48) * 0.42 + (vnoise(lx / 14, ly / 18, seed + 221) - 0.5) * 0.38, 0, 1)
+          ? clamp(wetChute * 0.94 + (F.t - 0.48) * 0.42 + (vnoise(lx / 14, ly / 18, seed + 221) - 0.5) * 0.38, 0, 1)
           : 0;
-        if (wetK > 0.15) t += wetK * 0.28;
+        if (wetK > 0.15) t += wetK * 0.32;
         const airMist = Math.max(totalMist, depthHaze * 0.36);
         if (airMist > 0.04) {
           t = t * (1 - airMist * 0.64) + 0.06 * airMist;

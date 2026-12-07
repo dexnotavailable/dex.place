@@ -339,7 +339,19 @@ export class Zhusha {
       if (by < fb.y || by > fb.y + fb.h) continue;
       if (hit === null || d < hit) hit = d;
     }
-    if (hit === null && z < k.len) return;
+    if (hit === null && z < k.len) {
+      // Crisp golden-azure ofuda talisman flight trail sparks along the exact sloped bolt trajectory
+      if (!this.host.feel.reducedMotion) {
+        const mid = (a + z) * 0.5;
+        const tx = k.x0 + k.dir * mid;
+        const ty = k.y + k.dir * mid * k.slope;
+        this.host.vfx.spawn("embers.gold", { x: tx, y: ty, facing: k.dir, params: { count: 4, areaW: 18, areaH: 8 } });
+        if (k.t % 2 === 1) {
+          this.host.vfx.spawn("sparks.hit", { x: tx, y: ty, facing: k.dir, scale: 0.52, colour: "#9fe4ff", edge: "#f5d25c" });
+        }
+      }
+      return;
+    }
     const d = hit ?? k.len;
     const hy = k.y + k.dir * d * k.slope;
     k.fx?.stop();
@@ -981,7 +993,7 @@ export class Zhusha {
     }
     if (b.vy >= 0) this.cutDone = true;
     this.gravityStep(input);
-    const before = b.vx, x0 = b.x;
+    const before = b.vx, x0 = b.x, y0 = b.y;
     this.moveBody(world);
     this.jumpT++;
     this.fallT = !b.grounded && b.vy > 0 ? this.fallT + 1 : 0;
@@ -991,7 +1003,9 @@ export class Zhusha {
     else if (ax !== 0 || !b.grounded) this.stopT = 99;
     else this.stopT++;
     this.wasRunning = running && ax !== 0;
-    this.locomotionAnim(ax, Math.abs(b.x - x0));
+    // True diagonal arc stride distance when grounded on slopes keeps root-motion soles locked 1:1 with ramps
+    const strideDist = b.grounded ? Math.hypot(b.x - x0, b.y - y0) : Math.abs(b.x - x0);
+    this.locomotionAnim(ax, strideDist);
   }
 
   private jump(height: number): void {
@@ -1495,7 +1509,12 @@ export class Zhusha {
         if (real) {
           this.bolt?.fx?.stop();
           const reach = r ? (r[0] + r[2]) * H : len;
-          this.bolt = { x0: b.x, y: this.soleY - 82 * ART_PX, dir: f, slope: sl, t: 0, len: reach, fx: this.playFxHandle("e_bolt", { x: b.x, y: this.soleY, facing: f, slope: sl }) };
+          const by0 = this.soleY - 82 * ART_PX;
+          this.bolt = { x0: b.x, y: by0, dir: f, slope: sl, t: 0, len: reach, fx: this.playFxHandle("e_bolt", { x: b.x, y: this.soleY, facing: f, slope: sl }) };
+          if (!s.feel.reducedMotion) {
+            s.vfx.spawn("embers.gold", { x: b.x + f * 0.42 * BODY_H, y: by0, facing: f, params: { count: 6, areaW: 14, areaH: 10 } });
+            s.vfx.spawn("sparks.hit", { x: b.x + f * 0.48 * BODY_H, y: by0, facing: f, scale: 0.68, colour: "#9fe4ff", edge: "#f5d25c" });
+          }
         } else {
           s.vfx.spawn("streak.thrust", { x: b.x + f * ((r?.[0] ?? 0.3) * H + len / 2), y: b.y - 0.6 * BODY_H, facing: f, scale: [len / 168, 1.6], colour: "#8fdcff", edge: "#2a6fb8" });
           s.vfx.spawn("burst.hit", at(0.7, 0.6));

@@ -9,6 +9,7 @@ import castRaw from "./cast.json?raw";
 import type { RGB } from "../../lab/engine/renderer.ts";
 import type { WorldRenderer } from "../../world/render/renderer.ts";
 import { SpriteRenderer } from "../render/sprites.ts";
+import { H } from "../config.ts";
 import type { SpriteDef } from "../world/types.ts";
 import { drawArt, loadSlot, type Slot } from "../zhusha/anims.ts";
 import { drawingIndex } from "../zhusha/contract.ts";
@@ -33,6 +34,16 @@ export interface NpcPlayerHint {
   y: number;
   boutBusy?: boolean;
   reducedMotion?: boolean;
+}
+
+/** Subtle atmospheric depth tint for outdoor misty/dusk biomes so cast silhouettes sit inside the world air. */
+export function npcZoneTint(x: number, y: number, white = 0): [number, number, number, number] | undefined {
+  if (white > 0.5) return [1, 0.9, 0.85, 0.55];
+  // Shiraito waterfall gorge: delicate cool glacier-mist veil (8%, preserves dark outlines & skin warmth)
+  if (x >= 78 * H && x <= 172 * H && y >= 73 * H && y <= 152 * H) return [0.78, 0.91, 0.97, 0.08];
+  // Yuemen night-market stone ring: subtle cool indigo twilight integration (warmed back by lantern rim-lights)
+  if (x >= 332 * H && x <= 372 * H && y >= 94 * H && y <= 116 * H) return [0.66, 0.72, 0.92, 0.07];
+  return undefined;
 }
 
 /** Loads every present cast slot (key "who/slot"); a slot that fails its contract stays the box. */
@@ -116,12 +127,12 @@ export class NpcDraw {
         const dip = e.clipAtY ? 0 : 2 * artScale;
         const footY = pos.y + (e.anchorOffsetY ?? 0) + dip + react.nodY;
         const clipY = e.clipAtY ? pos.y - 3 : (!reflection && view.mirror === null ? pos.y + (e.anchorOffsetY ?? 0) : null);
-        const tint: [number, number, number, number] | undefined = (def.white ?? 0) > 0.5 ? [1, 0.9, 0.85, 0.55] : undefined;
+        const tint = npcZoneTint(pos.x, footY, def.white ?? 0);
         drawArt(r, view, slot, drawingIndex(slot.starts, slot.total, t, slot.loop), pos.x, footY, facing < 0, artScale, {
           opacity,
           clipY,
           tint,
-          lit: 0.78,
+          lit: 0.85,
         });
         if (react.purr && !reflection && view.mirror === null) {
           this.drawCatPurr(r, pos.x, pos.y + (e.anchorOffsetY ?? 0) - Math.round(126 * artScale), time, !!player?.reducedMotion);

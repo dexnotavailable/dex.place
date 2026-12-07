@@ -234,10 +234,10 @@ function pillarPx(c: PaintCtx, u: number, a: number, k: number, X: number, Y: nu
     return tone(P.lacquer, clamp(t, 0.18, 1), X, Y, 0.28);
   }
   let t = 0.48 + rt + (o.far ? 0.20 : 0);
-  // the beams' shadow falls on the shaft under them, the sun high and west: deeper on the east
+  // the beams' shadow falls on the shaft under them, the sun high and west: deeper cast overhang occlusion (Round 30 P10)
   for (const [top, len] of o.shadows) {
     const below = top - a;
-    if (below > -0.5 && below < len * (0.45 + 0.55 * u)) t += below < len * 0.3 ? 0.28 : 0.20;
+    if (below > -0.5 && below < len * (0.50 + 0.52 * u)) t += below < len * 0.38 ? 0.36 : 0.25;
   }
   if (!o.small) {
     // subtle vertical timber grain & weathered lacquer seams
@@ -335,18 +335,19 @@ function drum(v: View, x: number, z: number, gy: number, r: number, hh: number, 
   }
 }
 
-/** Contact shadow on the road east of a foot (the sun is west and high): two hard steps, on the road where it is (`ground`). */
+/** Contact shadow on the road around & east of a foot (Round 30 P10): crisp grounded AO + trailing east shadow on the road slope. */
 function contactShadow(v: View, x: number, z: number, gy: number, w: number, ground?: [number, number], gx0 = x, gOff = 0): void {
   const { c, D, s } = v;
   const xc = x + s * z;
-  const ga = groundAt(ground, xc - w * 0.3 - gx0) - gOff, gb = groundAt(ground, xc + w * 1.15 - gx0) - gOff;
-  const Ya = Math.max(D.Y0, Math.floor(c.Y(gy - 1 + Math.min(0, ga, gb)))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(gy + 3 + Math.max(0, ga, gb))));
-  const Xa = Math.max(D.X0, Math.floor(c.X(xc - w * 0.3))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(xc + w * 1.15)));
+  const ga = groundAt(ground, xc - w * 0.44 - gx0) - gOff, gb = groundAt(ground, xc + w * 1.28 - gx0) - gOff;
+  const Ya = Math.max(D.Y0, Math.floor(c.Y(gy - 1 + Math.min(0, ga, gb)))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(gy + 3.5 + Math.max(0, ga, gb))));
+  const Xa = Math.max(D.X0, Math.floor(c.X(xc - w * 0.44))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(xc + w * 1.28)));
   for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
     const ly = c.ly(Y + 0.5) - gy - (groundAt(ground, c.lx(X + 0.5) - gx0) - gOff);
-    if (ly < -1 || ly >= 3) continue;
+    if (ly < -1 || ly >= 3.4) continue;
     const out = (c.lx(X + 0.5) - xc) / w;
-    D.put(X, Y, z + 4, out < 0.75 ? P.karst[7]! : P.karst[6]!);
+    const col = out < 0.42 && ly < 2.2 ? P.karst[8]! : out < 0.88 ? P.karst[7]! : P.karst[6]!;
+    D.put(X, Y, z + 4, col);
   }
 }
 

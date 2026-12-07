@@ -231,7 +231,7 @@ export const rail = definePainter<RailP>("op.rail", {
     for (const q of posts) {
       const g = railY(pts, q.x);
       const top = g - q.ht - 6, reach = q.w / 2 + Math.abs(q.lean) * q.ht + 2;
-      contact(c, q.x - q.w / 2 - 1, q.x + q.w / 2 + 1, g + 1);
+      contact(c, q.x - q.w / 2 - 2.5, q.x + q.w / 2 + 4.0, g + 1);
       const X0 = Math.max(c.buf.ox, Math.floor(c.X(q.x - reach))), X1 = Math.min(c.buf.x1, Math.ceil(c.X(q.x + reach)));
       const Y0 = Math.max(c.buf.oy, Math.floor(c.Y(top))), Y1 = Math.min(c.buf.y1, Math.ceil(c.Y(g + 3)));
       for (let Y = Y0; Y < Y1; Y++) {

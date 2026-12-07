@@ -560,8 +560,8 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
   gap: var(--s-2);
   padding: var(--s-5) var(--s-5) var(--s-4);
   background: #fff;
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  box-shadow: 0 2px 14px rgb(31 23 41 / 0.05);
+  border: 0;
+  box-shadow: 0 4px 18px rgb(31 23 41 / 0.07);
 }
 .stub__title, .commissions__title { display: flex; align-items: center; gap: 10px; margin: 0; padding-right: 40px; font: 400 var(--fs-20) / 1.2 var(--f-px); }
 .stub__link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }

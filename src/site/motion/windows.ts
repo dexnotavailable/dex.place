@@ -20,6 +20,8 @@ export type SceneId = "sky" | "palace" | "isles" | "lake" | "pine" | "door";
 
 type Rgb = [number, number, number];
 
+export interface DepthShadowSpec { dx?: number; dy?: number; alpha?: number }
+
 export interface ScenePiece {
   kind: string;
   p: Record<string, unknown>;
@@ -52,7 +54,7 @@ export interface ScenePiece {
   /** How far it sinks into the sky's haze (0..1: far things paler). */
   haze?: number;
   /** Bake a crisp 1x atmospheric silhouette shadow behind this foreground piece to separate overlapping depth planes. */
-  depthShadow?: boolean;
+  depthShadow?: boolean | DepthShadowSpec;
   /** How near it is, 0 (the sky) .. 1 (the nearest): how much it moves under a look with depth (default by kind). */
   z?: number;
 }
@@ -133,11 +135,11 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     mist: { y: 0.73, h: 0.11, before: 5, dens: 0.44 },
     walker: { fit: 0.46, x: 0.44, y: 0.85, haze: 0.22, before: 5 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.64, y: 0.35, sway: 16, speed: 0.04, seed: 1, haze: 0.22 },
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.58, x: 0.30, y: 0.77, sway: 14, speed: 0.07, seed: 5, haze: 0.02, reflect: true },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.44, x: 0.82, y: 0.77, sway: 16, speed: 0.06, seed: 7, haze: 0.14, reflect: true },
-      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.68, y: 0.44, ay: 0.03, z: 0.25, bob: 2, speed: 0.22, haze: 0.30, seed: 2 },
-      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.68, y: 0.44, ay: 0.85, z: 0.25, bob: 2, speed: 0.22, haze: 0.25, seed: 2 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.64, y: 0.35, sway: 16, speed: 0.04, seed: 1, haze: 0.26 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.58, x: 0.30, y: 0.77, sway: 14, speed: 0.07, seed: 5, haze: 0.08, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.44, x: 0.82, y: 0.77, sway: 16, speed: 0.06, seed: 7, haze: 0.18, reflect: true },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.68, y: 0.44, ay: 0.03, z: 0.25, bob: 2, speed: 0.22, haze: 0.32, seed: 2 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.68, y: 0.44, ay: 0.85, z: 0.25, bob: 2, speed: 0.22, haze: 0.26, seed: 2 },
       { kind: "op.birds", p: { n: 4, w: 120, h: 40, kind: "egret", size: 5 }, fit: 0.09, x: 0.34, y: 0.30, cross: 10, seed: 9 },
     ],
   },
@@ -147,34 +149,34 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     sky: DAWN,
     mist: { y: 0.85, h: 0.19, before: 3, dens: 0.50 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.36, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.22 },
-      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.14 },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.16 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -312, y: 0.82, ay: 0.14, haze: 0.05, seed: 12 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, haze: 0.05, seed: 13 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.36, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
+      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -312, y: 0.82, ay: 0.14, haze: 0.08, seed: 12 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, haze: 0.08, seed: 13 },
       { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, seed: 14 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, haze: 0.05, seed: 18 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 312, y: 0.82, ay: 0.14, haze: 0.05, seed: 19 },
-      { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -158, y: 0.82, ay: 1.0, haze: 0.13, seed: 16 },
-      { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.13, seed: 17 },
-      { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.50, dx: 0, y: 0.82, ay: 1.0, depthShadow: true, seed: 15 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, haze: 0.08, seed: 18 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 312, y: 0.82, ay: 0.14, haze: 0.08, seed: 19 },
+      { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
+      { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
+      { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.50, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
     ],
     wide: {
       mist: { y: 0.85, h: 0.19, before: 3, dens: 0.50 },
       pieces: [
-        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.34, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.22 },
-        { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.18, y: 0.58, sway: 14, speed: 0.06, seed: 10, haze: 0.14 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.16 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -468, y: 0.82, ay: 0.14, haze: 0.05, seed: 9 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -312, y: 0.82, ay: 0.14, haze: 0.05, seed: 12 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -156, y: 0.82, ay: 0.14, haze: 0.05, seed: 13 },
+        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.34, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
+        { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.18, y: 0.58, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -468, y: 0.82, ay: 0.14, haze: 0.08, seed: 9 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -312, y: 0.82, ay: 0.14, haze: 0.08, seed: 12 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -156, y: 0.82, ay: 0.14, haze: 0.08, seed: 13 },
         { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.46, dx: 0, y: 0.82, ay: 0.14, seed: 14 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 156, y: 0.82, ay: 0.14, haze: 0.05, seed: 18 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 312, y: 0.82, ay: 0.14, haze: 0.05, seed: 19 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 468, y: 0.82, ay: 0.14, haze: 0.05, seed: 20 },
-        { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.46, dx: -158, y: 0.82, ay: 1.0, haze: 0.13, seed: 16 },
-        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.46, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.13, seed: 17 },
-        { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, dx: 0, y: 0.82, ay: 1.0, depthShadow: true, seed: 15 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 156, y: 0.82, ay: 0.14, haze: 0.08, seed: 18 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 312, y: 0.82, ay: 0.14, haze: 0.08, seed: 19 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 468, y: 0.82, ay: 0.14, haze: 0.08, seed: 20 },
+        { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.46, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
+        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.46, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
+        { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
       ],
     },
   },
@@ -186,13 +188,13 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     water: { y: 0.80, tones: GORGE_LAKE },
     mist: { y: 0.75, h: 0.06, before: 4, dens: 0.24, alpha: 0.48, tint: [142, 206, 232] },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.72, y: 0.14, sway: 14, speed: 0.04, seed: 16, haze: 0.18 },
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.26, y: 0.46, sway: 14, speed: 0.06, seed: 17, haze: 0.08, reflect: true },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.88, y: 0.56, sway: 12, speed: 0.055, seed: 15, haze: 0.12, reflect: true },
-      { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.48, y: 0.875, ay: 1.0, haze: 0.32, reflect: true, clipWater: true, seed: 19 },
-      { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.50, dx: -252, y: 0.805, ay: 0.82, haze: 0.11, reflect: true, clipWater: true, seed: 29 },
-      { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.50, dx: 218, y: 0.805, ay: 0.74, flip: true, haze: 0.11, reflect: true, clipWater: true, seed: 30 },
-      { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.50, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: true, seed: 23 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.72, y: 0.14, sway: 14, speed: 0.04, seed: 16, haze: 0.22 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.26, y: 0.46, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.88, y: 0.56, sway: 12, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
+      { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.48, y: 0.875, ay: 1.0, haze: 0.36, reflect: true, clipWater: true, seed: 19 },
+      { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.50, dx: -252, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
+      { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.50, dx: 218, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
+      { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.50, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: { dx: 2, dy: 3, alpha: 0.34 }, seed: 23 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.48, y: 0.24, cross: 9, seed: 31 },
     ],
     wide: {
@@ -200,15 +202,15 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       mist: { y: 0.75, h: 0.06, before: 5, dens: 0.24, alpha: 0.48, tint: [142, 206, 232] },
       pieces: [
         // Sweeping upper Shinkai cirrus & sunlit cumulus banks over the mirrored stone-arch gorge lake
-        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.22, x: 0.89, y: 0.29, sway: 12, speed: 0.035, seed: 14, haze: 0.20 },
-        { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.77, y: 0.43, sway: 14, speed: 0.04, seed: 16, haze: 0.16 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.12, reflect: true },
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.08, reflect: true },
-        { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.61, y: 0.875, ay: 1.0, haze: 0.32, reflect: true, clipWater: true, seed: 19 },
-        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: -252, y: 0.805, ay: 0.82, haze: 0.11, reflect: true, clipWater: true, seed: 29 },
-        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.63, dx: 218, y: 0.805, ay: 0.74, flip: true, haze: 0.11, reflect: true, clipWater: true, seed: 30 },
-        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: 310, y: 0.805, ay: 0.78, flip: true, haze: 0.14, reflect: true, clipWater: true, seed: 32 },
-        { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.63, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: true, seed: 23 },
+        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.22, x: 0.89, y: 0.29, sway: 12, speed: 0.035, seed: 14, haze: 0.24 },
+        { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.77, y: 0.43, sway: 14, speed: 0.04, seed: 16, haze: 0.22 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
+        { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.61, y: 0.875, ay: 1.0, haze: 0.36, reflect: true, clipWater: true, seed: 19 },
+        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: -252, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
+        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.63, dx: 218, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
+        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: 310, y: 0.805, ay: 0.78, flip: true, haze: 0.20, reflect: true, clipWater: true, seed: 32 },
+        { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.63, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: { dx: 2, dy: 3, alpha: 0.34 }, seed: 23 },
         { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.80, y: 0.34, cross: 9, seed: 31 },
       ],
     },
@@ -221,26 +223,26 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     water: { y: 0.66, tones: AZURE_LAKE },
     mist: { y: 0.62, h: 0.08, before: 7, dens: 0.40 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.46, y: 0.26, sway: 14, speed: 0.04, seed: 36, haze: 0.18 },
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.26, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.08, reflect: true },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.14, reflect: true },
-      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.28, y: 0.34, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.12, reflect: true, depthShadow: true, seed: 40 },
-      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.28, y: 0.34, ay: 0.85, z: 0.25, bob: 2, speed: 0.24, haze: 0.08, reflect: true, depthShadow: true, seed: 40 },
-      { kind: "op.isle", p: {}, img: ART.drumRoot, scale: 1, fit: 0.15, x: 0.72, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.32, reflect: true, seed: 44 },
-      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.43, ay: 0.87, z: 0.25, bob: 2, speed: 0.20, haze: 0.27, reflect: true, seed: 44 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.46, y: 0.26, sway: 14, speed: 0.04, seed: 36, haze: 0.24 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.26, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.12, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.28, y: 0.34, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.06, reflect: true, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.28, y: 0.34, ay: 0.85, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, reflect: true, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
+      { kind: "op.isle", p: {}, img: ART.drumRoot, scale: 1, fit: 0.15, x: 0.72, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.36, reflect: true, seed: 44 },
+      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.43, ay: 0.87, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, reflect: true, seed: 44 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.44, y: 0.28, cross: 9, seed: 43 },
     ],
     wide: {
       water: { y: 0.66, tones: AZURE_LAKE },
       mist: { y: 0.62, h: 0.08, before: 7, dens: 0.40 },
       pieces: [
-        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.52, y: 0.36, sway: 14, speed: 0.04, seed: 36, haze: 0.18 },
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.22, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.08, reflect: true },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.14, reflect: true },
-        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.36, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.12, reflect: true, depthShadow: true, seed: 40 },
-        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.36, y: 0.43, ay: 0.85, z: 0.25, bob: 2, speed: 0.24, haze: 0.08, reflect: true, depthShadow: true, seed: 40 },
-        { kind: "op.isle", p: {}, img: ART.drumRoot, scale: 1, fit: 0.15, x: 0.72, y: 0.48, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.32, reflect: true, seed: 44 },
-        { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.48, ay: 0.87, z: 0.25, bob: 2, speed: 0.20, haze: 0.27, reflect: true, seed: 44 },
+        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.52, y: 0.36, sway: 14, speed: 0.04, seed: 36, haze: 0.24 },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.22, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.12, reflect: true },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
+        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.36, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.06, reflect: true, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
+        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.36, y: 0.43, ay: 0.85, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, reflect: true, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
+        { kind: "op.isle", p: {}, img: ART.drumRoot, scale: 1, fit: 0.15, x: 0.72, y: 0.48, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.36, reflect: true, seed: 44 },
+        { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.48, ay: 0.87, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, reflect: true, seed: 44 },
         { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.56, y: 0.28, cross: 9, seed: 43 },
       ],
     },
@@ -251,14 +253,14 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     sky: DUSK,
     mist: { y: 0.74, h: 0.28, before: 4, dens: 0.54 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.52, y: 0.44, sway: 12, speed: 0.04, seed: 45, haze: 0.58 },
-      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.42, x: 0.30, y: 0.74, sway: 12, speed: 0.06, seed: 46, haze: 0.50 },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.68, sway: 14, speed: 0.05, seed: 47, haze: 0.54 },
-      { kind: "op.farkarst", p: {}, img: ART.storrWest, scale: 0.5, fit: 0.34, x: 0.60, y: 0.88, ay: 1.0, haze: 0.56, seed: 49 },
-      { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.50, x: 0.84, y: 1.04, ay: 0.66, haze: 0.24, seed: 51 },
-      { kind: "op.rock", p: {}, img: ART.pineLedge, scale: 1, fit: 0.38, x: 0.28, y: 1.01, ay: 0.74, seed: 52 },
-      { kind: "op.pine", p: { h: 240, dir: 1 }, fit: 0.66, x: 0.28, dx: -26, y: 0.94, depthShadow: true, seed: 53 },
-      { kind: "op.rock", p: {}, img: ART.buttressC, scale: 1, fit: 0.22, x: 0.28, dx: -52, y: 1.03, ay: 0.86, depthShadow: true, seed: 54 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.52, y: 0.44, sway: 12, speed: 0.04, seed: 45, haze: 0.60 },
+      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.42, x: 0.30, y: 0.74, sway: 12, speed: 0.06, seed: 46, haze: 0.52 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.68, sway: 14, speed: 0.05, seed: 47, haze: 0.56 },
+      { kind: "op.farkarst", p: {}, img: ART.storrWest, scale: 0.5, fit: 0.34, x: 0.60, y: 0.88, ay: 1.0, haze: 0.58, seed: 49 },
+      { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.50, x: 0.84, y: 1.04, ay: 0.66, haze: 0.28, seed: 51 },
+      { kind: "op.rock", p: {}, img: ART.pineLedge, scale: 1, fit: 0.38, x: 0.28, y: 1.01, ay: 0.74, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 52 },
+      { kind: "op.pine", p: { h: 240, dir: 1 }, fit: 0.66, x: 0.28, dx: -26, y: 0.94, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 53 },
+      { kind: "op.rock", p: {}, img: ART.buttressC, scale: 1, fit: 0.22, x: 0.28, dx: -52, y: 1.03, ay: 0.86, depthShadow: { dx: 3, dy: 2, alpha: 0.34 }, seed: 54 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.52, y: 0.32, cross: 8, seed: 55 },
     ],
   },
@@ -268,24 +270,24 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     sky: MIST,
     mist: { y: 0.84, h: 0.18, before: 1, dens: 0.42 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.44, x: 0.50, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.48 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, haze: 0.06, seed: 62 },
-      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, seed: 64 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, haze: 0.06, seed: 65 },
-      { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: 36, y: 0.84, ay: 1.0, depthShadow: true, seed: 63 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.44, x: 0.50, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, haze: 0.10, seed: 62 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, haze: 0.02, seed: 64 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, haze: 0.10, seed: 65 },
+      { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: 36, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 63 },
     ],
     wide: {
       mist: { y: 0.84, h: 0.18, before: 1, dens: 0.45 },
       pieces: [
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.42, x: 0.30, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.48 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.76, y: 0.52, sway: 10, speed: 0.04, seed: 62, haze: 0.48 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -492, y: 0.84, ay: 0.15, haze: 0.06, seed: 68 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, haze: 0.06, seed: 65 },
-        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, seed: 63 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, haze: 0.06, seed: 66 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, haze: 0.06, seed: 69 },
-        { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: -136, y: 0.84, ay: 1.0, depthShadow: true, seed: 64 },
-        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.50, dx: 136, y: 0.84, ay: 1.0, flip: true, haze: 0.14, seed: 67 },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.42, x: 0.30, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.76, y: 0.52, sway: 10, speed: 0.04, seed: 62, haze: 0.50 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -492, y: 0.84, ay: 0.15, haze: 0.10, seed: 68 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, haze: 0.10, seed: 65 },
+        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, haze: 0.02, seed: 63 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, haze: 0.10, seed: 66 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, haze: 0.10, seed: 69 },
+        { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: -136, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 64 },
+        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.50, dx: 136, y: 0.84, ay: 1.0, flip: true, haze: 0.18, seed: 67 },
       ],
     },
   },
@@ -581,7 +583,7 @@ export function tearField(W: number, H: number, seed: number): Int16Array {
   return out;
 }
 
-interface Art { img: HTMLCanvasElement; shadow?: HTMLCanvasElement; ax: number; ay: number }
+interface Art { img: HTMLCanvasElement; shadow?: HTMLCanvasElement; shDx?: number; shDy?: number; ax: number; ay: number }
 
 /** The place as a window of W x H art px shows it: its wide framing in a window across the page. Pure. */
 export function framed(base: Scene, W: number, H: number): Scene {
@@ -841,8 +843,15 @@ function shadowRgbOf(sky: Rgb[]): Rgb {
   return [Math.round(z[0] * 0.42), Math.round(z[1] * 0.40), Math.round(z[2] * 0.48)];
 }
 
+/** Resolve per-piece 3D silhouette shadow offset & opacity (tighter 2px defaults keep eaves/needles crisp). */
+function shadowSpecOf(ds?: boolean | DepthShadowSpec): { dx: number; dy: number; alpha: number } | null {
+  if (!ds) return null;
+  if (ds === true) return { dx: 2, dy: 2, alpha: 0.28 };
+  return { dx: ds.dx ?? 2, dy: ds.dy ?? 2, alpha: ds.alpha ?? 0.28 };
+}
+
 /** Pre-bake a crisp 1x atmospheric silhouette shadow canvas once per piece (0 per-frame shadowBlur or alloc cost!). */
-function bakeShadow(src: HTMLCanvasElement, rgb: Rgb): HTMLCanvasElement {
+function bakeShadow(src: HTMLCanvasElement, rgb: Rgb, alpha = 0.28): HTMLCanvasElement {
   const s = document.createElement("canvas");
   s.width = src.width;
   s.height = src.height;
@@ -850,7 +859,7 @@ function bakeShadow(src: HTMLCanvasElement, rgb: Rgb): HTMLCanvasElement {
   g.imageSmoothingEnabled = false;
   g.drawImage(src, 0, 0);
   g.globalCompositeOperation = "source-in";
-  g.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0.36)`;
+  g.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha.toFixed(2)})`;
   g.fillRect(0, 0, s.width, s.height);
   return s;
 }
@@ -867,6 +876,7 @@ function rasterImgArt(
   fixedScale?: number,
   winH?: number,
   shadowRgb?: Rgb,
+  shadowSpec?: { dx: number; dy: number; alpha: number } | null,
 ): Art {
   const nw = Math.max(1, img.naturalWidth), nh = Math.max(1, img.naturalHeight);
   let s: number;
@@ -883,7 +893,9 @@ function rasterImgArt(
   const h = Math.max(8, Math.round(nh * s));
   const w = Math.max(8, Math.round(nw * s));
   const hk = `${Math.round(haze * 100)}:${skyRgb[0]},${skyRgb[1]},${skyRgb[2]}`;
-  const sk = shadowRgb ? `|sh:${shadowRgb[0]},${shadowRgb[1]},${shadowRgb[2]}` : "";
+  const sk = shadowRgb && shadowSpec
+    ? `|sh:${shadowRgb[0]},${shadowRgb[1]},${shadowRgb[2]}:${Math.round(shadowSpec.alpha * 100)}:${shadowSpec.dx},${shadowSpec.dy}`
+    : "";
   const cacheKey = `${img.src}|${w}x${h}|${flip ? 1 : 0}|${ayShare.toFixed(2)}|${hk}${sk}`;
   const hit = artCache.get(cacheKey);
   if (hit) return hit;
@@ -924,7 +936,9 @@ function rasterImgArt(
   }
   const art: Art = {
     img: c,
-    ...(shadowRgb ? { shadow: bakeShadow(c, shadowRgb) } : {}),
+    ...(shadowRgb && shadowSpec
+      ? { shadow: bakeShadow(c, shadowRgb, shadowSpec.alpha), shDx: shadowSpec.dx, shDy: shadowSpec.dy }
+      : {}),
     ax: Math.round(w / 2),
     ay: Math.round(h * ayShare),
   };
@@ -964,9 +978,10 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
         img.height = d.h;
         img.getContext("2d")!.putImageData(new ImageData(d.rgba as Uint8ClampedArray<ArrayBuffer>, d.w, d.h), 0, 0);
         const pc = win.scene.pieces[i];
+        const spec = shadowSpecOf(pc?.depthShadow);
         win.art[i] = {
           img,
-          ...(pc?.depthShadow ? { shadow: bakeShadow(img, shadowRgbOf(win.scene.sky)) } : {}),
+          ...(spec ? { shadow: bakeShadow(img, shadowRgbOf(win.scene.sky), spec.alpha), shDx: spec.dx, shDy: spec.dy } : {}),
           ax: d.ax,
           ay: d.ay,
         };
@@ -1112,10 +1127,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       // Keep procedural cliff pine scaled harmoniously with its scale-1 rock ledge on 2560x1440 ultrawides
       const fitH = pc.kind === "op.pine" ? Math.min(rawFitH, 360) : rawFitH;
       if (pc.img) {
-        const pieceSh = pc.depthShadow ? shRgb : undefined;
+        const pieceSpec = shadowSpecOf(pc.depthShadow);
+        const pieceSh = pieceSpec ? shRgb : undefined;
         const cached = syncReady ? imgResolved.get(pc.img) : undefined;
         if (cached) {
-          win.art[i] = rasterImgArt(cached, fitH, pc.ay ?? 1, !!pc.flip, pc.haze ?? 0, hazeRgb, pc.scale, win.H, pieceSh);
+          win.art[i] = rasterImgArt(cached, fitH, pc.ay ?? 1, !!pc.flip, pc.haze ?? 0, hazeRgb, pc.scale, win.H, pieceSh, pieceSpec);
           win.dirty = true;
           return;
         }
@@ -1123,7 +1139,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           if (!img || gen !== win.gen) return;
           const run = (): void => {
             if (gen !== win.gen) return;
-            win.art[i] = rasterImgArt(img, fitH, pc.ay ?? 1, !!pc.flip, pc.haze ?? 0, hazeRgb, pc.scale, win.H, pieceSh);
+            win.art[i] = rasterImgArt(img, fitH, pc.ay ?? 1, !!pc.flip, pc.haze ?? 0, hazeRgb, pc.scale, win.H, pieceSh, pieceSpec);
             win.dirty = true;
             if (win.visible) kick();
             else schedulePreDraw(win);
@@ -1424,7 +1440,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
         }
         if (hazeAlpha) ctx.globalAlpha = 1 - pc.haze! * 0.5;
       }
-      if (art.shadow) ctx.drawImage(art.shadow, p[0] + 3, p[1] + 2);
+      if (art.shadow) ctx.drawImage(art.shadow, p[0] + (art.shDx ?? 2), p[1] + (art.shDy ?? 2));
       ctx.drawImage(art.img, p[0], p[1]);
       if (clipW || hazeAlpha) ctx.restore();
     });

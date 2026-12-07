@@ -17,8 +17,8 @@ import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { bayer4, clamp, fbm1, hash, rng, vnoise1 } from "../../raster.ts";
 
-/** Cloud tones, light to dark: sunlit cream-gold rim, warm peach lit, luminous white, azure turning, periwinkle shade, deep indigo underside. */
-const T = (): number[] => [P.cumulus[0]!, P.cumulus[1]!, P.cloud[0]!, P.fallcu[4]!, P.fallcu[6]!, P.fallcu[9]!];
+/** Cloud tones, light to dark: sunlit cream-gold rim, warm peach lit, luminous white, azure turning, periwinkle shade, cobalt-indigo base, deepest foreground underside. */
+const T = (): number[] => [P.cumulus[0]!, P.cumulus[1]!, P.cloud[0]!, P.fallcu[4]!, P.fallcu[6]!, P.fallcu[9]!, P.fallcu[10]!];
 
 interface Stratum {
   x0: number;
@@ -72,17 +72,18 @@ function paintStratum(c: PaintCtx, s: Stratum, frame: number, depth = 1): void {
       }
       const down = top - up;
       let k: number;
-      if (down < 1.1 * px) {
-        // the rim: warm on the sunward half of each lobe, compressed slightly on recessed back strata
-        if (f < 0.15) k = near ? (t < 0.6 ? 0 : 1) : 1;
+      if (down < 1.4 * px) {
+        // sculpted warm-ivory sunward crest rim on foreground strata, softer lit rim on recessed back strata
+        if (f < 0.18) k = near ? (t < 0.68 ? 0 : 1) : 1;
         else k = 2;
         // a thinner rim where the lobe turns away: churns with the frame
         if (f > 0.3 && bayer4(x + frame, y + (frame >> 1)) < 0.5) continue;
-      } else if (f < -0.1 && down < Math.max(px, lump * 0.55)) k = near ? 1 : 2;
-      else if (f > 0.32 && down < Math.max(px, lump * 0.9)) k = 3;
-      else if (up < 1.3 * px) k = near ? 5 : 4;
-      else if (up < s.th * 0.30) k = near ? 4 : 3;
-      else if (up < s.th * 0.52) k = 3;
+      } else if (f < -0.05 && down < Math.max(1.5 * px, lump * 0.62)) k = near ? 1 : 2;
+      else if (f > 0.30 && down < Math.max(px, lump * 0.92)) k = near ? 4 : 3;
+      else if (up < 1.1 * px) k = near ? 6 : 4;
+      else if (up < 2.2 * px) k = near ? 5 : 4;
+      else if (up < s.th * 0.32) k = near ? 4 : 3;
+      else if (up < s.th * 0.54) k = 3;
       else k = 2;
       b.set(x, y, C[k]!);
     }

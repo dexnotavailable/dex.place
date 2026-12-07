@@ -203,8 +203,8 @@
 .piece__frame { background: #fff; border: 0; box-shadow: 0 10px 34px rgb(31 23 41 / 0.12); }
 .piece__img { background-color: var(--panel-2); }
 .piece__pager { margin-top: var(--s-7); }
-.film__link { border: 1px solid var(--line-2); box-shadow: none; opacity: 0.72; }
-.film__link.is-here { border: 2px solid var(--scarlet); box-shadow: 0 4px 12px rgb(31 23 41 / 0.14); }
+.film__link { border: 0; box-shadow: 0 2px 8px rgb(31 23 41 / 0.12); opacity: 0.72; }
+.film__link.is-here { border: 2px solid var(--scarlet); box-shadow: 0 4px 12px rgb(31 23 41 / 0.16); }
 .piece__keys {
   display: none;
   flex-wrap: wrap;

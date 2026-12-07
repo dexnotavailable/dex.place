@@ -726,28 +726,32 @@ export const yuemenString = definePainter<YuemenStringP>("yuemen.string", {
     // 2. Grounded weathered cedar poles seated on carved stone plinths sunk cleanly into ringTop(x)
     for (const [i, po] of poleTops.entries()) {
       const { px, g, top } = po;
-      // chamfered stone plinth sunk 10px below ringTop(px) -> ZERO floating on slopes!
-      fill(c, px - 12, g - 15, px + 12, g + 10, (x, y, u, vv) => {
+      // chamfered stone plinth sunk 10px below ringTop(px) + crisp grounded contact AO along stone ring foot (Round 30 P10)
+      fill(c, px - 14, g - 15, px + 15, g + 11, (x, y, _u, vv) => {
         const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
         const gLoc = gAt(lx);
-        if (ly > gLoc + 7) return 0;
-        if (ly > gLoc + 4.5) return P.karst[7]!;
-        if (vv < 0.14 && (u < 0.14 || u > 0.86)) return 0;
-        if (u < 0.08 || u > 0.92 || vv < 0.08) return P.karst[7]!;
-        if (vv < 0.20) return u < 0.55 ? P.stone[1]! : P.stone[3]!;
+        if (ly > gLoc + 8.5) return 0;
+        const inPlinth = lx >= px - 12 && lx <= px + 12;
+        if (!inPlinth) return ly > gLoc + 4.0 && ly <= gLoc + 8.0 ? P.karst[8]! : 0;
+        if (ly > gLoc + 4.5) return P.karst[8]!;
+        const pu = (lx - (px - 12)) / 24;
+        if (vv < 0.14 && (pu < 0.14 || pu > 0.86)) return 0;
+        if (pu < 0.08 || pu > 0.92 || vv < 0.08) return P.karst[7]!;
+        if (vv < 0.20) return pu < 0.55 ? P.stone[1]! : P.stone[3]!;
         if (ly > gLoc - 4 && hash(Math.floor(lx / 2), Math.floor(ly / 2), 751 + i) > 0.60) return P.pine[3]!;
         const gr = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 757 + i) - 0.5) * 0.16;
-        return tone(P.stone, clamp((u < 0.35 ? 0.34 : u < 0.72 ? 0.54 : 0.74) + gr, 0.18, 0.92), x, y, 0.22);
+        return tone(P.stone, clamp((pu < 0.35 ? 0.34 : pu < 0.72 ? 0.54 : 0.74) + gr, 0.18, 0.92), x, y, 0.22);
       });
-      // sturdy cedar pole shaft with dark contour, grain & bronze collars
+      // sturdy cedar pole shaft with dark contour, grain, bronze collars & cast cross-tie under-shadow
       fill(c, px - 5.5, top, px + 5.5, g - 13, (x, y, u) => {
         const ly = c.ly(y + 0.5);
         if (u < 0.14 || u > 0.86) return P.umber[5]!;
         if (Math.abs(ly - (g - 22)) < 2.2 || Math.abs(ly - (top + 16)) < 2.4) {
           return tone(P.bronze, u < 0.42 ? 0.24 : u < 0.74 ? 0.54 : 0.80, x, y, 0.22);
         }
+        const tieSh = ly > top + 16 && ly < top + 29 ? 0.24 * (1 - (ly - (top + 16)) / 13) : 0;
         const gr = (hash(Math.floor(x / 2), Math.floor(y / 6), 761 + i) - 0.5) * 0.14;
-        return tone(P.timber, clamp((u < 0.38 ? 0.32 : u < 0.72 ? 0.54 : 0.76) + gr, 0.20, 0.94), x, y, 0.22);
+        return tone(P.timber, clamp((u < 0.38 ? 0.32 : u < 0.72 ? 0.54 : 0.76) + gr + tieSh, 0.20, 0.96), x, y, 0.22);
       });
       // carved horizontal top cross-tie & sloped lacquer post cap
       fill(c, px - 14, top + 11, px + 14, top + 16, (x, y, u, vv) => {
@@ -842,8 +846,10 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
           const ramp = useWarm ? WARM_STONE : COOL_STONE;
           const bTone = (hash(vi, 7, 809) - 0.5) * 0.22;
           const bev = inD < 3.2 ? -0.15 : inV < 3.2 ? -0.10 : inV > vStep - 3.2 ? 0.14 : 0;
+          // Deep under-kerb overhang cast shadow along outer voussoir ring lip (Round 30 P10)
+          const kerbOver = inD < 15 ? 0.24 * (1 - inD / 15) : 0;
           const grain = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 811) - 0.5) * 0.10;
-          c.buf.set(x, y, tone(ramp, clamp(0.40 + bTone + bev + grain + macroSun, 0.08, 0.96), x, y, 0.18));
+          c.buf.set(x, y, tone(ramp, clamp(0.40 + bTone + bev + kerbOver + grain + macroSun, 0.08, 0.96), x, y, 0.18));
           continue;
         }
 
@@ -955,8 +961,10 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
               c.buf.set(x, y, tone(P.ember, glow, x, y, 0.22));
               break;
             }
-            // shadowed vault masonry interior
-            const vaultDepth = clamp(0.28 + (n.rw - archR) / n.rw * 0.34 + (dy < springY ? 0.16 : 0), 0.15, 0.85);
+            // deeply recessed vaulted arch shadow pocket (darker upper vault header & recessed west reveal, Round 30 P10)
+            const headDark = dy < springY ? 0.26 : 0;
+            const westPocket = dx < -n.rw * 0.45 ? 0.18 : 0;
+            const vaultDepth = clamp(0.36 + (n.rw - archR) / n.rw * 0.34 + headDark + westPocket, 0.18, 0.96);
             c.buf.set(x, y, tone(P.ink, vaultDepth, x, y, 0.20));
             break;
           }

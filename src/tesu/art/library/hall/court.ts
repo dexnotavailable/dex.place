@@ -205,7 +205,11 @@ export const gatehouse = definePainter<GateP>("court.gatehouse", {
       }
       return mt(VERM_DAY, face(0.92, SIDE, sideS < 0 ? -0.15 : 0.35, 0) * 0.72 + lintel + plankSeam + plankShift + grain(lx, ly, 5, true) * 0.09, X, Y, 0.08, 1);
     });
-    // weathered chiseled multi-block limestone threshold step at the door foot
+    // weathered chiseled multi-block limestone threshold step at the door foot + crisp ground-contact AO (Round 30 P10)
+    rect(c, d0 - 9, -1, d1 + 11, 2.5, (_X, _Y, lx, ly) => {
+      const edge = lx < d0 - 6 || lx > d1 + 7;
+      return edge && ly > 1.0 ? P.karst[7]! : P.karst[8]!;
+    });
     rect(c, d0 - 6, -10, d1 + 6, 0, (X, Y, lx, ly) => {
       if (lx < d0 - 4.8 || lx > d1 + 4.8 || ly < -9.0) return P.karst[7]!;
       const joint = Math.abs(lx - dcx) < 1.0 || Math.abs(lx - (d0 + dW * 0.24)) < 0.9 || Math.abs(lx - (d1 - dW * 0.24)) < 0.9;
@@ -692,6 +696,8 @@ export const board = definePainter<BoardP>("court.board", {
     // the board's legs with bronze shoe collars, carved knee-braced stretcher, & weathered two-step limestone plinths
     for (const lx0 of [-1.1 * H, 1.0 * H]) {
       const pcx = lx0 + 0.055 * H;
+      // Grounded dark-slate ambient-occlusion contact shadow anchoring each Prize Board stone plinth (Round 30 P10)
+      rect(c, pcx - 13, -1.5, pcx + 15, 2.4, (_X, _Y, lx, ly) => (Math.abs(lx - (pcx + 1)) > 11.5 && ly > 1.0 ? P.karst[7]! : P.karst[8]!));
       woodBox(c, lx0, by0 + 0.2 * H, lx0 + 0.11 * H, -12, lacq, 3, 0.08, 1, 2);
       // antique-bronze ferrule collar clasping the leg above its stone plinth shoe
       rect(c, lx0 - 1, -17, lx0 + 0.11 * H + 1, -12, (X, Y, lx, ly) => {
@@ -728,7 +734,7 @@ export const board = definePainter<BoardP>("court.board", {
       const eL = lx + bw / 2, eR = bw / 2 - lx, eT = ly - by0, eB = by1 - ly;
       const e = Math.min(eL, eR, eT, eB);
       if (e < 1.2) return P.umber[5]!;
-      const topSh = eT < 7 ? -0.24 * (1 - eT / 7) : 0;
+      const topSh = eT < 11 ? -0.32 * (1 - eT / 11) : 0;
       // 7px sculpted mitered outer timber molding frame with directional grain & sunlit upper-left bevel
       if (e < 7.2) {
         const horiz = Math.min(eT, eB) < Math.min(eL, eR);
@@ -1029,7 +1035,7 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
       if (hgt > 3.2 + S - 0.2 && storey < eaveDrop + 0.14) n -= storey < eaveDrop ? 0.34 : bayer4(X, Y) < (eaveDrop + 0.14 - storey) / 0.14 ? 0.3 : 0;
       for (const by of beams) {
         const dy = ly - by;
-        if (dy > 0 && dy < 0.36 * H) n -= dy < 0.1 * H ? 0.38 : bayer4(X, Y) < (0.36 * H - dy) / (0.26 * H) ? 0.24 : 0;
+        if (dy > 0 && dy < 0.40 * H) n -= dy < 0.13 * H ? 0.44 : bayer4(X, Y) < (0.40 * H - dy) / (0.27 * H) ? 0.28 : 0;
       }
       const streak = vnoise(lx * 0.45 + rr, ly * 0.015, 87) > 0.65 ? -0.09 : 0;
       const grime = hgt < 1.8 ? -(1.8 - hgt) * 0.1 : 0;
@@ -1056,6 +1062,8 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
     }
     // the great posts of the gong's frame, a bronze finial on each, weathered carved stone bases
     for (const px of [-p.half, p.half]) {
+      // Grounded dark-slate ambient-occlusion contact shadow anchoring both monumental Gong Tower stone plinths (Round 30 P10)
+      rect(c, px - r * 1.65, -1.5, px + r * 1.80, 2.5, (_X, _Y, lx, ly) => (Math.abs(lx - (px + 1.5)) > r * 1.48 && ly > 1.0 ? P.karst[7]! : P.karst[8]!));
       lathe(c, px, frameTop - 0.32 * H, frameTop, (ly) => r * (0.4 + 0.6 * Math.sin(((ly - frameTop + 0.32 * H) / (0.32 * H)) * Math.PI)), (X, Y, u) => (Math.abs(u) > 0.88 ? P.umber[5]! : mt(M.bronze, cyl(0.98, u, SIDE) * 1.04, X, Y, 0.0, 1, 0.12)));
       colBase(c, px, r, 0.5 * H, 0.95, SIDE, 3);
       // crisp stone contours, wear, cracks & dark pine moss matching palace terrace stonework

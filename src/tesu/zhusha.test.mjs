@@ -759,4 +759,20 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   assert.ok(g9Vfx.includes("flash.gold"), "Q/E skill cast emits blade/talisman sheen on frame 0");
   const kagamiNpc = w.sprites.find((s) => s.id === "npc-m5");
   assert.ok(kagamiNpc && kagamiNpc.plane === "play" && kagamiNpc.reflect === true, "Kagami east jetty guardian npc-m5 placed with mirror reflection");
+
+  // 5. Round 30 G11: E ofuda talisman flight trail sparks along sloped trajectory & diagonal slope stride tracking
+  const eVfx = [];
+  const zTrail = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { eVfx.push({ id, ...o }); } } }, [135 * H, shY]);
+  zTrail.fx = { has: (id) => ["e_muzzle", "e_bolt", "e_hit"].includes(id), play: () => ({ stop() {} }) };
+  const colT = new Collision(w.walks, w.walls);
+  colT.move(zTrail.body, 0, 1);
+  zTrail.snapSlope(colT);
+  const inpT = new FakeInput();
+  inpT.tick = 1;
+  inpT.press("e");
+  for (let i = 0; i < 40; i++) { inpT.tick++; zTrail.update(inpT, colT); }
+  const embers = eVfx.filter((v) => v.id === "embers.gold");
+  const trailSparks = eVfx.filter((v) => v.id === "sparks.hit" && v.colour === "#9fe4ff");
+  assert.ok(embers.length >= 4, `E ofuda bolt emits golden talisman trail embers during flight (${embers.length})`);
+  assert.ok(trailSparks.length >= 2, `E ofuda bolt emits crisp azure-gold trail sparks during flight (${trailSparks.length})`);
 });

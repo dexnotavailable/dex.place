@@ -115,6 +115,22 @@
       "roles": { "*": "idle" },
       "poses": {}
     },
+    "black-lotus": {
+      "who": "black-lotus",
+      "name": "Black Lotus (Yuemen night-hunt broker)",
+      "w": 0.36,
+      "scale": 1.02,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "pon": {
+      "who": "pon",
+      "name": "Pon (Hall of Works tanuki peddler)",
+      "w": 0.44,
+      "scale": 0.96,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
     "kite-master": {
       "who": "mizuha",
       "name": "Mizuha (Shiraito waterfall shrine maiden)",

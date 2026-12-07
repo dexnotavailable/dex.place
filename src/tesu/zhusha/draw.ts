@@ -198,7 +198,7 @@ export class ZhushaDraw {
       opacity,
       clipY: this.clipY(z, view),
       lip: lip && sp ? { lip, band: sp.band } : null,
-      lit: 0.78,
+      lit: 0.85,
       rot: z.visualPitch(),
     });
   }

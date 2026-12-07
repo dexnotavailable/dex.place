@@ -1783,6 +1783,8 @@ export const ring = definePainter<RingP>("court.ring", {
     //     and above install-bar so combat readability stays 100% unobstructed!
     if (p.part !== "back") {
       const fy0 = 2, fy1 = Math.round(0.13 * H);
+      // Crisp grounded dark-slate ambient-occlusion shadow directly beneath the foreground red ring curb (Round 30 P10)
+      rect(c, ax - 0.11 * H, fy1 - 1, bx + 0.12 * H, fy1 + 2.5, (_X, _Y, _lx, ly) => (ly < fy1 + 1.2 ? P.karst[8]! : P.karst[7]!));
       rect(c, ax - 0.1 * H, fy0, bx + 0.1 * H, fy1, (X, Y, lx, ly) => {
         const v = (ly - fy0) / (fy1 - fy0);
         if (v < 0.16) return mt(M.verm, face(SUN, SIDE, 0, -0.9) * 1.05, X, Y, 0.0, 1);
@@ -1864,7 +1866,8 @@ export const ring = definePainter<RingP>("court.ring", {
       const out = i === 0 ? -1 : 1;
       // the post's cast shadow on the paving, down and to the right (the sun is up and to the left)
       // (W2 round 1: its shadow is court.shadows' now, cast like every other thing on the court)
-      // a stone base, the lacquered post, a gold cap with a lotus finial
+      // a stone base with crisp grounded contact AO (Round 30 P10), the lacquered post, a gold cap with a lotus finial
+      rect(c, px - 0.16 * H, -1.5, px + 0.19 * H, 2.2, (_X, _Y, lx, ly) => (Math.abs(lx - (px + 1.5)) > 0.14 * H && ly > 0.8 ? P.karst[7]! : P.karst[8]!));
       rect(c, px - 0.14 * H, -0.24 * H, px + 0.14 * H, 0, (X, Y, lx, ly) => {
         const [nx, ny] = bevel((lx - px + 0.14 * H) / (0.28 * H), (ly + 0.24 * H) / (0.24 * H), 0.15, 0.2);
         return mt(M.stone, face(SUN, SIDE, nx, ny) * 0.95, X, Y, 0.0, 1);
@@ -1881,7 +1884,8 @@ export const ring = definePainter<RingP>("court.ring", {
       // with a calm, low carved stone plinth & dark bronze court brazier / finial marker well below head height)
       if (p.poles && !p.poles[i]) continue;
       const qx = px + out * 0.42 * H;
-      // carved stepped stone pedestal
+      // carved stepped stone pedestal with crisp grounded contact AO (Round 30 P10)
+      rect(c, qx - 15, -1.5, qx + 17, 2.2, (_X, _Y, lx, ly) => (Math.abs(lx - (qx + 1)) > 13.5 && ly > 0.8 ? P.karst[7]! : P.karst[8]!));
       rect(c, qx - 13, -0.18 * H, qx + 13, 0, (X, Y, lx, ly) => {
         const [nx, ny] = bevel((lx - qx + 13) / 26, (ly + 0.18 * H) / (0.18 * H), 0.16, 0.22);
         return mt(M.stone, face(SUN, SIDE, nx, ny) * 0.84, X, Y, 0.05, 1);

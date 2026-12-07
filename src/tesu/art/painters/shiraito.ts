@@ -1181,11 +1181,11 @@ export const plungeplume = definePainter<PlungePlumeP>("plungeplume", {
     const ang = (f / 6) * Math.PI * 2;
     const hw = p.w * 0.5, hh = p.h * 0.5;
 
-    // 1. Wide asymmetric curling mist-plume ribbons billowing OUTWARD past both flanks of the 66px waterfall
-    //    (Bayer/checker translucent mist veils — zero solid grey ovals sitting inside the whitewater stream!)
+    // 1. Asymmetric diagonally-curling mist-plume wisps billowing organically off both flanks of Shiraito's 66px cascade
+    //    (vertically staggered diagonal curl — ZERO flat horizontal bar at 0.5x Shiraito zoom, Bayer-translucent!)
     const lobes: [number, number, number, number][] = isCloud
-      ? [[-0.64, 0.14, 0.44, 0.48], [-0.26, -0.14, 0.48, 0.46], [0.28, 0.10, 0.50, 0.46], [0.66, -0.06, 0.44, 0.48]]
-      : [[-0.58, -0.16, 0.44, 0.46], [0.56, 0.18, 0.42, 0.48], [-0.36, 0.28, 0.36, 0.38], [0.34, -0.24, 0.34, 0.36]];
+      ? [[-0.56, -0.26, 0.42, 0.36], [-0.28, 0.08, 0.44, 0.40], [0.46, 0.24, 0.44, 0.38], [0.24, -0.18, 0.38, 0.36]]
+      : [[-0.50, -0.22, 0.40, 0.38], [0.48, 0.22, 0.38, 0.40], [-0.30, 0.26, 0.34, 0.34], [0.30, -0.24, 0.32, 0.32]];
     fill(c, -hw - 12, -hh - 8, hw + 12, hh + 8, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const nx = lx / Math.max(12, hw), ny = ly / Math.max(8, hh);

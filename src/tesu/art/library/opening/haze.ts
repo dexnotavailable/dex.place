@@ -192,11 +192,11 @@ function paintFar(c: PaintCtx, p: FarKarstP): void {
             }
           }
         }
-        // the edge of the shade side: one step darker along it (the form turns away)
-        if (xr - lx < 1.9 / d + 1.3) t += 0.11;
+        // the edge of the shade side: crisp cool cobalt-indigo turn-away rim
+        if (xr - lx < 2.1 / d + 1.4) t += 0.13;
         // back rows recede distinctly deeper into cool aerial mist behind sculpted front-row towers
         if (ghost > 0) {
-          t = Math.min(0.54, t * (1 - 0.66 * ghost) - 0.10 * ghost);
+          t = Math.min(0.50, t * (1 - 0.68 * ghost) - 0.11 * ghost);
         }
         // volumetric foothill mist dissolve: billowing mist pockets lift up the lower flank and erase the base cleanly into R[0]
         const fogV = fogK * (0.82 + 0.34 * vnoise1(lx / 17 + f.s, c.seed + 15) + 0.14 * vnoise1(lx / 6 + f.s, c.seed + 23));
@@ -215,8 +215,8 @@ function paintFar(c: PaintCtx, p: FarKarstP): void {
         const rimDepth = lx - xl;
         const aboveMist = v > fogV + 0.14;
         const goldenRim = f.row === 0 && aboveMist && i <= 1 && (
-          (rimDepth < 1.8 / d + 0.9 && v > 0.44) ||
-          (inCap && below < capD * 0.30 && u < 0.28 && v > 0.56)
+          (rimDepth < 2.0 / d + 1.0 && v > 0.42) ||
+          (inCap && below < capD * 0.34 && u < 0.30 && v > 0.54)
         );
         if (goldenRim) {
           b.set(x, y, rimDepth < 0.9 / d + 0.45 ? P.cumulus[0]! : P.cumulus[1]!);

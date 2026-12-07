@@ -71,6 +71,7 @@ test("cast: all live 128px Phase 1 + Phase 2 + Canon cast sprites pass sprite co
   const allWho = [
     "hanko", "bao", "seo", "tomoe", "hall-cat",
     "kagura", "ruyi", "ren", "mai", "sen", "mizuha", "hinoe", "kite-master",
+    "black-lotus", "pon",
     "npc-w14", "npc-m1", "kuro", "ropeway-keeper", "abbot-gen", "hayate",
     "mirror-polisher", "town-m3", "npc-m3", "town-m2",
     "master-tie", "town-m4", "npc-m5",
@@ -166,6 +167,12 @@ test("Round 29 G10: all 22 cast.json NPCs grounded cleanly on world geometry & K
   }
   const hpBg = w.sprites.filter((s) => s.id.startsWith("hp-bg-house-"));
   assert.ok(hpBg.length >= 10 && hpBg.every((s) => (s.fade ?? 0) >= 0.25), "Hoai Pho back lagoon houses carry atmospheric depth fade");
+  // Round 30 G11: Final 2 canon legends (black-lotus & pon) + actor depth rim lighting & zone tinting
+  assert.ok(cast.npcs["black-lotus"] && Math.abs(cast.npcs["black-lotus"].scale - 1.02) < 1e-6, "black-lotus canon scale 1.02");
+  assert.ok(cast.npcs.pon && Math.abs(cast.npcs.pon.scale - 0.96) < 1e-6, "pon canon scale 0.96");
   const gameSrc = readFileSync(new URL("./game.ts", import.meta.url), "utf8");
   assert.ok(gameSrc.includes("drawActorShadows("), "TesuGame paints grounded contact occlusion shadows under actors & quay props");
+  assert.ok(gameSrc.includes("YUEMEN_LIGHT"), "TesuGame applies Yuemen twilight + warm lantern actor rim lighting");
+  const npcsSrc = readFileSync(new URL("./cast/npcs.ts", import.meta.url), "utf8");
+  assert.ok(npcsSrc.includes("npcZoneTint("), "NpcDraw integrates subtle Shiraito cool mist & Yuemen dusk tinting");
 });

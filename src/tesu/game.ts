@@ -63,15 +63,15 @@ const CHARM_REARM = 120;
 const TRANSIENT = { has: (f: string): boolean => TRANSIENT_FLAGS.has(f) || f.startsWith("ride:") };
 
 const DAY: Lighting = {
-  ambient: [0.68, 0.70, 0.74],
+  ambient: [0.68, 0.70, 0.75],
   keyDir: [0.5, -0.66, 0.56],
   keyColour: [0.35, 0.34, 0.29],
-  rimColour: [1.0, 0.97, 0.88],
-  rimDir: [-0.65, -0.76],
-  rimIntensity: 0.48,
-  rimBoost: 1.14,
-  rimPointGain: 1.0,
-  rimThreshold: 0.42,
+  rimColour: [1.0, 0.96, 0.84],
+  rimDir: [-0.66, -0.75],
+  rimIntensity: 0.56,
+  rimBoost: 1.18,
+  rimPointGain: 1.08,
+  rimThreshold: 0.35,
   bands: 6,
   lightRoom: 0.58,
   lightTint: 0.92,
@@ -82,12 +82,12 @@ const HALL_LIGHT: Lighting = {
   ambient: [0.46, 0.39, 0.34],
   keyDir: [0.18, -0.82, 0.54],
   keyColour: [0.22, 0.18, 0.14],
-  rimColour: [1.0, 0.80, 0.44],
+  rimColour: [1.0, 0.82, 0.46],
   rimDir: [0.0, -1.0],
-  rimIntensity: 0.34,
-  rimBoost: 1.18,
-  rimPointGain: 1.45,
-  rimThreshold: 0.34,
+  rimIntensity: 0.42,
+  rimBoost: 1.22,
+  rimPointGain: 1.58,
+  rimThreshold: 0.30,
   bands: 6,
   lightRoom: 0.66,
   lightTint: 1.1,
@@ -100,10 +100,10 @@ const TUNNEL_LIGHT: Lighting = {
   keyColour: [0.16, 0.16, 0.18],
   rimColour: [1.0, 0.72, 0.40],
   rimDir: [0.0, -1.0],
-  rimIntensity: 0.26,
-  rimBoost: 1.16,
-  rimPointGain: 1.5,
-  rimThreshold: 0.34,
+  rimIntensity: 0.32,
+  rimBoost: 1.18,
+  rimPointGain: 1.55,
+  rimThreshold: 0.31,
   bands: 6,
   lightRoom: 0.65,
   lightTint: 1.15,
@@ -111,31 +111,47 @@ const TUNNEL_LIGHT: Lighting = {
 };
 
 const CHASM_LIGHT: Lighting = {
-  ambient: [0.62, 0.69, 0.75],
+  ambient: [0.58, 0.68, 0.76],
   keyDir: [0.45, -0.68, 0.58],
   keyColour: [0.28, 0.30, 0.30],
-  rimColour: [0.86, 0.97, 1.0],
-  rimDir: [-0.55, -0.83],
-  rimIntensity: 0.44,
-  rimBoost: 1.14,
-  rimPointGain: 1.0,
-  rimThreshold: 0.40,
+  rimColour: [0.82, 0.96, 1.0],
+  rimDir: [-0.60, -0.80],
+  rimIntensity: 0.54,
+  rimBoost: 1.20,
+  rimPointGain: 1.05,
+  rimThreshold: 0.34,
   bands: 6,
   lightRoom: 0.58,
-  lightTint: 0.9,
-  lightCap: 1.25,
+  lightTint: 0.92,
+  lightCap: 1.26,
+};
+
+const YUEMEN_LIGHT: Lighting = {
+  ambient: [0.56, 0.59, 0.70],
+  keyDir: [0.42, -0.72, 0.56],
+  keyColour: [0.26, 0.25, 0.28],
+  rimColour: [1.0, 0.86, 0.56],
+  rimDir: [-0.55, -0.83],
+  rimIntensity: 0.46,
+  rimBoost: 1.20,
+  rimPointGain: 1.52,
+  rimThreshold: 0.32,
+  bands: 6,
+  lightRoom: 0.62,
+  lightTint: 1.08,
+  lightCap: 1.26,
 };
 
 const HOAIPHO_LIGHT: Lighting = {
   ambient: [0.67, 0.68, 0.71],
   keyDir: [0.48, -0.68, 0.55],
   keyColour: [0.35, 0.33, 0.28],
-  rimColour: [1.0, 0.88, 0.68],
+  rimColour: [1.0, 0.88, 0.66],
   rimDir: [-0.62, -0.78],
-  rimIntensity: 0.46,
-  rimBoost: 1.14,
-  rimPointGain: 1.35,
-  rimThreshold: 0.38,
+  rimIntensity: 0.52,
+  rimBoost: 1.18,
+  rimPointGain: 1.45,
+  rimThreshold: 0.34,
   bands: 6,
   lightRoom: 0.62,
   lightTint: 1.08,
@@ -2057,6 +2073,9 @@ export class TesuGame {
       return mixLighting(DAY, TUNNEL_LIGHT, depth * exitFade);
     }
     if (b.y >= 186 * H) return HOAIPHO_LIGHT;
+    if (b.x >= 332 * H && b.x <= 372 * H && b.y >= 94 * H && b.y <= 116 * H) {
+      return YUEMEN_LIGHT;
+    }
     if (b.x >= 78 * H && b.x <= 172 * H && b.y >= 73 * H && b.y <= 152 * H) {
       const k = clamp01((b.y - 72 * H) / (8 * H)) * clamp01((154 * H - b.y) / (10 * H));
       return mixLighting(DAY, CHASM_LIGHT, k);
@@ -2105,6 +2124,15 @@ export class TesuGame {
       posts.forEach((px, i) => {
         if (Math.abs(px * H - b.x) > 7 * H) return;
         out.push({ x: px * H, y: quayY - 1.35 * H, height: 38, radius: 175, colour: crimsonGlow, intensity: 0.68 * pulse(i + 30) });
+      });
+    } else if (b.x >= 332 * H && b.x <= 372 * H && b.y >= 94 * H && b.y <= 116 * H) {
+      // Yuemen night-market lantern poles cast warm golden rim-light onto Black Lotus, Hayate, Hinoe & Zhusha
+      const lanternGold: [number, number, number] = [1.0, 0.74, 0.36];
+      const poles = [342.4, 347.2, 352.6, 357.4, 361.9, 366.0];
+      poles.forEach((px, i) => {
+        const dx = (px - 355) * H;
+        const ry = 125 * H - Math.sqrt(Math.max(0, 25 * H * 25 * H - dx * dx));
+        out.push({ x: px * H, y: ry - 1.55 * H, height: 42, radius: 220, colour: lanternGold, intensity: 0.78 * pulse(i + 50) });
       });
     } else if (b.x >= 96 * H && b.x <= 114 * H && b.y < 76 * H) {
       // Kagami east jetty waterwheel lift lantern casts warm amber rim-light onto npc-m5 & Zhusha

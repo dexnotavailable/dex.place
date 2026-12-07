@@ -797,10 +797,17 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(v2Css, /\.ftr \{ background: #fff; border-top: 1px solid color-mix/);
   assert.match(galSrc, /else if \(e\.key === "Home"\)/);
   assert.match(galSrc, /else if \(e\.key === "End"\)/);
-  // Round 29 Directive 3 guard: 3D layer-depth shading separation & baked silhouette overlap shadows across SCENES.*
+  // Round 29/30 guards: ST9 refined per-piece 3D layer-depth shading (shadowSpecOf + bakeShadow alpha/offset +
+  // calibrated 6-scene aerial haze) and borderless floating stub/filmstrip polish
+  assert.match(winSrc, /function shadowSpecOf\(/);
   assert.match(winSrc, /function bakeShadow\(/);
-  assert.match(winSrc, /if \(art\.shadow\) ctx\.drawImage\(art\.shadow, p\[0\] \+ 3, p\[1\] \+ 2\);/);
-  assert.match(winSrc, /img: ART\.arch,[^}]*depthShadow: true/);
-  assert.match(winSrc, /img: ART\.keep,[^}]*depthShadow: true/);
-  assert.match(winSrc, /kind: "op\.pine",[^\n]*depthShadow: true/);
+  assert.match(winSrc, /if \(art\.shadow\) ctx\.drawImage\(art\.shadow, p\[0\] \+ \(art\.shDx \?\? 2\), p\[1\] \+ \(art\.shDy \?\? 2\)\);/);
+  assert.match(winSrc, /img: ART\.arch,[^\n]*depthShadow: \{ dx: 2, dy: 3, alpha: 0\.34 \}/);
+  assert.match(winSrc, /img: ART\.keep,[^\n]*depthShadow: \{ dx: 3, dy: 2, alpha: 0\.30 \}/);
+  assert.match(winSrc, /img: ART\.pineLedge,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.26 \}/);
+  assert.match(winSrc, /kind: "op\.pine",[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.26 \}/);
+  assert.match(winSrc, /img: ART\.bellRoot,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.20 \}/);
+  assert.match(winSrc, /img: ART\.wingWest,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.28 \}/);
+  assert.match(v2Css, /\.stub, \.stubpage, \.commissions \{[^}]*border: 0;/);
+  assert.match(galCss, /\.film__link \{[^}]*border: 0;/);
 });

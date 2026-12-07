@@ -1058,9 +1058,10 @@ export const doors = definePainter<DoorsP>("op.doors", {
         const ey = Math.min(v, 1 - v) * Hh;
         // Thin warm lantern rim on the meeting stile only while the leaf swings inward
         if (k > 0.06 && (1 - sl) * lw * cos < 1.3 / d) return tone(P.bronze, 0.42 + (1 - k) * 0.25, x, y, 0.25);
-        // Outer & meeting stiles in deep shadowed umber-lacquer
+        // Outer & meeting stiles in deep shadowed umber-lacquer + grounded threshold contact line (Round 30 P10)
+        if (v > 0.968) return P.umber[5]!;
         if (sw < 3.0 || lw - sw < 2.4 || ey < 3.0) return P.umber[4]!;
-        const lintelShade = v < 0.22 ? (0.22 - v) / 0.22 : 0;
+        const lintelShade = v < 0.28 ? Math.pow((0.28 - v) / 0.28, 1.15) * 1.25 : 0;
         const inUpperLattice = v >= 0.06 && v < 0.50 && sl >= 0.12 && sl <= 0.88;
         if (inUpperLattice) {
           // Two carved rosewood latticework panels per leaf matching palace-wing's native screens

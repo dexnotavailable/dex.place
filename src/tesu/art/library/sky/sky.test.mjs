@@ -1373,3 +1373,36 @@ test("Round 29 S6: Seamless multi-mile realm pan continuity (<=0.03 adj cloud fa
   assert.ok(Math.min(...hopA.map((s) => s.fade ?? 0)) >= 0.40 && Math.max(...hopC.map((s) => s.fade ?? 0)) <= 0.14,
     "Directive 3 Pillar Hop Band A (>=0.40) vs Band C (<=0.14) volumetric abyss depth separation");
 });
+
+test("Round 30 S7: Sculpted 7-tone sky.bank warm crests vs indigo undersides & widened Layer 5m vs far-chasm aerial separation", () => {
+  // 1. sky.bank paints warm sunlit ivory-peach crests (P.cumulus[0..1]) AND deep foreground indigo undersides (P.fallcu[9..10])
+  const bankP = { w: 420, h: 88, peak: 0.42, tiers: 4, frame: 0 };
+  const [bx0, by0, bx1, by1] = painter("sky.bank").bounds(bankP);
+  const w = Math.ceil(bx1) - Math.floor(bx0) + 4, h = Math.ceil(by1) - Math.floor(by0) + 4;
+  const buf = paintBox("sky.bank", bankP, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  let warm = 0, indigo = 0, total = 0;
+  for (const v of buf.px) {
+    if (!v) continue;
+    total++;
+    if (v === P.cumulus[0] || v === P.cumulus[1]) warm++;
+    if (v === P.fallcu[9] || v === P.fallcu[10]) indigo++;
+  }
+  assert.ok(warm / total >= 0.05 && indigo / total >= 0.025,
+    `sky.bank must pair sunlit warm crests (${(warm * 100 / total).toFixed(1)}%) with indigo undersides (${(indigo * 100 / total).toFixed(1)}%)`);
+
+  // 2. Widened 4-tier inter-plane separation in opening-sky.ts (Layer 5m <= 0.19 vs receding far chasm >= 0.58, gap >= 0.39!)
+  const skySprites = [];
+  openingSky({ sprite: (s) => skySprites.push(s), mist: () => {} });
+  const midClouds = skySprites.filter((s) => s.plane === "mid" && s.id.startsWith("sky-"));
+  const farUnkai = skySprites.filter((s) => s.id.startsWith("sky-eastern-unkai-"));
+  const farTsujiChasm = skySprites.filter((s) => s.id.startsWith("sky-tsuji-chasm-"));
+  const midMax = Math.max(...midClouds.map((s) => s.fade ?? 0));
+  const farMin = Math.min(...[...farUnkai, ...farTsujiChasm].map((s) => s.fade ?? 0));
+  assert.ok(midMax <= 0.19 && farMin >= 0.58 && farMin - midMax >= 0.38,
+    `Round 30 S7 mid-vs-far cloud separation: midMax=${midMax} vs farMin=${farMin} (gap=${(farMin - midMax).toFixed(2)})`);
+  const midWings = ["sky-mid-west", "sky-mid-east", "sky-mid-tsuji-e", "sky-mid-far-east"];
+  for (const id of midWings) {
+    const s = skySprites.find((x) => x.id === id);
+    assert.ok(s && (s.fade ?? 1) <= 0.06, `${id} sunlit cumulus wing sharpened to fade <= 0.06 (got ${s?.fade})`);
+  }
+});
