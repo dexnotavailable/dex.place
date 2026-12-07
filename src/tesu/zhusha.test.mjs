@@ -866,4 +866,25 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
     assert.ok(Number.isFinite(rb.x) && Number.isFinite(rb.y), `${rideId} dock position finite`);
   }
   assert.ok(alightOffset("silk-line", 1, H) > 0 && alightOffset("silk-line", -1, H) < 0, "Silk Line station step-out clears docked cabin at both ends");
+
+  // 9. Round 37 G18: Victory bell shimmer + post-victory cascade, velocity-scaled wet-slate/spire landing dust & Hoai Pho canalMotes
+  assert.ok(sounds.includes("tink"), "Victory gong layers crisp harmonic bell shimmer (tink)");
+  const preCascade = vfxIds.filter((v) => v === "feathers").length;
+  for (let i = 0; i < 120; i++) court.tick();
+  assert.ok(vfxIds.filter((v) => v === "feathers").length > preCascade, "Post-victory celebrating window continues staggered petal cascade");
+  // High-drop landing onto Shiraito wet-slate ledge emits velocity-scaled wet-slate (#8ba0ad) twin heel dust puffs
+  const shSlate = col.groundBelow(91 * H, 120 * H);
+  assert.ok(shSlate && shSlate.walk.name === "shiraito-village", "Shiraito village ledge exists");
+  const landVfx = [];
+  const zLand = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { landVfx.push({ id, ...o }); } } }, [91 * H, shSlate.y - 12]);
+  const colLand = new Collision(w.walks, w.walls);
+  zLand.body.grounded = false;
+  zLand.body.vy = 18;
+  const inpL = new FakeInput();
+  inpL.tick = 1;
+  zLand.update(inpL, colLand);
+  const kicks = landVfx.filter((v) => v.id === "dust.kick");
+  assert.ok(kicks.length >= 2, `High-drop Shiraito landing emits twin velocity-scaled heel dust puffs (got ${kicks.length})`);
+  assert.ok(kicks.every((k) => k.colour === "#8ba0ad"), `Shiraito stone landing dust matches dark wet-slate (#8ba0ad, got ${kicks.map((k) => k.colour).join(",")})`);
+  assert.ok(gameSrc.includes("canalMotes") && gameSrc.includes("this.canalMotes.draw("), "TesuGame updates & draws Hoai Pho twilight canalMotes");
 });

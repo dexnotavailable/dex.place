@@ -742,6 +742,8 @@ export const flags = definePainter<{ w: number; h: number; n: number; frame?: nu
 export interface TiersP {
   w: number;
   rows: number;
+  /** Skip static festoon lantern strings so live swaying `court.tierstrings` replaces them with zero doubles (Round 37 P17). */
+  noStrings?: boolean;
 }
 
 export const tiers = definePainter<TiersP>("court.tiers", {
@@ -814,25 +816,27 @@ export const tiers = definePainter<TiersP>("court.tiers", {
         });
       }
     }
-    // lacquer posts carrying the lantern strings, and the strings themselves sagging between
+    // lacquer posts carrying the lantern strings, and the strings themselves sagging between (skipped when live `court.tierstrings` owns them!)
     const ptop = -p.rows * 34 - 60;
     const posts = [-hw + 4, -hw / 3, hw / 3, hw - 4];
     for (const px of posts) lathe(c, px, ptop, -20, () => 2.2, (X, Y, u) => mt(M.lacqDay, cyl(0.9, u, SIDE, 0.2), X, Y, 0.05, 1));
-    for (let i = 0; i + 1 < posts.length; i++) {
-      const a = posts[i]!, b = posts[i + 1]!;
-      const n = Math.ceil((b - a) * c.d);
-      for (let k = 0; k <= n; k++) {
-        const t = k / n;
-        const x = a + (b - a) * t, y = ptop + 4 + 14 * Math.sin(t * Math.PI);
-        c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.umber[3]!);
-      }
-      for (let k = 1; k < 7; k++) {
-        const t = k / 7;
-        const x = a + (b - a) * t, y = ptop + 4 + 14 * Math.sin(t * Math.PI);
-        rect(c, x - 4, y + 2, x + 4, y + 12, (X, Y, lx, ly) => {
-          const q = Math.hypot((lx - x) / 4, (ly - y - 7) / 5);
-          return q > 1 ? 0 : mt(k % 3 === 0 ? M.stone : M.verm, face(0.9, SIDE, (lx - x) / 4, (ly - y - 7) / 5) * 0.86, X, Y, 0.2, 1);
-        });
+    if (!p.noStrings) {
+      for (let i = 0; i + 1 < posts.length; i++) {
+        const a = posts[i]!, b = posts[i + 1]!;
+        const n = Math.ceil((b - a) * c.d);
+        for (let k = 0; k <= n; k++) {
+          const t = k / n;
+          const x = a + (b - a) * t, y = ptop + 4 + 14 * Math.sin(t * Math.PI);
+          c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.umber[3]!);
+        }
+        for (let k = 1; k < 7; k++) {
+          const t = k / 7;
+          const x = a + (b - a) * t, y = ptop + 4 + 14 * Math.sin(t * Math.PI);
+          rect(c, x - 4, y + 2, x + 4, y + 12, (X, Y, lx, ly) => {
+            const q = Math.hypot((lx - x) / 4, (ly - y - 7) / 5);
+            return q > 1 ? 0 : mt(k % 3 === 0 ? M.stone : M.verm, face(0.9, SIDE, (lx - x) / 4, (ly - y - 7) / 5) * 0.86, X, Y, 0.2, 1);
+          });
+        }
       }
     }
     // Round 29 Directive 3: Layered cool atmospheric depth recession across all 3 back bleacher tiers
@@ -842,6 +846,64 @@ export const tiers = definePainter<TiersP>("court.tiers", {
       if (ly < -20) return HAZE1;
       return TIER_BASE;
     });
+  },
+});
+
+/**
+ * Live 8-frame Prize Court P3 grandstand parapet festoon lantern strings (Round 37 P17):
+ * wind-breathing catenary garlands locked 1:1 to all 4 lacquer posts with 18 gently swaying
+ * crimson & warm-ivory round festoon lanterns, tiny fluttering tassels & matching P3 atmospheric haze!
+ */
+export const tierStrings = definePainter<TiersP & { frame?: number }>("court.tierstrings", {
+  bounds(p) {
+    const ptop = -p.rows * 34 - 60;
+    return [-p.w / 2 - 8, ptop - 2, p.w / 2 + 8, ptop + 42];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const hw = p.w / 2;
+    const ptop = -p.rows * 34 - 60;
+    const posts = [-hw + 4, -hw / 3, hw / 3, hw - 4];
+    for (let i = 0; i + 1 < posts.length; i++) {
+      const a = posts[i]!, b = posts[i + 1]!;
+      const sPh = ph + i * 1.15;
+      const yAt = (t: number): number => ptop + 4 + Math.sin(t * Math.PI) * (14 + Math.sin(sPh - t * 2.2) * 2.6);
+      const n = Math.ceil((b - a) * c.d);
+      for (let k = 0; k <= n; k++) {
+        const t = k / n;
+        const x = a + (b - a) * t, y = yAt(t);
+        c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.umber[3]!);
+      }
+      for (let k = 1; k < 7; k++) {
+        const t = k / 7;
+        const ax = a + (b - a) * t, ay = yAt(t);
+        const lPh = sPh + k * 0.95;
+        const sway = Math.sin(lPh) * 2.2;
+        const cx = ax + sway * 0.7;
+        const isPaper = k % 3 === 0;
+        // Pivoting tiny hanging cord
+        c.buf.set(Math.round(c.X(ax)), Math.round(c.Y(ay + 1)), P.umber[4]!);
+        c.buf.set(Math.round(c.X((ax + cx) * 0.5)), Math.round(c.Y(ay + 2)), P.umber[4]!);
+        // Gently swaying festoon lantern globe with subtle breathing sheen
+        const pulse = 0.5 + 0.5 * Math.sin(lPh * 2);
+        rect(c, cx - 4.5, ay + 2, cx + 4.5, ay + 12.5, (X, Y, lx, ly) => {
+          const dx = (lx - cx) / 4.2, dy = (ly - (ay + 7.2)) / 5.0;
+          const q = Math.hypot(dx, dy);
+          if (q > 1) return 0;
+          if (Math.abs(dy) > 0.78) return P.umber[5]!;
+          if (q < 0.34 && pulse > 0.42) return isPaper ? P.paper[0]! : P.ember[1]!;
+          return mt(isPaper ? M.stone : M.verm, face(0.92, SIDE, dx, dy) * (0.84 + pulse * 0.08), X, Y, 0.18, 1);
+        });
+        // Tiny fluttering crimson silk tassel beneath each festoon lantern
+        const tx = cx + sway * 1.15;
+        c.buf.set(Math.round(c.X(cx)), Math.round(c.Y(ay + 13)), P.gold[2]!);
+        c.buf.set(Math.round(c.X((cx + tx) * 0.5)), Math.round(c.Y(ay + 14)), P.red[3]!);
+        c.buf.set(Math.round(c.X(tx)), Math.round(c.Y(ay + 15)), P.red[4]!);
+      }
+    }
+    // Match P3 bleacher upper atmospheric haze so live festoons blend 1:1 into court.tiers!
+    tint(c, -hw - 6, ptop - 2, hw + 6, ptop + 40, () => TIER_FAR);
   },
 });
 const HAZE1 = lut("haze", 1);

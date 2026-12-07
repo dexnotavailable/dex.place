@@ -398,8 +398,12 @@ function pillarHop(b: WorldBuilder): void {
     b.piece("play", "moorpost", rx, gy, {}, { z: 4, seed: 7919 * (6251 + i * 2) });
     return [lx, rx, gy - 12] as const;
   });
+  // Round 37 W16: seat a forged-iron & cedar launch-deck mooring cleat squarely on the Prow Leap plank's east nose
+  // (x = BRIDGE_X0 - 6, y = FLOOR_Y - 1 -> 100% on wooden deck plank, 9px clear east of prayer-flag mast, 0px cable gap!)
+  const launchCleatX = BRIDGE_X0 - 6, launchCleatY = FLOOR_Y - 1;
+  b.piece("play", "moorpost", launchCleatX, launchCleatY, { style: "timber" }, { z: 4, seed: 7919 * 6260 });
   const lines: number[][] = [
-    [BRIDGE_X0, FLOOR_Y - h(0.3), ...tops[0]!, ...tops[1]!, P[0]![0], P[0]![2]],
+    [launchCleatX, launchCleatY - 12, ...tops[0]!, ...tops[1]!, P[0]![0], P[0]![2]],
     [P[0]![1], P[0]![2], ...tops[2]!, P[1]![0], P[1]![2]],
     [P[1]![1], P[1]![2], ...tops[3]!, P[2]![0], P[2]![2]],
     [P[2]![1], P[2]![2], ...tops[4]!, P[3]![0], P[3]![2]],

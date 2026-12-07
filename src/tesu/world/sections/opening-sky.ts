@@ -656,6 +656,23 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fadeFoot: [0.46, 0.96],
     seed: 7919 * 9464,
   });
+  // Round 37 S14 — The Peak Summit Sanctuary & Hoài Phố Harbour Horizon Atmospheric Craft (appended last -> 0 reseed!):
+  // 1. The Peak high-altitude alpine cirrus-silk wisp (west flank) & golden-hour summit horizon halo (strictly above
+  //    Kumoji/Tsuji/Yuemen/East Pavilion -> 0px bleed into lower realms at 1600x900 & 2560x1440!).
+  airSprite("air-wisps-peak-w", "far", "sky.shimmer", 2290, LAKE_Y, 434, { w: 162, h: 40, kind: "wisps" }, {
+    fps: 4, fade: 0.34, bob: { ay: 2, py: 8.4, ax: 3, px: 12.2, ph: 0.8 },
+  });
+  airSprite("air-halo-peak-summit", "far", "sky.shimmer", 2740, LAKE_Y, 428, { w: 186, h: 46, kind: "halo" }, {
+    fps: 4, fade: 0.32, under: true, bob: { ay: 2, py: 8.8, ax: 2, px: 12.6, ph: 1.9 },
+  });
+  // 2. Hoài Phố harbour swept Shinkai cirrus-silk wisp (west bay) & warm sunlit harbour horizon radiance halo
+  //    (anchored to HARBOUR_Y = 197.2 H -> strictly off-screen below all upper-world realms!).
+  airSprite("air-wisps-w-hoaipho", "far", "sky.shimmer", 640, HARBOUR_Y, 196, { w: 168, h: 42, kind: "wisps" }, {
+    fps: 4, fade: 0.34, bob: { ay: 2, py: 8.6, ax: 3, px: 12.0, ph: 1.2 },
+  });
+  airSprite("air-halo-hoaipho", "far", "sky.shimmer", 1320, HARBOUR_Y, 94, { w: 192, h: 46, kind: "halo" }, {
+    fps: 4, fade: 0.34, under: true, bob: { ay: 1, py: 9.0, ax: 2, px: 12.4, ph: 2.3 },
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

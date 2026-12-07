@@ -543,6 +543,7 @@ function initViewer(dialog: HTMLDialogElement, pieces: readonly Piece[], reduced
   // A forced close (e.g. a repeated Esc the browser won't let us intercept).
   dialog.addEventListener("close", () => {
     if (!open) return;
+    const p = pieces[index];
     for (const q of pieces) q.li.classList.remove("is-away");
     dialog.classList.remove("is-open");
     document.title = baseTitle;
@@ -551,6 +552,10 @@ function initViewer(dialog: HTMLDialogElement, pieces: readonly Piece[], reduced
     putBack();
     releaseScroll();
     if (isPiece(location.pathname)) history.replaceState(null, "", base);
+    if (p) {
+      field.quiet();
+      p.link.focus({ preventScroll: true });
+    }
   });
   dialog.addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;

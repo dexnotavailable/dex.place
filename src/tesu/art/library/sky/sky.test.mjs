@@ -1735,3 +1735,80 @@ test("Round 36 S13: Floating sky-island cloud-belt collars (lockstep bob, 8f per
   assert.ok(hopD1 && hopD1.plane === "play" && hopD1.under === true && hopD1.x === 222 * H,
     "sky-unkai-hop-d1 enriches Pillar Hop lower-left abyss cleanly under stepping spires");
 });
+
+test("Round 37 S14: Multi-vista sky-island collar framing + The Peak summit & Hoài Phố harbour atmospheric horizon craft", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const camFor = (spId, xH, yH, W, Hf) => {
+    const sp = world.spawns.find((s) => s.id === spId);
+    const cx = xH !== null ? xH * H : sp.x, cy = yH !== null ? yH * H : sp.y;
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const screenBox = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const ay = s.bob?.ay ?? 0;
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+
+  // 1. Multi-vista check: air-collar-bell & air-collar-drum framed cleanly across all 5 neighboring vistas at 1600 & 2560
+  const collars = [byId("air-collar-bell"), byId("air-collar-drum")];
+  const neighborVistas = [
+    ["court", "court-gate", 178, null],
+    ["pillar-hop", "court-gate", 210, 62],
+    ["tsuji", "tsuji", null, null],
+    ["east-pav", "east-pavilion", null, null],
+    ["the-peak", "the-peak", null, null],
+  ];
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (const [label, spId, xH, yH] of neighborVistas) {
+      const st = camFor(spId, xH, yH, W, Hf);
+      for (const c of collars) {
+        const [x0, y0, x1, y1] = screenBox(st, c);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 120 && y1 <= 260,
+          `${W}x${Hf} ${label} ${c.id} out of cradle band: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+  }
+
+  // 2. The Peak summit layers framed cleanly on The Peak & strictly isolated above lower eastern realms
+  const peakNew = [byId("air-wisps-peak-w"), byId("air-halo-peak-summit")];
+  for (const s of peakNew) {
+    assert.ok(s && s.frames === 8 && s.reflect === false, `${s?.id} exists as 8f non-reflective air layer`);
+    for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+      const [x0, y0, x1, y1] = screenBox(camFor("the-peak", null, null, W, Hf), s);
+      assert.ok(x1 > 0 && x0 < W && y0 >= 40 && y1 < Hf * 0.45,
+        `${W}x${Hf} the-peak ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      for (const lower of ["kumoji", "tsuji", "yuemen", "east-pavilion"]) {
+        const [, , , ly1] = screenBox(camFor(lower, null, null, W, Hf), s);
+        assert.ok(ly1 <= 0, `${W}x${Hf} ${s.id} bled into ${lower} (y1=${ly1.toFixed(1)})`);
+      }
+    }
+  }
+
+  // 3. Hoài Phố harbour layers framed cleanly in Hoài Phố & strictly isolated below all upper-world realms
+  const hpNew = [byId("air-wisps-w-hoaipho"), byId("air-halo-hoaipho")];
+  for (const s of hpNew) {
+    assert.ok(s && s.frames === 8 && s.reflect === false, `${s?.id} exists as 8f non-reflective harbour layer`);
+    for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+      const [x0, y0, x1, y1] = screenBox(camFor("catch", 122, 196, W, Hf), s);
+      assert.ok(x1 > 0 && x0 < W && y0 >= 24 && y1 < Hf * 0.55,
+        `${W}x${Hf} hoaipho ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      for (const upper of ["catch", "kumoji"]) {
+        const [, uy0] = screenBox(camFor(upper, null, null, W, Hf), s);
+        assert.ok(uy0 >= Hf, `${W}x${Hf} ${s.id} bled into ${upper} (y0=${uy0.toFixed(1)})`);
+      }
+    }
+  }
+});

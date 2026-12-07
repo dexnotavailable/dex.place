@@ -852,4 +852,12 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(landingCss, /\.get \{[^}]*border: 0;/);
   assert.match(landingCss, /\.pspec > div \{ display: flex; border: 0; \}/);
   assert.ok(tesuShot.byteLength <= 270 * 1024, `tesu-shot.webp ${tesuShot.byteLength} B exceeds 270 KB budget`);
+  // Round 37 guards: ST16 AAA golden Lightbox .btn:focus-visible specificity win over v2.css, forced-close focus return
+  // in gallery.ts, borderless floating .skip link in base.css, and >=44x44px mobile breadcrumb hit targets in pages-v2.css
+  const baseCss = readFileSync(new URL("./styles/base.css", import.meta.url), "utf8");
+  assert.match(galCss, /\.viewer \.btn:focus-visible,\s*dialog\.viewer :focus-visible,\s*\.viewer :focus-visible \{\s*outline: 3px solid var\(--yellow\);/);
+  assert.match(galSrc, /dialog\.addEventListener\("close", \(\) => \{[\s\S]*?p\.link\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(baseCss, /\.skip \{[^}]*border: 0;[^}]*box-shadow: 0 8px 24px rgb\(31 23 41 \/ 0\.24\);/);
+  assert.match(baseCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.skip \{ transition: none; \}/);
+  assert.match(pagesV2Css, /@media \(max-width: 699px\) \{[\s\S]*?\.dh__crumbs a \{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
 });

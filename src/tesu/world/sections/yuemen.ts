@@ -60,7 +60,7 @@ export function yuemen(b: WorldBuilder): void {
   ];
   for (const [si, [x, w, hh, variant]] of stalls.entries()) {
     const sy = ringTop(x);
-    b.piece("play", "yuemen.stall", x, sy, { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant }, { z: 0 });
+    b.piece("play", "yuemen.stall", x, sy, { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, noLanterns: true }, { z: 0 });
     b.sprite({ id: `yuemen-shoji-${si}`, plane: "play", kind: "yuemen.shojiglow", x, y: sy, p: { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, phase: (si * 0.31) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7710 + si) });
   }
   b.sprite({ id: "yuemen-dome-glow", plane: "play", kind: "yuemen.domeglow", x: RING_CX, y: RING_CY, p: { r: RING_R }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7718 });

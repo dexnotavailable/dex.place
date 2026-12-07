@@ -1118,36 +1118,53 @@ export interface WaterfallCrestP {
   frame?: number;
 }
 
-/** Foaming whitewater waterfall crest curving cleanly over a cliff lip w/ rising mist puffs & spray droplets. */
+/** Foaming whitewater waterfall crest curving cleanly over a cliff lip w/ cascading ribbons, mist puffs & spray droplets. */
 export const waterfallcrest = definePainter<WaterfallCrestP>("waterfallcrest", {
   bounds(p) {
-    return [-p.w * 0.72 - 14, -26, p.w * 0.72 + 14, 34];
+    return [-p.w * 0.78 - 18, -28, p.w * 0.78 + 18, 42];
   },
   paint(c, p) {
     const f = ((p.frame ?? 0) % 6 + 6) % 6;
     const ang = (f / 6) * Math.PI * 2;
     const hw = p.w * 0.5;
-    // 1. Arching turbulent whitewater & pale-jade crest roll curling smoothly over the 90-deg lip
-    fill(c, -hw - 8, -12, hw + 8, 22, (x, y) => {
+    // 1. Arching turbulent whitewater & pale-jade crest roll curling smoothly over the cliff lip into downward ribbons
+    fill(c, -hw - 10, -12, hw + 10, 32, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const u = lx / Math.max(1, hw);
-      if (Math.abs(u) > 1.12) return 0;
-      const edgeFade = clamp(1 - Math.max(0, Math.abs(u) - 0.72) / 0.40, 0, 1);
-      const wave = Math.sin(lx * 0.22 - ang) * 2.6 + Math.cos(lx * 0.41 + ang) * 1.4;
-      const topY = -5.5 * edgeFade + wave * 0.55;
-      const botY = 12.5 * edgeFade + Math.sin(lx * 0.31 + ang * 2) * 3.4;
+      if (Math.abs(u) > 1.14) return 0;
+      const edgeFade = clamp(1 - Math.max(0, Math.abs(u) - 0.68) / 0.46, 0, 1);
+      const arch = Math.cos(clamp(u, -1, 1) * Math.PI * 0.5);
+      const wave = Math.sin(lx * 0.22 - ang) * 2.4 + Math.cos(lx * 0.41 + ang) * 1.4;
+      const topY = -(4.8 + 2.4 * arch) * edgeFade + wave * 0.52;
+      const ribbon = Math.sin(lx * 0.28 + ang) * 5.2 + Math.cos(lx * 0.49 - ang * 2) * 3.4;
+      const botY = (14.5 + 11.5 * arch) * edgeFade + ribbon * edgeFade;
       if (ly < topY || ly > botY) return 0;
       const v = (ly - topY) / Math.max(1, botY - topY);
-      const n = vnoise(lx / 4.2, (ly - f * 3.2) / 5.0, c.seed + 17);
-      if ((v < 0.22 || v > 0.74) && n < 0.42) return 0;
-      if (v < 0.42 && n > 0.40) return P.cloud[0]!;
-      return n > 0.48 ? P.cloud[1]! : P.jade[0]!;
+      const n = vnoise(lx / 4.0, (ly - f * 3.4) / 5.2, c.seed + 17);
+      if (v > 0.68 && (n < 0.46 || ((x + y) & 1) === 1)) return 0;
+      if (v < 0.20 && n < 0.40) return 0;
+      if (v < 0.36 && n > 0.38) return P.cloud[0]!;
+      if (v > 0.56) return n > 0.54 ? P.cloud[1]! : P.jade[1]!;
+      return n > 0.46 ? P.cloud[1]! : P.jade[0]!;
     });
-    // 2. Soft sunlit mist puffs lifting off the turbulent plunge lip + 14 crisp arcing splash pearls
-    for (let k = 0; k < 14; k++) {
-      const ph = ((f + k * 1.35) % 6) / 6;
-      const sx = ((hash1(k * 7, c.seed + 31) - 0.5) * 1.92) * hw - ph * (12 + (k % 3) * 4);
-      const sy = -3 - ph * 14 - Math.sin(ph * Math.PI) * (6 + (k % 4) * 2.5);
+    // 2. Gentle Bayer-feathered misty spray puffs clinging to both cliff-lip shoulders
+    fill(c, -hw - 16, -10, hw + 16, 26, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const u = Math.abs(lx) / Math.max(1, hw);
+      if (u < 0.58 || u > 1.38) return 0;
+      const ny = (ly - 5) / 14;
+      const env = Math.max(0, 1 - Math.hypot((u - 0.96) / 0.42, ny));
+      if (env < 0.14) return 0;
+      const n = vnoise((lx + Math.sin(ang) * 4) / 7.5, (ly - f * 2.0) / 7.0, c.seed + 43);
+      const cov = env * (0.45 + 0.72 * n);
+      if (cov < 0.44 || bayer4(x, y) > (cov - 0.36) * 1.4) return 0;
+      return cov > 0.70 ? P.cloud[1]! : P.jade[0]!;
+    });
+    // 3. 18 crisp sparkling arcing splash pearls lifting & trailing off the turbulent western mill-drop crest
+    for (let k = 0; k < 18; k++) {
+      const ph = ((f + k * 1.25) % 6) / 6;
+      const sx = ((hash1(k * 7, c.seed + 31) - 0.5) * 2.05) * hw - ph * (13 + (k % 3) * 4);
+      const sy = -2 - ph * 14 - Math.sin(ph * Math.PI) * (6 + (k % 4) * 2.5);
       const rx = Math.round(c.X(sx)), ry = Math.round(c.Y(sy));
       c.buf.set(rx, ry, ph < 0.48 ? P.cloud[0]! : ph < 0.80 ? P.cloud[1]! : P.jade[0]!);
       if (k % 2 === 0 && ph < 0.78) c.buf.set(rx - 1, ry + 1, P.jade[0]!);

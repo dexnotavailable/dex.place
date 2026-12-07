@@ -605,18 +605,21 @@ export const yuemenStall = definePainter<YuemenStallP>("yuemen.stall", {
     });
 
     // 7. Small sculpted eave lantern hanging cleanly from a dark timber bracket under one corner
-    const lanSide = v % 2 === 0 ? 1 : -1;
-    const lanX = lanSide * (hw - 4);
-    const lanY0 = eaveY + 6;
-    fill(c, lanX - 1, lanY0, lanX + 1, lanY0 + 7, () => P.ink[0]!);
-    fill(c, lanX - 6, lanY0 + 6, lanX + 6, lanY0 + 21, (x, y) => {
-      const dx = (c.lx(x + 0.5) - lanX) / 5.5, dy = (c.ly(y + 0.5) - (lanY0 + 13.5)) / 7.2;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > 1) return 0;
-      if (d2 > 0.78) return P.umber[5]!;
-      if (Math.abs(dy) > 0.74) return P.lacquer[3]!;
-      return tone(v % 2 === 0 ? P.paper : P.red, clamp(0.26 + (dx + 0.3) * 0.32 + Math.abs(dy) * 0.2, 0.14, 0.90), x, y, 0.22);
-    });
+    // (skipped when `noLanterns` is set so live `yuemen.shojiglow` owns the swaying lantern with zero ghost doubles)
+    if (!p.noLanterns) {
+      const lanSide = v % 2 === 0 ? 1 : -1;
+      const lanX = lanSide * (hw - 4);
+      const lanY0 = eaveY + 6;
+      fill(c, lanX - 1, lanY0, lanX + 1, lanY0 + 7, () => P.ink[0]!);
+      fill(c, lanX - 6, lanY0 + 6, lanX + 6, lanY0 + 21, (x, y) => {
+        const dx = (c.lx(x + 0.5) - lanX) / 5.5, dy = (c.ly(y + 0.5) - (lanY0 + 13.5)) / 7.2;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 1) return 0;
+        if (d2 > 0.78) return P.umber[5]!;
+        if (Math.abs(dy) > 0.74) return P.lacquer[3]!;
+        return tone(v % 2 === 0 ? P.paper : P.red, clamp(0.26 + (dx + 0.3) * 0.32 + Math.abs(dy) * 0.2, 0.14, 0.90), x, y, 0.22);
+      });
+    }
   },
 });
 
@@ -3881,7 +3884,9 @@ export interface YuemenShojiGlowP {
 
 /**
  * Live 8-frame warm breathing candlelight inside `yuemen.stall`'s exposed upper shoji lattice transom
- * directly below the rolled daytime awning (strictly preserving corner posts, awning & dark muntins!).
+ * directly below the rolled daytime awning, plus the stall's live swaying & warm-flickering sculpted
+ * corner eave lantern with fluttering gold-collared crimson silk tassel (paired with `noLanterns: true`
+ * on `yuemen.stall` for zero ghost doubles).
  */
 export const yuemenShojiGlow = definePainter<YuemenShojiGlowP>("yuemen.shojiglow", {
   bounds(p) {
@@ -3890,7 +3895,7 @@ export const yuemenShojiGlow = definePainter<YuemenShojiGlowP>("yuemen.shojiglow
     const floorY = Math.min(-4, Math.min(gAt(-hw), gAt(hw)) + 4);
     const bodyH = Math.round(p.h * 0.66);
     const eaveY = floorY - bodyH;
-    return [-hw + 8, eaveY + 20, hw - 8, eaveY + Math.ceil(bodyH * 0.38) + 2];
+    return [-hw - 12, eaveY + 4, hw + 12, eaveY + Math.max(40, Math.ceil(bodyH * 0.38) + 2)];
   },
   paint(c, p) {
     const v = (p.variant ?? 0) % 4;
@@ -3906,6 +3911,7 @@ export const yuemenShojiGlow = definePainter<YuemenShojiGlowP>("yuemen.shojiglow
     const postW = 9;
     const awnY1 = eaveY + 21;
 
+    // 1. Warm breathing shoji lattice transom candlelight
     fill(c, -hw + postW, awnY1 + 1, hw - postW, eaveY + Math.floor(bodyH * 0.36), (x, y, u) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const hasMidPost = p.w >= 162 && Math.abs(lx - hw * 0.12) < 4;
@@ -3917,6 +3923,67 @@ export const yuemenShojiGlow = definePainter<YuemenShojiGlowP>("yuemen.shojiglow
       const lit = clamp(0.18 - pulse * 0.12 + center * 0.52 + (ly < awnY1 + 5 ? 0.18 : 0), 0.04, 0.86);
       if (v % 2 === 0 && lit < 0.14 && pulse > 0.55) return P.paper[0]!;
       return tone(P.ember, lit, x, y, 0.22);
+    });
+
+    // 2. Live swaying & warm-flickering sculpted corner eave lantern + fluttering silk tassel
+    const lanSide = v % 2 === 0 ? 1 : -1;
+    const lanAx = lanSide * (hw - 4);
+    const lanY0 = eaveY + 6;
+    const swing = Math.sin(ph) * 2.1 + Math.sin(ph * 2 + 0.8) * 0.45;
+    const flick = clamp(0.5 + 0.5 * Math.sin(ph + 0.7) + 0.14 * Math.cos(ph * 2 - 0.5), 0, 1);
+    const lanCx = lanAx + swing;
+    const lanCy = lanY0 + 13.5;
+
+    // Bracket hook & swinging dark cord (density-safe via fill)
+    fill(c, Math.min(lanAx, lanCx) - 2, lanY0, Math.max(lanAx, lanCx) + 2, lanY0 + 7, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const frac = clamp((ly - lanY0) / 7, 0, 1);
+      const cx = lanAx + swing * frac * 0.82;
+      if (Math.abs(lx - cx) <= 0.75) return P.ink[0]!;
+      if (ly < lanY0 + 2 && lx >= cx - 1.8 && lx <= cx + 0.8) return P.umber[5]!;
+      return 0;
+    });
+
+    // Sculpted paper/crimson lantern body with warm inner flicker & dark lacquer caps
+    fill(c, lanCx - 7, lanY0 + 5, lanCx + 7, lanY0 + 22, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dx = (lx - lanCx) / 5.6;
+      const dy = (ly - lanCy) / 7.3;
+      const d2 = dx * dx + dy * dy;
+      if (d2 > 1) return 0;
+      if (Math.abs(dy) > 0.74) return Math.abs(dx) < 0.52 ? P.lacquer[2]! : P.lacquer[4]!;
+      if (d2 > 0.80) return P.umber[5]!;
+      const rib = Math.abs(((ly - (lanY0 + 7)) % 3.2) - 1.6) < 0.34 ? 0.14 : 0;
+      const coreDist = Math.hypot(dx + 0.12, dy * 0.85);
+      const lit = clamp(0.14 + coreDist * 0.56 - flick * 0.16 + rib, 0.04, 0.88);
+      if (v % 2 === 0) {
+        if (coreDist < 0.34 && flick > 0.52) return P.paper[0]!;
+        if (coreDist < 0.58) return tone(P.ember, clamp(lit * 0.72, 0.04, 0.55), x, y, 0.18);
+        return tone(P.paper, lit, x, y, 0.22);
+      } else {
+        if (coreDist < 0.30 && flick > 0.55) return P.ember[0]!;
+        if (coreDist < 0.54) return tone(P.ember, clamp(lit * 0.85, 0.08, 0.68), x, y, 0.20);
+        return tone(P.red, lit, x, y, 0.22);
+      }
+    });
+
+    // Gold tassel collar & trailing fluttering crimson silk tassel (density-safe via fill)
+    const tasY0 = lanY0 + 21;
+    fill(c, lanCx - 6, tasY0, lanCx + 6, tasY0 + 12, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dy = ly - tasY0;
+      if (dy < 0 || dy > 11.4) return 0;
+      if (dy < 1.3) {
+        const dx = lx - (lanCx + swing * 0.18);
+        if (Math.abs(dx) > 1.7) return 0;
+        return Math.abs(dx) < 0.65 ? P.gold[0]! : P.gold[2]!;
+      }
+      const frac = dy / 11;
+      const tx = lanCx + swing * 0.18 + frac * (swing * 0.72 + Math.sin(ph - dy * 0.24) * 1.35);
+      const dx = lx - tx;
+      const halfW = dy < 3.2 ? 0.9 : dy < 8.5 ? 1.5 : 0.85;
+      if (Math.abs(dx) > halfW) return 0;
+      return dx < -0.35 ? P.red[1]! : dx < 0.45 ? (dy < 4.5 ? P.red[0]! : P.red[2]!) : P.red[3]!;
     });
   },
 });

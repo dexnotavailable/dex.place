@@ -102,6 +102,17 @@
   .dh__win { height: 100%; min-height: 180px; max-height: 260px; }
   .jumps { margin: 0 0 var(--s-4); }
 }
+@media (max-width: 699px) {
+  /* Comfortable >=44x44px touch targets on deep-page breadcrumbs (/docs/, /yuki/, /blog/, /projects/) with zero visual shift */
+  .dh__crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 4px;
+    margin: -12px -4px;
+  }
+}
 @media (max-width: 560px) {
   .dh__kicker { flex-wrap: wrap; row-gap: 8px; }
   .dh__rule { display: none; }

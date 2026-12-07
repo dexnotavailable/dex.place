@@ -147,7 +147,10 @@ html:not(.js) .film__link img[data-defer] { display: none; }
 }
 .viewer::backdrop { background: transparent; }
 .viewer:focus { outline: none; }
-/* High-contrast golden focus ring on the dark lightbox scrim (>12:1 AAA contrast on rgb(14 11 20)). */
+/* High-contrast golden focus ring on the dark lightbox scrim (>12:1 AAA contrast on rgb(14 11 20)).
+   Specificity (0, 3, 0) beats v2.css's `.btn:focus-visible` (0, 2, 0) regardless of stylesheet order. */
+.viewer .btn:focus-visible,
+dialog.viewer :focus-visible,
 .viewer :focus-visible {
   outline: 3px solid var(--yellow);
   outline-offset: 3px;

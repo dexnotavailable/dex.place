@@ -684,12 +684,44 @@ export const ropecable = definePainter<CableP>("ropecable", {
   },
 });
 
-/** Weathered carved stone-and-iron cable mooring bollard seated flush onto Pillar Hop stepping spire crowns. */
-export const moorpost = definePainter<Record<string, never>>("moorpost", {
+export interface MoorPostP {
+  /** "stone" (weathered carved granite spire bollard) or "timber" (forged-iron & cedar launch-deck cleat). */
+  style?: "stone" | "timber";
+}
+
+/** Weathered carved stone or timber-and-iron cable mooring bollard seated flush onto spire crowns & launch decks. */
+export const moorpost = definePainter<MoorPostP>("moorpost", {
   bounds() {
-    return [-9, -22, 9, 5];
+    return [-9, -22, 9, 6];
   },
-  paint(c) {
+  paint(c, p) {
+    if (p.style === "timber") {
+      // 1. Forged-iron bolted deck flange clamping squarely onto the wooden launch-deck nose (y = -2..+3)
+      rect(c, -6, -2, 6, 3, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        if (Math.abs(lx) > 5.4) return 0;
+        if (ly > 1.4 || Math.abs(lx) > 4.4) return P.lacquer[4]!;
+        if (Math.abs(Math.abs(lx) - 3.6) < 0.8 && Math.abs(ly) < 0.9) return P.bronze[2]!;
+        return ly < -0.4 ? P.karst[5]! : P.lacquer[2]!;
+      });
+      // 2. Stout chamfered dark-cedar timber mooring post w/ sunlit left grain & forged-iron cap plate
+      rect(c, -4, -17, 4, -1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const hw = ly < -14.5 ? 2.9 : 3.4;
+        if (Math.abs(lx) > hw) return 0;
+        if (ly < -14.8) return Math.abs(lx) > hw - 0.9 ? P.lacquer[4]! : lx < 0 ? P.karst[5]! : P.lacquer[2]!;
+        if (Math.abs(lx) > hw - 0.9) return P.umber[5]!;
+        return lx < -0.6 ? P.timber[2]! : lx < 1.1 ? P.timber[4]! : P.timber[6]!;
+      });
+      // 3. Riveted forged-iron collar band & antique bronze mooring eye-ring centered dead-on (0, -12)!
+      rect(c, -5, -14, 5, -10, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        if (Math.abs(lx) > 4.2 || Math.abs(ly + 12) > 1.6) return 0;
+        if (Math.abs(lx) < 1.4 && Math.abs(ly + 12) < 1.1) return P.bronze[1]!;
+        return lx < 0 ? P.lacquer[2]! : P.lacquer[4]!;
+      });
+      return;
+    }
     // 1. Grounded cast contact shadow pooling directly around the bollard foot (y = -1..+3)
     rect(c, -8, -1, 8, 3, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);

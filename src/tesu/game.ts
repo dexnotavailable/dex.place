@@ -301,7 +301,9 @@ export class TesuGame {
   readonly save: TesuSave;
   readonly motes = new Motes({ colours: [[1, 0.96, 0.84], [0.99, 0.92, 0.72], [0.97, 0.95, 0.86]], count: 46, drift: [7, -3], sway: 9, size: 1 });
   /** Warm drifting golden harbour lantern motes rising gently through Hoài Phố. */
-  readonly lanternMotes = new Motes({ colours: [[1.0, 0.82, 0.36], [1.0, 0.64, 0.26], [1.0, 0.92, 0.58]], count: 34, drift: [4, -9], sway: 11, size: 2 }, [1]);
+  readonly lanternMotes = new Motes({ colours: [[1.0, 0.82, 0.36], [1.0, 0.64, 0.26], [1.0, 0.92, 0.58]], count: 24, drift: [4, -9], sway: 11, size: 2 }, [1]);
+  /** Gentle warm golden-amber lantern reflection shimmer motes drifting softly across Hoài Phố's twilight canal harbor. */
+  readonly canalMotes = new Motes({ colours: [[1.0, 0.80, 0.38], [0.98, 0.62, 0.34], [1.0, 0.94, 0.72]], count: 20, drift: [5.5, -1.8], sway: 6, size: 1.5 }, [1]);
   /** Lingering crimson & imperial-gold celebration motes shimmering across Prize Court after a bout victory. */
   readonly celebrationMotes = new Motes({ colours: [[1.0, 0.84, 0.34], [0.92, 0.24, 0.36], [1.0, 0.96, 0.78]], count: 42, drift: [6, -12], sway: 14, size: 2 }, [1]);
   /** Delicate warm candlelight & incense gold dust motes drifting inside the Hall of Works. */
@@ -974,6 +976,7 @@ export class TesuGame {
     const moteDt = this.feel.reducedMotion ? 1 / 240 : 1 / 60;
     this.motes.update(moteDt);
     this.lanternMotes.update(moteDt);
+    this.canalMotes.update(moteDt);
     this.hallMotes.update(moteDt);
     this.palaceMotes.update(moteDt);
     this.yuemenMotes.update(moteDt);
@@ -2546,7 +2549,10 @@ export class TesuGame {
         if (cam.cy >= INTERIOR_Y) this.hallMotes.draw(r, cam, 1);
         else if (cam.cx >= 134 * H && cam.cx <= 178 * H && cam.cy < 85 * H) this.palaceMotes.draw(r, cam, 1);
         else if (cam.cx >= 365 * H && cam.cy < 92 * H) this.alpineMotes.draw(r, cam, 1);
-        if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) this.lanternMotes.draw(r, cam, 1);
+        if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) {
+          this.lanternMotes.draw(r, cam, 1);
+          if (cam.cx >= 68 * H && cam.cx <= 212 * H && cam.cy >= 180 * H) this.canalMotes.draw(r, cam, 1);
+        }
         else if (cam.cx >= 74 * H && cam.cx <= 176 * H && cam.cy >= 74 * H && cam.cy < 176 * H) this.chasmMotes.draw(r, cam, 1);
         else if (cam.cx >= 330 * H && cam.cx <= 376 * H && cam.cy >= 90 * H && cam.cy <= 122 * H) this.yuemenMotes.draw(r, cam, 1);
         if ((this.court.celebrating || this.court.state === "bow" || this.court.state === "out") && cam.cx >= 170 * H && cam.cx <= 200 * H && cam.cy < 85 * H) {

@@ -859,38 +859,76 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
           continue;
         }
         const shelfMoss = F.mat === "moss" || (F.t < 0.44 && sampleRowNoise(rnMoss, lx / 40, seed + 241) > 0.74);
-        // Round 36 W15: weathered dark wet-limestone recessed grotto/alcove behind Shiraito Village central plaza
-        // (unified P.karst[5..8] cool wet slate + overhanging alpine moss brow -> Mizuha's pale spirit robes pop cleanly!)
+        // Round 36 W15 + Round 37 W16: craggy horizontally-stratified wet-limestone karst cliff overhang & recessed
+        // grotto behind Shiraito Village central plaza (asymmetric dipping fractured rock shelves, jagged deep overhang
+        // crevices, draped alpine moss/fern tendrils & unified P.karst[5..8] wet slate — zero dome, zero boxy stack, zero P.ink!)
         const alc = p.alcove;
-        if (alc && totalMist < 0.55 && lx >= alc[0] - 20 && lx <= alc[1] + 20 && ly >= alc[2] - 24 && ly <= alc[3] + 10) {
+        if (alc && totalMist < 0.55 && lx >= alc[0] - 34 && lx <= alc[1] + 34 && ly >= alc[2] - 30 && ly <= alc[3] + 10) {
           const cxA = (alc[0] + alc[1]) * 0.5;
           const hwA = Math.max(16, (alc[1] - alc[0]) * 0.5);
           const uA = (lx - cxA) / hwA;
-          const wobbleA = (vnoise1(ly / 22, seed + 253) - 0.5) * 0.12;
-          const auA = Math.abs(uA) + wobbleA;
-          const browY = alc[2] + uA * uA * 48 + (vnoise1(lx / 18, seed + 251) - 0.5) * 12;
-          if (auA < 1.01 && ly >= browY - 13 && ly < browY + 3) {
-            // Overhanging mossy karst rock brow crowning the shadowed alcove
-            const bFrac = (ly - (browY - 13)) / 16;
-            const bm = vnoise(lx / 5.5, ly / 4.2, seed + 257);
-            if (bFrac < 0.54 && bm > 0.34) {
-              b.set(x, y, bFrac < 0.24 && bm > 0.58 ? P.moss[5]! : bm > 0.52 ? P.pine[2]! : P.pine[3]!);
+          const xFrac = clamp((lx - alc[0]) / Math.max(1, alc[1] - alc[0]), 0, 1);
+          // Asymmetric dipping stratified karst shelves: high fractured west crag stepping diagonally down toward east cleft
+          const bench = xFrac < 0.34 ? -12 : xFrac < 0.68 ? 4 : 20;
+          const dip = xFrac * 18;
+          const edgeDrop = Math.max(0, Math.abs(uA) - 0.78) * 44;
+          const fracCrag = (vnoise1(lx / 14, seed + 251) - 0.5) * 14 + (vnoise1(lx / 5.0, seed + 255) - 0.5) * 6;
+          const browY = alc[2] + bench + dip + edgeDrop + fracCrag;
+          // Natural irregular flared cleft walls following dipping rock fractures (zero boxy brick-stack edges!)
+          const depthFrac = clamp((ly - alc[2]) / Math.max(1, alc[3] - alc[2]), 0, 1);
+          const wobL = (vnoise1(ly / 19, seed + 259) - 0.5) * 0.34 + (vnoise1(ly / 7.5, seed + 253) - 0.5) * 0.14;
+          const wobR = (vnoise1(ly / 17, seed + 261) - 0.5) * 0.34 + (vnoise1(ly / 7.5, seed + 254) - 0.5) * 0.14;
+          const leftLim = -0.84 - depthFrac * 0.22 + wobL;
+          const rightLim = 0.82 + depthFrac * 0.22 + wobR;
+          const insideX = uA > leftLim && uA < rightLim;
+          const edgeDist = Math.min(uA - leftLim, rightLim - uA);
+          // 1. Fractured overhanging mossy karst rock shelf brow
+          if (uA > leftLim - 0.08 && uA < rightLim + 0.08 && ly >= browY - 14 && ly < browY + 4) {
+            const bFrac = (ly - (browY - 14)) / 18;
+            const bm = vnoise(lx / 5.2, ly / 4.0, seed + 257);
+            if (bFrac < 0.46 && bm > 0.32) {
+              b.set(x, y, bFrac < 0.20 && bm > 0.56 ? P.moss[5]! : bm > 0.50 ? P.pine[2]! : P.pine[3]!);
               continue;
             }
-            b.set(x, y, bFrac > 0.72 ? P.karst[8]! : bm > 0.50 ? P.karst[6]! : P.karst[7]!);
+            if (bFrac > 0.76) {
+              b.set(x, y, P.karst[8]!);
+              continue;
+            }
+            b.set(x, y, bm > 0.54 ? P.karst[5]! : bm > 0.28 ? P.karst[6]! : P.karst[7]!);
             continue;
           }
-          if (auA < 1.00 && ly >= browY) {
+          // 2. Draped alpine moss & fern tendrils hanging unevenly off the jagged karst overhang lip
+          if (insideX && ly >= browY + 3 && ly < browY + 32) {
+            const tCol = Math.floor(lx / 10);
+            const hasTendril = hash1(tCol, seed + 271) > 0.48;
+            if (hasTendril) {
+              const tLen = 8 + hash1(tCol, seed + 273) * 20;
+              const tOff = (hash1(tCol, seed + 275) - 0.5) * 4.5;
+              const swayT = Math.sin((ly - browY) * 0.28 + tCol * 1.7) * 1.4;
+              const dxT = Math.abs(lx - (tCol * 10 + 5.0 + tOff + swayT));
+              const dyT = ly - (browY + 3);
+              const tw = Math.max(0.7, 2.2 * (1 - dyT / Math.max(4, tLen)));
+              if (dyT < tLen && dxT < tw) {
+                b.set(x, y, dyT < 5 && dxT < 1.1 ? P.moss[5]! : dxT < tw * 0.55 ? P.pine[2]! : P.pine[3]!);
+                continue;
+              }
+            }
+          }
+          // 3. Recessed dipping-strata wet-slate grotto interior with deep bedding crevices & overhanging lip shadow
+          if (insideX && ly >= browY) {
             const dyB = ly - browY;
-            const edgeK = clamp((1.00 - auA) / 0.24, 0, 1);
-            const lipAO = Math.exp(-dyB / 16) * 0.22;
+            const edgeK = clamp(edgeDist / 0.30, 0, 1);
+            const lipAO = Math.exp(-dyB / 16) * 0.28;
             const botFade = clamp((alc[3] - ly) / 28, 0, 1);
-            const alcK = edgeK * edgeK * (3 - 2 * edgeK) * (0.58 + 0.42 * botFade);
+            const alcK = edgeK * edgeK * (3 - 2 * edgeK) * (0.62 + 0.38 * botFade);
             if (alcK > 0.08) {
-              // Sculpted recessed limestone strata & subtle damp mineral veins (no flat uniform dark slab!)
-              const strata = (vnoise(lx / 13, dyB / 6.5, seed + 263) - 0.5) * 0.18
+              // Subtle dipping limestone bedding cracks matching Shiraito cliff geology
+              const dipY = ly - (lx - alc[0]) * 0.14 + (vnoise1(lx / 15, seed + 265) - 0.5) * 8;
+              const inBedding = ((dipY % 26) + 26) % 26;
+              const crevice = inBedding < 2.2 ? 0.14 : inBedding < 4.5 ? -0.05 : 0;
+              const strata = (vnoise(lx / 13, dipY / 6.5, seed + 263) - 0.5) * 0.18
                 + (vnoise(lx / 5.5, ly / 16, seed + 269) - 0.5) * 0.10;
-              const kt = clamp(0.46 + F.t * 0.34 + alcK * 0.18 + lipAO + strata, 0.50, 0.94);
+              const kt = clamp(0.46 + F.t * 0.34 + alcK * 0.20 + lipAO + crevice + strata, 0.50, 0.95);
               b.set(x, y, tone(P.karst, kt, x, y, 0.12));
               continue;
             }

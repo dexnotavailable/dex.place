@@ -41,6 +41,8 @@ export interface BackWallP {
   /** Column centres (local plane px). */
   cols: number[];
   at?: At;
+  /** Skip static 3F hanging silk banners so live swaying `hall.upperbanner` sprites own them with zero doubles (Round 37 P17). */
+  noBanners?: boolean;
 }
 
 // heights in H above the floor (multiplied by p.u). The back balcony sits well clear of the

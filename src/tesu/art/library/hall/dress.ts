@@ -74,8 +74,23 @@ export function dressHall(b: WorldBuilder): void {
   }
   b.piece("back", "hall.backwall", bx0, FY, {
     w: (bx1 - bx0) * r3, u: U, top: h(21) * r3, below: h(6) * r3,
-    bays, cols: colsW.map((x) => (x - bx0) * r3), at: at(bx0, FY, r3),
+    bays, cols: colsW.map((x) => (x - bx0) * r3), at: at(bx0, FY, r3), noBanners: true,
   }, { z: 0 });
+  // Live 8-frame gently swaying Hall 3F ceiling silk banners (zero ghost doubles!) + clerestory sunbeam dust motes (Round 37 P17)
+  const upperKinds = ["beams", "loft", "lattice", "banner", "loft", "lattice", "beams", "loft", "banner", "lattice", "loft", "beams", "lattice", "banner", "loft"] as const;
+  let uBanIdx = 0, uMoteIdx = 0;
+  bays.forEach((bay, i) => {
+    const kind = upperKinds[i % upperKinds.length];
+    const bw = bay.x1 - bay.x0;
+    const wx = colsW[i]!;
+    if (kind === "banner") {
+      b.sprite({ id: `hall-3f-banner-${uBanIdx}`, plane: "back", kind: "hall.upperbanner", x: wx, y: FY, p: { w: bw, u: U, seed: bay.seed, phase: (uBanIdx * 0.37) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7810 + uBanIdx) });
+      uBanIdx++;
+    } else if (kind === "lattice") {
+      b.sprite({ id: `hall-3f-motes-${uMoteIdx}`, plane: "back", kind: "hall.clerestorymotes", x: wx, y: FY, p: { w: bw, u: U, phase: (uMoteIdx * 0.29) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7820 + uMoteIdx) });
+      uMoteIdx++;
+    }
+  });
 
   // --- the deeper hall (P2), seen through the back wall's openings
   const r2 = PLANES.mid.rate;
@@ -436,7 +451,8 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     // (hall loop round 1) the spectators are a crowd of people, every one different (court-light.ts)
     stands.kind = "court.crowd";
     stands.p = { ...stands.p, tiers: false };
-    b.piece("back", "court.tiers", stands.x, stands.y, { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3) }, { z: 0, reflect: false });
+    b.piece("back", "court.tiers", stands.x, stands.y, { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3), noStrings: true }, { z: 0, reflect: false });
+    b.sprite({ id: "court-tier-strings", plane: "back", kind: "court.tierstrings", x: stands.x, y: stands.y, p: { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3) }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7800 });
   }
 
   // --- festival banners on tall poles among the stands (P3 sprites), each in the wind

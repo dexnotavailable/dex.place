@@ -19,7 +19,7 @@
 // lit box); light comes from above and the left (the skylight's side), so tops and left faces are lit and
 // shadows fall down and right.
 
-import type { PaintCtx } from "../../painter.ts";
+import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { bayer4 } from "../../raster.ts";
 import { SCREEN, LitField, clamp, fbm, grain, hash, rect, tn, vnoise, type Ramp } from "./kit.ts";
@@ -278,10 +278,12 @@ export function upperWall(c: PaintCtx, p: BackWallP, lf: LitField): void {
     return st(WOOD, (v < 0.14 ? 0.5 : 0.78) - lit(lx, ly) * 0.25 + grain(lx, ly, 2035, false) * 0.12, X, Y);
   });
 
-  // --- 7. what hangs over it all: banners down over the brackets
-  p.bays.forEach((b, i) => {
-    if (UPPER_KINDS[i % UPPER_KINDS.length] === "banner") hangBanner(c, b, U, px, yCeil, yLint, lit);
-  });
+  // --- 7. what hangs over it all: banners down over the brackets (skipped when live `hall.upperbanner` sprites own them!)
+  if (!p.noBanners) {
+    p.bays.forEach((b, i) => {
+      if (UPPER_KINDS[i % UPPER_KINDS.length] === "banner") hangBanner(c, b, U, px, yCeil, yLint, lit);
+    });
+  }
 }
 
 /** The roof over the lofts: rafters running up the pitch toward us, the boards between, into the dark. */
@@ -780,8 +782,8 @@ function beamEnds(c: PaintCtx, b: Bay, x0: number, x1: number, fy: number, cy: n
   });
 }
 
-/** A long silk banner hung from the lofts' ceiling beam down over the cornice (round 5: varied dyes, tied sash drapery, and crests). */
-function hangBanner(c: PaintCtx, b: Bay, U: number, px: number, top: number, lint: number, lit: (lx: number, ly: number) => number): void {
+/** A long silk banner hung from the lofts' ceiling beam down over the cornice (round 5: varied dyes, tied sash drapery, and crests; Round 37 P17: optional draft sway phase). */
+function hangBanner(c: PaintCtx, b: Bay, U: number, px: number, top: number, lint: number, lit: (lx: number, ly: number) => number, ph = 0, live = false): void {
   const w = b.x1 - b.x0;
   const cx = b.x0 + w * (0.34 + 0.32 * hash(b.seed, 51));
   const bw = (0.76 + 0.18 * hash(b.seed, 52)) * U;
@@ -799,20 +801,27 @@ function hangBanner(c: PaintCtx, b: Bay, U: number, px: number, top: number, lin
     const pinch = tied ? 1 - 0.38 * Math.exp(-(dv * dv)) : 1;
     return (bw / 2) * pinch;
   };
-  // shadow on whatever is behind, down and right
-  rect(c, cx - bw / 2 + 0.07 * U, top + 0.09 * U, cx + bw / 2 + 0.07 * U, y1 + 0.09 * U, (X, Y, lx, ly) => {
-    const vs = (ly - 0.09 * U - top) / (y1 - top);
-    const sway = Math.sin(vs * 2.2 + b.seed) * 0.03 * U;
-    const us = (lx - 0.07 * U - cx - sway) / Math.max(1, halfAt(vs));
-    const vcut = motifKind === 2 ? 1 - 0.14 * Math.abs(us) : 1 - 0.1 * (1 - Math.abs(us));
-    if (Math.abs(us) > 1 || vs > vcut) return 0;
-    const col = c.buf.get(X, Y);
-    return RED.includes(col) ? st(RED, 0.95, X, Y) : TEAL.includes(col) || BLUE.includes(col) ? P.dusk[5]! : st(WALL, 1, X, Y);
-  });
+  const swayAt = (v: number): number =>
+    live
+      ? Math.sin(v * 2.6 + b.seed - ph) * (0.055 * U * v) + Math.sin(ph + b.seed * 0.7) * (0.05 * U * v * v)
+      : Math.sin(v * 2.2 + b.seed) * 0.03 * U;
+  // shadow on whatever is behind, down and right (static plate only; live sprite stays crisp over the back wall)
+  if (!live) {
+    rect(c, cx - bw / 2 + 0.07 * U, top + 0.09 * U, cx + bw / 2 + 0.07 * U, y1 + 0.09 * U, (X, Y, lx, ly) => {
+      const vs = (ly - 0.09 * U - top) / (y1 - top);
+      const sway = swayAt(vs);
+      const us = (lx - 0.07 * U - cx - sway) / Math.max(1, halfAt(vs));
+      const vcut = motifKind === 2 ? 1 - 0.14 * Math.abs(us) : 1 - 0.1 * (1 - Math.abs(us));
+      if (Math.abs(us) > 1 || vs > vcut) return 0;
+      const col = c.buf.get(X, Y);
+      return RED.includes(col) ? st(RED, 0.95, X, Y) : TEAL.includes(col) || BLUE.includes(col) ? P.dusk[5]! : st(WALL, 1, X, Y);
+    });
+  }
   rect(c, cx - bw / 2 - 0.06 * U, top, cx + bw / 2 + 0.06 * U, top + 0.05 * U, (X, Y) => st(WOOD, 0.6, X, Y));
-  rect(c, cx - bw / 2 - 2 * px, top + 0.05 * U, cx + bw / 2 + 2 * px, y1, (X, Y, lx, ly) => {
+  const padX = live ? Math.ceil(0.14 * U) : 2 * px;
+  rect(c, cx - bw / 2 - padX, top + 0.05 * U, cx + bw / 2 + padX, y1, (X, Y, lx, ly) => {
     const v = (ly - top) / (y1 - top);
-    const sway = Math.sin(v * 2.2 + b.seed) * 0.03 * U;
+    const sway = swayAt(v);
     const hw = halfAt(v);
     const u = (lx - cx - sway) / Math.max(1, hw);
     if (Math.abs(u) > 1) return 0;
@@ -844,7 +853,75 @@ function hangBanner(c: PaintCtx, b: Bay, U: number, px: number, top: number, lin
       const dm = Math.abs(u * hw) + Math.abs((v - 0.32) * (y1 - top));
       if (Math.abs(dm - 0.24 * U) < 0.03 * U || Math.abs(dm - 0.12 * U) < 0.024 * U) return st(GOLD, 0.46 - lit(lx, ly) * 0.22, X, Y);
     }
-    const fold = Math.sin(u * (tied ? 4.4 : 3.1) + 0.6 + v * 1.5) * 0.5 + 0.5;
+    const fold = Math.sin(u * (tied ? 4.4 : 3.1) + 0.6 + v * 1.5 - (live ? ph * 0.5 : 0)) * 0.5 + 0.5;
     return st(body, 0.25 + (1 - fold) * 0.45 + v * 0.15 - lit(lx, ly) * 0.25, X, Y);
   });
 }
+
+export interface UpperBannerP {
+  /** Bay width & plane px per H (matching `hall.backwall`), anchor at bay west column on floor line. */
+  w: number;
+  u: number;
+  seed: number;
+  phase?: number;
+  frame?: number;
+}
+
+/** Live 8-frame gently swaying Hall 3F ceiling silk banner (exact 1:1 parity w/ `hangBanner`, zero doubles, Round 37 P17). */
+export const upperBanner = definePainter<UpperBannerP>("hall.upperbanner", {
+  bounds(p) {
+    const U = p.u;
+    const cx = p.w * (0.34 + 0.32 * hash(p.seed, 51));
+    const bw = (0.76 + 0.18 * hash(p.seed, 52)) * U;
+    const top = -UP.ceil * U, lint = -UP.lintel * U;
+    return [cx - bw * 0.78, top - 4, cx + bw * 0.78, lint + 4];
+  },
+  paint(c, p) {
+    const U = p.u;
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const b: Bay = { x0: 0, x1: p.w, low: "banner", high: "window", seed: p.seed };
+    hangBanner(c, b, U, 1 / c.d, -UP.ceil * U, -UP.lintel * U, () => 0.25, ph, true);
+  },
+});
+
+export interface ClerestoryMotesP {
+  /** Bay width & plane px per H (matching `hall.backwall`), anchor at bay west column on floor line. */
+  w: number;
+  u: number;
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame delicate golden sunlit dust-mote sparkles drifting diagonally across Hall 3F's
+ * clerestory mullioned windows (Round 37 P17): crisp individual pixel sparkles (zero noisy wash!).
+ */
+export const clerestoryMotes = definePainter<ClerestoryMotesP>("hall.clerestorymotes", {
+  bounds(p) {
+    const U = p.u;
+    return [0.1 * U, -UP.ceil * U, p.w - 0.1 * U, -UP.cornice * U + 0.6 * U];
+  },
+  paint(c, p) {
+    const U = p.u;
+    const f = (p.frame ?? 0) % 8;
+    const t0 = (f / 8) + (p.phase ?? 0);
+    const y0 = -UP.ceil * U + 0.18 * U;
+    const y1 = -UP.cornice * U + 0.35 * U;
+    const spanY = y1 - y0;
+    const spanX = p.w - 0.6 * U;
+    // 11 warm sunlit museum dust specks drifting diagonally down-east across the clerestory light
+    for (let i = 0; i < 11; i++) {
+      const prog = (t0 + hash(i, 1, c.seed)) % 1;
+      const baseU = hash(i, 2, c.seed);
+      const lx = 0.3 * U + ((baseU + prog * 0.24) % 1) * spanX + Math.sin(prog * Math.PI * 2 + i) * 3.2;
+      const ly = y0 + prog * spanY;
+      const tw = Math.sin(prog * Math.PI);
+      if (tw < 0.22) continue;
+      const X = Math.round(c.X(lx)), Y = Math.round(c.Y(ly));
+      const bright = tw > 0.68 && (i % 3 === 0);
+      c.buf.set(X, Y, bright ? P.paper[0]! : tw > 0.48 ? P.gold[0]! : P.gold[2]!);
+      if (bright) c.buf.set(X + 1, Y, P.gold[1]!);
+    }
+  },
+});

@@ -669,4 +669,25 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   assert.equal(hall3fLans.length, 4, `Hall 3F upper mezzanine has 4 live swaying back-plane rafter lanterns (got ${hall3fLans.length})`);
   checkAnimDiff("court.flags", { w: 144, h: 182, n: 6 }, 0, 4, 400);
   checkAnimDiff("tsuji.shojiglow", { w: 244, h: 232, variant: 1 }, 0, 4, 350);
+
+  // Round 37 P17: Live swaying Prize Court parapet festoon bunting (`court.tierstrings` + `noStrings: true` on `court.tiers`),
+  // Hall 3F swaying ceiling silk banners (`hall.upperbanner` + `noBanners: true`) & clerestory sunbeam dust motes (`hall.clerestorymotes`),
+  // plus Yuemen stall live swaying corner eave lanterns & tassels (`noLanterns: true` on `yuemen.stall` + extended `yuemen.shojiglow`)!
+  const tiersPc = w.pieces.find((p) => p.kind === "court.tiers");
+  assert.equal(tiersPc?.p.noStrings, true, "court.tiers skips static festoon strings when live court.tierstrings owns them");
+  const tierStringsSp = w.sprites.find((s) => s.id === "court-tier-strings" && s.kind === "court.tierstrings");
+  assert.ok(tierStringsSp && (tierStringsSp.frames ?? 1) >= 8 && (tierStringsSp.fps ?? 0) >= 6, `Prize Court parapet festoon bunting live (${tierStringsSp?.frames}f @ ${tierStringsSp?.fps}fps)`);
+  const bwPc = w.pieces.find((p) => p.kind === "hall.backwall");
+  assert.equal(bwPc?.p.noBanners, true, "hall.backwall skips static 3F banners when live hall.upperbanner owns them");
+  const hall3fBanners = w.sprites.filter((s) => s.id.startsWith("hall-3f-banner-") && s.kind === "hall.upperbanner" && s.plane === "back");
+  const hall3fMotes = w.sprites.filter((s) => s.id.startsWith("hall-3f-motes-") && s.kind === "hall.clerestorymotes" && s.plane === "back");
+  assert.ok(hall3fBanners.length >= 3, `Hall 3F has >= 3 live swaying silk ceiling banners (got ${hall3fBanners.length})`);
+  assert.ok(hall3fMotes.length >= 4, `Hall 3F has >= 4 live clerestory sunbeam dust-mote bays (got ${hall3fMotes.length})`);
+  const yuemenStalls = w.pieces.filter((p) => p.kind === "yuemen.stall");
+  assert.equal(yuemenStalls.length, 4, `all 4 Yuemen stalls placed (got ${yuemenStalls.length})`);
+  for (const st of yuemenStalls) assert.equal(st.p.noLanterns, true, `Yuemen stall at x=${st.x} skips static corner lantern so live yuemen.shojiglow has zero doubles`);
+  checkAnimDiff("court.tierstrings", { w: 700, rows: 3 }, 0, 4, 400);
+  checkAnimDiff("hall.upperbanner", { w: 253, u: 59.52, seed: 212 }, 0, 4, 400);
+  checkAnimDiff("hall.clerestorymotes", { w: 253, u: 59.52 }, 0, 4, 12);
+  checkAnimDiff("yuemen.shojiglow", { w: 240, h: 204, rx: 500, ry: 2400, r: 2400, variant: 0 }, 2, 6, 400);
 });

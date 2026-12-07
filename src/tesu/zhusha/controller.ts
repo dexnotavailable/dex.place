@@ -845,6 +845,7 @@ export class Zhusha {
 
   private moveBody(world: MoveWorld): boolean {
     const b = this.body;
+    this.world = world;
     if (b.vy > 0) this.fallSpeed = b.vy;
     const { landed } = world.move(b, b.vx, b.vy);
     if (b.grounded) {
@@ -880,18 +881,32 @@ export class Zhusha {
     // the dust her soles blast out (Worker B 10-21, Dex: "Landing makes no sense with the effect"): on this tick, at
     // her soles on the floor, both ways along it, the bigger curl the way she travels (drawn facing right)
     const way = Math.abs(this.body.vx) > 0.5 ? (Math.sign(this.body.vx) as 1 | -1) : this.facing;
-    const dustCol = SURFACE_DUST[this.world?.lastSurface ?? "stone"] ?? SURFACE_DUST.stone;
+    const walkName = this.world?.standingOn?.name ?? "";
+    const surf = this.world?.lastSurface ?? "stone";
+    const wetSlate = (walkName.includes("shiraito") || walkName === "prow-stair") && (surf === "stone" || surf === "earth");
+    const dustCol = wetSlate ? "#8ba0ad" : (SURFACE_DUST[surf] ?? SURFACE_DUST.stone);
+    const onSpire = walkName.startsWith("hop-");
+    const onSlope = Math.abs(this.slope) > 0.12;
+    const velScale = Math.min(1.18, 0.56 + (hs / 24) * 0.52);
     if (hs >= L.heavyFrom) {
       this.shake(L.heavyShake + 0.1);
       this.pose.sy.v = 0.84;
       this.pose.sx.v = 1.14;
       if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: dustCol });
+      // Velocity-scaled, surface-matched twin heel puffs so high drops & Pillar Hop spire leaps feel weighty
+      if (!s.feel.reducedMotion) {
+        s.vfx.spawn("dust.kick", { x: this.body.x - 6, y: this.body.y, facing: -1, scale: velScale, colour: dustCol });
+        s.vfx.spawn("dust.kick", { x: this.body.x + 6, y: this.body.y, facing: 1, scale: velScale, colour: dustCol });
+      }
       this.cue("land", 1, "land", "land", "medium");
     } else if (hs >= L.squashFrom) {
       this.pose.sy.v = 0.92;
       this.pose.sx.v = 1.06;
       if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6, colour: dustCol });
-      if (Math.abs(this.slope) > 0.12) s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: -way, scale: 0.55, colour: dustCol });
+      if ((onSlope || onSpire) && !s.feel.reducedMotion) {
+        s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: -way, scale: Math.min(0.95, velScale * 0.85), colour: dustCol });
+        if (onSpire) s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: way, scale: Math.min(0.85, velScale * 0.72), colour: dustCol });
+      }
       this.cue("land", 0.5, "land", "land", "light");
     }
     this.fallSpeed = 0;

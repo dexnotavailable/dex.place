@@ -1463,9 +1463,9 @@ test("Round 36 W15: Shiraito wet-slate Mizuha alcove, back-falls spray + waterwh
     assert.ok(diff >= 100, `W15 spray ${id} must animate cleanly f0->f2 (diff=${diff}px)`);
   }
 
-  // 3. All 10 Pillar Hop spire crown moorposts seated 100% on solid painted spire rock/turf & tied dead-on ropecable eye-rings (0px air gap!)
-  const posts = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "moorpost");
-  assert.equal(posts.length, 10, `Expected 10 Pillar Hop moorposts (2 per spire x 5), got ${posts.length}`);
+  // 3. All 10 Pillar Hop stone spire crown moorposts seated 100% on solid painted spire rock/turf & tied dead-on ropecable eye-rings (0px air gap!)
+  const posts = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "moorpost" && pc.p?.style !== "timber");
+  assert.equal(posts.length, 10, `Expected 10 Pillar Hop stone moorposts (2 per spire x 5), got ${posts.length}`);
   const cables = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "ropecable");
   const hopPillars = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && Math.abs(pc.p.w - h(2.4)) < 2);
   for (const mp of posts) {
@@ -1486,5 +1486,47 @@ test("Round 36 W15: Shiraito wet-slate Mizuha alcove, back-falls spray + waterwh
       return false;
     });
     assert.ok(tied, `Moorpost at (${(mp.x / 96).toFixed(2)} H, ${(mp.y / 96).toFixed(2)} H) must tie dead-on a ropecable eye-ring`);
+  }
+});
+
+test("Round 37 W16: craggy stratified Shiraito karst grotto, launch-deck timber mooring cleat & western mill-drop mist", () => {
+  const world = buildWorld();
+
+  // 1. Shiraito grotto brow is craggy/asymmetric (not a smooth semicircular dome!) w/ mossy fern tendrils & rich wet slate
+  const cw = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "cliffwall");
+  const gBuf = new IdxBuf(260, 180, 1440, 2050);
+  painter("cliffwall").paint(ctxFor(gBuf, 1, 0, 0, cw.seed), cw.p);
+  const mossSet = new Set([P.moss[5], P.pine[2], P.pine[3]]);
+  let mossTendrilPx = 0, inkPx = 0;
+  for (let i = 0; i < gBuf.px.length; i++) {
+    const v = gBuf.px[i];
+    if (mossSet.has(v)) mossTendrilPx++;
+    if (v === P.ink[0]) inkPx++;
+  }
+  assert.equal(inkPx, 0, "Craggy Shiraito karst grotto uses zero alien P.ink");
+  assert.ok(mossTendrilPx >= 260, `Craggy karst overhang must carry mossy lip & draped fern tendrils (mossTendrilPx=${mossTendrilPx})`);
+
+  // 2. Prize Court launch-deck forged-iron & timber mooring cleat seated squarely on court.leap east nose & tied dead-on ropecable
+  const cleat = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "moorpost" && pc.p?.style === "timber");
+  assert.ok(cleat, "Launch-deck timber mooring cleat must be placed on Prow Leap east nose");
+  const leap = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "court.leap");
+  assert.ok(leap, "court.leap plank must exist");
+  assert.ok(cleat.x - 5 >= leap.x && cleat.x + 5 <= leap.x + leap.p.w, `Launch cleat x=${cleat.x} must sit 100% on court.leap [${leap.x}, ${leap.x + leap.p.w}]`);
+  const cables = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "ropecable");
+  const cleatTied = cables.some((cb) => Math.abs(cb.p.pts[0] - cleat.x) < 1 && Math.abs(cb.p.pts[1] - (cleat.y - 12)) < 1);
+  assert.ok(cleatTied, "First ropecable must start dead-center on launch-deck mooring cleat eye-ring (0px floating gap!)");
+
+  // 3. Shiraito western mill-drop crest & lip mist veil animate cleanly
+  for (const [id, kind] of [["shiraito-waterfall-crest", "waterfallcrest"], ["shiraito-lip-mist", "plungeplume"]]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === kind && sp.frames === 6 && sp.reflect === false, `W16 western drop ${id} registered cleanly`);
+    const b = painter(kind).bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter(kind).paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter(kind).paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 150, `W16 ${id} must animate crisply f0->f2 (diff=${diff}px)`);
   }
 });

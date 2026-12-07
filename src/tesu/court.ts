@@ -249,7 +249,17 @@ export class Court {
   /** One 60 Hz simulation tick (after her own update). */
   tick(): void {
     this.t++;
-    if (this.celebrationT > 0) this.celebrationT--;
+    if (this.celebrationT > 0) {
+      this.celebrationT--;
+      // Gentle staggered post-victory festival petal & ember cascade behind the frosted Victory modal (reducedMotion-safe)
+      if (!this.host.feel.reducedMotion && this.celebrationT > 40 && this.celebrationT % 54 === 0) {
+        const side = ((this.celebrationT / 54) % 2 === 0 ? -1 : 1) * 1.15 * H;
+        const cx = Math.min(RING_X1 - 0.8 * H, Math.max(RING_SHOW_X0 + 0.8 * H, this.x + side));
+        const cy = this.y - 1.65 * H;
+        this.host.vfx.spawn("feathers", { x: cx, y: cy, facing: side > 0 ? -1 : 1 });
+        this.host.vfx.spawn("embers.gold", { x: cx, y: cy + 0.2 * H, facing: 1 });
+      }
+    }
     if (this.hitNudge.t > 0) this.hitNudge.t--;
     // the gong swings on each strike and settles (env-hall's gong: gongFrame, 12 frames)
     if (this.struck !== null) {
@@ -267,20 +277,27 @@ export class Court {
     else if (s === "finish") this.tickFinish();
     else if (s === "bow") {
       if (this.t === 8) {
-        // Herald Bao strikes a celebratory victory gong chime as the Lion bows
+        // Herald Bao strikes a celebratory victory gong chime layered with a crisp harmonic bell shimmer
         this.struck = 0;
         this.host.sprite("gong").frame = gongFrame(0);
         this.host.feel.sound("gong");
+        this.host.feel.sound("tink", 0.55);
         this.host.vfx.spawn("ring.wide", { x: GONG_X, y: this.y - 1.45 * H, facing: 1 });
         this.host.camera.shake(2.5, 10);
       }
-      if (this.t === 14 || this.t === 36 || this.t === 56) this.confettiBurst(this.t === 14 ? 0 : this.t === 36 ? -1.4 * H : 1.4 * H);
+      if (this.t === 15) this.host.feel.sound("tink", 0.42);
+      if (this.t === 14 || this.t === 28 || this.t === 42 || this.t === 56) {
+        const offs = [-1.45 * H, 0, 1.45 * H, -0.7 * H];
+        this.confettiBurst(offs[Math.floor((this.t - 14) / 14)] ?? 0);
+      }
       if (this.t >= 66) {
         this.go("out");
         this.host.cue("music:resolve");
       }
     } else if (s === "out") {
-      if (this.t === 20 || this.t === 52) this.confettiBurst(this.t === 20 ? -0.9 * H : 0.9 * H);
+      if (this.t === 16 || this.t === 40 || this.t === 64) {
+        this.confettiBurst(this.t === 16 ? -1.05 * H : this.t === 40 ? 1.05 * H : 0);
+      }
       if (this.t >= 84) {
         const c = this.center();
         this.host.vfx.spawn("burst.big", { x: c[0], y: c[1], facing: 1 });
