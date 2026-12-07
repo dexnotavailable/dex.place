@@ -278,7 +278,7 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 .band__more { display: none; margin: 0 0 var(--s-5); }
 @media (max-width: 699px) {
   .band__in { padding: 10px var(--edge-out); }
-  .sh--strip .sh__more { display: inline-flex; min-height: 40px; touch-action: manipulation; }
+  .sh--strip .sh__more { display: inline-flex; min-height: 44px; touch-action: manipulation; }
   .band__more { display: none; }
   .sh--strip .sh__title { overflow-wrap: break-word; font-size: 38px; }
 }

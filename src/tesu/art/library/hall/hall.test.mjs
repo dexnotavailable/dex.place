@@ -600,4 +600,16 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("court.stairlantern", { phase: 0 }, 0, 3, 80);
   checkAnimDiff("op.watchtowerglow", {}, 0, 4, 150);
   checkAnimDiff("court.gonglife", { half: 101, gongY: 139, h: 605, storey: 1.55 }, 0, 4, 250);
+
+  // Round 33 P13: Ink Palace Foxiang Ge 2F & 3F carved oxblood lattice hearthlight (`op.keepglow`),
+  // Prize Court Gatehouse live swaying imperial eave lanterns (`court.gatehouselanterns`), and
+  // Hall of Works stair landing stone lantern live candlelight (`hall-lamp-stair-glow`)!
+  const keepGlowSp = w.sprites.find((s) => s.id === "palace-keep-lattice-glow" && s.kind === "op.keepglow");
+  assert.ok(keepGlowSp && (keepGlowSp.frames ?? 1) >= 8 && (keepGlowSp.fps ?? 0) >= 4, `Foxiang Ge keep lattice glow placed (${keepGlowSp?.frames}f @ ${keepGlowSp?.fps}fps)`);
+  const ghLanterns = w.sprites.find((s) => s.id === "court-gatehouse-lanterns" && s.kind === "court.gatehouselanterns");
+  assert.ok(ghLanterns && (ghLanterns.frames ?? 1) >= 8 && (ghLanterns.fps ?? 0) >= 5, `Prize Court Gatehouse live eave lanterns placed (${ghLanterns?.frames}f @ ${ghLanterns?.fps}fps)`);
+  const stairLampSp = w.sprites.find((s) => s.id === "hall-lamp-stair-glow" && s.kind === "hall.lampglow");
+  assert.ok(stairLampSp && (stairLampSp.frames ?? 1) >= 8 && (stairLampSp.fps ?? 0) >= 5, `Hall stair landing stone lantern glow placed (${stairLampSp?.frames}f @ ${stairLampSp?.fps}fps)`);
+  checkAnimDiff("op.keepglow", {}, 0, 4, 500);
+  checkAnimDiff("court.gatehouselanterns", { w: 172, h: 298 }, 0, 4, 200);
 });

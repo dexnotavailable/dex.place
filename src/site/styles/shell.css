@@ -322,7 +322,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 44px;
   color: var(--fg-2);
   font-weight: 600;
   text-decoration: none;

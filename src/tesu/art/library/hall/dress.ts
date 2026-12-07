@@ -140,6 +140,8 @@ export function dressHall(b: WorldBuilder): void {
   };
   b.piece("play", "hall.stair", sx0, sy0, stairP, { z: 2 });
   b.piece("front", "hall.stair", sx0, sy0, { ...stairP, rail: true }, { z: 2 });
+  // Live breathing candlelight inside the Hall stair landing's east newel stone lantern (`STAIR_LANTERN`, Round 33 P13)
+  b.sprite({ id: "hall-lamp-stair-glow", plane: "play", kind: "hall.lampglow", x: Math.round(stP[4]! - 8), y: Math.round(stP[5]! - 105), p: { kind: "lantern", w: 6, h: 7, phase: 0.55 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7762 });
 
   // --- the services, each standing on the walk line where the builder put it
   const nw = sv("notice-wall");
@@ -379,9 +381,11 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // palace-terrace-e's vertical right edge (176.00 H) so the Ink Palace terrace flows seamlessly into Prize Court!
   b.piece("front", "court.foundation", CX0 - h(0.3), Y, { ...foundP, seamOnly: true }, { z: 0, reflect: false });
 
-  // --- the gatehouse porch against the hall's east wall
+  // --- the gatehouse porch against the hall's east wall + live swaying imperial eave lanterns (Round 33 P13)
   const cd = usable(b, "court-doors");
-  b.piece("play", "court.gatehouse", cd.x0 - h(0.25), Y, { w: cd.x1 - cd.x0 + h(0.5), h: Y - cd.y0 }, { z: 3 });
+  const ghX = cd.x0 - h(0.25), ghW = cd.x1 - cd.x0 + h(0.5), ghH = Y - cd.y0;
+  b.piece("play", "court.gatehouse", ghX, Y, { w: ghW, h: ghH }, { z: 3 });
+  b.sprite({ id: "court-gatehouse-lanterns", plane: "play", kind: "court.gatehouselanterns", x: ghX, y: Y, p: { w: ghW, h: ghH }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7760 });
 
   // --- the Prize Board under the newest release's banner (YUKI) + live swaying eave lanterns (Round 26 P6)
   const pb = usable(b, "prize-board");

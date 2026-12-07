@@ -1460,10 +1460,13 @@ export class Zhusha {
         this.qx = qx;
         if (this.playFx("q_wave", { x: qx, y: this.soleY, facing: m.dir })) {
           if (road) this.qDebris(road, qx, m.dir);
-          // High-contrast detonation flash, golden shock ring & directional spark scatter on Q wave ignition
+          // High-contrast detonation flash, golden shock ring & golden-jade rim spark scatter along Q wave ignition
           s.vfx.spawn("flash.gold", { x: qx + m.dir * 0.65 * H, y: m.startY - 0.55 * H, facing: m.dir, scale: 1.35 });
           s.vfx.spawn("ring.wide", { x: qx + m.dir * 0.8 * H, y: m.startY - 6, facing: m.dir, params: { flat: 0.12 } });
-          s.vfx.spawn("sparks.hit", { x: qx + m.dir * 1.15 * H, y: m.startY - 0.45 * H, facing: m.dir, scale: 1.2 });
+          s.vfx.spawn("sparks.hit", { x: qx + m.dir * 1.15 * H, y: m.startY - 0.45 * H, facing: m.dir, scale: 1.2, colour: "#f5d25c", edge: "#9fe4ff" });
+          if (!s.feel.reducedMotion) {
+            s.vfx.spawn("sparks.hit", { x: qx + m.dir * 2.1 * H, y: m.startY - 0.36 * H, facing: m.dir, scale: 0.92, colour: "#9fe4ff", edge: "#f5d25c", delay: 6 });
+          }
         } else {
           s.vfx.spawn("burst.big", { x: cx, y: m.startY - 0.6 * H, facing: m.dir, scale: 1.6 });
           s.vfx.spawn("burst.red", { x: cx + m.dir * 1.2 * H, y: m.startY - 0.8 * H, facing: m.dir, scale: 1.5 });
@@ -1492,7 +1495,12 @@ export class Zhusha {
         const x0 = this.qx ?? m.startX;
         for (const k of i % 2 ? [1.4, 3.6] : [2.4, 5]) {
           const x = x0 + m.dir * k * H, g = this.floorAt(x, m.startY, 1, 1.5);
-          if (g !== null) s.vfx.spawn("embers.gold", { x, y: g - 2, facing: m.dir, params: { areaH: 0, areaW: 50 } });
+          if (g !== null) {
+            s.vfx.spawn("embers.gold", { x, y: g - 2, facing: m.dir, params: { areaH: 0, areaW: 50 } });
+            if (!s.feel.reducedMotion) {
+              s.vfx.spawn("sparks.hit", { x, y: g - 16, facing: m.dir, scale: 0.62, colour: "#9fe4ff", edge: "#f5d25c" });
+            }
+          }
         }
         break;
       }

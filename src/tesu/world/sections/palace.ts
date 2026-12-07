@@ -118,6 +118,8 @@ export function palace(b: WorldBuilder): void {
   // 2. Soaring 4-tier octagonal Foxiang Ge central pagoda keep (1140x1256 at native level 1.0,
   //    seated flush on the marble terrace deck at FLOOR_Y)
   artSprite(b, "palace-keep", "/tesu/art/palace-keep/", h(160.2), FLOOR_Y, 1.0, 900, false);
+  // 2b. Subtle warm breathing interior temple-candlelight behind Foxiang Ge's carved 2F & 3F lattice windows (Round 33 P13)
+  b.sprite({ id: "palace-keep-lattice-glow", plane: "play", kind: "op.keepglow", x: h(160.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7770 });
 
   // 3. Flanking two-story jade-roofed pavilions & open-pillared crimson corridors (1118x606 at native
   //    level 1.0, bottom marble step seated flush at FLOOR_Y so Zhusha stands squarely on the terrace)

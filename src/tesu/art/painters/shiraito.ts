@@ -1143,14 +1143,82 @@ export const waterfallcrest = definePainter<WaterfallCrestP>("waterfallcrest", {
       if (v < 0.42 && n > 0.40) return P.cloud[0]!;
       return n > 0.48 ? P.cloud[1]! : P.jade[0]!;
     });
-    // 2. Soft sunlit mist puffs lifting off the turbulent plunge lip + crisp arcing spray droplets
-    for (let k = 0; k < 8; k++) {
-      const ph = ((f + k * 2) % 6) / 6;
-      const sx = ((hash1(k * 7, c.seed + 31) - 0.5) * 1.85) * hw - ph * 10;
-      const sy = -3 - ph * 16 - Math.sin(ph * Math.PI) * 5;
+    // 2. Soft sunlit mist puffs lifting off the turbulent plunge lip + 14 crisp arcing splash pearls
+    for (let k = 0; k < 14; k++) {
+      const ph = ((f + k * 1.35) % 6) / 6;
+      const sx = ((hash1(k * 7, c.seed + 31) - 0.5) * 1.92) * hw - ph * (12 + (k % 3) * 4);
+      const sy = -3 - ph * 14 - Math.sin(ph * Math.PI) * (6 + (k % 4) * 2.5);
       const rx = Math.round(c.X(sx)), ry = Math.round(c.Y(sy));
-      c.buf.set(rx, ry, ph < 0.45 ? P.cloud[0]! : P.cloud[1]!);
-      if (k % 2 === 0 && ph < 0.75) c.buf.set(rx - 1, ry + 1, P.jade[0]!);
+      c.buf.set(rx, ry, ph < 0.48 ? P.cloud[0]! : ph < 0.80 ? P.cloud[1]! : P.jade[0]!);
+      if (k % 2 === 0 && ph < 0.78) c.buf.set(rx - 1, ry + 1, P.jade[0]!);
+    }
+  },
+});
+
+// --- live Shiraito millrace sluice whitewater foam & splash pearls ------------------------------
+
+export interface MillRaceFlowP {
+  /** Local x of the waterwheel hub relative to the waterfall lip (matches `millrace.wheelX`). */
+  wheelX: number;
+  /** Spillway throat width, px (default 66). */
+  w?: number;
+  /** 0..5 seamless 6-frame westward rushing foam & arcing pearl loop. */
+  frame?: number;
+}
+
+/** Brisk foaming whitewater curls & arcing splash pearls racing westward along Shiraito's millrace sluice into the cliff plunge. */
+export const millraceflow = definePainter<MillRaceFlowP>("millraceflow", {
+  bounds(p) {
+    const hw = (p.w ?? 66) * 0.5;
+    return [-hw - 22, -26, p.wheelX + 46, 30];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const pfA = f / 6, pfB = ((f + 3) % 6) / 6;
+    const wA = 0.5 - 0.5 * Math.cos((f / 6) * Math.PI * 2);
+    const ang = (f / 6) * Math.PI * 2;
+    const wx = p.wheelX;
+    const hw = (p.w ?? 66) * 0.5;
+    // Exact 1:1 elevation parity with `millrace` catch-basin & sloping cedar sluice bed
+    const bedAt = (lx: number): number => {
+      if (lx >= wx - 42) return 1;
+      const u = clamp((wx - 42 - lx) / Math.max(1, wx - 42 + 16), 0, 1);
+      return 1 + Math.pow(u, 1.15) * 13.5;
+    };
+
+    // 1. Westward-rushing foaming whitewater ribbons & curling crests strictly inside the sluice trough
+    fill(c, -hw * 0.82, -8, wx + 32, 22, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const bed = bedAt(lx);
+      const dy = ly - bed;
+      const inBasin = lx >= wx - 46 && lx <= wx + 28;
+      const topLim = inBasin ? -4.2 : -3.4;
+      const botLim = inBasin ? 3.8 : 3.2;
+      if (dy < topLim || dy > botLim) return 0;
+      // Seamless 2-phase westward-racing foam streaks (scrolls left toward cliff plunge!)
+      const nA = fbm((lx + pfA * 44) / 10, dy / 3.4, c.seed + 17, 2);
+      const nB = fbm((lx + pfB * 44) / 10, dy / 3.4, c.seed + 17, 2);
+      const foam = wA * nA + (1 - wA) * nB;
+      // Extra turbulent boil directly under the descending west buckets & right at the cliff spillway throat
+      const wheelBoil = Math.exp(-Math.pow((lx - (wx - 14)) / 24, 2)) * 0.22;
+      const lipCurl = Math.exp(-Math.pow((lx + 4) / 22, 2)) * 0.26;
+      const v = foam + wheelBoil + lipCurl;
+      if (dy < -1.8 && v < 0.62) return 0;
+      if (v > 0.72) return P.cloud[0]!;
+      if (v > 0.58 && ((x + y) & 1) === 0) return P.cloud[1]!;
+      if (v > 0.48 && ((x + y) & 1) === 0) return P.jade[0]!;
+      return 0;
+    });
+
+    // 2. 14 sparkling whitewater splash pearls arcing westward down the chute & leaping over the cliff lip
+    for (let k = 0; k < 14; k++) {
+      const ph = ((f + k * 1.45) % 6) / 6;
+      const startX = k < 6 ? wx - 28 + hash1(k * 7, c.seed + 29) * 44 : -4 + hash1(k * 11, c.seed + 31) * (wx - 22);
+      const px = startX - ph * (24 + (k % 3) * 10);
+      const py = bedAt(px) - 2 - Math.sin(ph * Math.PI) * (7 + (k % 4) * 3.5) + Math.sin(ang + k) * 0.8;
+      const rx = Math.round(c.X(px)), ry = Math.round(c.Y(py));
+      c.buf.set(rx, ry, ph < 0.45 ? P.cloud[0]! : ph < 0.78 ? P.cloud[1]! : P.jade[0]!);
+      if (k % 3 === 0 && ph > 0.15 && ph < 0.85) c.buf.set(rx + 1, ry, P.jade[0]!);
     }
   },
 });

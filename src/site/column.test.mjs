@@ -828,4 +828,10 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(bandsCss, /\.ftr__chip, \.pstat \{ transition: none; \}/);
   assert.match(pagesV2Css, /\.bfeat, \.dstart, \.dstart__go \{ transition: none; \}/);
   assert.match(donCss, /\.kofi, \.kofi__cup, \.qr, \.amt__range::-webkit-slider-thumb/);
+  // Round 33 guards: ST12 AAA golden focus ring on dark NSFW veil/hide controls & 44px mobile tap targets across
+  // band "See all", blog "RSS feed", and footer navigation links
+  assert.match(docsCss, /\.nsfw \.nsfw__show:focus-visible,\s*\.nsfw \.nsfw__hide:focus-visible \{\s*outline: 3px solid var\(--yellow\);/);
+  assert.match(docsCss, /\.btools \.btn--s \{ min-height: 44px;/);
+  assert.match(bandsCss, /\.sh--strip \.sh__more \{ display: inline-flex; min-height: 44px;/);
+  assert.match(shellCss, /\.ftr__nav a \{[^}]*min-height: 44px;/);
 });

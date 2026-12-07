@@ -1016,9 +1016,9 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
       // deep crevice shadow tucked beneath the draping moss overhang, then sunlit stone bevel below
       if (cap > 0 && s < hem + 1.8) t = Math.max(t + 0.24, 0.78);
       else if (s < hem + (cap > 0 ? 3.4 : 2.0)) t -= 0.34;
-      // its sunlit left bevel (stronger crisp rim on foreground boulders z >= 0.45) & deep cool-slate right shade
-      const fgRim = k.z >= 0.45 ? 1.24 : 1.0;
-      if (u < 0.095) t -= 0.23 * fgRim;
+      // its sunlit left bevel (crisp warm-lit upper-left corner rim on foreground boulders z >= 0.45) & deep cool-slate right shade
+      const fgRim = k.z >= 0.45 ? 1.28 : 1.0;
+      if (u < 0.095) t -= 0.24 * fgRim + (k.z >= 0.45 && s < H * 0.48 ? 0.06 : 0);
       else if (u < 0.22) t -= 0.09 * fgRim;
       else t += 0.30 * Math.pow(clamp((u - 0.46) / 0.54, 0, 1), 1.15);
       // darker toward its foot; the wet zone over the water dark with a film of algae
@@ -1052,8 +1052,8 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
         const cx = k.x0 + w * (0.22 + 0.56 * hash1(10 + i, s0)) + wob(ly * 1.3, s0 + 20 + i) * 0.8;
         const cl = H * (0.3 + 0.6 * hash1(12 + i, s0));
         if (s > hem && s < cl) {
-          if (Math.abs(lx - cx) < 0.65) t = Math.max(t + 0.36, 0.86);
-          else if (lx - cx > -1.8 && lx - cx < -0.5) t -= 0.12;
+          if (Math.abs(lx - cx) < 0.65) t = Math.max(t + 0.38, 0.88);
+          else if (lx - cx > -1.8 && lx - cx < -0.5) t -= 0.14;
         }
       }
       if (bedY > 0 && H > (k.flat ? 9 : 14)) {

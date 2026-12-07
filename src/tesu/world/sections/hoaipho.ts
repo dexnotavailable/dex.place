@@ -326,7 +326,26 @@ export function hoaipho(b: WorldBuilder): void {
     [h(200.6), HARBOUR_Y + 48, true],
   ];
   lotusSpots.forEach(([x, y, flip], i) => {
+    // Gentle concentric water ripples expanding beneath each floating lotus cluster (Round 33 G14, explicit deterministic seeds)
+    b.sprite({
+      id: `hp-lotus-ripple-${i}`, plane: "front", kind: "sky.ripple", x, y: y + 4,
+      p: { rx: 28 + (i % 3) * 6, rings: 2 }, frames: 8, fps: 5 + (i % 3), reflect: false, seed: hpSeed(320 + i),
+    });
     hpArt(b, `hp-lotus-${i}`, "front", "water-hoaipho-lotus", x, y, { reach: 240, flip, reflect: false, seed: nextSeed() });
+  });
+  // Quiet open-bay koi-ring water ripples shimmering between moored sampans and lotus bays (strictly outside splash pool)
+  const koiRipples: [number, number, number][] = [
+    [h(103.5), HARBOUR_Y + 26, 22],
+    [h(118.2), HARBOUR_Y + 34, 24],
+    [h(134.0), HARBOUR_Y + 28, 22],
+    [h(150.5), HARBOUR_Y + 32, 26],
+    [h(176.0), HARBOUR_Y + 30, 22],
+  ];
+  koiRipples.forEach(([x, y, rx], i) => {
+    b.sprite({
+      id: `hp-koi-ripple-${i}`, plane: "front", kind: "sky.ripple", x, y,
+      p: { rx, rings: 3 }, frames: 8, fps: 6, reflect: false, seed: hpSeed(340 + i),
+    });
   });
 
   // --- @water's mossy foreground stone lagoon banks on P5 ("near", rate 1.35, seated flush into the bottom

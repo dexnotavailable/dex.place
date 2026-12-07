@@ -147,6 +147,13 @@ export const NPC_WHISPERS: Record<string, string> = {
   "ropeway-keeper": "Three heaves to the clouds.",
   "kite-master-pav": "Wait for the updraft.",
   "hall-cat": "purr...",
+  "npc-m5": "The lift climbs to the clouds.",
+  "town-m4": "Watch your step on the truss.",
+  "town-m2": "Lanterns light up at dusk.",
+  "npc-m3": "Best view on the bay.",
+  "town-m3": "Mind the bridge planks.",
+  "npc-m1": "Fine stonework in this hall.",
+  "npc-w1": "Hanko keeps every seal.",
 };
 
 export interface WhisperCandidate {

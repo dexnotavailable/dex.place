@@ -1332,3 +1332,42 @@ test("Round 32 W11: Shiraito upper cliffpath & Kumoji east waterfall back-plane 
     assert.ok(diff >= 100, `W11 cascade spray ${id} must animate cleanly f0->f2 (diff=${diff}px)`);
   }
 });
+
+test("Round 33 W12: Shiraito live millrace foam & splash pearls + Kumoji west viaduct rock rim/crease", () => {
+  const world = buildWorld();
+
+  // 1. Live shiraito-millrace-flow aligns 1:1 with static millrace & animates briskly f0->f2
+  const mr = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "millrace");
+  const mf = world.sprites.find((s) => s.id === "shiraito-millrace-flow");
+  assert.ok(mr && mf && mf.kind === "millraceflow" && mf.frames === 6 && mf.fps === 10 && mf.reflect === false, "W12 shiraito-millrace-flow registered cleanly");
+  assert.ok(Math.abs(mf.x - mr.x) < 1 && Math.abs(mf.y - mr.y) < 1, "shiraito-millrace-flow anchored 1:1 to millrace");
+  const b = painter("millraceflow").bounds(mf.p);
+  const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+  const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+  painter("millraceflow").paint(ctxFor(f0, 1, 0, 0, mf.seed), { ...mf.p, frame: 0 });
+  painter("millraceflow").paint(ctxFor(f2, 1, 0, 0, mf.seed), { ...mf.p, frame: 2 });
+  let diff = 0;
+  for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+  assert.ok(diff >= 140, `W12 shiraito-millrace-flow must animate briskly f0->f2 (diff=${diff}px)`);
+
+  // 2. Kumoji west cantilevered viaduct monolith (`shoulder: "east"`) exhibits crisp sunlit left rim vs darker under-arch crease
+  const westMon = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p?.shoulder === "east");
+  assert.ok(westMon, "Kumoji west viaduct monolith (shoulder: east) present");
+  const wBuf = new IdxBuf(260, 120, -Math.round(westMon.p.w / 2) - 20, 0);
+  painter("pillar").paint(ctxFor(wBuf, 1, 0, 0, westMon.seed), westMon.p);
+  const karstIdx = new Map(P.karst.map((v, i) => [v, i]));
+  let rimBright = 0, archDark = 0;
+  for (let y = 12; y < 110; y++) {
+    for (let x = 0; x < 70; x++) {
+      const ki = karstIdx.get(wBuf.px[y * wBuf.w + x]);
+      if (ki !== undefined && ki <= 3) rimBright++;
+    }
+  }
+  for (let y = 2; y < 22; y++) {
+    for (let x = 70; x < 240; x++) {
+      const ki = karstIdx.get(wBuf.px[y * wBuf.w + x]);
+      if (ki !== undefined && ki >= 6) archDark++;
+    }
+  }
+  assert.ok(rimBright >= 180 && archDark >= 600, `Kumoji west viaduct shoulder must pair crisp sunlit left bevel w/ dark under-arch crease (rimBright=${rimBright}, archDark=${archDark})`);
+});

@@ -298,6 +298,91 @@ export const gatehouse = definePainter<GateP>("court.gatehouse", {
   },
 });
 
+export interface GatehouseLanternsP {
+  /** Matches `court.gatehouse` width & door height (px); anchor at gatehouse west foot. */
+  w: number;
+  h: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame Prize Court Gatehouse imperial eave lanterns & breathing ajar-door Hall light (Round 33 P13):
+ * twin sculpted crimson-and-bronze lanterns suspended physically from the projecting dark-lacquer lintel beam
+ * flanking the crimson columns, gently swaying in the morning breeze with breathing amber candle cores &
+ * fluttering crimson silk tassels, plus subtle warm interior glow pulsing along the ajar center door seam!
+ */
+export const gatehouseLanterns = definePainter<GatehouseLanternsP>("court.gatehouselanterns", {
+  bounds(p) {
+    return [-0.14 * p.w - 18, -p.h - 0.30 * H, 1.14 * p.w + 18, -8];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const W = p.w, D = p.h;
+    const beamBot = -D - 0.25 * H;
+
+    // 1. Twin sculpted imperial bronze-and-crimson eave lanterns hanging from projecting lintel beam ends
+    ([-0.04 * W, 1.04 * W] as const).forEach((ax, i) => {
+      const sway = Math.sin(ph + i * 1.4) * 2.4;
+      const pulse = 0.5 + 0.5 * Math.sin(ph * 2 + i * 1.8) + 0.16 * Math.cos(ph - i * 0.9);
+      const lTop = beamBot + 14;
+      const lBot = lTop + 21;
+      const cx = ax + sway * 0.75;
+
+      // Pivoting dark-lacquer suspension rod from projecting beam underside
+      rect(c, Math.min(ax, cx) - 2, beamBot - 1, Math.max(ax, cx) + 2, lTop + 1, (_X, _Y, lx, ly) => {
+        const t = clamp((ly - beamBot) / 14, 0, 1);
+        return Math.abs(lx - (ax + (cx - ax) * t)) < 0.9 ? P.umber[5]! : 0;
+      });
+      // Sculpted antique-bronze crown & base collars
+      rect(c, cx - 6, lTop - 2, cx + 6, lTop + 2, (X, Y, lx) => {
+        const dx = lx - cx;
+        if (Math.abs(dx) > 5.0) return 0;
+        if (Math.abs(dx) > 4.0) return P.umber[5]!;
+        return tn(M.bronze, dx < 0 ? 0.22 : 0.62, X, Y, 0.08);
+      });
+      rect(c, cx - 5, lBot - 1, cx + 5, lBot + 2.5, (X, Y, lx) => {
+        const dx = lx - cx;
+        if (Math.abs(dx) > 4.2) return 0;
+        if (Math.abs(dx) > 3.2) return P.umber[5]!;
+        return tn(M.bronze, dx < 0 ? 0.28 : 0.65, X, Y, 0.08);
+      });
+      // Ribbed crimson-lacquer & breathing amber-candle lantern belly (15x21 px)
+      rect(c, cx - 8.5, lTop + 1, cx + 8.5, lBot, (X, Y, lx, ly) => {
+        const u = (lx - cx) / 7.5, v = (ly - (lTop + 1)) / (lBot - lTop - 1) * 2 - 1;
+        const d2 = u * u * 1.05 + v * v * 0.92;
+        if (d2 > 1) return 0;
+        if (d2 > 0.80) return P.umber[5]!;
+        const rib = u / Math.max(0.25, Math.sqrt(Math.max(0.01, 1 - v * v * 0.9)));
+        if (Math.abs(Math.abs(rib) - 0.45) < 0.095) return tn(VERM_DAY, 0.42, X, Y, 0);
+        const core = Math.hypot((u + 0.1) * 1.15, v * 1.05);
+        if (core < 0.38 + pulse * 0.14) return tn(M.glow, clamp(core * 1.45 - pulse * 0.16, 0, 0.88), X, Y, 0.22);
+        return tn(VERM_DAY, clamp(0.36 + (u + 0.2) * 0.32 + Math.abs(v) * 0.22 - pulse * 0.08, 0.24, 0.92), X, Y, 0.22);
+      });
+      // Fluttering gold-collared crimson silk tassel
+      rect(c, cx - 6, lBot + 2, cx + 6, lBot + 14, (X, Y, lx, ly) => {
+        const vv = clamp((ly - (lBot + 2)) / 11, 0, 1);
+        const tx = cx + sway * 1.25 * vv;
+        const dx = lx - tx;
+        if (vv < 0.20) return Math.abs(dx) < 1.5 ? P.gold[0]! : 0;
+        if (Math.abs(dx) > 1.1 + vv * 0.95) return 0;
+        return tn(VERM_DAY, dx < 0 ? 0.32 : 0.64, X, Y, 0.12);
+      });
+    });
+
+    // 2. Subtle breathing golden Hall-of-Works glow pulsing softly inside the ajar center door seam
+    const dcx = 0.5 * W;
+    const doorPulse = 0.5 + 0.5 * Math.sin(ph + 0.6);
+    rect(c, dcx - 2.6, -D + 16, dcx + 2.6, -12, (X, Y, lx, ly) => {
+      const li = Math.abs(lx - dcx);
+      if (li > 2.4) return 0;
+      const v = clamp((ly + D) / D, 0, 1);
+      const toneV = clamp(0.18 + (li / 2.4) * 0.42 + (1 - v) * 0.28 - doorPulse * 0.22, 0.02, 0.92);
+      return tn(M.glow, toneV, X, Y, 0.30);
+    });
+  },
+});
+
 // ---------------------------------------------------------------------------
 // The Prize Board: a black-lacquer board on legs, a small roof, one gold-framed plaque per
 // product with its champion's emblem; over it on two poles the newest release's banner

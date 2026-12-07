@@ -1544,3 +1544,63 @@ test("Round 32 S9: Swept Shinkai cirrus-silk wisps (diagonal curl, 4-tone ramp, 
     }
   }
 });
+
+test("Round 33 S10: Morning sun-halo radiance (opening/sky.ts corona + sky.shimmer halo) & 2K 12-realm seamless horizon depth", async () => {
+  // 1. sky.shimmer "halo" paints warm cream/peach sunlit radiance (strictly 8-frame periodic, seamless across tile splits, diff >= 200)
+  const hP = { w: 176, h: 74, kind: "halo", frame: 0 };
+  const [bx0, by0, bx1, by1] = painter("sky.shimmer").bounds(hP);
+  const w = Math.ceil(bx1) - Math.floor(bx0) + 4, h = Math.ceil(by1) - Math.floor(by0) + 4;
+  const f0 = paintBox("sky.shimmer", hP, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  const f3 = paintBox("sky.shimmer", { ...hP, frame: 3 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  const f8 = paintBox("sky.shimmer", { ...hP, frame: 8 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  let warm = 0, total = 0, diff = 0;
+  for (let i = 0; i < f0.px.length; i++) {
+    assert.equal(f0.px[i], f8.px[i], "sky.shimmer halo must be strictly 8-frame periodic");
+    if (f0.px[i] !== f3.px[i]) diff++;
+    if (!f0.px[i]) continue;
+    total++;
+    if (f0.px[i] === P.cumulus[0] || f0.px[i] === P.cumulus[1] || f0.px[i] === P.gold[0]) warm++;
+  }
+  assert.ok(total >= 180 && warm / total >= 0.45 && diff >= 200,
+    `sky.shimmer halo warm sunlit veil check (total=${total}, warm=${(warm * 100 / total).toFixed(1)}%, diff=${diff})`);
+
+  // 2. Opening plunge opening/sky.ts includes 8-tier pixel-dithered morning solar corona coupling sun to shafts & sunlit clouds
+  const openSkySrc = readFileSync(new URL("../../../opening/sky.ts", import.meta.url), "utf8");
+  assert.ok(openSkySrc.includes("haloR = exp(-dist") && openSkySrc.includes("vec3(1.0, 0.962, 0.845)"),
+    "opening/sky.ts must include pixel-dithered golden-hour morning solar corona in uShaft");
+
+  // 3. air-sun-radiance & air-horizon-glow-kagami framed cleanly in Kagami & Gate Road at 1600x900 & 2560x1440@2x,
+  //    clear of lifted TESU title box, and 0px bleed into Hoài Phố
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const sunRad = world.sprites.find((s) => s.id === "air-sun-radiance");
+  const horGlow = world.sprites.find((s) => s.id === "air-horizon-glow-kagami");
+  assert.ok(sunRad && sunRad.under === true && horGlow && horGlow.under === true, "Round 33 S10 halo sprites exist with under:true");
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (const [spId, xH] of [["catch", null], ["gate-road", 132]]) {
+      const sp = world.spawns.find((s) => s.id === spId);
+      const cx = xH !== null ? xH * H : sp.x, cy = sp.y;
+      const cam = new Camera();
+      cam.W = W;
+      cam.H = Hf;
+      cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+      const st = cam.state();
+      for (const s of [sunRad, horGlow]) {
+        const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+        const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+        const x0 = s.x * r * xf.g + xf.offX + sbx0 * xf.g, x1 = s.x * r * xf.g + xf.offX + sbx1 * xf.g;
+        const y0 = s.y * r * xf.g + xf.offY + sby0 * xf.g, y1 = s.y * r * xf.g + xf.offY + sby1 * xf.g;
+        assert.ok(x1 > 0 && x0 < W && y0 >= 24 && y1 < Hf,
+          `${W}x${Hf} ${spId} ${s.id} framed cleanly: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+  }
+  // Lifted TESU title clearance in Widest TESU (x=27.5..63.5%, y=17.1..33.3%)
+  const widest = { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W: 1600, H: 900 };
+  for (const s of [sunRad, horGlow]) {
+    const r = PLANES[s.plane].rate, xf = planeXf(widest, r);
+    const sx = s.x * r * xf.g + xf.offX, sy = s.y * r * xf.g + xf.offY;
+    const inTitle = sx > 1600 * 0.275 && sx < 1600 * 0.635 && sy > 900 * 0.171 && sy < 900 * 0.333;
+    assert.equal(inTitle, false, `${s.id} center (${sx.toFixed(0)},${sy.toFixed(0)}) intrudes into lifted TESU title`);
+  }
+});

@@ -274,8 +274,8 @@ export interface ShimmerP {
   /** Span in level-1 plane px (centered on anchor [0, 0]). */
   w: number;
   h: number;
-  /** "rays" (diagonal morning sun-shaft shimmer motes & air filaments) or "wisps" (horizontal silk-thin sunlit mist wisps). */
-  kind: "rays" | "wisps";
+  /** "rays" (sun-shaft motes), "wisps" (swept Shinkai cirrus-silk plumes), or "halo" (golden-hour solar/horizon radiance). */
+  kind: "rays" | "wisps" | "halo";
   /** 8-frame breathing / drifting cycle (0..7). */
   frame?: number;
 }
@@ -329,6 +329,64 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
         } else if (twinkle > -0.02) {
           // Delicate 2px sunlit drift glint
           pxPlot(c, mx + 1, my + 0.6, warm ? cPeach : cCream);
+        }
+      }
+      return;
+    }
+
+    if (p.kind === "halo") {
+      // Round 33 S10: Delicate Makoto Shinkai golden-hour sunlit cloud-shoulder radiance veil.
+      // Paints ONE organic warm ivory-peach sunlit mist veil gently sweeping south-east from the
+      // morning sun with a luminous solid sunlit core, smooth 1-2px Bayer-4 mist feathering (never
+      // a hollow checkerboard strip!), and 14 twinkling golden-ivory morning air glints. Strictly 8f periodic!
+      const cosP = Math.cos(phase);
+      const sinP = Math.sin(phase);
+      const halfSpan = hw * 0.78;
+      for (let y = Ya; y < Yb; y++) {
+        const ly = c.ly(y + 0.5);
+        for (let x = Xa; x < Xb; x++) {
+          const lx = c.lx(x + 0.5);
+          const nx = (lx + hw * 0.06) / halfSpan;
+          if (nx <= -1 || nx >= 1) continue;
+          const sway = Math.sin(nx * 2.0 - phase) * 2.2 + (fbm1(lx * 0.04 + cosP * 0.38, c.seed + 409, 3) - 0.5) * 4.6;
+          const spineY = -hh * 0.06 + nx * (hh * 0.34) + sway;
+          const dy = ly - spineY;
+          // Fuller sunlit head toward upper-left (sunward), tapering gently into a warm mist tail down-right
+          const dHead = nx + 0.28;
+          const headSwell = 0.50 + 0.72 * Math.exp(-(dHead * dHead) * 3.2);
+          const env = Math.pow(Math.max(0, 1 - nx * nx), 1.15) * headSwell;
+          const puff = 0.66 + 0.50 * fbm1(lx * 0.058 - sinP * 0.48, c.seed + 433, 2);
+          const localTh = 3.6 * env * puff;
+          if (localTh < 0.4 || Math.abs(dy) > localTh * 1.42) continue;
+          const core = clamp(1 - Math.abs(dy) / (localTh * 1.36), 0, 1);
+          const endTaper = clamp(Math.min((nx + 1) * 2.0, (1 - nx) * 1.8), 0, 1);
+          const breath = 0.84 + 0.16 * Math.sin(phase + nx * 2.4);
+          const dens = Math.pow(core, 1.05) * endTaper * breath;
+          if (dens <= 0.14) continue;
+          if (dens < 0.72 && bayer4(x, y) > dens * 1.24) continue;
+          // Pure warm Makoto Shinkai morning sunlight ramp (cream -> warm peach -> ivory -> soft mist)
+          let col: number;
+          if (dy < 0 && dens > 0.52) col = cCream;
+          else if (dens > 0.56) col = cPeach;
+          else if (dens > 0.34) col = cWhite;
+          else col = cAir;
+          b.set(x, y, col);
+        }
+      }
+      // Subtle twinkling sunlit air glints drifting gently along the warm morning radiance
+      for (let gi = 0; gi < 14; gi++) {
+        const u = (((f / SKY_LIFE_FRAMES) + hash1(gi, c.seed + 461)) % 1);
+        const gx = -hw * 0.76 + u * (p.w * 1.44);
+        const gy = (hash1(gi, c.seed + 467) - 0.5) * (p.h * 0.72) + (u - 0.5) * (p.h * 0.28);
+        if (gx < -hw + 2 || gx > hw - 2 || gy < -hh + 2 || gy > hh - 2) continue;
+        const tw = Math.sin(phase + gi * 1.45);
+        if (tw < 0.12) continue;
+        pxPlot(c, gx, gy, tw > 0.55 ? cGold : cCream);
+        if (tw > 0.66) {
+          pxPlot(c, gx - 1, gy, cPeach);
+          pxPlot(c, gx + 1, gy, cPeach);
+          pxPlot(c, gx, gy - 1, cCream);
+          pxPlot(c, gx, gy + 1, cWhite);
         }
       }
       return;

@@ -257,4 +257,34 @@ test("Round 32 G13: box-free floating canon NPC lore whispers & Kite/Flume ride 
   assert.ok(css.includes(".npc-whisper") && css.includes("background: transparent") && css.includes("html.panel-open .npc-whisper"), "box-free .npc-whisper CSS locked");
   const rideArt = readFileSync(new URL("./render/ride-art.ts", import.meta.url), "utf8");
   assert.ok(rideArt.includes("export function drawKiteWind(") && rideArt.includes("WIND_GOLD"), "Kite Line wind-streaks & Flume spray glints exported");
+
+  // Round 33 G14: 100% grounded-cast whisper coverage, warm parchment 1.5px halo, Hoai Pho lotus/koi ripples & Q wave rim sparks
+  const extras = [
+    ["npc-m5", "The lift climbs to the clouds."],
+    ["town-m4", "Watch your step on the truss."],
+    ["town-m2", "Lanterns light up at dusk."],
+    ["npc-m3", "Best view on the bay."],
+    ["town-m3", "Mind the bridge planks."],
+    ["npc-m1", "Fine stonework in this hall."],
+    ["npc-w1", "Hanko keeps every seal."],
+  ];
+  for (const [id, text] of extras) {
+    assert.equal(NPC_WHISPERS[id], text, `${id} local whisper matches Round 33 canon`);
+  }
+  const cast = validateCast(CAST);
+  for (const [id, e] of Object.entries(cast.npcs)) {
+    if (e.clipAtY || id === "hanko" || id === "seo" || id === "champion") continue;
+    assert.ok(NPC_WHISPERS[id] || NPC_WHISPERS[e.who], `Every grounded cast NPC (${id}) has a lore whisper`);
+  }
+  assert.ok(css.includes("#fff7e2") && css.includes("-1.5px -1.5px 0"), ".npc-whisper uses warm antique-parchment & crisp 1.5px dark-ink halo");
+  const w = buildWorld();
+  const lotusRipples = w.sprites.filter((s) => s.id.startsWith("hp-lotus-ripple-"));
+  const koiRipples = w.sprites.filter((s) => s.id.startsWith("hp-koi-ripple-"));
+  assert.equal(lotusRipples.length, 10, "All 10 Hoai Pho lotus clusters have live water ripples");
+  assert.equal(koiRipples.length, 5, "5 open-bay Hoai Pho koi-ring water ripples placed");
+  for (const r of [...lotusRipples, ...koiRipples]) {
+    assert.equal(r.kind, "sky.ripple");
+    assert.equal(r.frames, 8);
+    assert.equal(r.reflect, false);
+  }
 });

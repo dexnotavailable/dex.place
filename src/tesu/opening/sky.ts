@@ -923,12 +923,29 @@ void main() {
     }
   }
 
-  // --- the light shafts under the deck: crisp 3-tier 1px Bayer4 pixel-art Makoto Shinkai crepuscular sunbeams
-  // emerging cleanly from the sun bloom and pooling warmly onto Kagami's valley mist (ZERO smooth anti-aliased fuzz!)
+  // --- the light shafts & solar corona under the deck: crisp 8-tier 1px Bayer4 pixel-art Makoto Shinkai
+  // crepuscular sunbeams + warm golden-hour corona kissing adjacent sunlit cloud shoulders (ZERO smooth fuzz!)
   if (uShaft.x > 0.003) {
     vec2 r = px - uSun.xy;
     float dist = length(r);
     vec2 dir = r / max(dist, 1.0);
+    // Warm inner morning sun-halo radiance coupling the sun disk into adjacent sunlit clouds & valley mist
+    if (dist > 14.0 && dist < uRes.y * 0.36) {
+      float haloR = exp(-dist / (uRes.y * 0.145)) * smoothstep(14.0, 42.0, dist) * (1.0 - smoothstep(uRes.y * 0.24, uRes.y * 0.36, dist));
+      float hBreath = 0.92 + 0.08 * sin(uShaft.y * 0.55 + dist * 0.025);
+      float ha = uShaft.x * 0.15 * haloR * hBreath * smoothstep(45.0, 100.0, paperD);
+      if (uSkyOn > 0.5 && ha > 0.003) {
+        vec3 c0 = src(px);
+        float lum = dot(c0, vec3(0.299, 0.587, 0.114));
+        float cloudLit = smoothstep(0.72, 0.92, lum);
+        ha *= mix(0.65, 1.0, max(overSky, cloudLit));
+      }
+      float hsa = stepd(clamp(ha / 0.18, 0.0, 1.0), 8.0, cell) * 0.18;
+      if (hsa > 0.003) {
+        bg = mix(bg, vec3(1.0, 0.962, 0.845), hsa);
+        touched = true;
+      }
+    }
     // 0: straight down; +: toward the right
     float ang = atan(dir.x, dir.y);
     float cone = 1.0 - smoothstep(0.28, 0.68, abs(ang - 0.34));

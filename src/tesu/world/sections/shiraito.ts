@@ -286,8 +286,9 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-pine-breeze-w",  plane: "play", kind: "breezepine",     x: h(84.22), y: footY - 122, p: { w: 68, h: 28, dir: -1, phase: 0.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 585 });
   b.sprite({ id: "shiraito-pine-breeze-c",  plane: "play", kind: "breezepine",     x: h(90.35), y: footY - 126, p: { w: 78, h: 30, dir: -1, phase: 2.0 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 586 });
   b.sprite({ id: "shiraito-pine-breeze-e",  plane: "play", kind: "breezepine",     x: h(96.05), y: footY - 116, p: { w: 68, h: 28, dir: -1, phase: 3.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 587 });
-  // Round 26 W5: live foaming waterfall lip crest boil + mist puffs & gently swaying hanging cliff vines under village bluff
+  // Round 26 W5 / Round 33 W12: live foaming waterfall lip crest boil + brisk westward millrace whitewater foam & splash pearls
   b.sprite({ id: "shiraito-waterfall-crest",plane: "play", kind: "waterfallcrest", x: VILLAGE_X0 - h(0.82), y: footY + 6, p: { w: 66 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 588 });
+  b.sprite({ id: "shiraito-millrace-flow",  plane: "play", kind: "millraceflow",   x: VILLAGE_X0 - h(0.82), y: footY,     p: { wheelX: h(1.42), w: 66 }, frames: 6, fps: 10, reflect: false, seed: 7919 * 597 });
   // Round 29 W8 / Round 30 W9: organic diagonally-curling mist plumes & sparkling spray along Shiraito's cliff waterfall plunge
   b.sprite({ id: "shiraito-plunge-mid",     plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(1.9), p: { w: 128, h: 86, mode: "mid" },   frames: 6, fps: 8, reflect: false, seed: 7919 * 591 });
   b.sprite({ id: "shiraito-plunge-cloud",   plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(3.9), p: { w: 146, h: 112, mode: "cloud" }, frames: 6, fps: 8, reflect: false, seed: 7919 * 592 });

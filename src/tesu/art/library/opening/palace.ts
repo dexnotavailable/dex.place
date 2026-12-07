@@ -1597,3 +1597,86 @@ export const watchtowerGlow = definePainter<WatchtowerGlowP>("op.watchtowerglow"
     }
   },
 });
+
+export interface KeepGlowP {
+  frame?: number;
+}
+
+/**
+ * Live 8-frame subtle warm interior temple-candlelight behind Ink Palace Foxiang Ge's carved
+ * 2F grand gallery & 3F upper belfry oxblood lattice windows (pixel-locked 1:1 to
+ * `public/tesu/art/palace-keep/00.webp` at anchor `ax=570, ay=1254`, Round 33 P13).
+ * Preserves every carved dark-oxblood lattice muntin bar & crimson column while breathing gently!
+ */
+export const keepGlow = definePainter<KeepGlowP>("op.keepglow", {
+  bounds() {
+    return [-136, -876, 136, -606];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+
+    // 1. 2F Grand Imperial Story: 6 tall carved oxblood lattice bays above the crimson-and-jade balustrade
+    //    (inner-left [-128..-109], 4 grand central leaves [-61..-42], [-28..-9], [5..24], [38..57], inner-right [107..126])
+    const bays2F: [number, number, number][] = [
+      [-128, -109, 0.4],
+      [-61, -42, 0.0],
+      [-28, -9, 0.85],
+      [5, 24, 1.55],
+      [38, 57, 2.3],
+      [107, 126, 2.95],
+    ];
+    for (const [x0, x1, off] of bays2F) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + off) + 0.14 * Math.cos(ph * 2 - off * 0.7);
+      const cx = (x0 + x1) * 0.5;
+      const hw = (x1 - x0) * 0.5;
+      const isCenter = Math.abs(cx) < 70;
+      fill(c, x0, -672, x1 + 1, -610, (x, y) => {
+        const lx = Math.floor(c.lx(x + 0.5)), ly = Math.floor(c.ly(y + 0.5));
+        // Preserve crisp carved dark-oxblood lattice fretwork muntin bars (5px cell rhythm matching palace-keep/00.webp)
+        const mx = (((lx - x0) % 5) + 5) % 5;
+        const my = (((ly + 672) % 5) + 5) % 5;
+        if (mx === 0 || my === 0) return 0;
+        const v = clamp((ly - (-672)) / 62, 0, 1); // 0 top under jade eave -> 1 lower hearth warmth
+        const edge = 1 - Math.abs(lx - cx) / Math.max(1, hw) * 0.30;
+        const centerBoost = isCenter ? 0.06 : -0.02;
+        const warm = clamp((0.20 + v * 0.54 + centerBoost) * edge + (pulse - 0.5) * 0.24, 0, 1);
+        // Deep teal-eave shadow softens the top rows smoothly into darkness
+        if (v < 0.22 && bayer4(x, y) > warm * 1.45) return 0;
+        if (warm > 0.78) return P.ember[1]!;
+        if (warm > 0.56) return P.ember[2]!;
+        if (warm > 0.36) return P.ember[3]!;
+        return P.ember[4]!;
+      });
+    }
+
+    // 2. 3F Upper Octagonal Belfry Story: 5 carved lattice windows (6px cell rhythm matching 3F_CENTER!)
+    const bays3F: [number, number, number][] = [
+      [-118, -102, 1.9],
+      [-59, -27, 1.1],
+      [-17, 15, 0.35],
+      [25, 57, 2.5],
+      [100, 116, 3.1],
+    ];
+    for (const [x0, x1, off] of bays3F) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + off) + 0.14 * Math.cos(ph * 2 + off * 0.6);
+      const cx = (x0 + x1) * 0.5;
+      const hw = (x1 - x0) * 0.5;
+      fill(c, x0, -873, x1 + 1, -842, (x, y) => {
+        const lx = Math.floor(c.lx(x + 0.5)), ly = Math.floor(c.ly(y + 0.5));
+        // Exact 6px carved muntin spacing measured from palace-keep/00.webp 3F_CENTER!
+        const mx = (((lx - x0) % 6) + 6) % 6;
+        const my = (((ly + 873) % 6) + 6) % 6;
+        if (mx === 0 || mx === 5 || my === 0 || my === 5) return 0;
+        const v = clamp((ly - (-873)) / 31, 0, 1);
+        const edge = 1 - Math.abs(lx - cx) / Math.max(1, hw) * 0.28;
+        const warm = clamp((0.26 + v * 0.48) * edge + (pulse - 0.5) * 0.24, 0, 1);
+        if (v < 0.20 && bayer4(x, y) > warm * 1.45) return 0;
+        if (warm > 0.78) return P.ember[1]!;
+        if (warm > 0.56) return P.ember[2]!;
+        if (warm > 0.36) return P.ember[3]!;
+        return P.ember[4]!;
+      });
+    }
+  },
+});

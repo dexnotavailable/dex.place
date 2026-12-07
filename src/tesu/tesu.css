@@ -341,19 +341,23 @@ html.riding .controls, html.riding .controls-q, html.riding .controls-m, html.ri
 html.in-transit .controls, html.in-transit .controls.on {
   opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: none !important;
 }
-/* Box-free floating canon NPC lore whisper (antique-ivory pixel voice + tight dark-lacquer halo, zero box!) */
+/* Box-free floating canon NPC lore whisper (warm antique-parchment pixel voice + crisp 1.5px dark-ink halo, zero box!) */
 .npc-whisper {
   position: absolute; z-index: 6; pointer-events: none; user-select: none; -webkit-user-select: none;
   left: 0; top: 0; transform: translate(-50%, -100%);
   padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  font: 400 13px / 1.2 "DotGothic16", ui-monospace, Consolas, monospace;
-  letter-spacing: 0.03em; white-space: nowrap; color: #fbf4e2;
+  font: 400 13.5px / 1.2 "DotGothic16", ui-monospace, Consolas, monospace;
+  letter-spacing: 0.03em; white-space: nowrap; color: #fff7e2;
   text-shadow:
-    -1px -1px 0 rgba(18, 14, 24, 0.96),
-     1px -1px 0 rgba(18, 14, 24, 0.96),
-    -1px  1px 0 rgba(18, 14, 24, 0.96),
-     1px  1px 0 rgba(18, 14, 24, 0.96),
-     0    2px 6px rgba(10, 8, 16, 0.75);
+    -1.5px -1.5px 0 rgba(16, 12, 22, 0.98),
+     1.5px -1.5px 0 rgba(16, 12, 22, 0.98),
+    -1.5px  1.5px 0 rgba(16, 12, 22, 0.98),
+     1.5px  1.5px 0 rgba(16, 12, 22, 0.98),
+     0     -1.5px 0 rgba(16, 12, 22, 0.96),
+     0      1.5px 0 rgba(16, 12, 22, 0.96),
+    -1.5px  0     0 rgba(16, 12, 22, 0.96),
+     1.5px  0     0 rgba(16, 12, 22, 0.96),
+     0      2px   7px rgba(10, 8, 16, 0.82);
   opacity: 0; visibility: hidden;
   transition: opacity 0.22s ease, visibility 0s 0.22s;
 }

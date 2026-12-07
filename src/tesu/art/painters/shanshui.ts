@@ -482,6 +482,12 @@ export const pillar = definePainter<PillarP>("pillar", {
         if (shoulderOpt && depth < 18 && Math.abs(lx) <= 78) {
           t += 0.22 * (1 - depth / 18) * (1 - Math.abs(lx) / 86);
         }
+        // Round 33 W12: Kumoji west cantilevered viaduct abutment (`shoulder: "east"`): crisp sunlit upper-left rock
+        // bevel contrasting against a deep cool-slate overhang crease directly under the curved stone arch!
+        if (shoulderOpt === "east" && pHaze < 0.15) {
+          if (u < 0.09 && depth < 160) t -= 0.10 * (1 - depth / 160);
+          if (lx < 130 && depth < 24) t += 0.16 * (1 - depth / 24);
+        }
         const leftShelf = lx - flA < 6 && fl < flA - 1.5;
         const rightShelf = frA - lx < 6 && fr > frA + 1.5;
         if (leftShelf || rightShelf) {

@@ -432,7 +432,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
 
   // Kagami & upper world high sky: diagonal morning sun-shaft shimmer & silk sunlit air wisps (100% clear of TESU title!)
   airSprite("air-shimmer-sun", "sky", "sky.shimmer", -122, LAKE_Y, 186, { w: 148, h: 66, kind: "rays" }, {
-    fps: 5, fade: 0.22, under: true, bob: { ay: 2, py: 7.2, ax: 1, px: 9.8, ph: 1.1 },
+    fps: 5, fade: 0.18, under: true, bob: { ay: 2, py: 7.2, ax: 1, px: 9.8, ph: 1.1 },
   });
   airSprite("air-wisps-bell", "sky", "sky.shimmer", 445, LAKE_Y, 268, { w: 154, h: 42, kind: "wisps" }, {
     fps: 5, fade: 0.36, under: true, bob: { ay: 2, py: 8.4, ax: 3, px: 12.0, ph: 0.7 },
@@ -559,6 +559,17 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   });
   airSprite("air-glow-hoaipho", "far", "sky.shimmer", 1060, HARBOUR_Y, 182, { w: 176, h: 58, kind: "rays" }, {
     fps: 5, fade: 0.24, bob: { ay: 2, py: 7.5, ax: 1, px: 10.0, ph: 0.9 },
+  });
+  // Round 33 S10 — Morning Sun-Halo Radiance & 2K Horizon Glow (appended last -> zero existing seed shifts):
+  // 1. Warm golden-hour sunlit radiance veil kissing the upper-left cumulus shoulder right beside Kagami &
+  //    Gate Road's morning sun (under: true, strictly clear of top border, lifted TESU title, and eastern realms).
+  airSprite("air-sun-radiance", "sky", "sky.shimmer", -210, LAKE_Y, 214, { w: 176, h: 74, kind: "halo" }, {
+    fps: 4, fade: 0.30, under: true, bob: { ay: 2, py: 8.6, ax: 2, px: 11.8, ph: 0.4 },
+  });
+  // 2. Subtle warm golden-hour horizon scatter softly warming Kagami & Gate Road's distant cumulus saddle
+  //    (plane "far" -> strictly off-screen above Hoài Phố with 0px top-edge bleed at 1600x900 & 2560x1440!).
+  airSprite("air-horizon-glow-kagami", "far", "sky.shimmer", 340, LAKE_Y, 62, { w: 184, h: 48, kind: "halo" }, {
+    fps: 4, fade: 0.36, under: true, bob: { ay: 1, py: 9.0, ax: 2, px: 12.4, ph: 1.8 },
   });
 }
 

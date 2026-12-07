@@ -588,6 +588,12 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
   --btn-fg: #fff;
   --px-a: #fff;
 }
+.nsfw .nsfw__show:focus-visible,
+.nsfw .nsfw__hide:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px rgb(14 11 20);
+}
 .nsfw:not([data-shown]) .nsfw__hide { display: none; }
 .nsfw[data-shown] .nsfw__veil { display: none; }
 .nsfw[data-shown] .nsfw__img { filter: none !important; transform: none; pointer-events: auto; }
@@ -679,6 +685,7 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 @media (max-width: 699px) {
   .code__copy .btn { width: 44px; min-height: 44px; }
   .nsfw .nsfw__hide { min-height: 44px; padding: 0 14px; }
+  .btools .btn--s { min-height: 44px; padding: 0 14px; }
 }
 @media (max-width: 560px) {
   .prose .code pre { padding: 14px 14px 16px; }
