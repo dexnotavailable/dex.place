@@ -1530,3 +1530,79 @@ test("Round 37 W16: craggy stratified Shiraito karst grotto, launch-deck timber 
     assert.ok(diff >= 150, `W16 ${id} must animate crisply f0->f2 (diff=${diff}px)`);
   }
 });
+
+test("Round 38 W17: Kagami wet-rock tide bands + waterline lap foam & East Pavilion / Tsuji-East back-falls mist", () => {
+  const world = buildWorld();
+
+  // 1. All 11 Kagami shoreline/islet/jetty sky.lapfoam sprites registered with reflect:false & animate smoothly f0->f3
+  const lapIds = [
+    ["islet-reedbed-lap", "back"], ["islet-piles-lap", "back"], ["islet-crag-lap", "back"], ["islet-torii-lap", "back"],
+    ["jetty-landing-west-lap", "front"], ["jetty-cluster-east-lap", "front"], ["jetty-station-lap", "front"], ["jetty-landing-east-lap", "front"],
+    ["kagami-scree-lap", "front"], ["kagami-west-ledge-lap", "front"], ["kagami-catch-spit-lap", "front"],
+  ];
+  for (const [id, plane] of lapIds) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === plane && sp.kind === "sky.lapfoam" && sp.frames === 8 && sp.reflect === false, `W17 lapfoam ${id} registered cleanly on ${plane}`);
+    const b = painter("sky.lapfoam").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f3 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("sky.lapfoam").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("sky.lapfoam").paint(ctxFor(f3, 1, 0, 0, sp.seed), { ...sp.p, frame: 3 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f3.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f3.px[i] === P.ink[0]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W17 ${id} uses zero P.ink`);
+    assert.ok(diff >= 45, `W17 ${id} must animate softly f0->f3 (diff=${diff}px)`);
+  }
+
+  // 2. Kagami islets paint layered wet-limestone tide bands (dark cool P.karst[7..8] + P.pine[3] algae rim, 0 P.ink!)
+  const cragPiece = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.islet" && pc.p?.kind === "crag");
+  assert.ok(cragPiece, "Kagami crag islet exists");
+  const cBuf = new IdxBuf(140, 24, -70, -18);
+  painter("op.islet").paint(ctxFor(cBuf, 1, 0, 0, cragPiece.seed), cragPiece.p);
+  let wetSlate = 0, algaeRim = 0, inkPx = 0;
+  for (let i = 0; i < cBuf.px.length; i++) {
+    const v = cBuf.px[i];
+    if (v === P.karst[7] || v === P.karst[8]) wetSlate++;
+    if (v === P.pine[3]) algaeRim++;
+    if (v === P.ink[0]) inkPx++;
+  }
+  assert.equal(inkPx, 0, "Kagami crag islet waterline uses 0 alien P.ink");
+  assert.ok(wetSlate >= 160 && algaeRim >= 8, `Kagami crag must show rich wet-slate tide band & algae rim (wetSlate=${wetSlate}, algaeRim=${algaeRim})`);
+
+  // 3. Remaining 3 Tsuji-East & East Pavilion P3 back-plane waterfall spray plumes + 2 drifting East mist veils registered cleanly
+  for (const id of ["tsuji-falls-spray-east", "east-pav-back-spray-a", "east-pav-back-spray-b"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.kind === "cascadespray" && sp.frames === 6 && sp.reflect === false && sp.p?.haze === true, `W17 ${id} registered cleanly`);
+    const b = painter("cascadespray").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("cascadespray").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("cascadespray").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 120, `W17 ${id} must animate crisply f0->f2 (diff=${diff}px)`);
+  }
+  for (const id of ["shanshui-mist-b13", "shanshui-mist-b14"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.under === true && sp.reflect === false, `W17 ${id} registered cleanly on back under:true`);
+  }
+
+  // 4. Round 38 W17 surgical fix (#630): Hoai Pho mid-plane Guilin karst peaks stay in soft atmospheric P.range
+  //    blue-slate (ZERO solid P.cloud[2] bright-white circular dome cutouts above elev >= 28!)
+  const hpMidPlain = world.pieces.find((pc) => pc.plane === "mid" && pc.kind === "plain" && pc.p?.ramp === "range" && (pc.p?.amp ?? 0) >= 12);
+  assert.ok(hpMidPlain, "Hoai Pho mid-plane Guilin plain exists");
+  const gBuf = new IdxBuf(900, 120, 400, -148);
+  painter("plain").paint(ctxFor(gBuf, 1, 0, 0, hpMidPlain.seed), hpMidPlain.p);
+  let whiteDomePx = 0, rangePeakPx = 0;
+  const rangeSet = new Set(P.range);
+  for (let i = 0; i < gBuf.px.length; i++) {
+    const v = gBuf.px[i];
+    if (v === P.cloud[2] || v === P.cloud[1] || v === P.cloud[0]) whiteDomePx++;
+    if (rangeSet.has(v)) rangePeakPx++;
+  }
+  assert.equal(whiteDomePx, 0, `Hoai Pho upper Guilin peaks must paint 0 bright-white P.cloud dome pixels (got ${whiteDomePx})`);
+  assert.ok(rangePeakPx >= 8000, `Hoai Pho upper Guilin peaks must paint soft atmospheric P.range silhouettes (got ${rangePeakPx})`);
+});

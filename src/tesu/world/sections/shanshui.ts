@@ -292,6 +292,18 @@ export function shanshui(b: WorldBuilder): void {
   gorgeVeil("shanshui-mist-p0", "play", "water-gorge-veil-b", 221, 157, { drift: 4.2, fade: 0.30, fadeFoot: [0.46, 0.76], under: true, path: [212, 266] });
   gorgeVeil("shanshui-mist-p1", "play", "water-gorge-veil-c", 237, 140.5, { drift: 4.5, fade: 0.30, fadeFoot: [0.46, 0.76], under: true, path: [212, 266] });
   gorgeVeil("shanshui-mist-p2", "play", "water-gorge-veil-a", 247, 118, { drift: 4.0, fade: 0.30, fadeFoot: [0.46, 0.76], under: true, path: [214, 268] });
+  // Round 38 W17: complete 100% of P3 canyon waterfall mist plumes across Tsuji-East & East Pavilion (384.13 H, 467.64 H,
+  // 476.04 H) + 2 drifting back-plane cloud-sea silk veils cradling Kumoji-East's viaduct & East Pavilion's cliff foundation!
+  const eastSprays: [string, number, number, number, number, number, number][] = [
+    ["tsuji-falls-spray-east", 384.13, 93.8, 32, 108, 0.8, 6262],
+    ["east-pav-back-spray-a",  467.64, 89.8, 36, 116, 2.5, 6263],
+    ["east-pav-back-spray-b",  476.04, 99.6, 30, 102, 4.1, 6264],
+  ];
+  for (const [id, xH, yH, w, hh, phase, sk] of eastSprays) {
+    b.sprite({ id, plane: "back", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase, haze: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
+  }
+  gorgeVeil("shanshui-mist-b13", "back", "water-gorge-veil-b", 432, 84.0, { drift: 3.1, fade: 0.28, fadeFoot: [0.44, 0.76], under: true, path: [406, 464] });
+  gorgeVeil("shanshui-mist-b14", "back", "water-gorge-veil-a", 466, 81.5, { drift: 3.4, fade: 0.26, fadeFoot: [0.44, 0.76], under: true, path: [436, 486] });
   // below Kumoji and the forest is the sea of mist: a fall into it is tugged back
   // (under Tsuji the ring of Yuemen stands in it: its own void starts below the ring's top, sections/yuemen.ts)
   b.void({ x0: h(206), x1: h(326), y: KUMOJI_Y + h(8), y1: h(240) });

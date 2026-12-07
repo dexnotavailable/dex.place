@@ -81,6 +81,8 @@ export const CUES: Record<string, Cue> = {
   debris: props(["debris"], 0.5), thud: c("thud", 0.5),
   // protected things pass the sword with a tink (props.ts): one of the approved bells, at random
   tink: court(["tink-a", "tink-c", "tink-d"], 0.7),
+  // mountain temple bell shrines (Tsuji Crossroads & The Peak): approved resonant bronze gong pitched slightly brighter with harmonic bell shimmer
+  "shrine.bell": court(["gong-b"], 0.65, 1.12, { with: ["tink"] }),
   // splashes, debris, the paper graze, the panel and the lifts: the audio lane's takes (the old synthesized ones are gone)
   splash: props(["splash"], 0.8), "lift-start": props(["lift-start"], 0.6), "lift-dock": props(["lift-dock"], 0.6),
   // the court: the gong at a bout's start, the poof in and out, the crowd on the win (approved)
@@ -413,7 +415,7 @@ export class Sound {
       files(/^op\./),
       files(/^(step\.|dash|skid|jump|djump|land|hurt)/),
       Object.values(VOICE).flatMap((v) => [...v.normal, ...v.ult]).map((t) => this.urlOf(`voice/${t}`)),
-      files(/^(wood|clay|paper)\.break$|^(gong|poof|cheer|tink)$/),
+      files(/^(wood|clay|paper)\.break$|^(gong|poof|cheer|tink|shrine\.bell)$/),
     ];
     void (async () => {
       for (const b of batches) await Promise.all([...new Set(b)].map((u) => this.load(u)));

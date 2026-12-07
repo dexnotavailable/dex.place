@@ -735,7 +735,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(colCss, /\.world__cue:focus-visible, \.gs-status a:focus-visible, \.gs-ask:focus-visible \{/);
   assert.match(colCss, /\.jetty__go:focus-visible \{/);
   const donCss = readFileSync(new URL("./styles/donate.css", import.meta.url), "utf8");
-  assert.match(donCss, /\.amt__range:focus-visible \{ outline: 2px solid var\(--azure\); outline-offset: 4px;/);
+  assert.match(donCss, /\.amt__range:focus-visible::-webkit-slider-thumb \{ outline: 3px solid var\(--azure\); outline-offset: 3px;/);
   // Round 24 guards: ST1 organic gorge bridge (/art/parts/rock-gorge-bridge/00.webp) + pixel-locked dx cliff & terrace
   // abutments across isles/palace/door (0 mid-air vertical stone cutoffs); ST2 box-free minimal floating navbar
   // (.hdr__mark & .hdr__slot transparent/borderless, onLight lacquer Enso + 1px paper shadow, de-boxed nav/chips/tiles/buttons)
@@ -860,4 +860,14 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(baseCss, /\.skip \{[^}]*border: 0;[^}]*box-shadow: 0 8px 24px rgb\(31 23 41 \/ 0\.24\);/);
   assert.match(baseCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.skip \{ transition: none; \}/);
   assert.match(pagesV2Css, /@media \(max-width: 699px\) \{[\s\S]*?\.dh__crumbs a \{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
+  // Round 38 guards: ST17 borderless elevated idle Donate slider thumb (zero pink dashed box) + single-ring thumb focus
+  // + AAA .amt__picks .pick:focus-visible, pixel-grid 1rem tinted prose blockquote, and AAA golden dark-surface focus rings
+  const pcardCss = readFileSync(new URL("./styles/pcard.css", import.meta.url), "utf8");
+  assert.doesNotMatch(donCss, /border:\s*2px dashed/);
+  assert.match(donCss, /\[data-state="none"\] \.amt__range::-webkit-slider-thumb \{ background: #fff; border: 0;/);
+  assert.match(donCss, /\.amt__range:focus-visible \{ outline: none; box-shadow: none; \}/);
+  assert.match(donCss, /\.amt__picks \.pick:focus-visible \{ outline: 3px solid var\(--azure\);/);
+  assert.match(pagesV2Css, /\.prose blockquote \{[^}]*background: color-mix\(in srgb, var\(--ink\) 3%, #fff\);[^}]*font-size: 1rem;/);
+  assert.match(pbanCss, /\.pban__link:focus-visible,\s*\.pban \.btn:focus-visible,\s*\.pban \.dh__crumbs a:focus-visible \{ outline: 3px solid var\(--gold\);/);
+  assert.match(pcardCss, /\.pcard__link:focus-visible,\s*\.pcard \.btn:focus-visible \{ outline: 3px solid var\(--gold\);/);
 });

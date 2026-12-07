@@ -281,7 +281,9 @@
 }
 .pban__lift:has(.pban__link:focus-visible, .pban__acts :focus-visible) .pban__plate { translate: calc(var(--plate) + 6px) calc(var(--plate) + 6px); }
 .pban__lift:has(.pban__link:focus-visible) .pban__link::after { transform: scaleX(1); }
-.pban__link:focus-visible { outline: 2px solid var(--azure); outline-offset: 4px; box-shadow: 0 0 0 4px #fff; }
+.pban__link:focus-visible,
+.pban .btn:focus-visible,
+.pban .dh__crumbs a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 2px rgb(14 11 20); }
 .pban__acts .pban__main { transition: translate 400ms var(--ease-out); }
 
 /* the name's characters for the entrance, each in the name's mask; the link keeps its words for screen readers */

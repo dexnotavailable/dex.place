@@ -358,12 +358,12 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
           const puff = 0.66 + 0.50 * fbm1(lx * 0.058 - sinP * 0.48, c.seed + 433, 2);
           const localTh = 3.6 * env * puff;
           if (localTh < 0.4 || Math.abs(dy) > localTh * 1.42) continue;
-          const core = clamp(1 - Math.abs(dy) / (localTh * 1.36), 0, 1);
-          const endTaper = clamp(Math.min((nx + 1) * 2.0, (1 - nx) * 1.8), 0, 1);
+          const core = clamp(1 - Math.abs(dy) / (localTh * 1.44), 0, 1);
+          const endTaper = clamp(Math.min((nx + 1) * 1.45, (1 - nx) * 1.45), 0, 1);
           const breath = 0.84 + 0.16 * Math.sin(phase + nx * 2.4);
-          const dens = Math.pow(core, 1.05) * endTaper * breath;
+          const dens = Math.pow(core, 1.18) * Math.pow(endTaper, 1.15) * breath;
           if (dens <= 0.14) continue;
-          if (dens < 0.72 && bayer4(x, y) > dens * 1.24) continue;
+          if (dens < 0.78 && bayer4(x, y) > dens * 1.18) continue;
           // Pure warm Makoto Shinkai morning sunlight ramp (cream -> warm peach -> ivory -> soft mist)
           let col: number;
           if (dy < 0 && dens > 0.52) col = cCream;

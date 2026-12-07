@@ -116,6 +116,17 @@ export function kagamiJetty(b: WorldBuilder): void {
     });
   });
 
+  // Round 38 W17: subtle animated waterline lap-foam meniscus hugging Kagami's jetty landings, lift station & dolphin pilings
+  const jettyLaps: [string, number, number, number][] = [
+    ["jetty-landing-west-lap", JETTY_X0 + 88,   74, 35],
+    ["jetty-cluster-east-lap", h(104.3),        62, 36],
+    ["jetty-station-lap",      LIFT_X - 16,     84, 37],
+    ["jetty-landing-east-lap", JETTY_X1 - 44,   78, 38],
+  ];
+  for (const [id, x, w, fk] of jettyLaps) {
+    b.sprite({ id, plane: "front", kind: "sky.lapfoam", x, y: LAKE_Y + 1, p: { w, amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: fresh(fk) });
+  }
+
   // reeds where the jetty's ends meet the shore
   b.sprite({ id: "jetty-reeds-west", plane: "play", kind: "op.reeds", x: JETTY_X0 + 44, y: LAKE_Y + 1, p: { w: 46, h: 30, density: 3.6, ox: 44 }, frames: 4, fps: 6, seed: seed() });
   b.sprite({ id: "jetty-reeds-east", plane: "play", kind: "op.reeds", x: JETTY_X1 - 150, y: LAKE_Y + 1, p: { w: 40, h: 36, density: 3.2, ox: 6090 }, frames: 4, fps: 6, seed: seed() });

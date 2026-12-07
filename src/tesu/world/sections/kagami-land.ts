@@ -215,4 +215,8 @@ function kagamiShallows(b: WorldBuilder): void {
   b.sprite({ id: "kagami-caustics-east-b", plane: "front", kind: "sky.caustics", x: h(106.1), y: LAKE_Y + 56, p: { w: 148, h: 42, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3426 });
   b.sprite({ id: "kagami-caustics-rise",   plane: "front", kind: "sky.caustics", x: h(96.5),  y: LAKE_Y + 62, p: { w: 136, h: 38, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3427 });
   b.sprite({ id: "kagami-caustics-west",   plane: "front", kind: "sky.caustics", x: h(43.8),  y: LAKE_Y + 22, p: { w: 120, h: 34, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3428 });
+  // Round 38 W17: subtle animated waterline lap-foam meniscus hugging Kagami's shoreline limestone scree & steps
+  b.sprite({ id: "kagami-scree-lap",      plane: "front", kind: "sky.lapfoam", x: h(109.75), y: LAKE_Y + 26, p: { w: 96,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3430 });
+  b.sprite({ id: "kagami-west-ledge-lap", plane: "front", kind: "sky.lapfoam", x: h(45.2),   y: LAKE_Y + 4,  p: { w: 92,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3431 });
+  b.sprite({ id: "kagami-catch-spit-lap", plane: "front", kind: "sky.lapfoam", x: h(103.9),  y: LAKE_Y + 95, p: { w: 72,  amp: 2.0, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3432 });
 }

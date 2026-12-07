@@ -82,7 +82,7 @@ export function tsuji(b: WorldBuilder): void {
   // crossroads rest shrine (bench, live swaying antique bronze bell, rainwater stone basin, shide rope)
   b.usable({ id: "tsuji-shrine", x0: h(386.6), y0: TSUJI_Y - h(1.8), x1: h(388.2), y1: TSUJI_Y, label: "the rest shrine", action: { kind: "say", text: "A rest shrine at the crossroads: a bench, a bell, a bowl of rainwater. You sit a moment and catch your breath." } });
   b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 164, h: 186, live: true }, { z: 1 });
-  b.sprite({ id: "tsuji-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(387.4), y: TSUJI_Y, p: { h: 186 }, frames: 8, fps: 5, reflect: false });
+  b.sprite({ id: "tsuji-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(387.4), y: TSUJI_Y, p: { w: 164, h: 186 }, frames: 8, fps: 6, reflect: false });
   // Giant Abbot Gen (`1.46x` canon monk) beside the crossroads rest shrine, nudged cleanly clear of shrine east eave (Round 29 Addendum)
   b.sprite({ id: "abbot-gen", plane: "play", kind: "seo", x: h(388.95), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7506 });
   // grounded wayside street props (stone lantern, bench, tea barrels, jars & crates — clear of Zhusha spawn at 390 H!)
@@ -153,7 +153,7 @@ function chainStair(b: WorldBuilder): void {
   b.wall({ x: h(366.35), y0: PEAK_Y - h(3), y1: PEAK_Y + h(0.1), reason: "rail", from: "right" });
   b.piece("front", "rail", 0, 0, { pts: [h(366.3), PEAK_Y + 2, h(366.7), PEAK_Y + 2], h: 46, every: 30 }, { z: 1 });
   b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 140, h: 174, summit: true, live: true }, { z: 1 });
-  b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { h: 174, summit: true }, frames: 8, fps: 5, reflect: false });
+  b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { w: 140, h: 174, summit: true }, frames: 8, fps: 6, reflect: false });
   // Master Tie welcoming climbers on The Peak's open Needle stone crown beside the bench, cleanly clear of banner & pines (Round 29 P9)
   b.sprite({ id: "master-tie", plane: "play", kind: "seo", x: h(372.3), y: PEAK_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7520 });
   // summit sanctuary dressing across the Needle crown: stone lantern pillar, gnarled Huangshan cliff pines rooted into mossy crag mounds & wayside bench

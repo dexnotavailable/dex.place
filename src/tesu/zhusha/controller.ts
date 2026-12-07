@@ -173,6 +173,72 @@ const SURFACE_DUST: Record<string, string> = {
   water: "#b8ece8",
 };
 
+/** Classifies tactile micro-feedback ground zones (Shiraito/Prow Stair wet-slate vs Hoài Phố timber boardwalk piers). */
+export function surfaceMicroZone(world: MoveWorld | null): "wet-slate" | "boardwalk" | null {
+  const walkName = world?.standingOn?.name ?? "";
+  const surf = world?.lastSurface ?? "stone";
+  if ((walkName.includes("shiraito") || walkName === "prow-stair") && (surf === "stone" || surf === "earth")) return "wet-slate";
+  if ((walkName === "hoai-pho" || walkName === "east-quay") && surf === "wood") return "boardwalk";
+  return null;
+}
+
+/**
+ * Ceremonial mountain temple bell ring VFX (Tsuji Crossroads & The Peak shrines): emits expanding antique-gold
+ * harmonic soundwave rings, a warm golden bell gleam, and gentle drifting gold-blossom petals centered dead-on
+ * the hanging bronze bonsho bell (reducedMotion-safe, zero FPS spike).
+ */
+export function ringTempleBell(
+  u: { id: string; x0: number; x1: number; y1: number },
+  vfx: { spawn(id: string, o: SpawnOptions): void },
+  opts: { shrineH?: number; reducedMotion?: boolean } = {},
+): { x: number; y: number } {
+  const shrineH = opts.shrineH ?? (u.id === "peak-shrine" ? 174 : 186);
+  const reduced = !!opts.reducedMotion;
+  const bx = (u.x0 + u.x1) * 0.5;
+  const roofH = Math.round(shrineH * 0.32);
+  const by = u.y1 - shrineH + roofH + 25;
+  // Warm antique-gold bell gleam + subtle bronze-gold point light across the shrine eaves
+  vfx.spawn("flash.gold", {
+    x: bx, y: by, facing: 1, scale: reduced ? 0.95 : 1.15,
+    core: "#fff9e0", colour: "#f5d272", edge: "#c28d2e",
+    light: { colour: "#ffe296", radius: 170, intensity: 1.0, duration: 28, height: 18 },
+  });
+  // Primary circular expanding antique-gold harmonic soundwave shimmer ring
+  vfx.spawn("ring.small", {
+    x: bx, y: by, facing: 1,
+    core: "#fff6d4", colour: "#f2c868", edge: "#b88228",
+    params: { flat: 1, r0: 10, r1: reduced ? 84 : 132, thickness: 3.5, glow: 2, duration: reduced ? 22 : 38 },
+  });
+  // Secondary harmonic overtone echo ring (omitted under reducedMotion)
+  if (!reduced) {
+    vfx.spawn("ring.small", {
+      x: bx, y: by, facing: 1, delay: 10,
+      core: "#fff0be", colour: "#dfb14c", edge: "#9c6d22",
+      params: { flat: 1, r0: 14, r1: 168, thickness: 2, glow: 1, duration: 42 },
+    });
+  }
+  // Gentle drifting gold-blossom petals & antique-gold shimmer motes radiating cleanly from the bell
+  vfx.spawn("feathers", {
+    x: bx, y: by - 4, facing: 1,
+    params: {
+      count: reduced ? 4 : 11, areaW: 54, areaH: 26,
+      speedMin: 0.4, speedMax: reduced ? 0.9 : 1.5,
+      spread: 240, angle: -90, gravity: 0.018, drag: 0.96,
+      lifeMin: 52, lifeMax: 92, sizeMin: 2, sizeMax: 3,
+    },
+  });
+  vfx.spawn("embers.gold", {
+    x: bx, y: by, facing: 1,
+    params: {
+      count: reduced ? 4 : 10, areaW: 48, areaH: 28,
+      speedMin: 0.35, speedMax: reduced ? 0.7 : 1.2,
+      spread: 320, angle: -90, gravity: -0.012, drag: 0.97,
+      lifeMin: 36, lifeMax: 66,
+    },
+  });
+  return { x: bx, y: by };
+}
+
 /** Effects, feel and camera, as game.ts wires them. */
 export interface ZhushaHost {
   vfx: { spawn(id: string, o: SpawnOptions): void };
@@ -856,11 +922,14 @@ export class Zhusha {
       this.airJumps = FEEL.jump.airJumps;
       this.airDashes = this.ultForm ? FEEL.ult.airDashes : FEEL.dash.airDashes;
     } else if (this.coyote > 0) this.coyote--;
-    // Smoothly track ground slope angle while grounded; ease back to 0 in air for fluid transitions
+    // Smoothly track ground slope angle while grounded (bounded per-tick delta prevents angular pops on
+    // abrupt switchbacks like The Peak's Chain Stair or Shiraito's 37° ramp); ease back to 0 in air
     const rawSlope = b.grounded ? (world.slopeAt?.(b.x, b.y) ?? 0) : 0;
     const targetSlope = Math.max(-0.95, Math.min(0.95, rawSlope));
     const slopeRate = b.grounded ? 0.30 : 0.18;
-    this.slope += (targetSlope - this.slope) * slopeRate;
+    const maxSlopeStep = b.grounded ? 0.22 : 0.16;
+    const slopeDelta = (targetSlope - this.slope) * slopeRate;
+    this.slope += Math.max(-maxSlopeStep, Math.min(maxSlopeStep, slopeDelta));
     if (Math.abs(this.slope) < 0.002 && targetSlope === 0) this.slope = 0;
     this.slopeRad = Math.atan(this.slope);
     if (landed) this.onLand();
@@ -883,8 +952,8 @@ export class Zhusha {
     const way = Math.abs(this.body.vx) > 0.5 ? (Math.sign(this.body.vx) as 1 | -1) : this.facing;
     const walkName = this.world?.standingOn?.name ?? "";
     const surf = this.world?.lastSurface ?? "stone";
-    const wetSlate = (walkName.includes("shiraito") || walkName === "prow-stair") && (surf === "stone" || surf === "earth");
-    const dustCol = wetSlate ? "#8ba0ad" : (SURFACE_DUST[surf] ?? SURFACE_DUST.stone);
+    const microZone = surfaceMicroZone(this.world);
+    const dustCol = microZone === "wet-slate" ? "#8ba0ad" : (SURFACE_DUST[surf] ?? SURFACE_DUST.stone);
     const onSpire = walkName.startsWith("hop-");
     const onSlope = Math.abs(this.slope) > 0.12;
     const velScale = Math.min(1.18, 0.56 + (hs / 24) * 0.52);
@@ -963,25 +1032,64 @@ export class Zhusha {
     const V = this.runSpeed * slopeNorm;
     const target = ax * V;
     const turning = ax !== 0 && Math.sign(b.vx) === -ax;
-    // Smooth slope walk-to-run acceleration feel (downhill steps off brisker, uphill bites cleanly; steady run speed untouched)
-    const slopeAccel = b.grounded && ax !== 0 && !turning && Math.abs(this.slope) > 0.14
+    // Smooth slope walk-to-run acceleration & crisp downhill-to-uphill pivot bite on steep ramps/switchbacks
+    const steepSlope = Math.abs(this.slope) > 0.14;
+    const slopeAccel = b.grounded && ax !== 0 && !turning && steepSlope
       ? (ax * this.slope > 0 ? 1.06 : 0.96)
-      : 1;
+      : b.grounded && turning && steepSlope ? 1.08 : 1;
     let rate: number;
     if (b.grounded) rate = ax !== 0 ? (V / (turning ? R.turnTicks : R.accelTicks)) * slopeAccel : V / R.stopTicks;
     else rate = ax !== 0 ? V / R.airAccelTicks : V / R.airStopTicks;
+    const prevVx = b.vx;
     if (b.vx < target) b.vx = Math.min(target, b.vx + rate);
     else if (b.vx > target) b.vx = Math.max(target, b.vx - rate);
     if (ax !== 0) this.facing = ax as 1 | -1;
-    const dustCol = SURFACE_DUST[world.lastSurface ?? "stone"] ?? SURFACE_DUST.stone;
-    if (turning && b.grounded && Math.abs(b.vx) > V * 0.52 && this.tick % 3 === 0) {
+    const microZone = surfaceMicroZone(world);
+    const dustCol = microZone === "wet-slate" ? "#8ba0ad" : (SURFACE_DUST[world.lastSurface ?? "stone"] ?? SURFACE_DUST.stone);
+    const turnKick = turning && b.grounded && (Math.abs(prevVx) > V * 0.72 || (Math.abs(b.vx) > V * 0.52 && this.tick % 3 === 0));
+    if (turnKick) {
       this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax, scale: 0.82, colour: dustCol });
+      if (!this.host.feel.reducedMotion) {
+        if (microZone === "wet-slate") {
+          this.host.vfx.spawn("ring.dust", {
+            x: b.x, y: b.y - 1, facing: -ax,
+            core: "#e8fbff", colour: "#9de4ee", edge: "#5a9eb2",
+            params: { r0: 2, r1: 14, thickness: 2, flat: 0.24, glow: 0, duration: 11 },
+          });
+          this.host.vfx.spawn("sparks.hit", {
+            x: b.x, y: b.y - 4, facing: -ax, scale: 0.42,
+            colour: "#9de4ee", edge: "#5a9eb2",
+            params: { count: 3, speedMin: 1.0, speedMax: 2.4, spread: 70, angle: -135, gravity: 0.14, lifeMin: 7, lifeMax: 12 },
+          });
+        } else if (microZone === "boardwalk") {
+          this.host.vfx.spawn("embers.gold", {
+            x: b.x, y: b.y - 2, facing: -ax,
+            colour: "#d9a96c", edge: "#8f6236",
+            params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 80, angle: -135, gravity: 0.015, lifeMin: 14, lifeMax: 24 },
+          });
+        }
+      }
     } else if (b.grounded && ax !== 0 && Math.abs(b.vx) > V * 0.72) {
-      // Tactile surface-matched sprint footstep dust puffs (slightly livelier on steep diagonal ramps)
+      // Tactile surface-matched sprint footstep dust puffs + wet-slate spray pearls / boardwalk warm timber motes
       const onSlope = Math.abs(this.slope) > 0.14;
       const cadence = onSlope ? 8 : 11;
       if (this.tick % cadence === 0) {
         this.host.vfx.spawn("dust.kick", { x: b.x - ax * 8, y: b.y, facing: -ax, scale: onSlope ? 0.62 : 0.48, colour: dustCol });
+        if (!this.host.feel.reducedMotion) {
+          if (microZone === "wet-slate") {
+            this.host.vfx.spawn("sparks.hit", {
+              x: b.x - ax * 7, y: b.y - 3, facing: -ax, scale: 0.36,
+              colour: "#b8f2fa", edge: "#62a6ba",
+              params: { count: 2, speedMin: 0.8, speedMax: 1.9, spread: 55, angle: -140, gravity: 0.13, lifeMin: 6, lifeMax: 11 },
+            });
+          } else if (microZone === "boardwalk") {
+            this.host.vfx.spawn("embers.gold", {
+              x: b.x - ax * 7, y: b.y - 2, facing: -ax,
+              colour: "#d9a96c", edge: "#8f6236",
+              params: { count: 2, areaW: 10, areaH: 4, speedMin: 0.3, speedMax: 0.85, spread: 60, angle: -145, gravity: 0.012, lifeMin: 14, lifeMax: 22 },
+            });
+          }
+        }
       }
     }
     // jump (responsive +2 tick jump-buffer on steep diagonal slopes & narrow Pillar Hop spires alongside coyote-time)

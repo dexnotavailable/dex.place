@@ -1021,13 +1021,16 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
       if (u < 0.095) t -= 0.24 * fgRim + (k.z >= 0.45 && s < H * 0.48 ? 0.06 : 0);
       else if (u < 0.22) t -= 0.09 * fgRim;
       else t += 0.30 * Math.pow(clamp((u - 0.46) / 0.54, 0, 1), 1.15);
-      // darker toward its foot; the wet zone over the water dark with a film of algae
+      // darker toward its foot; Round 38 W17: layered weathered wet-limestone capillary & tide-mark algae zone (0 P.ink!)
       t += 0.18 * clamp((s - H * 0.42) / (H * 0.58), 0, 1);
       if (k.water !== undefined) {
-        const wetH = k.flat ? 1.2 + 2.6 * vnoise1(lx / 6, s0 + 15) : 2.5 + 4 * vnoise1(lx / 6, s0 + 15);
-        if (k.water - ly < wetH) {
-          if (k.water - ly > wetH - 1.5 && vnoise1(lx / 2.5, s0 + 16) > 0.42) { b.set(x, y, P.pine[3]!); continue; }
-          t = Math.max(t + 0.32, 0.86);
+        const wetH = k.flat ? 2.0 + 3.0 * vnoise1(lx / 6, s0 + 15) : 3.6 + 4.4 * vnoise1(lx / 6, s0 + 15);
+        const aboveW = k.water - ly;
+        if (aboveW < wetH) {
+          if (aboveW > wetH - 1.6 && vnoise1(lx / 2.6, s0 + 16) > 0.40) { b.set(x, y, P.pine[3]!); continue; }
+          t = Math.max(t + 0.34, aboveW < wetH * 0.55 ? 0.90 : 0.82);
+        } else if (aboveW < wetH + 3.8) {
+          t += 0.16 * (1 - (aboveW - wetH) / 3.8);
         }
       }
       // a fracture down the block: chiseled diagonal cleft turning the right facet into deeper shade

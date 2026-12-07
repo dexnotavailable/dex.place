@@ -3415,17 +3415,19 @@ export const tsujiShrine = definePainter<TsujiShrineP>("tsuji.shrine", {
         else c.buf.set(X, Y, o < -thick * 0.25 ? P.earth[0]! : o < thick * 0.4 ? P.earth[2]! : P.earth[4]!);
       }
     }
-    for (const sx of [-hw * 0.56, -hw * 0.28, 0, hw * 0.28, hw * 0.56]) {
-      const u = sx / Math.max(1, hw - 14);
-      const sy0 = eaveY + 16 + (1 - u * u) * 7.5;
-      fill(c, sx - 3.5, sy0, sx + 3.5, sy0 + 14, (x, y) => {
-        const lx = c.lx(x + 0.5) - sx, ly = c.ly(y + 0.5) - sy0;
-        const step = Math.floor(ly / 3.4);
-        const shift = (step % 2 === 0 ? -1.0 : 1.0);
-        if (Math.abs(lx - shift) > 2.2) return 0;
-        if (Math.abs(lx - shift) > 1.5 && step % 2 === 1) return P.stone[4]!;
-        return step % 2 === 0 ? P.paper[0]! : P.paper[2]!;
-      });
+    if (!p.live) {
+      for (const sx of [-hw * 0.56, -hw * 0.28, 0, hw * 0.28, hw * 0.56]) {
+        const u = sx / Math.max(1, hw - 14);
+        const sy0 = eaveY + 16 + (1 - u * u) * 7.5;
+        fill(c, sx - 3.5, sy0, sx + 3.5, sy0 + 14, (x, y) => {
+          const lx = c.lx(x + 0.5) - sx, ly = c.ly(y + 0.5) - sy0;
+          const step = Math.floor(ly / 3.4);
+          const shift = (step % 2 === 0 ? -1.0 : 1.0);
+          if (Math.abs(lx - shift) > 2.2) return 0;
+          if (Math.abs(lx - shift) > 1.5 && step % 2 === 1) return P.stone[4]!;
+          return step % 2 === 0 ? P.paper[0]! : P.paper[2]!;
+        });
+      }
     }
 
     // 4. Sculpted antique-bronze bonsho temple bell with dragon loop, raised rib bands, lotus boss & crimson-gold bell rope
@@ -3663,8 +3665,9 @@ export interface TsujiShrineLifeP {
  */
 export const tsujiShrineLife = definePainter<TsujiShrineLifeP>("tsuji.shrine.life", {
   bounds(p) {
-    if (p.summit) return [-28, -p.h, 760, -8];
-    return [-24, -p.h, 38, -8];
+    const hw = (p.w ?? (p.summit ? 140 : 164)) / 2;
+    if (p.summit) return [-hw + 6, -p.h, 760, -8];
+    return [-hw + 6, -p.h, hw - 6, -8];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
@@ -3674,33 +3677,92 @@ export const tsujiShrineLife = definePainter<TsujiShrineLifeP>("tsuji.shrine.lif
     const roofH = Math.round(p.h * 0.32);
     const eaveY = -p.h + roofH;
 
-    // 1. Gently swaying antique-bronze bonsho temple bell & fluttering braided crimson-gold pull-rope
+    // 0. Live alpine-wind fluttering zigzag folded white shide streamers along the shimenawa rope (Round 38 P18, zero doubles!)
+    const shideXs = [-hw * 0.56, -hw * 0.28, 0, hw * 0.28, hw * 0.56];
+    const shideAmp = p.summit ? 2.5 : 1.55;
+    shideXs.forEach((sx, si) => {
+      const u = sx / Math.max(1, hw - 14);
+      const sy0 = eaveY + 16 + (1 - u * u) * 7.5;
+      const sPh = phase - si * 0.72;
+      fill(c, sx - 6.5, sy0, sx + 7.5, sy0 + 15, (x, y) => {
+        const ly = c.ly(y + 0.5) - sy0;
+        if (ly < 0 || ly > 14.2) return 0;
+        const vt = ly / 14.2;
+        const wind = (Math.sin(sPh - vt * 1.4) * shideAmp + (p.summit ? 1.1 : 0.3)) * vt;
+        const lx = c.lx(x + 0.5) - (sx + wind);
+        const step = Math.floor(ly / 3.4);
+        const shift = step % 2 === 0 ? -1.0 : 1.0;
+        if (Math.abs(lx - shift) > 2.2) return 0;
+        if (Math.abs(lx - shift) > 1.5 && step % 2 === 1) return P.stone[4]!;
+        return step % 2 === 0 ? P.paper[0]! : P.paper[2]!;
+      });
+    });
+
+    // 1. Rigid-body alpine-wind pendulum swing on the antique-bronze bonsho temple bell & knotted crimson strike-cord + tassel
     const bellTop = eaveY + 10;
-    const sway = Math.sin(phase) * 1.8;
-    fill(c, -3 + sway * 0.4, bellTop, 3 + sway * 0.4, bellTop + 7, (x) => (Math.abs(c.lx(x + 0.5) - sway * 0.4) > 1.4 ? P.umber[5]! : P.bronze[2]!));
-    fill(c, -12 + sway, bellTop + 6, 12 + sway, bellTop + 25, (x, y) => {
-      const ly = c.ly(y + 0.5) - (bellTop + 6);
-      const t = clamp(ly / 19, 0, 1);
-      const bx = sway * (0.45 + t * 0.75);
-      const lx = c.lx(x + 0.5) - bx;
-      const r = 5.0 + Math.pow(t, 0.78) * 5.0;
-      if (Math.abs(lx) > r) return 0;
-      if (Math.abs(lx) > r - 1.25 || t > 0.92 || t < 0.08) return P.umber[5]!;
-      if (Math.hypot(lx, ly - 13.0) < 2.6) return Math.hypot(lx, ly - 13.0) < 1.2 ? P.gold[1]! : P.umber[4]!;
+    const ang = Math.sin(phase) * (p.summit ? 0.148 : 0.108) + (p.summit ? 0.025 : 0);
+    const cosA = Math.cos(ang), sinA = Math.sin(ang);
+    const glintShift = Math.sin(phase) * 0.12;
+    // Swinging bronze dragon loop shackle & tilted cast-bronze bonsho bell body
+    fill(c, -17, bellTop - 1, 17, bellTop + 28, (x, y) => {
+      const wx = c.lx(x + 0.5);
+      const wy = c.ly(y + 0.5) - bellTop;
+      // Rotate world point by -ang around pivot (0, bellTop) into bell-local space
+      const blx = wx * cosA - wy * sinA;
+      const bly = wx * sinA + wy * cosA;
+      // Top bronze dragon loop hanger (0..6.5)
+      if (bly >= 0 && bly < 6.5) {
+        if (Math.abs(blx) > 2.5) return 0;
+        return Math.abs(blx) > 1.4 ? P.umber[5]! : P.bronze[2]!;
+      }
+      // Flaring bonsho bell body (bly 6..25.5)
+      const ly = bly - 6;
+      if (ly < 0 || ly > 19.5) return 0;
+      const t = clamp(ly / 19.5, 0, 1);
+      const r = 5.0 + Math.pow(t, 0.78) * 5.4;
+      if (Math.abs(blx) > r) return 0;
+      if (Math.abs(blx) > r - 1.25 || t > 0.91 || t < 0.08) return P.umber[5]!;
+      // Raised golden lotus striking boss (tsukiza)
+      const bossD = Math.hypot(blx, ly - 13.0);
+      if (bossD < 2.7) return bossD < 1.25 ? P.gold[0]! : P.umber[4]!;
+      // Horizontal relief bands & vertical ribs with shifting specular catch as bell tilts
       const band = Math.abs(t - 0.30) < 0.06 || Math.abs(t - 0.78) < 0.07;
-      const vRib = Math.abs(Math.abs(lx) - r * 0.45) < 0.8 && t > 0.16 && t < 0.76;
-      const lit = (band ? 0.16 : vRib ? 0.24 : 0.34) + (lx / Math.max(1, r)) * 0.34;
+      const vRib = Math.abs(Math.abs(blx) - r * 0.45) < 0.8 && t > 0.16 && t < 0.76;
+      const uBell = blx / Math.max(1, r);
+      if (t > 0.14 && t < 0.84 && Math.abs(uBell - (-0.36 + glintShift)) < 0.12) return P.gold[1]!;
+      const lit = (band ? 0.16 : vRib ? 0.24 : 0.34) + uBell * 0.34 - glintShift * 0.4;
       return tone(P.bronze, clamp(lit, 0.08, 0.90), x, y, 0.18);
     });
-    const ropeY0 = bellTop + 24, ropeY1 = -stepH - 20;
-    fill(c, -8, ropeY0, 8, ropeY1 + 2, (x, y) => {
+    // Fluid knotted crimson-and-gold strike-cord & plush swinging crimson silk tassel hanging from tilted bell mouth
+    const mouthX = sinA * 24.5;
+    const ropeY0 = bellTop + cosA * 24.0;
+    const knotY = -stepH - 26;
+    const ropeY1 = -stepH - 14;
+    const ropeAmp = p.summit ? 4.4 : 2.9;
+    fill(c, -16, ropeY0 - 2, 16, ropeY1 + 2, (x, y) => {
       const ly = c.ly(y + 0.5);
+      if (ly < ropeY0 || ly > ropeY1) return 0;
       const rt = clamp((ly - ropeY0) / Math.max(1, ropeY1 - ropeY0), 0, 1);
-      const rx = sway * 1.2 + Math.sin(phase - rt * 2.6) * 2.4 * rt;
+      const rx = mouthX * (1 - rt * 0.18) + Math.sin(phase - rt * 2.3) * ropeAmp * rt + (p.summit ? 1.5 : 0.4) * rt;
       const lx = c.lx(x + 0.5) - rx;
-      if (Math.abs(lx) > 1.6) return 0;
-      if (Math.abs(ly - (-stepH - 25)) < 2.4) return P.gold[1]!;
-      return Math.floor(y / 2) % 2 ? P.red[3]! : P.red[5]!;
+      // Sculpted antique-gold woven ring knot above the tassel
+      if (Math.abs(ly - knotY) < 2.6) {
+        if (Math.abs(lx) > 2.5) return 0;
+        if (Math.abs(lx) > 1.8) return P.umber[5]!;
+        return lx < 0.2 ? P.gold[0]! : P.gold[2]!;
+      }
+      // Flared swinging crimson silk tassel below the gold knot
+      if (ly > knotY + 2.4) {
+        const tf = clamp((ly - (knotY + 2.4)) / Math.max(1, ropeY1 - (knotY + 2.4)), 0, 1);
+        const halfW = 1.6 + tf * 1.1;
+        if (Math.abs(lx) > halfW) return 0;
+        if (tf > 0.78 && Math.abs(Math.sin(lx * 3.8)) < 0.28) return 0; // feathered tassel fringe tips
+        return lx < -0.5 ? P.red[1]! : lx < 0.6 ? P.red[2]! : P.red[4]!;
+      }
+      // Braided crimson & gold-flecked bell strike-cord
+      if (Math.abs(lx) > 1.65) return 0;
+      const braid = Math.floor((ly + lx * 0.7) / 2.2) % 3;
+      return braid === 0 ? P.red[2]! : braid === 1 ? P.red[4]! : P.lacquer[3]!;
     });
 
     // 1b. Delicate rising incense smoke wisps curling gently up from the bronze censer (Round 28 P8)

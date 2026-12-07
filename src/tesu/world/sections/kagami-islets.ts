@@ -45,4 +45,19 @@ export function kagamiIslets(b: WorldBuilder): void {
       frames: 8, fps: 6, reflect: false, seed: 7919 * sk,
     });
   }
+  // Round 38 W17: subtle animated waterline lap-foam meniscus hugging each Kagami islet's wet stone foot
+  const isletLaps: [string, number, number, number][] = [
+    ["islet-reedbed-lap", 3566, 86, 3120],
+    ["islet-piles-lap",   4420, 96, 3121],
+    ["islet-crag-lap",    5330, 88, 3122],
+    ["islet-torii-lap",   5704, 76, 3123],
+  ];
+  for (const [id, bx, w, sk] of isletLaps) {
+    b.sprite({
+      id, plane: "back", kind: "sky.lapfoam",
+      x: bx / r3, y: LAKE_Y + 1 / r3,
+      p: { w, amp: 2.0, cycle: 8 },
+      frames: 8, fps: 6, reflect: false, seed: 7919 * sk,
+    });
+  }
 }

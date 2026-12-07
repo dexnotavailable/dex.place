@@ -177,7 +177,18 @@
 .readbar i:nth-child(2) { background: var(--gold); }
 .readbar i:nth-child(3) { background: var(--azure); }
 .prose h2 { border-top-color: var(--line); }
-.prose blockquote { border-left-color: var(--scarlet); }
+/* Keep prose blockquotes on DotGothic16's exact 16px pixel grid (1rem, never 1.15em fractional blur) with soft paper tint */
+.prose blockquote {
+  padding: 12px 18px;
+  background: color-mix(in srgb, var(--ink) 3%, #fff);
+  border-left: 4px solid var(--scarlet);
+  font-size: 1rem;
+  line-height: 1.7;
+  color: var(--fg-2);
+}
+@media (max-width: 560px) {
+  .prose blockquote { padding: 10px 14px; font-size: 1rem; }
+}
 /* a section break: three pixels in her colours, not the dark site's strip */
 .prose hr {
   width: 36px;

@@ -1812,3 +1812,52 @@ test("Round 37 S14: Multi-vista sky-island collar framing + The Peak summit & Ho
     }
   }
 });
+
+test("Round 38 S15: Hoài Phố bay-horizon mist seal (zero flat far-plain shelf / arc seam) & softer halo feathering", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+
+  // 1. Hoài Phố distant bay-horizon b.mist band uses exact PLANES.far.rate (0.08) so it projects dead-center
+  //    onto far plain's flat top shelf (y ~ 382 @ 1600x900 / 312 @ 1280x720) across the full viewport width!
+  const bayMist = world.mists.find((m) => m.after === "far" && m.y >= 195 * H && m.y <= 200 * H);
+  assert.ok(bayMist && bayMist.rate === PLANES.far.rate && bayMist.half >= 12 * H && bayMist.density >= 0.9,
+    "Hoài Phố after:'far' bay-horizon mist veil must use PLANES.far.rate=0.08 with full half & density");
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    const camM = new Camera();
+    camM.W = W;
+    camM.H = Hf;
+    camM.snap(121.3 * H, 196 * H, framingAt(world.tracks, 121.3 * H, () => false, 196 * H), 1);
+    const stM = camM.state();
+    const xfM = planeXf(stM, bayMist.rate);
+    const fx0 = bayMist.x0 * bayMist.rate * xfM.g + xfM.offX;
+    const fx1 = bayMist.x1 * bayMist.rate * xfM.g + xfM.offX;
+    const row = bayMist.y * bayMist.rate * xfM.g + xfM.offY;
+    const farShelf = rowOf(stM, PLANES.far.rate, 197.2 * H);
+    assert.ok(fx0 <= 0 && fx1 >= W && Math.abs(row - farShelf) <= 10,
+      `${W}x${Hf} bayMist span=[${fx0.toFixed(0)},${fx1.toFixed(0)}] row=${row.toFixed(1)} vs farShelf=${farShelf.toFixed(1)}`);
+  }
+  const saddleBank = world.sprites.find((s) => s.id === "sky-hoaipho-bk-s1");
+  assert.ok(saddleBank && saddleBank.plane === "far" && saddleBank.under === false && saddleBank.fadeFoot?.[1] === 1.0,
+    "sky-hoaipho-bk-s1 saddle bank seals Hoài Phố fx=640..1020 cloud-base dip");
+
+  // 2. sky-hoaipho-bk-* cloud bellies descend solidly below far plain top (y >= 435 at 1600x900) sealing the bay shelf
+  const cam = new Camera();
+  cam.W = 1600;
+  cam.H = 900;
+  cam.snap(140 * H, 196 * H, framingAt(world.tracks, 140 * H, () => false, 196 * H), 1);
+  const xfF = planeXf(cam.state(), PLANES.far.rate);
+  const hpBanks = world.sprites.filter((s) => s.id.startsWith("sky-hoaipho-bk-"));
+  for (const s of hpBanks) {
+    const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+    const y1 = s.y * PLANES.far.rate * xfF.g + xfF.offY + (m.h - m.ay) * xfF.g;
+    assert.ok(y1 >= 435 && s.fadeFoot?.[1] === 1.0, `${s.id} must descend solidly below bay shelf (y1=${y1.toFixed(0)})`);
+  }
+
+  // 3. air-halo-hoaipho lifted cleanly into sunlit sky well above the bay mountain peaks (fade >= 0.42, y1 <= 260)
+  const hpHalo = world.sprites.find((s) => s.id === "air-halo-hoaipho");
+  assert.ok(hpHalo && (hpHalo.fade ?? 0) >= 0.42 && hpHalo.under === true, "air-halo-hoaipho softly feathered (fade >= 0.42)");
+  const [, , , by1] = painter(hpHalo.kind).bounds({ ...hpHalo.p, frame: 0 });
+  const haloY1 = hpHalo.y * PLANES.far.rate * xfF.g + xfF.offY + by1 * xfF.g;
+  assert.ok(haloY1 <= 260, `air-halo-hoaipho (${haloY1.toFixed(0)}px) must sit cleanly above distant bay peaks (>300px)`);
+});

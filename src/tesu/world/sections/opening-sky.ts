@@ -386,15 +386,37 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   farPart("sky-hoaipho-cu-w", "sky-hoaipho-tower", 240, HARBOUR_Y, 12, { under: false, fade: 0.03, fadeFoot: [0.62, 1.0], reach: 900 });
   farPart("sky-hoaipho-cu-c", "sky-cumulus-east", 1040, HARBOUR_Y, 18, { under: false, fade: 0.04, fadeFoot: [0.64, 1.0], reach: 900 });
   farPart("sky-hoaipho-cu-e", "sky-hoaipho-tower", 1540, HARBOUR_Y, 14, { under: false, fade: 0.03, fadeFoot: [0.64, 1.0], reach: 900 });
-  farPart("sky-hoaipho-bk-w0", "sky-hoaipho-bank", -180, HARBOUR_Y, -6, { under: false, fade: 0.18, fadeFoot: [0.90, 1.0], reach: 820 });
-  farPart("sky-hoaipho-bk-w1", "sky-yuemen-crest", 260, HARBOUR_Y, -8, { under: false, fade: 0.19, fadeFoot: [0.90, 1.0], reach: 780 });
-  farPart("sky-hoaipho-bk-w2", "sky-hoaipho-bank", 640, HARBOUR_Y, -6, { under: false, fade: 0.19, fadeFoot: [0.90, 1.0], reach: 820 });
-  farPart("sky-hoaipho-bk-m",  "sky-yuemen-crest", 1020, HARBOUR_Y, -8, { under: false, fade: 0.20, fadeFoot: [0.90, 1.0], reach: 780 });
-  farPart("sky-hoaipho-bk-c",  "sky-hoaipho-bank", 1420, HARBOUR_Y, -6, { under: false, fade: 0.19, fadeFoot: [0.90, 1.0], reach: 820 });
-  farPart("sky-hoaipho-bk-e0", "sky-yuemen-crest", 1820, HARBOUR_Y, -8, { under: false, fade: 0.20, fadeFoot: [0.90, 1.0], reach: 780 });
-  farPart("sky-hoaipho-bk-e",  "sky-hoaipho-bank", 2220, HARBOUR_Y, -6, { under: false, fade: 0.19, fadeFoot: [0.90, 1.0], reach: 820 });
+  farPart("sky-hoaipho-bk-w0", "sky-hoaipho-bank", -180, HARBOUR_Y, -24, { under: false, fade: 0.18, fadeFoot: [0.84, 1.0], reach: 820 });
+  farPart("sky-hoaipho-bk-w1", "sky-yuemen-crest", 260, HARBOUR_Y, -26, { under: false, fade: 0.19, fadeFoot: [0.84, 1.0], reach: 780 });
+  farPart("sky-hoaipho-bk-w2", "sky-hoaipho-bank", 640, HARBOUR_Y, -24, { under: false, fade: 0.19, fadeFoot: [0.84, 1.0], reach: 820 });
+  farPart("sky-hoaipho-bk-m",  "sky-yuemen-crest", 1020, HARBOUR_Y, -26, { under: false, fade: 0.20, fadeFoot: [0.84, 1.0], reach: 780 });
+  farPart("sky-hoaipho-bk-c",  "sky-hoaipho-bank", 1420, HARBOUR_Y, -24, { under: false, fade: 0.19, fadeFoot: [0.84, 1.0], reach: 820 });
+  farPart("sky-hoaipho-bk-e0", "sky-yuemen-crest", 1820, HARBOUR_Y, -26, { under: false, fade: 0.20, fadeFoot: [0.84, 1.0], reach: 780 });
+  farPart("sky-hoaipho-bk-e",  "sky-hoaipho-bank", 2220, HARBOUR_Y, -24, { under: false, fade: 0.19, fadeFoot: [0.84, 1.0], reach: 820 });
   // Mid-climb Silk Line gorge Unkai cloud swirl softly dissolving into chasm haze (`fadeFoot` reaches 1.0, zero white)
   farPart("sky-hoaipho-silk-e", "sky-unkai-swirl", 2060, HARBOUR_Y, 4, { under: false, fade: 0.34, fadeFoot: [0.88, 1.0], reach: 820 });
+  // Round 38 S15 — Hoài Phố distant bay-horizon mist veil (`rate: rf = PLANES.far.rate = 0.08`, `after: "far"`,
+  // strictly behind `mid` bay peaks, `back` stilt houses & `play` piers): projects dead-center onto `far plain`'s
+  // flat horizontal top shelf (`y ~ 382` @ 1600x900 / `312` @ 1280x720) with `half = 14 H` (~54px) across the full
+  // harbour span (`x0 = -60 H .. x1 = 380 H`), dissolving the shelf seamlessly into luminous harbour mist!
+  b.mist({ x0: -60 * H, x1: 380 * H, y: 196.5 * H, half: 14 * H, rate: rf, after: "far", density: 0.96 });
+  // Saddle-bridge bank sealing the `fx = 640..1020` cloud-base dip directly behind Hoài Phố's bay V-gap (0 reseed!)
+  b.sprite({
+    id: "sky-hoaipho-bk-s1",
+    plane: "far",
+    kind: "frames",
+    x: 830 / rf,
+    y: HARBOUR_Y - -28 / rf,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-hoaipho-bank/" }], reach: 820 },
+    frames: 1,
+    fps: 1,
+    frame: 0,
+    reflect: false,
+    under: false,
+    fade: 0.19,
+    fadeFoot: [0.84, 1.0],
+    seed: 7919 * 9465,
+  });
 
   // Layer 7 (Round 25 S2 — Living Animated Sky): subtle 8-frame crane echelons, soaring mountain swallows,
   // drifting cherry/gold wind petals, and ethereal sun-shaft/air-wisp shimmer across Kagami, Ink Palace,
@@ -670,8 +692,8 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   airSprite("air-wisps-w-hoaipho", "far", "sky.shimmer", 640, HARBOUR_Y, 196, { w: 168, h: 42, kind: "wisps" }, {
     fps: 4, fade: 0.34, bob: { ay: 2, py: 8.6, ax: 3, px: 12.0, ph: 1.2 },
   });
-  airSprite("air-halo-hoaipho", "far", "sky.shimmer", 1320, HARBOUR_Y, 94, { w: 192, h: 46, kind: "halo" }, {
-    fps: 4, fade: 0.34, under: true, bob: { ay: 1, py: 9.0, ax: 2, px: 12.4, ph: 2.3 },
+  airSprite("air-halo-hoaipho", "far", "sky.shimmer", 1260, HARBOUR_Y, 158, { w: 184, h: 42, kind: "halo" }, {
+    fps: 4, fade: 0.44, under: true, bob: { ay: 1, py: 9.0, ax: 2, px: 12.4, ph: 2.3 },
   });
 }
 

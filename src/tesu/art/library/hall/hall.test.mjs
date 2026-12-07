@@ -690,4 +690,26 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("hall.upperbanner", { w: 253, u: 59.52, seed: 212 }, 0, 4, 400);
   checkAnimDiff("hall.clerestorymotes", { w: 253, u: 59.52 }, 0, 4, 12);
   checkAnimDiff("yuemen.shojiglow", { w: 240, h: 204, rx: 500, ry: 2400, r: 2400, variant: 0 }, 2, 6, 400);
+
+  // Round 38 P18: Hoài Phố living waterfront (`hp.shophouselife` on all 5 Lantern Houses + `hp.mirrorlife` on both
+  // Mirror Polisher workshops, reflected & zero ghost doubles!) + upgraded alpine-wind swaying bronze temple bells,
+  // knotted crimson strike-cords/tassels & fluttering shide streamers on BOTH Tsuji Crossroads & The Peak shrines!
+  const hpShopLives = w.sprites.filter((s) => s.kind === "hp.shophouselife");
+  const hpMirrorLives = w.sprites.filter((s) => s.kind === "hp.mirrorlife");
+  assert.equal(hpShopLives.length, 5, `all 5 Hoài Phố shophouses have live hp.shophouselife (got ${hpShopLives.length})`);
+  assert.equal(hpMirrorLives.length, 2, `both Hoài Phố Mirror Polisher workshops have live hp.mirrorlife (got ${hpMirrorLives.length})`);
+  for (const sp of [...hpShopLives, ...hpMirrorLives]) {
+    assert.ok((sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5 && sp.reflect === true, `Hoài Phố living overlay ${sp.id} animated & reflected (${sp.frames}f @ ${sp.fps}fps)`);
+  }
+  const shrines = w.pieces.filter((p) => p.kind === "tsuji.shrine");
+  assert.equal(shrines.length, 2, `both Tsuji & Peak bell shrines placed (got ${shrines.length})`);
+  for (const sh of shrines) assert.equal(sh.p.live, true, `tsuji.shrine at x=${sh.x} sets live:true so static bell/rope/shide have zero doubles`);
+  for (const id of ["tsuji-shrine-life", "peak-shrine-life"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "tsuji.shrine.life");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 6, `Bell shrine ${id} runs live alpine sway (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  checkAnimDiff("hp.shophouselife", { phase: 0 }, 2, 6, 400);
+  checkAnimDiff("hp.mirrorlife", { phase: 0 }, 1, 5, 180);
+  checkAnimDiff("tsuji.shrine.life", { w: 164, h: 186 }, 2, 6, 500);
+  checkAnimDiff("tsuji.shrine.life", { w: 140, h: 174, summit: true }, 2, 6, 1500);
 });

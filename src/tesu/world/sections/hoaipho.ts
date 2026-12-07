@@ -165,19 +165,26 @@ export function hoaipho(b: WorldBuilder): void {
   // zero wooden stilts hanging over solid stone quay walls!)
   hpArt(b, "hp-lift-station", "play", "hoaipho-station",   h(78.2),  QUAY_Y, { reach: 440, flip: true,  reflect: true, frames: 6, fps: 8, seed: nextSeed() });
   hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-west-shop-2-life", plane: "play", kind: "hp.shophouselife", x: h(85.0), y: QUAY_Y, p: { phase: 0.14 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(360) });
   hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-west-shop-life",   plane: "play", kind: "hp.shophouselife", x: h(91.0), y: QUAY_Y, p: { phase: 0.48 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(361) });
 
   // Harbour stilt street (100..189.1 H): stilt houses, Mai's Lantern Shop (116.5 H), Mirror-Polisher's Stall (128.5 H)
   hpArt(b, "hp-stilt-103",    "play", "hoaipho-stilt-a",   h(103.6), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
   hpArt(b, "hp-stilt-110",    "play", "hoaipho-stilt-a",   h(110.6), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
   hpArt(b, "hp-mai-shop",     "play", "hoaipho-shophouse", h(116.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-mai-shop-life",    plane: "play", kind: "hp.shophouselife", x: h(116.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(362) });
   hpArt(b, "hp-mirror-stall", "play", "hoaipho-stilt-b",   h(128.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-mirror-stall-life", plane: "play", kind: "hp.mirrorlife",   x: h(128.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(363) });
   hpArt(b, "hp-stilt-136",    "play", "hoaipho-stilt-a",   h(136.5), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
   hpArt(b, "hp-shop-143",     "play", "hoaipho-shophouse", h(143.2), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-shop-143-life",    plane: "play", kind: "hp.shophouselife", x: h(143.2), y: QUAY_Y, p: { phase: 0.32 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(364) });
   hpArt(b, "hp-stilt-149",    "play", "hoaipho-stilt-a",   h(150.2), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
   hpArt(b, "hp-stilt-168",    "play", "hoaipho-stilt-b",   h(168.5), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-stilt-168-life",   plane: "play", kind: "hp.mirrorlife",    x: h(168.5), y: QUAY_Y, p: { phase: 0.56 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(365) });
   hpArt(b, "hp-stilt-175",    "play", "hoaipho-stilt-a",   h(175.4), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
   hpArt(b, "hp-shop-181",     "play", "hoaipho-shophouse", h(181.2), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-shop-181-life",    plane: "play", kind: "hp.shophouselife", x: h(181.2), y: QUAY_Y, p: { phase: 0.68 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(366) });
   hpArt(b, "hp-stilt-186",    "play", "hoaipho-stilt-a",   h(186.5), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
 
   // East Quay Silk Line terminal station (199.29..203.41 H — flush on east-quay, clear of both pool steps & silk-car at 204.1 H)

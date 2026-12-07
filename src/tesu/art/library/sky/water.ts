@@ -252,3 +252,67 @@ export const fallsmist = definePainter<FallsMistP>("sky.fallsmist", {
     }
   },
 });
+
+export interface LapFoamP {
+  /** Horizontal waterline contact span, px (level-1 of its plane). */
+  w: number;
+  /** Subtle breathing amplitude in px (default 2.4). */
+  amp?: number;
+  /** Frames in one seamless cycle (default 8). */
+  cycle?: number;
+  frame?: number;
+}
+
+/** Subtle animated shoreline lap/foam meniscus hugging Kagami islets, jetty pilings & wet shoreline rocks (reflect: false). */
+export const lapfoam = definePainter<LapFoamP>("sky.lapfoam", {
+  bounds(p) {
+    const hw = Math.max(8, p.w * 0.5);
+    return [-hw - 10, -5, hw + 10, 8];
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const cycle = Math.max(4, p.cycle ?? 8);
+    const f = ((p.frame ?? 0) % cycle + cycle) % cycle;
+    const ang = (f / cycle) * Math.PI * 2;
+    const hw = Math.max(8, p.w * 0.5);
+    const amp = p.amp ?? 2.4;
+    const X0 = Math.max(b.ox, Math.floor(c.X(-hw - 6))), X1 = Math.min(b.x1, Math.ceil(c.X(hw + 6)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-3))), Y1 = Math.min(b.y1, Math.ceil(c.Y(6)));
+    // 1. Broken breathing horizontal meniscus ribbon right along y = 0..+2 (quietly pulsing outward & receding)
+    for (let x = X0; x < X1; x++) {
+      const lx = c.lx(x + 0.5);
+      const u = Math.abs(lx) / Math.max(1, hw);
+      if (u > 1.06) continue;
+      const env = clamp(1 - Math.pow(u / 1.06, 2.2), 0, 1);
+      const lapPhase = Math.sin(ang + lx * 0.095 + hash1(Math.floor(lx / 14), c.seed + 7) * 2.2);
+      const surge = (lapPhase * 0.5 + 0.5) * env;
+      // Quiet dark capillary trough right at ly = -0.5, bright broken meniscus glint just below it at ly = 0.5..2.5
+      const n = vnoise(lx / 6.5 + Math.cos(ang) * 0.6, 1.3 + Math.sin(ang) * 0.4, c.seed + 19);
+      if (surge * n > 0.24) {
+        const py = Math.round(c.Y(0.4 + (1 - surge) * 1.1));
+        if (py >= Y0 && py < Y1) {
+          const lit = lx < hw * 0.15;
+          const col = surge > 0.68 && n > 0.56 ? (lit ? P.cloud[0]! : P.cloud[1]!) : n > 0.48 ? P.jade[0]! : P.jade[2]!;
+          b.set(x, py, col);
+        }
+      }
+      // Subtle secondary outer lap ripple drifting outward at ly = +2..+4.5 (broken by Bayer & noise -> never a solid bar!)
+      const outerPhase = Math.sin(ang - 1.9 + lx * 0.07);
+      if (outerPhase > 0.12 && env > 0.18 && n > 0.44 && ((x + f) & 1) === 0) {
+        const oy = Math.round(c.Y(1.8 + (outerPhase - 0.12) * amp));
+        if (oy >= Y0 && oy < Y1) {
+          b.set(x, oy, outerPhase > 0.62 && n > 0.62 ? P.cloud[1]! : P.jade[1]!);
+        }
+      }
+    }
+    // 2. Delicate bobbing waterline foam flecks hugging rocky shoulders
+    const flecks = Math.max(4, Math.min(10, Math.round(p.w / 14)));
+    for (let k = 0; k < flecks; k++) {
+      const ph = ((f + k * 1.6) % cycle) / cycle;
+      const fx = (hash1(k * 13, c.seed + 31) * 2 - 1) * hw * 0.88 + Math.sin(ang + k * 1.7) * 1.8;
+      const fy = 0.6 + Math.sin(ph * Math.PI) * amp * 0.9;
+      if (Math.sin(ph * Math.PI) < 0.25) continue;
+      b.set(Math.round(c.X(fx)), Math.round(c.Y(fy)), ph < 0.5 ? P.cloud[1]! : P.jade[0]!);
+    }
+  },
+});

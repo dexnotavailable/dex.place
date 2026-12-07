@@ -170,7 +170,8 @@
 }
 .pcard__float:has(.pcard__link:focus-visible, .pcard__acts :focus-visible) .pcard__plate { transform: translate(calc(var(--plate) + 6px), calc(var(--plate) + 6px)); }
 .pcard__float:has(.pcard__link:focus-visible) .pcard__link::after { transform: scaleX(1); }
-.pcard__link:focus-visible { outline: 2px solid var(--azure); outline-offset: 4px; box-shadow: 0 0 0 4px #fff; }
+.pcard__link:focus-visible,
+.pcard .btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 2px rgb(14 11 20); }
 /* a press on the art sinks the whole card a little and springs back */
 .pcard__float { transition: scale 350ms cubic-bezier(.34, 1.8, .64, 1); }
 .pcard__float:has(.pcard__hit:active) { scale: 0.98; transition: scale 120ms cubic-bezier(.33, 1, .68, 1); }

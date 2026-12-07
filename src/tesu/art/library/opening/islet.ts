@@ -279,18 +279,22 @@ function paintIsland(c: PaintCtx, cx: number, w: number, h: number, seed: number
       const ly = LY(c, y);
       if (ly < -T || ly > 0.5) continue;
       const s = ly + T;
-      const wet = -(1.8 + 2.8 * vnoise1(lx / 6, seed + 11));
+      const wet = -(2.8 + 3.2 * vnoise1(lx / 6, seed + 11));
       const mossD = (1.5 + 5 * mossy * clamp(lit, 0, 1)) * (0.5 + vnoise1(lx / 5, seed + 12)) + (vnoise1(lx / 3.5, seed + 13) > 0.75 ? 4 * mossy : 0);
       let col: number;
-      if (ly > wet) col = ly > -0.6 ? P.karst[8]! : P.karst[7]!;
-      else if (s < mossD) col = s < 1.1 && lit > 0.7 ? P.moss[2]! : s < mossD * 0.5 && lit > 0.5 ? P.moss[3]! : P.moss[5]!;
+      if (ly > wet) {
+        // Layered weathered wet-limestone tide band: subtle algae high-water rim -> soaked cool slate -> broken sunlit meniscus
+        if (ly > -0.5 && vnoise1(lx / 2.8, seed + 16) > 0.56) col = u < 0.15 ? P.jade[2]! : P.jade[3]!;
+        else if (ly < wet + 1.4 && vnoise1(lx / 3.2, seed + 17) > 0.44) col = P.pine[3]!;
+        else col = ly > -1.4 ? P.karst[8]! : P.karst[7]!;
+      } else if (s < mossD) col = s < 1.1 && lit > 0.7 ? P.moss[2]! : s < mossD * 0.5 && lit > 0.5 ? P.moss[3]! : P.moss[5]!;
       else {
-        // limestone: the lit flank on the left, shade on the right, the odd fissure
+        // limestone: the lit flank on the left, shade on the right, the odd fissure & capillary damp collar
         let k = u < -0.35 + 0.3 * (vnoise1(ly / 6, seed + 14) - 0.5) ? 1 : u < 0.3 ? 2 : 3;
         if (s < mossD + 1.2 && lit > 0.75) k = 0;
         const fx = (lx + (vnoise1(ly / 7, seed + 15) - 0.5) * 3) / (7 + 6 * hash1(2, seed));
         if (jag > 0 && fx - Math.floor(fx) < 0.1 && s > 3) k = 4;
-        if (ly > wet - 3 && k < 3) k++;
+        if (ly > wet - 3.6 && k < 3) k++;
         col = [P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[6]!, P.karst[7]!][k]!;
       }
       b.set(x, y, col);
@@ -450,12 +454,12 @@ function crag(c: PaintCtx, w: number, h: number, dir: number, seed: number): Lob
       // where a front lobe stands against the one behind it: a dark crevice
       const behind = edges.some((e, i) => i !== k && i < k && e && lx >= e[0] && lx <= e[1]);
       const crevice = behind && (lx - el < 1.2 || er - lx < 1.2);
-      // the wet band and irregular rocky contact at the water (avoiding a ruler-flat horizontal shelf!)
-      const wetH = 2.6 + 3.2 * vnoise1(lx / 6, seed + 9);
+      // Layered weathered wet-limestone tide band & irregular rocky contact at the water (0 P.ink, unified P.karst + P.pine algae rim!)
+      const wetH = 4.0 + 3.6 * vnoise1(lx / 6, seed + 9);
       const baseCut = 0.65 * (vnoise1(lx / 3.8, seed + 10) - 0.35);
       if (up < baseCut) continue;
-      if (up < baseCut + 0.9) col = q < 0.05 && vnoise1(lx / 2.4, seed + 10) > 0.52 ? P.jade[2]! : q < 0.45 && hash1(Math.floor(lx), seed + 12) < 0.38 ? P.jade[4]! : P.karst[8]!;
-      else if (up < wetH) col = q < -0.15 ? P.karst[7]! : P.karst[8]!;
+      if (up < baseCut + 1.0) col = q < 0.08 && vnoise1(lx / 2.4, seed + 10) > 0.50 ? P.jade[2]! : q < 0.48 && hash1(Math.floor(lx), seed + 12) < 0.42 ? P.jade[3]! : P.karst[8]!;
+      else if (up < wetH) col = (up > wetH - 1.4 && vnoise1(lx / 3.0, seed + 11) > 0.46) ? P.pine[3]! : up < wetH * 0.58 ? P.karst[8]! : P.karst[7]!;
       else if (crevice) col = P.karst[8]!;
       else {
         // Weathered cool-slate karst crag matching Kagami's cliffs so BOTH rock & lake mirror read with crisp contrast!
@@ -547,8 +551,9 @@ function isletBase(c: PaintCtx, cx: number, w: number, h: number, nb: number, se
         const sl = a + (vnoise1(ly / 3.7, seed + 9) - 0.5) * 1.2, sr = z + (vnoise1(ly / 3.3, seed + 10) - 0.5) * 1.2;
         if (lx < sl || lx > sr || ly < bt || ly > 0.5) continue;
         const u = (lx - sl) / Math.max(1, sr - sl), s = ly - bt;
+        const wetB = 2.4 + 2.2 * vnoise1(lx / 5.5, seed + 14);
         col = s < 1.3 + 1.8 * vnoise1(lx / 4, seed + 11) ? (u < 0.55 ? P.moss[4]! : P.moss[5]!)
-          : ly > -1.8 ? P.karst[8]!
+          : ly > -wetB ? (ly < -wetB + 1.2 && vnoise1(lx / 2.8, seed + 15) > 0.48 ? P.pine[3]! : ly > -1.4 ? P.karst[8]! : P.karst[7]!)
           : u < 0.28 ? P.karst[4]! : u < 0.7 ? P.karst[6]! : P.karst[7]!;
       }
       if (!col && T > 0.3 && ly >= -T && ly <= 0.5) {

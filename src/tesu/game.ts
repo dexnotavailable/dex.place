@@ -12,7 +12,7 @@ import type { Camera as LabCamera } from "../lab/engine/camera.ts";
 import type { Lighting, Renderer as LabRenderer } from "../lab/engine/renderer.ts";
 import { Vfx } from "../lab/engine/vfx.ts";
 import { Feel } from "../lab/game/feel.ts";
-import { ART_PX, FEEL, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
+import { ART_PX, FEEL, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
 import { Fx } from "./fx/fx.ts";
 import { ZhushaDraw } from "./zhusha/draw.ts";
 import { NpcDraw } from "./cast/npcs.ts";
@@ -1718,6 +1718,12 @@ export class TesuGame {
       const to = this.world.spawns.find((sp) => sp.id === id);
       if (to) this.cut = { t: 0, to, title: u.action.title };
       return;
+    }
+    if (u.id === "tsuji-shrine" || u.id === "peak-shrine") {
+      const lifeSp = this.spriteById.get(u.id === "peak-shrine" ? "peak-shrine-life" : "tsuji-shrine-life");
+      const shrineH = typeof lifeSp?.p?.h === "number" ? lifeSp.p.h : (u.id === "peak-shrine" ? 174 : 186);
+      ringTempleBell(u, this.vfx, { shrineH, reducedMotion: this.feel.reducedMotion });
+      this.feel.sound("shrine.bell", 1);
     }
     this.onUse(u);
   }

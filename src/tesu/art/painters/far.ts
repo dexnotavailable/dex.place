@@ -1078,23 +1078,24 @@ export const plain = definePainter<PlainP>("plain", {
             const flute = (fbm(lx / 10, ly / 28, seed + 251, 3) - 0.5) * 0.26;
             const strata = (fbm(lx / 26, ly / 10, seed + 257, 2) - 0.5) * 0.14;
             const gully = fbm(lx / 15, ly / 19, seed + 263, 2);
-            // Sunlit pale-mist west limestone face vs cool blue-slate shaded east gullies
-            const shade = clamp(0.28 + Math.tanh(relX * 1.15) * 0.18 + flute + strata + (gully < 0.34 ? 0.08 : 0), 0.10, 0.68);
-            const baseLift = clamp(1 - elev / (26 + 14 * vnoise1(lx / 64, seed + 269)), 0, 1) * 0.14;
-            let t = shade - baseLift - (belowTop < 2.2 && relX < 0.2 ? 0.08 : 0);
-            t = t * (1 - mistWisp * 0.65) + 0.06 * mistWisp;
-            if (mistWisp > 0.68) { b.set(x, y, P.cloud[2]!); continue; }
-            b.set(x, y, tone(P.range, clamp(t, 0.08, 0.64), x, y, 0.14));
+            // Sunlit misty blue-grey west limestone face vs cool blue-slate shaded east gullies
+            const shade = clamp(0.36 + Math.tanh(relX * 1.15) * 0.16 + flute + strata + (gully < 0.34 ? 0.08 : 0), 0.24, 0.72);
+            const baseLift = clamp(1 - elev / (26 + 14 * vnoise1(lx / 64, seed + 269)), 0, 1) * 0.10;
+            let t = shade - baseLift - (belowTop < 2.2 && relX < 0.2 ? 0.05 : 0);
+            t = t * (1 - mistWisp * 0.45) + 0.24 * mistWisp;
+            b.set(x, y, tone(P.range, clamp(t, 0.24, 0.68), x, y, 0.14));
           } else {
-            // Far pale misty Guilin domes receding softly into sunlit horizon air
+            // Far misty atmospheric blue-slate Guilin peaks receding gently into sunlit horizon clouds
+            // (Round 38 W17: strictly P.range[1..2] soft blue-slate t ~ 0.30..0.50 — NEVER chalk-white dome cutouts!)
             const belowTop = farR.h - elev;
             const ridgeWobble = (fbm1(ly / 22 + lx / 200, seed + 141, 2) - 0.5) * 38;
             const relX = (lx + ridgeWobble - farR.spineX) / 56;
-            const tex = (fbm(lx / 16, ly / 24, seed + 151, 2) - 0.5) * 0.16;
-            let t = 0.14 + Math.tanh(relX * 0.95) * 0.09 + tex - (belowTop < 2.0 ? 0.05 : 0);
-            t *= 1 - mistWisp * 0.58;
-            if (mistWisp > 0.60 || t < 0.05) { b.set(x, y, P.cloud[2]!); continue; }
-            b.set(x, y, tone(P.range, clamp(t, 0.04, 0.38), x, y, 0.12));
+            const flute = (fbm(lx / 13, ly / 28, seed + 157, 2) - 0.5) * 0.14;
+            const tex = (fbm(lx / 16, ly / 24, seed + 151, 2) - 0.5) * 0.14;
+            const baseLift = clamp(1 - elev / (24 + 12 * vnoise1(lx / 62, seed + 163)), 0, 1) * 0.08;
+            let t = 0.39 + Math.tanh(relX * 0.95) * 0.09 + tex + flute - baseLift - (belowTop < 2.0 ? 0.03 : 0);
+            t = t * (1 - mistWisp * 0.38) + 0.28 * mistWisp;
+            b.set(x, y, tone(P.range, clamp(t, 0.28, 0.54), x, y, 0.12));
           }
         }
       }

@@ -664,3 +664,269 @@ export const millrace = definePainter<MillRaceP>("millrace", {
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// Hoài Phố Living Waterfront Overlays (Round 38 P18):
+// Pixel-locked to `hoaipho-stilt-b` (Mirror Polisher's carved timber workshop) and
+// `hoaipho-shophouse` (Mai's two-story ochre Lantern House) with ZERO ghost doubles!
+// ---------------------------------------------------------------------------
+
+export interface HpBuildingLifeP {
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame waterfront atmosphere for `hoaipho-stilt-b` (Mirror Polisher's workshop):
+ * dancing warm candle flames on all 5 workbench/shelf candles, sweeping antique-brass specular
+ * reflections strictly inside all 3 mirror glasses, and warm breathing candle cores inside all 6 lanterns.
+ */
+export const hpMirrorLife = definePainter<HpBuildingLifeP>("hp.mirrorlife", {
+  bounds() {
+    return [-246, -150, 244, -34];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const t0 = (f / 8) + (p.phase ?? 0);
+    const ph = t0 * Math.PI * 2;
+
+    // 1. Dancing warm wax candle flames & delicate amber aura halos on all 5 workshop candles
+    const candles: [number, number, number][] = [
+      [-116, -90, 0.00],
+      [-107, -90, 0.31],
+      [-24,  -69, 0.58],
+      [23,   -65, 0.17],
+      [66,   -54, 0.77],
+    ];
+    for (const [cx, cy, cOff] of candles) {
+      const cph = ph + cOff * Math.PI * 2;
+      const sway = Math.sin(cph) * 0.75 + Math.sin(cph * 2 + 1.1) * 0.25;
+      const stretch = 0.5 + 0.5 * Math.sin(cph + 0.8);
+      const tipY = cy - 4.4 - stretch * 1.3;
+      // Soft sparse amber-gold candle halo & crisp dancing teardrop flame
+      rect(c, cx - 6, tipY - 3, cx + 6, cy + 4, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const fFrac = clamp((cy + 1.0 - ly) / Math.max(2, cy + 1.0 - tipY), 0, 1);
+        const fCx = cx + sway * fFrac;
+        const fHalfW = Math.sin(fFrac * Math.PI) * 1.45;
+        if (ly >= tipY && ly <= cy + 1.0 && Math.abs(lx - fCx) <= Math.max(0.55, fHalfW)) {
+          if (fFrac < 0.45 && Math.abs(lx - fCx) < 0.75) return P.paper[0]!;
+          return fFrac < 0.78 ? P.gold[0]! : P.ember[0]!;
+        }
+        // Subtle tight warm golden candle halo hugging the dancing flame (zero wide dot spray!)
+        const hdx = (lx - (cx + sway * 0.4)) / (2.9 + stretch * 0.7);
+        const hdy = (ly - (cy - 2.2)) / (3.4 + stretch * 0.8);
+        const hd2 = hdx * hdx + hdy * hdy;
+        if (hd2 < 1.0 && bayer4(x, y) < (1 - hd2) * (0.28 + stretch * 0.14)) {
+          return hd2 < 0.34 ? P.gold[1]! : P.ember[1]!;
+        }
+        return 0;
+      });
+    }
+
+    // 2. Sweeping antique-brass mirror specular reflections (strictly clipped inside all 3 mirror glasses!)
+    const mirrors: [number, number, number, number, number, number][] = [
+      // [cx, cy, rx, ry, tilt, phaseOff]
+      [0,   -76, 10.5, 14.5, 0.00, 0.00], // grand ornate center oval mirror
+      [42,  -73,  9.0, 10.5, 0.00, 0.36], // center-right standing round mirror
+      [154, -50,  5.5,  8.5, 0.18, 0.68], // far-right angled tabletop dressing mirror
+    ];
+    for (const [mx, my, rx, ry, tilt, mOff] of mirrors) {
+      const sweep = (t0 + mOff) % 1;
+      const active = sweep < 0.68;
+      const bandPos = -1.35 + (sweep / 0.68) * 2.70;
+      const glintPeak = Math.abs(sweep - 0.24) < 0.14;
+      rect(c, mx - rx - 2, my - ry - 2, mx + rx + 2, my + ry + 2, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = (lx - mx - (ly - my) * tilt) / rx;
+        const dy = (ly - my) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0.86) return 0;
+        // Crisp star sparkle on upper-left mirror bevel at peak glint angle
+        if (glintPeak) {
+          const sx = lx - (mx - rx * 0.34), sy = ly - (my - ry * 0.36);
+          if (Math.abs(sx) < 0.7 && Math.abs(sy) < 0.7) return P.paper[0]!;
+          if ((Math.abs(sx) < 2.2 && Math.abs(sy) < 0.65) || (Math.abs(sy) < 2.2 && Math.abs(sx) < 0.65)) {
+            return P.gold[0]!;
+          }
+        }
+        if (!active) return 0;
+        const diag = dx * 0.76 + dy * 0.65;
+        const dist = Math.abs(diag - bandPos);
+        if (dist < 0.14 && bayer4(x, y) < 0.82) return P.paper[0]!;
+        if (dist < 0.30 && bayer4(x, y) < 0.44) return P.gold[0]!;
+        return 0;
+      });
+    }
+
+    // 3. Warm breathing inner candle cores inside all 6 hanging workshop lanterns (zero displacement -> zero doubles!)
+    const lanterns: [number, number, number, number, boolean, number][] = [
+      [-237, -131, 4.0, 6.8, true,  0.10],
+      [-217, -110, 3.6, 6.6, true,  0.44],
+      [-79,  -110, 5.4, 4.2, false, 0.22],
+      [78,   -110, 5.4, 4.2, true,  0.65],
+      [173,  -110, 4.8, 5.6, false, 0.82],
+      [231,  -133, 4.0, 6.8, true,  0.50],
+    ];
+    for (const [lx0, ly0, rx, ry, isGold, lOff] of lanterns) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + lOff * Math.PI * 2);
+      if (pulse < 0.24) continue;
+      rect(c, lx0 - rx, ly0 - ry, lx0 + rx, ly0 + ry, (x, y) => {
+        const dx = (c.lx(x + 0.5) - lx0) / rx, dy = (c.ly(y + 0.5) - ly0) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0.76) return 0;
+        const k = (1 - d2 / 0.76) * (pulse - 0.18);
+        if (bayer4(x, y) >= k * 0.82) return 0;
+        if (isGold) return d2 < 0.26 && pulse > 0.62 ? P.paper[0]! : P.gold[0]!;
+        return d2 < 0.26 && pulse > 0.62 ? P.ember[0]! : P.ember[1]!;
+      });
+    }
+  },
+});
+
+/**
+ * Live 8-frame waterfront atmosphere for `hoaipho-shophouse` (Mai's two-story ochre Lantern House):
+ * warm breathing amber-gold shoji window & 1F doorway candlelight, rhythmic candle-core glow across
+ * all exterior & display lanterns (zero ghost doubles!), plus 2 sculpted swaying silk eave lanterns
+ * hanging cleanly from open 2F eave brackets!
+ */
+export const hpShophouseLife = definePainter<HpBuildingLifeP>("hp.shophouselife", {
+  bounds() {
+    return [-242, -304, 240, -40];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const t0 = (f / 8) + (p.phase ?? 0);
+    const ph = t0 * Math.PI * 2;
+
+    // 1. Subtle warm breathing amber-gold candlelight inside the 2F shoji lattice windows (soft warm gold/ember, never stark white over mullions!)
+    const windows: [number, number, number, number, number][] = [
+      [-167, -250, -149, -222, 0.12], // 2F left gable bay window
+      [-105, -252,  -71, -225, 0.45], // 2F left arcade lattice
+      [ -33, -254,   33, -224, 0.78], // 2F center triple shoji doors
+    ];
+    for (const [x0, y0, x1, y1, wOff] of windows) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + wOff * Math.PI * 2);
+      if (pulse < 0.28) continue;
+      rect(c, x0, y0, x1, y1, (x, y, u, v) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        // Keep central wooden stile gaps clean
+        const gx = (((lx - x0) % 10) + 10) % 10;
+        const gy = (((ly - y0) % 12) + 12) % 12;
+        if (gx < 2.6 || gy < 2.2) return 0;
+        const center = 1 - Math.hypot((u - 0.5) * 1.45, (v - 0.52) * 1.25);
+        const k = clamp(center, 0, 1) * (pulse - 0.24) * 0.46;
+        if (bayer4(x, y) >= k) return 0;
+        return center > 0.52 && pulse > 0.68 ? P.gold[0]! : P.ember[0]!;
+      });
+    }
+
+    // 2. Soft breathing amber lantern-shop doorway hearth radiance (1F center open shop)
+    {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + 1.4);
+      if (pulse > 0.28) {
+        rect(c, -12, -102, 14, -56, (x, y, u, v) => {
+          const d = Math.hypot((u - 0.50) * 1.5, (v - 0.45) * 1.35);
+          if (d > 1) return 0;
+          const k = (1 - d) * (pulse - 0.25) * 0.44;
+          if (bayer4(x, y) >= k) return 0;
+          return d < 0.40 && pulse > 0.68 ? P.gold[0]! : P.ember[0]!;
+        });
+      }
+    }
+
+    // 3. Rhythmic warm candle-core breathing strictly inside existing exterior & display lantern bellies (zero displacement -> zero doubles!)
+    const staticLanterns: [number, number, number, number, boolean, number][] = [
+      // Exterior eave lanterns (left 1F crimson, right 2F crimson, right 1F inner crimson & outer gold)
+      [-230, -131, 4.2, 5.4, false, 0.05],
+      [ 200, -264, 3.4, 4.2, false, 0.52],
+      [ 199, -123, 3.6, 4.8, false, 0.28],
+      [ 229, -131, 4.2, 5.4, true,  0.74],
+      // 2F balcony & loggia display lanterns
+      [ -32, -265, 4.0, 4.0, true,  0.18],
+      [  33, -265, 4.2, 4.0, false, 0.62],
+      [ 121, -264, 4.8, 3.8, false, 0.36],
+      [ 142, -265, 3.6, 4.2, true,  0.86],
+      // 1F flanking shopfront & doorway lanterns
+      [-149, -135, 4.4, 4.0, false, 0.42],
+      [-125, -129, 4.6, 4.4, true,  0.90],
+      [ -92, -127, 4.6, 4.4, false, 0.14],
+      [  95, -132, 4.6, 4.4, false, 0.56],
+      [ 128, -133, 4.2, 4.6, true,  0.24],
+      [ 154, -135, 4.4, 4.2, true,  0.70],
+    ];
+    for (const [lx0, ly0, rx, ry, isGold, lOff] of staticLanterns) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + lOff * Math.PI * 2);
+      if (pulse < 0.26) continue;
+      rect(c, lx0 - rx, ly0 - ry, lx0 + rx, ly0 + ry, (x, y) => {
+        const dx = (c.lx(x + 0.5) - lx0) / rx, dy = (c.ly(y + 0.5) - ly0) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0.72) return 0;
+        const k = (1 - d2 / 0.72) * (pulse - 0.22) * 0.72;
+        if (bayer4(x, y) >= k) return 0;
+        if (isGold) return d2 < 0.28 && pulse > 0.62 ? P.paper[0]! : P.gold[0]!;
+        return d2 < 0.28 && pulse > 0.62 ? P.gold[0]! : P.ember[0]!;
+      });
+    }
+
+    // 4. Two sculpted swaying Hội An exterior silk eave lanterns in verified open 2F eave slots (ZERO ghost doubles!):
+    //    - 2F west gable corner upturned eave (-202, -293): seated cleanly under the upturned west gable eave tip over open sky!
+    //    - 2F west veranda bay (-90, -281): open dark eave above left 2F window balancing (-32, +33)
+    const liveLanterns: [number, number, number, number, boolean, number][] = [
+      // [anchorX, anchorY, rx, ry, isGold, phaseOff]
+      [-202, -293, 6.2, 7.8, true,  0.00],
+      [ -90, -281, 5.8, 7.2, false, 0.42],
+    ];
+    for (const [ax, ay, rx, ry, isGold, lOff] of liveLanterns) {
+      const lph = ph + lOff * Math.PI * 2;
+      const swing = Math.sin(lph) * 2.3 + Math.sin(lph * 2 + 0.7) * 0.45;
+      const flick = clamp(0.5 + 0.5 * Math.sin(lph + 0.6) + 0.14 * Math.cos(lph * 2), 0, 1);
+      const cordLen = 6;
+      const cx = ax + swing;
+      const cy = ay + cordLen + ry;
+      // Swinging dark iron bracket cord
+      rect(c, Math.min(ax, cx) - 2, ay, Math.max(ax, cx) + 2, ay + cordLen + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const frac = clamp((ly - ay) / cordLen, 0, 1);
+        return Math.abs(lx - (ax + swing * frac * 0.85)) <= 0.72 ? P.ink[0]! : 0;
+      });
+      // Ribbed glowing silk lantern body with dark lacquer caps & warm candle core
+      rect(c, cx - rx - 2, cy - ry - 1, cx + rx + 2, cy + ry + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = (lx - cx) / rx, dy = (ly - cy) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 1) return 0;
+        if (Math.abs(dy) > 0.76) return Math.abs(dx) < 0.54 ? P.lacquer[2]! : P.umber[5]!;
+        if (d2 > 0.80) return P.umber[5]!;
+        const rib = Math.abs(Math.abs(dx / Math.max(0.25, Math.sqrt(Math.max(0.01, 1 - dy * dy)))) - 0.44) < 0.09 ? 0.16 : 0;
+        const core = Math.hypot(dx + 0.10, dy * 0.88);
+        const lit = clamp(0.14 + core * 0.56 - flick * 0.16 + rib, 0.04, 0.88);
+        if (isGold) {
+          if (core < 0.34 && flick > 0.50) return P.paper[0]!;
+          if (core < 0.60) return tone(P.ember, clamp(lit * 0.70, 0.04, 0.52), x, y, 0.18);
+          return tone(P.gold, clamp(lit * 0.92, 0.06, 0.82), x, y, 0.20);
+        }
+        if (core < 0.30 && flick > 0.52) return P.ember[0]!;
+        if (core < 0.56) return tone(P.ember, clamp(lit * 0.85, 0.08, 0.66), x, y, 0.20);
+        return tone(P.red, lit, x, y, 0.22);
+      });
+      // Gold collar bead & trailing fluttering crimson silk tassel
+      const tasY0 = cy + ry;
+      rect(c, cx - 6, tasY0, cx + 6, tasY0 + 12, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dy = ly - tasY0;
+        if (dy < 0 || dy > 11.2) return 0;
+        if (dy < 1.4) {
+          const dx = lx - (cx + swing * 0.16);
+          return Math.abs(dx) <= 1.6 ? (Math.abs(dx) < 0.65 ? P.gold[0]! : P.gold[2]!) : 0;
+        }
+        const frac = dy / 11;
+        const tx = cx + swing * 0.16 + frac * (swing * 0.70 + Math.sin(lph - dy * 0.25) * 1.4);
+        const dx = lx - tx;
+        const halfW = dy < 3.0 ? 0.85 : dy < 8.2 ? 1.45 : 0.8;
+        if (Math.abs(dx) > halfW) return 0;
+        return dx < -0.3 ? P.red[1]! : dx < 0.45 ? (dy < 4.5 ? P.red[0]! : P.red[2]!) : P.red[3]!;
+      });
+    }
+  },
+});

@@ -887,4 +887,111 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   assert.ok(kicks.length >= 2, `High-drop Shiraito landing emits twin velocity-scaled heel dust puffs (got ${kicks.length})`);
   assert.ok(kicks.every((k) => k.colour === "#8ba0ad"), `Shiraito stone landing dust matches dark wet-slate (#8ba0ad, got ${kicks.map((k) => k.colour).join(",")})`);
   assert.ok(gameSrc.includes("canalMotes") && gameSrc.includes("this.canalMotes.draw("), "TesuGame updates & draws Hoai Pho twilight canalMotes");
+
+  // 10. Round 38 G19: Mountain temple bell [F] antique-gold soundwave rings & petals, surface-matched sprint/turn micro-pips & smooth slope pivot transitions
+  const { walkY } = await import("./collide.ts");
+  const { ringTempleBell, surfaceMicroZone } = await import("./zhusha/controller.ts");
+  const { CUES } = await import("./sound.ts");
+  assert.ok(CUES["shrine.bell"] && CUES["shrine.bell"].files.includes("court/gong-b") && CUES["shrine.bell"].with?.includes("tink"), "shrine.bell plays approved resonant bronze gong layered with harmonic bell shimmer");
+  assert.ok(gameSrc.includes('u.id === "tsuji-shrine" || u.id === "peak-shrine"') && gameSrc.includes("ringTempleBell(") && gameSrc.includes('this.feel.sound("shrine.bell"'), "TesuGame wires ceremonial temple bell VFX & sound for both Tsuji and Peak shrines");
+  for (const [shrineId, expectedDy] of [["tsuji-shrine", -101], ["peak-shrine", -93]]) {
+    const u = w.usables.find((x) => x.id === shrineId);
+    assert.ok(u, `${shrineId} usable exists in world`);
+    const bellVfx = [];
+    const pos = ringTempleBell(u, { spawn: (id, o) => { bellVfx.push({ id, ...o }); } }, { reducedMotion: false });
+    assert.equal(pos.y, u.y1 + expectedDy, `${shrineId} bell VFX centers dead-on hanging bronze bonsho bell`);
+    const rings = bellVfx.filter((v) => v.id === "ring.small" && v.params?.flat === 1);
+    assert.equal(rings.length, 2, `${shrineId} emits primary + delayed overtone circular antique-gold soundwave rings`);
+    assert.ok(bellVfx.some((v) => v.id === "flash.gold") && bellVfx.some((v) => v.id === "feathers") && bellVfx.some((v) => v.id === "embers.gold"), `${shrineId} emits warm bell gleam & gentle gold-blossom petals/motes`);
+    const rmVfx = [];
+    ringTempleBell(u, { spawn: (id, o) => { rmVfx.push({ id, ...o }); } }, { reducedMotion: true });
+    assert.equal(rmVfx.filter((v) => v.id === "ring.small").length, 1, `${shrineId} reducedMotion trims secondary echo ring cleanly`);
+  }
+
+  // Surface-matched sprint & turn micro-pips on Shiraito wet-slate ramp (cool glacier spray pearls) & Hoai Pho boardwalk (warm timber motes)
+  const shVfx = [];
+  const zSh = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { shVfx.push({ id, ...o }); } } }, [130 * H, walkY(w.walks.find((wk) => wk.name === "shiraito"), 130 * H)]);
+  const colSh = new Collision(w.walks, w.walls);
+  colSh.move(zSh.body, 0, 1);
+  zSh.snapSlope(colSh);
+  assert.equal(surfaceMicroZone(colSh), "wet-slate", "Shiraito diagonal ramp classifies as wet-slate");
+  const inpSh = new FakeInput();
+  inpSh.down.add("right");
+  let maxSlopeDelta = 0;
+  let prevSlope = zSh.slope;
+  for (let i = 0; i < 28; i++) {
+    inpSh.tick++;
+    zSh.update(inpSh, colSh);
+    maxSlopeDelta = Math.max(maxSlopeDelta, Math.abs(zSh.slope - prevSlope));
+    prevSlope = zSh.slope;
+  }
+  assert.ok(shVfx.some((v) => v.id === "dust.kick" && v.colour === "#8ba0ad"), "Shiraito sprint emits wet-slate dust puffs");
+  assert.ok(shVfx.some((v) => v.id === "sparks.hit" && v.colour === "#b8f2fa"), "Shiraito sprint emits cool glacier spray pearls");
+  // Pivot reverse direction on Shiraito's 37° ramp
+  inpSh.down.delete("right");
+  inpSh.down.add("left");
+  for (let i = 0; i < 14; i++) {
+    inpSh.tick++;
+    zSh.update(inpSh, colSh);
+    assert.ok(zSh.body.grounded, `Shiraito 37° slope pivot stays grounded on tick ${i}`);
+    maxSlopeDelta = Math.max(maxSlopeDelta, Math.abs(zSh.slope - prevSlope));
+    prevSlope = zSh.slope;
+  }
+  assert.ok(shVfx.some((v) => v.id === "ring.dust" && v.colour === "#9de4ee"), "Shiraito turn pivot emits cool glacier spray ripple");
+  assert.ok(maxSlopeDelta <= 0.225, `Shiraito slope transitions stay smoothly bounded (${maxSlopeDelta.toFixed(3)})`);
+
+  // Hoai Pho wooden boardwalk piers emit warm golden-timber motes on sprint & turn (suppressed under reducedMotion)
+  const hpWalk = w.walks.find((wk) => wk.name === "hoai-pho");
+  const hpVfx = [];
+  const zHp = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { hpVfx.push({ id, ...o }); } } }, [120 * H, hpWalk.pts[1]]);
+  const colHp = new Collision(w.walks, w.walls);
+  colHp.move(zHp.body, 0, 1);
+  assert.equal(surfaceMicroZone(colHp), "boardwalk", "Hoai Pho wooden quay classifies as boardwalk");
+  const inpHp = new FakeInput();
+  inpHp.down.add("right");
+  for (let i = 0; i < 24; i++) { inpHp.tick++; zHp.update(inpHp, colHp); }
+  assert.ok(hpVfx.some((v) => v.id === "embers.gold" && v.colour === "#d9a96c"), "Hoai Pho boardwalk sprint emits warm timber motes");
+  const hpRmVfx = [];
+  const zHpRm = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { hpRmVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: true } }, [120 * H, hpWalk.pts[1]]);
+  const colHpRm = new Collision(w.walks, w.walls);
+  colHpRm.move(zHpRm.body, 0, 1);
+  const inpHpRm = new FakeInput();
+  inpHpRm.down.add("right");
+  for (let i = 0; i < 24; i++) { inpHpRm.tick++; zHpRm.update(inpHpRm, colHpRm); }
+  assert.equal(hpRmVfx.some((v) => v.id === "embers.gold"), false, "reducedMotion suppresses extra boardwalk timber motes cleanly");
+
+  // Smooth slope pivot transition across The Peak's switchback Chain Stair (chain-stair-1 -> chain-landing-1 -> chain-stair-2)
+  const cs1 = w.walks.find((wk) => wk.name === "chain-stair-1");
+  assert.ok(cs1, "The Peak chain-stair-1 exists");
+  const zPeak = new Zhusha(host(), [cs1.pts[2] - 28, walkY(cs1, cs1.pts[2] - 28)]);
+  const colPeak = new Collision(w.walks, w.walls);
+  colPeak.move(zPeak.body, 0, 1);
+  zPeak.snapSlope(colPeak);
+  const inpP = new FakeInput();
+  inpP.down.add("right");
+  let peakMaxDelta = 0;
+  let peakPrev = zPeak.slope;
+  let reachedLanding = false;
+  for (let i = 0; i < 20; i++) {
+    inpP.tick++;
+    zPeak.update(inpP, colPeak);
+    if (colPeak.standingOn?.name === "chain-landing-1") reachedLanding = true;
+    peakMaxDelta = Math.max(peakMaxDelta, Math.abs(zPeak.slope - peakPrev));
+    peakPrev = zPeak.slope;
+  }
+  assert.ok(reachedLanding, "Climbing chain-stair-1 transitions cleanly onto chain-landing-1");
+  inpP.down.delete("right");
+  inpP.down.add("left");
+  let reachedNextFlight = false;
+  for (let i = 0; i < 24; i++) {
+    inpP.tick++;
+    zPeak.update(inpP, colPeak);
+    if (colPeak.standingOn?.name === "chain-stair-2") reachedNextFlight = true;
+    assert.ok(zPeak.body.grounded, `Chain Stair switchback stays grounded on tick ${i}`);
+    peakMaxDelta = Math.max(peakMaxDelta, Math.abs(zPeak.slope - peakPrev));
+    peakPrev = zPeak.slope;
+  }
+  assert.ok(reachedNextFlight, "Pivoting on chain-landing-1 climbs seamlessly onto chain-stair-2");
+  assert.ok(peakMaxDelta <= 0.225, `The Peak Chain Stair switchback slope transitions stay smoothly bounded (${peakMaxDelta.toFixed(3)})`);
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
