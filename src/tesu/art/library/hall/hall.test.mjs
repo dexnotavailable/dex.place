@@ -635,4 +635,25 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   assert.ok(pierCharcoal / pierTotal < 0.05, `op.arch lower pier harmonized to cool limestone (darkest karst[8] share ${(pierCharcoal / pierTotal * 100).toFixed(1)}%)`);
   const wtDoorGlow = w.sprites.find((s) => s.id === "watchtower-door-lantern-glow");
   assert.ok(wtDoorGlow && Number(wtDoorGlow.p.rx) <= 6 && Number(wtDoorGlow.p.ry) <= 8, `watchtower-door-lantern-glow tightened cleanly inside lantern glass (rx=${wtDoorGlow?.p.rx}, ry=${wtDoorGlow?.p.ry})`);
+
+  // Round 35 P15: Live 8-frame swaying Ink Palace Watchtower festoon strings (`op.staylive` + `op.stay` `anchorOnly: true`,
+  // zero ghost doubles!), Hall 1F Moon Gate vertical-scroll silk tassels (`hall.gatetassels`), and 2F Request Board
+  // swaying cedar ema tags & cap tassels (`hall.reqboardlife` + `noTags: true`)!
+  const stayPieces = w.pieces.filter((p) => p.kind === "op.stay");
+  assert.equal(stayPieces.length, 2, "both grounded op.stay mooring pieces remain placed");
+  for (const sp of stayPieces) assert.equal(sp.p.anchorOnly, true, "static op.stay paints anchorOnly so live op.staylive has zero doubles");
+  const stayLives = w.sprites.filter((s) => s.kind === "op.staylive");
+  assert.equal(stayLives.length, 2, `both Watchtower festoon strings animated as op.staylive (got ${stayLives.length})`);
+  for (const sp of stayLives) {
+    assert.ok((sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 6, `Watchtower festoon ${sp.id} animated (${sp.frames}f @ ${sp.fps}fps)`);
+  }
+  const gateTas = w.sprites.find((s) => s.id === "hall-gate-scroll-tassels" && s.kind === "hall.gatetassels");
+  assert.ok(gateTas && (gateTas.frames ?? 1) >= 8 && (gateTas.fps ?? 0) >= 4, `Moon Gate scroll tassels placed (${gateTas?.frames}f @ ${gateTas?.fps}fps)`);
+  const rqPc = w.pieces.find((p) => p.kind === "hall.reqboard");
+  assert.equal(rqPc?.p.noTags, true, "hall.reqboard skips static outer tags when hall.reqboardlife owns them");
+  const rqLife = w.sprites.find((s) => s.id === "hall-reqboard-life" && s.kind === "hall.reqboardlife");
+  assert.ok(rqLife && (rqLife.frames ?? 1) >= 8 && (rqLife.fps ?? 0) >= 4, `Hall 2F Request Board life placed (${rqLife?.frames}f @ ${rqLife?.fps}fps)`);
+  checkAnimDiff("op.staylive", { dx: -355, dy: 590, phase: 0.25 }, 0, 4, 400);
+  checkAnimDiff("hall.gatetassels", { rad: 154, cy: 156 }, 0, 4, 100);
+  checkAnimDiff("hall.reqboardlife", { w: 115, h: 163 }, 0, 4, 100);
 });

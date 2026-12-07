@@ -796,4 +796,28 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   inpJ.press("jump");
   zJump.update(inpJ, colJ);
   assert.ok(jumpVfx.some((v) => v.id === "jump.double") && jumpVfx.some((v) => v.id === "ring.small"), "Air jump emits jump.double + crisp aerodynamic ring.small burst");
+
+  // 7. Round 35 G16: Alpine & Chasm ambient motes, 3-hit combo pitch step, & Pillar Hop spire edge-coyote feel
+  assert.ok(gameSrc.includes("alpineMotes") && gameSrc.includes("this.alpineMotes.draw("), "TesuGame renders sunlit cherry-blossom & gold alpineMotes across Tsuji/Peak");
+  assert.ok(gameSrc.includes("chasmMotes") && gameSrc.includes("this.chasmMotes.draw("), "TesuGame renders cool glacier-aqua chasmMotes across Shiraito Chasm");
+  const { comboRateForMove } = await import("./sound.ts");
+  assert.ok(comboRateForMove("m1_1") < comboRateForMove("m1_2") && comboRateForMove("m1_2") < comboRateForMove("m1_3"), "3-hit combo pitch steps upward (m1_1 < m1_2 < m1_3)");
+  assert.ok(comboRateForMove("m1_4") < 1 && comboRateForMove("dash") === 1, "m1_4 resonates heavier while non-chain moves keep rate 1");
+  const hop1 = w.walks.find((wk) => wk.name === "hop-1");
+  assert.ok(hop1, "Pillar Hop spire hop-1 walk exists");
+  const hopCues = [];
+  const zHop = new Zhusha({ ...host(), feel: { ...host().feel, sound: (id) => { hopCues.push(id); } } }, [hop1.pts[2] - 8, hop1.pts[3]]);
+  const colHop = new Collision(w.walks, w.walls);
+  colHop.move(zHop.body, 0, 1);
+  const inpH = new FakeInput();
+  inpH.tick = 1;
+  zHop.update(inpH, colHop); // arms +3 spire coyote on hop-1
+  // Step cleanly past the spire edge for FEEL.jump.coyote + 2 ticks and verify jump still uses forgiving spire coyote (not airJump)
+  zHop.body.x = hop1.pts[2] + 24;
+  zHop.body.grounded = false;
+  for (let k = 0; k < 8; k++) { inpH.tick++; zHop.update(inpH, colHop); }
+  inpH.tick++;
+  inpH.press("jump");
+  zHop.update(inpH, colHop);
+  assert.ok(hopCues.includes("jump") && !hopCues.includes("djump"), "Pillar Hop narrow spire grants forgiving +3 tick edge coyote jump");
 });

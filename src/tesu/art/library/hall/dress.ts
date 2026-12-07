@@ -105,8 +105,9 @@ export function dressHall(b: WorldBuilder): void {
   b.piece("play", "hall.endwall", X(0.4), FY, { side: -1, wall: fd.x1 - X(0.4) + h(0.55), doorAt: fd.x0 - X(0.4), doorW: fd.x1 - fd.x0, doorH: FY - fd.y0, top: FY - GY + h(0.2), out: h(16), day: 0.8, at: at(X(0.4), FY) }, { z: 1 });
   b.piece("play", "hall.endwall", X(33.6), FY, { side: 1, wall: h(2.4), doorAt: 0, doorW: 0, doorH: 0, top: h(9.6), out: h(16), day: 0, at: at(X(33.6), FY) }, { z: 1 });
 
-  // --- the middle bay: its wall with the moon gate, between the two posts that frame it
+  // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)
   b.piece("play", "hall.gate", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1 });
+  b.sprite({ id: "hall-gate-scroll-tassels", plane: "play", kind: "hall.gatetassels", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7785 });
   // (hall loop round 1) the bay's wall sinks into the cool dusk round the lit opening (hall-light.ts)
   b.piece("play", "hall.bayshade", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1.5, reflect: false });
 
@@ -220,7 +221,8 @@ export function dressHall(b: WorldBuilder): void {
   const b2x = ob2.x0 + h(0.1);
   b.piece("play", "hall.donation", b2x, GY, { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H), at: at(b2x, GY) }, { z: 5 });
   const rq = sv("request-board");
-  b.piece("play", "hall.reqboard", rq.x0, GY, { w: rq.x1 - rq.x0, h: GY - rq.y0, at: at(rq.x0, GY) }, { z: 4 });
+  b.piece("play", "hall.reqboard", rq.x0, GY, { w: rq.x1 - rq.x0, h: GY - rq.y0, at: at(rq.x0, GY), noTags: true }, { z: 4 });
+  b.sprite({ id: "hall-reqboard-life", plane: "play", kind: "hall.reqboardlife", x: rq.x0, y: GY, p: { w: rq.x1 - rq.x0, h: GY - rq.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7786 });
 
   // --- (Round 25 P5): Old tiny static procedural `hall.extra` figures removed so locked 128px anime Hall
   // visitors (`mai`, `npc-w1`, `npc-m1`, `sen`, `ren` wired in `sections/hall.ts`) stand with ZERO ghost doubles!

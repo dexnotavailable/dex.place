@@ -157,6 +157,8 @@ export interface MoveWorld {
   slopeAt?(x: number, y: number): number;
   /** Active walkable surface beneath her (stone, wood, tile, grass, earth, water) for tactile footstep dust. */
   readonly lastSurface?: string;
+  /** Currently occupied walk segment (used to grant forgiving coyote/jump-buffer feel on narrow Pillar Hop spires). */
+  readonly standingOn?: { name?: string } | null;
   /** (qdust 10-21 r2) A wall or a cliff face stopping an effect rolling along a floor from x0 to x1 (collide.ts). */
   fxBlocked?(x0: number, x1: number, floor: number, dir: number): boolean;
 }
@@ -846,9 +848,10 @@ export class Zhusha {
     if (b.vy > 0) this.fallSpeed = b.vy;
     const { landed } = world.move(b, b.vx, b.vy);
     if (b.grounded) {
-      // Snappier slope coyote-time (+2 ticks on steep diagonal walkways like Gate Road & Shiraito)
+      // Snappier coyote-time on steep diagonal walkways (+2) and narrow Pillar Hop spires (+3)
       const onSlope = Math.abs(this.slope) > 0.15;
-      this.coyote = FEEL.jump.coyote + (onSlope ? 2 : 0);
+      const onSpire = !!world.standingOn?.name?.startsWith("hop-");
+      this.coyote = FEEL.jump.coyote + (onSpire ? 3 : onSlope ? 2 : 0);
       this.airJumps = FEEL.jump.airJumps;
       this.airDashes = this.ultForm ? FEEL.ult.airDashes : FEEL.dash.airDashes;
     } else if (this.coyote > 0) this.coyote--;
@@ -966,8 +969,9 @@ export class Zhusha {
         this.host.vfx.spawn("dust.kick", { x: b.x - ax * 8, y: b.y, facing: -ax, scale: onSlope ? 0.62 : 0.48, colour: dustCol });
       }
     }
-    // jump (responsive +2 tick jump-buffer on steep diagonal slopes alongside slope coyote-time)
-    const jumpBuf = J.buffer + (Math.abs(this.slope) > 0.15 ? 2 : 0);
+    // jump (responsive +2 tick jump-buffer on steep diagonal slopes & narrow Pillar Hop spires alongside coyote-time)
+    const onSpire = !!world.standingOn?.name?.startsWith("hop-");
+    const jumpBuf = J.buffer + (onSpire || Math.abs(this.slope) > 0.15 ? 2 : 0);
     if (this.live(input, "jump", jumpBuf)) {
       const w1 = world as unknown as { onOneWay?: (b: Body) => boolean };
       if (input.isDown("down") && b.grounded && w1.onOneWay?.(b)) {

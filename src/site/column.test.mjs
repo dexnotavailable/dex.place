@@ -609,7 +609,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(worldMd, /<span class="keys">Hold <kbd>H<\/kbd>,<\/span> <span class="keys">or click <kbd>\?<\/kbd><\/span>/);
   assert.match(worldMd, /Press <kbd>F<\/kbd> or <kbd>Enter<\/kbd> near a door/);
   assert.match(mainSrc, /const checkEarlyCovered = \(\): void =>/);
-  assert.match(winSrc, /if \(bandImgsReady\(win\)\) \{[\s\S]*?\} else \{\s*deferUnseenVisible\(win\);/);
+  assert.match(winSrc, /if \(bandImgsReady\(win\) \|\| !isHomeBand\) \{[\s\S]*?\} else \{\s*deferUnseenVisible\(win\);/);
   // Round 12 guards: generous prose heading scroll-margin-top (88px desktop / 76px mobile) without double-padding (X1),
   // clean Gallery gorge mist without bottom-right foreground rock overlap (X2), and instant programmatic scroll detection (X3)
   assert.match(docsCss, /html:has\(\.prose\) \{ scroll-padding-top: 0; \}/);
@@ -842,4 +842,8 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(galSrc, /const chromeOf = \(\): number => 0;/);
   assert.match(galSrc, /return \{ left: Math\.round\(\(vw - width\) \/ 2\),/);
   assert.match(donCss, /\.pick:active \{ transform: translateY\(1px\) scale\(0\.97\);/);
+  // Round 35 guard: ST14 immediate above-the-fold subpage side-window paint (!isHomeBand skips 220ms scroll-idle wait
+  // on /downloads/, /gallery/, /donate/, /docs/, /blog/ while keeping home-band scrollCold reqsDuring=[] untouched)
+  assert.match(winSrc, /const isHomeBand = els\.some\(\(el\) => el\.dataset\.watch === "band"\);/);
+  assert.match(winSrc, /if \(bandImgsReady\(win\) \|\| !isHomeBand\) \{/);
 });

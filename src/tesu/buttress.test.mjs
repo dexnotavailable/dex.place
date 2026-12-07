@@ -1400,3 +1400,27 @@ test("Round 34 W13: Ink Palace west viaduct arch waterfall mossy-lip emergence &
   for (let i = 0; i < lipBuf.px.length; i++) if (brightSet.has(lipBuf.px[i])) lipWaterPx++;
   assert.ok(lipWaterPx >= 180, `Ink Palace arch waterfalls must spill directly from beneath the mossy cliff lip (lipWaterPx=${lipWaterPx})`);
 });
+
+test("Round 35 W14: Pillar Hop canyon waterfall cascade spray plumes, upper-chasm mist veils & spire rim craft", () => {
+  const world = buildWorld();
+
+  // 1. All 3 Pillar Hop canyon cascade spray plumes registered on back plane (haze: true, reflect: false) & animate cleanly
+  for (const id of ["hop-falls-spray-c", "hop-falls-spray-mid", "hop-falls-spray-east"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.kind === "cascadespray" && sp.frames === 6 && sp.fps === 8 && sp.reflect === false && sp.p?.haze === true, `W14 Pillar Hop spray ${id} registered cleanly`);
+    const b = painter("cascadespray").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("cascadespray").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("cascadespray").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 100, `W14 Pillar Hop spray ${id} must animate cleanly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Both upper-chasm drifting mist silk ribbons strictly behind Pillar Hop spires (`back`, `under: true`)
+  for (const id of ["shanshui-mist-b11", "shanshui-mist-b12"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.under === true && sp.reflect === false, `W14 Pillar Hop chasm mist ${id} depth-ordered cleanly`);
+  }
+});

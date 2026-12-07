@@ -74,3 +74,139 @@ export const life = definePainter<LifeP>("hall.life", {
     }
   },
 });
+
+const H = 96;
+
+export interface GateTasselsP {
+  /** Matches `hall.gate` moon-gate radius & center height above floor (px). */
+  rad: number;
+  cy: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame Hall of Works 1F Moon Gate vertical-scroll silk tassels & gilded plaque shimmer (Round 35 P15):
+ * suspends 4 gently swaying gold-collared crimson silk tassels from the 4 gold end-knobs of both flanking
+ * Plum Blossom & Ink Bamboo scrolls (zero ghost doubles!), plus a soft golden breeze glint across the
+ * crossed-blades Moon Gate plaque overhead!
+ */
+export const gateTassels = definePainter<GateTasselsP>("hall.gatetassels", {
+  bounds(p) {
+    const RING = 0.16 * H;
+    const sx = p.rad + RING + 0.55 * H + 0.19 * H + 14;
+    const topY = -p.cy - p.rad - RING - 0.5 * H;
+    return [-sx, topY, sx, -0.78 * H];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const RING = 0.16 * H;
+    const scrollX = p.rad + RING + 0.55 * H;
+    const halfW = 0.19 * H;
+    const rodY = -1.15 * H + 4; // directly beneath scroll bottom roller gold end-knobs
+
+    // 1. Four swaying gold-collared crimson silk tassels hanging from both Moon Gate scrolls' gold knobs
+    const anchors = [
+      -scrollX - halfW - 1.5,
+      -scrollX + halfW + 1.5,
+      scrollX - halfW - 1.5,
+      scrollX + halfW + 1.5,
+    ];
+    anchors.forEach((ax, i) => {
+      const tPh = ph + i * 1.15;
+      const len = 21;
+      rect(c, ax - 7, rodY - 1, ax + 7, rodY + len + 2, (X, Y, lx, ly) => {
+        const vv = clamp((ly - rodY) / len, 0, 1);
+        const sway = Math.sin(tPh - vv * 2.2) * (2.6 * vv) + (i < 2 ? -0.8 : 0.8) * vv;
+        const dx = lx - (ax + sway);
+        if (vv < 0.16) return Math.abs(dx) < 0.9 ? P.umber[4]! : 0;
+        if (vv < 0.32) return Math.abs(dx) < 1.9 ? (dx < 0 ? P.gold[0]! : P.bronze[2]!) : 0;
+        const w = 1.2 + (vv - 0.32) * 1.6;
+        if (Math.abs(dx) > w) return 0;
+        if (Math.abs(dx) > w - 0.55) return P.umber[5]!;
+        return tn(M.verm, dx < 0 ? 0.34 : 0.66, X, Y, 0.12);
+      });
+    });
+
+    // 2. Subtle gliding golden specular glint across the Moon Gate crossed-blades plaque molding
+    const py1 = -p.cy - p.rad - RING - 5;
+    const py0 = py1 - 0.4 * H;
+    const pw = 0.8 * H;
+    const gx = Math.sin(ph) * (pw * 0.68);
+    const pulse = 0.5 + 0.5 * Math.cos(ph * 2);
+    if (pulse > 0.32) {
+      const X = Math.round(c.X(gx)), Y = Math.round(c.Y(py0 + 1));
+      c.buf.set(X, Y, P.gold[0]!);
+      c.buf.set(X - 1, Y, P.gold[1]!);
+      c.buf.set(X + 1, Y, P.gold[1]!);
+      if (pulse > 0.62) {
+        c.buf.set(X, Y - 1, P.paper[0]!);
+        c.buf.set(X, Y + 1, P.gold[1]!);
+      }
+    }
+  },
+});
+
+export interface ReqBoardLifeP {
+  /** Matches `hall.reqboard` width & height (px); anchor at board west foot on 2F gallery floor. */
+  w: number;
+  h: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame Hall of Works 2F Request Board micro-life (Round 35 P15): gently swaying outer cedar
+ * ema request tags on crimson cords (replacing static tags with zero ghost doubles!) + twin crimson-gold
+ * silk cap tassels fluttering softly from the dark-lacquer header beam ends!
+ */
+export const reqBoardLife = definePainter<ReqBoardLifeP>("hall.reqboardlife", {
+  bounds(p) {
+    return [-18, -p.h - 10, p.w + 18, -p.h * 0.32];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const W = p.w, Ht = p.h;
+    const by0 = -Ht;
+
+    // 1. Gently swaying weathered cedar ema request tags hanging from outer pegs 0 & 4
+    for (const [ti, hx] of ([12, W - 12] as const).entries()) {
+      const hy = by0 + 16;
+      const sway = Math.sin(ph + ti * 1.6) * 2.2;
+      const tw = 11, th = 15, ty0 = hy + 9;
+      // Pivoting crimson hanging cord
+      rect(c, Math.min(hx, hx + sway * 0.5) - 2, hy + 5, Math.max(hx, hx + sway * 0.5) + 2, ty0 + 1, (X, Y, lx, ly) => {
+        const t = clamp((ly - (hy + 5)) / Math.max(1, ty0 - (hy + 5)), 0, 1);
+        return Math.abs(lx - (hx + sway * 0.45 * t)) < 0.75 ? tn(M.verm, 0.42, X, Y, 0) : 0;
+      });
+      // Swaying pentagonal weathered cedar ema plaque
+      rect(c, hx - tw / 2 - 4, ty0, hx + tw / 2 + 4, ty0 + th + 2, (X, Y, lx, ly) => {
+        const v = (ly - ty0) / th;
+        if (v < 0 || v > 1) return 0;
+        const cx = hx + sway * (0.45 + 0.55 * v);
+        const u = (lx - (cx - tw / 2)) / tw;
+        if (u < 0 || u > 1) return 0;
+        if (v < 0.22 && Math.abs(u - 0.5) > 0.26 + v * 1.1) return 0;
+        const e = Math.min(u, 1 - u, 1 - v);
+        if (e < 0.11) return P.umber[4]!;
+        return mt(M.wood, 0.72 + (u < 0.45 ? 0.10 : -0.06) + vnoise(lx * 0.4, ly * 0.2, 31 + ti) * 0.08, X, Y, 0.12, 0.92);
+      });
+    }
+
+    // 2. Twin delicate crimson-and-gold silk tassels swaying off the carved cap rail ends
+    for (const [ti, ax] of ([-6, W + 6] as const).entries()) {
+      const tPh = ph + ti * 1.35 + 0.7;
+      const len = 18;
+      rect(c, ax - 6, by0, ax + 6, by0 + len + 2, (X, Y, lx, ly) => {
+        const vv = clamp((ly - by0) / len, 0, 1);
+        const tx = ax + Math.sin(tPh - vv * 2.4) * (2.4 * vv);
+        const dx = lx - tx;
+        if (vv < 0.18) return Math.abs(dx) < 0.85 ? P.umber[4]! : 0;
+        if (vv < 0.34) return Math.abs(dx) < 1.6 ? (dx < 0 ? P.gold[0]! : P.bronze[2]!) : 0;
+        const w = 1.05 + (vv - 0.34) * 1.3;
+        if (Math.abs(dx) > w) return 0;
+        return tn(M.verm, dx < 0 ? 0.34 : 0.64, X, Y, 0.12);
+      });
+    }
+  },
+});

@@ -329,10 +329,14 @@ function paintVeilBody(c: PaintCtx, t: Thread, top: number, end: number, ledges:
       // Smooth curved spillover crest tucked neatly beneath the mossy cliff lip
       const lipCut = 2.5 * u * u + 2.2 * vnoise1(lx / 5.5, t.seed + 3);
       if (below < lipCut) continue;
-      // Subtle cool wet rock cleft shading hugging the cascade's immediate flanks (blended to match hazed rock)
+      // Subtle cool wet rock cleft shading hugging the cascade's immediate flanks + crisp sunlit west lip bevel
       if (u >= 0.94 && u < 1.12 && bloom < 0.35 && nearStop < 0.3) {
         const wetN = vnoise(lx / 4.0, ly / 16, t.seed + 14);
-        if (wetN > 0.48 && b.get(x, y) !== 0) b.set(x, y, wetN > 0.74 ? P.karst[7]! : P.karst[6]!);
+        if (su < -0.98 && wetN > 0.62 && b.get(x, y) !== 0) {
+          b.set(x, y, P.karst[3]!);
+        } else if (wetN > 0.48 && b.get(x, y) !== 0) {
+          b.set(x, y, wetN > 0.74 ? P.karst[7]! : P.karst[6]!);
+        }
         continue;
       }
       if (u >= 1) continue;

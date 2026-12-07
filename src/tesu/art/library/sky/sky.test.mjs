@@ -1658,3 +1658,40 @@ test("Round 34 S11: Ink Palace panorama horizon depth (sky-cirrus-keep-e, sky-pa
     assert.ok(s && (s.fade ?? 1) <= 0.10, `${id} warmed to fade <= 0.10 (got ${s?.fade})`);
   }
 });
+
+test("Round 35 S12: 1600/2560 sunlit cloud-crest brilliance & cerulean zenith balance across all 12 realms", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  // 1. Crisp sunlit cirrus brilliance against cerulean zenith (<=0.09) + western panoramic cirrus clear of morning sun
+  const cirrus = world.sprites.filter((s) => s.id.startsWith("sky-cirrus-") || s.id.startsWith("sky-hoaipho-ci-"));
+  assert.ok(cirrus.length >= 10, `expected >=10 zenith cirrus layers (got ${cirrus.length})`);
+  for (const s of cirrus) {
+    assert.ok((s.fade ?? 0) <= 0.09, `${s.id} zenith cirrus brilliance <= 0.09 (got ${s.fade})`);
+  }
+  const westPan = byId("sky-cirrus-west-pan");
+  assert.ok(westPan && westPan.plane === "sky" && westPan.under === true, "sky-cirrus-west-pan exists");
+  const mWest = JSON.parse(readFileSync(join(partsRoot, westPan.p.sets[0].base, "manifest.json"), "utf8"));
+  const widest = { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W: 1600, H: 900 };
+  const xfWS = planeXf(widest, PLANES.sky.rate);
+  const westX1 = westPan.x * PLANES.sky.rate * xfWS.g + xfWS.offX + (mWest.w - mWest.ax) * xfWS.g;
+  assert.ok(westX1 < 1600 * 0.19, `sky-cirrus-west-pan right edge (${westX1.toFixed(0)}) stays cleanly west of morning sun core (320px)`);
+
+  // 2. Pillar Hop Band C foreground sunlit cloud canyon holds zero chalky white bleach & rich contrast vs Band A
+  const hopC = world.sprites.filter((s) => s.id.startsWith("sky-unkai-hop-c"));
+  assert.equal(hopC.length, 8, "all 8 Pillar Hop Band C sunlit canyon clouds present");
+  for (const s of hopC) {
+    assert.equal(s.white, undefined, `${s.id} must not chalk-bleach foreground Band C sunlit cloud crests`);
+    assert.ok((s.fade ?? 0) <= 0.11, `${s.id} Band C sunlit brilliance <= 0.11 (got ${s.fade})`);
+  }
+
+  // 3. Hoài Phố cumulus towers & horizon banks crisp sunlit warmth (cu <= 0.04, bk <= 0.20)
+  for (const s of world.sprites.filter((x) => x.id.startsWith("sky-hoaipho-cu-"))) {
+    assert.ok((s.fade ?? 0) <= 0.04, `${s.id} sunlit harbour tower brilliance <= 0.04 (got ${s.fade})`);
+  }
+  for (const s of world.sprites.filter((x) => x.id.startsWith("sky-hoaipho-bk-"))) {
+    assert.ok((s.fade ?? 0) <= 0.20, `${s.id} sunlit harbour horizon bank <= 0.20 (got ${s.fade})`);
+  }
+});

@@ -1282,6 +1282,8 @@ export interface StayP {
   /** The far end of the cable, px from the anchor (the tower's top). */
   dx: number;
   dy: number;
+  /** Paint only the grounded roadbed stone mooring block & tie ring when live `op.staylive` owns the swaying rope/flags (Round 35 P15). */
+  anchorOnly?: boolean;
 }
 
 /** A cable stay: a heavy rope with a slight sag, lit along its top, prayer pennants along it. */
@@ -1290,6 +1292,15 @@ export const stay = definePainter<StayP>("op.stay", {
     return [Math.min(0, p.dx) - 10, Math.min(0, p.dy) - 10, Math.max(0, p.dx) + 10, Math.max(0, p.dy) + 30];
   },
   paint(c, p) {
+    // Weathered stone mooring block & dark wrought-iron tie ring grounding the lower cable end cleanly into the roadbed
+    if (c.d >= 0.5) {
+      fill(c, p.dx - 5, p.dy - 4, p.dx + 5, p.dy + 4, (xx, yy, u, v) => {
+        if (v < 0.35 && Math.abs(u - 0.5) < 0.25) return P.lacquer[3]!;
+        if (u < 0.12 || u > 0.88 || v > 0.88) return P.karst[7]!;
+        return tone(P.karst, v < 0.5 ? 0.42 : 0.68, xx, yy, 0.25);
+      });
+    }
+    if (p.anchorOnly) return;
     const len = Math.hypot(p.dx, p.dy);
     const n = Math.max(4, Math.ceil(len * c.d * 1.2));
     const at = (t: number): [number, number] => [p.dx * t, p.dy * t + Math.sin(t * Math.PI) * len * 0.035];
@@ -1299,14 +1310,6 @@ export const stay = definePainter<StayP>("op.stay", {
       c.buf.set(X, Y, ((i & 3) < 2) ? P.earth[3]! : P.earth[4]!);
       c.buf.set(X, Y + 1, P.umber[3]!);
       if (c.d >= 0.5) c.buf.set(X, Y + 2, P.umber[4]!);
-    }
-    // Weathered stone mooring block & dark wrought-iron tie ring grounding the lower cable end cleanly into the roadbed
-    if (c.d >= 0.5) {
-      fill(c, p.dx - 5, p.dy - 4, p.dx + 5, p.dy + 4, (xx, yy, u, v) => {
-        if (v < 0.35 && Math.abs(u - 0.5) < 0.25) return P.lacquer[3]!;
-        if (u < 0.12 || u > 0.88 || v > 0.88) return P.karst[7]!;
-        return tone(P.karst, v < 0.5 ? 0.42 : 0.68, xx, yy, 0.25);
-      });
     }
     if (c.d >= 0.25) {
       const k = Math.floor(len / 46);
@@ -1322,6 +1325,107 @@ export const stay = definePainter<StayP>("op.stay", {
           if (isRed) return tone(P.red, u < 0.4 ? 0.68 : 0.88, xx, yy, 0.25);
           return tone(col, u < 0.4 ? 0.24 : 0.56, xx, yy, 0.25);
         });
+      }
+    }
+  },
+});
+
+export interface StayLiveP {
+  /** Far anchor end of the festoon rope, px from the Watchtower bracket anchor (0, 0). */
+  dx: number;
+  dy: number;
+  /** Phase offset in radians so upper & lower Watchtower festoon strings sway out of lockstep. */
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame swaying Ink Palace Watchtower festoon rope garlands (Round 35 P15): endpoints stay
+ * locked 1:1 to the Watchtower dougong bracket (0, 0) and roadbed stone mooring block (dx, dy),
+ * while the catenary rope gently breathes, swallowtail prayer slips flutter in the mountain breeze,
+ * and alternating miniature crimson-and-ivory paper lanterns swing & glow warmly!
+ */
+export const stayLive = definePainter<StayLiveP>("op.staylive", {
+  bounds(p) {
+    return [Math.min(0, p.dx) - 18, Math.min(0, p.dy) - 14, Math.max(0, p.dx) + 18, Math.max(0, p.dy) + 38];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const off = p.phase ?? 0;
+    const ph = (f / 8) * Math.PI * 2 + off;
+    const len = Math.hypot(p.dx, p.dy);
+    const n = Math.max(4, Math.ceil(len * c.d * 1.2));
+    // Both endpoints (t=0 and t=1) stay 100% locked; gentle travelling breeze wave along the span
+    const at = (t: number): [number, number] => {
+      const env = Math.sin(t * Math.PI);
+      const swayY = Math.sin(ph - t * 2.4) * 3.6 * env;
+      const swayX = Math.cos(ph - t * 1.8) * 1.8 * env;
+      return [p.dx * t + swayX, p.dy * t + env * len * 0.035 + swayY];
+    };
+    for (let i = 0; i <= n; i++) {
+      const [x, y] = at(i / n);
+      const X = Math.round(c.X(x)), Y = Math.round(c.Y(y));
+      c.buf.set(X, Y, ((i & 3) < 2) ? P.earth[3]! : P.earth[4]!);
+      c.buf.set(X, Y + 1, P.umber[3]!);
+      if (c.d >= 0.5) c.buf.set(X, Y + 2, P.umber[4]!);
+    }
+    if (c.d >= 0.25) {
+      const k = Math.floor(len / 46);
+      for (let i = 1; i < k; i++) {
+        const t = i / k;
+        const [x, y] = at(t);
+        const iph = ph + i * 1.22;
+        const swing = Math.sin(iph) * 4.2;
+        const isLantern = i % 3 === 2;
+        if (isLantern) {
+          // Miniature swaying crimson-and-ivory festival lantern with warm breathing candle core & tassel
+          const lx0 = x + swing * 0.45;
+          const lTop = y + 4, lBot = y + 16;
+          const pulse = 0.5 + 0.5 * Math.sin(iph * 2 + i);
+          const crimson = (i & 1) === 0;
+          fill(c, x - 2, y + 1, lx0 + 2, lTop + 1, (xx, yy) => {
+            const tt = clamp((c.ly(yy + 0.5) - (y + 1)) / 3.5, 0, 1);
+            return Math.abs(c.lx(xx + 0.5) - (x + (lx0 - x) * tt)) < 0.85 ? P.umber[4]! : 0;
+          });
+          fill(c, lx0 - 5.5, lTop, lx0 + 5.5, lBot + 1, (xx, yy) => {
+            const u = (c.lx(xx + 0.5) - lx0) / 4.8;
+            const v = (c.ly(yy + 0.5) - lTop) / (lBot - lTop) * 2 - 1;
+            if (Math.abs(v) > 0.78 && Math.abs(u) <= 0.62) return P.umber[5]!;
+            const d2 = u * u + v * v;
+            if (d2 > 1) return 0;
+            if (d2 > 0.76) return P.umber[5]!;
+            const core = Math.hypot((u + 0.1) * 1.1, v);
+            if (core < 0.42 + pulse * 0.14) return tone(P.ember, clamp(core * 1.5 - pulse * 0.12, 0.05, 0.85), xx, yy, 0.22);
+            return crimson
+              ? tone(P.red, clamp(0.42 + u * 0.28 + Math.abs(v) * 0.22, 0.28, 0.90), xx, yy, 0.22)
+              : tone(P.paper, clamp(0.28 + u * 0.30 + Math.abs(v) * 0.20, 0.18, 0.82), xx, yy, 0.22);
+          });
+          // Delicate trailing crimson tassel beneath lantern
+          fill(c, lx0 - 4, lBot + 1, lx0 + 4, lBot + 8, (xx, yy) => {
+            const vv = clamp((c.ly(yy + 0.5) - (lBot + 1)) / 6.5, 0, 1);
+            const tx = lx0 + swing * 0.85 * vv;
+            const dx = c.lx(xx + 0.5) - tx;
+            if (vv < 0.24) return Math.abs(dx) < 1.2 ? P.gold[0]! : 0;
+            return Math.abs(dx) < 0.95 ? P.red[3]! : 0;
+          });
+        } else {
+          // Fluttering swallowtail prayer pennant (crimson, aged ivory, or temple jade)
+          const roll = hash1(i, c.seed);
+          const isRed = roll < 0.34;
+          const col = isRed ? P.red : roll < 0.70 ? P.paper : P.jade;
+          fill(c, x - 9, y + 2, x + 9, y + 19, (xx, yy) => {
+            const ly = c.ly(yy + 0.5) - (y + 2);
+            const v = ly / 16.5;
+            if (v < 0 || v > 1) return 0;
+            const swayAt = swing * v * v + Math.sin(v * 3.8 - iph) * 1.1 * v;
+            const u = (c.lx(xx + 0.5) - (x + swayAt)) / 10 + 0.5;
+            if (u < 0 || u > 1) return 0;
+            if (v > 0.75 && Math.abs(u - 0.5) * 2 < (v - 0.75) * 4) return 0;
+            if (u < 0.13 || u > 0.87 || v < 0.08) return P.umber[4]!;
+            if (isRed) return tone(P.red, u < 0.42 ? 0.62 : 0.86, xx, yy, 0.22);
+            return tone(col, u < 0.42 ? 0.22 : 0.56, xx, yy, 0.22);
+          });
+        }
       }
     }
   },

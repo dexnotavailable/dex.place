@@ -19,6 +19,8 @@ export interface FurnP {
   w: number;
   h: number;
   at?: At;
+  /** Skip static outer hanging cedar ema tags on `hall.reqboard` so live `hall.reqboardlife` animates them with zero doubles (Round 35 P15). */
+  noTags?: boolean;
 }
 
 /** Light side for a piece (where its light comes from, -1 left .. 1 right). */
@@ -523,8 +525,8 @@ export const reqBoard = definePainter<FurnP>("hall.reqboard", {
         if (ly < hy + 4.8 && lx > hx + 1) return 0;
         return mt(M.gold, face(lf.get(lx, ly).k, side, 0, ly > hy + 4.8 ? 0.4 : -0.4) * 0.85, X, Y, 0.08, 1);
       });
-      // small uninscribed weathered cedar request tags hanging quietly on outer pegs 0 & 4
-      if (i === 0 || i === n - 1) {
+      // small uninscribed weathered cedar request tags hanging quietly on outer pegs 0 & 4 (skipped when live `hall.reqboardlife` owns them!)
+      if (!p.noTags && (i === 0 || i === n - 1)) {
         const tw = 11, th = 15, ty0 = hy + 9;
         rect(c, hx - 0.6, hy + 5, hx + 0.6, ty0 + 1, (X, Y) => tn(M.verm, 0.45, X, Y, 0));
         rect(c, hx - tw / 2, ty0, hx + tw / 2 + 1.5, ty0 + th + 1.5, (X, Y, lx, ly) => {

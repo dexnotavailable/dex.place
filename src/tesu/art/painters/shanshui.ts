@@ -336,11 +336,11 @@ export const pillar = definePainter<PillarP>("pillar", {
                 continue;
               }
               // Irregular organic corbel shadow & creeping moss pockets directly under the hop-stone slab
-              const corbelBot = slabBot + 3.0 + 3.2 * vnoise1(lx / 6.5, seed + 43);
+              const corbelBot = slabBot + 3.2 + 3.4 * vnoise1(lx / 6.5, seed + 43);
               if (depth < corbelBot) {
                 const mn = vnoise(lx / 4.5, ly / 3.8, seed + 41);
-                if (mn > 0.60) { pxBuf[rowOff + x] = P.pine[3]!; continue; }
-                pxBuf[rowOff + x] = tone(P.karst, clamp(0.76 + u * 0.16, 0.64, 0.94), x, y, 0.14);
+                if (mn > 0.56) { pxBuf[rowOff + x] = P.pine[3]!; continue; }
+                pxBuf[rowOff + x] = tone(P.karst, clamp(0.80 + u * 0.14, 0.68, 0.96), x, y, 0.14);
                 continue;
               }
             } else if (depth < 14 && p.w >= 700) {
@@ -487,6 +487,10 @@ export const pillar = definePainter<PillarP>("pillar", {
         if (shoulderOpt === "east" && pHaze < 0.15) {
           if (u < 0.09 && depth < 160) t -= 0.10 * (1 - depth / 160);
           if (lx < 130 && depth < 24) t += 0.16 * (1 - depth / 24);
+        }
+        // Round 35 W14: crisp sunlit upper-left rock-flute rim bevel on Pillar Hop narrow stepping spires
+        if (!crown && !spur && p.w <= 260 && pHaze < 0.15 && u < 0.085 && depth < 140) {
+          t -= 0.08 * (1 - depth / 140);
         }
         const leftShelf = lx - flA < 6 && fl < flA - 1.5;
         const rightShelf = frA - lx < 6 && fr > frA + 1.5;

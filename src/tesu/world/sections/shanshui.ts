@@ -264,6 +264,19 @@ export function shanshui(b: WorldBuilder): void {
   for (const [id, xH, yH, w, hh, phase, sk] of kumojiSprays) {
     b.sprite({ id, plane: "back", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase, haze: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
   }
+  // Round 35 W14: live Pillar Hop central canyon cascade spray plumes (parallax-locked 1:1 on `back` plane to P3
+  // waterfall pillars 231.5 H, 234.6 H & massive 249.0 H cascade) + 2 drifting upper-chasm mist silk ribbons
+  // gliding softly behind the 5 Pillar Hop stepping spires (explicit seeds -> 0 downstream reseed!)
+  const hopSprays: [string, number, number, number, number, number, number][] = [
+    ["hop-falls-spray-c",    231.26, 85.6, 32, 108, 0.9, 6245],
+    ["hop-falls-spray-mid",  234.39, 93.6, 34, 108, 2.7, 6246],
+    ["hop-falls-spray-east", 248.03, 82.6, 48, 134, 4.4, 6247],
+  ];
+  for (const [id, xH, yH, w, hh, phase, sk] of hopSprays) {
+    b.sprite({ id, plane: "back", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase, haze: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
+  }
+  gorgeVeil("shanshui-mist-b11", "back", "water-gorge-veil-b", 224, 74.5, { drift: 2.9, fade: 0.28, fadeFoot: [0.44, 0.76], under: true, path: [204, 256] });
+  gorgeVeil("shanshui-mist-b12", "back", "water-gorge-veil-a", 242, 80.5, { drift: 3.3, fade: 0.26, fadeFoot: [0.44, 0.76], under: true, path: [204, 258] });
   // Layer 2 (mid-gorge — `back under: true`, behind P3 spires & waterfalls, in front of P2 spires!):
   // waterfalls slice cleanly IN FRONT of these sweeping silk ribbons across every beat of the 40s climb!
   gorgeVeil("shanshui-mist-b0", "back", "water-gorge-veil-c", 217, 176, { drift: 3.0, fade: 0.24, fadeFoot: [0.42, 0.72], under: true, path: [212, 272] });

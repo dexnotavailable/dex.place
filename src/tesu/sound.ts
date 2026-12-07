@@ -222,6 +222,17 @@ export interface HerState {
 /** Her cue as the combat lane's controller reports it (controller.ts `Cue`; lanes/combat/NOTEBOOK.md, its cue table). */
 export type HerCue = Pick<ZhushaCue, "id" | "volume" | "move" | "phase" | "tier" | "ult" | "hit">;
 
+/** Subtle musical 3-hit combo pitch-step modulation (m1_1 -> m1_2 -> m1_3 rising crest; m1_4 grounded heavy resonance). */
+export function comboRateForMove(move: string): number {
+  switch (move) {
+    case "m1_1": case "uf_m1_1": return 0.97;
+    case "m1_2": case "uf_m1_2": return 1.04;
+    case "m1_3": case "uf_m1_3": return 1.12;
+    case "m1_4": case "uf_m1_4": return 0.94;
+    default: return 1;
+  }
+}
+
 /**
  * The sound a cue of hers plays (pure, for tests), by the combat lane's cue table: the press (windup) is the windup
  * rustle (the Q's charge: its own, silent until wave 2), a hit sounds by its tier (light: the light slice; medium and
@@ -466,7 +477,7 @@ export class Sound {
   }
 
   /** A sound effect by cue id; `at`: the context time to start it (on a beat of the music), else now. */
-  sfx(id: string, volume = 1, at: number | null = null): void {
+  sfx(id: string, volume = 1, at: number | null = null, rateMul = 1): void {
     id = Sound.resolve(id, volume);
     this.played.set(id, (this.played.get(id) ?? 0) + 1);
     const cue = CUES[id];
@@ -476,14 +487,15 @@ export class Sound {
     const asked = at ?? ctx.currentTime;
     const file = cue.files[Math.floor(Math.random() * cue.files.length)]!;
     // the layers (dry A / B: the main sound alone)
-    if (this.mix === "full") for (const w of cue.with ?? []) this.sfx(w, volume, at);
+    if (this.mix === "full") for (const w of cue.with ?? []) this.sfx(w, volume, at, rateMul);
     void this.load(this.urlOf(file)).then((buf) => {
       // late by more than a moment: skip it rather than play it out of time (a take: that far into it, startOf)
-      const go = buf && startOf(asked, ctx.currentTime, at !== null, cue.exact ? { len: buf.duration, rate: cue.rate } : null);
+      const effRate = cue.rate * (cue.exact ? 1 : rateMul);
+      const go = buf && startOf(asked, ctx.currentTime, at !== null, cue.exact ? { len: buf.duration, rate: effRate } : null);
       if (!buf || !go || !this.sfxBus) return;
       const s = ctx.createBufferSource();
       s.buffer = buf;
-      s.playbackRate.value = cue.exact ? cue.rate : cue.rate * (0.96 + Math.random() * 0.08);
+      s.playbackRate.value = cue.exact ? effRate : effRate * (0.96 + Math.random() * 0.08);
       const g = ctx.createGain();
       g.gain.value = cue.vol * volume;
       s.connect(g);
@@ -529,7 +541,8 @@ export class Sound {
     if (i >= 0) this.held.splice(i, 1);
     // the R's stop: everything ducks to silence until the dive (30 ticks)
     if (c.id === "r.hush") this.hush(0.5);
-    this.sfx(soundForCue(c), c.volume);
+    const pitch = c.phase === "swing" || c.phase === "hit" || c.phase === "windup" ? comboRateForMove(c.move) : 1;
+    this.sfx(soundForCue(c), c.volume, null, pitch);
     const v = voiceForCue(c);
     if (v) this.voice(v, c.ult);
   }

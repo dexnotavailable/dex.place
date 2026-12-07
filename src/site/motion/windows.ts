@@ -954,8 +954,9 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   const els = [...document.querySelectorAll<HTMLElement>("[data-window]")];
   if (!els.length) return;
   const animated = !reduced.matches;
+  const isHomeBand = els.some((el) => el.dataset.watch === "band");
   // Home page scenes are fixed to the screen: lively smooth 14 fps life at rest, zero redraws while scrolling
-  if (els.some((el) => el.dataset.watch === "band")) motion = { fps: matchMedia("(max-width: 699px)").matches ? 6 : 14 };
+  if (isHomeBand) motion = { fps: matchMedia("(max-width: 699px)").matches ? 6 : 14 };
   const wins: Win[] = [];
   let nextId = 1000;
   const pending = new Map<number, [Win, number, number]>();
@@ -1828,7 +1829,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       if (win.el.dataset.watch === "band") win.cv.style.visibility = "";
       if (!heroWarmPromise && (win.base === SCENES.sky || (win.fore && win.base.entry === "sky"))) prewarmHeroSky();
       if (win.seen) continue;
-      if (bandImgsReady(win)) {
+      if (bandImgsReady(win) || !isHomeBand) {
         win.seen = true;
         const m = measure(win);
         if (m) apply(win, m);

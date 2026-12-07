@@ -89,14 +89,20 @@ export function palace(b: WorldBuilder): void {
   const lx = h(142.2);
   const ly = yOn(ROAD_PTS(), lx);
   // Cable stays anchored behind the watchtower (z: 6 < 7) at its west upper/lower dougong brackets,
-  // landing squarely on the climbing Gate Road surface at each anchor point (zero floating ends!)
+  // landing squarely on the climbing Gate Road surface at each anchor point (zero floating ends!).
+  // Static `op.stay` (`anchorOnly: true`) bakes the grounded stone mooring blocks while live 8-frame
+  // `op.staylive` sprites sway the ropes, prayer pennants & mini crimson-ivory lanterns (Round 35 P15)!
   const stayX0 = lx - 44;
   const stayTopY = ly - 538;
   const stayMidY = ly - 392;
   const stay1EndX = stayX0 - h(3.7);
   const stay2EndX = stayX0 - h(2.2);
-  b.piece("play", "op.stay", stayX0, stayTopY, { dx: stay1EndX - stayX0, dy: yOn(ROAD_PTS(), stay1EndX) - 1 - stayTopY }, { z: 6 });
-  b.piece("play", "op.stay", stayX0, stayMidY, { dx: stay2EndX - stayX0, dy: yOn(ROAD_PTS(), stay2EndX) - 1 - stayMidY }, { z: 6 });
+  const stay1P = { dx: stay1EndX - stayX0, dy: yOn(ROAD_PTS(), stay1EndX) - 1 - stayTopY };
+  const stay2P = { dx: stay2EndX - stayX0, dy: yOn(ROAD_PTS(), stay2EndX) - 1 - stayMidY };
+  b.piece("play", "op.stay", stayX0, stayTopY, { ...stay1P, anchorOnly: true }, { z: 6 });
+  b.piece("play", "op.stay", stayX0, stayMidY, { ...stay2P, anchorOnly: true }, { z: 6 });
+  b.sprite({ id: "watchtower-stay-top", plane: "play", kind: "op.staylive", x: stayX0, y: stayTopY, p: { ...stay1P, phase: 0.25 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7780 });
+  b.sprite({ id: "watchtower-stay-mid", plane: "play", kind: "op.staylive", x: stayX0, y: stayMidY, p: { ...stay2P, phase: 1.85 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7781 });
   // Tucked procedural fallback strictly inside palace-watchtower's stone bastion & shaft (0 poking px)
   b.piece("play", "op.tower", lx, ly + 2, { h: h(4.4), w: 42 }, { z: 7 });
 
