@@ -236,12 +236,13 @@ void main() {
         // out over the water in front of the line as far (it swallows the line where land meets
         // water: no ruled foot)
         // (round 6: nearly opaque, whatever the bank's own density)
+        float covEdge = smoothstep(0.04, 0.14, cov);
         if (uFog2.z > 0.0) {
           float fh = max(top * uFog2.z, 1.0);
-          if (up >= 0.0) aFoot = clamp(2.0 - up / fh, 0.0, 1.0) * min(1.0, cov * 1.4);
-          else aFoot = clamp(1.0 + up / max(1.0, uFog.z * 0.8 * min(1.0, cov) * (0.45 + 1.1 * vnoise(vec2(px / (S * 0.4), 8.8)))), 0.0, 1.0) * min(1.0, cov * 1.4);
+          if (up >= 0.0) aFoot = clamp(2.0 - up / fh, 0.0, 1.0) * min(1.0, cov * 1.4) * covEdge;
+          else aFoot = clamp(1.0 + up / max(1.0, uFog.z * 0.8 * min(1.0, cov) * (0.45 + 1.1 * vnoise(vec2(px / (S * 0.4), 8.8)))), 0.0, 1.0) * min(1.0, cov * 1.4) * covEdge;
         }
-        aBank = a;
+        aBank = a * covEdge;
         // the bank's upper reach catches the morning sun
         litTop = up > top * 0.58;
       }

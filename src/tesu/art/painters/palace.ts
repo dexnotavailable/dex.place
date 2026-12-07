@@ -3759,3 +3759,190 @@ export const tsujiShrineLife = definePainter<TsujiShrineLifeP>("tsuji.shrine.lif
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// Live Breathing Shoji Window & Tea-House Candlelight (Round 31 P11):
+// Tsuji street inns, Yuemen night-market stall transoms & Yuemen vaulted dome tea-house windows!
+// ---------------------------------------------------------------------------
+
+export interface TsujiShojiGlowP {
+  /** Building width & height above walk line (matching `tsuji.house`), px; anchor at bottom center. */
+  w: number;
+  h: number;
+  variant?: number;
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame warm breathing interior candlelight strictly inside `tsuji.house`'s glowing shoji
+ * lattice window & lower lantern-lit open doorway (preserving every dark cedar muntin bar & noren!).
+ */
+export const tsujiShojiGlow = definePainter<TsujiShojiGlowP>("tsuji.shojiglow", {
+  bounds(p) {
+    const hw = p.w / 2;
+    const stepH = 12;
+    const roofH = Math.round(p.h * 0.29);
+    const bodyH = p.h - roofH - stepH;
+    const eaveY = -stepH - bodyH;
+    return [-hw + 8, eaveY + Math.floor(bodyH * 0.17), hw - 8, -stepH + 1];
+  },
+  paint(c, p) {
+    const v = (p.variant ?? 0) % 4;
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const pulse = 0.5 + 0.5 * Math.sin(ph) + 0.18 * Math.cos(ph * 2 + 0.9);
+    const sway = Math.sin(ph) * 0.055;
+    const hw = p.w / 2;
+    const stepH = 12;
+    const roofH = Math.round(p.h * 0.29);
+    const bodyH = p.h - roofH - stepH;
+    const eaveY = -stepH - bodyH;
+    const postW = 10;
+    const doorHW = Math.max(26, Math.round(p.w * 0.135));
+    const doorCx = v === 1 ? -hw + postW + 10 + doorHW : hw - postW - 10 - doorHW;
+    const midX = v === 1 ? doorCx + doorHW + 9 : doorCx - doorHW - 9;
+
+    fill(c, -hw + postW, eaveY + Math.floor(bodyH * 0.18), hw - postW, -stepH, (x, y, u) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const vv = (ly - eaveY) / Math.max(1, bodyH);
+      const inMid = v === 3
+        ? Math.abs(Math.abs(lx) - hw * 0.46) < 4.5
+        : p.w >= 170 && Math.abs(lx - midX) < 4.5;
+      if (inMid) return 0;
+
+      // 1. Glowing shoji lattice window bay (strictly skipping dark wooden muntins & window frame!)
+      const inWinBay = v === 1 ? lx > midX + 5 : v === 3 ? Math.abs(lx) > hw * 0.46 + 5 : lx < midX - 5;
+      if (inWinBay && vv > 0.20 && vv < 0.62) {
+        const we = Math.min(vv - 0.20, 0.62 - vv);
+        if (we < 0.03) return 0;
+        const gx = (((lx + 300) % 12) + 12) % 12;
+        const gy = (((ly - eaveY) % 11) + 11) % 11;
+        if (gx < 1.9 || gy < 1.7) return 0;
+        const distGlow = Math.hypot((u - (0.5 + sway)) * 1.1, (vv - (0.48 - pulse * 0.03)) * 2.2);
+        const eaveShadow = vv < 0.30 ? 0.26 * (1 - (vv - 0.18) / 0.12) : 0;
+        const lit = clamp(0.16 - pulse * 0.11 + distGlow * 0.58 + eaveShadow, 0.02, 0.90);
+        if (lit < 0.07 && pulse > 0.58) return P.paper[0]!;
+        return tone(P.ember, lit, x, y, 0.22);
+      }
+
+      // 2. Warm lantern-lit open inn doorway below the split dyed noren curtain (vv > 0.42)
+      if (v !== 3 && Math.abs(lx - doorCx) < doorHW && vv > 0.425) {
+        const du = (lx - (doorCx - doorHW)) / (doorHW * 2);
+        if (du < 0.06 || du > 0.94) return 0;
+        const glow = clamp(0.30 - pulse * 0.12 + Math.abs(du - (0.5 + sway * 1.3)) * 0.62 + (1 - vv) * 0.34, 0.08, 0.90);
+        return tone(P.ember, glow, x, y, 0.24);
+      }
+      return 0;
+    });
+  },
+});
+
+export interface YuemenShojiGlowP {
+  /** Stall body width, height & curved-ring relative coords (matching `yuemen.stall`). */
+  w: number;
+  h: number;
+  rx: number;
+  ry: number;
+  r: number;
+  variant?: number;
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame warm breathing candlelight inside `yuemen.stall`'s exposed upper shoji lattice transom
+ * directly below the rolled daytime awning (strictly preserving corner posts, awning & dark muntins!).
+ */
+export const yuemenShojiGlow = definePainter<YuemenShojiGlowP>("yuemen.shojiglow", {
+  bounds(p) {
+    const hw = p.w / 2;
+    const gAt = (lx: number): number => p.ry - Math.sqrt(Math.max(0, p.r * p.r - (lx - p.rx) * (lx - p.rx)));
+    const floorY = Math.min(-4, Math.min(gAt(-hw), gAt(hw)) + 4);
+    const bodyH = Math.round(p.h * 0.66);
+    const eaveY = floorY - bodyH;
+    return [-hw + 8, eaveY + 20, hw - 8, eaveY + Math.ceil(bodyH * 0.38) + 2];
+  },
+  paint(c, p) {
+    const v = (p.variant ?? 0) % 4;
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const pulse = 0.5 + 0.5 * Math.sin(ph) + 0.16 * Math.cos(ph * 2 + 1.2);
+    const sway = Math.sin(ph) * 0.06;
+    const hw = p.w / 2;
+    const gAt = (lx: number): number => p.ry - Math.sqrt(Math.max(0, p.r * p.r - (lx - p.rx) * (lx - p.rx)));
+    const floorY = Math.min(-4, Math.min(gAt(-hw), gAt(hw)) + 4);
+    const bodyH = Math.round(p.h * 0.66);
+    const eaveY = floorY - bodyH;
+    const postW = 9;
+    const awnY1 = eaveY + 21;
+
+    fill(c, -hw + postW, awnY1 + 1, hw - postW, eaveY + Math.floor(bodyH * 0.36), (x, y, u) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const hasMidPost = p.w >= 162 && Math.abs(lx - hw * 0.12) < 4;
+      if (hasMidPost) return 0;
+      const gx = (((lx + 40) % 10) + 10) % 10;
+      const gy = (((ly - eaveY) % 9) + 9) % 9;
+      if (gx < 1.8 || gy < 1.6) return 0;
+      const center = Math.abs(u - (0.5 + sway));
+      const lit = clamp(0.18 - pulse * 0.12 + center * 0.52 + (ly < awnY1 + 5 ? 0.18 : 0), 0.04, 0.86);
+      if (v % 2 === 0 && lit < 0.14 && pulse > 0.55) return P.paper[0]!;
+      return tone(P.ember, lit, x, y, 0.22);
+    });
+  },
+});
+
+export interface YuemenDomeGlowP {
+  /** Outer ring radius (matching `yuemen.dome`); anchor at RING_CX, RING_CY. */
+  r: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame flickering warm amber candlelight inside the 3 lit subterranean tea-house lattice
+ * windows recessed into `yuemen.dome`'s vaulted stone tunnel alcoves (Round 31 P11).
+ */
+export const yuemenDomeGlow = definePainter<YuemenDomeGlowP>("yuemen.domeglow", {
+  bounds(p) {
+    const topMid = -p.r + 170;
+    const botSide = -Math.sqrt(Math.max(0, p.r * p.r - 760 * 760)) + 340;
+    return [-810, topMid, 810, botSide];
+  },
+  paint(c, p) {
+    const rOut = p.r;
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const litNiches = [
+      { nx: -760, ni: 1 },
+      { nx: 0, ni: 3 },
+      { nx: 760, ni: 5 },
+    ];
+    for (const { nx, ni } of litNiches) {
+      const topY = -Math.sqrt(Math.max(0, rOut * rOut - nx * nx));
+      const drop = 190 + (ni % 2) * 32;
+      const rw = ni === 3 ? 52 : 38 + (ni % 2) * 6;
+      const rh = ni === 3 ? 96 : 74 + (ni % 2) * 10;
+      const cy = topY + drop + rh * 0.45;
+      const springY = -rh * 0.12;
+      const winX = rw * 0.52;
+      const wy0 = springY - rw * 0.22;
+      const wy1 = rh * 0.36;
+      const nPh = ph + ni * 1.15;
+      const pulse = 0.5 + 0.5 * Math.sin(nPh) + 0.18 * Math.cos(nPh * 2 + 0.6);
+      const sway = Math.sin(nPh) * 0.12;
+
+      fill(c, nx - winX, cy + wy0, nx + winX, cy + wy1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = lx - nx, dy = ly - cy;
+        const wx = Math.abs(dx) / winX;
+        const wy = (dy - wy0) / Math.max(1, wy1 - wy0);
+        if (wx > 0.90 || wy < 0.08 || wy > 0.92) return 0;
+        const gx = (((lx + 400) % 9) + 9) % 9, gy = (((ly + 400) % 9) + 9) % 9;
+        if (gx < 1.6 || gy < 1.6) return 0;
+        const glow = clamp(0.20 - pulse * 0.14 + Math.hypot((dx / winX - sway) * 0.65, (wy - 0.55) * 0.9) * 0.72, 0.04, 0.88);
+        if (glow < 0.10 && pulse > 0.60) return P.paper[0]!;
+        return tone(P.ember, glow, x, y, 0.22);
+      });
+    }
+  },
+});

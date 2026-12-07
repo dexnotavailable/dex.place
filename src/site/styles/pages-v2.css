@@ -100,6 +100,7 @@
   .dh { grid-template-columns: minmax(0, 1fr) minmax(220px, 38%); gap: var(--s-5); padding-top: var(--s-4); margin-bottom: var(--s-5); }
   .dh__side { order: 0; margin-inline: 0; }
   .dh__win { height: 100%; min-height: 180px; max-height: 260px; }
+  .jumps { margin: 0 0 var(--s-4); }
 }
 @media (max-width: 560px) {
   .dh__kicker { flex-wrap: wrap; row-gap: 8px; }
@@ -144,6 +145,11 @@
   .dband { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 760px; margin-inline: auto; }
   .dband__side { order: -1; position: relative; top: 0; padding-top: var(--s-4); margin-inline: calc(8px - var(--pad)); }
   .dh__win--tall { height: clamp(150px, 44vw, 300px); min-height: 0; }
+}
+@media (min-width: 680px) and (max-width: 1099px) and (max-height: 520px) {
+  .dband { grid-template-columns: minmax(0, 1fr) minmax(220px, 36vw); gap: var(--s-5); max-width: none; }
+  .dband__side { order: 0; position: sticky; top: calc(var(--hdr-h) + 12px); padding-top: var(--s-4); margin-inline: 0; }
+  .dh__win--tall { height: calc(100svh - var(--hdr-h) - 28px); min-height: 190px; max-height: 310px; }
 }
 
 /* ------------------------------------------------------------------ post pages */
@@ -232,6 +238,12 @@
 }
 @media (max-width: 699px) {
   .piece__frame { box-shadow: 0 6px 20px rgb(31 23 41 / 0.10); }
+  .piece__keys { display: none; }
+}
+@media (max-height: 520px) {
+  .piece__top { margin: 12px 0; }
+  .piece__full { margin-top: 10px; }
+  .piece__pager { margin-top: var(--s-5); }
 }
 
 /* ------------------------------------------------------------------ the stubs' own pages (opens later) */

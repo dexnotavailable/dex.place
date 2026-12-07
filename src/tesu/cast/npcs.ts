@@ -15,7 +15,11 @@ import { drawArt, loadSlot, type Slot } from "../zhusha/anims.ts";
 import { drawingIndex } from "../zhusha/contract.ts";
 import { ART_PX, BODY_H } from "../zhusha/controller.ts";
 import type { PlayView } from "../zhusha/units.ts";
-import { npcBox, npcProximityPose, npcSlot, validateCast, type CastEntry } from "./boxes.ts";
+import {
+  CAST_AURAS, castAuraParticles, npcBox, npcProximityPose, npcSlot, npcZoneTint, validateCast,
+  type AuraParticle, type CastAuraKind, type CastAuraSpec, type CastEntry,
+} from "./boxes.ts";
+export { CAST_AURAS, castAuraParticles, npcZoneTint, type AuraParticle, type CastAuraKind, type CastAuraSpec };
 
 export const CAST = validateCast(JSON.parse(castRaw));
 
@@ -34,16 +38,6 @@ export interface NpcPlayerHint {
   y: number;
   boutBusy?: boolean;
   reducedMotion?: boolean;
-}
-
-/** Subtle atmospheric depth tint for outdoor misty/dusk biomes so cast silhouettes sit inside the world air. */
-export function npcZoneTint(x: number, y: number, white = 0): [number, number, number, number] | undefined {
-  if (white > 0.5) return [1, 0.9, 0.85, 0.55];
-  // Shiraito waterfall gorge: delicate cool glacier-mist veil (8%, preserves dark outlines & skin warmth)
-  if (x >= 78 * H && x <= 172 * H && y >= 73 * H && y <= 152 * H) return [0.78, 0.91, 0.97, 0.08];
-  // Yuemen night-market stone ring: subtle cool indigo twilight integration (warmed back by lantern rim-lights)
-  if (x >= 332 * H && x <= 372 * H && y >= 94 * H && y <= 116 * H) return [0.66, 0.72, 0.92, 0.07];
-  return undefined;
 }
 
 /** Loads every present cast slot (key "who/slot"); a slot that fails its contract stays the box. */
@@ -127,7 +121,7 @@ export class NpcDraw {
         const dip = e.clipAtY ? 0 : 2 * artScale;
         const footY = pos.y + (e.anchorOffsetY ?? 0) + dip + react.nodY;
         const clipY = e.clipAtY ? pos.y - 3 : (!reflection && view.mirror === null ? pos.y + (e.anchorOffsetY ?? 0) : null);
-        const tint = npcZoneTint(pos.x, footY, def.white ?? 0);
+        const tint = npcZoneTint(pos.x, footY, def.white ?? 0, H);
         drawArt(r, view, slot, drawingIndex(slot.starts, slot.total, t, slot.loop), pos.x, footY, facing < 0, artScale, {
           opacity,
           clipY,
@@ -167,6 +161,36 @@ export class NpcDraw {
       r.rect(sx, sy - 1, 1, 3, PURR_GOLD, 1, sf);
       r.rect(sx - 1, sy, 3, 1, PURR_GOLD, 1, sf);
     }
+  }
+
+  /**
+   * Draws subtle canon character signature ambient auras (`back` behind NPCs, `front` over NPCs)
+   * strictly culled to the active camera view and reducedMotion-safe.
+   */
+  drawAuras(
+    r: WorldRenderer,
+    cam: { cx: number; cy: number; W: number; H: number; zoom: number },
+    time: number,
+    layer: "back" | "front",
+    reducedMotion = false,
+  ): void {
+    const z = Math.max(0.25, cam.zoom);
+    const halfW = cam.W / z * 0.62 + 120;
+    const halfH = cam.H / z * 0.62 + 220;
+    let drew = false;
+    for (const { def, e } of this.defs) {
+      if (def.hidden || def.plane !== "play" || !CAST_AURAS[def.id]) continue;
+      const pos = SpriteRenderer.position(def, time);
+      const footY = pos.y + (e.anchorOffsetY ?? 0);
+      if (Math.abs(pos.x - cam.cx) > halfW || Math.abs(footY - cam.cy) > halfH) continue;
+      const pts = castAuraParticles(def.id, pos.x, footY, time, reducedMotion);
+      for (const p of pts) {
+        if (p.layer !== layer) continue;
+        r.rect(p.x, p.y, p.w, p.h, p.color, 1, p.alpha);
+        drew = true;
+      }
+    }
+    if (drew) r.flush();
   }
 
   /** Grounded cast NPC sole positions for foreground ground-lip overdraw (skips desk-clipped Hanko). */

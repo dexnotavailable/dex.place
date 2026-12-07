@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { npcBox, npcProximityPose, npcSlot, validateCast } from "./cast/boxes.ts";
+import { CAST_AURAS, castAuraParticles, npcBox, npcProximityPose, npcSlot, npcZoneTint, validateCast } from "./cast/boxes.ts";
 import { validateAnim } from "./zhusha/contract.ts";
 import { drawnH } from "./zhusha/units.ts";
 import { buildWorld } from "./world/index.ts";
@@ -175,4 +175,34 @@ test("Round 29 G10: all 22 cast.json NPCs grounded cleanly on world geometry & K
   assert.ok(gameSrc.includes("YUEMEN_LIGHT"), "TesuGame applies Yuemen twilight + warm lantern actor rim lighting");
   const npcsSrc = readFileSync(new URL("./cast/npcs.ts", import.meta.url), "utf8");
   assert.ok(npcsSrc.includes("npcZoneTint("), "NpcDraw integrates subtle Shiraito cool mist & Yuemen dusk tinting");
+  assert.ok(gameSrc.includes("this.npcs.drawAuras("), "TesuGame renders canon character signature ambient auras");
+});
+
+test("Round 31 G12: canon character signature ambient auras (Bao, Master Tie, Abbot Gen, Black Lotus, Mizuha) & reducedMotion safety", () => {
+  const expected = [
+    ["bao", "seal"],
+    ["master-tie", "ember"],
+    ["abbot-gen", "petal"],
+    ["black-lotus", "ink"],
+    ["kite-master", "mist"],
+  ];
+  for (const [id, kind] of expected) {
+    assert.equal(CAST_AURAS[id]?.kind, kind, `${id} aura kind is ${kind}`);
+    const t0 = castAuraParticles(id, 1000, 500, 1.2, false);
+    const t1 = castAuraParticles(id, 1000, 500, 2.6, false);
+    assert.ok(t0.length >= 8, `${id} emits >= 8 active aura motes (got ${t0.length})`);
+    assert.ok(t0.some((p) => p.layer === "back") && t0.some((p) => p.layer === "front"), `${id} wraps both back & front layers`);
+    assert.ok(t0.every((p) => p.w >= 1 && p.w <= 2 && p.h >= 1 && p.h <= 3 && p.alpha > 0 && p.alpha <= 1), `${id} motes stay crisp 1-2px`);
+    assert.notDeepEqual(t0.map((p) => [p.x, p.y]), t1.map((p) => [p.x, p.y]), `${id} motes animate smoothly over time`);
+    // reducedMotion keeps motes strictly stationary & calmer
+    const rm0 = castAuraParticles(id, 1000, 500, 1.2, true);
+    const rm1 = castAuraParticles(id, 1000, 500, 9.8, true);
+    assert.ok(rm0.length > 0 && rm0.length <= Math.ceil(CAST_AURAS[id].count / 2), `${id} reducedMotion reduces mote density`);
+    assert.deepEqual(rm0, rm1, `${id} reducedMotion freezes mote positions cleanly`);
+  }
+  assert.deepEqual(castAuraParticles("hanko", 1000, 500, 1.0, false), [], "non-aura NPC returns 0 motes");
+  // Zone atmospheric tint verification
+  assert.ok(npcZoneTint(90 * H, 130 * H, 0, H), "Shiraito gorge returns cool glacier-mist tint");
+  assert.ok(npcZoneTint(355 * H, 100 * H, 0, H), "Yuemen ring returns twilight indigo tint");
+  assert.equal(npcZoneTint(150 * H, 55 * H, 0, H), undefined, "open daylight palace has no forced haze tint");
 });

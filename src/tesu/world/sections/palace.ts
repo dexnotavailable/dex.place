@@ -155,10 +155,9 @@ export function palace(b: WorldBuilder): void {
     seed: 4741,
     opens: { x0: HALL_DOOR_X - h(1.8), x1: DOOR_X1 + h(1), dy: h(1.5) },
   });
-  // 5b. Live breathing warm candlelight shimmer & swaying tassel centered 1:1 on the Ink Palace hanging doorway
-  //     lantern (op.doors lanX = 14074 + 81 = 14155, lanY = FLOOR_Y - 31 - 147 + 45.6 = FLOOR_Y - 132; drawn
-  //     after hall-doors-leaves so open doors never clip the glow!) (Round 26 P6)
-  b.sprite({ id: "palace-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: 14155, y: FLOOR_Y - 132, p: { rx: 12, ry: 14, tassel: 10 }, frames: 8, fps: 5, reflect: false });
+  // 5b. Sculpted exterior imperial bronze-and-crimson entrance porch lantern suspended physically from the
+  //     porch lintel soffit dead-center above the Ink Palace doors (reads authentic both closed & open!) (Round 31 P11)
+  b.sprite({ id: "palace-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: 14155, y: FLOOR_Y - 156, p: { rx: 10, ry: 12, tassel: 9, body: true }, frames: 8, fps: 5, reflect: false });
   b.usable({ id: "hall-doors", x0: DOOR_X0, y0: FLOOR_Y - h(2.4), x1: DOOR_X1, y1: FLOOR_Y, label: "go in", action: { kind: "door", to: "hall-in" } });
 
   // the forecourt ends at the doors: a hard edge with a reason (the hall's wall)

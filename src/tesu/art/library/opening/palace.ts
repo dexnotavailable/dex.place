@@ -1440,17 +1440,19 @@ export interface LanternFlickerP {
   ry?: number;
   /** Optional hanging crimson silk tassel length below lantern, px. */
   tassel?: number;
+  /** Render a full sculpted bronze-and-crimson exterior porch lantern suspended from the lintel above (Round 31 P11). */
+  body?: boolean;
   frame?: number;
 }
 
 /**
  * Live 8-frame warm candlelight shimmer & gently swaying silk tassel layered right over
- * Ink Palace's open doorway lantern & Watchtower's arched entrance lantern (Round 26 P6).
+ * Ink Palace's entrance porch lantern & Watchtower's arched entrance lantern (Round 26 P6 + Round 31 P11).
  */
 export const lanternFlicker = definePainter<LanternFlickerP>("op.lanternflicker", {
   bounds(p) {
     const rx = p.rx ?? 12, ry = p.ry ?? 14, tas = p.tassel ?? 10;
-    return [-rx - 14, -ry - 12, rx + 14, ry + tas + 12];
+    return [-rx - 14, -ry - (p.body ? 24 : 12), rx + 14, ry + tas + 12];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
@@ -1458,16 +1460,44 @@ export const lanternFlicker = definePainter<LanternFlickerP>("op.lanternflicker"
     const rx = p.rx ?? 12, ry = p.ry ?? 14, tas = p.tassel ?? 10;
     const pulse = 0.5 + 0.5 * Math.sin(ph) + 0.2 * Math.cos(ph * 2 + 0.7);
     const sway = Math.sin(ph) * 1.6;
-    // Soft breathing warm candlelight shimmer preserving hand-pixelled lantern rib detail underneath
-    fill(c, -rx - 10, -ry - 9, rx + 10, ry + 9, (x, y) => {
-      const lx = c.lx(x + 0.5) - sway * 0.45, ly = c.ly(y + 0.5);
-      const d = Math.hypot(lx / (rx + 9), ly / (ry + 8));
-      if (d > 1) return 0;
-      if (d < 0.24 + pulse * 0.10) return bayer4(x, y) < 0.55 + pulse * 0.30 ? P.ember[0]! : 0;
-      if (d < 0.50 + pulse * 0.10) return bayer4(x, y) < 0.28 + pulse * 0.22 ? P.ember[1]! : 0;
-      if (d < 0.78 + pulse * 0.08) return bayer4(x, y) < 0.12 + pulse * 0.14 ? P.gold[0]! : 0;
-      return bayer4(x, y) < 0.05 + pulse * 0.08 ? P.ember[2]! : 0;
-    });
+    if (p.body) {
+      // Sculpted imperial bronze-and-crimson exterior porch lantern hanging cleanly from the doorway lintel soffit
+      fill(c, -2, -ry - 22, 2, -ry - 2, (x, y) => {
+        const ly = c.ly(y + 0.5);
+        const t = clamp((ly - (-ry - 22)) / 20, 0, 1);
+        const rodX = sway * 0.45 * t;
+        return Math.abs(c.lx(x + 0.5) - rodX) < 1.15 ? P.lacquer[3]! : 0;
+      });
+      fill(c, -rx - 2, -ry - 4, rx + 2, ry + 4, (x, y) => {
+        const lx = c.lx(x + 0.5) - sway * 0.55, ly = c.ly(y + 0.5);
+        const u = lx / Math.max(1, rx), v = ly / Math.max(1, ry);
+        // Sculpted antique-bronze top & bottom lantern caps
+        if (Math.abs(v) > 0.76 && Math.abs(v) <= 1.05 && Math.abs(u) <= 0.68) {
+          if (Math.abs(u) > 0.58 || Math.abs(v) > 0.96) return P.umber[5]!;
+          return tone(P.bronze, clamp(0.28 + u * 0.36, 0.12, 0.88), x, y, 0.18);
+        }
+        const d2 = u * u + v * v;
+        if (d2 > 1) return 0;
+        if (d2 > 0.82) return P.umber[5]!;
+        // Curved crimson lacquer lantern ribs framing the glowing oiled-silk panes
+        const rib = u / Math.max(0.25, Math.sqrt(Math.max(0.01, 1 - v * v)));
+        if (Math.abs(Math.abs(rib) - 0.46) < 0.095) return P.red[4]!;
+        const core = Math.hypot((u + 0.12) * 1.1, v * 1.05);
+        if (core < 0.42 + pulse * 0.12) return tone(P.ember, clamp(core * 1.5 - pulse * 0.12, 0.02, 0.88), x, y, 0.22);
+        return tone(P.red, clamp(0.36 + (u + 0.25) * 0.34 + Math.abs(v) * 0.22 - pulse * 0.08, 0.24, 0.92), x, y, 0.22);
+      });
+    } else {
+      // Soft breathing warm candlelight shimmer preserving hand-pixelled lantern rib detail underneath
+      fill(c, -rx - 10, -ry - 9, rx + 10, ry + 9, (x, y) => {
+        const lx = c.lx(x + 0.5) - sway * 0.45, ly = c.ly(y + 0.5);
+        const d = Math.hypot(lx / (rx + 9), ly / (ry + 8));
+        if (d > 1) return 0;
+        if (d < 0.24 + pulse * 0.10) return bayer4(x, y) < 0.55 + pulse * 0.30 ? P.ember[0]! : 0;
+        if (d < 0.50 + pulse * 0.10) return bayer4(x, y) < 0.28 + pulse * 0.22 ? P.ember[1]! : 0;
+        if (d < 0.78 + pulse * 0.08) return bayer4(x, y) < 0.12 + pulse * 0.14 ? P.gold[0]! : 0;
+        return bayer4(x, y) < 0.05 + pulse * 0.08 ? P.ember[2]! : 0;
+      });
+    }
     // Gently swaying crimson & gold tassel beneath lantern cap
     if (tas > 0) {
       fill(c, -6, ry - 1, 6, ry + tas + 1, (x, y) => {

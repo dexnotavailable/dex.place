@@ -58,10 +58,12 @@ export function yuemen(b: WorldBuilder): void {
     [h(355.6), 212, 182, 2],
     [h(363.8), 224, 196, 3],
   ];
-  for (const [x, w, hh, variant] of stalls) {
+  for (const [si, [x, w, hh, variant]] of stalls.entries()) {
     const sy = ringTop(x);
     b.piece("play", "yuemen.stall", x, sy, { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant }, { z: 0 });
+    b.sprite({ id: `yuemen-shoji-${si}`, plane: "play", kind: "yuemen.shojiglow", x, y: sy, p: { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, phase: (si * 0.31) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7710 + si) });
   }
+  b.sprite({ id: "yuemen-dome-glow", plane: "play", kind: "yuemen.domeglow", x: RING_CX, y: RING_CY, p: { r: RING_R }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7718 });
   // live swaying timber lantern poles & tauter festive cables spanning west and east of the flume splash (361 H),
   // raised clear above the scaled stall roofs (with flanking lanterns off stall eaves) and cleanly below the flume!
   b.sprite({ id: "yuemen-string-w", plane: "play", kind: "yuemen.string", x: RING_CX, y: RING_CY, p: { poles: [h(342.4) - RING_CX, h(347.2) - RING_CX, h(352.6) - RING_CX, h(357.4) - RING_CX], r: RING_R, h: 274, heights: [306, 276, 224, 184] }, frames: 8, fps: 5, reflect: false });

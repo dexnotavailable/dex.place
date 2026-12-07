@@ -409,8 +409,8 @@ export const picLamp = definePainter<PicLampP>("hall.piclamp", {
 // specular shimmer & rising ember motes for the Reading Nook standing floor lamp & Crane Desk lamp!
 // ---------------------------------------------------------------------------
 export interface LampGlowP {
-  kind: "stand" | "table";
-  /** For "stand": matches hall.lamp { w, h }; for "table": anchor is (lampX, deskTop). */
+  kind: "stand" | "table" | "lantern";
+  /** For "stand": matches hall.lamp { w, h }; for "table": anchor is (lampX, deskTop); for "lantern": { w: rx, h: ry } centered on lantern. */
   w?: number;
   h?: number;
   phase?: number;
@@ -422,6 +422,10 @@ export const lampGlow = definePainter<LampGlowP>("hall.lampglow", {
     if (p.kind === "stand") {
       const W = p.w ?? 25, Ht = p.h ?? 125;
       return [-W * 0.9, -Ht - 30, W * 0.9, -Ht + W * 1.5 + 4];
+    }
+    if (p.kind === "lantern") {
+      const rx = p.w ?? 8, ry = p.h ?? 9;
+      return [-rx - 4, -ry - 6, rx + 4, ry + 6];
     }
     return [-20, -40, 20, 4];
   },
@@ -455,6 +459,25 @@ export const lampGlow = definePainter<LampGlowP>("hall.lampglow", {
         if (t > 0.86 && ((f + i) & 1) === 0) continue;
         c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), t < 0.35 ? P.ember[0]! : t < 0.72 ? P.gold[1]! : P.ember[2]!);
       }
+      return;
+    }
+
+    if (p.kind === "lantern") {
+      // Compact live flickering candle heart for Hall 1F service lanterns (Offering Box & Hanko Signboard, Round 31 P11)
+      const rx = p.w ?? 8, ry = p.h ?? 9;
+      rect(c, -rx, -ry, rx, ry, (X, Y, lx, ly) => {
+        const u = lx / Math.max(1, rx), v = ly / Math.max(1, ry);
+        if (Math.abs(v) > 0.78 || Math.abs(u) > 0.78) return 0;
+        // preserve vertical red ribs
+        if (Math.abs(Math.abs(u) - 0.45) < 0.11 || Math.abs(v) < 0.09) return 0;
+        const dCore = Math.hypot((u - sway * 1.4) * 1.05, (v - (0.08 - flick * 0.06)) * 1.1);
+        if (dCore > 0.88) return 0;
+        if (dCore < 0.28 + flick * 0.12) return P.paper[0]!;
+        return tn(SCREEN, clamp(0.04 + dCore * (0.76 - flick * 0.22), 0, 0.92), X, Y, 0.32);
+      });
+      // single tiny golden ember mote drifting gently above the lantern cap
+      const t = (f / 8 + (p.phase ?? 0)) % 1;
+      c.buf.set(Math.round(c.X(Math.sin(ph) * 2.5)), Math.round(c.Y(-ry - 2 - t * 4)), t < 0.5 ? P.ember[0]! : P.gold[1]!);
       return;
     }
 

@@ -63,10 +63,17 @@ export function tsuji(b: WorldBuilder): void {
     piers: [386, 399, 416, 429, 442].map((x) => h(x) - KUMOJI_X1),
   }, { z: -0.5 });
   // crossroads tea inns, lantern/scroll merchant shops & Sky Well lift headhouse (scaled heroically vs Zhusha!)
-  b.piece("play", "tsuji.house", h(382.0), yT(h(382.0)), { w: 240, h: 222, variant: 0 }, { z: 0 });
-  b.piece("play", "tsuji.house", h(393.0), yT(h(393.0)), { w: 244, h: 232, variant: 1 }, { z: 0 });
-  b.piece("play", "tsuji.house", h(397.8), yT(h(397.8)), { w: 208, h: 210, variant: 2 }, { z: 0 });
-  b.piece("play", "tsuji.house", h(401.7), yT(h(401.7)), { w: 224, h: 212, variant: 0 }, { z: 0 });
+  const tsujiInns: [number, number, number, number][] = [
+    [382.0, 240, 222, 0],
+    [393.0, 244, 232, 1],
+    [397.8, 208, 210, 2],
+    [401.7, 224, 212, 0],
+  ];
+  tsujiInns.forEach(([xh, w, hh, variant], i) => {
+    const ix = h(xh), iy = yT(ix);
+    b.piece("play", "tsuji.house", ix, iy, { w, h: hh, variant }, { z: 0 });
+    b.sprite({ id: `tsuji-shoji-${i}`, plane: "play", kind: "tsuji.shojiglow", x: ix, y: iy, p: { w, h: hh, variant, phase: (i * 0.27) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7700 + i) });
+  });
   // imperial glazed-jade covered gallery canopy raised to h(3.38) (~324px) with oxblood columns cleanly BETWEEN shop bays;
   // hanging lanterns & billowing crimson/gold silk banners run as live 8-frame sprite `tsuji-canopy-life`!
   const tsujiCols = [0, 3.8, 6.2, 8.6, 11.4, 14.6, 16.4, 19.2, 23.2, 26.8].map((v) => h(v));
@@ -89,6 +96,7 @@ export function tsuji(b: WorldBuilder): void {
   b.usable({ id: "tsuji-flume", x0: h(378.8), y0: TSUJI_Y - h(1.4), x1: h(380.4), y1: TSUJI_Y, label: "ride the flume down", action: { kind: "ride", ride: "flume", dir: 1 } });
   // Sky Well lift headhouse (iron winch pulley & chain inside gable bay, centered cleanly in Bay 8)
   b.piece("play", "tsuji.house", h(405.0), TSUJI_Y, { w: 236, h: 232, variant: 3 }, { z: 0 });
+  b.sprite({ id: "tsuji-shoji-4", plane: "play", kind: "tsuji.shojiglow", x: h(405.0), y: TSUJI_Y, p: { w: 236, h: 232, variant: 3, phase: 0.58 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7704 });
   b.usable({ id: "skywell-lift-top", x0: h(404.0), y0: TSUJI_Y - h(2.0), x1: h(406.0), y1: TSUJI_Y, label: "the Sky Well lift", action: { kind: "say", text: "The Sky Well lift's cage is down at the bottom of the well, chained. It opens from the floor." } });
   b.spawn({ id: "tsuji", x: h(390), y: TSUJI_Y, facing: 1 });
   b.place({ id: "tsuji", name: "Tsuji", x0: KUMOJI_X1 + h(2), x1: TSUJI_X1, y0: h(66), y1: h(90), title: "place", spawn: "tsuji" });

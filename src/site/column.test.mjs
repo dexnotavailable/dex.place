@@ -810,4 +810,17 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(winSrc, /img: ART\.wingWest,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.28 \}/);
   assert.match(v2Css, /\.stub, \.stubpage, \.commissions \{[^}]*border: 0;/);
   assert.match(galCss, /\.film__link \{[^}]*border: 0;/);
+  // Round 31 guards: ST10 unclipped 1366px Docs sidebar, borderless disclosures (.bmore__list / .jump__panel),
+  // >=44px mobile touch targets on Docs jump links / NSFW hide / Gallery piece controls, hidden mobile keyboard hint,
+  // subtle white-paper table zebra tint, tactile pager lift, and 844x390 short-landscape Blog .dband side-by-side layout
+  const pagesV2Css = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+  assert.match(docsCss, /\.dside \{[^}]*gap: 14px;/);
+  assert.match(docsCss, /\.bmore__list \{[^}]*border: 0;/);
+  assert.match(docsCss, /\.jump__panel \{[^}]*border: 0;/);
+  assert.match(docsCss, /\.jump__panel \.dside__link, \.jump__panel \.toc-list a \{[^}]*min-height: 44px;/);
+  assert.match(docsCss, /\.prose tbody tr:nth-child\(even\) td \{ background: color-mix\(in srgb, var\(--ink\) 2\.5%, #fff\); \}/);
+  assert.match(docsCss, /\.apager__link:hover \{ transform: translateY\(-2px\);/);
+  assert.match(pagesV2Css, /@media \(min-width: 680px\) and \(max-width: 1099px\) and \(max-height: 520px\) \{[\s\S]*?\.dband \{ grid-template-columns: minmax\(0, 1fr\) minmax\(220px, 36vw\);/);
+  assert.match(pagesV2Css, /\.piece__keys \{ display: none; \}/);
+  assert.match(galCss, /\.page--piece \.piece__top \.btn, \.page--piece \.piece__full \.btn \{ min-height: 44px;/);
 });

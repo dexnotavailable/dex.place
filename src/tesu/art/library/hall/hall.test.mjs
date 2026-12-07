@@ -566,4 +566,21 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
     const sp = w.sprites.find((s) => s.id === id && s.plane === "play");
     assert.ok(sp, `Round 30 P10 canon legend '${id}' placed on play plane`);
   }
+
+  // Round 31 P11: Warm breathing interior shoji candlelight (Tsuji inns + Yuemen stalls + Yuemen dome alcoves),
+  // sculpted exterior Ink Palace porch lantern (`body: true`), and Hall 1F service lantern flicker!
+  const tsujiShoji = w.sprites.filter((s) => s.kind === "tsuji.shojiglow");
+  assert.equal(tsujiShoji.length, 5, `all 5 Tsuji buildings have live breathing tsuji.shojiglow (got ${tsujiShoji.length})`);
+  const yuemenShoji = w.sprites.filter((s) => s.kind === "yuemen.shojiglow");
+  assert.equal(yuemenShoji.length, 4, `all 4 Yuemen stalls have live breathing yuemen.shojiglow (got ${yuemenShoji.length})`);
+  for (const id of ["yuemen-dome-glow", "hall-lamp-offering-glow", "hall-lamp-sign-w", "hall-lamp-sign-e"]) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 4, `Round 31 live sprite ${id} placed (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  assert.equal(palGlow.p.body, true, "palace-door-lantern-glow renders full sculpted exterior porch lantern body");
+  checkAnimDiff("tsuji.shojiglow", { w: 240, h: 222, variant: 0 }, 0, 3, 200);
+  checkAnimDiff("yuemen.shojiglow", { w: 240, h: 204, rx: 500, ry: 2400, r: 2400, variant: 1 }, 0, 3, 120);
+  checkAnimDiff("yuemen.domeglow", { r: 2400 }, 0, 3, 150);
+  checkAnimDiff("op.lanternflicker", { rx: 10, ry: 12, tassel: 9, body: true }, 0, 3, 120);
+  checkAnimDiff("hall.lampglow", { kind: "lantern", w: 9, h: 10 }, 0, 3, 20);
 });

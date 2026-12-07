@@ -434,7 +434,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   airSprite("air-shimmer-sun", "sky", "sky.shimmer", -122, LAKE_Y, 186, { w: 148, h: 66, kind: "rays" }, {
     fps: 5, fade: 0.22, under: true, bob: { ay: 2, py: 7.2, ax: 1, px: 9.8, ph: 1.1 },
   });
-  airSprite("air-wisps-bell", "sky", "sky.shimmer", 445, LAKE_Y, 228, { w: 154, h: 42, kind: "wisps" }, {
+  airSprite("air-wisps-bell", "sky", "sky.shimmer", 445, LAKE_Y, 268, { w: 154, h: 42, kind: "wisps" }, {
     fps: 5, fade: 0.32, under: true, bob: { ay: 2, py: 8.4, ax: 3, px: 12.0, ph: 0.7 },
   });
   // Kagami far-plane crane echelon & morning blossom/gold wind petals (cleanly east of morning sun bloom, behind Walker/P2!)
@@ -452,28 +452,28 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   airSprite("air-petals-palace", "far", "sky.petals", 1070, LAKE_Y, 222, { w: 168, h: 62, n: 10, palette: "mixed", dir: 1 }, {
     fps: 7, fade: 0.04, bob: { ay: 3, py: 6.2, ax: 2, px: 8.8, ph: 1.5 },
   });
-  airSprite("air-swallows-court", "far", "sky.flock", 1840, LAKE_Y, 276, { variant: "swallow", n: 4, w: 118, h: 38, size: 6, dir: 1 }, {
-    fps: 7, fade: 0.12, patrol: [1640, 2000], speed: 140, bob: { ay: 4, py: 5.2, ax: 0, px: 1, ph: 1.8 },
+  airSprite("air-swallows-court", "far", "sky.flock", 1840, LAKE_Y, 230, { variant: "swallow", n: 4, w: 118, h: 38, size: 6, dir: 1 }, {
+    fps: 7, fade: 0.12, patrol: [1640, 1980], speed: 140, bob: { ay: 4, py: 5.2, ax: 0, px: 1, ph: 1.8 },
   });
-  airSprite("air-petals-court", "far", "sky.petals", 1290, LAKE_Y, 272, { w: 164, h: 60, n: 9, palette: "gold", dir: 1 }, {
+  airSprite("air-petals-court", "far", "sky.petals", 1290, LAKE_Y, 232, { w: 164, h: 60, n: 9, palette: "gold", dir: 1 }, {
     fps: 7, fade: 0.04, bob: { ay: 3, py: 5.8, ax: 2, px: 8.0, ph: 2.1 },
   });
 
   // Kumoji, Tsuji & East Pavilion: high-altitude crane echelons, soaring swallows, petals & drifting air wisps
   // (framed cleanly inside y=10..24% with generous top-edge & .controls-m speaker pill clearance on 1600x900 & 2560x1440!)
-  airSprite("air-cranes-kumoji", "far", "sky.flock", 2140, LAKE_Y, 84, { variant: "crane", n: 5, w: 148, h: 42, size: 8, dir: 1 }, {
+  airSprite("air-cranes-kumoji", "far", "sky.flock", 2140, LAKE_Y, 166, { variant: "crane", n: 5, w: 148, h: 42, size: 8, dir: 1 }, {
     fps: 6, fade: 0.12, patrol: [1960, 2440], speed: 105, bob: { ay: 3, py: 6.8, ax: 0, px: 1, ph: 0.5 },
   });
-  airSprite("air-petals-kumoji", "far", "sky.petals", 2320, LAKE_Y, 72, { w: 172, h: 64, n: 10, palette: "cherry", dir: 1 }, {
+  airSprite("air-petals-kumoji", "far", "sky.petals", 2320, LAKE_Y, 158, { w: 172, h: 64, n: 10, palette: "cherry", dir: 1 }, {
     fps: 7, fade: 0.06, bob: { ay: 3, py: 6.0, ax: 2, px: 8.5, ph: 1.4 },
   });
-  airSprite("air-wisps-eastern", "far", "sky.shimmer", 2620, LAKE_Y, 134, { w: 162, h: 44, kind: "wisps" }, {
+  airSprite("air-wisps-eastern", "far", "sky.shimmer", 2620, LAKE_Y, 154, { w: 162, h: 44, kind: "wisps" }, {
     fps: 5, fade: 0.34, bob: { ay: 2, py: 7.8, ax: 3, px: 11.4, ph: 1.6 },
   });
-  airSprite("air-swallows-tsuji", "far", "sky.flock", 2820, LAKE_Y, 148, { variant: "swallow", n: 5, w: 130, h: 42, size: 6, dir: -1 }, {
+  airSprite("air-swallows-tsuji", "far", "sky.flock", 2820, LAKE_Y, 164, { variant: "swallow", n: 5, w: 130, h: 42, size: 6, dir: -1 }, {
     fps: 7, fade: 0.12, patrol: [2620, 3040], speed: 148, bob: { ay: 4, py: 5.0, ax: 0, px: 1, ph: 2.4 },
   });
-  airSprite("air-petals-tsuji", "far", "sky.petals", 3210, LAKE_Y, 148, { w: 172, h: 64, n: 10, palette: "mixed", dir: 1 }, {
+  airSprite("air-petals-tsuji", "far", "sky.petals", 3210, LAKE_Y, 158, { w: 172, h: 64, n: 10, palette: "mixed", dir: 1 }, {
     fps: 7, fade: 0.06, bob: { ay: 3, py: 6.4, ax: 2, px: 9.0, ph: 0.8 },
   });
   airSprite("air-cranes-east", "far", "sky.flock", 3660, LAKE_Y, 162, { variant: "crane", n: 4, w: 142, h: 40, size: 8, dir: 1 }, {
@@ -481,7 +481,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   });
 
   // Hoài Phố sunny harbour sky (anchored to HARBOUR_Y = 197.2 H, strictly off-screen below upper-world realms)
-  airSprite("air-cranes-hoaipho", "far", "sky.flock", 810, HARBOUR_Y, 254, { variant: "crane", n: 4, w: 140, h: 40, size: 8, dir: 1 }, {
+  airSprite("air-cranes-hoaipho", "far", "sky.flock", 810, HARBOUR_Y, 232, { variant: "crane", n: 4, w: 140, h: 40, size: 8, dir: 1 }, {
     fps: 6, fade: 0.10, patrol: [630, 1080], speed: 112, bob: { ay: 3, py: 6.6, ax: 0, px: 1, ph: 1.2 },
   });
   airSprite("air-swallows-hoaipho", "far", "sky.flock", 1480, HARBOUR_Y, 238, { variant: "swallow", n: 5, w: 126, h: 38, size: 6, dir: -1 }, {
@@ -500,7 +500,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   airSprite("air-wisps-gateroad", "far", "sky.shimmer", 885, LAKE_Y, 228, { w: 150, h: 40, kind: "wisps" }, {
     fps: 5, fade: 0.36, bob: { ay: 2, py: 8.2, ax: 3, px: 11.6, ph: 1.9 },
   });
-  airSprite("air-cranes-pillarhop", "far", "sky.flock", 1540, LAKE_Y, 242, { variant: "crane", n: 2, w: 86, h: 28, size: 7, dir: -1 }, {
+  airSprite("air-cranes-pillarhop", "far", "sky.flock", 1540, LAKE_Y, 216, { variant: "crane", n: 2, w: 86, h: 28, size: 7, dir: -1 }, {
     fps: 6, fade: 0.14, patrol: [1380, 1720], speed: 98, bob: { ay: 3, py: 7.0, ax: 0, px: 1, ph: 2.3 },
   });
   // Yuemen misty karst corridor: strictly BELOW the crimson YUEMEN title (y=10..27%) & ABOVE lower flume (y=40%)

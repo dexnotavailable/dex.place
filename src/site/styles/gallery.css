@@ -316,10 +316,14 @@ html:not(.js) .film__link img[data-defer] { display: none; }
 .film__link:active { transform: scale(0.95); box-shadow: none; transition-duration: var(--d-press); }
 .film__link.is-here { opacity: 1; border: 2px solid var(--scarlet); transform: translateY(-3px); box-shadow: 0 4px 12px rgb(31 23 41 / 0.16); }
 @media (max-width: 699px) {
+  .page--piece .piece__top .btn, .page--piece .piece__full .btn { min-height: 44px; padding: 0 16px; }
   .piece__pager { flex-wrap: wrap; }
   .film { order: 3; width: 100%; justify-content: flex-start; }
   .piece__img { max-height: calc(100svh - 260px); }
   .piece__frame { box-shadow: 0 6px 20px rgb(31 23 41 / 0.10); }
+}
+@media (max-height: 520px) {
+  .piece__img, .piece--l .piece__img { max-height: calc(100svh - 168px); }
 }
 
 /* Reduced motion: no flight, no staggered pop-in. */

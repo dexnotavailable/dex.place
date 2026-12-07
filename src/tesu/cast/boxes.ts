@@ -118,3 +118,166 @@ export function npcProximityPose(
   const nodY = !locked && !opts?.reducedMotion && Math.sin(time * 3.4 + npcX * 0.01) > 0.72 ? -1 : 0;
   return { facing, near: true, nodY, purr: false };
 }
+
+export type AuraRGB = [number, number, number];
+export type CastAuraKind = "seal" | "ember" | "petal" | "ink" | "mist";
+
+export interface CastAuraSpec {
+  kind: CastAuraKind;
+  count: number;
+  spreadX: number;
+  minY: number;
+  maxY: number;
+  speed: number;
+  sway: number;
+  salt: number;
+  colors: readonly AuraRGB[];
+}
+
+export interface AuraParticle {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  color: AuraRGB;
+  alpha: number;
+  layer: "back" | "front";
+}
+
+const hexRgb = (s: string): AuraRGB => [
+  parseInt(s.slice(1, 3), 16) / 255,
+  parseInt(s.slice(3, 5), 16) / 255,
+  parseInt(s.slice(5, 7), 16) / 255,
+];
+
+/** Subtle atmospheric depth tint for outdoor misty/dusk biomes so cast silhouettes sit inside the world air. */
+export function npcZoneTint(x: number, y: number, white = 0, H = 96): [number, number, number, number] | undefined {
+  if (white > 0.5) return [1, 0.9, 0.85, 0.55];
+  // Shiraito waterfall gorge: delicate cool glacier-mist veil (8%, preserves dark outlines & skin warmth)
+  if (x >= 78 * H && x <= 172 * H && y >= 73 * H && y <= 152 * H) return [0.78, 0.91, 0.97, 0.08];
+  // Yuemen night-market stone ring: subtle cool indigo twilight integration (warmed back by lantern rim-lights)
+  if (x >= 332 * H && x <= 372 * H && y >= 94 * H && y <= 116 * H) return [0.66, 0.72, 0.92, 0.07];
+  return undefined;
+}
+
+/**
+ * Canon character signature ambient auras (Round 31 G12, CAST-DESIGNS.md lore):
+ * subtle 1-2px pixel motes strictly within camera range and reducedMotion-safe.
+ */
+export const CAST_AURAS: Record<string, CastAuraSpec> = {
+  // Giant Bao (Prize Court): slow-rising golden seal-script embers & charm wisps sized for a 3.5 m giant
+  bao: {
+    kind: "seal",
+    count: 14,
+    spreadX: 44,
+    minY: 16,
+    maxY: 176,
+    speed: 0.14,
+    sway: 6,
+    salt: 11.3,
+    colors: [hexRgb("#f6cf66"), hexRgb("#fff2c2"), hexRgb("#ea843c")],
+  },
+  // Master Tie (The Peak): warm orange-gold forge heat embers drifting upward off his massive hammer
+  "master-tie": {
+    kind: "ember",
+    count: 14,
+    spreadX: 36,
+    minY: 12,
+    maxY: 138,
+    speed: 0.22,
+    sway: 7,
+    salt: 27.7,
+    colors: [hexRgb("#ff9b38"), hexRgb("#ffd45e"), hexRgb("#ff5d2e")],
+  },
+  // Abbot Gen (Tsuji Shrine): soft floating blossom & antique-gold meditation petals drifting lazily around him
+  "abbot-gen": {
+    kind: "petal",
+    count: 12,
+    spreadX: 40,
+    minY: 20,
+    maxY: 142,
+    speed: 0.11,
+    sway: 10,
+    salt: 43.1,
+    colors: [hexRgb("#f7c4d2"), hexRgb("#ffe8ef"), hexRgb("#f3cf68")],
+  },
+  // Black Lotus (Yuemen): shimmering dark-plum & silver-crimson ink motes curling softly around her heels
+  "black-lotus": {
+    kind: "ink",
+    count: 12,
+    spreadX: 28,
+    minY: 4,
+    maxY: 84,
+    speed: 0.16,
+    sway: 5,
+    salt: 61.9,
+    colors: [hexRgb("#48205c"), hexRgb("#dfd7ee"), hexRgb("#df385c")],
+  },
+  // Mizuha (Shiraito): delicate rising glacier-aqua mist droplets shimmering softly around her feet
+  "kite-master": {
+    kind: "mist",
+    count: 12,
+    spreadX: 30,
+    minY: 3,
+    maxY: 78,
+    speed: 0.19,
+    sway: 6,
+    salt: 79.4,
+    colors: [hexRgb("#88e8f4"), hexRgb("#e2fcff"), hexRgb("#54c4dc")],
+  },
+};
+
+const fract = (n: number): number => n - Math.floor(n);
+const hash1 = (i: number, salt: number): number => fract(Math.sin(i * 127.1 + salt * 311.7) * 43758.5453);
+
+/** Computes deterministic 1-2px signature aura particles for a canon NPC (zero hidden state, reducedMotion-safe). */
+export function castAuraParticles(id: string, cx: number, footY: number, time: number, reducedMotion = false): AuraParticle[] {
+  const spec = CAST_AURAS[id];
+  if (!spec) return [];
+  const out: AuraParticle[] = [];
+  const t = reducedMotion ? 0 : time;
+  const step = reducedMotion ? 2 : 1;
+  for (let i = 0; i < spec.count; i += step) {
+    const u0 = hash1(i, spec.salt);
+    const u1 = hash1(i + 37, spec.salt + 5.1);
+    const u2 = hash1(i + 73, spec.salt + 13.7);
+    const phase = reducedMotion ? 0.18 + u0 * 0.64 : fract(u0 + t * spec.speed * (0.76 + u1 * 0.48));
+    const fade = Math.sin(phase * Math.PI);
+    if (fade < 0.08) continue;
+    const swayAngle = t * (1.5 + u2 * 1.3) + i * 2.17 + spec.salt;
+    const x = Math.round(cx + (u1 * 2 - 1) * spec.spreadX + Math.sin(swayAngle) * spec.sway);
+    // Petals float lazily across/around mid-height; embers, seals, ink & mist drift upward
+    const y = spec.kind === "petal"
+      ? Math.round(footY - spec.minY - (1 - phase) * (spec.maxY - spec.minY) + Math.cos(swayAngle * 0.8) * 5)
+      : Math.round(footY - spec.minY - phase * (spec.maxY - spec.minY));
+    let w = 1, h = 1;
+    if (spec.kind === "seal") {
+      if (i % 3 === 0) { w = 1; h = 3; }
+      else if (i % 3 === 1) { w = 2; h = 2; }
+    } else if (spec.kind === "ember") {
+      w = phase < 0.55 ? 2 : 1;
+      h = phase < 0.55 ? 2 : 1;
+    } else if (spec.kind === "petal") {
+      const flip = Math.floor(t * 2.2 + i) % 2 === 0;
+      w = flip ? 2 : 1;
+      h = flip ? 1 : 2;
+    } else if (spec.kind === "ink") {
+      w = 1;
+      h = i % 2 === 0 ? 2 : 1;
+    } else if (spec.kind === "mist") {
+      w = 1;
+      h = phase < 0.45 ? 2 : 1;
+    }
+    const baseAlpha = spec.kind === "ink" ? 0.78 : spec.kind === "mist" ? 0.76 : 0.86;
+    out.push({
+      x,
+      y,
+      w,
+      h,
+      color: spec.colors[i % spec.colors.length]!,
+      alpha: fade * baseAlpha * (reducedMotion ? 0.72 : 1),
+      layer: i % 2 === 0 ? "back" : "front",
+    });
+  }
+  return out;
+}

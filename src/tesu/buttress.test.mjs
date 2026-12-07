@@ -173,7 +173,7 @@ test("Round 14 W1 & W2: Hoai Pho mirrored horizon fog + organic islets + waterfa
   // W1a: Outdoor lake/harbour atmos uses mirrored FogLayer[] (mist=0) and wandering far-horizon water melt
   for (const a of world.atmos.filter((e) => e.y0 === undefined || e.y0 < INTERIOR_Y)) {
     assert.equal(a.mist, 0, "no legacy unmirrored horizontal drawMist bands");
-    assert.ok(Array.isArray(a.fog) && a.fog.length >= 4, "mirrored FogLayer[] required on lake/harbour atmos");
+    assert.ok(Array.isArray(a.fog) && a.fog.length >= (a.x >= h(215) && (a.y1 ?? Infinity) <= h(90) ? 2 : 4), "mirrored FogLayer[] required on lake/harbour atmos");
     assert.ok((a.water?.near?.[3] ?? 0) >= 0.85, "wandering far-edge water horizon melt enabled");
     assert.ok((a.water?.edge?.[1] ?? 0) > 0, "far-plane horizon haze melt enabled");
   }
@@ -1273,4 +1273,43 @@ test("Round 30 W9: Shiraito mizuha dark-slate clearing contrast & Shading Depth 
     }
   }
   assert.ok(rimBright >= 180 && aoDark >= 800, `Foreground op.heap boulders must exhibit sunlit bevel contrast & deep cast occlusion (rimBright=${rimBright}, aoDark=${aoDark})`);
+});
+
+test("Round 31 W10: Kagami Great Massif & FALLS_FOOT live billowing waterfall mist plumes + Kumoji plinth AO", () => {
+  const world = buildWorld();
+
+  // 1. All 3 Kagami waterfall-base billowing mist plumes registered with reflect:true, strictly above waterline y<=0, animating f0->f2
+  for (const [id, plane] of [
+    ["kagami-massif-falls-mist", "mid"],
+    ["kagami-massif-pillar-mist", "mid"],
+    ["kagami-cove-falls-mist", "back"],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === plane && sp.kind === "sky.fallsmist" && sp.frames === 6 && sp.reflect === true, `W10 Kagami falls mist ${id} registered cleanly on ${plane} w/ reflect:true`);
+    const b = painter("sky.fallsmist").bounds(sp.p);
+    assert.ok(b[3] <= 2, `${id} stays above waterline so mirror reflection never clips (b[3]=${b[3]})`);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 10, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("sky.fallsmist").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("sky.fallsmist").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0, belowWater = 0;
+    for (let y = 0; y < f0.h; y++) {
+      const ly = f0.oy + y + 0.5;
+      for (let x = 0; x < f0.w; x++) {
+        const i = y * f0.w + x;
+        if (f0.px[i] !== f2.px[i]) diff++;
+        if (ly > 0.5 && (f0.px[i] || f2.px[i])) belowWater++;
+      }
+    }
+    assert.equal(belowWater, 0, `${id} paints 0px below LAKE_Y waterline`);
+    assert.ok(diff >= 180, `${id} must animate vividly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Round 31 S8/W10 sync (#561): Kumoji/Tsuji/Peak upper world (x >= 215 H, y <= 90 H) drops Kagami's mid/back/FALLS_FOOT
+  //    lake-surface fog so zero rectangular mist strips stamp at Kumoji's top sky edge, while Gate Road & Hoai Pho stay untouched!
+  const kumojiAtmos = blendAtmos(world.atmos, h(291), h(78), h(300));
+  const kumojiPlanes = new Set((kumojiAtmos.fog ?? []).map((f) => f.plane));
+  assert.ok(!kumojiPlanes.has("mid") && !kumojiPlanes.has("back"), `Kumoji upper sky must drop Kagami lake-surface mid/back fog (got ${[...kumojiPlanes].join(",")})`);
+  const gateCheck = blendAtmos(world.atmos, h(120), h(56), h(300));
+  assert.ok((gateCheck.fog ?? []).some((f) => f.plane === "mid") && gateCheck.water?.lip, "Gate Road keeps Kagami mid fog & water lip");
 });

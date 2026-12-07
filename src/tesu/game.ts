@@ -1898,8 +1898,11 @@ export class TesuGame {
       if (split) this.drawFx(c, focus, "back");
       r.setTransform(s, focus);
       this.drawActorShadows(r, c);
+      this.npcs.drawAuras(r, c, this.time, "back", this.feel.reducedMotion);
       const npcPlayer = { x: this.player.body.x, y: this.player.body.y, boutBusy: this.court.busy, reducedMotion: this.feel.reducedMotion };
       this.npcs.draw(r, { s, focus, mirror: null }, this.time, false, npcPlayer);
+      r.setTransform(s, focus);
+      this.npcs.drawAuras(r, c, this.time, "front", this.feel.reducedMotion);
       if (s !== 1) r.setTransform(s, focus);
       else r.setTransform();
       this.drawPlayer(c, focus, null);

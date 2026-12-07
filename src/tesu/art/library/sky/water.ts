@@ -10,7 +10,7 @@
 
 import { definePainter } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4, hash, vnoise } from "../../raster.ts";
+import { bayer4, clamp, fbm, hash, hash1, vnoise } from "../../raster.ts";
 
 export interface RippleP {
   /** Largest ring radius across, px (level-1 of its plane). */
@@ -166,6 +166,89 @@ export const caustics = definePainter<CausticsP>("sky.caustics", {
           b.set(x, y, P.jade[1]!);
         }
       }
+    }
+  },
+});
+
+export interface FallsMistP {
+  /** Base width of the billowing waterfall-foot mist plume, px (anchored on waterline y=0). */
+  w: number;
+  /** Peak rising mist plume height above waterline y=0, px. */
+  h: number;
+  /** 0..5 seamless 6-frame rising spray & billow cycle. */
+  frame?: number;
+}
+
+/**
+ * Live billowing mist plume & rising sunlit spray at the foot of Kagami Mirror Lake's waterfalls
+ * (Great Massif & FALLS_FOOT): anchored strictly above y=0 (LAKE_Y) so Kagami's mirror shader
+ * reflects every rising curl & sparkling droplet seamlessly across the waterline with zero clipping!
+ */
+export const fallsmist = definePainter<FallsMistP>("sky.fallsmist", {
+  bounds(p) {
+    return [-p.w * 0.58 - 10, -p.h * 1.15 - 12, p.w * 0.58 + 10, 2];
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const pfA = f / 6, pfB = ((f + 3) % 6) / 6;
+    const wA = 0.5 - 0.5 * Math.cos((f / 6) * Math.PI * 2);
+    const ang = (f / 6) * Math.PI * 2;
+    const hw = Math.max(12, p.w * 0.5), H = Math.max(12, p.h);
+    const X0 = Math.max(b.ox, Math.floor(c.X(-hw - 8))), X1 = Math.min(b.x1, Math.ceil(c.X(hw + 8)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-H * 1.1 - 6))), Y1 = Math.min(b.y1, Math.ceil(c.Y(0)));
+    // Asymmetric multi-lobe rising mist dome hugging the waterfall foot (wider at waterline, billowing up & out)
+    const lobes: [number, number, number, number][] = [
+      [-0.46, 0.24, 0.52, 0.34],
+      [-0.08, 0.44, 0.48, 0.50],
+      [0.34, 0.30, 0.50, 0.38],
+      [0.12, 0.16, 0.64, 0.24],
+    ];
+    for (let y = Y0; y < Y1; y++) {
+      const ly = c.ly(y + 0.5);
+      if (ly > 0) continue; // strictly above waterline so Kagami lake reflections stay 100% seam-free!
+      const up = -ly;
+      const ny = up / H;
+      for (let x = X0; x < X1; x++) {
+        const lx = c.lx(x + 0.5);
+        const nx = lx / hw;
+        let env = 0;
+        for (const [cx, cy, rx, ry] of lobes) {
+          const dx = (nx - cx) / rx;
+          const dy = (ny - cy) / ry;
+          const d = Math.hypot(dx, dy);
+          if (d < 1.0) env = Math.max(env, (1 - d * d) * (1 - d * 0.22));
+        }
+        if (env < 0.06) continue;
+        // Seamless 2-phase upward & gently outward billowing mist noise
+        const dir = lx < 0 ? -1 : 1;
+        const nA = fbm((lx - dir * pfA * 10) / 14, (ly + pfA * 18) / 9, c.seed + 23, 2);
+        const nB = fbm((lx - dir * pfB * 10) / 14, (ly + pfB * 18) / 9, c.seed + 23, 2);
+        const billow = wA * nA + (1 - wA) * nB;
+        // Soft waterline feather over the bottom 2px so mist melts cleanly into Kagami mirror surface
+        const baseFeather = clamp(up / 2.2, 0.35, 1.0);
+        const cov = env * baseFeather * (0.36 + 0.92 * billow);
+        if (cov < 0.34) continue;
+        if (cov > 0.72 && bayer4(x, y) < 0.78) {
+          b.set(x, y, ny > 0.28 ? P.cloud[0]! : P.cloud[1]!);
+        } else if (cov > 0.54 && bayer4(x, y) < 0.66) {
+          b.set(x, y, ny < 0.16 && ((x + y) & 1) === 0 ? P.jade[0]! : P.cloud[1]!);
+        } else if (cov > 0.42 && ((x + y) & 1) === 0) {
+          b.set(x, y, ny < 0.24 ? P.jade[0]! : P.cloud[2]!);
+        } else if (((x + y * 2) & 3) === 0) {
+          b.set(x, y, P.cloud[2]!);
+        }
+      }
+    }
+    // Delicate rising sunlit spray droplets kicking upward off the waterfall plunge
+    const count = Math.max(8, Math.min(16, Math.round(p.w / 8)));
+    for (let k = 0; k < count; k++) {
+      const side = (k % 2 === 0) ? -1 : 1;
+      const ph = ((f + k * 1.35) % 6) / 6;
+      const dx = side * (hw * (0.14 + 0.56 * hash1(k * 7, c.seed + 41)) + ph * 10);
+      const dy = -(2 + (0.25 + 0.72 * hash1(k * 11, c.seed + 47)) * H * 0.78 * Math.sin(ph * Math.PI) + Math.sin(ang + k) * 1.2);
+      if (dy >= 0) continue;
+      b.set(Math.round(c.X(dx)), Math.round(c.Y(dy)), ph < 0.45 ? P.cloud[0]! : ph < 0.78 ? P.cloud[1]! : P.jade[0]!);
     }
   },
 });

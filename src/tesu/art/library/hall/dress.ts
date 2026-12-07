@@ -158,6 +158,8 @@ export function dressHall(b: WorldBuilder): void {
   // behind the chest now, inside its ends, so its widest line is the chest itself
   const boxW = Math.round(1.15 * H), boxX0 = ob.x0 - h(0.03);
   b.piece("play", "hall.donation", boxX0, FY, { w: boxW, h: Math.round(0.64 * H), main: true, at: at(boxX0, FY) }, { z: 6 });
+  // Live warm candlelight pulse inside Offering Box pavilion's hanging paper lantern (Round 31 P11)
+  b.sprite({ id: "hall-lamp-offering-glow", plane: "play", kind: "hall.lampglow", x: Math.round(boxX0 + 0.1 * boxW + 0.27 * H), y: Math.round(FY - 1.12 * H + 16.4), p: { kind: "lantern", w: 9, h: 10, phase: 0.22 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7720 });
   const hk = sv("hanko-desk");
   const hanko = b.def.sprites.find((s) => s.id === "hanko");
   const deskTop = hanko ? FY - hanko.y + 4 : Math.round(0.57 * H);
@@ -165,7 +167,11 @@ export function dressHall(b: WorldBuilder): void {
   // (round 4, W1-a) the register's signboard over the counter, on cords from the gallery's soffit, centred on her spot
   {
     const sw = Math.round(1.75 * H), sx = Math.round((hanko?.x ?? (hk.x0 + hk.x1) / 2) - sw / 2);
-    b.piece("play", "hall.signboard", sx, FY, { w: sw, h: Math.round(0.68 * H), bottom: Math.round(2.45 * H), hang: FY - soffit, text: "登記", at: at(sx, FY) }, { z: 5 });
+    const sBot = Math.round(2.45 * H);
+    b.piece("play", "hall.signboard", sx, FY, { w: sw, h: Math.round(0.68 * H), bottom: sBot, hang: FY - soffit, text: "登記", at: at(sx, FY) }, { z: 5 });
+    // Live warm candlelight pulse inside Hanko's twin 登記 signboard lanterns (Round 31 P11)
+    b.sprite({ id: "hall-lamp-sign-w", plane: "play", kind: "hall.lampglow", x: sx + 9, y: Math.round(FY - sBot + 15.5), p: { kind: "lantern", w: 7, h: 8, phase: 0.41 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7721 });
+    b.sprite({ id: "hall-lamp-sign-e", plane: "play", kind: "hall.lampglow", x: sx + sw - 9, y: Math.round(FY - sBot + 15.5), p: { kind: "lantern", w: 7, h: 8, phase: 0.83 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7722 });
   }
   const mp = sv("map-pillar");
   b.piece("play", "hall.map", mp.x0, FY, { w: mp.x1 - mp.x0, at: at(mp.x0, FY) }, { z: 5 });

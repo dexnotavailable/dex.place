@@ -276,6 +276,11 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // and Gate Road / Ink Palace above y=90 H keeping KAGAMI_WATER & Kagami/Walker lake mist seamless!)
   b.atmos({ x: h(111), blend: h(4), ...MORNING, mist: 0, water: HOAIPHO_WATER, fog: HOAIPHO_FOG, glow: { ...KAGAMI_GLOW, plain: true } });
   b.atmos({ x: h(111), y1: h(90), blend: h(4), ...MORNING, mist: 0, water: KAGAMI_WATER, fog: GATE_PALACE_FOG, glow: { ...KAGAMI_GLOW, plain: true } });
+  // Eastern Shanshui / Kumoji / Tsuji / East Pavilion / Peak (x >= 215 H, y <= 90 H; synced w/ @sky #561):
+  // Drop Kagami Lake's surface fog layers (`mid`/`back`/`FALLS_FOOT`) past Prize Court prow (198 H) so Kagami's
+  // lake waterline (y=62.6 H) never stamps rectangular mist strips across Kumoji/Tsuji's top sky edge!
+  const SHANSHUI_UPPER_FOG: FogLayer[] = HOAIPHO_FOG.filter((l) => l.plane === "sky" || l.plane === "far");
+  b.atmos({ x: h(215), y1: h(90), blend: h(10), ...MORNING, mist: 0, water: HOAIPHO_WATER, fog: SHANSHUI_UPPER_FOG, glow: { ...KAGAMI_GLOW, plain: true } });
 
   // the sky: colossal anime cumulonimbus pixel-art cloud formations (strict Tesu P palette) slowly
   // drifting east across the summer azure sky (explicit seeds so isle-bell / isle-drum / karst never reseed;
@@ -466,6 +471,25 @@ export function kagamiBackdrop(b: WorldBuilder): void {
     x: 3690 / rm, y: LAKE_Y + 6 / rm,
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-storr-east/" }], reach: 700 },
     frames: 1, fps: 1, frame: 0, flip: false, reflect: true, fadeFoot: [0.14, 0.88], seed: seed1(321),
+  });
+  // Round 31 W10: live billowing mist plumes & rising spray at the feet of Kagami Mirror Lake's
+  // iconic Great Massif cascades (mid plane: main massif fall @ 3118 & west pillar fall @ 2966)
+  // plus FALLS_FOOT East Cove waterfall plunge (back plane @ 6618); anchored on LAKE_Y with
+  // reflect: true so every rising curl mirrors seamlessly in Kagami Lake (explicit seeds -> 0 reseed!)
+  b.sprite({
+    id: "kagami-massif-falls-mist", plane: "mid", kind: "sky.fallsmist",
+    x: 3118 / rm, y: LAKE_Y, p: { w: 128, h: 68 },
+    frames: 6, fps: 7, reflect: true, seed: seed1(350),
+  });
+  b.sprite({
+    id: "kagami-massif-pillar-mist", plane: "mid", kind: "sky.fallsmist",
+    x: 2966 / rm, y: LAKE_Y, p: { w: 68, h: 42 },
+    frames: 6, fps: 7, reflect: true, seed: seed1(351),
+  });
+  b.sprite({
+    id: "kagami-cove-falls-mist", plane: "back", kind: "sky.fallsmist",
+    x: 6618 / PLANES.back.rate, y: LAKE_Y, p: { w: 118, h: 58 },
+    frames: 6, fps: 8, reflect: true, seed: seed1(352),
   });
 }
 

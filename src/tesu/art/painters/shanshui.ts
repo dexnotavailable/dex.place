@@ -471,13 +471,16 @@ export const pillar = definePainter<PillarP>("pillar", {
         if (u < 0.08) t -= 0.24 * nearBoost;
         else if (u < 0.22) t -= 0.13 * nearBoost * (1 - (u - 0.08) / 0.14);
         else if (u > 0.54) t += 0.30 * nearBoost * Math.pow((u - 0.54) / 0.46, 1.14);
-        // Round 29/30 Directive 3: deep cast occlusion shadow beneath stone decks, Kumoji viaduct arch piers (`spur`),
-        // East Pavilion bridge abutments (`shoulderOpt`/`monumental`), and overhanging moss crowns!
+        // Round 29/30/31 Directive 3: deep cast occlusion shadow beneath stone decks, Kumoji viaduct arch piers (`spur`),
+        // Kumoji rampart pier plinths (`shoulderOpt` central ±78px seat), East Pavilion bridge abutments, and moss crowns!
         const aoDepth = spur ? 36 : (shoulderOpt || monumental) ? 34 : crown ? 18 : 26;
         if (depth < aoDepth) {
           const aoK = 1 - depth / aoDepth;
           const aoStr = spur ? 0.30 : (shoulderOpt || monumental) ? 0.26 : crown ? 0.18 : (pHaze < 0.15 ? 0.25 : 0.14);
           t += aoStr * aoK * aoK;
+        }
+        if (shoulderOpt && depth < 18 && Math.abs(lx) <= 78) {
+          t += 0.22 * (1 - depth / 18) * (1 - Math.abs(lx) / 86);
         }
         const leftShelf = lx - flA < 6 && fl < flA - 1.5;
         const rightShelf = frA - lx < 6 && fr > frA + 1.5;

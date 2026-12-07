@@ -1406,3 +1406,67 @@ test("Round 30 S7: Sculpted 7-tone sky.bank warm crests vs indigo undersides & w
     assert.ok(s && (s.fade ?? 1) <= 0.06, `${id} sunlit cumulus wing sharpened to fade <= 0.06 (got ${s?.fade})`);
   }
 });
+
+test("Round 31 S8: All-realm top-band audit (0 sliced air-* sprites across 12 realms at 1600x900 & 2560x1440) + Kumoji top-sky fog strip fix", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const air = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const realms = [
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", 132, null],
+    ["palace", "hall-door", 148, null],
+    ["court", "court-gate", 178, null],
+    ["pillar-hop", "court-gate", 224, 62],
+    ["kumoji-st", "kumoji", 263.5, 79],
+    ["kumoji-mid", "kumoji", 291, 78.2],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["east-pav", "east-pavilion", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoaipho", "catch", 122, 196],
+  ];
+
+  // 1. ZERO air-* sprites sliced across y=0 OR grazing the top 0..10px border across all 12 realms
+  //    at BOTH 1600x900 desktop AND 2560x1440@2x (1280x720) — including worst-case vertical bob!
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (const [rn, spId, xH, yH] of realms) {
+      const sp = world.spawns.find((s) => s.id === spId);
+      const cx = xH !== null ? xH * H : sp.x;
+      const cy = yH !== null ? yH * H : sp.y;
+      const cam = new Camera();
+      cam.W = W;
+      cam.H = Hf;
+      cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+      const st = cam.state();
+      for (const s of air) {
+        const r = PLANES[s.plane].rate;
+        const xf = planeXf(st, r);
+        const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+        const ay = s.bob?.ay ?? 0;
+        const x0 = s.x * r * xf.g + xf.offX + bx0 * xf.g;
+        const x1 = s.x * r * xf.g + xf.offX + bx1 * xf.g;
+        const y0 = s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g;
+        const y1 = s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g;
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} ${rn} ${s.id}: clipped/grazing top edge y=[${y0.toFixed(1)},${y1.toFixed(1)}]`);
+        }
+      }
+    }
+  }
+
+  // 2. Kumoji top-sky rectangular strip root-cause lock (#561 + @water #563 + @gameplay #562):
+  //    - Eastern upper-world atmos drops Kagami lake-surface mid/back fog past Prize Court
+  //    - FOG_FS smoothly feathers cov >= 0.04 so open-water fog patches never snap into vertical rectangles
+  for (const cxH of [263.5, 291, 326]) {
+    const cx = cxH * H, cy = 78.2 * H;
+    const matches = world.atmos.filter((z) => z.x <= cx && (z.y0 === undefined || cy >= z.y0) && (z.y1 === undefined || cy <= z.y1));
+    const active = matches[matches.length - 1];
+    assert.ok(active, `expected active atmos zone at (${cxH} H, 78.2 H)`);
+    const midFog = active.fog?.find((f) => f.plane === "mid");
+    assert.ok(!midFog || (midFog.cover ?? 1) === 0 || (midFog.density ?? 0) === 0,
+      `Kumoji/Tsuji (${cxH} H) must not inherit Kagami lake-surface mid fog at y=28px (got density=${midFog?.density}, cover=${midFog?.cover})`);
+  }
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  assert.ok(atmosSrc.includes("smoothstep(0.04, 0.14, cov)"),
+    "render/atmos.ts FOG_FS must smoothstep cov >= 0.04 to prevent vertical box-edge fog snaps");
+});
