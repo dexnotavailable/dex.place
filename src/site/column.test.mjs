@@ -780,4 +780,12 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(docsCss, /\.prose \.table \{[^}]*border: 0;/);
   assert.match(winSrc, /kind: "op\.pine", p: \{ h: 240, dir: 1 \}, fit: 0\.66, x: 0\.28, dx: -26/);
   assert.match(winSrc, /const fitH = pc\.kind === "op\.pine" \? Math\.min\(rawFitH, 360\) : rawFitH;/);
+  // Round 28 guards: ST7 844x390 short-landscape subpage side-by-side layout (zero 560px window swallowing h1),
+  // 2-column landscape mobile drawer, compact 52px landscape header, and springy reduced-motion-safe micro-interactions
+  const v2Css = readFileSync(new URL("./styles/v2.css", import.meta.url), "utf8");
+  assert.match(v2Css, /@media \(min-width: 680px\) and \(max-width: 1099px\) and \(max-height: 520px\) \{[\s\S]*?\.pband__win/);
+  assert.match(ykCss, /@media \(min-width: 680px\) and \(max-width: 899px\) and \(max-height: 520px\) \{[\s\S]*?\.ykh__box \{ grid-template-columns: minmax\(0, 5fr\) minmax\(0, 6fr\);/);
+  assert.match(shellCss, /@media \(max-height: 520px\) and \(min-width: 560px\) \{[\s\S]*?\.menu__list \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(shellCss, /\.nav__link \.px \{[^}]*translate 200ms var\(--ease-spring\)/);
+  assert.match(compCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.btn, \.pop \{ transition: none; \}/);
 });

@@ -868,10 +868,15 @@ export class Zhusha {
     const dustCol = SURFACE_DUST[this.world?.lastSurface ?? "stone"] ?? SURFACE_DUST.stone;
     if (hs >= L.heavyFrom) {
       this.shake(L.heavyShake + 0.1);
+      this.pose.sy.v = 0.84;
+      this.pose.sx.v = 1.14;
       if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: dustCol });
       this.cue("land", 1, "land", "land", "medium");
     } else if (hs >= L.squashFrom) {
+      this.pose.sy.v = 0.92;
+      this.pose.sx.v = 1.06;
       if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6, colour: dustCol });
+      if (Math.abs(this.slope) > 0.12) s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: -way, scale: 0.55, colour: dustCol });
       this.cue("land", 0.5, "land", "land", "light");
     }
     this.fallSpeed = 0;
@@ -1079,6 +1084,10 @@ export class Zhusha {
     this.dashSkid = false;
     this.host.vfx.spawn("dash.speed", { x: this.body.x, y: this.body.y, facing: this.facing });
     this.host.vfx.spawn("sparks.hit", { x: this.body.x - this.facing * 12, y: this.body.y - 0.35 * BODY_H, facing: -this.facing, scale: 0.72 });
+    if (!this.body.grounded) {
+      // Crisp aerodynamic air-dash wind-ring burst behind Zhusha
+      this.host.vfx.spawn("ring.small", { x: this.body.x - this.facing * 10, y: this.body.y - 0.45 * BODY_H, facing: this.facing, params: { r1: 30, thickness: 3, glow: 0, duration: 12 } });
+    }
     this.ghost(9);
     this.cue("dash", 1, "dash", "move", "light");
     this.pose.sx.v = 1.3;
@@ -1208,8 +1217,14 @@ export class Zhusha {
     if (mi >= 0) this.chainIdx = mi;
     // the form's chain summons ghost blades on its hits (ultform.ts); it moves her as the normal chain does
     if (mi >= 0 && this.ultForm) this.uf.begin(mi, def.hits.map((h) => h.at), FEEL.ult.ghostDelay);
-    if (id === "skill_q") this.skillCd = def.cooldown ?? 0;
-    if (id === "e_tap") this.eCd = def.cooldown ?? 0;
+    if (id === "skill_q") {
+      this.skillCd = def.cooldown ?? 0;
+      this.host.vfx.spawn("flash.gold", { x: b.x + this.facing * 0.28 * BODY_H, y: b.y - 0.56 * BODY_H, facing: this.facing, scale: 0.95 });
+    }
+    if (id === "e_tap") {
+      this.eCd = def.cooldown ?? 0;
+      this.host.vfx.spawn("flash.gold", { x: b.x + this.facing * 0.30 * BODY_H, y: b.y - 0.60 * BODY_H, facing: this.facing, scale: 0.85 });
+    }
     this.anim = { role: id, t: 0, hitAt: def.hits[0]?.at ?? null, clipHitAt: def.clipHitAt, hidden: false, flame: 0, wind: def.wind };
     // a dive started in the air shows its air drawings from the first frame (never the planted lunge, in mid-air)
     if (dive?.clip && !b.grounded) {

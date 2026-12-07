@@ -455,6 +455,26 @@ body { background: #000; color: var(--fg); }
   .pband__win, .pband--r > .pband__win, .pband--w > .pband__win { height: clamp(190px, 52vw, 232px); }
   .pband > .page .sh { margin-bottom: var(--s-4); }
 }
+/* Short landscape phones (e.g. 844x390): compact header + side-by-side subpage window so h1 & content stay above the fold */
+@media (max-height: 480px) {
+  :root { --hdr-h: 52px; }
+}
+@media (min-width: 680px) and (max-width: 1099px) and (max-height: 520px) {
+  .pband, .pband--r, .pband--w {
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 38vw);
+    gap: var(--s-5);
+    padding-block: var(--s-4) var(--s-6);
+  }
+  .pband__win, .pband--r > .pband__win, .pband--w > .pband__win {
+    order: 0;
+    position: sticky;
+    top: calc(var(--hdr-h) + 12px);
+    margin-inline: 0;
+    height: calc(100svh - var(--hdr-h) - 24px);
+    min-height: 200px;
+    max-height: 360px;
+  }
+}
 /* ink-on-ink spots of the dark theme: key cells and tags on ink get white text */
 .spec dt, .pspec dt, .pick--none[aria-pressed="true"] { color: #fff; }
 .qr__tag { background: var(--ink); color: #fff; }

@@ -146,6 +146,8 @@ function chainStair(b: WorldBuilder): void {
   b.piece("front", "rail", 0, 0, { pts: [h(366.3), PEAK_Y + 2, h(366.7), PEAK_Y + 2], h: 46, every: 30 }, { z: 1 });
   b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 140, h: 174, summit: true, live: true }, { z: 1 });
   b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { h: 174, summit: true }, frames: 8, fps: 5, reflect: false });
+  // Master Tie welcoming climbers on The Peak's open Needle stone crown (Round 28 G9/P8; auto-intercepted by NpcDraw!)
+  b.sprite({ id: "master-tie", plane: "play", kind: "seo", x: h(370.4), y: PEAK_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7520 });
   // summit sanctuary dressing across the Needle crown: stone lantern pillar, gnarled Huangshan cliff pines rooted into mossy crag mounds & wayside bench
   b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0 });
   b.piece("play", "op.pine", h(371.4), PEAK_Y + 10, { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32 }, { z: 0, seed: 711 });
@@ -176,6 +178,8 @@ function eastward(b: WorldBuilder): void {
     b.piece("play", "canopy", PAV_X0 - h(0.4), y, { w: cw, h: ch, jade: true, lanterns: false, banners: false, deck: true, pillarSpan: [h(1.1), h(7.7)] }, { z: 3 });
     b.sprite({ id: `east-pav-life-${i}`, plane: "play", kind: "tsuji.canopy.life", x: PAV_X0 - h(0.4), y, p: { w: cw, h: ch, yOff: 18, noBanners: i < floors.length - 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7620 + i) });
   });
+  // Armored mountain sentinel resting on East Pavilion's lower cedar deck facing the bridge (Round 28 G9/P8; auto-intercepted by NpcDraw!)
+  b.sprite({ id: "town-m4", plane: "play", kind: "seo", x: h(458.4), y: PAV_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7521 });
   const flights: [number[], number[]][] = [
     // [the flight (x increasing), the landing at its top]
     [[h(455.0), floors[0]! - h(0.02), h(461.6), floors[1]!], [h(461.6), floors[1]!, PAV_X1, floors[1]!]],

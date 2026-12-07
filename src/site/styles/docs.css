@@ -61,7 +61,7 @@
 .dlink .tag--ph { flex: none; min-height: 20px; }
 .dlink__title { font-weight: 700; line-height: 1.3; }
 .dlink__sum { color: var(--muted); font-size: var(--fs-14); line-height: 1.45; }
-.dlink__go { line-height: 0; color: var(--muted); transition: translate var(--d-pop) steps(2, end), color var(--d-hover) var(--ease-std); }
+.dlink__go { line-height: 0; color: var(--muted); transition: translate 220ms var(--ease-spring), color var(--d-hover) var(--ease-std); }
 @media (hover: hover) {
   .dlink:hover { background: var(--tone-t); border-bottom-color: transparent; transform: translateY(-1px); }
   .dlink:hover .dlink__go { translate: 4px 0; color: var(--tone-d, var(--tone)); }
@@ -161,7 +161,7 @@
 .bpost:has(.bpost__link:focus-visible) { outline: var(--bw) solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }
 .bpost__sum { margin-top: 4px; color: var(--fg-2); max-width: 62ch; }
 .bpost__meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: var(--fs-14); color: var(--muted); text-align: right; }
-.bpost__go { line-height: 0; color: var(--muted); transition: translate var(--d-pop) steps(2, end), color var(--d-hover) var(--ease-std); }
+.bpost__go { line-height: 0; color: var(--muted); transition: translate 220ms var(--ease-spring), color var(--d-hover) var(--ease-std); }
 @media (hover: hover) {
   .bpost:hover { transform: translateY(-2px); background: #fff; box-shadow: 0 8px 22px rgb(31 23 41 / 0.10); }
   .bpost:hover .bpost__go { translate: 4px 0; color: var(--azure); }
@@ -270,7 +270,10 @@
   font-size: var(--fs-14);
   line-height: 1.35;
   text-decoration: none;
-  transition: translate var(--d-pop) steps(2, end), background-color var(--d-hover) var(--ease-std), color var(--d-hover) var(--ease-std);
+  transition: translate 200ms var(--ease-spring), background-color var(--d-hover) var(--ease-std), color var(--d-hover) var(--ease-std);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dlink, .dlink__go, .bpost, .bpost__go, .dside__link, .dtoc__ind, .apager__dir .px { transition: none; }
 }
 @media (hover: hover) { .dside__link:hover { background: var(--panel-2); translate: 2px 0; color: var(--fg); } }
 .dside__link[aria-current="page"] { background: var(--yellow-t); border: 0; box-shadow: inset 3px 0 0 var(--gold); color: var(--ink); font-weight: 700; }

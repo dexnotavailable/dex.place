@@ -154,6 +154,30 @@
       "scale": 1.02,
       "roles": { "*": "idle" },
       "poses": {}
+    },
+    "master-tie": {
+      "who": "master-tie",
+      "name": "Master Tie (The Peak summit hermit)",
+      "w": 0.42,
+      "scale": 1.06,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "town-m4": {
+      "who": "town-m4",
+      "name": "East Pavilion Mountain Sentinel",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "npc-m5": {
+      "who": "npc-m5",
+      "name": "Kagami East Jetty Guardian",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
     }
   }
 }

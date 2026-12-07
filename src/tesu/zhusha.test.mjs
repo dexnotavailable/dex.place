@@ -738,4 +738,25 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   for (let i = 0; i < 36; i++) { inpD.tick++; zDust.update(inpD, col); }
   assert.ok(spawnedDust.length >= 2, `sprinting uphill emits tactile surface-matched dust puffs (${spawnedDust.length})`);
   assert.ok(spawnedDust.every((d) => typeof d.colour === "string" && d.colour.startsWith("#")), "sprint dust puffs carry surface-matched colour tint");
+
+  // 4. Round 28 G9: Air-dash wind-ring burst, Q/E blade talisman sheen & Kagami east jetty guardian npc-m5
+  const g9Vfx = [];
+  const flatWorld = { move: (b, dx, dy) => { b.x += dx; b.y += dy; return { landed: false }; } };
+  const zG9 = new Zhusha({ ...host(), vfx: { spawn: (id) => { g9Vfx.push(id); } } }, [0, 0]);
+  const inpG9 = new FakeInput();
+  inpG9.tick = 1;
+  zG9.update(inpG9, flatWorld); // arm airDashes while grounded
+  zG9.body.grounded = false;
+  inpG9.tick = 2;
+  inpG9.press("m2");
+  zG9.update(inpG9, flatWorld);
+  assert.ok(g9Vfx.includes("ring.small"), "Air dash emits crisp aerodynamic wind-ring burst");
+  const zQ = new Zhusha({ ...host(), vfx: { spawn: (id) => { g9Vfx.push(id); } } }, [0, 0]);
+  const inpQ = new FakeInput();
+  inpQ.tick = 1;
+  inpQ.press("skill");
+  zQ.update(inpQ, flatWorld);
+  assert.ok(g9Vfx.includes("flash.gold"), "Q/E skill cast emits blade/talisman sheen on frame 0");
+  const kagamiNpc = w.sprites.find((s) => s.id === "npc-m5");
+  assert.ok(kagamiNpc && kagamiNpc.plane === "play" && kagamiNpc.reflect === true, "Kagami east jetty guardian npc-m5 placed with mirror reflection");
 });

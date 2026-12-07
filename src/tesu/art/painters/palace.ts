@@ -3463,6 +3463,32 @@ export const tsujiShrine = definePainter<TsujiShrineP>("tsuji.shrine", {
       // slender bamboo ladle across the rainwater bowl
       fill(c, bxR - 14, -stepH - 21, bxR + 10, -stepH - 18.5, (_x, _y, u) => (u < 0.25 ? P.timber[3]! : P.earth[1]!));
     }
+    // 5b. Sculpted antique-bronze tripod incense censer (xianglu) resting flush on the shrine dais beside the bowl
+    const cxCen = Math.round(hw * 0.16);
+    fill(c, cxCen - 7, -stepH - 14, cxCen + 7, -stepH, (x, y, _u, vv) => {
+      const lx = c.lx(x + 0.5) - cxCen;
+      // three slender tripod feet (bottom 26%)
+      if (vv > 0.74) {
+        const onLeg = Math.abs(Math.abs(lx) - 3.6) < 1.35 || Math.abs(lx) < 1.1;
+        return onLeg ? (lx < 0 ? P.bronze[3]! : P.umber[5]!) : 0;
+      }
+      // bulbous bronze cauldron belly with two tiny sculpted side loop ears
+      const bellyR = vv < 0.22 ? 4.8 : vv < 0.40 ? 4.4 : 5.6 - (vv - 0.40) * 3.2;
+      const inEar = vv > 0.14 && vv < 0.44 && Math.abs(Math.abs(lx) - 5.6) < 1.3;
+      if (inEar) return Math.abs(lx) > 6.2 ? P.umber[5]! : P.bronze[2]!;
+      if (Math.abs(lx) > bellyR) return 0;
+      if (Math.abs(lx) > bellyR - 1.15 || vv > 0.68) return P.umber[5]!;
+      if (vv < 0.16) return Math.abs(lx) < 3.2 ? P.karst[2]! : P.bronze[1]!; // pale incense ash rim
+      return tone(P.bronze, clamp(0.28 + (lx / Math.max(1, bellyR)) * 0.34 + (vv > 0.50 ? 0.18 : 0), 0.10, 0.90), x, y, 0.18);
+    });
+    // 3 tiny upright crimson-tipped incense sticks rising from the censer ash bed
+    for (const [dx, len] of [[-2.0, 6], [0.0, 7.5], [2.0, 5.5]] as const) {
+      for (let iy = 0; iy < len; iy += 0.9) {
+        const sx = cxCen + dx * (1 + iy * 0.06);
+        const sy = -stepH - 14 - iy;
+        c.buf.set(Math.round(c.X(sx)), Math.round(c.Y(sy)), iy > len - 1.8 ? P.ember[1]! : P.timber[4]!);
+      }
+    }
 
     // 6. Dark timber eave soffit with visible painted rafter ends + sweeping concave glazed emerald-jade shrine roof & bronze lotus finial!
     const eaveHW = hw + 22, ridgeHW = hw * 0.44;
@@ -3608,23 +3634,27 @@ export const tsujiCanopyLife = definePainter<TsujiCanopyLifeP>("tsuji.canopy.lif
 export interface TsujiShrineLifeP {
   /** Shrine height above walk line (matching `tsuji.shrine`), px; anchor at bottom center. */
   h: number;
+  /** Optional shrine width (defaults to 140 on Peak summit, 164 on Tsuji crossroads). */
+  w?: number;
   summit?: boolean;
   frame?: number;
 }
 
 /**
  * Live 8-frame animated shrine accents: gently swaying antique-bronze bonsho temple bell & braided
- * crimson-gold pull-rope/tassel, plus on The Peak all 3 vividly billowing crimson-and-gold prayer banners!
+ * crimson-gold pull-rope/tassel, delicate rising incense smoke wisps from the shrine's bronze censer,
+ * plus on The Peak all 3 vividly billowing crimson-and-gold prayer banners!
  */
 export const tsujiShrineLife = definePainter<TsujiShrineLifeP>("tsuji.shrine.life", {
   bounds(p) {
     if (p.summit) return [-28, -p.h, 760, -8];
-    return [-24, -p.h, 24, -8];
+    return [-24, -p.h, 38, -8];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
     const phase = (f / 8) * Math.PI * 2;
     const stepH = 11;
+    const hw = (p.w ?? (p.summit ? 140 : 164)) / 2;
     const roofH = Math.round(p.h * 0.32);
     const eaveY = -p.h + roofH;
 
@@ -3656,6 +3686,42 @@ export const tsujiShrineLife = definePainter<TsujiShrineLifeP>("tsuji.shrine.lif
       if (Math.abs(ly - (-stepH - 25)) < 2.4) return P.gold[1]!;
       return Math.floor(y / 2) % 2 ? P.red[3]! : P.red[5]!;
     });
+
+    // 1b. Delicate rising incense smoke wisps curling gently up from the bronze censer (Round 28 P8)
+    const cxCen = Math.round(hw * 0.16);
+    const tipY = -stepH - 21;
+    const smokeH = 56;
+    const breeze = p.summit ? 1.55 : 0.95; // alpine summit breeze leans the curl slightly further east
+    // subtle breathing warm ember glow on the 3 incense tips
+    const glowHot = Math.sin(phase * 2) > 0;
+    for (const [dx, dy] of [[-2.4, 1.5], [0, 0], [2.4, 2.0]] as const) {
+      c.buf.set(Math.round(c.X(cxCen + dx)), Math.round(c.Y(tipY + dy)), glowHot ? P.ember[0]! : P.ember[1]!);
+    }
+    // Two slender intertwined rising incense curls that scroll smoothly upward across the 8-frame loop
+    for (let strand = 0; strand < 2; strand++) {
+      const sOff = strand === 0 ? -1.4 : 1.5;
+      const sPh = phase + strand * Math.PI;
+      const maxH = strand === 0 ? smokeH : smokeH * 0.78;
+      for (let dy = 2; dy <= maxH; dy += 0.85) {
+        const t = dy / maxH; // 0 at stick tip .. 1 near eaves
+        const drift = t * t * 9.5 * breeze;
+        const curl = Math.sin(t * 7.6 - sPh) * (1.5 + t * 3.6) + Math.cos(t * 3.8 - sPh * 0.5) * (t * 1.4);
+        const sx = cxCen + sOff * (1 - t * 0.4) + drift + curl;
+        const sy = tipY - dy;
+        // Organic gossamer breakup near the top so the wisp dissolves gracefully into mountain air
+        const breakWave = Math.sin(dy * 0.65 - sPh * 1.5 + strand * 2.1);
+        if (t > 0.72 && breakWave < (t - 0.72) * 2.6) continue;
+        if (t > 0.46 && ((Math.floor(dy + f + strand) % 3) === 0 && breakWave < -0.35)) continue;
+        const X = Math.round(c.X(sx));
+        const Y = Math.round(c.Y(sy));
+        const col = t < 0.28 ? P.paper[0]! : t < 0.62 ? P.paper[2]! : P.karst[2]!;
+        c.buf.set(X, Y, col);
+        // Subtle 2px ribbon curl width at mid-height inflection crests
+        if (t > 0.16 && t < 0.66 && Math.abs(Math.cos(t * 7.6 - sPh)) < 0.42) {
+          c.buf.set(X + 1, Y, t < 0.42 ? P.paper[2]! : P.karst[2]!);
+        }
+      }
+    }
 
     // 2. Peak Summit: 3 vividly billowing alpine crimson-and-gold prayer banners rippling in the mountain gale!
     if (p.summit) {

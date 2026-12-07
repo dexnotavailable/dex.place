@@ -1129,3 +1129,32 @@ test("Round 27 W6: Pillar Hop mossy spire caps, Kagami islet/cove lap ripples, E
     assert.ok(sp && (sp.plane === "mid" || (sp.plane === "back" && sp.under === true)), `W6 drifting gorge mist veil ${id} properly depth-ordered`);
   }
 });
+
+test("Round 28 W7: Gate Road Kagami water-lip & lake mist continuity + live East Pavilion cascade spray", () => {
+  const world = buildWorld();
+
+  // 1. Gate Road (x >= 111 H, y <= 90 H) keeps KAGAMI_WATER (lip & edge[0]=64) + Kagami mid/back/FALLS_FOOT fog
+  //    so Kagami Mirror Lake never terminates in a flat tray line behind Gate Road's left pine, while Hoài Phố stays untouched!
+  const gateAtmos = blendAtmos(world.atmos, h(120), h(56), h(300));
+  assert.ok(gateAtmos.water?.lip && gateAtmos.water.lip[1] >= 60, `Gate Road upper-world water must keep KAGAMI_LAKE.lip (got ${JSON.stringify(gateAtmos.water?.lip)})`);
+  assert.ok((gateAtmos.water?.edge?.[0] ?? 0) >= 60, `Gate Road upper-world water must keep KAGAMI_LAKE.edge[0]>=60 (got ${gateAtmos.water?.edge?.[0]})`);
+  const gateBackFogs = (gateAtmos.fog ?? []).filter((f) => f.plane === "back");
+  assert.ok(gateBackFogs.some((f) => f.pools?.some(([px]) => px >= 6550 && px <= 6680)), "Gate Road upper-world fog keeps FALLS_FOOT lake spray bank");
+  const hpAtmos = blendAtmos(world.atmos, h(180), h(195), h(300));
+  assert.equal(hpAtmos.water?.lip, undefined, "Hoài Phố harbour (y > 90 H) stays on HOAIPHO_WATER (no Kagami lip)");
+
+  // 2. East Pavilion vertical cascade spray sprites animate smoothly at all 5 deck/plunge elevations
+  for (const id of ["east-pav-spray-top", "east-pav-spray-mid1", "east-pav-spray-mid2", "east-pav-spray-low", "east-pav-spray-foot"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === "cascadespray" && sp.frames === 6 && sp.fps === 8, `W7 cascade spray ${id} registered cleanly`);
+    assert.ok(sp.x >= h(459.2) && sp.x <= h(459.95), `${id} aligned to East Pavilion waterfall centerline (x=${(sp.x / 96).toFixed(2)} H)`);
+    const b = painter("cascadespray").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("cascadespray").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("cascadespray").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 120, `W7 cascade spray ${id} must animate vividly f0->f2 (diff=${diff}px)`);
+  }
+});

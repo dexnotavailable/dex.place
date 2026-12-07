@@ -241,6 +241,18 @@ export function shanshui(b: WorldBuilder): void {
   b.sprite({ id: "east-pavilion-vines-w", plane: "play", kind: "swayvine", x: h(456.4), y: h(74.6), p: { w: 96, h: 58, count: 4, phase: 0.6 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6225 });
   b.sprite({ id: "east-pavilion-vines-e", plane: "play", kind: "swayvine", x: h(460.4), y: h(75.8), p: { w: 92, h: 52, count: 4, phase: 2.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6226 });
   b.sprite({ id: "kumoji-east-vines",     plane: "play", kind: "swayvine", x: h(429.0), y: h(77.8), p: { w: 78, h: 48, count: 3, phase: 1.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6227 });
+  // Round 28 W7: live animated waterfall spray, mist puffs & sunlit droplets where East Pavilion's
+  // vertical cliff cascade passes all 4 stacked cedar gallery decks & plunges into the cloud sea!
+  const epSprays: [string, number, number, number, number, number, number][] = [
+    ["east-pav-spray-top",  459.39, 58.5, 58, 120, 0.2, 6230],
+    ["east-pav-spray-mid1", 459.74, 62.9, 54, 120, 1.5, 6231],
+    ["east-pav-spray-mid2", 459.77, 67.3, 48, 120, 2.8, 6232],
+    ["east-pav-spray-low",  459.37, 71.7, 52, 136, 4.1, 6233],
+    ["east-pav-spray-foot", 459.61, 75.0, 58, 120, 5.2, 6234],
+  ];
+  for (const [id, xH, yH, w, hh, phase, sk] of epSprays) {
+    b.sprite({ id, plane: "play", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
+  }
   // Layer 2 (mid-gorge — `back under: true`, behind P3 spires & waterfalls, in front of P2 spires!):
   // waterfalls slice cleanly IN FRONT of these sweeping silk ribbons across every beat of the 40s climb!
   gorgeVeil("shanshui-mist-b0", "back", "water-gorge-veil-c", 217, 176, { drift: 3.0, fade: 0.24, fadeFoot: [0.42, 0.72], under: true, path: [212, 272] });

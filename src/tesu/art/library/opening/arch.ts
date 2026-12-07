@@ -201,45 +201,45 @@ export const arch = definePainter<ArchP>("op.arch", {
             const vWarm = hash1(vi, seed + 12);
             const rNorm = clamp((rPx - effSoffit) / Math.max(1, outerR - effSoffit), 0, 1);
             const grain = sampleStoneGrain(lx, ly, vi + 7, 13, seed);
-            // Sunlight from upper-left: crown & left extrados catch modest light, east springer cools down
-            const sun = -0.10 * Math.cos(ang - 0.88);
-            // Unified weathered value range (0.50..0.82) harmonizing with karst piers & aged palace stone!
-            t = 0.58 + (vTone - 0.5) * 0.22 + sun + abutShadow + roadShadow * 0.55 + dripStr * 0.42 + grain * 0.22;
+            // Sunlight from upper-left: crown & left extrados catch crisp light, east springer cools naturally
+            const sun = -0.11 * Math.cos(ang - 0.88);
+            // Round 28 P8: Harmonized cool-limestone value range (0.30..0.64) matching Gate Road op.rock & op.terrace!
+            t = 0.41 + (vTone - 0.5) * 0.20 + sun + abutShadow * 0.52 + roadShadow * 0.36 + dripStr * 0.28 + grain * 0.20;
 
             // Occasional split two-course voussoir seam on taller blocks
             const hasMidSplit = !isKeystone && vTone > 0.62 && Math.abs(rNorm - 0.54 - (vnoise1(lx / 14, seed + 19) - 0.5) * 0.08) < 0.045;
 
-            // Crisp dark radial mortar joints & chipped stone arris bevels
+            // Weathered radial mortar joints & chipped stone arris bevels (crisp slate-karst joints, never heavy ink-black outlines)
             const vArc = Math.PI * (avgR + rPx) / nV;
             const jointPx = Math.min(vLocal, 1 - vLocal) * vArc;
-            const isJoint = jointPx < Math.max(1.7, px * 0.95) || hasMidSplit;
-            const isExtrados = outerR - rPx < Math.max(2.2, px * 1.15);
-            const isIntradosLip = rPx - effSoffit < Math.max(2.0, px * 1.0);
+            const isJoint = jointPx < Math.max(1.5, px * 0.88) || hasMidSplit;
+            const isExtrados = outerR - rPx < Math.max(1.9, px * 1.0);
+            const isIntradosLip = rPx - effSoffit < Math.max(1.8, px * 0.95);
 
             if (isJoint || isExtrados) {
-              t = Math.max(t + 0.34, 0.90);
+              t = Math.max(t + 0.26, 0.78);
             } else if (isIntradosLip) {
-              // Dark weathered underside edge of the voussoir overhanging the shadowed soffit
-              t += 0.20;
+              // Shaded underside edge of the voussoir overhanging the recessed barrel vault soffit
+              t += 0.16;
             } else {
-              // Directional chiseled bevels inside each block (crisp sunlit top/left vs deep shadow right!)
-              if (vLocal < 0.15 && ang > 0.25) t -= 0.14;
-              if (vLocal > 0.85) t += 0.13;
-              if (outerR - rPx < 6.5 && ang > 0.32 && ang < Math.PI - 0.32) t -= 0.11;
+              // Directional chiseled bevels inside each block (crisp sunlit top/left vs cool shadow right)
+              if (vLocal < 0.15 && ang > 0.25) t -= 0.13;
+              if (vLocal > 0.85) t += 0.11;
+              if (outerR - rPx < 6.5 && ang > 0.32 && ang < Math.PI - 0.32) t -= 0.10;
               // Occasional diagonal weathering fissure across a voussoir face
               if (d >= 0.5) {
                 const cr = Math.abs(vnoise(lx / 7, ly / 6, seed + 37 + vi) - 0.5);
-                if (cr < 0.022 && vTone < 0.45) t += 0.26;
+                if (cr < 0.020 && vTone < 0.42) t += 0.22;
               }
             }
 
-            // Unified weathered limestone/karst family (ZERO orange-brown P.earth blocks!): dressed
-            // warm-neutral P.stone voussoirs cooling naturally into P.karst toward cliff abutments & crevices
-            if (isJoint || isExtrados || abutShadow > 0.15) {
+            // Round 28 P8: Cool karst limestone dominant (~66%) matching Gate Road cliff & road kerb,
+            // with pale sunlit dressed P.stone accents (~34%, strictly sunlit t < 0.56 -> zero murky brown blocks!)
+            if (isJoint || isExtrados || abutShadow > 0.14) {
               mat = "karst";
-            } else if (vWarm > 0.28 && t < 0.74) {
+            } else if (vWarm > 0.66 && t < 0.56) {
               mat = "stone";
-              t = clamp(t + 0.03, 0.26, 0.94);
+              t = clamp(t - 0.02, 0.18, 0.72);
             } else {
               mat = "karst";
             }
@@ -277,29 +277,29 @@ export const arch = definePainter<ArchP>("op.arch", {
           // Rugged stepped cornice band directly beneath the Gate Road cliff overhang
           const inCornice = depth >= 10 && depth < 25;
 
-          t = 0.58 + (bVar - 0.5) * 0.22 + roadShadow + abutShadow + dripStr * (0.45 + 0.55 * clamp(depth / 160, 0, 1)) + grain * 0.24;
+          t = 0.45 + (bVar - 0.5) * 0.20 + roadShadow * 0.68 + abutShadow * 0.65 + dripStr * (0.32 + 0.40 * clamp(depth / 160, 0, 1)) + grain * 0.22;
           if (inCornice) {
             t -= 0.06;
-            if (depth > 21) t += 0.24; // deep cast crease beneath cornice projection
+            if (depth > 21) t += 0.20; // crisp cast crease beneath cornice projection
           }
 
-          // Deep irregular mortar joints + chipped corners + directional block bevels
+          // Irregular weathered mortar joints + chipped corners + directional block bevels
           const hJoint = Math.min(ryIn, courseH - ryIn);
           const vJoint = Math.min(bxIn, blockW - bxIn);
-          const chippedCorner = hJoint < 3.6 && vJoint < 3.6 && bVar > 0.35;
-          const isMortar = hJoint < Math.max(1.6, px * 0.88) || vJoint < Math.max(1.6, px * 0.88) || chippedCorner;
+          const chippedCorner = hJoint < 3.4 && vJoint < 3.4 && bVar > 0.40;
+          const isMortar = hJoint < Math.max(1.5, px * 0.85) || vJoint < Math.max(1.5, px * 0.85) || chippedCorner;
 
           if (isMortar) {
-            t = Math.max(t + 0.34, 0.90);
+            t = Math.max(t + 0.26, 0.80);
           } else {
-            if (ryIn < 3.5) t -= 0.13; // crisp sunlit top arris
-            if (courseH - ryIn < 3.2) t += 0.14; // deep shaded block underside
+            if (ryIn < 3.5) t -= 0.12; // crisp sunlit top arris
+            if (courseH - ryIn < 3.2) t += 0.12; // shaded block underside
             if (bxIn < 3.4) t -= 0.08; // lit west edge
-            if (blockW - bxIn < 3.0) t += 0.11; // shaded east edge
+            if (blockW - bxIn < 3.0) t += 0.10; // shaded east edge
             // Occasional weathered crack splitting a spandrel block
-            if (d >= 0.5 && bVar < 0.28) {
+            if (d >= 0.5 && bVar < 0.26) {
               const cxCrack = blockW * (0.35 + 0.3 * hash(row, colIdx, seed + 33));
-              if (Math.abs(bxIn - cxCrack + (vnoise1(ly / 5, seed + 34) - 0.5) * 3) < 0.9) t += 0.28;
+              if (Math.abs(bxIn - cxCrack + (vnoise1(ly / 5, seed + 34) - 0.5) * 3) < 0.85) t += 0.24;
             }
           }
 
@@ -307,15 +307,15 @@ export const arch = definePainter<ArchP>("op.arch", {
           const keyStep = (hash1(row, seed + 69) - 0.5) * 28;
           const nearAbutR = lx > p.x1 - 36 + keyStep;
           const nearAbutL = lx < p.x0 + 36 + keyStep;
-          const abutKeyShade = nearAbutR ? clamp((lx - (p.x1 - 36 + keyStep)) / 56, 0, 1) * 0.14
-            : nearAbutL ? clamp(((p.x0 + 36 + keyStep) - lx) / 56, 0, 1) * 0.12 : 0;
+          const abutKeyShade = nearAbutR ? clamp((lx - (p.x1 - 36 + keyStep)) / 56, 0, 1) * 0.12
+            : nearAbutL ? clamp(((p.x0 + 36 + keyStep) - lx) / 56, 0, 1) * 0.10 : 0;
           t += abutKeyShade;
 
-          if (isMortar || nearAbutR || nearAbutL || abutShadow > 0.15) {
+          if (isMortar || nearAbutR || nearAbutL || abutShadow > 0.14) {
             mat = "karst";
-          } else if (bWarm > 0.28 && t < 0.72) {
+          } else if (bWarm > 0.64 && t < 0.56) {
             mat = "stone";
-            t = clamp(t + 0.03, 0.24, 0.94);
+            t = clamp(t - 0.02, 0.18, 0.72);
           } else {
             mat = "karst";
           }
@@ -334,8 +334,8 @@ export const arch = definePainter<ArchP>("op.arch", {
           }
         }
 
-        // Depth darkening down into the shadowed gorge
-        t += 0.12 * (1 - Math.exp(-depth / 320));
+        // Subtle depth darkening down into the shadowed gorge
+        t += 0.10 * (1 - Math.exp(-depth / 340));
         if (fog > 0) t *= 1 - fog * 0.7;
 
         if (mat === "pine") {
@@ -343,11 +343,11 @@ export const arch = definePainter<ArchP>("op.arch", {
         } else if (mat === "moss") {
           b.set(x, y, tone(M, clamp(t, 0.32, 0.94), x, y, 0.14));
         } else if (mat === "stone") {
-          b.set(x, y, tone(S, clamp(t, 0.20, 0.96), x, y, 0.14));
-        } else if (t > 0.94 && fog <= 0.1) {
+          b.set(x, y, tone(S, clamp(t, 0.16, 0.88), x, y, 0.14));
+        } else if (t > 0.96 && fog <= 0.1) {
           b.set(x, y, P.ink[1]!);
         } else {
-          b.set(x, y, tone(K, clamp(t, 0.14, 0.98), x, y, 0.14));
+          b.set(x, y, tone(K, clamp(t, 0.14, 0.96), x, y, 0.14));
         }
       }
     }

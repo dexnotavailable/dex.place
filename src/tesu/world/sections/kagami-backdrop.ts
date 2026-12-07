@@ -239,15 +239,24 @@ export function kagamiBackdrop(b: WorldBuilder): void {
       pools: [[4700, 340, 0.52], [6300, 390, 0.56], [8200, 360, 0.48], [10200, 420, 0.54]], cover: 0.08, foot: 0.10,
     },
   ];
-  // Upper-world east of Kagami (Gate Road & Palace West Wing, x >= 111 H, y <= 90 H): keep
-  // WALKER_VEILS (D05 <= 48 far px!) + Walker wading pools active on the far plane so the Great
-  // Walker's hind hooves stay veiled in drifting mist from elevated vantage points (144.8 H), while
-  // leaving Hoài Phố harbour (y > 90 H) and far-east valleys (far x >= 1200) 100% unchanged.
-  const GATE_PALACE_FOG: FogLayer[] = HOAIPHO_FOG.map((l) =>
-    l.plane === "far"
-      ? { ...l, pools: [[560, 170, 1.0], [720, 190, 0.85]], veils: WALKER_VEILS }
-      : l,
-  );
+  // Upper-world east of Kagami (Gate Road & Palace West Wing, x >= 111 H, y <= 90 H):
+  // Round 28 W7 (synced w/ @sky #521): keep KAGAMI_WATER (preserving KAGAMI_LAKE.lip & edge[0]=64 so
+  // Kagami Mirror Lake never terminates in a sharp horizontal tray line at y=70% behind Gate Road's
+  // left pine!) AND preserve Kagami's mid/back/FALLS_FOOT lake mist banks alongside WALKER_VEILS while
+  // leaving Hoài Phố harbour (line 268, y > 90 H) 100% untouched!
+  const KAGAMI_WATER = {
+    deep: "#1e5d8f", body: "#3d91be", shallow: "#96d7e6", glint: "#f4fbff",
+    mirror: [0.66, 0.83, 0.91] as [number, number, number],
+    near: KAGAMI_NEAR_WATER,
+    ...KAGAMI_LAKE,
+  };
+  const GATE_PALACE_FOG: FogLayer[] = [
+    ...HOAIPHO_FOG.filter((l) => l.plane === "sky"),
+    { plane: "far", density: 0.78, height: 92, apron: 20, roll: 0.78, size: 320, drift: 0.8, colour: "#e0f1fa", pools: [[560, 170, 1.0], [720, 190, 0.85]], cover: 0.54, foot: 0.26, veils: WALKER_VEILS },
+    { plane: "mid", density: 0.70, height: 78, apron: 22, roll: 0.82, size: 195, drift: 1.8, colour: "#eaf5fb", pools: MID_POOLS, cover: 0.22, foot: 0.20, veils: MID_VEILS },
+    { plane: "back", density: 0.30, height: 38, apron: 12, roll: 0.85, size: 130, drift: 2.4, colour: "#eef7fc", pools: BACK_POOLS, cover: 0, foot: 0.16, veils: BACK_VEILS },
+    FALLS_FOOT,
+  ];
   b.atmos({ x: 0, ...MORNING, mist: 0, water: HOAIPHO_WATER, fog: HOAIPHO_FOG });
   // Kagami's own (the lake and the pass, above Shiraito and Hoài Phố):
   // - no shader mist bands (mist 0): their stepped alpha dithered a 1 px screen door over the
@@ -262,11 +271,11 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // - (round 4, the sky lane) the sky deepens to a clear zenith over a pale, warm horizon in
   //   flat bands, the sun blooms in stepped warm rings, and fog lies on the water at every
   //   background plane's waterline, thicker with distance (depth by rendering)
-  b.atmos({ x: 0, y1: h(90), blend: h(4), ...MORNING, sky: KAGAMI_SKY, mist: 0, water: { deep: "#1e5d8f", body: "#3d91be", shallow: "#96d7e6", glint: "#f4fbff", mirror: [0.66, 0.83, 0.91], near: KAGAMI_NEAR_WATER, ...KAGAMI_LAKE }, glow: KAGAMI_GLOW, fog: KAGAMI_FOG, fades: KAGAMI_FADES });
+  b.atmos({ x: 0, y1: h(90), blend: h(4), ...MORNING, sky: KAGAMI_SKY, mist: 0, water: KAGAMI_WATER, glow: KAGAMI_GLOW, fog: KAGAMI_FOG, fades: KAGAMI_FADES });
   // (past the lake's east end the world's morning again: Hoài Phố Main Street & East Quay below y=90 H,
-  // and Gate Road / Ink Palace above y=90 H keeping WALKER_VEILS over the far lake!)
+  // and Gate Road / Ink Palace above y=90 H keeping KAGAMI_WATER & Kagami/Walker lake mist seamless!)
   b.atmos({ x: h(111), blend: h(4), ...MORNING, mist: 0, water: HOAIPHO_WATER, fog: HOAIPHO_FOG, glow: { ...KAGAMI_GLOW, plain: true } });
-  b.atmos({ x: h(111), y1: h(90), blend: h(4), ...MORNING, mist: 0, water: HOAIPHO_WATER, fog: GATE_PALACE_FOG, glow: { ...KAGAMI_GLOW, plain: true } });
+  b.atmos({ x: h(111), y1: h(90), blend: h(4), ...MORNING, mist: 0, water: KAGAMI_WATER, fog: GATE_PALACE_FOG, glow: { ...KAGAMI_GLOW, plain: true } });
 
   // the sky: colossal anime cumulonimbus pixel-art cloud formations (strict Tesu P palette) slowly
   // drifting east across the summer azure sky (explicit seeds so isle-bell / isle-drum / karst never reseed;

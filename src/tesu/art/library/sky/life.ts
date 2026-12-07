@@ -332,13 +332,14 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
       return;
     }
 
-    // "wisps": 3 organic, asymmetrical hand-pixelled Shinkai cirrus/mist ribbons with crisp solid
-    // sunlit cores tapering cleanly into fine horizontal wind-torn hair-streaks (zero checkerboard grid!)
+    // "wisps": 3 staggered, airy silk-thin Shinkai mist ribbons with soft wind-torn hair-streaks
+    // and cool atmospheric mist bellies under warm sunlit upper filaments (never stark white bars!)
     const ribbons: readonly [number, number, number, number, number][] = [
-      [-hh * 0.46, -hw * 0.10, hw * 0.76, 2.5, 0.0],
-      [hh * 0.04,   hw * 0.06, hw * 0.88, 3.1, 2.2],
-      [hh * 0.50,  -hw * 0.04, hw * 0.68, 2.2, 4.4],
+      [-hh * 0.46, -hw * 0.24, hw * 0.66, 2.0, 0.0],
+      [hh * 0.04,   hw * 0.12, hw * 0.78, 2.5, 2.2],
+      [hh * 0.48,  -hw * 0.06, hw * 0.60, 1.8, 4.4],
     ];
+    const cAir = P.range[0]!;
     for (let y = Ya; y < Yb; y++) {
       const ly = c.ly(y + 0.5);
       for (let x = Xa; x < Xb; x++) {
@@ -347,27 +348,26 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
           const [by, cx0, halfSpan, th, bph] = ribbons[bi]!;
           const nx = (lx - cx0) / halfSpan;
           if (Math.abs(nx) >= 1) continue;
-          // Asymmetric tapered wind-stream curve
-          const arch = Math.sin(nx * 3.6 - phase + bph) * 2.2 + Math.cos(nx * 1.9 + bph) * 1.1;
+          const arch = Math.sin(nx * 3.2 - phase + bph) * 2.0 + Math.cos(nx * 1.7 + bph) * 1.0;
           const dy = ly - (by + arch);
-          const env = Math.pow(Math.max(0, 1 - nx * nx), 0.85);
-          const localTh = th * env * (0.82 + 0.18 * Math.sin(nx * 6.5 - phase + bph));
+          const env = Math.pow(Math.max(0, 1 - nx * nx), 0.9);
+          const localTh = th * env * (0.80 + 0.20 * Math.sin(nx * 6.0 - phase + bph));
           if (Math.abs(dy) > localTh) continue;
           const core = 1 - Math.abs(dy) / Math.max(0.4, localTh);
-          const endFrac = Math.min(nx + 1, 1 - nx); // 0 at tips .. 1 at middle
-          // Tips shred cleanly into fine horizontal 1px wind filaments (alternate rows + sliding dash)
-          if (endFrac < 0.36) {
+          const endFrac = Math.min(nx + 1, 1 - nx);
+          // Feathered wind-torn silk ends + subtle airy breaks along outer edges
+          if (endFrac < 0.44) {
             if (((y + bi + (f & 1)) & 1) === 1) continue;
-            const dash = Math.sin(lx * 0.35 - phase * 1.5 + bi * 2.1);
-            if (dash < 0.35 - endFrac * 1.4) continue;
-          } else if (core < 0.32 && ((x - f + y) & 1) === 1) {
+            const dash = Math.sin(lx * 0.32 - phase * 1.5 + bi * 2.1);
+            if (dash < 0.40 - endFrac * 1.35) continue;
+          } else if (core < 0.44 && ((x - f + y) & 1) === 1) {
             continue;
           }
-          const col = dy < -localTh * 0.18
-            ? (core > 0.45 ? cCream : cPeach)
-            : core > 0.42
-              ? cWhite
-              : cMist;
+          const col = dy < -localTh * 0.22
+            ? (core > 0.52 ? cCream : cPeach)
+            : core > 0.48
+              ? cMist
+              : cAir;
           b.set(x, y, col);
           break;
         }

@@ -43,10 +43,13 @@
   box-shadow: 0 0 0 2px #fff;
 }
 .btn:active, .pop:active {
-  transform: translateY(1px) scale(var(--pop-press));
+  transform: translateY(1px) scale(0.98);
   box-shadow: none;
   transition-duration: var(--d-press);
   transition-timing-function: var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .pop { transition: none; }
 }
 
 /* ------------------------------------------------------------------- keys */

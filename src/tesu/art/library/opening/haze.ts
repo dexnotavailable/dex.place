@@ -193,13 +193,24 @@ function paintFar(c: PaintCtx, p: FarKarstP): void {
           t *= Math.pow(Math.max(0, 1 - m), 1.35);
         }
         t = clamp(t, 0, 0.999);
-        // flat steps across the full 7-tone range ramp R[0..6] (#e4ecef -> #62798a), narrow dither only on seams
+        // flat steps across the full 7-tone range ramp R[0..6] (#e4ecef -> #62798a), narrow dither only on seams;
+        // front-row upper sunward-left ridges catch subtle golden-hour atmospheric bounce (`P.cumulus[0..1]`)!
         const maxIdx = R.length - 1;
         const pos = t * maxIdx;
         let i = Math.floor(pos);
         const q = (pos - i - 0.84) / 0.16;
         if (q > 0 && bay(x, y, kc) < q) i++;
-        b.set(x, y, R[Math.min(maxIdx, Math.max(0, i))]!);
+        const rimDepth = lx - xl;
+        const aboveMist = v > fogV + 0.14;
+        const goldenRim = f.row === 0 && aboveMist && i <= 1 && (
+          (rimDepth < 1.8 / d + 0.9 && v > 0.44) ||
+          (inCap && below < capD * 0.30 && u < 0.28 && v > 0.56)
+        );
+        if (goldenRim) {
+          b.set(x, y, rimDepth < 0.9 / d + 0.45 ? P.cumulus[0]! : P.cumulus[1]!);
+        } else {
+          b.set(x, y, R[Math.min(maxIdx, Math.max(0, i))]!);
+        }
       }
     }
   }

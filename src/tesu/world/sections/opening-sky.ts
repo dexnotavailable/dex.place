@@ -434,7 +434,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fps: 5, fade: 0.22, under: true, bob: { ay: 2, py: 7.2, ax: 1, px: 9.8, ph: 1.1 },
   });
   airSprite("air-wisps-bell", "sky", "sky.shimmer", 445, LAKE_Y, 228, { w: 154, h: 42, kind: "wisps" }, {
-    fps: 5, fade: 0.24, under: true, bob: { ay: 2, py: 8.4, ax: 3, px: 12.0, ph: 0.7 },
+    fps: 5, fade: 0.32, under: true, bob: { ay: 2, py: 8.4, ax: 3, px: 12.0, ph: 0.7 },
   });
   // Kagami far-plane crane echelon & morning blossom/gold wind petals (cleanly east of morning sun bloom, behind Walker/P2!)
   airSprite("air-cranes-kagami", "far", "sky.flock", 615, LAKE_Y, 266, { variant: "crane", n: 5, w: 146, h: 42, size: 8, dir: 1 }, {
@@ -467,7 +467,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fps: 7, fade: 0.06, bob: { ay: 3, py: 6.0, ax: 2, px: 8.5, ph: 1.4 },
   });
   airSprite("air-wisps-eastern", "far", "sky.shimmer", 2620, LAKE_Y, 134, { w: 162, h: 44, kind: "wisps" }, {
-    fps: 5, fade: 0.24, bob: { ay: 2, py: 7.8, ax: 3, px: 11.4, ph: 1.6 },
+    fps: 5, fade: 0.34, bob: { ay: 2, py: 7.8, ax: 3, px: 11.4, ph: 1.6 },
   });
   airSprite("air-swallows-tsuji", "far", "sky.flock", 2820, LAKE_Y, 148, { variant: "swallow", n: 5, w: 130, h: 42, size: 6, dir: -1 }, {
     fps: 7, fade: 0.12, patrol: [2620, 3040], speed: 148, bob: { ay: 4, py: 5.0, ax: 0, px: 1, ph: 2.4 },
@@ -496,8 +496,8 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   airSprite("air-cranes-gateroad", "far", "sky.flock", 1090, LAKE_Y, 240, { variant: "crane", n: 2, w: 86, h: 28, size: 7, dir: 1 }, {
     fps: 6, fade: 0.14, patrol: [940, 1260], speed: 96, bob: { ay: 3, py: 6.8, ax: 0, px: 1, ph: 0.7 },
   });
-  airSprite("air-wisps-gateroad", "far", "sky.shimmer", 830, LAKE_Y, 212, { w: 150, h: 40, kind: "wisps" }, {
-    fps: 5, fade: 0.24, bob: { ay: 2, py: 8.2, ax: 3, px: 11.6, ph: 1.9 },
+  airSprite("air-wisps-gateroad", "far", "sky.shimmer", 885, LAKE_Y, 228, { w: 150, h: 40, kind: "wisps" }, {
+    fps: 5, fade: 0.36, bob: { ay: 2, py: 8.2, ax: 3, px: 11.6, ph: 1.9 },
   });
   airSprite("air-cranes-pillarhop", "far", "sky.flock", 1540, LAKE_Y, 242, { variant: "crane", n: 2, w: 86, h: 28, size: 7, dir: -1 }, {
     fps: 6, fade: 0.14, patrol: [1380, 1720], speed: 98, bob: { ay: 3, py: 7.0, ax: 0, px: 1, ph: 2.3 },
@@ -507,14 +507,19 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fps: 6, fade: 0.16, patrol: [2240, 2600], speed: 94, bob: { ay: 3, py: 7.2, ax: 0, px: 1, ph: 1.1 },
   });
   airSprite("air-wisps-yuemen", "far", "sky.shimmer", 3100, LAKE_Y, -206, { w: 156, h: 40, kind: "wisps" }, {
-    fps: 5, fade: 0.28, bob: { ay: 2, py: 8.6, ax: 3, px: 12.2, ph: 0.4 },
+    fps: 5, fade: 0.36, bob: { ay: 2, py: 8.6, ax: 3, px: 12.2, ph: 0.4 },
   });
   // The Peak high-altitude alpine sky: strictly isolated above Kumoji/Tsuji/Yuemen, clear of .controls-m & Sky Palaces
   airSprite("air-cranes-peak", "far", "sky.flock", 2580, LAKE_Y, 446, { variant: "crane", n: 2, w: 92, h: 30, size: 7, dir: 1 }, {
     fps: 6, fade: 0.14, patrol: [2420, 2800], speed: 96, bob: { ay: 3, py: 6.9, ax: 0, px: 1, ph: 1.7 },
   });
   airSprite("air-wisps-peak", "far", "sky.shimmer", 3150, LAKE_Y, 420, { w: 156, h: 42, kind: "wisps" }, {
-    fps: 5, fade: 0.24, bob: { ay: 2, py: 8.0, ax: 3, px: 11.8, ph: 2.6 },
+    fps: 5, fade: 0.34, bob: { ay: 2, py: 8.0, ax: 3, px: 11.8, ph: 2.6 },
+  });
+  // Round 28 S5 — Gate Road -> Kagami Lake distant horizon mist handoff: delicate slow drifting mist veil
+  // softly feathering the far lake-to-valley transition seen past Gate Road's left cliff pine (synced w/ @water)
+  airSprite("air-mist-gateroad-horizon", "far", "sky.shimmer", 575, LAKE_Y, 10, { w: 220, h: 44, kind: "wisps" }, {
+    fps: 4, fade: 0.38, bob: { ay: 1, py: 9.2, ax: 4, px: 14.0, ph: 0.9 },
   });
 }
 

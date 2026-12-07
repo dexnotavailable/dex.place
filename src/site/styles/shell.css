@@ -171,10 +171,10 @@
     color var(--d-hover) var(--ease-std),
     transform var(--d-pop) var(--ease-spring);
 }
-.nav__link .px { color: var(--muted); transition: color var(--d-hover) var(--ease-std), translate var(--d-hover) steps(2, end); }
+.nav__link .px { color: var(--muted); transition: color var(--d-hover) var(--ease-std), translate 200ms var(--ease-spring); }
 @media (hover: hover) {
   .nav__link:hover { color: var(--fg); transform: translateY(-1px); }
-  .nav__link:hover .px { color: var(--yellow); }
+  .nav__link:hover .px { color: var(--yellow); translate: 0 -1px; }
 }
 .nav__link:active { transform: translateY(1px); transition-duration: var(--d-press); }
 /* The current section: box-free whisper tint + crisp accent underline (no heavy border box or offset shadow). */
@@ -199,9 +199,12 @@
   opacity: 0;
   pointer-events: none;
   transition:
-    translate 180ms var(--ease-out),
-    width 180ms var(--ease-out),
+    translate 200ms var(--ease-out),
+    width 200ms var(--ease-out),
     opacity 120ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav__link, .nav__link .px, .nav__ind, .menu__link, .menu__arrow, .ftr__nav a { transition: none; }
 }
 /* While the block sits under a hovered, not-current link, that link's text
    goes dark on it; the current one goes back to plain. */
@@ -267,10 +270,21 @@
   transition: transform var(--d-pop) var(--ease-spring), background-color var(--d-hover) var(--ease-std);
 }
 .menu__link:active { transform: translateY(1px); box-shadow: none; transition-duration: var(--d-press); }
+@media (hover: hover) {
+  .menu__link:hover { background: color-mix(in srgb, var(--ink, #1f1729) 4%, transparent); }
+  .menu__link:hover .menu__arrow { translate: 4px 0; color: var(--fg); }
+}
 .menu__link[aria-current] { background: var(--yellow-t); border-bottom-color: transparent; box-shadow: inset 4px 0 0 var(--yellow); }
-.menu__arrow { margin-left: auto; color: var(--muted); }
+.menu__arrow { margin-left: auto; color: var(--muted); transition: translate 200ms var(--ease-spring), color var(--d-hover) var(--ease-std); }
 .menu__foot { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: var(--s-4); border-top: var(--bw) solid var(--line); }
 .menu__foot .btn { width: 100%; min-height: 52px; justify-content: center; }
+@media (max-height: 520px) and (min-width: 560px) {
+  .menu:popover-open { gap: var(--s-3); padding: 8px var(--pad) 16px; }
+  .menu__list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 16px; }
+  .menu__link { min-height: 44px; padding: 8px 10px; }
+  .menu__foot { flex-wrap: nowrap; padding-top: var(--s-3); }
+  .menu__foot .btn { min-height: 44px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   .menu:popover-open { transition: opacity 160ms linear, translate 320ms var(--ease-out); }
   @starting-style {

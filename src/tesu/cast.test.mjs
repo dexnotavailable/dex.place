@@ -73,6 +73,7 @@ test("cast: all live 128px Phase 1 + Phase 2 SFW cast sprites pass sprite contra
     "npc-m6", "npc-w14", "npc-m1", "npc-m2", "yuki-cloak",
     "kuro", "ropeway-keeper", "abbot-gen", "hayate",
     "mirror-polisher", "town-m3", "npc-m3", "town-m2",
+    "master-tie", "town-m4", "npc-m5",
   ];
   for (const who of allWho) {
     const dir = join(root, who, "idle");

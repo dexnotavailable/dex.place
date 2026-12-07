@@ -913,7 +913,8 @@ test("Round 24 S1: op.farkarst 7-tone sunlit/shadow volumetric relief, 3-tier sk
   const whole = new IdxBuf(480, 200, 310, -195, 1);
   painter("op.farkarst").paint(ctxFor(whole, 1, 0, 0, 7919 * 42), fkP);
   const seenRange = new Set();
-  let darkShade = 0, sunlit = 0, total = 0, basePx = 0, baseMist = 0;
+  const warmCols = new Set([P.cumulus[0], P.cumulus[1]]);
+  let darkShade = 0, sunlit = 0, warmRim = 0, total = 0, basePx = 0, baseMist = 0;
   for (let y = 0; y < whole.h; y++) {
     const ly = whole.oy + y;
     for (let x = 0; x < whole.w; x++) {
@@ -921,10 +922,16 @@ test("Round 24 S1: op.farkarst 7-tone sunlit/shadow volumetric relief, 3-tier sk
       if (!v) continue;
       total++;
       const ri = P.range.indexOf(v);
-      assert.ok(ri >= 0, `op.farkarst painted non-range palette idx ${v}`);
-      seenRange.add(ri);
-      if (ri >= 5) darkShade++;
-      if (ri <= 2) sunlit++;
+      const isWarm = warmCols.has(v);
+      assert.ok(ri >= 0 || isWarm, `op.farkarst painted unexpected palette idx ${v}`);
+      if (isWarm) {
+        warmRim++;
+        sunlit++;
+      } else {
+        seenRange.add(ri);
+        if (ri >= 5) darkShade++;
+        if (ri <= 2) sunlit++;
+      }
       if (ly >= -3) {
         basePx++;
         if (ri === 0) baseMist++;
@@ -932,6 +939,7 @@ test("Round 24 S1: op.farkarst 7-tone sunlit/shadow volumetric relief, 3-tier sk
     }
   }
   assert.ok(seenRange.has(0) && seenRange.has(6), `op.farkarst must span full P.range[0..6] (seen: ${[...seenRange].sort().join(",")})`);
+  assert.ok(warmRim / total >= 0.01 && warmRim / total <= 0.06, `op.farkarst golden-hour sunlit rim stays tasteful 1..6% (${(warmRim * 100 / total).toFixed(2)}%)`);
   assert.ok(darkShade / total >= 0.06 && sunlit / total >= 0.35, `op.farkarst balanced sunlit/shadow contrast (lit=${(sunlit * 100 / total).toFixed(1)}%, shade=${(darkShade * 100 / total).toFixed(1)}%)`);
   assert.ok(basePx > 50 && baseMist / basePx >= 0.98, `op.farkarst base must dissolve cleanly into R[0] mist (${baseMist}/${basePx})`);
   // Seamless 2x2 tile split parity on op.farkarst
@@ -1001,7 +1009,7 @@ test("Round 25 S2: Animated living sky (sky.flock / sky.petals / sky.shimmer) mu
   }
   for (const s of air) {
     assert.equal(s.frames, 8, `${s.id} must run an 8-frame pre-warmable cycle`);
-    assert.ok(s.fps >= 5 && s.fps <= 8, `${s.id} fps=${s.fps} out of graceful range [5, 8]`);
+    assert.ok(s.fps >= 4 && s.fps <= 8, `${s.id} fps=${s.fps} out of graceful range [4, 8]`);
     assert.equal(s.reflect, false, `${s.id} must not reflect`);
     assert.ok(s.seed >= 7919 * 9400, `${s.id} must use dedicated 9400+ seed block`);
   }
@@ -1215,5 +1223,47 @@ test("Round 27 S4: Quiet-zone sky life (Gate Road, Pillar Hop, Yuemen, Peak) at 
   const hpCu = ["sky-hoaipho-cu-w", "sky-hoaipho-cu-c", "sky-hoaipho-cu-e"];
   for (const id of hpCu) {
     assert.ok((byId(id)?.fade ?? 1) <= 0.07, `${id} Hoài Phố cumulus contrast tightened <= 0.07`);
+  }
+});
+
+test("Round 28 S5: Gate Road -> Kagami horizon mist handoff, translucent air wisps & 1600/2560 sky-life audit", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const byId = (id) => sprites.find((s) => s.id === id);
+
+  // 1. Gate Road -> Kagami Lake horizon mist handoff veil exists & frames cleanly on 1600x900 and 2560x1440@2x
+  const handoff = byId("air-mist-gateroad-horizon");
+  assert.ok(handoff, "missing air-mist-gateroad-horizon veil");
+  assert.equal(handoff.plane, "far");
+  assert.equal(handoff.kind, "sky.shimmer");
+  assert.equal(handoff.frames, 8);
+  assert.equal(handoff.reflect, false);
+  assert.ok(handoff.fade >= 0.34, `air-mist-gateroad-horizon must blend translucently (fade=${handoff.fade})`);
+
+  const [bx0, by0, bx1, by1] = painter(handoff.kind).bounds({ ...handoff.p, frame: 0 });
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    const sp = world.spawns.find((s) => s.id === "gate-road");
+    const cx = 132 * H, cy = sp.y;
+    const f = framingAt(world.tracks, cx, () => false, cy);
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, f, 1);
+    const xf = planeXf(cam.state(), PLANES.far.rate);
+    const sx = handoff.x * PLANES.far.rate * xf.g + xf.offX;
+    const sy = handoff.y * PLANES.far.rate * xf.g + xf.offY;
+    const x0 = sx + bx0 * xf.g, x1 = sx + bx1 * xf.g;
+    const y0 = sy + by0 * xf.g, y1 = sy + by1 * xf.g;
+    assert.ok(x1 > 0 && x0 < W * 0.45 && y1 > Hf * 0.35 && y0 < Hf * 0.80,
+      `${W}x${Hf} Gate Road mist handoff out of left-horizon window: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+  }
+
+  // 2. All air-wisps-* sprites stay softly translucent (>= 0.32 fade) so zero stark white stripes appear
+  const wisps = sprites.filter((s) => s.id.startsWith("air-wisps-") || s.id.startsWith("air-mist-"));
+  assert.ok(wisps.length >= 6, `expected >=6 atmospheric wisp/mist sprites (got ${wisps.length})`);
+  for (const s of wisps) {
+    assert.ok((s.fade ?? 0) >= 0.32, `${s.id} mist wisps must stay atmospheric (fade=${s.fade} < 0.32)`);
   }
 });

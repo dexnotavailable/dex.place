@@ -511,4 +511,33 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   }
   checkAnimDiff("hall.piclamp", { w: 180, h: 120 }, 0, 3, 80);
   checkAnimDiff("op.gategarland", { h: 300, pw: 26, to: [460, -28] }, 0, 3);
+
+  // Round 28 P8: Final realm NPC anchors (`master-tie` Peak, `town-m4` East Pavilion), live rising
+  // incense smoke wisps on both Tsuji & Peak shrines (`tsuji.shrine.life`), and cool limestone harmony
+  // on Gate Road `op.arch` voussoirs (cool P.karst dominant, pale P.stone accents, zero P.earth).
+  for (const id of ["master-tie", "town-m4"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.plane === "play");
+    assert.ok(sp, `Round 28 P8 NPC sprite anchor '${id}' placed on play plane`);
+  }
+  checkAnimDiff("tsuji.shrine.life", { h: 186, w: 164 }, 0, 3, 250);
+  const archPt = painter("op.arch");
+  const archBuf = new IdxBuf(440, 260);
+  archPt.paint(ctxFor(archBuf, 1, 20, 20, 211), {
+    x0: 80, x1: 360, padL: 60, padR: 60,
+    top: [0, 10, 420, 0], crownY: 70, springY: 190, botY: 230, ring: 54, veg: 0.6,
+  });
+  const karstSet = new Set(P.karst);
+  const stoneSet = new Set(P.stone);
+  const earthSet = new Set(P.earth);
+  let kPx = 0, sPx = 0, ePx = 0;
+  for (let y = 0; y < archBuf.h; y++) {
+    for (let x = 0; x < archBuf.w; x++) {
+      const v = archBuf.get(x, y);
+      if (karstSet.has(v)) kPx++;
+      else if (stoneSet.has(v)) sPx++;
+      else if (earthSet.has(v)) ePx++;
+    }
+  }
+  assert.equal(ePx, 0, `op.arch has zero P.earth pixels (got ${ePx})`);
+  assert.ok(kPx > sPx * 2, `op.arch uses cool P.karst limestone dominantly over P.stone (${kPx} karst vs ${sPx} stone)`);
 });

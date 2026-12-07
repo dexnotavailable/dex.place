@@ -163,4 +163,9 @@ export function kagamiJetty(b: WorldBuilder): void {
   // over them at play zoom; the deck's reflection stands where their images would be
   const quiet = new Set(["prop:jetty-barrel", "prop:jetty-crate", "prop:jetty-jar"]);
   for (const sp of b.def.sprites) if (quiet.has(sp.id)) sp.reflect = false;
+
+  // (Round 28 G9) Welcoming Kagami east jetty guardian standing cleanly between the tall mooring post cluster
+  // (104.3 H) and the lift top station (106.5 H), well clear of the opening postcard sightline (catch = 100 H),
+  // casting a crisp mirror reflection in Kagami Lake.
+  b.sprite({ id: "npc-m5", plane: "play", kind: "seo", x: h(105.35), y: DECK_Y, p: {}, frames: 1, flip: true, reflect: true, seed: fresh(90) });
 }

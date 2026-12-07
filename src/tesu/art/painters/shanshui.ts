@@ -1105,6 +1105,82 @@ export const cabletag = definePainter<CableTagP>("cabletag", {
   },
 });
 
+// --- live East Pavilion vertical cascade spray, mist puffs & rushing foam streaks ---------------
+
+export interface CascadeSprayP {
+  /** Width of the plunging waterfall column, px. */
+  w: number;
+  /** Vertical span of this cascade spray beat, px. */
+  h: number;
+  /** Phase offset in radians so stacked decks ripple organically out of sync. */
+  phase?: number;
+  /** 0..5 seamless 6-frame plunging water & mist puff loop. */
+  frame?: number;
+}
+
+/** Airy animated downward-rushing whitewater foam streaks, edge mist puffs & sunlit parabolic spray droplets. */
+export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
+  bounds(p) {
+    return [-p.w * 0.5 - 38, -p.h * 0.5 - 16, p.w * 0.5 + 38, p.h * 0.5 + 18];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const ph = p.phase ?? 0;
+    const ang = (f / 6) * Math.PI * 2 + ph;
+    const pfA = f / 6, pfB = ((f + 3) % 6) / 6;
+    const wA = 0.5 - 0.5 * Math.cos((f / 6) * Math.PI * 2);
+    const hw = p.w * 0.5, hh = p.h * 0.5;
+
+    // 1. Airy periodic downward-rushing whitewater shimmer streaks & feathery mist wisps along cascade edges
+    //    (sparse translucent shimmer — preserves cedar beams, stairs & carved rock behind!)
+    rect(c, -hw - 26, -hh - 6, hw + 26, hh + 6, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const u = Math.abs(lx) / Math.max(8, hw);
+      const v = ly / Math.max(8, hh); // -1..+1
+      const vEnv = Math.max(0, 1 - v * v);
+      if (vEnv < 0.08) return 0;
+      // Inner falling whitewater foam streaks (2-phase downward scroll, zero loop pop)
+      if (u < 0.96) {
+        const flow = wA * fbm(lx / 4.2, (ly - pfA * 48) / 14, c.seed + 13, 2)
+          + (1 - wA) * fbm(lx / 4.2, (ly - pfB * 48) / 14, c.seed + 13, 2);
+        const streak = flow * (1 - u * u * 0.55) * vEnv;
+        if (streak > 0.62) return P.cloud[0]!;
+        if (streak > 0.54 && ((x + y) & 1) === 0) return u > 0.45 ? P.jade[0]! : P.cloud[1]!;
+      }
+      // Asymmetric airy aqua-silver edge mist wisps peeling outward near rock/deck breaks (never symmetric cotton balls!)
+      if (u >= 0.48 && u < 1.80) {
+        const vOff = lx >= 0 ? -0.22 : 0.18;
+        const vShift = v - vOff;
+        if (Math.abs(vShift) < 0.64) {
+          const puffEnv = Math.max(0, 1 - Math.abs(vShift) / 0.64) * Math.max(0, 1 - Math.abs(u - 1.02) / 0.78);
+          const driftX = (lx >= 0 ? -1 : 1) * pfA * 22;
+          const driftXB = (lx >= 0 ? -1 : 1) * pfB * 22;
+          const pn = wA * fbm((lx + driftX) / 9.5, (ly - pfA * 18) / 7.5, c.seed + 29, 2)
+            + (1 - wA) * fbm((lx + driftXB) / 9.5, (ly - pfB * 18) / 7.5, c.seed + 29, 2);
+          const cov = puffEnv * (0.36 + 0.88 * pn);
+          if (cov > 0.76) return P.cloud[0]!;
+          if (cov > 0.62 && ((x + y) & 1) === 0) return P.cloud[1]!;
+          if (cov > 0.48 && ((x + y * 2) & 3) === 0) return P.jade[0]!;
+        }
+      }
+      return 0;
+    });
+
+    // 2. 18 crisp sunlit parabolic spray droplets kicking outward left & right into the pavilion air
+    for (let k = 0; k < 18; k++) {
+      const side = (k % 2 === 0) ? -1 : 1;
+      const phD = ((f + k * 1.45) % 6) / 6;
+      const startY = (hash1(k * 7 + 3, c.seed + 43) - 0.5) * hh * 1.15;
+      const dx = side * (hw * (0.62 + 0.30 * hash1(k * 11, c.seed + 47)) + phD * (18 + (k % 4) * 6));
+      const dy = startY - Math.sin(phD * Math.PI) * (9 + (k % 3) * 4) + phD * phD * 18 + Math.sin(ang + k) * 1.2;
+      const sx = Math.round(c.X(dx)), sy = Math.round(c.Y(dy));
+      const col = phD < 0.42 ? P.cloud[0]! : phD < 0.74 ? P.cloud[1]! : P.jade[0]!;
+      c.buf.set(sx, sy, col);
+      if (k % 3 === 0 && phD > 0.15 && phD < 0.80) c.buf.set(sx - side, sy + 1, P.jade[0]!);
+    }
+  },
+});
+
 // --- the Kumo-bashi rope bridge ----------------------------------------------------------------
 
 export interface BridgeP {
