@@ -353,6 +353,8 @@ export interface YuemenStallP {
   r: number;
   /** Visual variant (0..3) so no two market stalls look identical. */
   variant?: number;
+  /** Skip static eave lanterns so live swaying lantern sprites replace them cleanly with zero ghost doubles (Round 25 W4). */
+  noLanterns?: boolean;
 }
 
 /**
@@ -377,8 +379,8 @@ export const yuemenStall = definePainter<YuemenStallP>("yuemen.stall", {
     const gL = gAt(-hw), gR = gAt(hw);
     const floorY = Math.min(-4, Math.min(gL, gR) + 4);
     const maxBot = Math.max(gL, gR) + 12;
-    const bodyH = Math.round(p.h * 0.64);
-    const roofH = Math.round(p.h * 0.42);
+    const bodyH = Math.round(p.h * 0.66);
+    const roofH = Math.round(p.h * 0.34);
     const eaveY = floorY - bodyH;
     const seed = c.seed + v * 37;
 
@@ -622,6 +624,10 @@ export interface YuemenStringP {
   r: number;
   /** Mean timber pole height above ringTop(x), px (default 168). */
   h?: number;
+  /** Optional per-pole heights above ringTop(x), px (overrides `h` per pole to keep clear of overhead flume). */
+  heights?: number[];
+  /** Animation frame (0..7) for live swaying night-market lanterns & fluttering tassels. */
+  frame?: number;
 }
 
 /**
@@ -631,28 +637,33 @@ export interface YuemenStringP {
 export const yuemenString = definePainter<YuemenStringP>("yuemen.string", {
   bounds(p) {
     const x0 = Math.min(...p.poles), x1 = Math.max(...p.poles);
-    const poleH = (p.h ?? 168) + 34;
+    const maxH = p.heights && p.heights.length > 0 ? Math.max(...p.heights) : (p.h ?? 168);
+    const poleH = maxH + 34;
     const edge = Math.max(Math.abs(x0), Math.abs(x1));
     const low = -Math.sqrt(Math.max(0, p.r * p.r - edge * edge)) + 16;
-    return [x0 - 20, -p.r - poleH, x1 + 20, low];
+    return [x0 - 24, -p.r - poleH, x1 + 24, low];
   },
   paint(c, p) {
     const r = p.r;
     const baseH = p.h ?? 168;
+    const f = (p.frame ?? 0) % 8;
+    const phase = (f / 8) * Math.PI * 2;
     const gAt = (lx: number): number => -Math.sqrt(Math.max(0, r * r - lx * lx));
     const poleTops = p.poles.map((px, i) => {
       const g = gAt(px);
-      const hh = baseH + Math.round((hash(i, 7, 733) - 0.5) * 18);
+      const targetH = p.heights?.[i];
+      const hh = targetH !== undefined ? targetH : baseH + Math.round((hash(i, 7, 733) - 0.5) * 18);
       return { px, g, top: g - hh, hh };
     });
 
-    // 1. Sagging hemp lantern cables + sculpted lanterns & tiny market pennants spanning between adjacent grounded poles
+    // 1. Taut festive hemp lantern cables + live swaying sculpted lanterns flanking stall roofs cleanly!
     for (let i = 0; i + 1 < poleTops.length; i++) {
       const A = poleTops[i]!, B = poleTops[i + 1]!;
-      const ax = A.px, ay = A.top + 14;
-      const bx = B.px, by = B.top + 14;
+      const ax = A.px, ay = A.top + 10;
+      const bx = B.px, by = B.top + 10;
       const span = bx - ax;
-      const sag = Math.min(34, span * 0.085);
+      // Tauter cable sag (0.044) so cables & lanterns float gracefully clear of stall eaves!
+      const sag = Math.min(20, span * 0.044) + Math.sin(phase + i * 1.4) * 1.1;
       const ropeY = (t: number): number => ay + (by - ay) * t + sag * 4 * t * (1 - t);
       const steps = Math.max(8, Math.ceil(span * c.d * 1.4));
       for (let k = 0; k <= steps; k++) {
@@ -662,19 +673,27 @@ export const yuemenString = definePainter<YuemenStringP>("yuemen.string", {
         c.buf.set(X, Y, P.ink[0]!);
         c.buf.set(X, Y + 1, P.umber[4]!);
       }
-      // hang 3 sculpted lanterns along each span + tiny cloth market pennants between them
-      const nLan = Math.max(2, Math.round(span / 145));
-      for (let j = 0; j < nLan; j++) {
-        const t = (j + 0.5) / nLan;
-        const lx0 = ax + span * t;
+      // Hang 2 lanterns cleanly near each open pole bay (t=0.14, 0.86) so ZERO lantern overlaps any stall roof/eave!
+      const lanTs = [0.14, 0.86];
+      for (let j = 0; j < lanTs.length; j++) {
+        const t = lanTs[j]!;
+        const anchorX = ax + span * t;
         const ry0 = ropeY(t);
+        const swing = Math.sin(phase + i * 1.3 + j * 2.1);
+        const lx0 = anchorX + swing * 3.4;
         const rad = 10 + (j % 2);
-        const drop = 7;
-        // cord from cable to lantern ring
-        fill(c, lx0 - 1, ry0, lx0 + 1, ry0 + drop + 2, () => P.ink[0]!);
+        const drop = 5;
+        // angled cord from cable to swinging lantern ring
+        for (let s = 0; s <= drop + 2; s++) {
+          const ct = s / (drop + 2);
+          const X = Math.round(c.X(anchorX + (lx0 - anchorX) * ct));
+          const Y = Math.round(c.Y(ry0 + s));
+          c.buf.set(X, Y, P.ink[0]!);
+        }
         const cy = ry0 + drop + rad * 1.05;
         const rx = rad, ry = rad * 1.12;
         const isCrimson = (i + j) % 2 === 0;
+        const flick = 0.06 * Math.cos(phase * 2 + i * 2.3 + j * 1.7);
         // sculpted ribbed lantern globe (exact 1:1 parity with props.ts paperlantern!)
         fill(c, lx0 - rx - 1, cy - ry - 1, lx0 + rx + 1, cy + ry + 1, (x, y) => {
           const du = (c.lx(x + 0.5) - lx0) / rx, dv = (c.ly(y + 0.5) - cy) / ry;
@@ -686,16 +705,20 @@ export const yuemenString = definePainter<YuemenStringP>("yuemen.string", {
           if (Math.abs(Math.abs(ribU) - 0.42) < 0.08) return isCrimson ? P.umber[4]! : P.earth[3]!;
           const core = Math.hypot((du + 0.16) * 1.15, dv * 1.05);
           if (isCrimson) {
-            if (core < 0.34) return tone(P.ember, clamp(core * 2.1, 0.08, 0.92), x, y, 0.22);
-            return tone(P.red, clamp(0.42 + (du + 0.25) * 0.36 + Math.abs(dv) * 0.22, 0.32, 0.94), x, y, 0.22);
+            if (core < 0.36 + flick) return tone(P.ember, clamp(core * 2.1 - flick, 0.06, 0.92), x, y, 0.22);
+            return tone(P.red, clamp(0.42 + (du + 0.25) * 0.36 + Math.abs(dv) * 0.22 - flick, 0.30, 0.94), x, y, 0.22);
           }
-          return tone(P.paper, clamp(0.24 + (du + 0.25) * 0.30 + Math.abs(dv) * 0.22, 0.10, 0.84), x, y, 0.22);
+          return tone(P.paper, clamp(0.24 + (du + 0.25) * 0.30 + Math.abs(dv) * 0.22 - flick, 0.08, 0.84), x, y, 0.22);
         });
-        // bronze bead & braided crimson tassel below lantern
-        fill(c, lx0 - 2, cy + ry, lx0 + 2, cy + ry + 9, (x, y, u, vv) => {
-          if (vv < 0.22) return P.bronze[2]!;
-          if (Math.abs(u - 0.5) > 0.22 + vv * 0.26) return 0;
-          return tone(P.red, u < 0.45 ? 0.65 : 0.90, x, y, 0.22);
+        // bronze bead & fluttering braided crimson tassel below lantern
+        fill(c, lx0 - 5, cy + ry, lx0 + 5, cy + ry + 10, (x, y) => {
+          const ly = c.ly(y + 0.5) - (cy + ry);
+          const vv = clamp(ly / 10, 0, 1);
+          const tx = lx0 + swing * 2.6 * vv + Math.sin(phase + vv * 3 + j) * 0.9 * vv;
+          const dx = c.lx(x + 0.5) - tx;
+          if (vv < 0.22) return Math.abs(dx) < 1.3 ? P.bronze[2]! : 0;
+          if (Math.abs(dx) > 1.1 + vv * 1.1) return 0;
+          return tone(P.red, dx < 0 ? 0.62 : 0.90, x, y, 0.22);
         });
       }
     }
@@ -770,8 +793,8 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
   paint(c, p) {
     const rOut = p.r, rIn = p.r - p.w;
     const xMin = p.x0 ?? -rOut, xMax = p.x1 ?? rOut;
-    const WARM_STONE = [P.earth[0]!, P.earth[1]!, P.earth[2]!, P.earth[3]!, P.earth[4]!, P.umber[3]!, P.umber[4]!];
-    const COOL_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.karst[6]!, P.karst[7]!];
+    const WARM_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.stone[5]!, P.stone[6]!];
+    const COOL_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
     // 7 deeply recessed vaulted stone tunnel niches carved into the upper arch masonry
     const niches = [-1080, -760, -420, 0, 420, 760, 1080].map((nx, ni) => {
       const topY = -Math.sqrt(Math.max(0, rOut * rOut - nx * nx));
@@ -818,9 +841,9 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
           const useWarm = hash(vi, 3, 807) > 0.52;
           const ramp = useWarm ? WARM_STONE : COOL_STONE;
           const bTone = (hash(vi, 7, 809) - 0.5) * 0.22;
-          const bev = inD < 3.2 ? -0.10 : inV < 3.2 ? -0.07 : inV > vStep - 3.2 ? 0.10 : 0;
+          const bev = inD < 3.2 ? -0.15 : inV < 3.2 ? -0.10 : inV > vStep - 3.2 ? 0.14 : 0;
           const grain = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 811) - 0.5) * 0.10;
-          c.buf.set(x, y, tone(ramp, clamp(0.42 + bTone + bev + grain + macroSun, 0.12, 0.94), x, y, 0.20));
+          c.buf.set(x, y, tone(ramp, clamp(0.40 + bTone + bev + grain + macroSun, 0.08, 0.96), x, y, 0.18));
           continue;
         }
 
@@ -1380,8 +1403,8 @@ export const yuemenFlume = definePainter<YuemenFlumeP>("yuemen.flume", {
 
     // 1b. Stepped carved weathered-stone abutment pier & timber sill bracket footing seated 16 px deep
     //     into ringTop(x) directly under the descending flume mouth (ZERO floating gap!)
-    const WARM_ST = [P.earth[0]!, P.earth[1]!, P.earth[2]!, P.earth[3]!, P.earth[4]!, P.umber[3]!];
-    const COOL_ST = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.karst[6]!, P.karst[7]!];
+    const WARM_ST = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.stone[5]!, P.stone[6]!];
+    const COOL_ST = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
     // Diagonal cedar knee-strut & sill cap bolting the descending flume shoulder cleanly into the stone pier
     const buttX0 = lxEnd - 44, buttX1 = lxEnd + 4;
     const buttShoulderY = lyEnd - 30;
@@ -1657,6 +1680,8 @@ export interface TsujiCausewayP {
   pts?: number[];
   /** Sculpt the west end (lx = 0..172) as a sweeping cantilevered stone corbel arch & cliff strut into the anchor monolith (Kumoji Station). */
   cantileverWest?: boolean;
+  /** Skip static lower fairlead pulley, overhead R=16 bullwheel & east gantry lantern so live animated sprites replace them cleanly (Round 25 W4). */
+  noWheel?: boolean;
 }
 
 /**
@@ -1680,8 +1705,8 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
   },
   paint(c, p) {
     const W = p.w, D = p.depth;
-    const WARM_STONE = [P.earth[0]!, P.earth[1]!, P.earth[2]!, P.earth[3]!, P.earth[4]!, P.umber[3]!, P.umber[4]!];
-    const COOL_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.karst[6]!, P.karst[7]!];
+    const WARM_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.stone[5]!, P.stone[6]!];
+    const COOL_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
     const piers = p.piers ?? [];
     const pts = p.pts;
     const topAt = (lx: number): number => {
@@ -2295,16 +2320,18 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         return tone(P.timber, clamp((ly < 9.5 ? 0.24 : ly < 12.5 ? 0.42 : 0.64), 0.16, 0.88), x, y, 0.14);
       });
       // 3e. Spoked antique-bronze & iron fairlead pulley wheel sheave at EXACT (-28, +18) anchoring Pillar Hop cable!
-      fill(c, -35, y0 + 11, -21, y0 + 25, (x, y) => {
-        const lx = c.lx(x + 0.5) + 28, ly = c.ly(y + 0.5) - (y0 + 18);
-        const r = Math.hypot(lx, ly);
-        if (r > 6.2) return 0;
-        if (r > 5.0) return P.lacquer[4]!;
-        if (r > 3.6) return lx + ly < 0 ? P.bronze[1]! : P.bronze[3]!;
-        if (r < 1.8) return P.gold[1]!;
-        if (Math.abs(lx) < 1.0 || Math.abs(ly) < 1.0) return P.lacquer[2]!;
-        return 0;
-      });
+      if (!p.noWheel) {
+        fill(c, -35, y0 + 11, -21, y0 + 25, (x, y) => {
+          const lx = c.lx(x + 0.5) + 28, ly = c.ly(y + 0.5) - (y0 + 18);
+          const r = Math.hypot(lx, ly);
+          if (r > 6.2) return 0;
+          if (r > 5.0) return P.lacquer[4]!;
+          if (r > 3.6) return lx + ly < 0 ? P.bronze[1]! : P.bronze[3]!;
+          if (r < 1.8) return P.gold[1]!;
+          if (Math.abs(lx) < 1.0 || Math.abs(ly) < 1.0) return P.lacquer[2]!;
+          return 0;
+        });
+      }
 
       // 4. Silk Line Upper Terminal Gantry & Overhead Bullwheel House (Round 9 P1a)!
       //    Grounded squarely onto Kumoji's west stone deck (`lx = +10..+168, ly = -256..0`), centered
@@ -2419,28 +2446,30 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         }
         return 0;
       });
-      fill(c, gx - R - 2, gy - R - 2, gx + R + 2, gy + R + 2, (x, y) => {
-        const dx = c.lx(x + 0.5) - gx, dy = c.ly(y + 0.5) - gy;
-        const r = Math.hypot(dx, dy);
-        if (r > R) return 0;
-        const lit = (-0.65 * dx - 0.76 * dy) / Math.max(1, r);
-        if (r > R - 3.0) {
-          if (r > R - 1.0) return P.lacquer[4]!;
-          if (r > R - 2.0) return lit > 0.15 ? P.lacquer[0]! : P.lacquer[3]!;
-          return P.umber[5]!;
-        }
-        if (r > R - 5.2) return lit > 0.1 ? P.bronze[1]! : P.bronze[3]!;
-        if (r < 4.2) {
-          if (r < 1.8) return P.gold[1]!;
-          return r > 3.2 ? P.lacquer[4]! : lit > 0 ? P.bronze[1]! : P.bronze[3]!;
-        }
-        const ang = Math.atan2(dy, dx);
-        const sp = Math.abs((((ang / (Math.PI / 4)) % 1) + 1) % 1 - 0.5);
-        if (sp > 0.5 - 1.55 / Math.max(3, r)) {
-          return lit > 0.05 ? P.timber[2]! : P.timber[5]!;
-        }
-        return 0;
-      });
+      if (!p.noWheel) {
+        fill(c, gx - R - 2, gy - R - 2, gx + R + 2, gy + R + 2, (x, y) => {
+          const dx = c.lx(x + 0.5) - gx, dy = c.ly(y + 0.5) - gy;
+          const r = Math.hypot(dx, dy);
+          if (r > R) return 0;
+          const lit = (-0.65 * dx - 0.76 * dy) / Math.max(1, r);
+          if (r > R - 3.0) {
+            if (r > R - 1.0) return P.lacquer[4]!;
+            if (r > R - 2.0) return lit > 0.15 ? P.lacquer[0]! : P.lacquer[3]!;
+            return P.umber[5]!;
+          }
+          if (r > R - 5.2) return lit > 0.1 ? P.bronze[1]! : P.bronze[3]!;
+          if (r < 4.2) {
+            if (r < 1.8) return P.gold[1]!;
+            return r > 3.2 ? P.lacquer[4]! : lit > 0 ? P.bronze[1]! : P.bronze[3]!;
+          }
+          const ang = Math.atan2(dy, dx);
+          const sp = Math.abs((((ang / (Math.PI / 4)) % 1) + 1) % 1 - 0.5);
+          if (sp > 0.5 - 1.55 / Math.max(3, r)) {
+            return lit > 0.05 ? P.timber[2]! : P.timber[5]!;
+          }
+          return 0;
+        });
+      }
 
       // 4e. Petite sweeping hipped-gable glazed-jade canopy roof crowning the terminal wheelhouse (matches Kumoji Station!)
       const rfX0 = postL - 26, rfX1 = postR + 26, rfBot = beamY0 + 1, rfTop = beamY0 - 28;
@@ -2484,19 +2513,21 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
       });
 
       // 4f. Warm glowing terminal signal lantern hanging cleanly from the east gantry eave (x = postR + 13)
-      const lxL = postR + 13, lyL0 = beamY1 + 2, lyL1 = beamY1 + 19;
-      fill(c, lxL - 5, beamY1 - 1, lxL + 5, lyL1 + 6, (x, y) => {
-        const lx = c.lx(x + 0.5) - lxL, ly = c.ly(y + 0.5);
-        if (ly < lyL0) return Math.abs(lx) < 0.8 ? P.umber[5]! : 0;
-        if (ly > lyL1) return Math.abs(lx) < 0.9 && ly < lyL1 + 5 ? P.red[3]! : 0;
-        const v = (ly - lyL0) / (lyL1 - lyL0);
-        const hw = 4.2 * Math.sin(clamp(v, 0.08, 0.92) * Math.PI) + 0.8;
-        if (Math.abs(lx) > hw) return 0;
-        if (v < 0.14 || v > 0.86) return P.lacquer[3]!;
-        if (Math.abs(lx) > hw - 0.9) return P.red[4]!;
-        const d = Math.hypot(lx / hw, (v - 0.5) * 1.4);
-        return d < 0.48 ? P.ember[0]! : d < 0.76 ? P.ember[1]! : P.red[2]!;
-      });
+      if (!p.noWheel) {
+        const lxL = postR + 13, lyL0 = beamY1 + 2, lyL1 = beamY1 + 19;
+        fill(c, lxL - 5, beamY1 - 1, lxL + 5, lyL1 + 6, (x, y) => {
+          const lx = c.lx(x + 0.5) - lxL, ly = c.ly(y + 0.5);
+          if (ly < lyL0) return Math.abs(lx) < 0.8 ? P.umber[5]! : 0;
+          if (ly > lyL1) return Math.abs(lx) < 0.9 && ly < lyL1 + 5 ? P.red[3]! : 0;
+          const v = (ly - lyL0) / (lyL1 - lyL0);
+          const hw = 4.2 * Math.sin(clamp(v, 0.08, 0.92) * Math.PI) + 0.8;
+          if (Math.abs(lx) > hw) return 0;
+          if (v < 0.14 || v > 0.86) return P.lacquer[3]!;
+          if (Math.abs(lx) > hw - 0.9) return P.red[4]!;
+          const d = Math.hypot(lx / hw, (v - 0.5) * 1.4);
+          return d < 0.48 ? P.ember[0]! : d < 0.76 ? P.ember[1]! : P.red[2]!;
+        });
+      }
     }
   },
 });
@@ -2512,6 +2543,8 @@ export interface TsujiHouseP {
    * 6: Shiraito Old Mountain Inn (sweeping moss-slate eaves, dark cedar porch bench & lattice shutters).
    */
   variant?: number;
+  /** Skip static eave lanterns so live swaying lantern sprites replace them cleanly with zero ghost doubles (Round 25 W4). */
+  noLanterns?: boolean;
 }
 
 /**
@@ -2531,7 +2564,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
     // --- Variant 4: Ornate Kumoji Sky-Cableway Station Pavilion (double-tier glazed-jade pagoda!) ---
     if (v === 4) {
       const stepH = 16;
-      const mainRoofH = Math.round(p.h * 0.30);
+      const mainRoofH = Math.round(p.h * 0.27);
       const bodyH = p.h - mainRoofH - stepH;
       const eaveY = -stepH - bodyH;
       // 1. Stepped carved weathered-stone station platform & center entrance steps (-stepH..2)
@@ -2564,16 +2597,17 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
           return tone(P.lacquer, vv < 0.04 ? 0.42 : 0.68, x, y, 0.20);
         }
         // central cableway dispatch archway with split oxblood-and-gold station noren curtain
-        if (Math.abs(lx) < hw * 0.28 && vv > 0.16) {
+        // (generous ~155px portal height so Zhusha ~90px enters comfortably below the lintel!)
+        if (Math.abs(lx) < hw * 0.28 && vv > 0.14) {
           const du = (lx + hw * 0.28) / (hw * 0.56);
-          if (du < 0.05 || du > 0.95 || vv < 0.18) return P.umber[5]!;
-          if (vv < 0.50) {
-            const slit = Math.abs(du - 0.5) < 0.035 && vv > 0.24;
+          if (du < 0.05 || du > 0.95 || vv < 0.16) return P.umber[5]!;
+          if (vv < 0.44) {
+            const slit = Math.abs(du - 0.5) < 0.035 && vv > 0.21;
             if (!slit) {
-              if (vv > 0.45) return P.gold[2]!;
-              const crest = Math.hypot((du - 0.5) * hw * 0.56, (vv - 0.34) * bodyH);
+              if (vv > 0.40) return P.gold[2]!;
+              const crest = Math.hypot((du - 0.5) * hw * 0.56, (vv - 0.30) * bodyH);
               if (Math.abs(crest - 7.5) < 1.4 && Math.abs(du - 0.5) > 0.04) return P.gold[1]!;
-              return tone(P.red, clamp(0.46 + du * 0.24 + (vv < 0.23 ? 0.18 : 0), 0.28, 0.92), x, y, 0.20);
+              return tone(P.red, clamp(0.46 + du * 0.24 + (vv < 0.20 ? 0.18 : 0), 0.28, 0.92), x, y, 0.20);
             }
           }
           // warm radial lantern-lit interior reception counter behind the noren (clean timber rail, zero linear cone!)
@@ -2702,7 +2736,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
       // crowning upper pagoda roof with golden lotus spire
       paintJadeTier(neckY0 + 2, 28, neckHW + 22, neckHW * 0.46, true);
       // 4. Warm ribbed crimson lanterns hung beneath both sweeping lower eave corners
-      for (const sgn of [-1, 1] as const) {
+      if (!p.noLanterns) for (const sgn of [-1, 1] as const) {
         const lx0 = sgn * (hw + 6), ly0 = eaveY + 3;
         fill(c, lx0 - 1, ly0 - 2, lx0 + 1, ly0 + 8, () => P.ink[0]!);
         fill(c, lx0 - 7, ly0 + 7, lx0 + 7, ly0 + 24, (x, y) => {
@@ -2724,7 +2758,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
     if (v === 5 || v === 6) {
       const isMill = v === 5;
       const porchH = 18;
-      const roofH = Math.round(p.h * 0.38);
+      const roofH = Math.round(p.h * 0.31);
       const bodyH = p.h - roofH - porchH;
       const eaveY = -porchH - bodyH;
       // 1. Mossy stepped stone pier foundation & cantilevered weathered-cedar front veranda porch (-porchH..2)
@@ -2743,8 +2777,9 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
           if (vv > 0.68 && hash(Math.floor(lx / 2), Math.floor(y / 2), seed + 9) > 0.56) return P.pine[3]!;
           return tone(P.stone, clamp(0.36 + u * 0.24 + (pierDist / 12) * 0.14, 0.16, 0.92), x, y, 0.20);
         }
-        // stone entry steps under front doorway
-        if (Math.abs(lx - (isMill ? -hw * 0.24 : hw * 0.24)) < 18 && vv > 0.38) {
+        // stone entry steps centered cleanly under front doorway
+        const stepCx = isMill ? -hw * 0.36 : hw * 0.34;
+        if (Math.abs(lx - stepCx) < Math.max(22, Math.round(p.w * 0.125)) && vv > 0.38) {
           const stp = Math.floor((vv - 0.38) / 0.30);
           return ((vv - 0.38) % 0.30) < 0.07 ? P.stone[1]! : tone(P.stone, 0.38 + stp * 0.16, x, y, 0.20);
         }
@@ -2766,21 +2801,22 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
           if (vv > 0.13) return P.umber[5]!;
           return tone(P.lacquer, vv < 0.06 ? 0.46 : 0.72, x, y, 0.20);
         }
-        // doorway with split dyed mountain noren (celadon for water-mill, aged crimson-gold for old inn!)
+        // doorway with split dyed mountain noren (generous ~125-134px portal clearance for 90px Zhusha!)
         const doorX = isMill ? -hw * 0.36 : hw * 0.34;
-        if (Math.abs(lx - doorX) < 20 && vv > 0.18) {
-          const du = (lx - (doorX - 20)) / 40;
-          if (du < 0.06 || du > 0.94 || vv < 0.20) return P.umber[5]!;
-          if (vv < 0.52) {
-            const slit = Math.abs(du - 0.5) < 0.04 && vv > 0.25;
+        const doorHW = Math.max(22, Math.round(p.w * 0.125));
+        if (Math.abs(lx - doorX) < doorHW && vv > 0.14) {
+          const du = (lx - (doorX - doorHW)) / (doorHW * 2);
+          if (du < 0.06 || du > 0.94 || vv < 0.16) return P.umber[5]!;
+          if (vv < 0.45) {
+            const slit = Math.abs(du - 0.5) < 0.04 && vv > 0.21;
             if (!slit) {
-              const crest = Math.hypot((du - 0.5) * 40, (vv - 0.36) * bodyH);
-              if (Math.abs(crest - 5.8) < 1.3 && Math.abs(du - 0.5) > 0.04) return P.paper[1]!;
-              return tone(isMill ? P.jade : P.red, clamp((isMill ? 0.42 : 0.52) + du * 0.22 + (vv < 0.26 ? 0.16 : 0), 0.24, 0.92), x, y, 0.20);
+              const crest = Math.hypot((du - 0.5) * (doorHW * 2), (vv - 0.31) * bodyH);
+              if (Math.abs(crest - 6.2) < 1.3 && Math.abs(du - 0.5) > 0.04) return P.paper[1]!;
+              return tone(isMill ? P.jade : P.red, clamp((isMill ? 0.42 : 0.52) + du * 0.22 + (vv < 0.22 ? 0.16 : 0), 0.24, 0.92), x, y, 0.20);
             }
           }
           // old mountain inn: aged plank door boarded up with freshly nailed pale crossed cedar planks!
-          if (!isMill && vv > 0.50) {
+          if (!isMill && vv > 0.43) {
             // two crisp fresh crossed diagonal pale cedar boarding planks nailed over the dark aged door
             const dyA = Math.abs((vv - 0.72) + (du - 0.5) * 0.28);
             const dyB = Math.abs((vv - 0.72) - (du - 0.5) * 0.28);
@@ -2833,9 +2869,9 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
           const gr = (hash(Math.floor(lx / 3), Math.floor(ly / 5), seed + 17) - 0.5) * 0.14;
           return tone(P.timber, clamp(0.56 + u * 0.20 + gr, 0.30, 0.94), x, y, 0.20);
         }
-        // upper aged lime-plaster & timber bracing strips
+        // upper aged lime-plaster & timber bracing strips (warm parchment plaster harmonizing with P.stone)
         const pl = (hash(Math.floor(lx / 4), Math.floor(ly / 4), seed + 19) - 0.5) * 0.12;
-        return tone(P.earth, clamp(0.32 + u * 0.22 + (vv < 0.24 ? 0.18 : 0) + pl, 0.16, 0.86), x, y, 0.20);
+        return tone(P.paper, clamp(0.28 + u * 0.22 + (vv < 0.24 ? 0.18 : 0) + pl, 0.14, 0.78), x, y, 0.20);
       });
       // 3. Generous sweeping concave mountain sanctuary roof (glazed emerald-jade for mill, moss-slate for old inn!)
       const eaveHW = hw + 28, ridgeHW = hw * 0.48;
@@ -2873,7 +2909,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
         return tone(roofRamp, clamp(0.36 + vDepth * 0.20 + sun + (isGroove ? 0.34 : isHl ? -0.14 : 0) + (isStep ? 0.18 : 0), 0.14, 0.94), x, y, 0.20);
       });
       // 4. Warm glowing red paper lanterns hung beneath both generous sweeping eaves
-      for (const sgn of [-1, 1] as const) {
+      if (!p.noLanterns) for (const sgn of [-1, 1] as const) {
         const lx0 = sgn * (hw + 4), ly0 = eaveY + 5;
         fill(c, lx0 - 1, ly0 - 1, lx0 + 1, ly0 + 7, () => P.ink[0]!);
         fill(c, lx0 - 6, ly0 + 6, lx0 + 6, ly0 + 21, (x, y) => {
@@ -2892,7 +2928,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
     }
 
     const stepH = 12;
-    const roofH = Math.round(p.h * 0.34);
+    const roofH = Math.round(p.h * 0.29);
     const bodyH = p.h - roofH - stepH;
     const eaveY = -stepH - bodyH;
 
@@ -2911,12 +2947,17 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
     const postW = 10;
     const norenRamp = v === 1 ? P.red : v === 2 ? P.jade : P.dusk;
     const useOxbloodCols = v === 1 || v === 3;
+    const doorHW = Math.max(26, Math.round(p.w * 0.135));
+    const doorCx = v === 1 ? -hw + postW + 10 + doorHW : hw - postW - 10 - doorHW;
+    const midX = v === 1 ? doorCx + doorHW + 9 : doorCx - doorHW - 9;
     fill(c, -hw, eaveY, hw, -stepH, (x, y, u, vv) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const inL = lx < -hw + postW, inR = lx > hw - postW;
-      const inMid = p.w >= 170 && Math.abs(lx + (v === 1 ? 16 : -14)) < 4.5;
+      const inMid = v === 3
+        ? Math.abs(Math.abs(lx) - hw * 0.46) < 4.5
+        : p.w >= 170 && Math.abs(lx - midX) < 4.5;
       if (inL || inR || inMid) {
-        const pu = inL ? (lx + hw) / postW : inR ? (lx - (hw - postW)) / postW : (lx + (v === 1 ? 16 : -14) + 4.5) / 9;
+        const pu = inL ? (lx + hw) / postW : inR ? (lx - (hw - postW)) / postW : v === 3 ? (Math.abs(lx) - (hw * 0.46 - 4.5)) / 9 : (lx - (midX - 4.5)) / 9;
         if (pu < 0.12 || pu > 0.88) return P.umber[5]!;
         if (vv < 0.08 || vv > 0.91) return tone(P.bronze, pu < 0.45 ? 0.26 : 0.62, x, y, 0.22);
         const gr = (hash(Math.floor(lx / 2), Math.floor(ly / 6), seed + 11) - 0.5) * 0.12;
@@ -2941,22 +2982,23 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
         if (Math.abs(wdx) < 2.2 && wdy > 0) return (((Math.floor(ly / 3)) & 1) ? P.lacquer[1]! : P.ink[0]!);
         return tone(P.ink, 0.28 + vv * 0.35, x, y, 0.20);
       }
-      // warm glowing shoji wooden lattice windows (left/right bays, NEVER flat beige checkerboard!)
-      const winBand = vv > 0.20 && vv < 0.62;
-      const inDoor = v !== 3 && Math.abs(lx - (v === 1 ? -hw * 0.26 : hw * 0.24)) < 24 && vv > 0.22;
+      // warm glowing shoji wooden lattice windows cleanly confined to the window bay (never thin slivers flanking doorway!)
+      const inWinBay = v === 1 ? lx > midX + 5 : v === 3 ? Math.abs(lx) > hw * 0.46 + 5 : lx < midX - 5;
+      const winBand = inWinBay && vv > 0.18 && vv < 0.62;
+      const inDoor = v !== 3 && Math.abs(lx - doorCx) < doorHW && vv > 0.14;
       if (inDoor) {
-        // recessed shadowed doorway with warm glowing interior depth + hanging split dyed noren curtain at top!
-        const du = (lx - (v === 1 ? -hw * 0.26 : hw * 0.24) + 24) / 48;
-        if (du < 0.06 || du > 0.94 || vv < 0.24) return P.umber[5]!;
-        // split noren cloth curtain (vv 0.24..0.52) with center slit & circular crest
-        if (vv < 0.52) {
-          const slit = Math.abs(du - 0.5) < 0.035 && vv > 0.28;
+        // recessed shadowed doorway (~135-146px tall -> ~1.5-1.6x Zhusha!) with warm interior & split dyed noren!
+        const du = (lx - (doorCx - doorHW)) / (doorHW * 2);
+        if (du < 0.06 || du > 0.94 || vv < 0.16) return P.umber[5]!;
+        // split noren cloth curtain (vv 0.16..0.42) with center slit & circular crest
+        if (vv < 0.42) {
+          const slit = Math.abs(du - 0.5) < 0.035 && vv > 0.21;
           if (!slit) {
-            const crestD = Math.hypot((du - 0.5) * 48, (vv - 0.38) * bodyH);
-            if (Math.abs(crestD - 6.5) < 1.3 && Math.abs(du - 0.5) > 0.04) return P.paper[1]!;
+            const crestD = Math.hypot((du - 0.5) * (doorHW * 2), (vv - 0.29) * bodyH);
+            if (Math.abs(crestD - 7.0) < 1.3 && Math.abs(du - 0.5) > 0.04) return P.paper[1]!;
             const fold = Math.sin(du * 18) * 0.06;
             const nBase = v === 1 ? 0.54 : v === 2 ? 0.44 : 0.46;
-            return tone(norenRamp, clamp(nBase + du * 0.20 + (vv < 0.29 ? 0.16 : 0) + fold, 0.22, 0.92), x, y, 0.20);
+            return tone(norenRamp, clamp(nBase + du * 0.20 + (vv < 0.21 ? 0.16 : 0) + fold, 0.22, 0.92), x, y, 0.20);
           }
         }
         // warm lantern-lit interior behind the doorway
@@ -3039,7 +3081,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
     });
 
     // 5. Pair of warm glowing shop lanterns suspended beneath both front eave corners
-    for (const sgn of [-1, 1] as const) {
+    if (!p.noLanterns) for (const sgn of [-1, 1] as const) {
       const lx0 = sgn * (hw - 4), ly0 = eaveY + 6;
       fill(c, lx0 - 1, ly0, lx0 + 1, ly0 + 7, () => P.ink[0]!);
       fill(c, lx0 - 6.5, ly0 + 6, lx0 + 6.5, ly0 + 22, (x, y) => {
@@ -3063,6 +3105,8 @@ export interface TsujiShrineP {
   h: number;
   /** Summit shrine on The Peak (coin bowl instead of rainwater basin). */
   summit?: boolean;
+  /** Skip static hanging bonsho bell/rope & Peak prayer banners so live animated `tsuji.shrine.life` replaces them cleanly! */
+  live?: boolean;
 }
 
 /**
@@ -3079,15 +3123,16 @@ export const tsujiShrine = definePainter<TsujiShrineP>("tsuji.shrine", {
   paint(c, p) {
     const hw = p.w / 2;
     const stepH = 11;
-    const roofH = Math.round(p.h * 0.38);
+    const roofH = Math.round(p.h * 0.32);
     const eaveY = -p.h + roofH;
 
     // 0. Monumental cantilevered carved weathered-stone summit terrace, CONCAVE carved quarter-arch corbel vault,
     //    stepped timber-and-stone cliff knee-bracket nestled cleanly into a mossy Needle rock pocket,
     //    seamless Needle crown mossy rock coping & billowing crimson-gold summit prayer banners on The Peak!
     if (p.summit) {
-      const WARM_ST = [P.earth[0]!, P.earth[1]!, P.earth[2]!, P.earth[3]!, P.earth[4]!, P.umber[3]!];
-      const COOL_ST = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.karst[6]!, P.karst[7]!];
+      // Unified weathered limestone/karst family (ZERO orange-brown P.earth checkerboard blocks!)
+      const WARM_ST = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.stone[5]!, P.stone[6]!];
+      const COOL_ST = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
       const peakArchLeft = (t: number): number => {
         const c0 = clamp(t, 0, 1);
         const qArch = Math.sqrt(Math.max(0, 1 - (1 - c0) * (1 - c0)));
@@ -3248,18 +3293,20 @@ export const tsujiShrine = definePainter<TsujiShrineP>("tsuji.shrine", {
           return tone(P.red, clamp(0.46 + u * 0.36, 0.30, 0.92), x, y, 0.20);
         });
         // fluttering red-and-gold mountain summit prayer banner streaming east in the alpine wind
-        const bH = bigBanner ? 24 : 13;
-        fill(c, kx + 4, -poleH + 8, kx + 4 + bannerLen, -poleH + 8 + bH, (x, y, u, vv) => {
-          const wave = Math.sin(u * 5.4 + kx) * 0.18;
-          const vy = vv + wave;
-          const taper = bigBanner ? u * 0.16 : u * 0.24;
-          if (vy < 0.12 + taper || vy > 0.88 - taper) return 0;
-          // swallowtail notch at banner tip
-          if (u > 0.82 && Math.abs(vy - 0.5) < (u - 0.82) * 1.4) return 0;
-          if (u > 0.78 || vy < 0.20 + taper || vy > 0.80 - taper) return P.gold[1]!;
-          if (bigBanner && Math.abs(vy - 0.5) < 0.11 && u > 0.14 && u < 0.72) return P.gold[2]!;
-          return tone(P.red, clamp(0.36 + u * 0.30 + vy * 0.16, 0.24, 0.90), x, y, 0.20);
-        });
+        if (!p.live) {
+          const bH = bigBanner ? 24 : 13;
+          fill(c, kx + 4, -poleH + 8, kx + 4 + bannerLen, -poleH + 8 + bH, (x, y, u, vv) => {
+            const wave = Math.sin(u * 5.4 + kx) * 0.18;
+            const vy = vv + wave;
+            const taper = bigBanner ? u * 0.16 : u * 0.24;
+            if (vy < 0.12 + taper || vy > 0.88 - taper) return 0;
+            // swallowtail notch at banner tip
+            if (u > 0.82 && Math.abs(vy - 0.5) < (u - 0.82) * 1.4) return 0;
+            if (u > 0.78 || vy < 0.20 + taper || vy > 0.80 - taper) return P.gold[1]!;
+            if (bigBanner && Math.abs(vy - 0.5) < 0.11 && u > 0.14 && u < 0.72) return P.gold[2]!;
+            return tone(P.red, clamp(0.36 + u * 0.30 + vy * 0.16, 0.24, 0.90), x, y, 0.20);
+          });
+        }
       };
       drawSummitPole(140, 64, 34, false);
       drawSummitPole(285, 118, 56, true);
@@ -3366,28 +3413,30 @@ export const tsujiShrine = definePainter<TsujiShrineP>("tsuji.shrine", {
     }
 
     // 4. Sculpted antique-bronze bonsho temple bell with dragon loop, raised rib bands, lotus boss & crimson-gold bell rope
-    const bellTop = eaveY + 13;
-    fill(c, -2.5, bellTop, 2.5, bellTop + 8, (x) => (Math.abs(c.lx(x + 0.5)) > 1.4 ? P.umber[5]! : P.bronze[2]!));
-    fill(c, -10.5, bellTop + 7, 10.5, bellTop + 28, (x, y) => {
-      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5) - (bellTop + 7);
-      const t = ly / 21;
-      const r = 5.0 + Math.pow(t, 0.78) * 5.0;
-      if (Math.abs(lx) > r) return 0;
-      if (Math.abs(lx) > r - 1.25 || t > 0.92 || t < 0.08) return P.umber[5]!;
-      // lotus striking medallion (tsukiza) & horizontal rib bands
-      if (Math.hypot(lx, ly - 14.5) < 2.6) return Math.hypot(lx, ly - 14.5) < 1.2 ? P.gold[1]! : P.umber[4]!;
-      const band = Math.abs(t - 0.30) < 0.06 || Math.abs(t - 0.78) < 0.07;
-      const vRib = Math.abs(Math.abs(lx) - r * 0.45) < 0.8 && t > 0.16 && t < 0.76;
-      const lit = (band ? 0.16 : vRib ? 0.24 : 0.34) + (lx / Math.max(1, r)) * 0.34;
-      return tone(P.bronze, clamp(lit, 0.08, 0.90), x, y, 0.18);
-    });
-    // braided crimson-and-gold bell pull-rope with silk tassel knot
-    fill(c, -2.0, bellTop + 27, 2.0, -stepH - 20, (x, y) => {
-      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      if (Math.abs(lx) > 1.5) return 0;
-      if (Math.abs(ly - (-stepH - 25)) < 2.2) return P.gold[1]!;
-      return Math.floor(y / 2) % 2 ? P.red[3]! : P.red[5]!;
-    });
+    if (!p.live) {
+      const bellTop = eaveY + 10;
+      fill(c, -2.5, bellTop, 2.5, bellTop + 7, (x) => (Math.abs(c.lx(x + 0.5)) > 1.4 ? P.umber[5]! : P.bronze[2]!));
+      fill(c, -10.5, bellTop + 6, 10.5, bellTop + 25, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5) - (bellTop + 6);
+        const t = ly / 19;
+        const r = 5.0 + Math.pow(t, 0.78) * 5.0;
+        if (Math.abs(lx) > r) return 0;
+        if (Math.abs(lx) > r - 1.25 || t > 0.92 || t < 0.08) return P.umber[5]!;
+        // lotus striking medallion (tsukiza) & horizontal rib bands
+        if (Math.hypot(lx, ly - 13.0) < 2.6) return Math.hypot(lx, ly - 13.0) < 1.2 ? P.gold[1]! : P.umber[4]!;
+        const band = Math.abs(t - 0.30) < 0.06 || Math.abs(t - 0.78) < 0.07;
+        const vRib = Math.abs(Math.abs(lx) - r * 0.45) < 0.8 && t > 0.16 && t < 0.76;
+        const lit = (band ? 0.16 : vRib ? 0.24 : 0.34) + (lx / Math.max(1, r)) * 0.34;
+        return tone(P.bronze, clamp(lit, 0.08, 0.90), x, y, 0.18);
+      });
+      // braided crimson-and-gold bell pull-rope with silk tassel knot
+      fill(c, -2.0, bellTop + 24, 2.0, -stepH - 20, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        if (Math.abs(lx) > 1.5) return 0;
+        if (Math.abs(ly - (-stepH - 25)) < 2.2) return P.gold[1]!;
+        return Math.floor(y / 2) % 2 ? P.red[3]! : P.red[5]!;
+      });
+    }
 
     // 5. Left: weathered cedar rest bench; Right: carved stone rainwater basin (or bronze coin bowl)
     fill(c, -hw + 14, -stepH - 18, -10, -stepH - 12, (x, y, u, vv) => (u < 0.05 || u > 0.95 || vv < 0.16 || vv > 0.84 ? P.umber[5]! : tone(P.timber, vv < 0.45 ? 0.24 : 0.56, x, y, 0.20)));
@@ -3455,5 +3504,173 @@ export const tsujiShrine = definePainter<TsujiShrineP>("tsuji.shrine", {
       const vDepth = clamp((ly - rTop) / Math.max(1, roofH + 4), 0, 1);
       return tone(P.jade, clamp(0.32 + vDepth * 0.22 + sun + (isGroove ? 0.36 : isHl ? -0.15 : 0) + (isStep ? 0.18 : 0), 0.12, 0.94), x, y, 0.18);
     });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Live Animated World Accents (Round 25 P4): Tsuji Gallery Lanterns/Banners & Shrine/Peak Wind Life
+// ---------------------------------------------------------------------------
+
+export interface TsujiCanopyLifeP {
+  /** Gallery width & height, matching `canopy`; anchor at west end on walk line. */
+  w: number;
+  h: number;
+  cols: number[];
+  frame?: number;
+}
+
+/**
+ * Live 8-frame swaying crimson & paper gallery lanterns (with fluttering crimson tassels & warm flicker)
+ * and billowing imperial crimson-and-gold silk vertical banners suspended along Tsuji's covered arcade!
+ */
+export const tsujiCanopyLife = definePainter<TsujiCanopyLifeP>("tsuji.canopy.life", {
+  bounds(p) {
+    return [-16, -p.h + 18, p.w + 16, -p.h + 136];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const phase = (f / 8) * Math.PI * 2;
+    const eaveY = -p.h + 38;
+    const cols = p.cols;
+    for (let i = 0; i + 1 < cols.length; i++) {
+      const c0 = cols[i]!, c1 = cols[i + 1]!;
+      const mid = (c0 + c1) * 0.5;
+      const swing = Math.sin(phase + i * 1.15);
+      const flick = 0.06 * Math.cos(phase * 2 + i * 1.9);
+      // 1. Live swaying sculpted lantern centered in each gallery bay
+      const lx0 = mid + swing * 3.8;
+      const cordLen = 18;
+      for (let s = 0; s <= cordLen; s++) {
+        const ct = s / cordLen;
+        c.buf.set(Math.round(c.X(mid + (lx0 - mid) * ct)), Math.round(c.Y(eaveY + s)), P.ink[0]!);
+      }
+      const isCrimson = i % 2 === 0;
+      const rx = 10, ry = 12, cy = eaveY + cordLen + ry;
+      fill(c, lx0 - rx - 1, cy - ry - 1, lx0 + rx + 1, cy + ry + 1, (x, y) => {
+        const du = (c.lx(x + 0.5) - lx0) / rx, dv = (c.ly(y + 0.5) - cy) / ry;
+        const d2 = du * du + dv * dv;
+        if (d2 > 1) return 0;
+        if (d2 > 0.80) return P.umber[5]!;
+        if (Math.abs(dv) > 0.76) return dv < 0 ? P.bronze[2]! : P.lacquer[3]!;
+        const ribU = du / Math.max(0.25, Math.sqrt(1 - dv * dv));
+        if (Math.abs(Math.abs(ribU) - 0.42) < 0.08) return isCrimson ? P.umber[4]! : P.earth[3]!;
+        const core = Math.hypot((du + 0.14) * 1.15, dv);
+        if (isCrimson) {
+          if (core < 0.36 + flick) return tone(P.ember, clamp(core * 2.0 - flick, 0.06, 0.90), x, y, 0.20);
+          return tone(P.red, clamp(0.42 + (du + 0.22) * 0.34 + Math.abs(dv) * 0.20 - flick, 0.28, 0.94), x, y, 0.20);
+        }
+        return tone(P.paper, clamp(0.22 + (du + 0.22) * 0.28 + Math.abs(dv) * 0.22 - flick, 0.08, 0.84), x, y, 0.20);
+      });
+      // fluttering crimson silk tassel
+      fill(c, lx0 - 5, cy + ry, lx0 + 5, cy + ry + 12, (x, y) => {
+        const vv = clamp((c.ly(y + 0.5) - (cy + ry)) / 12, 0, 1);
+        const tx = lx0 + swing * 3.0 * vv + Math.sin(phase + vv * 3.5 + i) * 1.0 * vv;
+        const dx = c.lx(x + 0.5) - tx;
+        if (vv < 0.20) return Math.abs(dx) < 1.4 ? P.bronze[2]! : 0;
+        if (Math.abs(dx) > 1.1 + vv * 1.2) return 0;
+        return tone(P.red, dx < 0 ? 0.58 : 0.88, x, y, 0.20);
+      });
+
+      // 2. Live billowing crimson-and-gold silk vertical banners flanking every column bracket
+      for (const [bx, sgn] of [[c0 + 18, 1], [c1 - 18, -1]] as const) {
+        if (c1 - c0 < 150 && sgn < 0) continue;
+        const bLen = 46;
+        const bPh = phase + i * 0.9 + (sgn > 0 ? 0 : 1.7);
+        fill(c, bx - 10, eaveY + 4, bx + 14, eaveY + 4 + bLen, (x, y) => {
+          const ly = c.ly(y + 0.5) - (eaveY + 4);
+          const vv = clamp(ly / bLen, 0, 1);
+          const wave = Math.sin(vv * 4.5 - bPh) * 3.6 * vv + Math.sin(bPh) * 1.8 * vv;
+          const dx = c.lx(x + 0.5) - (bx + wave);
+          const hw = 4.6 - vv * 0.6;
+          if (Math.abs(dx) > hw) return 0;
+          // swallowtail notch at bottom tip
+          if (vv > 0.84 && Math.abs(dx) < (vv - 0.84) * 24) return 0;
+          if (Math.abs(dx) > hw - 1.1 || vv < 0.08) return P.gold[1]!;
+          if (vv > 0.24 && vv < 0.66 && Math.abs(dx) < 1.2 && Math.floor(ly / 5) % 2 === 0) return P.gold[0]!;
+          const fold = Math.cos(vv * 4.5 - bPh) * 0.14;
+          return tone(i % 3 === 1 ? P.jade : P.red, clamp(0.42 + (dx / hw) * 0.22 + fold, 0.24, 0.92), x, y, 0.18);
+        });
+      }
+    }
+  },
+});
+
+export interface TsujiShrineLifeP {
+  /** Shrine height above walk line (matching `tsuji.shrine`), px; anchor at bottom center. */
+  h: number;
+  summit?: boolean;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame animated shrine accents: gently swaying antique-bronze bonsho temple bell & braided
+ * crimson-gold pull-rope/tassel, plus on The Peak all 3 vividly billowing crimson-and-gold prayer banners!
+ */
+export const tsujiShrineLife = definePainter<TsujiShrineLifeP>("tsuji.shrine.life", {
+  bounds(p) {
+    if (p.summit) return [-28, -p.h, 760, -8];
+    return [-24, -p.h, 24, -8];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const phase = (f / 8) * Math.PI * 2;
+    const stepH = 11;
+    const roofH = Math.round(p.h * 0.32);
+    const eaveY = -p.h + roofH;
+
+    // 1. Gently swaying antique-bronze bonsho temple bell & fluttering braided crimson-gold pull-rope
+    const bellTop = eaveY + 10;
+    const sway = Math.sin(phase) * 1.8;
+    fill(c, -3 + sway * 0.4, bellTop, 3 + sway * 0.4, bellTop + 7, (x) => (Math.abs(c.lx(x + 0.5) - sway * 0.4) > 1.4 ? P.umber[5]! : P.bronze[2]!));
+    fill(c, -12 + sway, bellTop + 6, 12 + sway, bellTop + 25, (x, y) => {
+      const ly = c.ly(y + 0.5) - (bellTop + 6);
+      const t = clamp(ly / 19, 0, 1);
+      const bx = sway * (0.45 + t * 0.75);
+      const lx = c.lx(x + 0.5) - bx;
+      const r = 5.0 + Math.pow(t, 0.78) * 5.0;
+      if (Math.abs(lx) > r) return 0;
+      if (Math.abs(lx) > r - 1.25 || t > 0.92 || t < 0.08) return P.umber[5]!;
+      if (Math.hypot(lx, ly - 13.0) < 2.6) return Math.hypot(lx, ly - 13.0) < 1.2 ? P.gold[1]! : P.umber[4]!;
+      const band = Math.abs(t - 0.30) < 0.06 || Math.abs(t - 0.78) < 0.07;
+      const vRib = Math.abs(Math.abs(lx) - r * 0.45) < 0.8 && t > 0.16 && t < 0.76;
+      const lit = (band ? 0.16 : vRib ? 0.24 : 0.34) + (lx / Math.max(1, r)) * 0.34;
+      return tone(P.bronze, clamp(lit, 0.08, 0.90), x, y, 0.18);
+    });
+    const ropeY0 = bellTop + 24, ropeY1 = -stepH - 20;
+    fill(c, -8, ropeY0, 8, ropeY1 + 2, (x, y) => {
+      const ly = c.ly(y + 0.5);
+      const rt = clamp((ly - ropeY0) / Math.max(1, ropeY1 - ropeY0), 0, 1);
+      const rx = sway * 1.2 + Math.sin(phase - rt * 2.6) * 2.4 * rt;
+      const lx = c.lx(x + 0.5) - rx;
+      if (Math.abs(lx) > 1.6) return 0;
+      if (Math.abs(ly - (-stepH - 25)) < 2.4) return P.gold[1]!;
+      return Math.floor(y / 2) % 2 ? P.red[3]! : P.red[5]!;
+    });
+
+    // 2. Peak Summit: 3 vividly billowing alpine crimson-and-gold prayer banners rippling in the mountain gale!
+    if (p.summit) {
+      const poles: [number, number, number, boolean][] = [
+        [140, 64, 34, false],
+        [285, 118, 56, true],
+        [682, 104, 48, true],
+      ];
+      for (const [pi, [kx, poleH, bannerLen, bigBanner]] of poles.entries()) {
+        const bH = bigBanner ? 24 : 13;
+        const bPh = phase + pi * 1.6;
+        fill(c, kx + 4, -poleH + 3, kx + 4 + bannerLen, -poleH + 13 + bH, (x, y, u) => {
+          const ly = c.ly(y + 0.5) - (-poleH + 8);
+          const vv = ly / bH;
+          const wave = Math.sin(u * 5.8 - bPh) * (0.20 + u * 0.14);
+          const vy = vv + wave;
+          const taper = bigBanner ? u * 0.16 : u * 0.24;
+          if (vy < 0.12 + taper || vy > 0.88 - taper) return 0;
+          if (u > 0.82 && Math.abs(vy - 0.5) < (u - 0.82) * 1.4) return 0;
+          if (u > 0.78 || vy < 0.20 + taper || vy > 0.80 - taper) return P.gold[1]!;
+          if (bigBanner && Math.abs(vy - 0.5) < 0.11 && u > 0.14 && u < 0.72) return P.gold[2]!;
+          const fold = Math.cos(u * 5.8 - bPh) * 0.14;
+          return tone(P.red, clamp(0.36 + u * 0.26 + vy * 0.14 + fold, 0.22, 0.90), x, y, 0.20);
+        });
+      }
+    }
   },
 });

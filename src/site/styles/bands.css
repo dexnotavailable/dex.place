@@ -300,25 +300,33 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 /* (site loop v4 round 1) the rule a full-strength 4 px line, its foot pixel row in the deep twin */
 .band .sh--strip .sh__rule { position: relative; height: 4px; background: linear-gradient(var(--tone) 0 2px, var(--tone-d) 0); }
 .band .sh--strip .tile { --tile-bg: var(--tone); }
+.band .sh--strip .sh__more {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0 8px;
+}
 .band .sh--strip .sh__more .px { color: var(--tone-dd); }
-/* the band's keys pop in its tone (site loop v2 round 1): the hover shadow, and a paper key's fill a wash of it (ink
-   stays on near-white: AA holds); the cards' keys are lane K's */
+/* the band's keys pop in its tone cleanly without heavy offset block slabs; the cards' keys are lane K's */
 .band { --tone-t: color-mix(in srgb, var(--tone) 16%, #fff); }
 .band :is(.btn, .pop):not(.pcard *, .pban *) { --pop-hi: var(--band-tone); }
 @media (hover: hover) {
   .band .btn--paper:not(.pcard *, .pban *):hover { --btn-bg: var(--tone-t); }
-  /* (site loop v3 round 5: the Ko-fi card went from its deep rose edge to a paler pink on hover, and a post's arrow to
-     the site's azure in every band) a hover deepens into the band's own tone, never away from it */
-  .band .kofi:hover { border-color: var(--tone-d); box-shadow: 7px 7px 0 var(--tone-d); }
+  .band .sh--strip .sh__more:hover {
+    background: color-mix(in srgb, var(--tone) 18%, transparent);
+    box-shadow: inset 0 -2px 0 var(--tone-d);
+    transform: translateY(-1px);
+  }
+  .band .kofi:hover { border-color: color-mix(in srgb, var(--tone-d) 40%, transparent); box-shadow: 0 8px 22px rgb(31 23 41 / 0.10); }
   .band .bpost:hover .bpost__go { color: var(--tone-d); }
 }
-/* the title's words in a line mask (the motion raises them inside it); its underline a mark of its own */
+/* the title's words in a line mask (the motion raises them inside it); its underline a clean flat accent bar */
 .sh__line { display: block; overflow-y: clip; }
 .sh__txt { display: block; }
 .sh__w, .sh__ch { display: inline-block; }
 .sh__w { white-space: nowrap; }
 .sh--strip .sh__title::after { display: none; }
-.sh__ul { display: block; width: 48px; height: 8px; margin-top: 10px; background: var(--tone); box-shadow: 4px 4px 0 var(--tone-d, var(--ink)); }
+.sh__ul { display: block; width: 48px; height: 6px; margin-top: 10px; background: var(--tone); box-shadow: none; }
 /* desktop: one grid for every strip's head (site loop r018b, D08 + D09: the numeral ran into its kicker, and on the
    right-docked bands the "page" key sat wedged between the numeral and the title). Each part has its own slot, mirrored
    only by which side the numeral stands on:
@@ -546,32 +554,31 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 .ftr__more { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding-block: var(--s-6) var(--s-4); scroll-margin-top: 0; }
 .ftr__more-head { display: inline-flex; align-items: center; gap: 8px; margin: 0; font: 400 var(--fs-12) / 1 var(--f-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .ftr__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
-/* each chip in a wash of its own tone, a hard ink offset like every key; hovered, it fills with its tone, pops and
-   wobbles (site loop v2 round 1: the footer was a clean template; now it has some life of its own) */
+/* each chip floats cleanly in a soft wash of its own tone (zero heavy ink box border or drop slab) */
 .ftr__chip {
   --chip: var(--gold);
   --chip-t: var(--yellow-t);
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 40px;
-  padding: 4px 12px 4px 6px;
-  border: var(--bw) solid var(--ink);
+  min-height: 44px;
+  padding: 4px 14px 4px 8px;
+  border: 0;
   background: var(--chip-t);
-  box-shadow: 3px 3px 0 var(--ink);
+  box-shadow: none;
   color: var(--ink);
   text-decoration: none;
   font: 400 var(--fs-16) / 1 var(--f-px);
-  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-spring), background-color var(--d-hover) var(--ease-std);
+  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
 .ftr__chip:has(.tile--cyan) { --chip: var(--cyan); --chip-t: var(--cyan-t); }
 .ftr__chip:has(.tile--mint) { --chip: var(--mint); --chip-t: var(--mint-t); }
 .ftr__chip:has(.tile--magenta) { --chip: var(--magenta); --chip-t: var(--magenta-t); }
 @media (hover: hover) {
-  .ftr__chip:hover { background: var(--chip); transform: translate(-2px, -2px); box-shadow: 5px 5px 0 var(--ink); }
+  .ftr__chip:hover { background: var(--chip); transform: translateY(-2px); box-shadow: 0 5px 14px rgb(31 23 41 / 0.10); }
 }
-.ftr__chip:focus-visible { background: var(--chip); }
-.ftr__chip:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); transition-duration: var(--d-press); }
+.ftr__chip:focus-visible { background: var(--chip); outline: 2px solid var(--azure); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+.ftr__chip:active { transform: translateY(1px); box-shadow: none; transition-duration: var(--d-press); }
 /* wide screens: the chips share the row, the nav links run across the middle (site loop v2 round 1: at 1920 the footer
    left a big empty middle) */
 @media (min-width: 1100px) {
@@ -618,11 +625,9 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
   .band--donate .kofi__cta { width: auto; }
 }
 
-/* the gallery's collage where it hangs over the paper's edge (site loop v4 round 1, the critic: the overhang read as a
-   stray seam, the panel's spine showing as a sliver between the rows): the collage is one mounted print, its seams the
-   deep tone, laid on the paper with the site's hard offset shadow, so the overhang reads as placed */
+/* clean frameless gallery collage inside the panel (zero heavy double offset slab) */
 @media (min-width: 700px) {
-  .band--gallery .collage { background: var(--tone-d); box-shadow: 8px 8px 0 var(--tone-d), 8px 8px 0 2px var(--ink); }
+  .band--gallery .collage { background: transparent; box-shadow: none; }
 }
 
 /* the strip's light under a fine pointer (motion/choreo.ts moves it along with the pointer, on its own layer): a soft
@@ -652,12 +657,13 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 /* ---- portfolio overview strip at the top of #projects (render/landing.ts portfolioOverview) */
 .poverview {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   margin: 0 0 var(--s-6);
-  padding: 18px 20px;
-  background: #fff;
-  border: var(--bw) solid var(--ink);
-  box-shadow: 5px 5px 0 var(--tone-d, var(--ink));
+  padding: 0 0 18px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
 }
 .poverview__stats {
   display: grid;
@@ -668,16 +674,23 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
   list-style: none;
 }
 .pstat {
-  --pop-off: 3px;
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 52px;
-  padding: 8px 10px;
-  background: var(--paper, #fff);
-  border: var(--bw) solid var(--ink);
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--tone) 9%, #fff);
+  border: 0;
+  box-shadow: none;
   color: var(--ink);
   text-decoration: none;
+}
+@media (hover: hover) {
+  .pstat:hover {
+    background: color-mix(in srgb, var(--tone) 18%, #fff);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgb(31 23 41 / 0.08);
+  }
 }
 .pstat .px { flex: none; color: var(--tone-d, var(--ink)); }
 .pstat__meta { display: grid; gap: 2px; min-width: 0; }

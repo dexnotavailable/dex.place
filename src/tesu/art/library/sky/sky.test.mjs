@@ -8,6 +8,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import "./index.ts";
+import { P } from "../../palette.ts";
+import "../opening/haze.ts";
 import { painter, ctxFor } from "../../painter.ts";
 import { IdxBuf } from "../../raster.ts";
 import { openingSky, FALL_CLOUDS, fallPoint } from "../../../world/sections/opening-sky.ts";
@@ -31,6 +33,11 @@ const CASES = [
   ["sky.stratus", { w: 700, h: 16, layers: 2 }],
   ["sky.wisp", { w: 420, h: 24 }],
   ["sky.ripple", { rx: 30, frame: 3 }],
+  ["sky.flock", { variant: "crane", n: 5, w: 144, h: 42, size: 8, dir: 1, frame: 2 }],
+  ["sky.flock", { variant: "swallow", n: 5, w: 126, h: 40, size: 6, dir: -1, frame: 5 }],
+  ["sky.petals", { w: 168, h: 62, n: 10, palette: "mixed", dir: 1, frame: 3 }],
+  ["sky.shimmer", { w: 148, h: 66, kind: "rays", frame: 2 }],
+  ["sky.shimmer", { w: 154, h: 42, kind: "wisps", frame: 4 }],
 ];
 const LEVELS = [1, 0.5, 0.25, 0.125];
 
@@ -125,7 +132,7 @@ test("openingSky: places multi-depth TESU Shinkai sky architecture (native 1.0, 
   const stub = { sprite: (s) => sprites.push(s), mist: (m) => mists.push(m) };
   openingSky(stub);
   assert.ok(mists.some((m) => m.after === "back" && m.x0 <= 75 * H && m.x1 >= 200 * H && m.density >= 0.95), "missing lower-chasm valley mist bridging Kagami and Gate Road");
-  const worldSky = sprites.filter((s) => (s.plane === "sky" || s.plane === "far" || s.plane === "mid" || s.plane === "play") && !s.id.startsWith("fall-"));
+  const worldSky = sprites.filter((s) => (s.plane === "sky" || s.plane === "far" || s.plane === "mid" || s.plane === "play") && s.id.startsWith("sky-"));
   const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
   assert.ok(worldSky.some((s) => s.id === "sky-cirrus-tsuji"), "missing Tsuji/eastern zenith cirrus layer");
   assert.ok(worldSky.filter((s) => s.id.startsWith("sky-horizon-")).length >= 7, "missing panoramic horizon bank layer");
@@ -897,4 +904,230 @@ test("Round 23 S1: 2560x1440 Kagami/GateRoad Drum Sky Palace right-edge & .contr
   assert.ok(air695 && air695.veils.length >= 2 && air695.shafts === 0, "T=6.95s shows cloud-plunge veils with shafts still off");
   assert.ok(air1200 && air1200.shafts >= 0.95, `T=12.0s renders full under-deck sunbeams (shafts=${air1200?.shafts})`);
   assert.ok(air1450 && air1450.shafts <= 0.12 && air1450.leaves.length === 0, "T=14.5s eases shafts down cleanly with zero stray high leaves");
+});
+
+test("Round 24 S1: op.farkarst 7-tone sunlit/shadow volumetric relief, 3-tier sky->far->mid cloud depth contrast & strict plunge fog occlusion", () => {
+  // 1. op.farkarst uses full 7-step P.range[0..6] (sunlit left ridge + deep cobalt shadow flank), dissolves cleanly
+  //    into R[0] mist along its base, and stays bit-exact seamless across 2x2 tile splits!
+  const fkP = { w: 1700, h: 178, rows: 2, groups: [[340, 760], [920, 1160, 0.62]], haze: 0.6 };
+  const whole = new IdxBuf(480, 200, 310, -195, 1);
+  painter("op.farkarst").paint(ctxFor(whole, 1, 0, 0, 7919 * 42), fkP);
+  const seenRange = new Set();
+  let darkShade = 0, sunlit = 0, total = 0, basePx = 0, baseMist = 0;
+  for (let y = 0; y < whole.h; y++) {
+    const ly = whole.oy + y;
+    for (let x = 0; x < whole.w; x++) {
+      const v = whole.px[y * whole.w + x];
+      if (!v) continue;
+      total++;
+      const ri = P.range.indexOf(v);
+      assert.ok(ri >= 0, `op.farkarst painted non-range palette idx ${v}`);
+      seenRange.add(ri);
+      if (ri >= 5) darkShade++;
+      if (ri <= 2) sunlit++;
+      if (ly >= -3) {
+        basePx++;
+        if (ri === 0) baseMist++;
+      }
+    }
+  }
+  assert.ok(seenRange.has(0) && seenRange.has(6), `op.farkarst must span full P.range[0..6] (seen: ${[...seenRange].sort().join(",")})`);
+  assert.ok(darkShade / total >= 0.06 && sunlit / total >= 0.35, `op.farkarst balanced sunlit/shadow contrast (lit=${(sunlit * 100 / total).toFixed(1)}%, shade=${(darkShade * 100 / total).toFixed(1)}%)`);
+  assert.ok(basePx > 50 && baseMist / basePx >= 0.98, `op.farkarst base must dissolve cleanly into R[0] mist (${baseMist}/${basePx})`);
+  // Seamless 2x2 tile split parity on op.farkarst
+  const mx = 310 + 239, my = -195 + 97;
+  for (const [ax, ay, zx, zy] of [[310, -195, mx, my], [mx, -195, 790, my], [310, my, mx, 5], [mx, my, 790, 5]]) {
+    const sub = new IdxBuf(zx - ax, zy - ay, ax, ay, 1);
+    painter("op.farkarst").paint(ctxFor(sub, 1, 0, 0, 7919 * 42), fkP);
+    for (let y = ay; y < zy; y++) for (let x = ax; x < zx; x++) {
+      assert.equal(sub.get(x, y), whole.get(x, y), `op.farkarst tile seam at (${x},${y})`);
+    }
+  }
+
+  // 2. 3-tier volumetric aerial perspective across opening-sky.ts: nearer mid-plane Layer 5m clouds hold richer
+  //    sunlit contrast (fade <= 0.24, zero white bleach) strictly in front of mist-veiled far-plane cloud ocean!
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const midEastern = sprites.filter((s) => s.plane === "mid" && s.id.startsWith("sky-"));
+  const farChasm = sprites.filter((s) => s.plane === "far" && (s.id.startsWith("sky-kite-alto-") || s.id.startsWith("sky-eastern-unkai-") || s.id.startsWith("sky-flume-band-") || s.id.startsWith("sky-tsuji-chasm-")));
+  assert.equal(midEastern.length, 15, "all 15 Layer 5m mid-plane clouds present");
+  assert.ok(farChasm.length >= 15, `expected >=15 distant far-plane cloud-sea layers (got ${farChasm.length})`);
+  const maxMidFade = Math.max(...midEastern.map((s) => s.fade ?? 0));
+  const minFarFade = Math.min(...farChasm.map((s) => s.fade ?? 0));
+  assert.ok(maxMidFade <= 0.24 && minFarFade >= 0.44 && minFarFade - maxMidFade >= 0.20,
+    `3-tier volumetric cloud separation: mid fade <= 0.24 (${maxMidFade}) vs far fade >= 0.44 (${minFarFade})`);
+  for (const s of midEastern) {
+    assert.equal(s.white, undefined, `${s.id} must not chalk-bleach nearer mid-plane sunlit clouds`);
+    assert.equal(s.under, true, `${s.id} must remain under:true behind P2 spires & after:"mid" mist`);
+  }
+  const midEast = sprites.find((s) => s.id === "sky-mid-east");
+  assert.ok(midEast && midEast.fade <= 0.14, `sky-mid-east sunlit contrast preserved (fade=${midEast?.fade})`);
+
+  // 3. Strict depth-true foreground fog occlusion in opening/sky.ts (HAZE_FS dense core & VEILS over-cloud parity)
+  const skySrc = readFileSync(new URL("../../../opening/sky.ts", import.meta.url), "utf8");
+  assert.ok(skySrc.includes("stepd(A, 16.0, cell) * 0.94"), "HAZE_FS dense foreground haze core reaches 0.94 occlusion");
+  assert.ok(skySrc.includes("mix(0.90 + 0.10 * smoothstep(0.8, 1.0, soft), 1.0, overSky)"), "VEILS foreground fog occludes clouds & sky behind it consistently (>=0.90)");
+});
+
+test("Round 25 S2: Animated living sky (sky.flock / sky.petals / sky.shimmer) multi-frame motion, realm coverage, TESU title clearance & horizon contrast", async () => {
+  // 1. Every living sky painter produces clear inter-frame animation (t=0ms vs t=500ms frame delta)
+  const animChecks = [
+    ["sky.flock", { variant: "crane", n: 5, w: 146, h: 42, size: 8, dir: 1 }, 120],
+    ["sky.flock", { variant: "swallow", n: 5, w: 128, h: 40, size: 6, dir: -1 }, 90],
+    ["sky.petals", { w: 168, h: 62, n: 10, palette: "mixed", dir: 1 }, 60],
+    ["sky.shimmer", { w: 148, h: 66, kind: "rays" }, 45],
+    ["sky.shimmer", { w: 154, h: 42, kind: "wisps" }, 250],
+  ];
+  for (const [kind, baseP, minDiff] of animChecks) {
+    const [bx0, by0, bx1, by1] = painter(kind).bounds({ ...baseP, frame: 0 });
+    const x0 = Math.floor(bx0) - 2, y0 = Math.floor(by0) - 2;
+    const w = Math.ceil(bx1) - x0 + 2, h = Math.ceil(by1) - y0 + 2;
+    const f0 = paintBox(kind, { ...baseP, frame: 0 }, 1, x0, y0, w, h);
+    const f3 = paintBox(kind, { ...baseP, frame: 3 }, 1, x0, y0, w, h);
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f3.px[i]) diff++;
+    assert.ok(diff >= minDiff, `${kind} (${JSON.stringify(baseP).slice(0, 36)}) inter-frame diff ${diff} < ${minDiff}`);
+  }
+
+  // 2. All Layer 7 `air-*` living sky sprites have 8-frame cycles, calm fps, unique seeds, and non-reflective skies
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const air = sprites.filter((s) => s.id.startsWith("air-"));
+  assert.equal(air.length, 17, `expected 17 Round 25 S2 living sky sprites (got ${air.length})`);
+  const allSeeds = new Set();
+  for (const s of sprites) {
+    assert.ok(!allSeeds.has(s.seed), `duplicate sprite seed ${s.seed} on ${s.id}`);
+    allSeeds.add(s.seed);
+  }
+  for (const s of air) {
+    assert.equal(s.frames, 8, `${s.id} must run an 8-frame pre-warmable cycle`);
+    assert.ok(s.fps >= 5 && s.fps <= 8, `${s.id} fps=${s.fps} out of graceful range [5, 8]`);
+    assert.equal(s.reflect, false, `${s.id} must not reflect`);
+    assert.ok(s.seed >= 7919 * 9400, `${s.id} must use dedicated 9400+ seed block`);
+  }
+
+  // 3. Live screen-space coverage across Kagami, Ink Palace Gate, Prize Court, Kumoji, Tsuji, East Pavilion & Hoài Phố
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const visCount = (cam, list) => {
+    let n = 0;
+    for (const s of list) {
+      const r = PLANES[s.plane].rate;
+      const xf = planeXf(cam, r);
+      const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+      const x0 = s.x * r * xf.g + xf.offX + bx0 * xf.g, x1 = s.x * r * xf.g + xf.offX + bx1 * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY + by0 * xf.g, y1 = s.y * r * xf.g + xf.offY + by1 * xf.g;
+      if (x1 > 0 && x0 < cam.W && y1 > 0 && y0 < cam.H) n++;
+    }
+    return n;
+  };
+  const camFor = (spawnId, xH, yH, W, Hf) => {
+    const sp = world.spawns.find((s) => s.id === spawnId);
+    const cx = xH !== null ? xH * H : sp.x;
+    const cy = yH !== null ? yH * H : sp.y;
+    const f = framingAt(world.tracks, cx, () => false, cy);
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, f, 1);
+    return cam.state();
+  };
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    assert.ok(visCount(camFor("catch", null, null, W, Hf), air) >= 3, `${W}x${Hf} Kagami needs >=3 animated sky sprites`);
+    assert.ok(visCount(camFor("hall-door", 148, null, W, Hf), air) >= 2, `${W}x${Hf} Ink Palace Gate needs >=2 animated sky sprites`);
+    assert.ok(visCount(camFor("court-gate", 178, null, W, Hf), air) >= 2, `${W}x${Hf} Prize Court needs >=2 animated sky sprites`);
+    assert.ok(visCount(camFor("kumoji", null, null, W, Hf), air) >= 2, `${W}x${Hf} Kumoji needs >=2 animated sky sprites`);
+    assert.ok(visCount(camFor("tsuji", null, null, W, Hf), air) >= 2, `${W}x${Hf} Tsuji needs >=2 animated sky sprites`);
+    assert.ok(visCount(camFor("catch", 122, 196, W, Hf), air) >= 2, `${W}x${Hf} Hoài Phố West needs >=2 animated sky sprites`);
+    assert.ok(visCount(camFor("catch", 178, 196, W, Hf), air) >= 2, `${W}x${Hf} Hoài Phố East needs >=2 animated sky sprites`);
+  }
+
+  // 4. Zero TESU title-box intrusion on sky-plane shimmer/wisps in Widest TESU (x=27.5..63.5%, y=17.1..33.3%)
+  const widest = { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W: 1600, H: 900 };
+  for (const id of ["air-shimmer-sun", "air-wisps-bell"]) {
+    const s = air.find((a) => a.id === id);
+    const xf = planeXf(widest, PLANES.sky.rate);
+    const sx = s.x * PLANES.sky.rate * xf.g + xf.offX;
+    const sy = s.y * PLANES.sky.rate * xf.g + xf.offY;
+    const inTitle = sx > 1600 * 0.275 && sx < 1600 * 0.635 && sy > 900 * 0.171 && sy < 900 * 0.333;
+    assert.equal(inTitle, false, `${id} center (${sx.toFixed(0)},${sy.toFixed(0)}) intrudes into lifted TESU title`);
+  }
+
+  // 5. Strict vertical isolation between Hoài Phố harbour sky life and upper-world realms
+  const hpAir = air.filter((s) => s.id.endsWith("-hoaipho"));
+  const upperAir = air.filter((s) => !s.id.endsWith("-hoaipho") && s.plane === "far");
+  assert.equal(visCount(camFor("catch", null, null, 1600, 900), hpAir), 0, "Hoài Phố sky life must never bleed into Kagami");
+  assert.equal(visCount(camFor("kumoji", null, null, 1600, 900), hpAir), 0, "Hoài Phố sky life must never bleed into Kumoji");
+  assert.equal(visCount(camFor("catch", 122, 196, 1600, 900), upperAir), 0, "Upper-world far sky life must never bleed into Hoài Phố");
+
+  // 6. Volumetric 4-tier horizon contrast ladder stays monotonic (sky-horizon <= hoaipho-bk <= yuemen-crest < farChasm)
+  const hpBanks = sprites.filter((s) => s.id.startsWith("sky-hoaipho-bk-"));
+  const yuemenCrests = sprites.filter((s) => s.id.startsWith("sky-yuemen-crest-"));
+  assert.ok(Math.max(...hpBanks.map((s) => s.fade ?? 0)) <= 0.24, "Hoài Phố horizon banks tightened to <= 0.24");
+  assert.ok(Math.max(...yuemenCrests.map((s) => s.fade ?? 0)) <= 0.30, "Yuemen crests tightened to <= 0.30");
+});
+
+test("Round 26 S3: Sun-bloom/top-edge/.controls-m clearance for sky flocks across 1600x900 & 2560x1440 + richer sunlit cloud-wing contrast", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const byId = (id) => sprites.find((s) => s.id === id);
+
+  const camFor = (spawnId, xH, yH, W, Hf) => {
+    const sp = world.spawns.find((s) => s.id === spawnId);
+    const cx = xH !== null ? xH * H : sp.x;
+    const cy = yH !== null ? yH * H : sp.y;
+    const f = framingAt(world.tracks, cx, () => false, cy);
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, f, 1);
+    return cam.state();
+  };
+
+  // 1. Kagami crane flock patrol stays cleanly east of the morning sun core/bloom (x = 20%, y = 11%)
+  const kagCranes = byId("air-cranes-kagami");
+  assert.ok(kagCranes && Array.isArray(kagCranes.path), "air-cranes-kagami patrol exists");
+  const [kcBx0] = painter(kagCranes.kind).bounds({ ...kagCranes.p, frame: 0 });
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    const st = camFor("catch", null, null, W, Hf);
+    const xf = planeXf(st, PLANES.far.rate);
+    const leftmostCraneX = kagCranes.path[0] * PLANES.far.rate * xf.g + xf.offX + kcBx0 * xf.g;
+    assert.ok(leftmostCraneX >= W * 0.22, `${W}x${Hf} air-cranes-kagami west edge (${leftmostCraneX.toFixed(0)}px) overlaps morning sun core (${(W * 0.20).toFixed(0)}px)`);
+  }
+
+  // 2. Kumoji crane flock stays comfortably below top viewport border y=0 across both 1600x900 & 2560x1440@2x
+  const kumCranes = byId("air-cranes-kumoji");
+  assert.ok(kumCranes, "air-cranes-kumoji exists");
+  const [, kumBy0] = painter(kumCranes.kind).bounds({ ...kumCranes.p, frame: 0 });
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    const st = camFor("kumoji", null, null, W, Hf);
+    const xf = planeXf(st, PLANES.far.rate);
+    const topY = kumCranes.y * PLANES.far.rate * xf.g + xf.offY + (kumBy0 - (kumCranes.bob?.ay ?? 0)) * xf.g;
+    assert.ok(topY >= 24, `${W}x${Hf} air-cranes-kumoji top (${topY.toFixed(1)}px) clips near y=0`);
+  }
+
+  // 3. Tsuji & East cranes/swallows stay cleanly clear of top-right .controls-m speaker pill (x > W - 56, y < 56)
+  for (const [id, spawnId] of [["air-swallows-tsuji", "tsuji"], ["air-cranes-east", "east-pavilion"]]) {
+    const s = byId(id);
+    assert.ok(s, `${id} exists`);
+    const [, by0] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const st = camFor(spawnId, null, null, 1600, 900);
+    const xf = planeXf(st, PLANES.far.rate);
+    const topY = s.y * PLANES.far.rate * xf.g + xf.offY + by0 * xf.g;
+    assert.ok(topY >= 56, `1600x900 ${spawnId} ${id} top (${topY.toFixed(1)}px) enters .controls-m pill band (y<56)`);
+  }
+
+  // 4. Richer sunlit mid-far cumulus wing contrast & crisp petal visibility
+  for (const id of ["sky-mid-east", "sky-mid-tsuji-e", "sky-mid-far-east"]) {
+    const s = byId(id);
+    assert.ok(s && (s.fade ?? 0) <= 0.09, `${id} sunlit contrast tightened to fade <= 0.09 (got ${s?.fade})`);
+  }
+  const petals = sprites.filter((s) => s.kind === "sky.petals");
+  assert.ok(petals.length >= 6, `expected >=6 realm petal sprites (got ${petals.length})`);
+  for (const s of petals) {
+    assert.ok((s.fade ?? 0) <= 0.06, `${s.id} crisp blossom/gold petal readability (fade=${s.fade})`);
+  }
 });

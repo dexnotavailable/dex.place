@@ -55,6 +55,13 @@ const lightStep = (c: [number, number, number], s: number): [number, number, num
 
 const hex = (h: string): [number, number, number] => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 
+/** Rich lacquer tones for the box-free floating Enso emblem directly over white/tinted paper (>= 5.5:1 contrast on #fff
+ *  while keeping dark-hero COLORS & exact OFUDA_FRONT hat texels 100% untouched). */
+const LIGHT_RED_HEX = ["e04b5f", "cf2f4b", "bd1e3f", "a91435", "8f0e2c", "6f0921"];
+const LIGHT_GOLD_HEX = ["e09818", "cf830a", "b86c00", "9e5800", "854700", "6b3800"];
+const LIGHT_CYAN_HEX = ["2c8cc4", "1c73b0", "135d99", "0d4982", "093b6c", "07305a", "062447"];
+const LIGHT_HEAD_HEX = "241731";
+
 /** Palette index -> [r, g, b]; 0 is empty. */
 export const COLORS: readonly (readonly [number, number, number])[] = [
   [0, 0, 0], hex(EDGE_HEX), ...PAPER_HEX.map(hex), ...RED_HEX.map(hex), ...GOLD_HEX.map(hex), ...CYAN_HEX.map(hex), hex(WHITE_HEX),
@@ -67,6 +74,14 @@ const G0 = R0 + RN, GN = GOLD_HEX.length;
 const C0 = G0 + GN, CN = CYAN_HEX.length;
 const WHITE = C0 + CN;
 const O0 = WHITE + 1, ON = OFUDA_HEX.length;
+const LIGHT_COLORS: readonly (readonly [number, number, number])[] = [
+  ...COLORS.slice(0, R0),
+  ...LIGHT_RED_HEX.map(hex),
+  ...LIGHT_GOLD_HEX.map(hex),
+  ...LIGHT_CYAN_HEX.map(hex),
+  hex(LIGHT_HEAD_HEX),
+  ...COLORS.slice(O0),
+];
 const isPaper = (c: number): boolean => c >= P0 && c < P0 + PN;
 const isOfuda = (c: number): boolean => c >= O0 && c < O0 + ON * NL;
 /** The ofuda colour `i` (into OFUDA_HEX) at light step `s` (0 = exact). */
@@ -174,15 +189,34 @@ export function rng(seed: number): () => number {
 /** 4 x 4 Bayer thresholds in 0..1. */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
-/** Paints palette-index pixels as whole squares, batching by colour. */
-function paint(ctx: CanvasRenderingContext2D, idx: Uint8Array, w: number, h: number, ox: number, oy: number, k: number): void {
+/** Paints palette-index pixels as whole squares, batching by colour. When `onLight` is true (floating directly over the
+ *  white navbar with zero square box), Enso ribbons paint in high-contrast lacquer tones and paper talisman pixels cast
+ *  a crisp 1-art-px paper shadow directly beneath them so every cream edge stays legible against white. */
+function paint(ctx: CanvasRenderingContext2D, idx: Uint8Array, w: number, h: number, ox: number, oy: number, k: number, onLight = false): void {
+  if (onLight) {
+    let hasPaper = false;
+    for (let i = 0; i < idx.length; i++) {
+      const c = idx[i]!;
+      if (c === EDGE || isPaper(c) || isOfuda(c)) { hasPaper = true; break; }
+    }
+    if (hasPaper) {
+      ctx.fillStyle = "rgba(31,23,41,0.30)";
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const c = idx[y * w + x]!;
+          if (c === EDGE || isPaper(c) || isOfuda(c)) ctx.fillRect(ox + (x + 1) * k, oy + (y + 1) * k, k, k);
+        }
+      }
+    }
+  }
+  const pal = onLight ? LIGHT_COLORS : COLORS;
   let last = -1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const c = idx[y * w + x]!;
       if (!c) continue;
       if (c !== last) {
-        const [r, g, b] = COLORS[c]!;
+        const [r, g, b] = pal[c]!;
         ctx.fillStyle = `rgb(${r},${g},${b})`;
         last = c;
       }
@@ -516,9 +550,9 @@ export class PaperOfuda {
   }
 
   /** Paints it onto a canvas: art px (x, y) lands at device px (ox + x k, oy + y k). */
-  drawTo(ctx: CanvasRenderingContext2D, ox: number, oy: number, k: number): void {
+  drawTo(ctx: CanvasRenderingContext2D, ox: number, oy: number, k: number, onLight = false): void {
     const r = this.render();
-    paint(ctx, r.idx, r.w, r.h, ox + r.x0 * k, oy + r.y0 * k, k);
+    paint(ctx, r.idx, r.w, r.h, ox + r.x0 * k, oy + r.y0 * k, k, onLight);
   }
 }
 
@@ -885,7 +919,7 @@ export interface PixelLoader {
   stop(): void;
   /** For a page that runs its own loop: advance, then draw the box at (x, y) device px, k device px per art px. */
   tick(dt: number): void;
-  drawTo(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void;
+  drawTo(ctx: CanvasRenderingContext2D, x: number, y: number, k: number, onLight?: boolean): void;
   /** Draws a single frozen, complete 3-ribbon Enso ring for prefers-reduced-motion hero preloader states. */
   drawStaticRingTo(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void;
   readonly phase: LoaderPhase;
@@ -941,9 +975,9 @@ export function createPixelLoader(o: PixelLoaderOptions = {}): PixelLoader {
       raf = 0;
     },
     tick: (dt) => core.step(dt),
-    drawTo(c, x, y, k) {
+    drawTo(c, x, y, k, onLight = false) {
       core.render(buf);
-      paint(c, buf, BOX_W, BOX_H, Math.round(x), Math.round(y), k);
+      paint(c, buf, BOX_W, BOX_H, Math.round(x), Math.round(y), k, onLight);
     },
     drawStaticRingTo(c, x, y, k) {
       paint(c, getStaticRingBuf(), BOX_W, BOX_H, Math.round(x), Math.round(y), k);

@@ -321,11 +321,11 @@ function lookOf(p: KarstP, row: number): Look {
   // front of it)
   if (look === "far" || look === "mid") {
     const r = look === "far" ? row : row + 1;
-    return { rock: P.range, veg: P.range, dark: P.range, lit: 0.22 + r * 0.06, shade: 0.58 - r * 0.07, vegT: 0.7 - r * 0.09, detail: look === "far" ? 0 : 1, foot: look === "far" ? 0.62 : 0.5 };
+    return { rock: P.range, veg: P.range, dark: P.range, lit: 0.18 + r * 0.06, shade: 0.50 - r * 0.07, vegT: 0.62 - r * 0.09, detail: look === "far" ? 0 : 1, foot: look === "far" ? 0.74 : 0.64 };
   }
-  if (row > 0) return { rock: P.karst, veg: P.pine, dark: P.pine, lit: 0.24, shade: 0.6, vegT: 0.22, detail: 1, foot: 0.34 };
-  // Unified weathered cool-slate alpine karst matching Storr crags (P.karst[2..8], never pale chalk plaster)
-  return { rock: P.karst, veg: P.moss, dark: P.pine, lit: 0.32, shade: 0.72, vegT: 0.38, detail: 2, foot: 0.18 };
+  if (row > 0) return { rock: P.karst, veg: P.pine, dark: P.pine, lit: 0.22, shade: 0.64, vegT: 0.24, detail: 1, foot: 0.42 };
+  // Unified high-contrast weathered cool-slate alpine karst matching harmonized Storr crags (bright sunlit left bevels, deep slate shadow flanks!)
+  return { rock: P.karst, veg: P.moss, dark: P.pine, lit: 0.26, shade: 0.78, vegT: 0.38, detail: 2, foot: 0.26 };
 }
 
 /**
@@ -641,8 +641,8 @@ function paintLobe(c: PaintCtx, f: Form, L: Lobe, K: Look, green: number, first:
         if (vnoise(lx / 1.9, a / 34, L.seed + 3) > 0.72) t += 0.11;
         if (below < capD * 1.6 + 18 && vnoise(lx / 2.2, a / 14, L.seed + 5) > 0.68) t += 0.12;
       }
-      // Subtle atmospheric lift near base (or dark wet splash band where standing in Kagami's lake)
-      t = wetForm ? t + 0.30 * wetK : t * (1 - footK * 0.65);
+      // Volumetric aerial-perspective mist recession near base (or dark wet splash band where standing in Kagami's lake)
+      t = wetForm ? t + 0.30 * wetK : t * (1 - footK * 0.82);
       b.set(x, y, toneK(K.rock, clamp(t, 0, 1), x, y, kc));
     }
     if (f.fall && first && d >= 0.25 && a < L.h * 0.82 && veil <= 1) {

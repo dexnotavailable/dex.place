@@ -49,10 +49,10 @@ export const lantern = definePainter<LanternP>("hall.lantern", {
     const ph = p.phase ?? 0;
     const d = dims(p);
     const lit = p.lit ?? 1;
-    // the swing: a pendulum on the cord; at the lantern about 1.5 px either way
+    // the swing: a readable gentle pendulum on the cord + lively warm candle flicker
     const ang = Math.sin(((f / FRAMES) + ph) * Math.PI * 2);
-    const sway = Math.round(ang * 1.6 * Math.min(1.5, p.cord / 300 + 0.6));
-    const flick = 0.86 + 0.14 * hash(f, 7, Math.floor(ph * 997));
+    const sway = Math.round(ang * 2.8 * Math.min(1.5, p.cord / 300 + 0.65));
+    const flick = 0.80 + 0.20 * hash(f, 7, Math.floor(ph * 997));
     const cx = sway, top = p.cord;
     // the cord: from the hook, leaning with the swing; the last ~14 px above the cap catch warm amber light from
     // the lantern itself (round 5, W2-a: lights the cord and cap instead of a wall "flame" bullet)
@@ -67,11 +67,11 @@ export const lantern = definePainter<LanternP>("hall.lantern", {
     }
     // (hall loop round 1) no dithered halo: the lantern's light is painted where it lands, on the
     // walls, things and floor round it (hall-light.ts); the lantern itself is the hot shape
-    body(c, p, cx, top, d, lit * flick);
+    body(c, p, cx, top, d, lit * flick, ang);
   },
 });
 
-function body(c: PaintCtx, p: LanternP, cx: number, top: number, d: { w: number; h: number }, glow: number): void {
+function body(c: PaintCtx, p: LanternP, cx: number, top: number, d: { w: number; h: number }, glow: number, ang = 0): void {
   const s = p.s;
   const capH = Math.max(2, 3 * s);
   const red: Ramp = [P.ember[1]!, P.ember[2]!, P.red[1]!, P.red[2]!, P.red[3]!, P.red[4]!, P.umber[2]!];
@@ -98,7 +98,7 @@ function body(c: PaintCtx, p: LanternP, cx: number, top: number, d: { w: number;
       return tn(red, clamp(1 - b * 1.05, 0, 1), X, Y, 0.5);
     });
     rect(c, cx - rx * 0.5, cy + ry - 1, cx + rx * 0.5, cy + ry + capH, (X, Y, lx) => tn(M.gold, (lx - cx) / rx > 0.2 ? 0.6 : 0.3, X, Y, 0));
-    tassel(c, cx, cy + ry + capH, 12 * s, s);
+    tassel(c, cx, cy + ry + capH, 12 * s, s, ang);
   } else if (p.kind === "tall") {
     const rx = d.w / 2, y0 = top + capH, y1 = y0 + d.h;
     rect(c, cx - rx - 1, y0 - 1, cx + rx + 1, y0 + capH, (X, Y, lx) => tn(M.gold, (lx - cx) / rx > 0.3 ? 0.6 : 0.3, X, Y, 0));
@@ -110,7 +110,7 @@ function body(c: PaintCtx, p: LanternP, cx: number, top: number, d: { w: number;
       return tn(SCREEN, clamp(0.95 - b * 1.0, 0, 1), X, Y, 0.5);
     });
     rect(c, cx - rx - 1, y1, cx + rx + 1, y1 + capH, (X, Y, lx) => tn(M.gold, (lx - cx) / rx > 0.3 ? 0.6 : 0.3, X, Y, 0));
-    tassel(c, cx, y1 + capH, 13 * s, s);
+    tassel(c, cx, y1 + capH, 13 * s, s, ang);
   } else {
     // the palace lantern: a lacquer frame, six paper panels (two seen), red corner ribs, tassels
     const rx = d.w / 2, y0 = top + capH + 2 * s, y1 = y0 + d.h * 0.78;
@@ -132,15 +132,24 @@ function body(c: PaintCtx, p: LanternP, cx: number, top: number, d: { w: number;
     });
     // the base skirt and three tassels
     rect(c, cx - rx * 0.8, y1, cx + rx * 0.8, y1 + 2.5 * s, (X, Y, lx) => tn(M.gold, (lx - cx) / rx > 0.2 ? 0.6 : 0.3, X, Y, 0));
-    for (const t of [-0.85, 0, 0.85]) tassel(c, cx + t * rx, y1 + 2.5 * s, (t === 0 ? 13 : 9) * s, s * (t === 0 ? 1 : 0.7));
+    for (const t of [-0.85, 0, 0.85]) tassel(c, cx + t * rx, y1 + 2.5 * s, (t === 0 ? 13 : 9) * s, s * (t === 0 ? 1 : 0.7), ang);
   }
 }
 
-function tassel(c: PaintCtx, x: number, y: number, len: number, s: number): void {
-  rect(c, x - 0.5, y, x + 0.5, y + len * 0.35, (X, Y) => tn(M.verm, 0.4, X, Y, 0));
-  // a knot, then the tassel's skirt widening a little
-  rect(c, x - 1.2 * s, y + len * 0.35, x + 1.2 * s, y + len * 0.45, (X, Y) => tn(M.gold, 0.4, X, Y, 0));
-  rect(c, x - 1.4 * s, y + len * 0.45, x + 1.4 * s, y + len, (X, Y, lx) => tn(M.verm, (lx - x) / (1.4 * s) > 0.2 ? 0.6 : 0.4, X, Y, 0.3));
+function tassel(c: PaintCtx, x: number, y: number, len: number, s: number, ang = 0): void {
+  const tip = ang * 2.2 * s;
+  rect(c, x - 1.5, y, x + 1.5 + Math.abs(tip), y + len * 0.35, (X, Y, lx, ly) => {
+    const t = clamp((ly - y) / Math.max(1, len), 0, 1);
+    return Math.abs(lx - (x + tip * t)) <= 0.65 ? tn(M.verm, 0.4, X, Y, 0) : 0;
+  });
+  const kx = x + tip * 0.35;
+  rect(c, kx - 1.2 * s, y + len * 0.35, kx + 1.2 * s, y + len * 0.45, (X, Y) => tn(M.gold, 0.4, X, Y, 0));
+  rect(c, x - 2 * s - Math.abs(tip), y + len * 0.45, x + 2 * s + Math.abs(tip), y + len, (X, Y, lx, ly) => {
+    const t = clamp((ly - y) / Math.max(1, len), 0, 1);
+    const sx = x + tip * t;
+    if (Math.abs(lx - sx) > 1.4 * s) return 0;
+    return tn(M.verm, (lx - sx) / (1.4 * s) > 0.2 ? 0.6 : 0.4, X, Y, 0.3);
+  });
 }
 
 // ---------------------------------------------------------------------------

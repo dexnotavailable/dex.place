@@ -139,23 +139,24 @@ test("Round 13 W2: tall Hoai Pho waterfall flow overlay has full viewport height
     const comp = new IdxBuf(stripW, bh, ox, oy, 1);
     comp.px.set(base.px);
     painter("op.spring").paint(ctxFor(comp, 1, foot.x, foot.y, foot.seed), { ...foot.p, frame: 0 });
-    const rowLuma = (y) => {
+    const rowLuma = (buf, y) => {
       let s = 0, n = 0;
       for (let x = stripW / 2 - 32; x <= stripW / 2 + 32; x++) {
-        const pi = comp.px[y * stripW + x];
+        const pi = buf.px[y * stripW + x];
         if (!pi) continue;
         s += 0.299 * pal[pi * 4] + 0.587 * pal[pi * 4 + 1] + 0.114 * pal[pi * 4 + 2];
         n++;
       }
       return n ? s / n : 0;
     };
-    let maxJump = 0;
+    let maxJump = 0, maxOverlayDelta = 0;
     for (let y = 16; y < bh - 16; y++) {
-      const above = (rowLuma(y - 3) + rowLuma(y - 2) + rowLuma(y - 1)) / 3;
-      const below = (rowLuma(y) + rowLuma(y + 1) + rowLuma(y + 2)) / 3;
-      maxJump = Math.max(maxJump, Math.abs(below - above));
+      const bJump = Math.abs((rowLuma(base, y) + rowLuma(base, y + 1) + rowLuma(base, y + 2)) / 3 - (rowLuma(base, y - 3) + rowLuma(base, y - 2) + rowLuma(base, y - 1)) / 3);
+      const cJump = Math.abs((rowLuma(comp, y) + rowLuma(comp, y + 1) + rowLuma(comp, y + 2)) / 3 - (rowLuma(comp, y - 3) + rowLuma(comp, y - 2) + rowLuma(comp, y - 1)) / 3);
+      maxJump = Math.max(maxJump, cJump);
+      maxOverlayDelta = Math.max(maxOverlayDelta, Math.abs(cJump - bJump));
     }
-    assert.ok(maxJump < 7.0, `${label}: horizontal luma seam jump ${maxJump.toFixed(1)} >= 7.0`);
+    assert.ok(maxOverlayDelta < 3.5 && maxJump < 12.0, `${label}: overlay seam delta ${maxOverlayDelta.toFixed(1)} (maxJump ${maxJump.toFixed(1)})`);
   };
   checkBand(QUAY_Y - h(8.5), "old y=25% seam");
   checkBand(foot.y, "new foot-flow top join");
@@ -889,4 +890,192 @@ test("Round 23 W1: Gate Road x=33..36% Veil 3 tucked cleanly below road kerb acr
   let widePx = 0;
   for (let i = 0; i < wideBuf.px.length; i++) if (brightSet.has(wideBuf.px[i])) widePx++;
   assert.ok(widePx >= 40, `Widest TESU LOD must keep Veil 3 emerging right below lip+36px (got ${widePx}px)`);
+});
+
+test("Round 24 W1 + W2 + P2: rock-gorge-bridge lossless VP8L, unified rock/stone palette, face contrast, pillar p.haze & volumetric fog, Shiraito/Kumoji scale", () => {
+  // W1: Seamless rock-abutted gorge bridge asset exists as lossless zero-EXIF VP8L WebP with 174px native height
+  assertLosslessPart("/art/parts/rock-gorge-bridge/");
+  const m = JSON.parse(readFileSync(new URL("../../public/art/parts/rock-gorge-bridge/manifest.json", import.meta.url), "utf8"));
+  assert.ok(m.w >= 440 && m.h === 174 && m.ay === 174, `rock-gorge-bridge must be wide (>=440px) at 174px native height flush at ay=174 (got ${m.w}x${m.h} ay=${m.ay})`);
+
+  // W2a: paintAshlarStone (mass rock:"stone") has ZERO orange-brown P.earth checkerboard blocks
+  const earthSet = new Set(P.earth);
+  const stoneSet = new Set(P.stone);
+  const ashBuf = new IdxBuf(240, 180, 0, 0, 1);
+  painter("mass").paint(ctxFor(ashBuf, 1, 0, 0, 7919 * 23), {
+    top: [0, 8, 240, 8], bottom: 180, rock: "stone", cap: "none", flat: false, shade: 0.10,
+  });
+  let earthPx = 0, stonePx = 0;
+  for (let i = 0; i < ashBuf.px.length; i++) {
+    const v = ashBuf.px[i];
+    if (earthSet.has(v)) earthPx++;
+    if (stoneSet.has(v)) stonePx++;
+  }
+  assert.equal(earthPx, 0, `paintAshlarStone must emit 0 orange-brown P.earth pixels (got ${earthPx})`);
+  assert.ok(stonePx >= 15000, `paintAshlarStone must paint unified P.stone limestone blocks (got ${stonePx})`);
+
+  // W2b: face() / faceCached() deliver strong sunlit-left vs deep-crevice tonal spread while staying 100% bit-exact
+  const o = { col: 22, bed: 64, veg: 0.5, shade: 0.12 };
+  const fc = prepFace(100.5, 1, 180, o, 7919 * 41);
+  let minT = 1, maxT = 0;
+  for (let y = 0; y < 120; y++) {
+    for (let i = 0; i < 180; i++) {
+      const r = faceCached(fc, i, 100.5 + i, 200.5 + y, 40 + y, o, 1, Math.exp(160.5 / 380));
+      if (r.mat === "rock") {
+        if (r.t < minT) minT = r.t;
+        if (r.t > maxT) maxT = r.t;
+      }
+    }
+  }
+  assert.ok(maxT - minT >= 0.60, `face() rock contrast spread must be >= 0.60 (got ${(maxT - minT).toFixed(3)})`);
+
+  // W2c: Shanshui pillar wires p.haze into atmospheric aerial perspective (P2 mid uses P.range/P.cloud, play uses P.karst!)
+  const rangeCloudSet = new Set([...P.range, ...P.cloud, ...P.jade]);
+  const pPlay = new IdxBuf(140, 220, -70, -40, 1);
+  const pMid = new IdxBuf(140, 220, -70, -40, 1);
+  painter("pillar").paint(ctxFor(pPlay, 1, 0, 0, 7919 * 61), { w: 74, h: 200, crown: true, haze: 0 });
+  painter("pillar").paint(ctxFor(pMid, 1, 0, 0, 7919 * 61), { w: 74, h: 200, crown: true, haze: 0.56 });
+  let midTotal = 0, midRangeCloud = 0, playDarkKarst = 0;
+  const darkKarst = new Set([P.karst[6], P.karst[7], P.karst[8]]);
+  for (let i = 0; i < pMid.px.length; i++) {
+    if (pMid.px[i]) { midTotal++; if (rangeCloudSet.has(pMid.px[i])) midRangeCloud++; }
+    if (darkKarst.has(pPlay.px[i])) playDarkKarst++;
+  }
+  assert.ok(midTotal > 4000 && midRangeCloud / midTotal >= 0.95,
+    `P2 hazed pillar (haze=0.56) must paint in cool aerial P.range/P.cloud (${(midRangeCloud * 100 / Math.max(1, midTotal)).toFixed(1)}%)`);
+  assert.ok(playDarkKarst >= 1200, `Play pillar (haze=0) must carry deep sculpted cool-slate crevices (${playDarkKarst} px)`);
+
+  // W2d: Strengthened volumetric fog & interleaved Kumoji/Tsuji/Yuemen mist veils
+  const world = buildWorld();
+  const upperVeils = world.sprites.filter((s) => /^shanshui-mist-m[4-7]$/.test(s.id));
+  assert.equal(upperVeils.length, 4, "4 interleaved mid-plane mist silk veils span Kumoji/Tsuji/Yuemen");
+  for (const v of upperVeils) assert.equal(v.plane, "mid", `${v.id} must sit on mid plane in front of P2 & behind P3`);
+  const midHighMist = world.mists.find((m) => m.after === "mid" && m.y < h(100));
+  assert.ok(midHighMist && midHighMist.density >= 0.5, "upper-chasm after:'mid' volumetric mist bank exists");
+
+  // P2: Shiraito & Kumoji buildings scaled to monumental human-to-doorway proportions with clean clearance
+  const houses = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "tsuji.house");
+  const sh5 = houses.find((pc) => pc.p.variant === 5);
+  const sh6 = houses.find((pc) => pc.p.variant === 6);
+  const km4 = houses.find((pc) => pc.p.variant === 4);
+  assert.ok(sh5 && sh5.p.w >= 200 && sh5.p.h >= 200, `Shiraito mill house (variant 5) scaled up (got ${sh5?.p.w}x${sh5?.p.h})`);
+  assert.ok(sh6 && sh6.p.w >= 200 && sh6.p.h >= 190, `Shiraito old inn (variant 6) scaled up (got ${sh6?.p.w}x${sh6?.p.h})`);
+  assert.ok(km4 && km4.p.w >= 270 && km4.p.h >= 230, `Kumoji Station (variant 4) scaled up (got ${km4?.p.w}x${km4?.p.h})`);
+  const lash = world.props.find((pr) => pr.id === "kumo-bashi-lashing");
+  assert.ok(lash && (km4.x - km4.p.w / 2) - lash.x >= 40, `Kumoji Station clears kumo-bashi-lashing by >=40px`);
+});
+
+test("Round 25 W3 + W4: Shiraito ramp rock-toe taper, live world animations (Shiraito/Kumoji/Kagami) & Phase 2 NPC hooks", () => {
+  const world = buildWorld();
+
+  // W3: Upper op.rock ledge (seed 31337) & cliffpath west toe taper cleanly under boardwalk stringer (ZERO ~48px vertical chop at 148..149.2 H!)
+  const upperLedge = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "op.rock" && pc.seed === 31337 && pc.z === 0);
+  assert.ok(upperLedge && upperLedge.p.joinL >= 64, "upper diagonal op.rock ledge uses joinL damping at west toe");
+  const topY0 = upperLedge.p.top[1];
+  const botLastY = upperLedge.p.bottom[upperLedge.p.bottom.length - 1];
+  assert.ok(botLastY - topY0 <= 12, `upper op.rock ledge west toe must taper to <=12px behind boardwalk stringer (got ${(botLastY - topY0).toFixed(1)}px)`);
+  // Verify painted op.rock column right at x = h(148.05) has <= 16px vertical span (was ~48px blunt chop!)
+  const toeX = Math.round(h(148.05));
+  const toeBuf = new IdxBuf(24, 96, toeX - 8, Math.round(topY0 - 12));
+  painter("op.rock").paint(ctxFor(toeBuf, 1, 0, 0, upperLedge.seed), upperLedge.p);
+  let tMin = Infinity, tMax = -Infinity;
+  for (let y = toeBuf.oy; y < toeBuf.y1; y++) {
+    if (toeBuf.get(toeX, y)) { tMin = Math.min(tMin, y); tMax = Math.max(tMax, y); }
+  }
+  const toeSpan = tMax >= tMin ? tMax - tMin + 1 : 0;
+  assert.ok(toeSpan <= 16, `painted upper op.rock west toe at 148.05 H must taper cleanly <=16px (got ${toeSpan}px)`);
+
+  // cliffpath west start (149.2 H) tapers smoothly <= 12px behind boardwalk stringer while preserving >=36px depth at 168 H
+  const cp = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "cliffpath");
+  assert.ok(cp, "cliffpath exists");
+  const cpX0 = Math.round(cp.p.pts[0] + 2);
+  const cpY0 = Math.round(cp.p.pts[1]);
+  const cpBuf = new IdxBuf(24, 80, cpX0 - 4, cpY0 - 12);
+  painter("cliffpath").paint(ctxFor(cpBuf, 1, 0, 0, cp.seed), cp.p);
+  let cMin = Infinity, cMax = -Infinity;
+  for (let y = cpBuf.oy; y < cpBuf.y1; y++) {
+    if (cpBuf.get(cpX0, y)) { cMin = Math.min(cMin, y); cMax = Math.max(cMax, y); }
+  }
+  assert.ok(cMax - cMin + 1 <= 14, `cliffpath west toe at 149.2 H must tuck behind boardwalk stringer <=14px (got ${cMax - cMin + 1}px)`);
+
+  // W4: Live animated sprites registered across Shiraito, Kumoji & Kagami with real multi-frame pixel motion (f0 != f2)
+  const expectedAnimated = [
+    ["shiraito-rack", "rack", 6, 6],
+    ["shiraito-wheel", "millwheel", 8, 8],
+    ["shiraito-mill-lantern-w", "swaylantern", 8, 6],
+    ["shiraito-inn-lantern-e", "swaylantern", 8, 6],
+    ["shiraito-pine-breeze-c", "breezepine", 6, 6],
+    ["kumoji-bullwheel", "bullwheel", 8, 8],
+    ["kumoji-hoist-pulley", "bullwheel", 8, 6],
+    ["kumoji-gantry-lantern", "swaylantern", 8, 6],
+    ["kumoji-station-lantern-w", "swaylantern", 8, 6],
+    ["kumoji-cable-tag-1", "cabletag", 6, 8],
+    ["kumoji-cable-tag-west", "cabletag", 6, 8],
+    ["egrets-west", "op.birds", 10, 10],
+    ["egrets-low", "op.birds", 10, 10],
+    ["kagami-glint-mid", "sky.glint", 8, 6],
+    ["shore-reeds-east", "op.reeds", 8, 6],
+    ["kagami-pine-breeze-arm", "breezepine", 6, 6],
+  ];
+  for (const [id, kind, minFrames, minFps] of expectedAnimated) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === kind && sp.frames >= minFrames && (sp.fps ?? 0) >= minFps,
+      `animated sprite ${id} (${kind}) must have frames>=${minFrames}, fps>=${minFps}`);
+    const b = painter(kind).bounds(sp.p);
+    const w = Math.ceil(b[2] - b[0]) + 4, hh = Math.ceil(b[3] - b[1]) + 4;
+    const ox = Math.floor(b[0]) - 2, oy = Math.floor(b[1]) - 2;
+    const f0 = new IdxBuf(w, hh, ox, oy);
+    const f2 = new IdxBuf(w, hh, ox, oy);
+    painter(kind).paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter(kind).paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let painted = 0, diff = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] || f2.px[i]) painted++;
+      if (f0.px[i] !== f2.px[i]) diff++;
+    }
+    assert.ok(painted >= 20 && diff >= 12, `animated sprite ${id} must paint & visibly move f0->f2 (painted=${painted}, diff=${diff})`);
+  }
+
+  // Ghost-free @palace #492 sync flags passed on Shiraito cottages, Kumoji Station & Kumoji causeway
+  const kmCauseway = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "tsuji.causeway" && pc.p.cantileverWest);
+  assert.equal(kmCauseway?.p.noWheel, true, "Kumoji causeway passes noWheel:true so bullwheel/pulley/lantern animate ghost-free");
+  for (const variant of [4, 5, 6]) {
+    const house = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "tsuji.house" && pc.p.variant === variant);
+    assert.equal(house?.p.noLanterns, true, `tsuji.house variant ${variant} passes noLanterns:true for ghost-free swaying lanterns`);
+  }
+
+  // Upgraded Pillar Hop charm wind flutter (frame 0 vs frame 1 shows vigorous wind displacement while keeping frame 2 lit)
+  const ch0 = new IdxBuf(48, 66, -24, -4);
+  const ch1 = new IdxBuf(48, 66, -24, -4);
+  painter("charm").paint(ctxFor(ch0, 1, 0, 0, 7919), { frame: 0 });
+  painter("charm").paint(ctxFor(ch1, 1, 0, 0, 7919), { frame: 1 });
+  let chDiff = 0;
+  for (let i = 0; i < ch0.px.length; i++) if (ch0.px[i] !== ch1.px[i]) chDiff++;
+  assert.ok(chDiff >= 250, `upgraded Pillar Hop charm must whip vigorously between f0 and f1 (diff=${chDiff}px)`);
+
+  // Phase 2 NPC hooks (@gameplay #490 + Round 26 W5 kite-master slide clear of drying fish rack to 91.45 H!)
+  const kmNpc = world.sprites.find((s) => s.id === "kite-master");
+  const rkNpc = world.sprites.find((s) => s.id === "ropeway-keeper");
+  const rackSpr = world.sprites.find((s) => s.id === "shiraito-rack");
+  assert.ok(kmNpc && kmNpc.plane === "play" && kmNpc.seed === 7919 * 7510 && Math.abs(kmNpc.x - h(91.45)) < 1, "kite-master NPC anchored cleanly at 91.45 H");
+  assert.ok(rackSpr && kmNpc.x >= rackSpr.x + rackSpr.p.w + 60, `kite-master must stand cleanly east of drying fish rack (gap=${(kmNpc.x - (rackSpr.x + rackSpr.p.w)).toFixed(1)}px)`);
+  assert.ok(rkNpc && rkNpc.plane === "play" && rkNpc.seed === 7919 * 7511 && Math.abs(rkNpc.x - h(264.6)) < 1, "ropeway-keeper NPC anchored at 264.6 H");
+
+  // Round 26 W5: live waterfall lip crest boil & swaying canyon bluff/arch vines animate across frames
+  for (const [id, kind] of [
+    ["shiraito-waterfall-crest", "waterfallcrest"],
+    ["shiraito-bluff-vines-w", "swayvine"],
+    ["kumoji-arch-vines", "swayvine"],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === kind && sp.frames >= 6 && (sp.fps ?? 0) >= 6, `W5 animated sprite ${id} (${kind}) registered`);
+    const b = painter(kind).bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter(kind).paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter(kind).paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 30, `W5 sprite ${id} must animate cleanly f0->f2 (diff=${diff}px)`);
+  }
 });

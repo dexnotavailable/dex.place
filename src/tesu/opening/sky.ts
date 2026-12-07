@@ -645,8 +645,8 @@ void main() {
     if (d > A) { A = d; lit = l; }
   }
   if (A <= 0.004) discard;
-  // silky 16-tier 1px Bayer4 pixel-art translucency on native 1px grid (5% steps: zero 4x4 polka-dot cut lines or topo bands!)
-  float a = stepd(A, 16.0, cell) * 0.82;
+  // silky 16-tier 1px Bayer4 pixel-art translucency on native 1px grid with dense-core depth occlusion (0.94 ceiling so foreground haze cleanly blocks far forms behind it!)
+  float a = stepd(A, 16.0, cell) * 0.94;
   if (a <= 0.004) discard;
   // Shinkai morning mist harmonized to Kagami's azure sky & sunlit cream clouds in 3 crisp Bayer4-dithered tones
   float sunSide = 1.0 - smoothstep(0.0, uRes.x * 0.9, abs(p.x - uSun.x));
@@ -863,10 +863,10 @@ void main() {
     float th = c.w + 0.1 * e.y * (1.0 - rv) + 0.06 * nearP;
     float hw = mix(0.06, 0.14, soft);
     float hole = smoothstep(th + hw, th - hw, riftOf(q, i));
-    float a = D * (1.0 - (0.38 + 0.44 * overSky) * hole);
-    // (over a cloud it ghosts the cloud, never bleaches it to one flat white)
-    // (the lens's own near mist is in front of everything: it veils a cloud as much as the sky)
-    a *= mix(0.6 + 0.35 * smoothstep(0.8, 1.0, soft), 1.0, overSky);
+    float a = D * (1.0 - (0.38 + 0.24 * overSky) * hole);
+    // Strict depth-true occlusion: foreground near-lens fog occludes clouds AND sky behind it uniformly
+    // (never thinning to 0.6x over clouds behind the fog while staying opaque over open sky!)
+    a *= mix(0.90 + 0.10 * smoothstep(0.8, 1.0, soft), 1.0, overSky);
     // (round 5, from round 4's lens fog) the paper's opening: each layer thins round it, so the paper sits in a clear
     // rift inside thick fog (soft: round 3's smooth fog keeps its wind streaks; no flat steps)
     if (uPaper.z > 0.5) a *= mix(0.25, 1.0, smoothstep(70.0, 300.0, pd));
@@ -901,9 +901,9 @@ void main() {
     // 4-step flat pixel-art mist terraces with tight Bayer4 seams (matching Kagami FOG_FS: zero airbrush blur or 4x4 polka-dot screen door!)
     vec3 glow = min(bg * vec3(1.03, 1.06, 1.06) + vec3(0.06, 0.09, 0.11), vec3(1.0));
     vec3 fog = mix(glow, acc / Dt, smoothstep(0.06, 0.22, Dt));
-    float sx = clamp(Dt / 0.44, 0.0, 1.0) * 4.0;
+    float sx = clamp(Dt / 0.56, 0.0, 1.0) * 4.0;
     float fl = floor(sx), fr = fract(sx);
-    float mixA = (fl + step(bayer4(cell), clamp((fr - 0.56) / 0.44, 0.0, 1.0))) / 4.0 * 0.44;
+    float mixA = (fl + step(bayer4(cell), clamp((fr - 0.56) / 0.44, 0.0, 1.0))) / 4.0 * 0.56;
     if (mixA > 0.004) {
       bg = mix(bg, fog, mixA);
       touched = true;

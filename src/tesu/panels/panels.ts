@@ -62,6 +62,7 @@ export class Panels {
     el.className = `panel look-${spec.look}${spec.wide ? " wide" : ""}`;
     el.setAttribute("role", "dialog");
     el.setAttribute("aria-modal", "true");
+    el.tabIndex = -1;
     const id = `panel-title-${Math.random().toString(36).slice(2, 8)}`;
     el.setAttribute("aria-labelledby", id);
     const head = document.createElement("header");
@@ -83,15 +84,17 @@ export class Panels {
     document.documentElement.classList.add("panel-open");
     this.current = { el, spec, closeKey };
     const done = spec.body(body, this);
-    const focusFirst = (): void => {
-      const f = el.querySelector<HTMLElement>(".body a[href], .body button, .body input, .body [tabindex='0']") ?? close;
-      f.focus({ preventScroll: true });
+    const focusDialog = (): void => {
+      // Focus the dialog surface itself (outline: none) so opening a modal never stamps a
+      // stray auto-focus yellow ring onto the first CTA button; pressing Tab immediately lands
+      // on the first interactive control with a crisp :focus-visible outline.
+      el.focus({ preventScroll: true });
     };
-    if (done instanceof Promise) done.then(focusFirst, (e: unknown) => {
+    if (done instanceof Promise) done.then(focusDialog, (e: unknown) => {
       body.textContent = `Could not load this: ${e instanceof Error ? e.message : String(e)}`;
-      focusFirst();
+      focusDialog();
     });
-    else focusFirst();
+    else focusDialog();
     this.onChange(true);
   }
 

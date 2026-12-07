@@ -42,6 +42,21 @@ export function walkY(w: Walk, x: number): number | null {
   return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
 }
 
+/** Local slope (dy / dx, y down) of a walk across a stance-width chord centred at x (0 if flat or outside). */
+export function walkSlope(w: Walk, x: number, halfSpan = 12): number {
+  const p = w.pts;
+  const xMin = p[0]!, xMax = p[p.length - 2]!;
+  if (x < xMin - EPS || x > xMax + EPS || xMax - xMin < 1) return 0;
+  const xa = Math.max(xMin, Math.min(xMax, x - halfSpan));
+  const xb = Math.max(xMin, Math.min(xMax, x + halfSpan));
+  const dx = xb - xa;
+  if (dx < 1) return 0;
+  const ya = walkY(w, xa), yb = walkY(w, xb);
+  if (ya === null || yb === null) return 0;
+  const s = (yb - ya) / dx;
+  return Math.abs(s) < 1e-4 ? 0 : Math.max(-1.2, Math.min(1.2, s));
+}
+
 export class Collision {
   readonly walks: Walk[] = [];
   readonly walls: Wall[] = [];
@@ -115,6 +130,17 @@ export class Collision {
   /** Same contract as the room collision: the ground's y at x below y (far below when none). */
   groundAt(x: number, y: number): number {
     return this.groundBelow(x, y)?.y ?? y + 100000;
+  }
+
+  /** Ground slope (dy / dx, y down) under (x, y); prefers standingOn while grounded. */
+  slopeAt(x: number, y: number): number {
+    const w = this.standingOn && walkY(this.standingOn, x) !== null
+      ? this.standingOn
+      : this.groundBelow(x, y - 0.35 * H)?.walk ?? null;
+    if (!w) return 0;
+    const wy = walkY(w, x);
+    if (wy === null || Math.abs(wy - y) > 0.65 * H) return 0;
+    return walkSlope(w, x);
   }
 
   /** Standing on something right now? */

@@ -304,11 +304,11 @@ html { color-scheme: light; background: #000; }
 body { background: #000; color: var(--fg); }
 ::selection { background: var(--gold); color: var(--ink); }
 :focus-visible { outline-color: var(--azure); box-shadow: 0 0 0 2px #fff; }
-/* Keep button/pop focus crisp on white paper: single azure ring + ink shadow (eliminates blue+yellow double-box clash) */
+/* Keep button/pop focus crisp on white paper: clean azure focus ring + white halo (zero clunky offset slab) */
 .btn:focus-visible, .pop:focus-visible {
-  outline: var(--bw) solid var(--azure);
+  outline: 2px solid var(--azure);
   outline-offset: 2px;
-  box-shadow: var(--pop-off) var(--pop-off) 0 var(--ink), 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px #fff;
 }
 
 /* ------------------------------------------------------------------ the sheet over the world */
@@ -327,50 +327,76 @@ body { background: #000; color: var(--fg); }
 /* (and a short one, a 404, is white to the screen's foot, not black under its footer) */
 .sheet--page:not(.sheet--column) { min-height: 100vh; min-height: 100dvh; }
 
-/* ------------------------------------------------------------------ the header on paper */
-.hdr { background: #fff; border-bottom: var(--bw) solid var(--ink); }
-.hdr[data-stuck] { border-bottom-color: var(--ink); }
-.hdr__mark { background: var(--gold); border-color: var(--ink); color: var(--ink); --pop-hi: var(--scarlet); }
+/* ------------------------------------------------------------------ the header on paper (Round 24 ST2: box-free minimal floating chrome) */
+.hdr { background: #fff; border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
+.hdr[data-stuck] { border-bottom-color: color-mix(in srgb, var(--ink) 16%, transparent); }
+.hdr__mark { background: transparent; border: 0; box-shadow: none; color: var(--ink); padding: 0 4px; }
+@media (hover: hover) {
+  .hdr__mark:hover { color: var(--scarlet); transform: translateY(-1px); box-shadow: none; }
+}
+.hdr__mark:focus-visible { outline: 2px solid var(--azure); outline-offset: 4px; box-shadow: none; transform: none; }
 .nav__link { font: 400 var(--fs-16) / 1 var(--f-px); color: var(--fg-2); }
 .nav__link .px { color: var(--muted); }
 @media (hover: hover) {
   .nav__link:hover .px { color: var(--scarlet); }
 }
-.nav__link[aria-current], .nav__ind { background: var(--gold); border-color: var(--ink); }
-.btn--ink { --btn-bg: var(--ink); --btn-fg: #fff; --btn-edge: var(--ink); --px-a: var(--gold); --pop-hi: var(--scarlet); }
+.nav__link[aria-current], .nav__ind {
+  background: color-mix(in srgb, var(--sec-tone, var(--gold)) 18%, transparent);
+  border: 0;
+  box-shadow: inset 0 -3px 0 var(--sec-tone, var(--gold));
+}
+.nav[data-ind] .nav__link[aria-current] { background: transparent; box-shadow: none; }
+.btn--ink { --btn-bg: var(--ink); --btn-fg: #fff; --btn-edge: transparent; --px-a: var(--gold); }
+.hdr__world {
+  --btn-bg: color-mix(in srgb, var(--ink) 7%, transparent);
+  --btn-fg: var(--ink);
+  --px-a: var(--scarlet);
+  border: 0;
+  box-shadow: none;
+}
+@media (hover: hover) {
+  .hdr__world:hover {
+    --btn-bg: var(--ink);
+    --btn-fg: #fff;
+    --px-a: var(--gold);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgb(31 23 41 / 0.14);
+  }
+}
+.hdr__menu {
+  --btn-bg: transparent;
+  --btn-fg: var(--ink);
+  border: 0;
+  box-shadow: none;
+  padding: 0 10px;
+}
+@media (hover: hover) {
+  .hdr__menu:hover { --btn-bg: color-mix(in srgb, var(--ink) 7%, transparent); box-shadow: none; transform: translateY(-1px); }
+}
 .menu:popover-open { background: #fff; }
 .menu__top .mark-px { color: var(--ink); margin-left: 4px; }
 /* the pixel "dex" (render/glyphs.ts pixelMark) in the header, the menu and the footer */
 .mark-px { display: block; flex: none; image-rendering: pixelated; }
-.hdr__mark { padding: 0 10px; }
 .hdr__mark .mark-px { translate: 0 1px; }
 .ftr__mark { color: var(--ink); display: inline-block; padding-top: 18px; }
 .menu__link { font: 400 clamp(1.125rem, 5vw, 1.375rem) / 1 var(--f-px); }
-.menu__link[aria-current] { border-color: var(--ink); box-shadow: var(--off) var(--off) 0 var(--gold); }
-/* the corner slot in the header: dark-ink shrine seal housing cradling the pixel loader / fluttering ofuda
-   so every cream-to-vermilion pixel of the talisman reads crisply against dark ink (right of World on desktop,
-   left of Menu on narrow screens); dissolves cleanly once in-game while keeping layout width steady */
+.menu__link[aria-current] { background: var(--yellow-t); border: 0; box-shadow: inset 4px 0 0 var(--gold); }
+/* the corner slot in the header: box-free floating transparent mount for the circular Enso loader & fluttering ofuda
+   (keeps its steady 44x44 layout box & hit target while zero borders or drop boxes enclose the floating emblem) */
 .hdr__slot {
   flex: none;
   display: block;
   width: 44px;
   height: 44px;
-  margin-left: 6px;
-  background: var(--ink);
-  border: var(--bw) solid var(--ink);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 62%, transparent), 3px 3px 0 var(--gold);
-  transition: background-color 180ms linear, border-color 180ms linear, box-shadow 180ms linear;
-}
-html[data-flow="ingame"] .hdr__slot,
-html[data-world-ask] .hdr__slot {
+  margin-left: 4px;
   background: transparent;
-  border-color: transparent;
+  border: 0;
   box-shadow: none;
 }
 .sheet:not(.sheet--column) .hdr__slot { display: none; }
 @media (max-width: 1099px) {
-  .hdr__slot { width: 40px; height: 44px; margin-left: auto; }
-  .hdr__menu { margin-left: 10px; min-height: 44px; touch-action: manipulation; }
+  .hdr__slot { width: 44px; height: 44px; margin-left: auto; }
+  .hdr__menu { margin-left: 6px; min-height: 44px; touch-action: manipulation; }
   .sheet:not(.sheet--column) .hdr__menu { margin-left: auto; }
 }
 
@@ -449,11 +475,11 @@ html[data-world-ask] .hdr__slot {
   -webkit-font-smoothing: none;
 }
 .phead .sh__title { font-size: var(--fs-h2); }
-.sh__title::after { width: 40px; height: 6px; margin-top: 10px; background: var(--scarlet); box-shadow: none; }
+.sh__title::after { width: 40px; height: 5px; margin-top: 10px; background: var(--scarlet); box-shadow: none; }
 .sh--mint .sh__title::after { background: var(--mint-d); }
 .sh--cyan .sh__title::after { background: var(--azure); }
 .sh--magenta .sh__title::after { background: var(--scarlet); }
-.sh--yellow .sh__title::after, .sh:not([class*="sh--"]) .sh__title::after { background: var(--gold); box-shadow: 0 0 0 2px var(--ink); }
+.sh--yellow .sh__title::after, .sh:not([class*="sh--"]) .sh__title::after { background: var(--gold); box-shadow: none; }
 .sh__more .px { color: var(--scarlet); }
 .sub { font-family: var(--f-px); }
 h1, h2, h3, h4 { font-weight: 400; }
@@ -503,7 +529,7 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
 .ftr__nav a { font-weight: 400; }
 .ftr__nav a:hover .px { color: var(--scarlet); }
 .ftr__sleepy { color: #e0a522; }
-.ftr__kofi { background: var(--magenta); color: var(--ink); border-color: var(--ink); font-weight: 400; }
+.ftr__kofi { background: var(--magenta); color: var(--ink); border: 0; box-shadow: none; font-weight: 400; }
 
 /* ------------------------------------------------------------------ the stubs (opens later) */
 .stubs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-5); }
@@ -514,8 +540,8 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
   gap: var(--s-2);
   padding: var(--s-5) var(--s-5) var(--s-4);
   background: #fff;
-  border: var(--bw) solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: 0 2px 14px rgb(31 23 41 / 0.05);
 }
 .stub__title, .commissions__title { display: flex; align-items: center; gap: 10px; margin: 0; padding-right: 40px; font: 400 var(--fs-20) / 1.2 var(--f-px); }
 .stub__link { color: var(--ink); text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 2px; text-underline-offset: 0.2em; }

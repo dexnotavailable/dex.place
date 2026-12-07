@@ -8,7 +8,8 @@ import { IdxBuf } from "../../raster.ts";
 import { HALL_MANIFEST, gongFrame } from "./index.ts";
 import "../opening/index.ts";
 import "../../painters/champions.ts";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { FLUME_PTS, RING_CX, RING_CY, RING_R, ringTop } from "../../../world/sections/yuemen.ts";
 import { FRAME_H, PHYSICS } from "../../../config.ts";
 import { fileURLToPath } from "node:url";
 
@@ -278,4 +279,220 @@ test("Round 23 P1: Prize Court Lion bow (frame 7), unmasked bowing performers (f
     assert.ok(r.maxY <= 1 && r.grounded >= 25, `bao frame ${f} grounded cleanly at y=0`);
   }
   void bw; void bh;
+});
+
+test("Round 24 P1: unified architectural stone palette across Ink Palace, Arch, Terrace, Tsuji, Yuemen & Peak (zero P.earth stone blocks, pure lossless WebPs)", () => {
+  // 1. All 5 Ink Palace terrace & watchtower parts are pure lossless VP8L WebPs with ZERO EXIF/XMP/ICCP
+  for (const dir of ["palace-terrace-w", "palace-terrace-m", "palace-terrace-e", "palace-terrace-seam", "palace-watchtower"]) {
+    const fp = fileURLToPath(new URL(`../../../../../public/art/parts/${dir}/00.webp`, import.meta.url));
+    assert.ok(existsSync(fp), `${dir}/00.webp exists`);
+    const raw = readFileSync(fp);
+    assert.equal(raw.subarray(0, 4).toString("ascii"), "RIFF", `${dir}/00.webp is RIFF`);
+    assert.equal(raw.subarray(8, 16).toString("ascii"), "WEBPVP8L", `${dir}/00.webp is pure lossless VP8L`);
+    for (const tag of ["EXIF", "XMP ", "ICCP"]) {
+      assert.equal(raw.includes(globalThis.Buffer.from(tag)), false, `${dir}/00.webp has zero ${tag} metadata`);
+    }
+  }
+
+  // 2. Procedural stonework painters emit ZERO orange-brown P.earth[0..4] masonry blocks
+  const earthSet = new Set(P.earth.slice(0, 5));
+  const countEarth = (name, params, clipY = null) => {
+    const pt = painter(name);
+    assert.ok(pt, `${name} registered`);
+    const [x0, y0, x1, y1] = pt.bounds(params);
+    const w = Math.min(900, Math.ceil(x1 - x0) + 4);
+    const hPx = Math.min(480, Math.ceil(y1 - y0) + 4);
+    const buf = new IdxBuf(w, hPx);
+    const ox = -x0 + 2, oy = -y0 + 2;
+    pt.paint({ buf, d: 1, seed: 42, X: (lx) => lx + ox, Y: (ly) => ly + oy, lx: (sx) => sx - ox, ly: (sy) => sy - oy, scale: 1 }, params);
+    let earthPx = 0, totalPx = 0;
+    for (let y = 0; y < hPx; y++) {
+      const ly = y - oy;
+      if (clipY && (ly < clipY[0] || ly > clipY[1])) continue;
+      for (let x = 0; x < w; x++) {
+        const idx = buf.px[y * w + x];
+        if (!idx) continue;
+        totalPx++;
+        if (earthSet.has(idx)) earthPx++;
+      }
+    }
+    return { earthPx, totalPx };
+  };
+
+  const w = buildWorld();
+  const terr = w.pieces.find((p) => p.kind === "op.terrace");
+  const arch = w.pieces.find((p) => p.kind === "op.arch");
+  assert.ok(terr && arch, "op.terrace and op.arch exist");
+  for (const [label, res] of [
+    ["op.terrace", countEarth("op.terrace", { ...terr.p, w: 320, depth: 180 })],
+    ["op.arch", countEarth("op.arch", { ...arch.p, top: [-160, -80, 0, -90, 160, -80], arch: { x: 0, y: 120, r: 95 }, wall: 190 })],
+    ["tsuji.causeway", countEarth("tsuji.causeway", { w: 720, depth: 240, pts: [0, 0, 720, 0], piers: [200, 560] })],
+    ["yuemen.dome", countEarth("yuemen.dome", { r: 2400, w: 576, x0: -400, x1: 400 }, [-2420, -2000])],
+    ["tsuji.shrine summit terrace", countEarth("tsuji.shrine", { w: 140, h: 174, summit: true }, [0, 140])],
+  ]) {
+    assert.ok(res.totalPx > 2000, `${label} painted cleanly (${res.totalPx} px)`);
+    assert.equal(res.earthPx, 0, `${label} uses ZERO orange-brown P.earth stone blocks (found ${res.earthPx})`);
+  }
+});
+
+test("Round 24 P2: architectural scaling vs Zhusha (Tsuji, Peak & Yuemen buildings tower heroically and clear flume)", () => {
+  const w = buildWorld();
+
+  // 1. Tsuji shops, covered canopy, and crossroads/summit shrines scale heroically above ~90px Zhusha
+  const tsujiHouses = w.pieces.filter((p) => p.kind === "tsuji.house" && p.x >= 380 * 96 && p.x <= 410 * 96);
+  assert.ok(tsujiHouses.length >= 5, `found ${tsujiHouses.length} Tsuji houses`);
+  for (const house of tsujiHouses) {
+    assert.ok(house.p.h >= 210 && house.p.w >= 208, `Tsuji house at x=${house.x} scaled >= 208x210 (got ${house.p.w}x${house.p.h})`);
+  }
+  const tsujiCanopy = w.pieces.find((p) => p.kind === "canopy" && p.x >= 379 * 96 && p.x <= 381 * 96);
+  assert.ok(tsujiCanopy && tsujiCanopy.p.h >= 300, `Tsuji gallery canopy raised >= 300px for scaled shop roofs (got ${tsujiCanopy?.p.h})`);
+
+  const shrines = w.pieces.filter((p) => p.kind === "tsuji.shrine");
+  assert.equal(shrines.length, 2, "both Tsuji crossroads and Peak summit shrines exist");
+  for (const s of shrines) {
+    assert.ok(s.p.h >= 170, `shrine (summit=${Boolean(s.p.summit)}) height >= 170px (got ${s.p.h})`);
+  }
+
+  // 2. Yuemen market stalls scale heroically >= 212x182 while every stall & lantern pole stays strictly below FLUME_PTS
+  const flumeSegs = [];
+  for (let i = 0; i + 2 < FLUME_PTS.length; i += 2) {
+    // Only check the lower pass directly above Yuemen's ring (y > 96.8 * 96)
+    if (FLUME_PTS[i + 1] > 96.8 * 96 || FLUME_PTS[i + 3] > 96.8 * 96) {
+      flumeSegs.push([FLUME_PTS[i], FLUME_PTS[i + 1], FLUME_PTS[i + 2], FLUME_PTS[i + 3]]);
+    }
+  }
+  const flumeBottomAt = (wx) => {
+    let best = null;
+    for (const [x0, y0, x1, y1] of flumeSegs) {
+      const lo = Math.min(x0, x1), hi = Math.max(x0, x1);
+      if (wx >= lo && wx <= hi && Math.abs(x1 - x0) > 1e-3) {
+        const y = y0 + ((wx - x0) / (x1 - x0)) * (y1 - y0) + 20;
+        best = best === null ? y : Math.max(best, y);
+      }
+    }
+    return best;
+  };
+
+  const stalls = w.pieces.filter((p) => p.kind === "yuemen.stall");
+  assert.equal(stalls.length, 4, "all 4 Yuemen night-market stalls exist");
+  for (const st of stalls) {
+    assert.ok(st.p.w >= 212 && st.p.h >= 182, `Yuemen stall v${st.p.variant} scaled >= 212x182 (got ${st.p.w}x${st.p.h})`);
+    const hw = st.p.w / 2;
+    const gL = ringTop(st.x - hw) - st.y, gR = ringTop(st.x + hw) - st.y;
+    const floorY = Math.min(-4, Math.min(gL, gR) + 4);
+    const roofPeakY = st.y + floorY - Math.round(st.p.h * 0.66) - Math.round(st.p.h * 0.34) - 8;
+    for (let dx = -hw - 22; dx <= hw + 22; dx += 12) {
+      const fb = flumeBottomAt(st.x + dx);
+      if (fb !== null) {
+        assert.ok(roofPeakY > fb + 10, `Yuemen stall v${st.p.variant} clears flume at dx=${dx} (gap=${(roofPeakY - fb).toFixed(1)}px)`);
+      }
+    }
+  }
+
+  const strings = w.sprites.filter((s) => s.kind === "yuemen.string");
+  assert.equal(strings.length, 2, "both Yuemen lantern strings exist as live animated sprites");
+  for (const s of strings) {
+    assert.ok((s.frames ?? 1) >= 8 && (s.fps ?? 0) >= 4, `Yuemen string ${s.id} is live-animated (${s.frames}f @ ${s.fps}fps)`);
+    const poles = s.p.poles;
+    const heights = s.p.heights;
+    for (let i = 0; i < poles.length; i++) {
+      const wx = RING_CX + poles[i];
+      const ph = heights ? heights[i] : (s.p.h ?? 168);
+      const poleTopY = ringTop(wx) - ph - 8;
+      const fb = flumeBottomAt(wx);
+      if (fb !== null) {
+        assert.ok(poleTopY > fb + 5, `Yuemen lantern pole ${i} at x=${(wx / 96).toFixed(1)}H clears flume (gap=${(poleTopY - fb).toFixed(1)}px)`);
+      }
+    }
+  }
+  void RING_CY; void RING_R;
+});
+
+test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animations (frame diffs > 0), zero old Hall extras & Phase 2 NPC anchors", () => {
+  const w = buildWorld();
+
+  // P3: champion sprite carries 11 frames and lion frames 9 (roar) & 10 (sweep) paint strictly in bounds & distinct
+  const champSp = w.sprites.find((s) => s.id === "champion");
+  assert.ok(champSp && champSp.frames === 11, `champion sprite has 11 frames (got ${champSp?.frames})`);
+  const lionPt = painter("lion");
+  const [bx0, by0, bx1, by1] = lionPt.bounds({});
+  const paintLion = (frame) => {
+    const bw = Math.ceil(bx1 - bx0), bh = Math.ceil(by1 - by0);
+    const buf = new IdxBuf(bw, bh);
+    lionPt.paint({ buf, d: 1, seed: 7, X: (lx) => lx - bx0, Y: (ly) => ly - by0, lx: (sx) => sx + bx0, ly: (sy) => sy + by0, scale: 1 }, { frame });
+    let minX = 9999, maxX = -9999, minY = 9999, maxY = -9999, total = 0;
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      if (!buf.px[y * bw + x]) continue;
+      total++;
+      const lx = x + bx0, ly = y + by0;
+      if (lx < minX) minX = lx; if (lx > maxX) maxX = lx;
+      if (ly < minY) minY = ly; if (ly > maxY) maxY = ly;
+    }
+    return { buf, minX, maxX, minY, maxY, total };
+  };
+  const f0 = paintLion(0), f3 = paintLion(3), f9 = paintLion(9), f10 = paintLion(10);
+  for (const [label, r] of [["frame 9 (roar)", f9], ["frame 10 (sweep)", f10]]) {
+    assert.ok(r.total > 35000, `lion ${label} rich pixel count (${r.total})`);
+    assert.ok(r.minX >= bx0 && r.maxX <= bx1 && r.minY >= by0 && r.maxY <= by1, `lion ${label} strictly in bounds`);
+    assert.ok(r.maxY <= 1, `lion ${label} zero below-floor bleed (maxY=${r.maxY})`);
+  }
+  const diffPx = (a, b) => {
+    let d = 0;
+    for (let i = 0; i < a.px.length; i++) if (a.px[i] !== b.px[i]) d++;
+    return d;
+  };
+  assert.ok(diffPx(f9.buf, f0.buf) > 8000 && diffPx(f9.buf, f3.buf) > 5000, "lion frame 9 (Imperial Roar) is unmistakably distinct");
+  assert.ok(diffPx(f10.buf, f0.buf) > 8000 && diffPx(f10.buf, f9.buf) > 8000, "lion frame 10 (Sweeping Lunge) is unmistakably distinct");
+
+  // P4: Live animated world sprites exist and produce crisp multi-frame pixel diffs
+  for (const id of ["hall-life", "hall-smoke-near-brazier", "hall-smoke-offering", "tsuji-canopy-life", "tsuji-shrine-life", "peak-shrine-life", "yuemen-string-w", "yuemen-string-e", "hall-banners"]) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 4, `live animated sprite ${id} placed (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  const checkAnimDiff = (name, params, fA, fB) => {
+    const pt = painter(name);
+    assert.ok(pt, `${name} registered`);
+    const [x0, y0, x1, y1] = pt.bounds(params);
+    const bw = Math.min(800, Math.ceil(x1 - x0) + 4), bh = Math.min(400, Math.ceil(y1 - y0) + 4);
+    const render = (frame) => {
+      const buf = new IdxBuf(bw, bh);
+      pt.paint({ buf, d: 1, seed: 11, X: (lx) => lx - x0 + 2, Y: (ly) => ly - y0 + 2, lx: (sx) => sx + x0 - 2, ly: (sy) => sy + y0 - 2, scale: 1 }, { ...params, frame });
+      return buf;
+    };
+    const d = diffPx(render(fA), render(fB));
+    assert.ok(d > 150, `${name} visibly animates between frames ${fA} and ${fB} (${d} diff px)`);
+  };
+  checkAnimDiff("tsuji.canopy.life", { w: 600, h: 324, cols: [0, 300, 600] }, 0, 3);
+  checkAnimDiff("tsuji.shrine.life", { h: 174, summit: true }, 0, 3);
+  checkAnimDiff("yuemen.string", { poles: [-300, 300], r: 2400, h: 260 }, 0, 3);
+  checkAnimDiff("court.crowd", { w: 600, rows: 3 }, 0, 1);
+  checkAnimDiff("court.crowd", { w: 600, rows: 3 }, 0, 2);
+  checkAnimDiff("op.banners", { w: 280, drop: 136, n: 3, frames: 8 }, 0, 3);
+  const hallLifeSp = w.sprites.find((s) => s.id === "hall-life");
+  checkAnimDiff("hall.life", hallLifeSp.p, 0, 3);
+
+  // P5: Zero old static procedural hall.extra figures + all Phase 2 anime NPC anchors wired cleanly
+  const oldExtras = w.pieces.filter((p) => p.kind === "hall.extra");
+  assert.equal(oldExtras.length, 0, `zero old static procedural hall.extra figures remain (found ${oldExtras.length})`);
+  for (const id of ["hall-cat", "mai", "npc-w1", "npc-m1", "sen", "ren", "tomoe", "abbot-gen", "hayate"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.plane === "play");
+    assert.ok(sp, `Phase 2 anime NPC sprite anchor '${id}' placed on play plane`);
+  }
+
+  // Round 26 P6: Hall npc-w1 shifted cleanly east of Hanko's bright counter onto dark wood, plus live Palace
+  // bamboo/lanterns & Prize Board swaying lanterns animate cleanly with zero bounds bleed
+  const npcw1 = w.sprites.find((s) => s.id === "npc-w1");
+  const hankoDesk = w.usables.find((u) => u.id === "hanko-desk");
+  assert.ok(npcw1 && hankoDesk && npcw1.x >= hankoDesk.x1 + 90, `npc-w1 cleanly east of Hanko counter (${npcw1?.x} vs ${hankoDesk?.x1})`);
+  for (const id of ["forecourt-bamboo", "palace-door-lantern-glow", "watchtower-door-lantern-glow", "court-board-lanterns"]) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Round 26 live sprite ${id} placed (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  // Ensure palace-door-lantern-glow centers dead-on hall-doors-leaves's 162px doorway opening (14074 + 81 = 14155)
+  const palDoor = w.sprites.find((s) => s.id === "hall-doors-leaves");
+  const palGlow = w.sprites.find((s) => s.id === "palace-door-lantern-glow");
+  assert.ok(palDoor && palGlow && Math.abs(palGlow.x - (palDoor.x + Number(palDoor.p.w) / 2)) <= 1, `palace-door-lantern-glow centered on doorway (${palGlow?.x} vs ${palDoor ? palDoor.x + Number(palDoor.p.w) / 2 : "?"})`);
+  checkAnimDiff("op.bamboo", { w: 68, h: 420, frames: 8 }, 0, 3);
+  checkAnimDiff("op.lanternflicker", { rx: 13, ry: 15, tassel: 11 }, 0, 3);
+  checkAnimDiff("court.boardlanterns", {}, 0, 3);
 });

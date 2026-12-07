@@ -117,12 +117,14 @@ const MID_POOLS: [number, number, number][] = [
  * height, thickness, strength, tear, lit top, slope] (plane art px).
  */
 const MID_VEILS: Veil[] = [
-  [980, 230, 24, 20, 0.44, 0.55, 0.14, 0.02],
-  [1560, 170, 44, 16, 0.34, 0.6, 0.1, -0.03],
-  [2420, 300, 20, 22, 0.44, 0.55, 0.14, 0.01],
-  [2990, 210, 32, 18, 0.46, 0.62, 0.14, 0.025],
-  [3680, 250, 26, 20, 0.45, 0.58, 0.14, -0.015],
-  [4720, 220, 28, 18, 0.4, 0.6, 0.12, 0.02],
+  [980, 230, 24, 20, 0.48, 0.55, 0.16, 0.02],
+  [1560, 170, 44, 16, 0.38, 0.6, 0.12, -0.03],
+  [2420, 300, 20, 22, 0.48, 0.55, 0.16, 0.01],
+  [2990, 210, 32, 18, 0.52, 0.60, 0.16, 0.025],
+  [3680, 250, 26, 20, 0.52, 0.58, 0.18, -0.015],
+  [4180, 260, 48, 22, 0.56, 0.56, 0.22, -0.015],
+  [4720, 220, 28, 18, 0.48, 0.58, 0.16, 0.02],
+  [5060, 240, 38, 20, 0.52, 0.60, 0.18, 0.02],
 ];
 // Lifted clear of up=0 (height >= thickness * 1.9) so mirror reflections never hard-clip at wl("back");
 // keep [5020, 190] west of the left pine islet (back x = 5330) so its rock+pine mirror stays crisp!
@@ -148,22 +150,21 @@ const FALLS_FOOT: FogLayer = {
   veils: [[6645, 68, 44, 12, 0.58, 0.75, 0.65, 0.16], [6592, 48, 66, 10, 0.42, 0.82, 0.55, 0.12]],
 };
 const KAGAMI_FOG: FogLayer[] = [
-  // Soft luminous sky-to-horizon mist veil bridging azure sky cleanly into horizon clouds & far mist
-  { plane: "sky", density: 0.58, height: 64, apron: 0, roll: 0.75, size: 540, drift: 0.4, colour: "#d6eef9", cover: 0.72 },
-  { plane: "far", behind: true, density: 0.64, height: 108, apron: 0, roll: 0.85, size: 320, drift: 0.6, colour: "#def0f9", pools: HORIZON_POOLS, cover: 0.38, veils: WALKER_BEHIND },
-  { plane: "far", density: 0.76, height: 84, apron: 20, roll: 0.78, size: 280, drift: 1, colour: "#e3f2fa", pools: FAR_POOLS, cover: 0.42, foot: 0.18, veils: WALKER_VEILS },
-  // Trimmed apron (22) & gentler foot (0.12) prevent flat white bar and mid-waterline reflection clip
-  { plane: "mid", density: 0.56, height: 64, apron: 22, roll: 0.82, size: 195, drift: 1.8, colour: "#eaf5fb", pools: MID_POOLS, cover: 0.18, foot: 0.12, veils: MID_VEILS },
-  { plane: "back", density: 0.28, height: 36, apron: 12, roll: 0.85, size: 130, drift: 2.4, colour: "#eef7fc", pools: BACK_POOLS, cover: 0, foot: 0.16, veils: BACK_VEILS },
+  // Volumetric sky-to-horizon & depth-occluding lake fog (stronger far/mid pools + occluding feet synced w/ @sky S1 & @gameplay atmos.ts!)
+  { plane: "sky", density: 0.62, height: 70, apron: 0, roll: 0.75, size: 540, drift: 0.4, colour: "#d6eef9", cover: 0.74 },
+  { plane: "far", behind: true, density: 0.72, height: 124, apron: 0, roll: 0.85, size: 320, drift: 0.6, colour: "#def0f9", pools: HORIZON_POOLS, cover: 0.44, veils: WALKER_BEHIND },
+  { plane: "far", density: 0.88, height: 104, apron: 22, roll: 0.78, size: 280, drift: 1, colour: "#e3f2fa", pools: FAR_POOLS, cover: 0.48, foot: 0.26, veils: WALKER_VEILS },
+  // Richer volumetric mid-distance fog banks & multi-altitude veils cradling Storr/op.karst valleys cleanly (trimmed apron keeps reflections crisp)
+  { plane: "mid", density: 0.70, height: 78, apron: 22, roll: 0.82, size: 195, drift: 1.8, colour: "#eaf5fb", pools: MID_POOLS, cover: 0.22, foot: 0.20, veils: MID_VEILS },
+  { plane: "back", density: 0.30, height: 38, apron: 12, roll: 0.85, size: 130, drift: 2.4, colour: "#eef7fc", pools: BACK_POOLS, cover: 0, foot: 0.16, veils: BACK_VEILS },
   FALLS_FOOT,
 ];
 
 /**
- * (round 5, S5) Kagami's own haze on the mid plane: the karst standing in the lake keep their dark
- * greens and crevices (the standard 0.4 left the upper half of the play frames one pale mint
- * field), so far (pale, in the fog), mid (mid values with darks) and near (darkest) read apart.
+ * (round 5, S5 + Round 24 W2) Kagami's own haze on the mid plane: atmospheric aerial-perspective
+ * separation behind Kagami's foreground jetty & pine while preserving rich cool-slate crag contrast.
  */
-const KAGAMI_FADES = { mid: 0.16 };
+const KAGAMI_FADES = { mid: 0.22 };
 
 /**
  * (round 6, the critic's S8: "the lake's lower third is near-flat teal with a uniform sprinkle of
@@ -226,15 +227,16 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // back-plane mist that guillotined at wl("back")): pools softly around distant Guilin karst coves &
   // far wooded spits, mirroring naturally in the still lagoon water.
   const HOAIPHO_FOG: FogLayer[] = [
-    { plane: "sky", density: 0.44, height: 54, apron: 0, roll: 0.72, size: 540, drift: 0.4, colour: "#d6eef9", cover: 0.68 },
-    { plane: "far", density: 0.58, height: 70, apron: 18, roll: 0.78, size: 320, drift: 0.8, colour: "#e0f1fa", cover: 0.46, foot: 0.14 },
+    { plane: "sky", density: 0.52, height: 64, apron: 0, roll: 0.72, size: 540, drift: 0.4, colour: "#d6eef9", cover: 0.72 },
+    { plane: "far", density: 0.78, height: 92, apron: 20, roll: 0.78, size: 320, drift: 0.8, colour: "#e0f1fa", cover: 0.54, foot: 0.26 },
     {
-      plane: "mid", density: 0.46, height: 56, apron: 16, roll: 0.84, size: 220, drift: 1.5, colour: "#e8f4fb",
-      pools: [[2100, 260, 0.78], [2950, 310, 0.84], [3850, 280, 0.72], [4850, 320, 0.80]], cover: 0.16, foot: 0.08,
+      plane: "mid", density: 0.64, height: 74, apron: 18, roll: 0.84, size: 220, drift: 1.5, colour: "#e8f4fb",
+      pools: [[2100, 260, 0.86], [2950, 310, 0.90], [3850, 280, 0.82], [4850, 320, 0.88]], cover: 0.22, foot: 0.18,
+      veils: [[2550, 320, 42, 18, 0.48, 0.58, 0.18, 0.01], [3650, 340, 36, 18, 0.46, 0.60, 0.16, -0.015], [4650, 300, 44, 16, 0.44, 0.58, 0.16, 0.01]],
     },
     {
-      plane: "back", density: 0.22, height: 32, apron: 10, roll: 0.86, size: 160, drift: 2.0, colour: "#eef7fc",
-      pools: [[4700, 340, 0.48], [6300, 390, 0.52], [8200, 360, 0.44], [10200, 420, 0.50]], cover: 0.08, foot: 0.08,
+      plane: "back", density: 0.24, height: 34, apron: 10, roll: 0.86, size: 160, drift: 2.0, colour: "#eef7fc",
+      pools: [[4700, 340, 0.52], [6300, 390, 0.56], [8200, 360, 0.48], [10200, 420, 0.54]], cover: 0.08, foot: 0.10,
     },
   ];
   // Upper-world east of Kagami (Gate Road & Palace West Wing, x >= 111 H, y <= 90 H): keep
@@ -429,6 +431,9 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   drifting(b, "egrets", "mid", "op.birds", 3090, -255, { n: 5, w: 170, h: 70, kind: "egret", size: 6 }, midWrap, 9, 10, 10, seed1(10));
   drifting(b, "egrets-pair", "mid", "op.birds", 2860, -150, { n: 2, w: 40, h: 16, kind: "egret", size: 5 }, midWrap, 8, 10, 10, seed1(11));
   drifting(b, "far-birds", "far", "op.birds", 1100, -140, { n: 5, w: 150, h: 50, kind: "speck", size: 2 }, farWrap, 3, 8, 10, seed1(12));
+  // Round 25 W4: additional drifting egret flights across west Kagami & low over the east mirror cove (explicit seeds -> 0 downstream reseed!)
+  drifting(b, "egrets-west", "mid", "op.birds", 1680, -205, { n: 3, w: 120, h: 44, kind: "egret", size: 6 }, midWrap, 10, 10, 10, seed1(13));
+  drifting(b, "egrets-low", "back", "op.birds", 5220, -96, { n: 2, w: 68, h: 22, kind: "egret", size: 5 }, [1600, 7400], 12, 10, 10, seed1(14));
   // (the mid wisps too: the fog banks lie there now)
   seedAt(b, seedNow(b) + 3);
   // Old Man of Storr craggy spire landmarks on mid plane (uncropped distinct west & east parts

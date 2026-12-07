@@ -167,12 +167,13 @@ export const pillar = definePainter<PillarP>("pillar", {
     const Y0 = Math.max(b.oy, Math.floor(c.Y(-padTop))), Y1 = Math.min(b.y1, Math.ceil(c.Y(p.h + 2)));
     if (X0 >= X1 || Y0 >= Y1) return;
 
+    const pHaze = clamp(p.haze ?? 0, 0, 1);
     const faceOpts = {
       col: monumental ? 28 : Math.max(10, Math.round(p.w * 0.16)),
       bed: monumental ? 56 : Math.max(32, Math.round(p.w * 0.44)),
       veg: crown ? 0.66 : 0.36,
       shade: crown ? 0.06 : 0.12,
-      haze: crown ? 0.14 : 0.06,
+      haze: Math.max(crown ? 0.12 : 0.04, pHaze * 0.78),
     };
     const seedOff = hash1(17, seed) * 2400;
     const nCols = X1 - X0;
@@ -194,11 +195,12 @@ export const pillar = definePainter<PillarP>("pillar", {
     const invFluteDen = 1 / Math.max(7, hw * 0.26);
     const fluteSeed = seed * 0.01;
     const fS0 = seed + 51, fS1 = seed + 152;
-    const fallHaze = clamp(p.haze ?? 0, 0, 1);
+    const fallHaze = pHaze;
     const rightRim = Math.max(1.4, 1.1 / Math.max(d, 0.25));
     const pxBuf = b.px;
     const bufW = b.w, bufOx = b.ox, bufOy = b.oy;
     const karstRamp = P.karst, karstMax = karstRamp.length - 1;
+    const rangeRamp = P.range, rangeMax = rangeRamp.length - 1;
     const mossRamp = P.moss, mossMax = mossRamp.length - 1;
     const stoneRamp = P.stone, stoneMax = stoneRamp.length - 1;
     const B4_T = [
@@ -256,7 +258,8 @@ export const pillar = definePainter<PillarP>("pillar", {
       const [flA, frA] = flanksAt(Math.max(0, ly - 5));
       const span = Math.max(2, fr - fl);
       const invSpan = 1 / span;
-      const mistK = crown ? smooth((ly / Math.max(1, p.h) - 0.76) / 0.24) : 0;
+      const mistStart = crown ? Math.max(0.42, 0.76 - pHaze * 0.36) : 0.76;
+      const mistK = crown ? smooth((ly / Math.max(1, p.h) - mistStart) / Math.max(0.05, 1 - mistStart)) : 0;
       const lowerBloom = hasFall ? smooth((ly / Math.max(1, p.h) - 0.74) / 0.24) : 0;
       const xStart = Math.max(X0, Math.floor(c.X(fl)));
       const xEnd = Math.min(X1, Math.ceil(c.X(fr)));
@@ -295,8 +298,18 @@ export const pillar = definePainter<PillarP>("pillar", {
             if (depth < capH) {
               const mu = depth / Math.max(1, capH);
               const mn = vnoise(lx / 4.2, ly / 3.8, seed + 33);
+              if (pHaze >= 0.42) {
+                // Far mid-plane volumetric mist-veiled crown (soft blue-slate aerial recession)
+                const mt = mu * 0.50 + u * 0.34 + (0.5 - mn) * 0.22;
+                if (depth > capH - 1.3) { pxBuf[rowOff + x] = P.range[5]!; continue; }
+                pxBuf[rowOff + x] = mt > 0.66 ? P.range[5]! : mt > 0.42 ? P.range[4]! : mt > 0.22 ? P.range[3]! : P.range[2]!;
+                continue;
+              }
               if (depth > capH - 1.3) { pxBuf[rowOff + x] = P.pine[3]!; continue; }
-              if (depth < 1.6 && u < 0.62) { pxBuf[rowOff + x] = mn > 0.42 ? P.moss[2]! : P.moss[3]!; continue; }
+              if (depth < 1.6 && u < 0.62) {
+                pxBuf[rowOff + x] = pHaze >= 0.20 ? (mn > 0.45 ? P.moss[3]! : P.moss[4]!) : (mn > 0.42 ? P.moss[2]! : P.moss[3]!);
+                continue;
+              }
               const mt = mu * 0.55 + u * 0.36 + (0.5 - mn) * 0.25;
               pxBuf[rowOff + x] = mt > 0.70 ? P.pine[2]! : mt > 0.48 ? P.moss[6]! : mt > 0.28 ? P.moss[5]! : P.moss[4]!;
               continue;
@@ -397,10 +410,11 @@ export const pillar = definePainter<PillarP>("pillar", {
         const fluteSlope = (((fs0A + (fs0B - fs0A) * ssf0) * 0.5 + (fs1A + (fs1B - fs1A) * ssf1) * 0.25) / 0.75) - fluteN;
         t -= fluteSlope * 0.65;
         if (fluteN < 0.26) t += 0.16;
-        // Directional cylindrical-crag lighting: sunlit west bevel, deep cool-slate east shadow
-        if (u < 0.08) t -= 0.22;
-        else if (u < 0.22) t -= 0.12 * (1 - (u - 0.08) / 0.14);
-        else if (u > 0.58) t += 0.28 * Math.pow((u - 0.58) / 0.42, 1.15);
+        // Directional cylindrical-crag lighting: bold sunlit west bevel, deep cool-slate east shadow on play spires
+        const nearBoost = pHaze < 0.15 ? 1.18 : 1 - pHaze * 0.35;
+        if (u < 0.08) t -= 0.22 * nearBoost;
+        else if (u < 0.22) t -= 0.12 * nearBoost * (1 - (u - 0.08) / 0.14);
+        else if (u > 0.56) t += 0.28 * nearBoost * Math.pow((u - 0.56) / 0.44, 1.14);
         // Dark under-crown overhang shadow & rock-shoulder undercut crevices + jutting moss ledges
         if (crown && depth < 18) t += 0.14 * (1 - depth / 18);
         const leftShelf = lx - flA < 6 && fl < flA - 1.5;
@@ -412,29 +426,42 @@ export const pillar = definePainter<PillarP>("pillar", {
           }
           t -= 0.14;
         }
-        if (fr - lx < rightRim || (u > 0.92 && flA > fl + 1)) t = Math.max(t + 0.18, 0.84);
-        // Subtle lower-base mist lift so monolith feet melt into the Shanshui sea of mist
+        if (fr - lx < rightRim || (u > 0.92 && flA > fl + 1)) t = Math.max(t + 0.18 * (1 - pHaze * 0.5), 0.84 - pHaze * 0.32);
+        // Volumetric lower-base & distance aerial-perspective mist recession so distant monoliths melt organically into mountain air
+        if (pHaze >= 0.20) {
+          t = t * (1 - pHaze * 0.36) + 0.06 * pHaze;
+        }
+        let mistN = 0.5;
         if (mistK > 0.02) {
-          const mn = fbm(lx / 26, ly / 18, seed + 57, 2);
-          if (mistK * 0.92 + (mn - 0.45) * 0.55 > 0.86) { pxBuf[rowOff + x] = mn > 0.55 ? P.cloud[1]! : P.cloud[2]!; continue; }
-          t = t * (1 - mistK * 0.52) + 0.16 * mistK;
+          mistN = fbm(lx / 26, ly / 18, seed + 57, 2);
+          if (mistK * (0.92 + pHaze * 0.20) + (mistN - 0.45) * 0.55 > 0.86) { pxBuf[rowOff + x] = mistN > 0.55 ? P.cloud[1]! : P.cloud[2]!; continue; }
+          t = t * (1 - mistK * (0.52 + pHaze * 0.24)) + 0.12 * mistK;
         }
         // Inlined exact tone(..., 0.14) ramp mapping (zero function-call overhead!)
         const b4 = B4_T[b4Row | (x & 3)]!;
-        if (F.mat === "moss" && mistK < 0.4 && u < 0.88) {
+        // Organic billowy mist-noise transition on P3 lower trunks (zero hard horizontal ramp-switch seam!)
+        const useRange = pHaze >= 0.42 || (pHaze >= 0.20 && mistK > 0.08 && mistK + (mistN - 0.5) * 0.58 > 0.44);
+        if (F.mat === "moss" && mistK < 0.4 && u < 0.88 && !useRange) {
           const tv = t + 0.12;
           const pos = (tv < 0.22 ? 0.22 : tv > 0.95 ? 0.95 : tv) * mossMax;
           let ri = pos | 0;
           const k = (pos - ri - 0.43) / 0.14;
           if (k >= 1 || (k > 0 && b4 < k)) ri++;
           pxBuf[rowOff + x] = mossRamp[ri > mossMax ? mossMax : ri]!;
-        } else if (F.mat === "warm" && t < 0.40 && mistK < 0.3 && u < 0.65) {
+        } else if (F.mat === "warm" && t < 0.38 && mistK < 0.3 && u < 0.65 && pHaze < 0.20) {
           const tv = t * 0.92;
           const pos = (tv < 0 ? 0 : tv > 1 ? 1 : tv) * stoneMax;
           let ri = pos | 0;
           const k = (pos - ri - 0.43) / 0.14;
           if (k >= 1 || (k > 0 && b4 < k)) ri++;
           pxBuf[rowOff + x] = stoneRamp[ri > stoneMax ? stoneMax : ri]!;
+        } else if (useRange) {
+          const tv = pHaze >= 0.42 ? t * 0.84 + 0.04 : t * 0.92 + 0.04;
+          const pos = (tv < 0.04 ? 0.04 : tv > 0.90 ? 0.90 : tv) * rangeMax;
+          let ri = pos | 0;
+          const k = (pos - ri - 0.43) / 0.14;
+          if (k >= 1 || (k > 0 && b4 < k)) ri++;
+          pxBuf[rowOff + x] = rangeRamp[ri > rangeMax ? rangeMax : ri]!;
         } else {
           const pos = (t < 0.05 ? 0.05 : t > 0.96 ? 0.96 : t) * karstMax;
           let ri = pos | 0;
@@ -467,7 +494,14 @@ export const pillar = definePainter<PillarP>("pillar", {
           // Airy jagged needle-cluster rim breakups so boughs read organically lacy
           if (Math.abs(dy) > yLim * 0.76 && pn < 0.34) continue;
           const shade = dy * 0.62 + dx * 0.28 + (0.5 - pn) * 0.42;
-          const col = shade < -0.34 ? P.moss[3]! : shade < -0.10 ? P.pine[0]! : shade < 0.14 ? P.pine[1]! : shade < 0.36 ? P.pine[2]! : P.pine[3]!;
+          let col: number;
+          if (pHaze >= 0.42) {
+            col = shade < -0.26 ? P.range[3]! : shade < 0.02 ? P.range[4]! : shade < 0.26 ? P.range[5]! : P.range[6]!;
+          } else if (pHaze >= 0.20) {
+            col = shade < -0.30 ? P.pine[0]! : shade < -0.05 ? P.pine[1]! : shade < 0.20 ? P.pine[2]! : P.pine[3]!;
+          } else {
+            col = shade < -0.34 ? P.moss[3]! : shade < -0.10 ? P.pine[0]! : shade < 0.14 ? P.pine[1]! : shade < 0.36 ? P.pine[2]! : P.pine[3]!;
+          }
           b.set(xx, yy, col);
         }
       }
@@ -512,7 +546,7 @@ export const pillar = definePainter<PillarP>("pillar", {
         const xa = Math.max(b.ox, Math.floor(c.X(px - rw))), xb = Math.min(b.x1, Math.ceil(c.X(px + rw)));
         const ya = Math.max(b.oy, Math.floor(c.Y(py - 0.9))), yb = Math.min(b.y1, Math.ceil(c.Y(py + 0.9)));
         for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) {
-          b.set(xx, yy, c.lx(xx + 0.5) < px ? P.timber[4]! : P.timber[5]!);
+          b.set(xx, yy, pHaze >= 0.42 ? P.range[5]! : c.lx(xx + 0.5) < px ? P.timber[4]! : P.timber[5]!);
         }
       }
       // Asymmetric reaching side limb + irregular multi-cluster needle boughs (breaks umbrella symmetry!)
@@ -538,7 +572,7 @@ export const pillar = definePainter<PillarP>("pillar", {
           const u = s / bSteps;
           const lx = bx0 + reach * u;
           const ly = by0 + (pcy - by0) * u + Math.sin(u * Math.PI) * 1.4;
-          b.set(Math.floor(c.X(lx)), Math.floor(c.Y(ly)), P.timber[5]!);
+          b.set(Math.floor(c.X(lx)), Math.floor(c.Y(ly)), pHaze >= 0.42 ? P.range[5]! : P.timber[5]!);
         }
         const prx = Math.min(hw * 0.56, (6.5 + 10.5 * wScale) * clamp(p.w / 88, 0.62, 1.32));
         const pry = Math.max(2.4, prx * hRatio);
@@ -852,27 +886,32 @@ export interface CharmP {
   frame?: number;
 }
 
-/** A talisman paper charm on a knotted cord: warm aged ofuda slip w/ vermilion seal brush strokes & gold glow when lit. */
+/** A talisman paper charm on a knotted cord: wind-whipped aged ofuda slip w/ vermilion calligraphy, fluttering crimson streamer & gold glow when lit. */
 export const charm = definePainter<CharmP>("charm", {
   bounds() {
-    return [-16, -2, 16, 54];
+    return [-20, -2, 22, 60];
   },
   paint(c, p) {
     const f = p.frame ?? 0;
-    const sway = f === 1 ? 2 : 0;
     const lit = f === 2;
-    // Braided cord + wooden wooden bead clip
+    const sway = f === 1 ? 3.6 : lit ? 1.2 : -2.2;
+    // Braided cord + bronze clip bead tilting with the mountain updraft
     c.buf.line(c.X(0), c.Y(0), c.X(sway), c.Y(15), P.umber[4]!);
     rect(c, -3 + sway, 13, 3 + sway, 17, (x) => (c.lx(x + 0.5) < sway ? P.bronze[1]! : P.bronze[3]!));
-    // Slightly tapered talisman paper slip with crisp dark edge & subtle flutter wave
-    rect(c, -8 + sway, 16, 8 + sway, 48, (x, y) => {
+    // Wind-whipped talisman paper slip with sweeping S-curve wave & crisp calligraphic cinnabar seal
+    rect(c, -13 + sway, 16, 15 + sway, 49, (x, y) => {
       const lx = c.lx(x + 0.5) - sway, ly = c.ly(y + 0.5);
-      const wave = f === 1 ? Math.sin((ly - 16) * 0.16) * 1.4 : 0;
+      const dy = ly - 16;
+      const dv = clamp(dy / 32, 0, 1);
+      const wave = f === 1
+        ? Math.sin(dy * 0.19 + 0.6) * 2.4 + dv * dv * 4.2
+        : lit
+          ? Math.sin(dy * 0.22) * 1.0
+          : Math.sin(dy * 0.16) * -1.6 - dv * dv * 2.2;
       const rx = lx - wave;
       if (Math.abs(rx) > 6.8 || ly < 16 || ly > 47.5) return 0;
       if (Math.abs(rx) > 5.7 || ly < 17.2 || ly > 46.2) return lit ? P.gold[2]! : P.umber[4]!;
       if (ly < 19.5) return lit ? P.gold[0]! : P.red[3]!;
-      // Calligraphic cinnabar talisman glyph strokes down the centre
       const ink = (Math.abs(rx) < 1.4 && ly > 22 && ly < 42)
         || (Math.abs(ly - 25.5) < 1.3 && Math.abs(rx) < 4.2)
         || (Math.abs(ly - 32.5) < 1.2 && Math.abs(rx) < 3.4)
@@ -881,10 +920,157 @@ export const charm = definePainter<CharmP>("charm", {
       if (lit) return ly < 32 ? P.ember[0]! : P.gold[0]!;
       return rx < 0 ? P.paper[0]! : P.paper[2]!;
     });
+    // Fluttering twin crimson silk streamer tails streaming downwind off the charm's bottom hem
+    const tailBaseX = sway + (f === 1 ? 4.2 : lit ? 0.5 : -2.2);
+    for (let k = 0; k < 10; k++) {
+      const u = k / 9;
+      const tx = tailBaseX + (f === 1 ? u * 5.8 + Math.sin(u * 4.5) * 1.6 : lit ? Math.sin(u * 4) * 1.2 : -u * 3.8 - Math.sin(u * 4.2) * 1.2);
+      const ty = 47.5 + k;
+      const sx = Math.round(c.X(tx)), sy = Math.round(c.Y(ty));
+      c.buf.set(sx, sy, lit ? P.gold[1]! : u < 0.5 ? P.red[2]! : P.red[4]!);
+      if (k < 6) c.buf.set(sx + 1, sy, lit ? P.ember[0]! : P.red[3]!);
+    }
     if (lit) {
       for (const [dx, dy] of [[-12, 28], [12, 22], [-10, 14], [11, 42], [-11, 40]] as const) {
         rect(c, dx + sway, dy, dx + sway + 2, dy + 2, P.ember[0]!);
       }
+    }
+  },
+});
+
+// --- live spinning Kumoji cableway bullwheel & lower fairlead hoist pulley ---------------------
+
+export interface BullwheelP {
+  /** "main" (R=16 overhead Silk Line terminal sheave) or "hoist" (R=6.2 lower Kumo-bashi fairlead pulley). */
+  size?: "main" | "hoist";
+  /** 0..7 seamless 8-frame rotation loop. */
+  frame?: number;
+}
+
+/** Forged-iron & antique-bronze spoked cableway sheave turning smoothly with traveling cable-groove glints. */
+export const bullwheel = definePainter<BullwheelP>("bullwheel", {
+  bounds(p) {
+    const r = p.size === "hoist" ? 8 : 19;
+    return [-r, -r, r, r];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    if (p.size === "hoist") {
+      const R = 6.2;
+      const a0 = (f / 8) * (Math.PI / 2);
+      rect(c, -8, -8, 8, 8, (x, y) => {
+        const dx = c.lx(x + 0.5), dy = c.ly(y + 0.5);
+        const r = Math.hypot(dx, dy);
+        if (r > R) return 0;
+        if (r > R - 1.2) return P.lacquer[4]!;
+        if (r > R - 2.6) {
+          const ang = Math.atan2(dy, dx) - a0;
+          const glint = Math.cos(ang * 4) > 0.72 && dx + dy < 0;
+          return glint ? P.gold[0]! : dx + dy < 0 ? P.bronze[1]! : P.bronze[3]!;
+        }
+        if (r < 1.8) return P.gold[1]!;
+        const ang = Math.atan2(dy, dx) - a0;
+        const sp = Math.abs((((ang / (Math.PI / 2)) % 1) + 1) % 1 - 0.5);
+        if (sp > 0.5 - 1.05 / Math.max(2.2, r)) return dx + dy < 0 ? P.lacquer[0]! : P.lacquer[2]!;
+        return 0;
+      });
+      return;
+    }
+    // Overhead Silk Line terminal bullwheel (exact R=16 parity w/ tsuji.causeway gantry bracket!)
+    const R = 16;
+    const a0 = -(f / 8) * (Math.PI / 4); // 8-spoke seamless turn
+    rect(c, -R - 2, -R - 2, R + 2, R + 2, (x, y) => {
+      const dx = c.lx(x + 0.5), dy = c.ly(y + 0.5);
+      const r = Math.hypot(dx, dy);
+      if (r > R) return 0;
+      const lit = (-0.65 * dx - 0.76 * dy) / Math.max(1, r);
+      const ang = Math.atan2(dy, dx) - a0;
+      // Outer grooved iron tire w/ animated traveling cable-strand glint lugs!
+      if (r > R - 3.0) {
+        if (r > R - 1.0) return P.lacquer[4]!;
+        if (r > R - 2.0) {
+          const lug = Math.cos(ang * 8) > 0.68;
+          if (lug && lit > -0.15) return P.gold[1]!;
+          return lit > 0.15 ? P.lacquer[0]! : P.lacquer[3]!;
+        }
+        return P.umber[5]!;
+      }
+      // Antique-bronze inner flange w/ rotating brass rivet studs
+      if (r > R - 5.2) {
+        const bolt = Math.cos(ang * 8) > 0.86;
+        if (bolt) return P.gold[0]!;
+        return lit > 0.1 ? P.bronze[1]! : P.bronze[3]!;
+      }
+      // Central gold & bronze axle hub
+      if (r < 4.2) {
+        if (r < 1.8) return P.gold[1]!;
+        return r > 3.2 ? P.lacquer[4]! : lit > 0 ? P.bronze[1]! : P.bronze[3]!;
+      }
+      // 8 rotating heavy chamfered timber-and-iron spokes
+      const sp = Math.abs((((ang / (Math.PI / 4)) % 1) + 1) % 1 - 0.5);
+      if (sp > 0.5 - 1.55 / Math.max(3, r)) {
+        return lit > 0.05 ? P.timber[2]! : P.timber[5]!;
+      }
+      return 0;
+    });
+  },
+});
+
+// --- live wind-whipped cable talisman tags & prayer streamers (Kumoji terminal cables) ----------
+
+export interface CableTagP {
+  style?: "cinnabar" | "gold";
+  phase?: number;
+  /** 0..5 seamless 6-frame high-altitude mountain-wind flutter loop. */
+  frame?: number;
+}
+
+/** Wind-whipped paper ofuda talisman & fluttering crimson/gold silk streamer lashed to Kumoji's mountain cables. */
+export const cabletag = definePainter<CableTagP>("cabletag", {
+  bounds() {
+    return [-14, -4, 34, 42];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const style = p.style ?? "cinnabar";
+    const ph = p.phase ?? 0;
+    const ang = (f / 6) * Math.PI * 2 + ph;
+    // Knotted hemp cable lashing collar at (0, 0)
+    rect(c, -2, -2, 3, 3, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      return Math.hypot(lx, ly) < 2.2 ? (ly < 0 ? P.earth[2]! : P.umber[5]!) : 0;
+    });
+    // Wind-whipped ofuda paper slip streaming briskly east-southeast in the high chasm updraft
+    const len = 26;
+    const tipBlow = 10 + Math.sin(ang) * 4.8;
+    rect(c, -8, 1, 24, 32, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      if (ly < 2 || ly > 2 + len) return 0;
+      const v = (ly - 2) / len;
+      const cx = tipBlow * Math.pow(v, 1.25) + Math.sin(ang - v * 4.4) * (1.2 + v * 2.6);
+      const dx = lx - cx;
+      const hw = 4.2 - v * 0.5;
+      if (Math.abs(dx) > hw) return 0;
+      if (Math.abs(dx) > hw - 1.0 || ly < 3.2 || ly > 1 + len) return P.umber[4]!;
+      if (ly < 5.6) return style === "gold" ? P.gold[1]! : P.red[3]!;
+      // Crisp calligraphy seal down center
+      const glyph = (Math.abs(dx) < 1.0 && v > 0.22 && v < 0.82)
+        || (Math.abs(v - 0.36) < 0.06 && Math.abs(dx) < 2.4)
+        || (Math.abs(v - 0.62) < 0.06 && Math.abs(dx) < 2.0);
+      if (glyph) return style === "gold" ? P.red[4]! : P.red[3]!;
+      return style === "gold" ? (dx < 0 ? P.gold[0]! : P.gold[2]!) : (dx < 0 ? P.paper[0]! : P.paper[2]!);
+    });
+    // Trailing silk streamer whipping rapidly from the lower corner
+    const baseX = tipBlow + Math.sin(ang - 4.4) * 3.8;
+    const baseY = 2 + len;
+    for (let k = 0; k < 12; k++) {
+      const u = k / 11;
+      const rx = baseX + u * (9.5 + Math.sin(ang + 0.5) * 3.2);
+      const ry = baseY + u * 6.5 + Math.sin(ang - 4.4 - u * 5.2) * (1.8 + u * 2.0);
+      const sx = Math.round(c.X(rx)), sy = Math.round(c.Y(ry));
+      const col = style === "gold" ? (u < 0.5 ? P.gold[1]! : P.ember[1]!) : (u < 0.5 ? P.red[2]! : P.red[4]!);
+      c.buf.set(sx, sy, col);
+      if (k < 8) c.buf.set(sx, sy + 1, style === "gold" ? P.gold[2]! : P.red[3]!);
     }
   },
 });

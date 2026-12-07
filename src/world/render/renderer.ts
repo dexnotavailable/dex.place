@@ -291,10 +291,10 @@ export class WorldRenderer {
   }
 
   /** Transform for the following draws: zoom z about the low-res focus, and/or mirror about screen row m. */
-  setTransform(z = 1, focus: [number, number] = [0, 0], mirror: number | null = null): void {
+  setTransform(z = 1, focus: [number, number] = [0, 0], mirror: number | null = null, keepLights = false): void {
     this.flush();
     this.xf = { z, fx: focus[0], fy: focus[1], mirror };
-    if (this.lighting) this.uploadLights();
+    if (this.lighting && !keepLights) this.uploadLights();
   }
 
   /** Starts the world pass: camera, lighting and effect lights. Does not clear (the backdrop is already there). */
@@ -336,17 +336,21 @@ export class WorldRenderer {
     const L = this.lighting!;
     const gl = this.gl;
     const { z } = this.xf;
-    const cx = this.camX + this.iw / 2;
-    const cy = this.camY + this.ih / 2;
     const scored = this.lightList
-      .filter((l) => l.intensity > 0.01 && Math.abs(l.x - cx) < this.iw / 2 + l.radius && Math.abs(l.y - cy) < this.ih / 2 + l.radius)
-      .sort((a, b) => b.intensity * b.radius - a.intensity * a.radius)
+      .map((l) => {
+        const lx = this.sx(Math.round(l.x) - this.camX);
+        const ly = this.sy(Math.round(l.y) - this.camY);
+        const rad = l.radius * z;
+        return { l, lx, ly, rad };
+      })
+      .filter(({ l, lx, ly, rad }) => l.intensity > 0.01 && lx >= -rad && lx <= this.iw + rad && ly >= -rad && ly <= this.ih + rad)
+      .sort((a, b) => b.l.intensity * b.l.radius - a.l.intensity * a.l.radius)
       .slice(0, MAX_LIGHTS);
     this.lightCount = scored.length;
     this.lights0.fill(0);
     this.lights1.fill(0);
-    scored.forEach((l, i) => {
-      this.lights0.set([this.sx(Math.round(l.x) - this.camX), this.sy(Math.round(l.y) - this.camY), l.height * z, l.radius * z], i * 4);
+    scored.forEach(({ l, lx, ly, rad }, i) => {
+      this.lights0.set([lx, ly, l.height * z, rad], i * 4);
       this.lights1.set([l.colour[0], l.colour[1], l.colour[2], l.intensity], i * 4);
     });
     gl.useProgram(this.spriteProg.use()!);
@@ -422,19 +426,17 @@ export class WorldRenderer {
     const bx = d.screen ? Math.round(d.x) : Math.round(d.x) - this.camX;
     const by = d.screen ? Math.round(d.y) : Math.round(d.y) - this.camY;
     const z = d.screen ? 1 : this.xf.z;
+    const mir = !d.screen && this.xf.mirror !== null;
     let x0 = d.screen ? bx : this.sx(bx);
     let y0 = d.screen ? by : this.sy(by);
     const tile = !!d.tile && !d.screen;
     let x1 = tile ? this.sx(bx + d.sw) : x0 + d.sw * z;
-    let y1 = tile ? this.sy(by + d.sh) : d.screen || this.xf.mirror === null ? y0 + d.sh * z : y0 - d.sh * z;
-    if (y1 < y0) [y0, y1] = [y1, y0];
-    if (x0 > this.iw || y0 > this.ih || x1 < 0 || y1 < 0) return;
+    let y1 = tile ? this.sy(by + d.sh) : d.screen || !mir ? y0 + d.sh * z : y0 - d.sh * z;
     let u0 = d.sx;
     let u1 = d.sx + d.sw;
     if (d.flip) [u0, u1] = [u1, u0];
     let v0 = d.sy;
     let v1 = d.sy + d.sh;
-    if (!d.screen && this.xf.mirror !== null) [v0, v1] = [v1, v0];
     const t = d.tint ?? [0, 0, 0, 0];
     const flip = d.flip ? -1 : 1;
     const lit = d.lit ?? 1;
@@ -447,6 +449,29 @@ export class WorldRenderer {
       a[o++] = t[0]; a[o++] = t[1]; a[o++] = t[2]; a[o++] = t[3];
       a[o++] = flip; a[o++] = lit; a[o++] = k; a[o++] = op;
     };
+    if (d.rot) {
+      const px = d.pivot ? (d.screen ? Math.round(d.pivot[0]) : this.sx(Math.round(d.pivot[0]) - this.camX)) : (x0 + x1) * 0.5;
+      const py = d.pivot ? (d.screen ? Math.round(d.pivot[1]) : this.sy(Math.round(d.pivot[1]) - this.camY)) : (y0 + y1) * 0.5;
+      const ang = mir ? -d.rot : d.rot;
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const rc = (x: number, y: number): [number, number] => {
+        const dx = x - px, dy = y - py;
+        return [px + dx * c - dy * s, py + dx * s + dy * c];
+      };
+      const p0 = rc(x0, y0), p1 = rc(x1, y0), p2 = rc(x1, y1), p3 = rc(x0, y1);
+      const minX = Math.min(p0[0], p1[0], p2[0], p3[0]), maxX = Math.max(p0[0], p1[0], p2[0], p3[0]);
+      const minY = Math.min(p0[1], p1[1], p2[1], p3[1]), maxY = Math.max(p0[1], p1[1], p2[1], p3[1]);
+      if (minX > this.iw || minY > this.ih || maxX < 0 || maxY < 0) return;
+      put(p0[0], p0[1], u0, v0);
+      put(p1[0], p1[1], u1, v0);
+      put(p2[0], p2[1], u1, v1);
+      put(p3[0], p3[1], u0, v1);
+      this.spriteCount++;
+      return;
+    }
+    if (y1 < y0) [y0, y1] = [y1, y0];
+    if (x0 > this.iw || y0 > this.ih || x1 < 0 || y1 < 0) return;
+    if (mir) [v0, v1] = [v1, v0];
     x0 = Math.round(x0); x1 = Math.round(x1);
     put(x0, y0, u0, v0);
     put(x1, y0, u1, v0);

@@ -391,18 +391,18 @@ export function faceCached(fc: FaceCache, ix: number, lx: number, ly: number, de
   const depthDark = 0.14 * (1 - (expTop380 > 0 ? fc.expNegLy380 * expTop380 : Math.exp(-depth / 380)));
   const topLipShadow = fc.topShade > 0 ? fc.topShade * 0.38 * Math.exp(-depth / 210) : 0;
 
-  let t = 0.71 - 0.44 * zSlab + (texT - 0.50) * 0.52 + depthDark + fc.shade * 0.30 + topLipShadow;
-  let mat: FaceMat = texM === MAT_WARM && zSlab > 0.56 && t < 0.40 ? "warm" : "rock";
+  let t = 0.75 - 0.58 * zSlab + (texT - 0.50) * 0.60 + depthDark + fc.shade * 0.30 + topLipShadow;
+  let mat: FaceMat = texM === MAT_WARM && zSlab > 0.54 && t < 0.38 ? "warm" : "rock";
 
   const px = 1 / Math.max(d, 0.25);
   if (dyTop < Math.max(1.8, px * 1.1)) {
-    t += 0.26;
+    t += 0.31;
     mat = "rock";
   } else if (fc.sShelfStep <= 0.08) {
-    if (dyTop < fc.sOv) t += 0.20 * (1 - dyTop / fc.sOv);
+    if (dyTop < fc.sOv) t += 0.27 * (1 - dyTop / fc.sOv);
   } else {
     if (dyTop < fc.sLip) {
-      t -= 0.16 * (1 - dyTop / fc.sLip);
+      t -= 0.24 * (1 - dyTop / fc.sLip);
       if (fc.veg > 0.08) {
         const patch = fvnoise1(lx / 54 + row * 3.3, seed + 341);
         const clump = fvnoise1(lx / 18 + row * 11.7, seed + 342);
@@ -432,10 +432,10 @@ export function faceCached(fc: FaceCache, ix: number, lx: number, ly: number, de
 
   if (hasLeftCrack) {
     const dxL = sx - xl;
-    if (dxL < Math.max(1.7, px * 0.95)) t += 0.24;
-    else if (dxL < 6.5) t -= 0.09 * (1 - dxL / 6.5);
+    if (dxL < Math.max(1.7, px * 0.95)) t += 0.29;
+    else if (dxL < 6.5) t -= 0.15 * (1 - dxL / 6.5);
   }
-  if (dyBot < 4.5) t += 0.09 * (1 - dyBot / 4.5);
+  if (dyBot < 4.5) t += 0.13 * (1 - dyBot / 4.5);
 
   const stx = lx / 16, stxi = Math.floor(stx), stfx = stx - stxi, stsf = stfx * stfx * (3 - 2 * stfx);
   if (stxi !== fc.stXi) {
@@ -656,25 +656,25 @@ export function face(lx: number, ly: number, depth: number, o: FaceOpts, seed: n
   const depthDark = 0.14 * (1 - Math.exp(-depth / 380));
   const topLipShadow = topShade > 0 ? topShade * 0.38 * Math.exp(-depth / 210) : 0;
 
-  let t = 0.71 - 0.44 * zSlab + (tex.t - 0.50) * 0.52 + depthDark + shade * 0.30 + topLipShadow;
-  let mat: FaceMat = tex.mat === MAT_WARM && zSlab > 0.56 && t < 0.40 ? "warm" : "rock";
+  let t = 0.75 - 0.58 * zSlab + (tex.t - 0.50) * 0.60 + depthDark + shade * 0.30 + topLipShadow;
+  let mat: FaceMat = tex.mat === MAT_WARM && zSlab > 0.54 && t < 0.38 ? "warm" : "rock";
 
   // 4. Crisp bedding seams, overhang shadows, outward sunlit shelves & natural ledge-hugging moss
   const px = 1 / Math.max(d, 0.25);
   const shelfStep = hash(row, sid, seed + 322) - 0.46;
   if (dyTop < Math.max(1.8, px * 1.1)) {
     // recessed horizontal bedding crevice
-    t += 0.26;
+    t += 0.31;
     mat = "rock";
   } else if (shelfStep <= 0.08) {
     // protruding bed above casts an overhang shadow on this slab's upper band
     const ov = 7.5 + 5.5 * hash(row, sid, seed + 323);
-    if (dyTop < ov) t += 0.20 * (1 - dyTop / ov);
+    if (dyTop < ov) t += 0.27 * (1 - dyTop / ov);
   } else {
     // this slab steps outward: catches upper-left key light and grows natural shelf moss
     const lip = 8 + 5 * hash(row, sid, seed + 324);
     if (dyTop < lip) {
-      t -= 0.16 * (1 - dyTop / lip);
+      t -= 0.24 * (1 - dyTop / lip);
       if (veg > 0.08) {
         const patch = vnoise1(lx / 54 + row * 3.3, seed + 341);
         const clump = vnoise1(lx / 18 + row * 11.7, seed + 342);
@@ -701,10 +701,10 @@ export function face(lx: number, ly: number, depth: number, o: FaceOpts, seed: n
   // 5. Staggered short vertical rock fissures (terminating cleanly at bedding seams)
   if (hasLeftCrack) {
     const dxL = sx - xl;
-    if (dxL < Math.max(1.7, px * 0.95)) t += 0.24;
-    else if (dxL < 6.5) t -= 0.09 * (1 - dxL / 6.5);
+    if (dxL < Math.max(1.7, px * 0.95)) t += 0.29;
+    else if (dxL < 6.5) t -= 0.15 * (1 - dxL / 6.5);
   }
-  if (dyBot < 4.5) t += 0.09 * (1 - dyBot / 4.5);
+  if (dyBot < 4.5) t += 0.13 * (1 - dyBot / 4.5);
 
   // 6. Sparse organic vertical water-seepage darkening
   const stain = vnoise(lx / 16, ly / 190, seed + 345);

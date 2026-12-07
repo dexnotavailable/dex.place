@@ -15,6 +15,8 @@ export interface LifeP {
   /** What hangs: [local x, "cranes" | "streamer", length (px), seed]. */
   hang: [number, "cranes" | "streamer", number, number][];
   at?: At;
+  /** Animation frame (0..7) for live swaying paper cranes & billowing silk streamers (Round 25 P4). */
+  frame?: number;
 }
 
 const CLOTH: Ramp[] = [M.verm, P.blue, M.gold, P.jade, P.paper];
@@ -23,43 +25,43 @@ export const life = definePainter<LifeP>("hall.life", {
   bounds(p) {
     let low = 0;
     for (const h of p.hang) low = Math.max(low, h[2]);
-    return [-30, -4, p.w + 30, low + 24];
+    return [-34, -4, p.w + 34, low + 26];
   },
   paint(c, p) {
     const lf = new LitField(HALL_LIGHT, p.at, 14);
+    const f = (p.frame ?? 0) % 8;
+    const phase = (f / 8) * Math.PI * 2;
     for (const [x, kind, len, sd] of p.hang) {
       if (kind === "cranes") {
-        // a string of cranes, each a small folded bird turned a little differently, the string
-        // sagging between two hooks a hand apart
+        // a string of cranes swaying gently in room drafts, each folded bird turning softly
         const n = Math.max(4, Math.round(len / 13));
-        cord(c, x, 0, x + 2, len, 0, P.umber[2]!);
+        const endSway = Math.sin(phase + sd * 0.7) * 3.8;
+        cord(c, x, 0, x + 2 + endSway, len, 0, P.umber[2]!);
         for (let i = 0; i < n; i++) {
+          const frac = i / n;
           const y = 8 + (i * (len - 8)) / n;
-          const tw = Math.sin(sd * 3 + i * 1.7);
-          const cx = x + 1 + (i / n) * 2;
+          const tw = Math.sin(sd * 3 + i * 1.7 + phase);
+          const cx = x + 1 + frac * (2 + endSway) + Math.sin(phase + i * 0.9 + sd) * 1.1;
           const col: Ramp = hash(i, 1, sd) > 0.7 ? M.verm : hash(i, 2, sd) > 0.6 ? P.blue : M.paper;
           const k = clamp(lf.get(cx, y).k, 0.3, 1.1);
-          // body and tail, the wings lifted (a flat V seen side-on), turned by tw
-          const wing = 4 + Math.abs(tw) * 2;
+          const wing = 4 + Math.abs(tw) * 2.4;
           poly(c, [cx - 5, y + 1, cx + 5, y - 1, cx + 7, y - 4, cx + 3, y + 1, cx - 1, y + 3], (X, Y) => mt(col, face(k, -1) * 0.95, X, Y, 0.0, 0.85));
-          poly(c, [cx - 2, y, cx + 2, y, cx + tw * 2, y - wing], (X, Y) => mt(col, face(k, -1, 0, -0.6) * 1.05, X, Y, 0.0, 0.85));
+          poly(c, [cx - 2, y, cx + 2, y, cx + tw * 2.2, y - wing], (X, Y) => mt(col, face(k, -1, 0, -0.6) * 1.05, X, Y, 0.0, 0.85));
         }
-        // a small tassel at the bottom
-        rect(c, x + 1, len, x + 3, len + 6, (X, Y) => tn(M.verm, 0.4, X, Y, 0));
+        // small swaying tassel at the bottom
+        rect(c, x + 1 + endSway, len, x + 3 + endSway, len + 6, (X, Y) => tn(M.verm, 0.4, X, Y, 0));
       } else {
-        // a streamer: a long narrow strip of silk, let down from the beam, curling at its end
+        // a streamer: a long narrow strip of silk rippling & curling smoothly in the hall drafts
         const col = CLOTH[Math.floor(hash(sd, 1, 7) * CLOTH.length)]!;
         const w = 8 + Math.round(hash(sd, 2, 7) * 7);
-        rect(c, x - w - 8, 0, x + w + 10, len + 8, (X, Y, lx, ly) => {
+        rect(c, x - w - 12, 0, x + w + 14, len + 8, (X, Y, lx, ly) => {
           const t = ly / len;
           if (t > 1.05) return 0;
-          const sway = Math.sin(t * 4 + sd) * 3 * t + t * t * 4;
+          const sway = Math.sin(t * 4.2 - phase + sd) * 5.2 * t + t * t * (3.5 + Math.sin(phase + sd) * 2.2);
           const u = (lx - x - sway) / w;
-          // the strip twists: its width narrows where it turns, the turned side darker
-          const twist = Math.cos(t * 2.6 + sd * 2);
+          const twist = Math.cos(t * 2.6 - phase * 0.5 + sd * 2);
           const hw = 0.6 + 0.4 * Math.abs(twist);
           if (Math.abs(u) > hw) return 0;
-          // a swallowtail end
           if (t > 0.94 && Math.abs(u) < (t - 0.94) * 8 * hw) return 0;
           const k = clamp(lf.get(lx, ly).k, 0.25, 1.1);
           const back = twist < 0 ? 0.28 : 0;

@@ -151,7 +151,7 @@ void main() {
   a *= ends;
   // two to four ordered-dither steps, never smooth alpha (the dither rides on the first band's field)
   vec2 dp = p + vec2(floor(uCamX * 0.08 + uTime * uBands[0].w + 0.5), -floor(uBands[0].x));
-  float s = stepd(clamp(a, 0.0, 1.0), 4.0, dp) * 0.75;
+  float s = stepd(clamp(a, 0.0, 1.0), 5.0, dp) * 0.94;
   if (s <= 0.0) discard;
   o = vec4(uColour * s, s);
 }`;
@@ -275,7 +275,7 @@ void main() {
   // flat steps of translucency, their seams dithered on the cell
   // (engine 10-18) the seams' dither rides on the fog (its plane's whole-px offset and its drift), not the screen
   vec2 dc = cc - floor(vec2(uXf.y - uXf.z * g, uWl) / uFog2.y + 0.5);
-  float sB = max(seamd(aBank, 5.0, dc) * uFog.x, seamd(aFoot, 5.0, dc) * 0.95), sV = seamd(aVeil, 5.0, dc);
+  float sB = max(seamd(aBank, 5.0, dc) * uFog.x, seamd(aFoot, 5.0, dc) * 0.98), sV = seamd(aVeil, 5.0, dc);
   float s = max(sB, sV);
   if (s <= 0.0) discard;
   bool lit = sV > sB ? litVeil : litTop;

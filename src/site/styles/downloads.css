@@ -28,8 +28,8 @@
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   background: var(--panel);
-  border: var(--bw) solid var(--line-2);
-  box-shadow: 8px 8px 0 var(--shadow);
+  border: 0;
+  box-shadow: 0 4px 20px rgb(31 23 41 / 0.08);
   scroll-margin-top: 8px;
 }
 .dlf__body {
@@ -56,7 +56,7 @@
    every key and every value the same width). Only the SHA-256 row can be
    pressed, so only it rests on a shadow. */
 .spec { display: grid; grid-template-columns: max-content max-content; gap: 6px 0; }
-.spec > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; border: var(--bw-1) solid var(--line-2); }
+.spec > div { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; border: 0; }
 @supports not (grid-template-columns: subgrid) {
   .spec > div { grid-template-columns: 104px auto; }
 }
@@ -77,8 +77,8 @@
    sink when pressed. The whole chip moves, so the key half goes with it. */
 .spec__sha {
   margin-top: 4px;
-  box-shadow: var(--off-s) var(--off-s) 0 var(--shadow);
-  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-spring);
+  box-shadow: none;
+  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out);
 }
 .spec__sha dd { padding: 0; }
 .spec__link {
@@ -96,16 +96,16 @@
 .spec__link:focus-visible { outline: none; }
 .spec__sha:has(.spec__link:hover),
 .spec__sha:has(.spec__link:focus-visible) {
-  transform: translate(-2px, -2px);
-  box-shadow: calc(var(--off-s) + 2px) calc(var(--off-s) + 2px) 0 var(--mint);
-  border-color: var(--fg);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgb(31 23 41 / 0.10);
+  border-color: var(--mint-d, var(--mint));
 }
 .spec__sha:has(.spec__link:focus-visible) { outline: 2px solid var(--azure); outline-offset: 3px; }
 .spec__sha:has(.spec__link:hover) dd, .spec__sha:has(.spec__link:focus-visible) dd { background: var(--mint-t); }
 .spec__link:hover .px, .spec__link:focus-visible .px { translate: 0 2px; }
 .spec__sha:has(.spec__link:active) {
-  transform: translate(2px, 2px);
-  box-shadow: 0 0 0 var(--shadow);
+  transform: translateY(1px);
+  box-shadow: none;
   transition-duration: var(--d-press);
 }
 
@@ -123,7 +123,7 @@
     linear-gradient(90deg, rgb(15 16 21 / 0.1) 1px, transparent 1px);
   background-size: 16px 16px;
   background-position: -1px -1px;
-  border-right: var(--bw) solid var(--shadow);
+  border-right: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .dlf__art [data-depth] { transition: translate 600ms var(--ease-out); }
 /* cursor depth: motion/magnet.ts writes an inline translate per layer */
@@ -257,12 +257,12 @@
   gap: 12px;
   padding: 20px 20px 22px;
   background: var(--panel);
-  border: var(--bw) solid var(--line);
-  box-shadow: var(--sh);
-  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-spring), border-color var(--d-hover) var(--ease-std);
+  border: 0;
+  box-shadow: 0 3px 14px rgb(31 23 41 / 0.06);
+  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out);
 }
 @media (hover: hover) {
-  .step:hover { transform: translate(-2px, -2px); border-color: var(--line-2); box-shadow: 6px 6px 0 var(--shadow); }
+  .step:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgb(31 23 41 / 0.10); }
 }
 .step__no {
   position: absolute;
@@ -293,7 +293,7 @@
   margin-top: var(--s-6);
   padding: clamp(20px, 3vw, 28px);
   background: var(--mint-t);
-  border: var(--bw) solid var(--line);
+  border: 0;
   border-left: var(--stripe) solid var(--mint);
   scroll-margin-top: 8px;
 }
@@ -308,7 +308,7 @@
 .cmd {
   min-width: 0;
   padding: 10px 14px;
-  border: var(--bw-1) solid var(--line-2);
+  border: 0;
   font: 500 var(--fs-16) / 1.5 var(--f-mono);
 }
 .hash { display: flex; flex-wrap: wrap; gap: 0 0.7ch; background: var(--sunk); color: var(--fg); font-variant-numeric: tabular-nums; }
@@ -330,7 +330,7 @@
 }
 /* Phones: hide the drawn file art; YUKI's redirect card keeps its top snow-cube strip via yuki.css. */
 @media (max-width: 700px) {
-  .dlf { grid-template-columns: minmax(0, 1fr); box-shadow: 6px 6px 0 var(--shadow); }
+  .dlf { grid-template-columns: minmax(0, 1fr); box-shadow: 0 2px 14px rgb(31 23 41 / 0.06); }
   .dlf__art { display: none; }
   .dlf__body { gap: 12px; padding: 20px 18px 22px; }
   .dlf__badge { display: block; }

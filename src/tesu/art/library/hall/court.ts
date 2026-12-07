@@ -300,6 +300,8 @@ export const gatehouse = definePainter<GateP>("court.gatehouse", {
 // ---------------------------------------------------------------------------
 export interface BoardP {
   plaques: string[];
+  /** Skip static eave lanterns so live swaying `court.boardlanterns` sprite replaces them cleanly (Round 26 P6). */
+  noLanterns?: boolean;
 }
 
 /**
@@ -845,7 +847,7 @@ export const board = definePainter<BoardP>("court.board", {
       const goldC = (X: number, Y: number): number => tn(M.gold, 0.12, X, Y, 0);
       cloudScroll(c, hx0 + 18, ccy, 6, 1, -16 - (hx0 + 18) - 4, goldC);
       cloudScroll(c, hx1 - 18, ccy, 6, -1, hx1 - 18 - 16 - 4, goldC);
-      for (const lx0 of [hx0 + 2, hx1 - 2]) {
+      if (!p.noLanterns) for (const lx0 of [hx0 + 2, hx1 - 2]) {
         const l0 = hy1 + 2, l1 = l0 + 0.26 * H;
         rect(c, lx0 - 0.5, hy1 - 2, lx0 + 0.5, l0, (X, Y) => tn(lacq, 0.5, X, Y, 0));
         rect(c, lx0 - 7, l0, lx0 + 7, l1, (X, Y, lx, ly) => {
@@ -858,6 +860,45 @@ export const board = definePainter<BoardP>("court.board", {
       }
     }
     tileRoof(c, new LitField(COURT_LIGHT, undefined, 16), SIDE, hx0 - 0.25 * H, hx1 + 0.25 * H, hy0, 0.42 * H, 7, true);
+  },
+});
+
+/** Live 8-frame swaying Prize Board eave lanterns with warm candle shimmer & fluttering crimson tassels (Round 26 P6). */
+export const boardLanterns = definePainter<{ frame?: number }>("court.boardlanterns", {
+  bounds() {
+    return [-1.55 * H, -2.55 * H, 1.55 * H, -1.65 * H];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const bw = 2.4 * H, bh = 1.62 * H, by1 = -0.62 * H, by0 = by1 - bh;
+    const hx0 = -bw / 2 - 0.12 * H, hx1 = bw / 2 + 0.12 * H, hy1 = by0 + 3;
+    const l0 = hy1 + 2, l1 = l0 + 0.26 * H;
+    ([hx0 + 2, hx1 - 2] as const).forEach((anchorX, i) => {
+      const sway = Math.sin(ph + i * 1.45) * 2.6;
+      const flick = 0.08 * Math.cos(ph * 2 + i * 2.1);
+      const lx0 = anchorX + sway;
+      rect(c, Math.min(anchorX, lx0) - 1, hy1 - 2, Math.max(anchorX, lx0) + 1, l0, (X, Y, lx, ly) => {
+        const t = clamp((ly - (hy1 - 2)) / Math.max(1, l0 - (hy1 - 2)), 0, 1);
+        return Math.abs(lx - (anchorX + sway * t)) < 0.75 ? tn(lacq, 0.5, X, Y, 0) : 0;
+      });
+      rect(c, lx0 - 7, l0, lx0 + 7, l1, (X, Y, lx, ly) => {
+        const u = (lx - lx0 + 7) / 14, v = (ly - l0) / (l1 - l0);
+        if (Math.abs(u - 0.5) > 0.5 - Math.abs(v - 0.5) * 0.3) return 0;
+        if (v < 0.1 || v > 0.9) return mt(lacq, 0.45, X, Y, 0.1, 1);
+        if (Math.abs(v - 0.5) < 0.05) return tn(M.verm, 0.35, X, Y, 0);
+        return tn(M.glow, clamp(0.02 + Math.abs(u - 0.5) * 0.8 + Math.abs(v - 0.5) * 0.4 - flick, 0, 1), X, Y, 0.45);
+      });
+      // Fluttering crimson silk tassel beneath each Prize Board lantern
+      rect(c, lx0 - 5, l1, lx0 + 5, l1 + 11, (X, Y, lx, ly) => {
+        const vv = clamp((ly - l1) / 11, 0, 1);
+        const tx = lx0 + sway * 1.2 * vv;
+        const dx = lx - tx;
+        if (vv < 0.20) return Math.abs(dx) < 1.4 ? tn(M.gold, 0.3, X, Y, 0) : 0;
+        if (Math.abs(dx) > 1.1 + vv * 0.9) return 0;
+        return tn(M.verm, dx < 0 ? 0.35 : 0.62, X, Y, 0.1);
+      });
+    });
   },
 });
 
@@ -1354,7 +1395,7 @@ export interface BannerP {
 export const banner = definePainter<BannerP>("court.banner", {
   bounds(p) {
     const g = p.gust ?? 1;
-    return [-p.w - 12, -p.h - 14, p.w + 16 + 6 * g, 4];
+    return [-p.w - 14, -p.h - 14, p.w + 20 + 8 * g, 4];
   },
   paint(c, p) {
     const f = ((p.frame ?? 0) + Math.round((p.phase ?? 0) * 8)) % 8;
@@ -1368,11 +1409,11 @@ export const banner = definePainter<BannerP>("court.banner", {
     // the silk: each row shifted by the travelling wave, more toward the free end and more in a
     // gust; shaded by the wave's slope (the folds facing the sun lit, the others in shade), the
     // far half of the cloth a little darker, a twill in it
-    rect(c, -p.w / 2 - 8, bar, p.w / 2 + 10 + 6 * g, bar + p.drop + 12, (X, Y, lx, ly) => {
+    rect(c, -p.w / 2 - 10, bar, p.w / 2 + 14 + 8 * g, bar + p.drop + 12, (X, Y, lx, ly) => {
       const t = (ly - bar) / p.drop;
       if (t < 0 || t > 1.1) return 0;
-      const amp = (1 + t * 4) * g;
-      const off = Math.sin(t * 5 - ph) * amp + t * t * 3 * (g - 0.8);
+      const amp = (1.5 + t * 5.6) * g;
+      const off = Math.sin(t * 5.2 - ph) * amp + t * t * 3.5 * (g - 0.8);
       const slope = Math.cos(t * 5 - ph) * Math.min(1.4, g);
       const u = (lx - off + p.w / 2) / p.w;
       if (u < 0 || u > 1) return 0;

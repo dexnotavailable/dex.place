@@ -12,55 +12,48 @@
 @keyframes px-f1 { 0%, 92% { visibility: hidden; } 93%, 100% { visibility: visible; } }
 
 /* =============================================================== the pop
-   Every pressable block shares it (DESIGN-SYSTEM.md §3):
-   rest   a hard shadow, --pop-off px down-right, in --pop-sh
-   hover  (and keyboard focus) lifts 2px up-left, grows by --pop-grow, and the
-          shadow steps out 2px in --pop-hi: it pops out
-   press  sinks 2px into its shadow (and shrinks by --pop-press), fast
-   Transform and box-shadow only, so nothing around it moves.
-   Keys and other small controls stay whole-pixel (grow and press scale 1):
-   a fractional scale softens their pixel glyphs and edges. Cards, rows and
-   gallery tiles set --pop-grow / --pop-press to really grow and shrink. */
+   Clean minimal floating interaction (Round 24 ST2): no heavy black offset
+   block slabs at rest; crisp -2px hover lift with subtle elevation and snappy
+   press feedback. Whole-pixel scale keeps pixel glyphs razor-sharp. */
 .btn, .pop {
-  --pop-sh: var(--shadow);
+  --pop-sh: rgb(31 23 41 / 0.12);
   --pop-hi: var(--yellow);
   --pop-off: var(--off);
   --pop-grow: 1;
   --pop-press: 1;
-  box-shadow: var(--pop-off) var(--pop-off) 0 var(--pop-sh);
-  /* The fill stops inside the edge: scaled mid-press, an edge pixel is
-     anti-aliased, and a fill running under the border would bleed through
-     it as a sliver of accent colour. */
+  box-shadow: none;
   background-clip: padding-box;
   transition:
     transform var(--d-pop) var(--ease-spring),
-    box-shadow var(--d-pop) var(--ease-spring),
+    box-shadow var(--d-pop) var(--ease-out),
     background-color var(--d-hover) var(--ease-std),
     border-color var(--d-hover) var(--ease-std),
     color var(--d-hover) var(--ease-std);
 }
 @media (hover: hover) {
   .btn:hover, .pop:hover {
-    transform: translate(-2px, -2px) scale(var(--pop-grow));
-    box-shadow: calc(var(--pop-off) + 2px) calc(var(--pop-off) + 2px) 0 var(--pop-hi);
+    transform: translateY(-2px) scale(var(--pop-grow));
+    box-shadow: 0 6px 16px rgb(31 23 41 / 0.12);
   }
 }
 .btn:focus-visible, .pop:focus-visible {
-  transform: translate(-2px, -2px) scale(var(--pop-grow));
-  box-shadow: calc(var(--pop-off) + 2px) calc(var(--pop-off) + 2px) 0 var(--pop-hi), 0 0 0 2px var(--bg);
+  transform: none;
+  outline: 2px solid var(--azure);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
 }
 .btn:active, .pop:active {
-  transform: translate(2px, 2px) scale(var(--pop-press));
-  box-shadow: 0 0 0 var(--pop-sh);
+  transform: translateY(1px) scale(var(--pop-press));
+  box-shadow: none;
   transition-duration: var(--d-press);
   transition-timing-function: var(--ease-out);
 }
 
 /* ------------------------------------------------------------------- keys */
 .btn {
-  --btn-bg: var(--panel-2);
+  --btn-bg: color-mix(in srgb, var(--ink, #1f1729) 6%, #fff);
   --btn-fg: var(--fg);
-  --btn-edge: var(--line-2);
+  --btn-edge: transparent;
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -70,7 +63,7 @@
   padding: 0 18px;
   background: var(--btn-bg);
   color: var(--btn-fg);
-  border: var(--bw) solid var(--btn-edge);
+  border: 0;
   font: 650 var(--fs-16) / 1 var(--f-body);
   letter-spacing: 0.005em;
   text-decoration: none;
@@ -82,7 +75,7 @@
 .btn__ic { display: grid; place-items: center; line-height: 0; }
 .btn__done { display: none; line-height: 0; }
 @media (hover: hover) {
-  .btn:hover { --btn-edge: var(--fg); }
+  .btn:hover { --btn-edge: transparent; }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .btn:hover .btn__ic .px { animation: px-nudge 240ms steps(2, end) 1; }
@@ -95,10 +88,10 @@
 .btn--s.btn--icon { width: 38px; }
 .btn--m.btn--icon { width: 46px; }
 
-/* Accent keys: the fill is the colour, the text is near-black, the pop is light. */
+/* Accent keys: crisp flat solid fills, zero black outline boxes. */
 .btn--yellow, .btn--mint, .btn--magenta, .btn--cyan {
   --btn-fg: var(--on-accent);
-  --btn-edge: var(--shadow);
+  --btn-edge: transparent;
   --pop-hi: var(--fg);
   font-weight: 700;
 }
@@ -107,14 +100,14 @@
 .btn--magenta { --btn-bg: var(--magenta); }
 .btn--cyan { --btn-bg: var(--cyan); }
 @media (hover: hover) {
-  .btn--yellow:hover, .btn--mint:hover, .btn--magenta:hover, .btn--cyan:hover { --btn-edge: var(--shadow); }
+  .btn--yellow:hover, .btn--mint:hover, .btn--magenta:hover, .btn--cyan:hover { --btn-edge: transparent; }
 }
-/* The World key: the stage's own black, yellow glyph. */
-.btn--ink { --btn-bg: var(--sunk); --btn-fg: var(--fg); --btn-edge: var(--line-2); --px-a: var(--yellow); }
+/* The World key: clean ink fill, gold glyph. */
+.btn--ink { --btn-bg: var(--sunk); --btn-fg: var(--fg); --btn-edge: transparent; --px-a: var(--yellow); }
 
 [data-copy].is-done .btn__ic { display: none; }
 [data-copy].is-done .btn__done { display: grid; }
-[data-copy].is-done { --btn-bg: var(--mint); --btn-fg: var(--on-accent); --btn-edge: var(--shadow); }
+[data-copy].is-done { --btn-bg: var(--mint); --btn-fg: var(--on-accent); --btn-edge: transparent; }
 html:not(.js) [data-copy] { display: none; }
 
 /* -------------------------------------------------------- chips and tags */
@@ -124,13 +117,13 @@ html:not(.js) [data-copy] { display: none; }
   align-items: center;
   min-height: 28px;
   padding: 0 10px;
-  border: var(--bw-1) solid var(--line-2);
+  border: 0;
   font: 600 var(--fs-14) / 1 var(--f-body);
   white-space: nowrap;
 }
-.chip--key { background: var(--fg); color: var(--on-accent); border-color: var(--fg); }
+.chip--key { background: var(--fg); color: var(--on-accent); }
 .chip--value { background: var(--panel-2); color: var(--fg); }
-.chip--tone { background: var(--yellow); color: var(--on-accent); border-color: var(--yellow); }
+.chip--tone { background: var(--yellow); color: var(--on-accent); }
 
 .tag {
   display: inline-flex;
@@ -142,11 +135,10 @@ html:not(.js) [data-copy] { display: none; }
   text-transform: uppercase;
   white-space: nowrap;
 }
-/* Placeholder: honest but quiet, so it never competes with the section's one
-   bright block. */
-.tag--ph { background: var(--sunk); color: var(--fg-2); border: var(--bw-1) solid var(--line-2); }
-/* NSFW: loud on purpose. Magenta fill, near-black text (passes AA, DESIGN-SYSTEM.md §2). */
-.tag--nsfw { background: var(--magenta); color: var(--on-accent); border: var(--bw-1) solid var(--shadow); }
+/* Placeholder: quiet borderless pill. */
+.tag--ph { background: var(--sunk); color: var(--fg-2); border: 0; }
+/* NSFW: unmistakable AA magenta badge, zero harsh box border. */
+.tag--nsfw { background: var(--magenta); color: var(--on-accent); border: 0; }
 
 /* ----------------------------------------------------------- glyph tiles */
 .tile {
@@ -158,17 +150,17 @@ html:not(.js) [data-copy] { display: none; }
   height: 44px;
   background: var(--tile-bg);
   color: var(--on-accent);
-  border: var(--bw) solid var(--shadow);
-  box-shadow: var(--sh-s);
+  border: 0;
+  box-shadow: none;
 }
-.tile--s { width: 30px; height: 30px; box-shadow: 2px 2px 0 var(--shadow); }
-.tile--l { width: 72px; height: 72px; box-shadow: var(--sh); }
+.tile--s { width: 30px; height: 30px; box-shadow: none; }
+.tile--l { width: 72px; height: 72px; box-shadow: none; }
 .tile--yellow { --tile-bg: var(--yellow); }
 .tile--mint { --tile-bg: var(--mint); }
 .tile--magenta { --tile-bg: var(--magenta); --px-b: var(--yellow); }
 .tile--cyan { --tile-bg: var(--cyan); }
-.tile--paper { --tile-bg: var(--panel-2); color: var(--fg); border-color: var(--line-2); }
-.tile--ink { --tile-bg: var(--sunk); color: var(--yellow); border-color: var(--line-2); }
+.tile--paper { --tile-bg: var(--panel-2); color: var(--fg); }
+.tile--ink { --tile-bg: var(--sunk); color: var(--yellow); }
 
 /* ---------------------------------------------------- stickers (mascots) */
 /* A pixel glyph with a one-pixel-step hard shadow: square, never tilted. */
@@ -221,20 +213,23 @@ html:not(.js) [data-copy] { display: none; }
   text-shadow: 4px 4px 0 var(--shadow);
   text-wrap: balance;
 }
-/* A block of the tone under the first letters: the section's one bright mark. */
+/* A clean flat mark of the tone under the first letters. */
 .sh__title::after {
   content: "";
   display: block;
-  width: 64px;
-  height: 8px;
-  margin-top: 14px;
+  width: 48px;
+  height: 6px;
+  margin-top: 12px;
   background: var(--tone);
-  box-shadow: 4px 4px 0 var(--shadow);
+  box-shadow: none;
 }
 .sh__more {
-  /* A paper key (.btn--s), like the section's other keys; its pop is the
-     section's colour. */
+  /* Box-free floating editorial link in section headers. */
   --pop-hi: var(--tone);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0 8px;
 }
 .sh__more .px { color: var(--tone); }
 
@@ -259,8 +254,8 @@ html:not(.js) [data-copy] { display: none; }
   position: relative;
   display: block;
   background: var(--panel);
-  border: var(--bw) solid var(--line);
-  box-shadow: var(--sh);
+  border: 0;
+  box-shadow: 0 4px 20px rgb(31 23 41 / 0.08);
 }
 
 /* ------------------------------------------------------ key/value, notes */

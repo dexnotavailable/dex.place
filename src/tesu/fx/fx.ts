@@ -368,6 +368,8 @@ export class Fx {
         const px = g ? px0 + facing * g.dx * A : px0, py = g ? g.base! : py0;
         const xf = artTransform(view, r.camX, r.camY, px, py, A);
         const runs = g ? g.runs : FLAT;
+        // Directional slope shear (e.g. e_muzzle, e_bolt, carried slash trails on ramps): linear column shift s1 = facing * slope
+        const slopeLin = Math.abs(e.slope) > 0.01 && !e.def.ground ? facing * e.slope : 0;
         q.opacity = opacity;
         r.setTransform(xf.z, xf.focus, view.mirror);
         for (const d of pieces) {
@@ -384,7 +386,8 @@ export class Fx {
             const R = runs[k]!, ca = Math.max(R.c0, ox), cb = Math.min(R.c1, cEnd);
             if (cb <= ca) continue;
             const t = ox - sx, m = sy - oy, c0 = sx + (ca - ox) + 0.5, c1 = sx + (cb - ox) - 0.5;
-            const Rs = R.s, s2 = Rs[2], s1 = Rs[1] + 2 * s2 * t, s0 = Rs[0] + t * (Rs[1] + s2 * t);
+            const Rs = R.s, s2 = Rs[2], baseS1 = Rs[1] + slopeLin;
+            const s1 = baseS1 + 2 * s2 * t, s0 = Rs[0] + t * (baseS1 + s2 * t);
             const top = sy + Math.floor(ext(s0, s1, s2, c0, c1, false) + 0.5);
             let bot = sy + sh + Math.floor(ext(s0, s1, s2, c0, c1, true) + 0.5);
             let h0 = 1e9, h1 = 0, h2 = 0;

@@ -124,10 +124,10 @@ html.op-cine .world__cue { visibility: hidden; }
   min-height: auto;
   margin: var(--s-6) clamp(24px, 5vw, 72px);
   padding: 28px 32px;
-  background: #fff;
-  border: var(--bw) solid var(--ink, #1f1729);
-  border-top: 6px solid var(--gold, #ffbe3d);
-  box-shadow: 8px 8px 0 var(--ink, #1f1729);
+  background: rgb(255 255 255 / 0.96);
+  border: 0;
+  border-top: 5px solid var(--gold, #ffbe3d);
+  box-shadow: 0 12px 36px rgb(31 23 41 / 0.18);
   transition: opacity 1.2s linear;
 }
 .jetty__ask { margin: 0; font: 400 clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem) / 1.3 var(--f-px); color: var(--ink, #1f1729); }
@@ -137,18 +137,18 @@ html.op-cine .world__cue { visibility: hidden; }
 .jetty[data-caught] .jetty__paper { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .jetty__paper { transition: none; } }
 .jetty__go {
-  min-height: 48px; padding: 10px 20px;
-  border: var(--bw) solid var(--ink, #1f1729); background: var(--gold, #ffbe3d); color: var(--ink, #1f1729);
-  box-shadow: 4px 4px 0 var(--ink, #1f1729);
+  min-height: 48px; padding: 10px 22px;
+  border: 0; background: var(--gold, #ffbe3d); color: var(--ink, #1f1729);
+  box-shadow: 0 3px 12px rgb(31 23 41 / 0.16);
   font: 400 var(--fs-16) / 1.2 var(--f-label); letter-spacing: 0.04em; text-decoration: none; cursor: pointer; white-space: nowrap;
   touch-action: manipulation;
-  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-spring);
+  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out);
 }
 @media (hover: hover) {
-  .jetty__go:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--scarlet, #c9304f); }
+  .jetty__go:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgb(31 23 41 / 0.22); }
 }
-.jetty__go:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--ink); }
-.jetty__go:focus-visible { outline: 3px solid var(--azure); outline-offset: 2px; box-shadow: 4px 4px 0 var(--ink), 0 0 0 2px #fff; }
+.jetty__go:active { transform: translateY(1px); box-shadow: none; }
+.jetty__go:focus-visible { outline: 3px solid var(--azure); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
 @media (max-width: 700px), (max-width: 1099px) and (orientation: portrait) {
   /* dock the card cleanly in the lower water zone below the jetty so the Great Walker, sky palaces, and Zhusha stay
      100% unobstructed and the CTA sits in natural thumb reach */
@@ -161,7 +161,7 @@ html.op-cine .world__cue { visibility: hidden; }
     margin: 0 var(--pad) var(--s-4);
     padding: 16px 18px;
     gap: var(--s-3);
-    box-shadow: 6px 6px 0 var(--ink, #1f1729);
+    box-shadow: 0 8px 28px rgb(31 23 41 / 0.18);
   }
   .jetty__ask { font-size: clamp(1.125rem, 4.6vw, 1.35rem); }
   .jetty__lake { height: 30%; }

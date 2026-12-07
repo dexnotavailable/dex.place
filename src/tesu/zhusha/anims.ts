@@ -172,6 +172,78 @@ const atlasSheetCache = new WeakMap<WorldRenderer, Map<string, Promise<SpriteShe
 
 type CleanAtlasFrame = { kind: "e_tap" | "skill_q"; r: [number, number, number, number]; o: [number, number]; idx: number };
 
+/**
+ * Generates a lightweight 2D silhouette-edge normal texture for a packed sprite sheet so SPRITE_FS
+ * renders crisp 1px directional & lantern-facing rim highlights without muddying baked anime shading.
+ */
+function buildSpriteNormal(r: WorldRenderer, src: HTMLCanvasElement): SpriteSheet["normal"] {
+  const w = src.width, h = src.height;
+  if (w <= 0 || h <= 0 || typeof document === "undefined") return r.flatNormal;
+  const g = src.getContext("2d", { willReadFrequently: true });
+  if (!g) return r.flatNormal;
+  const data = g.getImageData(0, 0, w, h).data;
+  const out = document.createElement("canvas");
+  out.width = w;
+  out.height = h;
+  const og = out.getContext("2d")!;
+  const img = og.createImageData(w, h);
+  const dst = img.data;
+  const isEmpty = (x: number, y: number): boolean => x < 0 || y < 0 || x >= w || y >= h || data[(y * w + x) * 4 + 3]! < 128;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (data[i + 3]! < 128) continue;
+      const maxC = Math.max(data[i]!, data[i + 1]!, data[i + 2]!);
+      if (maxC < 26) {
+        dst[i] = 128; dst[i + 1] = 128; dst[i + 2] = 255; dst[i + 3] = 0;
+        continue;
+      }
+      // Outward silhouette direction over a 2px ring so both 1px-inside-ink and exposed edges get clean rim normals
+      let gx = 0, gy = 0;
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 5) continue;
+          if (isEmpty(x + dx, y + dy)) {
+            const wgt = d2 <= 2 ? 1.0 : 0.45;
+            gx += dx * wgt;
+            gy += dy * wgt;
+          }
+        }
+      }
+      const len = Math.hypot(gx, gy);
+      if (len > 0.25) {
+        const nx = (gx / len) * 0.68;
+        const ny = (gy / len) * 0.68;
+        const nz = 0.73;
+        dst[i] = Math.round(128 + nx * 127);
+        dst[i + 1] = Math.round(128 + ny * 127);
+        dst[i + 2] = Math.round(128 + nz * 127);
+        dst[i + 3] = 255;
+      } else {
+        dst[i] = 128; dst[i + 1] = 128; dst[i + 2] = 255; dst[i + 3] = 255;
+      }
+    }
+  }
+  og.putImageData(img, 0, 0);
+  return r.texture(out);
+}
+
+function makeSpriteSheet(r: WorldRenderer, src: HTMLImageElement | HTMLCanvasElement): SpriteSheet {
+  if (typeof document === "undefined") return { albedo: r.texture(src), normal: r.flatNormal, keyInfluence: 0.22 };
+  let c: HTMLCanvasElement;
+  if (src instanceof HTMLCanvasElement) {
+    c = src;
+  } else {
+    c = document.createElement("canvas");
+    c.width = src.naturalWidth;
+    c.height = src.naturalHeight;
+    c.getContext("2d", { willReadFrequently: true })!.drawImage(src, 0, 0);
+  }
+  return { albedo: r.texture(c), normal: buildSpriteNormal(r, c), keyInfluence: 0.22 };
+}
+
 function loadAtlasSheet(
   r: WorldRenderer,
   url: string,
@@ -199,9 +271,9 @@ function loadAtlasSheet(
         else cleanSkillQBeam(data.data, c.width, fr.r[0], fr.r[1], fr.r[2], fr.r[3], fr.o[0], fr.o[1], fr.idx);
       }
       g.putImageData(data, 0, 0);
-      return { albedo: r.texture(c), normal: r.flatNormal, keyInfluence: 0 };
+      return makeSpriteSheet(r, c);
     }
-    return { albedo: r.texture(img), normal: r.flatNormal, keyInfluence: 0 };
+    return makeSpriteSheet(r, img);
   });
   byUrl.set(url, pending);
   pending.catch(() => byUrl.delete(url));
@@ -314,7 +386,7 @@ export async function loadSlot(r: WorldRenderer, base: string, id: string): Prom
   const marks = artMarks(def);
   return {
     id, def, loop: !!def.loop, total, starts, drawings,
-    sheets: pack.pages.map((p) => ({ albedo: r.texture(p.canvas), normal: r.flatNormal, keyInfluence: 0 })),
+    sheets: pack.pages.map((p) => makeSpriteSheet(r, p.canvas)),
     hitTicks: marks.hitTicks,
     marks,
   };
@@ -406,7 +478,7 @@ export async function loadAnims(r: WorldRenderer, opts: { eager?: boolean } = {}
  */
 export function drawArt(
   r: WorldRenderer, view: PlayView, slot: Slot, index: number, x: number, y: number, flip: boolean, a: number,
-  o: { tint?: [number, number, number, number]; opacity?: number; clipY?: number | null; lip?: { lip: Lip; band: number } | null } = {},
+  o: { tint?: [number, number, number, number]; opacity?: number; clipY?: number | null; lip?: { lip: Lip; band: number } | null; lit?: number; rot?: number } = {},
 ): void {
   const d = slot.drawings[index];
   const sheet = d ? slot.sheets[d.sheet] : undefined;
@@ -417,18 +489,21 @@ export function drawArt(
   // at world y = pivot + (off + k) x a
   const sh = o.clipY === undefined || o.clipY === null ? sh0 : Math.max(0, Math.min(sh0, Math.ceil((o.clipY - Math.round(y)) / a - d.off[1])));
   if (sh <= 0) { r.setTransform(view.s, view.focus, view.mirror); return; }
-  r.setTransform(xf.z, xf.focus, view.mirror);
+  const lit = o.lit ?? 0;
+  const rot = o.rot && Math.abs(o.rot) > 1e-4 ? o.rot : undefined;
+  const pivot: [number, number] | undefined = rot ? [xf.q[0], xf.q[1]] : undefined;
+  r.setTransform(xf.z, xf.focus, view.mirror, true);
   if (o.lip && (o.lip.lip.ahead !== null || o.lip.lip.behind !== null)) {
     // (dive 10-21) the chop's floor splash stops where the floor under it ends (lip.ts): column strips, the ones past
     // the floor's end without their bottom band (the drawing's own columns, facing right; flipped strips mirror back)
     for (const st of lipStrips(sw, sh, d.off, o.lip.lip, o.lip.band)) {
       if (st.rows <= 0) continue;
       const x0 = flip ? xf.q[0] - (d.off[0] + st.c1) : xf.q[0] + d.off[0] + st.c0;
-      r.sprite({ sheet, sx: sx + st.c0, sy, sw: st.c1 - st.c0, sh: st.rows, x: x0, y: xf.q[1] + d.off[1], flip, lit: 0, tint: o.tint, opacity: o.opacity });
+      r.sprite({ sheet, sx: sx + st.c0, sy, sw: st.c1 - st.c0, sh: st.rows, x: x0, y: xf.q[1] + d.off[1], flip, lit, tint: o.tint, opacity: o.opacity, rot, pivot });
     }
   } else {
     const dx = flip ? xf.q[0] - (d.off[0] + sw) : xf.q[0] + d.off[0];
-    r.sprite({ sheet, sx, sy, sw, sh, x: dx, y: xf.q[1] + d.off[1], flip, lit: 0, tint: o.tint, opacity: o.opacity });
+    r.sprite({ sheet, sx, sy, sw, sh, x: dx, y: xf.q[1] + d.off[1], flip, lit, tint: o.tint, opacity: o.opacity, rot, pivot });
   }
-  r.setTransform(view.s, view.focus, view.mirror);
+  r.setTransform(view.s, view.focus, view.mirror, true);
 }

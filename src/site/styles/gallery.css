@@ -42,11 +42,11 @@
 .art__link {
   position: relative;
   display: block;
-  border: var(--bw) solid var(--line-2);
+  border: var(--bw) solid color-mix(in srgb, var(--ink) 12%, transparent);
   background: var(--panel);
   text-decoration: none;
   cursor: zoom-in;
-  transition: border-color var(--d-hover) var(--ease-std), box-shadow var(--d-pop) var(--ease-spring);
+  transition: border-color var(--d-hover) var(--ease-std), box-shadow var(--d-pop) var(--ease-out);
 }
 /* The picture holds the aspect ratio and the image fills it, so a tile is
    its final size before its image arrives (an <img> with alt but no src
@@ -84,8 +84,8 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   height: 32px;
   background: var(--yellow);
   color: var(--on-accent);
-  border: var(--bw) solid var(--shadow);
-  box-shadow: 2px 2px 0 var(--shadow);
+  border: 0;
+  box-shadow: 0 2px 8px rgb(31 23 41 / 0.25);
   scale: 0;
   pointer-events: none;
   transition: scale 160ms steps(3, end);
@@ -102,13 +102,13 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   outline: 3px solid var(--azure);
   outline-offset: 2px;
   border-color: var(--fg);
-  box-shadow: 5px 5px 0 var(--yellow), 0 0 0 2px #fff;
+  box-shadow: 0 0 0 2px #fff;
 }
 .art__link:focus-visible .art__open { scale: 1; }
 .art[data-lift] { z-index: 3; }
 @media (hover: hover) and (pointer: fine) {
   .art:hover { z-index: 3; }
-  .art:hover .art__link { border-color: var(--fg); box-shadow: 5px 5px 0 var(--yellow); }
+  .art:hover .art__link { border-color: var(--fg); box-shadow: 0 8px 22px rgb(31 23 41 / 0.22); }
   .art:hover .art__open { scale: 1; }
 }
 /* Without the JS field: hover grows the piece and settles the rest. */
@@ -172,8 +172,8 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   margin: 0;
   padding: 0;
   background: var(--panel);
-  border: var(--bw) solid var(--line-2);
-  box-shadow: 10px 10px 0 var(--yellow);
+  border: 0;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.65);
   cursor: default;
   transform-origin: 50% 50%;
   will-change: transform;
@@ -209,16 +209,16 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   align-items: center;
   min-height: 46px;
   padding: 0 14px;
-  background: var(--panel);
-  border: var(--bw) solid var(--line-2);
-  box-shadow: var(--sh-s);
-  color: var(--fg);
+  background: rgb(255 255 255 / 0.12);
+  border: 0;
+  box-shadow: none;
+  color: #f6eee9;
 }
 .viewer__nav { position: absolute; top: 50%; margin-top: -23px; }
 .viewer__nav--prev { left: 24px; }
 .viewer__nav--next { right: 24px; }
 @media (max-width: 699px) {
-  .viewer__frame { box-shadow: 6px 6px 0 var(--yellow); }
+  .viewer__frame { box-shadow: 0 12px 32px rgb(0 0 0 / 0.65); }
   .viewer__nav { top: auto; bottom: 20px; margin-top: 0; }
   .viewer__nav--prev { left: calc(50% - 62px); }
   .viewer__nav--next { right: calc(50% - 62px); }
@@ -259,8 +259,8 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   max-width: 100%;
   padding: 13px;
   background: var(--panel);
-  border: var(--bw) solid var(--line-2);
-  box-shadow: 10px 10px 0 var(--yellow);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: 0 8px 30px rgb(31 23 41 / 0.10);
 }
 .piece__pic { display: contents; }
 /* The background is the piece's smallest copy (set inline), fitted like the
@@ -290,20 +290,20 @@ html:not(.js) .film__link img[data-defer] { display: none; }
 .film__link {
   display: block;
   height: 50px;
-  border: var(--bw) solid var(--line-2);
-  box-shadow: 2px 2px 0 var(--shadow);
-  opacity: 0.6;
-  transition: opacity var(--d-hover) var(--ease-std), transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-spring), border-color var(--d-hover) var(--ease-std);
+  border: 1px solid var(--line-2);
+  box-shadow: none;
+  opacity: 0.65;
+  transition: opacity var(--d-hover) var(--ease-std), transform var(--d-pop) var(--ease-spring), border-color var(--d-hover) var(--ease-std);
 }
 .film__link img { width: auto; height: 100%; }
-.film__link:hover { opacity: 1; transform: translateY(-3px) scale(1.06); box-shadow: 3px 5px 0 var(--shadow); }
-.film__link:active { transform: scale(0.94); box-shadow: none; transition-duration: var(--d-press); }
-.film__link.is-here { opacity: 1; border-color: var(--yellow); transform: translateY(-4px); box-shadow: 3px 6px 0 var(--shadow); }
+.film__link:hover { opacity: 1; transform: translateY(-2px) scale(1.04); box-shadow: 0 4px 10px rgb(31 23 41 / 0.16); }
+.film__link:active { transform: scale(0.95); box-shadow: none; transition-duration: var(--d-press); }
+.film__link.is-here { opacity: 1; border: 2px solid var(--scarlet); transform: translateY(-3px); box-shadow: 0 4px 12px rgb(31 23 41 / 0.16); }
 @media (max-width: 699px) {
   .piece__pager { flex-wrap: wrap; }
   .film { order: 3; width: 100%; justify-content: flex-start; }
   .piece__img { max-height: calc(100svh - 260px); }
-  .piece__frame { box-shadow: 6px 6px 0 var(--yellow); }
+  .piece__frame { box-shadow: 0 6px 20px rgb(31 23 41 / 0.10); }
 }
 
 /* Reduced motion: no flight, no staggered pop-in. */

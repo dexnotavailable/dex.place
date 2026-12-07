@@ -1,11 +1,12 @@
 {
-  "about": "Every character the world draws besides Zhusha, until its 128 px art exists (Dex 10-18: \"white placeholder boxes at player height\"): a plain white box standing at her drawn height (zhusha/feel.json charScale), drawn by src/tesu/cast/npcs.ts in place of the world sprite with the same id. w = the box's width in her drawn heights (people: her own box's 0.36). who = the cast folder its art slots into, public/assets/cast/<who>/<slot>/, through the same sprite contract as hers (128 px, lanes/anim/SPRITE-CONTRACT.md); roles = which slot each of the sprite's frames plays (\"*\" for every frame not listed); with no slot the box stays. poses = an optional squash (sx, sy) or lean per frame so what the code drives still reads (the Lion's wind-up before its pounce). Left as drawn (not cast, or not at her scale): the hall cat, the paper spectators in the court's stands (back plane), the Walker (its own lane).",
+  "about": "Every character the world draws besides Zhusha, until its 128 px art exists (Dex 10-18: \"white placeholder boxes at player height\"): a plain white box standing at her drawn height (zhusha/feel.json charScale), drawn by src/tesu/cast/npcs.ts in place of the world sprite with the same id. w = the box's width in her drawn heights (people: her own box's 0.36). who = the cast folder its art slots into, public/assets/cast/<who>/<slot>/, through the same sprite contract as hers (128 px, lanes/anim/SPRITE-CONTRACT.md); roles = which slot each of the sprite's frames plays (\"*\" for every frame not listed); with no slot the box stays. poses = an optional squash (sx, sy) or lean per frame so what the code drives still reads (the Lion's wind-up before its pounce).",
   "npcs": {
     "bao": {
       "who": "bao",
       "name": "Herald Bao",
       "w": 0.36,
-      "roles": {},
+      "scale": 1.14,
+      "roles": { "*": "idle" },
       "poses": { "2": { "sy": 1.05 }, "3": { "sy": 0.94, "lean": 0.1 }, "4": { "lean": -0.06 } }
     },
     "champion": {
@@ -13,20 +14,145 @@
       "name": "the Lion, dexClient's champion (to become a dragon)",
       "w": 3.27,
       "roles": {},
-      "poses": { "3": { "sy": 0.84, "sx": 1.04 }, "4": { "sy": 1.06, "lean": 0.16 }, "5": { "lean": -0.12 }, "6": { "sy": 0.9, "lean": -0.08 }, "7": { "sy": 0.72 }, "8": { "sy": 0.32 } }
+      "poses": { "3": { "sy": 0.84, "sx": 1.04 }, "4": { "sy": 1.06, "lean": 0.16 }, "5": { "lean": -0.12 }, "6": { "sy": 0.9, "lean": -0.08 }, "7": { "sy": 0.72 }, "8": { "sy": 0.32 }, "9": { "sy": 1.08, "sx": 1.06 }, "10": { "sy": 0.92, "lean": 0.18 } }
     },
     "hanko": {
       "who": "hanko",
       "name": "Hanko, at the front desk (her anchor is the desk top)",
       "w": 0.36,
-      "roles": {},
+      "scale": 0.98,
+      "anchorOffsetY": 51,
+      "clipAtY": true,
+      "roles": { "*": "idle" },
       "poses": { "2": { "sy": 1.03 }, "3": { "sy": 0.97 } }
     },
     "seo": {
       "who": "seo",
       "name": "Archivist Seo",
       "w": 0.36,
-      "roles": {},
+      "scale": 0.96,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "hall-cat": {
+      "who": "hall-cat",
+      "name": "Hall Reading Nook Calico Cat",
+      "w": 0.42,
+      "scale": 0.34,
+      "anchorOffsetY": 4,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "tomoe": {
+      "who": "tomoe",
+      "name": "Imperial Guardian Tomoe (Ink Palace forecourt)",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "mai": {
+      "who": "npc-m6",
+      "name": "Imperial Scholar (Hall of Works Notice Wall visitor)",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "npc-w1": {
+      "who": "npc-w14",
+      "name": "Hall Reception Visitor",
+      "w": 0.36,
+      "scale": 0.96,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "npc-m1": {
+      "who": "npc-m1",
+      "name": "Imperial Patron (Map of Tesu)",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "sen": {
+      "who": "npc-m2",
+      "name": "Gallery Scholar (Long Gallery)",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "ren": {
+      "who": "yuki-cloak",
+      "name": "Cloaked Visitor (Long Gallery Salon)",
+      "w": 0.36,
+      "scale": 0.98,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "abbot-gen": {
+      "who": "abbot-gen",
+      "name": "Abbot Gen (Tsuji crossroads shrine)",
+      "w": 0.36,
+      "scale": 1.02,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "hayate": {
+      "who": "hayate",
+      "name": "Courier Hayate (Yuemen night-market ring)",
+      "w": 0.36,
+      "scale": 1.0,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "kite-master": {
+      "who": "kuro",
+      "name": "Mountain Ronin Kuro (Shiraito village)",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "ropeway-keeper": {
+      "who": "ropeway-keeper",
+      "name": "Silk Line Keeper (Kumoji station)",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "mirror-polisher": {
+      "who": "mirror-polisher",
+      "name": "Hoài Phố Mirror Polisher",
+      "w": 0.36,
+      "scale": 1.02,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "town-m3": {
+      "who": "town-m3",
+      "name": "Hoài Phố Pipa Musician",
+      "w": 0.36,
+      "scale": 1.02,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "npc-m3": {
+      "who": "npc-m3",
+      "name": "Hoài Phố Lantern Traveler",
+      "w": 0.36,
+      "scale": 1.04,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "town-m2": {
+      "who": "town-m2",
+      "name": "Hoài Phố Scholar",
+      "w": 0.36,
+      "scale": 1.02,
+      "roles": { "*": "idle" },
       "poses": {}
     }
   }

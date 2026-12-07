@@ -396,16 +396,16 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     const seamBreak = lx < 2 && quoin !== null;
     if ((!seamBreak && blk.inX < (quoin ? 2 : 1.5)) || subY < 1.5 || (base && blk.inX < 2.5)) {
       if (w > 0.25) return tn(P.pine, 0.46, X, Y, 0.24);
-      return mt(M.stone, 0.36 - (base ? 0.06 : 0) - w * 0.12 + westShadow * 0.5, X, Y, 0.2, 1);
+      return mt(M.stone, 0.28 - (base ? 0.06 : 0) - w * 0.12 + westShadow * 0.5, X, Y, 0.14, 1);
     }
-    // bolder course-to-course and block-to-block tonal steps
+    // bolder course-to-course and block-to-block tonal steps with stronger sunlit top bevel & crevice contrast
     const courseShift = (hash(ri, 7, 13) - 0.5) * 0.14;
     const tone = (hash(blk.j, ri, 11) - 0.5) * 0.38 + courseShift + (patch ? 0.08 : 0) + (quoin ? 0.08 : 0);
     const bev = quoin ? 4 : Math.max(2, Math.min(4, (Math.min(r1, f) - r0) * 0.12));
-    const edge = subY < bev ? 0.13 : (!seamBreak && blk.inX < bev) ? 0.08 : blk.w - blk.inX < bev ? -0.09 : r1 - ly < bev ? -0.08 : 0;
+    const edge = subY < bev ? 0.17 : (!seamBreak && blk.inX < bev) ? 0.10 : blk.w - blk.inX < bev ? -0.12 : r1 - ly < bev ? -0.11 : 0;
     const rough = base ? (fbm(lx * 0.09, ly * 0.12, 47, 3) - 0.5) * 0.32 : (fbm(lx * 0.15, ly * 0.15, 43, 2) - 0.5) * 0.12;
-    const chipped = (base ? fbm(lx * 0.3, ly * 0.3, 53, 2) > 0.74 : fbm(lx * 0.3, ly * 0.3, 343, 2) > 0.78) ? -0.15 : 0;
-    if (hash(blk.j, ri, 345) > 0.85 && Math.abs(blk.inX - blk.w * 0.5 - Math.sin(inY * 0.3) * 3 - inY * 0.3) < 0.85) return mt(M.stone, 0.28, X, Y, 0.2, 1);
+    const chipped = (base ? fbm(lx * 0.3, ly * 0.3, 53, 2) > 0.74 : fbm(lx * 0.3, ly * 0.3, 343, 2) > 0.78) ? -0.18 : 0;
+    if (hash(blk.j, ri, 345) > 0.85 && Math.abs(blk.inX - blk.w * 0.5 - Math.sin(inY * 0.3) * 3 - inY * 0.3) < 0.85) return mt(M.stone, 0.22, X, Y, 0.14, 1);
     const ledgeShade = ly < F1 + 5 + 3 * hash(blk.j, 5, 3) ? -0.22 : 0;
     const damp = Math.max(0, 1 - (f - ly) / (0.65 * H)) * (0.14 + 0.14 * fbm(lx * 0.05, ly * 0.08, 59, 2));
     if (base && inY < 9) {

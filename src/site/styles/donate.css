@@ -24,17 +24,18 @@
 /* ------------------------------------------------------------------ Ko-fi */
 .kofi {
   --pop-hi: var(--magenta);
-  --pop-grow: 1.015;
+  --pop-grow: 1.01;
   display: flex;
   flex-direction: column;
   gap: 22px;
   padding: clamp(18px, 3vw, 28px);
-  border-color: var(--line-2);
+  border: 0;
+  box-shadow: 0 4px 20px rgb(31 23 41 / 0.08);
   color: var(--fg);
   text-decoration: none;
   transition:
     transform var(--d-pop) var(--ease-spring),
-    box-shadow var(--d-pop) var(--ease-spring),
+    box-shadow var(--d-pop) var(--ease-out),
     border-color var(--d-hover) var(--ease-std);
 }
 
@@ -46,7 +47,7 @@
   place-items: center;
   /* (Dex 10-21: "shorten the kofi thing") the well is as tall as the cup and its table, no more */
   height: 200px;
-  border: var(--bw) solid var(--line);
+  border: 0;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect x='7' y='7' width='2' height='2' fill='%23ff1aac' fill-opacity='.4'/%3E%3C/svg%3E") 0 0 / 16px 16px,
     var(--magenta-t);
@@ -78,13 +79,13 @@
 .kofi__cta { width: 100%; pointer-events: none; }
 
 @media (hover: hover) {
-  .kofi:hover { transform: translate(-2px, -2px) scale(1.015); border-color: var(--magenta); box-shadow: 7px 7px 0 var(--magenta); }
-  .kofi:hover .kofi__cta { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--fg); }
+  .kofi:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgb(31 23 41 / 0.12); }
+  .kofi:hover .kofi__cta { transform: translateY(-1px); box-shadow: 0 4px 12px rgb(31 23 41 / 0.14); }
   .kofi:hover .kofi__cup { translate: 0 -4px; }
 }
-.kofi:active { transform: translate(2px, 2px) scale(0.98); box-shadow: 0 0 0 var(--shadow); transition-duration: var(--d-press); }
-.kofi:active .kofi__cta { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--shadow); transition-duration: var(--d-press); }
-.kofi:focus-visible { transform: translate(-2px, -2px); border-color: var(--magenta); box-shadow: 7px 7px 0 var(--magenta), 0 0 0 2px var(--bg); }
+.kofi:active { transform: translateY(1px); box-shadow: none; transition-duration: var(--d-press); }
+.kofi:active .kofi__cta { transform: translateY(1px); box-shadow: none; transition-duration: var(--d-press); }
+.kofi:focus-visible { outline: 2px solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }
 
 @media (max-width: 1040px) {
   .kofi { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
@@ -122,19 +123,18 @@ html:not(.js) .bank__grid { grid-template-columns: minmax(0, 1fr); grid-template
    them), so --qm whole pixels per module keeps it crisp. */
 .qr {
   --qm: 6;
-  --qr-sh: var(--shadow);
   grid-area: qr;
   justify-self: center;
   align-self: start;
-  width: calc(45px * var(--qm) + 2 * var(--bw));
+  width: calc(45px * var(--qm) + 2px);
   margin: 0;
-  border: var(--bw) solid var(--magenta);
+  border: 1px solid color-mix(in srgb, var(--rose-d, var(--magenta)) 28%, transparent);
   background: var(--magenta);
-  box-shadow: 6px 6px 0 var(--qr-sh);
-  transition: box-shadow var(--d-pop) var(--ease-spring);
+  box-shadow: 0 4px 18px rgb(31 23 41 / 0.08);
+  transition: box-shadow var(--d-pop) var(--ease-out);
 }
 @media (max-width: 359px) { .qr { --qm: 5; } }
-[data-state="amount"] .qr { --qr-sh: var(--yellow); }
+[data-state="amount"] .qr { box-shadow: 0 6px 22px color-mix(in srgb, var(--rose-d, var(--magenta)) 18%, transparent); }
 .qr__bar {
   display: flex;
   align-items: center;
@@ -193,10 +193,10 @@ html:not(.js) .amt { display: none; }
 .amt__slider { --thumb: 28px; position: relative; padding-bottom: 22px; }
 .amt__track {
   position: absolute;
-  left: 0; right: 0; top: 14px;
-  height: 16px;
-  border: var(--bw) solid var(--line-2);
-  background: repeating-linear-gradient(90deg, var(--panel-2) 0 6px, var(--sunk) 6px 8px);
+  left: 0; right: 0; top: 16px;
+  height: 12px;
+  border: 0;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
   overflow: hidden;
   transition: opacity var(--d-hover) var(--ease-std);
 }
@@ -205,7 +205,7 @@ html:not(.js) .amt { display: none; }
   inset: 0 auto 0 0;
   width: calc(var(--thumb) / 2 + var(--pos) * (100% - var(--thumb)));
   background: var(--magenta);
-  border-right: var(--bw) solid var(--shadow);
+  border-right: 0;
 }
 [data-state="none"] .amt__fill { width: 0; border: 0; }
 .amt__range {
@@ -228,34 +228,34 @@ html:not(.js) .amt { display: none; }
   width: var(--thumb); height: var(--thumb);
   margin-top: calc((44px - var(--thumb)) / 2);
   background: var(--yellow);
-  border: var(--bw) solid var(--shadow);
+  border: 2px solid var(--ink);
   border-radius: 0;
-  box-shadow: 3px 3px 0 var(--shadow);
-  transition: scale var(--d-pop) var(--ease-spring), translate var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-spring), background-color var(--d-hover) var(--ease-std);
+  box-shadow: 0 2px 6px rgb(31 23 41 / 0.18);
+  transition: scale var(--d-pop) var(--ease-spring), translate var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
 .amt__range::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--thumb); height: var(--thumb);
   background: var(--yellow);
-  border: var(--bw) solid var(--shadow);
+  border: 2px solid var(--ink);
   border-radius: 0;
-  box-shadow: 3px 3px 0 var(--shadow);
-  transition: scale var(--d-pop) var(--ease-spring), translate var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-spring), background-color var(--d-hover) var(--ease-std);
+  box-shadow: 0 2px 6px rgb(31 23 41 / 0.18);
+  transition: scale var(--d-pop) var(--ease-spring), translate var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
 /* Idle ("Any amount"): a hollow thumb on a dimmed track, so the control never
    seems to claim the 100K stop it rests on. The first move makes it solid.
    Only the track dims: the tick labels are text and stay at full --muted. */
-[data-state="none"] .amt__range::-webkit-slider-thumb { background: var(--panel); border-color: var(--yellow); border-style: dashed; box-shadow: none; }
-[data-state="none"] .amt__range::-moz-range-thumb { background: var(--panel); border-color: var(--yellow); border-style: dashed; box-shadow: none; }
+[data-state="none"] .amt__range::-webkit-slider-thumb { background: var(--panel); border-color: var(--rose-d, var(--amber-d)); border-style: dashed; box-shadow: none; }
+[data-state="none"] .amt__range::-moz-range-thumb { background: var(--panel); border-color: var(--rose-d, var(--amber-d)); border-style: dashed; box-shadow: none; }
 [data-state="none"] .amt__track { opacity: 0.55; }
 @media (hover: hover) {
-  .amt__range:hover::-webkit-slider-thumb { scale: 1.14; translate: -1px -1px; box-shadow: 5px 5px 0 var(--fg); }
-  .amt__range:hover::-moz-range-thumb { scale: 1.14; translate: -1px -1px; box-shadow: 5px 5px 0 var(--fg); }
+  .amt__range:hover::-webkit-slider-thumb { scale: 1.12; box-shadow: 0 4px 10px rgb(31 23 41 / 0.24); }
+  .amt__range:hover::-moz-range-thumb { scale: 1.12; box-shadow: 0 4px 10px rgb(31 23 41 / 0.24); }
 }
-.amt__range:active::-webkit-slider-thumb { scale: 0.9; translate: 1px 1px; box-shadow: 0 0 0 var(--shadow); }
-.amt__range:active::-moz-range-thumb { scale: 0.9; translate: 1px 1px; box-shadow: 0 0 0 var(--shadow); }
-.amt__range:focus-visible::-webkit-slider-thumb { outline: var(--bw) solid var(--azure); outline-offset: 3px; box-shadow: 3px 3px 0 var(--shadow), 0 0 0 3px #fff; }
-.amt__range:focus-visible::-moz-range-thumb { outline: var(--bw) solid var(--azure); outline-offset: 3px; box-shadow: 3px 3px 0 var(--shadow), 0 0 0 3px #fff; }
+.amt__range:active::-webkit-slider-thumb { scale: 0.92; box-shadow: none; }
+.amt__range:active::-moz-range-thumb { scale: 0.92; box-shadow: none; }
+.amt__range:focus-visible::-webkit-slider-thumb { outline: var(--bw) solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
+.amt__range:focus-visible::-moz-range-thumb { outline: var(--bw) solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
 
 .amt__ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; }
 .amt__ticks span {
@@ -273,29 +273,30 @@ html:not(.js) .amt { display: none; }
   .amt__ticks span:nth-child(2) { display: none; }
 }
 
-/* Quick picks: a 4-column grid of small keys with the house pop. "Any amount"
-   takes two cells, so the seven keys make two even rows. */
+/* Quick picks: box-free minimal floating amount chips (>=44px tap targets). */
 .amt__picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
 .pick--none { grid-column: span 2; }
 .pick {
-  --pop-off: var(--off-s);
-  --pop-hi: var(--magenta);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   min-height: 44px;
-  padding: 0 8px;
-  background: var(--panel-2);
+  padding: 0 10px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
   color: var(--fg);
-  border: var(--bw) solid var(--line-2);
+  border: 0;
+  box-shadow: none;
   font: 650 var(--fs-14) / 1 var(--f-body);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
+@media (hover: hover) {
+  .pick:hover { background: var(--magenta-t); transform: translateY(-1px); box-shadow: none; }
+}
 .pick .px { display: none; }
-.pick[aria-pressed="true"] { background: var(--magenta); color: var(--on-accent); border-color: var(--shadow); transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--shadow); }
-.pick--none[aria-pressed="true"] { background: var(--fg); color: var(--on-accent); }
+.pick[aria-pressed="true"] { background: var(--magenta); color: var(--on-accent); border: 0; transform: none; box-shadow: none; }
+.pick--none[aria-pressed="true"] { background: var(--fg); color: #fff; }
 /* "Any amount" shows a close glyph while an amount is set: the way back. */
 [data-state="amount"] .pick--none .px { display: block; }
 

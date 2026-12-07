@@ -102,7 +102,16 @@ function pick(prize: Prize, b: HTMLElement, panels: Panels, summon: (p: Prize) =
   yes.focus();
 }
 
-/** The note after the bow: a slip of Bao's paper. */
+/** Floating imperial YUKI snow-seal crest for the box-free celebration card. */
+function victoryCrest(label: string): HTMLElement {
+  const wrap = el("div", "victory-crest");
+  wrap.setAttribute("aria-hidden", "true");
+  wrap.innerHTML = `<svg viewBox="0 0 48 48" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="19" stroke="#f3bd41" stroke-width="1.5" stroke-opacity="0.72"/><path d="M24 7L28.5 19.5L41 24L28.5 28.5L24 41L19.5 28.5L7 24L19.5 19.5L24 7Z" fill="#f3bd41" fill-opacity="0.92"/><circle cx="24" cy="24" r="4.5" fill="#18121f"/></svg>`;
+  wrap.append(el("span", "victory-tag", label));
+  return wrap;
+}
+
+/** The note after the bow: a sleek, box-free floating celebration card. */
 export function celebrationNote(prize: Prize): PanelSpec {
   const f = prize.file;
   if (!f) {
@@ -112,8 +121,10 @@ export function celebrationNote(prize: Prize): PanelSpec {
       title: "Champion bested",
       look: "slip",
       body(b) {
-        b.append(el("p", "lede", `Bao bows. ${prize.owner.name} lives at its official home site — ready for Windows or web.`));
-        const visit = link(href, `Open ${host}`, "btn big");
+        b.classList.add("victory-body");
+        b.append(victoryCrest(`${prize.owner.name} · Victory`));
+        b.append(el("p", "lede", `Bao strikes the victory gong. ${prize.owner.name} awaits at its official home — ready for Windows or web.`));
+        const visit = link(href, `Open ${host}`, "btn big victory-cta");
         visit.target = "_blank";
         visit.rel = "noopener noreferrer";
         b.append(visit);
@@ -125,11 +136,16 @@ export function celebrationNote(prize: Prize): PanelSpec {
     title: "It's in your downloads",
     look: "slip",
     body(b) {
-      b.append(el("p", "lede", `${prize.owner.name} ${f.version}, ${formatBytes(f.bytes)}.`));
+      b.classList.add("victory-body");
+      b.append(victoryCrest(`${prize.owner.name} ${f.version}`));
+      b.append(el("p", "lede", `${prize.owner.name} ${f.version} · ${formatBytes(f.bytes)} · ${f.platform}`));
       if (prize.picked.id !== prize.owner.id) {
         b.append(el("p", "", `${prize.picked.name} installs through ${prize.owner.name}: run it and pick ${prize.picked.name}.`));
       }
       if (!isWindowsPC()) b.append(el("p", "", `This file is for a ${f.platform} PC. Open dex.place on your PC to install it.`));
+      const again = link(f.href, "Download again", "btn big victory-cta");
+      again.download = f.href.split("/").pop() ?? "";
+      b.append(again);
       const steps = prize.owner.steps ?? [];
       if (steps.length) {
         const ol = el("ol", "steps");
@@ -139,11 +155,9 @@ export function celebrationNote(prize: Prize): PanelSpec {
       if (prize.owner.caveat) b.append(el("p", "meta", prize.owner.caveat));
       const sum = el("code", "sum", f.sha256);
       b.append(el("p", "meta", "SHA-256: ", sum));
-      const again = link(f.href, "Download it here");
-      again.download = f.href.split("/").pop() ?? "";
       // a product with its own page carries its install guide there (YUKI: /yuki/#install), else the site's docs
-      const docs = prize.owner.guide ? [" · ", link(`${prize.owner.guide}#install`, "Install guide")] : [" · ", link("/docs/", "Docs")];
-      b.append(el("p", "foot", "Didn't start? ", again, ...docs));
+      const docs = prize.owner.guide ? [link(`${prize.owner.guide}#install`, "Install guide", "plain")] : [link("/docs/", "Docs", "plain")];
+      b.append(el("p", "foot", ...docs, " · ", link("/downloads/", "Downloads", "plain")));
     },
   };
 }

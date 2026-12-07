@@ -3,9 +3,10 @@
 // is refused.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { npcBox, npcSlot, validateCast } from "./cast/boxes.ts";
+import { validateAnim } from "./zhusha/contract.ts";
 import { drawnH } from "./zhusha/units.ts";
 import { buildWorld } from "./world/index.ts";
 import { H } from "./config.ts";
@@ -23,7 +24,7 @@ test("cast: cast.json is valid and names the world's characters on the play plan
     assert.equal(sp.plane, "play", `${id}: boxes stand on the play plane, at her scale`);
   }
   // not cast (and not at her scale): left as drawn
-  for (const id of ["hall-cat", "stands", "walker-wade"]) assert.equal(cast.npcs[id], undefined, id);
+  for (const id of ["stands", "walker-wade"]) assert.equal(cast.npcs[id], undefined, id);
 });
 
 test("cast: every NPC box stands at her drawn height (H x charScale) in its resting frame", () => {
@@ -34,7 +35,11 @@ test("cast: every NPC box stands at her drawn height (H x charScale) in its rest
     const b = npcBox(e, body, 0);
     assert.equal(b.h, body, `${id} at frame 0`);
     assert.ok(b.w > 0);
-    assert.equal(npcSlot(e, 0), null, `${id}: no art yet, the box`);
+    if (id === "champion") {
+      assert.equal(npcSlot(e, 0), null, `${id}: stays procedural multi-frame boss`);
+    } else {
+      assert.equal(npcSlot(e, 0), "idle", `${id}: wired to 128px idle cast slot`);
+    }
   }
   // people are as wide as her own box; the Lion keeps the length of its bout body in her heights (345 px at the 10-18
   // size 1.1; 20% less with her at 0.88, Dex 10-19 "NPCs 20% smaller the same way")
@@ -57,4 +62,41 @@ test("cast: art slots map frames, and bad entries are refused", () => {
   assert.throws(bad({ poses: { "1": { sy: 0 } } }), /poses/);
   assert.throws(bad({ poses: { "1": { tilt: 1 } } }), /poses/);
   assert.throws(() => validateCast({}), /no npcs/);
+});
+
+test("cast: all live 128px Phase 1 + Phase 2 SFW cast sprites pass sprite contract, size budget & zero-EXIF hygiene", () => {
+  const root = join(import.meta.dirname, "../../public/assets/cast");
+  const forbidden = new Set(["eXIf", "iCCP", "tEXt", "iTXt", "zTXt"]);
+  const h3Cast = new Set(["hanko", "bao", "seo", "tomoe"]);
+  const allWho = [
+    "hanko", "bao", "seo", "tomoe", "hall-cat",
+    "npc-m6", "npc-w14", "npc-m1", "npc-m2", "yuki-cloak",
+    "kuro", "ropeway-keeper", "abbot-gen", "hayate",
+    "mirror-polisher", "town-m3", "npc-m3", "town-m2",
+  ];
+  for (const who of allWho) {
+    const dir = join(root, who, "idle");
+    const animPath = join(dir, "anim.json");
+    assert.ok(existsSync(animPath), `${who}/idle/anim.json exists`);
+    const def = validateAnim(JSON.parse(readFileSync(animPath, "utf8")), "idle");
+    assert.equal(def.figure_h, 128, `${who}: 128px figure_h`);
+    assert.equal(def.loop, true, `${who}: idle loops`);
+    const minFrames = h3Cast.has(who) ? 12 : 4;
+    assert.ok(def.frames.length >= minFrames, `${who}: at least ${minFrames} idle frames (got ${def.frames.length})`);
+    for (const f of def.frames) {
+      const p = join(dir, f.file);
+      assert.ok(existsSync(p), `${who}/${f.file} exists`);
+      const st = statSync(p);
+      assert.ok(st.size > 200 && st.size < 200_000, `${who}/${f.file} size ${st.size} within (200B..200KB)`);
+      const buf = readFileSync(p);
+      assert.equal(buf.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", `${who}/${f.file} valid PNG`);
+      let pos = 8;
+      while (pos + 8 <= buf.length) {
+        const len = buf.readUInt32BE(pos);
+        const type = buf.subarray(pos + 4, pos + 8).toString("ascii");
+        assert.ok(!forbidden.has(type), `${who}/${f.file} contains forbidden metadata chunk ${type}`);
+        pos += 12 + len;
+      }
+    }
+  }
 });

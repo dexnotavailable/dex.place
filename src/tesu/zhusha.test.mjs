@@ -524,7 +524,7 @@ test("Round 3 Hoai Pho 1:1 native art parts, village overhaul & zero white-box N
   for (const name of parts) {
     const dir = join(process.cwd(), "public", "art", "parts", name);
     const man = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-    const expectCount = name === "hoaipho-station" ? 6 : 1;
+    const expectCount = name === "hoaipho-station" ? 6 : name === "hoaipho-lantern-post" ? 4 : 1;
     assert.equal(man.count, expectCount, `${name}: manifest.count must be ${expectCount}`);
     assert.ok(man.w > 40 && man.h > 40, `${name}: valid dimensions`);
     for (let fi = 0; fi < man.count; fi++) {
@@ -575,4 +575,148 @@ test("Round 3 Hoai Pho 1:1 native art parts, village overhaul & zero white-box N
   for (const id of ["bao", "hanko", "seo"]) {
     assert.ok(w.sprites.some((s) => s.id === id), `cast sprite ${id} exists in world`);
   }
+});
+
+test("Round 24 G1: live Zhusha.slopeRad tilt, visualPitch, slope-aligned hitboxes & E bolt trajectory on slopes", async () => {
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision, walkY } = await import("./collide.ts");
+  const Zhusha = await loadZ();
+
+  const w = buildWorld();
+  const col = new Collision(w.walks, w.walls);
+  const flatY = col.groundBelow(80 * H, 40 * H).y;
+  const shWalk = w.walks.find((wk) => wk.name === "shiraito");
+  assert.ok(shWalk, "steep Shiraito ramp walk exists");
+  const shY = walkY(shWalk, 135 * H);
+
+  const fxPlays = [];
+  const z = new Zhusha(host(), [135 * H, shY]);
+  z.fx = {
+    has: (id) => ["e_muzzle", "e_bolt", "e_hit"].includes(id),
+    play: (id, o) => { fxPlays.push({ id, ...o }); return { stop() {} }; },
+  };
+  col.move(z.body, 0, 1);
+  z.snapSlope(col);
+  assert.ok(z.slopeRad < -0.3, `Zhusha.slopeRad reflects uphill slope (${z.slopeRad.toFixed(3)})`);
+  const stancePitch = z.visualPitch();
+  assert.ok(stancePitch < -0.12 && stancePitch >= -0.29, `athletic stance pitch (${stancePitch.toFixed(3)})`);
+
+  // m1_1 on uphill slope pitches blade more strongly & shifts hitbox upward along ramp
+  const inp = new FakeInput();
+  inp.tick = 1;
+  inp.press("m1");
+  let slopeHits = [];
+  for (let i = 0; i < 10 && !slopeHits.length; i++) { inp.tick++; z.update(inp, col); slopeHits = z.hitboxes(); }
+  assert.ok(Math.abs(z.visualPitch()) > Math.abs(stancePitch), "attack pitch stronger than idle stance");
+  assert.ok(slopeHits.length > 0, "m1_1 hits active on slope");
+
+  const zFlat = new Zhusha(host(), [80 * H, flatY]);
+  const flatCol = new Collision(w.walks, w.walls);
+  flatCol.move(zFlat.body, 0, 1);
+  const inp2 = new FakeInput();
+  inp2.tick = 1;
+  inp2.press("m1");
+  let flatHits = [];
+  for (let i = 0; i < 10 && !flatHits.length; i++) { inp2.tick++; zFlat.update(inp2, flatCol); flatHits = zFlat.hitboxes(); }
+  assert.ok(flatHits.length > 0);
+  assert.ok(slopeHits[0].box.y - z.body.y < flatHits[0].box.y - zFlat.body.y - 4, "uphill hitbox pitches up along ramp");
+
+  // E railgun shot passes slope to e_muzzle & e_bolt and pitches e_hit explosion along the slope
+  const zE = new Zhusha(host(), [135 * H, shY]);
+  zE.fx = z.fx;
+  const colE = new Collision(w.walks, w.walls);
+  colE.move(zE.body, 0, 1);
+  zE.snapSlope(colE);
+  const inpE = new FakeInput();
+  inpE.tick = 1;
+  inpE.press("e");
+  for (let i = 0; i < 45; i++) { inpE.tick++; zE.update(inpE, colE); }
+  const muzzle = fxPlays.find((f) => f.id === "e_muzzle");
+  const bolt = fxPlays.find((f) => f.id === "e_bolt");
+  const eHit = fxPlays.find((f) => f.id === "e_hit");
+  assert.ok(muzzle && muzzle.slope < -0.3, `e_muzzle receives ground slope (${muzzle?.slope})`);
+  assert.ok(bolt && bolt.slope < -0.3, `e_bolt receives ground slope (${bolt?.slope})`);
+  assert.ok(eHit && eHit.y < shY - 200, `e_hit bursts high uphill along sloped bolt line (y=${eHit?.y?.toFixed(1)} vs shY=${shY.toFixed(1)})`);
+});
+
+test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live animations", async () => {
+  const { buildWorld } = await import("./world/index.ts");
+  const { Court, boutFor } = await import("./court.ts");
+  const { Zhusha } = await import("./zhusha/controller.ts");
+
+  // 1. Hoai Pho live animations: bobbing sampans, 4-frame swaying lantern posts & 4 SFW locals
+  const w = buildWorld();
+  const sampans = w.sprites.filter((s) => s.id.startsWith("hp-sampan-") && !s.id.includes("ripple"));
+  assert.equal(sampans.length, 4, "4 Hoai Pho moored sampans");
+  for (const s of sampans) assert.ok(s.bob && s.bob.ay > 0 && s.bob.py > 0, `${s.id} gently bobs on lagoon ripples`);
+  const lanterns = w.sprites.filter((s) => s.id.startsWith("hp-lantern-"));
+  assert.ok(lanterns.length >= 12, "Hoai Pho lantern posts placed");
+  for (const l of lanterns) assert.equal(l.frames, 4, `${l.id} has 4 swaying lantern frames`);
+  for (const id of ["town-m2", "npc-m3", "mirror-polisher", "town-m3"]) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play", `Hoai Pho Phase 2 cast sprite ${id} placed on play plane`);
+  }
+
+  // 2. Lion Boss 3-move AI (Pounce + Imperial Roar shockwave frame 9 + Sweeping Lunge frame 10 + <55% Enrage + Victory Flow)
+  const sprites = new Map([
+    ["champion", { id: "champion", plane: "play", kind: "lion", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+    ["install-bar", { id: "install-bar", plane: "play", kind: "installbar", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+    ["glint", { id: "glint", plane: "front", kind: "glint", x: 184 * H, y: 55.8 * H, p: {}, frames: 4, frame: 0, hidden: true }],
+    ["champion-hp", { id: "champion-hp", plane: "front", kind: "hpbar", x: 184 * H, y: 55.0 * H, p: {}, frames: 21, frame: 20, hidden: true }],
+    ["bao", { id: "bao", plane: "play", kind: "bao", x: 179 * H, y: 57.2 * H, p: {}, frames: 5, frame: 0 }],
+    ["stands", { id: "stands", plane: "back", kind: "stands", x: 183 * H, y: 57.2 * H, p: {}, frames: 4, frame: 0 }],
+    ["gong", { id: "gong", plane: "play", kind: "gong", x: 179.5 * H, y: 57.2 * H, p: {}, frames: 12, frame: 0 }],
+  ]);
+  const vfxIds = [];
+  const sounds = [];
+  let slowmoCalls = 0;
+  let celebrated = null;
+  const player = new Zhusha(host(), [181 * H, 57.2 * H]);
+  player.hp = 1; // verify "she cannot lose" floor!
+  const court = new Court({
+    player,
+    vfx: { spawn: (id) => { vfxIds.push(id); } },
+    feel: { freeze() {}, slowmo: () => { slowmoCalls++; }, sound: (id) => { sounds.push(id); } },
+    camera: { shake() {} },
+    sprite: (id) => sprites.get(id),
+    setFlag() {},
+    freeze() {},
+    cue() {},
+    celebrate: (p) => { celebrated = p; },
+  });
+  const prize = boutFor("yuki");
+  assert.ok(prize, "yuki bout exists");
+  court.summon(prize);
+  const seenPhases = new Set();
+  const seenFrames = new Set();
+  let sawShock = false;
+  for (let i = 0; i < 650; i++) {
+    court.tick();
+    const st = court.state_();
+    seenPhases.add(st.phase);
+    if (st.shock) sawShock = true;
+    seenFrames.add(sprites.get("champion").frame);
+  }
+  assert.ok(seenPhases.has("leap"), "Lion executes Update Pounce");
+  assert.ok(seenPhases.has("roar"), "Lion executes Imperial Roar / Stomp Shockwave");
+  assert.ok(seenPhases.has("sweep"), "Lion executes Sweeping Lunge");
+  assert.ok(sawShock, "Imperial Roar spawns travelling shockwave");
+  assert.ok(seenFrames.has(9), "Imperial Roar drives Lion frame 9");
+  assert.ok(seenFrames.has(10), "Sweeping Lunge drives Lion frame 10");
+  assert.ok(player.hp >= 1, "She cannot lose: player HP stays >= 1 across all 3 Lion moves");
+
+  // Trigger stagger -> synchronous finishPress -> slowmo + victory gong + confetti + celebrate()
+  const champBox = court.foes()[0];
+  player.body.x = champBox.x + champBox.w / 2;
+  player.hitboxes = () => [{ box: champBox, hb: { damage: 65, group: "r", hitstop: 4, knockback: [4, 0], heavy: true } }];
+  court.tick();
+  assert.equal(court.state, "stagger", "Heavy nuke staggers Lion at sliver");
+  const won = court.finishPress();
+  assert.equal(won, prize, "finishPress returns Prize synchronously inside killing input event");
+  for (let i = 0; i < 200 && court.busy; i++) court.tick();
+  assert.equal(court.state, "idle", "Bout completes cleanly back to idle");
+  assert.equal(celebrated, prize, "celebrate(prize) fires after bow & unmasked out");
+  assert.ok(slowmoCalls >= 1, "Killing blow triggers slow-mo impact beat");
+  assert.ok(sounds.filter((s) => s === "gong").length >= 2, "Bao strikes both opening gong and victory gong");
+  assert.ok(vfxIds.includes("feathers") && vfxIds.includes("embers.gold"), "Victory spawns festive crimson/gold confetti & petals");
 });

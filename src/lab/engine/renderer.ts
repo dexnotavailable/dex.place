@@ -73,6 +73,10 @@ export interface SpriteDraw {
    * 1, a rounding left 1 px seams through an effect between its cells).
    */
   tile?: boolean;
+  /** Optional clockwise rotation in radians (y down) around `pivot` (defaults to rect centre). */
+  rot?: number;
+  /** Rotation pivot [x, y] in the same space as x/y (used when `rot` is non-zero). */
+  pivot?: [number, number];
 }
 
 export const VFX_TYPE = { rect: 0, arc: 1, ring: 2, pillar: 3, burst: 4, streak: 5, disc: 6, diamond: 7 } as const;
@@ -348,10 +352,24 @@ export class Renderer {
       a[o++] = t[0]; a[o++] = t[1]; a[o++] = t[2]; a[o++] = t[3];
       a[o++] = flip; a[o++] = lit; a[o++] = k; a[o++] = op;
     };
-    put(x0, y0, u0, v0);
-    put(x1, y0, u1, v0);
-    put(x1, y1, u1, v1);
-    put(x0, y1, u0, v1);
+    if (d.rot) {
+      const px = d.pivot ? (d.screen ? Math.round(d.pivot[0]) : Math.round(d.pivot[0]) - this.camX) : (x0 + x1) * 0.5;
+      const py = d.pivot ? (d.screen ? Math.round(d.pivot[1]) : Math.round(d.pivot[1]) - this.camY) : (y0 + y1) * 0.5;
+      const c = Math.cos(d.rot), s = Math.sin(d.rot);
+      const rotPut = (x: number, y: number, u: number, v: number): void => {
+        const dx = x - px, dy = y - py;
+        put(px + dx * c - dy * s, py + dx * s + dy * c, u, v);
+      };
+      rotPut(x0, y0, u0, v0);
+      rotPut(x1, y0, u1, v0);
+      rotPut(x1, y1, u1, v1);
+      rotPut(x0, y1, u0, v1);
+    } else {
+      put(x0, y0, u0, v0);
+      put(x1, y0, u1, v0);
+      put(x1, y1, u1, v1);
+      put(x0, y1, u0, v1);
+    }
     this.spriteCount++;
   }
 

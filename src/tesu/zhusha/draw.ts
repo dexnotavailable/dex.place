@@ -192,8 +192,15 @@ export class ZhushaDraw {
     if (z.state === "dash" && z.t >= 1 && z.t <= FEEL.dash.ticks) this.dashWake(r, z);
     // (dive 10-21) the chop's floor splash stops where the floor under it ends
     const sp = z.diveSplash, lip = sp && s.index >= sp.from && s.index <= sp.to ? this.lip(z, s, sp) : null;
-    // (Dex 10-20) a few art px low, and behind the ground's front edge: visual only (her body and hit boxes stay put)
-    drawArt(r, view, s.slot, s.index, b.x, b.y + this.dip * ART_PX, z.facing < 0, ART_PX, { tint, opacity, clipY: this.clipY(z, view), lip: lip && sp ? { lip, band: sp.band } : null });
+    // (Dex 10-20) a few art px low, behind the ground's front edge, subtly pitched to the slope & dynamically lit
+    drawArt(r, view, s.slot, s.index, b.x, b.y + this.dip * ART_PX, z.facing < 0, ART_PX, {
+      tint,
+      opacity,
+      clipY: this.clipY(z, view),
+      lip: lip && sp ? { lip, band: sp.band } : null,
+      lit: 0.78,
+      rot: z.visualPitch(),
+    });
   }
 
   /** Sleek, razor-crisp 1:1 pixel-art crimson-scarf & glacier-jade curving wind-ribbons behind Zhusha during Shift Dash (opacity=1). */
@@ -215,22 +222,27 @@ export class ZhushaDraw {
       const yBase = b.y - yf * BODY_H + (i % 2 ? 0.5 : -0.5) * phase;
       const segs = 7;
       const segW = len / segs;
+      const sl = b.grounded ? z.slope : 0;
+      const rot = Math.atan(sl);
       for (let s = 0; s < segs; s++) {
         const u0 = s / segs, u1 = (s + 1) / segs, um = (u0 + u1) * 0.5;
-        const sx = b.x + back * (off + um * len);
-        const sy = yBase + arch * um * um;
+        const dx = back * (off + um * len);
+        const sx = b.x + dx;
+        const sy = yBase + arch * um * um + dx * sl;
         // Smooth calligraphic taper: 2px core near Zhusha -> razor 1px whip tail (zero chunky 3px rectangles)
         const thick = s < 3 ? 2 : 1;
         const col = s < 2 ? main : s < 5 ? (i === 1 ? VERM : main) : tip;
-        if (s < 4) this.quad(r, sx, sy + (thick > 1 ? 1.2 : 0.8), segW + 1, 1, 0, rim, 1);
-        this.quad(r, sx, sy, segW + 1, thick, 0, col, 1);
+        if (s < 4) this.quad(r, sx, sy + (thick > 1 ? 1.2 : 0.8), segW + 1, 1, rot, rim, 1);
+        this.quad(r, sx, sy, segW + 1, thick, rot, col, 1);
       }
       // 2 crisp detached 1:1 wind-spark flecks peeling off the curving tail
       const f1 = off + len + 5 + ((i * 5 + z.t * 2) % 8);
-      const yEnd = yBase + arch;
-      this.quad(r, b.x + back * f1, yEnd + (i % 2 ? 1.5 : -1.5), 3, 1, 0, tip, 1);
+      const dxEnd = back * f1;
+      const yEnd = yBase + arch + dxEnd * sl;
+      this.quad(r, b.x + dxEnd, yEnd + (i % 2 ? 1.5 : -1.5), 3, 1, rot, tip, 1);
       if (z.t <= 12) {
-        this.quad(r, b.x + back * (f1 + 7 + (i % 2) * 3), yEnd + (i % 2 ? -1 : 2), 2, 1, 0, main, 1);
+        const dx2 = back * (f1 + 7 + (i % 2) * 3);
+        this.quad(r, b.x + dx2, yBase + arch + dx2 * sl + (i % 2 ? -1 : 2), 2, 1, rot, main, 1);
       }
     }
   }

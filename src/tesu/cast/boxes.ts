@@ -13,6 +13,12 @@ export interface CastEntry {
   name?: string;
   /** Box width in her drawn heights. */
   w: number;
+  /** Optional art-scale multiplier relative to Zhusha's ART_PX (default 1). */
+  scale?: number;
+  /** Optional vertical world-px offset from sprite anchor y to soles (e.g. Hanko standing behind the desk). */
+  anchorOffsetY?: number;
+  /** Clip sprite rows below sprite anchor y (so Hanko's legs stay hidden behind the front desk). */
+  clipAtY?: boolean;
   /** Frame index (or "*") -> slot in public/assets/cast/<who>/. */
   roles?: Record<string, string>;
   poses?: Record<string, Pose>;
@@ -22,6 +28,7 @@ export interface CastFile {
   npcs: Record<string, CastEntry>;
 }
 
+const WHO = /^[a-z0-9][a-z0-9_-]*$/;
 const SLOT = /^[a-z0-9_]+$/;
 
 /** Checks cast.json; throws naming every problem. */
@@ -31,8 +38,17 @@ export function validateCast(json: unknown): CastFile {
   if (!o || typeof o !== "object" || !o.npcs || typeof o.npcs !== "object") throw new Error("cast.json: no npcs");
   for (const [id, e] of Object.entries(o.npcs)) {
     if (!e || typeof e !== "object") { bad.push(`${id}: not an object`); continue; }
-    if (typeof e.who !== "string" || !SLOT.test(e.who)) bad.push(`${id}: who must be a folder name`);
+    if (typeof e.who !== "string" || !WHO.test(e.who)) bad.push(`${id}: who must be a folder name`);
     if (typeof e.w !== "number" || !(e.w > 0) || e.w > 8) bad.push(`${id}: w must be a width in her drawn heights (0..8]`);
+    if (e.scale !== undefined && (typeof e.scale !== "number" || !Number.isFinite(e.scale) || e.scale <= 0.25 || e.scale > 3)) {
+      bad.push(`${id}: scale must be in (0.25, 3]`);
+    }
+    if (e.anchorOffsetY !== undefined && (typeof e.anchorOffsetY !== "number" || !Number.isFinite(e.anchorOffsetY))) {
+      bad.push(`${id}: anchorOffsetY must be finite`);
+    }
+    if (e.clipAtY !== undefined && typeof e.clipAtY !== "boolean") {
+      bad.push(`${id}: clipAtY must be boolean`);
+    }
     const roles = (e.roles ?? {}) as Record<string, unknown>;
     for (const [k, v] of Object.entries(roles)) {
       if (k !== "*" && !/^\d+$/.test(k)) bad.push(`${id}: roles key "${k}" must be a frame index or "*"`);

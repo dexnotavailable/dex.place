@@ -600,6 +600,8 @@ export interface BambooP {
   w: number;
   h: number;
   frame?: number;
+  /** Total frame count for smooth sinusoidal breeze loop (default 4). */
+  frames?: number;
 }
 
 /** A bamboo grove: culms with nodes, leaning a little, leaf sprays at the top that sway. */
@@ -610,6 +612,7 @@ export const bamboo = definePainter<BambooP>("op.bamboo", {
   paint(c, p) {
     const b = c.buf, d = c.d, seed = c.seed;
     const f = p.frame ?? 0;
+    const totalF = p.frames ?? 4;
     const n = Math.max(5, Math.round(p.w / 6.5));
     const culms: { x0: number; hh: number; lean: number; i: number; depth: number; w: number }[] = [];
     for (let i = 0; i < n; i++) {
@@ -639,8 +642,8 @@ export const bamboo = definePainter<BambooP>("op.bamboo", {
     // 1. Back shadowy foliage clusters behind the main culms for rich forest depth
     for (const q of culms) {
       if (q.depth >= 0.55) continue;
-      const ph = (f / 4) * Math.PI * 2 + q.x0 / 32;
-      const sway = Math.sin(ph) * Math.min(4, q.hh / 62);
+      const ph = (f / totalF) * Math.PI * 2 + q.x0 / 32;
+      const sway = Math.sin(ph) * Math.min(7.2, q.hh / 44);
       for (let k = 0; k < 6; k++) {
         const at = q.hh * (0.42 + 0.56 * hash1(k, seed + q.i * 7 + 91));
         const u = at / q.hh;
@@ -648,7 +651,7 @@ export const bamboo = definePainter<BambooP>("op.bamboo", {
         const side = hash1(k + 9, seed + q.i + 3) < 0.5 ? -1 : 1;
         for (let l = 0; l < 6; l++) {
           const len = 14 + 16 * hash1(l, seed + q.i * 31 + k + 5);
-          const a = side * (0.55 + 1.05 * hash1(l + 3, seed + q.i + k)) + sway * 0.05;
+          const a = side * (0.55 + 1.05 * hash1(l + 3, seed + q.i + k)) + sway * 0.075;
           leaf(bx, -at, a, len, P.pine[3]!, P.pine[4]!, P.pine[5]!);
         }
       }
@@ -656,8 +659,8 @@ export const bamboo = definePainter<BambooP>("op.bamboo", {
 
     // 2. Culms: shaded pine-emerald back stalks & natural weathered olive-bamboo front stalks with dark pixel contours
     for (const q of culms) {
-      const ph = (f / 4) * Math.PI * 2 + q.x0 / 30;
-      const sway = Math.sin(ph) * Math.min(4.2, q.hh / 58);
+      const ph = (f / totalF) * Math.PI * 2 + q.x0 / 30;
+      const sway = Math.sin(ph) * Math.min(7.5, q.hh / 42);
       const back = q.depth < 0.42;
       const mid = !back && q.depth < 0.74;
       const baseH = q.hh;
@@ -732,7 +735,7 @@ export const bamboo = definePainter<BambooP>("op.bamboo", {
         const tx = bx + side * 5.5, ty = -at - 2.2;
         for (let l = 0; l < 7; l++) {
           const len = 12 + 17 * hash1(l, seed + q.i * 31 + k);
-          const a = side * (0.55 + 1.15 * hash1(l + 3, seed + q.i + k)) + sway * 0.06;
+          const a = side * (0.55 + 1.15 * hash1(l + 3, seed + q.i + k)) + sway * 0.085;
           const lit = !back && hash1(l + 5, seed + q.i * 3 + k) < (mid ? 0.26 : 0.44);
           if (back) {
             leaf(tx, ty, a, len, P.pine[3]!, P.pine[4]!, P.pine[5]!);
@@ -869,12 +872,12 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         const vj = sx < 1.1 / (len * dc) || sx > 1;
         const hj = sy < 1.1 / dc;
         const sk = hash(si, ci, seed + 10);
-        let t = 0.42 + 0.22 * sk + clamp(ly / D, 0, 1) * 0.14 + (footing ? 0.10 : 0);
-        if (hj || vj) t = 0.90;
-        else if (sy < 2.2) t -= 0.12;
-        else if (sy > ch - 2.2) t += 0.10;
+        let t = 0.36 + 0.24 * sk + clamp(ly / D, 0, 1) * 0.16 + (footing ? 0.10 : 0);
+        if (hj || vj) t = 0.94;
+        else if (sy < 2.2) t -= 0.17;
+        else if (sy > ch - 2.2) t += 0.14;
         // a chipped corner on the odd stone; weathered limestone pitting & streaks
-        if (!hj && !vj && sk > 0.82 && sy < 3.2 && sx < 0.09) t = 0.92;
+        if (!hj && !vj && sk > 0.82 && sy < 3.2 && sx < 0.09) t = 0.94;
         if (!hj && !vj) t += (vnoise(lx / 4.2, ly / 3.5, seed + 17) - 0.5) * 0.16;
         if (vnoise(lx / 2.6, ly / 24, seed + 11) > 0.68) t += 0.12;
         // the ends of the wall turn away from the light: the west end lit, the east in shade
@@ -904,8 +907,9 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         // moss where water sits: in the joints near the foot, and along the joint under the coping
         const nearFoot = foot - ly < 20 + 10 * vnoise1(lx / 21, seed + 15);
         if ((hj || vj) && (nearFoot || ci === 0) && vnoise(lx / 5, ly / 3, seed + 16) > (nearFoot ? 0.36 : 0.58)) { b.set(x, y, nearFoot ? P.pine[3]! : P.moss[5]!); continue; }
-        const ramp = (hj || vj) ? P.karst : (sk > 0.72 && t < 0.66 ? P.earth : P.stone);
-        b.set(x, y, tone(ramp, clamp(t, 0.24, 0.96), x, y, 0.18));
+        // Unified weathered warm-neutral limestone (P.stone + subtle cool P.karst weathering; ZERO P.earth brown checkerboard!)
+        const ramp = (hj || vj) ? P.karst : (sk < 0.22 && t > 0.46 ? P.karst : P.stone);
+        b.set(x, y, tone(ramp, clamp(t, 0.16, 0.97), x, y, 0.16));
       }
     }
     // where masonry meets rock: a wedge of rubble and soil along the foot, moss and grass on it

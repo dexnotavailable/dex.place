@@ -28,6 +28,9 @@ export interface ScenePiece {
   /** Where its anchor sits, shares of the window (x across, y down). */
   x: number;
   y: number;
+  /** Optional art-pixel offset from `(x, y)` (scaled cleanly with the piece's runtime scale so multi-piece masonry & flanking cliffs lock flush across every viewport). */
+  dx?: number;
+  dy?: number;
   /** Optional pre-baked pixel-art WebP asset URL (bypasses slow procedural worker rasterization). */
   img?: string;
   /** Unified native pixel scale on the art canvas (e.g. 1, 0.5, 0.25) so adjacent pieces share one pixel grid. */
@@ -105,7 +108,7 @@ const ART = {
   terraceW: "/tesu/art/palace-terrace-w/00.webp",
   terraceM: "/tesu/art/palace-terrace-m/00.webp",
   terraceE: "/tesu/art/palace-terrace-e/00.webp",
-  arch: "/tesu/art/arch-span/00.webp",
+  arch: "/art/parts/rock-gorge-bridge/00.webp",
   pillar: "/tesu/art/rock-pillar/00.webp",
   shoulder: "/tesu/art/rock-shoulder/00.webp",
   pineLedge: "/art/parts/rock-pine-ledge/00.webp",
@@ -136,7 +139,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.birds", p: { n: 4, w: 120, h: 40, kind: "egret", size: 5 }, fit: 0.09, x: 0.34, y: 0.30, cross: 10, seed: 9 },
     ],
   },
-  // 2. Full Imperial Foxiang Ge Citadel at dawn: unified 0.16x scale, flush overlapping terraces, full golden finial clear
+  // 2. Full Imperial Foxiang Ge Citadel at dawn: unified 0.16x scale, dx-locked seamless terraces & wings (0 sky gaps across 390..2560 & wide subpages)
   palace: {
     entry: "palace",
     sky: DAWN,
@@ -145,12 +148,14 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.36, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.16 },
       { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.10 },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.12 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.14, y: 0.82, ay: 0.14, seed: 13 },
-      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.46, y: 0.82, ay: 0.14, seed: 14 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.78, y: 0.82, ay: 0.14, seed: 18 },
-      { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.14, y: 0.82, ay: 1.0, seed: 16 },
-      { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.78, y: 0.82, ay: 1.0, flip: true, seed: 17 },
-      { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, y: 0.82, ay: 1.0, seed: 15 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -312, y: 0.82, ay: 0.14, seed: 12 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, seed: 13 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, seed: 14 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, seed: 18 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 312, y: 0.82, ay: 0.14, seed: 19 },
+      { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -158, y: 0.82, ay: 1.0, seed: 16 },
+      { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 158, y: 0.82, ay: 1.0, flip: true, seed: 17 },
+      { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.50, dx: 0, y: 0.82, ay: 1.0, seed: 15 },
     ],
     wide: {
       mist: { y: 0.85, h: 0.19, before: 3, dens: 0.50 },
@@ -158,16 +163,20 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.34, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.16 },
         { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.18, y: 0.58, sway: 14, speed: 0.06, seed: 10, haze: 0.10 },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.12 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.14, y: 0.82, ay: 0.14, seed: 13 },
-        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.46, y: 0.82, ay: 0.14, seed: 14 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.78, y: 0.82, ay: 0.14, seed: 18 },
-        { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.14, y: 0.82, ay: 1.0, seed: 16 },
-        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.78, y: 0.82, ay: 1.0, flip: true, seed: 17 },
-        { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, y: 0.82, ay: 1.0, seed: 15 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -468, y: 0.82, ay: 0.14, seed: 9 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -312, y: 0.82, ay: 0.14, seed: 12 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -156, y: 0.82, ay: 0.14, seed: 13 },
+        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.46, dx: 0, y: 0.82, ay: 0.14, seed: 14 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 156, y: 0.82, ay: 0.14, seed: 18 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 312, y: 0.82, ay: 0.14, seed: 19 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 468, y: 0.82, ay: 0.14, seed: 20 },
+        { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.46, dx: -158, y: 0.82, ay: 1.0, seed: 16 },
+        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.46, dx: 158, y: 0.82, ay: 1.0, flip: true, seed: 17 },
+        { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, dx: 0, y: 0.82, ay: 1.0, seed: 15 },
       ],
     },
   },
-  // 3. Mountain gorge & stone-arch viaduct over a turquoise-azure alpine lake with arch/karst reflections & ripples
+  // 3. Mountain gorge & stone-arch viaduct over a turquoise-azure alpine lake with organic mossy cliff abutments & dx-locked karst flanks (0 side cutoffs across 390..2560)
   isles: {
     fore: [{ kind: "op.birds", p: { n: 2, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.42, x: 0.5, y: 0.55, bob: 2, speed: 0.35, seed: 73 }],
     entry: "sky",
@@ -178,10 +187,10 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.72, y: 0.14, sway: 14, speed: 0.04, seed: 16, haze: 0.10 },
       { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.26, y: 0.46, sway: 14, speed: 0.06, seed: 17, haze: 0.06, reflect: true },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.88, y: 0.56, sway: 12, speed: 0.055, seed: 15, haze: 0.08, reflect: true },
-      { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.42, y: 0.845, ay: 1.0, haze: 0.16, reflect: true, clipWater: true, seed: 19 },
-      { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.50, y: 0.805, ay: 1.0, reflect: true, seed: 23 },
-      { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: -0.18, y: 0.84, ay: 0.56, reflect: true, clipWater: true, seed: 29 },
-      { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 1.08, y: 0.85, ay: 0.60, flip: true, reflect: true, clipWater: true, seed: 30 },
+      { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.48, y: 0.875, ay: 1.0, haze: 0.16, reflect: true, clipWater: true, seed: 19 },
+      { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.50, dx: -252, y: 0.805, ay: 0.82, reflect: true, clipWater: true, seed: 29 },
+      { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.50, dx: 218, y: 0.805, ay: 0.74, flip: true, reflect: true, clipWater: true, seed: 30 },
+      { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.50, y: 0.805, ay: 1.0, reflect: true, clipWater: true, seed: 23 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.48, y: 0.24, cross: 9, seed: 31 },
     ],
     wide: {
@@ -193,10 +202,11 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.77, y: 0.43, sway: 14, speed: 0.04, seed: 16, haze: 0.10 },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.08, reflect: true },
         { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.06, reflect: true },
-        { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.60, y: 0.845, ay: 1.0, haze: 0.16, reflect: true, clipWater: true, seed: 19 },
-        { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.62, y: 0.805, ay: 1.0, reflect: true, seed: 23 },
-        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.20, y: 0.84, ay: 0.56, reflect: true, clipWater: true, seed: 29 },
-        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.94, y: 0.85, ay: 0.60, flip: true, reflect: true, clipWater: true, seed: 30 },
+        { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.61, y: 0.875, ay: 1.0, haze: 0.16, reflect: true, clipWater: true, seed: 19 },
+        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: -252, y: 0.805, ay: 0.82, reflect: true, clipWater: true, seed: 29 },
+        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.63, dx: 218, y: 0.805, ay: 0.74, flip: true, reflect: true, clipWater: true, seed: 30 },
+        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: 310, y: 0.805, ay: 0.78, flip: true, reflect: true, clipWater: true, seed: 32 },
+        { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.63, y: 0.805, ay: 1.0, reflect: true, clipWater: true, seed: 23 },
         { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.80, y: 0.34, cross: 9, seed: 31 },
       ],
     },
@@ -246,32 +256,34 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.50, x: 0.84, y: 1.04, ay: 0.66, haze: 0.16, seed: 51 },
       { kind: "op.rock", p: {}, img: ART.pineLedge, scale: 1, fit: 0.38, x: 0.28, y: 1.01, ay: 0.74, seed: 52 },
       { kind: "op.pine", p: { h: 240, dir: 1 }, fit: 0.66, x: 0.18, y: 0.94, seed: 53 },
-      { kind: "op.rock", p: {}, img: ART.buttressC, scale: 1, fit: 0.22, x: 0.18, y: 1.03, ay: 0.86, seed: 54 },
+      { kind: "op.rock", p: {}, img: ART.buttressC, scale: 1, fit: 0.22, x: 0.11, y: 1.03, ay: 0.86, seed: 54 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.52, y: 0.32, cross: 8, seed: 55 },
     ],
   },
-  // 6. Foxiang Ge entrance pavilion & full-width carved marble balustrade in cool morning mist (unified 0.25x scale)
+  // 6. Foxiang Ge entrance pavilion & dx-locked full-width carved marble balustrade in cool morning mist (unified 0.25x scale)
   door: {
     entry: "palace",
     sky: MIST,
     mist: { y: 0.84, h: 0.18, before: 1, dens: 0.42 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.44, x: 0.50, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.42 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.16, y: 0.84, ay: 0.15, seed: 62 },
-      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, y: 0.84, ay: 0.15, seed: 64 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.84, y: 0.84, ay: 0.15, seed: 65 },
-      { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.64, y: 0.84, ay: 1.0, seed: 63 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, seed: 62 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, seed: 64 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, seed: 65 },
+      { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: 36, y: 0.84, ay: 1.0, seed: 63 },
     ],
     wide: {
       mist: { y: 0.84, h: 0.18, before: 1, dens: 0.45 },
       pieces: [
         { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.42, x: 0.30, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.42 },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.76, y: 0.52, sway: 10, speed: 0.04, seed: 62, haze: 0.42 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.16, y: 0.84, ay: 0.15, seed: 65 },
-        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, y: 0.84, ay: 0.15, seed: 63 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.84, y: 0.84, ay: 0.15, seed: 66 },
-        { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.34, y: 0.84, ay: 1.0, seed: 64 },
-        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.68, y: 0.84, ay: 1.0, flip: true, seed: 67 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -492, y: 0.84, ay: 0.15, seed: 68 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, seed: 65 },
+        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, seed: 63 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, seed: 66 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, seed: 69 },
+        { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: -136, y: 0.84, ay: 1.0, seed: 64 },
+        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.50, dx: 136, y: 0.84, ay: 1.0, flip: true, seed: 67 },
       ],
     },
   },
@@ -342,7 +354,7 @@ const MIST_ALPHA = [0, 150, 210, 255] as const;
 const MIST_MIX = [0, 0.4, 0.55, 0.7] as const;
 const MIST_WHITE: Rgb = [246, 250, 252];
 /** The mist's drift, art px a second (whole px a step: the plan repaints only when the offset moves). */
-const MIST_DRIFT = 5;
+const MIST_DRIFT = 6;
 /** Rows a band with no lake runs on past the window's foot (room for a look's lift: never a gap under it). */
 const MIST_FOOT = 16;
 
@@ -610,7 +622,7 @@ export function foreOf(base: Scene): Scene | null {
 /** Two side framings of one place that put every piece in the same spot (nothing to paint again). */
 const sameFraming = (a: Scene, b: Scene): boolean =>
   a.pieces.length === b.pieces.length &&
-  a.pieces.every((pc, i) => pc.kind === b.pieces[i]!.kind && pc.x === b.pieces[i]!.x && pc.y === b.pieces[i]!.y && pc.fit === b.pieces[i]!.fit && pc.img === b.pieces[i]!.img) &&
+  a.pieces.every((pc, i) => pc.kind === b.pieces[i]!.kind && pc.x === b.pieces[i]!.x && pc.y === b.pieces[i]!.y && pc.dx === b.pieces[i]!.dx && pc.dy === b.pieces[i]!.dy && pc.fit === b.pieces[i]!.fit && pc.img === b.pieces[i]!.img) &&
   a.walker?.x === b.walker?.x;
 
 export interface WinState {
@@ -653,6 +665,7 @@ interface Win {
   back: HTMLCanvasElement | null;
   edge: HTMLCanvasElement | null;
   mist: HTMLCanvasElement | null;
+  refl: HTMLCanvasElement | null;
   field: Int16Array | null;
   over: { img: ImageData; cv: HTMLCanvasElement } | null;
   covering: boolean;
@@ -814,6 +827,12 @@ function bakeWalker(c: HTMLCanvasElement, img: HTMLImageElement, s: number): voi
 // Shared cache of crisp rasterized WebP art canvases so resizes & multiple bands never re-allocate or re-bake
 const artCache = new Map<string, Art>();
 
+/** Runtime multiplier applied to a piece's fixedScale (and its pixel-locked dx/dy offsets) at window height hNow. */
+function pieceScaleMul(fixedScale: number | undefined, hNow: number): number {
+  if (fixedScale === undefined) return 1;
+  return hNow < 110 ? 0.30 : hNow < 220 ? 0.5 : fixedScale < 0.4 && hNow > 600 ? hNow / 540 : 1;
+}
+
 /** Render a pre-baked WebP pixel-art asset at clean unified pixel scale (exact integer / clean fraction) with
  *  hard-alpha downsampling (zero fuzzy fringes, zero non-integer nearest-neighbour mixels) and sky haze. */
 function rasterImgArt(
@@ -833,13 +852,7 @@ function rasterImgArt(
     // on tiny dh__win headers, and scale micro-downscaled 2K facades (<0.4x) up proportionally on 2560x1440+
     // ultrawide canvases so multi-piece palace terraces overlap flush with zero sky gaps.
     const hNow = winH ?? 540;
-    s = hNow < 110
-      ? fixedScale * 0.30
-      : hNow < 220
-        ? fixedScale * 0.5
-        : fixedScale < 0.4 && hNow > 600
-          ? fixedScale * (hNow / 540)
-          : fixedScale;
+    s = fixedScale * pieceScaleMul(fixedScale, hNow);
   } else {
     const raw = targetH / nh;
     s = raw >= 0.75 ? Math.max(1, Math.round(raw)) : 1 / Math.max(2, Math.round(1 / Math.max(raw, 0.125)));
@@ -1004,7 +1017,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (scene !== win.scene && !(win.side && sameFraming(scene, win.scene))) {
       win.scene = scene;
       win.paintedH = 0;
-      win.back = win.mist = null;
+      win.back = win.mist = win.refl = null;
       win.walker = null;
       win.walkerBaked = [];
       win.walkerFrame = -1;
@@ -1017,7 +1030,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       win.cv.height = m.H;
       win.cv.style.width = `${(m.W * m.k) / m.dpr}px`;
       win.cv.style.height = `${(m.H * m.k) / m.dpr}px`;
-      win.back = win.edge = win.mist = null;
+      win.back = win.edge = win.mist = win.refl = null;
       win.field = null;
       win.over = null;
       win.dirty = true;
@@ -1218,7 +1231,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (!W || !H) return;
     const tt = animated ? t : 0;
     const bo = animated && motion.backOffset ? motion.backOffset(st, now) : null;
-    const plan: number[] = [bo ? bo[0] : 0, bo ? bo[1] : 0, scene.water ? Math.floor(tt * 5) : 0];
+    const lifeTick = !win.fore && animated ? Math.floor(tt * 6) : 0;
+    const plan: number[] = [bo ? bo[0] : 0, bo ? bo[1] : 0, lifeTick];
     const at: ([number, number] | null)[] = [];
     let mist: [number, number] | null = null;
     let walker: [number, number, number] | null = null;
@@ -1252,8 +1266,9 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       }
       const art = win.art[i];
       if (!art) { at.push(null); plan.push(-1e9); return; }
-      let x = pc.x * W + (pc.sway ? Math.sin(tt * (pc.speed ?? 0.05) * 6.28 + i) * pc.sway : 0);
-      const y = pc.y * H + (pc.bob ? Math.round(Math.sin(tt * (pc.speed ?? 0.5) * 6.28 + i * 1.7) * pc.bob) : 0);
+      const mul = pc.dx || pc.dy ? pieceScaleMul(pc.scale, H) : 1;
+      let x = pc.x * W + (pc.dx ? pc.dx * mul : 0) + (pc.sway ? Math.sin(tt * (pc.speed ?? 0.05) * 6.28 + i) * pc.sway : 0);
+      const y = pc.y * H + (pc.dy ? pc.dy * mul : 0) + (pc.bob ? Math.round(Math.sin(tt * (pc.speed ?? 0.5) * 6.28 + i * 1.7) * pc.bob) : 0);
       if (pc.cross) {
         const span = W + art.img.width;
         x = ((((pc.x * W + tt * pc.cross) % span) + span) % span) - art.img.width / 2;
@@ -1272,21 +1287,41 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (win.fore) ctx.clearRect(0, 0, W, H);
     else ctx.drawImage(backdrop(win), bo ? bo[0] : 0, -BACK_M + (bo ? bo[1] : 0));
     const waterY = scene.water ? Math.round(scene.water.y * H) + (bo ? bo[1] : 0) : -1;
-    // Soft lake reflections of reflected clouds / sky palaces before foreground & mist
-    if (!win.fore && waterY > 0) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, waterY, W, H - waterY);
-      ctx.clip();
-      ctx.globalAlpha = 0.24;
-      ctx.translate(0, waterY);
-      ctx.scale(1, -0.75);
-      ctx.translate(0, -waterY);
+    // Rippling mirror-lake reflections of clouds, arch bridge & sky palaces (cached offscreen canvas + horizontal wave strips)
+    if (!win.fore && waterY > 0 && waterY < H) {
+      const reflH = H - waterY;
+      if (!win.refl || win.refl.width !== W || win.refl.height !== reflH) {
+        const rc = document.createElement("canvas");
+        rc.width = W;
+        rc.height = reflH;
+        win.refl = rc;
+      }
+      const rc = win.refl;
+      const rctx = rc.getContext("2d")!;
+      rctx.clearRect(0, 0, W, reflH);
+      rctx.imageSmoothingEnabled = false;
+      rctx.save();
+      rctx.scale(1, -0.75);
+      rctx.translate(0, -waterY);
       scene.pieces.forEach((pc, i) => {
         if (!pc.reflect) return;
         const art = win.art[i], p = at[i];
-        if (art && p) ctx.drawImage(art.img, p[0], p[1]);
+        if (art && p) rctx.drawImage(art.img, p[0], p[1]);
       });
+      rctx.restore();
+      const strips = Math.min(20, Math.max(8, Math.round(reflH / 4)));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, waterY, W, reflH);
+      ctx.clip();
+      ctx.globalAlpha = 0.27;
+      for (let s = 0; s < strips; s++) {
+        const sy = Math.floor((s * reflH) / strips);
+        const sh = Math.max(1, Math.floor(((s + 1) * reflH) / strips) - sy);
+        const depth = (s + 0.5) / strips;
+        const wave = animated ? Math.round(Math.sin(tt * 3.1 + s * 0.72) * (0.8 + depth * 2.4)) : 0;
+        ctx.drawImage(rc, 0, sy, W, sh, wave, waterY + sy, W, sh);
+      }
       ctx.restore();
     }
     scene.pieces.forEach((pc, i) => {
@@ -1360,6 +1395,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       ctx.fillRect(0, waterY + 1, W, 1);
     }
     if (scene.water) ripples(win, tt, bo ? bo[1] : 0);
+    if (!win.fore) ambientLife(win, tt);
     if (!win.edgeless) ctx.drawImage(edge(win), 0, 0);
     if (covering) {
       if (!win.over) {
@@ -1377,21 +1413,90 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     }
   };
 
-  // Broad painterly sunlit shimmer ribbons (fast: ~24 rects instead of hundreds per frame)
+  // Broad painterly sunlit shimmer ribbons + crisp twinkling water glints (~34 fillRects, zero allocations)
   const ripples = (win: Win, t: number, dy: number): void => {
     const { ctx, W, H, scene } = win;
     // (under the mist's opaque body, not on it: the ripples start where the band ends)
     const m = scene.mist;
     const top = Math.max(Math.round(scene.water!.y * H), m ? Math.round((m.y + m.h) * H) : 0) + dy;
     const span = Math.max(1, H - top);
-    const frame = Math.floor(t * 5);
+    const frame = Math.floor(t * 6);
     for (let k = 0; k < 24; k++) {
       const f = (k + 0.5) / 24;
       const y = top + Math.round(f * f * span);
       const len = Math.round(W * (0.03 + 0.07 * hash(k * 11, frame % 24)));
-      const x = Math.round(hash(k * 7 + (frame >> 1), y - dy) * (W - len));
-      ctx.fillStyle = k % 3 === 0 ? "rgba(244,251,255,0.62)" : "rgba(182,228,244,0.36)";
+      const drift = Math.round((t * (4 + (k % 3) * 2)) % Math.max(1, W));
+      const base = Math.round(hash(k * 7 + (frame >> 2), y - dy) * Math.max(1, W - len));
+      const x = (base + drift) % Math.max(1, W - len + 1);
+      ctx.fillStyle = k % 3 === 0 ? "rgba(244,251,255,0.66)" : "rgba(182,228,244,0.38)";
       ctx.fillRect(x, y, len, 1);
+    }
+    // Crisp sunlit sparkle glints across the mirror water surface
+    for (let g = 0; g < 10; g++) {
+      const phase = Math.sin(t * (2.6 + (g % 4) * 0.55) + g * 1.9);
+      if (phase < 0.25) continue;
+      const f = 0.14 + 0.78 * hash(g, 97, win.index);
+      const y = top + Math.round(f * f * span);
+      const x = Math.round(((hash(g, 53, win.index) * W) + t * (2 + (g % 3))) % Math.max(1, W - 3));
+      const bright = phase > 0.72;
+      ctx.fillStyle = bright ? "rgba(255,255,255,0.88)" : "rgba(220,248,255,0.58)";
+      ctx.fillRect(x, y, bright ? 3 : 2, 1);
+      if (bright && y > top + 1) ctx.fillRect(x + 1, y - 1, 1, 1);
+    }
+  };
+
+  // Subtle living atmosphere per place: dawn blossom petals (palace), amber twilight fireflies (pine),
+  // morning mist petals (door), and sunlit alpine/sky motes (isles, sky, lake). Deterministic, crisp 1-2 art px.
+  const ambientLife = (win: Win, t: number): void => {
+    const { ctx, W, H, base } = win;
+    const isPalace = base === SCENES.palace;
+    const isPine = base === SCENES.pine;
+    const isDoor = base === SCENES.door;
+    const count = W < 220 ? 9 : 16;
+    const yCap = base.water ? Math.round(base.water.y * H) : H;
+    for (let k = 0; k < count; k++) {
+      const sx = hash(k, 17, win.index);
+      const sy = hash(k, 41, win.index);
+      const sp = 0.7 + hash(k, 73, win.index) * 0.8;
+      let x: number, y: number;
+      if (isPalace || isDoor) {
+        // Gentle drifting blossom petals & sunrise dust across the eaves
+        const vx = (isPalace ? 7.5 : 5.5) * sp;
+        const vy = (isPalace ? 4.2 : 3.2) * sp;
+        x = ((sx * W + t * vx + Math.sin(t * 2.1 + k * 1.4) * 5) % W + W) % W;
+        y = ((sy * H + t * vy) % H + H) % H;
+        const petal = k % 3 !== 0;
+        ctx.fillStyle = petal
+          ? (isPalace ? "rgba(255,232,236,0.86)" : "rgba(255,238,242,0.84)")
+          : "rgba(255,248,218,0.72)";
+        const rx = Math.round(x), ry = Math.round(y);
+        ctx.fillRect(rx, ry, petal ? 2 : 1, 1);
+        if (petal && ((Math.floor(t * 4) + k) & 1) === 0) ctx.fillRect(rx + 1, ry + 1, 1, 1);
+      } else if (isPine) {
+        // Warm amber-gold twilight fireflies rising lazily above the dusk cliffs & mist
+        const pulse = 0.5 + 0.5 * Math.sin(t * (2.2 + (k % 3) * 0.6) + k * 1.7);
+        if (pulse < 0.22) continue;
+        x = ((sx * W + Math.sin(t * 0.9 * sp + k * 2.1) * 9 + t * 2.4 * sp) % W + W) % W;
+        const bandH = Math.max(24, Math.round(H * 0.65));
+        y = H - (((sy * bandH + t * 3.6 * sp) % bandH + bandH) % bandH);
+        const rx = Math.round(x), ry = Math.round(y);
+        ctx.fillStyle = pulse > 0.7 ? "rgba(255,242,174,0.92)" : "rgba(255,204,126,0.68)";
+        ctx.fillRect(rx, ry, pulse > 0.78 ? 2 : 1, 1);
+        if (pulse > 0.85) {
+          ctx.fillStyle = "rgba(255,222,148,0.34)";
+          ctx.fillRect(rx, ry - 1, 1, 1);
+          ctx.fillRect(rx, ry + 1, 1, 1);
+        }
+      } else {
+        // Sunlit gorge / sky air-motes floating calmly across open air above the lake
+        const vx = 5.2 * sp;
+        const vy = 1.6 * sp;
+        x = ((sx * W + t * vx + Math.sin(t * 1.4 + k) * 4) % W + W) % W;
+        y = ((sy * yCap + t * vy) % Math.max(16, yCap) + yCap) % Math.max(16, yCap);
+        const glint = 0.5 + 0.5 * Math.sin(t * 2.5 + k * 2.3);
+        ctx.fillStyle = glint > 0.65 ? "rgba(255,253,238,0.84)" : "rgba(226,248,255,0.58)";
+        ctx.fillRect(Math.round(x), Math.round(y), glint > 0.8 ? 2 : 1, 1);
+      }
     }
   };
 
@@ -1410,7 +1515,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     const st: WinState = { W: 0, H: 0, index, top: 0, bottom: 0, bandTop: 0, bandBottom: 0, vh: innerHeight, arrived: -1 };
     wins.push({
       el, band, index, cv, ctx, base: scene, scene, W: 0, H: 0, k: 0, paintedH: 0, side, edgeless: fore || el.dataset.edge === "none", fore, watch,
-      back: null, edge: null, mist: null,
+      back: null, edge: null, mist: null, refl: null,
       field: null, over: null, covering: !!motion.cover && animated && !fore, plan: null, art: [],
       walker: null, walkerBaked: [], walkerFrame: -1, walkerS: 1, walkerFrames: null, visible: false, seen: false,
       gen: 0, dirty: true, st,

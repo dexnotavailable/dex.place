@@ -71,21 +71,26 @@ export function shiraito(b: WorldBuilder): void {
   const ledge = (x0: number, x1: number, thick: number, taper0: boolean, taper1: boolean, opening = false): void => {
     const top = along(x0, x1);
     const bottom: number[] = [];
-    for (let x = x1; x >= x0; x -= h(1.1)) {
+    // Round 25 W3: thin west toe all the way to an 8px wedge tucked 100% BEHIND boardwalk's 18px timber stringer
+    // (yOn(DIAG)-4..yOn(DIAG)+14) with fine 0.45 H corbel steps & smoothstep curve — ZERO blunt vertical chop!
+    const tipD = 8;
+    const stepAt = (x: number): number => (taper0 && x - x0 < h(4.5) ? h(0.45) : h(1.1));
+    for (let x = x1; x > x0 + 6; x -= stepAt(x)) {
       const u = (x - x0) / Math.max(1, x1 - x0);
-      // thinning to a point where it meets the planks, so no ledge ends in a cut
-      const k = Math.min(taper0 ? Math.min(1, u * 4) : 1, taper1 ? Math.min(1, (1 - u) * 4) : 1);
-      bottom.push(x, yOn(DIAG, x) + h(0.5) + (thick - h(0.5)) * k + h(0.5) * Math.sin(x / h(4.3)) * k);
+      const kRaw = Math.min(taper0 ? Math.min(1, u * 3.4) : 1, taper1 ? Math.min(1, (1 - u) * 3.4) : 1);
+      const k = kRaw * kRaw * (3 - 2 * kRaw);
+      const baseD = taper0 || taper1 ? tipD : h(0.5);
+      bottom.push(x, yOn(DIAG, x) + baseD + (thick - baseD) * k + h(0.45) * Math.sin(x / h(4.3)) * k);
     }
-    bottom.push(x0, yOn(DIAG, x0) + (taper0 ? h(0.5) : thick));
+    bottom.push(x0, yOn(DIAG, x0) + (taper0 ? tipD : thick));
     // (drawn over the foot of the Gate Road pillar that stands on it: she walks in front of it)
     if (opening) {
       // the upper ledge shows at approach and play zoom against the palace cliff face; keeping it
       // at minLevel 0.45 avoids carving a floating diagonal slab across the palace mountain massif
       // in the widest TESU panorama, while staying rock-solid when she walks or views Shiraito.
-      // (Round 21 W1: switched from cap:"path" -> cap:"bare" to eliminate the sheared 8px concrete strip
-      // & stray pale hanging kerbRock icicle; weathered stepped flagstones are painted by `cliffpath` at z=1.8!)
-      const rock = { top, bottom, cap: "bare", rough: 10, teeth: 0.4, veg: 0.55, shade: 0.26 };
+      // (Round 21 W1: cap:"bare" -> stepped flagstones painted by `cliffpath` at z=1.8;
+      //  Round 25 W3: joinL: 96 dampens rough/teeth to 0px at the west rock toe so nothing pokes below the stringer!)
+      const rock = { top, bottom, cap: "bare", rough: 10, teeth: 0.4, veg: 0.55, shade: 0.26, joinL: 96 };
       b.piece("play", "op.rock", 0, 0, { ...rock, fadeY: h(72), fadeH: h(9) }, { z: 1, seed: 31337, minLevel: 0.45 });
       b.piece("play", "op.rock", 0, 0, rock, { z: 0, seed: 31337, minLevel: 0.9 });
     } else b.piece("play", "mass", 0, 0, { top, bottom, rock: "karst", cap: "moss", flat: false, shade: 0.14 }, { z: 1 });
@@ -207,11 +212,11 @@ export function shiraito(b: WorldBuilder): void {
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 420 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 527,
   });
-  const rampTop = along(FOOT_X, h(110));
+  const rampTop = along(FOOT_X, h(110.0));
   // Dramatic stepped karst crag teeth & undercut spurs along the climbing right ramp underside
-  // (breaks up the uniform parallel wedge into natural Zhangjiajie rock teeth!) + hanging cliff vines
+  // (Round 25 W3: tapers cleanly to a 2px wedge tucked 100% behind boardwalk's stringer at 110.0 H!)
   const rampTeeth: [number, number][] = [
-    [110.0, 0.95], [108.4, 1.85], [107.0, 1.20], [105.4, 2.75],
+    [109.95, 0.02], [109.3, 0.34], [108.4, 1.65], [107.0, 1.20], [105.4, 2.75],
     [103.8, 1.45], [102.2, 2.20], [100.6, 3.45], [99.1, 2.55],
   ];
   const unifiedBottom: number[] = [];
@@ -242,18 +247,36 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "op.bench", h(90.55), footY, { w: 76 }, { z: 1, seed: 7919 * 553 });
   b.piece("play", "op.heap", h(83.85), footY + 3, { w: 68, plan: [[0.08, 0.55, 22, 0.28], [0.46, 0.94, 15, 0.34]] }, { z: 1, seed: 7919 * 563 });
   b.piece("play", "op.heap", h(96.85), footY + 3, { w: 84, plan: [[0.06, 0.50, 26, 0.26], [0.42, 0.92, 18, 0.32]] }, { z: 1, seed: 7919 * 565 });
-  // the water mill & old mountain inn: curved glazed-jade mountain sanctuary cottages (variants 5 & 6)
-  b.piece("play", "tsuji.house", h(85.9), footY, { w: 170, h: 150, variant: 5 }, { z: 2 });
-  b.piece("play", "op.barrel", h(87.05), footY, { h: 34, ladle: true }, { z: 2, seed: 7919 * 555 });
-  b.piece("play", "crate", h(87.48), footY, { w: 34, h: 30 }, { z: 2, seed: 7919 * 557 });
+  // the water mill & old mountain inn: curved glazed-jade mountain sanctuary cottages (variants 5 & 6,
+  // Round 24 P2: monumental architecture scale >= 2.0 H; Round 25 W4: noLanterns:true synced w/ @palace #492
+  // so live swaying eave-lantern sprites swing ghost-free in the chasm breeze!)
+  b.piece("play", "tsuji.house", h(85.85), footY, { w: 208, h: 206, variant: 5, noLanterns: true }, { z: 2 });
+  b.piece("play", "op.barrel", h(87.15), footY, { h: 34, ladle: true }, { z: 2, seed: 7919 * 555 });
+  b.piece("play", "crate", h(87.55), footY, { w: 34, h: 30 }, { z: 2, seed: 7919 * 557 });
   b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8 });
   // Carved mossy granite & cedar mill-race sluice connecting the waterwheel tailrace directly to the cliff-edge waterfall lip (palace #352/#355)
   b.piece("play", "millrace", VILLAGE_X0 - h(0.82), footY, { wheelX: h(1.42), w: 66 }, { z: 0.5, seed: 7919 * 569 });
-  b.piece("play", "rack", h(88.2), footY, { w: 184 }, { z: 3 });
-  b.piece("play", "tsuji.house", h(93.2), footY, { w: 150, h: 130, variant: 6 }, { z: 2 });
-  b.piece("play", "jar", h(94.45), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
-  b.piece("play", "jar", h(94.78), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
-  b.usable({ id: "old-inn", x0: h(92.4), y0: footY - h(1.5), x1: h(94.0), y1: footY, label: "the old inn", action: { kind: "say", text: "An old inn, its door boarded up. The planks look newer than the door." } });
+  // Round 25 W4: Live fluttering golden rice & dried mountain-trout drying rack (1:1 auto-seed slot swap -> 0 downstream reseed!)
+  b.sprite({ id: "shiraito-rack", plane: "play", kind: "rack", x: h(88.75), y: footY, p: { w: 184 }, frames: 6, fps: 6, reflect: false });
+  b.piece("play", "tsuji.house", h(93.15), footY, { w: 210, h: 198, variant: 6, noLanterns: true }, { z: 2 });
+  b.piece("play", "jar", h(94.68), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
+  b.piece("play", "jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
+  // Round 25 W4: Live swaying cottage eave lanterns (exact anchor parity w/ tsuji.house variants 5 & 6),
+  // gently flexing alpine pine foliage tufts, and @gameplay #490 Phase 2 NPC `kite-master` (all explicit seeds -> 0 downstream reseed!)
+  b.sprite({ id: "shiraito-mill-lantern-w", plane: "play", kind: "swaylantern", x: h(85.85) - 108, y: footY - 137, p: { style: "cottage", phase: 0.0 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 581 });
+  b.sprite({ id: "shiraito-mill-lantern-e", plane: "play", kind: "swaylantern", x: h(85.85) + 108, y: footY - 137, p: { style: "cottage", phase: 1.5 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 582 });
+  b.sprite({ id: "shiraito-inn-lantern-w",  plane: "play", kind: "swaylantern", x: h(93.15) - 109, y: footY - 132, p: { style: "cottage", phase: 2.6 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 583 });
+  b.sprite({ id: "shiraito-inn-lantern-e",  plane: "play", kind: "swaylantern", x: h(93.15) + 109, y: footY - 132, p: { style: "cottage", phase: 4.1 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 584 });
+  b.sprite({ id: "shiraito-pine-breeze-w",  plane: "play", kind: "breezepine",     x: h(84.22), y: footY - 122, p: { w: 68, h: 28, dir: -1, phase: 0.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 585 });
+  b.sprite({ id: "shiraito-pine-breeze-c",  plane: "play", kind: "breezepine",     x: h(90.35), y: footY - 126, p: { w: 78, h: 30, dir: -1, phase: 2.0 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 586 });
+  b.sprite({ id: "shiraito-pine-breeze-e",  plane: "play", kind: "breezepine",     x: h(96.05), y: footY - 116, p: { w: 68, h: 28, dir: -1, phase: 3.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 587 });
+  // Round 26 W5: live foaming waterfall lip crest boil + mist puffs & gently swaying hanging cliff vines under village bluff
+  b.sprite({ id: "shiraito-waterfall-crest",plane: "play", kind: "waterfallcrest", x: VILLAGE_X0 - h(0.82), y: footY + 6, p: { w: 66 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 588 });
+  b.sprite({ id: "shiraito-bluff-vines-w",  plane: "play", kind: "swayvine",       x: h(86.2),  y: footY + h(4.35), p: { w: 120, h: 64, count: 4, phase: 0.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 589 });
+  b.sprite({ id: "shiraito-bluff-vines-e",  plane: "play", kind: "swayvine",       x: h(91.8),  y: footY + h(3.95), p: { w: 130, h: 58, count: 4, phase: 2.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 590 });
+  // Round 26 W5: kite-master slid cleanly east of drying fish rack & bench onto open grass (91.45 H, clear of old inn at 93.15 H)
+  b.sprite({ id: "kite-master",             plane: "play", kind: "seo",            x: h(91.45), y: footY,           p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7510 });
+  b.usable({ id: "old-inn", x0: h(92.2), y0: footY - h(1.6), x1: h(94.1), y1: footY, label: "the old inn", action: { kind: "say", text: "An old inn, its door boarded up. The planks look newer than the door." } });
 
   // --- behind: the great wall of falls reaches back to the massif, rice terraces into the mist.
   // Its top stands at 90 H, below anything the opening's frames show of this plane (from the

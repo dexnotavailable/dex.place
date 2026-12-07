@@ -71,9 +71,10 @@ function furPuff(c: PaintCtx, cx: number, cy: number, rx: number, ry: number, se
 
 export interface LionP {
   /**
-   * 0, 1: idle (a stately rhythmic head bob), 2: blink, 3: the Update Pounce's wind-up, 4: pouncing,
-   * 5: flinching from a hit, 6: staggered to one knee, 7: bowing, 8: the two performers out
-   * of the costume, bowing beside it.
+   * 0, 1: idle (a stately rhythmic head bob), 2: blink, 3: Update Pounce wind-up (brow flash + fiery eyes),
+   * 4: pouncing, 5: flinching from a hit, 6: staggered to one knee, 7: bowing, 8: the two performers out
+   * of the costume bowing beside festive ribbons, 9: Imperial Roar / Stomp Shockwave (rearing wide-jaw
+   * bellow w/ jade-mirror burst), 10: Sweeping Lunge / Spin-Claw (low driving forward strike).
    */
   frame?: number;
 }
@@ -91,23 +92,35 @@ interface LionPose {
   x0: number;
   x1: number;
   mouth: number;
-  eyes: "open" | "shut" | "swirl" | "squeeze";
-  legs: "stand" | "crouch" | "leap" | "kneel" | "bow";
+  eyes: "open" | "shut" | "swirl" | "squeeze" | "flare";
+  legs: "stand" | "crouch" | "leap" | "kneel" | "bow" | "roar" | "sweep";
   /** Ear perk (+1 perked / roaring, 0 relaxed, -1 pinned back). */
   ears: number;
   /** Tail lift offset (px, negative = higher). */
   tailDy: number;
+  /** Jade-mirror forehead spirit flash + starburst on telegraph / roar / sweep frames. */
+  mirrorFlash?: boolean;
+  /** Glowing golden-ember roar aura inside wide-open jaws on Imperial Roar frame. */
+  roarAura?: boolean;
+  /** Extra dynamic streamer whip speed (0..1.5). */
+  whip?: number;
 }
 
 const POSES: LionPose[] = [
-  { hx: 118, hy: -98, rearTop: -106, frontTop: -102, rearHem: -46, frontHem: -48, x0: -162, x1: 78, mouth: 0.32, eyes: "open", legs: "stand", ears: 0.4, tailDy: -6 },
-  { hx: 120, hy: -104, rearTop: -108, frontTop: -105, rearHem: -47, frontHem: -50, x0: -162, x1: 78, mouth: 0.68, eyes: "open", legs: "stand", ears: 0.8, tailDy: -12 },
-  { hx: 118, hy: -98, rearTop: -106, frontTop: -102, rearHem: -46, frontHem: -48, x0: -162, x1: 78, mouth: 0.28, eyes: "shut", legs: "stand", ears: 0.2, tailDy: -5 },
-  { hx: 128, hy: -124, rearTop: -84, frontTop: -96, rearHem: -30, frontHem: -40, x0: -166, x1: 82, mouth: 1.0, eyes: "open", legs: "crouch", ears: 1.0, tailDy: -18 },
-  { hx: 142, hy: -102, rearTop: -114, frontTop: -110, rearHem: -60, frontHem: -58, x0: -178, x1: 90, mouth: 0.88, eyes: "open", legs: "leap", ears: 0.9, tailDy: -14 },
-  { hx: 100, hy: -88, rearTop: -104, frontTop: -94, rearHem: -46, frontHem: -46, x0: -160, x1: 72, mouth: 0.10, eyes: "squeeze", legs: "stand", ears: -1.0, tailDy: 4 },
-  { hx: 110, hy: -54, rearTop: -104, frontTop: -70, rearHem: -46, frontHem: -22, x0: -160, x1: 72, mouth: 0.48, eyes: "swirl", legs: "kneel", ears: -0.9, tailDy: 8 },
-  { hx: 116, hy: -46, rearTop: -114, frontTop: -66, rearHem: -54, frontHem: -18, x0: -160, x1: 72, mouth: 0.0, eyes: "shut", legs: "bow", ears: -0.25, tailDy: -16 },
+  { hx: 118, hy: -98, rearTop: -106, frontTop: -102, rearHem: -46, frontHem: -48, x0: -162, x1: 78, mouth: 0.32, eyes: "open", legs: "stand", ears: 0.4, tailDy: -6, whip: 0.2 },
+  { hx: 120, hy: -104, rearTop: -108, frontTop: -105, rearHem: -47, frontHem: -50, x0: -162, x1: 78, mouth: 0.68, eyes: "open", legs: "stand", ears: 0.8, tailDy: -12, whip: 0.35 },
+  { hx: 118, hy: -98, rearTop: -106, frontTop: -102, rearHem: -46, frontHem: -48, x0: -162, x1: 78, mouth: 0.28, eyes: "shut", legs: "stand", ears: 0.2, tailDy: -5, whip: 0.15 },
+  { hx: 128, hy: -124, rearTop: -84, frontTop: -96, rearHem: -30, frontHem: -40, x0: -166, x1: 82, mouth: 1.0, eyes: "flare", legs: "crouch", ears: 1.0, tailDy: -20, mirrorFlash: true, whip: 0.85 },
+  { hx: 144, hy: -104, rearTop: -116, frontTop: -112, rearHem: -60, frontHem: -58, x0: -178, x1: 92, mouth: 0.90, eyes: "flare", legs: "leap", ears: 0.95, tailDy: -18, whip: 1.2 },
+  { hx: 100, hy: -88, rearTop: -104, frontTop: -94, rearHem: -46, frontHem: -46, x0: -160, x1: 72, mouth: 0.10, eyes: "squeeze", legs: "stand", ears: -1.0, tailDy: 4, whip: 0.4 },
+  { hx: 110, hy: -54, rearTop: -104, frontTop: -70, rearHem: -46, frontHem: -22, x0: -160, x1: 72, mouth: 0.48, eyes: "swirl", legs: "kneel", ears: -0.9, tailDy: 8, whip: 0.1 },
+  { hx: 116, hy: -46, rearTop: -114, frontTop: -66, rearHem: -54, frontHem: -18, x0: -160, x1: 72, mouth: 0.0, eyes: "shut", legs: "bow", ears: -0.25, tailDy: -16, whip: 0.15 },
+  // 8: handled specially in lion.paint (unmasked bowing performers finale)
+  { hx: 58, hy: -44, rearTop: -36, frontTop: -32, rearHem: -7, frontHem: -7, x0: -102, x1: 30, mouth: 0, eyes: "shut", legs: "stand", ears: -0.5, tailDy: 14, whip: 0 },
+  // 9: Imperial Roar / Stomp Shockwave (rearing chest-high inhale & wide-jaw bellow w/ jade-mirror flash & fiery eyes!)
+  { hx: 132, hy: -134, rearTop: -96, frontTop: -120, rearHem: -38, frontHem: -56, x0: -168, x1: 86, mouth: 1.0, eyes: "flare", legs: "roar", ears: 1.0, tailDy: -26, mirrorFlash: true, roarAura: true, whip: 1.35 },
+  // 10: Sweeping Lunge / Spin-Claw (low predatory forward-whipping strike w/ blazing eyes, gilded sweep arc & trailing streamers!)
+  { hx: 156, hy: -82, rearTop: -116, frontTop: -80, rearHem: -54, frontHem: -28, x0: -178, x1: 98, mouth: 0.94, eyes: "flare", legs: "sweep", ears: 0.85, tailDy: -22, mirrorFlash: true, whip: 1.5 },
 ];
 
 /** Sculpted Southern Foshan/Heshan guardian lion-dance head mask (gilded lacquer, jade mirror, curved horn, tiered fur!). */
@@ -119,23 +132,53 @@ function lionHead(c: PaintCtx, hx: number, hy: number, pose: LionPose): void {
     if (X >= c.buf.ox && X < c.buf.x1 && Y >= c.buf.oy && Y < c.buf.y1) c.buf.set(X, Y, v);
   };
 
-  // 1. Billowing layered cream-ivory fur mane collar framing the back of the mask + crimson silk collar ribbons
-  for (let i = 0; i < 6; i++) {
-    const t = i / 5;
-    const py = Math.min(-10, hy - 40 + t * 84);
-    const px = hx - 48 - Math.sin(t * Math.PI) * 10;
-    furPuff(c, px, py, 16 + Math.sin(t * Math.PI) * 5, 14, i * 11 + 3, -1);
+  // 1. Billowing layered cream-ivory fur mane collar framing the back of the mask + sweeping gilded silk streamers
+  const whip = pose.whip ?? 0.25;
+  // Sweeping articulated imperial crimson-and-gold silk collar streamers whipping behind the mane!
+  if (hy < -58) {
+    const sLen = Math.round(46 + whip * 34);
+    const sTop = hy - 22 - Math.round(whip * 12);
+    const sBot = Math.min(-4, hy + 46);
+    fill(c, hx - 52 - sLen, sTop, hx - 34, sBot, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      if (ly > -2) return 0;
+      const t = clamp(((hx - 40) - lx) / Math.max(1, sLen), 0, 1);
+      if (t <= 0 || t >= 1) return 0;
+      // Two undulating ceremonial gilded silk ribbons (upper crimson-gold + lower gold-jade trim)
+      const y1 = hy - 4 + t * (18 - whip * 22) + Math.sin(t * 7.2 + whip * 3) * (4.5 + whip * 4.5);
+      const y2 = hy + 18 + t * (26 - whip * 18) + Math.cos(t * 6.4 - whip * 2.4) * (4.0 + whip * 3.5);
+      const w1 = 4.6 * (1 - t * 0.45);
+      const w2 = 3.8 * (1 - t * 0.42);
+      const d1 = Math.abs(ly - y1), d2 = Math.abs(ly - y2);
+      if (d1 > w1 && d2 > w2) return 0;
+      const isR1 = d1 <= w1;
+      const d = isR1 ? d1 : d2;
+      const rw = isR1 ? w1 : w2;
+      // Swallowtail gold-tassel tip at ribbon end
+      if (t > 0.86) return d > rw * 0.45 ? P.gold[0]! : P.gold[2]!;
+      if (d > rw - 1.15) return isR1 ? P.gold[1]! : P.bronze[2]!;
+      if (isR1 && Math.abs(((t * 6) % 1) - 0.5) < 0.08) return P.gold[1]!;
+      return isR1
+        ? tone(P.red, clamp(0.38 + t * 0.28 + (d / rw) * 0.16, 0.22, 0.92), x, y, 0.14)
+        : tone(P.gold, clamp(0.24 + t * 0.30 + (d / rw) * 0.18, 0.08, 0.84), x, y, 0.14);
+    });
   }
-  // Trailing crimson-and-gold ceremonial collar ribbons fluttering behind the mane (tucked above floor on bowed/slumped frames!)
-  const ribBot = Math.min(-2, hy + 68);
+  for (let i = 0; i < 7; i++) {
+    const t = i / 6;
+    const py = Math.min(-10, hy - 44 + t * 88);
+    const px = hx - 49 - Math.sin(t * Math.PI) * (11 + whip * 3);
+    furPuff(c, px, py, 17 + Math.sin(t * Math.PI) * 5.5, 14.5, i * 11 + 3, -1);
+  }
+  // Trailing crimson-and-gold ceremonial collar tassels hanging below the mane (clamped above floor!)
+  const ribBot = Math.min(-2, hy + 70);
   if (hy < -58 && ribBot > hy + 30) {
     fill(c, hx - 66, hy + 28, hx - 34, ribBot, (x, y, u, v) => {
-      const wave = Math.sin(v * 5 + pose.mouth) * 0.14;
+      const wave = Math.sin(v * 5 + pose.mouth + whip * 2) * (0.14 + whip * 0.06);
       const uu = u + wave;
       const r1 = Math.abs(uu - 0.34) < 0.12;
       const r2 = Math.abs(uu - 0.68) < 0.10;
       if (!r1 && !r2) return 0;
-      if (v > 0.86) return P.gold[1]!;
+      if (v > 0.84) return v > 0.92 ? P.gold[0]! : P.gold[2]!;
       return tone(P.red, clamp(0.42 + v * 0.30 + (r2 ? 0.10 : 0), 0.28, 0.90), x, y, 0.14);
     });
   }
@@ -188,9 +231,14 @@ function lionHead(c: PaintCtx, hx: number, hy: number, pose: LionPose): void {
   // 3. Articulated Hinged Lower Jaw, Shadowed Cavern Throat, Curled Tongue, Ivory Fangs, Chin Beard & Throat Bell!
   const jy = Math.min(-13, hy + 32 + pose.mouth * 20);
   if (pose.mouth > 0.10) {
-    // Deep crimson-lacquer roaring mouth interior
-    fill(c, hx - 12, hy + 14, hx + 52, jy + 2, (x, y, u, v) => {
+    // Deep crimson-lacquer roaring mouth interior (blazing golden-ember breath core on Imperial Roar!)
+    fill(c, hx - 12, hy + 14, hx + 54, jy + 2, (x, y, u, v) => {
       if (u < 0.06 || v > 0.94) return P.lacquer[4]!;
+      if (pose.roarAura) {
+        const core = Math.hypot((u - 0.56) * 1.4, (v - 0.45) * 1.5);
+        if (core < 0.42) return P.ember[0]!;
+        if (core < 0.72) return tone(P.ember, clamp((core - 0.35) * 1.8, 0.10, 0.88), x, y, 0.14);
+      }
       return tone(P.red, clamp(0.84 - u * 0.18 + v * 0.12, 0.60, 0.98), x, y, 0.14);
     });
     // Sculpted curled vermilion velvet tongue inside open maw
@@ -291,15 +339,30 @@ function lionHead(c: PaintCtx, hx: number, hy: number, pose: LionPose): void {
     }
   }
 
-  // 5. Octagonal Carved Antique-Gold & Glowing Emerald-Jade Forehead Mirror (Bagua Mirror)
+  // 5. Octagonal Carved Antique-Gold & Glowing Emerald-Jade Forehead Mirror (Bagua Mirror + Telegraph Flash Burst!)
   const mx = hx + 4, my = hy - 34;
-  fill(c, mx - 13, my - 13, mx + 13, my + 13, (x, y) => {
+  const flashPad = pose.mirrorFlash ? 24 : 13;
+  fill(c, mx - flashPad, my - flashPad, mx + flashPad, my + flashPad, (x, y) => {
     const dx = c.lx(x + 0.5) - mx, dy = c.ly(y + 0.5) - my;
     const oct = Math.max(Math.abs(dx), Math.abs(dy), (Math.abs(dx) + Math.abs(dy)) * 0.72);
-    if (oct > 11.5) return 0;
-    if (oct > 9.8) return goldEdge;
-    if (oct > 7.4) return dx - dy > 0 ? P.gold[0]! : P.gold[2]!;
-    // glowing jade spirit mirror with crisp diagonal specular flash
+    if (oct > 11.5) {
+      if (!pose.mirrorFlash) return 0;
+      // Crisp 4-point imperial jade-gold spirit starburst rays radiating from forehead mirror on telegraph/roar/sweep!
+      const adx = Math.abs(dx), ady = Math.abs(dy);
+      const onAxis = (adx < 2.2 && ady < 23) || (ady < 2.2 && adx < 23);
+      const onDiag = Math.abs(adx - ady) < 1.8 && Math.hypot(dx, dy) < 18.5;
+      if (!onAxis && !onDiag) return 0;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 15.5) return P.paper[0]!;
+      return onAxis ? P.gold[0]! : P.jade[0]!;
+    }
+    if (oct > 9.8) return pose.mirrorFlash ? P.gold[0]! : goldEdge;
+    if (oct > 7.4) return dx - dy > 0 ? P.gold[0]! : (pose.mirrorFlash ? P.gold[1]! : P.gold[2]!);
+    // glowing jade spirit mirror with blazing core on mirrorFlash frames
+    if (pose.mirrorFlash) {
+      if (Math.hypot(dx, dy) < 4.5) return P.paper[0]!;
+      return tone(P.jade, clamp(0.06 + Math.hypot(dx, dy) / 20, 0.02, 0.44), x, y, 0.12);
+    }
     if (Math.abs(dx + dy + 2) < 1.8) return P.paper[0]!;
     return tone(P.jade, clamp(0.24 + (dy - dx) / 22, 0.04, 0.80), x, y, 0.14);
   });
@@ -352,11 +415,12 @@ function lionHead(c: PaintCtx, hx: number, hy: number, pose: LionPose): void {
       }
       return;
     }
-    // Crisp expressive open or staggered swirl eye with fierce slanted gilded guardian brow-lid!
+    // Crisp expressive open, blazing fiery flare, or staggered swirl eye with fierce slanted gilded guardian brow-lid!
+    const isFlare = pose.eyes === "flare";
     oval(c, ex, ey, rx, ry, (x, y, du, dv, d) => {
-      if (d > 0.82) return P.lacquer[4]!;
+      if (d > 0.82) return isFlare ? P.ember[3]! : P.lacquer[4]!;
       // Fierce regal slanted upper lacquer eyelid (angles boldly down toward snout -> ferocious guardian charisma!)
-      const lidCut = pose.eyes === "open" ? (-0.52 + du * (pose.mouth > 0.7 ? 0.34 : 0.22)) : -1.2;
+      const lidCut = (pose.eyes === "open" || isFlare) ? (-0.52 + du * (pose.mouth > 0.7 ? 0.36 : 0.22)) : -1.2;
       if (dv < lidCut) {
         if (dv > lidCut - 0.18) return P.gold[0]!;
         return tone(P.red, clamp(0.36 - du * 0.20, 0.18, 0.86), x, y, 0.14);
@@ -367,6 +431,13 @@ function lionHead(c: PaintCtx, hx: number, hy: number, pose: LionPose): void {
         const sp = ((r * 2.6 + a / (Math.PI * 2)) % 1 + 1) % 1;
         return sp < 0.34 ? P.ink[0]! : P.paper[0]!;
       }
+      if (isFlare) {
+        // Blazing incandescent imperial ember eye on telegraph/roar/pounce/sweep frames!
+        const pd = Math.hypot((du - 0.14) * 1.12, (dv - 0.04) * 1.05);
+        if (pd < 0.36) return P.paper[0]!;
+        if (pd < 0.64) return tone(P.ember, clamp((pd - 0.30) * 1.8, 0.04, 0.65), x, y, 0.12);
+        return tone(P.gold, clamp(0.18 + dv * 0.30, 0.04, 0.72), x, y, 0.12);
+      }
       // Bold obsidian pupil + rich golden guardian iris + crisp twin catchlights!
       const pd = Math.hypot((du - 0.14) * 1.05, (dv - 0.04) * 1.05);
       if (pd < 0.50) {
@@ -376,6 +447,14 @@ function lionHead(c: PaintCtx, hx: number, hy: number, pose: LionPose): void {
       if (pd < 0.70) return tone(P.gold, clamp(0.20 + dv * 0.36, 0.04, 0.78), x, y, 0.14);
       return dv < lidCut + 0.18 ? P.paper[2]! : P.paper[0]!;
     });
+    // Fiery trailing temple glint streaming backward from the outer eye corner on blazing combat frames
+    if (isFlare) {
+      fill(c, ex - rx - 14, ey - 5, ex - rx + 2, ey + 3, (x, y) => {
+        const dx = (ex - rx) - c.lx(x + 0.5), dy = c.ly(y + 0.5) - (ey - 1 - dx * 0.18);
+        if (dx < 0 || dx > 14 || Math.abs(dy) > 2.4 * (1 - dx / 15)) return 0;
+        return dx < 5 ? P.paper[0]! : dx < 10 ? P.ember[0]! : P.gold[1]!;
+      });
+    }
   };
   drawEye(hx + 16, hy - 10, 12.5, 11.5);
   drawEye(hx + 42, hy - 12, 8.0, 9.0);
@@ -549,6 +628,8 @@ function lionLegs(c: PaintCtx, pose: LionPose, which: "far" | "near"): void {
       case "leap": footX = fx + (front ? 34 : -40); footY = hem + 32; knee = front ? -12 : 12; break;
       case "kneel": if (front) { footX = fx - 18; footY = 0; knee = 23; } break;
       case "bow": if (front) { footX = fx + 5; knee = 19; } break;
+      case "roar": knee = front ? 14 : -18; footX = fx + (front ? 18 : -16); footY = front && !isFar ? -10 : 0; break;
+      case "sweep": knee = front ? 22 : -14; footX = fx + (front ? 30 : -22); footY = 0; break;
     }
     if (pose.legs === "leap") hipX = fx + (front ? 8 : -8);
     leg(c, hipX, hem + 4, footX, footY, knee, isFar);
@@ -692,21 +773,32 @@ function performer(c: PaintCtx, x: number, flip: number, seed: number): void {
 
 export const lion = definePainter<LionP>("lion", {
   bounds() {
-    return [-250, -218, 280, 4];
+    return [-250, -236, 286, 4];
   },
   paint(c, p) {
     const f = p.frame ?? 0;
-    if (f >= 8) {
+    if (f === 8) {
       // out of the costume: soft stone contact shadow + compact imperial lion silk slumped neatly on the
-      // Prize Court flagstones, flanked cleanly inside the red rope ring by both bowing acrobat performers!
+      // Prize Court flagstones with festive celebratory gold-crimson ribbon flourishes, flanked cleanly
+      // inside the red rope ring by both bowing acrobat performers!
       fill(c, -118, -1, 126, 2, (x) => {
         const lx = c.lx(x + 0.5);
         if (lx < -114 || lx > 122) return 0;
         return lx > -106 && lx < 114 ? P.karst[7]! : P.karst[6]!;
       });
-      const flat: LionPose = { hx: 58, hy: -44, rearTop: -36, frontTop: -32, rearHem: -7, frontHem: -7, x0: -102, x1: 30, mouth: 0, eyes: "shut", legs: "stand", ears: -0.5, tailDy: 14 };
+      const flat: LionPose = { hx: 58, hy: -44, rearTop: -36, frontTop: -32, rearHem: -7, frontHem: -7, x0: -102, x1: 30, mouth: 0, eyes: "shut", legs: "stand", ears: -0.5, tailDy: 14, whip: 0 };
       lionBody(c, flat);
       lionHead(c, flat.hx, flat.hy, flat);
+      // Joyful festive crimson-and-gold celebratory ribbon bows arched over the folded lion cape!
+      for (const [rcx, rcy, dir] of [[-58, -50, -1], [-12, -54, 1], [18, -56, 1]] as const) {
+        fill(c, rcx - 22, rcy - 14, rcx + 22, rcy + 14, (x, y) => {
+          const lx = (c.lx(x + 0.5) - rcx) * dir, ly = c.ly(y + 0.5) - rcy;
+          const wave = Math.sin(lx * 0.24) * 5.5 - Math.abs(lx) * 0.16;
+          if (Math.abs(lx) > 19 || Math.abs(ly - wave) > 2.4) return 0;
+          if (Math.abs(lx) > 16) return P.gold[0]!;
+          return Math.abs(ly - wave) > 1.3 ? P.gold[1]! : tone(P.red, clamp(0.32 + (lx + 20) / 60, 0.18, 0.86), x, y, 0.14);
+        });
+      }
       performer(c, -148, 1, 1);
       performer(c, 156, -1, 2);
       return;
@@ -724,6 +816,21 @@ export const lion = definePainter<LionP>("lion", {
     lionBody(c, pose);
     lionLegs(c, pose, "near");
     lionHead(c, pose.hx, pose.hy, pose);
+    // Crisp gilded-jade martial sweep crescent & trailing wind-ribbons on frame 10 (Sweeping Lunge!)
+    if (f === 10) {
+      fill(c, 118, -118, 258, -10, (x, y) => {
+        const lx = c.lx(x + 0.5) - 166, ly = c.ly(y + 0.5) + 56;
+        const r = Math.hypot(lx / 82, ly / 54);
+        const ang = Math.atan2(ly / 54, lx / 82);
+        if (ang < -0.95 || ang > 0.85) return 0;
+        const outer = 0.96 - Math.abs(ang + 0.05) * 0.12;
+        const inner = outer - (0.14 - Math.abs(ang + 0.05) * 0.08);
+        if (r > outer || r < inner) return 0;
+        if (r > outer - 0.035) return P.paper[0]!;
+        if (r > inner + (outer - inner) * 0.45) return P.gold[0]!;
+        return P.jade[1]!;
+      });
+    }
   },
 });
 

@@ -62,26 +62,26 @@ interface ChampionDef {
   body: { x: number; y: number; w: number; h: number };
   /** Half its length along the floor (keeps it inside the ring). */
   half: number;
-  frames: { idle: [number, number]; blink: number; windup: number; move: number; flinch: number; stagger: number; bow: number; out: number };
+  frames: { idle: [number, number]; blink: number; windup: number; move: number; flinch: number; stagger: number; bow: number; out: number; roar?: number; sweep?: number };
   /** Where the glint sits over a staggered champion (facing right). */
   glint: [number, number];
 }
 
-/** The Prize Court's guardian champion (guards YUKI's release). Entrance: it installs itself. Move: the Update Pounce. */
+/** The Prize Court's guardian champion (guards YUKI's release). Entrance: it installs itself. Moves: Update Pounce, Imperial Roar Shockwave, Sweeping Lunge. */
 const LION: ChampionDef = {
   product: "yuki",
   kind: "lion",
   hp: 120,
   body: { x: -170, y: -165, w: 345, h: 165 },
   half: 1.92 * H,
-  frames: { idle: [0, 1], blink: 2, windup: 3, move: 4, flinch: 5, stagger: 6, bow: 7, out: 8 },
+  frames: { idle: [0, 1], blink: 2, windup: 3, move: 4, flinch: 5, stagger: 6, bow: 7, out: 8, roar: 9, sweep: 10 },
   glint: [0.95 * H, -1.35 * H],
 };
 
 export interface CourtHost {
   readonly player: Player;
   readonly vfx: Vfx;
-  readonly feel: { freeze(ticks: number): void; sound(id: string, volume?: number): void };
+  readonly feel: { freeze(ticks: number): void; slowmo?(factor: number, ticks: number): void; sound(id: string, volume?: number): void };
   readonly camera: { shake(amplitude: number, duration: number): void };
   sprite(id: string): SpriteDef;
   setFlag(f: string, on?: boolean): void;
@@ -107,7 +107,18 @@ export class Court {
   private x = LION_X;
   private y = 0;
   private facing = -1;
-  private ai = { phase: "walk" as "walk" | "windup" | "leap", t: 0, next: 80, from: 0, to: 0, hitHer: false };
+  private ai = {
+    phase: "walk" as "walk" | "windup" | "leap" | "roar_in" | "roar" | "sweep_in" | "sweep",
+    t: 0,
+    next: 80,
+    from: 0,
+    to: 0,
+    hitHer: false,
+    seq: 0,
+  };
+  /** Travelling jade-gold floor shockwave unleashed by Imperial Roar (jump or dash through it). */
+  private shock: { x: number; dir: 1 | -1; t: number; hitHer: boolean } | null = null;
+  private enraged = false;
   private flinch = 0;
   private white = 0;
   private cheer = 0;
@@ -150,7 +161,9 @@ export class Court {
     this.x = LION_X;
     this.clampX();
     this.facing = -1;
-    this.ai = { phase: "walk", t: 0, next: 70, from: 0, to: 0, hitHer: false };
+    this.ai = { phase: "walk", t: 0, next: 64, from: 0, to: 0, hitHer: false, seq: 0 };
+    this.shock = null;
+    this.enraged = false;
     this.hits = 0;
     const p = this.host.player;
     this.stepFrom = p.body.x < Court.CHALLENGER_X ? p.body.x : null;
@@ -165,6 +178,8 @@ export class Court {
   /** She left (through the door): the champion bows out at once, nothing is downloaded. */
   cancel(): void {
     if (!this.busy) return;
+    this.shock = null;
+    this.enraged = false;
     this.hide();
     this.go("idle");
     this.host.setFlag("bout", false);
@@ -236,15 +251,26 @@ export class Court {
     else if (s === "stagger") this.tickStagger();
     else if (s === "finish") this.tickFinish();
     else if (s === "bow") {
+      if (this.t === 8) {
+        // Herald Bao strikes a celebratory victory gong chime as the Lion bows
+        this.struck = 0;
+        this.host.sprite("gong").frame = gongFrame(0);
+        this.host.feel.sound("gong");
+        this.host.vfx.spawn("ring.wide", { x: GONG_X, y: this.y - 1.45 * H, facing: 1 });
+        this.host.camera.shake(2.5, 10);
+      }
+      if (this.t === 14 || this.t === 36 || this.t === 56) this.confettiBurst(this.t === 14 ? 0 : this.t === 36 ? -1.4 * H : 1.4 * H);
       if (this.t >= 66) {
         this.go("out");
         this.host.cue("music:resolve");
       }
     } else if (s === "out") {
+      if (this.t === 20 || this.t === 52) this.confettiBurst(this.t === 20 ? -0.9 * H : 0.9 * H);
       if (this.t >= 84) {
         const c = this.center();
         this.host.vfx.spawn("burst.big", { x: c[0], y: c[1], facing: 1 });
         this.host.vfx.spawn("feathers", { x: c[0], y: c[1], facing: 1 });
+        this.host.vfx.spawn("embers.gold", { x: c[0], y: c[1] - 0.3 * H, facing: 1 });
         this.host.feel.sound("poof");
         this.hide();
         this.host.setFlag(`won-${this.prize!.picked.id}`, true);
@@ -255,6 +281,15 @@ export class Court {
       }
     }
     this.pose(p);
+  }
+
+  /** Festive burst of crimson/gold paper confetti & drifting petals across the Prize Court. */
+  private confettiBurst(dx = 0): void {
+    const cx = Math.min(RING_X1 - 0.8 * H, Math.max(RING_SHOW_X0 + 0.8 * H, this.x + dx));
+    const cy = this.y - 1.55 * H;
+    this.host.vfx.spawn("feathers", { x: cx, y: cy, facing: 1 });
+    this.host.vfx.spawn("embers.gold", { x: cx, y: cy + 0.25 * H, facing: 1 });
+    this.host.vfx.spawn("burst.red", { x: cx, y: cy + 0.1 * H, facing: 1, scale: 0.72 });
   }
 
   private center(): [number, number] {
@@ -316,38 +351,64 @@ export class Court {
     const b = p.body;
     const [lo, hi] = this.ringBounds();
     const ai = this.ai;
+    const enraged = this.enraged || this.hp < this.def.hp * 0.55;
     ai.t++;
     if (ai.phase === "walk") {
       this.facing = b.x < this.x ? -1 : 1;
-      // a lion-dance shuffle to a respectful distance inside the drawn rope ring
-      const want = Math.min(hi, Math.max(lo, b.x - this.facing * 3.3 * H));
+      // a lion-dance shuffle to a respectful distance inside the drawn rope ring (snappier when enraged!)
+      const want = Math.min(hi, Math.max(lo, b.x - this.facing * (enraged ? 2.9 : 3.3) * H));
       const d = want - this.x;
-      if (Math.abs(d) > 8) this.x += Math.sign(d) * Math.min(Math.abs(d), 1.1);
+      const step = enraged ? 1.55 : 1.1;
+      if (Math.abs(d) > 8) this.x += Math.sign(d) * Math.min(Math.abs(d), step);
+      if (enraged && this.t % 20 === 0) {
+        this.host.vfx.spawn("embers.gold", { x: this.x + this.facing * 0.55 * H, y: this.y - 1.15 * H, facing: this.facing });
+      }
       if (ai.t >= ai.next) {
-        ai.phase = "windup";
         ai.t = 0;
-        ai.to = Math.min(hi, Math.max(lo, b.x - this.facing * 0.6 * H));
-        // Flat pixel-crisp landing telegraph seated squarely on the ring deck (never dipping onto the terrace lip)
-        // plus a crisp golden flare at the rearing head so the Update Pounce reads cleanly.
-        const tx = Math.min(RING_X1 - 0.7 * H, Math.max(RING_SHOW_X0 + 0.7 * H, ai.to));
-        this.host.vfx.spawn("ring.small", {
-          x: tx, y: this.y - 5, facing: this.facing,
-          params: { r1: 58, thickness: 4, flat: 0.08, glow: 0, duration: 28 },
-        });
-        this.host.vfx.spawn("flash.gold", { x: this.x + this.facing * 0.9 * H, y: this.y - 1.25 * H, facing: this.facing, scale: 1.4 });
-        this.host.vfx.spawn("sparks.hit", { x: this.x + this.facing * 0.9 * H, y: this.y - 1.15 * H, facing: this.facing });
-        this.host.feel.sound("lion-windup");
+        const dist = Math.abs(b.x - this.x);
+        // 3-move festival cadence: rotate Update Pounce, Imperial Roar Shockwave, and Sweeping Lunge
+        const mod = ai.seq++ % 3;
+        const pick = enraged
+          ? (mod === 0 ? "sweep" : mod === 1 ? "roar" : "pounce")
+          : (mod === 0 ? "pounce" : mod === 1 ? "roar" : dist < 3.8 * H ? "sweep" : "pounce");
+        if (pick === "roar") {
+          ai.phase = "roar_in";
+          this.host.vfx.spawn("embers.gold", { x: this.x + this.facing * 0.85 * H, y: this.y - 1.15 * H, facing: this.facing });
+          this.host.vfx.spawn("flash.gold", { x: this.x + this.facing * 0.85 * H, y: this.y - 1.2 * H, facing: this.facing, scale: 1.25 });
+          this.host.vfx.spawn("ring.small", { x: this.x + this.facing * 0.9 * H, y: this.y - 5, facing: this.facing, params: { r1: 48, thickness: 4, flat: 0.09, glow: 0, duration: 24 } });
+          this.host.feel.sound("lion-windup");
+        } else if (pick === "sweep") {
+          ai.phase = "sweep_in";
+          ai.from = this.x;
+          ai.to = Math.min(hi, Math.max(lo, this.x + this.facing * Math.min(2.6 * H, Math.max(1.4 * H, dist))));
+          this.host.vfx.spawn("streak.markRed", { x: this.x + this.facing * 0.95 * H, y: this.y - 0.95 * H, facing: this.facing });
+          this.host.vfx.spawn("sparks.hit", { x: this.x + this.facing * 0.9 * H, y: this.y - 0.85 * H, facing: this.facing });
+          this.host.feel.sound("lion-windup");
+        } else {
+          ai.phase = "windup";
+          ai.to = Math.min(hi, Math.max(lo, b.x - this.facing * 0.6 * H));
+          // Flat pixel-crisp landing telegraph seated squarely on the ring deck (never dipping onto the terrace lip)
+          // plus a crisp golden flare at the rearing head so the Update Pounce reads cleanly.
+          const tx = Math.min(RING_X1 - 0.7 * H, Math.max(RING_SHOW_X0 + 0.7 * H, ai.to));
+          this.host.vfx.spawn("ring.small", {
+            x: tx, y: this.y - 5, facing: this.facing,
+            params: { r1: 58, thickness: 4, flat: 0.08, glow: 0, duration: 28 },
+          });
+          this.host.vfx.spawn("flash.gold", { x: this.x + this.facing * 0.9 * H, y: this.y - 1.25 * H, facing: this.facing, scale: 1.4 });
+          this.host.vfx.spawn("sparks.hit", { x: this.x + this.facing * 0.9 * H, y: this.y - 1.15 * H, facing: this.facing });
+          this.host.feel.sound("lion-windup");
+        }
       }
     } else if (ai.phase === "windup") {
       // the Update Pounce's tell: it rears up, mouth wide
-      if (ai.t >= 34) {
+      if (ai.t >= (enraged ? 28 : 34)) {
         ai.phase = "leap";
         ai.t = 0;
         ai.from = this.x;
         ai.to = Math.min(hi, Math.max(lo, b.x - this.facing * 0.6 * H));
         ai.hitHer = false;
       }
-    } else {
+    } else if (ai.phase === "leap") {
       const u = Math.min(1, ai.t / 36);
       this.x = ai.from + (ai.to - ai.from) * (u * u * (3 - 2 * u));
       if (!ai.hitHer && p.dead === 0) {
@@ -361,16 +422,98 @@ export class Court {
       if (ai.t >= 36) {
         ai.phase = "walk";
         ai.t = 0;
-        ai.next = 100 + Math.floor(Math.random() * 60);
+        ai.next = enraged ? 56 + Math.floor(Math.random() * 34) : 92 + Math.floor(Math.random() * 52);
         this.host.vfx.spawn("dust.land", { x: this.x, y: this.y, facing: 1 });
         this.host.vfx.spawn("ring.dust", { x: this.x, y: this.y - 4, facing: 1, params: { flat: 0.1 } });
         this.host.camera.shake(3, 10);
         this.host.feel.sound("lion-land");
       }
+    } else if (ai.phase === "roar_in") {
+      // Imperial Roar / Stomp Shockwave inhale: gathers golden sparks before stamping the court floor
+      if (ai.t % 8 === 0) {
+        this.host.vfx.spawn("embers.gold", { x: this.x + this.facing * 0.9 * H, y: this.y - 1.1 * H, facing: this.facing });
+      }
+      if (ai.t >= (enraged ? 24 : 28)) {
+        ai.phase = "roar";
+        ai.t = 0;
+        const sx = this.x + this.facing * 1.1 * H;
+        this.shock = { x: sx, dir: this.facing as 1 | -1, t: 0, hitHer: false };
+        this.host.vfx.spawn("ring.wide", { x: sx, y: this.y - 6, facing: this.facing, params: { flat: 0.1 } });
+        this.host.vfx.spawn("dust.land", { x: sx, y: this.y, facing: this.facing });
+        this.host.vfx.spawn("embers.gold", { x: sx, y: this.y - 0.55 * H, facing: this.facing });
+        this.host.camera.shake(4.5, 14);
+        this.host.feel.sound("lion-land");
+        this.cheer = Math.max(this.cheer, 45);
+      }
+    } else if (ai.phase === "roar") {
+      // Hold roaring stomp posture (frame 9) while the jade-gold shockwave rolls across the ring
+      if (ai.t >= (enraged ? 28 : 34)) {
+        ai.phase = "walk";
+        ai.t = 0;
+        ai.next = enraged ? 54 + Math.floor(Math.random() * 32) : 88 + Math.floor(Math.random() * 48);
+      }
+    } else if (ai.phase === "sweep_in") {
+      // Sweeping Lunge / Spin-Claw crouch coil
+      if (ai.t >= (enraged ? 18 : 22)) {
+        ai.phase = "sweep";
+        ai.t = 0;
+        ai.from = this.x;
+        ai.to = Math.min(hi, Math.max(lo, this.x + this.facing * (enraged ? 2.55 : 2.15) * H));
+        ai.hitHer = false;
+        this.host.vfx.spawn("streak.thrust", { x: this.x + this.facing * 0.9 * H, y: this.y - 0.75 * H, facing: this.facing });
+        this.host.vfx.spawn("dust.kick", { x: this.x, y: this.y, facing: -this.facing });
+        this.host.feel.sound("lion-windup");
+      }
+    } else if (ai.phase === "sweep") {
+      const span = enraged ? 22 : 26;
+      const u = Math.min(1, ai.t / span);
+      const ease = 1 - (1 - u) * (1 - u);
+      this.x = ai.from + (ai.to - ai.from) * ease;
+      if (ai.t % 5 === 0) {
+        this.host.vfx.spawn("dust.kick", { x: this.x - this.facing * 0.4 * H, y: this.y, facing: -this.facing });
+        this.host.vfx.spawn("sparks.hit", { x: this.x + this.facing * 1.1 * H, y: this.y - 0.65 * H, facing: this.facing });
+      }
+      if (!ai.hitHer && p.dead === 0 && ai.t >= 3 && ai.t <= span - 3) {
+        const box = this.bodyBox();
+        if (p.hurtboxes().some((hb) => overlap(hb, box))) {
+          ai.hitHer = true;
+          p.hit(p.hp > 1 ? 1 : 0, this.facing, [5.2, -3.5]);
+        }
+      }
+      if (ai.t >= span) {
+        ai.phase = "walk";
+        ai.t = 0;
+        ai.next = enraged ? 50 + Math.floor(Math.random() * 30) : 84 + Math.floor(Math.random() * 44);
+        this.host.vfx.spawn("dust.land", { x: this.x, y: this.y, facing: this.facing });
+        this.host.camera.shake(2.5, 8);
+      }
     }
+    this.tickShock(p);
     this.clampX();
     this.takeHits(p);
     this.clampX();
+  }
+
+  /** Advances the Imperial Roar's readable horizontal floor shockwave (jumpable & dashable). */
+  private tickShock(p: Player): void {
+    const sh = this.shock;
+    if (!sh) return;
+    sh.t++;
+    sh.x += sh.dir * (this.enraged ? 8.2 : 6.8);
+    if (sh.t % 4 === 1) {
+      this.host.vfx.spawn("ring.dust", { x: sh.x, y: this.y - 5, facing: sh.dir, params: { flat: 0.1 } });
+      this.host.vfx.spawn("embers.gold", { x: sh.x, y: this.y - 22, facing: sh.dir });
+      this.host.vfx.spawn("sparks.hit", { x: sh.x, y: this.y - 14, facing: sh.dir });
+    }
+    if (!sh.hitHer && p.dead === 0) {
+      const waveBox: WorldBox = { x: sh.x - 34, y: this.y - 44, w: 68, h: 44 };
+      if (p.hurtboxes().some((hb) => overlap(hb, waveBox))) {
+        sh.hitHer = true;
+        // she cannot lose: a champion never takes her last point
+        p.hit(p.hp > 1 ? 1 : 0, sh.dir, [4.2, -5.2]);
+      }
+    }
+    if (sh.x < RING_SHOW_X0 || sh.x > RING_X1 || sh.t >= 64) this.shock = null;
   }
 
   /** Her hits on the champion: each hitbox group once per swing; nothing but her press finishes it. */
@@ -413,11 +556,21 @@ export class Court {
     this.flinch = h.heavy || reach ? 16 : 10;
     this.cheer = Math.max(this.cheer, 30);
     this.host.feel.freeze(h.hitstop);
-    if (this.ai.phase !== "leap") {
+    if (this.ai.phase !== "leap" && this.ai.phase !== "sweep") {
       this.x += dir * Math.min(reach ? 40 : h.heavy ? 26 : 10, Math.abs(h.knockback[0]) * 2);
       this.clampX();
     }
+    if (!this.enraged && this.hp > floor && this.hp < this.def.hp * 0.55) {
+      // Festival Enrage beat: roaring embers, hyped spectators, snappier cadence
+      this.enraged = true;
+      const c = this.center();
+      this.host.vfx.spawn("embers.gold", { x: c[0], y: c[1], facing: 1 });
+      this.host.vfx.spawn("ring.wide", { x: c[0], y: this.y - 8, facing: 1, params: { flat: 0.12 } });
+      this.host.camera.shake(4, 14);
+      this.cheer = Math.max(this.cheer, 120);
+    }
     if (this.hp <= floor) {
+      this.shock = null;
       this.go("stagger");
       this.ai.phase = "walk";
       const c = this.center();
@@ -434,20 +587,24 @@ export class Court {
 
   private tickFinish(): void {
     if (this.t === 1) {
-      // the hit plays after the download has started: a one-frame flash, an ink splash
+      // the hit plays after the download has started: dramatic hitstop + slow-mo impact beat + festival confetti burst
       const c = this.center();
-      this.white = 2;
+      this.white = 3;
       this.host.vfx.spawn("flash.big", { x: c[0], y: c[1], facing: 1 });
       this.host.vfx.spawn("burst.red", { x: c[0], y: c[1], facing: 1 });
+      this.host.vfx.spawn("ring.wide", { x: c[0], y: this.y - 8, facing: 1, params: { flat: 0.12 } });
+      this.host.vfx.spawn("feathers", { x: c[0], y: c[1] - 0.35 * H, facing: 1 });
+      this.host.vfx.spawn("embers.gold", { x: c[0], y: c[1] - 0.25 * H, facing: 1 });
       this.host.vfx.spawn("smoke.dark", { x: c[0], y: c[1], facing: 1 });
-      this.host.feel.freeze(8);
-      this.host.camera.shake(6, 16);
+      this.host.feel.freeze(10);
+      this.host.feel.slowmo?.(0.35, 20);
+      this.host.camera.shake(6.5, 18);
       this.host.feel.sound("finish");
-      // the win: the crowd cheers on the killing blow (approved crowd cheer; the blow itself has no approved sound yet)
+      // the win: the crowd cheers on the killing blow
       this.host.feel.sound("cheer");
-      this.cheer = 150;
+      this.cheer = 220;
     }
-    if (this.t >= 26) this.go("bow");
+    if (this.t >= 28) this.go("bow");
   }
 
   /** Sets the sprites for this tick: Bao, the stands, the champion, its glint and HP. */
@@ -458,6 +615,9 @@ export class Court {
     if (s === "gong") {
       bao.flip = false;
       bao.frame = this.t < 14 ? 2 : 3;
+    } else if (s === "bow" && this.t < 24) {
+      bao.flip = false;
+      bao.frame = this.t < 8 ? 2 : 3;
     } else {
       bao.flip = p.body.x < BAO_X;
       bao.frame = s === "stagger" ? 4 : Math.floor(this.t / 50) % 2;
@@ -473,12 +633,14 @@ export class Court {
     champ.flip = this.facing < 0;
     champ.white = this.white > 0 ? 1 : 0;
     if (this.white > 0) this.white--;
-    let fr: number = f.idle[Math.floor(this.t / 14) % 2]!;
+    let fr: number = f.idle[Math.floor(this.t / (this.enraged ? 10 : 14)) % 2]!;
     if (s === "entrance") fr = this.t > 100 ? f.windup : f.idle[0];
     else if (s === "fight") {
       if (this.flinch > 0) { fr = f.flinch; this.flinch--; }
-      else if (this.ai.phase === "windup") fr = f.windup;
+      else if (this.ai.phase === "windup" || this.ai.phase === "roar_in" || this.ai.phase === "sweep_in") fr = f.windup;
       else if (this.ai.phase === "leap") fr = f.move;
+      else if (this.ai.phase === "roar") fr = f.roar ?? f.windup;
+      else if (this.ai.phase === "sweep") fr = f.sweep ?? f.move;
       else if (this.t % 170 > 160) fr = f.blink;
     } else if (s === "stagger" || s === "finish") fr = f.stagger;
     else if (s === "bow") fr = f.bow;
@@ -499,7 +661,7 @@ export class Court {
   }
 
   /** Debug and tests. */
-  state_(): { state: State; hp: number; x: number; hits: number } {
-    return { state: this.state, hp: this.hp, x: Math.round(this.x), hits: this.hits };
+  state_(): { state: State; hp: number; x: number; hits: number; phase: string; enraged: boolean; shock: boolean } {
+    return { state: this.state, hp: this.hp, x: Math.round(this.x), hits: this.hits, phase: this.ai.phase, enraged: this.enraged, shock: !!this.shock };
   }
 }

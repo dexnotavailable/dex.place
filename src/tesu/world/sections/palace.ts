@@ -112,8 +112,8 @@ export function palace(b: WorldBuilder): void {
   artSprite(b, "palace-terrace-seam", "/art/parts/palace-terrace-seam/", h(144.80), FLOOR_Y + 2, 1.0, 420, false);
 
   // 1c. Grounded forecourt bamboo grove rising from palace-terrace-seam's mossy flagstone ledge,
-  //     tucked cleanly behind palace-wing-w's overhanging jade eaves
-  b.sprite({ id: "forecourt-bamboo", plane: "play", kind: "op.bamboo", x: h(143.75), y: yOn(ROAD_PTS(), h(144.1)) + 2, p: { w: 68, h: 420 }, frames: 4, fps: 4 });
+  //     swaying gently in the mountain breeze beside Tomoe (Round 26 P6: 8-frame sinusoidal sway!)
+  b.sprite({ id: "forecourt-bamboo", plane: "play", kind: "op.bamboo", x: h(143.75), y: yOn(ROAD_PTS(), h(144.1)) + 2, p: { w: 68, h: 420, frames: 8 }, frames: 8, fps: 5 });
 
   // 2. Soaring 4-tier octagonal Foxiang Ge central pagoda keep (1140x1256 at native level 1.0,
   //    seated flush on the marble terrace deck at FLOOR_Y)
@@ -133,7 +133,12 @@ export function palace(b: WorldBuilder): void {
   const bannerX0 = lx + 44;
   const bannerY = ly - 532;
   const bannerEndY = FLOOR_Y - 464;
-  b.sprite({ id: "hall-banners", plane: "play", kind: "op.banners", x: bannerX0, y: bannerY, p: { w: h(144.58) - bannerX0, dy: bannerEndY - bannerY, drop: h(1.42), n: 3 }, frames: 4, fps: 6 });
+  b.sprite({ id: "hall-banners", plane: "play", kind: "op.banners", x: bannerX0, y: bannerY, p: { w: h(144.58) - bannerX0, dy: bannerEndY - bannerY, drop: h(1.42), n: 3, frames: 8 }, frames: 8, fps: 6 });
+
+  // 4b. Tomoe welcoming travelers on the Ink Palace west forecourt approach (Round 25 P5; auto-intercepted by NpcDraw!)
+  b.sprite({ id: "tomoe", plane: "play", kind: "seo", x: h(145.65), y: FLOOR_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7505 });
+  // 4c. Live breathing warm candlelight shimmer & swaying tassel on Watchtower's arched entrance lantern (Round 26 P6)
+  b.sprite({ id: "watchtower-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: lx, y: ly - 56, p: { rx: 8, ry: 10, tassel: 8 }, frames: 8, fps: 5, reflect: false });
 
   // 5. Animated swinging imperial crimson & rosewood-lattice doors pixel-locked 1:1 inside West Pavilion's
   //    exact doorway cavity (shifted -6 px with palace-wing-w to y = FLOOR_Y - 31)
@@ -150,6 +155,10 @@ export function palace(b: WorldBuilder): void {
     seed: 4741,
     opens: { x0: HALL_DOOR_X - h(1.8), x1: DOOR_X1 + h(1), dy: h(1.5) },
   });
+  // 5b. Live breathing warm candlelight shimmer & swaying tassel centered 1:1 on the Ink Palace hanging doorway
+  //     lantern (op.doors lanX = 14074 + 81 = 14155, lanY = FLOOR_Y - 31 - 147 + 45.6 = FLOOR_Y - 132; drawn
+  //     after hall-doors-leaves so open doors never clip the glow!) (Round 26 P6)
+  b.sprite({ id: "palace-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: 14155, y: FLOOR_Y - 132, p: { rx: 12, ry: 14, tassel: 10 }, frames: 8, fps: 5, reflect: false });
   b.usable({ id: "hall-doors", x0: DOOR_X0, y0: FLOOR_Y - h(2.4), x1: DOOR_X1, y1: FLOOR_Y, label: "go in", action: { kind: "door", to: "hall-in" } });
 
   // the forecourt ends at the doors: a hard edge with a reason (the hall's wall)

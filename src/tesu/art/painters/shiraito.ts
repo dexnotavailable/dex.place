@@ -458,12 +458,15 @@ export const cliffpath = definePainter<CliffPathP>("cliffpath", {
       const stepCenter = clamp(x1 + (Math.floor(rlx / RUN) + 0.5) * RUN, x0, x1);
       const ty = clamp(yAt(p.pts, stepCenter), lineY - 6.0, lineY + 4.0);
       const kStep = ((rlx % RUN) + RUN) % RUN;
-      const taperL = clamp((lx - x0) / 48, 0, 1);
+      const taperLRaw = clamp((lx - x0) / 108, 0, 1);
+      const taperL = taperLRaw * taperLRaw * (3 - 2 * taperLRaw);
       const taperR = clamp((x1 - lx) / 14, 0, 1);
       // Substantial 3-4 course mossy dry-stone retaining masonry (~38..56px deep along steep DIAG slope)
-      // stepping organically into bedrock with buttress thickenings every ~140px
+      // stepping organically into bedrock with buttress thickenings every ~140px; smoothly corbels from
+      // 8px tucked completely behind boardwalk's 18px timber stringer at x0 (149.2 H) — ZERO blunt cliff chop!
       const pierSwell = Math.pow(0.5 + 0.5 * Math.cos((lx - x1 + 65) / 45), 3) * 14;
-      const wallD = (38 + pierSwell + (fbm1(lx * 0.042, 811, 3) - 0.38) * 20 + (vnoise1(lx / 9.5, 817) - 0.5) * 6) * (0.45 + 0.55 * taperL);
+      const fullWallD = 38 + pierSwell + (fbm1(lx * 0.042, 811, 3) - 0.38) * 20 + (vnoise1(lx / 9.5, 817) - 0.5) * 6;
+      const wallD = 8 + (fullWallD - 8) * taperL;
       const shadD = (12 + 6 * vnoise1(lx / 14, 823)) * taperL * (0.55 + 0.45 * taperR);
       const yLim0 = Math.max(b.oy, Math.floor(c.Y(ty - 7)));
       const yLim1 = Math.min(b.y1, Math.ceil(c.Y(ty + wallD + shadD + 2)));
@@ -551,7 +554,7 @@ export interface WheelP {
  */
 export const millwheel = definePainter<WheelP>("millwheel", {
   bounds(p) {
-    return [-p.r - 24, -p.r - 16, p.r + 22, p.r + 20];
+    return [-p.r - 30, -p.r - 18, p.r + 26, p.r + 24];
   },
   paint(c, p) {
     const r = p.r, f = (p.frame ?? 0) & 7;
@@ -694,51 +697,63 @@ export const millwheel = definePainter<WheelP>("millwheel", {
     // 4. Live cascading water ribbons pouring off every descending west-side bucket + churning tailrace splash boil!
     for (let bi = 0; bi < buckets; bi++) {
       const ba = ((a0 + bi * stepB) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-      // Descending west arc (screen coords: 10:30 o'clock = 1.24*PI -> 9 o'clock = PI -> 7:00 o'clock = 0.60*PI)
-      if (ba < 0.60 * Math.PI || ba > 1.24 * Math.PI) continue;
+      // Descending west arc (screen coords: 10:30 o'clock = 1.24*PI -> 9 o'clock = PI -> 7:00 o'clock = 0.58*PI)
+      if (ba < 0.58 * Math.PI || ba > 1.26 * Math.PI) continue;
       const bx = Math.cos(ba) * (r + 3.5);
       const by = Math.sin(ba) * (r + 3.5);
-      const spillK = Math.sin(((ba - 0.60 * Math.PI) / (0.64 * Math.PI)) * Math.PI); // strongest around 8..9:30 o'clock
-      const dropLen = Math.min(baseY + 2 - by, 14 + spillK * 46);
+      const spillK = Math.sin(((ba - 0.58 * Math.PI) / (0.68 * Math.PI)) * Math.PI); // strongest around 8..9:30 o'clock
+      const dropLen = Math.min(baseY + 3 - by, 18 + spillK * 52);
       if (dropLen < 4) continue;
-      const X0 = Math.max(c.buf.ox, Math.floor(c.X(bx - 5))), X1 = Math.min(c.buf.x1, Math.ceil(c.X(bx + 4)));
+      const X0 = Math.max(c.buf.ox, Math.floor(c.X(bx - 6))), X1 = Math.min(c.buf.x1, Math.ceil(c.X(bx + 5)));
       const Y0 = Math.max(c.buf.oy, Math.floor(c.Y(by))), Y1 = Math.min(c.buf.y1, Math.ceil(c.Y(by + dropLen)));
       for (let y = Y0; y < Y1; y++) {
         const ly = c.ly(y + 0.5);
         const dv = (ly - by) / Math.max(1, dropLen);
-        const cxW = bx - dv * 4.5 + Math.sin(ly * 0.25 + bi) * 1.1;
-        const hwW = (1.6 + spillK * 1.9) * (1 - dv * 0.35);
+        const cxW = bx - dv * 5.2 + Math.sin(ly * 0.25 + bi + angP) * 1.2;
+        const hwW = (1.8 + spillK * 2.1) * (1 - dv * 0.30);
         for (let x = X0; x < X1; x++) {
           const lx = c.lx(x + 0.5);
           const du = Math.abs(lx - cxW) / Math.max(0.8, hwW);
           if (du > 1.0) continue;
-          const shimmer = wA * vnoise(lx / 2.4, (ly - pfA * 24) / 7, c.seed + 53)
-            + (1 - wA) * vnoise(lx / 2.4, (ly - pfB * 24) / 7, c.seed + 53);
-          if (dv > 0.72 && shimmer < 0.38) continue;
-          c.buf.set(x, y, du < 0.45 && shimmer > 0.42 ? P.cloud[0]! : shimmer > 0.48 ? P.cloud[1]! : P.jade[0]!);
+          const shimmer = wA * vnoise(lx / 2.4, (ly - pfA * 28) / 7, c.seed + 53)
+            + (1 - wA) * vnoise(lx / 2.4, (ly - pfB * 28) / 7, c.seed + 53);
+          if (dv > 0.74 && shimmer < 0.34) continue;
+          c.buf.set(x, y, du < 0.48 && shimmer > 0.38 ? P.cloud[0]! : shimmer > 0.44 ? P.cloud[1]! : P.jade[0]!);
         }
       }
     }
     // Churning foaming tailrace splash boil tucked cleanly onto the mossy village shelf (period-8 seamless, zero overhang!)
-    fill(c, -r * 0.96, baseY - 22, -r * 0.06, baseY + 6, (x, y) => {
+    fill(c, -r * 1.06, baseY - 26, -r * 0.02, baseY + 6, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      const u = (lx - (-r * 0.52)) / (r * 0.42);
+      const u = (lx - (-r * 0.54)) / (r * 0.48);
       if (Math.abs(u) > 1.0) return 0;
       const slopeFoot = baseY + 2 + clamp((-lx - r * 0.62) / 28, 0, 1) * 4;
       const above = slopeFoot - ly;
-      const boilN = wA * vnoise(lx / 8, (ly + pfA * 18) / 6, c.seed + 71)
-        + (1 - wA) * vnoise(lx / 8, (ly + pfB * 18) / 6, c.seed + 71);
-      const maxH = (1 - u * u) * (13 + 9 * boilN);
+      const boilN = wA * vnoise(lx / 7.5, (ly + pfA * 20) / 5.5, c.seed + 71)
+        + (1 - wA) * vnoise(lx / 7.5, (ly + pfB * 20) / 5.5, c.seed + 71);
+      const surge = 1 + 0.18 * Math.sin(angP + u * 3.2);
+      const maxH = (1 - u * u) * (15 + 11 * boilN) * surge;
       if (above < 0 || above > maxH) return 0;
       const v = above / Math.max(1, maxH);
-      return v > 0.62 ? P.cloud[0]! : v > 0.32 ? P.cloud[1]! : P.jade[1]!;
+      return v > 0.58 ? P.cloud[0]! : v > 0.28 ? P.cloud[1]! : P.jade[0]!;
     });
-    // Crisp arcing 1:1 pixel splash droplets kicking off the wet west wheel foot (exact period-8 loop!)
-    for (let k = 0; k < 12; k++) {
+    // Crisp arcing 1:1 pixel splash droplets & spray streaks kicking off the wet west wheel foot & upper paddles (exact period-8 loop!)
+    for (let k = 0; k < 22; k++) {
       const ph = ((k * 3 + f) & 7) / 8;
-      const dx = -r * 0.48 - ph * (r * 0.68) - (k % 3) * 4;
-      const dy = baseY - 4 - Math.sin(ph * Math.PI) * (14 + (k % 4) * 5);
-      c.buf.set(Math.round(c.X(dx)), Math.round(c.Y(dy)), ph < 0.5 ? P.cloud[0]! : P.jade[0]!);
+      const dx = -r * 0.44 - ph * (r * 0.78) - (k % 3) * 4.5;
+      const dy = baseY - 5 - Math.sin(ph * Math.PI) * (16 + (k % 5) * 5.5);
+      const sx = Math.round(c.X(dx)), sy = Math.round(c.Y(dy));
+      const col = ph < 0.45 ? P.cloud[0]! : ph < 0.75 ? P.cloud[1]! : P.jade[0]!;
+      c.buf.set(sx, sy, col);
+      if (k % 2 === 0 && ph > 0.12 && ph < 0.88) c.buf.set(sx - 1, sy + (ph > 0.5 ? 1 : 0), P.jade[0]!);
+    }
+    // Sunlit rim-shedding droplets flinging off cresting paddles (10:30..12:30 o'clock)
+    for (let k = 0; k < 6; k++) {
+      const ph = ((k * 5 + f) & 7) / 8;
+      const aDrop = 1.18 * Math.PI + (k % 3) * 0.14;
+      const dx = Math.cos(aDrop) * (r + 8) - ph * 14;
+      const dy = Math.sin(aDrop) * (r + 8) - Math.sin(ph * Math.PI) * 8 + ph * ph * 14;
+      c.buf.set(Math.round(c.X(dx)), Math.round(c.Y(dy)), ph < 0.5 ? P.cloud[0]! : P.cloud[1]!);
     }
   },
 });
@@ -874,20 +889,24 @@ export const hut = definePainter<HutP>("hut", {
   },
 });
 
-// --- rice-drying racks ----------------------------------------------------------------------
+// --- rice & mountain-fish drying racks (animated in canyon breeze) ------------------------------
 
 export interface RackP {
   w: number;
+  /** 0..5 seamless canyon-breeze sway loop. */
+  frame?: number;
 }
 
-/** A lashed cedar rice-drying rack hung with golden rice sheaves tied in bundles. */
+/** A lashed cedar mountain drying rack hung with swaying golden rice sheaves & silver-slate dried river fish. */
 export const rack = definePainter<RackP>("rack", {
   bounds(p) {
-    return [-6, -72, p.w + 6, 2];
+    return [-12, -74, p.w + 14, 4];
   },
   paint(c, p) {
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const phase = (f / 6) * Math.PI * 2;
+    // Static sturdy stone footings, cedar uprights & horizontal cross-pole
     for (let x = 0; x <= p.w; x += 46) {
-      // Grounded mossy river-stone foot pad anchoring each cedar drying-rack upright
       fill(c, x - 6, -6, x + 6, 1, (px, py) => {
         const dx = Math.abs(c.lx(px + 0.5) - x), dy = c.ly(py + 0.5) + 6;
         if (dx > 5.0 || dy < 0.8 || dy > 6.2) return P.karst[7]!;
@@ -903,19 +922,268 @@ export const rack = definePainter<RackP>("rack", {
       const dy = c.ly(py + 0.5) - (-62);
       return dy < 1.4 ? P.timber[2]! : dy > 4.6 ? P.umber[5]! : P.timber[4]!;
     });
+    // Live swaying hanging bundles: golden rice sheaves on west/center bays, silver mountain trout on east bay!
     for (let x = 6; x < p.w - 6; x += 10) {
-      const len = 24 + 7 * hash1(x, c.seed + 9);
+      const isFish = x >= p.w * 0.68 && (Math.floor((x - 6) / 10) % 2 === 0);
+      const len = isFish ? 26 + 4 * hash1(x, c.seed + 13) : 25 + 7 * hash1(x, c.seed + 9);
       const sx = x + 4;
-      fill(c, x - 1, -59, x + 9, -57 + len, (xx, yy) => {
-        const dx = c.lx(xx + 0.5) - sx, dy = c.ly(yy + 0.5) - (-57);
-        const flare = 3.2 + clamp(dy / Math.max(1, len), 0, 1) * 1.4;
-        if (Math.abs(dx) > flare) return 0;
-        if (dy > 3 && dy < 6) return P.umber[4]!; // hemp tie cord
-        const stalk = (((dx * 1.7 + dy * 0.12) % 2.4) + 2.4) % 2.4;
-        if (dy > len - 4 && hash(Math.floor(c.lx(xx)), Math.floor(c.ly(yy)), 17) < 0.35) return 0;
-        if (stalk < 0.8) return dx < 0 ? P.gold[1]! : P.gold[2]!;
-        return dx < 0 ? P.gold[2]! : P.earth[3]!;
-      });
+      const gust = Math.sin(phase - x * 0.052) * 5.2 + Math.sin(phase * 2 - x * 0.085) * 1.2;
+      const padL = Math.min(0, gust) - 7;
+      const padR = Math.max(0, gust) + 7;
+      if (isFish) {
+        // Hanging dried mountain trout: hemp cord, tapered silver-slate body & forked tail swinging in breeze
+        fill(c, sx + padL, -59, sx + padR, -57 + len + 4, (xx, yy) => {
+          const ly = c.ly(yy + 0.5), dy = ly - (-57);
+          const dv = clamp(dy / Math.max(1, len), 0, 1);
+          const cx = sx + gust * Math.pow(dv, 1.32);
+          const dx = c.lx(xx + 0.5) - cx;
+          if (dy < 4) return Math.abs(dx) < 0.9 ? P.umber[4]! : 0; // hemp cord loop
+          const fu = (dy - 4) / Math.max(1, len - 4);
+          if (fu < 0 || fu > 1.05) return 0;
+          // Forked tail fin at bottom (fu > 0.78)
+          if (fu > 0.78) {
+            const tf = (fu - 0.78) / 0.27;
+            const outerW = 1.6 + tf * 2.8;
+            const notchW = tf * 1.4;
+            if (Math.abs(dx) > outerW || Math.abs(dx) < notchW) return 0;
+            return Math.abs(dx) > outerW - 0.9 ? P.karst[7]! : P.karst[5]!;
+          }
+          // Tapered spindle fish body
+          const bw = 3.5 * Math.sin(Math.pow(fu, 0.78) * Math.PI) + 0.5;
+          if (Math.abs(dx) > bw) return 0;
+          if (Math.abs(dx) > bw - 0.95) return P.karst[7]!;
+          if (fu > 0.14 && fu < 0.22 && Math.abs(dx + 1.0) < 0.9) return P.ink[0]!; // eye
+          return dx < -0.4 ? P.cloud[1]! : dx < 1.1 ? P.stone[2]! : P.karst[4]!;
+        });
+      } else {
+        // Golden rice sheaf bound with crimson/hemp tie band swaying smoothly from its top knot
+        fill(c, sx + padL, -59, sx + padR, -57 + len + 3, (xx, yy) => {
+          const ly = c.ly(yy + 0.5), dy = ly - (-57);
+          const dv = clamp(dy / Math.max(1, len), 0, 1);
+          const cx = sx + gust * Math.pow(dv, 1.38);
+          const dx = c.lx(xx + 0.5) - cx;
+          const flare = 3.1 + dv * 1.6;
+          if (dy < -1 || dy > len || Math.abs(dx) > flare) return 0;
+          if (dy > 3 && dy < 6) return (Math.floor(x / 10) % 3 === 0) ? P.red[4]! : P.umber[4]!; // crimson/hemp tie cord
+          const stalk = (((dx * 1.7 + dy * 0.12) % 2.4) + 2.4) % 2.4;
+          if (dy > len - 4 && hash(Math.floor(dx * 2 + x), Math.floor(dy), 17) < 0.35) return 0;
+          if (stalk < 0.85) return dx < 0 ? P.gold[0]! : P.gold[2]!;
+          return dx < 0 ? P.gold[2]! : P.earth[3]!;
+        });
+      }
+    }
+    // 3 tiny golden chaff specks drifting downwind across the rack on a seamless 6-frame path
+    for (let k = 0; k < 3; k++) {
+      const ph = ((f + k * 2) % 6) / 6;
+      const cx = p.w * (0.18 + k * 0.30) + ph * 22;
+      const cy = -32 + Math.sin(phase + k * 2.1) * 4 - ph * 3;
+      c.buf.set(Math.round(c.X(cx)), Math.round(c.Y(cy)), k === 0 ? P.gold[0]! : P.gold[1]!);
+    }
+  },
+});
+
+// --- live swaying eave lanterns (Shiraito cottages + Kumoji station & gantry) -------------------
+
+export interface SwayLanternP {
+  /** "cottage" (Shiraito 208x206/210x198), "station" (Kumoji 284x244), or "gantry" (Kumoji signal). */
+  style?: "cottage" | "station" | "gantry";
+  /** Phase offset in radians so paired lanterns swing naturally out of sync. */
+  phase?: number;
+  /** 0..7 seamless 8-frame pendulum loop. */
+  frame?: number;
+}
+
+/** A warm ribbed vermilion-and-amber hanging lantern swinging gently in mountain breeze w/ lagging crimson tassel. */
+export const swaylantern = definePainter<SwayLanternP>("swaylantern", {
+  bounds() {
+    return [-18, -4, 18, 44];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    const style = p.style ?? "cottage";
+    const ph = p.phase ?? 0;
+    const ang = (f / 8) * Math.PI * 2 + ph;
+    const amp = style === "gantry" ? 0.28 : style === "station" ? 0.22 : 0.24;
+    const theta = Math.sin(ang) * amp;
+    const cordLen = style === "gantry" ? 4 : style === "station" ? 7 : 6;
+    const rx = style === "gantry" ? 4.8 : style === "station" ? 6.6 : 5.6;
+    const ry = style === "gantry" ? 8.2 : style === "station" ? 8.4 : 7.2;
+    const sinT = Math.sin(theta), cosT = Math.cos(theta);
+    const cyBody = cordLen + ry;
+    const bx = sinT * cyBody, by = cosT * cyBody;
+    const pulse = 0.36 + 0.12 * (0.5 + 0.5 * Math.sin(ang * 2 + 0.6)); // warm living candle breath
+
+    // 1. Pivoting forged-iron hanging cord from eave hook (0, 0) to top lacquer cap
+    const topX = sinT * (cordLen + 1), topY = cosT * (cordLen + 1);
+    c.buf.line(c.X(0), c.Y(-1), c.X(topX), c.Y(topY), P.ink[0]!);
+
+    // 2. Rotated ribbed crimson paper/silk lantern body w/ breathing warm amber candle core
+    fill(c, bx - rx - 3, by - ry - 3, bx + rx + 3, by + ry + 3, (x, y) => {
+      const lx = c.lx(x + 0.5) - bx, ly = c.ly(y + 0.5) - by;
+      const ux = (lx * cosT - ly * sinT) / rx;
+      const uy = (lx * sinT + ly * cosT) / ry;
+      const d2 = ux * ux + uy * uy;
+      if (d2 > 1.0) return 0;
+      if (d2 > 0.78) return P.umber[5]!;
+      if (Math.abs(uy) > 0.74) return P.lacquer[3]!; // top & bottom dark lacquer collars
+      const core = Math.hypot((ux + 0.14) * 1.08, uy);
+      if (core < pulse) return tone(P.ember, clamp(core / Math.max(0.1, pulse) * 0.84, 0.04, 0.88), x, y, 0.20);
+      // Subtle horizontal bamboo ribs
+      const rib = Math.abs((((uy + 1) * 3.5) % 1) - 0.5) > 0.43;
+      if (rib) return P.red[4]!;
+      return tone(P.red, clamp(0.40 + (ux + 0.25) * 0.34 + Math.abs(uy) * 0.20, 0.30, 0.92), x, y, 0.20);
+    });
+
+    // 3. Lagging crimson silk tassel swinging gracefully beneath the lower cap
+    const botX = sinT * (cordLen + ry * 2 - 0.5), botY = cosT * (cordLen + ry * 2 - 0.5);
+    const tTheta = theta * 1.38 + Math.cos(ang) * 0.16;
+    const tLen = style === "station" ? 8 : 6.5;
+    for (let k = 0; k <= tLen; k++) {
+      const u = k / tLen;
+      const tx = botX + Math.sin(tTheta) * k;
+      const ty = botY + Math.cos(tTheta) * k;
+      const sx = Math.round(c.X(tx)), sy = Math.round(c.Y(ty));
+      c.buf.set(sx, sy, u < 0.25 ? P.gold[2]! : u < 0.75 ? P.red[3]! : P.red[4]!);
+      if (u > 0.3) c.buf.set(sx + (tTheta >= 0 ? -1 : 1), sy, P.red[4]!);
+    }
+  },
+});
+
+// --- live alpine pine-bough breeze foliage & drifting mountain needles --------------------------
+
+export interface BreezePineP {
+  w: number;
+  h: number;
+  dir?: -1 | 1;
+  phase?: number;
+  /** 0..5 seamless 6-frame mountain-breeze loop. */
+  frame?: number;
+}
+
+/** Delicate windborne pine needles & sunlit mountain-breeze motes drifting off pine boughs (zero floating blobs!). */
+export const breezepine = definePainter<BreezePineP>("breezepine", {
+  bounds(p) {
+    return [-p.w / 2 - 14, -p.h / 2 - 10, p.w / 2 + 14, p.h / 2 + 16];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const dir = p.dir ?? -1;
+    const ph = p.phase ?? 0;
+    const ang = (f / 6) * Math.PI * 2 + ph;
+    // 7 crisp 2-3px detached pine needles fluttering gracefully along curved mountain-breeze streams
+    for (let k = 0; k < 7; k++) {
+      const phN = ((f + k * 1.7) % 6) / 6;
+      const baseX = (hash1(k * 11 + 3, c.seed + 13) - 0.5) * p.w * 0.72;
+      const baseY = (hash1(k * 17 + 5, c.seed + 19) - 0.5) * p.h * 0.68;
+      const nx = baseX + dir * (phN - 0.35) * 32;
+      const ny = baseY + Math.sin(ang + k * 1.9 + phN * Math.PI * 2) * 3.8 + phN * 7.5;
+      const sx = Math.round(c.X(nx)), sy = Math.round(c.Y(ny));
+      const tilt = Math.sin(ang + k * 2.3) > 0 ? 1 : 0;
+      const colA = k % 3 === 0 ? P.moss[3]! : k % 3 === 1 ? P.pine[1]! : P.pine[2]!;
+      const colB = k % 2 === 0 ? P.moss[4]! : P.pine[3]!;
+      c.buf.set(sx, sy, colA);
+      c.buf.set(sx + dir, sy + tilt, colB);
+      if (k % 2 === 0) c.buf.set(sx + dir * 2, sy + tilt, P.pine[2]!);
+    }
+    // 3 subtle sunlit mountain-air pollen glints drifting gently through the pine boughs
+    for (let k = 0; k < 3; k++) {
+      const phM = ((f + k * 2 + 1) % 6) / 6;
+      const mx = (k - 1) * (p.w * 0.28) + dir * (phM - 0.4) * 26;
+      const my = (hash1(k * 23, c.seed + 41) - 0.5) * p.h * 0.52 + Math.cos(ang + k * 2.4) * 3.0;
+      c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), k === 0 ? P.paper[0]! : P.moss[3]!);
+    }
+  },
+});
+
+// --- live waterfall lip crest boil & mist puffs (Shiraito cliff edge) ---------------------------
+
+export interface WaterfallCrestP {
+  /** Width of the plunging waterfall lip, px. */
+  w: number;
+  /** 0..5 seamless 6-frame crest surge & mist puff loop. */
+  frame?: number;
+}
+
+/** Foaming whitewater waterfall crest curving cleanly over a cliff lip w/ rising mist puffs & spray droplets. */
+export const waterfallcrest = definePainter<WaterfallCrestP>("waterfallcrest", {
+  bounds(p) {
+    return [-p.w * 0.72 - 14, -26, p.w * 0.72 + 14, 34];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const ang = (f / 6) * Math.PI * 2;
+    const hw = p.w * 0.5;
+    // 1. Arching turbulent whitewater & pale-jade crest roll curling smoothly over the 90-deg lip
+    fill(c, -hw - 8, -12, hw + 8, 22, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const u = lx / Math.max(1, hw);
+      if (Math.abs(u) > 1.12) return 0;
+      const edgeFade = clamp(1 - Math.max(0, Math.abs(u) - 0.72) / 0.40, 0, 1);
+      const wave = Math.sin(lx * 0.22 - ang) * 2.6 + Math.cos(lx * 0.41 + ang) * 1.4;
+      const topY = -5.5 * edgeFade + wave * 0.55;
+      const botY = 12.5 * edgeFade + Math.sin(lx * 0.31 + ang * 2) * 3.4;
+      if (ly < topY || ly > botY) return 0;
+      const v = (ly - topY) / Math.max(1, botY - topY);
+      const n = vnoise(lx / 4.2, (ly - f * 3.2) / 5.0, c.seed + 17);
+      if ((v < 0.22 || v > 0.74) && n < 0.42) return 0;
+      if (v < 0.42 && n > 0.40) return P.cloud[0]!;
+      return n > 0.48 ? P.cloud[1]! : P.jade[0]!;
+    });
+    // 2. Soft sunlit mist puffs lifting off the turbulent plunge lip + crisp arcing spray droplets
+    for (let k = 0; k < 8; k++) {
+      const ph = ((f + k * 2) % 6) / 6;
+      const sx = ((hash1(k * 7, c.seed + 31) - 0.5) * 1.85) * hw - ph * 10;
+      const sy = -3 - ph * 16 - Math.sin(ph * Math.PI) * 5;
+      const rx = Math.round(c.X(sx)), ry = Math.round(c.Y(sy));
+      c.buf.set(rx, ry, ph < 0.45 ? P.cloud[0]! : P.cloud[1]!);
+      if (k % 2 === 0 && ph < 0.75) c.buf.set(rx - 1, ry + 1, P.jade[0]!);
+    }
+  },
+});
+
+// --- live swaying hanging cliff vines (Shiraito bluff & Kumoji west arch) -----------------------
+
+export interface SwayVineP {
+  /** Horizontal cluster width, px. */
+  w: number;
+  /** Maximum vine drop length, px. */
+  h: number;
+  /** Number of hanging vine tendrils (default 4). */
+  count?: number;
+  /** Phase offset in radians. */
+  phase?: number;
+  /** 0..5 seamless 6-frame canyon-updraft vine sway loop. */
+  frame?: number;
+}
+
+/** Graceful leafy emerald-pine cliff vines undulating softly in canyon updrafts beneath rock overhangs. */
+export const swayvine = definePainter<SwayVineP>("swayvine", {
+  bounds(p) {
+    return [-p.w / 2 - 14, -4, p.w / 2 + 14, p.h + 10];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const ph = p.phase ?? 0;
+    const ang = (f / 6) * Math.PI * 2 + ph;
+    const n = Math.max(2, p.count ?? 4);
+    for (let i = 0; i < n; i++) {
+      const u = n > 1 ? i / (n - 1) - 0.5 : 0;
+      const vx = u * p.w + (hash1(i * 11, c.seed + 7) - 0.5) * 10;
+      const vLen = p.h * (0.58 + 0.42 * hash1(i * 13 + 3, c.seed + 19));
+      const vPh = ph + i * 1.35;
+      for (let y = 0; y <= vLen; y++) {
+        const prog = y / Math.max(1, vLen);
+        const sway = Math.sin(ang + vPh - prog * 2.4) * (1.2 + prog * 5.2) + Math.sin(prog * 5.0 + i) * 1.1;
+        const sx = Math.round(c.X(vx + sway));
+        const sy = Math.round(c.Y(y));
+        c.buf.set(sx, sy, prog < 0.28 ? P.pine[3]! : prog < 0.72 ? P.pine[2]! : P.moss[4]!);
+        // Connected leafy sprigs alternating along the swaying tendril
+        if (y > 4 && y < vLen - 3 && (y % 7 === (i * 2) % 7)) {
+          const side = ((y + i) % 2 === 0) ? 1 : -1;
+          c.buf.set(sx + side, sy, P.moss[4]!);
+          c.buf.set(sx + side, sy + 1, P.pine[2]!);
+        }
+      }
     }
   },
 });

@@ -5,6 +5,7 @@
 
 import "./karst.ts";
 import "./clouds.ts";
+import "./life.ts";
 import "./mist.ts";
 import "./water.ts";
 

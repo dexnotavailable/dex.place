@@ -631,7 +631,9 @@ function marbleTerraceFoundation(c: PaintCtx, x0: number, x1: number, seed: numb
     if (v > 0.44 && vnoise(lx / 12, ly / 6, seed + 63) > 0.68 - v * 0.16) {
       return tone(P.moss, clamp(0.5 + v * 0.28, 0, 1), x, y, 0.3);
     }
-    return tone(hash(blockId, course, seed + 67) > 0.68 ? P.earth : P.stone, clamp(t, 0, 1), x, y, 0.28);
+    // Unified warm-neutral weathered limestone/karst family (matches palace-terrace/00.webp & Prize Court!)
+    const COOL_TERR = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
+    return tone(hash(blockId, course, seed + 67) > 0.68 ? COOL_TERR : P.stone, clamp(t, 0, 1), x, y, 0.28);
   });
 
   // 2. Carved white hanbaiyu marble balustrade running cleanly along the terrace deck (y = -32 .. 0)
@@ -1186,7 +1188,7 @@ export const tower = definePainter<TowerP>("op.tower", {
           const ang = Math.atan2(ly - archCy, lx);
           const vJoint = Math.abs(((ang * 5) % 1 + 1) % 1 - 0.5) > 0.44;
           if (vJoint || (ly < archCy && Math.abs(Math.hypot(lx, (ly - archCy) * 1.15) - archR) < 1.3)) return P.umber[4]!;
-          return tone(P.earth, clamp(0.46 + (lx > 0 ? 0.16 : -0.06), 0.2, 0.9), x, y, 0.26);
+          return tone(P.stone, clamp(0.46 + (lx > 0 ? 0.16 : -0.06), 0.2, 0.9), x, y, 0.26);
         }
       }
 
@@ -1212,7 +1214,8 @@ export const tower = definePainter<TowerP>("op.tower", {
           ? tone(P.moss, clamp(0.44 + bv * 0.34, 0, 1), x, y, 0.28)
           : tone(P.pine, clamp(0.32 + bv * 0.45, 0, 1), x, y, 0.28);
       }
-      const ramp = bHash > 0.36 ? P.earth : P.stone;
+      const COOL_WT = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
+      const ramp = bHash > 0.64 ? COOL_WT : P.stone;
       return tone(ramp, clamp(t, 0.22, 0.94), x, y, 0.26);
     });
     // Carved white hanbaiyu marble balustrade crowning the stone bastion!
@@ -1331,8 +1334,10 @@ export interface BannersP {
   /** Banner drop, px. */
   drop: number;
   n?: number;
-  /** Sway frame (0..3) for the sprite; omitted for the still plate. */
+  /** Sway frame (0..frames-1) for the sprite; omitted for the still plate. */
   frame?: number;
+  /** Total frame count for smooth sinusoidal wind loop (default 4). */
+  frames?: number;
 }
 
 /** The banners' names: the land's places, in its own script (public names only). */
@@ -1347,6 +1352,7 @@ export const banners = definePainter<BannersP>("op.banners", {
   paint(c, p) {
     const n = p.n ?? 5;
     const f = p.frame ?? 0;
+    const totalF = p.frames ?? 4;
     const dy = p.dy ?? 0;
     const sagAt = (lx: number): number => {
       const t = lx / Math.max(1, p.w);
@@ -1363,12 +1369,13 @@ export const banners = definePainter<BannersP>("op.banners", {
       const bw = Math.min(38, (p.w / n) * 0.48);
       const drop = p.drop * (0.82 + 0.18 * hash(i, 1, c.seed));
       const red = i % 2 === 1;
-      const swing = Math.sin((f / 4) * Math.PI * 2 + i * 1.3) * 3;
-      fill(c, bx - bw / 2 - 6, top + 1, bx + bw / 2 + 6, top + drop + 8, (x, y, _u, _v) => {
+      const ph = (f / totalF) * Math.PI * 2 + i * 1.3;
+      const swing = Math.sin(ph) * 5.2;
+      fill(c, bx - bw / 2 - 9, top + 1, bx + bw / 2 + 9, top + drop + 8, (x, y, _u, _v) => {
         const ly = c.ly(y + 0.5) - (top + 2);
         const bv = ly / Math.max(1, drop);
         if (bv < -0.02) return 0;
-        const off = swing * clamp(bv, 0, 1) * clamp(bv, 0, 1);
+        const off = swing * clamp(bv, 0, 1) * clamp(bv, 0, 1) + Math.sin(bv * 4.5 - ph) * 2.2 * clamp(bv, 0, 1);
         const lx = c.lx(x + 0.5) - (bx + off);
         const u = lx / bw + 0.5;
         if (u < -0.02 || u > 1.02) return 0;
@@ -1422,6 +1429,55 @@ export const banners = definePainter<BannersP>("op.banners", {
           gy += gs * 1.3;
         }
       }
+    }
+  },
+});
+
+export interface LanternFlickerP {
+  /** Lantern half-width & half-height, px; anchor at lantern centre. */
+  rx?: number;
+  ry?: number;
+  /** Optional hanging crimson silk tassel length below lantern, px. */
+  tassel?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame warm candlelight shimmer & gently swaying silk tassel layered right over
+ * Ink Palace's open doorway lantern & Watchtower's arched entrance lantern (Round 26 P6).
+ */
+export const lanternFlicker = definePainter<LanternFlickerP>("op.lanternflicker", {
+  bounds(p) {
+    const rx = p.rx ?? 12, ry = p.ry ?? 14, tas = p.tassel ?? 10;
+    return [-rx - 14, -ry - 12, rx + 14, ry + tas + 12];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const rx = p.rx ?? 12, ry = p.ry ?? 14, tas = p.tassel ?? 10;
+    const pulse = 0.5 + 0.5 * Math.sin(ph) + 0.2 * Math.cos(ph * 2 + 0.7);
+    const sway = Math.sin(ph) * 1.6;
+    // Soft breathing warm candlelight shimmer preserving hand-pixelled lantern rib detail underneath
+    fill(c, -rx - 10, -ry - 9, rx + 10, ry + 9, (x, y) => {
+      const lx = c.lx(x + 0.5) - sway * 0.45, ly = c.ly(y + 0.5);
+      const d = Math.hypot(lx / (rx + 9), ly / (ry + 8));
+      if (d > 1) return 0;
+      if (d < 0.24 + pulse * 0.10) return bayer4(x, y) < 0.55 + pulse * 0.30 ? P.ember[0]! : 0;
+      if (d < 0.50 + pulse * 0.10) return bayer4(x, y) < 0.28 + pulse * 0.22 ? P.ember[1]! : 0;
+      if (d < 0.78 + pulse * 0.08) return bayer4(x, y) < 0.12 + pulse * 0.14 ? P.gold[0]! : 0;
+      return bayer4(x, y) < 0.05 + pulse * 0.08 ? P.ember[2]! : 0;
+    });
+    // Gently swaying crimson & gold tassel beneath lantern cap
+    if (tas > 0) {
+      fill(c, -6, ry - 1, 6, ry + tas + 1, (x, y) => {
+        const ly = c.ly(y + 0.5) - (ry - 1);
+        const vv = clamp(ly / tas, 0, 1);
+        const tx = sway * 1.3 * vv;
+        const dx = c.lx(x + 0.5) - tx;
+        if (vv < 0.22) return Math.abs(dx) < 1.5 ? P.gold[1]! : 0;
+        if (Math.abs(dx) > 1.2 + vv * 0.9) return 0;
+        return dx < 0 ? P.red[3]! : P.red[5]!;
+      });
     }
   },
 });

@@ -153,11 +153,9 @@ function paintFar(c: PaintCtx, p: FarKarstP): void {
         const lx = c.lx(x + 0.5);
         if (lx < xl || lx >= xr) continue;
         const u = (lx - xl) / Math.max(1, xr - xl);
-        // the light: the sun's (left) face, the front turning, the shade side; the summit's
-        // shoulders catch the light from above
-        // (a round form: the sun's side lit, turning through the front into the shade; the cliff
-        // streaked by the rain in long vertical runs, never a grid)
-        let t = 0.46 + 0.36 * Math.pow(u, 1.3) + 0.08 * (vnoise1(u * 9 + f.s, c.seed + 11) - 0.5) + 0.05 * (vnoise1(lx / 1.7 + f.s, c.seed + 12) - 0.5);
+        // the light: the sun's (left) face catching bright morning aerial light, turning cleanly into
+        // a deep cool cobalt-slate shade side (`R[6]`), streaked by rain in long vertical runs
+        let t = 0.24 + 0.64 * Math.pow(u, 1.16) + 0.08 * (vnoise1(u * 9 + f.s, c.seed + 11) - 0.5) + 0.05 * (vnoise1(lx / 1.7 + f.s, c.seed + 12) - 0.5);
         // the trees: a cap over the summit and patches on the flanks and ledges, a step darker
         const tc = sky.top[Math.min(sky.top.length - 1, Math.max(0, Math.round(lx - sky.x0)))]!;
         const below = tc - a;
@@ -173,28 +171,35 @@ function paintFar(c: PaintCtx, p: FarKarstP): void {
         const capD = f.ph * (0.09 + 0.07 * vnoise1(lx / 4 + f.s, c.seed + 14));
         const inCap = tc > 0 && below < capD;
         const veg = inCap || (v > 0.3 && vnoise((lx - f.cx) / 6 + f.s, a / 4.5, c.seed + 16) * (0.6 + 0.5 * vnoise((lx - f.cx) / 15, a / 19 + f.s, c.seed + 17)) > 0.62);
-        // (the crowns' sunlit tops a step lighter, along the cap's upper edge on the sun's side)
-        if (veg) t += 0.13 - (inCap && below < capD * 0.35 && u < 0.6 ? 0.1 : 0);
-        else if (below < f.ph * 0.25 && u < 0.6) t -= 0.05;
+        // (the crowns' sunlit tops catch crisp silver-blue rim light; shaded canopy recesses deepen cleanly)
+        if (veg) t += 0.16 - (inCap && below < capD * 0.38 && u < 0.55 ? 0.15 : 0);
+        else if (below < f.ph * 0.25 && u < 0.55) t -= 0.07;
+        // sunlit left rim bevel catching upper-left morning sun
+        if (lx - xl < 2.2 / d + 1.4 && v > 0.22) t -= 0.12;
         // a fissure
         for (let j = 0; j < nF; j++) {
           const fu = 0.18 + 0.6 * hash1(j + 1, f.s + c.seed);
           const w = (1.1 / Math.max(1, xr - xl)) * (1 + 0.6 * hash1(j + 7, f.s));
-          if (Math.abs(u - fu - 0.04 * Math.sin(a / 11 + j)) < w && v > 0.18 && v < 0.88 && vnoise1(a / 6 + j * 13 + f.s, c.seed + 13) > 0.38) t += 0.16;
+          if (Math.abs(u - fu - 0.04 * Math.sin(a / 11 + j)) < w && v > 0.18 && v < 0.88 && vnoise1(a / 6 + j * 13 + f.s, c.seed + 13) > 0.38) t += 0.18;
         }
         // the edge of the shade side: one step darker along it (the form turns away)
-        if (xr - lx < 1.6 / d + 1) t += 0.06;
-        // into the fog at its foot: paler and paler down to the mist's own value, in flat steps
-        const fogV = fogK * (0.85 + 0.3 * vnoise1(lx / 17 + f.s, c.seed + 15));
-        if (v < fogV) t -= (1 - v / fogV) * 0.45;
-        t = t * (1 - 0.55 * ghost) - 0.06 * ghost;
+        if (xr - lx < 1.8 / d + 1.2) t += 0.10;
+        // back rows softly recede into aerial-perspective mist behind front peaks
+        t = t * (1 - 0.54 * ghost) - 0.05 * ghost;
+        // volumetric foothill mist dissolve: billowing mist pockets lift up the lower flank and erase the base cleanly into R[0]
+        const fogV = fogK * (0.82 + 0.34 * vnoise1(lx / 17 + f.s, c.seed + 15) + 0.14 * vnoise1(lx / 6 + f.s, c.seed + 23));
+        if (v < fogV) {
+          const m = 1 - v / Math.max(1e-3, fogV);
+          t *= Math.pow(Math.max(0, 1 - m), 1.35);
+        }
         t = clamp(t, 0, 0.999);
-        // flat steps of the range's blue-grey, one cell of dither only where two meet
-        const pos = t * 5;
+        // flat steps across the full 7-tone range ramp R[0..6] (#e4ecef -> #62798a), narrow dither only on seams
+        const maxIdx = R.length - 1;
+        const pos = t * maxIdx;
         let i = Math.floor(pos);
         const q = (pos - i - 0.84) / 0.16;
         if (q > 0 && bay(x, y, kc) < q) i++;
-        b.set(x, y, R[Math.min(5, Math.max(0, i))]!);
+        b.set(x, y, R[Math.min(maxIdx, Math.max(0, i))]!);
       }
     }
   }

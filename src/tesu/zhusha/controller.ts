@@ -119,9 +119,9 @@ export interface ZHit extends HitBox {
 /** The game's sprite effects (fx/fx.ts, game.ts hands them over): FX v2's built effects. */
 export interface ZFx {
   has(id: string): boolean;
-  play(id: string, o: { x?: number; y?: number; facing?: number; attach?: "her" | "world"; layer?: "back" | "front"; delay?: number }): { stop(): void } | unknown;
+  play(id: string, o: { x?: number; y?: number; facing?: number; attach?: "her" | "world"; layer?: "back" | "front"; delay?: number; slope?: number }): { stop(): void } | unknown;
   /** Plays one already `from` ticks in, its clock at `rate` (fx/contract.ts FxClock.playFrom); moveTo keeps it with her. */
-  playFrom?(id: string, o: { x?: number; y?: number; facing?: number }, from: number, rate?: number): { stop(): void; moveTo?(x: number, y: number): void; readonly alive?: boolean } | unknown;
+  playFrom?(id: string, o: { x?: number; y?: number; facing?: number; slope?: number }, from: number, rate?: number): { stop(): void; moveTo?(x: number, y: number): void; readonly alive?: boolean } | unknown;
 }
 
 /** Where her drawing was and at which clip tick (controller.ts trailShown). */
@@ -153,6 +153,8 @@ export interface MoveWorld {
   move(b: Body, dx: number, dy: number): { landed: boolean };
   /** The ground at or below y at x (collide.ts has it; a ride's car or a charm does not). */
   groundBelow?(x: number, y: number): { y: number } | null;
+  /** Local ground slope (dy/dx, y down) under (x, y), for slope stance & attack alignment. */
+  slopeAt?(x: number, y: number): number;
   /** (qdust 10-21 r2) A wall or a cliff face stopping an effect rolling along a floor from x0 to x1 (collide.ts). */
   fxBlocked?(x0: number, x1: number, floor: number, dir: number): boolean;
 }
@@ -260,12 +262,16 @@ export class Zhusha {
   invuln = 0;
   /** The Q's pull-out on the exploded area: the blast's middle, the move's start, ticks left. */
   private qCam: { x: number; x0: number; t: number } | null = null;
+  /** Smoothly damped ground slope (dy/dx, y down) under Zhusha; eases to 0 in air. */
+  slope = 0;
+  /** Smoothly damped ground slope angle in radians (atan(slope), clockwise y-down); exposed for stance & attack alignment. */
+  slopeRad = 0;
   /**
    * The E's bolt in flight (Worker B 10-21: Dex "you can tell she shot something but there's no collision or
    * explosion"): from her soles' x along `dir` on her palm's line `y`, its nose `FEEL.e.boltFrom + boltSpeed * t` art px
    * out (as e_bolt draws it); it bursts (e_hit) on the first foe it reaches, else at the end of its reach `len`.
    */
-  private bolt: { x0: number; y: number; dir: 1 | -1; t: number; len: number; fx: { stop(): void } | null } | null = null;
+  private bolt: { x0: number; y: number; dir: 1 | -1; slope: number; t: number; len: number; fx: { stop(): void } | null } | null = null;
   /** The last action taken (debug). */
   lastAction = "";
   /** R's phase (debug, drawing). */
@@ -313,19 +319,26 @@ export class Zhusha {
     k.t++;
     let hit: number | null = null;
     for (const fb of this.host.foes?.() ?? []) {
-      if (k.y < fb.y || k.y > fb.y + fb.h) continue;
       const near = k.dir > 0 ? fb.x - k.x0 : k.x0 - (fb.x + fb.w);
       if (near + fb.w < a || near > z) continue;
       // a foe already over her muzzle is struck at the muzzle (never behind her)
       const d = Math.max(near, E.boltFrom * ART_PX);
+      const by = k.y + k.dir * d * k.slope;
+      if (by < fb.y || by > fb.y + fb.h) continue;
       if (hit === null || d < hit) hit = d;
     }
     if (hit === null && z < k.len) return;
     const d = hit ?? k.len;
+    const hy = k.y + k.dir * d * k.slope;
     k.fx?.stop();
     this.bolt = null;
     // the collision: the burst where it struck (a foe, else the end of its reach), every time
-    this.playFx("e_hit", { x: k.x0 + k.dir * d, y: k.y, facing: k.dir });
+    const hx = k.x0 + k.dir * d;
+    this.playFx("e_hit", { x: hx, y: hy, facing: k.dir });
+    // High-contrast detonation sparkle so E's sloped impact reads clearly against bright skies & dark interiors
+    this.host.vfx.spawn("flash.gold", { x: hx, y: hy, facing: k.dir, scale: 1.15 });
+    this.host.vfx.spawn("sparks.hit", { x: hx, y: hy, facing: k.dir, scale: 1.1 });
+    this.host.vfx.spawn("ring.small", { x: hx, y: hy, facing: k.dir, params: { r1: 38, thickness: 3, glow: 0, duration: 14 } });
     this.shake(hit === null ? 0.25 : 0.4);
   }
 
@@ -479,6 +492,22 @@ export class Zhusha {
     return this.form > 0;
   }
 
+  /** Immediately snaps slope / slopeRad to the ground beneath her (used on spawn / warp). */
+  snapSlope(world: MoveWorld): void {
+    const raw = this.body.grounded ? (world.slopeAt?.(this.body.x, this.body.y) ?? 0) : 0;
+    this.slope = Math.abs(raw) < 0.002 ? 0 : Math.max(-0.95, Math.min(0.95, raw));
+    this.slopeRad = Math.atan(this.slope);
+  }
+
+  /** Subtle athletic sprite pitch (radians, clockwise y-down) aligned to the current damped ground slope. */
+  visualPitch(): number {
+    if (Math.abs(this.slopeRad) < 0.005) return 0;
+    const isAttack = this.state === "move";
+    const gain = isAttack ? 0.80 : 0.52;
+    const cap = isAttack ? 0.40 : 0.28;
+    return Math.max(-cap, Math.min(cap, this.slopeRad * gain));
+  }
+
   /** Her soles as drawn (her drawing sits feel.json draw.dip art px into the ground): effects anchored on her go there. */
   get soleY(): number {
     return this.body.y + FEEL.draw.dip * ART_PX;
@@ -563,24 +592,32 @@ export class Zhusha {
         ...(this.move?.dive ? { fxY: this.diveImpactY(), fxX: this.diveContactX() } : {}),
       },
     });
+    const sl = Math.abs(this.slope) > 0.02 ? this.slope : 0;
+    const pitchBox = (box: WorldBox, refX: number): WorldBox => {
+      if (sl === 0) return box;
+      const dxMid = box.x + box.w * 0.5 - refX;
+      const dy = Math.max(-1.6 * BODY_H, Math.min(1.6 * BODY_H, dxMid * sl));
+      const pad = Math.min(0.35 * BODY_H, Math.abs(box.w * sl) * 0.35);
+      return { x: box.x, y: box.y + dy - pad * 0.5, w: box.w, h: box.h + pad };
+    };
     const out: { box: WorldBox; hb: ZHit }[] = [];
     if (rects) {
       // the drawing's boxes sit where the drawing is: on her, whatever the hit's anchor
       const bx = this.body.x, by = this.body.y, bf = this.facing;
       for (const [x0, y0, x1, y1] of rects) {
         const a = x0 * reach, b = x1 * reach;
-        out.push(make({ x: bf > 0 ? bx + a * A : bx - b * A, y: by + y0 * A, w: (b - a) * A, h: (y1 - y0) * A }));
+        out.push(make(pitchBox({ x: bf > 0 ? bx + a * A : bx - b * A, y: by + y0 * A, w: (b - a) * A, h: (y1 - y0) * A }, bx)));
       }
     } else {
       const [fw, up, w0, hh] = h.box;
       const w = w0 * reach;
-      out.push(make({ x: f > 0 ? ox + fw * K : ox - (fw + w) * K, y: oy - (up + hh) * K, w: w * K, h: hh * K }));
+      out.push(make(pitchBox({ x: f > 0 ? ox + fw * K : ox - (fw + w) * K, y: oy - (up + hh) * K, w: w * K, h: hh * K }, ox)));
     }
     // the reach is a world effect (the Q's blast, the E's beam): world H, whatever her drawn size (charScale)
     const R = h.break?.reach;
     if (R && first) {
       const [fw, up, w, hh] = R;
-      const r = make({ x: f > 0 ? ox + fw * H : ox - (fw + w) * H, y: oy - (up + hh) * H, w: w * H, h: hh * H });
+      const r = make(pitchBox({ x: f > 0 ? ox + fw * H : ox - (fw + w) * H, y: oy - (up + hh) * H, w: w * H, h: hh * H }, ox));
       r.hb.brk = { ...r.hb.brk!, area: true };
       // a reach that only breaks never hurts (the champion takes the hit's own boxes); one that hurts shares the hit's
       // group, so a target in both is hit once
@@ -726,7 +763,7 @@ export class Zhusha {
     this.carried?.h.stop();
     this.carried = null;
     const rate = Math.max(1, (was.total - from) / FEEL.trailCarry.ticks);
-    const h = this.fx?.playFrom?.(`${was.slot}_trail`, { x: was.x, y: was.y, facing: was.facing }, from, rate);
+    const h = this.fx?.playFrom?.(`${was.slot}_trail`, { x: was.x, y: was.y, facing: was.facing, slope: this.slope }, from, rate);
     if (h && typeof h === "object") this.carried = { h: h as Carried["h"], facing: was.facing, withHer: true };
   }
 
@@ -785,10 +822,19 @@ export class Zhusha {
     if (b.vy > 0) this.fallSpeed = b.vy;
     const { landed } = world.move(b, b.vx, b.vy);
     if (b.grounded) {
-      this.coyote = FEEL.jump.coyote;
+      // Snappier slope coyote-time (+2 ticks on steep diagonal walkways like Gate Road & Shiraito)
+      const onSlope = Math.abs(this.slope) > 0.15;
+      this.coyote = FEEL.jump.coyote + (onSlope ? 2 : 0);
       this.airJumps = FEEL.jump.airJumps;
       this.airDashes = this.ultForm ? FEEL.ult.airDashes : FEEL.dash.airDashes;
     } else if (this.coyote > 0) this.coyote--;
+    // Smoothly track ground slope angle while grounded; ease back to 0 in air for fluid transitions
+    const rawSlope = b.grounded ? (world.slopeAt?.(b.x, b.y) ?? 0) : 0;
+    const targetSlope = Math.max(-0.95, Math.min(0.95, rawSlope));
+    const slopeRate = b.grounded ? 0.30 : 0.18;
+    this.slope += (targetSlope - this.slope) * slopeRate;
+    if (Math.abs(this.slope) < 0.002 && targetSlope === 0) this.slope = 0;
+    this.slopeRad = Math.atan(this.slope);
     if (landed) this.onLand();
     return landed;
   }
@@ -809,10 +855,10 @@ export class Zhusha {
     const way = Math.abs(this.body.vx) > 0.5 ? (Math.sign(this.body.vx) as 1 | -1) : this.facing;
     if (hs >= L.heavyFrom) {
       this.shake(L.heavyShake + 0.1);
-      if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1 });
+      if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1 });
       this.cue("land", 1, "land", "land", "medium");
     } else if (hs >= L.squashFrom) {
-      if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6 });
+      if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6 });
       this.cue("land", 0.5, "land", "land", "light");
     }
     this.fallSpeed = 0;
@@ -864,8 +910,9 @@ export class Zhusha {
       this.startMove(M1[next]!, input);
       return;
     }
-    // run
-    const V = this.runSpeed;
+    // run (gentle natural diagonal footing normalization on steep slopes; 100% untouched on flat ground)
+    const slopeNorm = b.grounded && Math.abs(this.slope) > 0.12 ? 1 / Math.sqrt(1 + this.slope * this.slope * 0.45) : 1;
+    const V = this.runSpeed * slopeNorm;
     const target = ax * V;
     const turning = ax !== 0 && Math.sign(b.vx) === -ax;
     let rate: number;
@@ -875,8 +922,9 @@ export class Zhusha {
     else if (b.vx > target) b.vx = Math.max(target, b.vx - rate);
     if (ax !== 0) this.facing = ax as 1 | -1;
     if (turning && b.grounded && Math.abs(b.vx) > V * 0.6 && this.tick % 3 === 0) this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax });
-    // jump
-    if (this.live(input, "jump", J.buffer)) {
+    // jump (responsive +2 tick jump-buffer on steep diagonal slopes alongside slope coyote-time)
+    const jumpBuf = J.buffer + (Math.abs(this.slope) > 0.15 ? 2 : 0);
+    if (this.live(input, "jump", jumpBuf)) {
       const w1 = world as unknown as { onOneWay?: (b: Body) => boolean };
       if (input.isDown("down") && b.grounded && w1.onOneWay?.(b)) {
         b.dropThrough = 10;
@@ -917,6 +965,11 @@ export class Zhusha {
   private jump(height: number): void {
     const J = FEEL.jump, b = this.body;
     const g0 = (2 * J.height * H) / (J.riseTicks * J.riseTicks);
+    if (b.grounded && Math.abs(this.slope) > 0.12) {
+      b.y -= 1;
+      // Forgiving uphill/downhill slope jump momentum preservation (capped cleanly near runSpeed)
+      b.vx = Math.max(-this.runSpeed * 1.06, Math.min(this.runSpeed * 1.06, b.vx * 1.04));
+    }
     b.vy = -Math.sqrt(2 * g0 * height * H);
     b.grounded = false;
     this.coyote = 0;
@@ -1002,6 +1055,8 @@ export class Zhusha {
     this.anim = { role: "dash", t: 0, hitAt: null, hidden: false, flame: 0 };
     this.dashSkid = false;
     this.host.vfx.spawn("dash.speed", { x: this.body.x, y: this.body.y, facing: this.facing });
+    this.host.vfx.spawn("sparks.hit", { x: this.body.x - this.facing * 12, y: this.body.y - 0.35 * BODY_H, facing: -this.facing, scale: 0.72 });
+    this.ghost(9);
     this.cue("dash", 1, "dash", "move", "light");
     this.pose.sx.v = 1.3;
     this.pose.sy.v = 0.82;
@@ -1167,6 +1222,12 @@ export class Zhusha {
       if (t === h.at && !m.fxDone.has(i)) {
         m.fxDone.add(i);
         this.swingFx(h, m, i);
+        // Crisp cadence spark accents on m1_1..m1_3 swings for lively slash-chain feedback
+        if (m.id === "m1_1" || m.id === "m1_2" || m.id === "m1_3") {
+          const reachX = b.x + m.dir * (m.id === "m1_3" ? 0.85 : 0.55) * BODY_H;
+          const reachY = b.y - 0.52 * BODY_H + m.dir * 0.55 * BODY_H * this.slope;
+          this.host.vfx.spawn("sparks.hit", { x: reachX, y: reachY, facing: m.dir, scale: m.id === "m1_3" ? 1.05 : 0.72 });
+        }
       }
     });
     // windows
@@ -1175,14 +1236,20 @@ export class Zhusha {
     const mi = M1.indexOf(m.id as (typeof M1)[number]);
     if (mi >= 0 && mi < 3 && def.chainFrom !== undefined && t >= def.chainFrom && this.live(input, "m1", B.attack)) {
       input.consume("m1");
-      this.startMove(M1[mi + 1]!, input);
+      const nextId = M1[mi + 1]!;
+      // Subtle crimson/jade ribbon echo & afterimage when chaining m1_2 -> m1_3 lunge finisher
+      if (m.id === "m1_2" && nextId === "m1_3") {
+        this.ghost(10);
+        this.host.vfx.spawn("streak.markRed", { x: b.x + this.facing * 0.45 * BODY_H, y: b.y - 0.56 * BODY_H, facing: this.facing, scale: 0.9 });
+      }
+      this.startMove(nextId, input);
       return;
     }
     if (t >= cancelAt) {
       if (this.skillCd <= 0 && m.id !== "skill_q" && this.live(input, "skill", B.skill)) { input.consume("skill"); this.startMove("skill_q", input); return; }
       if (this.eReady(input) && m.id !== "e_tap" && this.live(input, "e", B.skill)) { input.consume("e"); this.startMove("e_tap", input); return; }
       if (this.dashReady() && this.live(input, "m2", B.dash)) { input.consume("m2"); this.startDash(input); return; }
-      if (this.live(input, "jump", FEEL.jump.buffer) && (b.grounded || this.coyote > 0)) {
+      if (this.live(input, "jump", FEEL.jump.buffer) && (b.grounded || this.coyote > 0 || this.airJumps > 0)) {
         this.endMove(input);
         this.tickFree(input, world);
         return;
@@ -1337,6 +1404,9 @@ export class Zhusha {
         this.qx = qx;
         if (this.playFx("q_wave", { x: qx, y: this.soleY, facing: m.dir })) {
           if (road) this.qDebris(road, qx, m.dir);
+          // High-contrast detonation flash & golden shock ring accent on Q wave ignition
+          s.vfx.spawn("flash.gold", { x: qx + m.dir * 0.65 * H, y: m.startY - 0.55 * H, facing: m.dir, scale: 1.35 });
+          s.vfx.spawn("ring.wide", { x: qx + m.dir * 0.8 * H, y: m.startY - 6, facing: m.dir, params: { flat: 0.12 } });
         } else {
           s.vfx.spawn("burst.big", { x: cx, y: m.startY - 0.6 * H, facing: m.dir, scale: 1.6 });
           s.vfx.spawn("burst.red", { x: cx + m.dir * 1.2 * H, y: m.startY - 0.8 * H, facing: m.dir, scale: 1.5 });
@@ -1377,11 +1447,12 @@ export class Zhusha {
         const len = r ? r[2] * H : 8 * H;
         // FX v2: the muzzle blast (pivot = her soles at the cast), then the bolt flies (Worker B 10-21): e_bolt draws
         // it along her palm's line (82 art px up); tickBolt bursts e_hit where it strikes a foe or ends its reach
-        const real = this.playFx("e_muzzle", { x: b.x, y: this.soleY, facing: f });
+        const sl = Math.abs(this.slope) > 0.02 ? this.slope : 0;
+        const real = this.playFx("e_muzzle", { x: b.x, y: this.soleY, facing: f, slope: sl });
         if (real) {
           this.bolt?.fx?.stop();
           const reach = r ? (r[0] + r[2]) * H : len;
-          this.bolt = { x0: b.x, y: this.soleY - 82 * ART_PX, dir: f, t: 0, len: reach, fx: this.playFxHandle("e_bolt", { x: b.x, y: this.soleY, facing: f }) };
+          this.bolt = { x0: b.x, y: this.soleY - 82 * ART_PX, dir: f, slope: sl, t: 0, len: reach, fx: this.playFxHandle("e_bolt", { x: b.x, y: this.soleY, facing: f, slope: sl }) };
         } else {
           s.vfx.spawn("streak.thrust", { x: b.x + f * ((r?.[0] ?? 0.3) * H + len / 2), y: b.y - 0.6 * BODY_H, facing: f, scale: [len / 168, 1.6], colour: "#8fdcff", edge: "#2a6fb8" });
           s.vfx.spawn("burst.hit", at(0.7, 0.6));

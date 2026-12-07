@@ -196,6 +196,8 @@ export interface FxSpawn {
   layer?: FxLayer;
   /** Ticks before it starts. */
   delay?: number;
+  /** Optional world ground slope (dy/dx, y down) to pitch directional FX (e_muzzle, e_bolt, slash trails) along ramps. */
+  slope?: number;
 }
 
 export interface FxLive {
@@ -216,6 +218,8 @@ export interface FxLive {
   /** A fade-out (a dither break-up, the renderer's opacity): ticks left of `fadeN`, then it stops. */
   fadeLeft: number;
   fadeN: number;
+  /** Optional world slope (dy/dx, y down) for directional non-draped FX. */
+  slope: number;
 }
 
 export interface FxHandle {
@@ -308,6 +312,7 @@ export class FxClock {
     const e: FxLive = {
       def, x: o.x ?? 0, y: o.y ?? 0, facing: (o.facing ?? 1) < 0 ? -1 : 1, attach: o.attach ?? def.attach, layer: o.layer ?? def.layer,
       t: -Math.max(0, Math.round(o.delay ?? 0)), serial: this.serial++, stopped: false, rate: 1, acc: 0, fadeLeft: 0, fadeN: 0,
+      slope: o.slope && Number.isFinite(o.slope) ? Math.max(-0.95, Math.min(0.95, o.slope)) : 0,
     };
     this.live.push(e);
     // its parts start with it: the same point, facing, delay (so the same clock); stopping it stops them

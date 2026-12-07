@@ -251,11 +251,12 @@ export const spring = definePainter<SpringP>("op.spring", {
             // Organic noise-feathered top/bottom blend + crest-only feathering so ZERO straight horizontal grey/jade
             // boundary line can ever cut across the bright static waterfall plate!
             if (strandVal < 0.32) continue;
-            const topOff = 12 + (vnoise1(lx / 6.5, seed + 59) - 0.5) * 48;
+            const topOff = 24 + vnoise1(lx / 6.5, seed + 59) * 36;
             const botOff = 10 + (vnoise1(lx / 6.5, seed + 67) - 0.5) * 44;
-            const endFade = clamp((ly - topOff) / 64, 0, 1) * clamp((end - ly - botOff) / 56, 0, 1);
+            const endFadeRaw = clamp((ly - topOff) / 84, 0, 1) * clamp((end - ly - botOff) / 56, 0, 1);
+            const endFade = endFadeRaw * endFadeRaw * (3 - 2 * endFadeRaw);
             if (endFade <= 0.02) continue;
-            const foam = strandVal * (0.54 + 0.58 * streak) * (0.45 + 0.55 * endFade);
+            const foam = strandVal * (0.54 + 0.58 * streak) * endFade;
             if (foam > 0.72) b.set(x, y, P.cloud[0]!);
             else if (endFade > 0.78 && foam > 0.56 && Math.abs(u) < 0.88) b.set(x, y, u > 0.25 ? P.jade[0]! : P.cloud[1]!);
             else if (endFade > 0.90 && foam > 0.44 && Math.abs(u) < 0.74) b.set(x, y, P.jade[1]!);

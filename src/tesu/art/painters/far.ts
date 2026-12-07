@@ -628,9 +628,9 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
       }
       return;
     }
-    // Monumental distant canyon scale (broader blocks + stronger atmospheric mist recession so the
-    // back waterfall wall cleanly recedes behind Shiraito's sunlit midground village bluff & dark left massif!)
-    const faceOpts = { col: 28, bed: 86, veg: 0.68, shade: 0.08, haze: 0.44 };
+    // Monumental distant canyon scale (broader sculpted strata + volumetric depth mist recession so the
+    // back waterfall wall reads as real 3D karst geology while cleanly receding behind Shiraito's village bluff!)
+    const faceOpts = { col: 28, bed: 86, veg: 0.68, shade: 0.08, haze: 0.26 };
     const X0 = Math.max(b.ox, Math.floor(c.X(0))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w)));
     if (X0 >= X1) return;
     const nCols = X1 - X0;
@@ -838,16 +838,18 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
           b.set(x, y, mn > 0.62 ? P.cloud[1]! : mn > 0.38 ? P.cloud[2]! : P.cloud[3]!);
           continue;
         }
-        // Atmospheric cool blue-slate canyon wall (P.range recession so Shiraito's warm foreground rock pops!)
+        // Volumetric cool blue-slate canyon wall: crisper sculpted karst relief above, deeper aerial mist below
         const F = faceCached(fc, ix, lx, ly, below, faceOpts, d, expTopCol[ix]!);
-        let t = F.t * 0.76 + 0.14 + canyonCol[ix]! + (sampleRowNoise(rnGrain, lx / 7, seed + 201) - 0.5) * 0.05;
-        if (below < capH + 8) t = Math.max(t, 0.62 - (below - capH) * 0.02);
+        const depthHaze = clamp((vFrac - 0.36) / 0.42, 0, 1);
+        let t = F.t * 0.88 + 0.08 + canyonCol[ix]! * 1.25 + (sampleRowNoise(rnGrain, lx / 7, seed + 201) - 0.5) * 0.05;
+        if (below < capH + 8) t = Math.max(t, 0.64 - (below - capH) * 0.02);
         const wetK = wetChute > 0.02
           ? clamp(wetChute * 0.92 + (F.t - 0.48) * 0.42 + (vnoise(lx / 14, ly / 18, seed + 221) - 0.5) * 0.38, 0, 1)
           : 0;
         if (wetK > 0.15) t += wetK * 0.28;
-        if (totalMist > 0.04) {
-          t = t * (1 - totalMist * 0.62) + 0.08 * totalMist;
+        const airMist = Math.max(totalMist, depthHaze * 0.36);
+        if (airMist > 0.04) {
+          t = t * (1 - airMist * 0.64) + 0.06 * airMist;
         }
         if (wetK > 0.72 && totalMist < 0.52) {
           b.set(x, y, tone(P.karst, clamp(t + 0.14, 0.44, 0.94), x, y, 0.12));
@@ -858,7 +860,7 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
           const mt = clamp(0.46 + t * 0.38, 0.34, 0.88);
           b.set(x, y, mt < 0.54 ? P.moss[5]! : tone(P.pine, clamp(mt - 0.18, 0.22, 0.78), x, y, 0.12));
         } else {
-          b.set(x, y, tone(P.range, clamp(t * 0.90 + 0.04, 0.08, 0.94), x, y, 0.12));
+          b.set(x, y, tone(P.range, clamp(t * 0.94 + 0.02, 0.06, 0.96), x, y, 0.12));
         }
       }
     }

@@ -188,4 +188,22 @@ function kagamiShallows(b: WorldBuilder): void {
       b.sprite({ id: `shallows-corner-reeds-${i}-${k}`, plane: "front", kind: "op.reeds", x: x + bx, y: LAKE_Y + p.wl, p: { w: bw, h: bh, density: dense, ox: Math.round(x + bx), ground, loop: 8, refl: 0 }, frames: 8, fps: 6, reflect: false, seed: seed + 7919 * (k + 1) });
     });
   });
+  // Round 25 W4: sparkling sunlit mirror-water glints across open Kagami bays (clear of Zhusha, jetty & Walker),
+  // extra swaying shoreline reeds framing west steps & east cove, and gentle breeze motion on Kagami's great leaning pine!
+  // (All explicit seeds 7919 * 3400+ -> ZERO downstream reseed!)
+  const glints: [string, number, number, number, number, number][] = [
+    ["kagami-glint-west",  62.5, 30, 220, 36, 10],
+    ["kagami-glint-mid",   86.5, 36, 240, 42, 10],
+    ["kagami-glint-catch", 96.6, 24, 190, 32,  9],
+    ["kagami-glint-east", 105.8, 26, 160, 28,  8],
+  ];
+  glints.forEach(([id, xH, dy, w, hh, count], i) => {
+    b.sprite({ id, plane: "front", kind: "sky.glint", x: h(xH), y: LAKE_Y + dy, p: { w, h: hh, count, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * (3400 + i) });
+  });
+  // Extra swaying shoreline reed tufts at west landing steps & east cove shallows
+  b.sprite({ id: "shore-reeds-west", plane: "front", kind: "op.reeds", x: h(45.4),  y: LAKE_Y + 4,  p: { w: 68, h: 48, density: 2.8, ox: Math.round(h(45.4)),  ground: [0, 0, 0, 0, 0, 0, 0, 0, 0], loop: 8, refl: 0.32 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3410 });
+  b.sprite({ id: "shore-reeds-east", plane: "front", kind: "op.reeds", x: h(107.85), y: LAKE_Y + 12, p: { w: 58, h: 46, density: 2.6, ox: Math.round(h(107.85)), ground: [0, 0, 0, 0, 0, 0, 0, 0],    loop: 8, refl: 0.30 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3411 });
+  // Gently swaying sunlit foliage tufts along Kagami's great east leaning bonsai pine canopy
+  b.sprite({ id: "kagami-pine-breeze-arm",   plane: "play", kind: "breezepine", x: h(104.2), y: LAKE_Y - 412, p: { w: 120, h: 42, dir: -1, phase: 0.4 }, frames: 6, fps: 6, reflect: true, seed: 7919 * 3415 });
+  b.sprite({ id: "kagami-pine-breeze-crown", plane: "play", kind: "breezepine", x: h(106.8), y: LAKE_Y - 446, p: { w: 112, h: 44, dir: -1, phase: 2.2 }, frames: 6, fps: 6, reflect: true, seed: 7919 * 3416 });
 }

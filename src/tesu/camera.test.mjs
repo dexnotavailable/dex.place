@@ -151,7 +151,7 @@ test("Round 10 reduced-motion camera & imperial controls HUD: zero shake/punch, 
   const ctrlSrc = readFileSync(join(process.cwd(), "src", "tesu", "controls.ts"), "utf8");
   assert.match(css, /\.controls\s*\{[^}]*#18121f[^}]*#f3bd41/s, ".controls uses imperial dark-ink & antique-gold palette");
   assert.match(css, /\.controls-q\s*\{[^}]*rgba\(24,\s*18,\s*31[^}]*#f3bd41/s, ".controls-q uses imperial dark-ink & antique-gold palette");
-  assert.match(css, /\.controls-q\.on\s*\{[^}]*#9e1e3f/s, ".controls-q.on uses cinnabar active seal instead of flat white block");
+  assert.match(css, /\.controls-q\.on\s*\{[^}]*(?:#9e1e3f|rgba\(158,\s*30,\s*63)/s, ".controls-q.on uses cinnabar active seal instead of flat white block");
   assert.match(ctrlSrc, /shape-rendering="crispEdges"/, ".controls-q renders zero-fringe crisp pixel SVG ? glyph");
   assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^}]*\.controls-q[^}]*#touch/s, "reduced-motion CSS disables controls & touch transitions");
 });
@@ -206,7 +206,7 @@ test("Round 12 mute HUD pill, mobile portrait Prize Court boss framing & Palace-
   assert.match(ctrlSrc, /controls-m/, "ControlsHint creates .controls-m speaker pill");
   assert.match(ctrlSrc, /ICON_SOUND_MUTE/, "ControlsHint renders distinct muted SVG icon");
   assert.match(css, /\.controls-m\s*\{[^}]*right:[^}]*top:[^}]*rgba\(24,\s*18,\s*31[^}]*#f3bd41/s, ".controls-m top-right dark-ink gold styling");
-  assert.match(css, /\.controls-m\.muted\s*\{[^}]*#9e1e3f/s, ".controls-m.muted cinnabar active seal");
+  assert.match(css, /\.controls-m\.muted\s*\{[^}]*(?:#9e1e3f|rgba\(158,\s*30,\s*63)/s, ".controls-m.muted cinnabar active seal");
   assert.match(css, /@media\s*\(pointer:\s*coarse\)[^}]*\.controls-m\s*\{\s*width:\s*44px;\s*height:\s*44px;/s, ".controls-m >= 44px mobile tap target");
 
   // 2. Portrait mobile 390x844 Prize Court boss framing: ring + Lion + Zhusha fit, floor clears touch controls, desktop unchanged
@@ -1036,4 +1036,32 @@ test("Round 23 G1 + G2: Prize Court sprite pre-warming, bout [F] suppression, mo
 
   const feel = JSON.parse(readFileSync(new URL("./zhusha/feel.json", import.meta.url), "utf8"));
   assert.equal(feel.ult.enabled, false, "FEEL.ult.enabled remains false");
+});
+
+test("Round 24+26 G1/G2/G7: walkSlope, unified box-free frosted modals, clean dialog focus & Hoai Pho quay", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision, walkSlope } = await import("./collide.ts");
+
+  const w = buildWorld();
+  const col = new Collision(w.walks, w.walls);
+  const flatY = col.groundBelow(80 * H, 40 * H)?.y;
+  assert.ok(flatY !== undefined, "flat Kagami jetty exists");
+  assert.equal(col.slopeAt(80 * H, flatY), 0, "flat Kagami jetty has exact 0 slope");
+  const shWalk = w.walks.find((wk) => wk.name === "shiraito");
+  assert.ok(shWalk && walkSlope(shWalk, 135 * H) < -0.5, "steep Shiraito ramp rises uphill to the right");
+
+  const css = readFileSync(new URL("./tesu.css", import.meta.url), "utf8");
+  assert.ok(css.includes("border: 0;") && css.includes("backdrop-filter: blur(12px)"), "unified borderless frosted lacquer styling across all in-world modals");
+  assert.ok(css.includes(".panel:focus { outline: none; }"), "dialog surface focus suppresses stray auto-open ring while :focus-visible keeps gold keyboard outline");
+  const panelsSrc = readFileSync(new URL("./panels/panels.ts", import.meta.url), "utf8");
+  assert.ok(panelsSrc.includes("el.tabIndex = -1;") && panelsSrc.includes("el.focus({ preventScroll: true });"), "Panels focuses dialog surface cleanly on open");
+
+  // Foreground Hoai Pho quay locals placed cleanly along iconic boardwalk (118..134 H) with lagoon reflections
+  const fgLocals = w.sprites.filter((s) => ["npc-m3", "mirror-polisher"].includes(s.id));
+  assert.equal(fgLocals.length, 2, "2 foreground Hoai Pho quay locals placed");
+  for (const s of fgLocals) {
+    assert.ok(s.x >= 118 * H && s.x <= 134 * H, `${s.id} stands along iconic foreground Hoai Pho quay`);
+    assert.equal(s.reflect, true, `${s.id} casts crisp lagoon reflection`);
+  }
 });

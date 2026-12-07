@@ -86,8 +86,8 @@
   gap: 18px;
   padding: 14px 18px 14px 14px;
   background: var(--panel);
-  border: var(--bw) solid var(--line);
-  box-shadow: var(--sh-s);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  box-shadow: 0 2px 12px rgb(31 23 41 / 0.04);
 }
 .fact p { font-size: 1.0625rem; line-height: 1.5; }
 
@@ -97,8 +97,8 @@
   gap: 16px;
   padding: clamp(20px, 3vw, 28px);
   background: var(--panel);
-  border: var(--bw) solid var(--line-2);
-  box-shadow: var(--sh-l);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  box-shadow: 0 4px 18px rgb(31 23 41 / 0.06);
 }
 .get .proj__h2 { margin-bottom: 4px; }
 .get--none { background: var(--bg-2); border-style: dashed; box-shadow: none; }

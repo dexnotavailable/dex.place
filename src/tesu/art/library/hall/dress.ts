@@ -8,7 +8,6 @@ import { PLANES, type Usable, type Walk } from "../../../world/types.ts";
 import { BACK_LANTERNS, GATE_O, HALL, HALL_LANTERNS, HALL_LIGHT, SERVICE_LAMPS, SHAFT } from "./lights.ts";
 import type { Bay } from "./backwall.ts";
 import type { NearFootP } from "./services.ts";
-import type { ExtraP } from "./extras.ts";
 import { yOn } from "../../../world/sections/common.ts";
 import { DIAG } from "../../../world/sections/gate-road.ts";
 import type { Caster } from "./court-light.ts";
@@ -209,35 +208,8 @@ export function dressHall(b: WorldBuilder): void {
   const rq = sv("request-board");
   b.piece("play", "hall.reqboard", rq.x0, GY, { w: rq.x1 - rq.x0, h: GY - rq.y0, at: at(rq.x0, GY) }, { z: 4 });
 
-  // --- (round 3, W1-5) the hall's ambient people, not cast (extras.ts): two patrons at the Long Gallery's rail at the
-  // art (one pointing up at the high-hung pair), a clerk with an armful of scrolls on the stair's landing, someone
-  // pinning a notice at the Notice Wall. Each stands off every F zone (between the art's frames, east of the board),
-  // never on a stair's foot or a spawn; nothing here is usable or collides. (The loft's archivist is upper.ts's.)
-  {
-    const land = st.pts[2]!, landY = st.pts[3]!;
-    // (round 4, W1-c: "four extras in a 34 H guildhall") six more in small groups, each off every F zone (a usable's
-    // prompt shows within 0.45 H of it), the walk line between them clear: a queue of two at the register's east end
-    // (one leaning on the counter, one waiting with a parcel; west of the counter is her own spot), a second patron at
-    // the gallery's rail by the hero, a child pointing up at the map from the gate's side, a porter bringing a crate to
-    // the store under the stair's foot (between the map and the docs shelf he stood at her elbow in the docs frame: she
-    // stands there to use the shelf), a clerk asleep on a stool at the Crane Desk's east end, his head on his arms
-    // (robes: 0 jade, 1 blue, 2 vermilion, 3 earth, 4 mauve, 5 timber; the queue stands in the skylight's foot, so it
-    // takes the light at 0.6 and stays two figures against the gate's day, not two more lamps beside it)
-    const extras: [number, number, ExtraP["pose"], 1 | -1, number, number, { k?: number; robe?: number; dim?: number }?][] = [
-      // x, y (world), pose, facing, seed, z, size / dye / light
-      [X(14.3), GY, "look", -1, 3, 3.5],
-      [X(14.62), GY, "lean", -1, 40, 3.5, { robe: 2 }],
-      [X(9.2), GY, "read", -1, 8, 3.5],
-      [land + h(1.25), landY, "scrolls", -1, 5, 2.5],
-      [X(6.25), FY, "read", -1, 13, 4.5],
-      [X(15.16), FY, "lean", -1, 21, 5.5, { robe: 3, dim: 0.52 }],
-      [X(15.54), FY, "bundle", -1, 34, 5.5, { robe: 0, dim: 0.52 }],
-      [X(20.45), FY, "point", 1, 61, 4.5, { k: 0.68, robe: 2 }],
-      [X(32.72), FY, "crate", -1, 52, 4.5, { robe: 5 }],
-      [X(31.22), FY, "doze", -1, 77, 5.5, { robe: 1 }],
-    ];
-    for (const [x, y, pose, facing, seed, z, o] of extras) b.piece("play", "hall.extra", x, y, { pose, facing, s: H, seed, ...o, at: at(x, y) }, { z });
-  }
+  // --- (Round 25 P5): Old tiny static procedural `hall.extra` figures removed so locked 128px anime Hall
+  // visitors (`mai`, `npc-w1`, `npc-m1`, `sen`, `ren` wired in `sections/hall.ts`) stand with ZERO ghost doubles!
 
   // --- the near front (P5): great near columns only beyond the hall's ends (inside, at 1.35x parallax a
   // near column always lands on a judged service in one of the frames); painted at play zoom and closer
@@ -287,21 +259,23 @@ export function dressHall(b: WorldBuilder): void {
     const underGallery = l.y < 7 && x > GX0 && x < GX1 + h(0.6);
     const hook = underGallery ? soffit : FY - BEAM;
     const lanternTop = FY - h(l.y) - Math.round(12 * l.r);
-    b.sprite({ id: `hall-lantern-${i}`, plane: l.plane, kind: "hall.lantern", x, y: hook, p: { kind: l.kind, s: l.r * 2.1, cord: lanternTop - hook, phase: (i * 0.37) % 1, lit: 1 }, frames: 12, fps: 3, reflect: false });
+    b.sprite({ id: `hall-lantern-${i}`, plane: l.plane, kind: "hall.lantern", x, y: hook, p: { kind: l.kind, s: l.r * 2.1, cord: lanternTop - hook, phase: (i * 0.37) % 1, lit: 1 }, frames: 12, fps: 4, reflect: false });
   });
   BACK_LANTERNS.forEach((l, i) => {
     const hook = FY - h(6.4);
     const lanternTop = FY - h(l.y) - Math.round(10 * l.r);
-    b.sprite({ id: `hall-lantern-back-${i}`, plane: "back", kind: "hall.lantern", x: X(l.o), y: hook, p: { kind: l.kind, s: l.r * 1.9 * r3, cord: (lanternTop - hook) * r3, phase: (i * 0.61 + 0.2) % 1, lit: 0.85 }, frames: 12, fps: 3, reflect: false });
+    b.sprite({ id: `hall-lantern-back-${i}`, plane: "back", kind: "hall.lantern", x: X(l.o), y: hook, p: { kind: l.kind, s: l.r * 1.9 * r3, cord: (lanternTop - hook) * r3, phase: (i * 0.61 + 0.2) % 1, lit: 0.85 }, frames: 12, fps: 4, reflect: false });
   });
 
-  // --- life: a paper crane leaves the Crane Desk now and then and rises out of the frame; incense smoke
-  // from the brazier by the back wall
+  // --- life: a paper crane leaves the Crane Desk now and then and rises out of the frame; rising incense
+  // smoke from back-floor & foreground glowing ember braziers + offering pavilion incense bowl!
   const deskTopC = FY - Math.round(0.6 * H);
   const craneX = cd.x0 + Math.round((cd.x1 - cd.x0) * 0.3);
   const rise = deskTopC - (FY - BEAM);
   b.sprite({ id: "hall-crane-flight", plane: "play", kind: "hall.craneflight", x: craneX, y: deskTopC, p: { rise, drift: h(0.9) }, frames: 64, fps: 8, reflect: false });
   b.sprite({ id: "hall-smoke-brazier", plane: "back", kind: "hall.smoke", x: X(26.0), y: FY - Math.round(0.84 * H), p: { h: Math.round(h(1.35) * r3) }, frames: 16, fps: 4, reflect: false });
+  b.sprite({ id: "hall-smoke-near-brazier", plane: "near", kind: "hall.smoke", x: X(14.9), y: FOOT_Y - 170, p: { h: 112 }, frames: 16, fps: 4, reflect: false });
+  b.sprite({ id: "hall-smoke-offering", plane: "play", kind: "hall.smoke", x: boxX0 + Math.round(boxW * 0.5), y: FY - Math.round(0.76 * H), p: { h: 96 }, frames: 16, fps: 4, reflect: false });
 
   // --- the skylight's shaft beside the gate, breathing, and the dust turning in it
   const fascia: [number, number] = [GY - FY - 2, GY + D - FY + 2];
@@ -332,7 +306,7 @@ export function dressHall(b: WorldBuilder): void {
       }
       x += h(1.2) + ((i * 53) % 13) / 12 * h(1.1);
     }
-    b.piece("play", "hall.life", GX0, soffit, { w: GX1 - GX0, hang, at: at(GX0, soffit) }, { z: 7, reflect: false });
+    b.sprite({ id: "hall-life", plane: "play", kind: "hall.life", x: GX0, y: soffit, p: { w: GX1 - GX0, hang, at: at(GX0, soffit) }, frames: 8, fps: 4, reflect: false });
     for (const pc of b.def.pieces) {
       if (pc.kind !== "hall.clutter" || pc.p.kind !== "teatable") continue;
       const i = b.def.sprites.filter((sp) => sp.id.startsWith("hall-steam-")).length;
@@ -397,9 +371,11 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const cd = usable(b, "court-doors");
   b.piece("play", "court.gatehouse", cd.x0 - h(0.25), Y, { w: cd.x1 - cd.x0 + h(0.5), h: Y - cd.y0 }, { z: 3 });
 
-  // --- the Prize Board under the newest release's banner (YUKI)
+  // --- the Prize Board under the newest release's banner (YUKI) + live swaying eave lanterns (Round 26 P6)
   const pb = usable(b, "prize-board");
-  b.piece("play", "court.board", (pb.x0 + pb.x1) / 2, Y, { plaques: ["yuki"] }, { z: 4 });
+  const pbX = (pb.x0 + pb.x1) / 2;
+  b.piece("play", "court.board", pbX, Y, { plaques: ["yuki"], noLanterns: true }, { z: 4 });
+  b.sprite({ id: "court-board-lanterns", plane: "play", kind: "court.boardlanterns", x: pbX, y: Y, p: {}, frames: 8, fps: 5, reflect: false });
 
   // --- Bao's gong tower and the gong (a sprite the bout drives: gongFrame in index.ts)
   const gongY = h(1.45), gr = Math.round(0.72 * H);

@@ -129,6 +129,13 @@ export function hall(b: WorldBuilder): void {
   hang(b, 6, X(27.17), FY - h(1.15), h(0.6), h(0.8));
   b.sprite({ id: "hall-cat", plane: "play", kind: "cat", x: X(28.55), y: FY - h(0.05), p: {}, frames: 2, fps: 0.6 });
 
+  // --- Phase 2 128px anime Hall visitors (Round 25 P5; auto-intercepted by NpcDraw via cast.json, explicit seeds -> zero downstream reseed!)
+  b.sprite({ id: "mai", plane: "play", kind: "seo", x: X(6.55), y: FY, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7500 });
+  b.sprite({ id: "npc-w1", plane: "play", kind: "seo", x: X(16.15), y: FY, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7501 });
+  b.sprite({ id: "npc-m1", plane: "play", kind: "seo", x: X(20.35), y: FY, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7502 });
+  b.sprite({ id: "sen", plane: "play", kind: "seo", x: X(11.1), y: GY, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7503 });
+  b.sprite({ id: "ren", plane: "play", kind: "seo", x: X(16.6), y: GY, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7504 });
+
   // --- the Long Gallery upstairs: the Teahouse, the art in three groups on display screens (a pair, the
   // hero piece, a salon of five), a small offering box between the first two, the Request Board by the
   // stair's head

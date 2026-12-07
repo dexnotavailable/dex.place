@@ -48,7 +48,7 @@ function hpArt(
   part: string,
   x: number,
   y: number,
-  opts: { reach?: number; flip?: boolean; reflect?: boolean; under?: boolean; fade?: number; frames?: number; fps?: number; seed: number },
+  opts: { reach?: number; flip?: boolean; reflect?: boolean; under?: boolean; fade?: number; frames?: number; fps?: number; bob?: { ay: number; py: number; ph?: number }; seed: number },
 ): void {
   const frames = opts.frames ?? 1;
   b.sprite({
@@ -65,6 +65,7 @@ function hpArt(
     reflect: opts.reflect ?? true,
     ...(opts.under ? { under: true } : {}),
     ...(opts.fade !== undefined ? { fade: opts.fade } : {}),
+    ...(opts.bob ? { bob: opts.bob } : {}),
     seed: opts.seed,
   });
 }
@@ -163,21 +164,21 @@ export function hoaipho(b: WorldBuilder): void {
   // West Shore solid stone quay buildings (75..100 H): Waterwheel Lift Station + Merchant Shophouses (ground-seated,
   // zero wooden stilts hanging over solid stone quay walls!)
   hpArt(b, "hp-lift-station", "play", "hoaipho-station",   h(78.2),  QUAY_Y, { reach: 440, flip: true,  reflect: true, frames: 6, fps: 8, seed: nextSeed() });
-  hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
 
   // Harbour stilt street (100..189.1 H): stilt houses, Mai's Lantern Shop (116.5 H), Mirror-Polisher's Stall (128.5 H)
-  hpArt(b, "hp-stilt-103",    "play", "hoaipho-stilt-a",   h(103.6), QUAY_Y, { reach: 380, flip: false, reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-stilt-110",    "play", "hoaipho-stilt-a",   h(110.6), QUAY_Y, { reach: 380, flip: true,  reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-mai-shop",     "play", "hoaipho-shophouse", h(116.5), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-103",    "play", "hoaipho-stilt-a",   h(103.6), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-110",    "play", "hoaipho-stilt-a",   h(110.6), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-mai-shop",     "play", "hoaipho-shophouse", h(116.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
   hpArt(b, "hp-mirror-stall", "play", "hoaipho-stilt-b",   h(128.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-stilt-136",    "play", "hoaipho-stilt-a",   h(136.5), QUAY_Y, { reach: 380, flip: false, reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-shop-143",     "play", "hoaipho-shophouse", h(143.2), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-stilt-149",    "play", "hoaipho-stilt-a",   h(149.8), QUAY_Y, { reach: 380, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-136",    "play", "hoaipho-stilt-a",   h(136.5), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-shop-143",     "play", "hoaipho-shophouse", h(143.2), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-149",    "play", "hoaipho-stilt-a",   h(150.2), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
   hpArt(b, "hp-stilt-168",    "play", "hoaipho-stilt-b",   h(168.5), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-stilt-175",    "play", "hoaipho-stilt-a",   h(175.8), QUAY_Y, { reach: 380, flip: false, reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-shop-181",     "play", "hoaipho-shophouse", h(181.8), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
-  hpArt(b, "hp-stilt-186",    "play", "hoaipho-stilt-a",   h(186.2), QUAY_Y, { reach: 380, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-175",    "play", "hoaipho-stilt-a",   h(175.4), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-shop-181",     "play", "hoaipho-shophouse", h(181.2), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-186",    "play", "hoaipho-stilt-a",   h(186.5), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
 
   // East Quay Silk Line terminal station (199.29..203.41 H — flush on east-quay, clear of both pool steps & silk-car at 204.1 H)
   hpArt(b, "hp-silk-station", "play", "hoaipho-station",   h(201.35), QUAY_Y, { reach: 440, flip: false, reflect: true, frames: 6, fps: 8, seed: nextSeed() });
@@ -226,7 +227,7 @@ export function hoaipho(b: WorldBuilder): void {
     [h(188.3), false],
   ];
   lanternPosts.forEach(([x, flip], i) => {
-    hpArt(b, `hp-lantern-${i}`, "play", "hoaipho-lantern-post", x, QUAY_Y, { reach: 160, flip, reflect: true, seed: nextSeed() });
+    hpArt(b, `hp-lantern-${i}`, "play", "hoaipho-lantern-post", x, QUAY_Y, { reach: 160, flip, reflect: true, frames: 4, fps: 3.2 + (i % 3) * 0.4, seed: nextSeed() });
   });
 
   // --- weathered mooring posts, shore reeds & grounded harbour deck props (reflect: false on small deck props)
@@ -280,7 +281,13 @@ export function hoaipho(b: WorldBuilder): void {
     [h(172.0), true,  h(170.6)],
   ];
   sampans.forEach(([sx, flip, postX], i) => {
-    hpArt(b, `hp-sampan-${i}`, "front", "hoaipho-sampan", sx, HARBOUR_Y, { reach: 260, flip, reflect: true, seed: nextSeed() });
+    hpArt(b, `hp-sampan-${i}`, "front", "hoaipho-sampan", sx, HARBOUR_Y, {
+      reach: 260,
+      flip,
+      reflect: true,
+      bob: { ay: 1.5, py: 3.4 + i * 0.55, ph: i * 1.57 },
+      seed: nextSeed(),
+    });
     if (postX !== null) {
       // Tie the mooring line to the hull tip nearest the post so the rope never slices across the bamboo canopy
       const nearEnd = postX > sx ? 1 : -1;
@@ -367,6 +374,12 @@ export function hoaipho(b: WorldBuilder): void {
   // --- interactive harbour shops (framed dead-center by hp-mai-shop & hp-mirror-stall)
   b.usable({ id: "mai-shop", x0: h(115.5), y0: QUAY_Y - h(1.6), x1: h(117.5), y1: QUAY_Y, label: "Mai's lantern shop", action: { kind: "say", text: "Mai's lantern shop: paper, paste and a dozen half-made lanterns. \"Back soon,\" says the sign." } });
   b.usable({ id: "mirror-stall", x0: h(127.8), y0: QUAY_Y - h(1.3), x1: h(129.2), y1: QUAY_Y, label: "the mirror-polisher's stall", action: { kind: "say", text: "A stall of polished bronze mirrors. Its sign is painted back to front." } });
+
+  // --- Phase 2 SFW anime harbour locals bustling along Hoài Phố's quay & boardwalk (cast.json + NpcDraw)
+  b.sprite({ id: "town-m2", plane: "play", kind: "seo", x: h(95.0), y: QUAY_Y, p: {}, frames: 1, flip: false, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "npc-m3", plane: "play", kind: "seo", x: h(121.3), y: QUAY_Y, p: {}, frames: 1, flip: false, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "mirror-polisher", plane: "play", kind: "seo", x: h(126.4), y: QUAY_Y, p: {}, frames: 1, flip: true, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "town-m3", plane: "play", kind: "seo", x: h(152.4), y: QUAY_Y, p: {}, frames: 1, flip: true, reflect: true, seed: nextSeed() });
 
   // --- the waterwheel lift: braided twin cables down the massif's face feeding straight into hp-lift-cage's top pulley
   // shackle (driven by hp-lift-station's waterwheel right beside it; plumb vertical lower drop from 141 H -> QUAY_Y for

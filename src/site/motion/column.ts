@@ -758,13 +758,14 @@ export function initColumn(reduced: MediaQueryList): void {
         lastDrawAt = now;
         ctx.clearRect(0, 0, cv.width, cv.height);
         ctx.globalAlpha = failed ? 0.4 : 1;
+        const onLight = inSlot && !drift;
         if (!landed) {
           // the loader (gathering into the ofuda once the world is in), its tie at `pos`
           if (!asking || state !== "loading") loader.tick(dt);
           const drawX = Math.round(((pos.x - TIE.x * kcL) * dpr) / kL) * kL;
           const drawY = Math.round(((pos.y - TIE.y * kcL) * dpr) / kL) * kL;
           if (reduced.matches && !inSlot) loader.drawStaticRingTo(ctx, drawX - orgX, drawY - orgY, kL);
-          else loader.drawTo(ctx, drawX - orgX, drawY - orgY, kL);
+          else loader.drawTo(ctx, drawX - orgX, drawY - orgY, kL, onLight);
           if (reduced.matches) staticDrawKey = nextStaticKey || `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${kL},0,${inSlot ? 1 : 0},${failed ? 1 : 0}`;
         } else {
           // the paper alone, from where the loader's paper hangs at the landing (at rest then: no jump)
@@ -780,8 +781,8 @@ export function initColumn(reduced: MediaQueryList): void {
           if (reduced.matches) paper.reset();
           // (at the press it holds the pose the world took over, until the world draws it)
           else if (handAt < 0) paper.step(dt);
-          paper.drawTo(ctx, -orgX, -orgY, k);
-          if (reduced.matches) staticDrawKey = nextStaticKey || `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${failed ? 1 : 0}`;
+          paper.drawTo(ctx, -orgX, -orgY, k, onLight);
+          if (reduced.matches) staticDrawKey = nextStaticKey || `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${kL},1,${inSlot ? 1 : 0},${failed ? 1 : 0}`;
         }
         ctx.globalAlpha = 1;
         drawn = true;

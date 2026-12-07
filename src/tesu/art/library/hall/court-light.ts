@@ -147,10 +147,10 @@ interface Fig {
 function person(c: PaintCtx, g: Fig, shadow: number | null): void {
   const { kind, f, seed } = g;
   const S = shadow;
-  const sway = f === 1 ? (seed > 0.5 ? 1 : -1) : 0;
+  const sway = f === 1 ? (seed > 0.5 ? 1.5 : -1.5) : 0;
   const hush = f === 3;
   const cheer = f === 2;
-  const hop = cheer && seed > 0.35 && kind !== "seated" && kind !== "lean" ? -2 : 0;
+  const hop = cheer && seed > 0.25 && kind !== "seated" && kind !== "lean" ? (seed > 0.62 ? -4 : -2.5) : (f === 1 && (kind === "wave" || kind === "kid") ? -1 : 0);
   const lean = kind === "lean" || (hush && seed > 0.6);
   const seated = kind === "seated";
   const vendor = kind === "vendor";
@@ -227,7 +227,7 @@ function person(c: PaintCtx, g: Fig, shadow: number | null): void {
     if (cheer && seed > 0.7) arm(x + shw - 1, sh + 1, x + shw + 2, sh - 7);
   }
   if (kind === "parasol") {
-    const px = x + 3, top = sh - 13 - (cheer ? 2 : 0);
+    const px = x + 3 + (f === 1 ? (seed > 0.5 ? 1 : -1) : 0), top = sh - 13 - (cheer ? 3 : f === 1 ? 1 : 0);
     rect(c, px - 0.5, top, px + 0.5, sh + 4, () => (S !== null ? S : P.umber[3]!));
     const pr: Ramp = seed > 0.6 ? M.verm : seed > 0.3 ? P.blue : P.paper;
     rect(c, px - 9, top - 1, px + 9, top + 4, (X, Y, lx, ly) => {
@@ -239,9 +239,9 @@ function person(c: PaintCtx, g: Fig, shadow: number | null): void {
       return tn(pr, (u < -0.2 ? 0.1 : u < 0.4 ? 0.3 : 0.55) + (ly > top + 2.5 ? 0.2 : 0) + (rib ? 0.2 : 0), X, Y, 0.2);
     });
   } else if (kind === "pennant") {
-    const px = x - 4, top = sh - 14 - (cheer ? 4 : 0);
+    const px = x - 4, top = sh - 14 - (cheer ? 5 : f === 1 ? 1.5 : 0);
     rect(c, px - 0.5, top, px + 0.5, sh + 3, () => (S !== null ? S : P.umber[3]!));
-    const flap = f % 2 === 0 ? 1 : -1;
+    const flap = f % 2 === 0 ? 1.4 : -1.4;
     rect(c, px, top, px + 10, top + 6, (X, Y, lx, ly) => {
       const t = (lx - px) / 10;
       const mid = top + 3 + t * flap * 1.2;
@@ -249,8 +249,8 @@ function person(c: PaintCtx, g: Fig, shadow: number | null): void {
       return S !== null ? S : tn(seed > 0.5 ? M.verm : P.gold, t < 0.5 ? 0.25 : 0.45, X, Y, 0.2);
     });
   } else if (kind === "fan") {
-    const fx = x + shw + 2, fy = sh + (cheer ? -3 : 2);
-    blob(c, fx, fy, 3.5, 2.6, (X, Y, u, v) => (S !== null ? S : v > 0.5 ? tn(P.umber, 0.4, X, Y, 0) : tn(seed > 0.5 ? M.verm : P.paper, u < 0 ? 0.15 : 0.4, X, Y, 0.2)));
+    const fx = x + shw + 2 + (f === 1 ? -1.5 : 0.5), fy = sh + (cheer ? -4 : f === 1 ? -1 : 2);
+    blob(c, fx, fy, 3.8, 2.8, (X, Y, u, v) => (S !== null ? S : v > 0.5 ? tn(P.umber, 0.4, X, Y, 0) : tn(seed > 0.5 ? M.verm : P.paper, u < 0 ? 0.15 : 0.4, X, Y, 0.2)));
   } else if (kind === "kid") {
     // a child on the shoulders: a small body over the head, legs either side
     const kx = hx, ky = hy - 3.5;
@@ -260,13 +260,13 @@ function person(c: PaintCtx, g: Fig, shadow: number | null): void {
     if (cheer) arm(kx - 2, ky - 4, kx - 4, ky - 11);
   } else if (kind === "banner") {
     // (round 4, W1-h) a long swallowtail banner on a pole held up over the heads, its cloth lifting in the wind
-    const px = x + 2, top = sh - 27 - (cheer ? 3 : 0);
+    const px = x + 2, top = sh - 27 - (cheer ? 4 : f === 1 ? 1.5 : 0);
     rect(c, px - 0.5, top - 1, px + 0.5, sh + 4, () => (S !== null ? S : P.umber[3]!));
     rect(c, px - 1, top - 1, px + 10, top, () => (S !== null ? S : P.gold[2]!));
-    const flap = f % 2 === 0 ? 1 : -1;
-    rect(c, px - 2, top, px + 12, top + 17, (X, Y, lx, ly) => {
+    const flap = f % 2 === 0 ? 1.4 : -1.4;
+    rect(c, px - 3, top, px + 13, top + 17, (X, Y, lx, ly) => {
       const t = (ly - top) / 16;
-      const u = (lx - px - Math.sin(t * 3 + f) * 1.3 * t * flap) / 9;
+      const u = (lx - px - Math.sin(t * 3.4 + f * 1.4) * 1.9 * t * flap) / 9;
       if (u < 0.05 || u > 1 || t > 1) return 0;
       if (t > 0.84 && Math.abs(u - 0.52) < (t - 0.84) * 3.2) return 0;
       if (S !== null) return S;

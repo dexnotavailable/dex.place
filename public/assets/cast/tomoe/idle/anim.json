@@ -1,0 +1,98 @@
+{
+ "id": "idle",
+ "stage": "pixel",
+ "figure_h": 128,
+ "pivot": [
+  33,
+  136
+ ],
+ "loop": true,
+ "frames": [
+  {
+   "file": "f000.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 0
+  },
+  {
+   "file": "f001.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 5
+  },
+  {
+   "file": "f002.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 10
+  },
+  {
+   "file": "f003.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 15
+  },
+  {
+   "file": "f004.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 21
+  },
+  {
+   "file": "f005.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 26
+  },
+  {
+   "file": "f006.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 31
+  },
+  {
+   "file": "f007.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 36
+  },
+  {
+   "file": "f008.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 41
+  },
+  {
+   "file": "f009.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 46
+  },
+  {
+   "file": "f010.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 51
+  },
+  {
+   "file": "f011.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 57
+  },
+  {
+   "file": "f012.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 62
+  },
+  {
+   "file": "f013.png",
+   "ticks": 10,
+   "fig": 128,
+   "src": 67
+  }
+ ],
+ "source": "h3ref2-tomoe-idle-s4101-3b31a2",
+ "notes": "10 blend no burn @ 128 px skull-to-sole (55-color fg-only palette, zero EXIF, flip_h=False)"
+}

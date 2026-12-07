@@ -557,7 +557,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(col, /\(cover >= 0\.82 && !drift\)/);
   assert.match(col, /if \(movedCanvas\) \{\s*cvTx = tx;\s*cvTy = ty;\s*cv\.style\.transform =/);
   const v2 = readFileSync(new URL("./styles/v2.css", import.meta.url), "utf8");
-  assert.match(v2, /\.hdr__slot \{[^}]*background: var\(--ink\);/);
+  assert.match(v2, /\.hdr__slot \{[^}]*background: transparent;[^}]*border: 0;[^}]*box-shadow: none;/);
   const defer = readFileSync(new URL("./motion/defer.ts", import.meta.url), "utf8");
   assert.match(defer, /if \(visible\.length\)/);
   const sky = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
@@ -583,7 +583,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // boosted >=7:1 antique-gold/ivory ribbon contrast, antique-gold inner hairline frame, and viewport-tall reduced-motion scenes
   assert.match(col, /const kSlotOfuda = Math\.min\(k, Math\.max\(1, Math\.floor\(\(30 \* dpr\) \/ OFUDA_H\)\)\);/);
   assert.match(col, /const kL = !inSlot \? k : ofudaSized \? kSlotOfuda : Math\.max\(1, Math\.round\(dpr\)\);/);
-  assert.match(v2, /\.hdr__slot \{[^}]*inset 0 0 0 1px color-mix\(in srgb, var\(--gold\)/);
+  assert.match(v2, /\.hdr__mark \{[^}]*background: transparent;[^}]*border: 0;[^}]*box-shadow: none;/);
   const pl = readFileSync(new URL("./motion/pixel-loader.ts", import.meta.url), "utf8");
   assert.match(pl, /const GOLD_HEX = \[/);
   assert.match(pl, /if \(f < 0\.72\)/);
@@ -624,8 +624,8 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // full-width mobile Ko-fi CTA without void under cup, and compact mobile subpage hero band
   assert.match(docsCss, /\.prose \.keys \{ display: inline-block; white-space: nowrap; \}/);
   assert.match(docsCss, /\.prose td:has\(kbd\) \{ min-width: 126px;/);
-  assert.match(winSrc, /img: ART\.shoulder, scale: 1, fit: 0\.38, x: -0\.18/);
-  assert.match(winSrc, /img: ART\.pillar, scale: 1, fit: 0\.48, x: 1\.08/);
+  assert.match(winSrc, /img: ART\.shoulder, scale: 1, fit: 0\.38, x: 0\.50, dx: -252/);
+  assert.match(winSrc, /img: ART\.pillar, scale: 1, fit: 0\.48, x: 0\.50, dx: 218/);
   const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
   assert.match(pagesV2, /@container donatepage \(max-width: 560px\) \{[\s\S]*?\.kofi__cta \{ grid-column: 1 \/ -1; width: 100%; \}/);
   assert.match(v2, /@media \(max-width: 560px\) \{\s*\.pband, \.pband--r, \.pband--w \{ gap: var\(--s-4\);/);
@@ -701,7 +701,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // + unbroken gallery spine (0 stray blue corner notch under See all ->); ST2 scrollCold zero-reflow guards
   assert.match(winSrc, /const GORGE_LAKE: Rgb\[\] = \[\[160, 218, 236\]/);
   assert.match(winSrc, /mist: \{ y: 0\.75, h: 0\.06, before: 5, dens: 0\.24, alpha: 0\.48, tint: \[142, 206, 232\] \}/);
-  assert.match(winSrc, /img: ART\.arch, scale: 1, fit: 0\.32, x: 0\.62, y: 0\.805, ay: 1\.0, reflect: true/);
+  assert.match(winSrc, /img: ART\.arch, scale: 1, fit: 0\.32, x: 0\.63, y: 0\.805, ay: 1\.0, reflect: true, clipWater: true/);
   assert.match(winSrc, /const clipW = !!pc\.clipWater && !win\.fore && waterY > 0;/);
   assert.match(bandsCss, /\.band--gallery \[data-stitch\] \{ margin-inline: 0; \}/);
   assert.match(bandsCss, /\[data-scene="isles"\] \.band__world \{ --rm-foot: rgb\(28 92 146\); \}/);
@@ -736,4 +736,39 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(colCss, /\.jetty__go:focus-visible \{/);
   const donCss = readFileSync(new URL("./styles/donate.css", import.meta.url), "utf8");
   assert.match(donCss, /\.amt__range:focus-visible \{ outline: 2px solid var\(--azure\); outline-offset: 4px;/);
+  // Round 24 guards: ST1 organic gorge bridge (/art/parts/rock-gorge-bridge/00.webp) + pixel-locked dx cliff & terrace
+  // abutments across isles/palace/door (0 mid-air vertical stone cutoffs); ST2 box-free minimal floating navbar
+  // (.hdr__mark & .hdr__slot transparent/borderless, onLight lacquer Enso + 1px paper shadow, de-boxed nav/chips/tiles/buttons)
+  assert.match(winSrc, /arch: "\/art\/parts\/rock-gorge-bridge\/00\.webp"/);
+  assert.match(winSrc, /function pieceScaleMul\(/);
+  assert.match(winSrc, /img: ART\.terraceW, scale: 0\.16, fit: 0\.14, x: 0\.46, dx: -156/);
+  assert.match(winSrc, /img: ART\.terraceE, scale: 0\.25, fit: 0\.18, x: 0\.50, dx: 246/);
+  assert.match(pl, /const LIGHT_COLORS:/);
+  assert.match(col, /const onLight = inSlot && !drift;/);
+  const compCss = readFileSync(new URL("./styles/components.css", import.meta.url), "utf8");
+  assert.match(compCss, /\.tile \{[^}]*border: 0;[^}]*box-shadow: none;/);
+  assert.match(shellCss, /\.nav__ind \{[^}]*border: 0;[^}]*box-shadow: inset 0 -3px 0/);
+  assert.match(donCss, /\.pick \{[^}]*border: 0;[^}]*box-shadow: none;/);
+  assert.match(bandsCss, /\.ftr__chip \{[^}]*border: 0;[^}]*box-shadow: none;/);
+  // Round 25 guards: ST3 box-free floating UI pass 2 (borderless .pban__tag, softened double-box banners/cards,
+  // de-boxed /yuki/ cards & prose callouts/wells); ST4 living animated side windows (rippling lake reflections,
+  // sunlit water glints, dawn petals / twilight fireflies / alpine motes strictly gated on animated & !moving)
+  assert.match(pbanCss, /\.pban__tag \{[^}]*border: 0;/);
+  assert.match(pbanCss, /\.pban__b \{[^}]*border: 0;/);
+  assert.match(pbanCss, /\.pban__plate \{[^}]*border: 0;/);
+  const ykCss = readFileSync(new URL("./styles/yuki.css", import.meta.url), "utf8");
+  assert.match(ykCss, /\.ykh__plate \{ display: none; \}/);
+  assert.match(ykCss, /\.ykpack__meter \{[^}]*border: 0;/);
+  assert.match(ykCss, /\.dlf__ykbadge \{[^}]*border: 0;/);
+  assert.match(docsCss, /\.callout \{[^}]*border: 0;[^}]*border-left: 4px solid var\(--tone\);/);
+  assert.match(winSrc, /const lifeTick = !win\.fore && animated \? Math\.floor\(tt \* 6\) : 0;/);
+  assert.match(winSrc, /const ambientLife = \(win: Win, t: number\): void =>/);
+  assert.match(winSrc, /Math\.sin\(tt \* 3\.1 \+ s \* 0\.72\)/);
+  // Round 26 guards: ST5 sculptural borderless banner cutouts (.pban__hplate hidden, .pban__win transparent,
+  // .pban__hfloat inset: 0, zero peeking corner tabs) + borderless floating cards on /donate/, /blog/, /docs/, /yuki/
+  assert.match(pbanCss, /\.pban__hplate \{ display: none; \}/);
+  assert.match(pbanCss, /\.pban__win \{[^}]*background: transparent;/);
+  assert.match(pbanCss, /\.pban__hfloat \{[^}]*inset: 0;/);
+  assert.match(compCss, /\.card \{[^}]*border: 0;/);
+  assert.match(donCss, /\.kofi \{[^}]*border: 0;/);
 });

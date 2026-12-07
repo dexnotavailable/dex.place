@@ -93,13 +93,15 @@ export function shanshui(b: WorldBuilder): void {
   // (east of 326 H the road passes over Yuemen's ring: a column on the ring and the needle carry it, sections/yuemen.ts)
   const yAt = rampart(b, road, "kumoji", [[266.0, 5.6], [279, 5.4], [293, 5.8], [307, 5.0], [321, 5.2]]);
   // Continuous open-arch weathered sandstone causeway w/ sweeping cantilevered west corbel arch & cliff strut
-  // (consumes the 1 seed previously used by rampart's flat mass, keeping downstream seeds bit-identical!)
+  // (consumes the 1 seed previously used by rampart's flat mass; Round 25 W4: noWheel:true synced w/ @palace #492
+  // so live spinning bullwheel, hoist pulley & swaying gantry signal lantern animate ghost-free!)
   b.piece("play", "tsuji.causeway", h(261.9), KUMOJI_Y, {
     w: KUMOJI_X1 - h(261.9),
     depth: h(2.6),
     pts: [0, 0, h(4.6), 0, h(38.1), -h(1.2), h(77.7), -h(2.6), KUMOJI_X1 - h(261.9), TSUJI_Y - KUMOJI_Y],
     piers: [266.0, 279, 293, 307, 321, 340.4].map((x) => h(x) - h(261.9)),
     cantileverWest: true,
+    noWheel: true,
   }, { z: -0.5 });
   // Sculpted Zhangjiajie karst rock spurs rising smoothly out of Kumoji's cloud sea directly beneath the
   // eastern viaduct arch piers (spIdx=3 @ 268.90H, spIdx=4 @ 271.23H, spIdx=5 @ 273.57H; synced 0px flush
@@ -115,8 +117,23 @@ export function shanshui(b: WorldBuilder): void {
   b.wall({ x: h(261.9), y0: KUMOJI_Y - h(6), y1: KUMOJI_Y + h(2.6), reason: "rail", from: "right", unless: BRIDGE_FLAG });
   // Ground both vermilion-capped safety rail posts solidly onto Kumoji's stone coping (261.86..262.08 H >= xPadL -10px)
   b.sprite({ id: "kumoji-west-rail", plane: "front", kind: "rail", x: 0, y: 0, p: { pts: [h(261.86), KUMOJI_Y + 2, h(262.08), KUMOJI_Y + 2], h: 50, every: 21 }, frames: 1, unless: BRIDGE_FLAG });
-  // Ornate curved double-eave glazed-jade Kumoji Sky-Cableway Station Pavilion (variant 4, matching gondola & Hoai Pho)
-  b.piece("play", "tsuji.house", h(265.6), yAt(h(265.6)), { w: 230, h: 190, variant: 4 }, { z: 0 });
+  // Ornate curved double-eave glazed-jade Kumoji Sky-Cableway Station Pavilion (variant 4, Round 24 P2:
+  // monumental 284x244 scale centered at 266.0 H over anchor monolith; Round 25 W4: noLanterns:true synced w/ @palace #492)
+  b.piece("play", "tsuji.house", h(266.0), yAt(h(266.0)), { w: 284, h: 244, variant: 4, noLanterns: true }, { z: 0 });
+  // Round 25 W4: Live spinning Silk Line overhead bullwheel, rotating lower Kumo-bashi fairlead pulley,
+  // swaying gantry & station lanterns, wind-whipped cable talisman tags, and @gameplay #490 NPC `ropeway-keeper`
+  // (all explicit seeds -> ZERO downstream reseed across Tsuji/Yuemen!)
+  b.sprite({ id: "kumoji-bullwheel",        plane: "play", kind: "bullwheel",   x: SILK_TOP_X,          y: KUMOJI_Y - SILK_HANG, p: { size: "main" },  frames: 8, fps: 8, reflect: false, seed: 7919 * 6210 });
+  b.sprite({ id: "kumoji-hoist-pulley",     plane: "play", kind: "bullwheel",   x: BRIDGE_X1 - 28,      y: KUMOJI_Y + 18,        p: { size: "hoist" }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6211 });
+  b.sprite({ id: "kumoji-gantry-lantern",   plane: "play", kind: "swaylantern", x: h(261.9) + 126.2,    y: KUMOJI_Y - 200,       p: { style: "gantry",  phase: 0.7 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6212 });
+  b.sprite({ id: "kumoji-station-lantern-w",plane: "play", kind: "swaylantern", x: h(266.0) - 148,      y: yAt(h(266.0)) - 175,  p: { style: "station", phase: 1.9 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6213 });
+  b.sprite({ id: "kumoji-station-lantern-e",plane: "play", kind: "swaylantern", x: h(266.0) + 148,      y: yAt(h(266.0)) - 175,  p: { style: "station", phase: 3.4 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6214 });
+  b.sprite({ id: "kumoji-cable-tag-1",      plane: "play", kind: "cabletag",    x: h(261.9) + 101.6,    y: KUMOJI_Y - 142,       p: { style: "cinnabar", phase: 0.2 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6215 });
+  b.sprite({ id: "kumoji-cable-tag-2",      plane: "play", kind: "cabletag",    x: h(261.9) + 122.1,    y: KUMOJI_Y - 92,        p: { style: "gold",     phase: 2.1 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6216 });
+  b.sprite({ id: "kumoji-cable-tag-west",   plane: "play", kind: "cabletag",    x: SILK_CABLE[60]!,     y: SILK_CABLE[61]!,      p: { style: "cinnabar", phase: 3.9 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6217 });
+  // Round 26 W5: delicate mountain cliff vines swaying softly in the cloud sea beneath Kumoji's cantilevered west corbel arch
+  b.sprite({ id: "kumoji-arch-vines",       plane: "play", kind: "swayvine",    x: h(263.45),           y: KUMOJI_Y + h(1.52),   p: { w: 72, h: 44, count: 3, phase: 1.2 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6218 });
+  b.sprite({ id: "ropeway-keeper",          plane: "play", kind: "seo",         x: h(264.6),            y: yAt(h(264.6)),        p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7511 });
   // (the road goes on east into Tsuji: sections/tsuji.ts)
 
   // --- the pillar forest: ranks on P3 and P2, each paler, the sea of mist between them. Stand-ins
@@ -158,13 +175,14 @@ export function shanshui(b: WorldBuilder): void {
   ];
   for (const [x, w, top] of P3) b.piece("back", "pillar", h(x), h(top), { w: Math.round(h(w) * r3), h: Math.round((h(232) - h(top)) * r3), crown: true, haze: 0.28 }, { z: 1 });
   for (const [x, w, top] of P2) b.piece("mid", "pillar", h(x), h(top), { w: Math.round(h(w) * r2), h: Math.round((h(236) - h(top)) * r2), crown: true, haze: 0.56 }, { z: 1 });
-  // the pillars rise out of layered mist: their trunks fade into it, their crowns stand clear
-  b.mist({ x0: h(220), x1: h(480), y: h(112), half: h(24), rate: r2, after: "mid", density: 0.75 });
-  b.mist({ x0: h(205), x1: h(480), y: h(152), half: h(28), rate: r3, after: "back", density: 0.8 });
+  // the pillars rise out of layered volumetric mist: their trunks dissolve cleanly behind strict depth-ordered fog
+  b.mist({ x0: h(222), x1: h(475), y: h(94), half: h(16), rate: r2, after: "mid", density: 0.58 });
+  b.mist({ x0: h(220), x1: h(480), y: h(112), half: h(24), rate: r2, after: "mid", density: 0.88 });
+  b.mist({ x0: h(205), x1: h(480), y: h(152), half: h(28), rate: r3, after: "back", density: 0.86 });
   // Gentle lower-gorge depth veil (strictly east of Hoai Pho's 205 H harbour!) so back pillars &
   // waterfall bases softly recede into luminous mountain air behind foreground play spires during Silk Line climb
-  b.mist({ x0: h(208), x1: h(268), y: h(186), half: h(18), rate: r3, after: "back", density: 0.34 });
-  b.mist({ x0: h(206), x1: h(480), y: h(214), half: h(12), rate: 1, after: "play", density: 0.95 });
+  b.mist({ x0: h(208), x1: h(268), y: h(186), half: h(18), rate: r3, after: "back", density: 0.42 });
+  b.mist({ x0: h(206), x1: h(480), y: h(214), half: h(12), rate: 1, after: "play", density: 0.96 });
 
   // Bespoke 1:1 native pixel-art Zhangjiajie / Shinkai streaming silk gorge mist veils
   // (`water-gorge-veil-{a,b,c}`, matching `sky-isle-veil`'s gossamer multi-strand filaments &
@@ -207,6 +225,12 @@ export function shanshui(b: WorldBuilder): void {
   gorgeVeil("shanshui-mist-m1", "mid",  "water-gorge-veil-a", 212, 154, { drift: 2.1, fade: 0.36, fadeFoot: [0.46, 0.78], path: [212, 276] });
   gorgeVeil("shanshui-mist-m2", "mid",  "water-gorge-veil-c", 248, 132, { drift: 2.0, fade: 0.34, fadeFoot: [0.46, 0.78], path: [212, 276] });
   gorgeVeil("shanshui-mist-m3", "mid",  "water-gorge-veil-b", 254, 116, { drift: 2.3, fade: 0.36, fadeFoot: [0.46, 0.78], path: [214, 278] });
+  // Upper Shanshui / Kumoji / Tsuji / Yuemen interleaved mid-plane mist silk (strictly IN FRONT of P2 spires
+  // & BEHIND P3 spires + viaducts; explicit seeds via gorgeVeil keep downstream Tsuji/Yuemen 100% bit-identical!)
+  gorgeVeil("shanshui-mist-m4", "mid",  "water-gorge-veil-a", 272, 96,  { drift: 1.9, fade: 0.28, fadeFoot: [0.48, 0.80], path: [256, 396] });
+  gorgeVeil("shanshui-mist-m5", "mid",  "water-gorge-veil-b", 306, 92,  { drift: 2.2, fade: 0.28, fadeFoot: [0.48, 0.80], path: [256, 396] });
+  gorgeVeil("shanshui-mist-m6", "mid",  "water-gorge-veil-c", 342, 102, { drift: 2.0, fade: 0.30, fadeFoot: [0.48, 0.80], path: [264, 410] });
+  gorgeVeil("shanshui-mist-m7", "mid",  "water-gorge-veil-a", 376, 94,  { drift: 2.1, fade: 0.28, fadeFoot: [0.48, 0.80], path: [264, 420] });
   // Layer 2 (mid-gorge — `back under: true`, behind P3 spires & waterfalls, in front of P2 spires!):
   // waterfalls slice cleanly IN FRONT of these sweeping silk ribbons across every beat of the 40s climb!
   gorgeVeil("shanshui-mist-b0", "back", "water-gorge-veil-c", 217, 176, { drift: 3.0, fade: 0.24, fadeFoot: [0.42, 0.72], under: true, path: [212, 272] });

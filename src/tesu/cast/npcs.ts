@@ -84,13 +84,34 @@ export class NpcDraw {
         let p = this.playing.get(def.id);
         if (!p || p.key !== key) this.playing.set(def.id, (p = { key, t0: time }));
         const t = slot.loop ? time * 60 : (time - p.t0) * 60;
-        drawArt(r, view, slot, drawingIndex(slot.starts, slot.total, t, slot.loop), pos.x, pos.y, facing < 0, ART_PX, { opacity });
+        const artScale = ART_PX * (e.scale ?? 1);
+        const dip = e.clipAtY ? 0 : 2 * artScale;
+        const footY = pos.y + (e.anchorOffsetY ?? 0) + dip;
+        const clipY = e.clipAtY ? pos.y - 3 : (!reflection && view.mirror === null ? pos.y : null);
+        const tint: [number, number, number, number] | undefined = (def.white ?? 0) > 0.5 ? [1, 0.9, 0.85, 0.55] : undefined;
+        drawArt(r, view, slot, drawingIndex(slot.starts, slot.total, t, slot.loop), pos.x, footY, facing < 0, artScale, {
+          opacity,
+          clipY,
+          tint,
+          lit: 0.78,
+        });
         continue;
       }
       this.playing.delete(def.id);
       this.box(r, def, e, pos.x, pos.y, pos.frame, facing, opacity);
     }
     r.flush();
+  }
+
+  /** Grounded cast NPC sole positions for foreground ground-lip overdraw (skips desk-clipped Hanko). */
+  groundedFeet(time: number): { x: number; y: number; halfW: number }[] {
+    const out: { x: number; y: number; halfW: number }[] = [];
+    for (const { def, e } of this.defs) {
+      if (def.hidden || def.plane !== "play" || e.clipAtY) continue;
+      const pos = SpriteRenderer.position(def, time);
+      out.push({ x: pos.x, y: pos.y + (e.anchorOffsetY ?? 0), halfW: Math.round(e.w * BODY_H * 0.55 * (e.scale ?? 1)) });
+    }
+    return out;
   }
 
   /**

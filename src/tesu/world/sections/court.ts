@@ -57,7 +57,7 @@ export function court(b: WorldBuilder): void {
   b.sprite({ id: "stands", plane: "back", kind: "stands", x: h(183.7), y: Y, p: { w: 700, rows: 3 }, frames: 4, frame: 0, reflect: false });
 
   // the bout's actors, hidden until a champion is summoned (driven by the court's code)
-  b.sprite({ id: "champion", plane: "play", kind: "lion", x: LION_X, y: Y, p: {}, frames: 9, frame: 0, hidden: true, reflect: false });
+  b.sprite({ id: "champion", plane: "play", kind: "lion", x: LION_X, y: Y, p: {}, frames: 11, frame: 0, hidden: true, reflect: false });
   b.sprite({ id: "install-bar", plane: "play", kind: "installbar", x: LION_X, y: Y, p: {}, frames: 11, frame: 0, hidden: true, reflect: false });
   b.sprite({ id: "glint", plane: "front", kind: "glint", x: LION_X, y: Y - h(1.4), p: {}, frames: 4, frame: 0, hidden: true, reflect: false });
   b.sprite({ id: "champion-hp", plane: "front", kind: "hpbar", x: LION_X, y: Y - h(2.2), p: {}, frames: 21, frame: 20, hidden: true, reflect: false });

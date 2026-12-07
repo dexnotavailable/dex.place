@@ -21,7 +21,7 @@ import { ActorLayer } from "./render/reduce.ts";
 import { ScreenActors, screenCam } from "./render/actors.ts";
 import { rgb } from "./art/palette.ts";
 import { Camera, framingAt } from "./camera.ts";
-import { Collision } from "./collide.ts";
+import { Collision, walkY } from "./collide.ts";
 import { Court, type Prize } from "./court.ts";
 import { Props } from "./props.ts";
 import { alightOffset, promptAnchor, Rides } from "./ride.ts";
@@ -49,7 +49,7 @@ import { planePriority, prefetchMotion, prefetchRequests, tileUploadCap, type Pr
 import { eyeY, planeLevels, planeXf, rowOf, type CamState } from "./render/view.ts";
 import { currentWorld } from "./world/current.ts";
 import { isReload, loadSave, resumePlace, writeSave, type TesuSave } from "./save.ts";
-import { PLANES, PLANE_IDS, type CharmDef, type Atmos as AtmosDef, type PlaneId, type SpriteDef, type Spawn, type Usable, type Water, type WorldDef } from "./world/types.ts";
+import { PLANES, PLANE_IDS, type CharmDef, type Atmos as AtmosDef, type PlaneId, type SpriteDef, type Spawn, type Surface, type Usable, type Walk, type Water, type WorldDef } from "./world/types.ts";
 
 /** Flags that live only for this visit (never saved): a bout in progress. */
 const TRANSIENT_FLAGS = new Set(["bout"]);
@@ -63,20 +63,119 @@ const CHARM_REARM = 120;
 const TRANSIENT = { has: (f: string): boolean => TRANSIENT_FLAGS.has(f) || f.startsWith("ride:") };
 
 const DAY: Lighting = {
-  ambient: [0.64, 0.66, 0.7],
+  ambient: [0.68, 0.70, 0.74],
   keyDir: [0.5, -0.66, 0.56],
-  keyColour: [0.6, 0.58, 0.52],
-  rimColour: [0.86, 0.96, 1.0],
-  rimDir: [-0.62, -0.78],
-  rimIntensity: 0.55,
-  rimBoost: 1.25,
-  rimPointGain: 1.1,
-  rimThreshold: 0.4,
+  keyColour: [0.35, 0.34, 0.29],
+  rimColour: [1.0, 0.97, 0.88],
+  rimDir: [-0.65, -0.76],
+  rimIntensity: 0.48,
+  rimBoost: 1.14,
+  rimPointGain: 1.0,
+  rimThreshold: 0.42,
   bands: 6,
-  lightRoom: 0.6,
-  lightTint: 1.0,
-  lightCap: 1.35,
+  lightRoom: 0.58,
+  lightTint: 0.92,
+  lightCap: 1.28,
 };
+
+const HALL_LIGHT: Lighting = {
+  ambient: [0.46, 0.39, 0.34],
+  keyDir: [0.18, -0.82, 0.54],
+  keyColour: [0.22, 0.18, 0.14],
+  rimColour: [1.0, 0.80, 0.44],
+  rimDir: [0.0, -1.0],
+  rimIntensity: 0.34,
+  rimBoost: 1.18,
+  rimPointGain: 1.45,
+  rimThreshold: 0.34,
+  bands: 6,
+  lightRoom: 0.66,
+  lightTint: 1.1,
+  lightCap: 1.26,
+};
+
+const TUNNEL_LIGHT: Lighting = {
+  ambient: [0.44, 0.46, 0.52],
+  keyDir: [0.25, -0.78, 0.56],
+  keyColour: [0.16, 0.16, 0.18],
+  rimColour: [1.0, 0.72, 0.40],
+  rimDir: [0.0, -1.0],
+  rimIntensity: 0.26,
+  rimBoost: 1.16,
+  rimPointGain: 1.5,
+  rimThreshold: 0.34,
+  bands: 6,
+  lightRoom: 0.65,
+  lightTint: 1.15,
+  lightCap: 1.24,
+};
+
+const CHASM_LIGHT: Lighting = {
+  ambient: [0.62, 0.69, 0.75],
+  keyDir: [0.45, -0.68, 0.58],
+  keyColour: [0.28, 0.30, 0.30],
+  rimColour: [0.86, 0.97, 1.0],
+  rimDir: [-0.55, -0.83],
+  rimIntensity: 0.44,
+  rimBoost: 1.14,
+  rimPointGain: 1.0,
+  rimThreshold: 0.40,
+  bands: 6,
+  lightRoom: 0.58,
+  lightTint: 0.9,
+  lightCap: 1.25,
+};
+
+const HOAIPHO_LIGHT: Lighting = {
+  ambient: [0.67, 0.68, 0.71],
+  keyDir: [0.48, -0.68, 0.55],
+  keyColour: [0.35, 0.33, 0.28],
+  rimColour: [1.0, 0.88, 0.68],
+  rimDir: [-0.62, -0.78],
+  rimIntensity: 0.46,
+  rimBoost: 1.14,
+  rimPointGain: 1.35,
+  rimThreshold: 0.38,
+  bands: 6,
+  lightRoom: 0.62,
+  lightTint: 1.08,
+  lightCap: 1.28,
+};
+
+const lerp3 = (a: [number, number, number], b: [number, number, number], t: number): [number, number, number] => [
+  a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t,
+];
+
+function mixLighting(a: Lighting, b: Lighting, t: number): Lighting {
+  if (t <= 0) return a;
+  if (t >= 1) return b;
+  return {
+    ambient: lerp3(a.ambient, b.ambient, t),
+    keyDir: lerp3(a.keyDir, b.keyDir, t),
+    keyColour: lerp3(a.keyColour, b.keyColour, t),
+    rimColour: lerp3(a.rimColour, b.rimColour, t),
+    rimDir: [a.rimDir[0] + (b.rimDir[0] - a.rimDir[0]) * t, a.rimDir[1] + (b.rimDir[1] - a.rimDir[1]) * t],
+    rimIntensity: a.rimIntensity + (b.rimIntensity - a.rimIntensity) * t,
+    rimBoost: a.rimBoost + (b.rimBoost - a.rimBoost) * t,
+    rimPointGain: a.rimPointGain + (b.rimPointGain - a.rimPointGain) * t,
+    rimThreshold: a.rimThreshold + (b.rimThreshold - a.rimThreshold) * t,
+    bands: a.bands,
+    lightRoom: a.lightRoom + (b.lightRoom - a.lightRoom) * t,
+    lightTint: a.lightTint + (b.lightTint - a.lightTint) * t,
+    lightCap: a.lightCap + (b.lightCap - a.lightCap) * t,
+  };
+}
+
+/** Surface-matched 2px foreground ground-lip bevel colours [topEdge, subFace] for z-behind-by-1 foot tucking. */
+const LIP_COLOURS: Record<Surface, [[number, number, number], [number, number, number]]> = {
+  wood:  [rgb("#8c7050"), rgb("#543f2d")],
+  stone: [rgb("#c4bbb0"), rgb("#827b71")],
+  tile:  [rgb("#5d847c"), rgb("#36524e")],
+  grass: [rgb("#738259"), rgb("#4f5b3f")],
+  earth: [rgb("#806e58"), rgb("#564839")],
+  water: [rgb("#b6e2df"), rgb("#7ab5b3")],
+};
+const HALL_WOOD_LIP: [[number, number, number], [number, number, number]] = [rgb("#5c4432"), rgb("#36261b")];
 
 /** A plate tile of the opening set: first and last T the opening's camera has it on screen; rank: what for (game.ts warmPlan). */
 interface WarmTile {
@@ -182,6 +281,8 @@ export class TesuGame {
   }
   readonly save: TesuSave;
   readonly motes = new Motes({ colours: [[1, 0.96, 0.84], [0.99, 0.92, 0.72], [0.97, 0.95, 0.86]], count: 46, drift: [7, -3], sway: 9, size: 1 });
+  /** Warm drifting golden harbour lantern motes rising gently through Hoài Phố. */
+  readonly lanternMotes = new Motes({ colours: [[1.0, 0.82, 0.36], [1.0, 0.64, 0.26], [1.0, 0.92, 0.58]], count: 34, drift: [4, -9], sway: 11, size: 2 }, [1]);
   refl: Target;
   debug = false;
   manual = false;
@@ -462,6 +563,7 @@ export class TesuGame {
     this.player.facing = s.facing;
     this.player.checkpoint = [s.x, s.y];
     this.collision.move(b, 0, 1);
+    this.player.snapSlope(this.collision);
     this.lastSafe = [b.x, b.y];
     this.vista = null;
     if (!this.opening.active) this.titles.clear();
@@ -835,7 +937,9 @@ export class TesuGame {
     if (this.court.busy) this.warmCourtSprites(this.camera.state());
     this.near = this.cut || this.tug || this.rides.active || this.warp || this.opening.state === "cine" || this.holding || this.player.r.active ? null : this.findNear();
     this.placeNames();
-    this.motes.update(this.feel.reducedMotion ? 1 / 240 : 1 / 60);
+    const moteDt = this.feel.reducedMotion ? 1 / 240 : 1 / 60;
+    this.motes.update(moteDt);
+    this.lanternMotes.update(moteDt);
     this.scoreTick();
     this.titles.update(1 / 60);
     if (this.tick % 60 === 0) this.notePlace();
@@ -1770,6 +1874,7 @@ export class TesuGame {
       if (s !== 1) r.setTransform(s, focus);
       else r.setTransform();
       this.drawPlayer(c, focus, null);
+      this.drawGroundLip(r, s, focus);
       if (split) this.drawFx(c, focus, "front");
     } else {
       this.drawOfuda(c, false);
@@ -1824,6 +1929,107 @@ export class TesuGame {
   }
 
   /**
+   * Foreground ground-lip bevel overdraw (z behind-by-1): covers the bottom 1-2px of grounded boots along
+   * the exact walk polyline (flat decks, ramps, and stairs) so soles tuck behind planks/kerbs seamlessly.
+   */
+  private drawGroundLip(r: WorldRenderer, s: number, focus: [number, number]): void {
+    const pb = this.player.body;
+    const actors: { x: number; y: number; halfW: number; walk: Walk | null }[] = [];
+    if (pb.grounded && this.player.ink < 1 && !this.player.anim.hidden && this.fade < 1) {
+      actors.push({ x: pb.x, y: pb.y, halfW: 13, walk: this.collision.standingOn });
+    }
+    for (const f of this.npcs.groundedFeet(this.time)) {
+      const g = this.collision.groundBelow(f.x, f.y - 24);
+      if (g && Math.abs(g.y - f.y) <= 24) actors.push({ x: f.x, y: f.y, halfW: f.halfW, walk: g.walk });
+    }
+    if (!actors.length) return;
+    r.setTransform(s, focus);
+    const indoors = pb.y >= INTERIOR_Y;
+    for (const a of actors) {
+      const w = a.walk;
+      if (!w) continue;
+      const cols = indoors && w.surface === "wood" ? HALL_WOOD_LIP : LIP_COLOURS[w.surface];
+      const xStart = Math.round(a.x - a.halfW);
+      const xEnd = Math.round(a.x + a.halfW);
+      for (let x = xStart; x < xEnd; x += 2) {
+        const wy = walkY(w, x + 1);
+        if (wy === null || Math.abs(wy - a.y) > 28) continue;
+        const edgeDist = Math.min(x - xStart, xEnd - (x + 2));
+        const op = edgeDist < 2 ? 0.65 : 1;
+        const ry = Math.round(wy);
+        r.rect(x, ry - 1, 2, 1, cols[0], 1, op);
+        if (w.surface !== "water") r.rect(x, ry, 2, 1, cols[1], 1, op * 0.9);
+      }
+    }
+  }
+
+  /** Dynamic zone-aware actor lighting (Hall candlelight, Prow Stair cavern, Shiraito mist, Hoài Phố lanterns, daylight). */
+  private actorLighting(): Lighting {
+    const b = this.player.body;
+    if (b.y >= INTERIOR_Y) return HALL_LIGHT;
+    const onStair = this.collision.standingOn?.name === "prow-stair";
+    const inTunnel = onStair || (b.x >= 170 * H && b.x <= 185.5 * H && b.y >= 59.8 * H && b.y <= 73 * H);
+    if (inTunnel) {
+      // Smoothly transition from daylight at the stairwell mouth (y~59.5 H) into deep stone vault shadow (y~62.5 H)
+      const depth = clamp01((b.y - 59.2 * H) / (2.8 * H));
+      const exitFade = clamp01((b.x - 169.5 * H) / (2.0 * H));
+      return mixLighting(DAY, TUNNEL_LIGHT, depth * exitFade);
+    }
+    if (b.y >= 186 * H) return HOAIPHO_LIGHT;
+    if (b.x >= 78 * H && b.x <= 172 * H && b.y >= 73 * H && b.y <= 152 * H) {
+      const k = clamp01((b.y - 72 * H) / (8 * H)) * clamp01((154 * H - b.y) / (10 * H));
+      return mixLighting(DAY, CHASM_LIGHT, k);
+    }
+    return DAY;
+  }
+
+  /** Local environmental point lights (Hall lanterns & Moon Gate sky spill, Prow Stair arches, Hoài Phố lantern posts). */
+  private zoneActorLights(base: readonly PointLight[]): PointLight[] {
+    const b = this.player.body;
+    const out: PointLight[] = [...base];
+    const t = this.time;
+    const pulse = (i: number): number => 0.94 + 0.06 * Math.sin(t * 3.8 + i * 1.73);
+    if (b.y >= INTERIOR_Y) {
+      const fy = 292 * H, gy = fy - 7.2 * H, x0 = 130 * H;
+      const warm: [number, number, number] = [1.0, 0.76, 0.40];
+      // Hanging hall lanterns & service lamps (Notice Wall, Sponsors, Offering, Hanko's Desk, Map, Nook/Seo, Crane Desk)
+      const hallGround: [number, number, number, number][] = [
+        [2.2, 2.3, 210, 0.85], [6.0, 2.2, 210, 0.88], [9.8, 2.3, 220, 0.92],
+        [12.4, 2.0, 230, 1.05], [15.2, 2.0, 230, 1.05],
+        [21.6, 2.2, 210, 0.90], [26.8, 2.0, 230, 1.02], [30.8, 2.1, 210, 0.88],
+      ];
+      hallGround.forEach(([ox, up, rad, inten], i) => {
+        out.push({ x: x0 + ox * H, y: fy - up * H, height: 48, radius: rad, colour: warm, intensity: inten * pulse(i) });
+      });
+      // Open Moon Gate outdoor daylight spill at X(17.85)
+      out.push({ x: x0 + 17.85 * H, y: fy - 1.9 * H, height: 64, radius: 290, colour: [0.86, 0.94, 1.0], intensity: 1.05 });
+      // Long Gallery upstairs lamps
+      for (let i = 0; i < 4; i++) {
+        out.push({ x: x0 + (5.8 + i * 5.2) * H, y: gy - 2.3 * H, height: 46, radius: 230, colour: warm, intensity: 0.92 * pulse(i + 12) });
+      }
+    } else if (b.x >= 168 * H && b.x <= 187 * H && b.y >= 58 * H && b.y <= 76 * H) {
+      // Prow Stair vaulted tunnel hanging red-amber lanterns
+      const amber: [number, number, number] = [1.0, 0.62, 0.28];
+      const arches: [number, number][] = [
+        [182.6, 61.2], [179.4, 63.3], [176.2, 65.4], [173.0, 67.5],
+      ];
+      arches.forEach(([ax, ay], i) => {
+        out.push({ x: ax * H, y: ay * H, height: 34, radius: 190, colour: amber, intensity: 1.08 * pulse(i + 20) });
+      });
+    } else if (b.y >= 186 * H) {
+      // Hoài Phố street lantern standards along the harbour quay & stilt boardwalk
+      const quayY = 196 * H;
+      const crimsonGlow: [number, number, number] = [1.0, 0.68, 0.34];
+      const posts = [81.6, 93.8, 98.9, 107.1, 113.5, 119.6, 124.2, 132.8, 140.0, 146.6, 153.8, 164.2, 172.4, 178.9, 188.3];
+      posts.forEach((px, i) => {
+        if (Math.abs(px * H - b.x) > 7 * H) return;
+        out.push({ x: px * H, y: quayY - 1.35 * H, height: 38, radius: 175, colour: crimsonGlow, intensity: 0.68 * pulse(i + 30) });
+      });
+    }
+    return out;
+  }
+
+  /**
    * (engine 10-18) The actors in the frame pass. On a screen shown at a whole scale k >= 2 they get their own
    * screen-res layer (render/actors.ts; everything drawn after them goes to the front target, composited over them by
    * the presenter): at play zoom and closer her drawing at screen res, her effects and the talisman on the world grid;
@@ -1834,6 +2040,8 @@ export class TesuGame {
    */
   private drawActors(cam: CamState, focus: [number, number], lights: PointLight[]): void {
     const r = this.r, xf = planeXf(cam, 1);
+    const actLight = this.actorLighting();
+    const actLights = this.zoneActorLights(lights);
     const steps = ["back", "art", "front"] as const;
     // the renderer maps x to ((x - camX) - fx) * s + fx: match the play plane exactly
     const camOf = (s: number, offX: number, offY: number, f: [number, number]): [number, number] => [(f[0] * (1 - s) - offX) / s, (f[1] * (1 - s) - offY) / s];
@@ -1843,29 +2051,29 @@ export class TesuGame {
     if (ScreenActors.wants(k) && ActorLayer.wants(cam.zoom)) {
       // zoomed out on a 2x+ screen: reduced onto her own (screen-res) grid
       this.screen.begin(r, cam.W, cam.H, k);
-      this.reducedActors(cam, null, lights, null, all);
+      this.reducedActors(cam, null, actLights, null, all, actLight);
       this.screen.end(r);
-      r.begin(camX, camY, DAY, lights);
+      r.begin(camX, camY, actLight, actLights);
       return;
     }
     if (!ScreenActors.wants(k) && this.reduceActors(xf.s, cam.zoom)) {
-      this.reducedActors(cam, r.main, lights, null, all);
-      r.begin(camX, camY, DAY, lights);
+      this.reducedActors(cam, r.main, actLights, null, all, actLight);
+      r.begin(camX, camY, actLight, actLights);
       return;
     }
     if (!ScreenActors.wants(k)) {
-      r.begin(camX, camY, DAY, lights);
+      r.begin(camX, camY, actLight, actLights);
       for (const st of steps) this.actorsPass(st, cam, focus);
       return;
     }
     const sc = screenCam(cam, xf, k), fs: [number, number] = [focus[0] * k, focus[1] * k];
     const [sx, sy] = camOf(xf.s * k, xf.offX * k, xf.offY * k, fs);
     this.screen.begin(r, cam.W, cam.H, k);
-    this.screen.world(r, () => { r.begin(camX, camY, DAY, lights); this.actorsPass("back", cam, focus, true); });
-    this.screen.art(r, () => { r.begin(sx, sy, DAY, lights); this.actorsPass("art", sc, fs, true); });
-    this.screen.world(r, () => { r.begin(camX, camY, DAY, lights); this.actorsPass("front", cam, focus, true); });
+    this.screen.world(r, () => { r.begin(camX, camY, actLight, actLights); this.actorsPass("back", cam, focus, true); });
+    this.screen.art(r, () => { r.begin(sx, sy, actLight, actLights); this.actorsPass("art", sc, fs, true); });
+    this.screen.world(r, () => { r.begin(camX, camY, actLight, actLights); this.actorsPass("front", cam, focus, true); });
     this.screen.end(r);
-    r.begin(camX, camY, DAY, lights);
+    r.begin(camX, camY, actLight, actLights);
   }
 
   /**
@@ -1875,7 +2083,7 @@ export class TesuGame {
    * screen-res actor layer begun for this frame (her own grid, k x the frame's), the reduction anchored to her feet
    * (render/reduce.ts). `mirror`: the reflection's waterline row.
    */
-  private reducedActors(cam: CamState, target: Target | null, lights: PointLight[], mirror: number | null, draw: (c: CamState) => void): void {
+  private reducedActors(cam: CamState, target: Target | null, lights: PointLight[], mirror: number | null, draw: (c: CamState) => void, lighting: Lighting = DAY): void {
     const r = this.r, xf = planeXf(cam, 1), b = this.player.body;
     const view = { cx: (cam.W / 2 - xf.offX) / xf.s, cy: (cam.H / 2 - xf.offY) / xf.s };
     // (rfinish 10-21) R's nuke and its pall fill the frame while she is hidden in them: the layer covers the whole view
@@ -1884,7 +2092,7 @@ export class TesuGame {
     const c = this.actors.begin(r, cam, view, [b.x, b.y - H], Math.max(1, 1 / ART_PX), fit);
     // the renderer maps x to ((x - camX) - f) * s + f: match the layer's play-plane transform about the pass's focus
     const lx = this.actors.xf, f: [number, number] = [c.W / 2, c.anchor * c.H];
-    r.begin((f[0] * (1 - lx.s) - lx.offX) / lx.s, (f[1] * (1 - lx.s) - lx.offY) / lx.s, DAY, lights);
+    r.begin((f[0] * (1 - lx.s) - lx.offX) / lx.s, (f[1] * (1 - lx.s) - lx.offY) / lx.s, lighting, lights);
     draw(c);
     this.actors.end(r);
     if (target) {
@@ -2121,9 +2329,9 @@ export class TesuGame {
         if (id === "play" && this.reduceActors(planeXf(cam, 1).s, cam.zoom)) {
           // (engine 10-18) zoomed out (lane C 10-19: or her art px under one world px): the reflection is the actors'
           // reduced drawing, mirrored
-          this.reducedActors(cam, this.refl, lights, wlPlay, (c) => this.reflActors(c, [c.W / 2, c.anchor * c.H], null));
+          this.reducedActors(cam, this.refl, this.zoneActorLights(lights), wlPlay, (c) => this.reflActors(c, [c.W / 2, c.anchor * c.H], null), this.actorLighting());
         } else if (id === "play") {
-          r.begin(camX, camY, DAY, lights);
+          r.begin(camX, camY, this.actorLighting(), this.zoneActorLights(lights));
           r.setTransform(s4, focus, wlPlay);
           gl.blendColor(0, 0, 0, 0.05);
           gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -2200,6 +2408,7 @@ export class TesuGame {
         this.drawActors(cam, focus, lights);
         r.setTransform();
         this.motes.draw(r, cam, 1);
+        if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) this.lanternMotes.draw(r, cam, 1);
         r.flush();
         waterTo(Hf);
       }
@@ -2273,7 +2482,7 @@ export class TesuGame {
     });
   }
 
-  /** The F key cap over the thing within reach (it bobs a little). */
+  /** Box-free floating imperial antique-gold F glyph with tight dark-lacquer halo & pulsing diamond chevron. */
   private drawPrompt(cam: CamState): void {
     const u = this.near;
     if (!u || this.cut) return;
@@ -2284,14 +2493,22 @@ export class TesuGame {
     const fy = Math.round(py * xf.s + xf.offY - 18 + bob);
     const r = this.r;
     r.begin(0, 0, DAY, []);
-    const ink: [number, number, number] = [0.106, 0.098, 0.133];
-    const paper: [number, number, number] = [1, 0.98, 0.94];
-    r.rect(fx - 8, fy - 8, 17, 17, ink, 1, 1, true);
-    r.rect(fx - 7, fy - 7, 15, 15, paper, 1, 1, true);
-    r.rect(fx - 6, fy + 5, 13, 2, [0.8, 0.75, 0.66], 1, 1, true);
-    r.rect(fx - 3, fy - 4, 2, 8, ink, 1, 1, true);
-    r.rect(fx - 3, fy - 4, 7, 2, ink, 1, 1, true);
-    r.rect(fx - 3, fy - 1, 5, 2, ink, 1, 1, true);
+    const halo: [number, number, number] = [0.09, 0.075, 0.125];
+    const gold: [number, number, number] = [0.965, 0.775, 0.285];
+    const cream: [number, number, number] = [1.0, 0.945, 0.76];
+    const pulse = this.feel.reducedMotion ? 0.88 : 0.74 + 0.22 * Math.sin(this.time * 5.2);
+    // Tight 1px dark-lacquer halo strictly hugging the 'F' strokes (zero square box!)
+    r.rect(fx - 4, fy - 6, 9, 4, halo, 1, 0.88, true);
+    r.rect(fx - 4, fy - 2, 7, 4, halo, 1, 0.88, true);
+    r.rect(fx - 4, fy + 2, 4, 4, halo, 1, 0.88, true);
+    // Luminous pixel 'F' glyph (bright ivory-gold crest + warm imperial gold body)
+    r.rect(fx - 3, fy - 5, 2, 10, gold, 1, 1, true);
+    r.rect(fx - 3, fy - 5, 7, 2, cream, 1, 1, true);
+    r.rect(fx - 3, fy - 1, 5, 2, gold, 1, 1, true);
+    // Subtle floating diamond chevron beneath the glyph pointing gently to the interactable
+    r.rect(fx - 2, fy + 8, 5, 2, halo, 1, 0.72 * pulse, true);
+    r.rect(fx - 1, fy + 8, 3, 1, gold, 1, pulse, true);
+    r.rect(fx, fy + 9, 1, 1, cream, 1, pulse, true);
     r.flush();
   }
 

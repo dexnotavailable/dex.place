@@ -62,3 +62,54 @@ export const ripple = definePainter<RippleP>("sky.ripple", {
     }
   },
 });
+
+export interface GlintP {
+  /** Span width & height across sunlit mirror lake surface, px. */
+  w: number;
+  h: number;
+  /** Number of glint points in this bay (default 9). */
+  count?: number;
+  /** Frames in one seamless cycle (default 8). */
+  cycle?: number;
+  frame?: number;
+}
+
+/** Crisp 1px sunlit lake-surface shimmer glints dancing across open Kagami mirror water bays. */
+export const glint = definePainter<GlintP>("sky.glint", {
+  bounds(p) {
+    return [-p.w / 2 - 8, -p.h / 2 - 4, p.w / 2 + 8, p.h / 2 + 4];
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const n = Math.max(3, p.count ?? 9);
+    const cycle = Math.max(4, p.cycle ?? 8);
+    const f = ((p.frame ?? 0) % cycle + cycle) % cycle;
+    const ang = (f / cycle) * Math.PI * 2;
+    const hw = p.w * 0.5, hh = p.h * 0.5;
+    for (let i = 0; i < n; i++) {
+      // Elliptical organic distribution across the open sunlit mirror bay
+      const rx = (hash(i, 11, c.seed) * 2 - 1) * hw;
+      const ry = (hash(i, 23, c.seed) * 2 - 1) * hh * (1 - 0.35 * Math.abs(rx / Math.max(1, hw)));
+      const ph = hash(i, 37, c.seed) * Math.PI * 2;
+      const wave = Math.sin(ang + ph);
+      if (wave < 0.25) continue;
+      const pulse = (wave - 0.25) / 0.75; // 0..1 smooth shimmer envelope
+      const driftX = Math.cos(ang + ph * 0.7) * 2.2;
+      const halfLen = 1 + Math.round(pulse * (2.5 + hash(i, 41, c.seed) * 3.5));
+      const cx = Math.round(c.X(rx + driftX));
+      const cy = Math.round(c.Y(ry));
+      for (let dx = -halfLen; dx <= halfLen; dx++) {
+        const edge = Math.abs(dx) / Math.max(1, halfLen);
+        const col = edge < 0.35 && pulse > 0.65
+          ? (i % 4 === 0 ? P.ember[0]! : P.cloud[0]!)
+          : edge < 0.7 ? P.cloud[1]! : P.jade[0]!;
+        b.set(cx + dx, cy, col);
+      }
+      // Subtle 3px sunlit diamond cross-sparkle on peak gleam
+      if (pulse > 0.76 && (i % 3 === 0)) {
+        b.set(cx, cy - 1, P.cloud[0]!);
+        b.set(cx, cy + 1, P.cloud[1]!);
+      }
+    }
+  },
+});

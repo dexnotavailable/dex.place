@@ -62,29 +62,34 @@ export function tsuji(b: WorldBuilder): void {
     pts: [0, 0, TSUJI_X1 - KUMOJI_X1, 0, h(430) - KUMOJI_X1, -h(1.4), h(448) - KUMOJI_X1, h(71.6) - TSUJI_Y],
     piers: [386, 399, 416, 429, 442].map((x) => h(x) - KUMOJI_X1),
   }, { z: -0.5 });
-  // crossroads tea inns, lantern/scroll merchant shops & Sky Well lift headhouse (zero cardboard boxes!)
-  b.piece("play", "tsuji.house", h(382.0), yT(h(382.0)), { w: 178, h: 158, variant: 0 }, { z: 0 });
-  b.piece("play", "tsuji.house", h(393.0), yT(h(393.0)), { w: 212, h: 174, variant: 1 }, { z: 0 });
-  b.piece("play", "tsuji.house", h(397.8), yT(h(397.8)), { w: 168, h: 152, variant: 2 }, { z: 0 });
-  b.piece("play", "tsuji.house", h(401.8), yT(h(401.8)), { w: 164, h: 150, variant: 0 }, { z: 0 });
-  // imperial glazed-jade covered gallery canopy with oxblood columns positioned cleanly BETWEEN shop bays
-  const tsujiCols = [0, 3.8, 6.2, 8.6, 11.4, 14.6, 16.4, 19.2, 23.2, 26.0].map((v) => h(v));
-  b.piece("play", "canopy", h(380), TSUJI_Y, { w: h(26), h: h(2.68), cols: tsujiCols, jade: true, lanterns: true, banners: true }, { z: 2 });
-  // crossroads rest shrine (bench, antique bronze bell, rainwater stone basin, shide rope)
-  b.usable({ id: "tsuji-shrine", x0: h(386.6), y0: TSUJI_Y - h(1.6), x1: h(388.2), y1: TSUJI_Y, label: "the rest shrine", action: { kind: "say", text: "A rest shrine at the crossroads: a bench, a bell, a bowl of rainwater. You sit a moment and catch your breath." } });
-  b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 136, h: 114 }, { z: 1 });
+  // crossroads tea inns, lantern/scroll merchant shops & Sky Well lift headhouse (scaled heroically vs Zhusha!)
+  b.piece("play", "tsuji.house", h(382.0), yT(h(382.0)), { w: 240, h: 222, variant: 0 }, { z: 0 });
+  b.piece("play", "tsuji.house", h(393.0), yT(h(393.0)), { w: 244, h: 232, variant: 1 }, { z: 0 });
+  b.piece("play", "tsuji.house", h(397.8), yT(h(397.8)), { w: 208, h: 210, variant: 2 }, { z: 0 });
+  b.piece("play", "tsuji.house", h(401.7), yT(h(401.7)), { w: 224, h: 212, variant: 0 }, { z: 0 });
+  // imperial glazed-jade covered gallery canopy raised to h(3.38) (~324px) with oxblood columns cleanly BETWEEN shop bays;
+  // hanging lanterns & billowing crimson/gold silk banners run as live 8-frame sprite `tsuji-canopy-life`!
+  const tsujiCols = [0, 3.8, 6.2, 8.6, 11.4, 14.6, 16.4, 19.2, 23.2, 26.8].map((v) => h(v));
+  b.piece("play", "canopy", h(380), TSUJI_Y, { w: h(26.8), h: h(3.38), cols: tsujiCols, jade: true, lanterns: false, banners: false }, { z: 2 });
+  b.sprite({ id: "tsuji-canopy-life", plane: "play", kind: "tsuji.canopy.life", x: h(380), y: TSUJI_Y, p: { w: h(26.8), h: h(3.38), cols: tsujiCols }, frames: 8, fps: 5, reflect: false });
+  // crossroads rest shrine (bench, live swaying antique bronze bell, rainwater stone basin, shide rope)
+  b.usable({ id: "tsuji-shrine", x0: h(386.6), y0: TSUJI_Y - h(1.8), x1: h(388.2), y1: TSUJI_Y, label: "the rest shrine", action: { kind: "say", text: "A rest shrine at the crossroads: a bench, a bell, a bowl of rainwater. You sit a moment and catch your breath." } });
+  b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 164, h: 186, live: true }, { z: 1 });
+  b.sprite({ id: "tsuji-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(387.4), y: TSUJI_Y, p: { h: 186 }, frames: 8, fps: 5, reflect: false });
+  // Abbot Gen beside the crossroads rest shrine (Round 25 P5; auto-intercepted by NpcDraw!)
+  b.sprite({ id: "abbot-gen", plane: "play", kind: "seo", x: h(388.6), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7506 });
   // grounded wayside street props (stone lantern, bench, tea barrels, jars & crates — clear of Zhusha spawn at 390 H!)
-  b.piece("play", "court.lanternpillar", h(384.9), TSUJI_Y, { h: 132, lit: true, s: 0.72 }, { z: 1 });
-  b.piece("play", "op.barrel", h(383.2), TSUJI_Y, { h: 36, ladle: true }, { z: 1 });
+  b.piece("play", "court.lanternpillar", h(384.9), TSUJI_Y, { h: 168, lit: true, s: 0.88 }, { z: 1 });
+  b.piece("play", "op.barrel", h(383.35), TSUJI_Y, { h: 36, ladle: true }, { z: 1 });
   b.piece("play", "crate", h(395.3), TSUJI_Y, { w: 36, h: 32 }, { z: 1 });
   b.piece("play", "jar", h(395.8), TSUJI_Y, { h: 28, glaze: "celadon" }, { z: 1 });
   b.piece("play", "jar", h(396.15), TSUJI_Y, { h: 22, glaze: "ink" }, { z: 1 });
   b.piece("play", "op.bench", h(399.5), TSUJI_Y, { w: 86 }, { z: 1 });
   // the bamboo flume's mouth: the way down to Yuemen, one way (sections/yuemen.ts)
   b.usable({ id: "tsuji-flume", x0: h(378.8), y0: TSUJI_Y - h(1.4), x1: h(380.4), y1: TSUJI_Y, label: "ride the flume down", action: { kind: "ride", ride: "flume", dir: 1 } });
-  // Sky Well lift headhouse (iron winch pulley & chain inside gable bay)
-  b.piece("play", "tsuji.house", h(405.2), TSUJI_Y, { w: 204, h: 178, variant: 3 }, { z: 0 });
-  b.usable({ id: "skywell-lift-top", x0: h(404.2), y0: TSUJI_Y - h(1.8), x1: h(406.2), y1: TSUJI_Y, label: "the Sky Well lift", action: { kind: "say", text: "The Sky Well lift's cage is down at the bottom of the well, chained. It opens from the floor." } });
+  // Sky Well lift headhouse (iron winch pulley & chain inside gable bay, centered cleanly in Bay 8)
+  b.piece("play", "tsuji.house", h(405.0), TSUJI_Y, { w: 236, h: 232, variant: 3 }, { z: 0 });
+  b.usable({ id: "skywell-lift-top", x0: h(404.0), y0: TSUJI_Y - h(2.0), x1: h(406.0), y1: TSUJI_Y, label: "the Sky Well lift", action: { kind: "say", text: "The Sky Well lift's cage is down at the bottom of the well, chained. It opens from the floor." } });
   b.spawn({ id: "tsuji", x: h(390), y: TSUJI_Y, facing: 1 });
   b.place({ id: "tsuji", name: "Tsuji", x0: KUMOJI_X1 + h(2), x1: TSUJI_X1, y0: h(66), y1: h(90), title: "place", spawn: "tsuji" });
 
@@ -139,9 +144,10 @@ function chainStair(b: WorldBuilder): void {
   b.walk([h(366.4), PEAK_Y, h(368.4), PEAK_Y], { surface: "stone", oneWay: true, name: "the-peak" });
   b.wall({ x: h(366.35), y0: PEAK_Y - h(3), y1: PEAK_Y + h(0.1), reason: "rail", from: "right" });
   b.piece("front", "rail", 0, 0, { pts: [h(366.3), PEAK_Y + 2, h(366.7), PEAK_Y + 2], h: 46, every: 30 }, { z: 1 });
-  b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 108, h: 96, summit: true }, { z: 1 });
+  b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 140, h: 174, summit: true, live: true }, { z: 1 });
+  b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { h: 174, summit: true }, frames: 8, fps: 5, reflect: false });
   // summit sanctuary dressing across the Needle crown: stone lantern pillar, gnarled Huangshan cliff pines rooted into mossy crag mounds & wayside bench
-  b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 112, lit: true, s: 0.66 }, { z: 0 });
+  b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0 });
   b.piece("play", "op.pine", h(371.4), PEAK_Y + 10, { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32 }, { z: 0, seed: 711 });
   b.piece("play", "op.bench", h(373.0), PEAK_Y, { w: 74 }, { z: 1 });
   b.piece("play", "op.pine", h(375.5), PEAK_Y + 12, { h: 214, dir: 1, arm: [148, 0.56], bend: 1.05, armsFrom: 0.36, roots: 58, grip: 38 }, { z: 0, seed: 719 });

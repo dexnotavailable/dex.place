@@ -96,7 +96,6 @@ export const arch = definePainter<ArchP>("op.arch", {
 
     const K = P.karst;
     const S = P.stone;
-    const E = P.earth;
     const M = P.moss;
     const PN = P.pine;
 
@@ -181,7 +180,7 @@ export const arch = definePainter<ArchP>("op.arch", {
         // 2. Rough-hewn radial stone voussoir arch ring (weathered limestone/karst, ZERO smooth plastic!)
         let inRing = false;
         let t = 0.60;
-        let mat: "karst" | "stone" | "earth" | "moss" | "pine" = "karst";
+        let mat: "karst" | "stone" | "moss" | "pine" = "karst";
 
         if (aboveSpring && rPx >= effSoffit - 1 && rPx < ring + 18) {
           const ang = Math.atan2(-ey, ex); // 0 (right) .. PI (left)
@@ -218,32 +217,29 @@ export const arch = definePainter<ArchP>("op.arch", {
             const isIntradosLip = rPx - effSoffit < Math.max(2.0, px * 1.0);
 
             if (isJoint || isExtrados) {
-              t = Math.max(t + 0.30, 0.86);
+              t = Math.max(t + 0.34, 0.90);
             } else if (isIntradosLip) {
               // Dark weathered underside edge of the voussoir overhanging the shadowed soffit
-              t += 0.18;
+              t += 0.20;
             } else {
-              // Directional chiseled bevels inside each block
-              if (vLocal < 0.14 && ang > 0.25) t -= 0.10;
-              if (vLocal > 0.86) t += 0.10;
-              if (outerR - rPx < 6.5 && ang > 0.32 && ang < Math.PI - 0.32) t -= 0.08;
+              // Directional chiseled bevels inside each block (crisp sunlit top/left vs deep shadow right!)
+              if (vLocal < 0.15 && ang > 0.25) t -= 0.14;
+              if (vLocal > 0.85) t += 0.13;
+              if (outerR - rPx < 6.5 && ang > 0.32 && ang < Math.PI - 0.32) t -= 0.11;
               // Occasional diagonal weathering fissure across a voussoir face
               if (d >= 0.5) {
                 const cr = Math.abs(vnoise(lx / 7, ly / 6, seed + 37 + vi) - 0.5);
-                if (cr < 0.022 && vTone < 0.45) t += 0.24;
+                if (cr < 0.022 && vTone < 0.45) t += 0.26;
               }
             }
 
-            // Material selection: blend weathered karst + aged sandstone blocks, cooling cleanly into
-            // shadowed karst near the flanking cliff abutments so rock-to-masonry joints harmonize 1:1
-            if (isJoint || isExtrados || abutShadow > 0.16) {
+            // Unified weathered limestone/karst family (ZERO orange-brown P.earth blocks!): dressed
+            // warm-neutral P.stone voussoirs cooling naturally into P.karst toward cliff abutments & crevices
+            if (isJoint || isExtrados || abutShadow > 0.15) {
               mat = "karst";
-            } else if (vWarm > 0.86 && t < 0.60) {
-              mat = "earth"; // subtle weathered sandstone vein echo of Ink Palace ashlar
-              t = clamp(t + 0.14, 0.46, 0.92);
-            } else if (vWarm > 0.38 && t < 0.68) {
+            } else if (vWarm > 0.28 && t < 0.74) {
               mat = "stone";
-              t = clamp(t + 0.08, 0.38, 0.92);
+              t = clamp(t + 0.03, 0.26, 0.94);
             } else {
               mat = "karst";
             }
@@ -294,16 +290,16 @@ export const arch = definePainter<ArchP>("op.arch", {
           const isMortar = hJoint < Math.max(1.6, px * 0.88) || vJoint < Math.max(1.6, px * 0.88) || chippedCorner;
 
           if (isMortar) {
-            t = Math.max(t + 0.30, 0.86);
+            t = Math.max(t + 0.34, 0.90);
           } else {
-            if (ryIn < 3.5) t -= 0.09; // sunlit top arris
-            if (courseH - ryIn < 3.2) t += 0.11; // shaded block underside
-            if (bxIn < 3.4) t -= 0.06; // lit west edge
-            if (blockW - bxIn < 3.0) t += 0.08; // shaded east edge
+            if (ryIn < 3.5) t -= 0.13; // crisp sunlit top arris
+            if (courseH - ryIn < 3.2) t += 0.14; // deep shaded block underside
+            if (bxIn < 3.4) t -= 0.08; // lit west edge
+            if (blockW - bxIn < 3.0) t += 0.11; // shaded east edge
             // Occasional weathered crack splitting a spandrel block
             if (d >= 0.5 && bVar < 0.28) {
               const cxCrack = blockW * (0.35 + 0.3 * hash(row, colIdx, seed + 33));
-              if (Math.abs(bxIn - cxCrack + (vnoise1(ly / 5, seed + 34) - 0.5) * 3) < 0.9) t += 0.26;
+              if (Math.abs(bxIn - cxCrack + (vnoise1(ly / 5, seed + 34) - 0.5) * 3) < 0.9) t += 0.28;
             }
           }
 
@@ -315,14 +311,11 @@ export const arch = definePainter<ArchP>("op.arch", {
             : nearAbutL ? clamp(((p.x0 + 36 + keyStep) - lx) / 56, 0, 1) * 0.12 : 0;
           t += abutKeyShade;
 
-          if (isMortar || nearAbutR || nearAbutL || abutShadow > 0.16) {
+          if (isMortar || nearAbutR || nearAbutL || abutShadow > 0.15) {
             mat = "karst";
-          } else if (bWarm > 0.78 && t < 0.60) {
-            mat = "earth";
-            t = clamp(t + 0.12, 0.42, 0.92);
-          } else if (bWarm > 0.40 && t < 0.66) {
+          } else if (bWarm > 0.28 && t < 0.72) {
             mat = "stone";
-            t = clamp(t + 0.06, 0.36, 0.92);
+            t = clamp(t + 0.03, 0.24, 0.94);
           } else {
             mat = "karst";
           }
@@ -349,14 +342,12 @@ export const arch = definePainter<ArchP>("op.arch", {
           b.set(x, y, tone(PN, clamp(t, 0.18, 0.96), x, y, 0.14));
         } else if (mat === "moss") {
           b.set(x, y, tone(M, clamp(t, 0.32, 0.94), x, y, 0.14));
-        } else if (mat === "earth") {
-          b.set(x, y, tone(E, clamp(t, 0.34, 0.94), x, y, 0.14));
         } else if (mat === "stone") {
-          b.set(x, y, tone(S, clamp(t, 0.28, 0.94), x, y, 0.14));
-        } else if (t > 0.95 && fog <= 0.1) {
+          b.set(x, y, tone(S, clamp(t, 0.20, 0.96), x, y, 0.14));
+        } else if (t > 0.94 && fog <= 0.1) {
           b.set(x, y, P.ink[1]!);
         } else {
-          b.set(x, y, tone(K, clamp(t, 0.16, 0.98), x, y, 0.14));
+          b.set(x, y, tone(K, clamp(t, 0.14, 0.98), x, y, 0.14));
         }
       }
     }

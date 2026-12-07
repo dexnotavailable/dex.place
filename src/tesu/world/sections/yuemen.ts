@@ -53,19 +53,21 @@ export function yuemen(b: WorldBuilder): void {
   // poles with sagging lantern cables (zero floating stilts or floating mid-air lanterns!), and crates/jars
   b.piece("play", "yuemen.kerb", RING_CX, RING_CY, { x0: YUEMEN_X0 - h(1.0) - RING_CX, x1: YUEMEN_X1 + h(0.4) - RING_CX, r: RING_R }, { z: -1 });
   const stalls: [number, number, number, number][] = [
-    [h(344.5), 156, 124, 0],
-    [h(349.8), 176, 136, 1],
-    [h(355.6), 148, 122, 2],
-    [h(363.8), 158, 128, 3],
+    [h(344.5), 220, 192, 0],
+    [h(349.8), 240, 204, 1],
+    [h(355.6), 212, 182, 2],
+    [h(363.8), 224, 196, 3],
   ];
   for (const [x, w, hh, variant] of stalls) {
     const sy = ringTop(x);
     b.piece("play", "yuemen.stall", x, sy, { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant }, { z: 0 });
   }
-  // grounded timber lantern poles & cables spanning the market west and east of the flume splash (361 H),
-  // raised clear above the scalloped stall roofs so the sagging lanterns frame the skyline cleanly
-  b.piece("play", "yuemen.string", RING_CX, RING_CY, { poles: [h(342.4) - RING_CX, h(347.2) - RING_CX, h(352.6) - RING_CX, h(358.4) - RING_CX], r: RING_R, h: 168 }, { z: 1 });
-  b.piece("play", "yuemen.string", RING_CX, RING_CY, { poles: [h(361.9) - RING_CX, h(366.0) - RING_CX], r: RING_R, h: 166 }, { z: 1 });
+  // live swaying timber lantern poles & tauter festive cables spanning west and east of the flume splash (361 H),
+  // raised clear above the scaled stall roofs (with flanking lanterns off stall eaves) and cleanly below the flume!
+  b.sprite({ id: "yuemen-string-w", plane: "play", kind: "yuemen.string", x: RING_CX, y: RING_CY, p: { poles: [h(342.4) - RING_CX, h(347.2) - RING_CX, h(352.6) - RING_CX, h(357.4) - RING_CX], r: RING_R, h: 274, heights: [306, 276, 224, 184] }, frames: 8, fps: 5, reflect: false });
+  b.sprite({ id: "yuemen-string-e", plane: "play", kind: "yuemen.string", x: RING_CX, y: RING_CY, p: { poles: [h(361.9) - RING_CX, h(366.0) - RING_CX], r: RING_R, h: 274 }, frames: 8, fps: 5, reflect: false });
+  // Hayate along the Yuemen night-market arc (Round 25 P5; auto-intercepted by NpcDraw!)
+  b.sprite({ id: "hayate", plane: "play", kind: "seo", x: h(354.6), y: ringTop(h(354.6)), p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7507 });
   // folded-market crates, barrels & glazed jars seated cleanly into the stone coping beside the stalls
   b.piece("play", "op.barrel", h(346.1), ringTop(h(346.1)) + 6, { h: 34 }, { z: 1 });
   b.piece("play", "crate", h(351.35), ringTop(h(351.35)) + 5, { w: 34, h: 30 }, { z: 1 });

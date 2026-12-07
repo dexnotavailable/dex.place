@@ -1,0 +1,38 @@
+{
+ "id": "idle",
+ "stage": "pixel",
+ "figure_h": 128,
+ "pivot": [
+  31,
+  138
+ ],
+ "loop": true,
+ "frames": [
+  {
+   "file": "f000.png",
+   "ticks": 20,
+   "fig": 128,
+   "src": 0
+  },
+  {
+   "file": "f001.png",
+   "ticks": 20,
+   "fig": 128,
+   "src": 1
+  },
+  {
+   "file": "f002.png",
+   "ticks": 20,
+   "fig": 128,
+   "src": 2
+  },
+  {
+   "file": "f003.png",
+   "ticks": 20,
+   "fig": 128,
+   "src": 3
+  }
+ ],
+ "source": "gen-lock/yuki-cloak/front_s21",
+ "notes": "10 blend no burn @ 128 px (44-color fg-only palette, zero EXIF, 4f loop)"
+}

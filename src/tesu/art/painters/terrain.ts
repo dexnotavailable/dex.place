@@ -162,10 +162,10 @@ function paintAshlarStone(x: number, y: number, lx: number, ly: number, depth: n
   if ((mossHang && gn > 0.64) || (mossNoise > 0.78 && rowY < 4.5 && depth > 24)) {
     return gn > 0.55 ? P.moss[5]! : P.pine[2]!;
   }
-  // Per-block beveled stone lighting: sunlit upper-left rim, shadowed lower-right edge, chiselled grain
+  // Per-block beveled stone lighting: crisp sunlit upper-left rim, shadowed lower-right edge, chiselled grain
   let t = 0.28 + bTone * 0.28 + (0.5 - gn) * 0.16 + (0.5 - micro) * 0.08;
-  if (rowY < 3.0 || blx < 3.0) t -= 0.11;
-  else if (rowY > rowH - 3.2 || blx > bw - 2.6) t += 0.15;
+  if (rowY < 3.0 || blx < 3.0) t -= 0.14;
+  else if (rowY > rowH - 3.2 || blx > bw - 2.6) t += 0.18;
   // Shadow directly under top coping or overhanging moss cap
   if (capLimit === 0 && depth < 17) t += 0.24 * (1 - (depth - 12) / 5);
   else if (capLimit > 0 && underCap < 6) t += 0.24 * (1 - underCap / 6);
@@ -174,9 +174,8 @@ function paintAshlarStone(x: number, y: number, lx: number, ly: number, depth: n
   // Subtle vertical rain/water weathering streaks running down occasional blocks
   if (hash(Math.floor(lx / 5), rowIdx, seed + 89) < 0.08 && gn < 0.45) t += 0.10;
   t = clamp(t, 0.08, 0.94);
-  // Mix warm sandstone, weathered grey stone, and subtle cool slate blocks for authentic old-quay harmony
-  if (bId < 0.28) return tone(P.earth, clamp(t * 0.96, 0.12, 0.92), x, y, 0.12);
-  if (bId > 0.78) return tone(P.karst, clamp(t * 1.04, 0.18, 0.95), x, y, 0.12);
+  // Unified warm-neutral weathered limestone (P.stone + subtle cool P.karst weathering; zero orange-brown P.earth checkerboard!)
+  if (bId > 0.74) return tone(P.karst, clamp(t * 1.03, 0.16, 0.95), x, y, 0.12);
   return tone(P.stone, t, x, y, 0.12);
 }
 
@@ -353,8 +352,8 @@ export const mass = definePainter<MassP>("mass", {
           const F = faceCached(fc!, ix, lx, ly, depth, karstFaceOpts, d, expTopCol![ix]!);
           let kt = F.t;
           if (depth - capLimit < 4 / d + 3) kt = Math.max(kt, 0.62);
-          // Warm sunlit upper cliff face transitioning into deeper shadowed under-belly on floating village bluffs
-          if (sunlitBluff) kt += clamp((depth - 220) / 380, -0.08, 0.22);
+          // Sunlit upper cliff face transitioning into richer shadowed cool-slate under-belly on floating village bluffs
+          if (sunlitBluff) kt += clamp((depth - 190) / 340, -0.10, 0.28);
           if (deepMassif) kt = clamp(kt + 0.12, 0.24, 0.98);
           if (F.mat === "moss") b.set(x, y, tone(deepMassif ? P.pine : P.moss, clamp(kt + (deepMassif ? 0.08 : 0.12), 0.24, 0.96), x, y, 0.14));
           else if ((F.mat === "warm" || sunlitBluff) && kt < (sunlitBluff ? 0.50 : 0.42) && !deepMassif) b.set(x, y, tone(P.stone, clamp(kt * 0.92, 0.06, 0.96), x, y, 0.14));
