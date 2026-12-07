@@ -66,7 +66,8 @@ export function yuemen(b: WorldBuilder): void {
   // raised clear above the scaled stall roofs (with flanking lanterns off stall eaves) and cleanly below the flume!
   b.sprite({ id: "yuemen-string-w", plane: "play", kind: "yuemen.string", x: RING_CX, y: RING_CY, p: { poles: [h(342.4) - RING_CX, h(347.2) - RING_CX, h(352.6) - RING_CX, h(357.4) - RING_CX], r: RING_R, h: 274, heights: [306, 276, 224, 184] }, frames: 8, fps: 5, reflect: false });
   b.sprite({ id: "yuemen-string-e", plane: "play", kind: "yuemen.string", x: RING_CX, y: RING_CY, p: { poles: [h(361.9) - RING_CX, h(366.0) - RING_CX], r: RING_R, h: 274 }, frames: 8, fps: 5, reflect: false });
-  // Hayate along the Yuemen night-market arc (Round 25 P5; auto-intercepted by NpcDraw!)
+  // Canon fox-mask dancer Hinoe & Hayate along the Yuemen night-market arc (Round 25/29 Addendum #536; auto-intercepted by NpcDraw!)
+  b.sprite({ id: "hinoe", plane: "play", kind: "seo", x: h(351.8), y: ringTop(h(351.8)), p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7522 });
   b.sprite({ id: "hayate", plane: "play", kind: "seo", x: h(354.6), y: ringTop(h(354.6)), p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7507 });
   // folded-market crates, barrels & glazed jars seated cleanly into the stone coping beside the stalls
   b.piece("play", "op.barrel", h(346.1), ringTop(h(346.1)) + 6, { h: 34 }, { z: 1 });

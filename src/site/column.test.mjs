@@ -788,4 +788,19 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(shellCss, /@media \(max-height: 520px\) and \(min-width: 560px\) \{[\s\S]*?\.menu__list \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
   assert.match(shellCss, /\.nav__link \.px \{[^}]*translate 200ms var\(--ease-spring\)/);
   assert.match(compCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.btn, \.pop \{ transition: none; \}/);
+  // Round 29 guards: ST8 single-rail Docs TOC indicator (zero double gold bar), 44px mobile code-copy hit target,
+  // borderless rose-accent Donate slider thumb & active chip clarity (preserving 4-module white QR quiet zone),
+  // refined hairline footer, and Gallery Lightbox Home/End/Escape keyboard UX
+  assert.match(docsCss, /\.dtoc__ind \{[^}]*box-shadow: none;/);
+  assert.match(docsCss, /@media \(max-width: 699px\) \{\s*\.code__copy \.btn \{ width: 44px; min-height: 44px; \}/);
+  assert.match(donCss, /\.amt__range::-webkit-slider-thumb \{[^}]*background: var\(--rose-d, var\(--scarlet\)\);[^}]*border: 0;/);
+  assert.match(v2Css, /\.ftr \{ background: #fff; border-top: 1px solid color-mix/);
+  assert.match(galSrc, /else if \(e\.key === "Home"\)/);
+  assert.match(galSrc, /else if \(e\.key === "End"\)/);
+  // Round 29 Directive 3 guard: 3D layer-depth shading separation & baked silhouette overlap shadows across SCENES.*
+  assert.match(winSrc, /function bakeShadow\(/);
+  assert.match(winSrc, /if \(art\.shadow\) ctx\.drawImage\(art\.shadow, p\[0\] \+ 3, p\[1\] \+ 2\);/);
+  assert.match(winSrc, /img: ART\.arch,[^}]*depthShadow: true/);
+  assert.match(winSrc, /img: ART\.keep,[^}]*depthShadow: true/);
+  assert.match(winSrc, /kind: "op\.pine",[^\n]*depthShadow: true/);
 });

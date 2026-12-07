@@ -540,4 +540,24 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   }
   assert.equal(ePx, 0, `op.arch has zero P.earth pixels (got ${ePx})`);
   assert.ok(kPx > sPx * 2, `op.arch uses cool P.karst limestone dominantly over P.stone (${kPx} karst vs ${sPx} stone)`);
+
+  // Round 29 P9: Peak master-tie cleared to open stone crown beside bench (372.3 H), Hall East
+  // Reading Nook & Crane Desk live candlelight (`hall.lampglow`), and Prize Court Gong Tower micro-life (`court.gonglife`)
+  const masterTie = w.sprites.find((s) => s.id === "master-tie");
+  assert.ok(masterTie && masterTie.x >= Math.round(372.0 * 96) && masterTie.x <= Math.round(372.6 * 96), `master-tie shifted cleanly onto open Peak crown beside bench (x=${masterTie?.x})`);
+  for (const id of ["hall-lamp-nook-glow", "hall-lamp-crane-glow", "court-gong-life"]) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Round 29 live sprite ${id} placed (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  checkAnimDiff("hall.lampglow", { kind: "stand", w: 25, h: 125 }, 0, 3, 40);
+  checkAnimDiff("hall.lampglow", { kind: "table" }, 0, 3, 25);
+  checkAnimDiff("court.gonglife", { half: 101, gongY: 139 }, 0, 2, 120);
+
+  // Round 29 Addendum (#533/#536): Canon cast anchors (`hinoe`, `kite-master-pav`) + giant Abbot Gen clearance
+  for (const id of ["hinoe", "kite-master-pav"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.plane === "play");
+    assert.ok(sp, `Round 29 Addendum canon NPC anchor '${id}' placed on play plane`);
+  }
+  const abbot = w.sprites.find((s) => s.id === "abbot-gen");
+  assert.ok(abbot && abbot.x >= Math.round(388.9 * 96), `giant abbot-gen cleanly clear of Tsuji shrine east eave (x=${abbot?.x})`);
 });

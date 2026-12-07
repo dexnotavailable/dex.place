@@ -196,6 +196,42 @@ export const hallLight = definePainter<HallLightP>("hall.light", {
       // three steps crushed it to a flat field with a few dots; the roof's boards over the lofts take two, the
       // purlins high up three
       if (!p.play && wy < FY - 13.2 * H) shade = wy > FY - 17.6 * H ? 1 : wy > FY - 19.2 * H + jit * H ? 2 : 3;
+      // Round 29 Directive 3: Subtle cool architectural recession on the lower P3 back wall (`!p.play`) so
+      // foreground P4 red lacquer columns, glowing services & anime cast pop cleanly forward in 3D depth!
+      if (!p.play && wy >= FY - 13.2 * H && wy <= FY + 1) shade = Math.max(shade, 1);
+      // Round 29 Directive 3: Play-plane 3D layer-depth occlusion — cast shadows behind foreground gallery
+      // columns, deep overhang shadow directly beneath the 2F gallery fascia beam, and grounded floor-contact
+      // occlusion beneath 1F services & 2F display screens!
+      if (p.play && wy <= FY + 1) {
+        const soffitY = p.gallery + 0.62 * H;
+        // 1. Overhang cast shadow directly beneath the Long Gallery floor beam onto 1F wall & service tops
+        if (wx > HALL.x0 + 2.6 * H && wx < HALL.x0 + 23.8 * H && wy > soffitY && wy < soffitY + 0.34 * H) {
+          const ov = (wy - soffitY) / (0.34 * H);
+          if (ov < 0.58 || bayer4(X, Y) < (1 - ov) / 0.42) shade = Math.max(shade, 1);
+        }
+        // 2. Cast occlusion shadow trailing east behind the 4 foreground red gallery columns onto back walls/shelves
+        if (wy > soffitY && wy <= FY) {
+          for (const po of [3.55, 6.8, 11.95, 23.6]) {
+            const dx = wx - (HALL.x0 + po * H);
+            if (dx > 0.14 * H && dx < 0.31 * H) {
+              const cf = (dx - 0.14 * H) / (0.17 * H);
+              if (cf < 0.56 || bayer4(X, Y) < (1 - cf) / 0.44) shade = Math.max(shade, 1);
+            }
+          }
+        }
+        // 3. Crisp ground-contact occlusion under 1F foreground services & 2F gallery display screens
+        if (wy >= FY - 7 && wy <= FY + 1) {
+          const ox = (wx - HALL.x0) / H;
+          const onSvc = (ox > 4.0 && ox < 6.05) || (ox > 7.4 && ox < 8.9) || (ox > 10.1 && ox < 11.48) ||
+            (ox > 12.65 && ox < 15.15) || (ox > 21.1 && ox < 22.9) || (ox > 24.3 && ox < 26.2) || (ox > 29.55 && ox < 31.05);
+          if (onSvc && (wy >= FY - 3 || bayer4(X, Y) < (wy - (FY - 7)) / 4)) shade = Math.max(shade, 1);
+        }
+        if (wy >= p.gallery - 5 && wy <= p.gallery + 1) {
+          const ox = (wx - HALL.x0) / H;
+          const onScr = (ox > 5.0 && ox < 9.2) || (ox > 10.55 && ox < 14.25) || (ox > 14.75 && ox < 20.85);
+          if (onScr && (wy >= p.gallery - 2 || bayer4(X, Y) < (wy - (p.gallery - 5)) / 3)) shade = Math.max(shade, 1);
+        }
+      }
       // (integration, round 2: beyond the end walls the shell sank two steps on a ruled vertical line, which cut the
       // roof and the upper storey in hall-wide and the back wall in docs-nook where nothing stands at that line) the
       // dark comes on at the line only where the play plane's end walls and the dark rooms beyond them stand (up to the

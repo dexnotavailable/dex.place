@@ -305,7 +305,7 @@
   translate: 0 var(--y, 0);
   background: var(--yellow-t);
   border: 0;
-  box-shadow: inset 3px 0 0 var(--gold);
+  box-shadow: none;
   opacity: 0;
   transition: translate 120ms var(--ease-out), height 120ms var(--ease-out), opacity 120ms var(--ease-std);
 }
@@ -644,7 +644,10 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 .code__lang { font: 400 var(--fs-12) / 1 var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg); }
 .code__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); color: var(--fg-2); }
 .code__copy { margin-left: auto; }
-.code__copy .btn { --pop-off: 2px; width: 36px; min-height: 36px; touch-action: manipulation; }
+.code__copy .btn { --btn-bg: transparent; --pop-off: 2px; width: 38px; min-height: 38px; touch-action: manipulation; }
+@media (hover: hover) {
+  .code__copy .btn:hover { --btn-bg: color-mix(in srgb, var(--ink, #1f1729) 7%, transparent); box-shadow: none; }
+}
 /* Keep code blocks on Departure Mono's exact 11px whole-pixel grid (1rem * 68.75% size-adjust = 11.0px; 0.875rem shrank to 9.6px blur) */
 .prose .code pre {
   margin: 0;
@@ -656,7 +659,7 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
   tab-size: 2;
 }
 @media (max-width: 699px) {
-  .code__copy .btn { width: 40px; min-height: 40px; }
+  .code__copy .btn { width: 44px; min-height: 44px; }
 }
 @media (max-width: 560px) {
   .prose .code pre { padding: 14px 14px 16px; }

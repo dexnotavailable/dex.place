@@ -556,6 +556,9 @@ export class Court {
       const fxHit = (h as ZHit).fxHit, fy = (h as ZHit).fxY ?? ov.y + ov.h / 2, bx = (h as ZHit).fxX;
       const fx = bx === undefined ? ov.x + ov.w / 2 : Math.max(ov.x, Math.min(ov.x + ov.w, bx));
       if (!fxHit || !p.playFx(fxHit, { x: fx, y: fy, facing: p.facing })) this.host.vfx.spawn(h.hitVfx ?? "hit.light", { x: ov.x + ov.w / 2, y: ov.y + ov.h / 2, facing: p.facing });
+      // Crisp directional hit-spark scatter bursting along Zhusha's attack vector
+      this.host.vfx.spawn("sparks.hit", { x: fx + p.facing * 10, y: fy, facing: p.facing, scale: h.heavy ? 1.25 : 0.85 });
+      if (h.heavy) this.host.vfx.spawn("embers.gold", { x: fx + p.facing * 14, y: fy - 10, facing: p.facing });
       if (h.shake) this.host.camera.shake(h.shake.amplitude, h.shake.duration);
       if (this.state !== "fight") return;
     }

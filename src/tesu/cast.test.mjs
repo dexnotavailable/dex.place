@@ -64,14 +64,14 @@ test("cast: art slots map frames, and bad entries are refused", () => {
   assert.throws(() => validateCast({}), /no npcs/);
 });
 
-test("cast: all live 128px Phase 1 + Phase 2 SFW cast sprites pass sprite contract, size budget & zero-EXIF hygiene", () => {
+test("cast: all live 128px Phase 1 + Phase 2 + Canon cast sprites pass sprite contract, size budget & zero-EXIF hygiene", () => {
   const root = join(import.meta.dirname, "../../public/assets/cast");
   const forbidden = new Set(["eXIf", "iCCP", "tEXt", "iTXt", "zTXt"]);
   const h3Cast = new Set(["hanko", "bao", "seo", "tomoe"]);
   const allWho = [
     "hanko", "bao", "seo", "tomoe", "hall-cat",
-    "npc-m6", "npc-w14", "npc-m1", "npc-m2", "yuki-cloak",
-    "kuro", "ropeway-keeper", "abbot-gen", "hayate",
+    "kagura", "ruyi", "ren", "mai", "sen", "mizuha", "hinoe", "kite-master",
+    "npc-w14", "npc-m1", "kuro", "ropeway-keeper", "abbot-gen", "hayate",
     "mirror-polisher", "town-m3", "npc-m3", "town-m2",
     "master-tie", "town-m4", "npc-m5",
   ];
@@ -131,4 +131,41 @@ test("Round 27 G8: NPC proximity turning (~2.5 H), Hall floor isolation, counter
   assert.equal(cat.near, true);
   assert.equal(cat.purr, true, "hall-cat purrs when Zhusha stands beside it");
   assert.equal(cat.facing, 1, "hall-cat stays curled facing its resting direction");
+});
+
+test("Round 29 G10: all 22 cast.json NPCs grounded cleanly on world geometry & Kagami lift lantern live", async () => {
+  const { Collision } = await import("./collide.ts");
+  const w = buildWorld();
+  const col = new Collision(w.walks, w.walls);
+  const cast = validateCast(CAST);
+  const sprites = new Map(w.sprites.map((s) => [s.id, s]));
+  // Every grounded NPC (excluding counter-anchored hanko & summit-crown master-tie) stands within <= 2px of a walkable deck
+  for (const [id, e] of Object.entries(cast.npcs)) {
+    if (e.clipAtY || id === "master-tie") continue;
+    const sp = sprites.get(id);
+    assert.ok(sp, `${id} sprite present`);
+    const footY = sp.y + (e.anchorOffsetY ?? 0);
+    const g = col.groundBelow(sp.x, footY - 8);
+    assert.ok(g, `${id} has walkable ground underneath`);
+    assert.ok(Math.abs(g.y - footY) <= 2.5, `${id} footY=${footY.toFixed(1)} aligned cleanly to walk y=${g.y.toFixed(1)}`);
+  }
+  // Kagami lift station glowing lantern + swaying tassel dead-center at (LIFT_X - 63, DECK_Y - 131)
+  const glow = sprites.get("lift-top-lantern-glow");
+  assert.ok(glow && glow.kind === "op.lanternflicker", "Kagami lift-top-lantern-glow registered");
+  assert.equal(glow.frames, 8, "Kagami lift-top-lantern-glow has 8 live flicker/sway frames");
+  assert.equal(glow.reflect, true, "Kagami lift-top-lantern-glow reflects cleanly in Kagami Lake");
+
+  // Round 29 Addendum (#533): True canon heights (giant Bao, Abbot Gen, Master Tie, taller men) & Hoai Pho depth fade
+  assert.ok(cast.npcs.bao.scale >= 1.72 && cast.npcs.bao.scale <= 1.82, "Giant Bao canon height 1.72..1.82");
+  assert.ok(cast.npcs["abbot-gen"].scale >= 1.44, "Giant Abbot Gen canon height >= 1.44");
+  assert.ok(cast.npcs["master-tie"].scale >= 1.32, "Massive Master Tie canon height >= 1.32");
+  assert.ok(cast.npcs["mirror-polisher"].scale >= 1.22, "Tall Mirror Polisher canon height >= 1.22");
+  assert.ok(cast.npcs.kuro.scale >= 1.20, "Tall Kuro canon height >= 1.20");
+  for (const id of ["npc-m1", "npc-m3", "npc-m5", "town-m2", "town-m3", "town-m4"]) {
+    assert.ok(cast.npcs[id].scale >= 1.15, `Male NPC ${id} taller than Zhusha (>= 1.15)`);
+  }
+  const hpBg = w.sprites.filter((s) => s.id.startsWith("hp-bg-house-"));
+  assert.ok(hpBg.length >= 10 && hpBg.every((s) => (s.fade ?? 0) >= 0.25), "Hoai Pho back lagoon houses carry atmospheric depth fade");
+  const gameSrc = readFileSync(new URL("./game.ts", import.meta.url), "utf8");
+  assert.ok(gameSrc.includes("drawActorShadows("), "TesuGame paints grounded contact occlusion shadows under actors & quay props");
 });

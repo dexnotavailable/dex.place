@@ -76,8 +76,8 @@ export function tsuji(b: WorldBuilder): void {
   b.usable({ id: "tsuji-shrine", x0: h(386.6), y0: TSUJI_Y - h(1.8), x1: h(388.2), y1: TSUJI_Y, label: "the rest shrine", action: { kind: "say", text: "A rest shrine at the crossroads: a bench, a bell, a bowl of rainwater. You sit a moment and catch your breath." } });
   b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 164, h: 186, live: true }, { z: 1 });
   b.sprite({ id: "tsuji-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(387.4), y: TSUJI_Y, p: { h: 186 }, frames: 8, fps: 5, reflect: false });
-  // Abbot Gen beside the crossroads rest shrine (Round 25 P5; auto-intercepted by NpcDraw!)
-  b.sprite({ id: "abbot-gen", plane: "play", kind: "seo", x: h(388.6), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7506 });
+  // Giant Abbot Gen (`1.46x` canon monk) beside the crossroads rest shrine, nudged cleanly clear of shrine east eave (Round 29 Addendum)
+  b.sprite({ id: "abbot-gen", plane: "play", kind: "seo", x: h(388.95), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7506 });
   // grounded wayside street props (stone lantern, bench, tea barrels, jars & crates — clear of Zhusha spawn at 390 H!)
   b.piece("play", "court.lanternpillar", h(384.9), TSUJI_Y, { h: 168, lit: true, s: 0.88 }, { z: 1 });
   b.piece("play", "op.barrel", h(383.35), TSUJI_Y, { h: 36, ladle: true }, { z: 1 });
@@ -146,8 +146,8 @@ function chainStair(b: WorldBuilder): void {
   b.piece("front", "rail", 0, 0, { pts: [h(366.3), PEAK_Y + 2, h(366.7), PEAK_Y + 2], h: 46, every: 30 }, { z: 1 });
   b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 140, h: 174, summit: true, live: true }, { z: 1 });
   b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { h: 174, summit: true }, frames: 8, fps: 5, reflect: false });
-  // Master Tie welcoming climbers on The Peak's open Needle stone crown (Round 28 G9/P8; auto-intercepted by NpcDraw!)
-  b.sprite({ id: "master-tie", plane: "play", kind: "seo", x: h(370.4), y: PEAK_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7520 });
+  // Master Tie welcoming climbers on The Peak's open Needle stone crown beside the bench, cleanly clear of banner & pines (Round 29 P9)
+  b.sprite({ id: "master-tie", plane: "play", kind: "seo", x: h(372.3), y: PEAK_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7520 });
   // summit sanctuary dressing across the Needle crown: stone lantern pillar, gnarled Huangshan cliff pines rooted into mossy crag mounds & wayside bench
   b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0 });
   b.piece("play", "op.pine", h(371.4), PEAK_Y + 10, { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32 }, { z: 0, seed: 711 });
@@ -178,7 +178,8 @@ function eastward(b: WorldBuilder): void {
     b.piece("play", "canopy", PAV_X0 - h(0.4), y, { w: cw, h: ch, jade: true, lanterns: false, banners: false, deck: true, pillarSpan: [h(1.1), h(7.7)] }, { z: 3 });
     b.sprite({ id: `east-pav-life-${i}`, plane: "play", kind: "tsuji.canopy.life", x: PAV_X0 - h(0.4), y, p: { w: cw, h: ch, yOff: 18, noBanners: i < floors.length - 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7620 + i) });
   });
-  // Armored mountain sentinel resting on East Pavilion's lower cedar deck facing the bridge (Round 28 G9/P8; auto-intercepted by NpcDraw!)
+  // Armored mountain sentinel + canon hooded Kite Master resting on East Pavilion's lower cedar deck (Round 28/29 sync #536)
+  b.sprite({ id: "kite-master-pav", plane: "play", kind: "seo", x: h(456.2), y: PAV_Y, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7523 });
   b.sprite({ id: "town-m4", plane: "play", kind: "seo", x: h(458.4), y: PAV_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7521 });
   const flights: [number[], number[]][] = [
     // [the flight (x increasing), the landing at its top]

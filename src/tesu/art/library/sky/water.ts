@@ -10,7 +10,7 @@
 
 import { definePainter } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4, hash } from "../../raster.ts";
+import { bayer4, hash, vnoise } from "../../raster.ts";
 
 export interface RippleP {
   /** Largest ring radius across, px (level-1 of its plane). */
@@ -109,6 +109,62 @@ export const glint = definePainter<GlintP>("sky.glint", {
       if (pulse > 0.76 && (i % 3 === 0)) {
         b.set(cx, cy - 1, P.cloud[0]!);
         b.set(cx, cy + 1, P.cloud[1]!);
+      }
+    }
+  },
+});
+
+export interface CausticsP {
+  /** Horizontal & vertical span of the shallow cove caustic patch, px. */
+  w: number;
+  h: number;
+  /** Frames in one seamless cycle (default 8). */
+  cycle?: number;
+  frame?: number;
+}
+
+/** Subtle sunlit shallow-water caustic lace & turquoise cove shimmer dancing around Kagami's foreground stepping rocks. */
+export const caustics = definePainter<CausticsP>("sky.caustics", {
+  bounds(p) {
+    return [-p.w * 0.5 - 6, -p.h * 0.5 - 4, p.w * 0.5 + 6, p.h * 0.5 + 4];
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const cycle = Math.max(4, p.cycle ?? 8);
+    const f = ((p.frame ?? 0) % cycle + cycle) % cycle;
+    const ang = (f / cycle) * Math.PI * 2;
+    const hw = Math.max(8, p.w * 0.5), hh = Math.max(4, p.h * 0.5);
+    const X0 = Math.max(b.ox, Math.floor(c.X(-hw - 2))), X1 = Math.min(b.x1, Math.ceil(c.X(hw + 2)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-hh - 2))), Y1 = Math.min(b.y1, Math.ceil(c.Y(hh + 2)));
+    const sPh = hash(7, 13, c.seed) * Math.PI * 2;
+    for (let y = Y0; y < Y1; y++) {
+      const ly = c.ly(y + 0.5);
+      const ny = ly / hh;
+      if (Math.abs(ny) >= 1.0) continue;
+      for (let x = X0; x < X1; x++) {
+        const lx = c.lx(x + 0.5);
+        const nx = lx / hw;
+        const r2 = nx * nx + ny * ny;
+        if (r2 >= 1.0) continue;
+        const env = Math.pow(1 - r2, 1.05);
+        // Domain-warped perspective-flattened dual-wave caustic lace (organic curved liquid ripples, zero straight grid lines)
+        const warpX = (vnoise(lx / 13, ly / 5.5, c.seed + 19) - 0.5) * 2.6;
+        const warpY = (vnoise(lx / 16 + 7, ly / 6.5, c.seed + 31) - 0.5) * 2.2;
+        const w1 = Math.sin(lx * 0.125 + warpX + Math.sin(ly * 0.31 + warpY + ang + sPh) * 1.65 - ang + sPh);
+        const w2 = Math.sin(lx * 0.088 - warpY * 0.9 - ly * 0.39 + Math.cos(lx * 0.075 - ang + sPh) * 1.15 + ang + sPh * 1.7);
+        const ridge = 1 - Math.abs(w1 + w2) * 0.5;
+        const net = ridge * ridge * env;
+        if (net < 0.50) continue;
+        // Soft sunlit aqua-silver water filigree (airy Bayer translucency; bright cloud[0] only at hottest caustic nodes)
+        if (net > 0.86 && bayer4(x, y) < 0.62) {
+          b.set(x, y, P.cloud[0]!);
+        } else if (net > 0.72 && bayer4(x, y) < 0.56) {
+          b.set(x, y, P.cloud[1]!);
+        } else if (net > 0.58 && ((x + y) & 1) === 0 && bayer4(x, y) < 0.62) {
+          b.set(x, y, P.jade[0]!);
+        } else if (((x + y * 2) & 3) === 0) {
+          b.set(x, y, P.jade[1]!);
+        }
       }
     }
   },

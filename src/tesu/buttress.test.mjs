@@ -1158,3 +1158,74 @@ test("Round 28 W7: Gate Road Kagami water-lip & lake mist continuity + live East
     assert.ok(diff >= 120, `W7 cascade spray ${id} must animate vividly f0->f2 (diff=${diff}px)`);
   }
 });
+
+test("Round 29 W8: Kagami cove water caustics, Shiraito waterfall plunge mist plumes & Peak Needle mossy corners", () => {
+  const world = buildWorld();
+
+  // 1. Kagami foreground stepping-rock sunlit water caustics animate smoothly (8f @ 6fps, reflect: false)
+  for (const id of ["kagami-caustics-east-a", "kagami-caustics-east-b", "kagami-caustics-rise", "kagami-caustics-west"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === "sky.caustics" && sp.frames === 8 && sp.fps === 6 && sp.reflect === false, `W8 Kagami caustics ${id} registered cleanly`);
+    const b = painter("sky.caustics").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("sky.caustics").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("sky.caustics").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 60, `W8 Kagami caustics ${id} must animate f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Shiraito Village cliff waterfall plunge billowing mist plumes animate vividly (6f @ 8fps, reflect: false)
+  for (const id of ["shiraito-plunge-mid", "shiraito-plunge-cloud"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === "plungeplume" && sp.frames === 6 && sp.fps === 8 && sp.reflect === false, `W8 Shiraito plunge plume ${id} registered cleanly`);
+    const b = painter("plungeplume").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("plungeplume").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("plungeplume").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 180, `W8 Shiraito plunge plume ${id} must animate vividly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 3. Monumental Peak Needle (w >= 700) softens sharp outer corners with alpine moss shoulders while keeping central deck solid
+  const peak = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "pillar" && (pc.p?.w ?? 0) >= 700);
+  assert.ok(peak, "Monumental Peak Needle pillar (w >= 700) present");
+  const W = Math.ceil(peak.p.w) + 60;
+  const buf = new IdxBuf(W, 40, -Math.ceil(W / 2), -8);
+  painter("pillar").paint(ctxFor(buf, 1, 0, 0, peak.seed), peak.p);
+  const mossSet = new Set([...P.moss, ...P.pine]);
+  const stoneSet = new Set(P.stone);
+  const halfW = peak.p.w / 2;
+  let cornerMoss = 0, deckStone = 0;
+  for (let y = 0; y < 14; y++) {
+    for (let x = 0; x < buf.w; x++) {
+      const v = buf.px[(y + 8) * buf.w + x];
+      const wx = buf.ox + x;
+      const u = (wx + halfW) / peak.p.w;
+      if ((u >= -0.01 && u <= 0.045) || (u >= 0.955 && u <= 1.01)) {
+        if (mossSet.has(v)) cornerMoss++;
+      } else if (u >= 0.1 && u <= 0.9 && y < 6) {
+        if (stoneSet.has(v)) deckStone++;
+      }
+    }
+  }
+  assert.ok(cornerMoss >= 30 && deckStone >= 1500, `Peak Needle outer corners must have mossy karst shoulders while central deck stays solid stone (cornerMoss=${cornerMoss}, deckStone=${deckStone})`);
+
+  // 4. Round 29 Addendum (#533/#536): Shiraito east village shelf `kuro` anchor + boardwalk cast occlusion shadow
+  const kuro = world.sprites.find((s) => s.id === "kuro");
+  assert.ok(kuro && kuro.plane === "play" && kuro.kind === "seo" && kuro.reflect === false, "Shiraito kuro NPC anchor wired cleanly");
+  assert.ok(Math.abs(kuro.x - h(95.95)) < 1, `kuro anchored at 95.95 H (got ${(kuro.x / 96).toFixed(2)} H)`);
+  const bwBuf = new IdxBuf(120, 48, 0, -4);
+  painter("boardwalk").paint(ctxFor(bwBuf, 1, 0, 0, 7919), { pts: [0, 0, 120, 0] });
+  let bwShadowPx = 0;
+  for (let y = 18; y < 26; y++) {
+    for (let x = 10; x < 110; x++) {
+      const v = bwBuf.px[(y + 4) * bwBuf.w + x];
+      if (v === P.karst[7] || v === P.karst[8]) bwShadowPx++;
+    }
+  }
+  assert.ok(bwShadowPx >= 250, `Boardwalk must cast a feathered occlusion shadow beneath its timber stringer (shadowPx=${bwShadowPx})`);
+});

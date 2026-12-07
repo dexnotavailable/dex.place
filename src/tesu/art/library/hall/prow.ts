@@ -3,7 +3,7 @@
 // its prayer flags in the wind. Daylight from the upper left.
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
-import { lut, tint } from "./tint.ts";
+import { chain2, lut, tint } from "./tint.ts";
 import { P } from "../../palette.ts";
 import { M, clamp, cyl, face, fbm, grain, hash, lathe, mt, rect, tn, vnoise, type Ramp } from "./kit.ts";
 import { face as karstFace } from "../opening/face.ts";
@@ -717,8 +717,15 @@ export const tiers = definePainter<TiersP>("court.tiers", {
         });
       }
     }
-    // gentle aerial haze on upper distant tiers so the bleachers recede cleanly behind the foreground combat ring
-    tint(c, -hw - 10, -p.rows * 34 - 80, hw + 10, -54, () => HAZE1);
+    // Round 29 Directive 3: Layered cool atmospheric depth recession across all 3 back bleacher tiers
+    // so the P3 grandstand steps back cleanly behind the crisp foreground ring, giant Bao & gong tower!
+    tint(c, -hw - 10, -p.rows * 34 - 80, hw + 10, 6, (_X, _Y, _lx, ly) => {
+      if (ly < -88) return TIER_FAR;
+      if (ly < -20) return HAZE1;
+      return TIER_BASE;
+    });
   },
 });
 const HAZE1 = lut("haze", 1);
+const TIER_BASE = lut("day", 1);
+const TIER_FAR = chain2(HAZE1, TIER_BASE);

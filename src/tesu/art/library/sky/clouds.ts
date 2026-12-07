@@ -35,8 +35,8 @@ interface Stratum {
   seed: number;
 }
 
-/** Paints one stratum. Later strata paint over earlier ones (lower strata are nearer). */
-function paintStratum(c: PaintCtx, s: Stratum, frame: number): void {
+/** Paints one stratum. Later strata paint over earlier ones (lower strata are nearer, depth 0=back .. 1=front). */
+function paintStratum(c: PaintCtx, s: Stratum, frame: number, depth = 1): void {
   const b = c.buf, d = c.d;
   const C = T();
   const len = s.x1 - s.x0;
@@ -45,6 +45,7 @@ function paintStratum(c: PaintCtx, s: Stratum, frame: number): void {
   const Ya = Math.max(b.oy, Math.floor(c.Y(s.y - maxTop))), Yb = Math.min(b.y1, Math.ceil(c.Y(s.y + 1.5)));
   if (Xa >= Xb || Ya >= Yb) return;
   const px = 1 / d;
+  const near = depth >= 0.55;
   for (let x = Xa; x < Xb; x++) {
     const lx = c.lx(x + 0.5);
     const t = (lx - s.x0) / len;
@@ -72,16 +73,16 @@ function paintStratum(c: PaintCtx, s: Stratum, frame: number): void {
       const down = top - up;
       let k: number;
       if (down < 1.1 * px) {
-        // the rim: warm on the sunward half of each lobe, near the cloud's lit end
-        if (f < 0.15) k = t < 0.6 ? 0 : 1;
+        // the rim: warm on the sunward half of each lobe, compressed slightly on recessed back strata
+        if (f < 0.15) k = near ? (t < 0.6 ? 0 : 1) : 1;
         else k = 2;
         // a thinner rim where the lobe turns away: churns with the frame
         if (f > 0.3 && bayer4(x + frame, y + (frame >> 1)) < 0.5) continue;
-      } else if (f < -0.1 && down < Math.max(px, lump * 0.55)) k = 1;
+      } else if (f < -0.1 && down < Math.max(px, lump * 0.55)) k = near ? 1 : 2;
       else if (f > 0.32 && down < Math.max(px, lump * 0.9)) k = 3;
-      else if (up < 1.1 * px) k = 5;
-      else if (up < s.th * 0.28) k = 4;
-      else if (up < s.th * 0.5) k = 3;
+      else if (up < 1.3 * px) k = near ? 5 : 4;
+      else if (up < s.th * 0.30) k = near ? 4 : 3;
+      else if (up < s.th * 0.52) k = 3;
       else k = 2;
       b.set(x, y, C[k]!);
     }
@@ -134,7 +135,9 @@ export const bank = definePainter<BankP>("sky.bank", {
   },
   paint(c, p) {
     const frame = (p.frame ?? 0) & 3;
-    for (const s of strataOf(p, c.seed)) paintStratum(c, s, frame);
+    const list = strataOf(p, c.seed);
+    const last = Math.max(1, list.length - 1);
+    list.forEach((s, i) => paintStratum(c, s, frame, i / last));
   },
 });
 
@@ -164,7 +167,7 @@ export const stratus = definePainter<StratusP>("sky.stratus", {
       const x0 = i === 0 ? 0 : p.w * (0.05 + 0.45 * r());
       const x1 = i === 0 ? p.w : Math.min(p.w, x0 + p.w * (0.3 + 0.4 * r()));
       const th = i === 0 ? p.h : p.h * (0.45 + 0.3 * r());
-      paintStratum(c, { x0, x1, y: -i * p.h * 1.4 + (r() - 0.5) * p.h * 0.4, th, lobe: 0.25, lobeW: 2.2, ends: 0.22, seed: c.seed + i * 19 }, frame);
+      paintStratum(c, { x0, x1, y: -i * p.h * 1.4 + (r() - 0.5) * p.h * 0.4, th, lobe: 0.25, lobeW: 2.2, ends: 0.22, seed: c.seed + i * 19 }, frame, 1 - i / Math.max(1, n));
     }
   },
 });

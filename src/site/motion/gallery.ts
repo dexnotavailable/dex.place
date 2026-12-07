@@ -566,8 +566,11 @@ function initViewer(dialog: HTMLDialogElement, pieces: readonly Piece[], reduced
       }
       return;
     }
-    if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
+    if (e.key === "Escape") { e.preventDefault(); requestClose(); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
+    else if (e.key === "Home") { e.preventDefault(); if (open && !closing && index !== 0) show(0, -1); }
+    else if (e.key === "End") { e.preventDefault(); if (open && !closing && index !== n - 1) show(n - 1, 1); }
   });
   // The page behind must not scroll while the viewer is up.
   dialog.addEventListener("wheel", (e) => e.preventDefault(), { passive: false });

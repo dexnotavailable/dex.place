@@ -126,11 +126,11 @@ html:not(.js) .bank__grid { grid-template-columns: minmax(0, 1fr); grid-template
   grid-area: qr;
   justify-self: center;
   align-self: start;
-  width: calc(45px * var(--qm) + 2px);
+  width: calc(45px * var(--qm));
   margin: 0;
-  border: 1px solid color-mix(in srgb, var(--rose-d, var(--magenta)) 28%, transparent);
+  border: 0;
   background: var(--magenta);
-  box-shadow: 0 4px 18px rgb(31 23 41 / 0.08);
+  box-shadow: 0 6px 22px rgb(31 23 41 / 0.10);
   transition: box-shadow var(--d-pop) var(--ease-out);
 }
 @media (max-width: 359px) { .qr { --qm: 5; } }
@@ -227,26 +227,26 @@ html:not(.js) .amt { display: none; }
   -webkit-appearance: none;
   width: var(--thumb); height: var(--thumb);
   margin-top: calc((44px - var(--thumb)) / 2);
-  background: var(--yellow);
-  border: 2px solid var(--ink);
+  background: var(--rose-d, var(--scarlet));
+  border: 0;
   border-radius: 0;
-  box-shadow: 0 2px 6px rgb(31 23 41 / 0.18);
+  box-shadow: 0 3px 10px rgb(214 48 110 / 0.34);
   transition: scale var(--d-pop) var(--ease-spring), translate var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
 .amt__range::-moz-range-thumb {
   box-sizing: border-box;
   width: var(--thumb); height: var(--thumb);
-  background: var(--yellow);
-  border: 2px solid var(--ink);
+  background: var(--rose-d, var(--scarlet));
+  border: 0;
   border-radius: 0;
-  box-shadow: 0 2px 6px rgb(31 23 41 / 0.18);
+  box-shadow: 0 3px 10px rgb(214 48 110 / 0.34);
   transition: scale var(--d-pop) var(--ease-spring), translate var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
 /* Idle ("Any amount"): a hollow thumb on a dimmed track, so the control never
    seems to claim the 100K stop it rests on. The first move makes it solid.
    Only the track dims: the tick labels are text and stay at full --muted. */
-[data-state="none"] .amt__range::-webkit-slider-thumb { background: var(--panel); border-color: var(--rose-d, var(--amber-d)); border-style: dashed; box-shadow: none; }
-[data-state="none"] .amt__range::-moz-range-thumb { background: var(--panel); border-color: var(--rose-d, var(--amber-d)); border-style: dashed; box-shadow: none; }
+[data-state="none"] .amt__range::-webkit-slider-thumb { background: var(--panel); border: 2px dashed var(--rose-d, var(--amber-d)); box-shadow: none; }
+[data-state="none"] .amt__range::-moz-range-thumb { background: var(--panel); border: 2px dashed var(--rose-d, var(--amber-d)); box-shadow: none; }
 [data-state="none"] .amt__track { opacity: 0.55; }
 @media (hover: hover) {
   .amt__range:hover::-webkit-slider-thumb { scale: 1.12; box-shadow: 0 4px 10px rgb(31 23 41 / 0.24); }
@@ -295,8 +295,8 @@ html:not(.js) .amt { display: none; }
   .pick:hover { background: var(--magenta-t); transform: translateY(-1px); box-shadow: none; }
 }
 .pick .px { display: none; }
-.pick[aria-pressed="true"] { background: var(--magenta); color: var(--on-accent); border: 0; transform: none; box-shadow: none; }
-.pick--none[aria-pressed="true"] { background: var(--fg); color: #fff; }
+.pick[aria-pressed="true"] { background: var(--magenta); color: var(--on-accent); border: 0; transform: none; font-weight: 700; box-shadow: inset 0 -3px 0 var(--rose-d, var(--scarlet)), 0 3px 10px rgb(214 48 110 / 0.18); }
+.pick--none[aria-pressed="true"] { background: var(--fg); color: #fff; box-shadow: 0 3px 10px rgb(31 23 41 / 0.18); }
 /* "Any amount" shows a close glyph while an amount is set: the way back. */
 [data-state="amount"] .pick--none .px { display: block; }
 

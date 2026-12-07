@@ -538,7 +538,7 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
 .dlf__file code, .spec__link code, .cmd { font-synthesis: none; }
 
 /* ------------------------------------------------------------------ the footer */
-.ftr { background: #fff; border-top: var(--bw) solid var(--ink); margin-top: 0; }
+.ftr { background: #fff; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); margin-top: 0; }
 .sheet--column .jetty { border-top: var(--bw) solid var(--ink); }
 /* Clean crisp ink top border instead of blurry white airbrush fade on the full-bleed Way-4 world window. */
 /* the header's row lines up with the papers' content (the left papers' start, the right papers' end) */

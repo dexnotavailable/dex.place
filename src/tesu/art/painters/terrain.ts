@@ -351,7 +351,14 @@ export const mass = definePainter<MassP>("mass", {
           // - Sunlit midground sanctuary cliffs (shade <= 0.12): crisper warm limestone highlights + shaded under-belly
           const F = faceCached(fc!, ix, lx, ly, depth, karstFaceOpts, d, expTopCol![ix]!);
           let kt = F.t;
-          if (depth - capLimit < 4 / d + 3) kt = Math.max(kt, 0.62);
+          // Round 29 Directive 3: rich overhanging turf-lip cast occlusion shadow onto rock below (3D cliff relief!)
+          const underCap = depth - capLimit;
+          if (capLimit > 0 && underCap < 16) {
+            const ao = 1 - underCap / 16;
+            kt = Math.max(kt + ao * 0.16, 0.56 + ao * 0.28);
+          } else if (underCap < 4 / d + 3) {
+            kt = Math.max(kt, 0.62);
+          }
           // Sunlit upper cliff face transitioning into richer shadowed cool-slate under-belly on floating village bluffs
           if (sunlitBluff) kt += clamp((depth - 190) / 340, -0.10, 0.28);
           if (deepMassif) kt = clamp(kt + 0.12, 0.24, 0.98);

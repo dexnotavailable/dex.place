@@ -13,7 +13,7 @@
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { M, clamp, fbm, hash, line, rect, tn, type Ramp } from "./kit.ts";
-import { lut, tint } from "./tint.ts";
+import { chain2, lut, tint } from "./tint.ts";
 
 /**
  * A caster's solid part, side-on, in the shadow painter's local px: x along the court, z the
@@ -292,7 +292,7 @@ export const crowd = definePainter<CrowdP>("court.crowd", {
     const rows = p.rows ?? 3;
     const f = p.frame ?? 0;
     const hw = p.w / 2;
-    const haze = lut("haze", 1), shade = lut("day", 1);
+    const haze = lut("haze", 1), shade = lut("day", 1), farHaze = chain2(haze, shade);
     for (let r = rows - 1; r >= 0; r--) {
       const top = -r * 34 - 20, inset = r * 26;
       const x0 = -hw + inset + 12, x1 = hw - inset - 12;
@@ -329,8 +329,9 @@ export const crowd = definePainter<CrowdP>("court.crowd", {
       for (const g of figs) personClipped(c, g, riser, clipTop);
       figs.forEach((g, j) => { if (j % 2 === 1) person(c, g, null); });
       figs.forEach((g, j) => { if (j % 2 === 0) person(c, g, null); });
-      // (round 5: keep front and middle crowd rows shaded behind the bright focal combat ring & tower; haze only the top row)
-      tint(c, -hw, top - 60, hw, top, (_X, _Y, _lx, ly) => (ly < top - 1 ? (r > 1 ? haze : shade) : null));
+      // Round 29 Directive 3: Progressive atmospheric recession by bleacher tier (row 0 shaded, row 1 hazed,
+      // row 2 deep-hazed) so the entire P3 spectator crowd sits unmistakably behind the foreground ring & giant Bao!
+      tint(c, -hw, top - 60, hw, top, (_X, _Y, _lx, ly) => (ly < top - 1 ? (r >= 2 ? farHaze : r === 1 ? haze : shade) : null));
     }
   },
 });

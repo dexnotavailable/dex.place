@@ -175,10 +175,13 @@ export function dressHall(b: WorldBuilder): void {
   // (round 3) the lamp between the shelf and the landing's west post (26.58 H); the bench and the table under the
   // deep landing (its posts at 26.58 and 28.92 H)
   b.piece("play", "hall.lamp", X(26.17), FY, { w: Math.round(0.26 * H), h: Math.round(1.3 * H), at: at(X(26.17), FY) }, { z: 5 });
+  b.sprite({ id: "hall-lamp-nook-glow", plane: "play", kind: "hall.lampglow", x: X(26.17), y: FY, p: { kind: "stand", w: Math.round(0.26 * H), h: Math.round(1.3 * H), phase: 0.15 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7660 });
   const nookX = X(26.85);
   b.piece("play", "hall.nook", nookX, FY, { bench: [0, h(0.64)], table: [h(0.89), h(1.34)], at: at(nookX, FY) }, { z: 4 });
   const cd = sv("crane-desk");
-  b.piece("play", "hall.cranedesk", cd.x0, FY, { w: cd.x1 - cd.x0, h: Math.round(0.6 * H), at: at(cd.x0, FY) }, { z: 5 });
+  const cdW = cd.x1 - cd.x0, cdH = Math.round(0.6 * H);
+  b.piece("play", "hall.cranedesk", cd.x0, FY, { w: cdW, h: cdH, at: at(cd.x0, FY) }, { z: 5 });
+  b.sprite({ id: "hall-lamp-crane-glow", plane: "play", kind: "hall.lampglow", x: Math.round(cd.x0 + cdW * 0.77), y: FY - cdH, p: { kind: "table", phase: 0.62 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7661 });
   // the art: on the display screens upstairs, on the stair's spandrel in the nook
   const arts = b.def.sprites.filter((s) => s.id.startsWith("art-") && s.kind === "image");
   for (const [ai, s] of arts.entries()) {
@@ -383,7 +386,8 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // --- Bao's gong tower and the gong (a sprite the bout drives: gongFrame in index.ts)
   const gongY = h(1.45), gr = Math.round(0.72 * H);
   // (round 2, W1-7) a shorter tower with a crown: whole in court-arrive and court-bout (its finial ~7.2 H up)
-  b.piece("play", "court.gongtower", o.gongX, Y, { h: h(6.3), half: h(1.05), gongY, crown: true, storey: 1.55 }, { z: 3 });
+  b.piece("play", "court.gongtower", o.gongX, Y, { h: h(6.3), half: h(1.05), gongY, crown: true, storey: 1.55, noMallet: true }, { z: 3 });
+  b.sprite({ id: "court-gong-life", plane: "play", kind: "court.gonglife", x: o.gongX, y: Y, p: { half: h(1.05), gongY }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7670 });
   const beamUnder = Y - gongY - h(1.32);
   b.sprite({ id: "gong", plane: "play", kind: "court.gong", x: o.gongX, y: beamUnder, p: { r: gr, cord: (Y - gongY - gr) - beamUnder }, frames: 12, frame: 0, reflect: false });
 

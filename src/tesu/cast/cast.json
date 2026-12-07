@@ -3,9 +3,9 @@
   "npcs": {
     "bao": {
       "who": "bao",
-      "name": "Herald Bao",
-      "w": 0.36,
-      "scale": 1.14,
+      "name": "Herald Bao (canon giant 3.5 m)",
+      "w": 0.46,
+      "scale": 1.76,
       "roles": { "*": "idle" },
       "poses": { "2": { "sy": 1.05 }, "3": { "sy": 0.94, "lean": 0.1 }, "4": { "lean": -0.06 } }
     },
@@ -30,7 +30,7 @@
       "who": "seo",
       "name": "Archivist Seo",
       "w": 0.36,
-      "scale": 0.96,
+      "scale": 1.02,
       "roles": { "*": "idle" },
       "poses": {}
     },
@@ -47,15 +47,15 @@
       "who": "tomoe",
       "name": "Imperial Guardian Tomoe (Ink Palace forecourt)",
       "w": 0.36,
-      "scale": 1.04,
+      "scale": 1.05,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "mai": {
-      "who": "npc-m6",
-      "name": "Imperial Scholar (Hall of Works Notice Wall visitor)",
+      "who": "kagura",
+      "name": "Kagura (Hall of Works Notice Wall)",
       "w": 0.36,
-      "scale": 1.04,
+      "scale": 1.01,
       "roles": { "*": "idle" },
       "poses": {}
     },
@@ -70,32 +70,32 @@
     "npc-m1": {
       "who": "npc-m1",
       "name": "Imperial Patron (Map of Tesu)",
-      "w": 0.36,
-      "scale": 1.04,
+      "w": 0.38,
+      "scale": 1.18,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "sen": {
-      "who": "npc-m2",
-      "name": "Gallery Scholar (Long Gallery)",
+      "who": "ruyi",
+      "name": "Ruyi (Hall 2F Long Gallery hostess)",
       "w": 0.36,
-      "scale": 1.04,
+      "scale": 1.01,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "ren": {
-      "who": "yuki-cloak",
-      "name": "Cloaked Visitor (Long Gallery Salon)",
+      "who": "ren",
+      "name": "Ren (Hall 2F Long Gallery Salon)",
       "w": 0.36,
-      "scale": 0.98,
+      "scale": 1.0,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "abbot-gen": {
       "who": "abbot-gen",
-      "name": "Abbot Gen (Tsuji crossroads shrine)",
-      "w": 0.36,
-      "scale": 1.02,
+      "name": "Abbot Gen (canon giant 1.5 H Tsuji monk)",
+      "w": 0.48,
+      "scale": 1.46,
       "roles": { "*": "idle" },
       "poses": {}
     },
@@ -103,79 +103,119 @@
       "who": "hayate",
       "name": "Courier Hayate (Yuemen night-market ring)",
       "w": 0.36,
-      "scale": 1.0,
+      "scale": 0.95,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "hinoe": {
+      "who": "hinoe",
+      "name": "Hinoe (Yuemen fox-mask dancer)",
+      "w": 0.36,
+      "scale": 0.92,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "kite-master": {
-      "who": "kuro",
-      "name": "Mountain Ronin Kuro (Shiraito village)",
+      "who": "mizuha",
+      "name": "Mizuha (Shiraito waterfall shrine maiden)",
       "w": 0.36,
-      "scale": 1.04,
+      "scale": 0.93,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "kuro": {
+      "who": "kuro",
+      "name": "Kuro (canon tall 1.22 H wandering ronin, Shiraito)",
+      "w": 0.4,
+      "scale": 1.22,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "ropeway-keeper": {
       "who": "ropeway-keeper",
-      "name": "Silk Line Keeper (Kumoji station)",
+      "name": "Silk Line Keeper (canon broad Kumoji attendant)",
+      "w": 0.44,
+      "scale": 1.16,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "kite-master-pav": {
+      "who": "kite-master",
+      "name": "Kite Master (East Pavilion lower deck)",
       "w": 0.36,
-      "scale": 1.04,
+      "scale": 1.02,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "mirror-polisher": {
       "who": "mirror-polisher",
-      "name": "Hoài Phố Mirror Polisher",
+      "name": "Mirror Polisher (canon tall 1.24 H, Hoài Phố)",
+      "w": 0.38,
+      "scale": 1.24,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "hp-mai": {
+      "who": "mai",
+      "name": "Mai (Hoài Phố lantern maker)",
       "w": 0.36,
-      "scale": 1.02,
+      "scale": 0.93,
+      "roles": { "*": "idle" },
+      "poses": {}
+    },
+    "hp-sen": {
+      "who": "sen",
+      "name": "Sen (Hoài Phố tall boat keeper)",
+      "w": 0.36,
+      "scale": 1.04,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "town-m3": {
       "who": "town-m3",
       "name": "Hoài Phố Pipa Musician",
-      "w": 0.36,
-      "scale": 1.02,
+      "w": 0.38,
+      "scale": 1.16,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "npc-m3": {
       "who": "npc-m3",
       "name": "Hoài Phố Lantern Traveler",
-      "w": 0.36,
-      "scale": 1.04,
+      "w": 0.38,
+      "scale": 1.16,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "town-m2": {
       "who": "town-m2",
       "name": "Hoài Phố Scholar",
-      "w": 0.36,
-      "scale": 1.02,
+      "w": 0.38,
+      "scale": 1.18,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "master-tie": {
       "who": "master-tie",
-      "name": "Master Tie (The Peak summit hermit)",
-      "w": 0.42,
-      "scale": 1.06,
+      "name": "Master Tie (canon massive 1.34 H Peak swordsmith)",
+      "w": 0.46,
+      "scale": 1.34,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "town-m4": {
       "who": "town-m4",
       "name": "East Pavilion Mountain Sentinel",
-      "w": 0.36,
-      "scale": 1.04,
+      "w": 0.38,
+      "scale": 1.18,
       "roles": { "*": "idle" },
       "poses": {}
     },
     "npc-m5": {
       "who": "npc-m5",
       "name": "Kagami East Jetty Guardian",
-      "w": 0.36,
-      "scale": 1.04,
+      "w": 0.38,
+      "scale": 1.18,
       "roles": { "*": "idle" },
       "poses": {}
     }

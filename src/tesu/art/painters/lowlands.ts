@@ -5,7 +5,10 @@
 
 import { definePainter, type PaintCtx } from "../painter.ts";
 import { P } from "../palette.ts";
-import { clamp, hash, tone, vnoise } from "../raster.ts";
+import { bayer4, clamp, hash, tone, vnoise } from "../raster.ts";
+import { lut } from "../library/hall/tint.ts";
+
+const CANOPY_SHADE = lut("day", 1);
 
 function rect(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, col: number | ((x: number, y: number, u: number, v: number) => number)): void {
   const X0 = Math.round(c.X(x0)), X1 = Math.round(c.X(x1)), Y0 = Math.round(c.Y(y0)), Y1 = Math.round(c.Y(y1));
@@ -155,6 +158,43 @@ export const canopy = definePainter<CanopyP>("canopy", {
         }
         return tone(P.lacquer, clamp(0.46 + v * 0.22, 0.28, 0.92), x, y, 0.20);
       });
+    }
+
+    // 0b. Round 29 Directive 3: Layered 3D ambient-occlusion & cast drop-shadows painted ONLY onto
+    // existing background pixels (shopfronts/cliff rock already in `c.buf`, NEVER empty sky!), so
+    // foreground oxblood columns, plinths & the overhanging fascia beam float crisply forward in 3D!
+    {
+      const shadeExisting = (x0: number, y0: number, x1: number, y1: number, keep: (lx: number, ly: number, x: number, y: number) => boolean): void => {
+        const X0 = Math.max(c.buf.ox, Math.round(c.X(x0))), X1 = Math.min(c.buf.x1, Math.round(c.X(x1)));
+        const Y0 = Math.max(c.buf.oy, Math.round(c.Y(y0))), Y1 = Math.min(c.buf.y1, Math.round(c.Y(y1)));
+        for (let y = Y0; y < Y1; y++) {
+          const ly = c.ly(y + 0.5);
+          for (let x = X0; x < X1; x++) {
+            const prev = c.buf.get(x, y);
+            if (!prev) continue;
+            if (keep(c.lx(x + 0.5), ly, x, y)) {
+              const next = CANOPY_SHADE[prev];
+              if (next) c.buf.set(x, y, next);
+            }
+          }
+        }
+      };
+      // Deep gallery eave overhang shadow cast down onto shopfronts & cliff rock behind the fascia beam
+      shadeExisting(-12, eaveY + beamH, p.w + 12, eaveY + beamH + 17, (_lx, ly, x, y) => {
+        const t = (ly - (eaveY + beamH)) / 17;
+        return t < 0.58 || bayer4(x, y) < (1 - t) / 0.42;
+      });
+      // Rightward cast shadow behind every foreground oxblood column & grounded plinth contact occlusion
+      for (const cx of cols) {
+        shadeExisting(cx + 6, eaveY + beamH + 2, cx + 17, 1, (lx, _ly, x, y) => {
+          const t = (lx - (cx + 6)) / 11;
+          return t < 0.55 || bayer4(x, y) < (1 - t) / 0.45;
+        });
+        shadeExisting(cx - 15, -3, cx + 16, 2, (lx, ly, x, y) => {
+          const dx = Math.abs(lx - cx) / 15.5;
+          return dx < 0.78 || (ly > -2 && bayer4(x, y) < (1 - dx) / 0.22);
+        });
+      }
     }
 
     // 1. Sturdy cylindrical oxblood-lacquer columns on carved weathered stone drum plinths + scroll knee braces

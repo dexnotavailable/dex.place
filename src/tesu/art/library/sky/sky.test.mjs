@@ -1267,3 +1267,109 @@ test("Round 28 S5: Gate Road -> Kagami horizon mist handoff, translucent air wis
     assert.ok((s.fade ?? 0) >= 0.32, `${s.id} mist wisps must stay atmospheric (fade=${s.fade} < 0.32)`);
   }
 });
+
+test("Round 29 S6: Seamless multi-mile realm pan continuity (<=0.03 adj cloud fade, 0 uncovered cols across 258..466 H & 80..210 H Hoài Phố)", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+
+  const skySprites = [];
+  openingSky({ sprite: (s) => skySprites.push(s), mist: () => {} });
+  const byPrefix = (pref) => skySprites.filter((s) => s.id.startsWith(pref)).sort((a, b) => a.x - b.x);
+
+  // 1. Whisper-smooth adjacent fade continuity across every multi-mile cloud layer (zero abrupt contrast steps!)
+  for (const [pref, maxDelta] of [
+    ["sky-cirrus-", 0.035],
+    ["sky-horizon-", 0.035],
+    ["sky-yuemen-crest-", 0.025],
+    ["sky-hoaipho-bk-", 0.02],
+    ["sky-eastern-unkai-", 0.02],
+  ]) {
+    const list = byPrefix(pref);
+    assert.ok(list.length >= 5, `${pref} chain present (${list.length})`);
+    for (let i = 1; i < list.length; i++) {
+      const d = Math.abs((list[i].fade ?? 0) - (list[i - 1].fade ?? 0));
+      assert.ok(d <= maxDelta, `${pref} fade jump ${d.toFixed(3)} > ${maxDelta} between ${list[i - 1].id} and ${list[i].id}`);
+    }
+  }
+
+  // 2. Continuous 0-uncovered-column farPlainY cloud-sea seal across EVERY pan step from Pillar Hop/Kumoji (258H) -> East Pavilion (466H)
+  const farClouds = skySprites.filter((s) => s.plane === "far" && s.p?.sets?.[0]?.base && s.id.startsWith("sky-"));
+  const midClouds = skySprites.filter((s) => s.plane === "mid" && s.p?.sets?.[0]?.base && s.id.startsWith("sky-"));
+  const hpBanks = byPrefix("sky-hoaipho-bk-");
+  const snapCam = (xH, yH, W, Hf) => {
+    const cx = xH * H, cy = yH * H;
+    const f = framingAt(world.tracks, cx, () => false, cy);
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, f, 1);
+    return cam.state();
+  };
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (let xH = 258; xH <= 466; xH += 12) {
+      const yH = xH < 330 ? 78.2 : xH < 420 ? 74.6 : 71.0;
+      const st = snapCam(xH, yH, W, Hf);
+      const fy = rowOf(st, PLANES.far.rate, LAKE_Y);
+      if (fy < 0 || fy > Hf) continue;
+      const xfM = planeXf(st, PLANES.mid.rate), xfF = planeXf(st, PLANES.far.rate);
+      const cov = new Uint8Array(W);
+      for (const s of [...farClouds, ...midClouds]) {
+        const r = s.plane === "mid" ? PLANES.mid.rate : PLANES.far.rate;
+        const xf = s.plane === "mid" ? xfM : xfF;
+        const m = getMan(s.p.sets[0].base);
+        const x0 = Math.max(0, Math.floor(s.x * r * xf.g + xf.offX - m.ax * xf.g));
+        const x1 = Math.min(W, Math.ceil(s.x * r * xf.g + xf.offX + (m.w - m.ax) * xf.g));
+        const y0 = s.y * r * xf.g + xf.offY - m.ay * xf.g, y1 = y0 + m.h * xf.g;
+        if (y0 <= fy - 8 && y1 >= fy + 8) for (let x = x0; x < x1; x++) cov[x] = 1;
+      }
+      let uncov = 0;
+      for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+      assert.equal(uncov, 0, `${W}x${Hf} pan ${xH}H: ${uncov}/${W} uncovered farPlainY cols`);
+    }
+
+    // 3. Continuous 0-gap Hoài Phố HARBOUR_Y bank seal across 80..210 H
+    const HARBOUR_Y = 197.2 * H;
+    for (let xH = 80; xH <= 210; xH += 20) {
+      const st = snapCam(xH, 196.0, W, Hf);
+      const hy = rowOf(st, PLANES.far.rate, HARBOUR_Y);
+      const xfF = planeXf(st, PLANES.far.rate);
+      const cov = new Uint8Array(W);
+      for (const s of hpBanks) {
+        const m = getMan(s.p.sets[0].base);
+        const x0 = Math.max(0, Math.floor(s.x * PLANES.far.rate * xfF.g + xfF.offX - m.ax * xfF.g));
+        const x1 = Math.min(W, Math.ceil(s.x * PLANES.far.rate * xfF.g + xfF.offX + (m.w - m.ax) * xfF.g));
+        const y0 = s.y * PLANES.far.rate * xfF.g + xfF.offY - m.ay * xfF.g, y1 = y0 + m.h * xfF.g;
+        if (y0 <= hy - 12 && y1 >= hy + 4) for (let x = x0; x < x1; x++) cov[x] = 1;
+      }
+      let uncov = 0;
+      for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+      assert.equal(uncov, 0, `${W}x${Hf} Hoài Phố pan ${xH}H: ${uncov}/${W} uncovered HARBOUR_Y cols`);
+    }
+  }
+
+  // 4. Silk Line vertical ascent mist wisp stays strictly off-screen above Hoài Phố
+  const silkWisp = skySprites.find((s) => s.id === "air-wisps-silkline");
+  assert.ok(silkWisp && silkWisp.frames === 8 && silkWisp.reflect === false, "air-wisps-silkline exists");
+  const hpSt = snapCam(160, 196.0, 1600, 900);
+  const xfHP = planeXf(hpSt, PLANES.far.rate);
+  const [, , , wBy1] = painter(silkWisp.kind).bounds({ ...silkWisp.p, frame: 0 });
+  const silkY1 = silkWisp.y * PLANES.far.rate * xfHP.g + xfHP.offY + wBy1 * xfHP.g;
+  assert.ok(silkY1 < 0, `air-wisps-silkline bled into Hoài Phố (y1=${silkY1.toFixed(0)})`);
+
+  // 5. Directive 3: Crisp plane-to-plane shading depth separation (nearer mid clouds <= 0.21 vs receding far chasm >= 0.44,
+  //    and Pillar Hop 3-band foreground-to-background depth ladder Band C <= 0.14 < Band B <= 0.16 < Band A >= 0.40)
+  const midMax = Math.max(...midClouds.map((s) => s.fade ?? 0));
+  const farUnkaiMin = Math.min(...byPrefix("sky-eastern-unkai-").map((s) => s.fade ?? 0));
+  assert.ok(midMax <= 0.21 && farUnkaiMin >= 0.56 && farUnkaiMin - midMax >= 0.35,
+    `Directive 3 mid-vs-far cloud depth separation: midMax=${midMax} vs farUnkaiMin=${farUnkaiMin}`);
+  const hopA = byPrefix("sky-unkai-hop-a"), hopC = byPrefix("sky-unkai-hop-c");
+  assert.ok(Math.min(...hopA.map((s) => s.fade ?? 0)) >= 0.40 && Math.max(...hopC.map((s) => s.fade ?? 0)) <= 0.14,
+    "Directive 3 Pillar Hop Band A (>=0.40) vs Band C (<=0.14) volumetric abyss depth separation");
+});

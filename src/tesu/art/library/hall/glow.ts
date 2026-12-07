@@ -403,3 +403,86 @@ export const picLamp = definePainter<PicLampP>("hall.piclamp", {
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// Hall East living candlelight (Round 29 P9): warm breathing candle cores, gentle brass/paper
+// specular shimmer & rising ember motes for the Reading Nook standing floor lamp & Crane Desk lamp!
+// ---------------------------------------------------------------------------
+export interface LampGlowP {
+  kind: "stand" | "table";
+  /** For "stand": matches hall.lamp { w, h }; for "table": anchor is (lampX, deskTop). */
+  w?: number;
+  h?: number;
+  phase?: number;
+  frame?: number;
+}
+
+export const lampGlow = definePainter<LampGlowP>("hall.lampglow", {
+  bounds(p) {
+    if (p.kind === "stand") {
+      const W = p.w ?? 25, Ht = p.h ?? 125;
+      return [-W * 0.9, -Ht - 30, W * 0.9, -Ht + W * 1.5 + 4];
+    }
+    return [-20, -40, 20, 4];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const flick = 0.5 + 0.5 * Math.sin(ph) + 0.18 * Math.cos(ph * 2 + 1.1);
+    const sway = Math.sin(ph) * 0.06;
+
+    if (p.kind === "stand") {
+      const W = p.w ?? 25, Ht = p.h ?? 125;
+      const s0 = -Ht, s1 = -Ht + W * 1.5;
+      // 1. Live flickering candle heart strictly inside the oiled-paper panes (preserving dark frame & lattice!)
+      rect(c, -W / 2, s0, W / 2, s1, (X, Y, lx, ly) => {
+        const u = lx / W + 0.5, v = (ly - s0) / (s1 - s0);
+        if (u < 0.1 || u > 0.9 || v < 0.08 || v > 0.92) return 0;
+        const lat = Math.abs(u - 0.5) < 0.05 || Math.abs(v - 0.5) < 0.04 || (Math.abs(Math.abs(u - 0.5) - 0.22) < 0.04 && Math.abs(v - 0.5) < 0.22);
+        if (lat) return 0;
+        const dCore = Math.hypot((u - (0.5 + sway)) * 1.05, (v - (0.56 - flick * 0.04)) * 1.1);
+        if (dCore < 0.18 + flick * 0.08) return P.paper[0]!;
+        return tn(SCREEN, clamp(0.02 + dCore * (0.98 - flick * 0.24), 0, 1), X, Y, 0.42);
+      });
+      // 2. Warm breathing amber catch along the underside of the lacquer cap lip
+      const lipW = W * (0.28 + flick * 0.14);
+      rect(c, -lipW, s0 - 1, lipW, s0 + 0.8, (X, Y, lx) => (Math.abs(lx) < lipW * 0.55 ? P.gold[1]! : tn(M.gold, 0.35, X, Y, 0)));
+      // 3. Three delicate rising warm ember/gold dust wisps drifting quietly above the standing lamp
+      for (let i = 0; i < 3; i++) {
+        const t = ((f / 8) + i * 0.33) % 1;
+        const mx = Math.sin(ph + i * 2.3 + t * 4.2) * (5 + t * 5);
+        const my = s0 - 5 - t * 22;
+        if (t > 0.86 && ((f + i) & 1) === 0) continue;
+        c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), t < 0.35 ? P.ember[0]! : t < 0.72 ? P.gold[1]! : P.ember[2]!);
+      }
+      return;
+    }
+
+    // "table": Crane Desk scholar's hexagonal bronze-and-oiled-paper table lamp (anchor at lampX, deskTop)
+    rect(c, -6.2, -21.5, 6.2, -6.2, (X, Y, lx, ly) => {
+      const u = lx / 5.6;
+      const v = (ly - (-21.5)) / 15.3;
+      if (v < 0.22 || v > 0.91) return 0;
+      const half = 0.76 + Math.sin(clamp((v - 0.14) / 0.86, 0, 1) * Math.PI) * 0.24;
+      if (Math.abs(u) > half - 0.15 || Math.abs(Math.abs(u) - 0.34) < 0.08) return 0;
+      const dCore = Math.hypot((u - sway * 1.4) * 0.95, (v - (0.60 - flick * 0.04)) * 1.35);
+      if (dCore < 0.24 + flick * 0.10) return P.paper[0]!;
+      return tn(SCREEN, clamp(0.02 + dCore * (0.64 - flick * 0.18), 0, 0.88), X, Y, 0.22);
+    });
+    // Subtle warm candlelight sheen breathing across the ivory origami paper mat directly under the lamp
+    const matW = 10 + flick * 5.5;
+    rect(c, -matW, -2.1, matW, -0.4, (X, Y, lx) => {
+      const u = Math.abs(lx) / Math.max(1, matW);
+      if (u > 1) return 0;
+      if (u < 0.45) return flick > 0.55 ? P.paper[0]! : P.gold[0]!;
+      return ((X + Y) & 1) === 0 ? P.gold[1]! : 0;
+    });
+    // Two tiny warm ember wisps drifting upward above the antique-bronze finial
+    for (let i = 0; i < 2; i++) {
+      const t = ((f / 8) + i * 0.5) % 1;
+      const mx = Math.sin(ph + i * 2.7 + t * 3.8) * (3 + t * 4);
+      const my = -23.5 - t * 14;
+      c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), t < 0.45 ? P.ember[0]! : P.gold[1]!);
+    }
+  },
+});

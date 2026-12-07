@@ -182,10 +182,22 @@ function paintFar(c: PaintCtx, p: FarKarstP): void {
           const w = (1.1 / Math.max(1, xr - xl)) * (1 + 0.6 * hash1(j + 7, f.s));
           if (Math.abs(u - fu - 0.04 * Math.sin(a / 11 + j)) < w && v > 0.18 && v < 0.88 && vnoise1(a / 6 + j * 13 + f.s, c.seed + 13) > 0.38) t += 0.21;
         }
+        // inter-lobe crevasse shading: where shoulder lobes join the main spire, carve subtle vertical shadow depth
+        if (f.lobes.length > 1) {
+          for (let li = 1; li < f.lobes.length; li++) {
+            const [ldx, lbw, lph] = f.lobes[li]!;
+            if (a < lph * 0.92) {
+              const seamX = f.cx + f.lean * a + Math.sign(ldx) * (f.bw * 0.55 + Math.abs(ldx) * 0.25);
+              if (Math.abs(lx - seamX) < Math.max(1.5, lbw * 0.09)) t += 0.13;
+            }
+          }
+        }
         // the edge of the shade side: one step darker along it (the form turns away)
         if (xr - lx < 1.9 / d + 1.3) t += 0.11;
-        // back rows softly recede into aerial-perspective mist behind front peaks
-        t = t * (1 - 0.58 * ghost) - 0.06 * ghost;
+        // back rows recede distinctly deeper into cool aerial mist behind sculpted front-row towers
+        if (ghost > 0) {
+          t = Math.min(0.54, t * (1 - 0.66 * ghost) - 0.10 * ghost);
+        }
         // volumetric foothill mist dissolve: billowing mist pockets lift up the lower flank and erase the base cleanly into R[0]
         const fogV = fogK * (0.82 + 0.34 * vnoise1(lx / 17 + f.s, c.seed + 15) + 0.14 * vnoise1(lx / 6 + f.s, c.seed + 23));
         if (v < fogV) {

@@ -160,21 +160,22 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // Layer 1 (farthest): High-altitude sweeping Shinkai pixel cirrus wisps across the cobalt zenith
   // Sweeping gracefully across upper cobalt sky while keeping the morning sun core + bloom and lifted crimson TESU
   // title zone (x = 27.5%..63.5%, y = 17.1%..33.3% in widest reveal) 100% unobstructed at every zoom
-  skyPart("sky-cirrus-far-w", "sky-cirrus-east", -1040, 395, { drift: 0.42, fade: 0.14, reach: 700 });
-  skyPart("sky-cirrus-w1", "sky-cirrus-west", 172, 484, { drift: 0.46, fade: 0.14, reach: 700 });
-  skyPart("sky-cirrus-e1", "sky-cirrus-east", 780, 442, { drift: 0.48, fade: 0.07, reach: 700 });
-  skyPart("sky-cirrus-tsuji", "sky-cirrus-tsuji", 1095, 294, { drift: 0.46, fade: 0.07, reach: 700 });
-  skyPart("sky-cirrus-far-e", "sky-cirrus-west", 1480, 420, { drift: 0.45, fade: 0.14, reach: 700 });
+  skyPart("sky-cirrus-far-w", "sky-cirrus-east", -1040, 395, { drift: 0.42, fade: 0.12, reach: 700 });
+  skyPart("sky-cirrus-w1", "sky-cirrus-west", 172, 484, { drift: 0.46, fade: 0.11, reach: 700 });
+  skyPart("sky-cirrus-e1", "sky-cirrus-east", 780, 442, { drift: 0.48, fade: 0.08, reach: 700 });
+  skyPart("sky-cirrus-tsuji", "sky-cirrus-tsuji", 1095, 294, { drift: 0.46, fade: 0.08, reach: 700 });
+  skyPart("sky-cirrus-far-e", "sky-cirrus-west", 1480, 420, { drift: 0.45, fade: 0.11, reach: 700 });
 
   // Layer 2 (far horizon): Continuous rolling sunlit distant horizon cumulus banks rising directly out of the far mist sea
   // Overlapping saddles (including `sky-horizon-bridge-w` behind Walker's west flank and `sky-horizon-bridge-c` across
   // the east-of-Walker saddle) cover `uHz` completely at every zoom so zero straight horizontal sky-to-mist shelf shows
+  // (Round 29 S6: whisper-smooth fade gradient max adj delta <= 0.03 across Kagami <-> Gate Road <-> Palace <-> Court <-> East!)
   skyPart("sky-horizon-far-w", "sky-horizon-east", -1360, -38, { drift: 0.58, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 0.62, fade: 0.09, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 0.56, fade: 0.19, fadeFoot: [0.52, 0.95], reach: 1050 });
+  skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 0.62, fade: 0.10, fadeFoot: [0.48, 0.92], reach: 1050 });
+  skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 0.56, fade: 0.13, fadeFoot: [0.52, 0.95], reach: 1050 });
   skyPart("sky-horizon-c1", "sky-horizon-east", 110, -38, { drift: 0.60, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 0.58, fade: 0.17, fadeFoot: [0.52, 0.95], reach: 1050 });
-  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 0.64, fade: 0.09, fadeFoot: [0.48, 0.92], reach: 1050 });
+  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 0.58, fade: 0.13, fadeFoot: [0.52, 0.95], reach: 1050 });
+  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 0.64, fade: 0.10, fadeFoot: [0.48, 0.92], reach: 1050 });
   skyPart("sky-horizon-e2", "sky-horizon-east", 1560, -38, { drift: 0.60, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
   skyPart("sky-horizon-far-e", "sky-hoaipho-bank", 2160, -32, { drift: 0.58, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
 
@@ -224,9 +225,9 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     });
   };
   farPart("sky-yuemen-crest-w0", "sky-yuemen-crest", 2080, LAKE_Y, -44, { under: false, fade: 0.30, fadeFoot: [0.48, 0.96], reach: 780 });
-  farPart("sky-yuemen-crest-w1", "sky-hoaipho-bank", 2450, LAKE_Y, -14, { under: false, fade: 0.26, fadeFoot: [0.48, 0.96], reach: 820 });
-  farPart("sky-yuemen-crest-c",  "sky-yuemen-crest", 2940, LAKE_Y, -16, { under: false, fade: 0.26, fadeFoot: [0.48, 0.96], reach: 780 });
-  farPart("sky-yuemen-crest-e1", "sky-hoaipho-bank", 3400, LAKE_Y, -38, { under: false, fade: 0.30, fadeFoot: [0.48, 0.96], reach: 820 });
+  farPart("sky-yuemen-crest-w1", "sky-hoaipho-bank", 2450, LAKE_Y, -14, { under: false, fade: 0.28, fadeFoot: [0.48, 0.96], reach: 820 });
+  farPart("sky-yuemen-crest-c",  "sky-yuemen-crest", 2940, LAKE_Y, -16, { under: false, fade: 0.28, fadeFoot: [0.48, 0.96], reach: 780 });
+  farPart("sky-yuemen-crest-e1", "sky-hoaipho-bank", 3400, LAKE_Y, -38, { under: false, fade: 0.29, fadeFoot: [0.48, 0.96], reach: 820 });
   farPart("sky-yuemen-crest-e2", "sky-yuemen-crest", 3860, LAKE_Y, -44, { under: false, fade: 0.30, fadeFoot: [0.48, 0.96], reach: 780 });
   farPart("sky-yuemen-crest-e3", "sky-hoaipho-bank", 4340, LAKE_Y, -40, { under: false, fade: 0.30, fadeFoot: [0.48, 0.96], reach: 820 });
 
@@ -244,13 +245,13 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // sky (`t10..t20`, `fx = 1040..1780`, strictly off-screen above `y = 0` in desktop & mobile Hoài Phố!), behind Kumoji
   // Station & Kumoji road (`1232..3035`), beneath The Peak (`y = 635..900`), above East Pavilion's prayer-flag suspension
   // bridge (`y = 400..700`), and behind Tsuji/Yuemen's towering karst spires.
-  farPart("sky-eastern-unkai-w2", "sky-unkai-swirl", 1040, LAKE_Y, -322, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], white: 0.08, reach: 820 });
-  farPart("sky-eastern-unkai-w1", "sky-unkai-crest", 1420, LAKE_Y, -318, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], white: 0.08, reach: 820 });
-  farPart("sky-eastern-unkai-w0", "sky-unkai-crest", 1780, LAKE_Y, -310, { under: false, fade: 0.56, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
-  farPart("sky-eastern-unkai-w",  "sky-unkai-swirl", 2420, LAKE_Y, -305, { under: false, fade: 0.54, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
-  farPart("sky-eastern-unkai-c",  "sky-unkai-crest", 3120, LAKE_Y, -310, { under: false, fade: 0.54, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
-  farPart("sky-eastern-unkai-e1", "sky-unkai-swirl", 3840, LAKE_Y, -305, { under: false, fade: 0.54, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
-  farPart("sky-eastern-unkai-e2", "sky-unkai-crest", 4480, LAKE_Y, -310, { under: false, fade: 0.54, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
+  farPart("sky-eastern-unkai-w2", "sky-unkai-swirl", 1040, LAKE_Y, -322, { under: false, fade: 0.58, fadeFoot: [0.46, 0.96], white: 0.08, reach: 820 });
+  farPart("sky-eastern-unkai-w1", "sky-unkai-crest", 1420, LAKE_Y, -318, { under: false, fade: 0.58, fadeFoot: [0.46, 0.96], white: 0.08, reach: 820 });
+  farPart("sky-eastern-unkai-w0", "sky-unkai-crest", 1780, LAKE_Y, -310, { under: false, fade: 0.57, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
+  farPart("sky-eastern-unkai-w",  "sky-unkai-swirl", 2420, LAKE_Y, -305, { under: false, fade: 0.56, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
+  farPart("sky-eastern-unkai-c",  "sky-unkai-crest", 3120, LAKE_Y, -310, { under: false, fade: 0.56, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
+  farPart("sky-eastern-unkai-e1", "sky-unkai-swirl", 3840, LAKE_Y, -305, { under: false, fade: 0.56, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
+  farPart("sky-eastern-unkai-e2", "sky-unkai-crest", 4480, LAKE_Y, -310, { under: false, fade: 0.56, fadeFoot: [0.44, 0.96], white: 0.08, reach: 820 });
 
   // Layer 5bc (Flume mid-lower chasm altocumulus/Unkai bridge on plane "far", up = -448..-454):
   // Bridges the pale mid-lower gap between Layer 5b (`up = -310`) and Layer 5c (`up = -585`) behind the Flume
@@ -286,30 +287,30 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
       seed: 7919 * (9200 + idx++),
     });
   };
-  midCloud("sky-kumoji-mid-w0",    "sky-horizon-east", 248,   74.6, { fade: 0.10, fadeFoot: [0.46, 0.92], reach: 820 });
-  midCloud("sky-kumoji-mid-w0b",   "sky-unkai-swirl",  248.5, 79.4, { fade: 0.17, fadeFoot: [0.46, 0.94], reach: 820 });
-  midCloud("sky-kumoji-mid-w1",    "sky-yuemen-crest", 263,   73.8, { fade: 0.10, fadeFoot: [0.46, 0.92], reach: 780 });
-  midCloud("sky-kumoji-chasm-w0",  "sky-horizon-west", 251,   92.8, { fade: 0.22, fadeFoot: [0.46, 0.96], reach: 820 });
-  midCloud("sky-kumoji-chasm-w1",  "sky-hoaipho-bank", 274,   94.0, { fade: 0.22, fadeFoot: [0.46, 0.96], reach: 820 });
-  midCloud("sky-kumoji-mid-w",     "sky-yuemen-crest", 278,   73.2, { fade: 0.11, fadeFoot: [0.46, 0.92], reach: 780 });
-  midCloud("sky-kumoji-mid-c",     "sky-hoaipho-bank", 294,   73.4, { fade: 0.11, fadeFoot: [0.46, 0.92], reach: 820 });
-  midCloud("sky-kumoji-mid-e",     "sky-yuemen-crest", 322,   72.8, { fade: 0.12, fadeFoot: [0.46, 0.92], reach: 780 });
-  midCloud("sky-tsuji-mid-w",      "sky-hoaipho-bank", 344,   72.2, { fade: 0.12, fadeFoot: [0.44, 0.90], reach: 820 });
-  midCloud("sky-flume-mid-w",      "sky-cirrus-east",  356,   76.8, { fade: 0.16, fadeFoot: [0.44, 0.92], reach: 660 });
-  midCloud("sky-flume-mid-c",      "sky-unkai-swirl",  384,   77.6, { fade: 0.18, fadeFoot: [0.48, 0.92], reach: 820 });
-  midCloud("sky-flume-mid-e",      "sky-cirrus-west",  408,   77.0, { fade: 0.16, fadeFoot: [0.44, 0.92], reach: 660 });
-  midCloud("sky-tsuji-arch-mid-w", "sky-hoaipho-bank", 348,   92.5, { fade: 0.22, fadeFoot: [0.46, 0.96], reach: 820 });
-  midCloud("sky-east-pav-mid-w",   "sky-unkai-swirl",  428,   72.2, { fade: 0.12, fadeFoot: [0.46, 0.92], reach: 820 });
-  midCloud("sky-east-pav-mid-e",   "sky-yuemen-crest", 454,   73.2, { fade: 0.13, fadeFoot: [0.46, 0.92], reach: 780 });
+  midCloud("sky-kumoji-mid-w0",    "sky-horizon-east", 248,   74.6, { fade: 0.09, fadeFoot: [0.46, 0.92], reach: 820 });
+  midCloud("sky-kumoji-mid-w0b",   "sky-unkai-swirl",  248.5, 79.4, { fade: 0.16, fadeFoot: [0.46, 0.94], reach: 820 });
+  midCloud("sky-kumoji-mid-w1",    "sky-yuemen-crest", 263,   73.8, { fade: 0.09, fadeFoot: [0.46, 0.92], reach: 780 });
+  midCloud("sky-kumoji-chasm-w0",  "sky-horizon-west", 251,   92.8, { fade: 0.21, fadeFoot: [0.46, 0.96], reach: 820 });
+  midCloud("sky-kumoji-chasm-w1",  "sky-hoaipho-bank", 274,   94.0, { fade: 0.21, fadeFoot: [0.46, 0.96], reach: 820 });
+  midCloud("sky-kumoji-mid-w",     "sky-yuemen-crest", 278,   73.2, { fade: 0.10, fadeFoot: [0.46, 0.92], reach: 780 });
+  midCloud("sky-kumoji-mid-c",     "sky-hoaipho-bank", 294,   73.4, { fade: 0.10, fadeFoot: [0.46, 0.92], reach: 820 });
+  midCloud("sky-kumoji-mid-e",     "sky-yuemen-crest", 322,   72.8, { fade: 0.11, fadeFoot: [0.46, 0.92], reach: 780 });
+  midCloud("sky-tsuji-mid-w",      "sky-hoaipho-bank", 344,   72.2, { fade: 0.11, fadeFoot: [0.44, 0.90], reach: 820 });
+  midCloud("sky-flume-mid-w",      "sky-cirrus-east",  356,   76.8, { fade: 0.15, fadeFoot: [0.44, 0.92], reach: 660 });
+  midCloud("sky-flume-mid-c",      "sky-unkai-swirl",  384,   77.6, { fade: 0.17, fadeFoot: [0.48, 0.92], reach: 820 });
+  midCloud("sky-flume-mid-e",      "sky-cirrus-west",  408,   77.0, { fade: 0.15, fadeFoot: [0.44, 0.92], reach: 660 });
+  midCloud("sky-tsuji-arch-mid-w", "sky-hoaipho-bank", 348,   92.5, { fade: 0.21, fadeFoot: [0.46, 0.96], reach: 820 });
+  midCloud("sky-east-pav-mid-w",   "sky-unkai-swirl",  428,   72.2, { fade: 0.11, fadeFoot: [0.46, 0.92], reach: 820 });
+  midCloud("sky-east-pav-mid-e",   "sky-yuemen-crest", 454,   73.2, { fade: 0.12, fadeFoot: [0.46, 0.92], reach: 780 });
 
   // Layer 5c (Tsuji & East Pavilion open viaduct archway chasm mist): luminous high-key cloud-sea billows glowing softly
   // through Tsuji's newly opened vaulted stone viaduct arches (y = 664..934, 100% below deck y = 621) and beneath East
   // Pavilion's cliff catwalk (y = 707..900), while staying strictly east of Prize Court/Prow (left edge >= 2276 > 2269),
   // strictly below Kumoji's bridge deck, off-screen below The Peak, and softly tucked behind Yuemen's stone dome.
-  farPart("sky-tsuji-chasm-w",  "sky-yuemen-crest", 2650, LAKE_Y, -590, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], reach: 780 });
-  farPart("sky-tsuji-chasm-c",  "sky-hoaipho-bank", 3220, LAKE_Y, -580, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], reach: 820 });
-  farPart("sky-tsuji-chasm-e1", "sky-yuemen-crest", 3800, LAKE_Y, -590, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], reach: 780 });
-  farPart("sky-tsuji-chasm-e2", "sky-hoaipho-bank", 4360, LAKE_Y, -580, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], reach: 820 });
+  farPart("sky-tsuji-chasm-w",  "sky-yuemen-crest", 2650, LAKE_Y, -590, { under: false, fade: 0.58, fadeFoot: [0.46, 0.96], reach: 780 });
+  farPart("sky-tsuji-chasm-c",  "sky-hoaipho-bank", 3220, LAKE_Y, -580, { under: false, fade: 0.58, fadeFoot: [0.46, 0.96], reach: 820 });
+  farPart("sky-tsuji-chasm-e1", "sky-yuemen-crest", 3800, LAKE_Y, -590, { under: false, fade: 0.58, fadeFoot: [0.46, 0.96], reach: 780 });
+  farPart("sky-tsuji-chasm-e2", "sky-hoaipho-bank", 4360, LAKE_Y, -580, { under: false, fade: 0.58, fadeFoot: [0.46, 0.96], reach: 820 });
 
   // Layer 5d (Pillar Hop & Prize Court Prow swirling Shinkai Sea of Clouds / Unkai on plane "play", `under: true`):
   // Draws AFTER court.ts:54's solid-white `after: "back"` mist sheet and BEFORE Prize Court's stone cliff, cliff pine,
@@ -342,13 +343,13 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     });
   };
   // Band A (upper-abyss sunlit misty Unkai crests emerging softly right beneath the misty Shanshui karst spires)
-  playUnkai("sky-unkai-hop-a1", "sky-unkai-crest", 196.2, 61.75, { fade: 0.36, fadeFoot: [0.38, 0.74], white: 0.16 });
-  playUnkai("sky-unkai-hop-a2", "sky-unkai-swirl", 203.2, 61.95, { fade: 0.38, fadeFoot: [0.38, 0.76], white: 0.16 });
-  playUnkai("sky-unkai-hop-a3", "sky-unkai-crest", 210.8, 63.10, { fade: 0.36, fadeFoot: [0.38, 0.74], white: 0.16 });
-  playUnkai("sky-unkai-hop-a4", "sky-unkai-swirl", 219.5, 66.20, { fade: 0.36, fadeFoot: [0.38, 0.74], white: 0.14 });
-  playUnkai("sky-unkai-hop-a5", "sky-unkai-crest", 229.0, 69.50, { fade: 0.36, fadeFoot: [0.38, 0.74], white: 0.14 });
-  playUnkai("sky-unkai-hop-a6", "sky-unkai-swirl", 238.5, 72.80, { fade: 0.36, fadeFoot: [0.38, 0.74], white: 0.14 });
-  playUnkai("sky-unkai-hop-a7", "sky-unkai-crest", 247.2, 75.80, { fade: 0.36, fadeFoot: [0.38, 0.74], white: 0.14 });
+  playUnkai("sky-unkai-hop-a1", "sky-unkai-crest", 196.2, 61.75, { fade: 0.40, fadeFoot: [0.38, 0.74], white: 0.16 });
+  playUnkai("sky-unkai-hop-a2", "sky-unkai-swirl", 203.2, 61.95, { fade: 0.42, fadeFoot: [0.38, 0.76], white: 0.16 });
+  playUnkai("sky-unkai-hop-a3", "sky-unkai-crest", 210.8, 63.10, { fade: 0.40, fadeFoot: [0.38, 0.74], white: 0.16 });
+  playUnkai("sky-unkai-hop-a4", "sky-unkai-swirl", 219.5, 66.20, { fade: 0.40, fadeFoot: [0.38, 0.74], white: 0.14 });
+  playUnkai("sky-unkai-hop-a5", "sky-unkai-crest", 229.0, 69.50, { fade: 0.40, fadeFoot: [0.38, 0.74], white: 0.14 });
+  playUnkai("sky-unkai-hop-a6", "sky-unkai-swirl", 238.5, 72.80, { fade: 0.40, fadeFoot: [0.38, 0.74], white: 0.14 });
+  playUnkai("sky-unkai-hop-a7", "sky-unkai-crest", 247.2, 75.80, { fade: 0.40, fadeFoot: [0.38, 0.74], white: 0.14 });
   // Band B (mid-abyss sweeping swirling Shinkai cloud-sea billows across the full Pillar Hop chasm)
   playUnkai("sky-unkai-hop-b1", "sky-unkai-swirl", 194.8, 62.90, { fade: 0.16, fadeFoot: [0.30, 0.56], white: 0.06 });
   playUnkai("sky-unkai-hop-b2", "sky-unkai-crest", 201.4, 63.20, { fade: 0.16, fadeFoot: [0.30, 0.56], white: 0.06 });
@@ -358,14 +359,14 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   playUnkai("sky-unkai-hop-b6", "sky-unkai-crest", 237.5, 74.40, { fade: 0.16, fadeFoot: [0.30, 0.56], white: 0.06 });
   playUnkai("sky-unkai-hop-b7", "sky-unkai-swirl", 247.0, 77.50, { fade: 0.16, fadeFoot: [0.30, 0.56], white: 0.06 });
   // Band C (deep lower-abyss sunlit cloud canyon & sweeping billows filling solidly past y = 900+)
-  playUnkai("sky-unkai-hop-c0", "sky-unkai-deep",  199.4, 65.25, { fade: 0.18, white: 0.04 });
-  playUnkai("sky-unkai-hop-c1", "sky-unkai-swirl", 195.4, 64.65, { fade: 0.10, white: 0.02 });
-  playUnkai("sky-unkai-hop-c2", "sky-unkai-swirl", 200.6, 65.50, { fade: 0.10, white: 0.02 });
-  playUnkai("sky-unkai-hop-c3", "sky-unkai-crest", 203.2, 64.85, { fade: 0.10, white: 0.02 });
-  playUnkai("sky-unkai-hop-c4", "sky-unkai-swirl", 210.6, 65.55, { fade: 0.11, white: 0.04 });
-  playUnkai("sky-unkai-hop-c5", "sky-unkai-deep",  222.0, 70.60, { fade: 0.14, white: 0.04 });
-  playUnkai("sky-unkai-hop-c6", "sky-unkai-swirl", 233.5, 74.20, { fade: 0.11, white: 0.04 });
-  playUnkai("sky-unkai-hop-c7", "sky-unkai-crest", 244.5, 77.60, { fade: 0.11, white: 0.04 });
+  playUnkai("sky-unkai-hop-c0", "sky-unkai-deep",  199.4, 65.25, { fade: 0.14, white: 0.02 });
+  playUnkai("sky-unkai-hop-c1", "sky-unkai-swirl", 195.4, 64.65, { fade: 0.08, white: 0.02 });
+  playUnkai("sky-unkai-hop-c2", "sky-unkai-swirl", 200.6, 65.50, { fade: 0.08, white: 0.02 });
+  playUnkai("sky-unkai-hop-c3", "sky-unkai-crest", 203.2, 64.85, { fade: 0.08, white: 0.02 });
+  playUnkai("sky-unkai-hop-c4", "sky-unkai-swirl", 210.6, 65.55, { fade: 0.09, white: 0.02 });
+  playUnkai("sky-unkai-hop-c5", "sky-unkai-deep",  222.0, 70.60, { fade: 0.11, white: 0.02 });
+  playUnkai("sky-unkai-hop-c6", "sky-unkai-swirl", 233.5, 74.20, { fade: 0.09, white: 0.02 });
+  playUnkai("sky-unkai-hop-c7", "sky-unkai-crest", 244.5, 77.60, { fade: 0.09, white: 0.02 });
 
   // Layer 5e (Lower-chasm valley mist bridging Kagami's cliff chasm & Gate Road's arched valley in Widest TESU):
   // Draws strictly `after: "back"` (softly veiling `op.wall` at `y = 757..900` in Widest TESU without touching Gate Road's
@@ -385,12 +386,12 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   farPart("sky-hoaipho-cu-w", "sky-hoaipho-tower", 240, HARBOUR_Y, 12, { under: false, fade: 0.05, fadeFoot: [0.62, 1.0], reach: 900 });
   farPart("sky-hoaipho-cu-c", "sky-cumulus-east", 1040, HARBOUR_Y, 18, { under: false, fade: 0.07, fadeFoot: [0.64, 1.0], reach: 900 });
   farPart("sky-hoaipho-cu-e", "sky-hoaipho-tower", 1540, HARBOUR_Y, 14, { under: false, fade: 0.05, fadeFoot: [0.64, 1.0], reach: 900 });
-  farPart("sky-hoaipho-bk-w0", "sky-hoaipho-bank", -180, HARBOUR_Y, -6, { under: false, fade: 0.20, fadeFoot: [0.90, 1.0], reach: 820 });
+  farPart("sky-hoaipho-bk-w0", "sky-hoaipho-bank", -180, HARBOUR_Y, -6, { under: false, fade: 0.21, fadeFoot: [0.90, 1.0], reach: 820 });
   farPart("sky-hoaipho-bk-w1", "sky-yuemen-crest", 260, HARBOUR_Y, -8, { under: false, fade: 0.22, fadeFoot: [0.90, 1.0], reach: 780 });
   farPart("sky-hoaipho-bk-w2", "sky-hoaipho-bank", 640, HARBOUR_Y, -6, { under: false, fade: 0.22, fadeFoot: [0.90, 1.0], reach: 820 });
-  farPart("sky-hoaipho-bk-m",  "sky-yuemen-crest", 1020, HARBOUR_Y, -8, { under: false, fade: 0.24, fadeFoot: [0.90, 1.0], reach: 780 });
+  farPart("sky-hoaipho-bk-m",  "sky-yuemen-crest", 1020, HARBOUR_Y, -8, { under: false, fade: 0.23, fadeFoot: [0.90, 1.0], reach: 780 });
   farPart("sky-hoaipho-bk-c",  "sky-hoaipho-bank", 1420, HARBOUR_Y, -6, { under: false, fade: 0.22, fadeFoot: [0.90, 1.0], reach: 820 });
-  farPart("sky-hoaipho-bk-e0", "sky-yuemen-crest", 1820, HARBOUR_Y, -8, { under: false, fade: 0.24, fadeFoot: [0.90, 1.0], reach: 780 });
+  farPart("sky-hoaipho-bk-e0", "sky-yuemen-crest", 1820, HARBOUR_Y, -8, { under: false, fade: 0.23, fadeFoot: [0.90, 1.0], reach: 780 });
   farPart("sky-hoaipho-bk-e",  "sky-hoaipho-bank", 2220, HARBOUR_Y, -6, { under: false, fade: 0.22, fadeFoot: [0.90, 1.0], reach: 820 });
   // Mid-climb Silk Line gorge Unkai cloud swirl softly dissolving into chasm haze (`fadeFoot` reaches 1.0, zero white)
   farPart("sky-hoaipho-silk-e", "sky-unkai-swirl", 2060, HARBOUR_Y, 4, { under: false, fade: 0.34, fadeFoot: [0.88, 1.0], reach: 820 });
@@ -520,6 +521,29 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // softly feathering the far lake-to-valley transition seen past Gate Road's left cliff pine (synced w/ @water)
   airSprite("air-mist-gateroad-horizon", "far", "sky.shimmer", 575, LAKE_Y, 10, { w: 220, h: 44, kind: "wisps" }, {
     fps: 4, fade: 0.38, bob: { ay: 1, py: 9.2, ax: 4, px: 14.0, ph: 0.9 },
+  });
+  // Round 29 S6 — Multi-mile realm-to-realm continuity:
+  // 1. Seal Pillar Hop -> Kumoji Upper Station (`254..262 H`) `farPlainY` cloud-sea saddle seamlessly into `sky-yuemen-crest-w0`
+  //    (explicit dedicated seed 7919 * 9450 -> zero downstream reseed; strictly behind Kagami's solid P2 massif & above Hoài Phố!)
+  b.sprite({
+    id: "sky-yuemen-crest-w00",
+    plane: "far",
+    kind: "frames",
+    x: 1530 / rf,
+    y: LAKE_Y - -42 / rf,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-hoaipho-bank/" }], reach: 820 },
+    frames: 1,
+    fps: 1,
+    frame: 0,
+    reflect: false,
+    under: false,
+    fade: 0.30,
+    fadeFoot: [0.48, 0.96],
+    seed: 7919 * 9450,
+  });
+  // 2. Delicate slow drifting mist wisps along the Silk Line vertical ascent gorge (strictly above Hoài Phố!)
+  airSprite("air-wisps-silkline", "far", "sky.shimmer", 1620, LAKE_Y, -380, { w: 170, h: 44, kind: "wisps" }, {
+    fps: 4, fade: 0.36, bob: { ay: 2, py: 8.8, ax: 3, px: 12.6, ph: 1.3 },
   });
 }
 

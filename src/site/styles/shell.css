@@ -345,7 +345,10 @@
   font-weight: 700;
   text-decoration: none;
 }
-.ftr__sleepy { color: var(--yellow); --px-period: 2.4s; filter: drop-shadow(3px 3px 0 var(--shadow)); }
+@media (hover: hover) {
+  .ftr__kofi:hover { box-shadow: 0 6px 18px rgb(214 48 110 / 0.24); }
+}
+.ftr__sleepy { color: var(--yellow); --px-period: 2.4s; filter: none; }
 .ftr__base { padding-block: 20px 28px; border-top: var(--bw-1) solid var(--line); color: var(--muted); font-size: var(--fs-14); }
 .ftr__base a { color: var(--fg-2); text-underline-offset: 0.2em; }
 .ftr__base a:hover { color: var(--yellow); }

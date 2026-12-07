@@ -664,6 +664,7 @@ export const board = definePainter<BoardP>("court.board", {
       const u = (ex + hgt * 0.35 * (Math.abs(u0 - 0.5) > 0.42 ? 1 : 0) - bx0) / bwid;
       if (u < 0 || u > 1) return 0;
       if (v > 1.0) {
+        if (p.noLanterns) return 0; // animated live silk fringe drawn by court.boardlanterns (Round 29 P9)
         const th = Math.floor(ex / 2.2);
         const len = 0.07 + 0.08 * hash(th, 3, 17);
         if (v - 1.0 > len || ((ex % 2.2) + 2.2) % 2.2 > 1.3) return 0;
@@ -863,17 +864,56 @@ export const board = definePainter<BoardP>("court.board", {
   },
 });
 
-/** Live 8-frame swaying Prize Board eave lanterns with warm candle shimmer & fluttering crimson tassels (Round 26 P6). */
+/**
+ * Live 8-frame Prize Board micro-life (Round 26 P6 + Round 29 P9): swaying eave lanterns with
+ * warm candle shimmer & crimson tassels, fluttering golden silk fringe along the YUKI banner hem,
+ * and a subtle sunlit golden glint sweeping across the Prize Cup & award rosette!
+ */
 export const boardLanterns = definePainter<{ frame?: number }>("court.boardlanterns", {
   bounds() {
-    return [-1.55 * H, -2.55 * H, 1.55 * H, -1.65 * H];
+    return [-1.55 * H, -3.25 * H, 1.55 * H, -1.65 * H];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
     const ph = (f / 8) * Math.PI * 2;
     const bw = 2.4 * H, bh = 1.62 * H, by1 = -0.62 * H, by0 = by1 - bh;
-    const hx0 = -bw / 2 - 0.12 * H, hx1 = bw / 2 + 0.12 * H, hy1 = by0 + 3;
+    const hh = 0.36 * H, hx0 = -bw / 2 - 0.12 * H, hx1 = bw / 2 + 0.12 * H, hy0 = by0 - hh, hy1 = by0 + 3;
     const l0 = hy1 + 2, l1 = l0 + 0.26 * H;
+
+    // 1. Live fluttering golden silk fringe rippling along the bottom edge of the YUKI release banner
+    const poleTop = -4.12 * H;
+    const bx0 = -0.76 * H, bx1 = 0.76 * H, ty0 = poleTop + 0.15 * H, ty1 = hy0 - 0.5 * H;
+    const drop = ty1 - ty0;
+    const wind1 = 4 + Math.sin(5); // matches wind(1.0) on court.board exactly
+    rect(c, bx0 - 4, ty1 - 1, bx1 + 14, ty1 + 0.17 * H, (X, Y, lx, ly) => {
+      const v = (ly - ty0) / drop;
+      if (v <= 1.0 || v > 1.16) return 0;
+      const vt = (v - 1.0) / 0.16;
+      const breeze = Math.sin(ph - (lx - bx0) * 0.055) * (2.2 * vt) + Math.cos(ph * 2 + lx * 0.08) * (0.7 * vt);
+      const ex = lx - wind1 - breeze;
+      if (ex < bx0 || ex > bx1) return 0;
+      const th = Math.floor(ex / 2.2);
+      const len = 0.07 + 0.08 * hash(th, 3, 17);
+      if (v - 1.0 > len || ((ex % 2.2) + 2.2) % 2.2 > 1.3) return 0;
+      const sheen = Math.sin(ph + th * 0.45) * 0.14;
+      return mt(M.gold, clamp(0.72 - (v - 1.0) * 2.4 + sheen, 0.2, 1.05), X, Y, 0.12, 1);
+    });
+
+    // 2. Subtle sunlit golden glint sweeping across the header Prize Trophy Cup (ccy = (hy0 + hy1) / 2)
+    const ccy = (hy0 + hy1) / 2;
+    const glintX = -6 + (f / 7) * 12;
+    const glintY = ccy - 1 + Math.sin(ph) * 2;
+    if (f <= 5) {
+      c.buf.set(Math.round(c.X(glintX)), Math.round(c.Y(glintY)), P.paper[0]!);
+      if (f >= 1 && f <= 4) {
+        c.buf.set(Math.round(c.X(glintX - 1)), Math.round(c.Y(glintY)), P.gold[0]!);
+        c.buf.set(Math.round(c.X(glintX + 1)), Math.round(c.Y(glintY)), P.gold[0]!);
+        c.buf.set(Math.round(c.X(glintX)), Math.round(c.Y(glintY - 1)), P.gold[0]!);
+        c.buf.set(Math.round(c.X(glintX)), Math.round(c.Y(glintY + 1)), P.gold[0]!);
+      }
+    }
+
+    // 3. Swaying Prize Board eave lanterns with warm candle flicker & fluttering crimson silk tassels
     ([hx0 + 2, hx1 - 2] as const).forEach((anchorX, i) => {
       const sway = Math.sin(ph + i * 1.45) * 2.6;
       const flick = 0.08 * Math.cos(ph * 2 + i * 2.1);
@@ -916,6 +956,8 @@ export interface TowerP {
   /** Half the span between the posts (px) and the gong's centre above the floor. */
   half: number;
   gongY: number;
+  /** Skip static hanging mallet so live swaying `court.gonglife` replaces it with zero ghost doubles (Round 29 P9). */
+  noMallet?: boolean;
 }
 
 /** Lacquered timber by day (round 5): warm sunlit highlight on west edge, cool core shadow, subtle court-floor bounce on east rim. */
@@ -1051,24 +1093,86 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
       for (const ex of [-p.half - 0.3 * H, p.half + 0.3 * H]) fitting(c, ex, by - dep, ex < 0 ? 1 : -1, 1, 8);
     }
     // the striker's rest: a padded gong mallet hung cleanly from the upper crossbeam beside the left post
-    const mx = -p.half + r + 14;
-    const mTop = -p.gongY - 1.32 * H, mHandleY0 = mTop + 18, mHeadY = -p.gongY + 0.08 * H;
-    // twisted oxblood hanging cord anchored directly into the underside of the upper beam
-    rect(c, mx - 1.2, mTop, mx + 1.2, mHandleY0, (X, Y, lx) => (Math.abs(lx - mx) > 0.6 ? P.umber[5]! : tn(VERM_DAY, 0.35, X, Y, 0)));
-    // lacquered timber mallet shaft
-    rect(c, mx - 2.4, mHandleY0, mx + 2.4, mHeadY - 8, (X, Y, lx) => {
-      const dx = lx - mx;
+    if (!p.noMallet) {
+      const mx = -p.half + r + 14;
+      const mTop = -p.gongY - 1.32 * H, mHandleY0 = mTop + 18, mHeadY = -p.gongY + 0.08 * H;
+      // twisted oxblood hanging cord anchored directly into the underside of the upper beam
+      rect(c, mx - 1.2, mTop, mx + 1.2, mHandleY0, (X, Y, lx) => (Math.abs(lx - mx) > 0.6 ? P.umber[5]! : tn(VERM_DAY, 0.35, X, Y, 0)));
+      // lacquered timber mallet shaft
+      rect(c, mx - 2.4, mHandleY0, mx + 2.4, mHeadY - 8, (X, Y, lx) => {
+        const dx = lx - mx;
+        if (Math.abs(dx) > 1.8) return P.umber[5]!;
+        return mt(M.wood, dx < 0 ? 0.72 : 0.42, X, Y, 0.12, 1, 0.10);
+      });
+      // bound padded cloth striker head (cream linen with oxblood binding cord)
+      rect(c, mx - 7.5, mHeadY - 11, mx + 7.5, mHeadY + 7, (X, Y, lx, ly) => {
+        const d = Math.hypot((lx - mx) / 6.8, (ly - (mHeadY - 2)) / 8.2);
+        if (d > 1) return 0;
+        if (d > 0.84) return P.umber[5]!;
+        if (Math.abs(ly - (mHeadY - 7)) < 1.5) return tn(VERM_DAY, 0.35, X, Y, 0);
+        return mt(M.paper, 0.92 - ((lx - mx) / 14 + (ly - mHeadY) / 22) * 0.45, X, Y, 0.06, 0.85, 0.12);
+      });
+    }
+  },
+});
+
+/**
+ * Live 8-frame Prize Court Gong Tower micro-life (Round 29 P9): softly swaying padded gong mallet
+ * on its twisted oxblood cord + twin crimson-and-gold victory tassels rippling off the beam end-caps!
+ */
+export const gongLife = definePainter<{ half: number; gongY: number; frame?: number }>("court.gonglife", {
+  bounds(p) {
+    return [-p.half - 0.38 * H, -p.gongY - 1.34 * H, p.half + 0.38 * H, -p.gongY + 0.24 * H];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const r = 0.17 * H;
+    const mTop = -p.gongY - 1.32 * H;
+
+    // 1. Gently swaying padded gong mallet anchored to upper beam underside beside the west post
+    const mx0 = -p.half + r + 14;
+    const mHandleY0 = mTop + 18, mHeadY = -p.gongY + 0.08 * H;
+    const totalLen = Math.max(1, mHeadY - mTop);
+    const tipSway = Math.sin(ph) * 3.4;
+    const xAt = (ly: number): number => mx0 + tipSway * clamp((ly - mTop) / totalLen, 0, 1);
+
+    rect(c, mx0 - 5, mTop, mx0 + 5, mHandleY0, (X, Y, lx, ly) => {
+      const dx = Math.abs(lx - xAt(ly));
+      if (dx > 1.2) return 0;
+      return dx > 0.6 ? P.umber[5]! : tn(VERM_DAY, 0.35, X, Y, 0);
+    });
+    rect(c, mx0 - 6, mHandleY0, mx0 + 6, mHeadY - 8, (X, Y, lx, ly) => {
+      const dx = lx - xAt(ly);
+      if (Math.abs(dx) > 2.4) return 0;
       if (Math.abs(dx) > 1.8) return P.umber[5]!;
       return mt(M.wood, dx < 0 ? 0.72 : 0.42, X, Y, 0.12, 1, 0.10);
     });
-    // bound padded cloth striker head (cream linen with oxblood binding cord)
-    rect(c, mx - 7.5, mHeadY - 11, mx + 7.5, mHeadY + 7, (X, Y, lx, ly) => {
-      const d = Math.hypot((lx - mx) / 6.8, (ly - (mHeadY - 2)) / 8.2);
+    const hx = xAt(mHeadY - 2);
+    rect(c, hx - 7.5, mHeadY - 11, hx + 7.5, mHeadY + 7, (X, Y, lx, ly) => {
+      const d = Math.hypot((lx - hx) / 6.8, (ly - (mHeadY - 2)) / 8.2);
       if (d > 1) return 0;
       if (d > 0.84) return P.umber[5]!;
       if (Math.abs(ly - (mHeadY - 7)) < 1.5) return tn(VERM_DAY, 0.35, X, Y, 0);
-      return mt(M.paper, 0.92 - ((lx - mx) / 14 + (ly - mHeadY) / 22) * 0.45, X, Y, 0.06, 0.85, 0.12);
+      return mt(M.paper, 0.92 - ((lx - hx) / 14 + (ly - mHeadY) / 22) * 0.45, X, Y, 0.06, 0.85, 0.12);
     });
+
+    // 2. Twin crimson-and-gold silk victory tassels hanging from the gong beam's projecting end-caps
+    for (const [ti, ax] of ([-p.half - 0.24 * H, p.half + 0.24 * H] as const).entries()) {
+      const tLen = 28;
+      const tPh = ph + ti * 1.4;
+      rect(c, ax - 8, mTop, ax + 10, mTop + tLen + 2, (X, Y, lx, ly) => {
+        const vv = clamp((ly - mTop) / tLen, 0, 1);
+        const tx = ax + Math.sin(tPh - vv * 2.8) * (3.2 * vv) + vv * 2.0;
+        const dx = lx - tx;
+        if (vv < 0.20) return Math.abs(dx) < 1.1 ? P.umber[4]! : 0;
+        if (vv < 0.36) return Math.abs(dx) < 2.2 ? (dx < 0 ? P.gold[0]! : P.bronze[2]!) : 0;
+        const w = 1.6 + (vv - 0.36) * 2.4;
+        if (Math.abs(dx) > w) return 0;
+        if (Math.abs(dx) > w - 0.75) return P.umber[5]!;
+        return tn(VERM_DAY, dx < 0 ? 0.34 : 0.64, X, Y, 0.15);
+      });
+    }
   },
 });
 

@@ -229,6 +229,7 @@ html:not(.js) .film__link img[data-defer] { display: none; }
     box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
   }
 }
+.viewer .btn:active { transform: translateY(1px) scale(0.95); box-shadow: none; }
 .viewer__nav { position: absolute; top: 50%; margin-top: -23px; }
 .viewer__nav--prev { left: 24px; }
 .viewer__nav--next { right: 24px; }

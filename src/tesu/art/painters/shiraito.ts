@@ -54,10 +54,16 @@ export const boardwalk = definePainter<BoardwalkP>("boardwalk", {
       const y = yAt(p.pts, lx);
       const dir = slope >= 0 ? -1 : 1; // angle back into the rising side of the cliff face
       // Heavy compact diagonal timber strut + forged iron socket bolted solidly into rock
+      // (Round 29 Directive 3: subtle Bayer cast shadow along the underside of each diagonal strut)
       for (let k = 0; k < 36; k++) {
         const bx = lx + dir * k * 0.52, by = y + 16 + k;
-        fill(c, bx - 3, by - 1, bx + 3, by + 2, (px) => {
-          const dx = c.lx(px + 0.5) - bx;
+        fill(c, bx - 4, by - 1, bx + 5, by + 5, (px, py) => {
+          const dx = c.lx(px + 0.5) - bx, dy = c.ly(py + 0.5) - by;
+          if (dy > 2.0) {
+            if (Math.abs(dx - 1) <= 3.2 && bayer4(px, py) < 0.45 * (1 - (dy - 2.0) / 3.2)) return P.karst[8]!;
+            return 0;
+          }
+          if (Math.abs(dx) > 3.0) return 0;
           if (Math.abs(dx) > 2.2) return P.lacquer[4]!;
           return dx < 0 ? P.timber[3]! : P.timber[5]!;
         });
@@ -104,8 +110,16 @@ export const boardwalk = definePainter<BoardwalkP>("boardwalk", {
       const plankIdx = Math.floor((lx - x0) / 18);
       const seam = ((lx - x0) % 18) < 1.3;
       const pTone = (hash1(plankIdx, c.seed + 7) - 0.5) * 0.14;
-      for (let k = 0; k < 18; k++) {
+      for (let k = 0; k < 27; k++) {
         const Y = Math.round(c.Y(y + k));
+        if (k >= 18) {
+          // Round 29 Directive 3: softly feathered cast occlusion drop-shadow beneath the timber stringer
+          const sd = (k - 18) / 9;
+          if (sd < 0.32 || bayer4(X, Y) > (sd - 0.32) / 0.68) {
+            c.buf.set(X, Y, sd < 0.38 ? P.karst[8]! : P.karst[7]!);
+          }
+          continue;
+        }
         if (k === 0) { c.buf.set(X, Y, P.timber[1]!); continue; }
         if (k === 8 || k === 17) { c.buf.set(X, Y, P.lacquer[4]!); continue; }
         if (k < 8) {
@@ -1137,6 +1151,77 @@ export const waterfallcrest = definePainter<WaterfallCrestP>("waterfallcrest", {
       const rx = Math.round(c.X(sx)), ry = Math.round(c.Y(sy));
       c.buf.set(rx, ry, ph < 0.45 ? P.cloud[0]! : P.cloud[1]!);
       if (k % 2 === 0 && ph < 0.75) c.buf.set(rx - 1, ry + 1, P.jade[0]!);
+    }
+  },
+});
+
+// --- live billowing waterfall plunge mist plumes (Shiraito Village cliff cascade) --------------
+
+export interface PlungePlumeP {
+  /** Horizontal plume spread, px. */
+  w: number;
+  /** Vertical mist billow height, px. */
+  h: number;
+  /** "mid" (side spray veil beside wet cliff buttress) or "cloud" (billowing lower mist plunge bloom). */
+  mode?: "mid" | "cloud";
+  /** 0..5 seamless 6-frame surging mist billow loop. */
+  frame?: number;
+}
+
+/** Billowing multi-lobe whitewater & pale-jade waterfall plunge mist plumes w/ sparkling upward spray droplets. */
+export const plungeplume = definePainter<PlungePlumeP>("plungeplume", {
+  bounds(p) {
+    return [-p.w * 0.64 - 18, -p.h * 0.62 - 14, p.w * 0.64 + 18, p.h * 0.58 + 14];
+  },
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const isCloud = (p.mode ?? "cloud") === "cloud";
+    const pfA = f / 6, pfB = ((f + 3) % 6) / 6;
+    const wA = 0.5 - 0.5 * Math.cos((f / 6) * Math.PI * 2);
+    const ang = (f / 6) * Math.PI * 2;
+    const hw = p.w * 0.5, hh = p.h * 0.5;
+
+    // 1. Wide asymmetric curling mist-plume ribbons billowing OUTWARD past both flanks of the 66px waterfall
+    //    (Bayer/checker translucent mist veils — zero solid grey ovals sitting inside the whitewater stream!)
+    const lobes: [number, number, number, number][] = isCloud
+      ? [[-0.64, 0.14, 0.44, 0.48], [-0.26, -0.14, 0.48, 0.46], [0.28, 0.10, 0.50, 0.46], [0.66, -0.06, 0.44, 0.48]]
+      : [[-0.58, -0.16, 0.44, 0.46], [0.56, 0.18, 0.42, 0.48], [-0.36, 0.28, 0.36, 0.38], [0.34, -0.24, 0.34, 0.36]];
+    fill(c, -hw - 12, -hh - 8, hw + 12, hh + 8, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const nx = lx / Math.max(12, hw), ny = ly / Math.max(8, hh);
+      let env = 0;
+      for (const [cx, cy, rx, ry] of lobes) {
+        // Soft horizontal shear + slight upward drift for curling spray clouds
+        const dx = (nx - cx) / rx;
+        const dy = (ny - cy - Math.abs(nx) * 0.10) / ry;
+        const d = Math.hypot(dx, dy);
+        if (d < 1.0) env = Math.max(env, (1 - d * d) * (1 - d * 0.25));
+      }
+      if (env < 0.06) return 0;
+      // Outward + upward billowing noise (scrolls gently outward from waterfall centerline & upward!)
+      const dir = lx < 0 ? -1 : 1;
+      const nA = fbm((lx - dir * pfA * 18) / 14, (ly + pfA * 22) / 9, c.seed + 19, 2);
+      const nB = fbm((lx - dir * pfB * 18) / 14, (ly + pfB * 22) / 9, c.seed + 19, 2);
+      const billow = wA * nA + (1 - wA) * nB;
+      // Keep center stream airy so whitewater texture reads through while flanks billow brightly into cliff shadow
+      const centerAtten = isCloud ? (0.72 + 0.28 * Math.min(1, Math.abs(nx) * 1.4)) : (0.50 + 0.50 * Math.min(1, Math.abs(nx) * 1.6));
+      const cov = env * centerAtten * (0.34 + 0.98 * billow);
+      if (cov < 0.36) return 0;
+      if (cov > 0.72 && bayer4(x, y) < 0.72) return P.cloud[0]!;
+      if (cov > 0.56 && bayer4(x, y) < 0.62) return P.cloud[1]!;
+      if (cov > 0.44 && ((x + y) & 1) === 0) return P.jade[0]!;
+      return ((x + y * 2) & 3) === 0 ? P.jade[1]! : 0;
+    });
+
+    // 2. Sparkling parabolic mist & spray droplets kicking cleanly outward into the canyon air
+    const count = isCloud ? 22 : 16;
+    for (let k = 0; k < count; k++) {
+      const side = (k % 2 === 0) ? -1 : 1;
+      const ph = ((f + k * 1.35) % 6) / 6;
+      const dx = side * (hw * (0.44 + 0.46 * hash1(k * 7, c.seed + 37)) + ph * 22);
+      const dy = (hash1(k * 11, c.seed + 41) - 0.40) * hh * 0.85 - Math.sin(ph * Math.PI) * (12 + (k % 4) * 4) + Math.sin(ang + k) * 1.5;
+      const rx = Math.round(c.X(dx)), ry = Math.round(c.Y(dy));
+      c.buf.set(rx, ry, ph < 0.42 ? P.cloud[0]! : ph < 0.76 ? P.cloud[1]! : P.jade[0]!);
     }
   },
 });

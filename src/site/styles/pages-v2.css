@@ -121,7 +121,7 @@
 .dside__label { font-weight: 400; }
 .dside__link[aria-current="page"] { background: var(--yellow-t); border: 0; box-shadow: inset 3px 0 0 var(--gold); color: var(--ink); font-weight: 400; }
 .toc-list a[aria-current] { font-weight: 400; }
-.dtoc__ind { background: var(--yellow-t); border: 0; box-shadow: inset 3px 0 0 var(--gold); }
+.dtoc__ind { background: var(--yellow-t); border: 0; box-shadow: none; }
 .dtoc[data-ready] .dtoc__ind::before { background: var(--gold); }
 .toc-list a:hover { text-decoration-color: var(--scarlet); }
 .jump[open] .jump__sum { background: var(--yellow-t); border: 0; box-shadow: inset 0 -2px 0 var(--gold); }

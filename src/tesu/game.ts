@@ -285,6 +285,10 @@ export class TesuGame {
   readonly lanternMotes = new Motes({ colours: [[1.0, 0.82, 0.36], [1.0, 0.64, 0.26], [1.0, 0.92, 0.58]], count: 34, drift: [4, -9], sway: 11, size: 2 }, [1]);
   /** Lingering crimson & imperial-gold celebration motes shimmering across Prize Court after a bout victory. */
   readonly celebrationMotes = new Motes({ colours: [[1.0, 0.84, 0.34], [0.92, 0.24, 0.36], [1.0, 0.96, 0.78]], count: 42, drift: [6, -12], sway: 14, size: 2 }, [1]);
+  /** Delicate warm candlelight & incense gold dust motes drifting inside the Hall of Works. */
+  readonly hallMotes = new Motes({ colours: [[1.0, 0.86, 0.48], [0.98, 0.72, 0.34], [1.0, 0.95, 0.78]], count: 38, drift: [2.5, -5.5], sway: 7, size: 1.5 }, [1]);
+  /** Soft sunlit courtyard dust & pollen motes drifting across the Ink Palace forecourt. */
+  readonly palaceMotes = new Motes({ colours: [[1.0, 0.94, 0.74], [1.0, 0.86, 0.52], [0.98, 0.96, 0.88]], count: 32, drift: [5, -4], sway: 9, size: 1.5 }, [1]);
   refl: Target;
   debug = false;
   manual = false;
@@ -942,6 +946,8 @@ export class TesuGame {
     const moteDt = this.feel.reducedMotion ? 1 / 240 : 1 / 60;
     this.motes.update(moteDt);
     this.lanternMotes.update(moteDt);
+    this.hallMotes.update(moteDt);
+    this.palaceMotes.update(moteDt);
     if (this.court.celebrating || this.court.state === "bow" || this.court.state === "out") {
       this.celebrationMotes.update(moteDt);
     }
@@ -1875,6 +1881,7 @@ export class TesuGame {
       // with her on whichever grid she is drawn, so every character's pixels match hers)
       if (split) this.drawFx(c, focus, "back");
       r.setTransform(s, focus);
+      this.drawActorShadows(r, c);
       const npcPlayer = { x: this.player.body.x, y: this.player.body.y, boutBusy: this.court.busy, reducedMotion: this.feel.reducedMotion };
       this.npcs.draw(r, { s, focus, mirror: null }, this.time, false, npcPlayer);
       if (s !== 1) r.setTransform(s, focus);
@@ -1933,6 +1940,73 @@ export class TesuGame {
    */
   private reduceActors(s: number, zoom: number): boolean {
     return ActorLayer.wants(zoom) || s * ART_PX < 1 - 1e-6;
+  }
+
+  /**
+   * Grounded ambient-occlusion contact shadows beneath Zhusha, every cast NPC, and Hoài Phố quay
+   * props/overhangs (Round 29 Directive 3: physical shading depth preventing flat sticker cut-outs).
+   */
+  private drawActorShadows(r: WorldRenderer, cam: CamState): void {
+    const ink: [number, number, number] = [0.06, 0.05, 0.09];
+    const ellipse = (cx: number, cy: number, rx: number, slope: number, strength: number): void => {
+      if (strength <= 0.03 || rx < 4) return;
+      const tiers: [number, number, number][] = [
+        [1.0, 2.5, 0.14 * strength],
+        [0.74, 2.0, 0.24 * strength],
+        [0.48, 1.5, 0.34 * strength],
+      ];
+      for (const [f, hPx, a] of tiers) {
+        const hw = Math.max(2, Math.round(rx * f));
+        if (Math.abs(slope) > 0.05) {
+          // Segmented slope-following shadow strip so shadows hug Gate Road, Shiraito & Yuemen ramps
+          const segs = 4;
+          const sw = Math.max(2, Math.ceil((hw * 2) / segs));
+          for (let i = 0; i < segs; i++) {
+            const sx = Math.round(cx - hw + i * sw);
+            const dx = sx + sw * 0.5 - cx;
+            const sy = Math.round(cy + dx * slope - hPx * 0.45);
+            r.rect(sx, sy, sw, Math.max(1, Math.round(hPx)), ink, 1, a);
+          }
+        } else {
+          r.rect(Math.round(cx - hw), Math.round(cy - hPx * 0.45), hw * 2, Math.max(1, Math.round(hPx)), ink, 1, a);
+        }
+      }
+    };
+
+    // 1. Hoài Phố layered quay contact occlusion shadows beneath lantern posts, cargo & shophouse overhangs
+    if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) {
+      const qy = 196 * H;
+      for (const lx of [81.6, 93.8, 98.9, 107.1, 113.5, 119.6, 124.2, 132.8, 140.0, 146.6, 153.8, 164.2, 172.4, 178.9, 188.3]) {
+        ellipse(lx * H, qy + 1, 20, 0, 0.72);
+      }
+      for (const cxH of [92.9, 106.2, 120.6, 133.4, 173.4, 187.2, 202.9]) {
+        ellipse(cxH * H, qy + 1, 30, 0, 0.78);
+      }
+      for (const shX of [85.0, 91.0, 116.5, 128.5, 143.2, 168.5, 181.2]) {
+        r.rect(Math.round(shX * H - 115), Math.round(qy - 1), 230, 3, ink, 1, 0.16);
+      }
+    }
+
+    // 2. Grounded contact occlusion shadows under every cast NPC (scaled cleanly to canon body width)
+    for (const f of this.npcs.groundedFeet(this.time)) {
+      const slope = this.collision.slopeAt(f.x, f.y);
+      ellipse(f.x, f.y + 1, Math.max(14, Math.round(f.halfW * 1.18)), slope, 1);
+    }
+
+    // 3. Zhusha's contact shadow (softly fades & shrinks with altitude when jumping/airborne!)
+    if (!this.rides.active && !this.player.anim.hidden) {
+      const b = this.player.body;
+      const g = b.grounded ? { y: b.y } : this.collision.groundBelow(b.x, b.y - 6);
+      if (g) {
+        const alt = Math.max(0, g.y - b.y);
+        const k = Math.max(0, 1 - alt / (1.8 * H));
+        if (k > 0.05) {
+          const slope = this.collision.slopeAt(b.x, g.y);
+          ellipse(b.x, g.y + 1, Math.round(18 * (0.62 + 0.38 * k)), slope, k);
+        }
+      }
+    }
+    r.flush();
   }
 
   /**
@@ -2032,6 +2106,9 @@ export class TesuGame {
         if (Math.abs(px * H - b.x) > 7 * H) return;
         out.push({ x: px * H, y: quayY - 1.35 * H, height: 38, radius: 175, colour: crimsonGlow, intensity: 0.68 * pulse(i + 30) });
       });
+    } else if (b.x >= 96 * H && b.x <= 114 * H && b.y < 76 * H) {
+      // Kagami east jetty waterwheel lift lantern casts warm amber rim-light onto npc-m5 & Zhusha
+      out.push({ x: 107.4 * H - 63, y: 62 * H - 131, height: 38, radius: 220, colour: [1.0, 0.76, 0.38], intensity: 0.82 * pulse(41) });
     }
     return out;
   }
@@ -2415,6 +2492,8 @@ export class TesuGame {
         this.drawActors(cam, focus, lights);
         r.setTransform();
         this.motes.draw(r, cam, 1);
+        if (cam.cy >= INTERIOR_Y) this.hallMotes.draw(r, cam, 1);
+        else if (cam.cx >= 134 * H && cam.cx <= 178 * H && cam.cy < 85 * H) this.palaceMotes.draw(r, cam, 1);
         if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) this.lanternMotes.draw(r, cam, 1);
         if ((this.court.celebrating || this.court.state === "bow" || this.court.state === "out") && cam.cx >= 170 * H && cam.cx <= 200 * H && cam.cy < 85 * H) {
           this.celebrationMotes.draw(r, cam, 1);

@@ -209,4 +209,10 @@ function kagamiShallows(b: WorldBuilder): void {
   // Round 27 W6: gentle live shoreline lap ripples around Kagami's east cove mossy boulders & west landing steps
   b.sprite({ id: "kagami-cove-east-ripple",  plane: "front", kind: "sky.ripple", x: h(108.45), y: LAKE_Y + 14, p: { rx: 56, rings: 3, flat: 0.15, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3420 });
   b.sprite({ id: "kagami-shore-west-ripple", plane: "front", kind: "sky.ripple", x: h(45.8),   y: LAKE_Y + 8,  p: { rx: 48, rings: 3, flat: 0.15, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3421 });
+  // Round 29 W8: subtle sunlit shallow-water caustics & gentle cove shimmer around Kagami's foreground stepping rocks
+  // (explicit seeds 7919 * 3425..3428 -> ZERO downstream reseed, strictly clear of Zhusha & jetty!)
+  b.sprite({ id: "kagami-caustics-east-a", plane: "front", kind: "sky.caustics", x: h(107.4), y: LAKE_Y + 28, p: { w: 124, h: 36, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3425 });
+  b.sprite({ id: "kagami-caustics-east-b", plane: "front", kind: "sky.caustics", x: h(106.1), y: LAKE_Y + 56, p: { w: 148, h: 42, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3426 });
+  b.sprite({ id: "kagami-caustics-rise",   plane: "front", kind: "sky.caustics", x: h(96.5),  y: LAKE_Y + 62, p: { w: 136, h: 38, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3427 });
+  b.sprite({ id: "kagami-caustics-west",   plane: "front", kind: "sky.caustics", x: h(43.8),  y: LAKE_Y + 22, p: { w: 120, h: 34, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3428 });
 }

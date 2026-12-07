@@ -477,8 +477,8 @@ export const yuemenStall = definePainter<YuemenStallP>("yuemen.stall", {
         const gx = (((lx + 40) % 10) + 10) % 10;
         const gy = (((ly - eaveY) % 9) + 9) % 9;
         if (gx < 1.8 || gy < 1.6) return P.umber[4]!;
-        const shade = vv < 0.22 ? 0.22 : 0;
-        return tone(P.paper, clamp(0.32 + u * 0.20 + shade, 0.18, 0.82), x, y, 0.22);
+        const shade = vv < 0.27 ? 0.32 * (1 - (vv - 0.16) / 0.11) + 0.10 : 0;
+        return tone(P.paper, clamp(0.32 + u * 0.20 + shade, 0.18, 0.88), x, y, 0.22);
       }
       // wooden counter ledge separating upper folded shutters from lower wainscoting (0.64..0.72)
       if (vv >= 0.64 && vv < 0.72) {
@@ -2961,7 +2961,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
         if (pu < 0.12 || pu > 0.88) return P.umber[5]!;
         if (vv < 0.08 || vv > 0.91) return tone(P.bronze, pu < 0.45 ? 0.26 : 0.62, x, y, 0.22);
         const gr = (hash(Math.floor(lx / 2), Math.floor(ly / 6), seed + 11) - 0.5) * 0.12;
-        const eSh = vv < 0.18 ? 0.18 : 0;
+        const eSh = vv < 0.25 ? 0.26 * (1 - vv / 0.25) + 0.06 : 0;
         const colR = useOxbloodCols ? P.red : P.timber;
         const base = useOxbloodCols ? (pu < 0.38 ? 0.50 : pu < 0.72 ? 0.70 : 0.88) : (pu < 0.38 ? 0.32 : pu < 0.72 ? 0.54 : 0.76);
         return tone(colR, clamp(base + gr + eSh, 0.22, 0.96), x, y, 0.20);
@@ -2998,7 +2998,8 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
             if (Math.abs(crestD - 7.0) < 1.3 && Math.abs(du - 0.5) > 0.04) return P.paper[1]!;
             const fold = Math.sin(du * 18) * 0.06;
             const nBase = v === 1 ? 0.54 : v === 2 ? 0.44 : 0.46;
-            return tone(norenRamp, clamp(nBase + du * 0.20 + (vv < 0.21 ? 0.16 : 0) + fold, 0.22, 0.92), x, y, 0.20);
+            const eaveDrop = vv < 0.26 ? 0.24 * (1 - (vv - 0.16) / 0.10) : 0;
+            return tone(norenRamp, clamp(nBase + du * 0.20 + eaveDrop + fold, 0.22, 0.94), x, y, 0.20);
           }
         }
         // warm lantern-lit interior behind the doorway
@@ -3012,9 +3013,9 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
         const gx = (((lx + 300) % 12) + 12) % 12;
         const gy = (((ly - eaveY) % 11) + 11) % 11;
         if (gx < 1.9 || gy < 1.7) return P.umber[5]!;
-        // warm lantern glow radiating from lower-center inside the tea shop window
+        // warm lantern glow radiating from lower-center inside the tea shop window + deep eave overhang shadow along top
         const distGlow = Math.hypot((u - 0.5) * 1.1, (vv - 0.48) * 2.2);
-        const lit = clamp(0.14 + distGlow * 0.58 + (vv < 0.27 ? 0.18 : 0), 0.08, 0.88);
+        const lit = clamp(0.14 + distGlow * 0.58 + (vv < 0.30 ? 0.26 * (1 - (vv - 0.18) / 0.12) : 0), 0.08, 0.90);
         return tone(P.ember, lit, x, y, 0.22);
       }
       // horizontal timber sill rail (0.62..0.68)

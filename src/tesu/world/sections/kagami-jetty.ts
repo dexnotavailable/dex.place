@@ -77,8 +77,11 @@ export function kagamiJetty(b: WorldBuilder): void {
   // not mirror these: the station paints its own reflection, held to the deck band's contrast and
   // dissolving before the roof
   b.sprite({ id: "lift-top-station", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "frame" }, frames: 1, reflect: false, seed: seed() });
-  b.sprite({ id: "lift-top-pulley", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "pulley" }, frames: 32, fps: 8, reflect: false, seed: fresh(0) });
+  b.sprite({ id: "lift-top-pulley", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "pulley" }, frames: 32, fps: 10, reflect: false, seed: fresh(0) });
   b.sprite({ id: "lift-top-lantern", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "lantern" }, frames: 16, fps: 8, reflect: false, seed: fresh(1) });
+  // (Round 29 G10) Breathing warm candlelight shimmer & swaying crimson-gold silk tassel dead-center on
+  // Kagami's lift gantry paper lantern (ST.lx = -63, top + 6 + 18 = -131), reflected gently in Kagami Lake
+  b.sprite({ id: "lift-top-lantern-glow", plane: "play", kind: "op.lanternflicker", x: LIFT_X - 63, y: DECK_Y - 131, p: { rx: 8, ry: 11, tassel: 9 }, frames: 8, fps: 5, reflect: true, seed: fresh(91) });
   // (on the front plane: drawn after the near water, as the shallows' own reflections are)
   b.sprite({ id: "lift-top-station-refl", plane: "front", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "refl" }, frames: 1, reflect: false, seed: fresh(4) });
 

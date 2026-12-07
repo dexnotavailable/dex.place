@@ -364,7 +364,9 @@ export function hoaipho(b: WorldBuilder): void {
     [h(195.8), "hoaipho-bg-shophouse", false],
   ];
   backVillage.forEach(([x, part, flip], i) => {
-    hpArt(b, `hp-bg-house-${i}`, "back", part, x, HARBOUR_Y, { reach: 420, flip, reflect: true, seed: nextSeed() });
+    // Cool atmospheric aerial recession (fade: 0.28) separates far-shore lagoon stilt houses behind
+    // crisp high-contrast foreground quay buildings, lanterns & anime locals (Round 29 Directive 3)
+    hpArt(b, `hp-bg-house-${i}`, "back", part, x, HARBOUR_Y, { reach: 420, flip, reflect: true, fade: 0.28, seed: nextSeed() });
   });
   b.piece("back", "plain", h(40), HARBOUR_Y, { w: 14500, foot: 400, ramp: "pine", amp: 6, fadeEnd: 600 }, { z: 0, seed: nextSeed() });
   b.piece("mid", "plain", h(20), HARBOUR_Y, { w: 7000, foot: 400, ramp: "range", amp: 18 }, { z: 0, seed: nextSeed() });
@@ -375,10 +377,12 @@ export function hoaipho(b: WorldBuilder): void {
   b.usable({ id: "mai-shop", x0: h(115.5), y0: QUAY_Y - h(1.6), x1: h(117.5), y1: QUAY_Y, label: "Mai's lantern shop", action: { kind: "say", text: "Mai's lantern shop: paper, paste and a dozen half-made lanterns. \"Back soon,\" says the sign." } });
   b.usable({ id: "mirror-stall", x0: h(127.8), y0: QUAY_Y - h(1.3), x1: h(129.2), y1: QUAY_Y, label: "the mirror-polisher's stall", action: { kind: "say", text: "A stall of polished bronze mirrors. Its sign is painted back to front." } });
 
-  // --- Phase 2 SFW anime harbour locals bustling along Hoài Phố's quay & boardwalk (cast.json + NpcDraw)
+  // --- Canon Hoài Phố harbour cast bustling along the quay & boardwalk (cast.json + NpcDraw)
   b.sprite({ id: "town-m2", plane: "play", kind: "seo", x: h(95.0), y: QUAY_Y, p: {}, frames: 1, flip: false, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-mai", plane: "play", kind: "seo", x: h(115.0), y: QUAY_Y, p: {}, frames: 1, flip: false, reflect: true, seed: nextSeed() });
   b.sprite({ id: "npc-m3", plane: "play", kind: "seo", x: h(121.3), y: QUAY_Y, p: {}, frames: 1, flip: false, reflect: true, seed: nextSeed() });
   b.sprite({ id: "mirror-polisher", plane: "play", kind: "seo", x: h(126.4), y: QUAY_Y, p: {}, frames: 1, flip: true, reflect: true, seed: nextSeed() });
+  b.sprite({ id: "hp-sen", plane: "play", kind: "seo", x: h(144.8), y: QUAY_Y, p: {}, frames: 1, flip: true, reflect: true, seed: nextSeed() });
   b.sprite({ id: "town-m3", plane: "play", kind: "seo", x: h(152.4), y: QUAY_Y, p: {}, frames: 1, flip: true, reflect: true, seed: nextSeed() });
 
   // --- the waterwheel lift: braided twin cables down the massif's face feeding straight into hp-lift-cage's top pulley

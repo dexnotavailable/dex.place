@@ -933,8 +933,12 @@ export class Zhusha {
     const V = this.runSpeed * slopeNorm;
     const target = ax * V;
     const turning = ax !== 0 && Math.sign(b.vx) === -ax;
+    // Smooth slope walk-to-run acceleration feel (downhill steps off brisker, uphill bites cleanly; steady run speed untouched)
+    const slopeAccel = b.grounded && ax !== 0 && !turning && Math.abs(this.slope) > 0.14
+      ? (ax * this.slope > 0 ? 1.06 : 0.96)
+      : 1;
     let rate: number;
-    if (b.grounded) rate = ax !== 0 ? V / (turning ? R.turnTicks : R.accelTicks) : V / R.stopTicks;
+    if (b.grounded) rate = ax !== 0 ? (V / (turning ? R.turnTicks : R.accelTicks)) * slopeAccel : V / R.stopTicks;
     else rate = ax !== 0 ? V / R.airAccelTicks : V / R.airStopTicks;
     if (b.vx < target) b.vx = Math.min(target, b.vx + rate);
     else if (b.vx > target) b.vx = Math.max(target, b.vx - rate);
@@ -1442,9 +1446,10 @@ export class Zhusha {
         this.qx = qx;
         if (this.playFx("q_wave", { x: qx, y: this.soleY, facing: m.dir })) {
           if (road) this.qDebris(road, qx, m.dir);
-          // High-contrast detonation flash & golden shock ring accent on Q wave ignition
+          // High-contrast detonation flash, golden shock ring & directional spark scatter on Q wave ignition
           s.vfx.spawn("flash.gold", { x: qx + m.dir * 0.65 * H, y: m.startY - 0.55 * H, facing: m.dir, scale: 1.35 });
           s.vfx.spawn("ring.wide", { x: qx + m.dir * 0.8 * H, y: m.startY - 6, facing: m.dir, params: { flat: 0.12 } });
+          s.vfx.spawn("sparks.hit", { x: qx + m.dir * 1.15 * H, y: m.startY - 0.45 * H, facing: m.dir, scale: 1.2 });
         } else {
           s.vfx.spawn("burst.big", { x: cx, y: m.startY - 0.6 * H, facing: m.dir, scale: 1.6 });
           s.vfx.spawn("burst.red", { x: cx + m.dir * 1.2 * H, y: m.startY - 0.8 * H, facing: m.dir, scale: 1.5 });

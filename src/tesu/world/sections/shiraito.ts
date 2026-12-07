@@ -272,10 +272,15 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-pine-breeze-e",  plane: "play", kind: "breezepine",     x: h(96.05), y: footY - 116, p: { w: 68, h: 28, dir: -1, phase: 3.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 587 });
   // Round 26 W5: live foaming waterfall lip crest boil + mist puffs & gently swaying hanging cliff vines under village bluff
   b.sprite({ id: "shiraito-waterfall-crest",plane: "play", kind: "waterfallcrest", x: VILLAGE_X0 - h(0.82), y: footY + 6, p: { w: 66 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 588 });
+  // Round 29 W8: wide billowing whitewater mist plumes & sparkling spray kicking outward along Shiraito's cliff waterfall plunge
+  b.sprite({ id: "shiraito-plunge-mid",     plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(2.0), p: { w: 142, h: 80, mode: "mid" },   frames: 6, fps: 8, reflect: false, seed: 7919 * 591 });
+  b.sprite({ id: "shiraito-plunge-cloud",   plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(4.4), p: { w: 184, h: 98, mode: "cloud" }, frames: 6, fps: 8, reflect: false, seed: 7919 * 592 });
   b.sprite({ id: "shiraito-bluff-vines-w",  plane: "play", kind: "swayvine",       x: h(86.2),  y: footY + h(4.35), p: { w: 120, h: 64, count: 4, phase: 0.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 589 });
   b.sprite({ id: "shiraito-bluff-vines-e",  plane: "play", kind: "swayvine",       x: h(91.8),  y: footY + h(3.95), p: { w: 130, h: 58, count: 4, phase: 2.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 590 });
-  // Round 26 W5: kite-master slid cleanly east of drying fish rack & bench onto open grass (91.45 H, clear of old inn at 93.15 H)
+  // Round 26 W5 / Round 29 #536: kite-master maps to canon waterfall maiden mizuha (91.45 H);
+  // kuro (1.22x tall wandering ronin) stands on Shiraito's east village shelf (95.95 H, clear of old-inn, lantern & pine)
   b.sprite({ id: "kite-master",             plane: "play", kind: "seo",            x: h(91.45), y: footY,           p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7510 });
+  b.sprite({ id: "kuro",                    plane: "play", kind: "seo",            x: h(95.95), y: footY,           p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7524 });
   b.usable({ id: "old-inn", x0: h(92.2), y0: footY - h(1.6), x1: h(94.1), y1: footY, label: "the old inn", action: { kind: "say", text: "An old inn, its door boarded up. The planks look newer than the door." } });
 
   // --- behind: the great wall of falls reaches back to the massif, rice terraces into the mist.

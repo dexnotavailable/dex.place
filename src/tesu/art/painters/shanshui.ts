@@ -343,6 +343,31 @@ export const pillar = definePainter<PillarP>("pillar", {
                 pxBuf[rowOff + x] = tone(P.karst, clamp(0.76 + u * 0.16, 0.64, 0.94), x, y, 0.14);
                 continue;
               }
+            } else if (depth < 14 && p.w >= 700) {
+              // Round 29 W8: Monumental summit needle stone deck (The Peak, w=845px): ragged tapered mossy karst
+              // shoulders at the outer corners (diagonally stepped via depth+noise, zero vertical box cut!) +
+              // organic shadowed stone underside while keeping ly=0 walk line 100% solid!
+              const edgeSpan = 0.044 + (vnoise1(ly * 0.42 + (u < 0.5 ? 1 : 11), seed + 35) - 0.5) * 0.022 - (depth / 14) * 0.024;
+              const mossDrop = 4.2 + 7.2 * vnoise1(lx / 4.4, seed + 37);
+              const cornerMoss = (u < edgeSpan || u > 1 - edgeSpan) && depth < mossDrop;
+              if (cornerMoss) {
+                const mn = vnoise(lx / 3.8, ly / 3.2, seed + 39);
+                pxBuf[rowOff + x] = depth < 1.8 && u < 0.5 ? (mn > 0.45 ? P.moss[2]! : P.moss[3]!) : depth > mossDrop - 1.8 ? P.pine[3]! : (mn > 0.48 ? P.moss[4]! : P.moss[5]!);
+                continue;
+              }
+              const slabBot = 6.2 + (vnoise1(lx / 10.0, seed + 42) - 0.5) * 1.8;
+              if (depth < slabBot) {
+                const jt = Math.abs(((lx + seedOff) % 24) - 12) < 1.1;
+                const wear = (vnoise1(lx / 8.0, seed + 44) - 0.5) * 0.14;
+                const ct = depth < 1.5 ? 0.14 + wear : depth > slabBot - 1.2 ? 0.78 : (jt ? 0.80 : 0.26 + u * 0.34 + wear);
+                pxBuf[rowOff + x] = tone(P.stone, clamp(ct, 0.08, 0.94), x, y, 0.14);
+                continue;
+              }
+              if (depth < slabBot + 2.8 + 2.4 * vnoise1(lx / 7.0, seed + 43)) {
+                const mn = vnoise(lx / 4.8, ly / 3.8, seed + 41);
+                pxBuf[rowOff + x] = mn > 0.62 ? P.pine[3]! : tone(P.karst, clamp(0.76 + u * 0.14, 0.64, 0.92), x, y, 0.14);
+                continue;
+              }
             } else if (depth < 7) {
               // Carved weathered stone bearing capital on wider structural piers
               const jt = Math.abs(((lx + seedOff) % 24) - 12) < 1.1;
@@ -445,8 +470,15 @@ export const pillar = definePainter<PillarP>("pillar", {
         if (u < 0.08) t -= 0.22 * nearBoost;
         else if (u < 0.22) t -= 0.12 * nearBoost * (1 - (u - 0.08) / 0.14);
         else if (u > 0.56) t += 0.28 * nearBoost * Math.pow((u - 0.56) / 0.44, 1.14);
-        // Dark under-crown overhang shadow & rock-shoulder undercut crevices + jutting moss ledges
-        if (crown && depth < 18) t += 0.14 * (1 - depth / 18);
+        // Round 29 Directive 3: deep cast occlusion shadow beneath stone decks/copings & overhanging moss crowns
+        // so foreground walkable spires & decks project boldly forward in 3D relief off the rock shafts!
+        if (depth < 24) {
+          const aoDepth = crown ? 18 : 24;
+          if (depth < aoDepth) {
+            const aoK = 1 - depth / aoDepth;
+            t += (crown ? 0.18 : (pHaze < 0.15 ? 0.24 : 0.14)) * aoK * aoK;
+          }
+        }
         const leftShelf = lx - flA < 6 && fl < flA - 1.5;
         const rightShelf = frA - lx < 6 && fr > frA + 1.5;
         if (leftShelf || rightShelf) {
@@ -457,9 +489,9 @@ export const pillar = definePainter<PillarP>("pillar", {
           t -= 0.14;
         }
         if (fr - lx < rightRim || (u > 0.92 && flA > fl + 1)) t = Math.max(t + 0.18 * (1 - pHaze * 0.5), 0.84 - pHaze * 0.32);
-        // Volumetric lower-base & distance aerial-perspective mist recession so distant monoliths melt organically into mountain air
+        // Volumetric lower-base & distance aerial-perspective value compression so recessed mid/back monoliths sit softly behind play
         if (pHaze >= 0.20) {
-          t = t * (1 - pHaze * 0.36) + 0.06 * pHaze;
+          t = t * (1 - pHaze * 0.42) + 0.08 * pHaze;
         }
         let mistN = 0.5;
         if (mistK > 0.02) {
