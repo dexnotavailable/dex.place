@@ -3515,23 +3515,33 @@ export interface TsujiCanopyLifeP {
   /** Gallery width & height, matching `canopy`; anchor at west end on walk line. */
   w: number;
   h: number;
-  cols: number[];
+  cols?: number[];
+  /** Vertical offset below `-p.h` where cords & banners attach (default 38 for Tsuji; 18 for East Pavilion `deck` canopy). */
+  yOff?: number;
+  /** Skip vertical column banners (e.g. lower tiers of East Pavilion carry swaying lanterns only). */
+  noBanners?: boolean;
   frame?: number;
 }
 
 /**
  * Live 8-frame swaying crimson & paper gallery lanterns (with fluttering crimson tassels & warm flicker)
- * and billowing imperial crimson-and-gold silk vertical banners suspended along Tsuji's covered arcade!
+ * and billowing imperial crimson-and-gold silk vertical banners suspended along Tsuji's arcade & East Pavilion!
  */
 export const tsujiCanopyLife = definePainter<TsujiCanopyLifeP>("tsuji.canopy.life", {
   bounds(p) {
-    return [-16, -p.h + 18, p.w + 16, -p.h + 136];
+    const yOff = p.yOff ?? 38;
+    return [-16, -p.h + yOff - 16, p.w + 16, -p.h + yOff + 98];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
     const phase = (f / 8) * Math.PI * 2;
-    const eaveY = -p.h + 38;
-    const cols = p.cols;
+    const eaveY = -p.h + (p.yOff ?? 38);
+    const cols: number[] = p.cols && p.cols.length >= 2 ? p.cols : (() => {
+      const out: number[] = [];
+      const n = Math.max(1, Math.round(p.w / 168));
+      for (let i = 0; i <= n; i++) out.push((i / n) * p.w);
+      return out;
+    })();
     for (let i = 0; i + 1 < cols.length; i++) {
       const c0 = cols[i]!, c1 = cols[i + 1]!;
       const mid = (c0 + c1) * 0.5;
@@ -3572,7 +3582,7 @@ export const tsujiCanopyLife = definePainter<TsujiCanopyLifeP>("tsuji.canopy.lif
       });
 
       // 2. Live billowing crimson-and-gold silk vertical banners flanking every column bracket
-      for (const [bx, sgn] of [[c0 + 18, 1], [c1 - 18, -1]] as const) {
+      if (!p.noBanners) for (const [bx, sgn] of [[c0 + 18, 1], [c1 - 18, -1]] as const) {
         if (c1 - c0 < 150 && sgn < 0) continue;
         const bLen = 46;
         const bPh = phase + i * 0.9 + (sgn > 0 ? 0 : 1.7);

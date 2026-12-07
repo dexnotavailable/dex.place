@@ -314,12 +314,42 @@ export const pillar = definePainter<PillarP>("pillar", {
               pxBuf[rowOff + x] = mt > 0.70 ? P.pine[2]! : mt > 0.48 ? P.moss[6]! : mt > 0.28 ? P.moss[5]! : P.moss[4]!;
               continue;
             }
-          } else if (!shoulderOpt && !spur && depth < 7) {
-            // Carved weathered stone bearing capital on non-causeway structural piers
-            const jt = Math.abs(((lx + seedOff) % 24) - 12) < 1.1;
-            const ct = depth < 1.5 ? 0.14 : depth > 5.6 ? 0.78 : (jt ? 0.80 : 0.26 + u * 0.34);
-            pxBuf[rowOff + x] = tone(P.stone, clamp(ct, 0, 1), x, y, 0.14);
-            continue;
+          } else if (!shoulderOpt && !spur && depth < 14) {
+            // Round 27 W6: Pillar Hop narrow karst spires (w <= 260) get worn mountain stepping-stone
+            // paving w/ ragged overhanging alpine moss shoulders & jagged shadowed corbel underside (breaking
+            // flat grey ruler bars while keeping ly=0 walk line 100% solid!); wider structural piers keep dressed capital.
+            const isHopPillar = p.w <= 260;
+            if (isHopPillar) {
+              const mossEdge = 0.14 + (vnoise1(ly * 0.35 + (u < 0.5 ? 1 : 9), seed + 35) - 0.5) * 0.08 - (depth / 14) * 0.05;
+              const mossDrop = 5.5 + 5.5 * vnoise1(lx / 4.8, seed + 37);
+              const edgeMoss = (u < mossEdge || u > 1 - mossEdge) && depth < mossDrop;
+              if (edgeMoss) {
+                pxBuf[rowOff + x] = depth < 1.8 && u < 0.5 ? P.moss[3]! : depth > mossDrop - 1.8 ? P.pine[3]! : P.moss[5]!;
+                continue;
+              }
+              const slabBot = 6.8 + (vnoise1(lx / 9.0, seed + 42) - 0.5) * 1.8;
+              if (depth < slabBot) {
+                const jt = Math.abs(((lx + seedOff) % 26) - 13) < 1.2;
+                const wear = (vnoise1(lx / 8.5, seed + 39) - 0.5) * 0.16;
+                const ct = depth < 1.6 ? 0.14 + wear : depth > slabBot - 1.3 ? 0.80 : (jt ? 0.82 : 0.26 + u * 0.32 + wear);
+                pxBuf[rowOff + x] = tone(P.stone, clamp(ct, 0.08, 0.94), x, y, 0.14);
+                continue;
+              }
+              // Irregular organic corbel shadow & creeping moss pockets directly under the hop-stone slab
+              const corbelBot = slabBot + 3.0 + 3.2 * vnoise1(lx / 6.5, seed + 43);
+              if (depth < corbelBot) {
+                const mn = vnoise(lx / 4.5, ly / 3.8, seed + 41);
+                if (mn > 0.60) { pxBuf[rowOff + x] = P.pine[3]!; continue; }
+                pxBuf[rowOff + x] = tone(P.karst, clamp(0.76 + u * 0.16, 0.64, 0.94), x, y, 0.14);
+                continue;
+              }
+            } else if (depth < 7) {
+              // Carved weathered stone bearing capital on wider structural piers
+              const jt = Math.abs(((lx + seedOff) % 24) - 12) < 1.1;
+              const ct = depth < 1.5 ? 0.14 : depth > 5.6 ? 0.78 : (jt ? 0.80 : 0.26 + u * 0.34);
+              pxBuf[rowOff + x] = tone(P.stone, clamp(ct, 0, 1), x, y, 0.14);
+              continue;
+            }
           }
         }
         // Multi-tier braided cascade on monumental spires or delicate mossy-shelf cascade on narrow monoliths

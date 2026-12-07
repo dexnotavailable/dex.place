@@ -771,4 +771,13 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(pbanCss, /\.pban__hfloat \{[^}]*inset: 0;/);
   assert.match(compCss, /\.card \{[^}]*border: 0;/);
   assert.match(donCss, /\.kofi \{[^}]*border: 0;/);
+  // Round 27 guards: ST6 Lightbox frosted dark-glass controls + crisp white counter numeral, borderless NSFW veil
+  // & prose code/table wells, and dx-locked SCENES.pine cliff grounding across 390..2560 viewports
+  assert.match(galCss, /\.viewer__count b \{ color: #fff; \}/);
+  assert.match(galCss, /\.viewer \.btn \{[^}]*--btn-bg: rgb\(255 255 255 \/ 0\.12\);/);
+  assert.match(docsCss, /\.nsfw__frame \{[^}]*border: 0;/);
+  assert.match(docsCss, /\.prose \.code \{[^}]*border: 0;/);
+  assert.match(docsCss, /\.prose \.table \{[^}]*border: 0;/);
+  assert.match(winSrc, /kind: "op\.pine", p: \{ h: 240, dir: 1 \}, fit: 0\.66, x: 0\.28, dx: -26/);
+  assert.match(winSrc, /const fitH = pc\.kind === "op\.pine" \? Math\.min\(rawFitH, 360\) : rawFitH;/);
 });

@@ -715,8 +715,27 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   assert.equal(won, prize, "finishPress returns Prize synchronously inside killing input event");
   for (let i = 0; i < 200 && court.busy; i++) court.tick();
   assert.equal(court.state, "idle", "Bout completes cleanly back to idle");
+  assert.equal(court.celebrating, true, "Round 27 G8: lingering post-victory celebration motes active after bout win");
   assert.equal(celebrated, prize, "celebrate(prize) fires after bow & unmasked out");
   assert.ok(slowmoCalls >= 1, "Killing blow triggers slow-mo impact beat");
   assert.ok(sounds.filter((s) => s === "gong").length >= 2, "Bao strikes both opening gong and victory gong");
   assert.ok(vfxIds.includes("feathers") && vfxIds.includes("embers.gold"), "Victory spawns festive crimson/gold confetti & petals");
+  assert.ok(vfxIds.includes("ring.halo"), "Round 27 G8: Imperial Roar inhale spawns distinct ring.halo cue");
+
+  // 3. Round 27 G8: Surface-matched sprint & turn dust puffs on steep stone ramp
+  const { Collision } = await import("./collide.ts");
+  const col = new Collision(w.walks, w.walls);
+  const shY = col.groundBelow(132 * H, 70 * H).y;
+  const spawnedDust = [];
+  const zDust = new Zhusha(
+    { ...host(), vfx: { spawn: (id, o) => { if (id === "dust.kick") spawnedDust.push(o); } } },
+    [132 * H, shY],
+  );
+  col.move(zDust.body, 0, 1);
+  zDust.snapSlope(col);
+  const inpD = new FakeInput();
+  inpD.down.add("right");
+  for (let i = 0; i < 36; i++) { inpD.tick++; zDust.update(inpD, col); }
+  assert.ok(spawnedDust.length >= 2, `sprinting uphill emits tactile surface-matched dust puffs (${spawnedDust.length})`);
+  assert.ok(spawnedDust.every((d) => typeof d.colour === "string" && d.colour.startsWith("#")), "sprint dust puffs carry surface-matched colour tint");
 });

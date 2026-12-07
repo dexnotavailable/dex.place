@@ -51,6 +51,7 @@ export const HALL_LANTERNS: HallLantern[] = [
   // upstairs, between the art's groups on the Long Gallery
   { o: 4.95, y: 9.9, kind: "tall", plane: "play", r: 0.9, k: 0.4, reach: 2.6 },
   { o: 10.1, y: 9.7, kind: "round", plane: "play", r: 0.95, k: 0.45, reach: 2.6 },
+  { o: 14.5, y: 9.75, kind: "palace", plane: "play", r: 0.9, k: 0.42, reach: 2.5 },
   { o: 20.68, y: 9.9, kind: "tall", plane: "play", r: 0.9, k: 0.4, reach: 2.4 },
 ];
 

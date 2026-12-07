@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { npcBox, npcSlot, validateCast } from "./cast/boxes.ts";
+import { npcBox, npcProximityPose, npcSlot, validateCast } from "./cast/boxes.ts";
 import { validateAnim } from "./zhusha/contract.ts";
 import { drawnH } from "./zhusha/units.ts";
 import { buildWorld } from "./world/index.ts";
@@ -99,4 +99,35 @@ test("cast: all live 128px Phase 1 + Phase 2 SFW cast sprites pass sprite contra
       }
     }
   }
+});
+
+test("Round 27 G8: NPC proximity turning (~2.5 H), Hall floor isolation, counter lock & hall-cat purr flourish", () => {
+  // Grounded NPC (tomoe) turns to face Zhusha on either side within 2.5 H, stays at baseFacing outside reach
+  const far = npcProximityPose("tomoe", 1000, 500, -1, 1300, 500, 1.0);
+  assert.equal(far.near, false);
+  assert.equal(far.facing, -1);
+
+  const right = npcProximityPose("tomoe", 1000, 500, -1, 1140, 500, 1.0);
+  assert.equal(right.near, true);
+  assert.equal(right.facing, 1, "tomoe turns right to face Zhusha east of her");
+
+  const left = npcProximityPose("tomoe", 1000, 500, 1, 860, 500, 1.0);
+  assert.equal(left.near, true);
+  assert.equal(left.facing, -1, "tomoe turns left to face Zhusha west of her");
+
+  // Hall 1F vs 2F vertical separation (7.2 H = 691 px >> NPC_NEAR_Y) never falsely triggers upstairs NPCs
+  const upstairs = npcProximityPose("sen", 1000, 500 - 7.2 * H, 1, 1020, 500, 1.0);
+  assert.equal(upstairs.near, false, "1F Zhusha does not trigger 2F gallery NPC");
+
+  // Counter-bound Hanko never flips behind her desk
+  const hanko = npcProximityPose("hanko", 1000, 500, 1, 900, 500, 1.0, { clipAtY: true });
+  assert.equal(hanko.near, true);
+  assert.equal(hanko.facing, 1, "counter-bound Hanko preserves desk facing");
+  assert.equal(hanko.nodY, 0);
+
+  // Hall Reading Nook cat keeps its seat and triggers cozy purr flourish when Zhusha stands beside it
+  const cat = npcProximityPose("hall-cat", 1000, 500, 1, 920, 500, 1.0);
+  assert.equal(cat.near, true);
+  assert.equal(cat.purr, true, "hall-cat purrs when Zhusha stands beside it");
+  assert.equal(cat.facing, 1, "hall-cat stays curled facing its resting direction");
 });

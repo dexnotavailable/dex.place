@@ -181,12 +181,15 @@ export function dressHall(b: WorldBuilder): void {
   b.piece("play", "hall.cranedesk", cd.x0, FY, { w: cd.x1 - cd.x0, h: Math.round(0.6 * H), at: at(cd.x0, FY) }, { z: 5 });
   // the art: on the display screens upstairs, on the stair's spandrel in the nook
   const arts = b.def.sprites.filter((s) => s.id.startsWith("art-") && s.kind === "image");
-  for (const s of arts) {
+  for (const [ai, s] of arts.entries()) {
     const w = Number(s.p.w), hh = Number(s.p.h);
     // (hall loop round 1) Dex's art hangs as pixelized previews at the room's 1 px, made at exactly
     // this size by tools/hall/pixelize_art.py (hall.test.mjs fails if a size has none)
     s.p = { ...s.p, src: hallArtSrc(s.id.slice(4), w, hh) };
     b.piece("play", "hall.frame", s.x, s.y, { w, h: hh, mount: "wall", floor: 0, at: at(s.x, s.y) }, { z: 4 });
+    if (s.y < FY - h(4)) {
+      b.sprite({ id: `hall-piclamp-${s.id.slice(4)}`, plane: "play", kind: "hall.piclamp", x: s.x, y: s.y, p: { w, h: hh, phase: (ai * 0.29) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7600 + ai) });
+    }
   }
   // the screens: one per group of the upstairs hang (a group: frames less than 1 H apart)
   const up = arts.filter((s) => s.y < FY - h(4)).map((s) => ({ x0: s.x - Number(s.p.w) / 2, x1: s.x + Number(s.p.w) / 2, top: s.y - Number(s.p.h) })).sort((a, c) => a.x0 - c.x0);

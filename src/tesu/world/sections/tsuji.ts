@@ -170,7 +170,12 @@ function eastward(b: WorldBuilder): void {
   b.piece("play", "pillar", (PAV_X0 + PAV_X1) / 2, crown, { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true }, { z: -2 });
   b.walk([PAV_X0, PAV_Y, PAV_X1, PAV_Y], { surface: "wood", depth: h(1), name: "pavilion-1" });
   b.wall({ x: PAV_X1 + h(0.05), y0: crown - h(2), y1: PAV_Y + h(1), reason: "rail", from: "left" });
-  floors.forEach((y, i) => b.piece("play", "canopy", PAV_X0 - h(0.4), y, { w: PAV_X1 - PAV_X0 + h(0.8), h: h(i === floors.length - 1 ? 2.6 : 2.2), jade: true, lanterns: true, banners: i === floors.length - 1, deck: true, pillarSpan: [h(1.1), h(7.7)] }, { z: 3 }));
+  floors.forEach((y, i) => {
+    const ch = h(i === floors.length - 1 ? 2.6 : 2.2);
+    const cw = PAV_X1 - PAV_X0 + h(0.8);
+    b.piece("play", "canopy", PAV_X0 - h(0.4), y, { w: cw, h: ch, jade: true, lanterns: false, banners: false, deck: true, pillarSpan: [h(1.1), h(7.7)] }, { z: 3 });
+    b.sprite({ id: `east-pav-life-${i}`, plane: "play", kind: "tsuji.canopy.life", x: PAV_X0 - h(0.4), y, p: { w: cw, h: ch, yOff: 18, noBanners: i < floors.length - 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7620 + i) });
+  });
   const flights: [number[], number[]][] = [
     // [the flight (x increasing), the landing at its top]
     [[h(455.0), floors[0]! - h(0.02), h(461.6), floors[1]!], [h(461.6), floors[1]!, PAV_X1, floors[1]!]],

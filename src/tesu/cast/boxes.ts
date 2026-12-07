@@ -77,3 +77,44 @@ export function npcBox(e: CastEntry, bodyH: number, frame: number): { w: number;
 export function npcSlot(e: CastEntry, frame: number): string | null {
   return e.roles?.[String(frame)] ?? e.roles?.["*"] ?? null;
 }
+
+/** Proximity reaction parameters: reach (world px) & vertical floor tolerance (separates Hall 1F vs 2F). */
+export const NPC_NEAR_X = 240; // 2.5 H
+export const NPC_NEAR_Y = 130; // ~1.35 H
+export const CAT_PURR_X = 182; // ~1.9 H
+
+export interface NpcProximity {
+  facing: 1 | -1;
+  near: boolean;
+  /** Subtle welcoming vertical perk-up / breathing nod offset in world px (0 or -1). */
+  nodY: number;
+  /** True when Zhusha stands right beside the Hall Reading Nook cat. */
+  purr: boolean;
+}
+
+/**
+ * Computes an NPC's organic proximity reaction to Zhusha: grounded cast members turn to face her
+ * within ~2.5 H with a subtle welcoming nod beat (excluding counter-bound Hanko, active-bout Bao,
+ * the Lion boss, and the seated Hall cat, which purrs with a floating heart/ear-twitch flourish).
+ */
+export function npcProximityPose(
+  id: string,
+  npcX: number,
+  npcY: number,
+  baseFacing: 1 | -1,
+  playerX: number,
+  playerY: number,
+  time: number,
+  opts?: { clipAtY?: boolean; boutBusy?: boolean; reducedMotion?: boolean },
+): NpcProximity {
+  const dx = playerX - npcX;
+  const dy = playerY - npcY;
+  const isCat = id === "hall-cat";
+  const near = Math.abs(dx) <= (isCat ? CAT_PURR_X : NPC_NEAR_X) && Math.abs(dy) <= NPC_NEAR_Y;
+  if (!near) return { facing: baseFacing, near: false, nodY: 0, purr: false };
+  if (isCat) return { facing: baseFacing, near: true, nodY: 0, purr: true };
+  const locked = !!opts?.clipAtY || id === "champion" || (id === "bao" && !!opts?.boutBusy);
+  const facing: 1 | -1 = locked || Math.abs(dx) <= 14 ? baseFacing : (dx >= 0 ? 1 : -1);
+  const nodY = !locked && !opts?.reducedMotion && Math.sin(time * 3.4 + npcX * 0.01) > 0.72 ? -1 : 0;
+  return { facing, near: true, nodY, purr: false };
+}

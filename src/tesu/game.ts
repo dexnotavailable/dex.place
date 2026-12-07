@@ -283,6 +283,8 @@ export class TesuGame {
   readonly motes = new Motes({ colours: [[1, 0.96, 0.84], [0.99, 0.92, 0.72], [0.97, 0.95, 0.86]], count: 46, drift: [7, -3], sway: 9, size: 1 });
   /** Warm drifting golden harbour lantern motes rising gently through Hoài Phố. */
   readonly lanternMotes = new Motes({ colours: [[1.0, 0.82, 0.36], [1.0, 0.64, 0.26], [1.0, 0.92, 0.58]], count: 34, drift: [4, -9], sway: 11, size: 2 }, [1]);
+  /** Lingering crimson & imperial-gold celebration motes shimmering across Prize Court after a bout victory. */
+  readonly celebrationMotes = new Motes({ colours: [[1.0, 0.84, 0.34], [0.92, 0.24, 0.36], [1.0, 0.96, 0.78]], count: 42, drift: [6, -12], sway: 14, size: 2 }, [1]);
   refl: Target;
   debug = false;
   manual = false;
@@ -940,6 +942,9 @@ export class TesuGame {
     const moteDt = this.feel.reducedMotion ? 1 / 240 : 1 / 60;
     this.motes.update(moteDt);
     this.lanternMotes.update(moteDt);
+    if (this.court.celebrating || this.court.state === "bow" || this.court.state === "out") {
+      this.celebrationMotes.update(moteDt);
+    }
     this.scoreTick();
     this.titles.update(1 / 60);
     if (this.tick % 60 === 0) this.notePlace();
@@ -1870,7 +1875,8 @@ export class TesuGame {
       // with her on whichever grid she is drawn, so every character's pixels match hers)
       if (split) this.drawFx(c, focus, "back");
       r.setTransform(s, focus);
-      this.npcs.draw(r, { s, focus, mirror: null }, this.time, false);
+      const npcPlayer = { x: this.player.body.x, y: this.player.body.y, boutBusy: this.court.busy, reducedMotion: this.feel.reducedMotion };
+      this.npcs.draw(r, { s, focus, mirror: null }, this.time, false, npcPlayer);
       if (s !== 1) r.setTransform(s, focus);
       else r.setTransform();
       this.drawPlayer(c, focus, null);
@@ -1912,7 +1918,8 @@ export class TesuGame {
     const s = planeXf(c, 1).s;
     this.drawFx(c, focus, "back", mirror);
     this.r.setTransform(s, focus, mirror);
-    this.npcs.draw(this.r, { s, focus, mirror }, this.time, reflection);
+    const npcPlayer = { x: this.player.body.x, y: this.player.body.y, boutBusy: this.court.busy, reducedMotion: this.feel.reducedMotion };
+    this.npcs.draw(this.r, { s, focus, mirror }, this.time, reflection, npcPlayer);
     this.r.setTransform(s, focus, mirror);
     this.drawPlayer(c, focus, mirror);
     this.drawFx(c, focus, "front", mirror);
@@ -2409,6 +2416,9 @@ export class TesuGame {
         r.setTransform();
         this.motes.draw(r, cam, 1);
         if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) this.lanternMotes.draw(r, cam, 1);
+        if ((this.court.celebrating || this.court.state === "bow" || this.court.state === "out") && cam.cx >= 170 * H && cam.cx <= 200 * H && cam.cy < 85 * H) {
+          this.celebrationMotes.draw(r, cam, 1);
+        }
         r.flush();
         waterTo(Hf);
       }
@@ -2530,6 +2540,7 @@ export class TesuGame {
       charm: this.warp ? `warp:${this.warp.c.id}` : this.perch ? `perch:${this.perch.c.id}` : null,
       ride: this.rides.active ? { id: this.rides.active.def.id, dir: this.rides.active.dir, t: +this.rides.active.t.toFixed(2) } : null, vista: !!this.vista,
       court: this.court.state_(), hp: this.player.hp, ultCd: this.player.ultCd,
+      npcs: this.npcs.proximityState(),
       props: this.props.state(), airborne: this.props.airborne(), broken: this.props.broken,
       music: { theme: this.sound.regions.playing },
     };

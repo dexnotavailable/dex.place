@@ -14,7 +14,7 @@ import { drawArt, loadSlot, type Slot } from "../zhusha/anims.ts";
 import { drawingIndex } from "../zhusha/contract.ts";
 import { ART_PX, BODY_H } from "../zhusha/controller.ts";
 import type { PlayView } from "../zhusha/units.ts";
-import { npcBox, npcSlot, validateCast, type CastEntry } from "./boxes.ts";
+import { npcBox, npcProximityPose, npcSlot, validateCast, type CastEntry } from "./boxes.ts";
 
 export const CAST = validateCast(JSON.parse(castRaw));
 
@@ -26,6 +26,14 @@ const PRESENT: [string, string][] = Object.keys(import.meta.glob("/public/assets
 
 const hex = (s: string): RGB => [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.slice(3, 5), 16) / 255, parseInt(s.slice(5, 7), 16) / 255];
 const INK = hex("#1b1922"), PAPER = hex("#fbf8f1"), HURT = hex("#ffd2c8");
+const HEART = hex("#e54b6b"), HEART_HI = hex("#ffb8c8"), PURR_GOLD = hex("#f6cf66");
+
+export interface NpcPlayerHint {
+  x: number;
+  y: number;
+  boutBusy?: boolean;
+  reducedMotion?: boolean;
+}
 
 /** Loads every present cast slot (key "who/slot"); a slot that fails its contract stays the box. */
 export async function loadCast(r: WorldRenderer): Promise<Map<string, Slot>> {
@@ -46,6 +54,8 @@ export class NpcDraw {
   private readonly art: Map<string, Slot>;
   /** When each NPC's current slot started (a one-shot clip plays from there). */
   private readonly playing = new Map<string, { key: string; t0: number }>();
+  /** Latest proximity reaction snapshot per NPC id (for telemetry & tests). */
+  private readonly prox = new Map<string, { facing: 1 | -1; near: boolean; purr: boolean }>();
 
   constructor(art: Map<string, Slot>, sprites: readonly SpriteDef[]) {
     this.art = art;
@@ -67,15 +77,31 @@ export class NpcDraw {
     return this.ids.has(sp.id);
   }
 
+  /** Latest proximity reactions for currently near NPCs (used in debug state & verification). */
+  proximityState(): Record<string, { facing: 1 | -1; near: boolean; purr: boolean }> {
+    const out: Record<string, { facing: 1 | -1; near: boolean; purr: boolean }> = {};
+    for (const [id, st] of this.prox) if (st.near) out[id] = st;
+    return out;
+  }
+
   /**
    * Draws the NPCs on the play plane's transform for this pass (`view`, as game.ts set it); `reflection`:
    * the lake's mirrored pass (only those that reflect).
    */
-  draw(r: WorldRenderer, view: PlayView, time: number, reflection = false): void {
+  draw(r: WorldRenderer, view: PlayView, time: number, reflection = false, player?: NpcPlayerHint): void {
     for (const { def, e } of this.defs) {
       if (def.hidden || def.plane !== "play" || (reflection && def.reflect === false)) continue;
       const pos = SpriteRenderer.position(def, time);
-      const facing: 1 | -1 = pos.flip ? -1 : 1;
+      const baseFacing: 1 | -1 = pos.flip ? -1 : 1;
+      const react = player
+        ? npcProximityPose(def.id, pos.x, pos.y + (e.anchorOffsetY ?? 0), baseFacing, player.x, player.y, time, {
+            clipAtY: e.clipAtY,
+            boutBusy: player.boutBusy,
+            reducedMotion: player.reducedMotion,
+          })
+        : { facing: baseFacing, near: false, nodY: 0, purr: false };
+      if (!reflection) this.prox.set(def.id, { facing: react.facing, near: react.near, purr: react.purr });
+      const facing = react.facing;
       const opacity = 1;
       const slotId = npcSlot(e, pos.frame);
       const slot = slotId ? this.art.get(`${e.who}/${slotId}`) : undefined;
@@ -83,11 +109,13 @@ export class NpcDraw {
         const key = `${e.who}/${slotId}`;
         let p = this.playing.get(def.id);
         if (!p || p.key !== key) this.playing.set(def.id, (p = { key, t0: time }));
-        const t = slot.loop ? time * 60 : (time - p.t0) * 60;
+        // Cozy purr perk-up: hall-cat's ear-twitch & tail-sway animates livelier when Zhusha stands beside it
+        const speed = react.purr && !player?.reducedMotion ? 1.45 : 1;
+        const t = slot.loop ? time * 60 * speed : (time - p.t0) * 60;
         const artScale = ART_PX * (e.scale ?? 1);
         const dip = e.clipAtY ? 0 : 2 * artScale;
-        const footY = pos.y + (e.anchorOffsetY ?? 0) + dip;
-        const clipY = e.clipAtY ? pos.y - 3 : (!reflection && view.mirror === null ? pos.y : null);
+        const footY = pos.y + (e.anchorOffsetY ?? 0) + dip + react.nodY;
+        const clipY = e.clipAtY ? pos.y - 3 : (!reflection && view.mirror === null ? pos.y + (e.anchorOffsetY ?? 0) : null);
         const tint: [number, number, number, number] | undefined = (def.white ?? 0) > 0.5 ? [1, 0.9, 0.85, 0.55] : undefined;
         drawArt(r, view, slot, drawingIndex(slot.starts, slot.total, t, slot.loop), pos.x, footY, facing < 0, artScale, {
           opacity,
@@ -95,12 +123,39 @@ export class NpcDraw {
           tint,
           lit: 0.78,
         });
+        if (react.purr && !reflection && view.mirror === null) {
+          this.drawCatPurr(r, pos.x, pos.y + (e.anchorOffsetY ?? 0) - Math.round(126 * artScale), time, !!player?.reducedMotion);
+        }
         continue;
       }
       this.playing.delete(def.id);
       this.box(r, def, e, pos.x, pos.y, pos.frame, facing, opacity);
     }
     r.flush();
+  }
+
+  /** Cozy floating pixel-art crimson heart + golden purr-sparkle above the Hall Reading Nook calico cat. */
+  private drawCatPurr(r: WorldRenderer, cx: number, topY: number, time: number, reduced: boolean): void {
+    const cycle = reduced ? 0.35 : (time * 0.65) % 1;
+    const fade = reduced ? 0.92 : Math.sin(cycle * Math.PI);
+    if (fade < 0.08) return;
+    const hx = Math.round(cx + 2 + (reduced ? 0 : Math.sin(time * 3.2) * 3));
+    const hy = Math.round(topY - 8 - cycle * 12);
+    // Crisp 7x6 pixel heart (two lobes + tapering point + 1px highlight)
+    r.rect(hx - 3, hy - 2, 2, 2, HEART, 1, fade);
+    r.rect(hx + 1, hy - 2, 2, 2, HEART, 1, fade);
+    r.rect(hx - 3, hy, 6, 1, HEART, 1, fade);
+    r.rect(hx - 2, hy + 1, 4, 1, HEART, 1, fade);
+    r.rect(hx - 1, hy + 2, 2, 1, HEART, 1, fade);
+    r.rect(hx - 2, hy - 2, 1, 1, HEART_HI, 1, fade);
+    // Tiny alternating golden purr-sparkle beside the ears
+    const sx = Math.round(cx - 10 + (reduced ? 0 : Math.cos(time * 4.1) * 2));
+    const sy = Math.round(topY - 2 - ((cycle + 0.5) % 1) * 9);
+    const sf = reduced ? 0.75 : Math.sin(((cycle + 0.5) % 1) * Math.PI) * 0.85;
+    if (sf > 0.1) {
+      r.rect(sx, sy - 1, 1, 3, PURR_GOLD, 1, sf);
+      r.rect(sx - 1, sy, 3, 1, PURR_GOLD, 1, sf);
+    }
   }
 
   /** Grounded cast NPC sole positions for foreground ground-lip overdraw (skips desk-clipped Hanko). */

@@ -261,7 +261,7 @@
 .dside__all:hover span { color: var(--fg); }
 .dside__group { display: grid; gap: 8px; }
 .dside__label { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--fs-14); }
-.dside__list { display: grid; gap: 2px; padding-left: 14px; margin-left: 14px; border-left: var(--bw) solid var(--line); }
+.dside__list { display: grid; gap: 2px; padding-left: 14px; margin-left: 14px; border-left: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
 .dside__link {
   display: block;
   padding: 7px 10px;
@@ -276,7 +276,7 @@
 .dside__link[aria-current="page"] { background: var(--yellow-t); border: 0; box-shadow: inset 3px 0 0 var(--gold); color: var(--ink); font-weight: 700; }
 
 /* On this page (wide screens) */
-.dtoc { position: sticky; top: calc(var(--hdr-h) + 24px); isolation: isolate; padding-left: 14px; border-left: 1px solid var(--line); }
+.dtoc { position: sticky; top: calc(var(--hdr-h) + 24px); isolation: isolate; padding-left: 14px; border-left: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
 .dtoc__title { margin-bottom: 10px; padding-left: 10px; }
 .toc-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .toc-list a {
@@ -529,7 +529,8 @@ html:has(.prose) .prose :is(a, button, input, summary, [tabindex]) { scroll-marg
   overflow: hidden;
   isolation: isolate;
   background: var(--sunk);
-  border: var(--bw) solid var(--line-2);
+  border: 0;
+  box-shadow: 0 4px 20px rgb(31 23 41 / 0.10);
 }
 .prose .nsfw__img { display: block; border: 0; transform: scale(1.4); pointer-events: none; user-select: none; -webkit-user-select: none; }
 .nsfw__veil {
@@ -542,7 +543,7 @@ html:has(.prose) .prose :is(a, button, input, summary, [tabindex]) { scroll-marg
   justify-content: center;
   gap: var(--s-3);
   padding: var(--s-3);
-  background: rgb(15 16 21 / 0.45);
+  background: rgb(14 11 20 / 0.56);
   text-align: center;
 }
 .nsfw__veil .tag { min-height: 28px; padding: 0 12px; font-size: var(--fs-14); }
@@ -556,7 +557,17 @@ html:has(.prose) .prose :is(a, button, input, summary, [tabindex]) { scroll-marg
    3 s if main.ts has not run yet (render/layout.ts), so `ready` (main.ts finished) also counts. */
 html:not(.js):not(.ready) .nsfw__show { display: none; }
 html:not(.js):not(.ready) .nsfw__nojs { display: block; }
-.nsfw .nsfw__hide { position: absolute; top: var(--s-2); right: var(--s-2); z-index: 2; min-height: 32px; padding: 0 10px; }
+.nsfw .nsfw__hide {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+  z-index: 2;
+  min-height: 36px;
+  padding: 0 12px;
+  --btn-bg: rgb(14 11 20 / 0.78);
+  --btn-fg: #fff;
+  --px-a: #fff;
+}
 .nsfw:not([data-shown]) .nsfw__hide { display: none; }
 .nsfw[data-shown] .nsfw__veil { display: none; }
 .nsfw[data-shown] .nsfw__img { filter: none !important; transform: none; pointer-events: auto; }
@@ -573,8 +584,8 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 /* tables scroll in their own region */
 .prose .table {
   overflow-x: auto;
-  border: 1px solid var(--line);
-  box-shadow: none;
+  border: 0;
+  box-shadow: 0 2px 14px rgb(31 23 41 / 0.05);
 }
 .prose table { width: 100%; border-collapse: collapse; font-size: 0.95em; line-height: 1.5; }
 .prose th, .prose td { padding: 10px 14px; text-align: left; vertical-align: top; }
@@ -610,8 +621,8 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 .prose .code {
   overflow: hidden;
   background: var(--sunk);
-  border: var(--bw) solid var(--line-2);
-  box-shadow: var(--sh);
+  border: 0;
+  box-shadow: 0 3px 16px rgb(31 23 41 / 0.06);
 }
 .code__bar {
   display: flex;

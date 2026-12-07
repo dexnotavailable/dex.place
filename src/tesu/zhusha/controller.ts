@@ -155,9 +155,21 @@ export interface MoveWorld {
   groundBelow?(x: number, y: number): { y: number } | null;
   /** Local ground slope (dy/dx, y down) under (x, y), for slope stance & attack alignment. */
   slopeAt?(x: number, y: number): number;
+  /** Active walkable surface beneath her (stone, wood, tile, grass, earth, water) for tactile footstep dust. */
+  readonly lastSurface?: string;
   /** (qdust 10-21 r2) A wall or a cliff face stopping an effect rolling along a floor from x0 to x1 (collide.ts). */
   fxBlocked?(x0: number, x1: number, floor: number, dir: number): boolean;
 }
+
+/** Surface-matched dust puff colours for tactile sprint, turn & landing feedback across every Tesu deck. */
+const SURFACE_DUST: Record<string, string> = {
+  stone: "#dcd4c7",
+  tile:  "#cfe0db",
+  wood:  "#cca87e",
+  grass: "#9ea976",
+  earth: "#b99c77",
+  water: "#b8ece8",
+};
 
 /** Effects, feel and camera, as game.ts wires them. */
 export interface ZhushaHost {
@@ -853,12 +865,13 @@ export class Zhusha {
     // the dust her soles blast out (Worker B 10-21, Dex: "Landing makes no sense with the effect"): on this tick, at
     // her soles on the floor, both ways along it, the bigger curl the way she travels (drawn facing right)
     const way = Math.abs(this.body.vx) > 0.5 ? (Math.sign(this.body.vx) as 1 | -1) : this.facing;
+    const dustCol = SURFACE_DUST[this.world?.lastSurface ?? "stone"] ?? SURFACE_DUST.stone;
     if (hs >= L.heavyFrom) {
       this.shake(L.heavyShake + 0.1);
-      if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1 });
+      if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: dustCol });
       this.cue("land", 1, "land", "land", "medium");
     } else if (hs >= L.squashFrom) {
-      if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6 });
+      if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6, colour: dustCol });
       this.cue("land", 0.5, "land", "land", "light");
     }
     this.fallSpeed = 0;
@@ -921,7 +934,17 @@ export class Zhusha {
     if (b.vx < target) b.vx = Math.min(target, b.vx + rate);
     else if (b.vx > target) b.vx = Math.max(target, b.vx - rate);
     if (ax !== 0) this.facing = ax as 1 | -1;
-    if (turning && b.grounded && Math.abs(b.vx) > V * 0.6 && this.tick % 3 === 0) this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax });
+    const dustCol = SURFACE_DUST[world.lastSurface ?? "stone"] ?? SURFACE_DUST.stone;
+    if (turning && b.grounded && Math.abs(b.vx) > V * 0.52 && this.tick % 3 === 0) {
+      this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax, scale: 0.82, colour: dustCol });
+    } else if (b.grounded && ax !== 0 && Math.abs(b.vx) > V * 0.72) {
+      // Tactile surface-matched sprint footstep dust puffs (slightly livelier on steep diagonal ramps)
+      const onSlope = Math.abs(this.slope) > 0.14;
+      const cadence = onSlope ? 8 : 11;
+      if (this.tick % cadence === 0) {
+        this.host.vfx.spawn("dust.kick", { x: b.x - ax * 8, y: b.y, facing: -ax, scale: onSlope ? 0.62 : 0.48, colour: dustCol });
+      }
+    }
     // jump (responsive +2 tick jump-buffer on steep diagonal slopes alongside slope coyote-time)
     const jumpBuf = J.buffer + (Math.abs(this.slope) > 0.15 ? 2 : 0);
     if (this.live(input, "jump", jumpBuf)) {

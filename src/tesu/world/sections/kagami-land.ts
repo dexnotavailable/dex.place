@@ -206,4 +206,7 @@ function kagamiShallows(b: WorldBuilder): void {
   // Gently swaying sunlit foliage tufts along Kagami's great east leaning bonsai pine canopy
   b.sprite({ id: "kagami-pine-breeze-arm",   plane: "play", kind: "breezepine", x: h(104.2), y: LAKE_Y - 412, p: { w: 120, h: 42, dir: -1, phase: 0.4 }, frames: 6, fps: 6, reflect: true, seed: 7919 * 3415 });
   b.sprite({ id: "kagami-pine-breeze-crown", plane: "play", kind: "breezepine", x: h(106.8), y: LAKE_Y - 446, p: { w: 112, h: 44, dir: -1, phase: 2.2 }, frames: 6, fps: 6, reflect: true, seed: 7919 * 3416 });
+  // Round 27 W6: gentle live shoreline lap ripples around Kagami's east cove mossy boulders & west landing steps
+  b.sprite({ id: "kagami-cove-east-ripple",  plane: "front", kind: "sky.ripple", x: h(108.45), y: LAKE_Y + 14, p: { rx: 56, rings: 3, flat: 0.15, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3420 });
+  b.sprite({ id: "kagami-shore-west-ripple", plane: "front", kind: "sky.ripple", x: h(45.8),   y: LAKE_Y + 8,  p: { rx: 48, rings: 3, flat: 0.15, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3421 });
 }

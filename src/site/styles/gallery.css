@@ -212,7 +212,22 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   background: rgb(255 255 255 / 0.12);
   border: 0;
   box-shadow: none;
-  color: #f6eee9;
+  color: rgb(246 238 233 / 0.72);
+}
+.viewer__count b { color: #fff; }
+/* Sleek frosted dark-glass floating controls over the near-black gallery scrim (replaces stark white stickers). */
+.viewer .btn {
+  --btn-bg: rgb(255 255 255 / 0.12);
+  --btn-fg: #f6eee9;
+  --px-a: #f6eee9;
+}
+@media (hover: hover) {
+  .viewer .btn:hover {
+    --btn-bg: rgb(255 255 255 / 0.24);
+    --btn-fg: #fff;
+    --px-a: #fff;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+  }
 }
 .viewer__nav { position: absolute; top: 50%; margin-top: -23px; }
 .viewer__nav--prev { left: 24px; }
@@ -259,8 +274,8 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   max-width: 100%;
   padding: 13px;
   background: var(--panel);
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  box-shadow: 0 8px 30px rgb(31 23 41 / 0.10);
+  border: 0;
+  box-shadow: 0 10px 34px rgb(31 23 41 / 0.12);
 }
 .piece__pic { display: contents; }
 /* The background is the piece's smallest copy (set inline), fitted like the

@@ -159,10 +159,14 @@ export function gateRoad(b: WorldBuilder): void {
   // charScale), the paifang the tallest by ~1.15x through its roof stack, its ridge clear under the isle
   gateAt(GATE_XS[0]!, { kind: "torii", span: h(2.6), h: h(2.9), legs: true });
   gateAt(GATE_XS[1]!, { kind: "paifang", span: h(2.8), h: h(3.1) });
-  // (the tunnel's gates tied into one way through by a rope of paper lanterns along the road's middle)
+  // (the tunnel's gates tied into one way through by live 8-frame swaying paper lantern garlands!)
   TUNNEL_GATE_XS.forEach((x, i) => {
     const next = TUNNEL_GATE_XS[i + 1];
-    gateAt(x, { kind: "torii", span: h(2.1), h: h(3.12), pw: 26, ...(next !== undefined ? { garland: [next - x, yOn(ROAD, next) - yOn(ROAD, x)] as [number, number] } : {}) });
+    const garlandVec = next !== undefined ? ([next - x, yOn(ROAD, next) - yOn(ROAD, x)] as [number, number]) : undefined;
+    gateAt(x, { kind: "torii", span: h(2.1), h: h(3.12), pw: 26, ...(garlandVec ? { garland: garlandVec, noGarland: true } : {}) });
+    if (garlandVec) {
+      b.sprite({ id: `gate-garland-${i}`, plane: "play", kind: "op.gategarland", x, y: yOn(ROAD, x) + 2, p: { h: h(3.12), pw: 26, to: garlandVec }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7640 + i) });
+    }
   });
   seedAt(b, seed0 + 2 * NINE.length);
 

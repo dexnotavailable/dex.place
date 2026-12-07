@@ -155,7 +155,7 @@ function paintFar(c: PaintCtx, p: FarKarstP): void {
         const u = (lx - xl) / Math.max(1, xr - xl);
         // the light: the sun's (left) face catching bright morning aerial light, turning cleanly into
         // a deep cool cobalt-slate shade side (`R[6]`), streaked by rain in long vertical runs
-        let t = 0.24 + 0.64 * Math.pow(u, 1.16) + 0.08 * (vnoise1(u * 9 + f.s, c.seed + 11) - 0.5) + 0.05 * (vnoise1(lx / 1.7 + f.s, c.seed + 12) - 0.5);
+        let t = 0.22 + 0.68 * Math.pow(u, 1.15) + 0.08 * (vnoise1(u * 9 + f.s, c.seed + 11) - 0.5) + 0.05 * (vnoise1(lx / 1.7 + f.s, c.seed + 12) - 0.5);
         // the trees: a cap over the summit and patches on the flanks and ledges, a step darker
         const tc = sky.top[Math.min(sky.top.length - 1, Math.max(0, Math.round(lx - sky.x0)))]!;
         const below = tc - a;
@@ -175,17 +175,17 @@ function paintFar(c: PaintCtx, p: FarKarstP): void {
         if (veg) t += 0.16 - (inCap && below < capD * 0.38 && u < 0.55 ? 0.15 : 0);
         else if (below < f.ph * 0.25 && u < 0.55) t -= 0.07;
         // sunlit left rim bevel catching upper-left morning sun
-        if (lx - xl < 2.2 / d + 1.4 && v > 0.22) t -= 0.12;
+        if (lx - xl < 2.4 / d + 1.5 && v > 0.22) t -= 0.14;
         // a fissure
         for (let j = 0; j < nF; j++) {
           const fu = 0.18 + 0.6 * hash1(j + 1, f.s + c.seed);
           const w = (1.1 / Math.max(1, xr - xl)) * (1 + 0.6 * hash1(j + 7, f.s));
-          if (Math.abs(u - fu - 0.04 * Math.sin(a / 11 + j)) < w && v > 0.18 && v < 0.88 && vnoise1(a / 6 + j * 13 + f.s, c.seed + 13) > 0.38) t += 0.18;
+          if (Math.abs(u - fu - 0.04 * Math.sin(a / 11 + j)) < w && v > 0.18 && v < 0.88 && vnoise1(a / 6 + j * 13 + f.s, c.seed + 13) > 0.38) t += 0.21;
         }
         // the edge of the shade side: one step darker along it (the form turns away)
-        if (xr - lx < 1.8 / d + 1.2) t += 0.10;
+        if (xr - lx < 1.9 / d + 1.3) t += 0.11;
         // back rows softly recede into aerial-perspective mist behind front peaks
-        t = t * (1 - 0.54 * ghost) - 0.05 * ghost;
+        t = t * (1 - 0.58 * ghost) - 0.06 * ghost;
         // volumetric foothill mist dissolve: billowing mist pockets lift up the lower flank and erase the base cleanly into R[0]
         const fogV = fogK * (0.82 + 0.34 * vnoise1(lx / 17 + f.s, c.seed + 15) + 0.14 * vnoise1(lx / 6 + f.s, c.seed + 23));
         if (v < fogV) {

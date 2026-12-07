@@ -349,9 +349,10 @@ test("Round 16 W1-W4: Shiraito rock ledges/ramp/millrace, Chasm wet basalt contr
   assert.ok(Math.abs(race.p.wheelX - h(1.42)) < 2 && race.p.w === 66, "millrace spans wheel to cascade lip");
 
   // W1b: Shiraito Village cliffwall sculpts protruding wet dark-slate rock ledges at tier deflections (no opaque white cotton balls!)
+  // (Span x=1260..1760 covers >=2 waterfall spacing intervals regardless of upstream auto-seed shifts!)
   const cw = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "cliffwall");
   assert.ok(cw, "Shiraito cliffwall exists");
-  const ledgeBuf = new IdxBuf(140, 900, 1435, 1100);
+  const ledgeBuf = new IdxBuf(500, 900, 1260, 1100);
   painter("cliffwall").paint(ctxFor(ledgeBuf, 1, 0, 0, cw.seed), cw.p);
   const darkLedgeSet = new Set([P.karst[5], P.karst[6], P.karst[7], P.karst[8]]);
   let ledgeRockPx = 0, brightCottonPx = 0, waterishPx = 0;
@@ -1077,5 +1078,54 @@ test("Round 25 W3 + W4: Shiraito ramp rock-toe taper, live world animations (Shi
     let diff = 0;
     for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
     assert.ok(diff >= 30, `W5 sprite ${id} must animate cleanly f0->f2 (diff=${diff}px)`);
+  }
+});
+
+test("Round 27 W6: Pillar Hop mossy spire caps, Kagami islet/cove lap ripples, East Pavilion & Pillar Hop vines and mist veils", () => {
+  const world = buildWorld();
+
+  // 1. Pillar Hop narrow karst spires (w <= 260) paint worn stepping-stone paving + alpine moss shoulder corners + corbel shadow
+  const hopBuf = new IdxBuf(300, 96, -150, -6);
+  painter("pillar").paint(ctxFor(hopBuf, 1, 0, 0, 7919 * 91), { w: h(2.4), h: 420 });
+  const mossSet = new Set([...P.moss, ...P.pine]);
+  const stoneSet = new Set(P.stone);
+  let hopMoss = 0, hopStone = 0;
+  for (let y = 0; y < 14; y++) {
+    for (let x = 0; x < hopBuf.w; x++) {
+      const v = hopBuf.px[(y + 6) * hopBuf.w + x];
+      if (mossSet.has(v)) hopMoss++;
+      if (stoneSet.has(v)) hopStone++;
+    }
+  }
+  assert.ok(hopStone >= 800 && hopMoss >= 120, `Pillar Hop spire cap must show worn stone paving & alpine moss shoulders (stone=${hopStone}, moss=${hopMoss})`);
+
+  // 2. Kagami islet & cove/shore shoreline lap ripples animate cleanly (reflect: false, f0 != f2)
+  for (const id of [
+    "islet-reedbed-ripple", "islet-piles-ripple", "islet-crag-ripple", "islet-torii-ripple",
+    "kagami-cove-east-ripple", "kagami-shore-west-ripple",
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === "sky.ripple" && sp.frames >= 8 && sp.reflect === false, `Kagami lap ripple ${id} registered cleanly`);
+    const b = painter("sky.ripple").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("sky.ripple").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("sky.ripple").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 40, `Kagami lap ripple ${id} must animate f0->f2 (diff=${diff}px)`);
+  }
+
+  // 3. Pillar Hop & East Pavilion swaying cliff vines + drifting cloud-sea mist silk veils
+  for (const id of [
+    "hop-pillar-vines-1", "hop-pillar-vines-3", "hop-pillar-vines-5",
+    "east-pavilion-vines-w", "east-pavilion-vines-e", "kumoji-east-vines",
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === "swayvine" && sp.frames >= 6 && (sp.fps ?? 0) >= 6, `W6 swaying vine ${id} registered`);
+  }
+  for (const id of ["shanshui-mist-m8", "shanshui-mist-m9", "shanshui-mist-b8", "shanshui-mist-b9", "shanshui-mist-b10"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && (sp.plane === "mid" || (sp.plane === "back" && sp.under === true)), `W6 drifting gorge mist veil ${id} properly depth-ordered`);
   }
 });

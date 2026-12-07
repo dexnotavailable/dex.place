@@ -119,6 +119,8 @@ export class Court {
   /** Travelling jade-gold floor shockwave unleashed by Imperial Roar (jump or dash through it). */
   private shock: { x: number; dir: 1 | -1; t: number; hitHer: boolean } | null = null;
   private enraged = false;
+  /** Lingering post-victory celebration timer (ticks) driving golden motes across Prize Court after a win. */
+  private celebrationT = 0;
   private flinch = 0;
   private white = 0;
   private cheer = 0;
@@ -136,6 +138,11 @@ export class Court {
   /** A bout is on (the camera holds on the court, the board waits). */
   get busy(): boolean {
     return this.state !== "idle";
+  }
+
+  /** True during the festive post-victory linger window right after a bout win. */
+  get celebrating(): boolean {
+    return this.celebrationT > 0;
   }
 
   /** Foes she can lock onto (m1_3, Dex 10-19): the champion's body while it is out and fighting (or staggered). */
@@ -164,6 +171,7 @@ export class Court {
     this.ai = { phase: "walk", t: 0, next: 64, from: 0, to: 0, hitHer: false, seq: 0 };
     this.shock = null;
     this.enraged = false;
+    this.celebrationT = 0;
     this.hits = 0;
     const p = this.host.player;
     this.stepFrom = p.body.x < Court.CHALLENGER_X ? p.body.x : null;
@@ -180,6 +188,7 @@ export class Court {
     if (!this.busy) return;
     this.shock = null;
     this.enraged = false;
+    this.celebrationT = 0;
     this.hide();
     this.go("idle");
     this.host.setFlag("bout", false);
@@ -236,6 +245,7 @@ export class Court {
   /** One 60 Hz simulation tick (after her own update). */
   tick(): void {
     this.t++;
+    if (this.celebrationT > 0) this.celebrationT--;
     // the gong swings on each strike and settles (env-hall's gong: gongFrame, 12 frames)
     if (this.struck !== null) {
       this.struck++;
@@ -276,6 +286,7 @@ export class Court {
         this.host.setFlag(`won-${this.prize!.picked.id}`, true);
         this.host.setFlag("bout", false);
         const prize = this.prize!;
+        this.celebrationT = 420;
         this.go("idle");
         this.host.celebrate(prize);
       }
@@ -373,16 +384,21 @@ export class Court {
           : (mod === 0 ? "pounce" : mod === 1 ? "roar" : dist < 3.8 * H ? "sweep" : "pounce");
         if (pick === "roar") {
           ai.phase = "roar_in";
+          // Sharp imperial inhale halo + golden brow flash so Roar Shockwave reads distinctly from Update Pounce
+          this.host.vfx.spawn("ring.halo", { x: this.x + this.facing * 0.9 * H, y: this.y - 1.18 * H, facing: this.facing, scale: 1.15 });
           this.host.vfx.spawn("embers.gold", { x: this.x + this.facing * 0.85 * H, y: this.y - 1.15 * H, facing: this.facing });
-          this.host.vfx.spawn("flash.gold", { x: this.x + this.facing * 0.85 * H, y: this.y - 1.2 * H, facing: this.facing, scale: 1.25 });
-          this.host.vfx.spawn("ring.small", { x: this.x + this.facing * 0.9 * H, y: this.y - 5, facing: this.facing, params: { r1: 48, thickness: 4, flat: 0.09, glow: 0, duration: 24 } });
+          this.host.vfx.spawn("flash.gold", { x: this.x + this.facing * 0.85 * H, y: this.y - 1.2 * H, facing: this.facing, scale: 1.35 });
+          this.host.vfx.spawn("ring.small", { x: this.x + this.facing * 0.9 * H, y: this.y - 5, facing: this.facing, params: { r1: 52, thickness: 4, flat: 0.09, glow: 0, duration: 24 } });
           this.host.feel.sound("lion-windup");
         } else if (pick === "sweep") {
           ai.phase = "sweep_in";
           ai.from = this.x;
           ai.to = Math.min(hi, Math.max(lo, this.x + this.facing * Math.min(2.6 * H, Math.max(1.4 * H, dist))));
-          this.host.vfx.spawn("streak.markRed", { x: this.x + this.facing * 0.95 * H, y: this.y - 0.95 * H, facing: this.facing });
+          // Low-shoulder martial coil tell: crimson slash glint + golden eye flash + rear paw dig dust
+          this.host.vfx.spawn("streak.markRed", { x: this.x + this.facing * 0.95 * H, y: this.y - 0.92 * H, facing: this.facing, scale: 1.2 });
+          this.host.vfx.spawn("flash.gold", { x: this.x + this.facing * 0.85 * H, y: this.y - 0.9 * H, facing: this.facing, scale: 1.1 });
           this.host.vfx.spawn("sparks.hit", { x: this.x + this.facing * 0.9 * H, y: this.y - 0.85 * H, facing: this.facing });
+          this.host.vfx.spawn("dust.kick", { x: this.x - this.facing * 0.55 * H, y: this.y, facing: -this.facing });
           this.host.feel.sound("lion-windup");
         } else {
           ai.phase = "windup";
@@ -502,6 +518,7 @@ export class Court {
     sh.x += sh.dir * (this.enraged ? 8.2 : 6.8);
     if (sh.t % 4 === 1) {
       this.host.vfx.spawn("ring.dust", { x: sh.x, y: this.y - 5, facing: sh.dir, params: { flat: 0.1 } });
+      this.host.vfx.spawn("streak.thrust", { x: sh.x, y: this.y - 20, facing: sh.dir, scale: [0.85, 0.65], colour: "#f6cf66" });
       this.host.vfx.spawn("embers.gold", { x: sh.x, y: this.y - 22, facing: sh.dir });
       this.host.vfx.spawn("sparks.hit", { x: sh.x, y: this.y - 14, facing: sh.dir });
     }
@@ -661,7 +678,7 @@ export class Court {
   }
 
   /** Debug and tests. */
-  state_(): { state: State; hp: number; x: number; hits: number; phase: string; enraged: boolean; shock: boolean } {
-    return { state: this.state, hp: this.hp, x: Math.round(this.x), hits: this.hits, phase: this.ai.phase, enraged: this.enraged, shock: !!this.shock };
+  state_(): { state: State; hp: number; x: number; hits: number; phase: string; enraged: boolean; shock: boolean; celebrating: boolean } {
+    return { state: this.state, hp: this.hp, x: Math.round(this.x), hits: this.hits, phase: this.ai.phase, enraged: this.enraged, shock: !!this.shock, celebrating: this.celebrating };
   }
 }

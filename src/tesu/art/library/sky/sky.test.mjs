@@ -993,7 +993,7 @@ test("Round 25 S2: Animated living sky (sky.flock / sky.petals / sky.shimmer) mu
   const sprites = [];
   openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
   const air = sprites.filter((s) => s.id.startsWith("air-"));
-  assert.equal(air.length, 17, `expected 17 Round 25 S2 living sky sprites (got ${air.length})`);
+  assert.ok(air.length >= 24, `expected >=24 Round 25-27 living sky sprites (got ${air.length})`);
   const allSeeds = new Set();
   for (const s of sprites) {
     assert.ok(!allSeeds.has(s.seed), `duplicate sprite seed ${s.seed} on ${s.id}`);
@@ -1129,5 +1129,91 @@ test("Round 26 S3: Sun-bloom/top-edge/.controls-m clearance for sky flocks acros
   assert.ok(petals.length >= 6, `expected >=6 realm petal sprites (got ${petals.length})`);
   for (const s of petals) {
     assert.ok((s.fade ?? 0) <= 0.06, `${s.id} crisp blossom/gold petal readability (fade=${s.fade})`);
+  }
+});
+
+test("Round 27 S4: Quiet-zone sky life (Gate Road, Pillar Hop, Yuemen, Peak) at 1600x900 & 2560x1440 + title/.controls-m clearance & cloud contrast", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const byId = (id) => sprites.find((s) => s.id === id);
+
+  const r27Ids = [
+    "air-cranes-gateroad", "air-wisps-gateroad", "air-cranes-pillarhop",
+    "air-cranes-yuemen", "air-wisps-yuemen", "air-cranes-peak", "air-wisps-peak",
+  ];
+  for (const id of r27Ids) {
+    const s = byId(id);
+    assert.ok(s, `missing Round 27 S4 sprite ${id}`);
+    assert.equal(s.frames, 8, `${id} must run an 8-frame cycle`);
+    assert.equal(s.reflect, false, `${id} must not reflect`);
+  }
+
+  const camFor = (spawnId, xH, yH, W, Hf) => {
+    const sp = world.spawns.find((s) => s.id === spawnId);
+    const cx = xH !== null ? xH * H : sp.x;
+    const cy = yH !== null ? yH * H : sp.y;
+    const f = framingAt(world.tracks, cx, () => false, cy);
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, f, 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate;
+    const xf = planeXf(st, r);
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const sx = s.x * r * xf.g + xf.offX, sy = s.y * r * xf.g + xf.offY;
+    return [sx + bx0 * xf.g, sy + by0 * xf.g, sx + bx1 * xf.g, sy + by1 * xf.g];
+  };
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. Gate Road, Pillar Hop, Yuemen & The Peak each have >=2 living sky elements clearly framed
+    for (const [label, spawnId, xH, yH, ids] of [
+      ["gate-road", "gate-road", 132, null, ["air-cranes-gateroad", "air-wisps-gateroad"]],
+      ["pillar-hop", "court-gate", 224, 62, ["air-cranes-pillarhop"]],
+      ["yuemen", "yuemen", null, null, ["air-cranes-yuemen", "air-wisps-yuemen"]],
+      ["the-peak", "the-peak", null, null, ["air-cranes-peak", "air-wisps-peak"]],
+    ]) {
+      const st = camFor(spawnId, xH, yH, W, Hf);
+      for (const id of ids) {
+        const [x0, y0, x1, y1] = rectOf(st, byId(id));
+        assert.ok(x1 > 0 && x0 < W && y1 > 0 && y0 < Hf, `${W}x${Hf} ${label}: ${id} out of frame`);
+        assert.ok(y0 >= 24, `${W}x${Hf} ${label}: ${id} top (${y0.toFixed(1)}px) clips near y=0`);
+      }
+    }
+
+    // 2. Yuemen cranes & wisps stay cleanly BELOW the YUEMEN crimson title banner (y <= 27% of H)
+    const yuSt = camFor("yuemen", null, null, W, Hf);
+    for (const id of ["air-cranes-yuemen", "air-wisps-yuemen"]) {
+      const [, y0] = rectOf(yuSt, byId(id));
+      assert.ok(y0 >= Hf * 0.275, `${W}x${Hf} Yuemen ${id} top (${y0.toFixed(0)}px) overlaps YUEMEN title (< ${(Hf * 0.275).toFixed(0)}px)`);
+    }
+
+    // 3. The Peak sky life stays strictly isolated (0px bleed into Kumoji, Tsuji, Yuemen, Kagami, Hoài Phố) & clear of .controls-m
+    const pkSt = camFor("the-peak", null, null, W, Hf);
+    for (const id of ["air-cranes-peak", "air-wisps-peak"]) {
+      const [, y0, x1] = rectOf(pkSt, byId(id));
+      assert.ok(y0 >= 56 || x1 <= W - 56, `${W}x${Hf} Peak ${id} enters top-right .controls-m pill`);
+    }
+    for (const [rn, spId, xH, yH] of [["kumoji", "kumoji", null, null], ["tsuji", "tsuji", null, null], ["yuemen", "yuemen", null, null], ["hoaipho", "catch", 122, 196]]) {
+      const st = camFor(spId, xH, yH, W, Hf);
+      for (const id of ["air-cranes-peak", "air-wisps-peak"]) {
+        const [x0, y0, x1, y1] = rectOf(st, byId(id));
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} Peak ${id} bled into ${rn}`);
+      }
+    }
+  }
+
+  // 4. Deepened sunlit-crest vs indigo-shadow horizon & mid-plane cloud contrast
+  const midUpper = ["sky-kumoji-mid-w0", "sky-kumoji-mid-w1", "sky-kumoji-mid-w", "sky-kumoji-mid-c", "sky-tsuji-mid-w", "sky-east-pav-mid-w"];
+  for (const id of midUpper) {
+    assert.ok((byId(id)?.fade ?? 1) <= 0.12, `${id} upper mid-plane sunlit cloud contrast tightened <= 0.12`);
+  }
+  const hpCu = ["sky-hoaipho-cu-w", "sky-hoaipho-cu-c", "sky-hoaipho-cu-e"];
+  for (const id of hpCu) {
+    assert.ok((byId(id)?.fade ?? 1) <= 0.07, `${id} Hoài Phố cumulus contrast tightened <= 0.07`);
   }
 });

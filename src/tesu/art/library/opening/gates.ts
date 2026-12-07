@@ -62,7 +62,10 @@ export interface GateP {
    * A rope of paper lanterns strung along the road's middle from this gate to the next: [dx, dy]
    * to the next gate's foot (the tunnel's gates, tied together into one way through).
    */
+  /** A rope of lanterns from this gate to the next gate's foot. */
   garland?: [number, number];
+  /** Skip static garland inside op.gate so live swaying `op.gategarland` sprite replaces it cleanly (Round 27 P7). */
+  noGarland?: boolean;
   /** Detail seed shared by the gate's two pieces (its x), so the front copy matches the play copy. */
   key?: number;
   /**
@@ -366,6 +369,7 @@ export interface ToriiO {
   legs?: boolean;
   /** A rope of lanterns from this gate to the next one at [dx, dy] (its foot from this one's). */
   garland?: [number, number];
+  noGarland?: boolean;
   /** (round 7) The ground's slope west and east of the foot (GateP.ground). */
   ground?: [number, number];
 }
@@ -715,7 +719,7 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
     return tone(P.jade, clamp(t, 0.30, 0.98), X, Y, 0.26);
   });
   // Tie the lantern garland directly into the carved nuki beam height so the rope anchors structurally!
-  if (o.garland) garland(v, x, y + nukiY + nukiH * 0.42, o.garland, seed);
+  if (o.garland && !o.noGarland) garland(v, x, y + nukiY + nukiH * 0.42, o.garland, seed);
   D.out(c, o.part === "front" ? (z) => z < 0 : () => true);
 }
 
@@ -990,6 +994,90 @@ export const gate = definePainter<GateP>("op.gate", {
       paifang(c, p, s, pw, key);
       return;
     }
-    torii(c, 0, 0, { span: p.span, h: p.h, pw, s, seed: key, part: p.part, legs: p.legs, garland: p.garland, ground: p.ground });
+    torii(c, 0, 0, { span: p.span, h: p.h, pw, s, seed: key, part: p.part, legs: p.legs, garland: p.garland, noGarland: p.noGarland, ground: p.ground });
+  },
+});
+
+export interface GateGarlandP {
+  /** Gate height & pillar diameter (matching op.gate) so anchor locks 1:1 to nuki beam. */
+  h: number;
+  pw?: number;
+  /** Vector [dx, dy] from this gate's foot to the next gate's foot. */
+  to: [number, number];
+  frame?: number;
+}
+
+/**
+ * Live 8-frame swaying Gate Road torii lantern garland: taut sagging hemp rope tied structurally
+ * at `nukiY + nukiH * 0.42` with gently swinging red & white ribbed paper lanterns, fluttering
+ * crimson silk tassels, and warm candlelight shimmer (Round 27 P7).
+ */
+export const gateGarland = definePainter<GateGarlandP>("op.gategarland", {
+  bounds(p) {
+    const pw = p.pw ?? 26;
+    const nukiY = -p.h + Math.max(62, p.h * 0.24), nukiH = Math.max(1.5, pw * 0.56);
+    const y0 = nukiY + nukiH * 0.42;
+    const [gx, gy] = p.to;
+    const sag = Math.abs(gx) * 0.13;
+    return [Math.min(0, gx) - 18, y0 + Math.min(0, gy) - 10, Math.max(0, gx) + 18, y0 + Math.max(0, gy) + sag + 38];
+  },
+  paint(c, p) {
+    const d = c.d, seed = c.seed;
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const pw = p.pw ?? 26;
+    const nukiY = -p.h + Math.max(62, p.h * 0.24), nukiH = Math.max(1.5, pw * 0.56);
+    const y0 = nukiY + nukiH * 0.42;
+    const [gx, gy] = p.to;
+    const sag = Math.abs(gx) * 0.13 + Math.sin(ph) * 1.4;
+    const at = (t: number): [number, number] => [gx * t, y0 + gy * t + sag * 4 * t * (1 - t)];
+    const n = Math.ceil(Math.abs(gx) * d * 1.6) + 2;
+    for (let i = 0; i <= n; i++) {
+      const [rx, ry] = at(i / n);
+      const X = Math.round(c.X(rx));
+      for (let o = 0; o < 2; o += 0.5 / d) {
+        const Y = Math.round(c.Y(ry + o - 1));
+        c.buf.set(X, Y, o < 0.8 ? P.earth[2]! : P.earth[4]!);
+      }
+    }
+    const k = Math.max(1, Math.round(Math.abs(gx) / 38) - 1);
+    for (let i = 1; i <= k; i++) {
+      const t = i / (k + 1) + (hash1(i, seed + 31) - 0.5) * 0.06;
+      const [ax, ay] = at(t);
+      const swing = Math.sin(ph + i * 1.25) * 2.8;
+      const lx = ax + swing;
+      const white = (i + Math.round(hash1(0, seed + 32) * 2)) % 2 === 0;
+      const r = 5.4, hh = 15.0, top = ay + 3.5;
+      for (let s = 0; s < 3.8; s += 0.5 / d) {
+        const st = s / 3.8;
+        c.buf.set(Math.round(c.X(ax + swing * st)), Math.round(c.Y(ay + s)), P.ink[0]!);
+      }
+      const flick = 0.06 * Math.cos(ph * 2 + i * 1.9);
+      const Ya = Math.floor(c.Y(top)), Yb = Math.ceil(c.Y(top + hh + 6));
+      const Xa = Math.floor(c.X(lx - r - 3)), Xb = Math.ceil(c.X(lx + r + 3));
+      for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
+        const vv = (c.ly(Y + 0.5) - top) / hh;
+        if (vv > 1.0) {
+          if (vv > 1.38) continue;
+          const tv = (vv - 1.0) / 0.38;
+          const tx = lx + swing * 0.7 * tv;
+          if (Math.abs(c.lx(X + 0.5) - tx) < 1.1) c.buf.set(X, Y, tv < 0.25 ? P.gold[1]! : P.red[3]!);
+          continue;
+        }
+        const u = (c.lx(X + 0.5) - (lx - r)) / (2 * r);
+        const kx = Math.abs(u - 0.5) * 2;
+        if (vv < 0.1 || vv > 0.9) {
+          if (kx < 0.62) c.buf.set(X, Y, P.lacquer[3]!);
+          continue;
+        }
+        if (kx > Math.sqrt(Math.max(0, 1 - Math.pow(vv * 2 - 1, 2))) * 1.05) continue;
+        const core = Math.hypot(u - 0.42, (vv - 0.5) * 1.3);
+        let col: number;
+        if (core < 0.22 + flick) col = tone(P.ember, clamp(0.18 + core * 2.4 - flick, 0.04, 0.90), X, Y, 0.3);
+        else if (d >= 1 && Math.abs(((vv * 5) % 1) - 0.5) < 0.1) col = white ? P.paper[3]! : P.umber[4]!;
+        else col = white ? tone(P.paper, u < 0.3 ? 0.12 : u < 0.7 ? 0.32 : 0.60, X, Y, 0.3) : crimsonPx(u < 0.3 ? 0.22 : u < 0.7 ? 0.44 : 0.74, X, Y);
+        c.buf.set(X, Y, col);
+      }
+    }
   },
 });

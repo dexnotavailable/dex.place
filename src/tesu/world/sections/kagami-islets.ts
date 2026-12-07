@@ -3,6 +3,7 @@
 // kagami-land.ts unchanged so one painter owns the islets with the pines that grow on them.
 
 import type { WorldBuilder } from "../build.ts";
+import { PLANES } from "../types.ts";
 import { LAKE_Y } from "./common.ts";
 import { bg } from "./kagami-place.ts";
 
@@ -26,4 +27,22 @@ export function kagamiIslets(b: WorldBuilder): void {
   // jetty-6s ~162-222, play-catch ~600-660, play-east ~244-304); anywhere from 5760 to 6450 puts
   // it behind her or the station in one frame or another
   bg(b, "back", 5700, "op.islet", { kind: "torii", w: 96, h: 13 }, LAKE_Y, 3, 7919 * 3103);
+
+  // Round 27 W6: gentle live waterline lap ripples around Kagami's red torii islet, crag pine,
+  // ruined pilings & lantern reedbed (reflect: false -> surface water rings only, explicit seeds -> 0 downstream reseed!)
+  const r3 = PLANES.back.rate;
+  const isletRipples: [string, number, number, number][] = [
+    ["islet-reedbed-ripple", 3560, 66, 3110],
+    ["islet-piles-ripple",   4420, 78, 3111],
+    ["islet-crag-ripple",    5330, 72, 3112],
+    ["islet-torii-ripple",   5706, 64, 3113],
+  ];
+  for (const [id, bx, rx, sk] of isletRipples) {
+    b.sprite({
+      id, plane: "back", kind: "sky.ripple",
+      x: bx / r3, y: LAKE_Y + 2 / r3,
+      p: { rx, rings: 3, flat: 0.14, cycle: 8 },
+      frames: 8, fps: 6, reflect: false, seed: 7919 * sk,
+    });
+  }
 }

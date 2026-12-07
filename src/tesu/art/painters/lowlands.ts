@@ -120,6 +120,14 @@ export const canopy = definePainter<CanopyP>("canopy", {
       drawStrut(rockL * 0.55, 16, rockL + 38, 56, 5.2);
       drawStrut(p.w - 8, 16, rockR - 54, 94, 6.6);
       drawStrut(p.w - (p.w - rockR) * 0.55, 16, rockR - 44, 56, 5.2);
+      // Forged iron mortise-and-tenon gusset straps & bronze tie bolts locking all 4 diagonal cliff struts into the deck beam (Round 27 P7)
+      for (const gx of [8, rockL * 0.55, p.w - (p.w - rockR) * 0.55, p.w - 8]) {
+        rect(c, gx - 8, 12, gx + 8, 25, (x, y, u, v) => {
+          if (u < 0.10 || u > 0.90 || v < 0.08 || v > 0.92) return P.umber[5]!;
+          if (Math.hypot((u - 0.32) * 16, (v - 0.50) * 13) < 1.8 || Math.hypot((u - 0.68) * 16, (v - 0.50) * 13) < 1.8) return P.gold[1]!;
+          return tone(P.lacquer, clamp(0.34 + u * 0.26 + v * 0.16, 0.20, 0.88), x, y, 0.16);
+        });
+      }
       // intermediate vertical & diagonal cliff-pin corbel brackets beneath the central monolith span
       for (const cx of cols) {
         if (cx > rockL + 24 && cx < rockR - 24) {

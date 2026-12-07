@@ -330,3 +330,76 @@ export const smoke = definePainter<SmokeP>("hall.smoke", {
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// 2F Long Gallery museum picture-lamp shimmer (Round 27 P7): soft breathing warm brass-hood glow
+// & subtle drifting sunlit motes directly beneath each framed artwork's picture lamp!
+// ---------------------------------------------------------------------------
+export interface PicLampP {
+  /** Artwork width & height (matching art-* / hall.frame); anchor at bottom center of frame. */
+  w: number;
+  h: number;
+  phase?: number;
+  frame?: number;
+}
+
+export const picLamp = definePainter<PicLampP>("hall.piclamp", {
+  bounds(p) {
+    const hw = Math.min(31, p.w * 0.22) + 22;
+    const hy = -p.h - 10 - 19.2;
+    return [-hw, hy - 3, hw, -p.h - 5];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const hw = Math.min(30.72, p.w * 0.22);
+    const y0 = -p.h - 10;
+    const hy = y0 - 19.2;
+    // Gentle warm filament breathing & subtle gliding brass specular
+    const pulse = 0.5 + 0.5 * Math.sin(ph) + 0.14 * Math.cos(ph * 2 + 0.7);
+    const glintX = Math.sin(ph) * hw * 0.36;
+
+    // 1. Live polished brass hood glint & breathing warm bulb filament mouth (zero noisy wall scatter!)
+    rect(c, -hw, hy - 1, hw, hy + 6, (X, Y, lx, ly) => {
+      const u = lx / Math.max(1, hw);
+      const hoodHalf = 1 - Math.max(0, hy + 4 - ly) * 0.04;
+      if (ly <= hy + 4) {
+        if (Math.abs(u) > hoodHalf) return 0;
+        if (ly > hy + 2.4) {
+          // Glowing bulb filament slit: warm cream-gold core pulsing smoothly outward
+          const core = Math.abs(u) < 0.34 + pulse * 0.26;
+          return core ? (pulse > 0.55 ? P.paper[0]! : P.ember[0]!) : (Math.abs(u) < 0.82 ? P.ember[1]! : P.gold[2]!);
+        }
+        // Subtle breathing specular gleam gliding across curved brass hood top
+        const dGlint = Math.abs(lx - glintX);
+        if (ly < hy + 1.2 && dGlint < 4.5 + pulse * 2.5) {
+          return dGlint < 2.2 ? P.gold[0]! : P.gold[1]!;
+        }
+        return 0;
+      }
+      // Tight 2px warm amber under-rim glow directly beneath the bulb mouth (clean smooth taper)
+      const dy = ly - (hy + 4);
+      const halfRim = hw * (0.72 + pulse * 0.14 - dy * 0.14);
+      if (Math.abs(lx) > halfRim) return 0;
+      return dy < 1.1 ? (Math.abs(lx) < halfRim * 0.55 ? P.ember[1]! : P.gold[2]!) : (Math.abs(lx) < halfRim * 0.6 && ((X + Y + f) & 1) === 0 ? P.gold[3]! : 0);
+    });
+
+    // 2. Warm museum specular catch breathing along the golden top frame bead directly under the lamp
+    const catchW = hw * (1.05 + pulse * 0.38);
+    rect(c, -catchW, y0 + 1.4, catchW, y0 + 3.4, (X, Y, lx) => {
+      const u = Math.abs(lx) / Math.max(1, catchW);
+      if (u > 1) return 0;
+      if (u < 0.38 + pulse * 0.16) return pulse > 0.52 ? P.gold[0]! : P.gold[1]!;
+      if (u < 0.78) return P.gold[1]!;
+      return ((X + Y) & 1) === 0 ? P.gold[2]! : 0;
+    });
+
+    // 3. Two delicate warm gold motes drifting lazily in the gap between brass hood and frame top
+    for (let i = 0; i < 2; i++) {
+      const mPh = ph + i * 3.14;
+      const mx = Math.sin(mPh + i * 0.8) * (hw * 0.52);
+      const my = hy + 7.5 + ((f * 1.4 + i * 4.5) % 9.5);
+      c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), i === 0 ? P.gold[1]! : P.ember[1]!);
+    }
+  },
+});

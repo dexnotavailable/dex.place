@@ -231,6 +231,16 @@ export function shanshui(b: WorldBuilder): void {
   gorgeVeil("shanshui-mist-m5", "mid",  "water-gorge-veil-b", 306, 92,  { drift: 2.2, fade: 0.28, fadeFoot: [0.48, 0.80], path: [256, 396] });
   gorgeVeil("shanshui-mist-m6", "mid",  "water-gorge-veil-c", 342, 102, { drift: 2.0, fade: 0.30, fadeFoot: [0.48, 0.80], path: [264, 410] });
   gorgeVeil("shanshui-mist-m7", "mid",  "water-gorge-veil-a", 376, 94,  { drift: 2.1, fade: 0.28, fadeFoot: [0.48, 0.80], path: [264, 420] });
+  // Round 27 W6: sweeping East Pavilion & Pillar Hop cloud-sea mist silk veils (strictly behind P3/play spires!)
+  gorgeVeil("shanshui-mist-m8", "mid",  "water-gorge-veil-b", 444, 88,  { drift: 2.0, fade: 0.26, fadeFoot: [0.48, 0.80], path: [410, 488] });
+  gorgeVeil("shanshui-mist-m9", "mid",  "water-gorge-veil-c", 468, 84,  { drift: 2.3, fade: 0.26, fadeFoot: [0.48, 0.80], path: [410, 488] });
+  gorgeVeil("shanshui-mist-b8", "back", "water-gorge-veil-a", 214, 82,  { drift: 3.1, fade: 0.26, fadeFoot: [0.44, 0.76], under: true, path: [198, 258] });
+  gorgeVeil("shanshui-mist-b9", "back", "water-gorge-veil-c", 238, 86,  { drift: 3.4, fade: 0.26, fadeFoot: [0.44, 0.76], under: true, path: [198, 258] });
+  gorgeVeil("shanshui-mist-b10","back", "water-gorge-veil-b", 456, 87,  { drift: 3.2, fade: 0.26, fadeFoot: [0.44, 0.76], under: true, path: [426, 484] });
+  // Round 27 W6: delicate swaying cliff vines draping off East Pavilion's lone karst pillar & Kumoji-East spur
+  b.sprite({ id: "east-pavilion-vines-w", plane: "play", kind: "swayvine", x: h(456.4), y: h(74.6), p: { w: 96, h: 58, count: 4, phase: 0.6 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6225 });
+  b.sprite({ id: "east-pavilion-vines-e", plane: "play", kind: "swayvine", x: h(460.4), y: h(75.8), p: { w: 92, h: 52, count: 4, phase: 2.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6226 });
+  b.sprite({ id: "kumoji-east-vines",     plane: "play", kind: "swayvine", x: h(429.0), y: h(77.8), p: { w: 78, h: 48, count: 3, phase: 1.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6227 });
   // Layer 2 (mid-gorge — `back under: true`, behind P3 spires & waterfalls, in front of P2 spires!):
   // waterfalls slice cleanly IN FRONT of these sweeping silk ribbons across every beat of the 40s climb!
   gorgeVeil("shanshui-mist-b0", "back", "water-gorge-veil-c", 217, 176, { drift: 3.0, fade: 0.24, fadeFoot: [0.42, 0.72], under: true, path: [212, 272] });
@@ -330,6 +340,13 @@ function pillarHop(b: WorldBuilder): void {
   HOP_PILLARS.forEach(([x0, x1, top], i) => {
     b.walk([h(x0), h(top), h(x1), h(top)], { surface: "stone", depth: h(226) - h(top), name: `hop-${i + 1}` });
     b.piece("play", "pillar", h((x0 + x1) / 2), h(top), { w: h(x1 - x0), h: h(226) - h(top) }, { z: -2 });
+    // Round 27 W6: delicate swaying alpine cliff vines hanging from each Pillar Hop spire's weathered shoulder
+    b.sprite({
+      id: `hop-pillar-vines-${i + 1}`, plane: "play", kind: "swayvine",
+      x: h((x0 + x1) / 2), y: h(top) + 12,
+      p: { w: 124, h: 52 + (i % 2) * 10, count: 3, phase: i * 1.15 },
+      frames: 6, fps: 6, reflect: false, seed: 7919 * (6220 + i),
+    });
   });
   // the charms on lines strung from pillar top to pillar top (from the plank's end, to Kumoji's edge)
   const tops = HOP_CHARMS.map(([x, feet]) => [h(x), h(feet) - CHARM_PERCH - h(0.4)] as const);

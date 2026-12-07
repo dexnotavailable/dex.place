@@ -449,7 +449,7 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
     const sp = w.sprites.find((s) => s.id === id);
     assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 4, `live animated sprite ${id} placed (${sp?.frames}f @ ${sp?.fps}fps)`);
   }
-  const checkAnimDiff = (name, params, fA, fB) => {
+  const checkAnimDiff = (name, params, fA, fB, minDiff = 150) => {
     const pt = painter(name);
     assert.ok(pt, `${name} registered`);
     const [x0, y0, x1, y1] = pt.bounds(params);
@@ -460,7 +460,7 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
       return buf;
     };
     const d = diffPx(render(fA), render(fB));
-    assert.ok(d > 150, `${name} visibly animates between frames ${fA} and ${fB} (${d} diff px)`);
+    assert.ok(d > minDiff, `${name} visibly animates between frames ${fA} and ${fB} (${d} diff px)`);
   };
   checkAnimDiff("tsuji.canopy.life", { w: 600, h: 324, cols: [0, 300, 600] }, 0, 3);
   checkAnimDiff("tsuji.shrine.life", { h: 174, summit: true }, 0, 3);
@@ -495,4 +495,20 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("op.bamboo", { w: 68, h: 420, frames: 8 }, 0, 3);
   checkAnimDiff("op.lanternflicker", { rx: 13, ry: 15, tassel: 11 }, 0, 3);
   checkAnimDiff("court.boardlanterns", {}, 0, 3);
+
+  // Round 27 P7: Hall 2F 4th hanging lantern + 8 live museum picture lamps, East Pavilion 4-tier live
+  // swaying lanterns/banners, and Gate Road 2 live swaying torii lantern garlands (all zero-double!)
+  const picLamps = w.sprites.filter((s) => s.kind === "hall.piclamp");
+  assert.equal(picLamps.length, 8, `all 8 upstairs Gallery artworks have live hall.piclamp shimmer (got ${picLamps.length})`);
+  const hallLanterns = w.sprites.filter((s) => s.id.startsWith("hall-lantern-") && !s.id.includes("back"));
+  assert.ok(hallLanterns.length >= 8, `Hall has >= 8 foreground hanging lanterns incl. 4th 2F lantern (got ${hallLanterns.length})`);
+  const eastPavLife = w.sprites.filter((s) => s.id.startsWith("east-pav-life-"));
+  assert.equal(eastPavLife.length, 4, `East Pavilion has live swaying lanterns/banners on all 4 tiers (got ${eastPavLife.length})`);
+  const gateGarlands = w.sprites.filter((s) => s.kind === "op.gategarland");
+  assert.equal(gateGarlands.length, 2, `Gate Road tunnel has 2 live swaying op.gategarland sprites (got ${gateGarlands.length})`);
+  for (const sp of [...picLamps, ...eastPavLife, ...gateGarlands]) {
+    assert.ok((sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 4, `Round 27 live sprite ${sp.id} animated (${sp.frames}f @ ${sp.fps}fps)`);
+  }
+  checkAnimDiff("hall.piclamp", { w: 180, h: 120 }, 0, 3, 80);
+  checkAnimDiff("op.gategarland", { h: 300, pw: 26, to: [460, -28] }, 0, 3);
 });

@@ -17,8 +17,8 @@ import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { bayer4, clamp, fbm1, hash, rng, vnoise1 } from "../../raster.ts";
 
-/** Cloud tones, light to dark: sunlit cream-gold rim, warm peach lit, luminous white, azure turning, periwinkle shade, deep underside. */
-const T = (): number[] => [P.cumulus[0]!, P.cumulus[1]!, P.cloud[0]!, P.fallcu[4]!, P.fallcu[6]!, P.fallcu[8]!];
+/** Cloud tones, light to dark: sunlit cream-gold rim, warm peach lit, luminous white, azure turning, periwinkle shade, deep indigo underside. */
+const T = (): number[] => [P.cumulus[0]!, P.cumulus[1]!, P.cloud[0]!, P.fallcu[4]!, P.fallcu[6]!, P.fallcu[9]!];
 
 interface Stratum {
   x0: number;

@@ -255,8 +255,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.farkarst", p: {}, img: ART.storrWest, scale: 0.5, fit: 0.34, x: 0.60, y: 0.88, ay: 1.0, haze: 0.48, seed: 49 },
       { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.50, x: 0.84, y: 1.04, ay: 0.66, haze: 0.16, seed: 51 },
       { kind: "op.rock", p: {}, img: ART.pineLedge, scale: 1, fit: 0.38, x: 0.28, y: 1.01, ay: 0.74, seed: 52 },
-      { kind: "op.pine", p: { h: 240, dir: 1 }, fit: 0.66, x: 0.18, y: 0.94, seed: 53 },
-      { kind: "op.rock", p: {}, img: ART.buttressC, scale: 1, fit: 0.22, x: 0.11, y: 1.03, ay: 0.86, seed: 54 },
+      { kind: "op.pine", p: { h: 240, dir: 1 }, fit: 0.66, x: 0.28, dx: -26, y: 0.94, seed: 53 },
+      { kind: "op.rock", p: {}, img: ART.buttressC, scale: 1, fit: 0.22, x: 0.28, dx: -52, y: 1.03, ay: 0.86, seed: 54 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.52, y: 0.32, cross: 8, seed: 55 },
     ],
   },
@@ -1072,7 +1072,9 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     const syncReady = win.visible && bandImgsReady(win);
     let worker: Worker | null = null;
     win.scene.pieces.forEach((pc, i) => {
-      const fitH = Math.max(8, Math.round(pc.fit * win.H));
+      const rawFitH = Math.max(8, Math.round(pc.fit * win.H));
+      // Keep procedural cliff pine scaled harmoniously with its scale-1 rock ledge on 2560x1440 ultrawides
+      const fitH = pc.kind === "op.pine" ? Math.min(rawFitH, 360) : rawFitH;
       if (pc.img) {
         const cached = syncReady ? imgResolved.get(pc.img) : undefined;
         if (cached) {
@@ -1266,7 +1268,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       }
       const art = win.art[i];
       if (!art) { at.push(null); plan.push(-1e9); return; }
-      const mul = pc.dx || pc.dy ? pieceScaleMul(pc.scale, H) : 1;
+      const mul = pc.dx || pc.dy ? pieceScaleMul(pc.scale ?? 1, H) : 1;
       let x = pc.x * W + (pc.dx ? pc.dx * mul : 0) + (pc.sway ? Math.sin(tt * (pc.speed ?? 0.05) * 6.28 + i) * pc.sway : 0);
       const y = pc.y * H + (pc.dy ? pc.dy * mul : 0) + (pc.bob ? Math.round(Math.sin(tt * (pc.speed ?? 0.5) * 6.28 + i * 1.7) * pc.bob) : 0);
       if (pc.cross) {
