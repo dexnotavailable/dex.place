@@ -182,6 +182,63 @@ export function surfaceMicroZone(world: MoveWorld | null): "wet-slate" | "boardw
   return null;
 }
 
+/** Resolves surface-matched dust colour from ground surface & micro-zone (shared across landings, lunges & ride dismounts). */
+export function surfaceDustColour(surface = "stone", microZone: "wet-slate" | "boardwalk" | null = null): string {
+  if (microZone === "wet-slate") return "#8ba0ad";
+  return SURFACE_DUST[surface] ?? SURFACE_DUST.stone ?? "#dcd4c7";
+}
+
+/**
+ * Surface-matched step-off dust & bespoke arrival flourish across all 4 Tesu rides
+ * (Kagami Waterwheel Lift, Silk Line, Yuemen Flume, East Pavilion Kite Line; reducedMotion-safe, zero FPS spike).
+ */
+export function dismountFlourish(
+  rideId: "waterwheel-lift" | "silk-line" | "flume" | "kite-line",
+  pos: { x: number; y: number; facing: 1 | -1 },
+  vfx: { spawn(id: string, o: SpawnOptions): void },
+  opts: { surface?: string; reducedMotion?: boolean } = {},
+): void {
+  const reduced = !!opts.reducedMotion;
+  const surf = opts.surface ?? (rideId === "waterwheel-lift" ? "wood" : "stone");
+  const dustCol = surfaceDustColour(surf);
+  if (rideId === "flume") {
+    vfx.spawn("ring.wide", { x: pos.x, y: pos.y, facing: 1, core: "#e8fbff", colour: "#a8e8ea", edge: "#589aa6" });
+    vfx.spawn("dust.kick", { x: pos.x - 6, y: pos.y, facing: -pos.facing, scale: 0.9, colour: "#b8ece8" });
+    vfx.spawn("dust.kick", { x: pos.x + 6, y: pos.y, facing: pos.facing, scale: 0.85, colour: "#b8ece8" });
+    if (!reduced) {
+      vfx.spawn("sparks.hit", {
+        x: pos.x, y: pos.y - 6, facing: pos.facing, scale: 0.65,
+        colour: "#b8f2fa", edge: "#5a9eb2",
+        params: { count: 5, speedMin: 1.4, speedMax: 3.2, spread: 120, angle: -90, gravity: 0.14, lifeMin: 9, lifeMax: 16 },
+      });
+    }
+    return;
+  }
+  // Surface-matched soft step-off heel dust on deck touchdown
+  vfx.spawn("dust.kick", { x: pos.x - pos.facing * 6, y: pos.y, facing: -pos.facing, scale: 0.72, colour: dustCol });
+  if (!reduced) {
+    vfx.spawn("dust.kick", { x: pos.x + pos.facing * 4, y: pos.y, facing: pos.facing, scale: 0.56, colour: dustCol });
+    if (rideId === "waterwheel-lift") {
+      vfx.spawn("embers.gold", {
+        x: pos.x, y: pos.y - 8, facing: pos.facing,
+        colour: "#d9a96c", edge: "#8f6236",
+        params: { count: 4, areaW: 24, areaH: 10, speedMin: 0.3, speedMax: 0.9, spread: 140, angle: -90, gravity: -0.008, lifeMin: 20, lifeMax: 34 },
+      });
+    } else if (rideId === "silk-line") {
+      vfx.spawn("ring.dust", {
+        x: pos.x, y: pos.y - 1, facing: 1,
+        core: "#f7efde", colour: dustCol, edge: "#7e766b",
+        params: { r0: 4, r1: 22, thickness: 2, flat: 0.22, glow: 0, duration: 14 },
+      });
+    } else if (rideId === "kite-line") {
+      vfx.spawn("feathers", {
+        x: pos.x, y: pos.y - 24, facing: pos.facing,
+        params: { count: 5, areaW: 44, areaH: 18, speedMin: 0.4, speedMax: 1.2, spread: 160, angle: -90, gravity: 0.018, drag: 0.96, lifeMin: 36, lifeMax: 64, sizeMin: 2, sizeMax: 3 },
+      });
+    }
+  }
+}
+
 /**
  * Ceremonial mountain temple bell ring VFX (Tsuji Crossroads & The Peak shrines): emits expanding antique-gold
  * harmonic soundwave rings, a warm golden bell gleam, and gentle drifting gold-blossom petals centered dead-on
@@ -1369,6 +1426,31 @@ export class Zhusha {
     if (mi >= 0) this.chainIdx = mi;
     // the form's chain summons ghost blades on its hits (ultform.ts); it moves her as the normal chain does
     if (mi >= 0 && this.ultForm) this.uf.begin(mi, def.hits.map((h) => h.at), FEEL.ult.ghostDelay);
+    if (id === "m1_2" || id === "m1_3") {
+      const reduced = this.host.feel.reducedMotion;
+      const reach = (id === "m1_3" ? 0.56 : 0.44) * BODY_H;
+      const tipX = b.x + this.facing * Math.cos(this.slopeRad) * reach;
+      const tipY = b.y - 0.56 * BODY_H + this.facing * Math.sin(this.slopeRad) * reach;
+      const deg = (this.facing * this.slopeRad * 180) / Math.PI;
+      // Brief slope-pitched sword-tip gleam & surface-matched lunge push-off dust
+      this.host.vfx.spawn("flash.gold", {
+        x: tipX, y: tipY, facing: this.facing, scale: id === "m1_3" ? 0.86 : 0.68,
+        core: "#fff9e0", colour: id === "m1_3" ? "#ffd26a" : "#ffe6a0", edge: "#d49a34",
+      });
+      if (!reduced) {
+        this.host.vfx.spawn("streak.mark", {
+          x: tipX, y: tipY, facing: this.facing, rotation: deg, scale: id === "m1_3" ? 1.05 : 0.78,
+          core: "#fffdf0", colour: id === "m1_3" ? "#ffd26a" : "#ffe8a6", edge: "#c98b2c",
+        });
+        if (b.grounded) {
+          const dustCol = surfaceDustColour(this.world?.lastSurface ?? "stone", surfaceMicroZone(this.world));
+          this.host.vfx.spawn("dust.kick", {
+            x: b.x - this.facing * 6, y: b.y, facing: -this.facing,
+            scale: id === "m1_3" ? 0.85 : 0.68, colour: dustCol,
+          });
+        }
+      }
+    }
     if (id === "skill_q") {
       this.skillCd = def.cooldown ?? 0;
       this.host.vfx.spawn("flash.gold", { x: b.x + this.facing * 0.28 * BODY_H, y: b.y - 0.56 * BODY_H, facing: this.facing, scale: 0.95 });
@@ -1427,10 +1509,17 @@ export class Zhusha {
     if (mi >= 0 && mi < 3 && def.chainFrom !== undefined && t >= def.chainFrom && this.live(input, "m1", B.attack)) {
       input.consume("m1");
       const nextId = M1[mi + 1]!;
-      // Subtle crimson/jade ribbon echo & afterimage when chaining m1_2 -> m1_3 lunge finisher
-      if (m.id === "m1_2" && nextId === "m1_3") {
+      // Subtle crimson/jade ribbon echo & afterimage when chaining m1_2 -> m1_3 lunge finisher (slope-pitched & reducedMotion-safe)
+      if (m.id === "m1_2" && nextId === "m1_3" && !this.host.feel.reducedMotion) {
+        const nextDir = (input.axis() || this.facing) as 1 | -1;
+        const reach = 0.45 * BODY_H;
+        const deg = (nextDir * this.slopeRad * 180) / Math.PI;
         this.ghost(10);
-        this.host.vfx.spawn("streak.markRed", { x: b.x + this.facing * 0.45 * BODY_H, y: b.y - 0.56 * BODY_H, facing: this.facing, scale: 0.9 });
+        this.host.vfx.spawn("streak.markRed", {
+          x: b.x + nextDir * Math.cos(this.slopeRad) * reach,
+          y: b.y - 0.56 * BODY_H + nextDir * Math.sin(this.slopeRad) * reach,
+          facing: nextDir, rotation: deg, scale: 0.9,
+        });
       }
       this.startMove(nextId, input);
       return;

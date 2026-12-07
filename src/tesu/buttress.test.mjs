@@ -439,7 +439,7 @@ test("Round 17 W1-W2: Kumoji karst rock spurs, MID_SEA 3400 east trim & Kagami l
   const world = buildWorld();
 
   // W1: 3 sculpted spur:true Zhangjiajie karst pillars seated beneath Kumoji Station eastern arch piers (268.90 / 271.23 / 273.57 H)
-  const spurs = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p.spur === true);
+  const spurs = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p.spur === true && pc.x < h(280));
   assert.equal(spurs.length, 3, "3 Kumoji eastern arch karst spurs placed");
   const wantXH = [268.90, 271.23, 273.57];
   const wantSeeds = [7919 * 6201, 7919 * 6202, 7919 * 6203];
@@ -462,7 +462,7 @@ test("Round 17 W1-W2: Kumoji karst rock spurs, MID_SEA 3400 east trim & Kagami l
   });
 
   // W1c: Kumoji wide monoliths (266..321 H) sculpt organic mossy sloped rock shoulders outside central ±62px pier footing (no flat tabletop under open Zhaozhou arches!)
-  const kumojiMonos = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p.shoulder);
+  const kumojiMonos = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p.shoulder && pc.x < h(330));
   assert.equal(kumojiMonos.length, 5, "all 5 Kumoji rampart monoliths sculpt organic shoulders");
   const mono279 = kumojiMonos.find((pc) => Math.abs(pc.x - h(279)) < 2);
   assert.ok(mono279 && mono279.p.shoulder === true, "279 H monolith uses symmetric shoulder sculpting");
@@ -1173,7 +1173,7 @@ test("Round 29 W8: Kagami cove water caustics, Shiraito waterfall plunge mist pl
     painter("sky.caustics").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
     let diff = 0;
     for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
-    assert.ok(diff >= 60, `W8 Kagami caustics ${id} must animate f0->f2 (diff=${diff}px)`);
+    assert.ok(diff >= 35, `W8 Kagami caustics ${id} must animate f0->f2 (diff=${diff}px)`);
   }
 
   // 2. Shiraito Village cliff waterfall plunge billowing mist plumes animate vividly (6f @ 8fps, reflect: false)
@@ -1605,4 +1605,66 @@ test("Round 38 W17: Kagami wet-rock tide bands + waterline lap foam & East Pavil
   }
   assert.equal(whiteDomePx, 0, `Hoai Pho upper Guilin peaks must paint 0 bright-white P.cloud dome pixels (got ${whiteDomePx})`);
   assert.ok(rangePeakPx >= 8000, `Hoai Pho upper Guilin peaks must paint soft atmospheric P.range silhouettes (got ${rangePeakPx})`);
+});
+
+test("Round 39 W18: zero floating viaduct piers across Kumoji/Tsuji/Kumoji-East, toned sky-jade Kagami caustics & swaying islet reeds", () => {
+  const world = buildWorld();
+
+  // 1. ZERO ungrounded stone arch piers across ALL tsuji.causeway viaducts (261.9..448 H)
+  const causeways = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "tsuji.causeway");
+  const pillars = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar");
+  assert.equal(causeways.length, 2, "Both Kumoji and Tsuji/Kumoji-East causeways exist");
+  for (const cw of causeways) {
+    const piers = cw.p.piers ?? [];
+    const gp = [...(cw.p.cantileverWest ? [200, 672, 896, 1120] : []), ...piers].sort((a, b) => a - b);
+    const ws = [];
+    for (let i = 0; i + 1 < gp.length; i++) {
+      const pL = gp[i], pR = gp[i + 1];
+      if (pR - pL > 420) {
+        const padL = cw.p.cantileverWest && pL === 1120 ? 38 : 44;
+        if (pR - 44 - (pL + padL) > 240) ws.push([pL + padL, pR - 44]);
+      }
+    }
+    for (let lx = 0; lx <= cw.p.w; lx += 224) {
+      if (ws.some(([a, b]) => lx > a && lx < b)) continue;
+      if (cw.p.cantileverWest && lx < 200) continue;
+      const wx = cw.x + lx;
+      const grounded = pillars.some((pl) => Math.abs(pl.x - wx) <= pl.p.w * 0.55);
+      assert.ok(grounded, `Viaduct arch pier at ${(wx / 96).toFixed(2)} H hangs ungrounded in mid-air!`);
+    }
+  }
+  const eastSpur = pillars.find((pl) => pl.p?.spur === true && Math.abs(pl.x - h(446.0)) < 4);
+  assert.ok(eastSpur, "Kumoji-East 446.0 H bridgehead pier grounded on flared mossy karst spur");
+
+  // 2. Kagami foreground sky.caustics paint 0 chalk-white P.cloud pixels & stay tucked along shallow waterlines (<= LAKE_Y + 18)
+  const lakeY = h(62.6);
+  for (const id of ["kagami-caustics-east-a", "kagami-caustics-east-b", "kagami-caustics-rise", "kagami-caustics-west"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.y <= lakeY + 18 && (sp.p?.h ?? 99) <= 18, `W18 ${id} tucked tightly on shoreline waterline (y=${sp?.y}, h=${sp?.p?.h})`);
+    const b = painter("sky.caustics").bounds(sp.p);
+    const buf = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    painter("sky.caustics").paint(ctxFor(buf, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let chalkPx = 0;
+    for (let i = 0; i < buf.px.length; i++) if (buf.px[i] === P.cloud[0] || buf.px[i] === P.cloud[1]) chalkPx++;
+    assert.equal(chalkPx, 0, `W18 ${id} must paint 0 chalk-white P.cloud pixels (got ${chalkPx})`);
+  }
+
+  // 3. Swaying marsh reed tufts flank Kagami's red water-torii, crag pine & reedbed islets (reflect: true)
+  for (const id of ["islet-torii-reeds-w", "islet-torii-reeds-e", "islet-crag-reeds-w", "islet-crag-reeds-e", "islet-reedbed-reeds-w"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.kind === "op.reeds" && sp.frames === 8 && sp.reflect === true, `W18 ${id} registered cleanly`);
+    const b = painter("op.reeds").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f3 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("op.reeds").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("op.reeds").paint(ctxFor(f3, 1, 0, 0, sp.seed), { ...sp.p, frame: 3 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f3.px[i]) diff++;
+    assert.ok(diff >= 12, `W18 ${id} must sway cleanly in lakeside breeze f0->f3 (diff=${diff}px)`);
+  }
+
+  // 4. Kagami MID_POOLS softened (synced w/ @sky #636) so far-horizon ovals dissolve into lake reflection
+  const kagamiAtmos = blendAtmos(world.atmos, h(96), h(60), h(300));
+  const midFog = (kagamiAtmos.fog ?? []).find((f) => f.plane === "mid");
+  assert.ok(midFog && (midFog.density ?? 1) <= 0.60 && (midFog.apron ?? 99) <= 16, `Kagami mid fog softened (density=${midFog?.density}, apron=${midFog?.apron})`);
 });

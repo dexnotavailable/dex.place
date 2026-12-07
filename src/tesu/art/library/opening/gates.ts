@@ -66,6 +66,8 @@ export interface GateP {
   garland?: [number, number];
   /** Skip static garland inside op.gate so live swaying `op.gategarland` sprite replaces it cleanly (Round 27 P7). */
   noGarland?: boolean;
+  /** Skip static hanging pillar lantern inside op.gate so live swaying `op.gatelife` sprite owns it with zero doubles (Round 39 P19). */
+  noLantern?: boolean;
   /** Detail seed shared by the gate's two pieces (its x), so the front copy matches the play copy. */
   key?: number;
   /**
@@ -371,6 +373,7 @@ export interface ToriiO {
   /** A rope of lanterns from this gate to the next one at [dx, dy] (its foot from this one's). */
   garland?: [number, number];
   noGarland?: boolean;
+  noLantern?: boolean;
   /** (round 7) The ground's slope west and east of the foot (GateP.ground). */
   ground?: [number, number];
 }
@@ -498,29 +501,31 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
         const hookReach = lDir < 0 ? corbelReach * 1.24 : corbelReach * 1.06;
         const lhx = x + o.s * zc + lDir * hookReach;
         const lhy = corbelY + 6;
-        // Dark wrought-iron hook bar from corbel tip to lantern ring
+        // Dark wrought-iron hook bar from corbel tip to lantern ring (kept grounded even when live op.gatelife owns the swaying lantern!)
         const hx0 = Math.min(x + o.s * zc + lDir * corbelReach * 0.78, lhx);
         const hx1 = Math.max(x + o.s * zc + lDir * corbelReach * 0.78, lhx);
         for (let hx = hx0; hx <= hx1; hx += 0.5 / d) D.put(Math.round(c.X(hx)), Math.round(c.Y(corbelY + 2)), zc - pw * 0.24, P.lacquer[3]!);
-        for (let sy = 2; sy < 6; sy += 0.5 / d) D.put(Math.round(c.X(lhx)), Math.round(c.Y(corbelY + sy)), zc - pw * 0.24, P.lacquer[3]!);
-        const lr = 4.5, lh = 13.5;
-        const Ya = Math.max(D.Y0, Math.floor(c.Y(lhy))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(lhy + lh + 6)));
-        const Xa = Math.max(D.X0, Math.floor(c.X(lhx - lr - 1))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(lhx + lr + 1)));
-        for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
-          const u = (c.lx(X + 0.5) - (lhx - lr)) / (2 * lr), vv = (c.ly(Y + 0.5) - lhy) / lh;
-          if (vv > 1.0) {
-            if (Math.abs(u - 0.5) < 0.14 && vv < 1.38) D.put(X, Y, zc - pw * 0.25, P.red[4]!);
-            continue;
+        if (!o.noLantern) {
+          for (let sy = 2; sy < 6; sy += 0.5 / d) D.put(Math.round(c.X(lhx)), Math.round(c.Y(corbelY + sy)), zc - pw * 0.24, P.lacquer[3]!);
+          const lr = 4.5, lh = 13.5;
+          const Ya = Math.max(D.Y0, Math.floor(c.Y(lhy))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(lhy + lh + 6)));
+          const Xa = Math.max(D.X0, Math.floor(c.X(lhx - lr - 1))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(lhx + lr + 1)));
+          for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
+            const u = (c.lx(X + 0.5) - (lhx - lr)) / (2 * lr), vv = (c.ly(Y + 0.5) - lhy) / lh;
+            if (vv > 1.0) {
+              if (Math.abs(u - 0.5) < 0.14 && vv < 1.38) D.put(X, Y, zc - pw * 0.25, P.red[4]!);
+              continue;
+            }
+            const kx = Math.abs(u - 0.5) * 2;
+            if (vv < 0.14 || vv > 0.86) {
+              if (kx < 0.68) D.put(X, Y, zc - pw * 0.25, vv < 0.08 ? P.bronze[2]! : P.lacquer[3]!);
+              continue;
+            }
+            if (kx > Math.sqrt(Math.max(0, 1 - Math.pow(vv * 2 - 1, 2))) * 1.05) continue;
+            const core = Math.hypot(u - 0.44, (vv - 0.5) * 1.25);
+            const col = core < 0.28 ? tone(P.ember, 0.16 + core * 2.2, X, Y, 0.3) : crimsonPx(u < 0.32 ? 0.20 : u < 0.70 ? 0.42 : 0.72, X, Y);
+            D.put(X, Y, zc - pw * 0.25, col);
           }
-          const kx = Math.abs(u - 0.5) * 2;
-          if (vv < 0.14 || vv > 0.86) {
-            if (kx < 0.68) D.put(X, Y, zc - pw * 0.25, vv < 0.08 ? P.bronze[2]! : P.lacquer[3]!);
-            continue;
-          }
-          if (kx > Math.sqrt(Math.max(0, 1 - Math.pow(vv * 2 - 1, 2))) * 1.05) continue;
-          const core = Math.hypot(u - 0.44, (vv - 0.5) * 1.25);
-          const col = core < 0.28 ? tone(P.ember, 0.16 + core * 2.2, X, Y, 0.3) : crimsonPx(u < 0.32 ? 0.20 : u < 0.70 ? 0.42 : 0.72, X, Y);
-          D.put(X, Y, zc - pw * 0.25, col);
         }
       }
     }
@@ -995,7 +1000,7 @@ export const gate = definePainter<GateP>("op.gate", {
       paifang(c, p, s, pw, key);
       return;
     }
-    torii(c, 0, 0, { span: p.span, h: p.h, pw, s, seed: key, part: p.part, legs: p.legs, garland: p.garland, noGarland: p.noGarland, ground: p.ground });
+    torii(c, 0, 0, { span: p.span, h: p.h, pw, s, seed: key, part: p.part, legs: p.legs, garland: p.garland, noGarland: p.noGarland, noLantern: p.noLantern, ground: p.ground });
   },
 });
 
@@ -1079,6 +1084,150 @@ export const gateGarland = definePainter<GateGarlandP>("op.gategarland", {
         else col = white ? tone(P.paper, u < 0.3 ? 0.12 : u < 0.7 ? 0.32 : 0.60, X, Y, 0.3) : crimsonPx(u < 0.3 ? 0.22 : u < 0.7 ? 0.44 : 0.74, X, Y);
         c.buf.set(X, Y, col);
       }
+      // Alternating delicate fluttering prayer slip (tanzaku) tucked halfway to the next lantern (Round 39 P19)
+      if (i < k) {
+        const tm = (i + 0.5) / (k + 1);
+        const [mx, my] = at(tm);
+        const mSwing = Math.sin(ph + i * 1.65 + 0.8) * 2.2;
+        const slipH = 9.5;
+        const Ya2 = Math.floor(c.Y(my + 1)), Yb2 = Math.ceil(c.Y(my + 2 + slipH));
+        const Xa2 = Math.floor(c.X(mx - 5)), Xb2 = Math.ceil(c.X(mx + 6));
+        for (let Y = Ya2; Y < Yb2; Y++) for (let X = Xa2; X < Xb2; X++) {
+          const sy = c.ly(Y + 0.5) - (my + 1);
+          if (sy < 0 || sy > slipH) continue;
+          const vt = sy / slipH;
+          const sx = mx + mSwing * vt + Math.sin(ph - vt * 2.4 + i) * 0.9 * vt;
+          const dx = c.lx(X + 0.5) - sx;
+          if (Math.abs(dx) > 1.45) continue;
+          if (sy < 1.3) { c.buf.set(X, Y, P.gold[1]!); continue; }
+          c.buf.set(X, Y, i % 2 === 0 ? (dx < 0 ? P.paper[0]! : P.paper[2]!) : (dx < 0 ? P.red[2]! : P.red[4]!));
+        }
+      }
     }
+  },
+});
+
+export interface GateLifeP {
+  kind: "torii" | "paifang";
+  span: number;
+  h: number;
+  pw?: number;
+  legs?: boolean;
+  hasGarland?: boolean;
+  key?: number;
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame swaying Gate Road shrine & imperial lanterns hanging cleanly beneath:
+ * - Ryōbu Torii (`legs: true`): pair of sculpted crimson/paper lanterns under both flanking side-leg jade roofs
+ * - Ceremonial Paifang (`kind: "paifang"`): pair of imperial lanterns under the flanking lower side-roof eaves
+ * - Tunnel Torii (`!legs`, paired with `noLantern: true` on `op.gate` -> ZERO ghost doubles!): swaying pillar-hook temple lantern!
+ */
+export const gateLife = definePainter<GateLifeP>("op.gatelife", {
+  bounds(p) {
+    const pw = pwOf(p);
+    if (p.kind === "paifang") {
+      const reach = Math.ceil(pw * 2.1 + 16);
+      return [-reach, -p.h + 52, reach, -p.h + 132];
+    }
+    const T = toriiDims({ span: p.span, h: p.h, pw });
+    if (p.legs) {
+      const reach = Math.ceil(T.legD + Math.abs(0.07) * T.half + T.legR * 3.2 + 16);
+      return [-reach, -T.legH - 6, reach, -T.legH + 46];
+    }
+    const reach = Math.ceil(pw * 1.45 + 0.07 * T.half + 18);
+    const y0 = T.nukiY + T.nukiH * 0.28;
+    return [-reach, y0 - 4, reach, y0 + 40];
+  },
+  paint(c, p) {
+    const pw = pwOf(p);
+    const key = Math.round(p.key ?? c.seed);
+    const s = turnOf(p, key);
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const half = p.span / 2;
+
+    const paintLantern = (ax: number, ay: number, r: number, hh: number, isWhite: boolean, lOff: number): void => {
+      const lph = ph + lOff * Math.PI * 2;
+      const swing = Math.sin(lph) * 2.4 + Math.sin(lph * 2 + 0.7) * 0.4;
+      const flick = 0.07 * Math.cos(lph * 2 + 1.1);
+      const cordLen = 4.6;
+      const lx = ax + swing;
+      const top = ay + cordLen;
+      // Swinging dark iron chain/cord
+      const cSteps = Math.max(4, Math.ceil(cordLen * c.d * 1.6));
+      for (let i = 0; i <= cSteps; i++) {
+        const ct = i / cSteps;
+        c.buf.set(Math.round(c.X(ax + swing * ct * 0.88)), Math.round(c.Y(ay + cordLen * ct)), P.ink[0]!);
+      }
+      // Sculpted glowing lantern body + gold collar & fluttering crimson silk tassel
+      const Ya = Math.floor(c.Y(top - 1)), Yb = Math.ceil(c.Y(top + hh + 9.5));
+      const Xa = Math.floor(c.X(lx - r - 3)), Xb = Math.ceil(c.X(lx + r + 3));
+      for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
+        const ly = c.ly(Y + 0.5);
+        const vv = (ly - top) / hh;
+        if (vv < 0) continue;
+        if (vv > 1.0) {
+          const dy = ly - (top + hh);
+          if (dy > 8.8) continue;
+          const tv = dy / 8.8;
+          const tx = lx + swing * 0.22 + tv * (swing * 0.65 + Math.sin(lph - dy * 0.28) * 1.2);
+          const dx = c.lx(X + 0.5) - tx;
+          if (dy < 1.5) {
+            if (Math.abs(dx) <= 1.5) c.buf.set(X, Y, Math.abs(dx) < 0.6 ? P.gold[0]! : P.gold[2]!);
+            continue;
+          }
+          const hwT = dy < 6.4 ? 1.25 : 0.75;
+          if (Math.abs(dx) <= hwT) c.buf.set(X, Y, dx < 0 ? P.red[2]! : P.red[4]!);
+          continue;
+        }
+        const u = (c.lx(X + 0.5) - (lx - r)) / (2 * r);
+        const kx = Math.abs(u - 0.5) * 2;
+        if (vv < 0.13 || vv > 0.87) {
+          if (kx < 0.64) c.buf.set(X, Y, vv < 0.08 ? P.bronze[2]! : P.lacquer[3]!);
+          continue;
+        }
+        const env = Math.sqrt(Math.max(0, 1 - Math.pow(vv * 2 - 1, 2))) * 1.04;
+        if (kx > env) continue;
+        if (kx > env - 0.16) { c.buf.set(X, Y, P.umber[5]!); continue; }
+        const core = Math.hypot(u - 0.44, (vv - 0.5) * 1.25);
+        let col: number;
+        if (core < 0.26 + flick) col = tone(P.ember, clamp(0.14 + core * 2.2 - flick, 0.04, 0.86), X, Y, 0.26);
+        else if (Math.abs(((vv * 4.5) % 1) - 0.5) < 0.09) col = isWhite ? P.paper[3]! : P.umber[4]!;
+        else col = isWhite ? tone(P.paper, u < 0.3 ? 0.12 : u < 0.7 ? 0.30 : 0.58, X, Y, 0.28) : crimsonPx(u < 0.3 ? 0.20 : u < 0.7 ? 0.42 : 0.72, X, Y);
+        c.buf.set(X, Y, col);
+      }
+    };
+
+    if (p.kind === "paifang") {
+      // Flanking lower side-roof eave brackets on the near side of the ceremonial Paifang
+      const eaveY = -p.h + 71;
+      const reach = pw * 1.34;
+      paintLantern(-reach, eaveY, 5.4, 15.2, false, 0.00);
+      paintLantern(reach,  eaveY, 5.4, 15.2, true,  0.46);
+      return;
+    }
+
+    const T = toriiDims({ span: p.span, h: p.h, pw });
+    const zNear = -half;
+    if (p.legs) {
+      // Pair of swaying shrine lanterns under the near side's outer upturned ryōbu leg jade gable eave tips (clear of columns!)
+      const zc = zNear - T.legR * 1.1;
+      const xOff = s * zc;
+      const capY = -T.legH + 1;
+      paintLantern(-T.legD + xOff - T.legR * 2.6, capY, 5.2, 14.4, false, 0.10);
+      paintLantern(T.legD + xOff + T.legR * 2.3,  capY, 5.2, 14.4, true,  0.58);
+      return;
+    }
+
+    // Tunnel Torii near-pillar iron hook lantern (exact match to op.gate lines 496-500, zero ghost doubles!)
+    const corbelY = T.nukiY + T.nukiH * 0.28;
+    const corbelReach = pw * 0.94;
+    const lDir = p.hasGarland ? -1 : 1;
+    const hookReach = lDir < 0 ? corbelReach * 1.24 : corbelReach * 1.06;
+    const lhx = s * zNear + lDir * hookReach;
+    paintLantern(lhx, corbelY + 2, 4.7, 13.8, false, 0.22);
   },
 });

@@ -1861,3 +1861,64 @@ test("Round 38 S15: Hoài Phố bay-horizon mist seal (zero flat far-plain shelf
   const haloY1 = hpHalo.y * PLANES.far.rate * xfF.g + xfF.offY + by1 * xfF.g;
   assert.ok(haloY1 <= 260, `air-halo-hoaipho (${haloY1.toFixed(0)}px) must sit cleanly above distant bay peaks (>300px)`);
 });
+
+test("Round 39 S16: Kagami far-horizon mist feathering (fadeFoot >= 0.98) & Gate Road / Kumoji 1600+2560 continuity", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+
+  // 1. All 8 sky-horizon-* banks dissolve smoothly to >= 0.98 haze at their bases (zero bottom step)
+  const horizons = world.sprites.filter((s) => s.id.startsWith("sky-horizon-"));
+  assert.equal(horizons.length, 8, "all 8 sky-horizon-* banks present");
+  for (const s of horizons) {
+    assert.ok(Array.isArray(s.fadeFoot) && s.fadeFoot[1] >= 0.98,
+      `${s.id} must dissolve smoothly into far horizon haze (fadeFoot=${JSON.stringify(s.fadeFoot)})`);
+  }
+
+  // 2. air-mist-kagami-west frames cleanly over Kagami far-west horizon at 1600x900 & 2560x1440@2x with 0px Hoài Phố bleed
+  const kagWest = world.sprites.find((s) => s.id === "air-mist-kagami-west");
+  assert.ok(kagWest && kagWest.frames === 8 && kagWest.under === true && (kagWest.fade ?? 0) >= 0.40,
+    "air-mist-kagami-west exists as subtle under:true far-horizon wisp");
+  const [bx0, by0, bx1, by1] = painter(kagWest.kind).bounds({ ...kagWest.p, frame: 0 });
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    const sp = world.spawns.find((s) => s.id === "catch");
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(sp.x, sp.y, framingAt(world.tracks, sp.x, () => false, sp.y), 1);
+    const xf = planeXf(cam.state(), PLANES.far.rate);
+    const x0 = kagWest.x * PLANES.far.rate * xf.g + xf.offX + bx0 * xf.g;
+    const x1 = kagWest.x * PLANES.far.rate * xf.g + xf.offX + bx1 * xf.g;
+    const y0 = kagWest.y * PLANES.far.rate * xf.g + xf.offY + by0 * xf.g;
+    const y1 = kagWest.y * PLANES.far.rate * xf.g + xf.offY + by1 * xf.g;
+    assert.ok(x1 > 0 && x0 < W * 0.5 && y0 >= 250 && y1 <= Hf * 0.6,
+      `${W}x${Hf} air-mist-kagami-west framed cleanly: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+
+    // 3. Zero uncovered farPlainY horizon columns across Kagami, Gate Road & Kumoji
+    const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+    for (const [label, xH, yH] of [["kagami", 100, 62], ["gate-road", 132, 62], ["kumoji-st", 263.5, 79], ["kumoji-mid", 291, 78.2]]) {
+      const c = new Camera();
+      c.W = W;
+      c.H = Hf;
+      c.snap(xH * H, yH * H, framingAt(world.tracks, xH * H, () => false, yH * H), 1);
+      const st = c.state();
+      const fy = rowOf(st, PLANES.far.rate, 62.6 * H);
+      const cov = new Uint8Array(W);
+      for (const s of skyParts) {
+        const r = PLANES[s.plane].rate, xfS = planeXf(st, r), m = getMan(s.p.sets[0].base);
+        const sx0 = Math.max(0, Math.floor(s.x * r * xfS.g + xfS.offX - m.ax * xfS.g));
+        const sx1 = Math.min(W, Math.ceil(s.x * r * xfS.g + xfS.offX + (m.w - m.ax) * xfS.g));
+        const sy0 = s.y * r * xfS.g + xfS.offY - m.ay * xfS.g, sy1 = sy0 + m.h * xfS.g;
+        if (sy0 <= fy + 4 && sy1 >= fy - 4) for (let x = sx0; x < sx1; x++) cov[x] = 1;
+      }
+      let uncov = 0;
+      for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+      assert.equal(uncov, 0, `${W}x${Hf} ${label}: ${uncov}/${W} uncovered farPlainY cols`);
+    }
+  }
+});

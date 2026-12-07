@@ -170,14 +170,14 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // Overlapping saddles (including `sky-horizon-bridge-w` behind Walker's west flank and `sky-horizon-bridge-c` across
   // the east-of-Walker saddle) cover `uHz` completely at every zoom so zero straight horizontal sky-to-mist shelf shows
   // (Round 29 S6: whisper-smooth fade gradient max adj delta <= 0.03 across Kagami <-> Gate Road <-> Palace <-> Court <-> East!)
-  skyPart("sky-horizon-far-w", "sky-horizon-east", -1360, -38, { drift: 0.58, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 0.62, fade: 0.10, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 0.56, fade: 0.13, fadeFoot: [0.52, 0.95], reach: 1050 });
-  skyPart("sky-horizon-c1", "sky-horizon-east", 110, -38, { drift: 0.60, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 0.58, fade: 0.10, fadeFoot: [0.52, 0.95], reach: 1050 });
-  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 0.64, fade: 0.08, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-e2", "sky-horizon-east", 1560, -38, { drift: 0.60, fade: 0.09, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-far-e", "sky-hoaipho-bank", 2160, -32, { drift: 0.58, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
+  skyPart("sky-horizon-far-w", "sky-horizon-east", -1360, -38, { drift: 0.58, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
+  skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 0.62, fade: 0.10, fadeFoot: [0.46, 0.98], reach: 1050 });
+  skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 0.56, fade: 0.13, fadeFoot: [0.48, 0.99], reach: 1050 });
+  skyPart("sky-horizon-c1", "sky-horizon-east", 110, -38, { drift: 0.60, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
+  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 0.58, fade: 0.10, fadeFoot: [0.48, 0.99], reach: 1050 });
+  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 0.64, fade: 0.08, fadeFoot: [0.46, 0.98], reach: 1050 });
+  skyPart("sky-horizon-e2", "sky-horizon-east", 1560, -38, { drift: 0.60, fade: 0.09, fadeFoot: [0.46, 0.98], reach: 1050 });
+  skyPart("sky-horizon-far-e", "sky-hoaipho-bank", 2160, -32, { drift: 0.58, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
 
   // Layer 3 (mid-far cumulus wings): Distinct sunlit Shinkai cumulus banks spanning west, east, Tsuji, and far-east sky
   // Never flipped (sun always upper-left), native level 1.0, atmospheric `fadeFoot` blending bases softly into horizon air
@@ -694,6 +694,10 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   });
   airSprite("air-halo-hoaipho", "far", "sky.shimmer", 1260, HARBOUR_Y, 158, { w: 184, h: 42, kind: "halo" }, {
     fps: 4, fade: 0.44, under: true, bob: { ay: 1, py: 9.0, ax: 2, px: 12.4, ph: 2.3 },
+  });
+  // Round 39 S16 — Kagami western far-horizon silk mist feathering (strictly above Hoài Phố, 0 reseed!)
+  airSprite("air-mist-kagami-west", "far", "sky.shimmer", 210, LAKE_Y, 18, { w: 210, h: 42, kind: "wisps" }, {
+    fps: 4, fade: 0.42, under: true, bob: { ay: 1, py: 9.4, ax: 3, px: 13.8, ph: 0.6 },
   });
 }
 

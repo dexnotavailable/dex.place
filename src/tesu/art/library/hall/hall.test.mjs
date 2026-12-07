@@ -712,4 +712,28 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("hp.mirrorlife", { phase: 0 }, 1, 5, 180);
   checkAnimDiff("tsuji.shrine.life", { w: 164, h: 186 }, 2, 6, 500);
   checkAnimDiff("tsuji.shrine.life", { w: 140, h: 174, summit: true }, 2, 6, 1500);
+
+  // Round 39 P19: Gate Road living threshold & tunnel gate lanterns (`op.gatelife` + `noLantern: true` on tunnel torii,
+  // zero ghost doubles!) + enriched `op.gategarland` w/ prayer slips, AND Yuemen overhead aqueduct flume swaying
+  // sky-lanterns (`yuemen.flumelantern` + `noLanterns: true`) + live foaming spout cistern (`yuemen.flumesplash` + `noSplash: true`)!
+  const gateLives = w.sprites.filter((s) => s.kind === "op.gatelife" && s.plane === "front");
+  assert.equal(gateLives.length, 5, `all 5 Gate Road gates have live swaying front-plane op.gatelife lanterns (got ${gateLives.length})`);
+  for (const sp of gateLives) {
+    assert.ok((sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 6, `Gate Road lantern ${sp.id} animated (${sp.frames}f @ ${sp.fps}fps)`);
+  }
+  const tunnelGates = w.pieces.filter((p) => p.kind === "op.gate" && p.plane === "play" && p.p.kind === "torii" && !p.p.legs);
+  assert.equal(tunnelGates.length, 3, `all 3 Gate Road tunnel torii placed (got ${tunnelGates.length})`);
+  for (const tg of tunnelGates) assert.equal(tg.p.noLantern, true, `tunnel torii at x=${tg.x} skips static pillar lantern so op.gatelife has zero doubles`);
+  const flumePc = w.pieces.find((p) => p.kind === "yuemen.flume");
+  assert.equal(flumePc?.p.noLanterns, true, "yuemen.flume skips static hanging sky-lanterns when live yuemen.flumelantern owns them");
+  assert.equal(flumePc?.p.noSplash, true, "yuemen.flume skips static spout splash when live yuemen.flumesplash owns it");
+  const flumeLans = w.sprites.filter((s) => s.kind === "yuemen.flumelantern");
+  assert.ok(flumeLans.length >= 20, `Yuemen overhead aqueduct has >= 20 live swaying yuemen.flumelantern sprites (got ${flumeLans.length})`);
+  const flumeSp = w.sprites.find((s) => s.id === "yuemen-flume-splash" && s.kind === "yuemen.flumesplash");
+  assert.ok(flumeSp && (flumeSp.frames ?? 1) >= 8 && (flumeSp.fps ?? 0) >= 8, `Yuemen flume splash cistern live (${flumeSp?.frames}f @ ${flumeSp?.fps}fps)`);
+  checkAnimDiff("op.gatelife", gateLives[0].p, 2, 6, 200);
+  checkAnimDiff("op.gatelife", gateLives[1].p, 2, 6, 200);
+  checkAnimDiff("op.gatelife", gateLives[2].p, 2, 6, 80);
+  checkAnimDiff("yuemen.flumelantern", { crimson: true }, 2, 6, 250);
+  checkAnimDiff("yuemen.flumesplash", flumeSp.p, 0, 4, 60);
 });

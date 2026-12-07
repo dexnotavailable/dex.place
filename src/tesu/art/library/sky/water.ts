@@ -147,23 +147,23 @@ export const caustics = definePainter<CausticsP>("sky.caustics", {
         const r2 = nx * nx + ny * ny;
         if (r2 >= 1.0) continue;
         const env = Math.pow(1 - r2, 1.05);
-        // Domain-warped perspective-flattened dual-wave caustic lace (organic curved liquid ripples, zero straight grid lines)
-        const warpX = (vnoise(lx / 13, ly / 5.5, c.seed + 19) - 0.5) * 2.6;
-        const warpY = (vnoise(lx / 16 + 7, ly / 6.5, c.seed + 31) - 0.5) * 2.2;
-        const w1 = Math.sin(lx * 0.125 + warpX + Math.sin(ly * 0.31 + warpY + ang + sPh) * 1.65 - ang + sPh);
-        const w2 = Math.sin(lx * 0.088 - warpY * 0.9 - ly * 0.39 + Math.cos(lx * 0.075 - ang + sPh) * 1.15 + ang + sPh * 1.7);
+        // Domain-warped perspective-flattened dual-wave shallow-water shimmer (Round 39 W18: delicate translucent
+        // sky-jade water glint — ZERO chalk-white P.cloud cross-hatched oval splash blobs in open deep water!)
+        const warpX = (vnoise(lx / 15, ly / 5.0, c.seed + 19) - 0.5) * 2.2;
+        const warpY = (vnoise(lx / 18 + 7, ly / 6.0, c.seed + 31) - 0.5) * 1.8;
+        const w1 = Math.sin(lx * 0.115 + warpX + Math.sin(ly * 0.34 + warpY + ang + sPh) * 1.45 - ang + sPh);
+        const w2 = Math.sin(lx * 0.082 - warpY * 0.8 - ly * 0.42 + Math.cos(lx * 0.072 - ang + sPh) * 1.05 + ang + sPh * 1.7);
         const ridge = 1 - Math.abs(w1 + w2) * 0.5;
         const net = ridge * ridge * env;
-        if (net < 0.50) continue;
-        // Soft sunlit aqua-silver water filigree (airy Bayer translucency; bright cloud[0] only at hottest caustic nodes)
-        if (net > 0.86 && bayer4(x, y) < 0.62) {
-          b.set(x, y, P.cloud[0]!);
-        } else if (net > 0.72 && bayer4(x, y) < 0.56) {
-          b.set(x, y, P.cloud[1]!);
-        } else if (net > 0.58 && ((x + y) & 1) === 0 && bayer4(x, y) < 0.62) {
+        if (net < 0.58) continue;
+        if (net > 0.88 && bayer4(x, y) < 0.44) {
           b.set(x, y, P.jade[0]!);
-        } else if (((x + y * 2) & 3) === 0) {
+        } else if (net > 0.74 && ((x + y) & 1) === 0 && bayer4(x, y) < 0.52) {
           b.set(x, y, P.jade[1]!);
+        } else if (net > 0.64 && ((x + y * 2) & 3) === 0) {
+          b.set(x, y, P.jade[2]!);
+        } else if (((x + y * 3) & 3) === 0 && bayer4(x, y) < 0.35) {
+          b.set(x, y, P.jade[3]!);
         }
       }
     }

@@ -106,8 +106,8 @@ const WALKER_BEHIND: Veil[] = [
 ];
 const MID_POOLS: [number, number, number][] = [
   // the karst standing in the lake (P2 below): pools at their feet, soft varied density so mist
-  // cradles the Storr crags, bridge ridge, and op.karst massifs organically (no solid white bar)
-  [700, 120, 0.9], [1230, 75, 0.35], [1820, 185, 0.82], [2680, 155, 0.72], [2970, 170, 0.92], [3260, 240, 0.88], [3640, 150, 0.85], [4020, 150, 0.48], [4520, 160, 0.9], [5250, 130, 0.42],
+  // cradles the Storr crags, bridge ridge, and op.karst massifs organically (no bright white horizontal ovals!)
+  [700, 120, 0.9], [1230, 75, 0.35], [1820, 185, 0.82], [2680, 165, 0.44], [2970, 185, 0.50], [3260, 240, 0.72], [3640, 150, 0.78], [4020, 150, 0.48], [4520, 160, 0.85], [5250, 130, 0.42],
 ];
 /**
  * (kagami9 r1, W1-9; reference 4's three depths of fog) Mist drifting over the open water between
@@ -154,8 +154,8 @@ const KAGAMI_FOG: FogLayer[] = [
   { plane: "sky", density: 0.62, height: 70, apron: 0, roll: 0.75, size: 540, drift: 0.4, colour: "#d6eef9", cover: 0.74 },
   { plane: "far", behind: true, density: 0.72, height: 124, apron: 0, roll: 0.85, size: 320, drift: 0.6, colour: "#def0f9", pools: HORIZON_POOLS, cover: 0.44, veils: WALKER_BEHIND },
   { plane: "far", density: 0.88, height: 104, apron: 22, roll: 0.78, size: 280, drift: 1, colour: "#e3f2fa", pools: FAR_POOLS, cover: 0.48, foot: 0.26, veils: WALKER_VEILS },
-  // Richer volumetric mid-distance fog banks & multi-altitude veils cradling Storr/op.karst valleys cleanly (trimmed apron keeps reflections crisp)
-  { plane: "mid", density: 0.70, height: 78, apron: 22, roll: 0.82, size: 195, drift: 1.8, colour: "#eaf5fb", pools: MID_POOLS, cover: 0.22, foot: 0.20, veils: MID_VEILS },
+  // Richer volumetric mid-distance fog banks & multi-altitude veils cradling Storr/op.karst valleys cleanly (softened apron + cool sky-blue tint dissolve ovals seamlessly into glassy lake reflection!)
+  { plane: "mid", density: 0.56, height: 78, apron: 14, roll: 0.82, size: 195, drift: 1.8, colour: "#dceef9", pools: MID_POOLS, cover: 0.22, foot: 0.16, veils: MID_VEILS },
   { plane: "back", density: 0.30, height: 38, apron: 12, roll: 0.85, size: 130, drift: 2.4, colour: "#eef7fc", pools: BACK_POOLS, cover: 0, foot: 0.16, veils: BACK_VEILS },
   FALLS_FOOT,
 ];

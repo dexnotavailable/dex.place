@@ -99,7 +99,9 @@ export function shanshui(b: WorldBuilder): void {
     w: KUMOJI_X1 - h(261.9),
     depth: h(2.6),
     pts: [0, 0, h(4.6), 0, h(38.1), -h(1.2), h(77.7), -h(2.6), KUMOJI_X1 - h(261.9), TSUJI_Y - KUMOJI_Y],
-    piers: [266.0, 279, 293, 307, 321, 340.4].map((x) => h(x) - h(261.9)),
+    // Round 39 W18: include 372.0 H (Peak Needle) matching tsuji.ts so 340.4..372.0 H spans cleanly as ONE seamless
+    // Song Zhaozhou stone arch across 362 H over Yuemen Night Market with ZERO floating intermediate piers!
+    piers: [266.0, 279, 293, 307, 321, 340.4, 372.0].map((x) => h(x) - h(261.9)),
     cantileverWest: true,
     noWheel: true,
   }, { z: -0.5 });

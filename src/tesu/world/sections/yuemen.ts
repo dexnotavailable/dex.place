@@ -9,6 +9,7 @@
 // - The stair down the ring's leg to the Sky Well comes with that place.
 
 import { h } from "../../config.ts";
+import { flumeLanternSpots } from "../../art/painters/palace.ts";
 import type { WorldBuilder } from "../build.ts";
 import { TSUJI_Y } from "./shanshui.ts";
 
@@ -102,7 +103,13 @@ export function yuemen(b: WorldBuilder): void {
     [h(397.2), h(400.8), h(77.02)],  // 399 H Tsuji monolith
     [h(414.0), h(418.0), h(76.6)],   // 416 H Kumoji-East monolith (east hairpin)
   ];
-  b.piece("play", "yuemen.flume", 0, 0, { pts: FLUME_PTS, rx: RING_CX, ry: RING_CY, r: RING_R, pillars: flumePillars }, { z: 3 });
+  b.piece("play", "yuemen.flume", 0, 0, { pts: FLUME_PTS, rx: RING_CX, ry: RING_CY, r: RING_R, pillars: flumePillars, noLanterns: true, noSplash: true }, { z: 3 });
+  // Live 8-frame swaying overhead aqueduct sky-lanterns (1:1 parity w/ cedar brackets) + gushing cistern splash (Round 39 P19)
+  flumeLanternSpots(FLUME_PTS, RING_CX, RING_CY, RING_R).forEach(([lx, ly, crimson], i) => {
+    b.sprite({ id: `yuemen-flume-lan-${i}`, plane: "play", kind: "yuemen.flumelantern", x: lx, y: ly, p: { crimson, phase: (i * 0.27) % 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7850 + i) });
+  });
+  const flEndX = FLUME_PTS[FLUME_PTS.length - 2]!, flEndY = FLUME_PTS[FLUME_PTS.length - 1]!;
+  b.sprite({ id: "yuemen-flume-splash", plane: "play", kind: "yuemen.flumesplash", x: flEndX, y: flEndY, p: { rx: RING_CX - flEndX, ry: RING_CY - flEndY, r: RING_R }, frames: 8, fps: 8, reflect: false, seed: 7919 * 7870 });
   b.ride({
     id: "flume", pts: FLUME_PTS, secs: 40, cars: [], hang: 0, oneWay: true, slide: { min: 2.2, gain: 7 }, splash: true,
     top: { x: RING_CX, y: ringTop(h(361)), anchor: 0.72, secs: 4 },

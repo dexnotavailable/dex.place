@@ -579,6 +579,11 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 }
 .ftr__chip:focus-visible { background: var(--chip); outline: 2px solid var(--azure); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
 .ftr__chip:active { transform: translateY(1px) scale(0.98); box-shadow: none; transition-duration: var(--d-press); }
+@media (max-width: 560px) {
+  /* Keep the 5 OPENS LATER chips in a balanced 2-row wrap on 390px phones (no lonely 3rd-row orphan) while keeping 44px tap height */
+  .ftr__chips { gap: 6px; }
+  .ftr__chip { gap: 6px; padding: 4px 10px 4px 6px; }
+}
 /* wide screens: the chips share the row, the nav links run across the middle (site loop v2 round 1: at 1920 the footer
    left a big empty middle) */
 @media (min-width: 1100px) {

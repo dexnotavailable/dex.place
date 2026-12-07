@@ -37,7 +37,7 @@ function viaductRampart(b: WorldBuilder, road: number[], name: string, pillars: 
     // Seat monolith tops cleanly behind the lower viaduct deck sill (h(2.42) < h(2.6) deck depth)
     // so there is zero gap beneath the viaduct and zero horizontal slab cutting across open arches.
     const top = yAt(Math.min(x1, Math.max(x0, h(x)))) + h(2.42);
-    b.piece("play", "pillar", h(x), top, { w: h(w), h: h(226) - top }, { z: -2 });
+    b.piece("play", "pillar", h(x), top, { w: h(w), h: h(226) - top, shoulder: true }, { z: -2 });
   }
   return yAt;
 }
@@ -56,11 +56,13 @@ export function tsuji(b: WorldBuilder): void {
   const yT = viaductRampart(b, [KUMOJI_X1, TSUJI_Y, TSUJI_X1, TSUJI_Y], "tsuji", [[386, 4.2], [399, 3.6]]);
   // One continuous weathered-stone imperial sky-causeway spanning Tsuji's flat crossroads AND the climbing
   // kumoji-east ramp (362..448 H) so the 410 H transition has 0 seam, 0 sliced arch, and 0 beige cutoff!
+  // Round 39 W18: include 340.4 H (Yuemen west column), 372.0 H (Peak Needle), and 446.0 H (east bridgehead karst spur)
+  // so 340.4..372.0 H & 372.0..386.0 H span cleanly as sweeping Song Zhaozhou stone arches with ZERO floating piers!
   b.piece("play", "tsuji.causeway", KUMOJI_X1, TSUJI_Y, {
     w: h(448) - KUMOJI_X1,
     depth: h(2.6),
     pts: [0, 0, TSUJI_X1 - KUMOJI_X1, 0, h(430) - KUMOJI_X1, -h(1.4), h(448) - KUMOJI_X1, h(71.6) - TSUJI_Y],
-    piers: [386, 399, 416, 429, 442].map((x) => h(x) - KUMOJI_X1),
+    piers: [340.4, 372.0, 386, 399, 416, 429, 442, 446.0].map((x) => h(x) - KUMOJI_X1),
   }, { z: -0.5 });
   // crossroads tea inns, lantern/scroll merchant shops & Sky Well lift headhouse (scaled heroically vs Zhusha!)
   const tsujiInns: [number, number, number, number][] = [
@@ -169,6 +171,8 @@ function chainStair(b: WorldBuilder): void {
 function eastward(b: WorldBuilder): void {
   // --- Kumoji's east stretch, rising gently to the pavilion's bridge (dressed by the continuous tsuji.causeway above)
   const yE = viaductRampart(b, [TSUJI_X1, TSUJI_Y, h(430), TSUJI_Y - h(1.4), h(448), h(71.6)], "kumoji-east", [[416, 4.0], [429, 3.6], [442, 4.4]]);
+  // Round 39 W18: flared mossy karst rock spur grounding Kumoji-East's final east bridgehead pier (446.0 H, explicit seed -> 0 reseed!)
+  b.piece("play", "pillar", h(446.0), yE(h(446.0)) + h(2.50), { w: h(2.4), h: h(226) - (yE(h(446.0)) + h(2.50)), spur: true }, { z: -2, seed: 7919 * 6310 });
   // the arched cedar & hemp suspension footbridge to the East Pavilion (grounded onto both bridgeheads!)
   b.walk([h(448), h(71.6), PAV_X0, PAV_Y], { surface: "wood", oneWay: true, name: "pavilion-bridge" });
   b.piece("play", "plank", h(448), h(71.6), { w: PAV_X0 - h(448), y1: PAV_Y - h(71.6), bridge: true }, { z: 2 });

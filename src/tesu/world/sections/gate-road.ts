@@ -158,14 +158,17 @@ export function gateRoad(b: WorldBuilder): void {
   // derrick" whose roofs sat on the east sky isle): the ryōbu's cap at ~3.5x her drawn height (H x
   // charScale), the paifang the tallest by ~1.15x through its roof stack, its ridge clear under the isle
   gateAt(GATE_XS[0]!, { kind: "torii", span: h(2.6), h: h(2.9), legs: true });
+  b.sprite({ id: "gate-life-ryobu", plane: "front", kind: "op.gatelife", x: GATE_XS[0]!, y: yOn(ROAD, GATE_XS[0]!) + 2, p: { kind: "torii", span: h(2.6), h: h(2.9), legs: true, key: GATE_XS[0]!, phase: 0.05 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7840 });
   gateAt(GATE_XS[1]!, { kind: "paifang", span: h(2.8), h: h(3.1) });
-  // (the tunnel's gates tied into one way through by live 8-frame swaying paper lantern garlands!)
+  b.sprite({ id: "gate-life-paifang", plane: "front", kind: "op.gatelife", x: GATE_XS[1]!, y: yOn(ROAD, GATE_XS[1]!) + 2, p: { kind: "paifang", span: h(2.8), h: h(3.1), key: GATE_XS[1]!, phase: 0.38 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7841 });
+  // (the tunnel's gates tied into one way through by live 8-frame swaying paper lantern garlands & live pillar lanterns!)
   TUNNEL_GATE_XS.forEach((x, i) => {
     const next = TUNNEL_GATE_XS[i + 1];
     const garlandVec = next !== undefined ? ([next - x, yOn(ROAD, next) - yOn(ROAD, x)] as [number, number]) : undefined;
-    gateAt(x, { kind: "torii", span: h(2.1), h: h(3.12), pw: 26, ...(garlandVec ? { garland: garlandVec, noGarland: true } : {}) });
+    gateAt(x, { kind: "torii", span: h(2.1), h: h(3.12), pw: 26, noLantern: true, ...(garlandVec ? { garland: garlandVec, noGarland: true } : {}) });
+    b.sprite({ id: `gate-life-tunnel-${i}`, plane: "front", kind: "op.gatelife", x, y: yOn(ROAD, x) + 2, p: { kind: "torii", span: h(2.1), h: h(3.12), pw: 26, hasGarland: Boolean(garlandVec), key: x, phase: (i * 0.31) % 1 }, frames: 8, fps: 6, reflect: false, seed: 7919 * (7842 + i) });
     if (garlandVec) {
-      b.sprite({ id: `gate-garland-${i}`, plane: "play", kind: "op.gategarland", x, y: yOn(ROAD, x) + 2, p: { h: h(3.12), pw: 26, to: garlandVec }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7640 + i) });
+      b.sprite({ id: `gate-garland-${i}`, plane: "play", kind: "op.gategarland", x, y: yOn(ROAD, x) + 2, p: { h: h(3.12), pw: 26, to: garlandVec }, frames: 8, fps: 6, reflect: false, seed: 7919 * (7640 + i) });
     }
   });
   seedAt(b, seed0 + 2 * NINE.length);

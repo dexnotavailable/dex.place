@@ -994,4 +994,96 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   assert.ok(reachedNextFlight, "Pivoting on chain-landing-1 climbs seamlessly onto chain-stair-2");
   assert.ok(peakMaxDelta <= 0.225, `The Peak Chain Stair switchback slope transitions stay smoothly bounded (${peakMaxDelta.toFixed(3)})`);
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+
+  // 11. Round 39 G20: 3-hit m1_2/m1_3 slope-pitched lunge dust & sword-tip gleam, flat/slope turnaround cancels, 4-ride dismount polish & lean hot-loop FPS budget
+  const { dismountFlourish } = await import("./zhusha/controller.ts");
+  const m1Vfx = [];
+  const shRamp = w.walks.find((wk) => wk.name === "shiraito");
+  const zM1 = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { m1Vfx.push({ id, ...o }); } } }, [132 * H, walkY(shRamp, 132 * H)]);
+  const colM1 = new Collision(w.walks, w.walls);
+  colM1.move(zM1.body, 0, 1);
+  zM1.snapSlope(colM1);
+  const inpM1 = new FakeInput();
+  inpM1.tick = 1;
+  zM1.update(inpM1, colM1); // capture world & slope
+  // Step through m1_1 -> m1_2 -> m1_3 on Shiraito's 37° wet-slate slope
+  inpM1.tick++;
+  inpM1.press("m1");
+  zM1.update(inpM1, colM1);
+  assert.equal(zM1.lastAction, "m1_1", "starts m1_1 on slope");
+  for (let i = 0; i < 14 && zM1.lastAction !== "m1_2"; i++) {
+    inpM1.tick++;
+    if (i === 5) inpM1.press("m1");
+    zM1.update(inpM1, colM1);
+  }
+  assert.equal(zM1.lastAction, "m1_2", "chains cleanly into m1_2 on slope");
+  for (let i = 0; i < 16 && zM1.lastAction !== "m1_3"; i++) {
+    inpM1.tick++;
+    if (i === 6) inpM1.press("m1");
+    zM1.update(inpM1, colM1);
+  }
+  assert.equal(zM1.lastAction, "m1_3", "chains cleanly into m1_3 on slope");
+  const m1Flashes = m1Vfx.filter((v) => v.id === "flash.gold");
+  const m1Streaks = m1Vfx.filter((v) => v.id === "streak.mark");
+  const m1Dusts = m1Vfx.filter((v) => v.id === "dust.kick" && v.colour === "#8ba0ad");
+  assert.ok(m1Flashes.length >= 2, `m1_2 & m1_3 emit brief sword-tip gleams (got ${m1Flashes.length})`);
+  assert.ok(m1Streaks.length >= 2 && m1Streaks.every((s) => Math.abs(s.rotation) > 8), "m1_2 & m1_3 sword-tip gleams pitch smoothly along slopeRad");
+  assert.ok(m1Dusts.length >= 2, `m1_2 & m1_3 emit surface-matched wet-slate lunge push-off dust (got ${m1Dusts.length})`);
+
+  // reducedMotion keeps flash.gold gleam while omitting dynamic streak.mark & extra lunge dust
+  const m1RmVfx = [];
+  const zM1Rm = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { m1RmVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: true } }, [132 * H, walkY(shRamp, 132 * H)]);
+  const colM1Rm = new Collision(w.walks, w.walls);
+  colM1Rm.move(zM1Rm.body, 0, 1);
+  zM1Rm.snapSlope(colM1Rm);
+  const inpM1Rm = new FakeInput();
+  inpM1Rm.tick = 1;
+  inpM1Rm.press("m1");
+  zM1Rm.update(inpM1Rm, colM1Rm);
+  for (let i = 0; i < 14 && zM1Rm.lastAction !== "m1_2"; i++) {
+    inpM1Rm.tick++;
+    if (i === 5) inpM1Rm.press("m1");
+    zM1Rm.update(inpM1Rm, colM1Rm);
+  }
+  assert.ok(m1RmVfx.some((v) => v.id === "flash.gold") && !m1RmVfx.some((v) => v.id === "streak.mark"), "reducedMotion trims m1_2 dynamic streak cleanly");
+
+  // Responsive attack-to-turnaround cancels on BOTH flat ground (hoai-pho) and steep slope (shiraito)
+  for (const [label, x0, y0] of [["flat", 120 * H, hpWalk.pts[1]], ["slope", 132 * H, walkY(shRamp, 132 * H)]]) {
+    const zTurn = new Zhusha(host(), [x0, y0]);
+    const colT = new Collision(w.walks, w.walls);
+    colT.move(zTurn.body, 0, 1);
+    zTurn.snapSlope(colT);
+    zTurn.facing = 1;
+    const inpT = new FakeInput();
+    inpT.tick = 1;
+    inpT.press("m1");
+    zTurn.update(inpT, colT);
+    // Hold opposite direction (left) to verify responsive moveFrom turnaround cancel
+    inpT.down.add("left");
+    let cancelled = false;
+    for (let i = 0; i < 24; i++) {
+      inpT.tick++;
+      zTurn.update(inpT, colT);
+      if (zTurn.state === "free" && zTurn.facing === -1) { cancelled = true; break; }
+    }
+    assert.ok(cancelled && zTurn.body.grounded, `${label}: attack-to-turnaround cancel pivots cleanly to -1 while staying grounded`);
+  }
+
+  // 4-Ride arrival/dismount polish (Kagami Waterwheel Lift, Silk Line, Yuemen Flume, East Pavilion Kite Line)
+  for (const [rideId, surface, extraVfx] of [
+    ["waterwheel-lift", "wood", "embers.gold"],
+    ["silk-line", "stone", "ring.dust"],
+    ["flume", "stone", "ring.wide"],
+    ["kite-line", "stone", "feathers"],
+  ]) {
+    const rVfx = [];
+    dismountFlourish(rideId, { x: 500, y: 400, facing: 1 }, { spawn: (id, o) => { rVfx.push({ id, ...o }); } }, { surface, reducedMotion: false });
+    assert.ok(rVfx.some((v) => v.id === "dust.kick"), `${rideId} dismount spawns surface-matched step-off dust`);
+    assert.ok(rVfx.some((v) => v.id === extraVfx), `${rideId} dismount spawns bespoke ${extraVfx} flourish`);
+    const rmRVfx = [];
+    dismountFlourish(rideId, { x: 500, y: 400, facing: 1 }, { spawn: (id, o) => { rmRVfx.push({ id, ...o }); } }, { surface, reducedMotion: true });
+    assert.ok(rmRVfx.length < rVfx.length, `${rideId} reducedMotion trims secondary arrival particles cleanly`);
+  }
+  assert.ok(gameSrc.includes("dismountFlourish(") && gameSrc.includes('"waterwheel-lift"') && gameSrc.includes('"kite-line"'), "TesuGame wires dismountFlourish for all 4 rides");
+  assert.ok(gameSrc.includes("private planeDraws = new Map") && gameSrc.includes("Region-gated mote updates"), "TesuGame reuses planeDraws and region-gates mote ticks for lean FPS");
 });

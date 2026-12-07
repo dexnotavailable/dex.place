@@ -726,6 +726,28 @@ export const yuemenString = definePainter<YuemenStringP>("yuemen.string", {
           return tone(P.red, dx < 0 ? 0.62 : 0.90, x, y, 0.22);
         });
       }
+      // Subtle fluttering triangular crimson/gold/jade night-market bunting pennants high on open mid-span cables (Round 39 P19)
+      if (span > 320) {
+        for (const [pi, pt] of [0.38, 0.50, 0.62].entries()) {
+          const px0 = ax + span * pt;
+          const py0 = ropeY(pt) + 1;
+          const pSwing = Math.sin(phase + i * 1.5 + pi * 1.1) * 2.2;
+          const pH = 11.5;
+          const pW = 5.0;
+          const pRamp = pi === 0 ? P.red : pi === 1 ? P.gold : P.jade;
+          fill(c, px0 - pW - 4, py0, px0 + pW + 4, py0 + pH + 2, (x, y) => {
+            const dy = c.ly(y + 0.5) - py0;
+            if (dy < 0 || dy > pH) return 0;
+            const vt = dy / pH;
+            const cx = px0 + pSwing * vt * vt + Math.sin(phase - vt * 2.2 + pi) * 0.8 * vt;
+            const halfW = pW * (1 - vt);
+            const dx = c.lx(x + 0.5) - cx;
+            if (Math.abs(dx) > halfW) return 0;
+            if (dy < 1.3 || Math.abs(dx) > halfW - 1.1) return P.umber[5]!;
+            return tone(pRamp, clamp(0.28 + (dx / Math.max(1, halfW)) * 0.26 + vt * 0.18, 0.14, 0.88), x, y, 0.20);
+          });
+        }
+      }
     }
 
     // 2. Grounded weathered cedar poles seated on carved stone plinths sunk cleanly into ringTop(x)
@@ -1041,6 +1063,37 @@ export interface YuemenFlumeP {
   r: number;
   /** Play-plane karst monolith pillars [x0, x1, topY] (world px) so cliff brackets & diagonal knee-braces bolt solidly into rock! */
   pillars?: [number, number, number][];
+  /** Skip static hanging sky-lanterns under flume brackets so live `yuemen.flumelantern` sprites own them with zero doubles (Round 39 P19). */
+  noLanterns?: boolean;
+  /** Skip static foaming water jet/spray inside stone cistern so live `yuemen.flumesplash` owns it with zero doubles (Round 39 P19). */
+  noSplash?: boolean;
+}
+
+/** Exact deterministic bracket-tip coordinates [wx, topY, isCrimson] where overhead flume sky-lanterns hang (1:1 parity w/ `yuemen.flume`). */
+export function flumeLanternSpots(pts: number[], rx: number, ry: number, r: number): [number, number, boolean][] {
+  const gAt = (wx: number): number => {
+    const dx = wx - rx;
+    if (Math.abs(dx) >= r - 40) return Infinity;
+    return ry - Math.sqrt(r * r - dx * dx);
+  };
+  const out: [number, number, boolean][] = [];
+  let lanIdx = 0;
+  for (let i = 2; i < pts.length; i += 2) {
+    const ax = pts[i - 2]!, ay = pts[i - 1]!, bx = pts[i]!, by = pts[i + 1]!;
+    const dx = bx - ax, dy = by - ay;
+    const len = Math.hypot(dx, dy);
+    if (Math.abs(dy / len) < 0.26 && len > 180) {
+      const nL = Math.max(1, Math.floor(len / 310));
+      for (let j = 0; j < nL; j++) {
+        const u = (j + 0.5) / nL;
+        const wx = ax + dx * u, wy = ay + dy * u;
+        if (gAt(wx) - wy > 250) {
+          out.push([wx, wy + 20, (lanIdx++) % 2 === 0]);
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /**
@@ -1134,7 +1187,8 @@ export const yuemenFlume = definePainter<YuemenFlumeP>("yuemen.flume", {
         if (inStub && Math.abs(dx) > 2.1) return P.umber[5]!;
         return dx < 0 ? P.timber[2]! : P.timber[4]!;
       });
-      // forged iron suspension ring & short chain link
+      // forged iron suspension ring, glowing lantern & twin tassels (skipped when `noLanterns` is set so live `yuemen.flumelantern` owns them!)
+      if (p.noLanterns) return;
       fill(c, lx0 - 1.5, topY + 9, lx0 + 1.5, topY + 15, (x) => (Math.abs(c.lx(x + 0.5) - lx0) < 0.9 ? P.bronze[2]! : P.ink[0]!));
       // sculpted wood-framed sky-lantern with dark cap/base finials, vertical lacquer ribs & glowing ember core
       const rx = 8.5, ry = 10.5, cy = topY + 15 + ry;
@@ -1655,7 +1709,7 @@ export const yuemenFlume = definePainter<YuemenFlumeP>("yuemen.flume", {
         if (hash(Math.floor(lx / 2), Math.floor(ly / 2), 811) > 0.72) return P.pine[3]!;
         return tone(bi % 2 === 0 ? WARM_ST : COOL_ST, clamp(0.44 + (lx - lxEnd) / 70 * 0.20, 0.18, 0.90), x, y, 0.20);
       }
-      if (lx >= lxEnd - 1 && lx <= lxEnd + 30 && ly < gl - 4) {
+      if (!p.noSplash && lx >= lxEnd - 1 && lx <= lxEnd + 30 && ly < gl - 4) {
         const dx = lx - lxEnd;
         const jetY = (lyEnd - 1) + dx * 0.42 + (dx * dx) * 0.018;
         const inJet = dx >= 0 && dx <= 21 && Math.abs(ly - jetY) < 3.4 - dx * 0.06;
@@ -1675,6 +1729,146 @@ export const yuemenFlume = definePainter<YuemenFlumeP>("yuemen.flume", {
       }
       return 0;
     });
+  },
+});
+
+export interface YuemenFlumeLanternP {
+  /** Crimson (true) or warm parchment (false) overhead aqueduct sky-lantern; anchor at bracket `(wx, topY)`. */
+  crimson?: boolean;
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame swaying overhead Yuemen aqueduct sky-lantern & fluttering twin crimson silk tassels
+ * hanging cleanly from `yuemen.flume`'s fixed carved cedar bracket arm (paired with `noLanterns: true` -> ZERO ghost doubles!).
+ */
+export const yuemenFlumeLantern = definePainter<YuemenFlumeLanternP>("yuemen.flumelantern", {
+  bounds() {
+    return [-18, 7, 18, 52];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const isCrimson = p.crimson ?? true;
+    const swing = Math.sin(ph) * 2.8 + Math.sin(ph * 2 + 0.9) * 0.45;
+    const flick = 0.08 * Math.cos(ph * 2 + 1.3);
+    // Swinging forged-iron suspension ring & chain link (y = 8..15)
+    fill(c, -5, 8, 5, 16, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const ct = clamp((ly - 8) / 7, 0, 1);
+      const cx = swing * ct * 0.85;
+      const dx = Math.abs(lx - cx);
+      if (dx > 1.35) return 0;
+      return dx < 0.72 ? P.bronze[2]! : P.ink[0]!;
+    });
+    // Sculpted swaying ribbed wood-framed sky-lantern with glowing breathing ember core
+    const rx = 8.5, ry = 10.5, cx = swing, cy = 15 + ry;
+    fill(c, cx - rx - 2, cy - ry - 2.5, cx + rx + 2, cy + ry + 2.5, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const du = (lx - cx) / rx, dv = (ly - cy) / ry;
+      const d2 = du * du + dv * dv;
+      if (Math.abs(dv) >= 0.80 && Math.abs(dv) <= 1.08 && Math.abs(du) <= 0.62) {
+        return Math.abs(du) > 0.48 || Math.abs(dv) > 0.98 ? P.umber[5]! : P.bronze[2]!;
+      }
+      if (d2 > 1) return 0;
+      if (d2 > 0.80) return P.umber[5]!;
+      if (Math.abs(Math.abs(du) - 0.42) < 0.09) return P.umber[4]!;
+      const core = Math.hypot((du + 0.14) * 1.1, dv);
+      if (isCrimson) {
+        if (core < 0.38 + flick) return tone(P.ember, clamp(core * 1.9 - flick, 0.05, 0.90), x, y, 0.20);
+        return tone(P.red, clamp(0.40 + (du + 0.22) * 0.36 + Math.abs(dv) * 0.24 - flick, 0.28, 0.94), x, y, 0.20);
+      }
+      if (core < 0.36 + flick) return tone(P.ember, clamp(core * 1.3 - flick, 0.04, 0.72), x, y, 0.20);
+      return tone(P.paper, clamp(0.18 + (du + 0.22) * 0.30 + Math.abs(dv) * 0.24 - flick, 0.08, 0.84), x, y, 0.20);
+    });
+    // Bronze knot collar & twin fluttering crimson silk tassels
+    const tasY0 = cy + ry + 1;
+    fill(c, cx - 7, tasY0, cx + 7, tasY0 + 11, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dy = ly - tasY0;
+      if (dy < 0 || dy > 10.2) return 0;
+      const vt = dy / 10.2;
+      const tCx = cx + swing * 0.22 + vt * (swing * 0.78 + Math.sin(ph - dy * 0.26) * 1.45);
+      const dx = lx - tCx;
+      if (dy < 2.0) return Math.abs(dx) < 1.65 ? P.bronze[2]! : 0;
+      if (Math.abs(dx) < 0.55 && dy > 3.2) return 0; // split twin silk strands!
+      if (Math.abs(dx) > 2.15) return 0;
+      return dy > 6.8 ? P.red[5]! : P.red[2]!;
+    });
+  },
+});
+
+export interface YuemenFlumeSplashP {
+  /** Ring center offset relative to flume spout `(RING_CX - lxEnd, RING_CY - lyEnd)` and outer ring radius `r`. */
+  rx: number;
+  ry: number;
+  r: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame gushing jade-and-whitewater spout stream, foaming splash crest, leaping mist pearls,
+ * and animated cistern ripples nestled cleanly inside `yuemen.flume`'s stone receiving cistern
+ * (paired with `noSplash: true` on `yuemen.flume` -> ZERO ghost doubles!).
+ */
+export const yuemenFlumeSplash = definePainter<YuemenFlumeSplashP>("yuemen.flumesplash", {
+  bounds() {
+    return [-4, -28, 36, 16];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const t0 = f / 8;
+    const ph = t0 * Math.PI * 2;
+    const gAt = (lx: number): number => p.ry - Math.sqrt(Math.max(0, p.r * p.r - (lx - p.rx) * (lx - p.rx)));
+
+    // 1. Live rushing arching water jet, boiling foam splash crown & shimmering cistern ripples
+    fill(c, -2, -24, 32, 12, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const gl = gAt(lx);
+      if (ly >= gl - 4.0) return 0;
+      if (lx < -1 || lx > 30) return 0;
+      const dx = lx;
+      // Pulsing arching water stream pouring out of cedar spout
+      const jetWob = Math.sin(dx * 0.34 - ph) * 0.55;
+      const jetY = -1 + dx * 0.42 + (dx * dx) * 0.018 + jetWob;
+      const jetHalf = 3.5 - dx * 0.05 + Math.sin(ph + dx * 0.25) * 0.35;
+      if (dx >= 0 && dx <= 22 && Math.abs(ly - jetY) < jetHalf) {
+        const ribbon = Math.sin(dx * 0.55 - ph * 2.0 + (ly - jetY) * 0.6);
+        if (Math.abs(ly - jetY) < 1.35 || ribbon > 0.52) return P.cloud[0]!;
+        return ribbon > -0.15 ? P.jade[0]! : P.jade[1]!;
+      }
+      // Boiling frothy whitewater splash plume rising out of the cistern basin
+      const spPulse = 1 + Math.sin(ph) * 0.14;
+      const spCx = 13.5 + Math.sin(ph + 0.8) * 1.4;
+      const spCy = gl - 9.5 - Math.sin(ph) * 1.1;
+      const spDist = Math.hypot((dx - spCx) / (11.5 * spPulse), (ly - spCy) / (6.2 * spPulse));
+      if (spDist < 1.0) {
+        const froth = Math.sin(dx * 0.85 - ph) * Math.cos((ly - spCy) * 0.9 + ph);
+        if (spDist < 0.56 || froth > 0.28) return spDist < 0.50 ? P.cloud[0]! : P.cloud[1]!;
+        if (froth > -0.18) return P.jade[0]!;
+      }
+      // Agitated shimmering cistern water surface
+      if (dx >= 2 && dx <= 28 && ly >= gl - 10.5) {
+        const wave = Math.sin(dx * 0.62 - ph * 2) > 0.32 && ly < gl - 7.2;
+        return wave ? P.cloud[0]! : tone(P.jade, clamp(0.22 + (ly - (gl - 10.5)) * 0.09, 0.12, 0.76), x, y, 0.20);
+      }
+      return 0;
+    });
+
+    // 2. Six crisp leaping spray droplets / mist pearls arcing above the splash crest
+    for (let i = 0; i < 6; i++) {
+      const prog = (t0 + i / 6) % 1;
+      const dir = i % 2 === 0 ? 1 : -1;
+      const px = 13.5 + dir * (2.5 + prog * (7.5 + (i % 3) * 2.8));
+      const gl = gAt(px);
+      const arc = Math.sin(prog * Math.PI) * (9.5 + (i % 3) * 2.5);
+      const py = gl - 11.0 - arc;
+      if (prog < 0.08 || prog > 0.92) continue;
+      const X = Math.round(c.X(px)), Y = Math.round(c.Y(py));
+      c.buf.set(X, Y, prog < 0.55 ? P.cloud[0]! : P.jade[0]!);
+      if (prog < 0.45 && i % 2 === 0) c.buf.set(X + 1, Y, P.cloud[1]!);
+    }
   },
 });
 

@@ -60,4 +60,21 @@ export function kagamiIslets(b: WorldBuilder): void {
       frames: 8, fps: 6, reflect: false, seed: 7919 * sk,
     });
   }
+  // Round 39 W18: subtle lakeside breeze sway on marsh reed tufts flanking Kagami's red water-torii, crag pine & reedbed islets
+  // (reflect: true so the lake mirrors their gentle sway cleanly; explicit seeds 7919 * 3130..3134 -> 0 downstream reseed!)
+  const isletReeds: [string, number, number, number, number, number][] = [
+    ["islet-torii-reeds-w",   5652, 26, 26, 3.0, 3130],
+    ["islet-torii-reeds-e",   5746, 24, 24, 3.0, 3131],
+    ["islet-crag-reeds-w",    5286, 28, 24, 3.0, 3132],
+    ["islet-crag-reeds-e",    5372, 24, 22, 3.0, 3133],
+    ["islet-reedbed-reeds-w", 3534, 34, 30, 3.0, 3134],
+  ];
+  for (const [id, bx, w, hh, density, sk] of isletReeds) {
+    b.sprite({
+      id, plane: "back", kind: "op.reeds",
+      x: bx / r3, y: LAKE_Y - 1 / r3,
+      p: { w, h: hh, density, ox: bx, ground: [0, 0, 0, 0, 0], loop: 8, refl: 0 },
+      frames: 8, fps: 5, reflect: true, seed: 7919 * sk,
+    });
+  }
 }

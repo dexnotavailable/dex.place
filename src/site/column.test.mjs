@@ -870,4 +870,11 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(pagesV2Css, /\.prose blockquote \{[^}]*background: color-mix\(in srgb, var\(--ink\) 3%, #fff\);[^}]*font-size: 1rem;/);
   assert.match(pbanCss, /\.pban__link:focus-visible,\s*\.pban \.btn:focus-visible,\s*\.pban \.dh__crumbs a:focus-visible \{ outline: 3px solid var\(--gold\);/);
   assert.match(pcardCss, /\.pcard__link:focus-visible,\s*\.pcard \.btn:focus-visible \{ outline: 3px solid var\(--gold\);/);
+  // Round 39 guards: ST18 pixel-grid 1rem prose tables & table <kbd>/<code> + touch-action scroll ergonomics,
+  // balanced 2-row 390px OPENS LATER footer chip strip, and /yuki/ dark-callout golden focus + 44px mobile footer links
+  assert.match(pagesV2Css, /\.prose table \{ font-size: 1rem; \}\s*\.prose th, \.prose td \{ font-size: 1rem; \}/);
+  assert.match(pagesV2Css, /\.prose \.code pre, \.prose \.table \{ touch-action: pan-x pan-y;/);
+  assert.match(bandsCss, /@media \(max-width: 560px\) \{[\s\S]*?\.ftr__chips \{ gap: 6px; \}\s*\.ftr__chip \{ gap: 6px; padding: 4px 10px 4px 6px; \}/);
+  assert.match(ykCss, /\.ykgo \.btn:focus-visible \{ outline: 3px solid var\(--gold\);/);
+  assert.match(ykCss, /@media \(max-width: 699px\) \{\s*\.ykfoot a \{ min-height: 44px; \}/);
 });

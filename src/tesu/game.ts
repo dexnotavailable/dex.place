@@ -12,7 +12,7 @@ import type { Camera as LabCamera } from "../lab/engine/camera.ts";
 import type { Lighting, Renderer as LabRenderer } from "../lab/engine/renderer.ts";
 import { Vfx } from "../lab/engine/vfx.ts";
 import { Feel } from "../lab/game/feel.ts";
-import { ART_PX, FEEL, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
+import { ART_PX, dismountFlourish, FEEL, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
 import { Fx } from "./fx/fx.ts";
 import { ZhushaDraw } from "./zhusha/draw.ts";
 import { NpcDraw } from "./cast/npcs.ts";
@@ -299,23 +299,23 @@ export class TesuGame {
     }
   }
   readonly save: TesuSave;
-  readonly motes = new Motes({ colours: [[1, 0.96, 0.84], [0.99, 0.92, 0.72], [0.97, 0.95, 0.86]], count: 46, drift: [7, -3], sway: 9, size: 1 });
+  readonly motes = new Motes({ colours: [[1, 0.96, 0.84], [0.99, 0.92, 0.72], [0.97, 0.95, 0.86]], count: 36, drift: [7, -3], sway: 9, size: 1 });
   /** Warm drifting golden harbour lantern motes rising gently through Hoài Phố. */
   readonly lanternMotes = new Motes({ colours: [[1.0, 0.82, 0.36], [1.0, 0.64, 0.26], [1.0, 0.92, 0.58]], count: 24, drift: [4, -9], sway: 11, size: 2 }, [1]);
   /** Gentle warm golden-amber lantern reflection shimmer motes drifting softly across Hoài Phố's twilight canal harbor. */
   readonly canalMotes = new Motes({ colours: [[1.0, 0.80, 0.38], [0.98, 0.62, 0.34], [1.0, 0.94, 0.72]], count: 20, drift: [5.5, -1.8], sway: 6, size: 1.5 }, [1]);
   /** Lingering crimson & imperial-gold celebration motes shimmering across Prize Court after a bout victory. */
-  readonly celebrationMotes = new Motes({ colours: [[1.0, 0.84, 0.34], [0.92, 0.24, 0.36], [1.0, 0.96, 0.78]], count: 42, drift: [6, -12], sway: 14, size: 2 }, [1]);
+  readonly celebrationMotes = new Motes({ colours: [[1.0, 0.84, 0.34], [0.92, 0.24, 0.36], [1.0, 0.96, 0.78]], count: 32, drift: [6, -12], sway: 14, size: 2 }, [1]);
   /** Delicate warm candlelight & incense gold dust motes drifting inside the Hall of Works. */
-  readonly hallMotes = new Motes({ colours: [[1.0, 0.86, 0.48], [0.98, 0.72, 0.34], [1.0, 0.95, 0.78]], count: 38, drift: [2.5, -5.5], sway: 7, size: 1.5 }, [1]);
+  readonly hallMotes = new Motes({ colours: [[1.0, 0.86, 0.48], [0.98, 0.72, 0.34], [1.0, 0.95, 0.78]], count: 28, drift: [2.5, -5.5], sway: 7, size: 1.5 }, [1]);
   /** Soft sunlit courtyard dust & pollen motes drifting across the Ink Palace forecourt. */
-  readonly palaceMotes = new Motes({ colours: [[1.0, 0.94, 0.74], [1.0, 0.86, 0.52], [0.98, 0.96, 0.88]], count: 32, drift: [5, -4], sway: 9, size: 1.5 }, [1]);
+  readonly palaceMotes = new Motes({ colours: [[1.0, 0.94, 0.74], [1.0, 0.86, 0.52], [0.98, 0.96, 0.88]], count: 24, drift: [5, -4], sway: 9, size: 1.5 }, [1]);
   /** Delicate warm golden-amber night-market lantern motes drifting over Yuemen's curved stone dome stalls. */
-  readonly yuemenMotes = new Motes({ colours: [[1.0, 0.84, 0.42], [1.0, 0.66, 0.30], [0.98, 0.92, 0.68]], count: 34, drift: [3.5, -7.5], sway: 10, size: 1.5 }, [1]);
+  readonly yuemenMotes = new Motes({ colours: [[1.0, 0.84, 0.42], [1.0, 0.66, 0.30], [0.98, 0.92, 0.68]], count: 26, drift: [3.5, -7.5], sway: 10, size: 1.5 }, [1]);
   /** Delicate sunlit cherry-blossom & cream-gold alpine breeze motes across Tsuji, East Pavilion & The Peak. */
-  readonly alpineMotes = new Motes({ colours: [[0.98, 0.80, 0.85], [1.0, 0.94, 0.76], [0.99, 0.92, 0.94]], count: 34, drift: [7.5, -2.5], sway: 12, size: 1.5 }, [1]);
+  readonly alpineMotes = new Motes({ colours: [[0.98, 0.80, 0.85], [1.0, 0.94, 0.76], [0.99, 0.92, 0.94]], count: 26, drift: [7.5, -2.5], sway: 12, size: 1.5 }, [1]);
   /** Cool glacier-aqua & pearl mist droplets rising gently across Shiraito Chasm & Village. */
-  readonly chasmMotes = new Motes({ colours: [[0.72, 0.94, 0.98], [0.92, 0.99, 1.0], [0.54, 0.84, 0.92]], count: 36, drift: [2.5, -8.5], sway: 9, size: 1.5 }, [1]);
+  readonly chasmMotes = new Motes({ colours: [[0.72, 0.94, 0.98], [0.92, 0.99, 1.0], [0.54, 0.84, 0.92]], count: 26, drift: [2.5, -8.5], sway: 9, size: 1.5 }, [1]);
   refl: Target;
   debug = false;
   manual = false;
@@ -352,6 +352,8 @@ export class TesuGame {
   private camVel: [number, number] = [0, 0];
   /** Reused scratch camera for zero-allocation door-cut & falling landing-zone tile lookahead. */
   private scratchCam = new Camera();
+  /** Reused per-frame plane-draw map (avoids per-frame Map + array allocations in render()). */
+  private planeDraws = new Map<PlaneId, PlaneDraw>();
   /** Cached Yuemen Flume polyline for 1:1 pixel-art rushing water ribbon & wake rendering. */
   private flumePts: readonly number[] | null = null;
   /** Instantaneous rider velocity `[vx, vy]` (world px/tick) during active rides for spray wake alignment. */
@@ -974,14 +976,20 @@ export class TesuGame {
     this.updateWhisper();
     this.placeNames();
     const moteDt = this.feel.reducedMotion ? 1 / 240 : 1 / 60;
+    const mCamX = this.camera.cx, mCamY = this.camera.cy;
     this.motes.update(moteDt);
-    this.lanternMotes.update(moteDt);
-    this.canalMotes.update(moteDt);
-    this.hallMotes.update(moteDt);
-    this.palaceMotes.update(moteDt);
-    this.yuemenMotes.update(moteDt);
-    this.alpineMotes.update(moteDt);
-    this.chasmMotes.update(moteDt);
+    // Region-gated mote updates: skip off-screen biome mote pools each tick to keep hot-loop FPS lean
+    if (mCamY >= INTERIOR_Y) this.hallMotes.update(moteDt);
+    else if (mCamX >= 134 * H && mCamX <= 178 * H && mCamY < 85 * H) this.palaceMotes.update(moteDt);
+    else if (mCamX >= 365 * H && mCamY < 92 * H) this.alpineMotes.update(moteDt);
+    if (mCamY >= 178 * H && mCamY < INTERIOR_Y) {
+      this.lanternMotes.update(moteDt);
+      if (mCamX >= 68 * H && mCamX <= 212 * H && mCamY >= 180 * H) this.canalMotes.update(moteDt);
+    } else if (mCamX >= 74 * H && mCamX <= 176 * H && mCamY >= 74 * H && mCamY < 176 * H) {
+      this.chasmMotes.update(moteDt);
+    } else if (mCamX >= 330 * H && mCamX <= 376 * H && mCamY >= 90 * H && mCamY <= 122 * H) {
+      this.yuemenMotes.update(moteDt);
+    }
     if (this.court.celebrating || this.court.state === "bow" || this.court.state === "out") {
       this.celebrationMotes.update(moteDt);
     }
@@ -1716,7 +1724,10 @@ export class TesuGame {
       this.court.cancel();
       const id = u.action.to;
       const to = this.world.spawns.find((sp) => sp.id === id);
-      if (to) this.cut = { t: 0, to, title: u.action.title };
+      if (to) {
+        if (id === "lift-top" || id === "lift-low") this.feel.sound("lift-start", 0.85);
+        this.cut = { t: 0, to, title: u.action.title };
+      }
       return;
     }
     if (u.id === "tsuji-shrine" || u.id === "peak-shrine") {
@@ -1751,11 +1762,20 @@ export class TesuGame {
     this.lastSafe = [b.x, b.y];
     this.frozen = Math.max(this.frozen, 6);
     this.waitRelease = true;
-    this.feel.sound(def.splash ? "splash" : "lift-dock", 1);
-    if (def.splash) {
-      this.vfx.spawn("ring.wide", { x: b.x, y: b.y, facing: 1 });
-      this.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: this.player.facing });
+    const rideKey: "silk-line" | "flume" | "kite-line" = def.id === "kite-line" ? "kite-line" : def.splash ? "flume" : "silk-line";
+    dismountFlourish(rideKey, { x: b.x, y: b.y, facing: this.player.facing as 1 | -1 }, this.vfx, {
+      surface: this.collision.lastSurface,
+      reducedMotion: this.feel.reducedMotion,
+    });
+    if (rideKey === "flume") {
+      this.feel.sound("splash", 1);
       this.camera.shake(3, 12);
+    } else if (rideKey === "kite-line") {
+      this.feel.sound("land", 0.8);
+      this.feel.sound("tink", 0.52);
+    } else {
+      this.feel.sound("lift-dock", 1);
+      this.feel.sound("tink", 0.42);
     }
     if (dir === 1 && def.top) {
       const t = def.top;
@@ -1799,6 +1819,15 @@ export class TesuGame {
     this.frozen = Math.max(this.frozen, 2);
     if (c.t === 16) {
       this.spawnAt(c.to, true);
+      if (c.to.id === "lift-top" || c.to.id === "lift-low") {
+        const lb = this.player.body;
+        dismountFlourish("waterwheel-lift", { x: lb.x, y: lb.y, facing: this.player.facing as 1 | -1 }, this.vfx, {
+          surface: this.collision.lastSurface,
+          reducedMotion: this.feel.reducedMotion,
+        });
+        this.feel.sound("lift-dock", 0.9);
+        this.feel.sound("tink", 0.45);
+      }
       if (c.to.y >= INTERIOR_Y && !this.entered.has(`vista:${c.to.id}`)) {
         // the held Vista entrance shot of an indoors-grand room (about 2.5 s; moving ends it)
         this.entered.add(`vista:${c.to.id}`);
@@ -2376,8 +2405,14 @@ export class TesuGame {
     // the banded sky and the sun's bloom, where the place has them (cells of two px at the catch's 2x)
     const glow: SkyGlow | undefined = a.glow && a.glow.strength > 0 ? { radius: a.glow.radius * Hf, strength: a.glow.strength, colour: hexRgb(a.glow.colour), cell: cam.zoom >= 1.9 ? 2 : 1, plain: a.glow.plain } : undefined;
     const water = this.activeWater(cam);
-    const draws = new Map<PlaneId, PlaneDraw>();
-    for (const id of PLANE_IDS) draws.set(id, this.planeQuads(cam, id, 0, Hf, a, !this.manual, motion));
+    const draws = this.planeDraws;
+    draws.clear();
+    let allComplete = true;
+    for (const id of PLANE_IDS) {
+      const pd = this.planeQuads(cam, id, 0, Hf, a, !this.manual, motion);
+      if (!pd.complete) allComplete = false;
+      draws.set(id, pd);
+    }
     // Pre-warm all Prize Court actor/champion frames on court entry or during a bout so dramatic poses
     // (stagger frame 6, ceremonial bow frame 7, unmasked performers frame 8) never fall back to idle frame 0.
     if (this.court.busy || (pb.x >= 166 * H && pb.x <= 198 * H && pb.y < 80 * H)) {
@@ -2398,7 +2433,7 @@ export class TesuGame {
     }
     // the world shows once its plates are in and its rendered giants have a frame to show
     const wasLoading = this.loading;
-    this.loading = ![...draws.values()].every((d) => d.complete) || (this.sprites.waiting > 0 && this.tick < 60 * 20);
+    this.loading = !allComplete || (this.sprites.waiting > 0 && this.tick < 60 * 20);
     if (wasLoading && !this.loading) performance.mark("tesu:first-scene");
     // the first scene is in: the rest of the opening's plates stream in behind it while it waits for the press
     // (asked again if the frame changes size: the set is the frame's)
