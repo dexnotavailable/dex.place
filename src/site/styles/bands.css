@@ -578,7 +578,7 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
   .ftr__chip:hover { background: var(--chip); transform: translateY(-2px); box-shadow: 0 5px 14px rgb(31 23 41 / 0.10); }
 }
 .ftr__chip:focus-visible { background: var(--chip); outline: 2px solid var(--azure); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
-.ftr__chip:active { transform: translateY(1px); box-shadow: none; transition-duration: var(--d-press); }
+.ftr__chip:active { transform: translateY(1px) scale(0.98); box-shadow: none; transition-duration: var(--d-press); }
 /* wide screens: the chips share the row, the nav links run across the middle (site loop v2 round 1: at 1920 the footer
    left a big empty middle) */
 @media (min-width: 1100px) {
@@ -684,6 +684,7 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
   box-shadow: none;
   color: var(--ink);
   text-decoration: none;
+  transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
 @media (hover: hover) {
   .pstat:hover {
@@ -691,6 +692,10 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
     transform: translateY(-2px);
     box-shadow: 0 4px 12px rgb(31 23 41 / 0.08);
   }
+}
+.pstat:active { transform: translateY(1px) scale(0.98); box-shadow: none; transition-duration: var(--d-press); }
+@media (prefers-reduced-motion: reduce) {
+  .ftr__chip, .pstat { transition: none; }
 }
 .pstat .px { flex: none; color: var(--tone-d, var(--ink)); }
 .pstat__meta { display: grid; gap: 2px; min-width: 0; }

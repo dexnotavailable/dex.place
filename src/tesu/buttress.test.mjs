@@ -1313,3 +1313,22 @@ test("Round 31 W10: Kagami Great Massif & FALLS_FOOT live billowing waterfall mi
   const gateCheck = blendAtmos(world.atmos, h(120), h(56), h(300));
   assert.ok((gateCheck.fog ?? []).some((f) => f.plane === "mid") && gateCheck.water?.lip, "Gate Road keeps Kagami mid fog & water lip");
 });
+
+test("Round 32 W11: Shiraito upper cliffpath & Kumoji east waterfall back-plane cascade spray plumes", () => {
+  const world = buildWorld();
+  for (const id of [
+    "shiraito-cliffpath-spray-1", "shiraito-cliffpath-spray-2", "shiraito-cliffpath-spray-3", "shiraito-cliffpath-spray-4",
+    "kumoji-falls-spray-station", "kumoji-falls-spray-east-a", "kumoji-falls-spray-east-b", "kumoji-falls-spray-east-c",
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.kind === "cascadespray" && sp.frames === 6 && sp.fps === 8 && sp.reflect === false && sp.p?.haze === true, `W11 back-plane cascade spray ${id} registered cleanly`);
+    const b = painter("cascadespray").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("cascadespray").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("cascadespray").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 100, `W11 cascade spray ${id} must animate cleanly f0->f2 (diff=${diff}px)`);
+  }
+});

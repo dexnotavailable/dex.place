@@ -367,7 +367,7 @@
   .bfeat:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgb(31 23 41 / 0.11); }
   .bfeat:hover .bfeat__go { transform: translateY(-1px); box-shadow: 0 4px 12px rgb(31 23 41 / 0.14); }
 }
-.bfeat:active { transform: translateY(1px); box-shadow: none; transition-duration: var(--d-press); }
+.bfeat:active { transform: translateY(1px) scale(0.99); box-shadow: none; transition-duration: var(--d-press); }
 
 /* a year: the kicker line (//, the year, a rule, its count) over its rows */
 .page--blog .byear { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding-block: 0 var(--s-6); border-top: 0; }
@@ -456,13 +456,16 @@
 .dstart__label { font: 400 var(--fs-12) / 1.2 var(--f-label); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .dstart__title { font: 400 2rem / 1.2 var(--f-px); }
 .dstart__sum { color: var(--fg-2); }
-.dstart__go { flex: none; transition: translate var(--d-pop) steps(2, end); }
+.dstart__go { flex: none; transition: translate 220ms var(--ease-spring); }
 @media (hover: hover) {
   .dstart:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(31 23 41 / 0.09); }
   .dstart:hover .dstart__go { translate: 4px 0; }
 }
 .dstart:focus-visible { outline: 2px solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }
-.dstart:active { transform: translateY(1px); box-shadow: none; transition-duration: var(--d-press); }
+.dstart:active { transform: translateY(1px) scale(0.99); box-shadow: none; transition-duration: var(--d-press); }
+@media (prefers-reduced-motion: reduce) {
+  .bfeat, .dstart, .dstart__go { transition: none; }
+}
 /* the catalogue in the band's column: borderless floating elevation */
 .page--docs .dcat { border: 0; box-shadow: 0 4px 20px rgb(31 23 41 / 0.07); }
 @container docspage (max-width: 860px) {

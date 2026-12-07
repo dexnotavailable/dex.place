@@ -222,6 +222,36 @@ async function boot(): Promise<void> {
     if (spec) panels.show(spec);
   };
   game.onCelebrate = (p) => panels.show(celebrationNote(p));
+  // Box-free floating canon NPC lore whisper overlay (ZERO rectangle box; strictly clamped inside viewport)
+  const stageEl = document.getElementById("stage") as HTMLElement | null;
+  const whisperEl = document.createElement("div");
+  whisperEl.className = "npc-whisper";
+  whisperEl.setAttribute("aria-hidden", "true");
+  stageEl?.append(whisperEl);
+  let lastWhisperText = "";
+  game.onWhisper = (w) => {
+    if (!w || panels.open || w.alpha <= 0.02) {
+      if (whisperEl.classList.contains("on")) {
+        whisperEl.classList.remove("on");
+        whisperEl.style.opacity = "0";
+      }
+      return;
+    }
+    if (lastWhisperText !== w.text) {
+      whisperEl.textContent = w.text;
+      lastWhisperText = w.text;
+    }
+    const vw = stageEl?.clientWidth || window.innerWidth || 1366;
+    const vh = stageEl?.clientHeight || window.innerHeight || 768;
+    const halfW = Math.max(48, whisperEl.offsetWidth * 0.5);
+    const padX = Math.min(vw * 0.44, halfW + 14);
+    const cx = Math.max(padX, Math.min(vw - padX, w.sx));
+    const cy = Math.max(34, Math.min(vh - 46, w.sy));
+    whisperEl.style.left = `${Math.round(cx)}px`;
+    whisperEl.style.top = `${Math.round(cy)}px`;
+    whisperEl.style.opacity = String(+w.alpha.toFixed(2));
+    whisperEl.classList.add("on");
+  };
   // The killing blow (GDK 5.1): the next attack press on a staggered champion. The download
   // starts here, inside the input event itself (browsers only allow it from the user's own
   // input), from the release data's URL; the hit plays after it.

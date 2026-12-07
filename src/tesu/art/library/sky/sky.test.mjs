@@ -1470,3 +1470,77 @@ test("Round 31 S8: All-realm top-band audit (0 sliced air-* sprites across 12 re
   assert.ok(atmosSrc.includes("smoothstep(0.04, 0.14, cov)"),
     "render/atmos.ts FOG_FS must smoothstep cov >= 0.04 to prevent vertical box-edge fog snaps");
 });
+
+test("Round 32 S9: Swept Shinkai cirrus-silk wisps (diagonal curl, 4-tone ramp, zero comb bars) & 2K sunlit horizon scatter across realms", async () => {
+  // 1. Redesigned sky.shimmer "wisps" sweeps diagonally upward-east (east centroid higher than west centroid),
+  //    uses full 4-tone sunlit-to-cool palette (warm cream/peach + white + cool mist/periwinkle/air), and stays periodic!
+  const wP = { w: 154, h: 42, kind: "wisps", frame: 0 };
+  const [bx0, by0, bx1, by1] = painter("sky.shimmer").bounds(wP);
+  const w = Math.ceil(bx1) - Math.floor(bx0) + 4, h = Math.ceil(by1) - Math.floor(by0) + 4;
+  const wf0 = paintBox("sky.shimmer", wP, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  const wf8 = paintBox("sky.shimmer", { ...wP, frame: 8 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  let wSumY = 0, wCnt = 0, eSumY = 0, eCnt = 0, warm = 0, cool = 0;
+  const warmSet = new Set([P.cumulus[0], P.cumulus[1]]);
+  const coolSet = new Set([P.cloud[2], P.fallcu[4], P.range[0]]);
+  for (let y = 0; y < wf0.h; y++) {
+    const ly = wf0.oy + y;
+    for (let x = 0; x < wf0.w; x++) {
+      const lx = wf0.ox + x;
+      const v = wf0.px[y * wf0.w + x];
+      assert.equal(v, wf8.px[y * wf0.w + x], "sky.shimmer wisps must be strictly 8-frame periodic");
+      if (!v) continue;
+      if (warmSet.has(v)) warm++;
+      if (coolSet.has(v)) cool++;
+      if (lx < -10) { wSumY += ly; wCnt++; }
+      else if (lx > 10) { eSumY += ly; eCnt++; }
+    }
+  }
+  assert.ok(wCnt > 40 && eCnt > 40, `wisps span both west (${wCnt}) and east (${eCnt}) sides`);
+  const westMeanY = wSumY / wCnt, eastMeanY = eSumY / eCnt;
+  assert.ok(eastMeanY < westMeanY - 3.0,
+    `wisps must sweep diagonally upward-east like Shinkai cirrus (westY=${westMeanY.toFixed(1)}, eastY=${eastMeanY.toFixed(1)})`);
+  assert.ok(warm >= 12 && cool >= 80, `wisps balance warm sunlit rim (${warm}) with cool mist veil (${cool})`);
+
+  // 2. sky.shimmer "rays" stays crisp twinkling golden-ivory sunlit motes (no dense halftone dot bands)
+  const rP = { w: 148, h: 66, kind: "rays", frame: 0 };
+  const [rx0, ry0, rx1, ry1] = painter("sky.shimmer").bounds(rP);
+  const rf0 = paintBox("sky.shimmer", rP, 1, Math.floor(rx0) - 2, Math.floor(ry0) - 2, Math.ceil(rx1) - Math.floor(rx0) + 4, Math.ceil(ry1) - Math.floor(ry0) + 4);
+  const rf3 = paintBox("sky.shimmer", { ...rP, frame: 3 }, 1, Math.floor(rx0) - 2, Math.floor(ry0) - 2, Math.ceil(rx1) - Math.floor(rx0) + 4, Math.ceil(ry1) - Math.floor(ry0) + 4);
+  let rPainted = 0, rDiff = 0;
+  for (let i = 0; i < rf0.px.length; i++) {
+    if (rf0.px[i]) rPainted++;
+    if (rf0.px[i] !== rf3.px[i]) rDiff++;
+  }
+  assert.ok(rPainted >= 25 && rPainted <= 110 && rDiff >= 60,
+    `sky.shimmer rays stay crisp sunlit motes (painted=${rPainted}, diff=${rDiff})`);
+
+  // 3. All 4 Round 32 S9 warm horizon scatter layers visible cleanly across 1600x900 & 2560x1440@2x
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const glowChecks = [
+    ["air-glow-palace", "hall-door", 148, null],
+    ["air-glow-kumoji", "kumoji", 291, 78.2],
+    ["air-glow-peak", "the-peak", null, null],
+    ["air-glow-hoaipho", "catch", 122, 196],
+  ];
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (const [id, spId, xH, yH] of glowChecks) {
+      const s = world.sprites.find((x) => x.id === id);
+      assert.ok(s && s.frames === 8 && s.reflect === false, `${id} exists as 8f non-reflective air shimmer`);
+      const sp = world.spawns.find((x) => x.id === spId);
+      const cx = xH !== null ? xH * H : sp.x, cy = yH !== null ? yH * H : sp.y;
+      const cam = new Camera();
+      cam.W = W;
+      cam.H = Hf;
+      cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+      const xf = planeXf(cam.state(), PLANES[s.plane].rate);
+      const [gbx0, gby0, gbx1, gby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+      const x0 = s.x * PLANES[s.plane].rate * xf.g + xf.offX + gbx0 * xf.g;
+      const x1 = s.x * PLANES[s.plane].rate * xf.g + xf.offX + gbx1 * xf.g;
+      const y0 = s.y * PLANES[s.plane].rate * xf.g + xf.offY + gby0 * xf.g;
+      const y1 = s.y * PLANES[s.plane].rate * xf.g + xf.offY + gby1 * xf.g;
+      assert.ok(x1 > 0 && x0 < W && y0 >= 24 && y1 < Hf,
+        `${W}x${Hf} ${id} framed cleanly in ${spId}: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+  }
+});

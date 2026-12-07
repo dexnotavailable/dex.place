@@ -5,7 +5,7 @@
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { clamp, hash1 } from "../../raster.ts";
+import { bayer4, clamp, fbm1, hash1 } from "../../raster.ts";
 
 export const SKY_LIFE_FRAMES = 8;
 
@@ -300,31 +300,33 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
     const cWhite = P.cloud[0]!;
     const cGold = P.gold[0]!;
     const cMist = P.cloud[2]!;
+    const cPeriwinkle = P.fallcu[4]!;
+    const cAir = P.range[0]!;
 
     if (p.kind === "rays") {
-      // Ethereal Makoto Shinkai morning sun-shaft air shimmer: drifting golden & ivory light motes
-      // sparkling softly along 3 diagonal morning sun currents (zero scratch-like 1px lines!)
-      const moteCount = 28;
+      // Ethereal Makoto Shinkai morning sun-shaft air shimmer: drifting golden, peach & ivory light
+      // motes sparkling softly along 3 diagonal morning sun currents (zero scratch lines, zero halftone dot bands!)
+      const moteCount = 34;
       for (let mi = 0; mi < moteCount; mi++) {
         const stream = mi % 3;
         const streamX = (stream - 1) * (p.w * 0.28);
         const u = (((f / SKY_LIFE_FRAMES) + hash1(mi, c.seed + 263)) % 1);
-        const jitterX = (hash1(mi, c.seed + 269) - 0.5) * 32;
+        const jitterX = (hash1(mi, c.seed + 269) - 0.5) * 34;
         const my = -hh * 0.80 + u * (p.h * 1.52);
-        const mx = streamX + jitterX + (my + hh) * 0.36 + Math.sin(u * Math.PI * 2 + mi * 1.3) * 5.0;
+        const mx = streamX + jitterX + (my + hh) * 0.36 + Math.sin(u * Math.PI * 2 + mi * 1.3) * 5.2;
         if (mx < -hw + 2 || mx > hw - 2 || my < -hh + 2 || my > hh - 2) continue;
         const twinkle = Math.sin(phase + mi * 1.25);
-        if (twinkle < -0.38) continue;
-        const warm = mi % 2 === 0;
-        const coreCol = twinkle > 0.28 ? (warm ? cGold : cCream) : cWhite;
+        if (twinkle < -0.35) continue;
+        const warm = mi % 3 !== 2;
+        const coreCol = twinkle > 0.28 ? (warm ? cGold : cCream) : (warm ? cCream : cWhite);
         pxPlot(c, mx, my, coreCol);
-        if (twinkle > 0.45) {
+        if (twinkle > 0.48) {
           // Soft 5-pixel sunlit diamond sparkle at peak shimmer
           pxPlot(c, mx - 1, my, warm ? cPeach : cCream);
           pxPlot(c, mx + 1, my, warm ? cPeach : cCream);
-          pxPlot(c, mx, my - 1, cWhite);
-          pxPlot(c, mx, my + 1, cWhite);
-        } else if (twinkle > -0.05) {
+          pxPlot(c, mx, my - 1, cCream);
+          pxPlot(c, mx, my + 1, warm ? cPeach : cWhite);
+        } else if (twinkle > -0.02) {
           // Delicate 2px sunlit drift glint
           pxPlot(c, mx + 1, my + 0.6, warm ? cPeach : cCream);
         }
@@ -332,42 +334,61 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
       return;
     }
 
-    // "wisps": 3 staggered, airy silk-thin Shinkai mist ribbons with soft wind-torn hair-streaks
-    // and cool atmospheric mist bellies under warm sunlit upper filaments (never stark white bars!)
-    const ribbons: readonly [number, number, number, number, number][] = [
-      [-hh * 0.46, -hw * 0.24, hw * 0.66, 2.0, 0.0],
-      [hh * 0.04,   hw * 0.12, hw * 0.78, 2.5, 2.2],
-      [hh * 0.48,  -hw * 0.06, hw * 0.60, 1.8, 4.4],
+    // "wisps" (Round 32 S9): organic wind-swept Makoto Shinkai cirrus-silk wisp cluster — one fuller
+    // sunlit head-puff trailing east-upward into an upturned curled tail, accompanied by a smaller
+    // airy leeward wisp tendril, with Bayer-4 mist feathering (zero parallel bars, zero oval loops,
+    // zero comb-tooth row skips!). Strictly periodic across all 8 frames!
+    const plumes: readonly [number, number, number, number, number, number, number, number][] = [
+      // [by, cx0, halfSpan, slope, th, headBias, phOff, seedOff]
+      [hh * 0.10, -hw * 0.04, hw * 0.82, -hh * 0.50, 3.8, -0.32, 0.0, 311],
+      [-hh * 0.30, hw * 0.22, hw * 0.44, -hh * 0.22, 2.0, -0.18, 2.5, 353],
     ];
-    const cAir = P.range[0]!;
+    const cosP = Math.cos(phase);
+    const sinP = Math.sin(phase);
     for (let y = Ya; y < Yb; y++) {
       const ly = c.ly(y + 0.5);
       for (let x = Xa; x < Xb; x++) {
         const lx = c.lx(x + 0.5);
-        for (let bi = 0; bi < ribbons.length; bi++) {
-          const [by, cx0, halfSpan, th, bph] = ribbons[bi]!;
+        for (let bi = 0; bi < plumes.length; bi++) {
+          const [by, cx0, halfSpan, slope, th, headBias, phOff, sOff] = plumes[bi]!;
           const nx = (lx - cx0) / halfSpan;
-          if (Math.abs(nx) >= 1) continue;
-          const arch = Math.sin(nx * 3.2 - phase + bph) * 2.0 + Math.cos(nx * 1.7 + bph) * 1.0;
-          const dy = ly - (by + arch);
-          const env = Math.pow(Math.max(0, 1 - nx * nx), 0.9);
-          const localTh = th * env * (0.80 + 0.20 * Math.sin(nx * 6.0 - phase + bph));
-          if (Math.abs(dy) > localTh) continue;
-          const core = 1 - Math.abs(dy) / Math.max(0.4, localTh);
-          const endFrac = Math.min(nx + 1, 1 - nx);
-          // Feathered wind-torn silk ends + subtle airy breaks along outer edges
-          if (endFrac < 0.44) {
-            if (((y + bi + (f & 1)) & 1) === 1) continue;
-            const dash = Math.sin(lx * 0.32 - phase * 1.5 + bi * 2.1);
-            if (dash < 0.40 - endFrac * 1.35) continue;
-          } else if (core < 0.44 && ((x - f + y) & 1) === 1) {
-            continue;
+          if (nx <= -1 || nx >= 1) continue;
+          // Natural windward-swept S-curve with organic fbm curl + delicate upturned cirrus tail
+          const windCurl = Math.sin(nx * 2.2 - phase + phOff) * 2.4 + Math.cos(nx * 1.4 + phOff) * 1.6;
+          const tailLift = nx > 0.18 ? -Math.pow((nx - 0.18) / 0.82, 1.9) * (hh * 0.28) : 0;
+          const orgWobble = (fbm1(lx * 0.042 + cosP * 0.45, c.seed + sOff, 3) - 0.5) * 5.0;
+          const spineY = by + nx * slope + windCurl + tailLift + orgWobble;
+          const dy = ly - spineY;
+
+          // Asymmetric Shinkai cirrus profile: fuller sunlit cumulus-wisp head at headBias, tapering
+          // gently into a long, airy wind-drawn silk tail (never symmetric!)
+          const dHead = nx - headBias;
+          const headSwell = 0.52 + 0.68 * Math.exp(-(dHead * dHead) * 3.6);
+          const env = Math.pow(Math.max(0, 1 - nx * nx), 1.05) * headSwell;
+          const puff = 0.62 + 0.56 * fbm1(lx * 0.062 - sinP * 0.55 + bi * 3.1, c.seed + sOff + 17, 2);
+          const localTh = th * env * puff;
+          if (localTh < 0.35 || Math.abs(dy) > localTh * 1.45) continue;
+
+          // Smooth density field feathered organically via Bayer-4 ordered dither (zero comb teeth!)
+          const core = clamp(1 - Math.abs(dy) / (localTh * 1.38), 0, 1);
+          const endTaper = clamp(Math.min((nx + 1) * 2.2, (1 - nx) * 1.7), 0, 1);
+          const wispyBreak = 0.78 + 0.22 * Math.sin(lx * 0.15 - phase + bi * 2.4);
+          const dens = Math.pow(core, 1.08) * endTaper * wispyBreak;
+          if (dens <= 0.13) continue;
+          if (dens < 0.76 && bayer4(x, y) > dens * 1.18) continue;
+
+          // 4-tone Shinkai cirrus-silk lighting: warm cream-peach sunward upper ridge, ivory core,
+          // cool periwinkle/mist lower belly & feathered atmospheric veil
+          let col: number;
+          if (dy < -localTh * 0.16 && dens > 0.42) {
+            col = dens > 0.60 ? cCream : cPeach;
+          } else if (dens > 0.62) {
+            col = cWhite;
+          } else if (dens > 0.38) {
+            col = dy > localTh * 0.18 ? cPeriwinkle : cMist;
+          } else {
+            col = cAir;
           }
-          const col = dy < -localTh * 0.22
-            ? (core > 0.52 ? cCream : cPeach)
-            : core > 0.48
-              ? cMist
-              : cAir;
           b.set(x, y, col);
           break;
         }

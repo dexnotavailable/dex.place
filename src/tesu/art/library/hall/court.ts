@@ -1125,12 +1125,15 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
 });
 
 /**
- * Live 8-frame Prize Court Gong Tower micro-life (Round 29 P9): softly swaying padded gong mallet
- * on its twisted oxblood cord + twin crimson-and-gold victory tassels rippling off the beam end-caps!
+ * Live 8-frame Prize Court Gong Tower micro-life (Round 29 P9 + Round 32 P12): softly swaying padded
+ * gong mallet on its twisted oxblood cord, twin crimson-and-gold victory tassels rippling off the beam
+ * end-caps, and subtle breathing warm temple-lantern glow peeking through the upper crimson diamond
+ * lattice chambers (strictly preserving every diagonal vermilion bar, lacquer mullion & interior ladder!).
  */
-export const gongLife = definePainter<{ half: number; gongY: number; frame?: number }>("court.gonglife", {
+export const gongLife = definePainter<{ half: number; gongY: number; h?: number; storey?: number; frame?: number }>("court.gonglife", {
   bounds(p) {
-    return [-p.half - 0.38 * H, -p.gongY - 1.34 * H, p.half + 0.38 * H, -p.gongY + 0.24 * H];
+    const topY = p.h ? -p.h + 4 : -p.gongY - 1.34 * H;
+    return [-p.half - 0.38 * H, Math.min(topY, -p.gongY - 1.34 * H), p.half + 0.38 * H, -p.gongY + 0.24 * H];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
@@ -1138,7 +1141,56 @@ export const gongLife = definePainter<{ half: number; gongY: number; frame?: num
     const r = 0.17 * H;
     const mTop = -p.gongY - 1.32 * H;
 
-    // 1. Gently swaying padded gong mallet anchored to upper beam underside beside the west post
+    // 1. Subtle warm breathing hearthlight deep behind the Gong Tower's upper crimson diamond-lattice chambers (Round 32 P12)
+    if (p.h && p.h > 4.2 * H) {
+      const S = p.storey ?? 1.55;
+      const tw = p.half * 0.62;
+      const postInset = r * 0.78;
+      // Exposed lattice chamber vertical bands strictly clearing the bronze bands, mid balcony roof & crown eave
+      const chambers: [number, number, number][] = [
+        [3.36, Math.min(4.60, 3.2 + S - 0.14), 0],
+        [Math.max(5.36, 3.2 + S + 0.62), Math.min(p.h / H - 0.16, 6.12), 1],
+      ];
+      for (const [h0, h1, ci] of chambers) {
+        if (h1 - h0 < 0.35) continue;
+        const pulse = 0.5 + 0.5 * Math.sin(ph + ci * 1.45) + 0.15 * Math.cos(ph * 2 - ci * 0.8);
+        const hMid = (h0 + h1) * 0.5;
+        const hSpan = (h1 - h0) * 0.52;
+        rect(c, -tw + postInset, -h1 * H, tw - postInset, -h0 * H, (X, Y, lx, ly) => {
+          const hgt = -ly / H;
+          const u = (lx + tw) / (2 * tw);
+          const storey = ((hgt - 3.2) % S + S) % S;
+          if (storey < 0.14) return 0; // preserve bronze storey bands
+          // Preserve deep slanted balcony eave shadow directly beneath each roof
+          const eaveCut = 0.24 + u * 0.22;
+          if (storey < eaveCut) return 0;
+          const pu = (u * 3) % 1, pv = ((hgt - 3.2) % 1.2 + 1.2) % 1.2 / 1.2;
+          // Preserve every lacquer bay mullion/transom frame
+          if (pu < 0.10 || pu > 0.90 || pv < 0.09) return 0;
+          // Preserve every diagonal crimson diamond lattice bar (exact formula from court.gongtower!)
+          const a = (((lx * 0.9 + ly) % 9) + 9) % 9, b = (((lx * 0.9 - ly) % 9) + 9) % 9;
+          if (a < 1.85 || b < 1.85) return 0;
+          // Preserve the dark interior central ladder silhouette & recessed far muntin shadows
+          const inLadder = Math.abs(u - 0.5) < 0.12 && (Math.abs(Math.abs(u - 0.5) - 0.095) < 0.025 || (((ly % 11) + 11) % 11) < 2);
+          if (inLadder) return 0;
+          const farBar = ((((lx * 0.9 + ly + 4.5) % 9) + 9) % 9) < 1.35 || ((((lx * 0.9 - ly + 4.5) % 9) + 9) % 9) < 1.35;
+          if (farBar) return 0;
+          // Warm interior temple-lamp glow behind recessed crimson diamond panes (smooth backlit amber, zero sparkly dots!)
+          const dx = Math.abs(u - 0.5) / 0.46;
+          const dy = Math.abs(hgt - hMid) / hSpan;
+          const box = clamp(1 - Math.max(dx * 0.82, dy * 0.88), 0, 1);
+          const warm = clamp(box * (0.72 + pulse * 0.34), 0, 1);
+          if (warm < 0.22) return 0;
+          if (warm < 0.36 && bayer4(X, Y) > (warm - 0.22) / 0.14) return 0;
+          if (warm > 0.80) return P.ember[1]!;
+          if (warm > 0.60) return P.ember[2]!;
+          if (warm > 0.40) return P.ember[3]!;
+          return P.ember[4]!;
+        });
+      }
+    }
+
+    // 2. Gently swaying padded gong mallet anchored to upper beam underside beside the west post
     const mx0 = -p.half + r + 14;
     const mHandleY0 = mTop + 18, mHeadY = -p.gongY + 0.08 * H;
     const totalLen = Math.max(1, mHeadY - mTop);

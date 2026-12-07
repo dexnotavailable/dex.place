@@ -5,7 +5,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { CAST_AURAS, castAuraParticles, npcBox, npcProximityPose, npcSlot, npcZoneTint, validateCast } from "./cast/boxes.ts";
+import {
+  CAST_AURAS, castAuraParticles, NPC_WHISPERS, npcBox, npcProximityPose, npcSlot, npcZoneTint, pickNpcWhisper, validateCast,
+} from "./cast/boxes.ts";
 import { validateAnim } from "./zhusha/contract.ts";
 import { drawnH } from "./zhusha/units.ts";
 import { buildWorld } from "./world/index.ts";
@@ -205,4 +207,54 @@ test("Round 31 G12: canon character signature ambient auras (Bao, Master Tie, Ab
   assert.ok(npcZoneTint(90 * H, 130 * H, 0, H), "Shiraito gorge returns cool glacier-mist tint");
   assert.ok(npcZoneTint(355 * H, 100 * H, 0, H), "Yuemen ring returns twilight indigo tint");
   assert.equal(npcZoneTint(150 * H, 55 * H, 0, H), undefined, "open daylight palace has no forced haze tint");
+});
+
+test("Round 32 G13: box-free floating canon NPC lore whispers & Kite/Flume ride wind/spray", () => {
+  const required = [
+    ["bao", "The gong awaits."],
+    ["tomoe", "State your business, please."],
+    ["abbot-gen", "Rest by the bell."],
+    ["master-tie", "Mind the sparks."],
+    ["kite-master", "The mist remembers."],
+    ["kuro", "..."],
+    ["black-lotus", "Everything has a price."],
+    ["hinoe", "Stay for the night dance."],
+    ["hayate", "Race you to the Peak?"],
+    ["mai", "A clean blade earns coin."],
+    ["pon", "Best wares in the Hall!"],
+    ["sen", "Enjoy the gallery, dear."],
+    ["ren", "Keep your guard up."],
+    ["hp-mai", "Fresh lanterns at dusk."],
+    ["hp-sen", "Careful on the planks, Hat."],
+    ["mirror-polisher", "Look closer."],
+    ["ropeway-keeper", "Three heaves to the clouds."],
+    ["kite-master-pav", "Wait for the updraft."],
+    ["hall-cat", "purr..."],
+  ];
+  for (const [id, text] of required) {
+    assert.equal(NPC_WHISPERS[id], text, `${id} lore whisper matches canon`);
+  }
+
+  const cands = [
+    { id: "hanko", who: "hanko", x: 1000, footY: 500, scale: 0.98, clipAtY: true },
+    { id: "seo", who: "seo", x: 1010, footY: 500, scale: 1.02 },
+    { id: "pon", who: "pon", x: 1050, footY: 500, scale: 0.96 },
+    { id: "mai", who: "kagura", x: 1140, footY: 500, scale: 1.01 },
+    { id: "bao", who: "bao", x: 1600, footY: 500, scale: 1.76 },
+  ];
+  // Excludes interactive counters hanko & seo, picks single closest canon NPC (pon over mai)
+  const hit = pickNpcWhisper(cands, 1020, 500);
+  assert.ok(hit && hit.id === "pon" && hit.text === "Best wares in the Hall!", `closest whisper is pon (got ${hit?.id})`);
+  // Strictly suppressed during active boss bouts, open modals, or high-speed dashes
+  assert.equal(pickNpcWhisper(cands, 1580, 500, { boutBusy: true }), null, "suppressed during Prize Court bout");
+  assert.equal(pickNpcWhisper(cands, 1020, 500, { suppressed: true }), null, "suppressed while modal/ride/opening active");
+  assert.equal(pickNpcWhisper(cands, 1020, 500, { playerSpeed: 12 }), null, "suppressed during fast dash");
+  // Lifts cleanly clear above a nearby [F] prompt glyph
+  const lifted = pickNpcWhisper(cands, 1020, 500, { nearUsable: { x: 1055, y: hit.y + 8 } });
+  assert.ok(lifted && lifted.y <= hit.y - 20, "whisper lifts cleanly above nearby [F] prompt");
+  // Box-free styling in tesu.css & Kite/Flume wind/spray sparkles wired in ride-art.ts / game.ts
+  const css = readFileSync(new URL("./tesu.css", import.meta.url), "utf8");
+  assert.ok(css.includes(".npc-whisper") && css.includes("background: transparent") && css.includes("html.panel-open .npc-whisper"), "box-free .npc-whisper CSS locked");
+  const rideArt = readFileSync(new URL("./render/ride-art.ts", import.meta.url), "utf8");
+  assert.ok(rideArt.includes("export function drawKiteWind(") && rideArt.includes("WIND_GOLD"), "Kite Line wind-streaks & Flume spray glints exported");
 });

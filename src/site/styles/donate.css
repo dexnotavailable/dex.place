@@ -336,3 +336,6 @@ html:not(.js) .amt { display: none; }
   [data-moving] .band--donate .qr__code::after { animation: none; }
 }
 @keyframes qr-flush { 0%, 72% { opacity: 0; } 78% { opacity: 0.9; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .kofi, .kofi__cup, .qr, .amt__range::-webkit-slider-thumb, .amt__range::-moz-range-thumb { transition: none; }
+}

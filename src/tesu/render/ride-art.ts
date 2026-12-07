@@ -15,6 +15,8 @@ const FOAM_LIGHT: RGB = rgb("#dbf2eb");  // P.jade[0]
 const JADE_PALE: RGB = rgb("#b0e2d4");   // P.jade[1]
 const JADE_MID: RGB = rgb("#83ccbf");    // P.jade[2]
 const JADE_DEEP: RGB = rgb("#5ab2a7");   // P.jade[3]
+const WIND_GOLD: RGB = rgb("#fae49e");   // sunlit kite-breeze glint
+const WIND_CLOUD: RGB = rgb("#eef7fb");  // crisp high-altitude air-streak
 
 const hash01 = (n: number): number => {
   let x = (n | 0) ^ 0x9e3779b9;
@@ -184,5 +186,81 @@ export function drawFlumeWake(
     const hh = age < 0.38 && h3 > 0.55 ? 2 : 1;
     const col = age < 0.30 ? FOAM_BRIGHT : age < 0.60 ? FOAM_LIGHT : h4 > 0.45 ? JADE_PALE : JADE_MID;
     r.rect(px, py, w, hh, col, 1, 1, false);
+  }
+
+  // 4. Crisp solid 1:1 sunlit white-jade & gold spray glints sparkling off the upper wake crest (opacity=1: zero Bayer dots)
+  const glints = reduced ? 4 : (steep ? 10 : 7);
+  for (let i = 0; i < glints; i++) {
+    const h1 = hash01(i * 131 + 41);
+    const h2 = hash01(i * 131 + 42);
+    const ph = reduced ? (0.2 + h1 * 0.55) : ((animT * 2.1 + h1) % 1);
+    const fade = Math.sin(ph * Math.PI);
+    if (fade < 0.35) continue;
+    const dist = 8 + ph * (steep ? 54 : 38);
+    const lift = 6 + h2 * (steep ? 24 : 15) + fade * 8;
+    const gx = Math.round(x + bx * dist + (h2 - 0.5) * 8);
+    const gy = Math.round(y + by * dist - lift);
+    const col = i % 3 === 0 ? WIND_GOLD : fade > 0.72 ? FOAM_BRIGHT : FOAM_LIGHT;
+    r.rect(gx, gy, 1, 1, col, 1, 1, false);
+    if (!reduced && fade > 0.78 && i % 2 === 0) {
+      r.rect(gx - 1, gy, 3, 1, FOAM_LIGHT, 1, 1, false);
+    }
+  }
+}
+
+/**
+ * Draws crisp solid 1:1 pixel-art high-altitude silk wind-streaks and sunlit cloud-gold/glacier-jade
+ * breeze sparkles trailing Zhusha & the Imperial Silk Kite during Kite Line rides (opacity=1, reducedMotion-safe).
+ */
+export function drawKiteWind(
+  r: WorldRenderer,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  time: number,
+  reduced: boolean,
+): void {
+  const spd = Math.hypot(vx, vy);
+  const bx = spd > 0.05 ? -vx / spd : 1;
+  const by = spd > 0.05 ? -vy / spd : 0.32;
+  const animT = reduced ? 0 : time;
+
+  // 1. Three slender aerodynamic wind-streamers trailing off the kite wingtips & Zhusha's scarf
+  const anchors: readonly [number, number, number][] = [
+    [-6, -98, 28], // upper wingtip ribbon
+    [12, -88, 22], // trailing wingtip ribbon
+    [0, -42, 24],  // scarf / mid-body slipstream
+  ];
+  for (let a = 0; a < anchors.length; a++) {
+    const [ox, oy, baseLen] = anchors[a]!;
+    const segs = reduced ? 4 : 7;
+    for (let s = 0; s < segs; s++) {
+      const u = s / segs;
+      const d = 10 + u * baseLen + (reduced ? 0 : ((animT * 95 + a * 11) % 14));
+      const flutter = Math.sin(u * 4.5 - animT * 10 + a * 1.9) * (1.2 + u * 2.2);
+      const sx = Math.round(x + ox + bx * d);
+      const sy = Math.round(y + oy + by * d + flutter);
+      const w = u < 0.45 ? 4 : u < 0.8 ? 3 : 2;
+      const col = a === 2 ? JADE_PALE : u < 0.4 ? WIND_CLOUD : FOAM_LIGHT;
+      r.rect(sx, sy, w, 1, col, 1, 1, false);
+    }
+  }
+
+  // 2. Glistening solid 1:1 sunlit cloud-gold & glacier-jade breeze sparkles drifting in the kite's wake
+  const count = reduced ? 5 : 12;
+  for (let i = 0; i < count; i++) {
+    const h1 = hash01(i * 173 + 7);
+    const h2 = hash01(i * 173 + 8);
+    const h3 = hash01(i * 173 + 9);
+    const ph = reduced ? (0.18 + h1 * 0.62) : ((animT * (1.4 + h2 * 0.8) + h1) % 1);
+    const fade = Math.sin(ph * Math.PI);
+    if (fade < 0.25) continue;
+    const dist = 12 + ph * 68;
+    const spreadY = -102 + h3 * 92 + Math.sin(animT * 3.1 + i * 1.7) * 5;
+    const px = Math.round(x + bx * dist + (h2 - 0.5) * 14);
+    const py = Math.round(y + by * dist + spreadY);
+    const col = i % 3 === 0 ? WIND_GOLD : i % 3 === 1 ? FOAM_BRIGHT : JADE_PALE;
+    r.rect(px, py, ph < 0.45 ? 2 : 1, 1, col, 1, 1, false);
   }
 }

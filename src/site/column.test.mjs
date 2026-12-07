@@ -823,4 +823,9 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(pagesV2Css, /@media \(min-width: 680px\) and \(max-width: 1099px\) and \(max-height: 520px\) \{[\s\S]*?\.dband \{ grid-template-columns: minmax\(0, 1fr\) minmax\(220px, 36vw\);/);
   assert.match(pagesV2Css, /\.piece__keys \{ display: none; \}/);
   assert.match(galCss, /\.page--piece \.piece__top \.btn, \.page--piece \.piece__full \.btn \{ min-height: 44px;/);
+  // Round 32 guards: ST11 fresh Wave 2 tesu-shot.webp + full-site tactile spring press & reduced-motion transition guards
+  assert.match(colCss, /\.jetty__go:active \{ transform: translateY\(1px\) scale\(0\.98\);/);
+  assert.match(bandsCss, /\.ftr__chip, \.pstat \{ transition: none; \}/);
+  assert.match(pagesV2Css, /\.bfeat, \.dstart, \.dstart__go \{ transition: none; \}/);
+  assert.match(donCss, /\.kofi, \.kofi__cup, \.qr, \.amt__range::-webkit-slider-thumb/);
 });

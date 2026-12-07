@@ -583,4 +583,21 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("yuemen.domeglow", { r: 2400 }, 0, 3, 150);
   checkAnimDiff("op.lanternflicker", { rx: 10, ry: 12, tassel: 9, body: true }, 0, 3, 120);
   checkAnimDiff("hall.lampglow", { kind: "lantern", w: 9, h: 10 }, 0, 3, 20);
+
+  // Round 32 P12: Live swaying/flickering Prow Stair cavern arch lanterns (zero ghost doubles!) +
+  // subtle warm breathing interior lattice hearthlight on Ink Palace Watchtower & Prize Court Gong Tower!
+  const stairRunPc = w.pieces.find((p) => p.kind === "court.stairrun");
+  assert.equal(stairRunPc?.p.noLanterns, true, "court.stairrun skips static cavern lanterns when live court.stairlantern owns them");
+  const stairLans = w.sprites.filter((s) => s.kind === "court.stairlantern");
+  assert.ok(stairLans.length >= 4, `Prow Stair cavern has >= 4 live swaying court.stairlantern sprites (got ${stairLans.length})`);
+  for (const sp of stairLans) {
+    assert.ok((sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Prow Stair cavern lantern ${sp.id} animated (${sp.frames}f @ ${sp.fps}fps)`);
+  }
+  const wtGlow = w.sprites.find((s) => s.id === "watchtower-lattice-glow" && s.kind === "op.watchtowerglow");
+  assert.ok(wtGlow && (wtGlow.frames ?? 1) >= 8 && (wtGlow.fps ?? 0) >= 4, `Watchtower interior lattice glow sprite placed (${wtGlow?.frames}f @ ${wtGlow?.fps}fps)`);
+  const gongLifeSp = w.sprites.find((s) => s.id === "court-gong-life");
+  assert.ok(gongLifeSp && Number(gongLifeSp.p.h) >= 500, `court-gong-life carries tower height for upper crimson diamond-lattice warmth (h=${gongLifeSp?.p.h})`);
+  checkAnimDiff("court.stairlantern", { phase: 0 }, 0, 3, 80);
+  checkAnimDiff("op.watchtowerglow", {}, 0, 4, 150);
+  checkAnimDiff("court.gonglife", { half: 101, gongY: 139, h: 605, storey: 1.55 }, 0, 4, 250);
 });

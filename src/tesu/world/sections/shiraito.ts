@@ -102,6 +102,22 @@ export function shiraito(b: WorldBuilder): void {
   // (Round 21 W1) Weathered stepped mountain stone flagstones & mossy dry-stone retaining wall
   // connecting Shiraito's timber boardwalk (149.2 H) seamlessly up into the Prow Stair west portal (170 H)
   b.piece("play", "cliffpath", 0, 0, { pts: along(h(149.2), PATH_TOP_X + 6) }, { z: 1.8, seed: 7919 * 575, minLevel: 0.45 });
+  // (Round 32 W11) Live drifting cascade spray & mist wisps parallax-locked 1:1 on `back` plane over the 4
+  // exact `op.wall` waterfalls crossing Shiraito's upper boardwalk & stepped cliffpath (143.97..165.37 H;
+  // explicit seeds 7919 * 593..596 -> 0 downstream reseed, strictly behind foreground cliffpath & Zhusha!)
+  for (const [id, xH, w, hh, phase, sk] of [
+    ["shiraito-cliffpath-spray-1", 143.97, 46, 124, 0.4, 593],
+    ["shiraito-cliffpath-spray-2", 152.60, 38, 118, 1.9, 594],
+    ["shiraito-cliffpath-spray-3", 157.48, 36, 118, 3.3, 595],
+    ["shiraito-cliffpath-spray-4", 165.37, 32, 112, 4.8, 596],
+  ] as const) {
+    b.sprite({
+      id, plane: "back", kind: "cascadespray",
+      x: h(xH), y: yOn(DIAG, h(xH)),
+      p: { w, h: hh, phase, haze: true },
+      frames: 6, fps: 8, reflect: false, seed: 7919 * sk,
+    });
+  }
   // (Round 1, @gameplay #15) dy -4 keeps both boots visually planted across the steep ~1.1 diagonal slope
   b.piece("play", "boardwalk", 0, 0, { pts: along(h(108), h(150), -4) }, { z: 2 });
 

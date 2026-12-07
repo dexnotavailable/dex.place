@@ -16,10 +16,10 @@ import { drawingIndex } from "../zhusha/contract.ts";
 import { ART_PX, BODY_H } from "../zhusha/controller.ts";
 import type { PlayView } from "../zhusha/units.ts";
 import {
-  CAST_AURAS, castAuraParticles, npcBox, npcProximityPose, npcSlot, npcZoneTint, validateCast,
-  type AuraParticle, type CastAuraKind, type CastAuraSpec, type CastEntry,
+  CAST_AURAS, castAuraParticles, npcBox, npcProximityPose, npcSlot, npcZoneTint, pickNpcWhisper, validateCast,
+  type ActiveWhisper, type AuraParticle, type CastAuraKind, type CastAuraSpec, type CastEntry, type WhisperCandidate,
 } from "./boxes.ts";
-export { CAST_AURAS, castAuraParticles, npcZoneTint, type AuraParticle, type CastAuraKind, type CastAuraSpec };
+export { CAST_AURAS, castAuraParticles, npcZoneTint, pickNpcWhisper, type ActiveWhisper, type AuraParticle, type CastAuraKind, type CastAuraSpec };
 
 export const CAST = validateCast(JSON.parse(castRaw));
 
@@ -87,6 +87,34 @@ export class NpcDraw {
     const out: Record<string, { facing: 1 | -1; near: boolean; purr: boolean }> = {};
     for (const [id, st] of this.prox) if (st.near) out[id] = st;
     return out;
+  }
+
+  /** Picks the single closest canon NPC within ~2.1 H for a floating box-free lore whisper. */
+  activeWhisper(
+    time: number,
+    player: { x: number; y: number; vx?: number; boutBusy?: boolean; suppressed?: boolean; nearUsable?: { x: number; y: number } | null },
+  ): ActiveWhisper | null {
+    const candidates: WhisperCandidate[] = [];
+    for (const { def, e } of this.defs) {
+      if (def.hidden || def.plane !== "play") continue;
+      const pos = SpriteRenderer.position(def, time);
+      candidates.push({
+        id: def.id,
+        who: e.who,
+        x: pos.x,
+        footY: pos.y + (e.anchorOffsetY ?? 0),
+        scale: e.scale ?? 1,
+        clipAtY: e.clipAtY,
+      });
+    }
+    return pickNpcWhisper(candidates, player.x, player.y, {
+      boutBusy: player.boutBusy,
+      suppressed: player.suppressed,
+      playerSpeed: Math.abs(player.vx ?? 0),
+      bodyH: BODY_H,
+      nearUsable: player.nearUsable,
+      H,
+    });
   }
 
   /**

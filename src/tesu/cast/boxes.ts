@@ -119,6 +119,100 @@ export function npcProximityPose(
   return { facing, near: true, nodY, purr: false };
 }
 
+/** Proximity reach for floating box-free canon NPC lore whispers (~2.1 H horizontal, 1F/2F isolated). */
+export const WHISPER_NEAR_X = 202; // ~2.1 H
+export const WHISPER_NEAR_Y = 128; // ~1.33 H
+
+/** Canon character lore whispers (Round 32 G13, CAST-DESIGNS.md voice; excludes interactive counters hanko & seo). */
+export const NPC_WHISPERS: Record<string, string> = {
+  bao: "The gong awaits.",
+  tomoe: "State your business, please.",
+  "abbot-gen": "Rest by the bell.",
+  "master-tie": "Mind the sparks.",
+  "kite-master": "The mist remembers.",
+  mizuha: "The mist remembers.",
+  kuro: "...",
+  "black-lotus": "Everything has a price.",
+  hinoe: "Stay for the night dance.",
+  hayate: "Race you to the Peak?",
+  mai: "A clean blade earns coin.",
+  kagura: "A clean blade earns coin.",
+  pon: "Best wares in the Hall!",
+  sen: "Enjoy the gallery, dear.",
+  ruyi: "Enjoy the gallery, dear.",
+  ren: "Keep your guard up.",
+  "hp-mai": "Fresh lanterns at dusk.",
+  "hp-sen": "Careful on the planks, Hat.",
+  "mirror-polisher": "Look closer.",
+  "ropeway-keeper": "Three heaves to the clouds.",
+  "kite-master-pav": "Wait for the updraft.",
+  "hall-cat": "purr...",
+};
+
+export interface WhisperCandidate {
+  id: string;
+  who: string;
+  x: number;
+  footY: number;
+  scale: number;
+  clipAtY?: boolean;
+}
+
+export interface ActiveWhisper {
+  id: string;
+  text: string;
+  x: number;
+  y: number;
+  dist: number;
+}
+
+const WHISPER_SKIP = new Set(["hanko", "seo", "champion"]);
+
+/**
+ * Selects the single closest canon NPC within ~2.1 H to float a box-free antique-ivory whisper above their head.
+ * Excludes interactive counters (hanko, seo, clipAtY), active boss bouts, high-speed movement, and overlaps with [F] prompts.
+ */
+export function pickNpcWhisper(
+  candidates: readonly WhisperCandidate[],
+  playerX: number,
+  playerY: number,
+  opts?: {
+    boutBusy?: boolean;
+    suppressed?: boolean;
+    playerSpeed?: number;
+    bodyH?: number;
+    nearUsable?: { x: number; y: number } | null;
+    H?: number;
+  },
+): ActiveWhisper | null {
+  if (opts?.suppressed || opts?.boutBusy) return null;
+  if ((opts?.playerSpeed ?? 0) > 6.5) return null;
+  const bodyH = opts?.bodyH ?? 84.48;
+  const unitH = opts?.H ?? 96;
+  let best: ActiveWhisper | null = null;
+  for (const c of candidates) {
+    if (c.clipAtY || WHISPER_SKIP.has(c.id)) continue;
+    const text = NPC_WHISPERS[c.id] ?? NPC_WHISPERS[c.who];
+    if (!text) continue;
+    const dx = c.x - playerX;
+    const dy = c.footY - playerY;
+    if (Math.abs(dx) > WHISPER_NEAR_X || Math.abs(dy) > WHISPER_NEAR_Y) continue;
+    const dist = Math.hypot(dx, dy * 1.4);
+    if (best && dist >= best.dist) continue;
+    let y = c.id === "hall-cat" ? c.footY - 58 : c.footY - Math.round(bodyH * c.scale) - 18;
+    // Lift cleanly clear above any nearby [F] prompt glyph so the whisper never collides with it
+    if (opts?.nearUsable) {
+      const ux = opts.nearUsable.x;
+      const uy = opts.nearUsable.y;
+      if (Math.abs(c.x - ux) < 1.25 * unitH && Math.abs(y - uy) < 0.75 * unitH) {
+        y = Math.min(y, uy - 34);
+      }
+    }
+    best = { id: c.id, text, x: c.x, y, dist };
+  }
+  return best;
+}
+
 export type AuraRGB = [number, number, number];
 export type CastAuraKind = "seal" | "ember" | "petal" | "ink" | "mist";
 

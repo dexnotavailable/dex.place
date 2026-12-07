@@ -3,6 +3,7 @@
 // its prayer flags in the wind. Daylight from the upper left.
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
+import { bayer4 } from "../../raster.ts";
 import { chain2, lut, tint } from "./tint.ts";
 import { P } from "../../palette.ts";
 import { M, clamp, cyl, face, fbm, grain, hash, lathe, mt, rect, tn, vnoise, type Ramp } from "./kit.ts";
@@ -27,6 +28,8 @@ export interface StairRunP {
   found: number;
   /** The grate across the mouth: local x range. */
   grate: [number, number];
+  /** Skip static hanging corridor lanterns so live swaying `court.stairlantern` sprites replace them with zero ghost doubles (Round 32 P12). */
+  noLanterns?: boolean;
 }
 
 export const stairRun = definePainter<StairRunP>("court.stairrun", {
@@ -204,24 +207,26 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       const relief = seam ? 0.36 : clamp(0.56 + (n - 0.5) * 0.42 + blockTone + ledgeLip, 0.28, 0.96);
       return mt(M.stone, glow * relief, X, Y, 0.46, 1);
     });
-    // Sculpted timber-and-paper corridor hanging lanterns (replacing flat orange ovals!)
-    for (let lx = 70 + 0.57 * H; lx < p.x1 - 40; lx += 2 * 1.15 * H) {
-      const cy = yAt(lx) - p.head + 4;
-      if (cy < p.masonry + 2) continue;
-      // iron hanging rod + bronze hook cap
-      rect(c, lx - 0.8, cy, lx + 0.8, cy + 12, (X, Y) => tn(M.ink, 0.1, X, Y, 0));
-      rect(c, lx - 4.5, cy + 11, lx + 4.5, cy + 14, (X, Y, x) => (Math.abs(x - lx) > 3.5 ? P.umber[5]! : tn(M.bronze, x < lx ? 0.25 : 0.55, X, Y, 0)));
-      // dark lacquer wood frame lantern box with vertical ribs, glowing ember core & crimson tassel
-      rect(c, lx - 6.5, cy + 14, lx + 6.5, cy + 31, (X, Y, x, y) => {
-        const u = (x - (lx - 6.5)) / 13, v = (y - (cy + 14)) / 17;
-        const ax = Math.abs(u - 0.5) * 2;
-        if (ax > 0.78 + Math.sin(v * Math.PI) * 0.22) return 0;
-        if (ax > 0.68 + Math.sin(v * Math.PI) * 0.16 || v < 0.12 || v > 0.88) return P.umber[5]!;
-        if (Math.abs(ax - 0.36) < 0.08) return tn(M.lacq, 0.45, X, Y, 0);
-        const core = Math.hypot((u - 0.45) * 1.4, (v - 0.52) * 1.2);
-        return core < 0.42 ? tn(M.glow, clamp(core * 1.4, 0, 0.85), X, Y, 0.25) : tn(P.red, clamp(0.45 + core * 0.45, 0.35, 0.92), X, Y, 0.25);
-      });
-      rect(c, lx - 1, cy + 31, lx + 1, cy + 36, (X, Y) => tn(P.red, 0.72, X, Y, 0));
+    // Sculpted timber-and-paper corridor hanging lanterns (skipped when live `court.stairlantern` sprites own them!)
+    if (!p.noLanterns) {
+      for (let lx = 70 + 0.57 * H; lx < p.x1 - 40; lx += 2 * 1.15 * H) {
+        const cy = yAt(lx) - p.head + 4;
+        if (cy < p.masonry + 2) continue;
+        // iron hanging rod + bronze hook cap
+        rect(c, lx - 0.8, cy, lx + 0.8, cy + 12, (X, Y) => tn(M.ink, 0.1, X, Y, 0));
+        rect(c, lx - 4.5, cy + 11, lx + 4.5, cy + 14, (X, Y, x) => (Math.abs(x - lx) > 3.5 ? P.umber[5]! : tn(M.bronze, x < lx ? 0.25 : 0.55, X, Y, 0)));
+        // dark lacquer wood frame lantern box with vertical ribs, glowing ember core & crimson tassel
+        rect(c, lx - 6.5, cy + 14, lx + 6.5, cy + 31, (X, Y, x, y) => {
+          const u = (x - (lx - 6.5)) / 13, v = (y - (cy + 14)) / 17;
+          const ax = Math.abs(u - 0.5) * 2;
+          if (ax > 0.78 + Math.sin(v * Math.PI) * 0.22) return 0;
+          if (ax > 0.68 + Math.sin(v * Math.PI) * 0.16 || v < 0.12 || v > 0.88) return P.umber[5]!;
+          if (Math.abs(ax - 0.36) < 0.08) return tn(M.lacq, 0.45, X, Y, 0);
+          const core = Math.hypot((u - 0.45) * 1.4, (v - 0.52) * 1.2);
+          return core < 0.42 ? tn(M.glow, clamp(core * 1.4, 0, 0.85), X, Y, 0.25) : tn(P.red, clamp(0.45 + core * 0.45, 0.35, 0.92), X, Y, 0.25);
+        });
+        rect(c, lx - 1, cy + 31, lx + 1, cy + 36, (X, Y) => tn(P.red, 0.72, X, Y, 0));
+      }
     }
     const [g0, g1] = p.grate;
     rect(c, g0, p.y1 - 2, g1, p.y1 + 9, (X, Y, lx, ly) => {
@@ -230,6 +235,84 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       if (strap) return tn(M.dark, 0.5, X, Y, 0);
       if (k < 2) return ly > p.y1 + 1 ? tn(M.glow, 0.45, X, Y, 0) : 0;
       return mt(M.wood, face(0.92, SIDE, 0, ly < p.y1 ? -0.8 : 0.3) * 0.9 + grain(lx, ly, 3, false) * 0.08, X, Y, 0.1, 1);
+    });
+  },
+});
+
+export interface StairLanternP {
+  /** Phase offset in radians so adjacent cavern lanterns sway & breathe organically out of lockstep. */
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame Prow Stair rock-hewn cavern arch lantern (Round 32 P12): suspended from its forged iron
+ * ceiling hook at anchor (0, 0), gently swaying in the stair draft with breathing warm amber candlelight,
+ * soft cavern wall aura, sculpted antique-bronze cap, carved dark lacquer ribs & fluttering crimson tassel!
+ */
+export const stairLantern = definePainter<StairLanternP>("court.stairlantern", {
+  bounds() {
+    return [-24, -4, 24, 46];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const off = p.phase ?? 0;
+    const ph = (f / 8) * Math.PI * 2 + off;
+    const sway = Math.sin(ph) * 2.5;
+    const pulse = 0.5 + 0.5 * Math.sin(ph * 2 + off * 0.7) + 0.2 * Math.cos(ph - off * 0.4);
+    const bx = sway * 0.72; // lantern belly center x
+
+    // 1. Tight warm candle halo strictly around the lantern belly (ly >= 11 so zero dots poke above cavern roof!)
+    rect(c, bx - 12, 11, bx + 12, 35, (X, Y, lx, ly) => {
+      const d = Math.hypot((lx - bx) / 11.5, (ly - 22.5) / 11.5);
+      if (d > 1 || d < 0.42) return 0;
+      const falloff = (1 - d) * (0.26 + pulse * 0.20);
+      if (bayer4(X, Y) >= falloff) return 0;
+      return d < 0.72 ? P.ember[2]! : P.ember[3]!;
+    });
+
+    // 2. Gently pivoting iron suspension rod tucked cleanly into the cavern rock ceiling (3..12 px)
+    rect(c, Math.min(0, bx) - 2, 3, Math.max(0, bx) + 2, 12, (X, Y, lx, ly) => {
+      const t = clamp((ly - 3) / 9, 0, 1);
+      const rx = bx * 0.78 * t;
+      return Math.abs(lx - rx) < 0.9 ? tn(M.ink, 0.12, X, Y, 0) : 0;
+    });
+
+    // 3. Sculpted antique-bronze lantern crown cap & lower collar
+    rect(c, bx - 5.5, 11, bx + 5.5, 14.5, (X, Y, lx) => {
+      const dx = lx - bx;
+      if (Math.abs(dx) > 4.6) return 0;
+      if (Math.abs(dx) > 3.7) return P.umber[5]!;
+      return tn(M.bronze, dx < 0 ? 0.22 : 0.58, X, Y, 0.08);
+    });
+    rect(c, bx - 4.5, 30, bx + 4.5, 32.5, (X, Y, lx) => {
+      const dx = lx - bx;
+      if (Math.abs(dx) > 3.6) return 0;
+      if (Math.abs(dx) > 2.8) return P.umber[5]!;
+      return tn(M.bronze, dx < 0 ? 0.30 : 0.65, X, Y, 0.08);
+    });
+
+    // 4. Sculpted timber-and-paper corridor lantern box with carved ribs & breathing ember core
+    rect(c, bx - 7.5, 14, bx + 7.5, 31, (X, Y, lx, ly) => {
+      const u = (lx - (bx - 6.5)) / 13, v = (ly - 14) / 17;
+      if (u < 0 || u > 1 || v < 0 || v > 1) return 0;
+      const ax = Math.abs(u - 0.5) * 2;
+      if (ax > 0.78 + Math.sin(v * Math.PI) * 0.22) return 0;
+      if (ax > 0.68 + Math.sin(v * Math.PI) * 0.16 || v < 0.11 || v > 0.89) return P.umber[5]!;
+      if (Math.abs(ax - 0.36) < 0.085) return tn(M.lacq, 0.42, X, Y, 0);
+      const core = Math.hypot((u - 0.46) * 1.38, (v - 0.50) * 1.18);
+      if (core < 0.36 + pulse * 0.14) return tn(M.glow, clamp(core * 1.45 - pulse * 0.18, 0.0, 0.85), X, Y, 0.22);
+      return tn(P.red, clamp(0.42 + core * 0.46 - pulse * 0.10, 0.28, 0.92), X, Y, 0.22);
+    });
+
+    // 5. Gently trailing gold-collared crimson silk tassel (32..41 px)
+    rect(c, bx - 6, 32, bx + 6, 42, (X, Y, lx, ly) => {
+      const vv = clamp((ly - 32) / 9, 0, 1);
+      const tx = bx + sway * 1.15 * vv;
+      const dx = lx - tx;
+      if (vv < 0.22) return Math.abs(dx) < 1.5 ? P.gold[0]! : 0;
+      if (Math.abs(dx) > 1.05 + vv * 0.85) return 0;
+      return tn(P.red, dx < 0 ? 0.34 : 0.66, X, Y, 0.12);
     });
   },
 });

@@ -341,8 +341,31 @@ html.riding .controls, html.riding .controls-q, html.riding .controls-m, html.ri
 html.in-transit .controls, html.in-transit .controls.on {
   opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; transition: none !important;
 }
+/* Box-free floating canon NPC lore whisper (antique-ivory pixel voice + tight dark-lacquer halo, zero box!) */
+.npc-whisper {
+  position: absolute; z-index: 6; pointer-events: none; user-select: none; -webkit-user-select: none;
+  left: 0; top: 0; transform: translate(-50%, -100%);
+  padding: 0; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font: 400 13px / 1.2 "DotGothic16", ui-monospace, Consolas, monospace;
+  letter-spacing: 0.03em; white-space: nowrap; color: #fbf4e2;
+  text-shadow:
+    -1px -1px 0 rgba(18, 14, 24, 0.96),
+     1px -1px 0 rgba(18, 14, 24, 0.96),
+    -1px  1px 0 rgba(18, 14, 24, 0.96),
+     1px  1px 0 rgba(18, 14, 24, 0.96),
+     0    2px 6px rgba(10, 8, 16, 0.75);
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.22s ease, visibility 0s 0.22s;
+}
+.npc-whisper.on { visibility: visible; transition: opacity 0.22s ease, visibility 0s; }
+html.panel-open .npc-whisper, html.cine .npc-whisper, html.riding .npc-whisper, html.in-transit .npc-whisper {
+  opacity: 0 !important; visibility: hidden !important; transition: none !important;
+}
+@media (max-width: 520px) {
+  .npc-whisper { font-size: 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .controls, .controls.on, .controls-q, .controls-m, #touch, #touch .tb, #touch .stick-hint, #touch .stick-base,
+  .controls, .controls.on, .controls-q, .controls-m, .npc-whisper, .npc-whisper.on, #touch, #touch .tb, #touch .stick-hint, #touch .stick-base,
   .panel header .close, .panel .btn, .panel .chip, .panel .book-link { transition: none; }
 }
 /* touch: each button's and stick guide's name cleanly underneath */

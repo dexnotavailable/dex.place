@@ -135,7 +135,7 @@ html.op-cine .world__cue { visibility: hidden; }
 .jetty__note[hidden] { display: none; }
 /* way 4: the card fades away, the whole scene shows */
 .jetty[data-caught] .jetty__paper { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .jetty__paper { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .jetty__paper, .jetty__go { transition: none; } }
 .jetty__go {
   min-height: 48px; padding: 10px 22px;
   border: 0; background: var(--gold, #ffbe3d); color: var(--ink, #1f1729);
@@ -147,7 +147,7 @@ html.op-cine .world__cue { visibility: hidden; }
 @media (hover: hover) {
   .jetty__go:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgb(31 23 41 / 0.22); }
 }
-.jetty__go:active { transform: translateY(1px); box-shadow: none; }
+.jetty__go:active { transform: translateY(1px) scale(0.98); box-shadow: none; transition-duration: var(--d-press); }
 .jetty__go:focus-visible { outline: 3px solid var(--azure); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
 @media (max-width: 700px), (max-width: 1099px) and (orientation: portrait) {
   /* dock the card cleanly in the lower water zone below the jetty so the Great Walker, sky palaces, and Zhusha stay

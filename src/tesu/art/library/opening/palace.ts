@@ -1512,3 +1512,88 @@ export const lanternFlicker = definePainter<LanternFlickerP>("op.lanternflicker"
     }
   },
 });
+
+export interface WatchtowerGlowP {
+  frame?: number;
+}
+
+/**
+ * Live 8-frame subtle warm interior hearthlight behind Ink Palace West Watchtower's carved
+ * upper & middle rosewood lattice windows + breathing candle glint in its twin upper eave
+ * lanterns (pixel-locked 1:1 to `palace-watchtower/00.webp` at anchor `ax=106, ay=738`, Round 32 P12).
+ * Leaves every carved dark rosewood muntin bar transparent (0) so the hand-pixelled lattice stays razor sharp!
+ */
+export const watchtowerGlow = definePainter<WatchtowerGlowP>("op.watchtowerglow", {
+  bounds() {
+    return [-98, -582, 98, -326];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const pulseU = 0.5 + 0.5 * Math.sin(ph) + 0.16 * Math.cos(ph * 2 + 0.5);
+    const pulseM = 0.5 + 0.5 * Math.sin(ph + 1.25) + 0.16 * Math.cos(ph * 2 - 0.8);
+
+    // 1. Upper story twin carved lattice doors (rectangular warm backlit rice-paper panes, preserving 4px rosewood muntins!)
+    for (const [x0, x1, side] of [[-24, -5, 0], [3, 22, 1]] as const) {
+      const cx = (x0 + x1) * 0.5;
+      const hw = (x1 - x0) * 0.5;
+      fill(c, x0, -540, x1 + 1, -518, (x, y) => {
+        const lx = Math.floor(c.lx(x + 0.5)), ly = Math.floor(c.ly(y + 0.5));
+        // Preserve carved dark-rosewood fretwork muntins (4px cell rhythm matching palace-watchtower/00.webp)
+        const mx = (((lx - x0) % 4) + 4) % 4;
+        const my = (((ly + 540) % 4) + 4) % 4;
+        if (mx === 0 || my === 0) return 0;
+        const v = clamp((ly - (-540)) / 22, 0, 1); // 0 top under eave -> 1 bottom warm hearth
+        const edge = 1 - Math.abs(lx - cx) / Math.max(1, hw) * 0.35;
+        // Soft jade eave shadow across top rows + rectangular warm backlit rice paper glowing brighter toward hearth
+        const warm = clamp((0.28 + v * 0.52) * edge + (pulseU - 0.5) * 0.24 + (side === 0 ? 0.03 : 0), 0, 1);
+        if (v < 0.16 && bayer4(x, y) > warm * 1.4) return 0;
+        if (warm > 0.78) return P.ember[1]!;
+        if (warm > 0.56) return P.ember[2]!;
+        if (warm > 0.36) return P.ember[3]!;
+        return P.ember[4]!;
+      });
+    }
+
+    // 2. Middle story tall carved rosewood lattice window (two rectangular backlit rice-paper fretwork panels!)
+    for (const [y0, y1, panelIdx] of [[-384, -360, 0], [-355, -330, 1]] as const) {
+      const span = y1 - y0;
+      fill(c, -14, y0, 14, y1, (x, y) => {
+        const lx = Math.floor(c.lx(x + 0.5)), ly = Math.floor(c.ly(y + 0.5));
+        // Match exact 4px carved vertical & horizontal lattice ribs measured in palace-watchtower/00.webp
+        const mx = (((lx + 15) % 4) + 4) % 4;
+        const my = (((ly - y0) % 4) + 4) % 4;
+        if (mx === 0 || my === 0) return 0;
+        const v = clamp((ly - y0) / span, 0, 1);
+        const edge = 1 - Math.abs(lx + 0.5) / 14.5 * 0.32;
+        const base = panelIdx === 0 ? (0.26 + v * 0.48) : (0.44 + (1 - Math.abs(v - 0.42)) * 0.34);
+        const warm = clamp(base * edge + (pulseM - 0.5) * 0.26, 0, 1);
+        if (panelIdx === 0 && v < 0.18 && bayer4(x, y) > warm * 1.5) return 0;
+        if (warm > 0.80) return P.ember[1]!;
+        if (warm > 0.58) return P.ember[2]!;
+        if (warm > 0.38) return P.ember[3]!;
+        return P.ember[4]!;
+      });
+    }
+
+    // 3. Subtle breathing warm ember glint & delicate tassel breath on Watchtower's twin upper eave lanterns
+    for (const [li, ex] of ([-87, 87] as const).entries()) {
+      const lp = 0.5 + 0.5 * Math.sin(ph + li * 1.65);
+      const sway = Math.sin(ph + li * 1.4) * 1.3;
+      fill(c, ex - 6, -576, ex + 7, -564, (x, y) => {
+        const lx = c.lx(x + 0.5) - ex, ly = c.ly(y + 0.5) - (-570);
+        const d = Math.hypot(lx / 5.4, ly / 5.0);
+        if (d > 1) return 0;
+        if (d < 0.36 + lp * 0.14) return bayer4(x, y) < 0.42 + lp * 0.36 ? P.ember[0]! : 0;
+        if (d < 0.72 + lp * 0.10) return bayer4(x, y) < 0.18 + lp * 0.22 ? P.ember[1]! : 0;
+        return 0;
+      });
+      fill(c, ex - 3, -561, ex + 4, -554, (x, y) => {
+        const ly = c.ly(y + 0.5) - (-561);
+        const vv = clamp(ly / 7, 0, 1);
+        const dx = c.lx(x + 0.5) - (ex + sway * vv);
+        return Math.abs(dx) < 0.85 ? (vv < 0.3 ? P.gold[1]! : P.red[3]!) : 0;
+      });
+    }
+  },
+});

@@ -1149,6 +1149,8 @@ export interface CascadeSprayP {
   h: number;
   /** Phase offset in radians so stacked decks ripple organically out of sync. */
   phase?: number;
+  /** Soften crest highlights slightly for recessed back-plane cascades (`op.wall`, P3 pillars). */
+  haze?: boolean;
   /** 0..5 seamless 6-frame plunging water & mist puff loop. */
   frame?: number;
 }
@@ -1179,8 +1181,8 @@ export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
         const flow = wA * fbm(lx / 4.2, (ly - pfA * 48) / 14, c.seed + 13, 2)
           + (1 - wA) * fbm(lx / 4.2, (ly - pfB * 48) / 14, c.seed + 13, 2);
         const streak = flow * (1 - u * u * 0.55) * vEnv;
-        if (streak > 0.62) return P.cloud[0]!;
-        if (streak > 0.54 && ((x + y) & 1) === 0) return u > 0.45 ? P.jade[0]! : P.cloud[1]!;
+        if (streak > 0.62) return p.haze ? P.cloud[1]! : P.cloud[0]!;
+        if (streak > 0.54 && ((x + y) & 1) === 0) return u > 0.45 ? P.jade[0]! : (p.haze ? P.cloud[2]! : P.cloud[1]!);
       }
       // Asymmetric airy aqua-silver edge mist wisps peeling outward near rock/deck breaks (never symmetric cotton balls!)
       if (u >= 0.48 && u < 1.80) {
@@ -1193,8 +1195,8 @@ export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
           const pn = wA * fbm((lx + driftX) / 9.5, (ly - pfA * 18) / 7.5, c.seed + 29, 2)
             + (1 - wA) * fbm((lx + driftXB) / 9.5, (ly - pfB * 18) / 7.5, c.seed + 29, 2);
           const cov = puffEnv * (0.36 + 0.88 * pn);
-          if (cov > 0.76) return P.cloud[0]!;
-          if (cov > 0.62 && ((x + y) & 1) === 0) return P.cloud[1]!;
+          if (cov > 0.76) return p.haze ? P.cloud[1]! : P.cloud[0]!;
+          if (cov > 0.62 && ((x + y) & 1) === 0) return p.haze ? P.cloud[2]! : P.cloud[1]!;
           if (cov > 0.48 && ((x + y * 2) & 3) === 0) return P.jade[0]!;
         }
       }

@@ -253,6 +253,17 @@ export function shanshui(b: WorldBuilder): void {
   for (const [id, xH, yH, w, hh, phase, sk] of epSprays) {
     b.sprite({ id, plane: "play", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
   }
+  // Round 32 W11: live animated mist wisps & spray parallax-locked 1:1 on `back` plane to Kumoji Station's &
+  // Kumoji Road's east P3 waterfall faces (262.2 H, 303.0 H, 306.6 H & 323.6 H; explicit seeds -> 0 reseed!)
+  const kumojiSprays: [string, number, number, number, number, number, number][] = [
+    ["kumoji-falls-spray-station", 263.18, 117.53, 46, 120, 0.6, 6240],
+    ["kumoji-falls-spray-east-a",  303.20,  83.37, 30,  98, 2.1, 6241],
+    ["kumoji-falls-spray-east-b",  306.91,  89.29, 32, 100, 3.7, 6242],
+    ["kumoji-falls-spray-east-c",  322.50, 107.53, 48, 126, 5.0, 6243],
+  ];
+  for (const [id, xH, yH, w, hh, phase, sk] of kumojiSprays) {
+    b.sprite({ id, plane: "back", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase, haze: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
+  }
   // Layer 2 (mid-gorge — `back under: true`, behind P3 spires & waterfalls, in front of P2 spires!):
   // waterfalls slice cleanly IN FRONT of these sweeping silk ribbons across every beat of the 40s climb!
   gorgeVeil("shanshui-mist-b0", "back", "water-gorge-veil-c", 217, 176, { drift: 3.0, fade: 0.24, fadeFoot: [0.42, 0.72], under: true, path: [212, 272] });

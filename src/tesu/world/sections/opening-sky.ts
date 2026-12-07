@@ -435,7 +435,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fps: 5, fade: 0.22, under: true, bob: { ay: 2, py: 7.2, ax: 1, px: 9.8, ph: 1.1 },
   });
   airSprite("air-wisps-bell", "sky", "sky.shimmer", 445, LAKE_Y, 268, { w: 154, h: 42, kind: "wisps" }, {
-    fps: 5, fade: 0.32, under: true, bob: { ay: 2, py: 8.4, ax: 3, px: 12.0, ph: 0.7 },
+    fps: 5, fade: 0.36, under: true, bob: { ay: 2, py: 8.4, ax: 3, px: 12.0, ph: 0.7 },
   });
   // Kagami far-plane crane echelon & morning blossom/gold wind petals (cleanly east of morning sun bloom, behind Walker/P2!)
   airSprite("air-cranes-kagami", "far", "sky.flock", 615, LAKE_Y, 266, { variant: "crane", n: 5, w: 146, h: 42, size: 8, dir: 1 }, {
@@ -498,7 +498,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fps: 6, fade: 0.14, patrol: [940, 1260], speed: 96, bob: { ay: 3, py: 6.8, ax: 0, px: 1, ph: 0.7 },
   });
   airSprite("air-wisps-gateroad", "far", "sky.shimmer", 885, LAKE_Y, 228, { w: 150, h: 40, kind: "wisps" }, {
-    fps: 5, fade: 0.36, bob: { ay: 2, py: 8.2, ax: 3, px: 11.6, ph: 1.9 },
+    fps: 5, fade: 0.40, bob: { ay: 2, py: 8.2, ax: 3, px: 11.6, ph: 1.9 },
   });
   airSprite("air-cranes-pillarhop", "far", "sky.flock", 1540, LAKE_Y, 216, { variant: "crane", n: 2, w: 86, h: 28, size: 7, dir: -1 }, {
     fps: 6, fade: 0.14, patrol: [1380, 1720], speed: 98, bob: { ay: 3, py: 7.0, ax: 0, px: 1, ph: 2.3 },
@@ -544,6 +544,21 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // 2. Delicate slow drifting mist wisps along the Silk Line vertical ascent gorge (strictly above Hoài Phố!)
   airSprite("air-wisps-silkline", "far", "sky.shimmer", 1620, LAKE_Y, -380, { w: 170, h: 44, kind: "wisps" }, {
     fps: 4, fade: 0.36, bob: { ay: 2, py: 8.8, ax: 3, px: 12.6, ph: 1.3 },
+  });
+  // Round 32 S9 — 2K (2560x1440) & desktop warm sunlit horizon scatter across Ink Palace/Prize Court,
+  // Kumoji/Tsuji, The Peak, and Hoài Phố (appended last -> zero existing seed shifts; strictly clear
+  // of top border, biome titles, Sky Palaces, .controls-m & Hoài Phố/upper-world vertical isolation!)
+  airSprite("air-glow-palace", "far", "sky.shimmer", 1210, LAKE_Y, 185, { w: 164, h: 58, kind: "rays" }, {
+    fps: 5, fade: 0.24, bob: { ay: 2, py: 7.4, ax: 1, px: 10.2, ph: 0.5 },
+  });
+  airSprite("air-glow-kumoji", "far", "sky.shimmer", 2560, LAKE_Y, 165, { w: 170, h: 56, kind: "rays" }, {
+    fps: 5, fade: 0.26, bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 1.4 },
+  });
+  airSprite("air-glow-peak", "far", "sky.shimmer", 2880, LAKE_Y, 422, { w: 168, h: 56, kind: "rays" }, {
+    fps: 5, fade: 0.24, bob: { ay: 2, py: 7.6, ax: 1, px: 10.4, ph: 2.2 },
+  });
+  airSprite("air-glow-hoaipho", "far", "sky.shimmer", 1060, HARBOUR_Y, 182, { w: 176, h: 58, kind: "rays" }, {
+    fps: 5, fade: 0.24, bob: { ay: 2, py: 7.5, ax: 1, px: 10.0, ph: 0.9 },
   });
 }
 

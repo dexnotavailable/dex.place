@@ -35,7 +35,7 @@ import { levelOfPlane, openingTiles, tileSpanOf } from "./plates/span.ts";
 import type { ZhushaAssets } from "./player.ts";
 import { Atmos, waterHolds, type MistBand, type SkyGlow } from "./render/atmos.ts";
 import { Motes } from "./render/motes.ts";
-import { drawFlumeRibbon, drawFlumeWake } from "./render/ride-art.ts";
+import { drawFlumeRibbon, drawFlumeWake, drawKiteWind } from "./render/ride-art.ts";
 import { SpriteRenderer } from "./render/sprites.ts";
 import { Opening } from "./opening.ts";
 import { SilentLink, type OpeningLink, type PaperFrom } from "./opening/conductor.ts";
@@ -278,6 +278,9 @@ export class TesuGame {
   onCue: (name: string) => void = () => {};
   /** A bout won: the note "it's in your downloads" (the page draws it). */
   onCelebrate: (prize: Prize) => void = () => {};
+  /** Floating box-free canon NPC lore whisper projected to CSS viewport coordinates (main.ts renders in #stage). */
+  onWhisper: ((w: { id: string; text: string; sx: number; sy: number; alpha: number } | null) => void) | null = null;
+  private whisper: { id: string; text: string; x: number; y: number; alpha: number } | null = null;
   private spriteById = new Map<string, SpriteDef>();
   /** (loop r002) A plane's sprites drawn before its plate (`under`) and after it, refilled per draw (reused, no allocation). */
   private spUnder: SpriteDef[] = [];
@@ -588,6 +591,8 @@ export class TesuGame {
     this.player.snapSlope(this.collision);
     this.lastSafe = [b.x, b.y];
     this.vista = null;
+    this.whisper = null;
+    this.onWhisper?.(null);
     if (!this.opening.active) this.titles.clear();
     else this.titles.clearPlace();
     this.camera.W = this.r.iw;
@@ -958,6 +963,7 @@ export class TesuGame {
     this.doorTick();
     if (this.court.busy) this.warmCourtSprites(this.camera.state());
     this.near = this.cut || this.tug || this.rides.active || this.warp || this.opening.state === "cine" || this.holding || this.player.r.active ? null : this.findNear();
+    this.updateWhisper();
     this.placeNames();
     const moteDt = this.feel.reducedMotion ? 1 / 240 : 1 / 60;
     this.motes.update(moteDt);
@@ -1914,6 +1920,9 @@ export class TesuGame {
       if (this.rides.active?.def.slide) {
         const b = this.player.body;
         drawFlumeWake(r, b.x, b.y, this.rideVel[0], this.rideVel[1], this.rides.slope(), this.time, this.feel.reducedMotion);
+      } else if (this.rides.active?.def.id === "kite-line") {
+        const b = this.player.body;
+        drawKiteWind(r, b.x, b.y, this.rideVel[0], this.rideVel[1], this.time, this.feel.reducedMotion);
       }
       if (!split) this.drawFx(c, focus, "front");
       this.vfx.draw(r as unknown as LabRenderer, "front");
@@ -2585,6 +2594,7 @@ export class TesuGame {
     }
     this.drawCeiling(cam);
     this.drawPrompt(cam);
+    this.syncWhisperOverlay(cam);
     this.drawHint(cam);
     this.titles.draw(W, Hf);
     gl.enable(gl.BLEND);
@@ -2600,6 +2610,60 @@ export class TesuGame {
       overlay: false,
       layers: this.screen.take(),
     });
+  }
+
+  /** Updates smooth fade-in/out for the single closest canon NPC's box-free floating lore whisper. */
+  private updateWhisper(): void {
+    const panelOpen = typeof document !== "undefined" && document.documentElement.classList.contains("panel-open");
+    const suppressed = panelOpen || !!this.rides.active || this.opening.active || this.holding || !!this.cut || !!this.tug || this.fade > 0.1;
+    if (suppressed || this.court.busy) {
+      this.whisper = null;
+      return;
+    }
+    const b = this.player.body;
+    const nearUsable = this.near ? (() => {
+      const [px, py] = promptAnchor(this.near!, H);
+      return { x: px, y: py };
+    })() : null;
+    const pick = this.npcs.activeWhisper(this.time, {
+      x: b.x,
+      y: b.y,
+      vx: b.vx,
+      boutBusy: this.court.busy,
+      suppressed: false,
+      nearUsable,
+    });
+    const instant = this.feel.reducedMotion;
+    if (pick) {
+      if (this.whisper && this.whisper.id === pick.id) {
+        this.whisper.x = pick.x;
+        this.whisper.y = pick.y;
+        this.whisper.text = pick.text;
+        this.whisper.alpha = instant ? 1 : Math.min(1, this.whisper.alpha + 0.12);
+      } else {
+        this.whisper = { id: pick.id, text: pick.text, x: pick.x, y: pick.y, alpha: instant ? 1 : 0.16 };
+      }
+    } else if (this.whisper) {
+      this.whisper.alpha = instant ? 0 : Math.max(0, this.whisper.alpha - 0.12);
+      if (this.whisper.alpha <= 0.01) this.whisper = null;
+    }
+  }
+
+  /** Projects active NPC whisper to CSS viewport coordinates for main.ts's box-free #stage overlay. */
+  private syncWhisperOverlay(cam: CamState): void {
+    if (!this.onWhisper) return;
+    const panelOpen = typeof document !== "undefined" && document.documentElement.classList.contains("panel-open");
+    const w = this.whisper;
+    if (!w || w.alpha <= 0.02 || panelOpen || this.court.busy || this.rides.active || this.opening.active || this.holding || this.cut) {
+      this.onWhisper(null);
+      return;
+    }
+    const xf = planeXf(cam, 1);
+    const pr = this.r.presenter.rect;
+    const dpr = typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1;
+    const sx = (pr.x + (w.x * xf.s + xf.offX) * pr.scale) / dpr;
+    const sy = (pr.y + (w.y * xf.s + xf.offY) * pr.scale) / dpr;
+    this.onWhisper({ id: w.id, text: w.text, sx, sy, alpha: w.alpha });
   }
 
   /** Box-free floating imperial antique-gold F glyph with tight dark-lacquer halo & pulsing diamond chevron. */
@@ -2651,6 +2715,7 @@ export class TesuGame {
       ride: this.rides.active ? { id: this.rides.active.def.id, dir: this.rides.active.dir, t: +this.rides.active.t.toFixed(2) } : null, vista: !!this.vista,
       court: this.court.state_(), hp: this.player.hp, ultCd: this.player.ultCd,
       npcs: this.npcs.proximityState(),
+      whisper: this.whisper && this.whisper.alpha > 0.02 ? { id: this.whisper.id, text: this.whisper.text, alpha: +this.whisper.alpha.toFixed(2) } : null,
       props: this.props.state(), airborne: this.props.airborne(), broken: this.props.broken,
       music: { theme: this.sound.regions.playing },
     };

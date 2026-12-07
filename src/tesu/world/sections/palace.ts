@@ -127,6 +127,8 @@ export function palace(b: WorldBuilder): void {
   // 3b. Native 1.0 Ink-Palace-matched West Watchtower standing flush on Gate Road (doorway threshold
   //     at ay=738, mossy karst crags draping organically into the cliff below the road)
   artSprite(b, "palace-watchtower", "/art/parts/palace-watchtower/", lx, ly + 2, 1.0, 900, false);
+  // 3c. Subtle warm breathing interior hearthlight behind Watchtower's carved upper & middle lattice windows (Round 32 P12)
+  b.sprite({ id: "watchtower-lattice-glow", plane: "play", kind: "op.watchtowerglow", x: lx, y: ly + 2, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7750 });
 
   // 4. Festival banners strung cleanly from the West Watchtower's upper-east column/bracket (physically
   //    tied with zero floating rope gap) across the bamboo gap to the West Pavilion's upturned upper jade eave

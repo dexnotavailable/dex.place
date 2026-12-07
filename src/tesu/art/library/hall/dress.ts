@@ -393,7 +393,7 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const gongY = h(1.45), gr = Math.round(0.72 * H);
   // (round 2, W1-7) a shorter tower with a crown: whole in court-arrive and court-bout (its finial ~7.2 H up)
   b.piece("play", "court.gongtower", o.gongX, Y, { h: h(6.3), half: h(1.05), gongY, crown: true, storey: 1.55, noMallet: true }, { z: 3 });
-  b.sprite({ id: "court-gong-life", plane: "play", kind: "court.gonglife", x: o.gongX, y: Y, p: { half: h(1.05), gongY }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7670 });
+  b.sprite({ id: "court-gong-life", plane: "play", kind: "court.gonglife", x: o.gongX, y: Y, p: { half: h(1.05), gongY, h: h(6.3), storey: 1.55 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7670 });
   const beamUnder = Y - gongY - h(1.32);
   b.sprite({ id: "gong", plane: "play", kind: "court.gong", x: o.gongX, y: beamUnder, p: { r: gr, cord: (Y - gongY - gr) - beamUnder }, frames: 12, frame: 0, reflect: false });
 
@@ -437,7 +437,15 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   {
     const ax = PROW_STAIR_FOOT_X, ay = yOn(DIAG, ax), bx = WELL1, by = Y;
     const sx0 = h(176), sy0 = ay + ((by - ay) * (sx0 - ax)) / (bx - ax);
-    b.piece("play", "court.stairrun", sx0, sy0, { x1: bx - sx0, y1: by - sy0, head: 112, masonry: Y - sy0, found: h(2.7), grate: [WELL0 - sx0 - h(0.1), WELL1 - sx0 + h(0.1)] }, { z: 2 });
+    const rx1 = bx - sx0, ry1 = by - sy0, head = 112, masonry = Y - sy0;
+    b.piece("play", "court.stairrun", sx0, sy0, { x1: rx1, y1: ry1, head, masonry, found: h(2.7), grate: [WELL0 - sx0 - h(0.1), WELL1 - sx0 + h(0.1)], noLanterns: true }, { z: 2 });
+    // Live 8-frame swaying & flickering Prow Stair cavern arch lanterns (zero ghost doubles, synced to exact ceiling hooks!) (Round 32 P12)
+    for (let lx = 70 + 0.57 * H, li = 0; lx < rx1 - 40; lx += 2 * 1.15 * H) {
+      const cy = (lx * ry1) / rx1 - head + 4;
+      if (cy < masonry + 2) continue;
+      b.sprite({ id: `court-stair-lantern-${li}`, plane: "play", kind: "court.stairlantern", x: Math.round(sx0 + lx), y: Math.round(sy0 + cy), p: { phase: li * 1.37 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7740 + li) });
+      li++;
+    }
     // (round 3, W1-9) in front of the run (front plane), so its diagonal never runs ~3 H unbroken: a masonry
     // buttress where it climbs through the foundation, a rock outcrop where it is cut through the cliff (the run's
     // walk is shiraito.ts's: a landing or a turn there is still the better fix; the ASK stands)
