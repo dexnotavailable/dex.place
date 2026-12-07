@@ -153,6 +153,100 @@ test("prizes come from the downloads data: an entry's own file, or the file of t
   for (const gone of ["dexclient", "dexcode", "nothing"]) assert.equal(prizeFor(gone), null, gone);
 });
 
+test("Round 7 Prize Court bout: boutFor summons YUKI, boss never escapes drawn rope ring, HP bar tracks pounce, telegraph stays on deck, glint & celebration work", async () => {
+  const { Court, boutFor } = await import("./court.ts");
+  const { BOARD_X, RING_SHOW_X0, RING_X1 } = await import("./world/sections/court-marks.ts");
+  const { H } = await import("./config.ts");
+  const bout = boutFor("yuki");
+  assert.ok(bout, "boutFor('yuki') resolves challenge bout via official website");
+  assert.equal(bout.owner.id, "yuki");
+  assert.equal(bout.website, "https://yukiai.app");
+
+  const floorY = 6000;
+  const sprites = new Map([
+    ["bao", { id: "bao", x: 0, y: floorY, frame: 0, flip: false, hidden: false }],
+    ["stands", { id: "stands", x: 0, y: floorY, frame: 0, flip: false, hidden: false }],
+    ["gong", { id: "gong", x: 0, y: floorY, frame: 0, flip: false, hidden: false }],
+    ["champion", { id: "champion", x: 0, y: floorY, frame: 0, flip: false, hidden: true, reveal: 0, white: 0 }],
+    ["install-bar", { id: "install-bar", x: 0, y: floorY, frame: 0, flip: false, hidden: true }],
+    ["glint", { id: "glint", x: 0, y: floorY - 1.4 * H, frame: 0, flip: false, hidden: true }],
+    ["champion-hp", { id: "champion-hp", x: 0, y: floorY - 2.2 * H, frame: 20, flip: false, hidden: true }],
+  ]);
+  const spawned = [];
+  let celebrated = null;
+  let hits = [];
+  const player = {
+    body: { x: BOARD_X, y: floorY, w: 12, h: 44 }, // Stand far west at Prize Board to try luring Lion out of ring!
+    facing: 1, hp: 100, dead: 0, ultCd: 60,
+    clip: { index: 0, hitGroups: new Map(), hit: false },
+    hurtboxes: () => [],
+    hitboxes: () => hits,
+    playFx: () => false,
+    hit: () => {},
+  };
+  const court = new Court({
+    player,
+    vfx: { spawn: (id, o) => spawned.push({ id, o }) },
+    feel: { freeze: () => {}, sound: () => {} },
+    camera: { shake: () => {} },
+    sprite: (id) => sprites.get(id),
+    setFlag: () => {},
+    freeze: () => {},
+    cue: () => {},
+    celebrate: (p) => { celebrated = p; },
+  });
+
+  const lo = RING_SHOW_X0 + 1.92 * H - 0.01;
+  const hi = RING_X1 - 1.72 * H + 0.01;
+  court.summon(bout);
+  let sawPounce = false;
+  let sawWindup = false;
+  for (let i = 0; i < 360; i++) {
+    court.tick();
+    const champ = sprites.get("champion");
+    const hp = sprites.get("champion-hp");
+    if (!champ.hidden) {
+      const boundLo = champ.flip ? RING_SHOW_X0 + 1.92 * H - 0.01 : RING_SHOW_X0 + 1.72 * H - 0.01;
+      const boundHi = champ.flip ? RING_X1 - 1.72 * H + 0.01 : RING_X1 - 1.92 * H + 0.01;
+      assert.ok(champ.x >= boundLo && champ.x <= boundHi, `tick ${i}: champion x=${champ.x} escaped ring [${boundLo}, ${boundHi}]`);
+    }
+    if (champ.y < floorY - 40) {
+      sawPounce = true;
+      assert.ok(hp.y <= champ.y - 2.0 * H, `pounce HP bar (${hp.y}) must float cleanly above boss (${champ.y})`);
+    }
+    const windupRing = spawned.find((s) => s.id === "ring.small");
+    if (windupRing && !sawWindup) {
+      sawWindup = true;
+      const flat = windupRing.o.params?.flat ?? 0.22;
+      const r1 = windupRing.o.params?.r1 ?? 96;
+      assert.ok(windupRing.o.y + r1 * flat <= floorY + 0.5, `windup telegraph bottom (${windupRing.o.y + r1 * flat}) dipped below ring floor (${floorY})`);
+      assert.ok(windupRing.o.x >= RING_SHOW_X0 && windupRing.o.x <= RING_X1, "windup telegraph inside drawn ring");
+    }
+  }
+  assert.ok(sawWindup && sawPounce, "boss ran windup telegraph and pounce");
+
+  // Heavy westward knockback hits down to stagger must STILL keep champion strictly inside the drawn rope ring
+  player.facing = -1;
+  for (let k = 0; k < 10 && court.state === "fight"; k++) {
+    const c = sprites.get("champion");
+    hits = [{ box: { x: c.x - 100, y: floorY - 120, w: 200, h: 120 }, hb: { damage: 25, heavy: true, knockback: [20, 0], hitstop: 6, group: `k${k}`, x: 0, y: 0, w: 0, h: 0 } }];
+    court.tick();
+    hits = [];
+    assert.ok(c.x >= lo && c.x <= hi, `knockback ${k}: champion x=${c.x} escaped ring [${lo}, ${hi}]`);
+  }
+  assert.equal(court.state, "stagger", "boss enters stagger at sliver HP");
+  const glint = sprites.get("glint");
+  const hp = sprites.get("champion-hp");
+  assert.equal(glint.hidden, false, "stagger finish glint visible");
+  assert.ok(glint.y > hp.y + 30 && glint.y < floorY - 90, `glint (${glint.y}) cleanly positioned between kneeling boss and HP bar (${hp.y})`);
+
+  const won = court.finishPress();
+  assert.equal(won?.website, "https://yukiai.app");
+  for (let i = 0; i < 220 && court.busy; i++) court.tick();
+  assert.equal(court.state, "idle");
+  assert.equal(celebrated?.website, "https://yukiai.app");
+});
+
 test("destruction: a broken crate's pieces and the jar it carried all come to rest on real ground", async () => {
   const { Props } = await import("./props.ts");
   const w = buildWorld();
@@ -311,6 +405,91 @@ test("the Silk Line: a car waits at each station, the ride carries her up to Kum
   while (!done && n < 60 * 60) { done = rides.tick(body); rides.world.move(body, 0, 1); n++; }
   assert.ok(Math.abs(body.x - lx) < 1 && Math.abs(body.y - (ly + def.hang)) < 1, "set down at the low dock");
   assert.ok(minY < 90 * H, "the ride climbed to Kumoji's height");
+});
+
+test("Round 9 live transit: Silk Line 0px cable+floor lock, arrival step-out, lift round-trip, ride HUD hide, and [F] prompt anchors", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { Rides, alightOffset, along, promptAnchor } = await import("./ride.ts");
+  const w = buildWorld();
+  const c = new Collision(w.walks, w.walls);
+  const def = w.rides.find((r) => r.id === "silk-line");
+  const sprites = new Map(w.sprites.map((s) => [s.id, { ...s }]));
+  const rides = new Rides(w.rides, { sprite: (id) => sprites.get(id) });
+
+  // 1. Synchronized cabin+rider motion: 0.000px cable gap & 0.000px relative floor jitter on climb & descent
+  const [lx, ly] = along(def.pts, 0), [tx, ty] = along(def.pts, 1);
+  for (const [dir, sx, sy, carIdx] of [[1, lx, ly, 0], [-1, tx, ty, 0]]) {
+    const body = { x: sx, y: sy + def.hang, w: 12, h: 44, vx: 0, vy: 0, grounded: true, dropThrough: 0 };
+    assert.ok(rides.board("silk-line", dir, body), `board silk-line dir=${dir}`);
+    let maxJitter = 0, maxCableGap = 0;
+    for (let i = 0; i < def.secs * 60 + 20 && rides.active; i++) {
+      const done = rides.tick(body);
+      rides.world.move(body, 0, 1);
+      const car = sprites.get(def.cars[carIdx]);
+      const front = sprites.get(`${def.cars[carIdx]}:front`);
+      assert.equal(car.x, front.x, "back and front cabin halves lock in x");
+      assert.equal(car.y, front.y, "back and front cabin halves lock in y");
+      if (!done) {
+        const [bx, by] = rides.carAt("silk-line", carIdx);
+        maxCableGap = Math.max(maxCableGap, Math.hypot(car.x - bx, car.y - by));
+        maxJitter = Math.max(maxJitter, Math.abs((body.y - car.y) - def.hang), Math.abs(body.x - car.x));
+      }
+    }
+    assert.ok(maxCableGap < 1e-6, `0px pulley-to-cable gap dir=${dir} (got ${maxCableGap})`);
+    assert.ok(maxJitter < 1e-6, `0px relative cabin/rider floor jitter dir=${dir} (got ${maxJitter})`);
+  }
+
+  // 2. Arrival step-out clears docked cabin, Kumoji gantry anchor & lashing bollard while staying grounded on station deck
+  const bollard = w.props.find((p) => p.id === "kumo-bashi-lashing");
+  for (const [dir, dockX, dockY, walkName] of [
+    [1, tx, ty + def.hang, "kumoji"],
+    [-1, lx, ly + def.hang, "east-quay"],
+  ]) {
+    const off = alightOffset("silk-line", dir, H);
+    assert.ok(Math.abs(off) >= 1.2 * H, `dir=${dir} steps clearly out of docked cabin`);
+    const stepped = { x: dockX + off, y: dockY - 4, w: 12, h: 44, vx: 0, vy: 0, grounded: false, dropThrough: 0 };
+    c.move(stepped, 0, 8);
+    assert.ok(stepped.grounded && c.standingOn?.name === walkName, `alighted grounded on ${walkName} (got ${c.standingOn?.name})`);
+    if (dir === 1 && bollard) {
+      assert.ok(stepped.x - bollard.x >= 0.45 * H, `Kumoji step-out clears gantry anchor & kumo-bashi-lashing bollard (${((stepped.x - bollard.x) / H).toFixed(2)} H)`);
+    }
+  }
+
+  // 3. Waterwheel lift (lift-low <-> lift-top) round-trip doors & spawns stay cleanly grounded
+  const liftLow = w.usables.find((u) => u.id === "lift-low");
+  const liftTop = w.usables.find((u) => u.id === "lift-top");
+  assert.equal(liftLow.action.to, "lift-top");
+  assert.equal(liftLow.action.opens, "lift:waterwheel");
+  assert.equal(liftTop.action.to, "lift-low");
+  assert.equal(liftTop.action.needs, "lift:waterwheel");
+  for (const [spId, wantWalk] of [["lift-low", "hoai-pho"], ["lift-top", "jetty"]]) {
+    const sp = w.spawns.find((s) => s.id === spId);
+    const b = { x: sp.x, y: sp.y - 4, w: 12, h: 44, vx: 0, vy: 0, grounded: false, dropThrough: 0 };
+    c.move(b, 0, 8);
+    assert.ok(b.grounded && c.standingOn?.name === wantWalk, `spawn ${spId} grounded on ${wantWalk} (got ${c.standingOn?.name})`);
+  }
+
+  // 4. Mobile #touch and desktop controls hide cleanly during active rides
+  const css = readFileSync(join(process.cwd(), "src", "tesu", "tesu.css"), "utf8");
+  assert.match(css, /html\.riding\s+#touch/, "tesu.css hides mobile #touch during active rides");
+  assert.match(css, /html\.riding\s+\.controls,\s*html\.riding\s+\.controls-q/, "tesu.css hides desktop controls during active rides");
+
+  // 5. [F] prompt anchors clear headhouse slate roof, lift-low twin cables, Kumoji gantry, bookcase medallion, and Hall noren crest
+  const [ltx, lty] = promptAnchor(liftTop, H);
+  assert.ok(ltx < (liftTop.x0 + liftTop.x1) / 2 - 25 && lty < liftTop.y1 - 220, "lift-top [F] centered above headhouse roof ridge");
+  const [llx, lly] = promptAnchor(liftLow, H);
+  assert.ok(Math.abs(llx - (liftLow.x0 + liftLow.x1) / 2) >= 40 && lly < liftLow.y1 - 125, "lift-low [F] clear of twin vertical cables");
+  const silkTop = w.usables.find((u) => u.id === "silk-line-top");
+  const [stx, sty] = promptAnchor(silkTop, H);
+  assert.ok(Math.abs(stx - tx) < 1 && sty <= silkTop.y1 - 258, "silk-line-top [F] centered cleanly above Kumoji gantry canopy");
+  const docs = w.usables.find((u) => u.id === "docs-shelf");
+  const [dx] = promptAnchor(docs, H);
+  assert.ok(dx < (docs.x0 + docs.x1) / 2 - 40, "docs-shelf [F] centered over bookcase instead of drifting over Seo/noren");
+  const nookArt = w.usables.find((u) => u.action.kind === "panel" && u.action.panel === "art" && u.y1 > 288 * H);
+  assert.ok(nookArt, "Hall downstairs nook portrait usable exists");
+  const [nx, ny] = promptAnchor(nookArt, H);
+  assert.ok(nx > nookArt.x1 && ny > nookArt.y0 + 0.4 * H, "Hall nook portrait [F] clear of blue noren crest");
 });
 
 test("every wall is a real edge: walking into it from the ground at its foot leaves her standing", () => {

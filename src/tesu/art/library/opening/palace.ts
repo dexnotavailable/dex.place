@@ -360,19 +360,20 @@ function balcony(
   }
 
   if (style === "gold") {
-    // Foxiang Ge's iconic carved gilded bronze & crimson mid-keep imperial belt!
+    // Foxiang Ge's carved antique bronze & gilded imperial mid-keep mezzanine frieze
     fill(c, x0 - 10, y, x1 + 10, y + h + 8, (x, yy, u, v) => {
       const lx = c.lx(x + 0.5);
-      const eastS = u * 0.2;
-      if (v < 0.18) return tone(P.gold, clamp(0.18 + eastS, 0, 1), x, yy, 0.28);
-      if (v > 0.84) return tone(P.bronze, clamp(0.62 + eastShadeOr(eastS), 0, 1), x, yy, 0.28);
-      const cell = ((((lx - x0) % 24) + 24) % 24) / 24;
+      const eastS = u * 0.22;
+      if (v < 0.10 || v > 0.90) return P.umber[4]!;
+      if (v < 0.22) return tone(P.bronze, clamp(0.18 + eastS, 0, 1), x, yy, 0.26);
+      if (v > 0.78) return tone(P.bronze, clamp(0.68 + eastShadeOr(eastS), 0, 1), x, yy, 0.26);
+      const cell = ((((lx - x0) % 18) + 18) % 18) / 18;
       if (Math.abs(v - 0.5) < 0.24) {
-        if (cell < 0.16 || cell > 0.84) return tone(P.gold, clamp(0.26 + eastS, 0, 1), x, yy, 0.28);
-        if (Math.abs(cell - 0.5) < 0.16 && Math.abs(v - 0.5) < 0.12) return tone(P.jade, clamp(0.45 + eastS, 0, 1), x, yy, 0.28);
-        return tone(P.red, clamp(0.48 + eastS, 0, 1), x, yy, 0.28);
+        if (cell < 0.14 || cell > 0.86) return tone(P.bronze, clamp(0.28 + eastS, 0, 1), x, yy, 0.26);
+        if (Math.abs(cell - 0.5) < 0.18 && Math.abs(v - 0.5) < 0.13) return tone(P.gold, clamp(0.42 + eastS, 0, 1), x, yy, 0.26);
+        return tone(P.umber, clamp(0.32 + eastS, 0, 1), x, yy, 0.26);
       }
-      return tone(P.gold, clamp(0.36 + eastS + (cell > 0.5 ? 0.12 : 0), 0, 1), x, yy, 0.28);
+      return tone(P.bronze, clamp(0.38 + eastS + (cell > 0.5 ? 0.14 : 0), 0, 1), x, yy, 0.26);
     });
     return;
   }
@@ -464,11 +465,14 @@ function storey(c: PaintCtx, x0: number, x1: number, y0: number, y1: number, bay
         : lx < x0 + colW / 2
           ? (lx - x0) / (colW / 2) * 0.5 + 0.5
           : cu / colW;
-      if (v > 0.91) return tone(P.stone, clamp((u < 0.35 ? 0.1 : 0.45) + eastShade, 0, 1), x, y, 0.28);
+      if (v > 0.91) return tone(P.stone, clamp((u < 0.35 ? 0.12 : 0.48) + eastShade, 0, 1), x, y, 0.28);
       if (Math.abs(v - 0.08) < 0.018 || Math.abs(v - 0.88) < 0.014) {
-        return tone(P.gold, clamp((u < 0.4 ? 0.25 : 0.6) + eaveShade * 0.25, 0, 1), x, y, 0.28);
+        return tone(P.bronze, clamp((u < 0.4 ? 0.25 : 0.62) + eaveShade * 0.25, 0, 1), x, y, 0.28);
       }
-      return tone(P.red, clamp(roundT(u, 0.5) + eaveShade * 0.28 + eastShade, 0, 1), x, y, 0.28);
+      if (u < 0.09 || u > 0.91) return P.umber[4]!;
+      const colT = clamp(roundT(u, 0.72) + eaveShade * 0.24 + eastShade * 0.6, 0.56, 1);
+      if (u > 0.78 && eaveShade > 0.35) return tone(P.umber, clamp(0.55 + eastShade, 0, 1), x, y, 0.26);
+      return tone(P.red, colT, x, y, 0.26);
     }
 
     const innerW = Math.max(1, bw - colW);
@@ -504,15 +508,15 @@ function storey(c: PaintCtx, x0: number, x1: number, y0: number, y1: number, bay
       return 0;
     }
 
-    // 4. Lower imperial crimson wainscot dado (carved dark-red wood base panels matching palace-keep & palace-wing)
+    // 4. Lower imperial crimson wainscot dado (carved dark oxblood wood base panels matching palace-wing)
     if (v > 0.77) {
-      if (v < 0.8) return tone(P.red, clamp(0.42 + eastShade, 0, 1), x, y, 0.28);
-      if (v > 0.95) return tone(P.stone, clamp(0.26 + eastShade, 0, 1), x, y, 0.28);
+      if (v < 0.8) return tone(P.red, clamp(0.74 + eastShade, 0.68, 1), x, y, 0.26);
+      if (v > 0.95) return tone(P.stone, clamp(0.32 + eastShade, 0, 1), x, y, 0.26);
       const ex = Math.min(inner, 1 - inner) * innerW;
       const wv = (v - 0.8) / 0.15;
-      if (ex < 6 || wv < 0.16 || wv > 0.84) return tone(P.red, clamp(0.58 + eastShade, 0, 1), x, y, 0.28);
-      if (d >= 0.5 && (ex < 8.5 || wv < 0.22 || wv > 0.78)) return tone(P.bronze, clamp(0.44 + eastShade, 0, 1), x, y, 0.28);
-      return tone(P.red, clamp(0.72 + eastShade, 0, 1), x, y, 0.28);
+      if (ex < 6 || wv < 0.16 || wv > 0.84) return tone(P.red, clamp(0.84 + eastShade, 0.78, 1), x, y, 0.26);
+      if (d >= 0.5 && (ex < 8.5 || wv < 0.22 || wv > 0.78)) return tone(P.bronze, clamp(0.52 + eastShade, 0, 1), x, y, 0.26);
+      return tone(P.umber, clamp(0.52 + eastShade, 0, 1), x, y, 0.26);
     }
 
     // 5. Recessed dark carved rosewood/cedar geshan lattice bays (authentic Foxiang Ge palace screens!)
@@ -521,9 +525,9 @@ function storey(c: PaintCtx, x0: number, x1: number, y0: number, y1: number, bay
     const fx = Math.min(inner, 1 - inner) * innerW;
     const fy = Math.min(wy, 1 - wy) * bayH;
 
-    // Crimson outer screen frame
+    // Deep imperial oxblood outer screen frame
     if (fx < 6 || fy < 5) {
-      return tone(P.red, clamp(0.56 + eaveShade * 0.26 + eastShade, 0, 1), x, y, 0.28);
+      return tone(P.red, clamp(0.80 + eaveShade * 0.18 + eastShade, 0.74, 1), x, y, 0.26);
     }
 
     const leaves = innerW > 95 ? 3 : 2;
@@ -533,7 +537,7 @@ function storey(c: PaintCtx, x0: number, x1: number, y0: number, y1: number, bay
     const majorTransom = Math.abs(wy - 0.22) < 0.032 || Math.abs(wy - 0.74) < 0.032;
 
     if (majorStile || majorTransom) {
-      return tone(P.red, clamp(0.64 + eaveShade * 0.24 + eastShade, 0, 1), x, y, 0.28);
+      return tone(P.red, clamp(0.86 + eaveShade * 0.14 + eastShade, 0.80, 1), x, y, 0.26);
     }
 
     // Fine carved dark wood geometric lattice fretwork (matching Foxiang Ge's dense carved dark doors!)
@@ -994,6 +998,51 @@ export const doors = definePainter<DoorsP>("op.doors", {
     const ang = k * 1.42;
     const lw = p.w / 2, cos = Math.cos(ang), sin = Math.sin(ang);
     const W = p.w, Hh = p.h;
+    // When doors open, paint a clean deeply shadowed dark-cedar Hall of Works interior & crisp
+    // warm hanging palace lantern (eliminates concentric Bayer ring halo & raw orange step spill!)
+    if (k > 0.03) {
+      fill(c, 0, -Hh, W, 0, (x, y, u, v) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5) + Hh;
+        // Deep shadowed upper lintel overhang & recessed dark wooden door jambs
+        if (v < 0.06 || u < 0.04 || u > 0.96) return P.umber[5]!;
+        // Interior ceiling crossbeam & dark recessed hall pillars
+        if (v < 0.14 && Math.abs(v - 0.10) < 0.025) return P.umber[4]!;
+        const inInnerCol = Math.abs(u - 0.20) < 0.035 || Math.abs(u - 0.80) < 0.035;
+        if (inInnerCol && v < 0.86) {
+          return Math.abs(u - 0.5) < 0.30 ? P.umber[3]! : P.umber[4]!;
+        }
+        // Dark polished cedar threshold planks along floor (bottom 15%)
+        if (v > 0.85) {
+          const plankLine = Math.abs(((v - 0.85) * 24) % 1 - 0.5) > 0.42;
+          const seamX = Math.abs(((u * 5) % 1) - 0.5) > 0.46;
+          if (plankLine || seamX) return P.umber[5]!;
+          const centerPool = clamp(1 - Math.abs(u - 0.5) * 2.1, 0, 1);
+          const ft = clamp(0.68 - centerPool * 0.42 + (v - 0.85) * 1.1, 0.20, 0.92);
+          return centerPool > 0.35 && v < 0.95 ? tone(P.timber, clamp(ft + 0.18, 0.35, 0.95), x, y, 0.18) : tone(P.umber, ft, x, y, 0.18);
+        }
+        // Hanging imperial hexagonal palace lantern (crisp cord, bronze frame, glowing silk core, crimson tassel)
+        const lanX = W * 0.5, lanY = Hh * 0.31;
+        if (Math.abs(lx - lanX) < 1.1 && ly < lanY - 11) return P.ink[0]!;
+        const dlx = Math.abs(lx - lanX), dly = ly - lanY;
+        if (dly >= -11 && dly <= 12 && dlx <= 8.5) {
+          if (dly < -8 || dly > 9) return dlx < 6.5 ? P.bronze[3]! : 0;
+          if (dlx > 7.2 || Math.abs(dlx - 3.2) < 0.7) return P.bronze[4]!;
+          const core = Math.hypot(dlx / 7, dly / 9);
+          return core < 0.38 ? P.ember[0]! : core < 0.72 ? P.ember[1]! : P.ember[2]!;
+        }
+        if (dly > 12 && dly < 21 && dlx < 2.2) return dly < 15 ? P.bronze[2]! : P.red[4]!;
+        // Quiet, atmospheric warm-to-deep-umber radial falloff (NO harsh concentric Bayer polka-dots!)
+        const dist = Math.hypot((lx - lanX) / (W * 0.38), (ly - lanY) / (Hh * 0.42));
+        const lintelDark = v < 0.20 ? (0.20 - v) * 1.4 : 0;
+        const glow = clamp(dist * 0.85 + lintelDark, 0, 1.3);
+        if (glow < 0.28) return P.ember[3]!;
+        if (glow < 0.46) return P.timber[4]!;
+        if (glow < 0.66) return P.umber[1]!;
+        if (glow < 0.86) return P.umber[2]!;
+        if (glow < 1.06) return P.umber[3]!;
+        return P.umber[4]!;
+      });
+    }
     for (const side of [-1, 1]) {
       const hinge = side < 0 ? 0 : W;
       const span = lw * cos;
@@ -1048,19 +1097,12 @@ export const doors = definePainter<DoorsP>("op.doors", {
       });
     }
     if (k < 0.04) {
-      // Subtle dark meeting seam with a tiny antique-bronze glint when shut
+      // Subtle dark meeting seam when shut
       fill(c, W / 2 - 0.7, -Hh + 4, W / 2 + 0.7, 0, () => P.umber[5]!);
       return;
     }
-    // Gentle warm lantern threshold spill onto the marble steps when the doors swing open
-    fill(c, -22, 0, W + 22, 10, (x, y, _u, v) => {
-      const lx = c.lx(x + 0.5);
-      const core = 1 - Math.abs(lx - W / 2) / (W / 2 + 22 * k);
-      if (core <= 0) return 0;
-      const a = k * core * (1 - v * 0.65) * 0.72;
-      if (bayer4(x, y) > a) return 0;
-      return a > 0.45 ? P.ember[2]! : P.ember[3]!;
-    });
+    // Crisp dark cedar sill shadow strictly inside doorway width (no raw orange Bayer strip on marble!)
+    fill(c, 1, -1, W - 1, 1.5, () => P.umber[5]!);
   },
 });
 
@@ -1099,47 +1141,79 @@ export const tower = definePainter<TowerP>("op.tower", {
     const ov2 = Math.max(20, half * 1.04);
     const ov3 = Math.max(14, half * 0.74);
 
-    // 1. Warm dressed limestone battered bastion base + mossy foot + carved recessed shrine arch
-    const footFlare = Math.max(11, half * 0.48);
-    fill(c, -half - footFlare - 12, -baseH - 9 * sc, half + footFlare + 12, 6, (x, y) => {
+    // 1. Weathered warm ochre-sandstone battered bastion base (matching palace-terrace-w ashlar!) + dark arched lantern doorway + mossy karst root edge
+    const footFlare = Math.max(11, half * 0.44);
+    fill(c, -half - footFlare - 12, -baseH - 9 * sc, half + footFlare + 12, 10, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       // White marble coping cornice crowning the stone bastion
       if (ly < -baseH) {
         const capW = half + Math.max(7, 14 * sc);
         if (Math.abs(lx) > capW) return 0;
         const u = (lx + capW) / (2 * capW);
-        return tone(P.paper, ly < -baseH - 5 * sc ? (u < 0.45 ? 0.1 : 0.32) : (u < 0.3 ? 0.34 : 0.68), x, y, 0.26);
+        if (Math.abs(lx) > capW - 1.4) return P.ink[1]!;
+        return tone(P.paper, ly < -baseH - 5 * sc ? (u < 0.45 ? 0.14 : 0.36) : (u < 0.3 ? 0.38 : 0.72), x, y, 0.26);
       }
       const bv = clamp((ly + baseH) / baseH, 0, 1);
-      const bat = half + Math.max(5, 9 * sc) + footFlare * Math.pow(bv, 1.48);
+      const bat = half + Math.max(5, 9 * sc) + footFlare * Math.pow(bv, 1.38);
       if (Math.abs(lx) > bat) return 0;
+      const footWave = 3 + 5 * vnoise1(lx / 14, seed + 91) + 2.5 * vnoise1(lx / 5, seed + 92);
+      if (ly > footWave) return 0;
       const u = (lx + bat) / (2 * bat);
+      // Crisp dark ink pixel contour along outer walls
+      if (bat - Math.abs(lx) < 1.35 / Math.max(0.5, c.d)) return P.ink[1]!;
 
-      // Deep Imperial Crimson arched shrine niche with subtle warm interior depth
-      const nw = Math.min(15, half * 0.36);
-      const nTop = -baseH * 0.66, nBot = -baseH * 0.24;
-      if (Math.abs(lx) < nw + 3.5 && ly > nTop - 4 && ly < nBot + 3) {
-        const archY = nTop + (lx * lx) / Math.max(1, nw * 1.35);
-        if (ly > archY - 3 && ly < nBot + 2) {
-          if (Math.abs(lx) > nw || ly < archY || ly > nBot) return tone(P.red, 0.56, x, y, 0.28);
-          if (c.d >= 0.5 && Math.abs(lx) < 1.3) return P.red[4]!;
-          const glow = clamp(Math.abs(lx) / nw * 0.6 + (nBot - ly) / (nBot - nTop) * 0.4, 0, 1);
-          return glow < 0.38 ? tone(P.ember, 0.48 + glow, x, y, 0.3) : tone(P.umber, 0.34 + glow * 0.5, x, y, 0.3);
+      // Recessed arched stone doorway with warm glowing hanging imperial lantern inside
+      const nw = Math.min(16, half * 0.36);
+      const nTop = -baseH * 0.44, nBot = -baseH * 0.04;
+      if (Math.abs(lx) < nw + 6.5 && ly > nTop - 7 && ly < nBot + 2) {
+        const archR = nw;
+        const archCy = nTop + archR * 0.75;
+        const inArch = ly >= archCy ? Math.abs(lx) <= nw : Math.hypot(lx, (ly - archCy) * 1.15) <= archR;
+        const inRing = ly >= archCy ? Math.abs(lx) <= nw + 5.5 : Math.hypot(lx, (ly - archCy) * 1.15) <= archR + 5.5;
+        if (inArch && ly <= nBot) {
+          // Warm hanging lantern inside dark shadowed stone chamber
+          const lanY = archCy + 2;
+          const dist = Math.hypot(lx, (ly - lanY) * 0.9);
+          if (Math.abs(lx) < 1.0 && ly < lanY - 4) return P.ink[0]!;
+          if (Math.abs(lx) < 3.4 && Math.abs(ly - lanY) < 5.5) {
+            return dist < 2.2 ? P.ember[0]! : tone(P.ember, clamp(dist / 6, 0.15, 0.85), x, y, 0.25);
+          }
+          const glow = clamp(dist / (nw * 1.35), 0, 1);
+          if (glow < 0.65) return tone(P.umber, clamp(0.18 + glow * 0.95, 0, 1), x, y, 0.28);
+          return P.umber[5]!;
+        }
+        if (inRing && ly <= nBot + 1) {
+          const ang = Math.atan2(ly - archCy, lx);
+          const vJoint = Math.abs(((ang * 5) % 1 + 1) % 1 - 0.5) > 0.44;
+          if (vJoint || (ly < archCy && Math.abs(Math.hypot(lx, (ly - archCy) * 1.15) - archR) < 1.3)) return P.umber[4]!;
+          return tone(P.earth, clamp(0.46 + (lx > 0 ? 0.16 : -0.06), 0.2, 0.9), x, y, 0.26);
         }
       }
 
-      const courseH = Math.max(9, Math.round(15 * sc));
+      // Warm weathered ochre-sandstone ashlar courses matching palace-terrace-w/00.webp!
+      const courseH = Math.max(10, Math.round(16 * sc));
       const course = Math.floor(-ly / courseH);
-      const joint = (-ly % courseH) < 1.15 / c.d || (((lx + course * 21) / Math.max(20, 34 * sc)) % 1 + 1) % 1 < 0.045;
-      const quoinL = lx < -bat + (course % 2 === 0 ? 16 * sc : 10 * sc);
-      const quoinR = lx > bat - (course % 2 === 1 ? 16 * sc : 10 * sc);
-      let t = u < 0.18 ? 0.18 : u < 0.64 ? 0.38 : 0.66;
-      if (quoinL) t -= 0.14;
-      if (quoinR) t += 0.18;
-      if (ly < -baseH + 8 * sc) t += 0.22;
-      if (joint) t += 0.28;
-      if (bv > 0.72 && vnoise(lx / 6, ly / 4, seed) > 0.5) return tone(P.moss, 0.52 + bv * 0.22, x, y, 0.3);
-      return tone(P.stone, clamp(t + bv * 0.12, 0, 1), x, y, 0.28);
+      const ryIn = ((-ly % courseH) + courseH) % courseH;
+      const bw = Math.max(18, Math.round(30 * sc));
+      const bx = (lx + course * 19 + 400) / bw;
+      const bi = Math.floor(bx);
+      const bxIn = (bx - bi) * bw;
+      const bHash = hash(bi, course, seed + 51);
+      const isJoint = ryIn < 1.35 / Math.max(0.5, c.d) || bxIn < 1.35 / Math.max(0.5, c.d);
+      const isChipped = ryIn < 3.0 && bxIn < 3.0 && bHash > 0.45;
+      let t = (u < 0.18 ? 0.26 : u < 0.64 ? 0.42 : 0.68) + (bHash - 0.5) * 0.24 + bv * 0.14;
+      if (ly < -baseH + 9 * sc) t += 0.24; // deep overhang shadow under marble cornice
+      if (ryIn > courseH - 2.6 && !isJoint) t -= 0.10; // sunlit top block bevel
+      if (isJoint || isChipped) return P.umber[4]!;
+      t += (vnoise(lx / 6, ly / 5, seed + 53) - 0.5) * 0.14;
+      // Dark-grounded creeping cliff moss & vines wrapping bottom edge organically
+      if (bv > 0.74 && vnoise(lx / 8, ly / 6, seed + 57) > 0.60 - (bv - 0.74) * 1.1) {
+        return vnoise(lx / 4, ly / 4, seed + 58) > 0.58
+          ? tone(P.moss, clamp(0.44 + bv * 0.34, 0, 1), x, y, 0.28)
+          : tone(P.pine, clamp(0.32 + bv * 0.45, 0, 1), x, y, 0.28);
+      }
+      const ramp = bHash > 0.36 ? P.earth : P.stone;
+      return tone(ramp, clamp(t, 0.22, 0.94), x, y, 0.26);
     });
     // Carved white hanbaiyu marble balustrade crowning the stone bastion!
     balcony(c, -half - Math.max(6, 10 * sc), half + Math.max(6, 10 * sc), -baseH - Math.max(12, 22 * sc), Math.max(11, 20 * sc), Math.max(20, half * 0.85), "marble");
@@ -1218,17 +1292,32 @@ export const stay = definePainter<StayP>("op.stay", {
     for (let i = 0; i <= n; i++) {
       const [x, y] = at(i / n);
       const X = Math.round(c.X(x)), Y = Math.round(c.Y(y));
-      c.buf.set(X, Y, P.earth[3]!);
-      c.buf.set(X, Y + 1, P.earth[4]!);
-      if (c.d >= 0.5) c.buf.set(X, Y + 2, P.earth[5]!);
+      c.buf.set(X, Y, ((i & 3) < 2) ? P.earth[3]! : P.earth[4]!);
+      c.buf.set(X, Y + 1, P.umber[3]!);
+      if (c.d >= 0.5) c.buf.set(X, Y + 2, P.umber[4]!);
+    }
+    // Weathered stone mooring block & dark wrought-iron tie ring grounding the lower cable end cleanly into the roadbed
+    if (c.d >= 0.5) {
+      fill(c, p.dx - 5, p.dy - 4, p.dx + 5, p.dy + 4, (xx, yy, u, v) => {
+        if (v < 0.35 && Math.abs(u - 0.5) < 0.25) return P.lacquer[3]!;
+        if (u < 0.12 || u > 0.88 || v > 0.88) return P.karst[7]!;
+        return tone(P.karst, v < 0.5 ? 0.42 : 0.68, xx, yy, 0.25);
+      });
     }
     if (c.d >= 0.25) {
       const k = Math.floor(len / 46);
       for (let i = 1; i < k; i++) {
         const t = i / k;
         const [x, y] = at(t);
-        const col = hash1(i, c.seed) < 0.15 ? P.red : hash1(i, c.seed) < 0.55 ? P.paper : P.blue;
-        fill(c, x - 5, y + 2, x + 5, y + 18, (xx, yy, u, v) => (v > 0.75 && Math.abs(u - 0.5) * 2 < (v - 0.75) * 4 ? 0 : tone(col, u < 0.4 ? 0.1 : 0.4, xx, yy, 0.3)));
+        const roll = hash1(i, c.seed);
+        const isRed = roll < 0.26;
+        const col = isRed ? P.red : roll < 0.66 ? P.paper : P.jade;
+        fill(c, x - 5, y + 2, x + 5, y + 18, (xx, yy, u, v) => {
+          if (v > 0.75 && Math.abs(u - 0.5) * 2 < (v - 0.75) * 4) return 0;
+          if (u < 0.12 || u > 0.88 || v < 0.08) return P.umber[4]!;
+          if (isRed) return tone(P.red, u < 0.4 ? 0.68 : 0.88, xx, yy, 0.25);
+          return tone(col, u < 0.4 ? 0.24 : 0.56, xx, yy, 0.25);
+        });
       }
     }
   },
@@ -1237,6 +1326,8 @@ export const stay = definePainter<StayP>("op.stay", {
 export interface BannersP {
   /** Span between the two hanging points, px; the anchor is the left one. */
   w: number;
+  /** Optional vertical offset of the right hanging point relative to the left one, px. */
+  dy?: number;
   /** Banner drop, px. */
   drop: number;
   n?: number;
@@ -1247,46 +1338,87 @@ export interface BannersP {
 /** The banners' names: the land's places, in its own script (public names only). */
 const NAMES = ["墨宮", "山水", "月門", "天井", "白糸"];
 
-/** Festival banners on a rope between the towers: long paper banners lettered with place names, gold hems. */
+/** Festival banners on a rope between watchtower & Ink Palace: aged silk & imperial crimson brocade with antique gold trims and crisp dark contours. */
 export const banners = definePainter<BannersP>("op.banners", {
   bounds(p) {
-    return [-10, -8, p.w + 10, p.drop + p.w * 0.12 + 40];
+    const dy = p.dy ?? 0;
+    return [-10, Math.min(0, dy) - 8, p.w + 10, Math.max(0, dy) + p.drop + p.w * 0.12 + 44];
   },
   paint(c, p) {
     const n = p.n ?? 5;
     const f = p.frame ?? 0;
-    const sagAt = (lx: number): number => Math.sin((lx / p.w) * Math.PI) * p.w * 0.1;
+    const dy = p.dy ?? 0;
+    const sagAt = (lx: number): number => {
+      const t = lx / Math.max(1, p.w);
+      return dy * t + Math.sin(t * Math.PI) * p.w * 0.095;
+    };
     for (let lx = 0; lx <= p.w; lx += 0.5 / c.d) {
       const X = Math.round(c.X(lx)), Y = Math.round(c.Y(sagAt(lx)));
-      c.buf.set(X, Y, P.earth[3]!);
-      c.buf.set(X, Y + 1, P.earth[4]!);
+      c.buf.set(X, Y, ((X & 3) < 2) ? P.earth[3]! : P.earth[4]!);
+      c.buf.set(X, Y + 1, P.umber[4]!);
     }
     for (let i = 0; i < n; i++) {
       const bx = ((i + 0.5) / n) * p.w;
       const top = sagAt(bx);
-      const bw = Math.min(40, (p.w / n) * 0.5);
-      const drop = p.drop * (0.8 + 0.2 * hash(i, 1, c.seed));
+      const bw = Math.min(38, (p.w / n) * 0.48);
+      const drop = p.drop * (0.82 + 0.18 * hash(i, 1, c.seed));
       const red = i % 2 === 1;
-      const ramp = red ? P.red : P.paper;
       const swing = Math.sin((f / 4) * Math.PI * 2 + i * 1.3) * 3;
-      fill(c, bx - bw / 2 - 6, top + 2, bx + bw / 2 + 6, top + drop + 2, (x, y, _u, v) => {
-        const off = swing * v * v;
+      fill(c, bx - bw / 2 - 6, top + 1, bx + bw / 2 + 6, top + drop + 8, (x, y, _u, _v) => {
+        const ly = c.ly(y + 0.5) - (top + 2);
+        const bv = ly / Math.max(1, drop);
+        if (bv < -0.02) return 0;
+        const off = swing * clamp(bv, 0, 1) * clamp(bv, 0, 1);
         const lx = c.lx(x + 0.5) - (bx + off);
         const u = lx / bw + 0.5;
+        if (u < -0.02 || u > 1.02) return 0;
+        // Small carved wood header dowel bar at top of banner
+        if (bv < 0.025) return Math.abs(u - 0.5) < 0.54 ? (bv < 0.01 ? P.bronze[2]! : P.umber[4]!) : 0;
+        // Silk tassels hanging from the two swallowtail tips
+        if (bv > 1.0) {
+          if (bv > 1.055) return 0;
+          if (Math.abs(u - 0.10) < 0.05 || Math.abs(u - 0.90) < 0.05) return P.bronze[2]!;
+          return 0;
+        }
         if (u < 0 || u > 1) return 0;
         const hem = Math.abs(u - 0.5) * 2;
-        if (v > 1 - 0.1 * (1 - hem)) return 0;
-        if (u < 0.08 || u > 0.92) return ramp[ramp.length - 1]!;
-        if (Math.abs(v - 0.06) < 0.035 || Math.abs(v - 0.86) < 0.025) return tone(P.gold, 0.4, x, y, 0.3);
-        return tone(ramp, u < 0.3 ? 0.12 : u < 0.7 ? 0.3 : 0.55, x, y, 0.3);
+        const cutY = 1 - 0.105 * (1 - hem);
+        if (bv > cutY) return 0;
+        // Crisp 1-px dark pixel-art contour matching Ink Palace linework
+        if (u < 0.06 || u > 0.94 || bv > cutY - 0.018) return P.umber[5]!;
+        // Subtle woven brocade fold shading across cloth
+        const fold = Math.sin(bv * 12 + i * 1.7 + u * 3.1) * 0.06;
+        // Antique gold brocade header & footer bands
+        if (Math.abs(bv - 0.07) < 0.032 || Math.abs(bv - 0.855) < 0.024) {
+          return tone(P.bronze, clamp((u < 0.35 ? 0.22 : u < 0.72 ? 0.38 : 0.62) + fold, 0, 1), x, y, 0.26);
+        }
+        if (Math.abs(bv - 0.108) < 0.01 || Math.abs(bv - 0.824) < 0.01) {
+          return red ? P.umber[4]! : P.bronze[3]!;
+        }
+        // Subtle inner brocade border stripe
+        if (u < 0.12 || u > 0.88) {
+          return red ? P.red[5]! : tone(P.paper, 0.62, x, y, 0.26);
+        }
+        if (red) {
+          // Deep weathered imperial crimson matching palace-wing lacquer!
+          return tone(P.red, clamp((u < 0.28 ? 0.64 : u < 0.72 ? 0.78 : 0.92) + fold, 0.58, 1), x, y, 0.26);
+        }
+        // Warm aged cream silk banner
+        return tone(P.paper, clamp((u < 0.28 ? 0.18 : u < 0.72 ? 0.34 : 0.58) + fold, 0.12, 0.85), x, y, 0.26);
       });
       if (c.d >= 0.25) {
         const text = NAMES[i % NAMES.length]!;
-        const gs = Math.min(22, bw * 0.62);
-        let gy = top + 2 + drop * 0.17;
+        const gs = Math.min(21, bw * 0.6);
+        let gy = top + 2 + drop * 0.18;
         for (const ch of text) {
           const v = (gy + gs / 2 - top - 2) / drop;
-          glyph(c, ch, bx - gs / 2 + swing * v * v, gy, gs, red ? P.gold[1]! : P.ink[1]!, 0.11);
+          const gx = bx - gs / 2 + swing * v * v;
+          if (red) {
+            glyph(c, ch, gx + 1, gy + 1, gs, P.umber[5]!, 0.11);
+            glyph(c, ch, gx, gy, gs, P.gold[1]!, 0.11);
+          } else {
+            glyph(c, ch, gx, gy, gs, P.ink[1]!, 0.11);
+          }
           gy += gs * 1.3;
         }
       }

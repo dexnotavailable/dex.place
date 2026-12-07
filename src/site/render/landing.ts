@@ -57,35 +57,13 @@ function brandYukiCard(html: string): string {
 
 // ------------------------------------------------------------------ home
 
-/** Plain factual overview at the top of the scroll-down website: real counts only, direct section jumps, zero hype. */
-function portfolioOverview(content: SiteContent): string {
-  const items: { href: string; icon: "external" | "frame" | "book" | "page"; label: string; value: string; external?: boolean }[] = [
-    { href: YUKI_SITE_URL, icon: "external", label: "YUKI site", value: "yukiai.app", external: true },
-    { href: "#gallery", icon: "frame", label: "Illustrations", value: `${pad2(content.gallery.length)} pieces` },
-    { href: "#docs", icon: "book", label: "Docs", value: `${pad2(content.docs.length)} pages` },
-    { href: "#blog", icon: "page", label: "Devlogs", value: `${pad2(content.posts.length)} posts` },
-  ];
-  return (
-    `<div class="poverview">` +
-    `<ul class="poverview__stats">` +
-    items.map((x) => {
-      const ext = x.external ? ' target="_blank" rel="noopener noreferrer"' : "";
-      return `<li><a class="pstat pop" href="${esc(x.href)}"${ext}>${icon(x.icon, 2)}<span class="pstat__meta"><span class="pstat__k">${esc(x.label)}</span><span class="pstat__v">${esc(x.value)}</span></span></a></li>`;
-    }).join("") +
-    `</ul></div>`
-  );
-}
-
-/** The first section of the website: factual portfolio overview and one showcase banner per project. (The page's h1,
- *  "dex", is on the world screen above.) */
-function projectsSection(content: SiteContent): string {
+/** The first section of the website: one showcase banner per project. (The page's h1, "dex", is on the world screen above.) */
+function projectsSection(_content: SiteContent): string {
   return (
     `<section class="sec sec--projects" id="projects" aria-labelledby="projects-title">` +
     `<div class="wrap">` +
     sectionHead({ id: "projects-title", kicker: "projects", title: "Projects", tone: "yellow", icon: "grid", aside: `${pad2(projects.length)} items`, more: { href: "/projects/", label: "See all" } }) +
-    portfolioOverview(content) +
     brandYukiBanner(projectBanners(projects, { level: 3, here: "home" })) +
-    retiredNote("projects") +
     `</div></section>`
   );
 }
@@ -138,9 +116,8 @@ export function splitSection(html: string): { cls: string; id: string; label: st
   return { cls: m[1]!, id: m[2]!, label: m[3]!, head: m[4]!, body: m[5]! };
 }
 
-/** The section's head as the strip carries it: its place in the page ("01/05_") before the kicker; the title's words in
- *  a line mask (the motion raises them inside it, never over the world under the strip) and its underline a mark of
- *  its own (drawn from the band's side). */
+/** The section's head as the strip carries it: its index ("01/05_"), icon tile and rule (no duplicate eyebrow text
+ *  echoing the title directly underneath), the title in a line mask, and its underline mark. */
 function stripHead(head: string, i: number, n: number): string {
   return head
     .replace(/^<header class="sh /, '<header class="sh sh--strip ')
@@ -148,6 +125,7 @@ function stripHead(head: string, i: number, n: number): string {
       /<p class="sh__kicker"([^>]*)>/,
       `<p class="sh__kicker"$1><span class="sh__index" aria-hidden="true">${pad2(i + 1)}/${pad2(n)}<i class="sh__caret">_</i></span>`,
     )
+    .replace(/<span class="sh__slash" aria-hidden="true">\/\/<\/span><span>[^<]*<\/span>/, "")
     .replace(
       /(<h[23] class="sh__title"[^>]*>)([\s\S]*?)(<\/h[23]>)/,
       '$1<span class="sh__line"><span class="sh__txt">$2</span></span><i class="sh__ul" aria-hidden="true"></i>$3',

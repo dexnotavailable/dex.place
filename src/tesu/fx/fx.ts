@@ -15,6 +15,7 @@ import {
   FX_MAX_H, FX_MAX_STORED, FX_MAX_W, validateFx, type FxCarry, type FxDef, type FxHandle, type FxLayer,
   type FxLive, type FxRun, type FxSpawn,
 } from "./contract.ts";
+import { applyFxSharpen, fxDrawPassInfo, fxSharpenSpec, type FxSharpenMode } from "./sharpen.ts";
 
 /** Effects present at build time (a missing one is never fetched). */
 export const FX_PRESENT: string[] = Object.keys(import.meta.glob("/public/assets/fx/*/fx.json"))
@@ -77,7 +78,7 @@ interface Cut { w: number; h: number; cells: FxCell[] }
  */
 interface Cutter { w: Worker; n: number; waiting: Map<number, [(c: Cut) => void, (e: Error) => void]> }
 let cutter: Cutter | null | undefined;
-function cutOff(url: string): Promise<Cut> | null {
+function cutOff(url: string, sharpen?: { mode: FxSharpenMode; pivotY: number }): Promise<Cut> | null {
   if (cutter === undefined) {
     try {
       if (typeof Worker === "undefined" || typeof OffscreenCanvas === "undefined") throw new Error("no worker");
@@ -101,7 +102,7 @@ function cutOff(url: string): Promise<Cut> | null {
   }
   if (!cutter) return null;
   const c = cutter, n = ++c.n;
-  return new Promise((ok, no) => { c.waiting.set(n, [ok, no]); c.w.postMessage({ n, url }); });
+  return new Promise((ok, no) => { c.waiting.set(n, [ok, no]); c.w.postMessage({ n, url, sharpen }); });
 }
 function inTurn<T>(work: () => T): Promise<T> {
   const run = queue.then(work);
@@ -140,11 +141,12 @@ async function loadFx(r: WorldRenderer, id: string): Promise<FxLoaded> {
   const [pvx, pvy] = def.pivot;
   const shared = new Map<string, { at: [number, number, number]; px: Uint8Array }>();
   const drawings: FxPiece[][] = [];
+  const sharpen = fxSharpenSpec(id, pvy);
   // one drawing at a time (a long effect never holds all its decoded drawings at once; the next one is fetched while
   // this one is cut into cells, in its turn)
   const url = (i: number): string => `${FX_BASE}${id}/${def.frames[i]!.file}${q}`;
   const ask = (i: number): Promise<Cut> => {
-    const p = cutOff(new URL(url(i), location.href).href) ?? loadImage(url(i)).then((img) => inTurn(() => cutHere(img)));
+    const p = cutOff(new URL(url(i), location.href).href, sharpen) ?? loadImage(url(i)).then((img) => inTurn(() => cutHere(img)));
     p.catch(() => {});
     return p;
   };
@@ -181,7 +183,9 @@ async function loadFx(r: WorldRenderer, id: string): Promise<FxLoaded> {
     scratch.height = h;
     sg.clearRect(0, 0, w, h);
     sg.drawImage(img, 0, 0);
-    return { w, h, cells: fxCells(sg.getImageData(0, 0, w, h).data, w, h) };
+    const imgData = sg.getImageData(0, 0, w, h);
+    if (sharpen) applyFxSharpen(imgData.data, w, h, sharpen);
+    return { w, h, cells: fxCells(imgData.data, w, h) };
   }
 
   function paste({ w, h, cells }: Cut, f: (typeof def.frames)[number]): void {
@@ -338,8 +342,8 @@ export class Fx {
     for (const e of this.clock.live) {
       if (e.t < 0 || e.stopped || (reflection && !e.def.reflect)) continue;
       const own = OWN_GROUND.some((p) => e.def.id.startsWith(p));
-      const canDemote = !own && e.layer === "front" && e.def.ground?.mode === "anchor" && e.def.ground.x !== 0;
-      if (!canDemote && e.layer !== layer) continue;
+      const { baseLayer, canDemote } = fxDrawPassInfo(e.def.id, e.layer, own, e.def.ground);
+      if (!canDemote && baseLayer !== layer) continue;
       const i = fxFrameAt(e.def, e.t);
       const l = this.loaded.get(e.def.id);
       const pieces = i === null ? undefined : l?.drawings[i];
@@ -356,8 +360,10 @@ export class Fx {
       if (!own) {
         const g = ground ? this.groundOf(e, l, px0, py0, facing, A, ground) : null;
         if (g && (g.base === null || (g.frames !== null && i >= g.frames))) continue;
-        // When a near wall / lip clamps a down-road boom close to her, render behind her so stacked booms never obscure Zhusha
-        const effLayer: FxLayer = canDemote && g && g.dx !== 0 && Math.abs((e.def.ground!.x + g.dx) * A) < 3.5 * (ground?.H ?? H) ? "back" : e.layer;
+        // Keep q_wave's rising blue fire wall behind Zhusha (baseLayer = "back") so her crisp blade-dash silhouette
+        // shines unobstructed in front, and demote near wall-clamped anchor booms behind her too
+        const behindHer = canDemote && !!g && g.dx !== 0 && Math.abs((e.def.ground!.x + g.dx) * A) < 3.5 * (ground?.H ?? H);
+        const effLayer: FxLayer = behindHer ? "back" : baseLayer;
         if (effLayer !== layer) continue;
         const px = g ? px0 + facing * g.dx * A : px0, py = g ? g.base! : py0;
         const xf = artTransform(view, r.camX, r.camY, px, py, A);

@@ -86,23 +86,23 @@ const GATE_ROAD: readonly [number, number] = [108.8 * 96, 146.4 * 96];
  * under the road and the balustrade find the same blocks.
  */
 const PLACED: readonly (readonly number[])[] = [
-  // between the road's start and the pine: a small block at the rail's first post
-  [109.95, 70, 9, 46, 0.48, 0, 0, 0],
-  // between the pine and gate 1 (play-east, jetty-6s, guard-gate1): the big one, a low step down on its
-  // right (clear of where she starts from a Gate Road link, 113.5 H)
-  [112.2, 104, 31, 116, 0.74, 1, 36, 8],
-  // between gates 1 and 2 (guard-gate1, guard-gates): big. (round 7, the integration) Fitted between
-  // gate 1's east leg (116.3 H) and the paifang's west strut (117.9 H), which now stand on the road
-  // where it is: at 116.75 H, 128 px wide with a step on its right, it stood under the strut's footing.
-  [116.67, 92, 28, 104, 0.72, 0, 0, 0],
-  // past the paifang (before torii-1021: between gates 2 and 3): small
-  [120.3, 62, 12, 52, 0.5, 0, 0, 0],
-  // in the tunnel, between its first and second gates (torii-1021; before, its second and third): big, no step
-  [133.33, 120, 26, 96, 0.74, 0, 0, 0],
-  // between the tunnel's second and third gates (torii-1021; before, its fourth and fifth): small
-  [138.55, 58, 10, 44, 0.5, 0, 0, 0],
-  // the last stretch before the hall door: small, a step down on its left
-  [143.0, 70, 14, 58, 0.54, -1, 30, 5],
+  // Round 1 kerb polish (@critic #14/#23): seat Gate Road roadside cliff blocks strictly BELOW
+  // foot level (negative rise -> top = +3.5..+5.0 px below walk line) so Zhusha's boots & ankles
+  // stay 100% clear across the entire climbing road (including 120.5 H), while natural cliff-face
+  // boulders still buttress the stone face cleanly beneath the paved flagstones.
+  // between the road's start and the pine
+  [109.95, 64, -4.0, 42, 0.46, 0, 0, 0],
+  // between the pine and gate 1
+  [112.2, 86, -3.5, 68, 0.54, 1, 32, -4.5],
+  // between gates 1 and 2
+  [116.75, 76, -3.5, 62, 0.52, 0, 0, 0],
+  // past the paifang (120.5 H: strictly below paved flagstones, zero boot/ankle occlusion!)
+  [120.3, 56, -4.5, 44, 0.46, 0, 0, 0],
+  // in the tunnel, between its first and second gates
+  [133.4, 92, -3.5, 64, 0.54, 0, 0, 0],
+  // between the tunnel's second and third gates
+  [138.6, 54, -4.0, 40, 0.46, 0, 0, 0],
+  // (removed tall block at 143.0 H so watchtower -> bamboo -> palace terrace approach reads clean!)
 ];
 const GATE_ROAD_CRAGS: readonly KerbRock[] = PLACED.flatMap(([xh, w, rise, foot, z, side, bw, brise], k) => {
   const x0 = xh! * 96, seed = 70001 + k * 7919;
@@ -144,8 +144,8 @@ function cell(i: number): KerbRock[] {
     let x0 = cx + 40 + r() * (CELL - w - 80);
     // (clear of a path pine's grip: shifted off it)
     for (const px of ROAD_PINES) if (x0 + w > px - 40 && x0 < px + 44) x0 = x0 + w / 2 < px ? px - 42 - w : px + 46;
-    const rise = big ? 24 + r() * 14 : 7 + r() * 9;
-    const crag: KerbRock = { kind: "crag", x0, x1: x0 + w, top: -rise, foot: big ? 80 + r() * 50 : 40 + r() * 30, tilt: (r() - 0.5) * 0.05, z: big ? 0.68 + 0.1 * r() : 0.44 + 0.16 * r(), near: big, cap: 2 + r() * 2.4, seed: Math.floor(r() * 1e6) };
+    const rise = big ? 4.5 + r() * 3.0 : 2.5 + r() * 3.0;
+    const crag: KerbRock = { kind: "crag", x0, x1: x0 + w, top: -rise, foot: big ? 58 + r() * 34 : 34 + r() * 24, tilt: (r() - 0.5) * 0.05, z: big ? 0.54 + 0.08 * r() : 0.42 + 0.12 * r(), near: false, cap: 1.8 + r() * 2.0, seed: Math.floor(r() * 1e6) };
     // the lower block beside it: drawn from the stream whether or not it stands, so the cells stay put
     const side = r() < 0.5 ? -1 : 1, step = r() < (big ? 0.66 : 0.25);
     const bw = w * (0.32 + 0.24 * r()), bo = r(), brise = rise * (0.25 + 0.35 * r()), bfoot = crag.foot * (0.5 + 0.3 * r());
@@ -316,21 +316,21 @@ export function kerbShade(R: readonly KerbRock[], lx: number, depth: number): nu
       if (inKerb(q, lx - 1.6, depth - 1) || inKerb(q, lx - 0.8, depth - 0.5)) return 1;
       continue;
     }
-    const dz = clamp(q.z - 0.42, 0.08, 0.5);
-    // cast to the right, its top edge sloping down as it reaches out
+    const dz = clamp(q.z - 0.44, 0.04, 0.28);
+    // cast to the right, soft organic taper instead of a tall dark rectangle
     const [, Rr] = sides(q, depth);
     const out = lx - Rr;
     if (out > 0) {
       const tr = kerbTop(q, q.x1 - 1), fr = kerbFoot(q, q.x1 - 1);
-      const reach = 1.5 + dz * 26 + Math.max(0, depth - tr) * 0.05 + (vnoise1(depth / 6, q.seed + 181) - 0.5) * 2.2;
-      if (out < reach && depth > tr + out * 0.55 && depth < fr + out * 0.55) return 1;
+      const reach = 1.2 + dz * 14 + Math.max(0, depth - tr) * 0.03 + (vnoise1(depth / 6, q.seed + 181) - 0.5) * 2.0;
+      if (out < reach && depth > tr + out * 0.65 && depth < fr + out * 0.45) return 1;
       continue;
     }
     // under its foot: the overhang's shadow on the block below
     const [Ll] = sides(q, depth);
     if (lx < Ll) continue;
     const f = kerbFoot(q, lx), under = depth - f;
-    if (under > 0 && under < 2 + dz * 24 + (vnoise1(lx / 7, q.seed + 184) - 0.5) * 2) return 1;
+    if (under > 0 && under < 1.5 + dz * 12 + (vnoise1(lx / 7, q.seed + 184) - 0.5) * 1.8) return 1;
   }
   return 0;
 }

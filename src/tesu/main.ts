@@ -22,7 +22,7 @@ import { planeXf } from "./render/view.ts";
 import { Panels, type PanelSpec } from "./panels/panels.ts";
 import { craneDesk, docsShelf, galleryFrame, hankoDesk, noticeWall, offeringBox, patronsScroll, saySpec } from "./panels/services.ts";
 import { celebrationNote, prizeBoard, startDownload } from "./panels/court.ts";
-import { prizeFor } from "./court.ts";
+import { boutFor } from "./court.ts";
 import { readSlipInto, slipFor } from "./save.ts";
 import type { Usable } from "./world/types.ts";
 import { Conductor, makeAudio, readOpeningNote, type OpeningLink } from "./opening/conductor.ts";
@@ -117,8 +117,11 @@ async function boot(): Promise<void> {
   await yieldTask();
   const input = new Input(canvas, KEYS);
   const touch = new Touch(input, document.getElementById("touch") as HTMLElement, canvas, { ult: FEEL.ult.enabled !== false });
-  // the controls card: the first time she is playable, then on H or the "?" (controls.ts)
-  const hint = new ControlsHint(document.getElementById("stage") as HTMLElement, KEYS, canvas);
+  // the controls card & top-right audio mute pill (controls.ts)
+  let gameRef: TesuGame | null = null;
+  const hint = new ControlsHint(document.getElementById("stage") as HTMLElement, KEYS, canvas, {
+    onMute: (m) => gameRef?.setMuted(m),
+  });
   const embedded = q.get("embed") === "site" && window.parent !== window;
   const game = new TesuGame(r, input, assets, {
     start: q.get("at") ?? "catch", link: q.has("at") || q.has("x") || q.has("hold"), noOpening: q.has("skip"),
@@ -132,6 +135,8 @@ async function boot(): Promise<void> {
       return [w, h];
     } : undefined,
   });
+  gameRef = game;
+  if (hint.isMuted) game.setMuted(true);
   // (lane C 10-19) the world's sprite effects (public/assets/fx, EFFECTS-CONTRACT.md): loaded beside the game's start.
   // (coordinator 10-20) in the homepage's world window they wait for the press: FX v2 is ~7.7 MB, and a visitor who
   // only reads the site never needs it (the opening runs ~30 s before her first move, so they land in time)
@@ -157,11 +162,16 @@ async function boot(): Promise<void> {
   window.addEventListener("keydown", (e) => {
     const l = link();
     if (!l) return;
+    if (e.code === "KeyM") return;
     if (e.key === "Escape") {
       if (l.skip()) e.preventDefault();
     } else if (!e.repeat) l.input();
   }, { capture: true });
-  window.addEventListener("pointerdown", () => link()?.input(), { capture: true });
+  window.addEventListener("pointerdown", (e) => {
+    const t = e.target as Element | null;
+    if (t && typeof t.closest === "function" && t.closest(".controls-m")) return;
+    link()?.input();
+  }, { capture: true });
   // a mouse press on the world gives it the keyboard (the input's own handler cancels the
   // browser's default, which would otherwise do that)
   canvas.addEventListener("pointerdown", (e) => {
@@ -220,8 +230,10 @@ async function boot(): Promise<void> {
     if (panels.open) return;
     const prize = game.court.finishPress();
     if (!prize) return;
-    lastDownload = prize.file.href;
-    startDownload(prize.file.href);
+    if (prize.file) {
+      lastDownload = prize.file.href;
+      startDownload(prize.file.href);
+    }
   };
   const FINISH_KEYS = new Set(["KeyJ", "KeyZ", "KeyQ", "KeyE"]);
   window.addEventListener("keydown", (e) => {
@@ -262,7 +274,9 @@ async function boot(): Promise<void> {
       lastFrame = performance.now();
       game.frame(now);
       if (touch.shown) touch.cooldowns(game.player.skillCd <= 0, game.player.ultCd <= 0 && !game.court.ultLocked);
-      hint.tick(now, game.playable && !game.away && !panels.open, touch.shown);
+      const canPlay = game.playable && !game.away && !panels.open && !game.rides.active && !game.cloudDrop;
+      const showMute = !game.away && !panels.open && !game.rides.active && !(embedded && game.holding);
+      hint.tick(now, canPlay, touch.shown, showMute);
       if (game.debug) {
         if (n++ % 6 === 0) debugEl.textContent = game.debugText();
         debugEl.hidden = false;
@@ -300,10 +314,10 @@ async function boot(): Promise<void> {
       press: (a: Action) => input.down(a, src),
       release: (a: Action) => input.up(a, src),
       /** Puts her at x (in H) on the ground there. */
-      place: (xH: number, yH?: number) => game.place(xH * H, yH === undefined ? undefined : yH * H),
+      place: (xH: number, yH?: number) => { hint.dismissNow(); game.place(xH * H, yH === undefined ? undefined : yH * H); },
       spawn: (id: string) => {
         const s = game.world.spawns.find((o) => o.id === id);
-        if (s) game.spawnAt(s);
+        if (s) { hint.dismissNow(); game.spawnAt(s); }
         return !!s;
       },
       advance: (ticks: number) => {
@@ -321,7 +335,7 @@ async function boot(): Promise<void> {
       openingSet: () => ({ plates: game.warmProgress(), close: game.closeReady, font: titleIn, ofuda: ofudaIn, warming: game.warming }),
       /** The bout: summon a prize's champion, press the finish (as an attack press would). */
       summon: (id: string) => {
-        const p = prizeFor(id);
+        const p = boutFor(id);
         if (p) game.court.summon(p);
         return !!p;
       },
@@ -340,6 +354,12 @@ async function boot(): Promise<void> {
       frame: (f: Record<string, number> | null) => {
         game.framingOverride = f;
       },
+      /** Toggles or sets audio mute (syncs the top-right speaker pill and Sound master gain). */
+      mute: (on?: boolean) => {
+        const next = on ?? !game.muted;
+        hint.setMuted(next);
+        return game.muted;
+      },
     },
   });
 }
@@ -350,7 +370,14 @@ async function boot(): Promise<void> {
  */
 function standalonePress(game: TesuGame, parts: () => boolean): void {
   const ctx = makeAudio();
-  const track = ctx ? new Track1(ctx, ctx.destination) : null;
+  let openGain: GainNode | null = null;
+  if (ctx) {
+    openGain = ctx.createGain();
+    openGain.gain.value = game.muted ? 0 : 1;
+    openGain.connect(ctx.destination);
+    game.attachOpeningGain(openGain);
+  }
+  const track = ctx && openGain ? new Track1(ctx, openGain) : null;
   let trackIn = !track;
   void track?.aReady.then(() => { trackIn = true; });
   const btn = document.createElement("button");

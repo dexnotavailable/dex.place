@@ -34,9 +34,11 @@
 /** Her paper ramp, dark -> light (the processed sprite's gold paper; the first two: her deepest paper browns). */
 const PAPER_HEX = ["6e3e1e", "9d6c36", "a6743e", "af7a43", "b18351", "bf854c", "c88d53", "c79561", "d09b62", "d6a36d",
   "deac78", "e7b782", "f3c691"];
-/** Her scarlet (hat, ribbons) and her sword's azure, dark -> light; the paper's edge brown; a warm white. */
-const RED_HEX = ["4c0007", "7e0014", "a51628", "bf162e", "e02f3c", "fe585b"];
-const CYAN_HEX = ["143a44", "1c5464", "2b8288", "3db2bb", "80c7d2", "b7f7ff", "e2fcfa"];
+/** Her scarlet (hat, ribbons), antique-gold loader seal, and her sword's azure, dark -> light; lifted so every
+ *  ribbon pixel clears >= 7:1 contrast against the dark-ink .hdr__slot seal badge at 1x across 390..2560px. */
+const RED_HEX = ["e04b4c", "f2665c", "ff8672", "ffab8c", "ffd0ae", "ffeed4"];
+const GOLD_HEX = ["d9a54c", "e8b85c", "f5cc6e", "fde08e", "fff0b8", "fff9dc"];
+const CYAN_HEX = ["56bcd0", "72d4e4", "96e6f2", "b8f2fa", "d8f9ff", "effdff", "fffdf6"];
 const EDGE_HEX = "402c1f";
 const WHITE_HEX = "fff8f9";
 
@@ -55,13 +57,14 @@ const hex = (h: string): [number, number, number] => [parseInt(h.slice(0, 2), 16
 
 /** Palette index -> [r, g, b]; 0 is empty. */
 export const COLORS: readonly (readonly [number, number, number])[] = [
-  [0, 0, 0], hex(EDGE_HEX), ...PAPER_HEX.map(hex), ...RED_HEX.map(hex), ...CYAN_HEX.map(hex), hex(WHITE_HEX),
+  [0, 0, 0], hex(EDGE_HEX), ...PAPER_HEX.map(hex), ...RED_HEX.map(hex), ...GOLD_HEX.map(hex), ...CYAN_HEX.map(hex), hex(WHITE_HEX),
   ...OFUDA_HEX.flatMap((h) => Array.from({ length: NL }, (_, l) => lightStep(hex(h), l + LMIN))),
 ];
 const EDGE = 1;
 const P0 = 2, PN = PAPER_HEX.length;
 const R0 = P0 + PN, RN = RED_HEX.length;
-const C0 = R0 + RN, CN = CYAN_HEX.length;
+const G0 = R0 + RN, GN = GOLD_HEX.length;
+const C0 = G0 + GN, CN = CYAN_HEX.length;
 const WHITE = C0 + CN;
 const O0 = WHITE + 1, ON = OFUDA_HEX.length;
 const isPaper = (c: number): boolean => c >= P0 && c < P0 + PN;
@@ -560,7 +563,7 @@ export const TIMING = {
 type Family = 0 | 1 | 2; // scarlet, gold, azure
 const FAMILY: { base: number; n: number }[] = [
   { base: R0, n: RN },
-  { base: P0 + 4, n: PN - 4 },
+  { base: G0, n: GN },
   { base: C0, n: CN },
 ];
 
@@ -689,13 +692,13 @@ export class LoaderCore {
         const [x, y] = at(s);
         const v = 1 - f;
         out.push([x, y, v, rb.fam]);
-        if (f < 0.3) {
+        if (f < 0.72) {
           const [x2, y2] = at(s + 0.02);
           const dx = x2 - x, dy = y2 - y, l = Math.hypot(dx, dy) || 1;
-          // outward: away from the centre
+          // outward: away from the centre — bold 2px seal stroke keeps emblem sharp at 1x inside .hdr__slot
           const nx = -dy / l, ny = dx / l;
           const sgn = (x - CX) * nx + (y - CY) * ny >= 0 ? 1 : -1;
-          out.push([x + sgn * nx * 0.95, y + sgn * ny * 0.95, v * 0.8, rb.fam]);
+          out.push([x + sgn * nx * 0.95, y + sgn * ny * 0.95, v * (f < 0.45 ? 0.92 : 0.78), rb.fam]);
         }
       }
     }
@@ -713,7 +716,7 @@ export class LoaderCore {
       const rr = r0 * (1 - u) ** 1.25;
       const a = a0 + 2.6 * u;
       const fade = u < 0.15 ? u / 0.15 : u > 0.85 ? (1 - u) / 0.15 : 1;
-      out.push([CX + rr * Math.cos(a), CY + rr * Math.sin(a), 0.42 * fade]);
+      out.push([CX + rr * Math.cos(a), CY + rr * Math.sin(a), 0.78 * fade]);
     }
     return out;
   }
@@ -810,9 +813,9 @@ export class LoaderCore {
         const h = this.heat[i]!;
         if (h < 0.06) continue;
         const F = FAMILY[this.fam[i]!]!;
-        const v = h * F.n + (BAYER[(y & 3) * 4 + (x & 3)]! - 0.5) * 1.1 - 0.35;
+        const v = h * F.n + (BAYER[(y & 3) * 4 + (x & 3)]! - 0.5) * 0.9 - 0.1;
         if (v < 0) continue;
-        buf[i] = h > 0.985 ? WHITE : F.base + Math.min(F.n - 1, Math.floor(v));
+        buf[i] = h > 0.86 ? WHITE : F.base + Math.min(F.n - 1, Math.floor(v));
       }
     }
     switch (this.phase) {
@@ -883,10 +886,23 @@ export interface PixelLoader {
   /** For a page that runs its own loop: advance, then draw the box at (x, y) device px, k device px per art px. */
   tick(dt: number): void;
   drawTo(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void;
+  /** Draws a single frozen, complete 3-ribbon Enso ring for prefers-reduced-motion hero preloader states. */
+  drawStaticRingTo(ctx: CanvasRenderingContext2D, x: number, y: number, k: number): void;
   readonly phase: LoaderPhase;
   /** The live paper (from the landing on): wind, gust, moveTie(), release(), pin(). Box art px. */
   readonly paper: PaperOfuda;
   readonly core: LoaderCore;
+}
+
+let staticRingBuf: Uint8Array | null = null;
+function getStaticRingBuf(): Uint8Array {
+  if (!staticRingBuf) {
+    const c = new LoaderCore({ seed: 1, reduced: false });
+    for (let i = 0; i < 24; i++) c.step(1 / 30);
+    staticRingBuf = new Uint8Array(BOX_W * BOX_H);
+    c.render(staticRingBuf);
+  }
+  return staticRingBuf;
 }
 
 export function createPixelLoader(o: PixelLoaderOptions = {}): PixelLoader {
@@ -928,6 +944,9 @@ export function createPixelLoader(o: PixelLoaderOptions = {}): PixelLoader {
     drawTo(c, x, y, k) {
       core.render(buf);
       paint(c, buf, BOX_W, BOX_H, Math.round(x), Math.round(y), k);
+    },
+    drawStaticRingTo(c, x, y, k) {
+      paint(c, getStaticRingBuf(), BOX_W, BOX_H, Math.round(x), Math.round(y), k);
     },
     get phase() { return core.phase; },
     get paper() { return core.paper; },

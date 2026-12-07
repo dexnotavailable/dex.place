@@ -21,13 +21,17 @@ const H = 96;
 const SIDE = -1; // the sun is up and to the left
 
 const lacq = M.lacqDay;
+/** Aged outdoor imperial crimson lacquer matched to Foxiang Ge / palace-wing-e (rich oxblood body, dark umber shadow, zero neon tomato-red!). */
+const VERM_DAY: Ramp = [P.red[3]!, P.red[3]!, P.red[4]!, P.red[4]!, P.red[5]!, P.red[5]!, P.umber[4]!];
 const day = (k = 0.92): number => k;
 
 function woodBox(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, ramp: Ramp, seed: number, lo = 0.1, hi = 1, bev = 3, k = 0.92): void {
   const w = x1 - x0, h = y1 - y0;
   rect(c, x0, y0, x1, y1, (X, Y, lx, ly) => {
+    const e = Math.min(lx - x0, x1 - lx, ly - y0, y1 - ly);
+    if (e < 1.1) return P.umber[5]!;
     const [nx, ny] = bevel((lx - x0) / w, (ly - y0) / h, bev / w, bev / h);
-    return mt(ramp, face(k, SIDE, nx, ny) + grain(lx, ly, seed, h > w) * 0.08, X, Y, lo, hi);
+    return mt(ramp, face(k, SIDE, nx, ny) + grain(lx, ly, seed, h > w) * 0.08, X, Y, lo, hi, 0.10);
   });
 }
 
@@ -105,17 +109,15 @@ export interface GateP {
 
 export const gatehouse = definePainter<GateP>("court.gatehouse", {
   bounds(p) {
-    return [-0.5 * H, -p.h - 1.4 * H, p.w + 0.6 * H, 4];
+    return [-0.55 * p.w - 18, -p.h - 1.68 * H, 1.55 * p.w + 18, 4];
   },
   paint(c, p) {
     const W = p.w, D = p.h;
     const lf = new LitField(COURT_LIGHT, undefined, 16);
     void lf;
-    // the wall the doors sit in: dark lacquer panels behind
-    woodBox(c, 0, -D - 0.6 * H, W, 0, lacq, 3, 0.25, 1, 2);
-    // (round 5: rebuilt flat polka-dot board into full built doors matching west doors — stiles, rails, raised
-    // beveled lower panels, domed shaded bronze/gold studs with drop shadows, lion-head ring knockers, lintel
-    // shadow, hand-push wear, stone threshold, and a deep warm ajar seam)
+    // the wall the doors sit in: weathered dark lacquer panels behind
+    woodBox(c, 0, -D - 0.64 * H, W, 0, lacq, 3, 0.22, 1, 2);
+    // (round 5 -> R19 Foxiang-Ge 1:1 weathered lacquer/timber parity with palace-wing-e directly to its west!)
     const d0 = 0.2 * W, d1 = 0.8 * W, dW = d1 - d0, dcx = (d0 + d1) / 2, leafW = dW / 2;
     const stile = Math.max(4, leafW * 0.1), rail = Math.max(5, D * 0.06);
     const lock0 = D * 0.58, lock1 = lock0 + rail * 0.9, low1 = D - rail * 1.5;
@@ -124,41 +126,51 @@ export const gatehouse = definePainter<GateP>("court.gatehouse", {
       const y = ly + D, v = y / D;
       const li = Math.abs(lx - dcx), lu = leafW - li;
       const sideS = lx < dcx ? -1 : 1;
-      // ajar center gap: warm hall glow receding into shadowed interior depth (not a flat orange stripe)
+      // ajar center gap: warm hall glow receding into shadowed interior depth
       if (li < 4.2) {
         const edgeDark = li > 2.8;
         if (edgeDark) return tn(M.ink, 0.0, X, Y, 0);
         const depthFade = Math.abs(li / 2.8) * 0.45 + (1 - v) * 0.35;
         return tn(M.glow, clamp(0.32 + depthFade, 0, 1), X, Y, 0.35);
       }
-      // deep two-step morning cast shadow from the heavy lintel overhead
-      const lintel = y < D * 0.06 ? -0.34 : y < D * 0.14 + Math.sin(lx * 0.3) * 0.6 ? -0.18 : 0;
+      // deep two-step morning cast shadow from the heavy bracketed lintel overhead
+      const lintel = y < D * 0.07 ? -0.38 : y < D * 0.16 + Math.sin(lx * 0.28) * 0.8 ? -0.20 : 0;
+      const baseDust = y > D - 16 ? -(1 - (D - y) / 16) * 0.10 : 0;
       // shadowed jamb rebate thickness
-      if (lu < 3.5) return lu > 2.2 ? mt(M.verm, face(0.9, SIDE) * 0.72 + lintel, X, Y, 0.2, 1) : mt(M.verm, 0.24 + lintel, X, Y, 0.35, 1);
-      // door frame: proud stiles and top / lock / bottom rails
+      if (lu < 3.5) return lu > 2.2 ? mt(VERM_DAY, face(0.9, SIDE) * 0.72 + lintel + baseDust, X, Y, 0.15, 1) : mt(VERM_DAY, 0.20 + lintel, X, Y, 0.25, 1);
+      // door frame: proud stiles and top / lock / bottom rails with crisp vertical/horizontal wood grain & arris bevels
       const inStile = lu < 3.5 + stile || li < 4.2 + stile * 0.8;
       const inRail = y < rail || (y > lock0 && y < lock1) || y > low1;
       if (inStile || inRail) {
         const ein = Math.min(Math.abs(lu - 3.5 - stile), Math.abs(li - 4.2 - stile * 0.8), Math.abs(y - rail), Math.abs(y - lock0), Math.abs(y - lock1), Math.abs(y - low1));
-        const arris = ein < 1.2 ? 0.1 : 0;
-        const turn = sideS < 0 ? 0.04 : -0.06;
-        return mt(M.verm, face(0.92, SIDE) * 0.76 + turn + arris + lintel + grain(lx, ly, 23, !inRail) * 0.05, X, Y, 0.2, 1);
+        const arris = ein < 1.2 ? 0.12 : ein < 2.2 ? -0.05 : 0;
+        const turn = sideS < 0 ? 0.05 : -0.07;
+        const gr = grain(lx, ly, 23, !inRail) * 0.10 + (vnoise(lx * 0.22, ly * 0.08, 25) - 0.5) * 0.06;
+        return mt(VERM_DAY, face(0.92, SIDE) * 0.78 + turn + arris + lintel + baseDust + gr, X, Y, 0.06, 1);
       }
-      // hand-push wear near center seam
+      // subtle hand-push wear near center seam
       const handZone = Math.max(0, 1 - Math.abs(y - D * 0.56) / (D * 0.13)) * Math.max(0, 1 - li / (leafW * 0.44));
-      if (handZone > 0 && fbm(lx * 0.14, ly * 0.14, 37, 2) < handZone * 0.7 - 0.1) return mt(M.wood, face(0.9, SIDE) * 0.66 + lintel, X, Y, 0.25, 1);
+      if (handZone > 0 && fbm(lx * 0.14, ly * 0.14, 37, 2) < handZone * 0.7 - 0.1) return mt(M.wood, face(0.9, SIDE) * 0.58 + lintel, X, Y, 0.25, 1);
       const px0 = sideS < 0 ? d0 + 3.5 + stile : dcx + 4.2 + stile * 0.8;
       const px1 = sideS < 0 ? dcx - 4.2 - stile * 0.8 : d1 - 3.5 - stile;
-      // lower raised beveled panel
+      // vertical plank joinery seams across door panel boards (matching palace-wing-e carved timber doors)
+      const pMod = (((lx - px0) % 13) + 13) % 13;
+      const plankSeam = pMod < 1.1 ? -0.14 : pMod < 2.1 ? 0.06 : 0;
+      const plankShift = (hash(Math.floor((lx - px0) / 13), sideS < 0 ? 1 : 2, 31) - 0.5) * 0.08;
+      // lower raised double-beveled timber coffer panel
       if (y > lock1 && y < low1) {
         const e = Math.min(lx - px0, px1 - lx, y - lock1, low1 - y);
-        if (e < 3.8) {
-          const topLeft = Math.min(lx - px0, y - lock1) < Math.min(px1 - lx, low1 - y);
-          return mt(M.verm, face(0.92, SIDE) * (topLeft ? 0.96 : 0.46) + lintel, X, Y, 0.2, 1);
+        const topLeft = Math.min(lx - px0, y - lock1) < Math.min(px1 - lx, low1 - y);
+        if (e < 1.3) return P.umber[5]!;
+        if (e < 4.2) {
+          return mt(VERM_DAY, face(0.92, SIDE) * (topLeft ? 0.98 : 0.42) + lintel + baseDust, X, Y, 0.06, 1);
         }
-        return mt(M.verm, face(0.92, SIDE) * 0.72 + lintel + grain(lx, ly, 29, false) * 0.04 + (y > low1 - 6 ? -0.08 : 0), X, Y, 0.2, 1);
+        if (e > 6.5 && e < 8.0) {
+          return mt(VERM_DAY, face(0.92, SIDE) * (topLeft ? 0.48 : 0.88) + lintel + baseDust, X, Y, 0.08, 1);
+        }
+        return mt(VERM_DAY, face(0.92, SIDE) * 0.72 + lintel + baseDust + plankSeam * 0.6 + plankShift + grain(lx, ly, 29, true) * 0.09 + (y > low1 - 6 ? -0.08 : 0), X, Y, 0.08, 1);
       }
-      // upper studded field: domed shaded studs with lower-right cast shadows
+      // upper studded field: sculpted 3D domed antique-bronze studs with specular pinpoint & cast drop shadows
       const fw = Math.max(8, px1 - px0), fh = Math.max(8, lock0 - rail);
       const fu = (lx - px0) / fw, fv = (y - rail) / fh;
       const gi = Math.round(fu * cols - 0.5), gj = Math.round(fv * rows - 0.5);
@@ -167,44 +179,118 @@ export const gatehouse = definePainter<GateP>("court.gatehouse", {
       if (gi >= 0 && gi < cols && gj >= 0 && gj < rows) {
         const sd = Math.hypot(ddx, ddy);
         if (sd < sr2) {
+          if (ddx < -0.3 && ddy < -0.3 && sd < 1.2) return P.gold[0]!;
+          if (sd > sr2 - 0.7 && ddx + ddy > 0.4) return P.umber[5]!;
           const lit = -(ddx + ddy) / (sr2 * 1.4);
-          return mt(M.gold, face(0.95, SIDE) * (0.62 + lit * 0.5) + (lit > 0.42 ? 0.16 : 0) + lintel * 0.5, X, Y, 0.05, 1);
+          return mt(M.bronze, face(0.95, SIDE) * (0.64 + lit * 0.48) + lintel * 0.45, X, Y, 0.06, 1);
         }
-        if (Math.hypot(ddx - 1.3, ddy - 1.5) < sr2 && ddx > -0.4 && ddy > -0.4) return mt(M.verm, face(0.9, SIDE) * 0.42 + lintel, X, Y, 0.25, 1);
+        if (Math.hypot(ddx - 1.4, ddy - 1.6) < sr2 && ddx > -0.4 && ddy > -0.4) return mt(VERM_DAY, face(0.9, SIDE) * 0.30 + lintel, X, Y, 0.18, 1);
       }
-      // bronze lion-head knockers with golden rings near the seam
+      // sculpted antique-bronze taotie lion-head knockers with dark recessed relief contour & ring cast shadow
       const rx = dcx + sideS * leafW * 0.26, ry = D * 0.49;
       const rd = Math.hypot(lx - rx, y - ry);
-      if (rd < 9.5 && rd > 6.5 && y > ry) return mt(M.gold, face(0.95, SIDE, (lx - rx) / 9.5, 0.3), X, Y, 0.05, 1);
-      if (Math.hypot(lx - rx, y - ry + 4) < 7) return mt(M.bronze, face(0.95, SIDE, (lx - rx) / 7, (y - ry) / 7), X, Y, 0.08, 1);
-      return mt(M.verm, face(0.92, SIDE, sideS < 0 ? -0.15 : 0.35, 0) * 0.72 + lintel + grain(lx, ly, 5, false) * 0.05, X, Y, 0.2, 1);
+      const rdSh = Math.hypot(lx - (rx + 1.5), y - (ry + 1.8));
+      if (rd < 9.8 && rd > 6.2 && y > ry - 1) {
+        if (rd > 9.0 || rd < 6.9) return P.umber[5]!;
+        return mt(M.bronze, face(0.95, SIDE, (lx - rx) / 9.5, 0.25) * 0.98 + (lx < rx - 2 ? 0.14 : 0), X, Y, 0.04, 1);
+      }
+      const bd = Math.hypot(lx - rx, y - ry + 4);
+      if (bd < 7.4) {
+        if (bd > 6.3) return P.umber[5]!;
+        if (Math.hypot(lx - (rx - 2), y - (ry - 6)) < 1.8) return P.gold[0]!;
+        return mt(M.bronze, face(0.95, SIDE, (lx - rx) / 7, (y - ry + 4) / 7) * 0.88, X, Y, 0.08, 1);
+      }
+      if ((rdSh < 9.6 && rdSh > 6.4 && y > ry + 1) || Math.hypot(lx - (rx + 1.5), y - (ry - 2.2)) < 7.2) {
+        return P.umber[5]!;
+      }
+      return mt(VERM_DAY, face(0.92, SIDE, sideS < 0 ? -0.15 : 0.35, 0) * 0.72 + lintel + plankSeam + plankShift + grain(lx, ly, 5, true) * 0.09, X, Y, 0.08, 1);
     });
-    // stone threshold step at the door foot
-    rect(c, d0 - 6, -10, d1 + 6, 0, (X, Y, _lx, ly) => mt(M.stone, face(0.95, SIDE, 0, ly < -7 ? -0.9 : 0.3) * (ly < -7 ? 1.15 : 0.85), X, Y, 0.08, 1));
-    // posts on stone bases
+    // weathered chiseled multi-block limestone threshold step at the door foot
+    rect(c, d0 - 6, -10, d1 + 6, 0, (X, Y, lx, ly) => {
+      if (lx < d0 - 4.8 || lx > d1 + 4.8 || ly < -9.0) return P.karst[7]!;
+      const joint = Math.abs(lx - dcx) < 1.0 || Math.abs(lx - (d0 + dW * 0.24)) < 0.9 || Math.abs(lx - (d1 - dW * 0.24)) < 0.9;
+      if (joint && ly > -8) return P.karst[6]!;
+      const rough = (fbm(lx * 0.28, ly * 0.28, 47, 2) - 0.5) * 0.16;
+      return mt(M.stone, face(0.95, SIDE, 0, ly < -7 ? -0.9 : 0.3) * (ly < -7 ? 1.12 : 0.84) + rough, X, Y, 0.08, 1);
+    });
+    // posts on stone bases: Foxiang-Ge aged imperial crimson columns with crisp vertical timber grain, teal/gold capital collar & weathered plinths
     for (const px of [0.1 * W, 0.9 * W]) {
       colBase(c, px, 0.13 * H, 0.42 * H, 0.95, SIDE, 7);
-      lathe(c, px, -D - 0.6 * H, -0.42 * H, () => 0.13 * H, (X, Y, u, _lx, ly) => {
-        const band = -ly > D + 0.3 * H || (-ly > 1.0 * H && -ly < 1.15 * H);
-        return band ? mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.05, 1) : mt(M.verm, cyl(0.95, u, SIDE, 0.15) * 0.85, X, Y, 0.1, 1);
+      // weather the stone column base with crisp mortar shadow & subtle dark moss matching palace terrace stonework
+      rect(c, px - 0.18 * H, -0.42 * H, px + 0.18 * H, 0, (X, Y, lx, ly) => {
+        if (!c.buf.get(X, Y)) return 0;
+        if (Math.abs(lx - px) > 0.155 * H && ly > -0.14 * H) return P.karst[7]!;
+        if (ly > -7 && fbm(lx * 0.24, ly * 0.24, 17, 2) > 0.64) return tn(P.pine, 0.42, X, Y, 0.24);
+        if (fbm(lx * 0.32, ly * 0.32, 19, 2) > 0.76) return mt(M.stone, 0.36, X, Y, 0.16, 1);
+        return 0;
+      });
+      lathe(c, px, -D - 0.50 * H, -0.42 * H, () => 0.13 * H, (X, Y, u, lx, ly) => {
+        if (Math.abs(u) > 0.88) return P.umber[5]!;
+        const band = (-ly > D + 0.22 * H && -ly < D + 0.30 * H) || (-ly > 1.0 * H && -ly < 1.15 * H);
+        if (band) return mt(M.bronze, cyl(0.95, u, SIDE) * 0.94, X, Y, 0.06, 1, 0.12);
+        // subtle painted emerald-jade imperial capital trim right above the upper bronze collar
+        if (-ly >= D + 0.30 * H && -ly < D + 0.40 * H) {
+          return tn(P.jade, clamp(0.44 + (u + 0.4) * 0.28, 0.18, 0.94), X, Y, 0.24);
+        }
+        const streak = grain(lx, ly, 27, true) * 0.14 + (vnoise(u * 10 + px * 0.05, ly * 0.03, 27) - 0.5) * 0.10;
+        const lintelSh = -ly > D + 0.05 * H ? -0.26 : -ly > D - 0.12 * H ? -0.10 : 0;
+        return mt(VERM_DAY, cyl(0.92, u, SIDE, 0.10) * 0.88 + streak + lintelSh, X, Y, 0.05, 1, 0.10);
       });
     }
-    // the lintel with a plaque, then the roof
-    woodBox(c, -0.1 * W, -D - 0.6 * H, 1.1 * W, -D - 0.25 * H, lacq, 9, 0.1, 1, 3);
-    rect(c, 0.3 * W, -D - 0.56 * H, 0.7 * W, -D - 0.29 * H, (X, Y, lx, ly) => {
-      const u = (lx - 0.3 * W) / (0.4 * W), v = (ly + D + 0.56 * H) / (0.27 * H);
-      if (u < 0.05 || u > 0.95 || v < 0.1 || v > 0.9) return mt(M.gold, face(0.9, SIDE) * 0.95, X, Y, 0.05, 1);
-      return mt(lacq, 0.4, X, Y, 0.1, 1);
+    // painted Foxiang-Ge emerald-teal & antique-gold dougong eave bracket frieze under the jade roof (-D-0.65H .. -D-0.50H)
+    rect(c, -0.14 * W, -D - 0.65 * H, 1.14 * W, -D - 0.50 * H, (X, Y, lx, ly) => {
+      const u = (lx + 0.14 * W) / (1.28 * W);
+      const v = (ly + D + 0.65 * H) / (0.15 * H);
+      const eastS = u * 0.18;
+      if (v < 0.16) return P.pine[5]!;
+      if (v > 0.86) return v > 0.93 ? mt(M.gold, 0.82 - eastS, X, Y, 0.08, 1) : P.umber[5]!;
+      const k = (((lx + 0.14 * W) % 16) + 16) % 16 / 16;
+      if (k < 0.60) {
+        if (v < 0.46) return tn(P.jade, clamp((k < 0.18 ? 0.30 : k < 0.44 ? 0.54 : 0.78) + eastS, 0.14, 0.96), X, Y, 0.24);
+        if (v < 0.72 && k > 0.10 && k < 0.50) {
+          if (k > 0.22 && k < 0.38 && v > 0.48 && v < 0.66) return mt(M.gold, 0.88 - eastS, X, Y, 0.06, 1);
+          return tn(P.jade, clamp(0.50 + eastS, 0.18, 0.95), X, Y, 0.24);
+        }
+        return P.pine[5]!;
+      }
+      if (v > 0.32 && v < 0.74) {
+        if (k > 0.70 && k < 0.88 && Math.abs(v - 0.53) < 0.12) return mt(M.gold, 0.82 - eastS, X, Y, 0.08, 1);
+        return mt(VERM_DAY, 0.52 - eastS, X, Y, 0.16, 1);
+      }
+      return P.jade[7]!;
+    });
+    // weathered dark-lacquer lintel architrave with horizontal timber grain, gilt fillets & bronze end-caps
+    rect(c, -0.10 * W, -D - 0.50 * H, 1.10 * W, -D - 0.24 * H, (X, Y, lx, ly) => {
+      const u = (lx + 0.10 * W) / (1.20 * W), v = (ly + D + 0.50 * H) / (0.26 * H);
+      if (u < 0.015 || u > 0.985 || v < 0.04 || v > 0.96) return P.umber[5]!;
+      // antique-bronze projecting beam end-caps
+      if (u < 0.055 || u > 0.945) {
+        const rivet = Math.abs(v - 0.5) < 0.14 && (Math.abs(u - 0.035) < 0.01 || Math.abs(u - 0.965) < 0.01);
+        if (rivet) return P.gold[0]!;
+        return mt(M.bronze, face(0.94, SIDE, u < 0.5 ? -0.5 : 0.5, v < 0.2 ? -0.6 : 0.2) * 0.92, X, Y, 0.08, 1);
+      }
+      if (v > 0.10 && v < 0.18) return mt(M.gold, 0.78 - u * 0.18, X, Y, 0.08, 1);
+      if (v > 0.84 && v < 0.92) return mt(M.bronze, 0.68 - u * 0.18, X, Y, 0.10, 1);
+      const topSh = v < 0.26 ? -0.16 : 0;
+      const gr = grain(lx, ly, 9, false) * 0.12 + (vnoise(lx * 0.12, ly * 0.25, 11) - 0.5) * 0.06;
+      return mt(lacq, face(0.92, SIDE, 0, v < 0.3 ? -0.3 : 0.2) * 0.76 + topSh + gr, X, Y, 0.06, 1, 0.10);
+    });
+    // recessed imperial transom plaque with carved bronze molding & subtle wood grain
+    rect(c, 0.28 * W, -D - 0.47 * H, 0.72 * W, -D - 0.27 * H, (X, Y, lx, ly) => {
+      const u = (lx - 0.28 * W) / (0.44 * W), v = (ly + D + 0.47 * H) / (0.20 * H);
+      if (u < 0.025 || u > 0.975 || v < 0.06 || v > 0.94) return P.umber[5]!;
+      if (u < 0.055 || u > 0.945 || v < 0.14 || v > 0.86) return mt(M.bronze, face(0.92, SIDE, u < 0.5 ? -0.4 : 0.4, v < 0.5 ? -0.6 : 0.4) * 0.96, X, Y, 0.06, 1);
+      return mt(lacq, 0.36 + grain(lx, ly, 13, false) * 0.08 - (v < 0.25 ? 0.10 : 0), X, Y, 0.08, 1);
     });
     // (round 2, W1-2: no pseudo-script) the plaque's mark: the hall's plum-blossom crest between two cloud scrolls
     {
-      const pcx = Math.round(0.5 * W), pcy = Math.round(-D - 0.425 * H), r = Math.max(6, Math.round(0.27 * H * 0.8 / 2 - 1));
+      const pcx = Math.round(0.5 * W), pcy = Math.round(-D - 0.37 * H), r = Math.max(5, Math.round(0.20 * H * 0.74 / 2 - 1));
       plumCrest(c, pcx, pcy, r, (X, Y) => mt(M.gold, 0.92, X, Y, 0.05, 1), (X, Y) => mt(lacq, 0.25, X, Y, 0.1, 1), (X, Y) => mt(M.gold, 1.1, X, Y, 0.05, 1));
-      const tail = Math.max(4, 0.2 * W - r - 12);
-      cloudScroll(c, Math.round(0.3 * W + 7), pcy - 1, 3, 1, tail, (X, Y) => mt(M.gold, 0.85, X, Y, 0.05, 1));
-      cloudScroll(c, Math.round(0.7 * W - 7), pcy - 1, 3, -1, tail, (X, Y) => mt(M.gold, 0.85, X, Y, 0.05, 1));
+      const tail = Math.max(4, 0.22 * W - r - 12);
+      cloudScroll(c, Math.round(0.28 * W + 8), pcy - 1, 3, 1, tail, (X, Y) => mt(M.gold, 0.85, X, Y, 0.05, 1));
+      cloudScroll(c, Math.round(0.72 * W - 8), pcy - 1, 3, -1, tail, (X, Y) => mt(M.gold, 0.85, X, Y, 0.05, 1));
     }
-    tileRoof(c, new LitField(COURT_LIGHT, undefined, 16), SIDE, -0.45 * W, 1.45 * W, -D - 0.6 * H, 0.75 * H, 3);
+    tileRoof(c, new LitField(COURT_LIGHT, undefined, 16), SIDE, -0.45 * W, 1.45 * W, -D - 0.64 * H, 0.75 * H, 3, true);
   },
 });
 
@@ -217,66 +303,170 @@ export interface BoardP {
 }
 
 /**
- * (hall loop round 2, W2-14: round 1's red blob face and purple cone hat read as clip art) each product's
- * mark as an enamel seal: a round gold bezel lit from the upper left with a glint on its shoulder, a glossy
- * enamel field (its own sheen arc, darker toward the lower right), the mark raised in it in gold wire and
- * enamel. dexClient: the guardian lion's head (the banner's lion, the same drawing) on red enamel; dexCode:
- * Yuki's crooked mage hat in violet enamel, her red gem on its band, frost glints round it, on ice-blue.
+ * Hand-crafted 13x13 imperial seal calligraphy bitmap for 雪 (Snow / Yuki):
+ * crisp 雨 canopy with four separated raindrops above three-bar ヨ, designed for
+ * strict 1:1 native pixel rendering inside the YUKI Prize Board crimson seal.
+ */
+const YUKI_SNOW_GLYPH: readonly string[] = [
+  "..#########..",
+  "......#......",
+  ".###########.",
+  ".#....#....#.",
+  ".#.##.#.##.#.",
+  "......#......",
+  "...##.#.##...",
+  ".............",
+  "..#########..",
+  "..........#..",
+  "...########..",
+  "..........#..",
+  "..#########..",
+];
+
+function inSnowGlyph(gx: number, gy: number): boolean {
+  if (gy < 0 || gy >= YUKI_SNOW_GLYPH.length || gx < 0 || gx >= 13) return false;
+  return YUKI_SNOW_GLYPH[gy]![gx] === "#";
+}
+
+/**
+ * Six-fold crystalline snow-flower mandala geometry in unit medallion coords (u, v).
+ * Returns: 0 = empty, 1 = sunlit crystal bevel facet, 2 = shaded antique-gold facet,
+ * 3 = frost-ivory specular core / tip, 4 = recessed shadow rim.
+ */
+function snowFlowerPixel(u: number, v: number): number {
+  const rN = Math.hypot(u, v);
+  if (rN < 0.34 || rN > 0.89) return 0;
+  // Primary 6 axes oriented vertically (-90°, +90°) and ±30°, ±150° (classic imperial Sekka crest)
+  const sector = Math.PI / 3;
+  const a0 = Math.atan2(v, u) + Math.PI / 2;
+  const modA = ((a0 % sector) + sector) % sector;
+  const signedDa = modA <= sector / 2 ? modA : modA - sector;
+  const da = Math.abs(signedDa);
+  const along = rN * Math.cos(da);
+  const perp = rN * Math.sin(da);
+
+  // 1. Primary tapered hexagonal crystalline ray with sculpted upper-left/lower-right ridge bevel
+  if (along >= 0.38 && along <= 0.86) {
+    const wSpine = along < 0.72
+      ? 0.068 - (along - 0.40) * 0.042
+      : Math.max(0, (0.86 - along) * 0.42);
+    if (perp <= wSpine) {
+      // Gleaming frost-ivory tip diamond & ridge catchlight on upper-left facing facets
+      if (along > 0.74 && perp < wSpine * 0.55) return 3;
+      const sunSide = (u + v) < 0.25 ? signedDa <= 0 : signedDa < -0.015;
+      if (perp < 0.022 && along < 0.78) return 3;
+      return sunSide ? 1 : 2;
+    }
+    // Bifurcated 60° crystalline chevron barb pair branching at along = 0.54
+    const bAlong = (along - 0.54) * 0.5 + perp * 0.8660254;
+    const bPerp = Math.abs(-(along - 0.54) * 0.8660254 + perp * 0.5);
+    if (bAlong >= 0.015 && bAlong <= 0.24) {
+      const bw = 0.046 * (1 - bAlong / 0.28);
+      if (bPerp <= bw) {
+        if (bAlong > 0.16 && bPerp < bw * 0.5) return 3;
+        return (u + v) < 0.3 ? 1 : 2;
+      }
+    }
+  }
+
+  // 2. Subordinate gilded rhombic crystal buds halfway between primary spokes (30° offset)
+  const subDa = Math.abs(modA - Math.PI / 6);
+  const subAlong = rN * Math.cos(subDa);
+  const subPerp = rN * Math.sin(subDa);
+  const bud = Math.abs(subAlong - 0.59) * 0.56 + subPerp;
+  if (bud < 0.072) {
+    if (bud < 0.026) return 3;
+    return (u + v) < 0.2 ? 1 : 2;
+  }
+  // Tiny gilded pearl stud punctuating the outer filigree ring along each subordinate axis
+  if (Math.hypot(subAlong - 0.80, subPerp) < 0.036) return (u + v) < 0.2 ? 3 : 1;
+
+  return 0;
+}
+
+/**
+ * Each product's mark as an heirloom imperial cloisonne enamel seal: a sculpted double-grooved antique-gold
+ * bezel lit from the upper left with a glint on its shoulder, a rich glossy cloisonne lacquer field, and the
+ * raised imperial crest. dexClient: guardian lion's head on crimson lacquer; YUKI: imperial midnight-indigo
+ * lacquer with a radiating six-fold antique-gold & frost-ivory crystalline snow-flower mandala framing a
+ * chamfered cinnabar-vermilion imperial seal bearing the gilded 雪 calligraphy mark at 1:1 native pixel parity.
  */
 function emblem(c: PaintCtx, id: string, cx: number, cy: number, s: number): void {
-  const R = 15 * s, RIM = Math.max(3, 0.16 * R);
+  const R = 15 * s, RIM = Math.max(3.5, 0.18 * R);
   const lion = id === "dexclient";
-  const FIELD: Ramp = lion ? M.verm : [P.blue[0]!, P.blue[1]!, P.blue[2]!, P.blue[3]!, P.blue[4]!, P.ink[1]!];
-  // Yuki's hat in the field's unit coords: the brim's ellipse, the cone leaning, its tip bent over
-  const hatCone = (u: number, v: number): boolean => {
-    if (v > 0.3 || v < -0.72) return false;
-    const t = (0.3 - v) / 1.02; // 0 at the brim .. 1 at the tip
-    const axis = 0.06 + t * t * 0.32;
-    return Math.abs(u - axis) < 0.3 * (1 - t) + 0.03;
-  };
-  const hatBrim = (u: number, v: number): boolean => Math.hypot(u / 0.66, (v - 0.33) / 0.12) < 1;
-  const inHat = (u: number, v: number): boolean => hatCone(u, v) || hatBrim(u, v);
-  rect(c, cx - R - 1, cy - R - 1, cx + R + 1, cy + R + 1, (X, Y, lx, ly) => {
+  // Imperial dark midnight-indigo cloisonne lacquer matching the Prize Board & Herald Bao (ZERO bright sky-blue!)
+  const FIELD: Ramp = lion ? M.verm : [P.dusk[1]!, P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.dusk[5]!, P.ink[0]!];
+  rect(c, cx - R - 2, cy - R - 2, cx + R + 2, cy + R + 2, (X, Y, lx, ly) => {
     const dx = lx - cx, dy = ly - cy, d = Math.hypot(dx, dy);
-    if (d > R) return 0;
+    if (d > R + 1.2) return 0;
     const nx = dx / R, ny = dy / R;
+    // Soft carved recession shadow ringing the outer antique-gold bezel onto the cream silk parchment
+    if (d > R) return nx + ny > 0.1 ? P.umber[5]! : P.stone[4]!;
     if (d > R - RIM) {
-      // the bezel: rounded, so it faces up-left on the upper left and away on the lower right
-      const t = (d - (R - RIM)) / RIM;
-      if (t < 0.18) return mt(M.gold, 0.32, X, Y, 0.1, 1);
-      const roll = (t - 0.55) * 1.6;
+      // Sculpted double-grooved heirloom antique-gold cloisonne bezel with sunlit upper-left catchlight
+      const t = (d - (R - RIM)) / RIM; // 0 inner lip .. 1 outer edge
+      if (t > 0.88) return nx + ny > 0 ? P.umber[5]! : P.bronze[4]!;
+      if (t < 0.18 || Math.abs(t - 0.56) < 0.09) return mt(M.bronze, 0.38, X, Y, 0.08, 1);
+      const roll = (t - 0.52) * 1.7;
       const lit = face(0.98, SIDE, nx * roll, ny * roll) * 1.02;
-      if (Math.abs(Math.atan2(ny, nx) + 2.3) < 0.18 && t > 0.4 && t < 0.75) return mt(M.paper, 1.1, X, Y, 0.0, 1);
-      return mt(M.gold, lit, X, Y, 0.0, 1);
+      if (Math.abs(Math.atan2(ny, nx) + 2.32) < 0.20 && t > 0.25 && t < 0.78) return P.paper[0]!;
+      return mt(M.gold, lit, X, Y, 0.04, 1, 0.14);
     }
     const f = R - RIM;
     const u = dx / f, v = dy / f;
-    // the enamel's gloss: a sheen arc along the upper left inside the bezel, a darker lower right
-    const sheen = Math.abs(Math.hypot(u + 0.12, v + 0.12) - 0.86) < 0.06 && u + v < -0.5;
+    const rN = Math.hypot(u, v);
+    // Fine concentric antique-gold filigree inner wire & curved lacquer glaze dome sheen
+    if (Math.abs(rN - 0.91) < 0.032) return mt(M.gold, 0.68 - (u + v) * 0.22, X, Y, 0.04, 1);
+    const sheen = Math.abs(Math.hypot(u + 0.16, v + 0.16) - 0.80) < 0.05 && u + v < -0.58;
     const field = (): number => {
-      if (sheen) return lion ? mt(M.verm, 1.0, X, Y, 0.0, 1) : mt(FIELD, 1.05, X, Y, 0.0, 1);
-      return mt(FIELD, 0.72 - (u + v) * 0.14 - Math.hypot(u, v) * 0.08, X, Y, lion ? 0.15 : 0.05, 1, 0.3);
+      if (sheen) return lion ? mt(M.verm, 0.95, X, Y, 0.0, 1) : P.dusk[0]!;
+      return mt(FIELD, 0.70 - (u + v) * 0.18 - rN * 0.20, X, Y, lion ? 0.14 : 0.06, 1, 0.16);
     };
     if (lion) {
       const st = lionThread(u / 0.66, (v + 0.02) / 0.6, lx, ly, 0.9, X, Y);
       return st || field();
     }
-    // Yuki's hat: violet enamel in gold wire, lit up and left; its band gold with her red gem
-    const wire = inHat(u, v) && !(inHat(u - 0.07, v) && inHat(u + 0.07, v) && inHat(u, v - 0.07) && inHat(u, v + 0.07));
-    if (wire) return mt(M.gold, face(0.95, SIDE, -0.3, -0.3) * 0.95, X, Y, 0.0, 1);
-    if (hatBrim(u, v)) return mt(P.violet, face(0.95, SIDE, u * 0.6, -0.2) * 0.8 - (v > 0.36 ? 0.12 : 0), X, Y, 0.0, 1);
-    if (hatCone(u, v)) {
-      const band = v > 0.1 && v < 0.24;
-      if (band) return Math.hypot(u - 0.08, v - 0.17) < 0.09 ? mt(M.verm, Math.hypot(u - 0.05, v - 0.14) < 0.03 ? 1.1 : 0.85, X, Y, 0.0, 1) : mt(M.gold, 0.85, X, Y, 0.0, 1);
-      const t = (0.3 - v) / 1.02, axis = 0.06 + t * t * 0.32;
-      const across = (u - axis) / (0.3 * (1 - t) + 0.03);
-      return mt(P.violet, face(0.95, SIDE, across * 0.8, -0.2) * 0.9, X, Y, 0.0, 1);
+
+    // --- YUKI Imperial Gilded-Lacquer & Crimson-Seal Snow Crest (雪) ---
+    // 1. Central chamfered octagonal cinnabar-vermilion imperial seal framed in sculpted antique gold
+    //    Sized tightly around the 1:1 native 13x13 雪 bitmap so the glyph has generous crimson lacquer breathing room
+    const sealInner = s >= 1.9 ? 8.8 / f : 0.36;
+    const sealGold = sealInner + 2.0 / f;
+    const sealRim = sealGold + 1.0 / f;
+    const au = Math.abs(u), av = Math.abs(v), diag = au + av;
+    if (au <= sealRim && av <= sealRim && diag <= sealRim * 1.56) {
+      // Recessed dark lacquer drop-rim separating the crimson seal from the radiating golden snow-crystal spokes
+      if (au > sealGold || av > sealGold || diag > sealGold * 1.56) {
+        return (u + v) > -0.05 ? P.ink[0]! : P.umber[5]!;
+      }
+      // Sculpted antique-gold seal border beveled to upper-left morning sun
+      if (au > sealInner || av > sealInner || diag > sealInner * 1.56) {
+        const edgeLit = (u + v) < 0 ? 1.02 : 0.56;
+        return mt(M.gold, edgeLit - (u + v) * 0.25, X, Y, 0.02, 1, 0.10);
+      }
+      // Strict 1:1 native pixel-art 雪 calligraphy carved in gleaming gold-ivory with 1px dark crimson bevel shadow
+      const gx = s >= 1.9 ? Math.round(dx) + 6 : Math.round((u / sealInner) * 6.4) + 6;
+      const gy = s >= 1.9 ? Math.round(dy) + 6 : Math.round((v / sealInner) * 6.4) + 6;
+      if (inSnowGlyph(gx, gy)) {
+        const hi = gx + gy < 11;
+        return hi ? P.paper[0]! : P.gold[0]!;
+      }
+      if (inSnowGlyph(gx - 1, gy - 1)) return P.umber[5]!;
+      // Rich imperial cinnabar-vermilion seal lacquer body matching the Prize Board header & YUKI nameplate
+      const sealShade = 0.78 - (u + v) * 0.26 - Math.hypot(u, v) * 0.22;
+      return mt(M.verm, clamp(sealShade, 0.26, 0.96), X, Y, 0.06, 1, 0.14);
     }
-    // frost glints in the field: small four-point stars
-    for (const [sx, sy, sr] of [[-0.55, -0.32, 0.13], [0.55, -0.55, 0.09], [-0.4, 0.62, 0.08]] as const) {
-      const ax = Math.abs(u - sx), ay = Math.abs(v - sy);
-      if ((ax < 0.02 && ay < sr) || (ay < 0.02 && ax < sr) || ax + ay < 0.035) return mt(P.snow, 1.0 - (ax + ay) * 2, X, Y, 0.0, 1);
-    }
+
+    // 2. Six-fold sculpted antique-gold & frost-ivory crystalline snow-flower mandala on midnight-indigo lacquer
+    const fl = snowFlowerPixel(u, v);
+    if (fl === 3) return (u + v) < 0.35 ? P.paper[0]! : P.gold[0]!;
+    if (fl === 1) return mt(M.gold, clamp(0.96 - (u + v) * 0.18, 0.50, 1.06), X, Y, 0.02, 1, 0.10);
+    if (fl === 2) return mt(M.gold, clamp(0.64 - (u + v) * 0.16, 0.30, 0.86), X, Y, 0.04, 1, 0.12);
+
+    // Subtle 1px recessed cast shadow down-right of the raised gold crystal rays on the indigo lacquer
+    const shOff = 1.1 / f;
+    if (snowFlowerPixel(u - shOff, v - shOff) > 0) return P.ink[0]!;
+
     return field();
   });
 }
@@ -388,44 +578,34 @@ function lionThread(u: number, v: number, lx: number, ly: number, lit: number, X
 }
 
 /**
- * YUKI's embroidered crest for the overhead release banner: crooked violet mage hat satin-stitched in gold wire
- * with a crimson jewel on its gold band, encircled by a fine gold embroidery ring and frost stars — rendered
- * directly inside the folded silk pass so it bends and catches the morning light with the cloth folds.
+ * YUKI's embroidered crest for the overhead royal-indigo silk release banner: six-fold gilded
+ * crystalline snow-flower mandala surrounding a crimson-lacquer imperial seal bearing 雪,
+ * satin-stitched directly inside the folded silk pass so it catches the morning light with the cloth folds.
  */
 function yukiThread(u: number, v: number, lx: number, ly: number, lit: number, X: number, Y: number): number {
   const r = Math.hypot(u, v);
   const groove = (dir: number): number => ((((lx * dir + ly) % 3) + 3) % 3 < 1 ? -0.06 : 0);
-  const hatCone = (uu: number, vv: number): boolean => {
-    if (vv > 0.26 || vv < -0.78) return false;
-    const t = (0.26 - vv) / 1.04;
-    const axis = 0.06 + t * t * 0.34;
-    return Math.abs(uu - axis) < 0.32 * (1 - t) + 0.035;
-  };
-  const hatBrim = (uu: number, vv: number): boolean => Math.hypot(uu / 0.72, (vv - 0.3) / 0.13) < 1;
-  const inHat = (uu: number, vv: number): boolean => hatCone(uu, vv) || hatBrim(uu, vv);
-  // gold embroidery medallion ring framing YUKI's hat
-  if (Math.abs(r - 1.06) < 0.075) return mt(M.gold, lit * 0.96 + groove(0.8), X, Y, 0.08, 1);
-  if (Math.abs(r - 0.92) < 0.03) return mt(M.gold, lit * 0.72, X, Y, 0.14, 1);
-  // subtle corner frost stars embroidered in bright ice-white thread
-  for (const [sx, sy, sr] of [[-0.58, -0.34, 0.16], [0.58, -0.52, 0.12], [-0.46, 0.6, 0.11], [0.54, 0.52, 0.09]] as const) {
-    const ax = Math.abs(u - sx), ay = Math.abs(v - sy);
-    if ((ax < 0.028 && ay < sr) || (ay < 0.028 && ax < sr) || ax + ay < 0.045) {
-      return mt(P.snow, clamp(lit * 1.15 - (ax + ay) * 2, 0.2, 1.1), X, Y, 0.0, 1);
+  // Double gold satin embroidery ring framing YUKI's imperial snow crest
+  if (Math.abs(r - 1.06) < 0.068) return mt(M.gold, lit * 0.96 + groove(0.8), X, Y, 0.06, 1);
+  if (Math.abs(r - 0.94) < 0.026) return mt(M.gold, lit * 0.72, X, Y, 0.12, 1);
+  // Central octagonal crimson-satin imperial seal with embroidered gold border & crisp 1:1 雪 mark
+  const au = Math.abs(u), av = Math.abs(v), diag = au + av;
+  if (au <= 0.45 && av <= 0.45 && diag <= 0.70) {
+    if (au > 0.38 || av > 0.38 || diag > 0.60) {
+      return mt(M.gold, lit * 1.02 + groove(1.0), X, Y, 0.04, 1);
     }
+    // 1:1 pixel sampling calibrated to CREST_S * 15 (~22px radius -> 0.38 ~ 8.3px half-size around 13x13 雪)
+    const gx = Math.round(u * 21.6) + 6;
+    const gy = Math.round(v * 21.6) + 6;
+    if (inSnowGlyph(gx, gy)) return mt(M.gold, lit * 1.15, X, Y, 0.0, 1);
+    if (inSnowGlyph(gx - 1, gy - 1)) return mt(M.verm, lit * 0.42, X, Y, 0.12, 1);
+    return mt(M.verm, lit * 0.84 + groove(-0.6), X, Y, 0.08, 1);
   }
-  const wire = inHat(u, v) && !(inHat(u - 0.065, v) && inHat(u + 0.065, v) && inHat(u, v - 0.065) && inHat(u, v + 0.065));
-  if (wire) return mt(M.gold, lit * 1.02 + groove(1.1), X, Y, 0.05, 1);
-  if (hatBrim(u, v)) return mt(P.violet, lit * (0.86 - (v > 0.34 ? 0.16 : 0)) + groove(0.6), X, Y, 0.05, 1);
-  if (hatCone(u, v)) {
-    const band = v > 0.06 && v < 0.21;
-    if (band) {
-      if (Math.hypot(u - 0.09, v - 0.13) < 0.095) return mt(M.verm, lit * (Math.hypot(u - 0.06, v - 0.1) < 0.035 ? 1.15 : 0.92), X, Y, 0.0, 1);
-      return mt(M.gold, lit * 0.95 + groove(-0.5), X, Y, 0.05, 1);
-    }
-    const t = (0.26 - v) / 1.04, axis = 0.06 + t * t * 0.34;
-    const across = (u - axis) / (0.32 * (1 - t) + 0.035);
-    return mt(P.violet, lit * (0.94 - across * 0.18) + groove(-0.8), X, Y, 0.05, 1);
-  }
+  // Six-fold golden & frost-ivory crystalline snow-flower rays embroidered on the silk
+  const fl = snowFlowerPixel(u / 0.98, v / 0.98);
+  if (fl === 3) return mt(P.snow, clamp(lit * 1.12, 0.3, 1.1), X, Y, 0.0, 1);
+  if (fl === 1) return mt(M.gold, lit * 1.02 + groove(0.9), X, Y, 0.04, 1);
+  if (fl === 2) return mt(M.gold, lit * 0.76 + groove(-0.7), X, Y, 0.08, 1);
   return 0;
 }
 
@@ -438,20 +618,31 @@ const YUKI_SILK: Ramp = [P.blue[2]!, P.blue[3]!, P.blue[4]!, P.dusk[2]!, P.dusk[
 
 export const board = definePainter<BoardP>("court.board", {
   bounds() {
-    return [-1.5 * H, -4.4 * H, 1.5 * H, 4];
+    return [-1.75 * H, -4.4 * H, 1.75 * H, 4];
   },
   paint(c, p) {
     const plaques = p.plaques.length ? p.plaques : ["yuki"];
     const isYuki = plaques[0] === "yuki";
     const bw = 2.4 * H, bh = 1.62 * H, by1 = -0.62 * H, by0 = by1 - bh;
     const hh = 0.36 * H, hx0 = -bw / 2 - 0.12 * H, hx1 = bw / 2 + 0.12 * H, hy0 = by0 - hh, hy1 = by0 + 3;
-    // the banner's poles (behind) and the banner: folded silk, gold border, YUKI's embroidered crest
+    // the banner's poles (behind) with vertical timber grain & antique-bronze collar rings, crossbar with bronze end-caps, and folded silk banner
     const poleTop = -4.12 * H;
     for (const px of [-0.98 * H, 0.92 * H]) {
-      lathe(c, px, poleTop, 0, () => 4, (X, Y, u) => mt(lacq, cyl(0.95, u, SIDE, 0.2), X, Y, 0.0, 1));
-      lathe(c, px, poleTop - 0.15 * H, poleTop + 0.05 * H, () => 6, (X, Y, u) => mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1));
+      lathe(c, px, poleTop, by0 + 12, () => 4.2, (X, Y, u, lx, ly) => {
+        if (Math.abs(u) > 0.84) return P.umber[5]!;
+        const collar = Math.abs(ly - (poleTop + 0.18 * H)) < 2.2 || Math.abs(ly - (hy0 - 0.55 * H)) < 2.2;
+        if (collar) return mt(M.bronze, cyl(0.95, u, SIDE) * 0.96, X, Y, 0.04, 1, 0.10);
+        return mt(lacq, cyl(0.95, u, SIDE, 0.2) + grain(lx, ly, 49, true) * 0.10, X, Y, 0.04, 1, 0.12);
+      });
+      lathe(c, px, poleTop - 0.15 * H, poleTop + 0.05 * H, (ly) => {
+        const t = (ly - (poleTop - 0.15 * H)) / (0.20 * H);
+        return t < 0.35 ? 2.6 + t * 9 : 6.0 - Math.abs(t - 0.58) * 3.2;
+      }, (X, Y, u) => (Math.abs(u) > 0.84 ? P.umber[5]! : mt(M.bronze, cyl(0.95, u, SIDE) * 1.04, X, Y, 0.0, 1, 0.12)));
     }
-    woodBox(c, -1.05 * H, poleTop + 0.05 * H, 1.05 * H, poleTop + 0.15 * H, lacq, 2, 0.05, 1, 2);
+    woodBox(c, -1.07 * H, poleTop + 0.05 * H, 1.07 * H, poleTop + 0.15 * H, lacq, 2, 0.05, 1, 2);
+    for (const cxEnd of [-1.07 * H, 1.01 * H]) {
+      rect(c, cxEnd, poleTop + 0.05 * H, cxEnd + 0.06 * H, poleTop + 0.15 * H, (X, Y, _lx, ly) => mt(M.bronze, face(0.94, SIDE, cxEnd < 0 ? -0.5 : 0.5, ly < poleTop + 0.09 * H ? -0.7 : 0.3) * 0.95, X, Y, 0.04, 1));
+    }
     const bx0 = -0.76 * H, bx1 = 0.76 * H, ty0 = poleTop + 0.15 * H, ty1 = hy0 - 0.5 * H;
     const bwid = bx1 - bx0, drop = ty1 - ty0;
     const CREST_S = 3.15 * (drop / (1.9 * H)), CREST_CY = ty0 + drop * 0.46;
@@ -476,12 +667,13 @@ export const board = definePainter<BoardP>("court.board", {
         if (v - 1.0 > len || ((ex % 2.2) + 2.2) % 2.2 > 1.3) return 0;
         return mt(M.gold, 0.62 - (v - 1) * 2.5 - slope * 0.6, X, Y, 0.15, 1);
       }
-      const lit = face(0.95, SIDE) * (0.82 - u * 0.16) - slope * 0.7 - (v > 0.03 && v < 0.07 ? 0.12 : 0);
-      const weave = (X + Y) % 3 === 0 ? -0.035 : 0;
+      const barSh = v < 0.09 ? -0.18 * (1 - v / 0.09) : 0;
+      const lit = face(0.95, SIDE) * (0.82 - u * 0.16) - slope * 0.72 + barSh;
+      const weave = ((X + Y) % 3 === 0 ? -0.04 : 0) + (vnoise(lx * 0.35, ly * 0.18, 53) - 0.5) * 0.06;
       if (u < 0.05 || u > 0.95 || v < 0.03 || (v > 0.9 && v < 0.97)) return mt(M.gold, lit * 0.9 + weave, X, Y, 0.15, 1);
       if (v >= 0.97) return mt(M.verm, lit * 0.6, X, Y, 0.35, 1);
       if (u < 0.08 || u > 0.92 || (v > 0.86 && v <= 0.9)) return mt(M.gold, lit * 0.55, X, Y, 0.25, 1);
-      const cx = (ex - 0) / (CREST_S * 15), cy = (ly - CREST_CY) / (CREST_S * 13);
+      const cx = (ex - 0) / (CREST_S * 15), cy = (ly - CREST_CY) / (CREST_S * (isYuki ? 15 : 13));
       if (isYuki) {
         const st = yukiThread(cx, cy, lx, ly, lit, X, Y);
         if (st) return st;
@@ -494,15 +686,69 @@ export const board = definePainter<BoardP>("court.board", {
       return mt(bannerSilk, lit * (ray ? 0.84 : 0.78) + weave, X, Y, 0.0, 1);
     });
     if (!isYuki && plaques[0] !== "dexclient") emblem(c, plaques[0]!, 0, CREST_CY, CREST_S);
-    // the board's legs, its frame
-    for (const lx0 of [-1.1 * H, 1.0 * H]) woodBox(c, lx0, by0 + 0.2 * H, lx0 + 0.11 * H, 0, lacq, 3, 0.05, 1, 2);
-    rect(c, -1.1 * H, -0.28 * H, 1.11 * H, -0.24 * H, (X, Y) => mt(lacq, 0.6, X, Y, 0.1, 1));
-    woodBox(c, -bw / 2, by0, bw / 2, by1, lacq, 5, 0.0, 1, 4);
-    rect(c, -bw / 2 + 5, by0 + 5, bw / 2 - 5, by1 - 5, (X, Y, lx, ly) => {
-      const e = Math.min(lx + bw / 2 - 5, bw / 2 - 5 - lx, ly - by0 - 5, by1 - 5 - ly);
-      return e < 2 ? mt(M.gold, face(0.95, SIDE) * 0.9, X, Y, 0.05, 1) : 0;
+    // the board's legs with bronze shoe collars, carved knee-braced stretcher, & weathered two-step limestone plinths
+    for (const lx0 of [-1.1 * H, 1.0 * H]) {
+      const pcx = lx0 + 0.055 * H;
+      woodBox(c, lx0, by0 + 0.2 * H, lx0 + 0.11 * H, -12, lacq, 3, 0.08, 1, 2);
+      // antique-bronze ferrule collar clasping the leg above its stone plinth shoe
+      rect(c, lx0 - 1, -17, lx0 + 0.11 * H + 1, -12, (X, Y, lx, ly) => {
+        if (ly < -16 || lx < lx0 || lx > lx0 + 0.11 * H) return P.umber[5]!;
+        return mt(M.bronze, face(0.94, SIDE, (lx - pcx) / 6, -0.3) * 0.92, X, Y, 0.06, 1);
+      });
+      // carved stepped weathered stone plinth block grounding each board leg into the court paving
+      rect(c, pcx - 11, -15, pcx + 11, 0, (X, Y, lx, ly) => {
+        const dx = Math.abs(lx - pcx);
+        const topCourse = ly < -9;
+        const hw = topCourse ? 8.2 : 10.6;
+        if (dx > hw) return 0;
+        if (dx > hw - 1.2 || ly < -13.8 || Math.abs(ly + 9) < 0.9) return P.karst[7]!;
+        if (ly > -4.5 && fbm(lx * 0.28, ly * 0.28, 41, 2) > 0.60) return tn(P.pine, 0.42, X, Y, 0.22);
+        const rough = (fbm(lx * 0.25, ly * 0.25, 43, 2) - 0.5) * 0.18;
+        const ny = (topCourse && ly < -11.5) || (!topCourse && ly < -6.5) ? -0.82 : 0;
+        return mt(M.stone, face(0.95, SIDE, lx < pcx - hw * 0.55 ? -0.7 : lx > pcx + hw * 0.55 ? 0.7 : 0, ny) * 0.88 + rough, X, Y, 0.08, 1, 0.12);
+      });
+    }
+    // lower cross-stretcher with horizontal grain, top antique-bronze fillet & carved corner knee-braces
+    woodBox(c, -1.04 * H, -0.32 * H, 1.04 * H, -0.24 * H, lacq, 11, 0.10, 1, 2);
+    rect(c, -1.00 * H, -0.32 * H + 1, 1.00 * H, -0.32 * H + 2.5, (X, Y, lx) => mt(M.bronze, 0.86 - (lx + H) / (2.2 * H) * 0.22, X, Y, 0.08, 1));
+    for (const sgn of [-1, 1] as const) {
+      const kx = sgn < 0 ? -0.99 * H : 1.00 * H;
+      rect(c, sgn < 0 ? kx : kx - 14, -0.24 * H, sgn < 0 ? kx + 14 : kx, -0.10 * H, (X, Y, lx, ly) => {
+        const dx = Math.abs(lx - kx), dy = ly + 0.24 * H;
+        if (dx + dy > 14) return 0;
+        if (Math.hypot(dx - 11, dy - 11) < 5.5) return 0;
+        return dx + dy > 12.2 ? mt(M.bronze, 0.78, X, Y, 0.10, 1) : mt(lacq, 0.56 + grain(lx, ly, 55, false) * 0.10, X, Y, 0.10, 1);
+      });
+    }
+    // sculpted mitered dark-lacquer outer cabinet frame + subtle carved plank & silk-brocade side wings (zero flat slate!)
+    rect(c, -bw / 2, by0, bw / 2, by1, (X, Y, lx, ly) => {
+      const eL = lx + bw / 2, eR = bw / 2 - lx, eT = ly - by0, eB = by1 - ly;
+      const e = Math.min(eL, eR, eT, eB);
+      if (e < 1.2) return P.umber[5]!;
+      const topSh = eT < 7 ? -0.24 * (1 - eT / 7) : 0;
+      // 7px sculpted mitered outer timber molding frame with directional grain & sunlit upper-left bevel
+      if (e < 7.2) {
+        const horiz = Math.min(eT, eB) < Math.min(eL, eR);
+        const [nx, ny] = bevel((lx + bw / 2) / bw, (ly - by0) / bh, 7 / bw, 7 / bh);
+        const ridge = Math.abs(e - 4.0) < 1.0 ? 0.12 : e > 6.2 ? -0.18 : 0;
+        return mt(lacq, face(0.94, SIDE, nx, ny) * 0.88 + ridge + topSh + grain(lx, ly, 5, !horiz) * 0.13, X, Y, 0.04, 1, 0.10);
+      }
+      // inner gilt bead framing the recessed dark-lacquer board field
+      if (e < 9.2) {
+        const gLit = (eL < 9.2 || eT < 9.2) ? 0.96 : 0.72;
+        return mt(M.gold, face(0.95, SIDE) * gLit + topSh * 0.6, X, Y, 0.04, 1);
+      }
+      if (e < 10.6) return P.umber[5]!;
+      // recessed dark rosewood/lacquer planked board backing with subtle carved vertical plank seams & aged lacquer patina
+      const pMod = (((lx + bw / 2) % 18) + 18) % 18;
+      const seam = pMod < 1.1 ? -0.11 : pMod < 2.0 ? 0.05 : 0;
+      const plankShift = (hash(Math.floor((lx + bw / 2) / 18), 7, 61) - 0.5) * 0.08;
+      const patina = (fbm(lx * 0.14, ly * 0.10, 65, 2) - 0.5) * 0.09;
+      const recSh = (eL < 14 || eT < 13) ? -0.12 : 0;
+      return mt(lacq, face(0.92, SIDE) * 0.60 + topSh + recSh + seam + plankShift + patina + grain(lx, ly, 63, true) * 0.11, X, Y, 0.06, 1, 0.10);
     });
-    for (const [fx, fy, sx, sy] of [[-bw / 2, by1, 1, -1], [bw / 2, by1, -1, -1]] as const) fitting(c, fx, fy, sx, sy, 9);
+    // forged antique-bronze riveted L-brackets at all four cabinet corners
+    for (const [fx, fy, sx, sy] of [[-bw / 2, by0 + 2, 1, 1], [bw / 2, by0 + 2, -1, 1], [-bw / 2, by1, 1, -1], [bw / 2, by1, -1, -1]] as const) fitting(c, fx, fy, sx, sy, 9);
     // when displaying a single flagship release (YUKI), flank the central showcase plaque with gilt cloud-scroll filigree
     if (plaques.length === 1) {
       const goldF = (X: number, Y: number): number => tn(M.gold, 0.2, X, Y, 0);
@@ -543,19 +789,23 @@ export const board = definePainter<BoardP>("court.board", {
         const rays = Math.floor(((Math.atan2(v - cyE, u - 0.5) + Math.PI) / (Math.PI * 2)) * 16) % 2 === 0 && r > 0.52 ? 0.05 : 0;
         const shadowT = f < 5 + 4 + (u < 0.2 ? 2 : 0), shadowL = e < 5 + 3;
         const shade = shadowT || shadowL ? 0.22 : 0;
-        const weave = (X % 2 === 0) && (Y % 3 === 0) ? 0.03 : 0;
+        const weave = ((X % 2 === 0) && (Y % 3 === 0) ? 0.035 : 0) + (Y % 5 === 0 ? 0.02 : 0) + (vnoise(lx * 0.18, ly * 0.18, 67) - 0.5) * 0.06;
         const cool = clamp((u + v - 1) * 0.6, 0, 0.5);
-        if (cool > 0.12 && !shade && bayer4(X, Y) < cool * 0.7) return mt(CARD_COOL, 1.0 - r * 0.25 - rays - shade, X, Y, 0.0, 1);
+        if (cool > 0.12 && !shade && bayer4(X, Y) < cool * 0.7) return mt(CARD_COOL, 1.0 - r * 0.25 - rays - shade - weave * 0.6, X, Y, 0.0, 1);
         return mt(M.paper, 1.0 - r * 0.22 - rays - shade - weave, X, Y, 0.0, 0.8);
       });
       emblem(c, id, cx, py0 + ph * (single ? 0.4 : 0.45), single ? 2.15 : 1.75);
-      // flanking miniature frost stars inside the single showcase card
+      // flanking antique-gold & cinnabar diamond filigree pips on the showcase parchment
       if (single && id === "yuki") {
         for (const sgn of [-1, 1]) {
           const sx = cx + sgn * pw * 0.34, sy = py0 + ph * 0.4;
-          rect(c, sx - 5, sy - 5, sx + 5, sy + 5, (X, Y, lx, ly) => {
-            const ax = Math.abs(lx - sx), ay = Math.abs(ly - sy);
-            return (ax < 1 && ay < 5) || (ay < 1 && ax < 5) || ax + ay < 2.2 ? tn(M.gold, 0.14, X, Y, 0) : 0;
+          rect(c, sx - 6, sy - 6, sx + 6, sy + 6, (_X, _Y, lx, ly) => {
+            const dx = lx - sx, dy = ly - sy, ax = Math.abs(dx), ay = Math.abs(dy), man = ax + ay;
+            if (man < 1.8) return P.red[3]!;
+            if (man < 3.4) return dx + dy < 0 ? P.gold[1]! : P.gold[3]!;
+            if (man < 4.5) return dx + dy > 0 ? P.bronze[4]! : P.gold[2]!;
+            if ((ax < 0.85 && ay < 6.0) || (ay < 0.85 && ax < 6.0)) return P.gold[3]!;
+            return 0;
           });
         }
       }
@@ -569,13 +819,25 @@ export const board = definePainter<BoardP>("court.board", {
       // the award rosette pinned over the card's head
       rosette(c, cx, py0 + 4, single ? 9 : 8, (X, Y) => tn(M.verm, 0.3, X, Y, 0), (X, Y) => tn(M.gold, 0.1, X, Y, 0), (X, Y) => tn(M.verm, 0.6, X, Y, 0));
     });
-    // the header across the board's head: red lacquer in a gold frame, a gold prize cup between two cloud
-    // scrolls; a paper lantern at each end, lit, so the header is the lit line the eye finds first
+    // the header across the board's head: weathered imperial crimson lacquer with deep eave cast shadow, horizontal wood grain,
+    // double sculpted gold molding, bronze corner studs, a gold prize cup between two cloud scrolls, and lit end lanterns
     rect(c, hx0, hy0, hx1, hy1, (X, Y, lx, ly) => {
-      const e = Math.min(lx - hx0, hx1 - lx, ly - hy0, hy1 - ly);
-      if (e < 2) return mt(M.gold, face(0.95, SIDE, 0, ly - hy0 < 2 ? -0.9 : 0.5), X, Y, 0.0, 1);
-      if (e < 3.5) return mt(lacq, 0.45, X, Y, 0.1, 1);
-      return mt(M.verm, face(0.95, SIDE) * 0.8 + grain(lx, ly, 59, false) * 0.05, X, Y, 0.1, 1);
+      const eL = lx - hx0, eR = hx1 - lx, eT = ly - hy0, eB = hy1 - ly;
+      const e = Math.min(eL, eR, eT, eB);
+      if (e < 1.1) return P.umber[5]!;
+      if (e < 2.6) return mt(M.gold, face(0.95, SIDE, eL < 2.6 ? -0.5 : eR < 2.6 ? 0.5 : 0, eT < 2.6 ? -0.9 : 0.5), X, Y, 0.0, 1);
+      if (e < 4.2) return mt(lacq, 0.36, X, Y, 0.1, 1);
+      // forged antique-bronze corner rosette studs
+      if ((eL < 9 || eR < 9) && (eT < 9 || eB < 9)) {
+        const sx = eL < 9 ? hx0 + 6.2 : hx1 - 6.2;
+        const sy = eT < 9 ? hy0 + 6.2 : hy1 - 6.2;
+        const sd = Math.hypot(lx - sx, ly - sy);
+        if (sd < 2.1) return sd < 1.0 ? P.gold[0]! : mt(M.bronze, 0.86, X, Y, 0.06, 1);
+      }
+      const eaveSh = eT < 9 ? -0.26 * (1 - eT / 9) : 0;
+      const eastShade = ((lx - hx0) / (hx1 - hx0)) * -0.10;
+      const gr = grain(lx, ly, 59, false) * 0.12 + (vnoise(lx * 0.16, ly * 0.28, 71) - 0.5) * 0.07;
+      return mt(VERM_DAY, face(0.95, SIDE) * 0.84 + eaveSh + eastShade + gr, X, Y, 0.06, 1);
     });
     {
       const ccy = (hy0 + hy1) / 2;
@@ -595,7 +857,7 @@ export const board = definePainter<BoardP>("court.board", {
         });
       }
     }
-    tileRoof(c, new LitField(COURT_LIGHT, undefined, 16), SIDE, hx0 - 0.25 * H, hx1 + 0.25 * H, hy0, 0.42 * H, 7);
+    tileRoof(c, new LitField(COURT_LIGHT, undefined, 16), SIDE, hx0 - 0.25 * H, hx1 + 0.25 * H, hy0, 0.42 * H, 7, true);
   },
 });
 
@@ -637,7 +899,7 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
       // stronger directional morning gradient across the tower facade: warm sunlit left -> deep cool right
       const k = 1.04 - u * 0.44;
       const storey = ((hgt - 3.2) % S + S) % S;
-      if (storey < 0.12) return mt(M.gold, face(k, SIDE, 0, storey < 0.04 ? -0.8 : 0.2) * 0.95, X, Y, 0.06, 1);
+      if (storey < 0.12) return mt(M.bronze, face(k, SIDE, 0, storey < 0.04 ? -0.8 : 0.2) * 0.92, X, Y, 0.08, 1, 0.12);
       // deep slanted cast shadow thrown down from each storey balcony eave (reaches lower on the east/right side)
       const eaveCut = 0.24 + u * 0.22;
       const under = storey < eaveCut ? -0.36 : storey < eaveCut + 0.16 && bayer4(X, Y) < (eaveCut + 0.16 - storey) / 0.16 ? -0.32 : 0;
@@ -654,8 +916,8 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
       const bar = a < 1.7 || b < 1.7;
       if (bar) {
         const litFace = a < 0.85 || b > 0.85;
-        const sun = recess ? 0.42 : litFace ? 1.06 : 0.52;
-        return mt(M.verm, face(k, SIDE) * sun + under, X, Y, 0.15, 1);
+        const sun = recess ? 0.42 : litFace ? 0.98 : 0.48;
+        return mt(VERM_DAY, face(k, SIDE) * sun + under, X, Y, 0.08, 1, 0.12);
       }
       // interior architectural depth seen through the front lattice: dark central ladder/post + recessed far muntins
       const inLadder = Math.abs(u - 0.5) < 0.12 && (Math.abs(Math.abs(u - 0.5) - 0.095) < 0.025 || (((ly % 11) + 11) % 11) < 2);
@@ -668,26 +930,17 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
       }
       return mt(lacq, face(k, SIDE) * (recess ? 0.06 : 0.16) + under * 0.35, X, Y, 0.1, 1);
     });
-    for (let s = 3.2 + S; s * H < p.h - 0.5 * H; s += S) {
-      tileRoof(c, lf, SIDE, -tw - 0.55 * H, tw + 0.55 * H, -s * H, 0.55 * H, Math.floor(s));
-    }
-    if (p.crown) {
-      tileRoof(c, lf, SIDE, -tw - 0.6 * H, tw + 0.6 * H, -p.h + 0.06 * H, 0.52 * H, 11);
-      const fy0 = -p.h + 0.06 * H - 0.52 * H - 0.5 * H, fy1 = -p.h + 0.06 * H - 0.52 * H - 0.08 * H;
-      lathe(c, 0, fy0, fy1, (ly) => {
-        const t = (ly - fy0) / (fy1 - fy0);
-        return t < 0.25 ? 1.6 + t * 6 : t < 0.55 ? 3.2 + Math.sin((t - 0.25) / 0.3 * Math.PI) * 2.6 : t < 0.8 ? 2.4 : 2.4 + (t - 0.8) * 14;
-      }, (X, Y, u) => mt(M.gold, cyl(0.95, u, SIDE, 0.25), X, Y, 0.0, 1));
-    }
-    // the tower's own corner posts above the gong's frame
+    // the tower's own corner posts above the gong's frame — painted BEFORE the storey balcony & crown eaves
+    // so the sweeping emerald-jade tiled roofs cleanly overhang and cap the timber structure!
     const frameTop = -p.gongY - 1.32 * H - 0.5 * H;
     const beams = [-p.gongY - 1.32 * H, -0.95 * H];
     const postLit = (X: number, Y: number, u: number, lx: number, ly: number, rr: number): number => {
+      if (Math.abs(u) > 0.87) return P.umber[5]!;
       const hgt = -ly / H;
       // warm sunlit west rim + crisp cylindrical core + warm stone-floor bounce on east edge low down
       let n = cyl(1.04, u, SIDE, 0.32) * 1.04;
-      if (u < -0.55) n += 0.14;
-      const bounce = u > 0.58 ? clamp(1 - hgt / 4.2, 0.15, 1) * 0.14 : 0;
+      if (u < -0.55) n += 0.12;
+      const bounce = u > 0.58 ? clamp(1 - hgt / 4.2, 0.15, 1) * 0.12 : 0;
       const storey = ((hgt - 3.2) % S + S) % S;
       const eaveDrop = 0.28 + (rr > 0 ? 0.12 : 0);
       if (hgt > 3.2 + S - 0.2 && storey < eaveDrop + 0.14) n -= storey < eaveDrop ? 0.34 : bayer4(X, Y) < (eaveDrop + 0.14 - storey) / 0.14 ? 0.3 : 0;
@@ -697,49 +950,84 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
       }
       const streak = vnoise(lx * 0.45 + rr, ly * 0.015, 87) > 0.65 ? -0.09 : 0;
       const grime = hgt < 1.8 ? -(1.8 - hgt) * 0.1 : 0;
-      return mt(POST, n * 0.94 + bounce + streak + grime, X, Y, 0.0, 1);
+      return mt(POST, n * 0.94 + bounce + streak + grime, X, Y, 0.04, 1, 0.12);
     };
     for (const px of [-tw, tw]) {
-      lathe(c, px, -p.h, frameTop + 4, () => r * 0.7, (X, Y, u, lx, ly) => {
+      lathe(c, px, -p.h + 4, frameTop + 4, () => r * 0.7, (X, Y, u, lx, ly) => {
+        if (Math.abs(u) > 0.87) return P.umber[5]!;
         const hgt = -ly / H;
         const band = ((hgt - 3.2) % S + S) % S < 0.16;
-        return band ? mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1) : postLit(X, Y, u, lx, ly, px);
+        return band ? mt(M.bronze, cyl(0.95, u, SIDE) * 0.92, X, Y, 0.06, 1, 0.12) : postLit(X, Y, u, lx, ly, px);
       });
     }
-    // the great posts of the gong's frame, a finial on each, weathered carved stone bases
+    for (let s = 3.2 + S; s * H < p.h - 0.5 * H; s += S) {
+      tileRoof(c, lf, SIDE, -tw - 0.55 * H, tw + 0.55 * H, -s * H, 0.55 * H, Math.floor(s), true);
+    }
+    if (p.crown) {
+      tileRoof(c, lf, SIDE, -tw - 0.6 * H, tw + 0.6 * H, -p.h + 0.06 * H, 0.52 * H, 11, true);
+      const fy0 = -p.h + 0.06 * H - 0.52 * H - 0.5 * H, fy1 = -p.h + 0.06 * H - 0.52 * H - 0.08 * H;
+      lathe(c, 0, fy0, fy1, (ly) => {
+        const t = (ly - fy0) / (fy1 - fy0);
+        return t < 0.25 ? 1.6 + t * 6 : t < 0.55 ? 3.2 + Math.sin((t - 0.25) / 0.3 * Math.PI) * 2.6 : t < 0.8 ? 2.4 : 2.4 + (t - 0.8) * 14;
+      }, (X, Y, u) => (Math.abs(u) > 0.84 ? P.umber[5]! : mt(M.bronze, cyl(0.98, u, SIDE, 0.25) * 1.05, X, Y, 0.0, 1, 0.12)));
+    }
+    // the great posts of the gong's frame, a bronze finial on each, weathered carved stone bases
     for (const px of [-p.half, p.half]) {
-      lathe(c, px, frameTop - 0.32 * H, frameTop, (ly) => r * (0.4 + 0.6 * Math.sin(((ly - frameTop + 0.32 * H) / (0.32 * H)) * Math.PI)), (X, Y, u) => mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1));
+      lathe(c, px, frameTop - 0.32 * H, frameTop, (ly) => r * (0.4 + 0.6 * Math.sin(((ly - frameTop + 0.32 * H) / (0.32 * H)) * Math.PI)), (X, Y, u) => (Math.abs(u) > 0.88 ? P.umber[5]! : mt(M.bronze, cyl(0.98, u, SIDE) * 1.04, X, Y, 0.0, 1, 0.12)));
       colBase(c, px, r, 0.5 * H, 0.95, SIDE, 3);
-      // subtle stone wear, cracks & moss fleck on the plinth base
-      rect(c, px - r * 1.4, -0.5 * H, px + r * 1.4, 0, (X, Y, lx, ly) => {
+      // crisp stone contours, wear, cracks & dark pine moss matching palace terrace stonework
+      rect(c, px - r * 1.5, -0.5 * H, px + r * 1.5, 0, (X, Y, lx, ly) => {
         if (!c.buf.get(X, Y)) return 0;
-        if (ly > -9 && fbm(lx * 0.22, ly * 0.25, 93, 2) > 0.66) return tn(P.moss, 0.5, X, Y, 0.25);
-        if (fbm(lx * 0.35, ly * 0.35, 97, 2) > 0.79) return mt(M.stone, 0.38, X, Y, 0.2, 1);
+        if (Math.abs(lx - px) > r * 1.32 && ly > -0.17 * H) return P.karst[7]!;
+        if (ly > -8 && fbm(lx * 0.22, ly * 0.25, 93, 2) > 0.62) return tn(P.pine, 0.44, X, Y, 0.24);
+        if (fbm(lx * 0.35, ly * 0.35, 97, 2) > 0.77) return mt(M.stone, 0.36, X, Y, 0.18, 1);
         return 0;
       });
       lathe(c, px, frameTop, -0.5 * H, () => r, (X, Y, u, lx, ly) => {
+        if (Math.abs(u) > 0.88) return P.umber[5]!;
         const hgt = -ly / H;
         const band = (hgt > 1.0 && hgt < 1.18) || (((hgt - 3.2) % S + S) % S < 0.16 && hgt > 3);
-        return band ? mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1) : postLit(X, Y, u, lx, ly, px);
+        return band ? mt(M.bronze, cyl(0.95, u, SIDE) * 0.94, X, Y, 0.04, 1, 0.12) : postLit(X, Y, u, lx, ly, px);
       });
     }
-    // the gong's beam and lower brace: carved gilt cloud-scroll reliefs flanking central medallions & sunlit top edges
+    // the gong's beam and lower brace: carved gilt cloud-scroll reliefs flanking central bronze medallions
     for (const [bi, [by, dep]] of ([[-p.gongY - 1.32 * H, 0.26 * H], [-0.95 * H, 0.14 * H]] as const).entries()) {
-      woodBox(c, -p.half - 0.3 * H, by - dep, p.half + 0.3 * H, by, lacq, 7, 0.0, 1, 3);
-      // warm sunlit gold fillet along beam's upper edge and carved relief cloud scrolls along its span
-      rect(c, -p.half - 0.28 * H, by - dep, p.half + 0.28 * H, by - dep + 2.2, (X, Y, lx) => mt(M.gold, 0.95 - (lx + p.half) / (2.6 * p.half) * 0.22, X, Y, 0.05, 1));
+      woodBox(c, -p.half - 0.3 * H, by - dep, p.half + 0.3 * H, by, lacq, 7, 0.04, 1, 3);
+      // warm antique-bronze fillet along beam's upper edge and carved relief cloud scrolls along its span
+      rect(c, -p.half - 0.28 * H, by - dep + 1, p.half + 0.28 * H, by - dep + 2.8, (X, Y, lx) => mt(M.bronze, 0.96 - (lx + p.half) / (2.6 * p.half) * 0.22, X, Y, 0.05, 1, 0.12));
       if (bi === 0) {
         const cyB = by - dep * 0.5;
         const goldR = (X: number, Y: number, lx: number): number => mt(M.gold, 0.92 - (lx + p.half) / (2.6 * p.half) * 0.24, X, Y, 0.06, 1);
         cloudScroll(c, Math.round(-p.half * 0.62), Math.round(cyB), 5, 1, Math.round(p.half * 0.34), goldR);
         cloudScroll(c, Math.round(p.half * 0.62), Math.round(cyB), 5, -1, Math.round(p.half * 0.34), goldR);
       }
-      rect(c, -0.17 * H, by - dep - 4, 0.17 * H, by + 4, (X, Y, lx, ly) => (Math.hypot(lx, (ly - by + dep / 2) * 1.2) < 0.17 * H ? mt(M.gold, face(0.95, SIDE, lx / (0.17 * H), (ly - by + dep / 2) / (0.17 * H)), X, Y, 0.0, 1) : 0));
+      rect(c, -0.17 * H, by - dep - 4, 0.17 * H, by + 4, (X, Y, lx, ly) => {
+        const dd = Math.hypot(lx, (ly - by + dep / 2) * 1.2);
+        if (dd >= 0.17 * H) return 0;
+        if (dd > 0.15 * H) return P.umber[5]!;
+        return mt(M.bronze, face(0.96, SIDE, lx / (0.17 * H), (ly - by + dep / 2) / (0.17 * H)) * 1.04, X, Y, 0.0, 1, 0.12);
+      });
       for (const ex of [-p.half - 0.3 * H, p.half + 0.3 * H]) fitting(c, ex, by - dep, ex < 0 ? 1 : -1, 1, 8);
     }
-    // the striker's rest: a padded mallet hanging from the left post on a cord
-    const mx = -p.half + r + 10;
-    rect(c, mx - 1, -p.gongY - 1.0 * H, mx + 1, -p.gongY + 0.2 * H, (X, Y) => tn(M.verm, 0.4, X, Y, 0));
+    // the striker's rest: a padded gong mallet hung cleanly from the upper crossbeam beside the left post
+    const mx = -p.half + r + 14;
+    const mTop = -p.gongY - 1.32 * H, mHandleY0 = mTop + 18, mHeadY = -p.gongY + 0.08 * H;
+    // twisted oxblood hanging cord anchored directly into the underside of the upper beam
+    rect(c, mx - 1.2, mTop, mx + 1.2, mHandleY0, (X, Y, lx) => (Math.abs(lx - mx) > 0.6 ? P.umber[5]! : tn(VERM_DAY, 0.35, X, Y, 0)));
+    // lacquered timber mallet shaft
+    rect(c, mx - 2.4, mHandleY0, mx + 2.4, mHeadY - 8, (X, Y, lx) => {
+      const dx = lx - mx;
+      if (Math.abs(dx) > 1.8) return P.umber[5]!;
+      return mt(M.wood, dx < 0 ? 0.72 : 0.42, X, Y, 0.12, 1, 0.10);
+    });
+    // bound padded cloth striker head (cream linen with oxblood binding cord)
+    rect(c, mx - 7.5, mHeadY - 11, mx + 7.5, mHeadY + 7, (X, Y, lx, ly) => {
+      const d = Math.hypot((lx - mx) / 6.8, (ly - (mHeadY - 2)) / 8.2);
+      if (d > 1) return 0;
+      if (d > 0.84) return P.umber[5]!;
+      if (Math.abs(ly - (mHeadY - 7)) < 1.5) return tn(VERM_DAY, 0.35, X, Y, 0);
+      return mt(M.paper, 0.92 - ((lx - mx) / 14 + (ly - mHeadY) / 22) * 0.45, X, Y, 0.06, 0.85, 0.12);
+    });
   },
 });
 
@@ -824,27 +1112,113 @@ export interface LPillarP {
 export const lanternPillar = definePainter<LPillarP>("court.lanternpillar", {
   bounds(p) {
     const k = p.s ?? 1;
-    return [-0.5 * H * k, -p.h - 0.9 * H * k, 0.5 * H * k, 4];
+    return [-0.58 * H * k - 14, -p.h - 1.04 * H * k - 8, 0.58 * H * k + 14, 4];
   },
   paint(c, p) {
-    const lf = new LitField(COURT_LIGHT, undefined, 16);
     const k = p.s ?? 1;
-    const r = 0.12 * H * k;
-    colBase(c, 0, r * 1.3, 0.38 * H * k, 0.95, SIDE, 9);
-    lathe(c, 0, -p.h, -0.38 * H * k, (ly) => r * (1 + 0.06 * Math.sin(ly * 0.05)), (X, Y, u, lx, ly) => {
-      const band = Math.abs(ly + p.h * 0.62) < 3;
-      return mt(M.stone, cyl(0.95, u, SIDE) * (band ? 0.75 : 0.95) + (fbm(lx * 0.3, ly * 0.1, 4, 2) > 0.7 ? -0.08 : 0), X, Y, 0.1, 1);
+    const r = 0.125 * H * k;
+    const baseH = 0.36 * H * k;
+    // 1. Multi-tiered carved hexagonal weathered granite base plinth with alpine moss & crisp bevels
+    rect(c, -r * 1.9, -baseH, r * 1.9, 1, (X, Y, lx, ly) => {
+      const v = -ly / Math.max(1, baseH); // 0 bottom .. 1 top
+      const tier = v < 0.38 ? 0 : v < 0.72 ? 1 : 2;
+      const hw = tier === 0 ? r * 1.85 : tier === 1 ? r * 1.50 : r * 1.24;
+      const ax = Math.abs(lx);
+      if (ax > hw) return 0;
+      const inT = tier === 0 ? v / 0.38 : tier === 1 ? (v - 0.38) / 0.34 : (v - 0.72) / 0.28;
+      if (ax > hw - 1.4 || v < 0.06 || inT > 0.90) return P.karst[7]!;
+      if (inT > 0.72) return lx < 0 ? P.stone[0]! : P.stone[2]!;
+      if (v < 0.34 && fbm(lx * 0.26, ly * 0.26, 211, 2) > 0.56) return tn(P.pine, 0.34 + v * 0.4, X, Y, 0.22);
+      const rough = (fbm(lx * 0.24, ly * 0.24, 213, 2) - 0.5) * 0.16;
+      const u = lx / Math.max(1, hw);
+      return mt(M.stone, clamp(0.76 - u * 0.26 + rough - (1 - v) * 0.10, 0.18, 0.94), X, Y, 0.10, 1, 0.12);
     });
-    // the lantern house: a stone platform, four posts with lit paper between, a roof
-    const hy1 = -p.h, hy0 = hy1 - 0.52 * H * k, hw = 0.24 * H * k;
-    rect(c, -hw - 6, hy1 - 6, hw + 6, hy1, (X, Y, _lx, ly) => mt(M.stone, face(0.95, SIDE, 0, ly < hy1 - 4 ? -0.8 : 0.4), X, Y, 0.1, 1));
-    rect(c, -hw, hy0, hw, hy1 - 6, (X, Y, lx, ly) => {
-      const u = (lx + hw) / (2 * hw), v = (ly - hy0) / (hy1 - 6 - hy0);
-      if (u < 0.14 || u > 0.86 || Math.abs(u - 0.5) < 0.05) return mt(M.stone, face(0.95, SIDE, u < 0.5 ? -0.6 : 0.6, 0) * 0.8, X, Y, 0.15, 1);
-      return tn(p.lit ? M.glow : M.paper, clamp(0.25 + Math.abs(u - 0.5) * 0.5 + v * 0.15, 0, 1), X, Y, 0.5);
+    // 2. Sculpted gently-tapered weathered granite shaft with carved lotus mid-ring & stone chiseling
+    const shaftBot = -baseH;
+    const shaftTop = -p.h;
+    const shaftLen = Math.max(16, shaftBot - shaftTop);
+    rect(c, -r * 1.4, shaftTop, r * 1.4, shaftBot + 1, (X, Y, lx, ly) => {
+      const t = (shaftBot - ly) / shaftLen; // 0 bottom .. 1 top
+      const midRing = Math.abs(t - 0.54) < 0.055;
+      const neckFlare = t > 0.90 ? (t - 0.90) * 2.2 : 0;
+      const hw = r * (1.04 - t * 0.14 + (midRing ? 0.18 : 0) + neckFlare);
+      const ax = Math.abs(lx);
+      if (ax > hw) return 0;
+      const u = lx / Math.max(1, hw);
+      if (ax > hw - 1.35) return u > 0 ? P.karst[7]! : P.stone[4]!;
+      if (midRing) {
+        const ringT = (t - (0.54 - 0.055)) / 0.11;
+        if (ringT < 0.15 || ringT > 0.85) return P.karst[7]!;
+        return mt(M.stone, clamp(0.86 - u * 0.28 + (ringT > 0.55 ? 0.10 : -0.10), 0.20, 0.98), X, Y, 0.08, 1, 0.10);
+      }
+      if (t < 0.14 && fbm(lx * 0.28, ly * 0.24, 215, 2) > 0.60) return tn(P.pine, 0.42, X, Y, 0.22);
+      const chisel = (fbm(lx * 0.28, ly * 0.14, 217, 2) - 0.5) * 0.16;
+      const joint = Math.abs(t - 0.28) < 0.015 || Math.abs(t - 0.78) < 0.015;
+      if (joint) return P.karst[6]!;
+      return mt(M.stone, clamp(0.76 - u * 0.28 + chisel - (t > 0.90 ? 0.10 : 0), 0.16, 0.96), X, Y, 0.10, 1, 0.12);
     });
-    tileRoof(c, lf, SIDE, -hw - 0.2 * H * k, hw + 0.2 * H * k, hy0, 0.3 * H * k, 13);
-    lathe(c, 0, hy0 - 0.42 * H * k, hy0 - 0.26 * H * k, (ly) => 5 * k * Math.sin(((ly - hy0 + 0.42 * H * k) / (0.16 * H * k)) * Math.PI), (X, Y, u) => mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1));
+    // 3. Carved flared lotus-petal stone platform (chudai) cradling the fire-box
+    const hy1 = -p.h, hy0 = hy1 - 0.48 * H * k, hw = 0.25 * H * k;
+    const platH = Math.round(10 * k);
+    rect(c, -hw - 8 * k, hy1 - platH, hw + 8 * k, hy1 + 3, (X, Y, lx, ly) => {
+      const vt = (ly - (hy1 - platH)) / Math.max(1, platH + 2); // 0 top .. 1 bottom
+      const pw = (hw + 7 * k) * (1 - Math.pow(vt, 1.3) * 0.32);
+      const ax = Math.abs(lx);
+      if (ax > pw) return 0;
+      if (ax > pw - 1.3 || vt > 0.88 || vt < 0.10) return P.karst[7]!;
+      if (vt < 0.28) return lx < 0 ? P.stone[0]! : P.stone[2]!;
+      const petal = Math.abs(Math.sin((lx / Math.max(1, pw)) * Math.PI * 3)) < 0.22 && vt > 0.34 && vt < 0.80;
+      if (petal) return P.karst[6]!;
+      return mt(M.stone, clamp(0.74 - (lx / Math.max(1, pw)) * 0.24 - vt * 0.16, 0.18, 0.94), X, Y, 0.08, 1, 0.12);
+    });
+    // 4. Sculpted stone-framed fire-box (hibukuro) with delicate lattice mullions & glowing multi-step ember core
+    rect(c, -hw, hy0, hw, hy1 - platH + 1, (X, Y, lx, ly) => {
+      const u = (lx + hw) / Math.max(1, 2 * hw), v = (ly - hy0) / Math.max(1, (hy1 - platH) - hy0);
+      const isCorner = u < 0.16 || u > 0.84;
+      const isMidPost = Math.abs(u - 0.5) < 0.055;
+      const isTransom = v < 0.11 || v > 0.89 || Math.abs(v - 0.50) < 0.055;
+      if (isCorner || isMidPost || isTransom) {
+        if (u < 0.05 || u > 0.95 || v < 0.05) return P.karst[7]!;
+        return mt(M.stone, clamp(0.72 - (u - 0.5) * 0.44 + (v < 0.14 ? -0.14 : 0), 0.20, 0.90), X, Y, 0.12, 1, 0.10);
+      }
+      // delicate inner wooden lattice muntins dividing the glowing oiled-paper window panes
+      const paneU = u < 0.5 ? (u - 0.16) / 0.285 : (u - 0.555) / 0.285;
+      if (Math.abs(paneU - 0.5) < 0.07) return P.umber[4]!;
+      if (p.lit) {
+        const core = Math.hypot((u - 0.5) * 1.5, (v - 0.52) * 1.4);
+        return tn(M.glow, clamp(0.06 + core * 0.72, 0.04, 0.88), X, Y, 0.18);
+      }
+      return tn(M.paper, clamp(0.20 + Math.abs(u - 0.5) * 0.35 + v * 0.16, 0.10, 0.76), X, Y, 0.20);
+    });
+    // 5. Sweeping concave glazed emerald-jade pagoda cap (kasa) with upturned eaves, tile ribs & golden lotus finial
+    const roofH = Math.round(0.32 * H * k);
+    const eaveHW = hw + 0.22 * H * k;
+    const ridgeHW = hw * 0.32;
+    const rTop = hy0 - roofH;
+    rect(c, -eaveHW - 6, rTop - Math.round(14 * k), eaveHW + 6, hy0 + 4, (X, Y, lx, ly) => {
+      const ax = Math.abs(lx);
+      // sculpted antique-gold lotus bud (hoju) crowning spire
+      const finH = Math.round(13 * k);
+      if (ly < rTop && ly >= rTop - finH && ax < 6 * k) {
+        const ft = (rTop - ly) / Math.max(1, finH);
+        const fr = (ft < 0.24 ? 4.4 : ft < 0.68 ? 3.8 * Math.sin(((ft - 0.24) / 0.44) * Math.PI) + 1.3 : (1 - ft) * 4.4) * k;
+        if (ax <= fr) return ax > fr - 1.1 ? P.umber[5]! : tn(P.gold, clamp(0.14 + (lx / Math.max(1, fr)) * 0.36, 0.05, 0.82), X, Y, 0.16);
+      }
+      if (ax > eaveHW + 3) return 0;
+      const u = clamp((ax - ridgeHW) / Math.max(1, eaveHW - ridgeHW), 0, 1);
+      const tipLift = ax > ridgeHW ? Math.pow(u, 2.1) * 7 * k : 0;
+      const slopeTop = ax <= ridgeHW ? rTop : rTop + Math.pow(u, 0.84) * (roofH - 4 * k) - tipLift * 0.42;
+      const eaveBot = hy0 + 2 - tipLift;
+      if (ly < slopeTop || ly > eaveBot) return 0;
+      if (ly > eaveBot - 1.5 || ax > eaveHW + 1.5 || ly < slopeTop + 1.2) return P.pine[5]!;
+      if (ly < slopeTop + 2.8 && ax <= ridgeHW + 2) return ly < slopeTop + 1.4 ? P.bronze[1]! : P.pine[5]!;
+      const colPos = (((lx + 200) % (4.6 * k)) + 4.6 * k) % (4.6 * k) / Math.max(1, 4.6 * k);
+      const isGroove = colPos < 0.22, isHl = colPos > 0.44 && colPos < 0.68;
+      const isStep = (((ly - rTop) % (6.5 * k)) + 6.5 * k) % (6.5 * k) > 5.4 * k;
+      const sun = clamp(lx / Math.max(1, eaveHW), -1, 1) * 0.16;
+      const vDepth = clamp((ly - rTop) / Math.max(1, roofH), 0, 1);
+      return tn(P.jade, clamp(0.32 + vDepth * 0.22 + sun + (isGroove ? 0.34 : isHl ? -0.14 : 0) + (isStep ? 0.18 : 0), 0.12, 0.94), X, Y, 0.18);
+    });
   },
 });
 
@@ -859,45 +1233,78 @@ export const newel = definePainter<{ h: number }>("court.newel", {
     const w = 0.16 * H;
     rect(c, -w, -p.h, w, 0, (X, Y, lx, ly) => {
       const u = (lx + w) / (2 * w), v = -ly / p.h;
-      const [nx] = bevel(u, 0.5, 0.15, 0.1);
-      const cap = v > 0.9;
-      return mt(M.stone, face(0.95, SIDE, nx, cap && v > 0.97 ? -0.8 : 0) * (cap ? 1.05 : 0.9) + (fbm(lx * 0.3, ly * 0.2, 5, 2) > 0.72 ? -0.08 : 0), X, Y, 0.05, 1);
+      if (u < 0.07 || u > 0.93) return P.karst[7]!;
+      const [nx] = bevel(u, 0.5, 0.16, 0.1);
+      const cap = v > 0.88;
+      const joint = Math.abs(v - 0.45) < 0.025 || Math.abs(v - 0.88) < 0.025;
+      if (joint) return P.karst[6]!;
+      if (v < 0.22 && fbm(lx * 0.25, ly * 0.25, 13, 2) > 0.62) return tn(P.pine, 0.44, X, Y, 0.24);
+      const rough = (fbm(lx * 0.24, ly * 0.2, 5, 2) - 0.5) * 0.18;
+      return mt(M.stone, face(0.95, SIDE, nx, cap && v > 0.96 ? -0.8 : 0) * (cap ? 1.02 : 0.86) + rough, X, Y, 0.08, 1, 0.14);
     });
-    rect(c, -w - 4, -p.h - 4, w + 4, -p.h + 2, (X, Y, _lx, ly) => mt(M.stone, face(0.95, SIDE, 0, ly < -p.h - 2 ? -0.9 : 0.4), X, Y, 0.0, 1));
-    // a small paper lantern on the cap
+    rect(c, -w - 4, -p.h - 4, w + 4, -p.h + 2, (X, Y, lx, ly) => {
+      if (Math.abs(lx) > w + 2.8 || ly > -p.h + 0.8) return P.karst[7]!;
+      return mt(M.stone, face(0.95, SIDE, lx < -w ? -0.6 : lx > w ? 0.6 : 0, ly < -p.h - 2 ? -0.9 : 0.4), X, Y, 0.06, 1, 0.12);
+    });
+    // sculpted timber-framed lantern on the cap with warm glowing core
     const ly0 = -p.h - 0.42 * H;
     rect(c, -0.11 * H, ly0, 0.11 * H, -p.h - 4, (X, Y, lx, ly) => {
-      const u = (lx + 0.11 * H) / (0.22 * H);
-      if (u < 0.12 || u > 0.88) return mt(M.wood, 0.5, X, Y, 0.2, 1);
-      return tn(M.paper, clamp(0.15 + Math.abs(u - 0.5) * 0.6 + (ly - ly0) / (0.4 * H) * 0.2, 0, 1), X, Y, 0.5);
+      const u = (lx + 0.11 * H) / (0.22 * H), v = (ly - ly0) / (0.42 * H - 4);
+      if (u < 0.14 || u > 0.86 || Math.abs(u - 0.5) < 0.06) return mt(M.wood, u < 0.5 ? 0.42 : 0.65, X, Y, 0.2, 1);
+      const core = Math.hypot((u - 0.48) * 1.4, (v - 0.55) * 1.1);
+      return tn(M.glow, clamp(0.18 + core * 0.62, 0.12, 0.86), X, Y, 0.28);
     });
-    rect(c, -0.15 * H, ly0 - 4, 0.15 * H, ly0, (X, Y) => mt(lacq, 0.5, X, Y, 0.1, 1));
+    rect(c, -0.16 * H, ly0 - 5, 0.16 * H, ly0, (X, Y, lx, ly) => {
+      const ax = Math.abs(lx) / (0.16 * H);
+      if (ly < ly0 - 3.5 && ax > 0.68) return 0;
+      if (ax > 0.90 || ly > ly0 - 1.2) return P.pine[5]!;
+      return tn(P.jade, clamp(0.56 + (lx > 0 ? 0.18 : -0.06), 0.28, 0.94), X, Y, 0.24);
+    });
   },
 });
 
 // ---------------------------------------------------------------------------
-// The tip: a stone rail (front plane; she stands behind it) and a bench
+// The tip: a weathered carved stone balustrade rail (front plane) and stone bench
 // ---------------------------------------------------------------------------
 export const tipRail = definePainter<{ w: number; h: number }>("court.rail", {
   bounds(p) {
-    return [-0.2 * H, -p.h - 10, p.w + 0.2 * H, 6];
+    return [-0.2 * H, -p.h - 14, p.w + 0.2 * H, 6];
   },
   paint(c, p) {
     const postW = 0.13 * H;
     const n = Math.max(2, Math.round(p.w / (0.9 * H)));
     const step = p.w / n;
-    rect(c, 0, -p.h * 0.62, p.w, -p.h * 0.5, (X, Y, _lx, ly) => mt(M.stone, face(0.95, SIDE, 0, ly < -p.h * 0.6 ? -0.6 : 0.3) * 0.9, X, Y, 0.1, 1));
-    rect(c, 0, -p.h - 4, p.w, -p.h + 7, (X, Y, _lx, ly) => mt(M.stone, face(0.95, SIDE, 0, ly < -p.h - 1 ? -0.9 : 0.4), X, Y, 0.0, 1));
+    // lower stone rail with crisp dark underside & weathered grain
+    rect(c, 0, -p.h * 0.62, p.w, -p.h * 0.5, (X, Y, lx, ly) => {
+      if (ly > -p.h * 0.5 - 1.2) return P.karst[7]!;
+      const rough = (fbm(lx * 0.22, ly * 0.25, 19, 2) - 0.5) * 0.16;
+      return mt(M.stone, face(0.95, SIDE, 0, ly < -p.h * 0.59 ? -0.8 : 0.35) * 0.86 + rough, X, Y, 0.1, 1, 0.14);
+    });
+    // upper coping rail with chamfered sunlit top, dark shadow lip & stone block joints
+    rect(c, 0, -p.h - 4, p.w, -p.h + 7, (X, Y, lx, ly) => {
+      if (ly > -p.h + 5.6) return P.karst[7]!;
+      const joint = (((lx + 37) % 44) + 44) % 44 < 1.2;
+      if (joint) return P.karst[6]!;
+      const rough = (fbm(lx * 0.2, ly * 0.2, 23, 2) - 0.5) * 0.16;
+      return mt(M.stone, face(0.95, SIDE, 0, ly < -p.h - 1.2 ? -0.9 : 0.45) * 0.90 + rough, X, Y, 0.06, 1, 0.14);
+    });
+    // carved square stone posts with lotus-bud finials, dark contours & subtle pine moss at feet
     for (let i = 0; i <= n; i++) {
       const px = i * step;
-      rect(c, px - postW / 2, -p.h - 8, px + postW / 2, 0, (X, Y, lx, ly) => {
+      rect(c, px - postW / 2, -p.h - 11, px + postW / 2, 0, (X, Y, lx, ly) => {
         const u = (lx - px + postW / 2) / postW;
-        const top = ly < -p.h - 2;
-        return mt(M.stone, face(0.95, SIDE, u < 0.25 ? -0.7 : u > 0.75 ? 0.7 : 0, top ? -0.8 : 0) + (fbm(lx * 0.3, ly * 0.2, 2, 2) > 0.74 ? -0.08 : 0), X, Y, 0.05, 1);
+        const cap = ly < -p.h - 4;
+        if (cap && Math.abs(u - 0.5) > 0.36 + (ly - (-p.h - 11)) / 14) return 0;
+        if (u < 0.08 || u > 0.92 || (cap && ly < -p.h - 9.8)) return P.karst[7]!;
+        if (Math.abs(ly + p.h + 4) < 1.2) return P.karst[6]!;
+        if (ly > -12 && fbm(lx * 0.25, ly * 0.25, 29 + i, 2) > 0.58) return tn(P.pine, 0.42 + u * 0.22, X, Y, 0.24);
+        const rough = (fbm(lx * 0.26, ly * 0.22, 2 + i, 2) - 0.5) * 0.18;
+        const chip = fbm(lx * 0.35, ly * 0.3, 11 + i, 2) > 0.76 ? -0.14 : 0;
+        return mt(M.stone, face(0.95, SIDE, u < 0.26 ? -0.75 : u > 0.74 ? 0.75 : 0, cap ? -0.8 : 0) * 0.88 + rough + chip, X, Y, 0.08, 1, 0.14);
       });
     }
-    // lichen and a crack or two
-    rect(c, 0, -p.h - 8, p.w, 0, (X, Y, lx, ly) => (fbm(lx * 0.12, ly * 0.12, 8, 3) > 0.7 && keep(X, Y, 0.5) && c.buf.get(X, Y) ? tn(P.moss, 0.55, X, Y, 0.3) : 0));
+    // restrained weathered dark-pine moss in crevices (never bright lime confetti!)
+    rect(c, 0, -p.h - 8, p.w, 0, (X, Y, lx, ly) => (fbm(lx * 0.16, ly * 0.16, 8, 3) > 0.73 && keep(X, Y, 0.45) && c.buf.get(X, Y) ? tn(P.pine, 0.46, X, Y, 0.26) : 0));
   },
 });
 
@@ -906,11 +1313,22 @@ export const bench = definePainter<{ w: number }>("court.bench", {
     return [-6, -0.6 * H, p.w + 6, 4];
   },
   paint(c, p) {
-    rect(c, -4, -0.46 * H, p.w + 4, -0.38 * H, (X, Y, _lx, ly) => mt(M.stone, face(0.95, SIDE, 0, ly < -0.44 * H ? -0.9 : 0.4), X, Y, 0.0, 1));
+    // weathered carved stone slab seat with dark contour & stone grain
+    rect(c, -4, -0.46 * H, p.w + 4, -0.38 * H, (X, Y, lx, ly) => {
+      if (lx < -2.8 || lx > p.w + 2.8 || ly > -0.38 * H - 1.2) return P.karst[7]!;
+      const rough = (fbm(lx * 0.2, ly * 0.25, 31, 2) - 0.5) * 0.16;
+      return mt(M.stone, face(0.95, SIDE, lx < 0 ? -0.6 : lx > p.w ? 0.6 : 0, ly < -0.44 * H ? -0.9 : 0.45) * 0.90 + rough, X, Y, 0.06, 1, 0.14);
+    });
     for (const lx0 of [4, p.w - 18]) {
-      rect(c, lx0, -0.38 * H, lx0 + 14, 0, (X, Y, lx, _ly) => mt(M.stone, face(0.95, SIDE, lx - lx0 < 3 ? -0.7 : lx - lx0 > 11 ? 0.7 : 0) * 0.85, X, Y, 0.05, 1));
+      rect(c, lx0, -0.38 * H, lx0 + 14, 0, (X, Y, lx, ly) => {
+        if (lx - lx0 < 1.2 || lx - lx0 > 12.8) return P.karst[7]!;
+        const under = ly < -0.34 * H ? -0.22 : 0;
+        const rough = (fbm(lx * 0.25, ly * 0.25, 37, 2) - 0.5) * 0.16;
+        return mt(M.stone, face(0.95, SIDE, lx - lx0 < 3 ? -0.7 : lx - lx0 > 11 ? 0.7 : 0) * 0.82 + under + rough, X, Y, 0.08, 1, 0.14);
+      });
     }
-    rect(c, -2, -3, p.w + 2, 2, (X, Y) => (keep(X, Y, 0.55) ? P.stone[5]! : 0));
+    // subtle grounded shadow under bench legs (no coarse checkerboard bar!)
+    rect(c, 2, -2, p.w - 2, 1, (_X, _Y, lx) => (lx < 20 || lx > p.w - 20 ? P.karst[7]! : P.karst[6]!));
   },
 });
 
@@ -1004,7 +1422,7 @@ export interface NearPineP {
 
 export const nearPine = definePainter<NearPineP>("court.nearpine", {
   bounds(p) {
-    return [-p.h * 0.95, -p.h - 24, p.h * 0.95, 4];
+    return [-p.h * 0.95, -p.h - 24, p.h * 0.95, 76];
   },
   paint(c, p) {
     const sd = p.seed ?? 1;
@@ -1034,13 +1452,63 @@ export const nearPine = definePainter<NearPineP>("court.nearpine", {
         });
       }
     };
-    // main gnarled trunk built in smooth segments with exposed elbow twists
+    // 0. Sculpted jagged mossy karst cliff-fissure rock pocket grounding the pine root collar (ZERO floating blunt sausage trunk tip!)
+    const [rx0, ry0] = trunkAt(0);
+    const ROCK_RAMP: Ramp = [P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.karst[8]!];
+    const rockChunks: [number, number, number, number][] = [
+      [rx0 - 38, ry0 - 6, 32, 26],
+      [rx0 + 28, ry0 + 2, 34, 28],
+      [rx0 - 6, ry0 + 20, 44, 30],
+    ];
+    for (const [ci, [cx, cy, rw, rh]] of rockChunks.entries()) {
+      rect(c, cx - rw - 6, cy - rh - 6, cx + rw + 6, cy + rh + 6, (X, Y, lx, ly) => {
+        const dx = (lx - cx) / rw, dy = (ly - cy) / rh;
+        const wob = (fbm(lx * 0.14, ly * 0.14, sd + ci * 17, 2) - 0.5) * 0.48;
+        const d = Math.hypot(dx, dy) + wob;
+        if (d > 1) return 0;
+        if (d > 0.88 && dy > 0) return P.karst[8]!;
+        // lush dark-pine & moss cushions draped across the upper rock ledge rim
+        if (dy < -0.35 && fbm(lx * 0.22, ly * 0.22, sd + ci * 13 + 7, 2) > 0.44) {
+          return tn(P.pine, clamp(0.22 + (dy + 0.9) * 0.65, 0.12, 0.86), X, Y, 0.24);
+        }
+        const strata = Math.sin(ly * 0.34 + fbm(lx * 0.08, ly * 0.08, sd + 29, 2) * 2.2) > 0.68 ? 0.16 : 0;
+        const sh = clamp(0.46 + dx * 0.24 + dy * 0.26 + strata, 0.16, 0.96);
+        return tn(ROCK_RAMP, sh, X, Y, 0.26);
+      });
+    }
+    // Deep shadowed cliff crevice directly around the root flare
+    rect(c, rx0 - 24, ry0 - 12, rx0 + 24, ry0 + 24, (X, Y, lx, ly) => {
+      const d = Math.hypot((lx - rx0) / 21, (ly - (ry0 + 5)) / 14);
+      if (d > 1) return 0;
+      return tn(P.ink, clamp(0.32 + d * 0.36, 0.20, 0.80), X, Y, 0.20);
+    });
+    // 4 gnarled surface roots flaring organically from the trunk base over & into the rocky cliff fissure!
+    const rootTips: [number, number, number, number][] = [
+      [rx0 - 38, ry0 + 18, 9.5, 1.8],
+      [rx0 - 20, ry0 + 42, 10.5, 2.0],
+      [rx0 + 16, ry0 + 46, 10.0, 2.0],
+      [rx0 + 40, ry0 + 24, 9.0, 1.8],
+    ];
+    for (const [ri, [ex, ey, r0, r1]] of rootTips.entries()) {
+      strokeLimb(rx0, ry0 - 4, ex, ey, r0, r1, 6, 110 + ri * 11);
+    }
+    // main gnarled trunk built in smooth segments with exposed elbow twists (flared collar at base -> smooth taper)
     const N = 22;
     for (let i = 0; i < N; i++) {
       const t0 = i / N, t1 = (i + 1) / N;
       const [ax, ay] = trunkAt(t0), [bx, by] = trunkAt(t1);
-      strokeLimb(ax, ay, bx, by, 17 * (1 - t0 * 0.68), 17 * (1 - t1 * 0.68), 0, i + 1);
+      const flare0 = t0 < 0.14 ? (1 - t0 / 0.14) * 4.5 : 0;
+      const flare1 = t1 < 0.14 ? (1 - t1 / 0.14) * 4.5 : 0;
+      strokeLimb(ax, ay, bx, by, 16 * (1 - t0 * 0.66) + flare0, 16 * (1 - t1 * 0.66) + flare1, 0, i + 1);
     }
+    // Foreground moss & small cliff-lip rock tucking over the lowest root tips for seamless rock integration
+    rect(c, rx0 - 34, ry0 + 20, rx0 + 36, ry0 + 54, (X, Y, lx, ly) => {
+      const dx = (lx - rx0) / 34, dy = (ly - (ry0 + 36)) / 14;
+      const d = Math.hypot(dx, dy) + (fbm(lx * 0.18, ly * 0.18, sd + 47, 2) - 0.5) * 0.45;
+      if (d > 0.92 || dy < -0.45) return 0;
+      if (dy < 0.05 && fbm(lx * 0.25, ly * 0.25, sd + 53, 2) > 0.42) return tn(P.pine, clamp(0.28 + dx * 0.22, 0.14, 0.84), X, Y, 0.24);
+      return tn(ROCK_RAMP, clamp(0.56 + dx * 0.22 + dy * 0.20, 0.24, 0.94), X, Y, 0.26);
+    });
     // layered needle cluster painter: scalloped multi-lobe fans with sunlit upper needle strokes and deep shadow bellies
     const paintCluster = (cx: number, cy: number, rw: number, rh: number, cSeed: number): void => {
       // 3 overlapping scalloped sub-lobes per bough crown so silhouette feels organic, never a flat ellipse

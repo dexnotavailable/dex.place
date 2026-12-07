@@ -32,14 +32,16 @@ export interface SeaP {
   torn?: number;
   /** Contrast of the billows of its floor seen from above, 0..1 (default 1). */
   rolls?: number;
-  /**
-   * Where its standing bank begins, px from its west end (default 0). West of it only the floor
-   * below the line is painted: ground under the lake's surface (covered there by the water) that
-   * other frames see from below, never a bank standing on the lake.
-   */
+  /** Where its standing bank begins, px from its west end (default 0). */
   bankFrom?: number;
+  /** Where its standing bank ends, px from its west end (default w). */
+  bankTo?: number;
   /** The floor's own torn west end, px (default west; 0: the floor runs to the end, solid). */
   floorWest?: number;
+  /** The floor's own torn east end, px (default 0: runs solid to w). */
+  floorEast?: number;
+  /** The floor's own torn south (bottom) edge, px (default 0: runs solid to depth). */
+  floorSouth?: number;
   /**
    * The floor's top this many px is low mist lying on water beyond the lake's shore: the lake's
    * own pale tone, dithered down into the billows (default 0: billows from the line).
@@ -65,6 +67,8 @@ function paintFloor(c: PaintCtx, p: SeaP): void {
   const b = c.buf, seed = c.seed;
   const sw = p.swell ?? 14;
   const west = p.floorWest ?? p.west ?? p.ends ?? 120;
+  const east = p.floorEast ?? 0;
+  const south = p.floorSouth ?? 0;
   const C = P.cloud;
   // (loop r017, D08) no ordered dither anywhere in the floor: every step between two values is a
   // hard contour that wanders with the billows' own noise (dither read as TV static at 1x)
@@ -85,11 +89,23 @@ function paintFloor(c: PaintCtx, p: SeaP): void {
     for (let x = X0; x < X1; x++) {
       const lx = c.lx(x + 0.5);
       if (open && lx < from) continue;
-      // the torn west end: the floor thins out by dither toward it
+      // the torn west end: the floor thins out cleanly into organic wisps
       if (west > 0 && lx < west) {
         // (a torn edge, never a dissolve screen)
         const k = clamp((lx + (vnoise(lx / (sw * 2.4), ly / (sw * 1.3), seed + 8) - 0.5) * west * 0.9 + (vnoise(lx / (sw * 0.6), ly / (sw * 0.4), seed + 9) - 0.5) * west * 0.25) / west, 0, 1);
         if (k < 0.45 + (vnoise1(lx / 120, seed + 12) - 0.5) * 0.06) continue;
+      }
+      // optional torn east end: prevents any straight vertical cutoff at lx = p.w
+      if (east > 0 && lx > p.w - east) {
+        const rx = p.w - lx;
+        const k = clamp((rx + (vnoise(lx / (sw * 2.4), ly / (sw * 1.3), seed + 14) - 0.5) * east * 0.9 + (vnoise(lx / (sw * 0.6), ly / (sw * 0.4), seed + 15) - 0.5) * east * 0.25) / east, 0, 1);
+        if (k < 0.45 + (vnoise1(lx / 120, seed + 16) - 0.5) * 0.06) continue;
+      }
+      // optional torn south (bottom) edge: turns a mid-plane cloud-sea underside into soft mist wisps
+      if (south > 0 && ly > p.depth - south) {
+        const ry = p.depth - ly;
+        const k = clamp((ry + (vnoise(lx / (sw * 3.0), ly / (sw * 1.4), seed + 17) - 0.5) * south * 0.9 + (vnoise(lx / (sw * 0.8), ly / (sw * 0.5), seed + 18) - 0.5) * south * 0.25) / south, 0, 1);
+        if (k < 0.45 + (vnoise1(lx / 140, seed + 19) - 0.5) * 0.06) continue;
       }
       const u = lx / (size * 2.6);
       const n0 = fbm(u, t, seed + 20, 3);
@@ -108,18 +124,58 @@ function paintFloor(c: PaintCtx, p: SeaP): void {
         // lake's own tone, deepening toward the viewer like the lake beside it, so the shore
         // the water's edge draws never shows; over it torn lobes of mist lying on the water, ever
         // more of them the further past the lake's end, until they close into the sea of mist
-        const past = Math.max(0, lx - (p.wetTo ?? Infinity), (p.wetFrom ?? -Infinity) - lx);
+        const westEdge = p.wetFrom !== undefined;
+        // On the west sea (Western Pass), slope the mist boundary organically east with perspective
+        // depth and ramp softly down from ly = 0..28 so no stark horizontal white stripe band cuts across
+        // the far-west horizon behind Zhusha!
+        const effFrom = westEdge ? p.wetFrom! + ly * 2.2 + (fbm(lx / 180, ly / 24, seed + 39, 2) - 0.5) * 110 : -Infinity;
+        const past = Math.max(0, lx - (p.wetTo ?? Infinity), effFrom - lx);
         const dens = clamp(past / (p.veilTo ?? 340), 0, 1);
+        const topThin = westEdge ? 1.35 : 1.2;
+        const topRamp = westEdge ? clamp((ly - 2) / 34, 0, 1) : 1;
         // (no lobe is cut by the line: right under it they thin away, so none of them rules it)
-        const at = (yy: number): number => dens * 1.35 - 0.3 + (fbm(lx / (sw * 5), yy / (sw * 0.9), seed + 40, 3) - 0.5) * 1.6 + (vnoise(lx / (sw * 2.2), yy / (sw * 0.5), seed + 41) - 0.5) * 0.35 - yy / (wf * 6) - 1.2 * (1 - dens * dens) * Math.max(0, 1 - yy / (sw * (0.6 + 0.8 * vnoise1(lx / (sw * 3), seed + 43))));
+        const at = (yy: number): number => {
+          const yr = westEdge ? clamp((yy - 2) / 34, 0, 1) : 1;
+          return (dens * (westEdge ? 1.05 * yr : 1.35) - 0.3
+            + (fbm(lx / (sw * (westEdge ? 7.5 : 5)), yy / (sw * (westEdge ? 1.6 : 0.9)), seed + 40, 3) - 0.5) * (westEdge ? 1.15 * (0.45 + 0.55 * yr) : 1.6)
+            + (vnoise(lx / (sw * 2.2), yy / (sw * 0.5), seed + 41) - 0.5) * (westEdge ? 0.22 : 0.35)
+            - yy / (wf * 6)
+            - topThin * (1 - dens * dens * yr) * Math.max(0, 1 - yy / (sw * (0.6 + 0.8 * vnoise1(lx / (sw * 3), seed + 43)))));
+        };
         const m = at(ly);
-        if (m > 0.95) {
-          // a lobe: lit along its top, its underside in its own shadow
-          b.set(x, y, at(ly - 1.6 / c.d) <= 0.95 ? C[0]! : at(ly + 1.6 / c.d) <= 0.95 ? C[3]! : C[1]!);
+        if (m > 0.95 && (!westEdge || topRamp > 0.15)) {
+          if (westEdge) {
+            // Soft atmospheric sky-mist veil floating over Kagami's west bay (zero harsh blinding white zebra spots!)
+            const litEdge = at(ly - 1.6 / c.d) <= 0.95;
+            b.set(x, y, litEdge ? P.fallsky[0]! : m > 1.16 ? P.fallsky[0]! : P.fallsky[1]!);
+          } else {
+            // a lobe: lit along its top, its underside in its own shadow
+            b.set(x, y, at(ly - 1.6 / c.d) <= 0.95 ? C[0]! : at(ly + 1.6 / c.d) <= 0.95 ? C[3]! : C[1]!);
+          }
           continue;
         }
         // (loop r017) the lobe's soft rim: one solid lighter layer, its edge wavy, not dithered
-        if (m > 0.88 + (vnoise1(lx / 120, seed + 48) - 0.5) * 0.05) { b.set(x, y, C[2]!); continue; }
+        if (m > 0.86 + (vnoise1(lx / 120, seed + 48) - 0.5) * 0.05 && (!westEdge || topRamp > 0.08)) {
+          b.set(x, y, westEdge ? P.fallsky[1]! : C[2]!);
+          continue;
+        }
+        if (westEdge) {
+          // Silky calm mirror-matched Kagami sky-blue water: zero dark-blue zebra bars next to
+          // b.water's smooth mirror surface so the transition dissolves cleanly at 4x zoom.
+          const swell = (fbm(lx / 160, ly / 28, seed + 42, 2) - 0.5) * 0.34;
+          const wt = ly / 125 + swell;
+          if (wt < 0.24) {
+            b.set(x, y, wt + (vnoise(lx / 42, ly / 6, seed + 44) - 0.5) * 0.14 < 0.14 ? P.fallsky[1]! : P.fallsky[2]!);
+          } else {
+            // Very sparse, long silky surface glints on pure P.fallsky[3] matching Kagami's mirror blue
+            const row = Math.floor(ly * 0.9);
+            const rl = 34 + 54 * hash1(row, seed + 45);
+            const run = Math.floor((lx + 47 * hash1(row, seed + 46)) / rl);
+            const hRun = hash1(run, seed + 47 + row);
+            b.set(x, y, hRun > 0.88 && wt < 0.62 ? P.fallsky[2]! : P.fallsky[3]!);
+          }
+          continue;
+        }
         // the water: the lake's tones (each a dithered pair, so on screen it meets the lake beside it)
         const tw = ly / (wf * 1.1) + (vnoise(lx / (sw * 5), ly / (sw * 1.5), seed + 42) - 0.5) * 0.3 + (vnoise(lx / (sw * 1.6), ly / (sw * 0.6), seed + 44) - 0.5) * 0.3;
         // (the lake's own tones in ripple runs along each row, as the lake beside it breaks
@@ -151,9 +207,10 @@ export const sea = definePainter<SeaP>("op.sea", {
     const feet: MistFoot[] = (p.rise ?? []).map(([x, hw, h]) => ({ x, hw, h }));
     // the standing bank: its west end sinks over `west` px, its east end over `ends`
     const from = p.bankFrom ?? 0;
+    const to = p.bankTo ?? p.w;
     // (over the lake, and over the stretch where the lake runs on under the mist, it floats as a
     // veil of haze; beyond, it stands on the sea's floor)
     const veilTo = p.veilTo ?? 340;
-    mistBank(c, from - west * 0.3, p.w, 0, bankH(p), c.seed + 3, 0, feet, { taper: Math.max(west, p.ends ?? 120), torn: p.torn ?? 0.4, thin: p.wetFloor ? bankH(p) * 0.8 : 0, wetX: p.wetFloor ? [(p.wetFrom ?? -1e6) - veilTo * 1.2, (p.wetTo ?? 1e6) + veilTo * 1.2] : undefined });
+    mistBank(c, from - west * 0.3, to, 0, bankH(p), c.seed + 3, 0, feet, { taper: Math.max(west, p.ends ?? 120), torn: p.torn ?? 0.4, thin: p.wetFloor ? bankH(p) * 0.8 : 0, wetX: p.wetFloor ? [(p.wetFrom ?? -1e6) - veilTo * 1.2, (p.wetTo ?? 1e6) + veilTo * 1.2] : undefined });
   },
 });

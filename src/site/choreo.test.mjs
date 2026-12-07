@@ -119,7 +119,7 @@ test("choreo wiring: home only, never with reduced motion, lazy (load + mark + i
   assert.match(choreo, /x\.matches\("\[data-pcards\], \[data-self\]"\)/);
   // nothing GSAP set is left on a thing once it has landed; no layout read in the ticker
   assert.match(choreo, /clearProps: CLEAR/);
-  const tick = choreo.slice(choreo.indexOf("const tick = ()"), choreo.indexOf("gsap.ticker.add(tick)"));
+  const tick = choreo.slice(choreo.indexOf("const tick = ()"), choreo.indexOf("gsap.ticker.add(tick"));
   assert.doesNotMatch(tick, /getBoundingClientRect|offsetHeight|offsetTop|clientWidth/);
 });
 
@@ -214,6 +214,12 @@ test("round 017 (D03, the torn GALLERY title): a section title lands whole, as o
   assert.match(choreo, /if \(o\.p >= HEAD_AT\) playHead\(\)/);
   // ...and a head already in the reading zone is simply finished (a fling, a jump, a capture)
   assert.match(choreo, /const HEAD_SNAP = 0\.85;/);
-  assert.match(choreo, /head\.getBoundingClientRect\(\)\.top >= innerHeight \* HEAD_SNAP\) return;\n\s+b\.headPlayed = true;\n\s+headTl\.progress\(1\)\.pause\(\);/);
-  assert.match(choreo, /onUpdate: snapHead,\n\s+onToggle: \(st\) => \{\n\s+snapHead\(\);/);
+  assert.match(choreo, /\(Number\.isFinite\(headDocTop\) \? headDocTop - scrollYNow : head\.getBoundingClientRect\(\)\.top\) >= innerHeight \* HEAD_SNAP\) return;\n\s+b\.headPlayed = true;\n\s+headTl\.progress\(1\)\.pause\(\);/);
+  assert.match(choreo, /onUpdate: \(st\) => snapHead\(st\.scroll\(\)\),\n\s+onToggle: \(st\) => \{\n\s+snapHead\(st\.scroll\(\)\);/);
+});
+
+test("footerRise lands solid quickly with fast-scroll compression and watchdog coverage (no blank white footer)", () => {
+  const choreo = src("./motion/choreo.ts");
+  assert.match(choreo, /gsap\.to\(parts, \{ opacity: 1, duration: 0\.14, ease: "none", stagger: each, delay \}\);/);
+  assert.match(choreo, /if \(ftrEl && foot\) \{\s*const fr = ftrEl\.getBoundingClientRect\(\);\s*if \(fr\.top < vh \* 0\.9 && fr\.bottom > 0\) foot\.settle\(\);/);
 });

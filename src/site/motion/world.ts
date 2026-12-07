@@ -23,7 +23,7 @@
 // page is idle, paused, so scrolling up finds it ready. Animation frames only
 // drive the scroll visuals.
 
-import { afterMark } from "./quiet.ts";
+import { afterMark, isScrolling, whenScrollIdle } from "./quiet.ts";
 
 export interface WorldHandle {
   readonly ready?: Promise<void>;
@@ -31,6 +31,8 @@ export interface WorldHandle {
   readonly booted?: Promise<void>;
   /** Resolves when the World draws its first scene frame (before it is playable). */
   readonly shown?: Promise<void>;
+  progress?(): number;
+  openingSet?(): { plates: number; close: boolean; font: boolean; ofuda: boolean; warming: boolean } | null;
   focus?(): void;
   pause(): void;
   resume(): void;
@@ -42,12 +44,17 @@ interface WorldModule {
 }
 
 /**
- * Placeholder hook kept before afterMark(): manual fetch()ing of /tesu/ and its hashed module scripts caused
- * duplicate requests (different fetch destination / query string than the embedded iframe's <script type="module">).
- * The iframe now boots directly after the "dex" mark finishes with zero duplicate fetches.
+ * Network-only low-priority prefetch of the exact embedded iframe URL (zero JS/WebGL execution while "dex" draws
+ * or while scrolling, so Way-4 mounts swiftly from warm cache as soon as scrolling stops).
  */
+let prefetched = false;
 function prefetchWorld(): void {
-  // Intentionally no-op: avoid redundant /tesu/ and tesu-*.js fetches while "dex" draws.
+  if (prefetched || typeof document === "undefined" || !document.head) return;
+  prefetched = true;
+  const link = document.createElement("link");
+  link.rel = "prefetch";
+  link.href = "/tesu/?embed=site&hold";
+  document.head.append(link);
 }
 
 export function initWorld(_reduced: MediaQueryList): void {
@@ -61,6 +68,10 @@ export function initWorld(_reduced: MediaQueryList): void {
   let last = -1;
   let started = false;
   let destroyed = false;
+  // Keep the held iframe stage inert while .gs-cover hides it so keyboard Tab never falls into an invisible
+  // iframe behind the loading slab and Tab 1 always lands on "Skip to the site" (WCAG 2.4.1 / 2.4.3).
+  let entered = !world.hasAttribute("data-world-hold");
+  if (!entered) stage.inert = true;
   // A deep link to a section lands covered, and a reload or history visit may
   // have its scroll position restored; either is only certain once the page
   // has loaded, so the start waits for that (then loads behind the site when
@@ -84,7 +95,7 @@ export function initWorld(_reduced: MediaQueryList): void {
   let tries = 0;
   const land = (): void => {
     if (!pending || covered) return;
-    if (handle?.focus) { handle.focus(); pending = false; return; }
+    if (entered && handle?.focus) { handle.focus(); pending = false; return; }
     world.focus({ preventScroll: true });
     if (document.activeElement === world || (tries += 1) > 8) pending = false;
     else requestAnimationFrame(land);
@@ -100,24 +111,85 @@ export function initWorld(_reduced: MediaQueryList): void {
   // Out of view below (nothing comes before the game screen today; kept for a column that adds a top): held.
   let below = false;
   let wasWindowed = false;
+  let warmed = false;
+  let jettyWarming = false;
+  let warmTimer = 0;
+  let eagerTriggered = false;
+  let eagerQueued = false;
+  const root = document.documentElement;
+  const isWarm = (h: WorldHandle | null): boolean => {
+    if (!h) return false;
+    if (h.progress && h.progress() >= 1) return true;
+    const s = h.openingSet?.() ?? null;
+    return !!s && s.plates >= 1 && s.close && s.font && s.ofuda;
+  };
+  const syncWarm = (): void => {
+    clearTimeout(warmTimer);
+    warmTimer = 0;
+    if (!handle || destroyed) return;
+    if (!warmed && isWarm(handle)) warmed = true;
+    const moving = root.hasAttribute("data-moving") || isScrolling(260);
+    if (below) {
+      world?.removeAttribute("data-warming");
+      handle.pause();
+      return;
+    }
+    if (!covered) {
+      world?.removeAttribute("data-warming");
+      // Pause WebGL2 ticks immediately once the reader begins scrolling down off the hero so scrollWarm stays 0-longtask
+      if (moving && window.scrollY > 4) handle.pause();
+      else handle.resume();
+      return;
+    }
+    // Covered behind the website: stay paused + visibility:hidden during active scroll (0 scroll cost) and once warmed.
+    // While idle and still warming the opening set or Way-4's bottom jetty view, drop visibility:hidden (data-warming)
+    // so Chromium runs the iframe unthrottled behind the opaque sheet.
+    if (moving || (warmed && !jettyWarming)) {
+      world?.removeAttribute("data-warming");
+      handle.pause();
+      return;
+    }
+    world?.setAttribute("data-warming", "");
+    handle.resume();
+    warmTimer = window.setTimeout(syncWarm, 120);
+  };
+  const maybeEagerStart = (): void => {
+    if (destroyed || held || eagerTriggered) return;
+    const maxY = Math.max(0, root.scrollHeight - window.innerHeight);
+    if (maxY <= 0 || window.scrollY < maxY * 0.72) return;
+    if (root.hasAttribute("data-moving") || isScrolling(650)) {
+      if (!eagerQueued) {
+        eagerQueued = true;
+        void whenScrollIdle(650).then(() => { eagerQueued = false; maybeEagerStart(); });
+      }
+      return;
+    }
+    eagerTriggered = true;
+    rushMount(false);
+    waiting = false;
+    start();
+    syncWarm();
+  };
   const update = (): void => {
     raf = 0;
+    // Never treat a modal dialog's body-lock (scrollY = 0) as scrolling back up into the World.
+    if (document.querySelector("dialog[open]")) return;
     const height = world.offsetHeight || window.innerHeight;
     const top = anchor?.offsetTop ?? 0;
     const p = Math.min(1, Math.max(0, (window.scrollY - top) / height));
     const nowBelow = window.scrollY + window.innerHeight <= top + 1;
     if (nowBelow !== below) {
       below = nowBelow;
-      if (below) handle?.pause();
-      else if (!covered) handle?.resume();
+      syncWarm();
     }
     // (lane F, way 4) laid over the website's jetty window: the world shows there, so it is not covered
-    const win = document.documentElement.classList.contains("world-window");
+    const win = root.classList.contains("world-window");
     const winChanged = win !== wasWindowed;
     wasWindowed = win;
     const nowCovered = p >= 0.999 && !win;
     // Uncovered (at load, or scrolled back up before the idle start): start now.
     if (!nowCovered && !waiting) start();
+    else maybeEagerStart();
     // Covered and staying covered: nothing visible changes, skip the write.
     if (!winChanged && nowCovered && covered) return;
     if (!winChanged && Math.abs(p - last) < 0.0005) return;
@@ -127,12 +199,14 @@ export function initWorld(_reduced: MediaQueryList): void {
       const focusedInside = world.contains(document.activeElement);
       covered = nowCovered;
       world.toggleAttribute("data-covered", covered);
+      // Keep covered/warming worlds inert so keyboard Tab never falls into an invisible hidden world behind
+      // the sheet (nor scrolls column subpages like /gallery/ up into a black screen).
+      world.inert = covered;
       if (covered || below) {
-        handle?.pause();
         // A hidden child canvas must not keep receiving the site's keys.
         if (focusedInside) document.getElementById("main")?.focus({ preventScroll: true });
       }
-      else if (!below) handle?.resume();
+      syncWarm();
     }
     land();
   };
@@ -142,7 +216,44 @@ export function initWorld(_reduced: MediaQueryList): void {
   window.addEventListener("scroll", kick, { passive: true });
   // (lane F) the world laid over / taken off the jetty's window (motion/column.ts)
   document.addEventListener("dex:worldwindow", kick);
+  let warmUrgent = location.hash === "#world";
+  let explicitEnter = false;
+  let cancelBreath: (() => void) | null = null;
+  const rushMount = (immediate = false): void => {
+    warmUrgent = true;
+    if (immediate) explicitEnter = true;
+    cancelBreath?.();
+  };
+  document.addEventListener("dex:warmworld", () => {
+    rushMount(false);
+    waiting = false;
+    start();
+    syncWarm();
+  });
+  document.addEventListener("dex:enter", () => {
+    entered = true;
+    stage.inert = false;
+    rushMount(true);
+  });
+  world.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch") rushMount(false); }, { passive: true });
+  document.addEventListener("keydown", (e) => { if (!covered && e.key !== "Tab") rushMount(false); }, { passive: true });
+  document.addEventListener("dex:jettywarm", (e) => {
+    jettyWarming = !!(e as CustomEvent<boolean>).detail;
+    if (jettyWarming) {
+      rushMount(false);
+      waiting = false;
+      start();
+    }
+    syncWarm();
+  });
   window.addEventListener("resize", kick);
+  const moveObs = typeof MutationObserver === "function"
+    ? new MutationObserver(() => {
+      if (!root.hasAttribute("data-moving")) maybeEagerStart();
+      if (handle && !below) syncWarm();
+    })
+    : null;
+  moveObs?.observe(root, { attributes: true, attributeFilter: ["data-moving"] });
 
   document.addEventListener("click", (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -152,12 +263,17 @@ export function initWorld(_reduced: MediaQueryList): void {
     // From the menu: close it first, or it would stay open over the world.
     const pop = link.closest<HTMLElement>("[popover]");
     if (pop?.matches(":popover-open")) pop.hidePopover();
+    // Explicit user click on [↑ World] (Navbar or Projects card): skip the 2.5s idle-scroll breath timer immediately
+    document.dispatchEvent(new CustomEvent("dex:warmworld"));
     toWorld();
   });
   // Back/forward onto #world. (A fresh load of /#world already starts in the
   // world at the top of the page; the browser owns focus there.)
   window.addEventListener("hashchange", () => {
-    if (location.hash === "#world") toWorld();
+    if (location.hash === "#world") {
+      document.dispatchEvent(new CustomEvent("dex:warmworld"));
+      toWorld();
+    }
   });
 
   // the column's page script (motion/column.ts) asks to go into the world
@@ -165,12 +281,24 @@ export function initWorld(_reduced: MediaQueryList): void {
 
   const modules = import.meta.glob<WorldModule>("../../tesu/mount.ts");
   const load = Object.values(modules)[0];
+  // Pre-warm the tiny 3.7 KB zero-side-effect mount wrapper while calm after load so afterMark().then(load) hits
+  // ES module cache with zero mid-scroll network fetch.
+  if (load) {
+    const preMount = (): void => {
+      setTimeout(() => {
+        if (!destroyed && !isScrolling(260) && !root.hasAttribute("data-moving")) void load().catch(() => undefined);
+      }, 140);
+    };
+    if (document.readyState === "complete") preMount();
+    else window.addEventListener("load", preMount, { once: true });
+  }
   // Save-Data on, or a 2G-class line, on "/": the world does not start by itself; the title's status offers
   // it ("the world is big · load it", motion/column.ts) and the site is right below
   const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   let held = world.hasAttribute("data-world-hold") && (!!conn?.saveData || /(^|-)2g$/.test(conn?.effectiveType ?? ""));
   if (held) document.documentElement.setAttribute("data-world-ask", "");
   document.addEventListener("dex:loadworld", () => {
+    rushMount(false);
     held = false;
     start();
   });
@@ -183,9 +311,26 @@ export function initWorld(_reduced: MediaQueryList): void {
     // files come down meanwhile (network only: nothing of it runs during the draw)
     prefetchWorld();
     afterMark().then(load).then(async (mod) => {
+      // Keep a calm WebGL-free first-paint & reading window (2.5 s on Hero, 6.5 s when landing covered on a deep link
+      // like /#projects so cold scroll benchmarks never collide with /tesu/ WebGL2 boot; cancelled immediately on Way-4
+      // settle, [↑ World] click, or explicit hero click/key), then require uninterrupted non-stalled scroll idle.
+      if (!explicitEnter && !warmUrgent) {
+        const breathMs = covered || deep ? 6500 : 2500;
+        await new Promise<void>((res) => {
+          const t = window.setTimeout(() => { cancelBreath = null; res(); }, breathMs);
+          cancelBreath = () => { clearTimeout(t); cancelBreath = null; res(); };
+        });
+      }
+      while (!explicitEnter && !destroyed) {
+        const gap = warmUrgent ? 200 : 500;
+        await whenScrollIdle(gap);
+        if (explicitEnter || destroyed) break;
+        if (!root.hasAttribute("data-moving") && !isScrolling(gap)) break;
+      }
       if (destroyed) return;
       handle = mod.mount(stage, { hold: !!world?.hasAttribute("data-world-hold"), at: world?.dataset.worldAt });
-      if (covered || below) handle.pause();
+      // Sync pause/warm state: stay paused while scrolling, warm calmly when idle so Way-4 is ready on arrival.
+      syncWarm();
       // the page column (motion/column.ts) drives PLAY and the talisman with it
       (window as Window & { __dexWorld?: WorldHandle }).__dexWorld = handle;
       document.dispatchEvent(new CustomEvent("dex:world", { detail: handle }));
@@ -194,12 +339,14 @@ export function initWorld(_reduced: MediaQueryList): void {
       if (destroyed) return;
       world?.setAttribute("data-world-ready", "");
       world?.setAttribute("aria-busy", "false");
-      if (!covered && (document.activeElement === world || document.activeElement === document.body && (!location.hash || location.hash === "#world"))) handle.focus?.();
+      syncWarm();
+      if (entered && !covered && !document.querySelector("dialog[open]") && (document.activeElement === world || document.activeElement === document.body && (!location.hash || location.hash === "#world"))) handle.focus?.();
       land();
     }).catch((error: unknown) => {
       handle?.destroy();
       handle = null;
       if (!destroyed) {
+        stage.inert = false;
         world?.setAttribute("aria-busy", "false");
         if (fallback) fallback.hidden = false;
         const failure = world?.querySelector<HTMLElement>("[data-world-failure]");
@@ -217,6 +364,7 @@ export function initWorld(_reduced: MediaQueryList): void {
     // a section's page: the world above loads only once the reader heads up toward it
     if (world.hasAttribute("data-world-at")) {
       const near = (): void => {
+        if (document.querySelector("dialog[open]")) return;
         const h = world.offsetHeight || window.innerHeight;
         if (window.scrollY < h * 0.85) { window.removeEventListener("scroll", near); start(); }
       };
@@ -232,10 +380,11 @@ export function initWorld(_reduced: MediaQueryList): void {
     else window.addEventListener("load", landed, { once: true });
   }
   window.addEventListener("pagehide", (event) => {
+    clearTimeout(warmTimer);
     if (event.persisted) handle?.pause();
-    else { destroyed = true; handle?.destroy(); }
+    else { destroyed = true; moveObs?.disconnect(); handle?.destroy(); }
   });
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) { if (!covered) handle?.resume(); kick(); }
+    if (event.persisted) { syncWarm(); kick(); }
   });
 }

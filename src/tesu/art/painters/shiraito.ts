@@ -6,7 +6,7 @@
 
 import { definePainter, type PaintCtx } from "../painter.ts";
 import { P } from "../palette.ts";
-import { bayer4, clamp, hash, tone } from "../raster.ts";
+import { bayer4, clamp, fbm, fbm1, hash, hash1, tone, vnoise, vnoise1 } from "../raster.ts";
 
 function fill(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, col: (x: number, y: number, u: number, v: number) => number): void {
   const X0 = Math.round(c.X(x0)), X1 = Math.round(c.X(x1)), Y0 = Math.round(c.Y(y0)), Y1 = Math.round(c.Y(y1));
@@ -40,33 +40,82 @@ export interface BoardwalkP {
   pts: number[];
 }
 
-/** Timber planks along the path on iron brackets bolted back into the cliff; open air beneath. */
+/** Weathered timber cliff walkway & mountain stairs on braced cedar/iron cliff brackets w/ handrail posts & rope. */
 export const boardwalk = definePainter<BoardwalkP>("boardwalk", {
   bounds(p) {
-    return boxOf(p.pts, [4, 4, 4, 70]);
+    return boxOf(p.pts, [12, 46, 12, 78]);
   },
   paint(c, p) {
     const x0 = p.pts[0]!, x1 = p.pts[p.pts.length - 2]!;
+    const span = Math.max(1, x1 - x0);
+    const slope = (yAt(p.pts, x1) - yAt(p.pts, x0)) / span;
+    // 1. Sturdy braced timber & forged-iron cliff support brackets anchored back into rock every ~96 px
+    for (let lx = x0 + 36; lx < x1 - 24; lx += 96) {
+      const y = yAt(p.pts, lx);
+      const dir = slope >= 0 ? -1 : 1; // angle back into the rising side of the cliff face
+      // Heavy compact diagonal timber strut + forged iron socket bolted solidly into rock
+      for (let k = 0; k < 36; k++) {
+        const bx = lx + dir * k * 0.52, by = y + 16 + k;
+        fill(c, bx - 3, by - 1, bx + 3, by + 2, (px) => {
+          const dx = c.lx(px + 0.5) - bx;
+          if (Math.abs(dx) > 2.2) return P.lacquer[4]!;
+          return dx < 0 ? P.timber[3]! : P.timber[5]!;
+        });
+      }
+      // Bolted iron corbel bracket under the deck stringer + rock socket plate
+      fill(c, lx - 5, y + 14, lx + 5, y + 21, (px, py) => {
+        const dx = Math.abs(c.lx(px + 0.5) - lx), dy = c.ly(py + 0.5) - (y + 14);
+        if (dx > 4 || dy < 1 || dy > 6) return P.lacquer[4]!;
+        return dx < 1.5 && dy > 2.5 && dy < 4.5 ? P.bronze[1]! : P.lacquer[2]!;
+      });
+    }
+    // 2. Weathered timber handrail posts & sagging hemp/iron chain rail along the mountain stair
+    const postStep = Math.max(76, Math.min(112, span / Math.max(2, Math.round(span / 92))));
+    const postXs: number[] = [];
+    for (let px = x0 + 18; px <= x1 - 14; px += postStep) postXs.push(px);
+    if (postXs.length >= 2) {
+      for (let i = 1; i < postXs.length; i++) {
+        const ax = postXs[i - 1]!, bx = postXs[i]!;
+        const ay = yAt(p.pts, ax) - 34, by = yAt(p.pts, bx) - 34;
+        const segs = Math.max(8, Math.ceil((bx - ax) / 6));
+        for (let s = 0; s < segs; s++) {
+          const u0 = s / segs, u1 = (s + 1) / segs;
+          const sag0 = 5 * 4 * u0 * (1 - u0), sag1 = 5 * 4 * u1 * (1 - u1);
+          const rx0 = ax + (bx - ax) * u0, ry0 = ay + (by - ay) * u0 + sag0;
+          const rx1 = ax + (bx - ax) * u1, ry1 = ay + (by - ay) * u1 + sag1;
+          c.buf.line(c.X(rx0), c.Y(ry0), c.X(rx1), c.Y(ry1), P.umber[5]!);
+          c.buf.line(c.X(rx0), c.Y(ry0 + 1), c.X(rx1), c.Y(ry1 + 1), P.earth[2]!);
+        }
+      }
+      for (const px of postXs) {
+        const py = yAt(p.pts, px);
+        fill(c, px - 3, py - 38, px + 3, py + 4, (x, y) => {
+          const dx = c.lx(x + 0.5) - px, dy = c.ly(y + 0.5) - (py - 38);
+          if (Math.abs(dx) > 2.2 || dy < 1) return P.lacquer[4]!;
+          if (dy < 4) return P.red[3]!; // lacquered post finial cap
+          return dx < 0 ? P.timber[3]! : P.timber[5]!;
+        });
+      }
+    }
+    // 3. Heavy timber plank deck & carved underside stringer beam with iron tie bolts
     for (let lx = x0; lx <= x1; lx += 1 / c.d) {
       const y = yAt(p.pts, lx);
       const X = Math.round(c.X(lx));
-      const seam = ((lx - x0) % 22) < 1.2;
-      // the deck's edge (planks end-on, a seam every board) and a stringer beam under it
-      for (let k = 0; k < 16; k++) {
+      const plankIdx = Math.floor((lx - x0) / 18);
+      const seam = ((lx - x0) % 18) < 1.3;
+      const pTone = (hash1(plankIdx, c.seed + 7) - 0.5) * 0.14;
+      for (let k = 0; k < 18; k++) {
         const Y = Math.round(c.Y(y + k));
-        const t = k === 0 ? 0.1 : k < 7 ? 0.42 + (seam ? 0.3 : 0) : k < 9 ? 0.85 : 0.6;
-        c.buf.set(X, Y, k === 15 ? P.timber[6]! : tone(P.timber, t, X, Y, 0.3));
+        if (k === 0) { c.buf.set(X, Y, P.timber[1]!); continue; }
+        if (k === 8 || k === 17) { c.buf.set(X, Y, P.lacquer[4]!); continue; }
+        if (k < 8) {
+          c.buf.set(X, Y, seam ? P.umber[5]! : tone(P.timber, clamp(0.36 + k * 0.04 + pTone, 0.18, 0.88), X, Y, 0.14));
+        } else {
+          // Recessed heavy stringer timber beam with dark shadow below the plank overhang
+          const t = k === 9 ? 0.82 : clamp(0.56 + (k - 9) * 0.035, 0.42, 0.92);
+          c.buf.set(X, Y, tone(P.timber, t, X, Y, 0.14));
+        }
       }
-    }
-    // iron brackets every 1.2 H: a strut from under the planks back and down into the cliff
-    for (let lx = x0 + 30; lx < x1; lx += 115) {
-      const y = yAt(p.pts, lx);
-      for (let k = 0; k < 50; k++) {
-        const X = Math.round(c.X(lx - k * 0.45)), Y = Math.round(c.Y(y + 15 + k));
-        c.buf.set(X, Y, P.lacquer[2]!);
-        c.buf.set(X + 1, Y, P.lacquer[4]!);
-      }
-      fill(c, lx - 3, y + 14, lx + 3, y + 18, () => P.lacquer[3]!);
     }
   },
 });
@@ -82,43 +131,405 @@ export interface GalleryP {
 
 /**
  * The Prow Stair cut down the palace cliff (GDK A.4: a sheltered stair with the whole valley
- * open beside it): a dark recess in the rock along the stair, stone steps, a lantern every
- * few steps.
+ * open beside it): rough-hewn cavern ceiling, warm lantern-lit charcoal-sepia rock recess,
+ * stepped dressed-stone treads & risers, ornate Song timber-and-lacquer lanterns matching
+ * `court.stairrun` pixel-for-pixel across the 176 H seam, and a weathered rock-hewn portal arch
+ * & mossy stone lintel framing the west cliff-path mouth at 170 H.
  */
 export const stairgallery = definePainter<GalleryP>("stairgallery", {
   bounds(p) {
-    return boxOf(p.pts, [6, (p.head ?? 110) + 8, 6, 16]);
+    return boxOf(p.pts, [64, (p.head ?? 110) + 56, 8, 66]);
   },
   paint(c, p) {
-    const head = p.head ?? 110;
-    const x0 = p.pts[0]!, x1 = p.pts[p.pts.length - 2]!;
-    for (let lx = x0; lx <= x1; lx += 1 / c.d) {
-      const y = yAt(p.pts, lx);
-      const X = Math.round(c.X(lx));
-      const Ytop = Math.round(c.Y(y - head)), Yb = Math.round(c.Y(y));
-      for (let Y = Ytop; Y < Yb; Y++) {
-        const v = (Y - Ytop) / Math.max(1, Yb - Ytop);
-        // the recess: darkest at the back top, a lit rim along its upper edge
-        if (Y - Ytop < 2) { c.buf.set(X, Y, P.karst[3]!); continue; }
-        c.buf.set(X, Y, tone(P.karst, clamp(0.88 - v * 0.25, 0, 1), X, Y, 0.4));
-      }
-      // the steps: a tread line every 14 px, risers a step darker
-      const step = Math.floor((lx - x0) / 14);
-      const sy = yAt(p.pts, x0 + step * 14);
-      for (let k = 0; k < 10; k++) {
-        const Y = Math.round(c.Y(Math.min(y, sy) + k));
-        c.buf.set(X, Y, k === 0 ? P.stone[1]! : tone(P.stone, 0.45 + k * 0.03, X, Y, 0.3));
+    const head = p.head ?? 112;
+    const x0 = p.pts[0]!, y0 = p.pts[1]!;
+    const x1 = p.pts[p.pts.length - 2]!, y1 = p.pts[p.pts.length - 1]!;
+    const slope = (y1 - y0) / Math.max(1, x1 - x0);
+    const RUN = 15;
+    // Exact material ramps & Bayer-dithered tone helper matching hall/prow.ts `court.stairrun` at 176 H!
+    const STONE_RAMP = [...P.stone, P.umber[4]!];
+    const GLOW_RAMP = [P.ember[0]!, P.ember[1]!, P.ember[2]!, P.ember[3]!, P.ember[4]!, P.umber[1]!, P.umber[3]!];
+    const tnR = (ramp: readonly number[], t: number, x: number, y: number, band = 0.45): number => {
+      const n = ramp.length;
+      const pos = clamp(t, 0, 1) * (n - 1);
+      let i = Math.floor(pos);
+      const f = pos - i;
+      const lo = 0.5 - band * 0.5;
+      const k = (f - lo) / Math.max(1e-6, band);
+      if (k >= 1 || (k > 0 && bayer4(x, y) < k)) i++;
+      return ramp[clamp(i, 0, n - 1)]!;
+    };
+    const mtR = (ramp: readonly number[], lit: number, x: number, y: number, lo = 0, hi = 1, band = 0.45): number =>
+      tnR(ramp, lo + (hi - lo) * (1 - clamp(lit, 0, 1)), x, y, band);
+
+    // Coordinate bridge: rlx = lx - x1, rly = ly - y1 matches court.stairrun's local (0, 0) at x1 = 176 H bit-for-bit!
+    const lineAt = (rlx: number): number => y1 + rlx * slope;
+    const stepTopAt = (rlx: number): number => y1 + (Math.floor(rlx / RUN) + 0.5) * RUN * slope;
+    const roughAt = (rlx: number): number =>
+      (fbm(rlx * 0.03, 3.1, 17, 3) - 0.5) * 48 + Math.abs(Math.sin(rlx * 0.045)) * 11.52;
+    const ceilAt = (rlx: number): number => lineAt(rlx) - head + roughAt(rlx);
+
+    // Ornate Song hanging lantern centers spaced seamlessly from court.stairrun's rhythm (rlx = 124.7 - k * 220.8)
+    // including one welcoming lantern just inside the west portal mouth (~170.4 H)
+    const lanternXs: number[] = [];
+    for (let lx = x1 - 96; lx > x0 + 28; lx -= 220.8) lanternXs.push(lx);
+    // Recessed weathered timber & stone-corbel tunnel rib bents halfway between lanterns (rlx = 14.3 - k * 220.8)
+    const ribXs: number[] = [];
+    for (let lx = x1 - 206.5; lx > x0 + 68; lx -= 220.8) ribXs.push(lx);
+
+    // 1. Continuous rough-hewn cliff cavern recess, chiseled rock-bedding interior, timber rib bents & stepped stone treads
+    const b = c.buf;
+    const Xstart = Math.max(b.ox, Math.floor(c.X(x0)));
+    const Xend = Math.min(b.x1, Math.ceil(c.X(x1)));
+    const Ymin = Math.max(b.oy, Math.floor(c.Y(Math.min(y0, y1) - head - 48)));
+    const Ymax = Math.min(b.y1, Math.ceil(c.Y(Math.max(y0, y1) + 32)));
+    const portalCeil0 = ceilAt(x0 - x1);
+    for (let X = Xstart; X < Xend; X++) {
+      const lx = c.lx(X + 0.5);
+      if (lx < x0 || lx >= x1) continue;
+      const rlx = lx - x1;
+      const ty = stepTopAt(rlx);
+      const rough = roughAt(rlx);
+      // Smoothly curve cavern brow slightly downward right at the west portal entrance (lx = x0..x0+24)
+      const pU = clamp((lx - x0) / 26, 0, 1);
+      const portalCurve = (1 - pU) * (1 - pU) * 14;
+      const top = lineAt(rlx) - head + rough + portalCurve;
+      const foot = ty + 10 + (fbm(rlx * 0.08, 7.3, 19, 2) - 0.3) * 10;
+      const yLim0 = Math.max(Ymin, Math.floor(c.Y(top - 3.5)));
+      const yLim1 = Math.min(Ymax, Math.ceil(c.Y(foot + (rough > 0 ? rough * 0.4 : 0) + 1)));
+      const kStep = ((rlx % RUN) + RUN) % RUN;
+      // Find nearest timber tunnel rib bent for this column
+      let nearRib = -1e9;
+      for (const rx of ribXs) if (Math.abs(lx - rx) < Math.abs(lx - nearRib)) nearRib = rx;
+      const dxR = lx - nearRib;
+      const adxR = Math.abs(dxR);
+      for (let Y = yLim0; Y < yLim1; Y++) {
+        const ly = c.ly(Y + 0.5);
+        const rly = ly - y1;
+        if (ly < top - 3 || ly > foot + (rough > 0 ? rough * 0.4 : 0)) continue;
+        // Lit broken upper rock-cut ceiling rim (matches court.stairrun line 127 exact!)
+        if (ly < top) {
+          b.set(X, Y, mtR(STONE_RAMP, 0.829, X, Y, 0.1, 1));
+          continue;
+        }
+        // Stepped dressed-stone treads with worn sunlit noses & dark risers (matches court.stairrun lines 128-136 exact!)
+        if (ly > ty) {
+          const nose = ly - ty < 2.2;
+          const riser = kStep > RUN - 2.2;
+          const worn = nose && kStep > 4 && kStep < 10 && fbm(rlx * 0.4, 1.7, 23, 1) > 0.6 ? -0.12 : 0;
+          const grainS = (fbm(rlx * 0.2, rly * 0.2, 29, 2) - 0.5) * 0.14;
+          b.set(X, Y, mtR(STONE_RAMP, nose ? 0.94 + worn : riser ? 0.36 : 0.52 - (ly - ty) * 0.025 + grainS, X, Y, 0.1, 1));
+          continue;
+        }
+        // 1a. Recessed weathered-timber & stone-plinth tunnel rib bent (vertical post + diagonal knee-braces + bolster beam)
+        const dCeil = ly - top;
+        const dFloor = ty - ly;
+        if (adxR <= 23) {
+          // Carved stone footing plinth anchoring the rib post flush on the stair step
+          if (adxR <= 7.5 && dFloor <= 13) {
+            if (adxR > 6.3 || dFloor > 11.7) { b.set(X, Y, P.umber[5]!); continue; }
+            const pLit = clamp(0.56 - dxR * 0.025 + (dFloor > 9.5 ? 0.14 : 0), 0.20, 0.80);
+            b.set(X, Y, mtR(STONE_RAMP, pLit, X, Y, 0.24, 1));
+            continue;
+          }
+          // Heavy vertical weathered timber tunnel post
+          if (adxR <= 5.2) {
+            if (adxR > 4.1) { b.set(X, Y, P.umber[5]!); continue; }
+            const grainT = (vnoise(lx * 0.5, ly * 0.09, 613) - 0.5) * 0.16;
+            const pin = Math.abs(dCeil - 10) < 1.3 && adxR < 1.6;
+            if (pin) { b.set(X, Y, P.bronze[2]!); continue; }
+            b.set(X, Y, tnR(P.timber, clamp(0.62 + (dxR / 5.2) * 0.24 + grainT, 0.38, 0.94), X, Y, 0.18));
+            continue;
+          }
+          // Horizontal timber bolster head beam wedged tightly against the rough cavern roof
+          if (dCeil <= 7.5 && adxR <= 22) {
+            if (dCeil > 6.3 || adxR > 20.8) { b.set(X, Y, P.umber[5]!); continue; }
+            b.set(X, Y, tnR(P.timber, clamp(0.60 + dCeil * 0.035, 0.42, 0.92), X, Y, 0.18));
+            continue;
+          }
+          // Angled timber ceiling knee-braces locking post to bolster beam (adxR = 5.2 .. 21)
+          const braceY = 26 - (adxR - 5.2) * 1.15;
+          if (adxR <= 21 && dCeil >= braceY - 5.2 && dCeil <= braceY + 1.2) {
+            if (dCeil < braceY - 4.0 || dCeil > braceY) { b.set(X, Y, P.umber[5]!); continue; }
+            b.set(X, Y, tnR(P.timber, clamp(0.66 + (dxR > 0 ? 0.10 : -0.06), 0.44, 0.92), X, Y, 0.18));
+            continue;
+          }
+        }
+        // 1b. Chiseled horizontal rock-bedding strata & warm lantern-lit charcoal-sepia cavern back wall
+        const v = dCeil / head;
+        let glow = 0.16 + 0.42 * v;
+        for (const llx of lanternXs) {
+          const lly = ceilAt(llx - x1) + 22;
+          const dist = Math.hypot((lx - llx) * 0.82, ly - lly);
+          if (dist < 78) glow += (1 - dist / 78) * (1 - dist / 78) * 0.38;
+        }
+        // Soft recessed shadow tucked just east of each timber rib post
+        if (dxR > 5.2 && dxR < 11) glow *= 0.72 + ((dxR - 5.2) / 5.8) * 0.28;
+        const stWarp = (fbm(rlx * 0.025, 4.3, 41, 2) - 0.5) * 8;
+        const stY = rly + stWarp;
+        const course = Math.floor(stY / 17);
+        const inC = ((stY % 17) + 17) % 17;
+        const bCol = Math.floor((rlx + (course % 2) * 26) / 52);
+        const inX = (((rlx + (course % 2) * 26) % 52) + 52) % 52;
+        const seam = inC < 1.5 || (inX < 1.3 && hash(bCol, course, 47) > 0.38);
+        const ledgeLip = !seam && inC < 3.6 ? 0.14 : 0;
+        const blockTone = (hash(bCol, course, 53) - 0.5) * 0.18;
+        const n = fbm(rlx * 0.06, rly * 0.06, 13, 3);
+        const relief = seam ? 0.36 : clamp(0.56 + (n - 0.5) * 0.42 + blockTone + ledgeLip, 0.28, 0.96);
+        b.set(X, Y, mtR(STONE_RAMP, glow * relief, X, Y, 0.46, 1));
       }
     }
-    // lanterns hung in the recess every few steps
-    for (let lx = x0 + 60; lx < x1 - 20; lx += 240) {
-      const y = yAt(p.pts, lx) - head + 10;
-      fill(c, lx - 1, y, lx + 1, y + 16, () => P.ink[0]!);
-      fill(c, lx - 8, y + 16, lx + 8, y + 36, (x, yy, u, v) => {
-        const du = (u - 0.5) * 2, dv = (v - 0.5) * 2;
-        if (du * du + dv * dv > 1) return 0;
-        return tone(P.red, du < -0.2 ? 0.02 : 0.25, x, yy, 0.3);
+
+    // 2. Rock-bonded stepped-quoin west stone portal arch, mossy lintel & battered path retaining apron (x0 = 170 H)
+    {
+      const pX0 = x0 - 54, pX1 = x0 + 38;
+      const archTop0 = portalCeil0 + 14;
+      const jX0 = Math.max(b.ox, Math.floor(c.X(pX0)));
+      const jX1 = Math.min(b.x1, Math.ceil(c.X(pX1)));
+      const jY0 = Math.max(b.oy, Math.floor(c.Y(archTop0 - 32)));
+      const jY1 = Math.min(b.y1, Math.ceil(c.Y(y0 + 62)));
+      for (let X = jX0; X < jX1; X++) {
+        const lx = c.lx(X + 0.5);
+        const dx = lx - x0; // -54 .. +38
+        const rlx = lx - x1;
+        const pU = clamp(dx / 26, 0, 1);
+        const browY = lineAt(rlx) - head + roughAt(rlx) + (1 - pU) * (1 - pU) * 14;
+        // Inner curved stone arch corbel springer sweeping cleanly from the west jamb into the cavern ceiling (dx = 0..22)
+        const corbelDrop = dx >= 0 && dx < 22 ? Math.pow(1 - dx / 22, 1.8) * 26 : 0;
+        // Stepped weathered karst/stone lintel hood arching across the portal brow (dx = -24 .. +36)
+        const hoodSpan = dx >= -24 && dx <= 36;
+        const hoodArch = 1 - Math.pow(clamp((dx - 4) / 32, -1, 1), 2);
+        const hoodTop = browY - (10 + hoodArch * 11 + (fbm1(lx * 0.14, 711, 2) - 0.5) * 6);
+        // Approach path surface extending west along DIAG's exact -0.828 slope from x0 (dx = -52..0)
+        const approachY = y0 + Math.min(0, dx) * -0.828;
+        for (let Y = jY0; Y < jY1; Y++) {
+          const ly = c.ly(Y + 0.5);
+          // 2a. Moss-crowned stone portal lintel, carved arch voussoirs & inner stone arch corbel along cavern brow
+          if (hoodSpan && ly >= hoodTop && ly <= browY + 2.5 + corbelDrop) {
+            const dTop = ly - hoodTop;
+            const dBot = browY + 2.5 + corbelDrop - ly;
+            // Taper outer west hood edge organically into cliff rock (no vertical knife edge at dx = -24)
+            if (dx < -16 && dTop < (-16 - dx) * 1.4) continue;
+            // Overhanging alpine moss cushions along upper lintel shelf
+            const mH = 2.8 + 4.8 * vnoise1(lx / 6.5, 727);
+            if (dTop < mH && vnoise(lx / 4.2, ly / 4.2, 731) > 0.34) {
+              b.set(X, Y, dTop < 1.5 && dx < 14 ? P.moss[3]! : dTop < mH * 0.65 ? P.moss[5]! : P.pine[3]!);
+              continue;
+            }
+            // Crisp dark arch soffit lip & radial voussoir mortar joints
+            if (dBot < 1.7) { b.set(X, Y, P.umber[5]!); continue; }
+            const vBlk = Math.floor((dx + 24) / 11);
+            const vIn = (((dx + 24) % 11) + 11) % 11;
+            const vTone = (hash1(vBlk, 739) - 0.5) * 0.18;
+            if (vIn < 1.3) { b.set(X, Y, P.umber[4]!); continue; }
+            const inCorbel = ly > browY + 2.5;
+            const lit = clamp((inCorbel ? 0.48 : 0.68) - (dTop / Math.max(6, browY - hoodTop)) * 0.22 - (dx > 8 ? 0.12 : 0) + vTone, 0.22, 0.90);
+            b.set(X, Y, mtR(STONE_RAMP, lit, X, Y, 0.12, 1));
+            continue;
+          }
+          // 2b. Rock-bonded alternating long-and-short stepped-quoin west portal jamb (breaks ruler-straight vertical edge & seats flush on approachY!)
+          if (dx >= -32 && dx <= 1.5 && ly > browY && ly <= Math.max(y0 + 16, approachY + 2)) {
+            const rowH = 15;
+            const ri = Math.floor((ly - browY) / rowH);
+            const inY = (((ly - browY) % rowH) + rowH) % rowH;
+            // Alternating long rock-bonded quoins (18..25px) and recessed courses (11..15px) + battered foot flare
+            const quoin = ri % 2 === 0 ? 18 + hash1(ri, 755) * 8 : 11 + hash1(ri, 757) * 4;
+            const footFlare = clamp((ly - (y0 - 38)) / 48, 0, 1) * 7;
+            const bevelY = (inY < 2.2 || inY > rowH - 2.2) ? -1.4 : 0;
+            const jambW = quoin + footFlare + bevelY + (vnoise1(ly / 6.5, 743) - 0.5) * 3.0;
+            const outerJ = dx + jambW;
+            if (outerJ < 0) continue;
+            const jTone = (hash1(ri, 751) - 0.5) * 0.22;
+            if (inY < 1.3 || dx > 0.2) { b.set(X, Y, P.umber[5]!); continue; }
+            // Mossy rock-bonded outer quoin edge blending straight into cliff karst!
+            if (outerJ < 2.6) {
+              b.set(X, Y, vnoise(lx / 4, ly / 4, 749) > 0.62 ? P.pine[3]! : P.karst[6]!);
+              continue;
+            }
+            const lit = clamp(0.64 - (outerJ / Math.max(8, jambW)) * 0.28 + (inY < 2.6 ? 0.12 : 0) + jTone, 0.18, 0.90);
+            b.set(X, Y, outerJ < 6 && ri % 2 === 0 ? tone(P.karst, clamp(0.86 - lit * 0.52, 0.22, 0.88), X, Y, 0.16) : mtR(STONE_RAMP, lit, X, Y, 0.14, 1));
+            continue;
+          }
+          // 2c. Grounded stone threshold plinth seamlessly catching cliffpath's top steps at the portal mouth (dx = -18 .. +14)
+          if (dx >= -18 && dx <= 14) {
+            const apronD = 22 + (fbm1(lx * 0.12, 761, 2) - 0.5) * 7;
+            if (ly >= approachY - 1 && ly <= approachY + apronD) {
+              const dY = ly - (approachY - 1);
+              if (dY < 2.2) { b.set(X, Y, mtR(STONE_RAMP, 0.92, X, Y, 0.1, 1)); continue; }
+              // Coursed stone apron blocks stepping into mossy karst bedrock below the approach path
+              const aRow = Math.floor(dY / 9);
+              const aInY = dY % 9;
+              const aCol = Math.floor((lx + aRow * 9) / 18);
+              const aInX = (((lx + aRow * 9) % 18) + 18) % 18;
+              if (dY > apronD - 2.2) { b.set(X, Y, P.karst[7]!); continue; }
+              if (aInY < 1.2 || aInX < 1.2) { b.set(X, Y, P.umber[4]!); continue; }
+              const aTone = (hash(aCol, aRow, 767) - 0.5) * 0.18;
+              const lit = clamp(0.60 - dY * 0.018 + aTone, 0.22, 0.84);
+              b.set(X, Y, dY > apronD * 0.65 ? tone(P.karst, clamp(0.88 - lit * 0.5, 0.28, 0.88), X, Y, 0.16) : mtR(STONE_RAMP, lit, X, Y, 0.14, 1));
+            }
+          }
+        }
+      }
+      // Subtle hanging dark-pine cliff moss wisps draped just inside the portal arch brow
+      for (let mx = x0 - 6; mx <= x0 + 24; mx += 5) {
+        const mn = vnoise1(mx / 4.3, 773);
+        if (mn < 0.54) continue;
+        const len = 5 + Math.round((mn - 0.54) * 28);
+        const by0 = ceilAt(mx - x1) + (1 - clamp((mx - x0) / 26, 0, 1)) ** 2 * 14 + 2;
+        for (let k = 0; k < len; k++) {
+          const wx = mx + Math.sin(k * 0.35 + mx) * 0.8;
+          b.set(Math.round(c.X(wx)), Math.round(c.Y(by0 + k)), k < 2 ? P.moss[5]! : P.pine[3]!);
+        }
+      }
+    }
+
+    // 3. Ornate Song timber-and-lacquer corridor hanging lanterns (exact 1:1 match to court.stairrun lines 149-167!)
+    for (const lx of lanternXs) {
+      const cy = ceilAt(lx - x1) + 2;
+      // Forged iron hanging rod anchored cleanly into the craggy cavern ceiling + bronze bracket cap
+      fill(c, lx - 0.8, cy - 2, lx + 0.8, cy + 12, () => P.ink[0]!);
+      fill(c, lx - 4.5, cy + 11, lx + 4.5, cy + 14, (X, Y) => {
+        const dx = Math.abs(c.lx(X + 0.5) - lx);
+        if (dx > 3.5) return P.umber[5]!;
+        return tnR(P.bronze, c.lx(X + 0.5) < lx ? 0.25 : 0.55, X, Y, 0);
       });
+      // Sculpted dark lacquer wood frame lantern box with vertical ribs, glowing amber core & vermilion silk panels
+      fill(c, lx - 6.5, cy + 14, lx + 6.5, cy + 31, (X, Y) => {
+        const u = (c.lx(X + 0.5) - (lx - 6.5)) / 13;
+        const v = (c.ly(Y + 0.5) - (cy + 14)) / 17;
+        const ax = Math.abs(u - 0.5) * 2;
+        if (ax > 0.78 + Math.sin(v * Math.PI) * 0.22) return 0;
+        if (ax > 0.68 + Math.sin(v * Math.PI) * 0.16 || v < 0.12 || v > 0.88) return P.umber[5]!;
+        if (Math.abs(ax - 0.36) < 0.08) return tnR(P.umber, 0.45, X, Y, 0);
+        const core = Math.hypot((u - 0.45) * 1.4, (v - 0.52) * 1.2);
+        return core < 0.42
+          ? tnR(GLOW_RAMP, clamp(core * 1.4, 0, 0.85), X, Y, 0.25)
+          : tnR(P.red, clamp(0.45 + core * 0.45, 0.35, 0.92), X, Y, 0.25);
+      });
+      // Hanging crimson silk tassel
+      fill(c, lx - 1, cy + 31, lx + 1, cy + 36, (X, Y) => tnR(P.red, 0.72, X, Y, 0));
+    }
+  },
+});
+
+// --- Shiraito's upper stepped stone cliff path (149..170 H -> Prow Stair portal) ----------------
+
+export interface CliffPathP {
+  /** Path surface polyline, world px (absolute, x increasing). */
+  pts: number[];
+}
+
+/**
+ * Weathered mountain flagstone steps & mossy dry-stone retaining wall descending from the Prow Stair
+ * rock-hewn portal (170 H) down to Shiraito's timber cliff boardwalk (150 H): stepped dressed-stone
+ * treads & risers following DIAG exact, staggered rough-hewn stone retaining courses w/ alpine moss
+ * tufts, and a grounded cliff cast-shadow band replacing the legacy thin pale concrete ribbon.
+ */
+export const cliffpath = definePainter<CliffPathP>("cliffpath", {
+  bounds(p) {
+    return boxOf(p.pts, [16, 22, 16, 92]);
+  },
+  paint(c, p) {
+    const x0 = p.pts[0]!, x1 = p.pts[p.pts.length - 2]!;
+    const RUN = 14;
+    const STONE_RAMP = [...P.stone, P.umber[4]!];
+    const tnR = (ramp: readonly number[], t: number, x: number, y: number, band = 0.45): number => {
+      const n = ramp.length;
+      const pos = clamp(t, 0, 1) * (n - 1);
+      let i = Math.floor(pos);
+      const f = pos - i;
+      const lo = 0.5 - band * 0.5;
+      const k = (f - lo) / Math.max(1e-6, band);
+      if (k >= 1 || (k > 0 && bayer4(x, y) < k)) i++;
+      return ramp[clamp(i, 0, n - 1)]!;
+    };
+    const mtR = (ramp: readonly number[], lit: number, x: number, y: number, lo = 0, hi = 1, band = 0.45): number =>
+      tnR(ramp, lo + (hi - lo) * (1 - clamp(lit, 0, 1)), x, y, band);
+
+    const b = c.buf;
+    const Xstart = Math.max(b.ox, Math.floor(c.X(x0 - 2)));
+    const Xend = Math.min(b.x1, Math.ceil(c.X(x1 + 2)));
+    for (let X = Xstart; X < Xend; X++) {
+      const lx = c.lx(X + 0.5);
+      if (lx < x0 || lx > x1) continue;
+      const lineY = yAt(p.pts, lx);
+      // Phase-lock steps to east end x1 so top step seats seamlessly into stairgallery's threshold!
+      const rlx = lx - x1;
+      const stepCenter = clamp(x1 + (Math.floor(rlx / RUN) + 0.5) * RUN, x0, x1);
+      const ty = clamp(yAt(p.pts, stepCenter), lineY - 6.0, lineY + 4.0);
+      const kStep = ((rlx % RUN) + RUN) % RUN;
+      const taperL = clamp((lx - x0) / 48, 0, 1);
+      const taperR = clamp((x1 - lx) / 14, 0, 1);
+      // Substantial 3-4 course mossy dry-stone retaining masonry (~38..56px deep along steep DIAG slope)
+      // stepping organically into bedrock with buttress thickenings every ~140px
+      const pierSwell = Math.pow(0.5 + 0.5 * Math.cos((lx - x1 + 65) / 45), 3) * 14;
+      const wallD = (38 + pierSwell + (fbm1(lx * 0.042, 811, 3) - 0.38) * 20 + (vnoise1(lx / 9.5, 817) - 0.5) * 6) * (0.45 + 0.55 * taperL);
+      const shadD = (12 + 6 * vnoise1(lx / 14, 823)) * taperL * (0.55 + 0.45 * taperR);
+      const yLim0 = Math.max(b.oy, Math.floor(c.Y(ty - 7)));
+      const yLim1 = Math.min(b.y1, Math.ceil(c.Y(ty + wallD + shadD + 2)));
+      for (let Y = yLim0; Y < yLim1; Y++) {
+        const ly = c.ly(Y + 0.5);
+        const dy = ly - ty;
+        // 1. Subtle alpine moss tufts sprouting occasionally along recessed step shoulders
+        if (dy < 0) {
+          const mossChance = vnoise1(lx / 23, 829);
+          if (mossChance > 0.70 && kStep < 5.0 && dy > -(mossChance - 0.70) * 16) {
+            b.set(X, Y, dy < -1.5 ? P.moss[3]! : P.moss[5]!);
+          }
+          continue;
+        }
+        // 2. Stepped weathered mountain flagstone tread & shadowed stone riser (dy = 0..8.5)
+        if (dy <= 8.5) {
+          const nose = dy < 2.3;
+          const riser = kStep > RUN - 2.3;
+          const worn = nose && kStep > 3 && kStep < 10 && fbm(lx * 0.35, 1.9, 839, 1) > 0.58 ? -0.10 : 0;
+          const grainS = (fbm(lx * 0.22, ly * 0.22, 853, 2) - 0.5) * 0.14;
+          const underLip = dy > 7.2 && !riser;
+          if (underLip) { b.set(X, Y, P.umber[5]!); continue; }
+          b.set(X, Y, mtR(STONE_RAMP, nose ? 0.90 + worn : riser ? 0.34 : 0.56 - dy * 0.026 + grainS, X, Y, 0.12, 1));
+          continue;
+        }
+        // 3. Staggered 3-4 course rough-hewn dry-stone retaining wall + draped alpine moss pockets (dy = 8.5 .. wallD)
+        if (dy <= wallD) {
+          const wy = dy - 8.5;
+          const rowH = 11.5;
+          const ri = Math.floor(wy / rowH);
+          const inY = wy - ri * rowH;
+          const blkW = 22 + (ri % 2) * 8;
+          const shift = (ri % 2) * 12 + hash1(ri, 857) * 7;
+          const bi = Math.floor((lx + shift) / blkW);
+          const inX = (((lx + shift) % blkW) + blkW) % blkW;
+          // Recessed dark mortar joints + creeping dark-pine moss tucked into lower crevices
+          const mN = vnoise(lx / 8.5, ly / 7.5, 863);
+          if (dy > wallD - 2.2) {
+            b.set(X, Y, mN > 0.56 ? P.pine[3]! : P.karst[8]!);
+            continue;
+          }
+          if (inY < 1.3 || inX < 1.3) {
+            b.set(X, Y, mN > 0.60 ? P.pine[3]! : P.umber[5]!);
+            continue;
+          }
+          if ((wy < 5.0 || (ri >= 1 && inY < 3.4)) && mN > 0.70) {
+            b.set(X, Y, mN > 0.82 ? P.moss[4]! : P.pine[2]!);
+            continue;
+          }
+          const bTone = (hash(bi, ri, 877) - 0.5) * 0.24;
+          const bev = inY < 2.6 || inX < 2.6 ? 0.12 : (inY > rowH - 2.2 ? -0.12 : 0);
+          const lit = clamp(0.56 - (wy / Math.max(10, wallD)) * 0.26 + bTone + bev, 0.16, 0.86);
+          // Upper courses warm dressed stone transitioning organically into weathered cool-slate karst lower blocks
+          const useKarst = ri >= 2 || (ri === 1 && hash(bi, ri, 881) > 0.48) || dy > wallD * 0.62;
+          b.set(X, Y, useKarst ? tone(P.karst, clamp(0.92 - lit * 0.56, 0.26, 0.92), X, Y, 0.16) : mtR(STONE_RAMP, lit, X, Y, 0.14, 1));
+          continue;
+        }
+        // 4. Softly feathered cast-shadow crease grounding the dry-stone retaining wall in 3D against the palace cliff
+        const sd = (dy - wallD) / Math.max(1, shadD);
+        if (sd <= 1) {
+          const dither = bayer4(X, Y);
+          if (sd < 0.45 || dither > (sd - 0.45) / 0.55) {
+            b.set(X, Y, sd < 0.35 ? P.karst[8]! : P.karst[7]!);
+          }
+        }
+      }
     }
   },
 });
@@ -132,60 +543,334 @@ export interface WheelP {
   frame?: number;
 }
 
-/** A timber undershot wheel turning in the mill race: rim, spokes and paddles (8 frames a turn of one paddle). */
+/**
+ * A 1:1 native pixel-art weathered-cedar overshot mountain waterwheel (8 seamless period-exact frames):
+ * double-shrouded 24-bucket rim w/ riveted iron bands, 8 chamfered braced spokes, dressed-stone & mossy
+ * cedar foreground axle pier grounded solidly onto footY, and live cascading water ribbons pouring off
+ * every descending west-side bucket into a churning foaming tailrace splash boil!
+ */
 export const millwheel = definePainter<WheelP>("millwheel", {
   bounds(p) {
-    return [-p.r - 12, -p.r - 12, p.r + 12, p.r + 12];
+    return [-p.r - 24, -p.r - 16, p.r + 22, p.r + 20];
   },
   paint(c, p) {
-    const r = p.r, f = p.frame ?? 0;
+    const r = p.r, f = (p.frame ?? 0) & 7;
     const spokes = 8;
-    const a0 = (f / 8) * ((Math.PI * 2) / spokes);
-    fill(c, -r - 12, -r - 12, r + 12, r + 12, (x, y) => {
+    const buckets = 24;
+    const stepA = (Math.PI * 2) / spokes;
+    const stepB = (Math.PI * 2) / buckets;
+    // Counter-clockwise rotation (top moves west -> west buckets descend toward Shiraito's waterfall lip!)
+    const a0 = -(f / 8) * stepA;
+    const baseY = r + 7;
+    const angP = (f / 8) * Math.PI * 2;
+    const pfA = f / 8, pfB = ((f + 4) & 7) / 8;
+    const wA = 0.5 - 0.5 * Math.cos(angP);
+
+    // 1. Rear weathered-cedar A-frame back trestle & stone foot pads (static behind the turning wheel)
+    fill(c, -r * 0.58, -8, r * 0.58, baseY + 3, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      if (ly > baseY - 12 && ly <= baseY + 2) {
+        const legSpan = r * 0.44;
+        if (Math.abs(Math.abs(lx) - legSpan) < 12) {
+          const dx = Math.abs(Math.abs(lx) - legSpan);
+          if (dx > 10.6 || ly < baseY - 10.6 || ly > baseY + 0.8) return P.karst[7]!;
+          if (ly < baseY - 8.4 && vnoise(lx / 4, ly / 4, c.seed + 19) > 0.48) return P.moss[4]!;
+          return tone(P.stone, clamp(0.32 + ((ly - (baseY - 12)) / 14) * 0.34 + (lx > 0 ? 0.12 : -0.06), 0.14, 0.90), x, y, 0.14);
+        }
+      }
+      if (ly >= -6 && ly <= baseY - 10) {
+        const prog = clamp(ly / Math.max(1, baseY - 10), 0, 1);
+        const legX = 6 + prog * (r * 0.44 - 6);
+        const dl = Math.abs(Math.abs(lx) - legX);
+        if (dl < 5.0) {
+          if (dl > 3.7) return P.umber[5]!;
+          return lx < (lx > 0 ? legX : -legX) ? P.timber[4]! : P.timber[6]!;
+        }
+        const tieY = baseY * 0.54;
+        if (Math.abs(ly - tieY) < 4.0 && Math.abs(lx) < legX + 2) {
+          if (Math.abs(ly - tieY) > 2.8) return P.umber[5]!;
+          return ly < tieY ? P.timber[4]! : P.timber[6]!;
+        }
+      }
+      return 0;
+    });
+
+    // 2. Rotating 24-bucket double-shrouded weathered-cedar wheel w/ riveted wrought-iron straps & mossy wet rim
+    fill(c, -r - 14, -r - 14, r + 14, r + 14, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const d = Math.hypot(lx, ly);
       const a = Math.atan2(ly, lx) - a0;
-      const sector = ((a / ((Math.PI * 2) / spokes)) % 1 + 1) % 1;
-      // the rim (two rings), spokes, and paddles standing out from the rim
-      if (d > r - 6 && d < r) return tone(P.timber, ly < 0 ? 0.35 : 0.6, x, y, 0.3);
-      if (d >= r && d < r + 11 && (sector < 0.07 || sector > 0.93)) return tone(P.timber, 0.5, x, y, 0.3);
-      if (d < r - 6 && d > 7 && (sector < 0.035 || sector > 0.965)) return P.timber[4]!;
-      if (d <= 7) return P.lacquer[3]!;
+      const sectorS = ((a / stepA) % 1 + 1) % 1;
+      const distSpoke = Math.min(sectorS, 1 - sectorS) * d * stepA;
+      const sectorB = ((a / stepB) % 1 + 1) % 1;
+      const distBucket = Math.min(sectorB, 1 - sectorB) * d * stepB;
+      const lit = (lx * -0.42 + ly * -0.58) / Math.max(1, r); // sunlit upper-left
+      const gn = vnoise(lx / 3.8, ly / 3.8, c.seed + 7);
+      const wetWest = lx < 6 && ly > -r * 0.65;
+      // Heavy riveted iron & bronze octagonal hub collar
+      if (d <= 15.5) {
+        if (d > 14.0) return P.lacquer[4]!;
+        if (d < 5.2) return lit > 0 ? P.bronze[1]! : P.bronze[3]!;
+        if (Math.abs(d - 10.2) < 1.3 && distSpoke < 2.4) return P.bronze[1]!;
+        return lit > 0 ? P.lacquer[1]! : P.lacquer[3]!;
+      }
+      // Double-shrouded outer cedar bucket rim (r - 18 .. r + 1) w/ 24 shaded wet timber box buckets!
+      if (d >= r - 18.5 && d <= r + 1.2) {
+        const isOuterBand = d >= r - 4.2;
+        const isInnerBand = d <= r - 14.5;
+        if (d > r + 0.1 || d < r - 17.5) return P.lacquer[4]!;
+        // Forged-iron structural tire straps & rivets at every spoke junction
+        if ((isOuterBand || isInnerBand) && distSpoke < 3.6) {
+          return Math.abs(distSpoke) < 1.2 ? P.bronze[2]! : (lit > 0 ? P.lacquer[1]! : P.lacquer[3]!);
+        }
+        if (isOuterBand || isInnerBand) {
+          if (wetWest && gn > 0.56) return P.pine[3]!;
+          const t = clamp(0.42 - lit * 0.24 + (gn - 0.5) * 0.22 + (wetWest ? 0.10 : 0), 0.18, 0.92);
+          return tone(P.timber, t, x, y, 0.14);
+        }
+        // Inside the 24 recessed wooden bucket bays (r - 14.5 .. r - 4.2): sloped wooden bucket boards + sloshing jade water!
+        if (distBucket < 2.2) {
+          if (distBucket > 1.3) return P.umber[5]!;
+          return lit > -0.1 ? P.timber[2]! : P.timber[4]!;
+        }
+        // Filled glistening turquoise-jade water riding inside the descending west buckets!
+        if (lx < -r * 0.25 && ly > -r * 0.58 && ly < r * 0.72 && sectorB > 0.22 && sectorB < 0.72) {
+          return sectorB < 0.42 ? P.cloud[1]! : P.jade[0]!;
+        }
+        // Deep shaded damp cedar bucket cavity
+        if (ly > r * 0.25 && gn > 0.64) return P.pine[4]!;
+        return tone(P.umber, clamp(0.62 - lit * 0.18 + (sectorB - 0.5) * 0.25, 0.32, 0.94), x, y, 0.14);
+      }
+      // Inner bracing ring (r * 0.50) w/ timber mortise joints
+      if (d >= r * 0.50 - 4.8 && d <= r * 0.50 + 0.6) {
+        if (d > r * 0.50 - 0.6 || d < r * 0.50 - 3.8) return P.lacquer[4]!;
+        if (distSpoke < 3.4) return lit > 0 ? P.lacquer[1]! : P.lacquer[3]!;
+        return tone(P.timber, clamp(0.48 - lit * 0.22, 0.22, 0.90), x, y, 0.14);
+      }
+      // Protruding chamfered outer wooden paddle lips (24 lips!) w/ wet whitewater foam glints
+      if (d > r + 1.2 && d < r + 8.6 && distBucket < 2.6) {
+        if (d > r + 7.4 || distBucket > 1.8) return P.lacquer[4]!;
+        if (wetWest && d > r + 4.4) return gn > 0.46 ? P.cloud[1]! : P.jade[0]!;
+        return lit > 0 ? P.timber[2]! : P.timber[4]!;
+      }
+      // 8 heavy chamfered radial spokes from hub to bucket shroud
+      if (d > 15.5 && d < r - 18.5 && distSpoke < 4.2) {
+        if (distSpoke > 3.1) return P.umber[5]!;
+        return lit > 0 ? P.timber[3]! : P.timber[5]!;
+      }
       return 0;
     });
+
+    // 3. Static foreground tapered dressed-stone central axle pier (matching Hoai Pho's rock-solid masonry pier!)
+    fill(c, -22, -6, 22, baseY + 3, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      // Forged-iron & bronze axle bearing saddle seated atop the stone pier (-5..+11)
+      if (ly <= 11 && Math.abs(lx) < 12) {
+        const dH = Math.hypot(lx, ly);
+        if (dH <= 9.6) {
+          if (dH > 8.2) return P.lacquer[4]!;
+          if (dH < 3.6) return lx < 0 ? P.bronze[0]! : P.bronze[2]!;
+          return lx < 0 ? P.lacquer[1]! : P.lacquer[3]!;
+        }
+      }
+      if (ly < 8 || ly > baseY + 2) return 0;
+      const prog = clamp((ly - 8) / Math.max(1, baseY - 6), 0, 1);
+      const hw = 10.5 + prog * 9.5;
+      if (Math.abs(lx) > hw) return 0;
+      if (Math.abs(lx) > hw - 1.4 || ly < 9.4 || ly > baseY + 0.8) return P.karst[7]!;
+      // Coursed weathered mountain stonework w/ mossy crevice seams & sunlit left bevel
+      const rowH = 12;
+      const ri = Math.floor((ly - 8) / rowH);
+      const inY = (ly - 8) % rowH;
+      const bw = 18;
+      const inX = (((lx + 60 + (ri % 2) * 9) % bw) + bw) % bw;
+      if (inY < 1.3 || inX < 1.3) return hash(ri, Math.floor(lx / 8), c.seed + 29) > 0.64 ? P.pine[3]! : P.karst[7]!;
+      if (ly > baseY - 12 && vnoise(lx / 4, ly / 4, c.seed + 31) > 0.56) return P.moss[5]!;
+      const litP = lx < -hw * 0.45 ? -0.10 : lx > hw * 0.45 ? 0.14 : 0;
+      const bt = (hash(ri, Math.floor((lx + 60) / bw), c.seed + 37) - 0.5) * 0.16;
+      return tone(P.stone, clamp(0.38 + prog * 0.18 + litP + bt, 0.14, 0.90), x, y, 0.14);
+    });
+
+    // 4. Live cascading water ribbons pouring off every descending west-side bucket + churning tailrace splash boil!
+    for (let bi = 0; bi < buckets; bi++) {
+      const ba = ((a0 + bi * stepB) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      // Descending west arc (screen coords: 10:30 o'clock = 1.24*PI -> 9 o'clock = PI -> 7:00 o'clock = 0.60*PI)
+      if (ba < 0.60 * Math.PI || ba > 1.24 * Math.PI) continue;
+      const bx = Math.cos(ba) * (r + 3.5);
+      const by = Math.sin(ba) * (r + 3.5);
+      const spillK = Math.sin(((ba - 0.60 * Math.PI) / (0.64 * Math.PI)) * Math.PI); // strongest around 8..9:30 o'clock
+      const dropLen = Math.min(baseY + 2 - by, 14 + spillK * 46);
+      if (dropLen < 4) continue;
+      const X0 = Math.max(c.buf.ox, Math.floor(c.X(bx - 5))), X1 = Math.min(c.buf.x1, Math.ceil(c.X(bx + 4)));
+      const Y0 = Math.max(c.buf.oy, Math.floor(c.Y(by))), Y1 = Math.min(c.buf.y1, Math.ceil(c.Y(by + dropLen)));
+      for (let y = Y0; y < Y1; y++) {
+        const ly = c.ly(y + 0.5);
+        const dv = (ly - by) / Math.max(1, dropLen);
+        const cxW = bx - dv * 4.5 + Math.sin(ly * 0.25 + bi) * 1.1;
+        const hwW = (1.6 + spillK * 1.9) * (1 - dv * 0.35);
+        for (let x = X0; x < X1; x++) {
+          const lx = c.lx(x + 0.5);
+          const du = Math.abs(lx - cxW) / Math.max(0.8, hwW);
+          if (du > 1.0) continue;
+          const shimmer = wA * vnoise(lx / 2.4, (ly - pfA * 24) / 7, c.seed + 53)
+            + (1 - wA) * vnoise(lx / 2.4, (ly - pfB * 24) / 7, c.seed + 53);
+          if (dv > 0.72 && shimmer < 0.38) continue;
+          c.buf.set(x, y, du < 0.45 && shimmer > 0.42 ? P.cloud[0]! : shimmer > 0.48 ? P.cloud[1]! : P.jade[0]!);
+        }
+      }
+    }
+    // Churning foaming tailrace splash boil tucked cleanly onto the mossy village shelf (period-8 seamless, zero overhang!)
+    fill(c, -r * 0.96, baseY - 22, -r * 0.06, baseY + 6, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const u = (lx - (-r * 0.52)) / (r * 0.42);
+      if (Math.abs(u) > 1.0) return 0;
+      const slopeFoot = baseY + 2 + clamp((-lx - r * 0.62) / 28, 0, 1) * 4;
+      const above = slopeFoot - ly;
+      const boilN = wA * vnoise(lx / 8, (ly + pfA * 18) / 6, c.seed + 71)
+        + (1 - wA) * vnoise(lx / 8, (ly + pfB * 18) / 6, c.seed + 71);
+      const maxH = (1 - u * u) * (13 + 9 * boilN);
+      if (above < 0 || above > maxH) return 0;
+      const v = above / Math.max(1, maxH);
+      return v > 0.62 ? P.cloud[0]! : v > 0.32 ? P.cloud[1]! : P.jade[1]!;
+    });
+    // Crisp arcing 1:1 pixel splash droplets kicking off the wet west wheel foot (exact period-8 loop!)
+    for (let k = 0; k < 12; k++) {
+      const ph = ((k * 3 + f) & 7) / 8;
+      const dx = -r * 0.48 - ph * (r * 0.68) - (k % 3) * 4;
+      const dy = baseY - 4 - Math.sin(ph * Math.PI) * (14 + (k % 4) * 5);
+      c.buf.set(Math.round(c.X(dx)), Math.round(c.Y(dy)), ph < 0.5 ? P.cloud[0]! : P.jade[0]!);
+    }
   },
 });
 
-// --- a timber hut ------------------------------------------------------------------------------
+// --- a weathered mountain timber pavilion ------------------------------------------------------
 
 export interface HutP {
   w: number;
   h: number;
 }
 
-/** A timber hut on short stilts with a dark tiled roof and a paper window; anchor at its foot, centre. */
+/** A weathered-timber & curved glazed-tile mountain pavilion w/ glowing shoji lattice windows & eave lantern. */
 export const hut = definePainter<HutP>("hut", {
   bounds(p) {
-    return [-p.w / 2 - 22, -p.h - 46, p.w / 2 + 22, 2];
+    return [-p.w / 2 - 28, -p.h - 54, p.w / 2 + 28, 4];
   },
   paint(c, p) {
     const hw = p.w / 2;
-    for (const sx of [-hw + 8, hw - 14]) fill(c, sx, -14, sx + 6, 0, (x, y) => tone(P.timber, 0.7, x, y, 0.3));
-    fill(c, -hw, -p.h, hw, -14, (x, y, u, v) => {
-      if (u < 0.03 || u > 0.97 || v > 0.94) return P.timber[6]!;
-      const board = Math.floor(c.lx(x + 0.5) / 9) % 2 === 0;
-      const win = u > 0.56 && u < 0.84 && v > 0.25 && v < 0.6;
-      if (win) return (Math.floor(c.lx(x) / 6) + Math.floor(c.ly(y) / 6)) % 2 ? P.paper[1]! : P.paper[2]!;
-      return tone(P.timber, board ? 0.45 : 0.55, x, y, 0.3);
-    });
-    // the roof: courses of dark tile rising to a ridge
-    const steps = Math.max(2, Math.ceil(40 * c.d));
-    for (let i = 0; i <= steps; i++) {
-      const u = i / steps;
-      const half = (hw + 20) * (1 - 0.55 * u);
-      const Y = Math.round(c.Y(-p.h - u * 40));
-      for (let x = Math.round(c.X(-half)); x < Math.round(c.X(half)); x++) c.buf.set(x, Y, i === steps ? P.tile[0]! : tone(P.tile, 0.3 + 0.45 * (1 - u), x, Y, 0.3));
+    const sillY = -16;
+    const eaveY = -p.h;
+    const roofH = Math.min(48, Math.max(36, Math.round(p.h * 0.28)));
+    // 1. Stilt foundation posts, diagonal cross-bracing & carved stone base plinths
+    const nPosts = p.w >= 190 ? 4 : 3;
+    const postXs: number[] = [];
+    for (let i = 0; i < nPosts; i++) postXs.push(-hw + 10 + ((p.w - 20) * i) / (nPosts - 1));
+    for (const px of postXs) {
+      fill(c, px - 4, sillY, px + 4, 1, (x, y) => {
+        const rx = c.lx(x + 0.5) - px, ly = c.ly(y + 0.5);
+        if (Math.abs(rx) > 3.2) return P.lacquer[4]!;
+        if (ly > -6) return rx < 0 ? P.stone[4]! : P.stone[6]!;
+        return rx < 0 ? P.timber[4]! : P.timber[6]!;
+      });
     }
+    // Cross-beam beneath the timber floor sill
+    fill(c, -hw - 2, sillY - 4, hw + 2, sillY + 4, (_x, y) => {
+      const ly = c.ly(y + 0.5) - sillY;
+      if (ly < -3 || ly > 3) return P.lacquer[4]!;
+      return ly < 0 ? P.timber[4]! : P.umber[4]!;
+    });
+
+    // 2. Main weathered timber facade, recessed wainscot, stone plaster upper bay & glowing lattice window
+    const waistY = sillY - Math.round((p.h - 16) * 0.36);
+    fill(c, -hw, eaveY, hw, sillY - 3, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      if (Math.abs(lx) > hw - 1.2) return P.lacquer[4]!;
+      // Dark corner timber columns & central structural post
+      if (Math.abs(lx) > hw - 8 || Math.abs(lx + hw * 0.14) < 3.2) {
+        const edge = Math.abs(Math.abs(lx) - (hw - 8)) < 1.0 || Math.abs(Math.abs(lx + hw * 0.14) - 3.2) < 0.9;
+        if (edge) return P.umber[5]!;
+        return lx < 0 ? P.timber[3]! : P.timber[5]!;
+      }
+      // Deep shadow directly beneath the overhanging eaves
+      if (ly < eaveY + 8) return P.umber[4]!;
+      // Glowing warm lantern-lit shoji lattice window bay (right side) + secondary timber window (left side)
+      const inMainWin = lx > hw * 0.04 && lx < hw - 14 && ly > eaveY + 18 && ly < waistY - 4;
+      const inLeftWin = lx > -hw + 16 && lx < -hw * 0.24 && ly > eaveY + 22 && ly < waistY - 8;
+      if (inMainWin || inLeftWin) {
+        const wx0 = inMainWin ? hw * 0.04 : -hw + 16;
+        const wx1 = inMainWin ? hw - 14 : -hw * 0.24;
+        const wy0 = inMainWin ? eaveY + 18 : eaveY + 22;
+        const wy1 = inMainWin ? waistY - 4 : waistY - 8;
+        if (lx < wx0 + 2.2 || lx > wx1 - 2.2 || ly < wy0 + 2.2 || ly > wy1 - 2.2) return P.umber[4]!;
+        const mX = (((lx - wx0) % 12) + 12) % 12;
+        const mY = (((ly - wy0) % 12) + 12) % 12;
+        if (mX < 1.6 || mY < 1.6) return P.timber[5]!;
+        const cx = (wx0 + wx1) * 0.5, cy = (wy0 + wy1) * 0.58;
+        const dist = Math.hypot((lx - cx) / Math.max(8, (wx1 - wx0) * 0.6), (ly - cy) / Math.max(8, (wy1 - wy0) * 0.65));
+        const glow = clamp(dist + (vnoise(lx / 4, ly / 4, c.seed + 19) - 0.5) * 0.15, 0, 1);
+        return glow < 0.28 ? P.ember[0]! : glow < 0.52 ? P.ember[1]! : glow < 0.76 ? P.ember[2]! : P.ember[3]!;
+      }
+      // Carved waist molding rail
+      if (Math.abs(ly - waistY) < 3.2) {
+        if (ly < waistY - 2 || ly > waistY + 2) return P.umber[5]!;
+        return ly < waistY ? P.timber[2]! : P.timber[4]!;
+      }
+      // Lower weathered walnut vertical planking vs upper warm aged lime-plaster / timber siding
+      const gn = vnoise(lx / 3.2, ly / 8.5, c.seed + 11);
+      if (ly >= waistY) {
+        const seam = (((lx + hw) % 11) + 11) % 11 < 1.1;
+        if (seam) return P.umber[5]!;
+        const t = clamp(0.56 + (lx + hw) / p.w * 0.22 + (gn - 0.5) * 0.22, 0.35, 0.92);
+        return tone(P.timber, t, x, y, 0.14);
+      }
+      // Upper weathered warm plaster & aged timber beam trim
+      const plaster = clamp(0.45 + (lx + hw) / p.w * 0.22 + (gn - 0.5) * 0.18 + (ly < eaveY + 14 ? 0.18 : 0), 0.22, 0.88);
+      return tone(P.paper, plaster, x, y, 0.14);
+    });
+
+    // 3. Sweeping upturned curved glazed-jade/slate Chinese tiled roof w/ ridge finials
+    const eaveW = hw + 24;
+    fill(c, -eaveW, eaveY - roofH - 8, eaveW, eaveY + 8, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const ax = Math.abs(lx);
+      const u = clamp(ax / eaveW, 0, 1);
+      const flip = Math.pow(Math.max(0, u - 0.68) / 0.32, 2.0);
+      const ridgeHalf = Math.max(12, hw * 0.52);
+      const topCurve = ax <= ridgeHalf
+        ? eaveY - roofH
+        : eaveY - roofH + Math.pow((ax - ridgeHalf) / Math.max(1, eaveW - ridgeHalf), 1.15) * (roofH + 2) - flip * 7.5;
+      const botCurve = eaveY + 4.5 - flip * 6.0;
+      if (ly < topCurve || ly > botCurve) return 0;
+      if (ly < topCurve + 1.5 || ax > eaveW - 1.5) return P.lacquer[4]!;
+      // Ridge spine w/ antique bronze finials at both ridge ends
+      if (ly < topCurve + 4.2 && ax <= ridgeHalf + 6) {
+        if (ax > ridgeHalf - 3) return P.bronze[1]!;
+        return lx < 0 ? P.jade[2]! : P.jade[4]!;
+      }
+      // Dark upturned eave soffit trim + bronze tip accent
+      if (ly > botCurve - 2.6) return ax > hw + 10 ? P.bronze[2]! : P.lacquer[4]!;
+      // Continuous sunlit-west to shaded-east glazed emerald-jade roof tile courses (zero mid-ridge color split)
+      const rib = (((lx + eaveW) % 7) + 7) % 7;
+      const dFrac = (ly - topCurve) / Math.max(1, botCurve - topCurve);
+      const lit = (lx / Math.max(1, eaveW)) * 0.24 + dFrac * 0.26;
+      if (rib < 1.5) return lit < 0.14 ? P.jade[3]! : P.jade[4]!;
+      if (rib > 5.4) return P.jade[7]!;
+      if (dFrac > 0.76) return P.pine[3]!;
+      return lit < 0.04 ? P.jade[4]! : lit < 0.24 ? P.jade[5]! : P.jade[6]!;
+    });
+
+    // 4. Small warm glowing red paper lantern hung under the left eave
+    const lnx = -hw + 12, lny = eaveY + 12;
+    fill(c, lnx - 6, lny - 4, lnx + 6, lny + 14, (x, y) => {
+      const dx = c.lx(x + 0.5) - lnx, dy = c.ly(y + 0.5) - (lny + 4);
+      if (dy < -4 && Math.abs(dx) < 1) return P.lacquer[4]!;
+      if (Math.abs(dy + 4) < 1.2 && Math.abs(dx) < 3) return P.bronze[2]!;
+      if (Math.abs(dy - 5) < 1.2 && Math.abs(dx) < 3) return P.bronze[2]!;
+      if (dy > 5 && dy < 9.5 && Math.abs(dx) < 1.2) return P.red[3]!;
+      const d = (dx * dx) / 22 + (dy * dy) / 22;
+      if (d > 1) return 0;
+      if (d > 0.78) return P.red[4]!;
+      return dx < -0.5 ? P.ember[1]! : P.red[2]!;
+    });
   },
 });
 
@@ -195,17 +880,42 @@ export interface RackP {
   w: number;
 }
 
-/** A rice-drying rack: poles, a rail, sheaves hung over it (the scale object of the terraces). */
+/** A lashed cedar rice-drying rack hung with golden rice sheaves tied in bundles. */
 export const rack = definePainter<RackP>("rack", {
   bounds(p) {
-    return [-4, -70, p.w + 4, 2];
+    return [-6, -72, p.w + 6, 2];
   },
   paint(c, p) {
-    for (let x = 0; x <= p.w; x += 46) fill(c, x - 2, -66, x + 2, 0, () => P.timber[4]!);
-    fill(c, 0, -60, p.w, -57, () => P.timber[3]!);
-    for (let x = 6; x < p.w - 6; x += 9) {
-      const len = 22 + 6 * hash(x, 3, 9);
-      fill(c, x, -57, x + 7, -57 + len, (xx, y, u) => tone(P.gold, u < 0.4 ? 0.2 : 0.45, xx, y, 0.3));
+    for (let x = 0; x <= p.w; x += 46) {
+      // Grounded mossy river-stone foot pad anchoring each cedar drying-rack upright
+      fill(c, x - 6, -6, x + 6, 1, (px, py) => {
+        const dx = Math.abs(c.lx(px + 0.5) - x), dy = c.ly(py + 0.5) + 6;
+        if (dx > 5.0 || dy < 0.8 || dy > 6.2) return P.karst[7]!;
+        return dy < 2.4 ? P.stone[1]! : P.stone[3]!;
+      });
+      fill(c, x - 3, -68, x + 3, -5, (px) => {
+        const dx = c.lx(px + 0.5) - x;
+        if (Math.abs(dx) > 2.2) return P.umber[5]!;
+        return dx < 0 ? P.timber[3]! : P.timber[5]!;
+      });
+    }
+    fill(c, -2, -62, p.w + 2, -56, (_px, py) => {
+      const dy = c.ly(py + 0.5) - (-62);
+      return dy < 1.4 ? P.timber[2]! : dy > 4.6 ? P.umber[5]! : P.timber[4]!;
+    });
+    for (let x = 6; x < p.w - 6; x += 10) {
+      const len = 24 + 7 * hash1(x, c.seed + 9);
+      const sx = x + 4;
+      fill(c, x - 1, -59, x + 9, -57 + len, (xx, yy) => {
+        const dx = c.lx(xx + 0.5) - sx, dy = c.ly(yy + 0.5) - (-57);
+        const flare = 3.2 + clamp(dy / Math.max(1, len), 0, 1) * 1.4;
+        if (Math.abs(dx) > flare) return 0;
+        if (dy > 3 && dy < 6) return P.umber[4]!; // hemp tie cord
+        const stalk = (((dx * 1.7 + dy * 0.12) % 2.4) + 2.4) % 2.4;
+        if (dy > len - 4 && hash(Math.floor(c.lx(xx)), Math.floor(c.ly(yy)), 17) < 0.35) return 0;
+        if (stalk < 0.8) return dx < 0 ? P.gold[1]! : P.gold[2]!;
+        return dx < 0 ? P.gold[2]! : P.earth[3]!;
+      });
     }
   },
 });
@@ -220,21 +930,88 @@ export interface PaddiesP {
   rise?: number;
 }
 
-/** Rice terraces stepping down into the mist: green banks, water lines that hold the sky. */
+/** Organic curved Yuanyang/Shanshui misty gorge rock terraces stepping into valley mist (zero box edges). */
 export const paddies = definePainter<PaddiesP>("paddies", {
   bounds(p) {
-    return [-4, -4, p.w + 4, p.steps * (p.rise ?? 34) + 40];
+    return [-28, -28, p.w + 28, p.steps * (p.rise ?? 34) + 64];
   },
   paint(c, p) {
     const rise = p.rise ?? 34;
+    const b = c.buf, seed = c.seed;
+    const totalH = p.steps * rise;
     for (let i = 0; i < p.steps; i++) {
-      const y0 = i * rise, inset = i * 18;
-      fill(c, inset, y0, p.w, y0 + rise + 6, (x, y, _u, v) => {
-        const ly = c.ly(y + 0.5) - y0;
-        if (ly < 3) return v < 0.1 && bayer4(x, y) > 0.5 ? P.cloud[0]! : P.jade[1]!;
-        if (ly < 6) return P.moss[2]!;
-        return tone(P.moss, clamp(0.35 + v * 0.4, 0, 1), x, y, 0.4);
-      });
+      const v = i / Math.max(1, p.steps - 1);
+      const y0 = i * rise;
+      // Sweeping organic amphitheater mountain shoulder: narrower tucked behind village cliff,
+      // fanning asymmetrically down into the misty gorge so zero two terraces align vertically!
+      const smoothV = v * v * (3 - 2 * v);
+      const cx = p.w * (0.48 + 0.06 * Math.sin(i * 1.15 + seed * 0.1)) + (hash1(i + 3, seed + 17) - 0.5) * 44;
+      const halfW = p.w * (0.28 + 0.21 * smoothV) * (0.86 + 0.24 * hash1(i + 11, seed + 19));
+      const xMin = cx - halfW - 14;
+      const xMax = cx + halfW + 14;
+      const X0 = Math.max(b.ox, Math.floor(c.X(xMin))), X1 = Math.min(b.x1, Math.ceil(c.X(xMax)));
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(y0 - 24))), Y1 = Math.min(b.y1, Math.ceil(c.Y(y0 + rise + 28)));
+      if (X0 >= X1 || Y0 >= Y1) continue;
+      // Soft valley-mist veil thickening progressively toward the lower terraces
+      const baseFog = clamp((v - 0.42) / 0.58, 0, 1);
+      for (let x = X0; x < X1; x++) {
+        const lx = c.lx(x + 0.5);
+        const u = (lx - cx) / Math.max(1, halfW);
+        const au = Math.abs(u);
+        const edgeJitter = (vnoise1(lx / 28 + i * 4.3, seed + 23) - 0.5) * 0.16;
+        if (au > 1.0 + edgeJitter) continue;
+        // Curved valley bowl: center dips softly while left & right flanks sweep upward into gorge rock
+        const bowl = Math.cos(clamp(u, -1, 1) * Math.PI * 0.5) * (12 + i * 2.2);
+        const curve = (fbm1(lx / 120 + i * 2.3, seed + 31, 2) - 0.5) * 11;
+        const rimY = y0 + bowl + curve;
+        // Water crescent narrows gracefully toward the mossy karst rock flanks (zero uniform horizontal stripe!)
+        const flankTaper = clamp(1 - au * au * 1.08, 0, 1);
+        const waterH = flankTaper * (4.2 + 2.8 * vnoise1(lx / 42 + i * 3, seed + 37));
+        const edgeMist = clamp((au - (0.68 + edgeJitter * 0.5)) / 0.34, 0, 1);
+        for (let y = Y0; y < Y1; y++) {
+          const ly = c.ly(y + 0.5);
+          const dy = ly - rimY;
+          const wallH = rise + 10 + 7 * vnoise1(lx / 36 + i * 5, seed + 53);
+          if (dy < 0 || dy > wallH) continue;
+          // Organic bottom & lateral valley mist dissolution (ZERO rectangular box edges, ZERO grey halo tails!)
+          const mistN = vnoise(lx / 22, ly / 12, seed + 59);
+          const botFade = clamp((ly - totalH * 0.56) / Math.max(1, totalH * 0.44), 0, 1);
+          const edgeCut = clamp(edgeMist * 1.15 + botFade * 0.92 + (mistN - 0.5) * 0.42, 0, 1);
+          if (edgeCut > 0.68) continue;
+          const fog = clamp(Math.max(edgeMist * 0.85, baseFog * 0.65 + botFade * 0.60) + (mistN - 0.5) * 0.26, 0, 1);
+          // Subtle mist-muted flooded jade-celadon water crescent (harmonized with back-plane cliffwall)
+          if (dy < waterH) {
+            const shoot = dy > 1.6 && ((Math.floor(lx / 6 + i * 2) + Math.floor(dy / 2)) % 3 === 0) && vnoise(lx / 5, ly / 3, seed + 41) > 0.62;
+            if (shoot) { b.set(x, y, fog > 0.38 ? P.range[3]! : P.pine[3]!); continue; }
+            const glint = vnoise(lx / 26, ly / 3.5, seed + 43);
+            if (fog > 0.36) b.set(x, y, glint > 0.56 ? P.range[1]! : P.range[2]!);
+            else b.set(x, y, dy < 1.2 ? P.range[1]! : glint > 0.58 ? P.jade[1]! : P.range[2]!);
+            continue;
+          }
+          // Mossy limestone stone-retaining bund wall (carved gorge rock + weathered moss, NOT flat lime!)
+          const bd = dy - waterH;
+          const mn = vnoise(lx / 7, ly / 4.5, seed + 47 + i);
+          const stoneM = vnoise(lx / 11 + i * 3, ly / 6, seed + 61);
+          const isMossCap = bd < 3.4 + 2.4 * mn;
+          const isRockWall = bd >= 4.2 && (stoneM > 0.36 || au > 0.55);
+          if (fog > 0.42) {
+            const rt = clamp(0.36 + (bd / Math.max(1, wallH)) * 0.32 + (0.5 - mn) * 0.16, 0.24, 0.78);
+            b.set(x, y, tone(P.range, rt, x, y, 0.12));
+          } else if (isMossCap) {
+            b.set(x, y, mn > 0.56 ? P.moss[4]! : mn > 0.30 ? P.moss[5]! : P.pine[3]!);
+          } else if (isRockWall) {
+            // Weathered stacked karst retaining stones matching cliffwall's cool grey-slate geology
+            const course = Math.floor(bd / 6.5);
+            const inC = bd % 6.5;
+            const joint = inC < 1.1 || (((lx + course * 9) % 16) + 16) % 16 < 1.1;
+            const kt = clamp(0.42 + (bd / Math.max(1, wallH)) * 0.34 + (joint ? 0.16 : (0.5 - stoneM) * 0.22), 0.24, 0.88);
+            b.set(x, y, tone(P.karst, kt, x, y, 0.12));
+          } else {
+            const mt = clamp(0.48 + (bd / Math.max(1, wallH)) * 0.38 + (0.5 - mn) * 0.20, 0.30, 0.94);
+            b.set(x, y, mt > 0.72 ? P.pine[3]! : tone(P.moss, mt, x, y, 0.12));
+          }
+        }
+      }
     }
   },
 });

@@ -605,50 +605,183 @@ export interface BambooP {
 /** A bamboo grove: culms with nodes, leaning a little, leaf sprays at the top that sway. */
 export const bamboo = definePainter<BambooP>("op.bamboo", {
   bounds(p) {
-    return [-p.h * 0.3, -p.h - 20, p.w + p.h * 0.3, 4];
+    return [-p.h * 0.3, -p.h - 24, p.w + p.h * 0.3, 18];
   },
   paint(c, p) {
     const b = c.buf, d = c.d, seed = c.seed;
     const f = p.frame ?? 0;
-    const n = Math.max(4, Math.round(p.w / 5));
-    const culms: [number, number, number, number][] = [];
-    for (let i = 0; i < n; i++) culms.push([hash1(i, seed) * p.w, p.h * (0.5 + 0.5 * hash1(i, seed + 1)), (hash1(i, seed + 2) - 0.5) * 0.16, i]);
-    culms.sort((a, q) => q[1] - a[1]);
-    const leaf = (bx: number, by: number, a: number, len: number, col: number, col2: number): void => {
+    const n = Math.max(5, Math.round(p.w / 6.5));
+    const culms: { x0: number; hh: number; lean: number; i: number; depth: number; w: number }[] = [];
+    for (let i = 0; i < n; i++) {
+      const x0 = ((i + 0.25 + 0.5 * hash1(i, seed)) / n) * p.w;
+      const depth = hash1(i, seed + 3); // 0 far/dark .. 1 near/lit
+      const hh = p.h * (0.54 + 0.46 * hash1(i, seed + 1));
+      const lean = (hash1(i, seed + 2) - 0.5) * 0.14;
+      const w = Math.max(3.0, hh * (0.019 + 0.008 * depth));
+      culms.push({ x0, hh, lean, i, depth, w });
+    }
+    // Paint far/darker culms first, front/sunlit culms on top
+    culms.sort((a, q) => a.depth - q.depth);
+
+    const leaf = (bx: number, by: number, a: number, len: number, col: number, col2: number, edge: number): void => {
+      const ca = Math.cos(a), sa = Math.sin(a);
       for (let s = 0; s < len; s += 0.5 / d) {
         const t = s / len;
-        const X = Math.round(c.X(bx + Math.sin(a) * s)), Y = Math.round(c.Y(by - Math.cos(a) * s * 0.45 + t * t * len * 0.6));
-        b.set(X, Y, col);
-        if (t > 0.15 && t < 0.75) b.set(X, Y + 1, col2);
+        const lx = bx + sa * s;
+        const ly = by - ca * s * 0.42 + t * t * len * 0.58;
+        const X = Math.round(c.X(lx)), Y = Math.round(c.Y(ly));
+        b.set(X, Y, t > 0.72 ? col2 : col);
+        if (t > 0.12 && t < 0.82) b.set(X, Y + 1, t > 0.55 ? edge : col2);
+        if (d >= 0.8 && t > 0.22 && t < 0.58) b.set(X, Y + 2, edge);
       }
     };
-    for (const [x0, hh, lean, i] of culms) {
-      const ph = (f / 4) * Math.PI * 2 + x0 / 30;
-      const sway = Math.sin(ph) * Math.min(4, hh / 60);
-      const w = Math.max(2.5, hh * 0.026);
-      const back = hash1(i, seed + 3) < 0.45;
-      for (let s = 0; s < hh; s += 0.5 / d) {
-        const u = s / hh;
-        const cx = x0 + lean * s + sway * u * u;
-        const node = Math.abs(((s / 28) % 1) - 0.5) > 0.47;
-        for (let o = -w / 2; o <= w / 2; o += 0.5 / d) {
-          const q = (o + w / 2) / w;
-          const t = (q < 0.3 ? 0.08 : q < 0.7 ? 0.32 : 0.62) + (back ? 0.22 : 0);
-          b.set(Math.round(c.X(cx + o)), Math.round(c.Y(-s)), node ? P.bamboo[back ? 4 : 3]! : P.bamboo[Math.min(4, Math.round(t * 4))]!);
+
+    // 1. Back shadowy foliage clusters behind the main culms for rich forest depth
+    for (const q of culms) {
+      if (q.depth >= 0.55) continue;
+      const ph = (f / 4) * Math.PI * 2 + q.x0 / 32;
+      const sway = Math.sin(ph) * Math.min(4, q.hh / 62);
+      for (let k = 0; k < 6; k++) {
+        const at = q.hh * (0.42 + 0.56 * hash1(k, seed + q.i * 7 + 91));
+        const u = at / q.hh;
+        const bx = q.x0 + q.lean * at + sway * u * u;
+        const side = hash1(k + 9, seed + q.i + 3) < 0.5 ? -1 : 1;
+        for (let l = 0; l < 6; l++) {
+          const len = 14 + 16 * hash1(l, seed + q.i * 31 + k + 5);
+          const a = side * (0.55 + 1.05 * hash1(l + 3, seed + q.i + k)) + sway * 0.05;
+          leaf(bx, -at, a, len, P.pine[3]!, P.pine[4]!, P.pine[5]!);
         }
       }
-      // leaf sprays: drooping fans of narrow leaves from the upper half's nodes
-      for (let k = 0; k < 9; k++) {
-        const at = hh * (0.45 + 0.55 * hash1(k, seed + i * 7));
-        const u = at / hh;
-        const bx = x0 + lean * at + sway * u * u;
-        const side = hash1(k + 9, seed + i) < 0.5 ? -1 : 1;
-        for (let l = 0; l < 7; l++) {
-          const len = 12 + 16 * hash1(l, seed + i * 31 + k);
-          const a = side * (0.6 + 1.1 * hash1(l + 3, seed + i + k)) + sway * 0.06;
-          const lit = hash1(l + 5, seed + i * 3 + k) < 0.45 && !back;
-          leaf(bx, -at, a, len, lit ? P.bamboo[1]! : back ? P.moss[5]! : P.bamboo[3]!, lit ? P.bamboo[2]! : back ? P.moss[6]! : P.moss[5]!);
+    }
+
+    // 2. Culms: shaded pine-emerald back stalks & natural weathered olive-bamboo front stalks with dark pixel contours
+    for (const q of culms) {
+      const ph = (f / 4) * Math.PI * 2 + q.x0 / 30;
+      const sway = Math.sin(ph) * Math.min(4.2, q.hh / 58);
+      const back = q.depth < 0.42;
+      const mid = !back && q.depth < 0.74;
+      const baseH = q.hh;
+      const nodePitch = 22 + 10 * hash1(q.i, seed + 19);
+      for (let s = -4; s < baseH; s += 0.5 / d) {
+        const u = clamp(s / baseH, 0, 1);
+        // Taper gently upward, subtle basal flare near roots
+        const sw = q.w * (1 - 0.24 * u) * (s < 16 ? 1 + 0.18 * (1 - clamp(s / 16, 0, 1)) : 1);
+        const cx = q.x0 + q.lean * Math.max(0, s) + sway * u * u;
+        // Internodes are slightly shorter near the ground like real bamboo
+        const nodeCoord = (s + 4 + 3 * Math.sqrt(Math.max(0, s + 4))) / nodePitch;
+        const nf = nodeCoord - Math.floor(nodeCoord);
+        const isNodeDark = nf < 0.075 && s > 6;
+        const isNodeLip = nf >= 0.075 && nf < 0.14 && s > 6;
+        const nodeSwell = isNodeDark || isNodeLip ? 0.65 : 0;
+        const hw = sw * 0.5 + nodeSwell;
+        const baseShade = s < 26 ? (1 - clamp((s + 4) / 30, 0, 1)) * 0.26 : 0;
+
+        for (let o = -hw; o <= hw; o += 0.5 / d) {
+          const qq = (o + hw) / Math.max(0.5, 2 * hw);
+          const X = Math.round(c.X(cx + o)), Y = Math.round(c.Y(-s));
+          // Crisp dark pixel-art contour matching palace & watchtower linework
+          if (qq < 0.13 || qq > 0.87) {
+            b.set(X, Y, back ? P.pine[5]! : P.ink[1]!);
+            continue;
+          }
+          if (isNodeDark) {
+            b.set(X, Y, P.pine[5]!);
+            continue;
+          }
+          if (isNodeLip) {
+            b.set(X, Y, back ? P.pine[2]! : qq < 0.45 ? P.bamboo[2]! : P.moss[5]!);
+            continue;
+          }
+          // Subtle basal root sheath darkening near ground
+          if (s < 9 && vnoise(cx / 3, s / 2.5, seed + q.i) > 0.42) {
+            b.set(X, Y, qq < 0.4 ? P.earth[4]! : P.umber[4]!);
+            continue;
+          }
+          const speck = d >= 0.6 && vnoise((cx + o) / 3.5, s / 9, seed + q.i * 11) > 0.72 ? 0.14 : 0;
+          if (back) {
+            const pt = clamp((qq < 0.34 ? 0.34 : qq < 0.70 ? 0.56 : 0.82) + baseShade + speck, 0.25, 0.98);
+            b.set(X, Y, tone(P.pine, pt, X, Y, 0.22));
+          } else if (mid) {
+            const mt = clamp((qq < 0.28 ? 0.42 : qq < 0.68 ? 0.62 : 0.84) + baseShade + speck, 0.30, 0.96);
+            b.set(X, Y, qq > 0.74 ? tone(P.pine, clamp(mt - 0.15, 0.3, 0.95), X, Y, 0.22) : tone(P.moss, mt, X, Y, 0.22));
+          } else {
+            // Front sunlit culm: natural olive-bamboo lit west face turning into deep pine shade east
+            if (qq > 0.74) {
+              b.set(X, Y, tone(P.pine, clamp(0.48 + baseShade + speck, 0.35, 0.95), X, Y, 0.22));
+            } else if (qq > 0.48) {
+              b.set(X, Y, tone(P.moss, clamp(0.54 + baseShade + speck, 0.36, 0.92), X, Y, 0.22));
+            } else {
+              const bt = clamp((qq < 0.28 ? 0.36 : 0.58) + baseShade + speck, 0.28, 0.96);
+              b.set(X, Y, tone(P.bamboo, bt, X, Y, 0.22));
+            }
+          }
         }
+      }
+
+      // Layered drooping bamboo leaf sprays & fine twigs from upper nodes
+      const sprayN = back ? 6 : 9;
+      for (let k = 0; k < sprayN; k++) {
+        const at = baseH * (0.40 + 0.58 * hash1(k, seed + q.i * 7));
+        const u = at / baseH;
+        const bx = q.x0 + q.lean * at + sway * u * u;
+        const side = hash1(k + 9, seed + q.i) < 0.5 ? -1 : 1;
+        // Short woody twig offshoot
+        for (let ts = 0; ts < 7; ts += 0.5 / d) {
+          b.set(Math.round(c.X(bx + side * ts * 0.85)), Math.round(c.Y(-at - ts * 0.35)), P.pine[5]!);
+        }
+        const tx = bx + side * 5.5, ty = -at - 2.2;
+        for (let l = 0; l < 7; l++) {
+          const len = 12 + 17 * hash1(l, seed + q.i * 31 + k);
+          const a = side * (0.55 + 1.15 * hash1(l + 3, seed + q.i + k)) + sway * 0.06;
+          const lit = !back && hash1(l + 5, seed + q.i * 3 + k) < (mid ? 0.26 : 0.44);
+          if (back) {
+            leaf(tx, ty, a, len, P.pine[3]!, P.pine[4]!, P.pine[5]!);
+          } else if (lit) {
+            leaf(tx, ty, a, len, P.bamboo[2]!, P.moss[4]!, P.pine[4]!);
+          } else {
+            leaf(tx, ty, a, len, P.moss[5]!, P.pine[3]!, P.pine[5]!);
+          }
+        }
+      }
+    }
+
+    // 3. Organic grounded mossy rock, dark soil & fern-tuft bed wrapping the bamboo base (ZERO flat cutoff!)
+    const padL = -14, padR = p.w + 14;
+    const X0 = Math.max(b.ox, Math.floor(c.X(padL))), X1 = Math.min(b.x1, Math.ceil(c.X(padR)));
+    for (let x = X0; x < X1; x++) {
+      const lx = LX(c, x);
+      const u = clamp((lx - padL) / (padR - padL), 0, 1);
+      const env = Math.sin(u * Math.PI);
+      const topY = -2 - 11 * Math.pow(env, 0.75) * (0.55 + 0.45 * vnoise1(lx / 9, seed + 701)) - 3 * vnoise1(lx / 3.5, seed + 702);
+      const botY = 3 + 11 * Math.pow(env, 0.6) * (0.5 + 0.5 * vnoise1(lx / 11, seed + 703)) + 2 * vnoise1(lx / 4, seed + 704);
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(topY))), Y1 = Math.min(b.y1, Math.ceil(c.Y(botY)));
+      for (let y = Y0; y < Y1; y++) {
+        const ly = LY(c, y);
+        if (ly < topY || ly > botY) continue;
+        const v = (ly - topY) / Math.max(1, botY - topY);
+        const edge = ly - topY < 1.3 / d || botY - ly < 1.3 / d;
+        if (edge && v > 0.65) { b.set(x, y, P.ink[1]!); continue; }
+        const rk = vnoise(lx / 6, ly / 4, seed + 705);
+        if (v < 0.46) {
+          // Lush moss cushion & shaded fern bed gripping the culm feet
+          const mt = clamp(0.36 + v * 0.65 + (u > 0.6 ? 0.16 : 0) + (rk - 0.5) * 0.25, 0.24, 0.96);
+          b.set(x, y, v < 0.22 && rk > 0.45 ? tone(P.moss, mt, x, y, 0.26) : tone(P.pine, clamp(mt - 0.08, 0.18, 0.96), x, y, 0.26));
+        } else {
+          // Weathered mossy karst cobbles & dark cliff soil beneath
+          const kt = clamp(0.46 + (v - 0.46) * 0.68 + (u > 0.55 ? 0.14 : 0) + (rk - 0.5) * 0.28, 0.30, 0.98);
+          b.set(x, y, rk > 0.64 ? tone(P.pine, clamp(kt, 0.35, 0.96), x, y, 0.26) : tone(P.karst, kt, x, y, 0.24));
+        }
+      }
+    }
+    // Low arched cliff ferns & grass blades sprouting across the mossy base
+    if (d >= 0.4) {
+      const nf = Math.max(8, Math.round(p.w / 6));
+      for (let i = 0; i < nf; i++) {
+        const fx = -8 + ((i + hash1(i, seed + 720)) / nf) * (p.w + 16);
+        const side = hash1(i, seed + 721) < 0.5 ? -1 : 1;
+        const flen = 8 + 11 * hash1(i, seed + 722);
+        const fa = side * (0.4 + 0.85 * hash1(i, seed + 723));
+        leaf(fx, -4 - 4 * hash1(i, seed + 724), fa, flen, hash1(i, seed + 725) < 0.35 ? P.moss[4]! : P.pine[2]!, P.pine[4]!, P.pine[5]!);
       }
     }
   },
@@ -687,7 +820,7 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         const bw = 60 + r() * 110;
         const mid = clamp(1 - Math.abs((x + bw / 2) / W - 0.5) * 2, 0, 1);
         const top = 14 + (D - 22) * Math.pow(mid, 0.7) * (0.75 + 0.3 * r());
-        rocks.push({ x0: x, x1: Math.min(W + 26, x + bw), top, foot: Math.min(D + 34, top + 44 + r() * 24), tilt: (r() - 0.5) * 0.06, z: 0.74 + 0.22 * r(), cap: r() < 0.5 ? 2 : 0, shade: -0.12, seed: seed + 40 + i * 7 });
+        rocks.push({ x0: x, x1: Math.min(W + 26, x + bw), top, foot: Math.min(D + 34, top + 44 + r() * 24), tilt: (r() - 0.5) * 0.06, z: 0.62 + 0.20 * r(), cap: r() < 0.65 ? 2.5 : 0, shade: 0.16, seed: seed + 40 + i * 7 });
         x += bw - 2;
         i++;
       }
@@ -701,6 +834,7 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
     // the courses: their own heights, top down from the coping
     const courses: number[] = [10];
     while (courses[courses.length - 1]! < D + 40) courses.push(courses[courses.length - 1]! + 10 + Math.floor(r() * 7));
+    const sx = W * 0.62;
     const X0 = Math.max(b.ox, Math.floor(c.X(-20))), X1 = Math.min(b.x1, Math.ceil(c.X(W + 20)));
     for (let x = X0; x < X1; x++) {
       const lx = LX(c, x);
@@ -735,23 +869,43 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         const vj = sx < 1.1 / (len * dc) || sx > 1;
         const hj = sy < 1.1 / dc;
         const sk = hash(si, ci, seed + 10);
-        let t = 0.34 + 0.2 * sk + clamp(ly / D, 0, 1) * 0.1 + (footing ? 0.08 : 0);
-        if (hj || vj) t = 0.8;
-        else if (sy < 2.2) t -= 0.13;
-        else if (sy > ch - 2.2) t += 0.08;
-        // a chipped corner on the odd stone; its face weathered in long streaks
-        if (!hj && !vj && sk > 0.86 && sy < 3 && sx < 0.08) t = 0.85;
-        if (vnoise(lx / 2.2, ly / 30, seed + 11) > 0.72) t += 0.1;
+        let t = 0.42 + 0.22 * sk + clamp(ly / D, 0, 1) * 0.14 + (footing ? 0.10 : 0);
+        if (hj || vj) t = 0.90;
+        else if (sy < 2.2) t -= 0.12;
+        else if (sy > ch - 2.2) t += 0.10;
+        // a chipped corner on the odd stone; weathered limestone pitting & streaks
+        if (!hj && !vj && sk > 0.82 && sy < 3.2 && sx < 0.09) t = 0.92;
+        if (!hj && !vj) t += (vnoise(lx / 4.2, ly / 3.5, seed + 17) - 0.5) * 0.16;
+        if (vnoise(lx / 2.6, ly / 24, seed + 11) > 0.68) t += 0.12;
         // the ends of the wall turn away from the light: the west end lit, the east in shade
-        if (lx < endL + 3) t -= 0.12;
-        if (lx > endR - 4) t += 0.2;
+        if (lx < endL + 3) t -= 0.10;
+        if (lx > endR - 4) t += 0.22;
         // rain stains down from the coping's drips (a few, thinning as they run)
         const dx = Math.floor(lx / 23);
-        if (hash1(dx, seed + 12) < 0.3 && Math.abs(lx - (dx * 23 + 11 + 6 * hash1(dx, seed + 13))) < 1.2 * (1 - (ly - 10) / (D * (0.4 + 0.5 * hash1(dx, seed + 14))))) t += 0.12;
+        if (hash1(dx, seed + 12) < 0.3 && Math.abs(lx - (dx * 23 + 11 + 6 * hash1(dx, seed + 13))) < 1.2 * (1 - (ly - 10) / (D * (0.4 + 0.5 * hash1(dx, seed + 14))))) t += 0.14;
+        // organic damp seepage & mossy drip below the carved terrace scupper (no rigid white line)
+        if (ly >= 16) {
+          const drift = (vnoise1(ly / 15, seed + 18) - 0.5) * 3.2;
+          const sd = Math.abs(lx - (sx + 0.5 + drift));
+          const sLen = Math.max(24, (foot - 16) * 0.80);
+          const sv = (ly - 16) / sLen;
+          if (sv < 1) {
+            const sw = (4.4 - sv * 2.2) * (0.76 + 0.48 * vnoise1(ly / 9, seed + 19));
+            if (sd < sw) {
+              const wet = (1 - sd / sw) * (1 - sv * 0.72);
+              t += 0.24 * wet;
+              if ((hj || vj || (sv < 0.24 && wet > 0.48)) && vnoise(lx / 3.4, ly / 3.4, seed + 20) > 0.42) {
+                b.set(x, y, wet > 0.55 ? P.pine[4]! : P.moss[5]!);
+                continue;
+              }
+            }
+          }
+        }
         // moss where water sits: in the joints near the foot, and along the joint under the coping
-        const nearFoot = foot - ly < 18 + 10 * vnoise1(lx / 21, seed + 15);
-        if ((hj || vj) && (nearFoot || ci === 0) && vnoise(lx / 5, ly / 3, seed + 16) > (nearFoot ? 0.38 : 0.6)) { b.set(x, y, P.moss[nearFoot ? 5 : 4]!); continue; }
-        b.set(x, y, tone(P.stone, clamp(t, 0, 1), x, y, 0));
+        const nearFoot = foot - ly < 20 + 10 * vnoise1(lx / 21, seed + 15);
+        if ((hj || vj) && (nearFoot || ci === 0) && vnoise(lx / 5, ly / 3, seed + 16) > (nearFoot ? 0.36 : 0.58)) { b.set(x, y, nearFoot ? P.pine[3]! : P.moss[5]!); continue; }
+        const ramp = (hj || vj) ? P.karst : (sk > 0.72 && t < 0.66 ? P.earth : P.stone);
+        b.set(x, y, tone(ramp, clamp(t, 0.24, 0.96), x, y, 0.18));
       }
     }
     // where masonry meets rock: a wedge of rubble and soil along the foot, moss and grass on it
@@ -780,15 +934,50 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
       }
       for (let oy = 0; oy < 10; oy += 0.5) for (let ox = 0; ox < 6 - oy * 0.5; ox += 0.5) dot(c, ex + dir * ox, 12 + oy + 8 * hash1(Math.round(ex), seed + 32), oy < 1 ? P.moss[4]! : P.earth[5]!);
     }
-    // a carved drain spout pouring a thin thread down the face
-    const sx = W * 0.62;
-    const sf = footAt(sx);
-    for (let ly = 22; ly < sf + 40; ly += 0.5 / d) {
-      const X = Math.round(c.X(sx + 6 + Math.min(4, (ly - 22) * 0.3))), Y = Math.round(c.Y(ly));
-      if (ly > sf && bayer4(X, Y) < (ly - sf) / 40) continue;
-      b.set(X, Y, P.cloud[ly < 30 ? 1 : 0]!);
+    // carved weathered limestone drainage scupper seated flush below the coping overhang (replaces
+    // the old pasted grey block + 1px pure-white vertical line that read as a wall seam at 2K)
+    {
+      const scX0 = Math.max(b.ox, Math.floor(c.X(sx - 5.5)));
+      const scX1 = Math.min(b.x1, Math.ceil(c.X(sx + 6.5)));
+      const scY0 = Math.max(b.oy, Math.floor(c.Y(10.0)));
+      const scY1 = Math.min(b.y1, Math.ceil(c.Y(19.2)));
+      for (let y2 = scY0; y2 < scY1; y2++) {
+        const ly = LY(c, y2);
+        for (let x2 = scX0; x2 < scX1; x2++) {
+          const lx = LX(c, x2);
+          if (ly > footAt(lx) - 0.5) continue;
+          const dx = lx - (sx + 0.5);
+          // subtle cast shadow tucked directly under the projecting stone sill
+          if (ly >= 17.2) {
+            if (lx >= sx - 4.2 && lx <= sx + 6.2 && ly < 18.8) b.set(x2, y2, P.karst[8]!);
+            continue;
+          }
+          if (lx < sx - 5.2 || lx > sx + 6.2 || ly < 10.0) continue;
+          // dark mortar bed tucked cleanly beneath the coping overhang
+          if (ly < 10.8) {
+            b.set(x2, y2, P.stone[6]!);
+            continue;
+          }
+          // recessed dark weep-hole throat in the middle of the carved block
+          if (ly >= 12.2 && ly < 15.4 && dx >= -2.6 && dx <= 2.6) {
+            b.set(x2, y2, ly < 14.1 ? P.karst[8]! : P.karst[7]!);
+            continue;
+          }
+          // moss tuck clinging to the damp lower corners of the scupper sill
+          if (ly >= 15.4 && ly < 16.8 && Math.abs(dx) >= 1.6 && Math.abs(dx) <= 3.4 && vnoise(lx / 2.2, ly / 2.2, seed + 21) > 0.54) {
+            b.set(x2, y2, P.pine[4]!);
+            continue;
+          }
+          // weathered limestone surround matched to the retaining-wall stone register
+          let st = 0.50 + (dx / 6) * 0.15 + (vnoise(lx / 3.2, ly / 3.2, seed + 22) - 0.5) * 0.12;
+          if (ly < 12.0) st -= 0.10;
+          else if (ly >= 15.4 && ly < 16.3) st -= 0.08;
+          else if (ly >= 16.3) st += 0.22;
+          if (dx > 4.4) st += 0.18;
+          b.set(x2, y2, tone(P.stone, clamp(st, 0.28, 0.92), x2, y2, 0.18));
+        }
+      }
     }
-    for (let y2 = Math.round(c.Y(18)); y2 < Math.round(c.Y(24)); y2++) for (let x2 = Math.round(c.X(sx - 4)); x2 < Math.round(c.X(sx + 8)); x2++) b.set(x2, y2, tone(P.stone, 0.55, x2, y2, 0.3));
     contact(c, -20, W + 20, 0);
   },
 });

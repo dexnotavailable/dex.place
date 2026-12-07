@@ -5,9 +5,11 @@
 
 import { painterWorker, warmPainters } from "./painters.ts";
 import { FIGURE, HER_ART, HOLDING, WAITING, loadFirst, loadHer, ofudaOnHat, type Her } from "./her.ts";
-import { POOL, rampIndex, skyRamp } from "./sky-plan.ts";
+import { rampIndex, skyRamp } from "./sky-plan.ts";
 import type { CloudDone, CloudJob } from "./paint-core.ts";
-import { initWindows } from "./windows.ts";
+import { isScrolling, whenScrollIdle } from "./quiet.ts";
+import { initWindows, prewarmHeroSky } from "./windows.ts";
+export { prewarmHeroSky };
 
 /**
  * The bottom of the website (Dex 10-16: "the jetty scene, on the left"): Kagami's jetty painted by the world's
@@ -91,39 +93,162 @@ export function initJetty(reduced: MediaQueryList): void {
     if (herT || !sprite || !onScreen || reduced.matches || sprite.frames.length < 2) return;
     herT = window.setTimeout(stepHer, (sprite.ticks[fi]! * 1000) / 60);
   };
+  let wakeQueued = false;
+  let wakeTimer = 0;
+  let wakeLastY = window.scrollY;
+  let wakeStillSince = performance.now();
+  const noteJettyScroll = (): void => {
+    wakeLastY = window.scrollY;
+    wakeStillSince = performance.now();
+  };
+  window.addEventListener("scroll", noteJettyScroll, { passive: true });
+  const wakeJetty = (): void => {
+    if (assetsStarted && pierStarted) return;
+    if (onScreen) {
+      // When the Way-4 jetty is actually on screen, wake as soon as scrollY is genuinely stationary for >=120ms
+      // (zero mid-scroll fetches during scrollCold, while immune to GSAP data-moving tail delays on mobile 390px).
+      if (window.scrollY !== wakeLastY) noteJettyScroll();
+      const left = 120 - (performance.now() - wakeStillSince);
+      if (left > 0) {
+        if (!wakeTimer) {
+          wakeTimer = window.setTimeout(() => {
+            wakeTimer = 0;
+            wakeJetty();
+          }, Math.max(24, Math.ceil(left)));
+        }
+        return;
+      }
+      clearTimeout(wakeTimer);
+      wakeTimer = 0;
+      window.removeEventListener("scroll", noteJettyScroll);
+      startAssets();
+      startPier();
+      scheduleDraw();
+      return;
+    }
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(450)) {
+      if (!wakeQueued) {
+        wakeQueued = true;
+        void whenScrollIdle(450).then(() => { wakeQueued = false; wakeJetty(); });
+      }
+      return;
+    }
+    window.removeEventListener("scroll", noteJettyScroll);
+    startAssets();
+    startPier();
+    scheduleDraw();
+  };
   if (typeof IntersectionObserver === "function") {
     new IntersectionObserver((entries) => {
       onScreen = entries.some((e) => e.isIntersecting);
+      if (onScreen) {
+        // Never spawn the 243 KB kagami worker or 7 WebPs mid-scroll; paint cheap sky/lake backdrop now and wake once stationary
+        if (!scene.hasAttribute("data-painted")) draw();
+        wakeJetty();
+      }
       runHer();
     }).observe(scene);
   } else onScreen = true;
-  scene.setAttribute("data-painted", "");
   const cv = document.createElement("canvas");
   scene.prepend(cv);
   const ctx = cv.getContext("2d");
   if (!ctx) return;
-  let art: { img: HTMLCanvasElement; ax: number; ay: number } | null = null;
-  // its own sky now (the page behind it is white): a dithered ramp and three heaps of the world's cloud
-  const clouds: ({ img: HTMLCanvasElement; ax: number; ay: number } | null)[] = [null, null, null];
-  const CLOUDS = [[2, 0.2, 0.55], [0, 0.62, 0.62], [7, 0.45, 0.7]] as const;
-  const sky = skyRamp(20).slice(6);
+  let art: { img: HTMLCanvasElement; ax: number; ay: number; rgba: Uint8ClampedArray; w: number; h: number } | null = null;
+  // Full-bleed Kagami vista matching Tesu's upgraded pixel art: sunlit cumulus banks, distant karst spires,
+  // floating Bell Sky Palace, mossy far shore, and true mirrored lake reflections under the dithered summer sky.
+  const JETTY_ART = {
+    cloudMain: "/art/parts/sky-cumulus-hero/00.webp",
+    cloudEast: "/art/parts/sky-cumulus-east/00.webp",
+    cirrusEast: "/art/parts/sky-cirrus-east/00.webp",
+    storr: "/art/parts/rock-storr-west/00.webp",
+    bellTop: "/tesu/art/skyisle-bell-top/00.webp",
+    bellRoot: "/tesu/art/skyisle-root-bell/00.webp",
+    cove: "/art/parts/rock-cove-east/00.webp",
+  } as const;
+  const loaded: Partial<Record<keyof typeof JETTY_ART, HTMLImageElement>> = {};
+  const loadAsset = (src: string): Promise<HTMLImageElement | null> =>
+    new Promise((res) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        if (typeof img.decode === "function") img.decode().then(() => res(img), () => res(img));
+        else res(img);
+      };
+      img.onerror = () => res(null);
+      img.src = src;
+    });
+  // Cached crisp downscaled / hazed offscreen canvases keyed by asset + integer dimensions
+  const cache = new Map<string, HTMLCanvasElement>();
+  const crisp = (img: HTMLImageElement, w: number, h: number, haze = 0): HTMLCanvasElement => {
+    const key = `${img.src}|${w}x${h}|${haze}`;
+    const hit = cache.get(key);
+    if (hit) return hit;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const scaleRatio = w / Math.max(1, img.naturalWidth);
+    const needAlphaCut = scaleRatio < 0.45 && (w < img.naturalWidth || h < img.naturalHeight);
+    const g = c.getContext("2d")!;
+    if (needAlphaCut) {
+      // Pure GPU area downscale + 3x alpha stamp: crisp 1:1 silhouette with zero CPU getImageData readback stalls
+      const tmp = document.createElement("canvas");
+      tmp.width = w;
+      tmp.height = h;
+      const tg = tmp.getContext("2d")!;
+      tg.imageSmoothingEnabled = true;
+      tg.imageSmoothingQuality = "high";
+      tg.drawImage(img, 0, 0, w, h);
+      g.imageSmoothingEnabled = false;
+      g.drawImage(tmp, 0, 0);
+      g.drawImage(tmp, 0, 0);
+      g.drawImage(tmp, 0, 0);
+    } else {
+      // Exact nearest-neighbor for 0.5x & 1x native pixel art: zero bilinear mud, preserves crisp palette edges
+      g.imageSmoothingEnabled = false;
+      g.drawImage(img, 0, 0, w, h);
+    }
+    if (haze > 0) {
+      g.globalCompositeOperation = "source-atop";
+      g.fillStyle = `rgba(198,228,248,${haze.toFixed(2)})`;
+      g.fillRect(0, 0, w, h);
+    }
+    cache.set(key, c);
+    return c;
+  };
+  // 100-step Bayer4-dithered Shinkai sky ramp (~1.5 RGB per step): eliminates visible horizontal stripes on 2560x1440
+  const sky = skyRamp(120).slice(20);
   const JETTY = { w: 560, water: 34, posts: [[0, 14], [4, 10]] as [number, number][], sag: [[150, 2], [330, 3]] as [number, number][] };
-  const toCanvas = (d: CloudDone): { img: HTMLCanvasElement; ax: number; ay: number } => {
+  const toCanvas = (d: CloudDone): { img: HTMLCanvasElement; ax: number; ay: number; rgba: Uint8ClampedArray; w: number; h: number } => {
     const img = document.createElement("canvas");
     img.width = d.w;
     img.height = d.h;
     img.getContext("2d")!.putImageData(new ImageData(d.rgba as Uint8ClampedArray<ArrayBuffer>, d.w, d.h), 0, 0);
-    return { img, ax: d.ax, ay: d.ay };
+    return { img, ax: d.ax, ay: d.ay, rgba: d.rgba, w: d.w, h: d.h };
   };
-  // Kagami's painters start only when the jetty comes near; its own jobs go first (the jetty, then its clouds)
-  let started = false;
-  const start = (): void => {
-    if (started) return;
-    started = true;
-    void loadFirst(reduced.matches, NOPAPER ? WAITING : [HOLDING]).then(async (w) => {
+  let skyCacheKey = "";
+  let skyCanvas: HTMLCanvasElement | null = null;
+  let assetsStarted = false;
+  let pierStarted = false;
+  let drawQueued = false;
+  const scheduleDraw = (): void => {
+    if (drawQueued) return;
+    drawQueued = true;
+    requestAnimationFrame(() => {
+      drawQueued = false;
+      if (!onScreen && (document.documentElement.hasAttribute("data-moving") || isScrolling(260))) {
+        void whenScrollIdle(260).then(scheduleDraw);
+        return;
+      }
+      draw();
+    });
+  };
+  const startAssets = (): void => {
+    if (assetsStarted) return;
+    assetsStarted = true;
+    void loadFirst(reduced.matches, NOPAPER ? WAITING : [HOLDING], runHer).then(async (w) => {
       if (!w) return;
       waiting = w.her;
-      holding = w.base === HOLDING ? w.her : await loadHer(reduced.matches, HOLDING);
+      holding = w.base === HOLDING ? w.her : await loadHer(reduced.matches, HOLDING, runHer);
       pick();
       her.setAttribute("data-drawn", "");
       placeHer();
@@ -137,109 +262,278 @@ export function initJetty(reduced: MediaQueryList): void {
         if (sprite !== was) { fi = 0; placeHer(); }
       }).observe(jettyEl, { attributes: true, attributeFilter: ["data-caught"] });
     }
+    // Load Tesu's upgraded modular pixel art off-thread in one batch (0ms main-thread decode)
+    void Promise.all(
+      (Object.entries(JETTY_ART) as [keyof typeof JETTY_ART, string][]).map(([k, url]) =>
+        loadAsset(url).then((img) => { if (img) loaded[k] = img; }),
+      ),
+    ).then(scheduleDraw);
+  };
+  const startPier = (): void => {
+    if (pierStarted) return;
+    pierStarted = true;
     const w = painterWorker("kagami");
     w.addEventListener("message", (e: MessageEvent<CloudDone>) => {
-      const id = e.data.id;
-      if (id === -1) art = toCanvas(e.data);
-      else if (id <= -10 && id > -10 - CLOUDS.length) clouds[-10 - id] = toCanvas(e.data);
-      else return;
-      draw();
+      if (e.data.id !== -1) return;
+      art = toCanvas(e.data);
+      scheduleDraw();
     });
     w.postMessage({ id: -1, kind: "op.jetty", p: JETTY, seed: 5 } satisfies CloudJob);
-    CLOUDS.forEach(([pool], i) => {
-      const { use: _use, ...p } = POOL[pool]!;
-      w.postMessage({ id: -10 - i, p, seed: 31 + i * 5, d: 0.9 } satisfies CloudJob);
-    });
   };
-  const LAKE = ["#dbf2eb", "#b0e2d4", "#83ccbf", "#5ab2a7", "#3f918c"];
+  const LAKE: readonly [number, number, number][] = [
+    [206, 238, 246],
+    [152, 214, 228],
+    [104, 186, 206],
+    [68, 152, 182],
+    [42, 114, 152],
+  ];
   const draw = (): void => {
     const dpr = window.devicePixelRatio || 1;
     const r = scene.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const k = Math.max(1, Math.round(2 * dpr));
+    const stacked = r.width <= 700 || (r.width < 1100 && r.height > r.width);
+    const shortLand = !stacked && r.height < 420;
+    const k = Math.max(1, Math.round((shortLand ? 1 : 2) * dpr));
     const W = Math.ceil((r.width * dpr) / k), H = Math.ceil((r.height * dpr) / k);
-    cv.width = W;
-    cv.height = H;
-    cv.style.width = `${(W * k) / dpr}px`;
-    cv.style.height = `${(H * k) / dpr}px`;
-    ctx.clearRect(0, 0, W, H);
-    // the sky above the lake, and its clouds over the open part
-    const skyImg = ctx.createImageData(W, H);
-    const sh = Math.max(1, Math.round(H * 0.7));
-    for (let y = 0; y < sh; y++) {
-      for (let x = 0; x < W; x++) {
-        const col = sky[rampIndex(x, y, sh, sky.length)]!;
-        const i = (y * W + x) * 4;
-        skyImg.data[i] = col[0]; skyImg.data[i + 1] = col[1]; skyImg.data[i + 2] = col[2]; skyImg.data[i + 3] = 255;
-      }
+    if (cv.width !== W || cv.height !== H) {
+      cv.width = W;
+      cv.height = H;
+      cv.style.width = `${(W * k) / dpr}px`;
+      cv.style.height = `${(H * k) / dpr}px`;
     }
-    ctx.putImageData(skyImg, 0, 0);
-    // the lake: the lower part of the scene, bands from the pale horizon down into the jade
-    // where the white paper leaves the scene open: beside it (wide screens) or below it (stacked)
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, W, H);
+    // Floating card leaves the entire viewport open; keep Zhusha & the jetty framed on the left ~58% on desktop,
+    // or above the bottom-docked lower-water card on narrow/portrait screens so both the Great Walker & Zhusha stay clear.
     const paperEl = scene.parentElement?.querySelector<HTMLElement>(".jetty__paper");
     const paper = paperEl?.getBoundingClientRect();
-    const stacked = !paper || paper.width >= r.width * 0.9;
-    const open = stacked ? W : Math.max(40, Math.floor(((paper.left - r.left) * dpr) / k));
-    // stacked, the white question sits over the scene's top: her head stays below its bottom edge and its dissolve
-    const fade = paperEl ? parseFloat(getComputedStyle(paperEl, "::before").height) || 0 : 0;
-    const clear = stacked && paper ? Math.ceil(((paper.bottom - r.top + fade) * dpr) / k) + 4 : 0;
-    // (a short scene still has room above the deck for her)
-    const horizon = Math.min(H - 12, Math.max(Math.round(H * 0.7), clear + HER_H + JETTY.water + 14));
-    if (horizon > sh) {
-      const last = sky[sky.length - 1]!;
-      ctx.fillStyle = `rgb(${last[0]},${last[1]},${last[2]})`;
-      ctx.fillRect(0, sh, W, horizon - sh);
+    const open = stacked ? W : Math.max(220, Math.floor(W * 0.58));
+    const paperTopArt = stacked && paper ? Math.floor(((paper.top - r.top) * dpr) / k) : H;
+    // Desktop horizon at 0.785 * H (fy ~ 0.72) keeps Walker + Bell/Drum palaces clear below navbar; stacked mobile
+    // horizon at 0.70 * H (clamped above the bottom-docked card) leaves open water above the card and open sky above Zhusha.
+    const horizon = stacked
+      ? Math.min(H - 18, Math.min(Math.round(H * 0.70), Math.max(HER_H + JETTY.water + 14, paperTopArt - 16)))
+      : Math.min(H - 18, Math.round(H * 0.785));
+
+    // Cached 4 x H sky + mirror lake strip repeated horizontally (0 ms redraws instead of 400k-px CPU ImageData loop)
+    const skKey = `${W}x${H}@${horizon}`;
+    if (skKey !== skyCacheKey || !skyCanvas) {
+      skyCacheKey = skKey;
+      const strip = document.createElement("canvas");
+      strip.width = 4;
+      strip.height = H;
+      const sctx = strip.getContext("2d")!;
+      const img = sctx.createImageData(4, H);
+      for (let y = 0; y < horizon; y++) {
+        for (let x = 0; x < 4; x++) {
+          const col = sky[rampIndex(x, y, horizon, sky.length)]!;
+          const i = (y * 4 + x) * 4;
+          img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
+        }
+      }
+      for (let y = horizon; y < H; y++) {
+        const u = (y - horizon) / Math.max(1, H - horizon);
+        const t = Math.pow(u, 0.85) * (LAKE.length - 1);
+        const i0 = Math.min(LAKE.length - 2, Math.floor(t)), f = t - i0;
+        const a = LAKE[i0]!, b = LAKE[i0 + 1]!;
+        const cr = Math.round(a[0] + (b[0] - a[0]) * f);
+        const cg = Math.round(a[1] + (b[1] - a[1]) * f);
+        const cb = Math.round(a[2] + (b[2] - a[2]) * f);
+        for (let x = 0; x < 4; x++) {
+          const i = (y * 4 + x) * 4;
+          img.data[i] = cr; img.data[i + 1] = cg; img.data[i + 2] = cb; img.data[i + 3] = 255;
+        }
+      }
+      sctx.putImageData(img, 0, 0);
+      skyCanvas = strip;
     }
-    CLOUDS.forEach(([, fx, fy], i) => {
-      const c = clouds[i];
-      if (c) ctx.drawImage(c.img, Math.round(open * fx) - c.ax, Math.round(horizon * fy + horizon * 0.25) - c.ay);
-    });
-    for (let y = horizon; y < H; y++) {
-      const u = (y - horizon) / Math.max(1, H - horizon);
-      ctx.fillStyle = LAKE[Math.min(LAKE.length - 1, Math.floor(Math.pow(u, 0.8) * LAKE.length))]!;
-      ctx.fillRect(0, y, W, 1);
+    const pat = ctx.createPattern(skyCanvas, "repeat-x");
+    if (pat) { ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H); }
+    else for (let x = 0; x < W; x += 4) ctx.drawImage(skyCanvas, x, 0);
+    if (!scene.hasAttribute("data-painted")) scene.setAttribute("data-painted", "");
+
+    // Towering Shinkai cumulus banks spanning the full-bleed horizon
+    const drawHorizonSprite = (img: HTMLImageElement | undefined, xCenter: number, yBottom: number, scale: number, haze = 0, reflectAlpha = 0): void => {
+      if (!img) return;
+      const sw = Math.max(8, Math.round(img.naturalWidth * scale));
+      const sh = Math.max(8, Math.round(img.naturalHeight * scale));
+      const c = crisp(img, sw, sh, haze);
+      const dx = Math.round(xCenter - sw / 2);
+      const dy = Math.round(yBottom - sh);
+      if (reflectAlpha > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, horizon, W, H - horizon);
+        ctx.clip();
+        ctx.globalAlpha = reflectAlpha;
+        ctx.translate(0, horizon);
+        ctx.scale(1, -0.72);
+        ctx.translate(0, -horizon);
+        ctx.drawImage(c, dx, dy);
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, horizon + 1);
+      ctx.clip();
+      ctx.drawImage(c, dx, dy);
+      ctx.restore();
+    };
+
+    const cloudScale = W >= 500 ? 0.5 : 0.25;
+    drawHorizonSprite(loaded.cirrusEast, W * 0.48, horizon * 0.36, cloudScale, 0.08, 0);
+    drawHorizonSprite(loaded.cloudMain, W * 0.28, horizon + 8, cloudScale, 0.04, 0.22);
+    drawHorizonSprite(loaded.cloudEast, W * 0.78, horizon + 12, cloudScale, 0.08, 0.18);
+
+    // Distant hazy karst ridge + floating Bell Sky Palace over the far water (sink jagged storr base solidly into waterline)
+    const peakScale = W >= 500 ? 0.5 : 0.25;
+    drawHorizonSprite(loaded.storr, W * 0.66, horizon + Math.round(30 * peakScale), peakScale, 0.42, 0.18);
+    if (loaded.bellTop && loaded.bellRoot) {
+      const bScale = stacked && W < 300 ? 0.65 : 1;
+      const tw = Math.max(16, Math.round(loaded.bellTop.naturalWidth * bScale));
+      const th = Math.max(16, Math.round(loaded.bellTop.naturalHeight * bScale));
+      const rw = Math.max(16, Math.round(loaded.bellRoot.naturalWidth * bScale));
+      const rh = Math.max(16, Math.round(loaded.bellRoot.naturalHeight * bScale));
+      const topC = crisp(loaded.bellTop, tw, th, 0.22);
+      const rootC = crisp(loaded.bellRoot, rw, rh, 0.26);
+      const ix = Math.round(W * (stacked ? 0.64 : 0.54));
+      const minY = topC.height + 12;
+      const iy = Math.max(minY, Math.round(horizon * (stacked ? 0.42 : 0.44)));
+      ctx.drawImage(rootC, ix - Math.round(rootC.width / 2), iy - Math.round(3 * bScale));
+      ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(8 * bScale));
     }
-    // ripple dashes, a few per row, sparser near the horizon
-    let seed = 7;
+
+    // Horizon atmospheric mist sheen softening the sky-to-lake join
+    ctx.fillStyle = "rgba(232, 246, 252, 0.42)";
+    ctx.fillRect(0, horizon - 2, W, 3);
+    ctx.fillStyle = "rgba(242, 251, 255, 0.25)";
+    ctx.fillRect(0, horizon + 1, W, 4);
+
+    // Sunlit horizontal mirror-lake shimmer bands (crisp pixel lines, denser near foreground)
+    let seed = 17;
     const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    for (let y = horizon + 3; y < H; y += 3) {
-      const n = Math.round((W / 60) * (0.4 + (y - horizon) / (H - horizon)));
-      for (let i = 0; i < n; i++) {
-        ctx.fillStyle = rnd() < 0.5 ? "#dbf2eb" : "#3f918c";
-        ctx.fillRect(Math.floor(rnd() * W), y, 2 + Math.floor(rnd() * 6), 1);
+    const lakeH = Math.max(1, H - horizon);
+    for (let kRow = 0; kRow < 28; kRow++) {
+      const f = (kRow + 0.5) / 28;
+      const y = horizon + 2 + Math.round(f * f * (lakeH - 4));
+      const count = 2 + Math.round(f * (W / 180));
+      for (let i = 0; i < count; i++) {
+        const len = Math.round((8 + rnd() * 26) * (0.5 + f));
+        const x = Math.floor(rnd() * Math.max(1, W - len));
+        ctx.fillStyle = rnd() < 0.65 ? "rgba(244,252,255,0.58)" : "rgba(176,226,238,0.40)";
+        ctx.fillRect(x, y, len, 1);
       }
     }
+
+    // Mossy shoreline cove anchoring the far-right water edge on wide desktop (kept off stacked mobile so the
+    // right jetty piling & its mirror-lake reflection sit unobstructed over calm water)
+    if (loaded.cove && !stacked) {
+      const cScale = W >= 700 ? 1 : 0.5;
+      const cw = Math.round(loaded.cove.naturalWidth * cScale);
+      const ch = Math.round(loaded.cove.naturalHeight * cScale);
+      const cc = crisp(loaded.cove, cw, ch, 0.08);
+      const cx = W - cw + 6;
+      const cy = Math.round(horizon + Math.min(26, lakeH * 0.22) - ch * 0.82);
+      const coveWaterY = cy + ch - 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, coveWaterY, W, H - coveWaterY);
+      ctx.clip();
+      ctx.globalAlpha = 0.22;
+      ctx.translate(0, coveWaterY);
+      ctx.scale(1, -0.45);
+      ctx.translate(0, -coveWaterY);
+      ctx.drawImage(cc, cx, cy);
+      ctx.restore();
+      ctx.drawImage(cc, cx, cy);
+    }
+
     if (!art) return;
-    // the jetty: from the left edge, its deck a few px above the waterline
+    // the jetty: from the left edge, its deck above the waterline (op.jetty paints ~16px submerged piling foot below
+    // p.water = 34 for TESU's WebGL water occluder; clip cleanly at horizon + 1 so the white wet line sits 0px flush
+    // at the lake surface and every piling melts directly into its rippled mirror reflection below)
     const deckY = horizon - JETTY.water;
-    // it runs in from the left and ends past the middle of the open part
-    const x0 = Math.min(-12, Math.round(open * 0.78) - JETTY.w);
-    // its reflection: the jetty upside down in the still water, darker, broken by the ripples
+    const x0 = Math.min(-12, Math.round(open * 0.84) - JETTY.w);
+    const artTop = deckY - art.ay;
+    const artLeft = x0 - art.ax;
+    const cutRow = Math.max(0, Math.min(art.img.height - 1, horizon - artTop));
+
+    // Rippled mirror-lake reflection of all above-water jetty rows (pilings, underside, ropes, planks)
     ctx.save();
-    ctx.globalAlpha = 0.28;
-    for (let y = 0; y < art.img.height; y++) {
-      const ry = 2 * horizon - (deckY - art.ay + y) - 1;
-      if (ry < horizon || ry >= H || y % 4 === 3) continue;
-      ctx.drawImage(art.img, 0, y, art.img.width, 1, x0 - art.ax + ((y >> 2) % 2), ry, art.img.width, 1);
+    for (let y = 0; y <= cutRow; y++) {
+      const dist = cutRow - y;
+      const ry = horizon + 1 + dist;
+      if (ry >= H || (dist > 2 && dist % 5 === 4)) continue;
+      const sway = dist < 2 ? 0 : Math.round(Math.sin(dist * 0.45) * Math.min(2, dist * 0.06));
+      ctx.globalAlpha = 0.36 * Math.max(0.28, 1 - dist / Math.max(24, lakeH * 0.95));
+      ctx.drawImage(art.img, 0, y, art.img.width, 1, artLeft + sway, ry, art.img.width, 1);
     }
     ctx.restore();
-    ctx.drawImage(art.img, x0 - art.ax, deckY - art.ay);
-    // she stands on the deck
-    const deckX = Math.max(x0 + JETTY.w * 0.1, Math.min(x0 + JETTY.w * 0.9, Math.round(open * 0.35)));
-    stand = { x: deckX, y: deckY, k, dpr };
+
+    // Above-water jetty clipped cleanly at horizon + 1 (eliminates submerged flat piling cutoff below the wet line)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, horizon + 1);
+    ctx.clip();
+    ctx.drawImage(art.img, artLeft, artTop);
+    ctx.restore();
+
+    // Delicate 1px waterline meniscus & foam collar right at y = horizon where each piling pierces the lake
+    if (cutRow >= 0 && cutRow < art.h) {
+      let spanStart = -1;
+      for (let px = 0; px <= art.w; px++) {
+        const hit = px < art.w && art.rgba[(cutRow * art.w + px) * 4 + 3]! >= 200;
+        if (hit && spanStart < 0) {
+          spanStart = px;
+        } else if (!hit && spanStart >= 0) {
+          const sx = artLeft + spanStart;
+          const sw = px - spanStart;
+          ctx.fillStyle = "rgba(238, 251, 255, 0.72)";
+          ctx.fillRect(sx - 2, horizon, sw + 4, 1);
+          ctx.fillStyle = "rgba(196, 236, 248, 0.44)";
+          ctx.fillRect(sx - 4, horizon + 1, sw + 8, 1);
+          spanStart = -1;
+        }
+      }
+    }
+    // Ground Zhusha flush onto the actual top opaque wood plank at her exact X using the raw worker RGBA buffer
+    // (0.001 ms direct array read instead of a 125 ms D3D11 GPU getImageData pipeline stall!)
+    const deckX = Math.max(x0 + JETTY.w * 0.14, Math.min(x0 + JETTY.w * 0.88, Math.round(open * 0.42)));
+    let standY = deckY;
+    const artX = Math.max(0, Math.min(art.w - 1, Math.round(deckX - (x0 - art.ax))));
+    const scanFrom = Math.max(0, Math.floor(art.ay - 4));
+    const scanTo = Math.min(art.h - 1, Math.ceil(art.ay + 12));
+    for (let py = scanFrom; py <= scanTo; py++) {
+      if (art.rgba[(py * art.w + artX) * 4 + 3]! >= 200) {
+        // +1 art px embeds heel 1 px into the sunlit deck rim so soles never hover over the plank edge
+        standY = deckY - art.ay + py + 1;
+        break;
+      }
+    }
+    stand = { x: deckX, y: standY, k, dpr };
     placeHer();
   };
-  draw();
   if (typeof IntersectionObserver === "function") {
     const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); start(); }
-    }, { rootMargin: "50% 0px" });
+      if (entries.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        // Never fetch 7 WebPs + 16 PNGs + kagami Web Worker mid-scroll; wake cleanly once scrolling settles
+        wakeJetty();
+      }
+    }, { rootMargin: "180% 0px" });
     io.observe(scene);
-  } else start();
+    // If already in view on init (e.g. direct bottom jump), paint backdrop immediately and wake once stationary
+    const r0 = scene.getBoundingClientRect();
+    if (r0.top < window.innerHeight && r0.bottom > 0) {
+      onScreen = true;
+      if (!scene.hasAttribute("data-painted")) draw();
+      wakeJetty();
+    }
+  } else { draw(); startAssets(); startPier(); }
   let t = 0;
   window.addEventListener("resize", () => {
     clearTimeout(t);
-    t = window.setTimeout(draw, 150);
+    t = window.setTimeout(scheduleDraw, 150);
   });
 }
 

@@ -36,8 +36,20 @@ const nearest = (ramp: readonly number[], L: number): number =>
  * foot ends in a soft irregular line, never a straight or sawtooth one. 0 = clear rock.
  */
 export function vapourBand(fogAt: (lx: number, ly: number) => number, lx: number, ly: number, fadeH: number, seed: number): 0 | 1 | 2 | 3 {
-  const f = fogAt(lx, ly + (vnoise1(lx / 90, seed + 311) - 0.5) * fadeH * 0.35);
-  return f <= 0 ? 0 : f < 0.33 ? 1 : f < 0.66 ? 2 : 3;
+  // Bounded macro wave + multi-scale horizontally stretched Shanshui mist-bank billows so tall
+  // cliffs (e.g. Shiraito Chasm pillars, fadeH = 864px) dissolve into layered horizontal cloud
+  // ribbons with ragged wispy edges instead of a giant smooth 1D sine/spline arch.
+  const amp = Math.min(fadeH * 0.14, 42);
+  const macro = (vnoise1(lx / 140, seed + 311) - 0.5) * amp;
+  const scale = Math.min(fadeH, 320);
+  const billowY = (
+    (vnoise(lx / 78, ly / 16, seed + 312) - 0.5) * 0.22
+    + (vnoise(lx / 46, ly / 18, seed + 313) - 0.5) * 0.24
+    + (vnoise(lx / 20, ly / 7, seed + 317) - 0.5) * 0.16
+    + (vnoise(lx / 10, ly / 4, seed + 319) - 0.5) * 0.08
+  ) * scale;
+  const f = fogAt(lx, ly + macro + billowY);
+  return f <= 0 ? 0 : f < 0.38 ? 1 : f < 0.68 ? 2 : 3;
 }
 
 /** (loop r017) Band 2 of `vapourBand`: each rock colour mixed 55% toward the mist #f2f7f2 with its

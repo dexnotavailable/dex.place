@@ -68,8 +68,9 @@ function docLink(e: Entry, i: number, sums = true): string {
  * Group titles at `level`. sums: each doc's summary under its title (the home page shows titles only, r022d; the
  * summary rides on the row's hover title there).
  */
-function docGroups(content: SiteContent, level: 2 | 3 | 4, sums = true): string {
-  const groups = groupedDocs(content.docs);
+function docGroups(content: SiteContent, level: 2 | 3 | 4, sums = true, omitSlug?: string): string {
+  const docs = omitSlug ? content.docs.filter((d) => d.slug !== omitSlug) : content.docs;
+  const groups = groupedDocs(docs);
   const h = `h${level}`;
   if (!groups.length) return `<p class="empty">Nothing here yet.</p>`;
   return (
@@ -90,7 +91,7 @@ function docGroups(content: SiteContent, level: 2 | 3 | 4, sums = true): string 
 
 /**
  * The doc a newcomer wants first, shown above the catalogue on /docs/: installing YUKI (CANON's wayfinding puts
- * downloads first; since Dex 10-26 YUKI is the one download). Its own title and summary; no card if it is gone.
+ * downloads first; since Dex 10-26 YUKI is the one download). Compact bar; summary rides on hover title.
  */
 export const START_DOC = "installing-yuki";
 
@@ -101,9 +102,8 @@ function startHere(content: SiteContent): string {
   return (
     `<a class="dstart dstart--${g.tone}" href="${d.url}">` +
     tile(g.icon, g.tone, "m") +
-    `<span class="dstart__text"><span class="dstart__label">Start here</span>` +
+    `<span class="dstart__text"${d.summary ? ` title="${esc(d.summary)}"` : ""}><span class="dstart__label">Start here</span>` +
     `<span class="dstart__title">${esc(d.title)}</span>` +
-    (d.summary ? `<span class="dstart__sum">${esc(d.summary)}</span>` : "") +
     `</span>${icon("arrow", 3, "dstart__go")}</a>`
   );
 }
@@ -114,7 +114,7 @@ export function docsIndex(content: SiteContent): string {
     `<div class="wrap">` +
     pageHead({ kicker: "documentation", title: "Docs", tone: "cyan", icon: "book", aside: plural(content.docs.length, "page", "pages") }) +
     startHere(content) +
-    docGroups(content, 2) +
+    docGroups(content, 2, false, START_DOC) +
     `</div></div>`
   );
 }

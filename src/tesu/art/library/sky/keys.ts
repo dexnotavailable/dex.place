@@ -27,25 +27,25 @@ export interface SkyKey {
 
 export const MORNING: SkyKey = {
   id: "morning",
-  // a soft blue overhead going to a pale jade-white haze at the horizon (Wuling mornings)
-  sky: ["#8fb6cf", "#d3e6e3", "#edf5ef"],
-  haze: "#dce9e4",
-  mist: 0.8,
-  mistColour: "#f2f7f2",
+  // vibrant Makoto Shinkai summer cobalt zenith stepping cleanly into crystal azure & sunlit mist
+  sky: ["#1b68c6", "#64b3ea", "#daf1fb"],
+  haze: "#d4eaf6",
+  mist: 0.72,
+  mistColour: "#eef7fc",
   sun: [0.2, 0.11],
-  water: { deep: "#235f60", body: "#4a9a90", shallow: "#c3e2d9", glint: "#fffbe8" },
+  water: { deep: "#1e5d8f", body: "#3d91be", shallow: "#96d7e6", glint: "#fffbe8" },
   grade: [1, 1, 1, 0],
   light: [-0.62, -0.78],
 };
 
 export const DAY: SkyKey = {
   id: "day",
-  sky: ["#7aa9cf", "#cde2ea", "#eaf3f2"],
-  haze: "#d9e7ea",
+  sky: ["#1962c2", "#59ace8", "#d6eefb"],
+  haze: "#d2e8f6",
   mist: 0.45,
-  mistColour: "#f1f6f7",
+  mistColour: "#eff7fc",
   sun: [0.52, 0.06],
-  water: { deep: "#1f5a62", body: "#3f8f8f", shallow: "#bfe0de", glint: "#ffffff" },
+  water: { deep: "#1b5888", body: "#398db9", shallow: "#94d4e6", glint: "#ffffff" },
   grade: [1, 1, 1, 0],
   light: [-0.2, -0.98],
 };

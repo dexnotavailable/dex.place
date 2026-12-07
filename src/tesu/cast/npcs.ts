@@ -49,7 +49,16 @@ export class NpcDraw {
 
   constructor(art: Map<string, Slot>, sprites: readonly SpriteDef[]) {
     this.art = art;
-    this.defs = sprites.filter((s) => CAST.npcs[s.id]).map((def) => ({ def, e: CAST.npcs[def.id]! }));
+    // Only intercept cast sprites that actually have a loaded 128 px cast slot; otherwise let
+    // SpriteRenderer paint the world's 1:1 native pixel-art character painters (folk.ts / champions.ts)
+    // so no white placeholder boxes appear in Prize Court or the Hall of Works while cast.json stays valid.
+    this.defs = sprites
+      .filter((s) => {
+        const e = CAST.npcs[s.id];
+        if (!e) return false;
+        return Object.values(e.roles ?? {}).some((slot) => this.art.has(`${e.who}/${slot}`));
+      })
+      .map((def) => ({ def, e: CAST.npcs[def.id]! }));
     this.ids = new Set(this.defs.map((d) => d.def.id));
   }
 

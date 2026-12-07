@@ -53,8 +53,8 @@ export function court(b: WorldBuilder): void {
   // beyond the tip the land falls away into mist
   b.mist({ x0: COURT_X1 - h(6), x1: COURT_X1 + h(30), y: Y + h(16), half: h(13), rate: 0.62, after: "back", density: 0.95 });
 
-  // the paper spectators in tiers behind the court (P3); their base runs down out of sight
-  b.sprite({ id: "stands", plane: "back", kind: "stands", x: COURT_MID, y: Y, p: { w: 900, rows: 3 }, frames: 4, frame: 0, reflect: false });
+  // the paper spectators in tiers behind the court (P3); centered over the terrace so the stands never overhang the cliff prow
+  b.sprite({ id: "stands", plane: "back", kind: "stands", x: h(183.7), y: Y, p: { w: 700, rows: 3 }, frames: 4, frame: 0, reflect: false });
 
   // the bout's actors, hidden until a champion is summoned (driven by the court's code)
   b.sprite({ id: "champion", plane: "play", kind: "lion", x: LION_X, y: Y, p: {}, frames: 9, frame: 0, hidden: true, reflect: false });
@@ -65,14 +65,14 @@ export function court(b: WorldBuilder): void {
   b.spawn({ id: "court-gate", x: COURT_X0 + h(1.7), y: Y, facing: 1 });
   b.place({ id: "prize-court", name: "Prize Court", x0: COURT_X0, x1: COURT_X1, title: "place", spawn: "court-gate" });
 
-  // the frame: play zoom, the floor two-thirds down; held on the court while a bout is on
+  // the frame: play zoom, the floor low enough that the gong tower finial and sky roofs stay clear; held on the court while a bout is on
   b.track({ id: "court", x0: COURT_X0 - h(1), x1: COURT_X1 + h(1), keys: [
-    { x: COURT_X0, zoom: 1, anchor: 0.68, horizon: 0.36, lead: 0.05 },
-    { x: COURT_X1, zoom: 1, anchor: 0.68, horizon: 0.36, lead: 0.05 },
+    { x: COURT_X0, zoom: 1, anchor: 0.79, horizon: 0.42, lead: 0.05 },
+    { x: COURT_X1, zoom: 1, anchor: 0.79, horizon: 0.42, lead: 0.05 },
   ] });
   b.track({ id: "bout", x0: COURT_X0 - h(1), x1: COURT_X1 + h(1), when: "bout", keys: [
-    { x: COURT_X0, zoom: 1, anchor: 0.68, horizon: 0.36, lead: 0, fixX: COURT_MID },
-    { x: COURT_X1, zoom: 1, anchor: 0.68, horizon: 0.36, lead: 0, fixX: COURT_MID },
+    { x: COURT_X0, zoom: 1, anchor: 0.79, horizon: 0.42, lead: 0, fixX: COURT_MID },
+    { x: COURT_X1, zoom: 1, anchor: 0.79, horizon: 0.42, lead: 0, fixX: COURT_MID },
   ] });
 
   // --- env-hall's dressing: the court's floor, gatehouse, board, gong tower, pillars, rail and

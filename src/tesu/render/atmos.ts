@@ -402,7 +402,9 @@ void main() {
   float span = x1 - x0;
   x0 += ((vnoise(vec2(u * 24.0, 3.1)) - 0.5) * 0.3 + (vnoise(vec2(u * 85.0, 7.7)) - 0.5) * 0.1) * span * u;
   x1 += ((vnoise(vec2(u * 21.0, 9.4)) - 0.5) * 0.3 + (vnoise(vec2(u * 77.0, 1.3)) - 0.5) * 0.1) * span * u;
-  // gentle organic cove variation near the play-plane east shore too so x1 never rules a vertical cut
+  // gentle organic cove variation near both west (Western Pass) and east rocky shores so neither rules a diagonal cut
+  float nearWestWob = (vnoise(vec2(r * 6.5, 1.9)) - 0.5) * 190.0 + (vnoise(vec2(r * 19.0, 6.4)) - 0.5) * 58.0 + (vnoise(vec2(r * 48.0, 2.7)) - 0.5) * 18.0;
+  x0 += nearWestWob * (1.0 - smoothstep(0.05, 0.35, u));
   float nearShoreWob = (vnoise(vec2(r * 7.5, 4.7)) - 0.5) * 95.0 + (vnoise(vec2(r * 23.0, 8.2)) - 0.5) * 28.0;
   x1 += nearShoreWob * (1.0 - smoothstep(0.0, 0.25, u));
   // (r011) wide only: the strip's ends bend as banks, curving in toward the camera, with a jog or two
@@ -492,20 +494,51 @@ void main() {
   // (round 7) the contact: just under a background plane's waterline what stands on it holds its
   // reflection crisp (the ripples are smallest at the shore), to its own depth along the shore, so
   // where rock meets the water no ruled line of pale water runs under every block
-  // (only under land: where the mirror there shows the sky or the fog, nothing changes)
+  // (only where a genuine shoreline begins at wlr — never across a continuous mid-plane reflection)
   float foot = 0.0;
   for (int i = 0; i < 2; i++) {
     float wlr = i == 0 ? uFeet.x : uFeet.y;
     float dd = q.y - wlr;
     float kk = uCell * floor(1.0 + 3.4 * vnoise(vec2(x3 / 7.0, 1.9 + float(i) * 4.0)) + 1.2 * hash2(vec2(floor(x3 / 3.0), 2.7 + float(i))));
-    if (wlr > 0.0 && dd >= 0.0 && dd < kk) foot = 1.0;
+    if (wlr > 0.0 && dd >= 0.0 && dd < kk) {
+      vec4 mbF = texelFetch(uRefl, ivec2(p.x, uRes.y - 1.0 - clamp(wlr + 1.0, 0.0, uRes.y - 1.0)), 0);
+      vec4 ma1 = texelFetch(uRefl, ivec2(p.x, uRes.y - 1.0 - clamp(wlr - 1.0, 0.0, uRes.y - 1.0)), 0);
+      vec4 ma2 = texelFetch(uRefl, ivec2(p.x, uRes.y - 1.0 - clamp(wlr - 2.0, 0.0, uRes.y - 1.0)), 0);
+      bool landBelow = mbF.a > 0.5 && dot(mbF.rgb, vec3(0.3, 0.55, 0.15)) < 0.78;
+      bool landAbove = (ma1.a > 0.5 && dot(ma1.rgb, vec3(0.3, 0.55, 0.15)) < 0.78) || (ma2.a > 0.5 && dot(ma2.rgb, vec3(0.3, 0.55, 0.15)) < 0.78);
+      if (landBelow && !landAbove) foot = 1.0;
+    }
   }
   if (foot > 0.0) {
     vec3 m0 = texelFetch(uRefl, ivec2(p.x, uRes.y - 1.0 - p.y), 0).rgb;
     if (dot(m0, vec3(0.3, 0.55, 0.15)) > 0.42) foot = 0.0;
   }
   if (foot > 0.0) { dx = 0.0; dy = 0.0; }
+  // Exact play-plane waterline row in frame px (y down): at r = 1.0, s = uZ -> q.y = uHz + denom * uZ
+  float wlPlay = uFocus.y + (uHz + denom * uZ - uFocus.y) * uLens;
+  float dPlay = p.y - wlPlay;
+  // (Round 17 G1) Play-plane wooden piling/pier water-collar contact: eliminate the 1-3px detached sky gap
+  // when dy < 0 at wlPlay and skip mirroring the 1px white foam bar back below itself.
+  bool atPlayPiling = false;
+  if (dPlay >= 0.0 && dPlay < 115.0 * uCell && uZ >= 0.45) {
+    float footY = clamp(wlPlay + 3.0 * uCell, 0.0, uRes.y - 1.0);
+    vec4 pf0 = texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - footY), 0);
+    atPlayPiling = pf0.a > 0.5 && dot(pf0.rgb, vec3(0.299, 0.587, 0.114)) < 0.46;
+    if (!atPlayPiling && dPlay > 20.0 * uCell) {
+      vec4 pfL = texelFetch(uRefl, ivec2(clamp(p.x - 3.0 * uCell, 0.0, uRes.x - 1.0), uRes.y - 1.0 - footY), 0);
+      vec4 pfR = texelFetch(uRefl, ivec2(clamp(p.x + 3.0 * uCell, 0.0, uRes.x - 1.0), uRes.y - 1.0 - footY), 0);
+      atPlayPiling = (pfL.a > 0.5 && dot(pfL.rgb, vec3(0.299, 0.587, 0.114)) < 0.46)
+                  || (pfR.a > 0.5 && dot(pfR.rgb, vec3(0.299, 0.587, 0.114)) < 0.46);
+    }
+    if (atPlayPiling && dPlay < 10.0 * uCell) {
+      dx *= mix(0.2, 1.0, smoothstep(0.0, 9.0 * uCell, dPlay));
+      dy *= smoothstep(0.0, 6.0 * uCell, dPlay);
+    }
+  }
   vec2 rp = vec2(p.x + dx, p.y + dy);
+  if (atPlayPiling && dPlay >= 0.0 && dPlay < 8.0 * uCell) {
+    rp.y = max(rp.y, wlPlay + 2.0 * uCell);
+  }
   rp = clamp(rp, vec2(0.0), uRes - 1.0);
   vec3 refl = texelFetch(uRefl, ivec2(rp.x, uRes.y - 1.0 - rp.y), 0).rgb;
   // (kagami9 r1) a land's mirror image is one continuous thing: where a painted land stops short of
@@ -513,7 +546,9 @@ void main() {
   // showed a band of sky between the two, a seam across the reflection. Sky with land mirrored both
   // nearer the waterline (above) and further (below) within a short reach takes the land's own
   // mirror from below (its foot carried on up under the nearer thing).
-  if (uLook.z > 0.0 && r > 0.4 && landAt(rp) < 0.5) {
+  float a0 = landAt(rp);
+  bool isActor = a0 > 0.02 && a0 < 0.08;
+  if (uLook.z > 0.0 && r > 0.4 && a0 < 0.5 && !isActor) {
     float G = uCell * floor(26.0 * clamp(s / max(0.2, uZ), 0.5, 2.5) / uCell + 0.5);
     float upL = 0.0;
     for (int j = 1; j <= 6; j++) upL = max(upL, landAt(rp - vec2(0.0, G * float(j) / 6.0)));
@@ -528,15 +563,83 @@ void main() {
   // reflection toward the viewer, darker under the masses, as on the lake in reference 4
   if (uNear.y > 0.0) {
     float L = uNear.y * mix(3.0, 30.0, smoothstep(0.35, 1.6, r)) * clamp(uZ, 0.2, 1.0);
+    float minY = dPlay >= 0.0 ? wlPlay + 2.0 * uCell : 0.0;
     vec3 acc = refl;
     for (int j = 1; j <= 4; j++) {
-      float yy = clamp(rp.y - L * float(j) / 4.0, 0.0, uRes.y - 1.0);
+      float yy = clamp(rp.y - L * float(j) / 4.0, minY, uRes.y - 1.0);
       acc += texelFetch(uRefl, ivec2(rp.x, uRes.y - 1.0 - yy), 0).rgb;
     }
     acc *= 0.2;
+    // (Round 22 G2) Preserve luminous opaque aqua-white waterfall reflections below Hoài Phố's reflected
+    // stone quay lip (uLip.y == 0) so dark reflected quay masonry above never smears a dark shadow bar
+    // downward across the bright waterfall column, and softly weave broken horizontal water ripples
+    // across the reflected quay lip to bridge seamlessly with op.spring canalSpill.
+    float curReflLum = dot(refl, vec3(0.299, 0.587, 0.114));
+    float wfCore = (uLip.y <= 0.0 && a0 > 0.5 && dPlay >= 75.0 * uCell)
+      ? smoothstep(0.54, 0.74, curReflLum) * smoothstep(-0.02, 0.06, refl.b - refl.r * 0.88)
+      : 0.0;
     // (darker wins: the masses' reflections reach down, the sky between does not wash them out)
     vec3 lo = min(refl, acc);
-    refl = mix(refl, mix(acc, lo, 0.5), 0.75 * uNear.y);
+    vec3 streakRef = mix(lo, max(refl, acc), wfCore);
+    refl = mix(refl, mix(acc, streakRef, 0.5), 0.75 * uNear.y * (1.0 - 0.55 * wfCore));
+    if (!isActor && uLip.y <= 0.0 && dPlay >= 84.0 * uCell && dPlay <= 156.0 * uCell) {
+      vec3 wfCol = vec3(0.0);
+      float wfW = 0.0;
+      for (int j = 1; j <= 4; j++) {
+        float tj = float(j) / 4.0;
+        float sy = clamp(rp.y + (6.0 + 26.0 * tj) * uCell, 0.0, uRes.y - 1.0);
+        float sx = clamp(rp.x + floor(sin(zz * 0.34 + float(j) * 1.3 + t * 1.4) * 2.5 + 0.5) * uCell, 0.0, uRes.x - 1.0);
+        vec4 st = texelFetch(uRefl, ivec2(sx, uRes.y - 1.0 - sy), 0);
+        float sLum = dot(st.rgb, vec3(0.299, 0.587, 0.114));
+        float isWf = (st.a > 0.5 ? 1.0 : 0.0) * smoothstep(0.54, 0.72, sLum) * smoothstep(-0.02, 0.06, st.b - st.r * 0.88);
+        if (isWf > 0.02) {
+          float wj = isWf * (1.15 - 0.65 * tj);
+          wfCol += st.rgb * wj;
+          wfW += wj;
+        }
+      }
+      if (wfW > 0.05 && wfCore < 0.5) {
+        wfCol /= wfW;
+        // Soft 1-cell horizontal ripple streaks bridging the reflected quay coping lip into the waterfall pillar
+        float lipWave = 0.5 + 0.5 * sin(zz * 0.78 + x3 * 0.03 + t * 1.5);
+        float dash = smoothstep(0.32, 0.70, vnoise(vec2(x3 / 24.0 + t * 0.06, zz / 3.2)));
+        float lipBand = smoothstep(84.0 * uCell, 108.0 * uCell, dPlay) * smoothstep(142.0 * uCell, 116.0 * uCell, dPlay);
+        float blend = clamp(wfW * 0.24, 0.0, 0.48) * lipBand * (0.35 + 0.65 * lipWave * dash);
+        refl = mix(refl, max(refl, wfCol * vec3(0.92, 0.98, 1.0)), blend);
+      }
+    }
+    // (Round 17 G1) Softly extend short wooden piling reflections past the flat deck-underside cutoff
+    // with sinusoidal horizontal wave break-up and natural depth fade-out into Kagami's deep lake water.
+    if (!isActor && atPlayPiling && dPlay >= 18.0 * uCell && dPlay <= 112.0 * uCell) {
+      float extSpan = 64.0 * uNear.y * clamp(uZ, 0.45, 1.15);
+      vec3 pCol = vec3(0.0);
+      float pW = 0.0;
+      for (int j = 1; j <= 6; j++) {
+        float tj = float(j) / 6.0;
+        float sy = rp.y - extSpan * tj;
+        if (sy < wlPlay + 2.0 * uCell) continue;
+        float waveA = (1.1 + 2.5 * tj) * (0.68 + 0.52 * sin(zz * 0.42 + t * 1.4));
+        float sx = rp.x + floor(sin(ph * 0.9 + zz * 0.28 + float(j) * 1.55) * waveA / uCell + 0.5) * uCell;
+        vec4 st = texelFetch(uRefl, ivec2(clamp(sx, 0.0, uRes.x - 1.0), uRes.y - 1.0 - sy), 0);
+        float sLum = dot(st.rgb, vec3(0.299, 0.587, 0.114));
+        if (st.a > 0.5 && sLum < 0.44) {
+          float ripBreak = 0.52 + 0.48 * smoothstep(-0.25, 0.55, sin(zz * 0.72 + x3 * 0.05 + float(j) * 0.7 + t * 1.2));
+          float wj = pow(1.0 - tj, 1.35) * ripBreak;
+          pCol += st.rgb * wj;
+          pW += wj;
+        }
+      }
+      if (pW > 0.02) {
+        pCol /= pW;
+        float curLum = dot(refl, vec3(0.299, 0.587, 0.114));
+        float pLum = dot(pCol, vec3(0.299, 0.587, 0.114));
+        if (curLum > pLum) {
+          float fadeOut = smoothstep(110.0 * uCell, 36.0 * uCell, dPlay);
+          float tailMix = clamp(pW * 0.46, 0.0, 0.68) * fadeOut;
+          refl = mix(refl, pCol, tailMix);
+        }
+      }
+    }
   }
   refl *= uMirrorTint;
   // the water's own colour: pale at the horizon, deep jade near
@@ -637,6 +740,7 @@ void main() {
     c = mix(c, uDeep * vec3(0.5, 0.58, 0.62), quant(sub * 0.85, 4.0, dpc));
   }
   // (W1-3) under the back plane's waterline the land standing in the lake goes on down under the surface
+  // (only where back-plane land actually starts at uFeet.x, never across a continuous mid-plane reflection)
   if (uEdge.x > 0.0 && uFeet.x > 0.0) {
     float dd = q.y - uFeet.x;
     float bw = 7.0 + 9.0 * vnoise(vec2(x3 / 37.0, 2.2));
@@ -644,10 +748,13 @@ void main() {
     float kS = uCell * floor((1.0 + 13.0 * hash2(vec2(blk, 4.9)) * hash2(vec2(blk, 5.7)) + 3.0 * vnoise(vec2(x3 / 3.0, 1.7))) * clamp(uZ, 0.5, 2.0) / uCell + 0.5);
     if (dd >= 0.0 && dd < kS) {
       vec4 mb = texelFetch(uRefl, ivec2(p.x, uRes.y - 1.0 - clamp(uFeet.x + 1.0, 0.0, uRes.y - 1.0)), 0);
-      if (mb.a > 0.5 && dot(mb.rgb, vec3(0.3, 0.55, 0.15)) < 0.8) {
+      vec4 ma1 = texelFetch(uRefl, ivec2(p.x, uRes.y - 1.0 - clamp(uFeet.x - 1.0, 0.0, uRes.y - 1.0)), 0);
+      vec4 ma2 = texelFetch(uRefl, ivec2(p.x, uRes.y - 1.0 - clamp(uFeet.x - 2.0, 0.0, uRes.y - 1.0)), 0);
+      bool landAbove = (ma1.a > 0.5 && dot(ma1.rgb, vec3(0.3, 0.55, 0.15)) < 0.78) || (ma2.a > 0.5 && dot(ma2.rgb, vec3(0.3, 0.55, 0.15)) < 0.78);
+      if (!landAbove && mb.a > 0.5 && dot(mb.rgb, vec3(0.3, 0.55, 0.15)) < 0.78) {
         float sub = 1.0 - dd / kS;
         vec3 under = mix(mb.rgb * vec3(0.5, 0.62, 0.68), uDeep * 0.7, 0.25 + 0.45 * (1.0 - sub));
-        c = mix(c, under, quant(0.9 * pow(sub, 0.7), 3.0, dpc));
+        c = mix(c, under, quant(0.68 * pow(sub, 0.85), 3.0, dpc));
       }
     }
   }
@@ -800,7 +907,16 @@ void main() {
     fog = min(1.0, fog + 0.22 * under * (1.0 - smoothstep(0.05, 0.6, r)));
   }
   c = mix(c, haze, quant(fog * (1.0 - 0.6 * foot), 6.0, dpc));
-  o = vec4(c, 1.0);
+  // (Round 4, Western Pass seam) pixel-stepped organic mist feather along the lake's far-west shore
+  // (westDist < 260 px, r < 0.98) so Kagami's mirror water dissolves seamlessly into Western Pass's mid mist sea
+  float wa = 1.0;
+  if (uStill > 0.8 && r < 0.98 && westDist < 260.0) {
+    float wNoise = (vnoise(vec2(x3 / 38.0, r * 16.0)) - 0.5) * 96.0 + (vnoise(vec2(x3 / 12.0, r * 38.0)) - 0.5) * 28.0;
+    float wf = clamp((westDist + wNoise) / 220.0, 0.0, 1.0);
+    wa = quant(wf * wf * (3.0 - 2.0 * wf), 5.0, dpc);
+    if (wa <= 0.01) discard;
+  }
+  o = vec4(c * wa, wa);
 }`;
 
 export interface MistBand {
@@ -997,7 +1113,8 @@ export class Atmos {
     const gl = this.gl;
     gl.useProgram(this.water.use()!);
     const u = this.water.u;
-    gl.disable(gl.BLEND);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(u.uRes!, w, h);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, refl);

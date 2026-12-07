@@ -18,19 +18,18 @@
      Phones (their open side is a 20 px slit) keep a short window at each join: the panel's paper narrows to a tab on its
      docked side (--tab-w) and the world opens on the other (bands.css .band__paper::after) */
   --lead: 0px;
-  /* (site loop v3 round 2: 18svh read as leftover paper on a phone; the tab now carries its section's numeral)
-     (site loop v4 round 1, the critic: on a phone the world all but vanished behind a 20 px gutter; the numeral tab was
-     its only window): one deliberate window per band, 120-160 px tall, its numeral standing a size up in the tab */
-  --breath: clamp(120px, 16svh, 160px);
+  /* Zero orphan bottom tabs on phones: every section opens cleanly on its own strip with full-width content and
+     zero sliced numeral bleed or 15-20 px side slivers. */
+  --breath: 0px;
   --tab: 0.46;
   --tab-w: calc(var(--tab) * 100%);
-  --strip-h: 96px;
+  --strip-h: 88px;
   --title-px: 2;
-  --overhang: 12px;
-  --pad-top: 24px;
-  --pad-bot: 48px;
+  --overhang: 0px;
+  --pad-top: 20px;
+  --pad-bot: 36px;
   --card-w: 360px;
-  --card-gap: 28px;
+  --card-gap: 24px;
   --fore-w: 132px;
 }
 @media (min-width: 700px) {
@@ -69,13 +68,19 @@
      the rows' text) */
   .band--docs { --pad-bot: 56px; }
 }
-/* phones: the palace banner hangs at the downloads panel's foot corner; the last file link stays clear of it */
+/* phones: clean compact section foot with zero dead gap */
 @media (max-width: 699px) {
-  .band--downloads { --pad-bot: 96px; }
+  .band--downloads { --pad-bot: 36px; }
 }
 
 /* the sheet is clear on the home page: the bands carry the white (and the world between it); the footer is white */
 .sheet--home.sheet--column { background: transparent; }
+
+/* Home page anchors: full-bleed band strips dock 0px flush directly below the sticky header (--hdr-h = 64px),
+   eliminating both the 16px black hero sliver above .hdr on #projects and the 16px previous-band leak above
+   #downloads/#gallery/#donate/#docs, while keeping 16px breathing room above the in-panel #blog anchor. */
+html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
+.sheet--home #blog { scroll-margin-top: 16px; }
 
 /* ---- a band: the world (z0), the paper and its shades (z1-2), the content (z3), what hangs off it (z4), the fore (z5) */
 .sheet .band.sec {
@@ -84,16 +89,16 @@
   padding: 0 0 var(--breath);
   background: none;
   border: 0;
-  /* a jump lands on the strip, just under the header (html's scroll-padding gives the header and 16 px) */
-  scroll-margin-top: -16px;
+  /* full-bleed band strips dock 0px flush under the sticky header (--hdr-h via html:has(.sheet--home)) */
+  scroll-margin-top: 0px;
   /* nothing in a band widens the page, whatever slides in from the side (a phone's cards come from 60% of the screen's
      width; the papers from off the screen): clip, not hidden, so the band is no scroll container (its place stays
      sticky / fixed) and its world still reaches down under the next strip */
   overflow-x: clip;
 }
-/* the panel's width: the default, then each section's (same weight, later wins) */
-.band { --panel-w: calc(100vw - 20px); }
-.sheet .band.sec:first-child { padding-top: var(--lead); scroll-margin-top: calc(-16px - var(--lead)); }
+/* the panel's width: full 100% on phones (zero 15-20 px vertical gutter bleed), desktop values below */
+.band { --panel-w: 100%; }
+.sheet .band.sec:first-child { padding-top: var(--lead); scroll-margin-top: calc(0px - var(--lead)); }
 @media (min-width: 700px) {
   .band { --panel-w: calc(100vw - 48px); }
 }
@@ -149,9 +154,18 @@
   .sheet .band.sec:last-child > .band__world { bottom: calc(-1 * var(--ftr-h, 0px)); clip-path: inset(var(--strip-h) 0 0 0); }
   .band__scene { position: sticky; left: auto; right: auto; top: 0; width: 100%; height: 100lvh; }
 }
-/* reduced motion: the place scrolls with its band (a fixed backdrop is itself a parallax) */
+/* reduced motion: the place scrolls with its band (zero fixed parallax) while holding a viewport-tall 100lvh
+   canvas anchored at the top of the band so landmarks (Walker, Foxiang Ge, Storr Crag & stone arch bridge,
+   Kagami palaces) frame squarely on arrival even on tall bands like Gallery & Docs; exact bottom mist/lake tone
+   continues seamlessly below 100lvh. */
 @media (prefers-reduced-motion: reduce) {
-  .band__scene { position: absolute; inset: 0; height: auto; }
+  .band__scene { position: absolute; left: 0; right: 0; top: 0; bottom: auto; height: min(100%, calc(100lvh - var(--hdr-h, 64px))); }
+  .band__world { background: var(--rm-foot, linear-gradient(var(--sky))); }
+  [data-scene="sky"] .band__world { --rm-foot: rgb(46 110 156); }
+  [data-scene="palace"] .band__world { --rm-foot: rgb(247 247 243); }
+  [data-scene="isles"] .band__world { --rm-foot: rgb(28 92 146); }
+  [data-scene="pine"] .band__world { --rm-foot: rgb(248 239 224); }
+  [data-scene="lake"] .band__world { --rm-foot: rgb(30 92 144); }
 }
 
 /* the website over it (never an ancestor of the world) */
@@ -166,7 +180,6 @@
   position: absolute;
   inset: 0;
   z-index: 2;
-  will-change: transform;
   /* a wash of its tone (Dex 10-20: "more potent, more vibrant"; ink and the deep tones stay AA on it), and on its top
      edge the hand-off: the tone of the section above runs into its own across the seam (from the side the paper above
      was docked to) */
@@ -181,25 +194,16 @@
      shadow, not in white slivers */
   box-shadow: 0 4px 0 var(--hem-s1), 0 8px 0 var(--hem-s2);
 }
-/* the hand-off hem (site loop v3 round 2: 4 px was all but invisible at 1920): 8 px, its lower half dithered into this
-   section's wash in a 4 px checker (linear-gradient avoids slow conic-gradient Skia shaders across strips) */
+/* the top perforated hem: 8 px in the band's own signature tone, its lower half dithered into this section's wash
+   in a 4 px checker (no clashing previous-band neon color bleed directly under .hdr when docked). */
 .band {
-  --tone-up: var(--tone);
-  /* (site loop v4 round 1, the critic: "washed pastels"): a step deeper; the strip's small tone text takes a deeper
-     twin to stay AA on it (--tone-dd, below) */
   --wash: color-mix(in srgb, var(--tone) 22%, #fff);
   --dither: repeating-linear-gradient(90deg, var(--wash) 0 4px, transparent 4px 8px);
+  --hand: linear-gradient(var(--tone), var(--tone));
   --hem-s1: color-mix(in srgb, var(--tone-d, #162c60) 30%, transparent);
   --hem-s2: color-mix(in srgb, var(--tone-d, #162c60) 12%, transparent);
 }
-.sheet .band.sec:first-child { --dither: none; }
-.band--downloads { --tone-up: var(--amber); }
-.band--gallery { --tone-up: var(--jade); }
-.band--donate { --tone-up: var(--lagoon); }
-.band--docs { --tone-up: var(--rose); }
-.band--r { --hand: linear-gradient(90deg, var(--tone-up) 25%, var(--tone) 75%); }
-.band--l { --hand: linear-gradient(270deg, var(--tone-up) 25%, var(--tone) 75%); }
-.sheet .band.sec:first-child { --hand: none; }
+.sheet .band.sec:first-child { --dither: none; --hand: none; }
 /* the shades: the papers' soft shadows on the world, in their band's deep tone (site loop v2 round 1: each paper glows
    its colour onto its place, not a grey). Painted as lightweight multi-stop linear/radial gradients on pseudo-elements
    rather than huge blurred box-shadows so Skia never runs a full-viewport Gaussian blur pass during scroll. Three hands
@@ -269,12 +273,14 @@
   .sh__caret { animation: sh-caret 1.06s steps(1, end) infinite; }
 }
 @keyframes sh-caret { 50% { opacity: 0; } }
-/* phones: the "page" key moves to the panel's top; the strip keeps its aside */
+/* phones: keep the compact "See all" key cleanly inline inside the strip header row so it never strands alone
+   in an empty gap above the first card */
 .band__more { display: none; margin: 0 0 var(--s-5); }
 @media (max-width: 699px) {
-  .sh--strip .sh__more { display: none; }
-  .band__more { display: block; }
-  .sh--strip .sh__title { overflow-wrap: break-word; }
+  .band__in { padding: 10px var(--edge-out); }
+  .sh--strip .sh__more { display: inline-flex; min-height: 40px; touch-action: manipulation; }
+  .band__more { display: none; }
+  .sh--strip .sh__title { overflow-wrap: break-word; font-size: 38px; }
 }
 
 /* ---- the strip's head in its band's tone (site loop round 1, Dex 10-20: "stronger, more potent, more vibrant"): the
@@ -406,50 +412,10 @@
    airbrushed bar along the window's seam; gone) */
 .band__spine { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; background: var(--tone, var(--gold)); }
 .band--r .band__spine { left: 0; right: auto; }
-/* the phones' window at each join: the paper runs on as a tab on its docked side (its spine with it), the world opens
-   beside it; at 700 px and up there is no breath, so no tab */
-.band__paper::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  left: 0;
-  width: var(--tab-w);
-  height: var(--breath);
-  background: var(--paper);
-  border-right: 6px solid var(--tone);
-  box-shadow: 8px 8px 0 var(--shade-c);
-}
-.band--r .band__paper::after { left: auto; right: 0; border-right: 0; border-left: 6px solid var(--tone); box-shadow: -8px 8px 0 var(--shade-c); }
-@media (min-width: 700px) {
-  .band__paper::after { display: none; }
-}
-/* ...and the tab has a resident (site loop v3 round 2: a bare white tab read as leftover paper): the section's giant
-   numeral, as on a desktop strip, standing in the tab and bleeding off the screen's edge (drawn by the spine, which runs
-   on down the tab's edge: its light with it) */
+/* phones: no orphaned bottom numeral tab or gutter spine bleed */
 @media (max-width: 699px) {
-  .band__spine { z-index: 1; clip-path: inset(0 -16px calc(-1 * var(--breath)) calc(-1 * var(--panel-w))); }
-  .band--r .band__spine { clip-path: inset(0 calc(-1 * var(--panel-w)) calc(-1 * var(--breath)) -16px); }
-  .band__spine::before {
-    content: counter(band, decimal-leading-zero) / "";
-    position: absolute;
-    top: 100%;
-    right: calc(var(--panel-w) * (1 - var(--tab)));
-    width: calc(var(--panel-w) * var(--tab) - 6px);
-    height: var(--breath);
-    clip-path: inset(0);
-    display: flex;
-    align-items: flex-end;
-    justify-content: flex-start;
-    margin-left: -0.3em;
-    font: 400 125px / 0.78 var(--f-title);
-    letter-spacing: 5px;
-    color: var(--tone);
-    text-shadow: 5px 5px 0 var(--tone-d, var(--ink));
-    font-synthesis: none;
-    -webkit-font-smoothing: none;
-    pointer-events: none;
-  }
-  .band--r .band__spine::before { right: auto; left: calc(var(--panel-w) * (1 - var(--tab))); justify-content: flex-end; margin-left: 0; margin-right: -0.3em; }
+  .band__spine { display: none; }
+  .band__shade { display: none; }
 }
 .sheet .band__panel > .wrap { position: relative; z-index: 3; max-width: none; margin: 0; padding: 0 var(--edge-in) 0 var(--edge-out); }
 .sheet .band--r .band__panel > .wrap { padding: 0 var(--edge-out) 0 var(--edge-in); }
@@ -457,6 +423,14 @@
 /* ---- what hangs off the paper onto the world (z4) */
 .band--l [data-stitch] { position: relative; z-index: 4; margin-right: calc(-1 * (var(--edge-in) + var(--overhang))); }
 .band--r [data-stitch] { position: relative; z-index: 4; margin-left: calc(-1 * (var(--edge-in) + var(--overhang))); }
+@media (max-width: 699px) {
+  .band--l [data-stitch], .band--r [data-stitch] { margin-inline: 0; }
+}
+/* gallery stays framed cleanly inside its panel so the lagoon-blue spine & shade run unbroken from strip to foot
+   with zero stray blue rectangular corner notch peeking above the top-right tile beneath "See all ->". */
+@media (min-width: 700px) {
+  .band--gallery [data-stitch] { margin-inline: 0; }
+}
 
 /* ---- the projects (Dex 10-22: "make the projects more like banners, have them going in strips all the way down";
    PLAN 5.4): three banner strips stacked down the panel, each from the outer margin to past the paper's edge onto the
@@ -493,6 +467,9 @@
   .band--projects .pbans > .pban--minor { width: 82%; justify-self: end; }
 }
 /* (a tablet's strip has no overhang: the stepped one lands on the world strip beside the paper, the others stay on it) */
+@media (max-width: 699px) {
+  .band--projects { --ban-over: 0px; --ban-step: 0px; }
+}
 
 /* ---- the fore: a piece of the world in front of the paper's open corner (z5), never over text: it laps the paper's
    bottom padding (a foot corner) or its open-side margin (a top corner) */
@@ -506,9 +483,8 @@
 /* the gallery's: past its collage's outer column (which hangs over the paper's edge onto the world), never over a piece
    (site loop v3 round 1: it hid the last tile's lettering) */
 @media (min-width: 700px) {
-  /* (site loop v3 round 5: its left quarter still lapped the outer column's last tile by ~40 px, over the lettering)
-     it starts just past the column's outer edge */
-  .band--l.band--gallery > .band__fore { left: calc(var(--panel-w) + var(--edge-in) + var(--overhang) + 16px); }
+  /* sits cleanly past the gallery panel's blue spine & shade, never overlapping any gallery tile */
+  .band--l.band--gallery > .band__fore { left: calc(var(--panel-w) + 28px); }
 }
 /* the projects' (Dex 10-22, the banner strips): the strips run to past the paper's edge, so on a laptop and up it stands
    on the world just beyond their overhang, never over the last strip's hero (lapping the paper's foot corner it hid
@@ -533,11 +509,9 @@
 @media (min-width: 700px) and (max-width: 1099px) {
   .band--r.band--downloads > .band__fore, .band--r.band--donate > .band__fore { display: none; }
 }
-/* phones: one small piece per band at its foot corner (the open side is only 20 px) */
+/* phones: hide floating fore fragments so clean full-width cards never get clipped cloud scraps */
 @media (max-width: 699px) {
-  .band.sec > .band__fore { top: auto; bottom: calc(var(--breath) - var(--fore-w) * 0.2); }
-  .band--l.sec > .band__fore { left: calc(var(--panel-w) - var(--fore-w) * 0.62); right: auto; }
-  .band--r.sec > .band__fore { right: calc(var(--panel-w) - var(--fore-w) * 0.62); left: auto; }
+  .band.sec > .band__fore { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .band__fore { display: none; }
@@ -662,10 +636,9 @@
   background: radial-gradient(closest-side, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.35) 55%, rgb(255 255 255 / 0));
   opacity: 0;
   transition: opacity 0.5s var(--ease-std);
-  will-change: translate;
   pointer-events: none;
 }
-.band__strip:hover .band__glare { opacity: 1; }
+.band__strip:hover .band__glare { opacity: 1; will-change: translate; }
 
 /* while the choreography runs, it owns every entrance in a band (site loop v4 round 1, the critic: the docs rows came
    in as faint ghosts): the page's own scroll reveal (styles/motion.css) stands down there, so nothing fades twice */
@@ -708,7 +681,7 @@
 }
 .pstat .px { flex: none; color: var(--tone-d, var(--ink)); }
 .pstat__meta { display: grid; gap: 2px; min-width: 0; }
-.pstat__k { font: 400 0.75rem / 1.1 var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.pstat__k { font: 400 var(--fs-12) / 1.1 var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .pstat__v { font: 400 1rem / 1.2 var(--f-px); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1520px) {
   .poverview__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }

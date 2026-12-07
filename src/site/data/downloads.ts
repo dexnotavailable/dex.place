@@ -86,7 +86,7 @@ export function yukiEntry(r: YukiRelease | null = YUKI_RELEASE): DownloadEntry {
     name: "YUKI",
     file: releaseFile(r),
     website: YUKI_SITE_URL,
-    notes: ["Windows 10 or 11 (64-bit), or any browser."],
+    notes: ["Windows 10/11 (64-bit) or web."],
     guide: YUKI_SITE_URL,
   };
 }

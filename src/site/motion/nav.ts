@@ -9,6 +9,8 @@
 // - Stuck: once the header sits over content it gets its bottom edge.
 // Without JS inner pages still mark their section; the home page marks none.
 
+import { isScrolling, whenScrollIdle } from "./quiet.ts";
+
 export function initNav(): void {
   const nav = document.querySelector<HTMLElement>(".nav");
   const list = nav?.querySelector<HTMLElement>("[data-nav]");
@@ -18,27 +20,54 @@ export function initNav(): void {
   let current: HTMLElement | null = links.find((a) => a.hasAttribute("aria-current")) ?? null;
   let moving = false;
 
+  let linkBox = new Map<HTMLElement, { x: number; w: number }>();
+  const measureLinks = (): void => {
+    linkBox = new Map();
+    const base = nav.getBoundingClientRect();
+    if (!base.width) return;
+    for (const a of links) {
+      if (a.offsetParent === null) continue;
+      const r = a.getBoundingClientRect();
+      if (r.width > 0) linkBox.set(a, { x: Math.max(0, Math.round(r.left - base.left)), w: Math.round(r.width) });
+    }
+  };
+  measureLinks();
+
+  let clearTransRaf = 0;
   const place = (target: HTMLElement | null, instant = false): void => {
-    if (!target || target.offsetParent === null) {
+    if (!target) {
       nav.removeAttribute("data-ind");
       ind.style.opacity = "0";
       return;
     }
-    const base = nav.getBoundingClientRect();
-    const r = target.getBoundingClientRect();
-    if (instant || ind.style.opacity !== "1") ind.style.transition = "none";
-    ind.style.setProperty("--x", `${Math.round(r.left - base.left)}px`);
-    ind.style.setProperty("--w", `${Math.round(r.width)}px`);
+    let box = linkBox.get(target);
+    if (!box) {
+      if (target.offsetParent === null) {
+        nav.removeAttribute("data-ind");
+        ind.style.opacity = "0";
+        return;
+      }
+      const base = nav.getBoundingClientRect();
+      const r = target.getBoundingClientRect();
+      box = { x: Math.max(0, Math.round(r.left - base.left)), w: Math.round(r.width) };
+      if (box.w > 0) linkBox.set(target, box);
+    }
+    const snap = instant || ind.style.opacity !== "1";
+    if (snap) ind.style.transition = "none";
+    ind.style.setProperty("--x", `${box.x}px`);
+    ind.style.setProperty("--w", `${box.w}px`);
     ind.style.opacity = "1";
     // The indicator now marks the current section; drop the static highlight.
     nav.setAttribute("data-ind", "");
-    void ind.offsetWidth;
-    ind.style.transition = "";
+    if (snap) {
+      cancelAnimationFrame(clearTransRaf);
+      clearTransRaf = requestAnimationFrame(() => { ind.style.transition = ""; });
+    }
   };
 
-  const rest = (): void => {
+  const rest = (instant = false): void => {
     moving = false;
-    place(current);
+    place(current, instant);
   };
   const go = (a: HTMLElement): void => {
     if (!moving && current) place(current, true);
@@ -50,12 +79,12 @@ export function initNav(): void {
     a.addEventListener("pointerenter", () => go(a));
     a.addEventListener("focus", () => go(a));
   }
-  list.addEventListener("pointerleave", rest);
+  list.addEventListener("pointerleave", () => rest(false));
   list.addEventListener("focusout", (e) => {
-    if (!list.contains(e.relatedTarget as Node | null)) rest();
+    if (!list.contains(e.relatedTarget as Node | null)) rest(true);
   });
-  window.addEventListener("resize", () => place(moving ? null : current, true));
-  void document.fonts?.ready.then(() => place(current, true));
+  window.addEventListener("resize", () => { measureLinks(); place(moving ? null : current, true); });
+  void document.fonts?.ready.then(() => { measureLinks(); place(current, true); });
   place(current, true);
 
   // Scroll-spy, home page only (sections carry the ids the links point at).
@@ -68,14 +97,36 @@ export function initNav(): void {
   if (!sections.length) return;
   let active = "";
   let raf = 0;
+  let secTops: [string, number][] = [];
+  let docMaxY = 0;
+  const measureSections = (): void => {
+    const sy = window.scrollY;
+    secTops = sections.map((el) => [el.id, el.getBoundingClientRect().top + sy]);
+    docMaxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  };
+  measureSections();
+  if (typeof ResizeObserver === "function") {
+    let roT = 0;
+    const scheduleMeasure = (): void => {
+      clearTimeout(roT);
+      roT = window.setTimeout(() => {
+        if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+          void whenScrollIdle(260).then(measureSections);
+        } else {
+          measureSections();
+        }
+      }, 150);
+    };
+    new ResizeObserver(scheduleMeasure).observe(document.body);
+  }
   const update = (): void => {
     raf = 0;
-    // The section being read is the last one whose top has passed a line a
-    // third of the way down the screen; at the very bottom, the last one.
-    const line = Math.min(window.innerHeight * 0.34, 300);
+    // Cached section tops: zero getBoundingClientRect() or scrollHeight reflows per scroll frame!
+    const sy = window.scrollY;
+    const cut = sy + Math.min(window.innerHeight * 0.34, 300);
     let id = "";
-    for (const el of sections) if (el.getBoundingClientRect().top <= line) id = el.id;
-    if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) id = sections.at(-1)!.id;
+    for (const [sid, top] of secTops) if (top <= cut) id = sid;
+    if (docMaxY > 0 && sy >= docMaxY - 4) id = sections.at(-1)!.id;
     if (id === active) return;
     active = id;
     for (const a of spyLinks) {
@@ -89,7 +140,68 @@ export function initNav(): void {
     if (!raf) raf = requestAnimationFrame(update);
   };
   window.addEventListener("scroll", kick, { passive: true });
-  window.addEventListener("resize", kick);
+  window.addEventListener("resize", () => { measureSections(); kick(); });
+  // Crisp 180ms cubic-out same-page section hash glide on the home column: replaces Chromium's slow ~700ms native
+  // compositor smooth-scroll (which left .hdr lagging up to 28px and #donate 108px short mid-flight) while honoring
+  // exact scroll-padding-top + scroll-margin-top and yielding immediately to any user scroll input.
+  if (document.querySelector(".sheet--home")) {
+    const sectionSet = new Set(ids);
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    let glideRaf = 0;
+    const cancelGlide = (): void => {
+      if (!glideRaf) return;
+      cancelAnimationFrame(glideRaf);
+      glideRaf = 0;
+    };
+    for (const ev of ["wheel", "touchstart", "pointerdown", "keydown"] as const) {
+      window.addEventListener(ev, cancelGlide, { passive: true });
+    }
+    const anchorTop = (el: HTMLElement): number => {
+      const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+      const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      return Math.max(0, Math.min(maxY, Math.round(el.getBoundingClientRect().top + window.scrollY - pad - margin)));
+    };
+    const glideTo = (el: HTMLElement): void => {
+      cancelGlide();
+      const from = window.scrollY;
+      const to = anchorTop(el);
+      // Cancel any in-flight native browser smooth scroll immediately before starting our controlled glide
+      window.scrollTo({ top: from, behavior: "instant" });
+      if (reducedMotion.matches || Math.abs(to - from) < 4) {
+        window.scrollTo({ top: to, behavior: "instant" });
+        glideRaf = requestAnimationFrame(() => {
+          glideRaf = 0;
+          window.scrollTo({ top: anchorTop(el), behavior: "instant" });
+          measureSections();
+          update();
+        });
+        return;
+      }
+      const start = performance.now();
+      const dur = 180;
+      const step = (now: number): void => {
+        const u = Math.min(1, (now - start) / dur);
+        const eased = 1 - (1 - u) ** 3;
+        if (u < 1) {
+          window.scrollTo({ top: Math.round(from + (to - from) * eased), behavior: "instant" });
+          glideRaf = requestAnimationFrame(step);
+        } else {
+          glideRaf = 0;
+          window.scrollTo({ top: anchorTop(el), behavior: "instant" });
+          measureSections();
+          update();
+        }
+      };
+      glideRaf = requestAnimationFrame(step);
+    };
+    window.addEventListener("hashchange", () => {
+      const id = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : "";
+      if (!id || !sectionSet.has(id)) return;
+      const el = document.getElementById(id);
+      if (el) glideTo(el);
+    });
+  }
   update();
 }
 
@@ -101,17 +213,30 @@ export function initStuck(): void {
   const big = document.querySelector<HTMLElement>(".intro__mark");
   if (big) hdr.setAttribute("data-solo", "");
   let raf = 0;
+  let restTop = 0;
+  let markCut = 0;
+  const measure = (): void => {
+    restTop = hdr.parentElement?.offsetTop ?? 0;
+    if (big) markCut = big.getBoundingClientRect().bottom + window.scrollY - hdr.offsetHeight;
+  };
+  measure();
+  let lastStuck = false;
+  let lastMark = false;
   const update = (): void => {
     raf = 0;
-    const rest = hdr.parentElement?.offsetTop ?? 0;
-    hdr.toggleAttribute("data-stuck", window.scrollY > rest + 8);
-    if (big) hdr.toggleAttribute("data-mark", big.getBoundingClientRect().bottom < hdr.offsetHeight);
+    const sy = window.scrollY;
+    const stuck = sy > restTop + 8;
+    if (stuck !== lastStuck) { lastStuck = stuck; hdr.toggleAttribute("data-stuck", stuck); }
+    if (big) {
+      const mark = sy > markCut;
+      if (mark !== lastMark) { lastMark = mark; hdr.toggleAttribute("data-mark", mark); }
+    }
   };
   const kick = (): void => {
     if (!raf) raf = requestAnimationFrame(update);
   };
   window.addEventListener("scroll", kick, { passive: true });
-  window.addEventListener("resize", kick);
+  window.addEventListener("resize", () => { measure(); kick(); });
   update();
 }
 

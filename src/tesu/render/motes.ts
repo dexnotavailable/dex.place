@@ -67,8 +67,17 @@ export class Motes {
       const py = cy + ((((m.y - cy) % BOX_H) + BOX_H * 1.5) % BOX_H) - BOX_H / 2;
       const fx = Math.round(px * g + xf.offX), fy = Math.round(py * g + xf.offY);
       if (fx < -4 || fy < -4 || fx > cam.W + 4 || fy > cam.H + 4) continue;
+      // Keep foreground ("near", rate > 1) motes softly in the upper sunlit air so zero stray 1px specks
+      // ever stamp onto dark foreground foliage mounds & shadowed shore banks along the bottom edge.
+      let shoreFade = 1;
+      if (rate > 1) {
+        const yCut0 = cam.H * 0.56, yCut1 = cam.H * 0.68;
+        if (fy >= yCut1) continue;
+        if (fy > yCut0) shoreFade = (yCut1 - fy) / (yCut1 - yCut0);
+      }
       const col = this.kind.colours[m.c % this.kind.colours.length]!;
-      const tw = 0.55 + 0.45 * Math.sin(m.ph * 1.7);
+      const tw = (0.28 + 0.26 * Math.sin(m.ph * 1.7)) * shoreFade;
+      if (tw < 0.04) continue;
       r.rect(fx, fy, size, size, col, 1, tw, true);
     }
   }

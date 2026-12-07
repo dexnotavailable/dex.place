@@ -228,24 +228,30 @@ function stored(c: PaintCtx, lf: LitField, x: number, y: number, room: number, i
     return rr * (n === 3 ? 6 : 4) + 1;
   }
   if (r < 0.78 && room > 14) {
-    // a glazed jar with a cloth cap tied on
+    // a glazed stoneware jar with a tied cloth cap (Song Longquan sage-celadon or muted slate-indigo, ZERO neon cyan!)
     const hh = Math.min(room - 2, 15 + Math.floor(hash(i, 7, seed) * 6)), rw = 6 + hash(i, 8, seed) * 2;
-    const glaze = hash(i, 9, seed) < 0.5 ? P.jade : P.blue;
+    const SAGE_CELADON: Ramp = [P.karst[3]!, P.karst[4]!, P.pine[0]!, P.pine[1]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.umber[4]!];
+    const SLATE_INDIGO: Ramp = [P.tile[2]!, P.tile[3]!, P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.umber[5]!];
+    const glaze = hash(i, 9, seed) < 0.5 ? SAGE_CELADON : SLATE_INDIGO;
     lathe(c, x + rw + 1, y - hh, y, (ly) => {
       const t = (ly - y + hh) / hh;
       return t < 0.18 ? rw * 0.62 : rw * (0.65 + 0.35 * Math.sin(Math.min(1, (t - 0.18) / 0.62) * Math.PI * 0.75 + 0.5));
     }, (X, Y, u, lx, ly) => {
       const t = (ly - y + hh) / hh;
       const l = lf.get(lx, ly);
-      if (t < 0.18) return mt(M.paper, cyl(0.4 + l.k * 0.6, u, 1) * 0.85, X, Y, 0.15, 1);
-      return mt(glaze, cyl(0.4 + l.k * 0.6, u, clamp(l.dx * 1.6, -1, 1), 0.15) * 0.95, X, Y, 0.25, 1);
+      const dir = clamp(l.dx * 1.6, -1, 1);
+      if (t < 0.16) return mt(M.paper, cyl(0.38 + l.k * 0.55, u, 1) * 0.82, X, Y, 0.18, 1);
+      if (t < 0.23) return mt(M.verm, cyl(0.35 + l.k * 0.5, u, dir) * 0.72, X, Y, 0.25, 1); // red silk tie cord
+      if (t > 0.88) return mt(M.bronze, cyl(0.32 + l.k * 0.45, u, dir) * 0.62, X, Y, 0.3, 1); // unglazed stoneware foot ring
+      const bellyBand = t > 0.48 && t < 0.56 ? -0.10 : 0;
+      return mt(glaze, clamp(cyl(0.38 + l.k * 0.55, u, dir, 0.14) * 0.86 + bellyBand, 0.06, 0.94), X, Y, 0.22, 1);
     });
     return rw * 2 + 3;
   }
   // a bundle of books tied with cord, flat
   const w = 20 + Math.floor(hash(i, 10, seed) * 6);
   let yy = y;
-  const spines: Ramp[] = [M.verm, P.blue, P.moss, M.paper, P.jade];
+  const spines: Ramp[] = [M.verm, P.blue, P.moss, M.paper, M.wood];
   for (let k = 0; k < 4 && y - yy < room - 6; k++) {
     const th = 4 + Math.floor(hash(i, 11 + k, seed) * 2), off = Math.floor((hash(i, 15 + k, seed) - 0.5) * 4);
     const ramp = spines[Math.floor(hash(i, 20 + k, seed) * spines.length)]!;
@@ -429,33 +435,43 @@ export const stair = definePainter<StairP>("hall.stair", {
       }
     }
 
-    // --- the curtain across the nook's head, hung from the landing beam between its posts: indigo with a cream
-    // crest (an open book: the docs) split by the slit
+    // --- the curtain across the nook's head, hung from the landing beam between its posts: deep woven indigo
+    // cloth with soft fabric folds, top beam shadow & crisp cream open-book crest (zero raw Bayer dot stipple!)
+    const NOREN_INDIGO: Ramp = [P.blue[3]!, P.dusk[1]!, P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.dusk[5]!, P.ink[1]!];
     for (const [a, b, ly0] of g.landings) {
-      const x0 = a + 2 * POST + 2, x1 = Math.min(b - 2 * POST - 2, x0 + (p.noren ?? Infinity));
-      const y0 = ly0 + g.hr + STR, y1 = y0 + 0.4 * H;
+      // Clear both the landing scroll brackets & upper-left stair stringer cleanly (zero corner clip!)
+      // while staying centered directly above art-07's hanging brass picture-lamp at ~a + 65 px
+      const x0 = a + 2 * POST + 16;
+      const x1 = Math.min(b - 2 * POST - 16, x0 + Math.min(p.noren ?? Infinity, 0.78 * H));
+      // Raised hem (0.25 H) clears the brass picture-lamp hood of art-07 underneath with clean breathing room!
+      const y0 = ly0 + g.hr + STR, y1 = y0 + 0.25 * H;
       const mid = (x0 + x1) / 2;
       rect(c, x0, y0, x1, y1, (X, Y, lx, ly) => {
         const l = lf.get(lx, ly);
         const v = (ly - y0) / (y1 - y0);
         const slit = Math.abs(lx - mid) < 1.1;
-        // the hem sways a little: each panel's lower edge a soft curve
+        // the hem sways gently along each panel
         const half = lx < mid ? (lx - x0) / (mid - x0) : (lx - mid) / (x1 - mid);
         const hem = 1 - 0.08 * Math.sin(half * Math.PI);
         if (v > hem || slit) return 0;
-        if (v < 0.09) return mt(M.wood, V(l, v < 0.04 ? 0.75 : 0.45, 0, v < 0.04 ? -0.9 : 0.5), X, Y, 0.2, 1);
-        // the crest: a cream ring with an open book in it, across the slit
-        const cy = y0 + (y1 - y0) * 0.52;
-        const d = Math.hypot(lx - mid, ly - cy);
-        if (d < 10.5 && d > 8.5) return mt(M.paper, V(l, 0.75), X, Y, 0.1, 1);
-        if (d < 8.5) {
-          const bx = Math.abs(lx - mid), by = ly - cy;
-          const page = by > -4 + bx * 0.25 && by < 3 + bx * 0.15 && bx < 6.5;
-          if (page) return mt(M.paper, V(l, bx < 1.4 ? 0.45 : 0.75), X, Y, 0.1, 1);
+        if (v < 0.12) return mt(M.wood, V(l, v < 0.06 ? 0.75 : 0.45, 0, v < 0.06 ? -0.9 : 0.5), X, Y, 0.2, 1);
+        // twin delicate cream open-book mon medallions centered cleanly on left & right noren panels
+        // (keeps the center slit clear so art-07's hanging cord & brass picture-lamp never collide with the crest!)
+        const cy = y0 + (y1 - y0) * 0.54;
+        const mcx = lx < mid ? (x0 + mid) * 0.5 : (mid + x1) * 0.5;
+        const d = Math.hypot(lx - mcx, ly - cy);
+        if (d < 6.4 && d > 5.0) return mt(M.paper, V(l, 0.72), X, Y, 0.12, 1, 0.12);
+        if (d < 5.0) {
+          const bx = Math.abs(lx - mcx), by = ly - cy;
+          const page = by > -2.4 + bx * 0.22 && by < 1.8 + bx * 0.14 && bx < 3.9;
+          if (page) return mt(M.paper, V(l, bx < 0.9 ? 0.45 : 0.72), X, Y, 0.12, 1, 0.12);
         }
-        // folds: two soft vertical folds per panel; the hem a shade darker
-        const fold = Math.sin((lx - x0) * 0.42) * 0.5 + 0.5;
-        return mt(P.blue, V(l, 0.3 + fold * 0.14 - (v > hem - 0.08 ? 0.06 : 0), (fold - 0.5) * 0.8, 0), X, Y, 0.35, 1);
+        // deep dyed indigo linen folds with subtle vertical warp threads & beam overhang shadow
+        const fold = Math.sin((lx - x0) * 0.36) * 0.5 + 0.5;
+        const topSh = v < 0.28 ? -0.18 * (1 - (v - 0.12) / 0.16) : 0;
+        const hemEdge = v > hem - 0.09 ? -0.14 : 0;
+        const warp = ((Math.round(lx) % 3) === 0 ? -0.04 : 0) + ((Math.round(ly) % 5) === 0 ? -0.02 : 0);
+        return mt(NOREN_INDIGO, V(l, 0.54 + fold * 0.20 + topSh + hemEdge + warp, (fold - 0.5) * 0.6, 0), X, Y, 0.12, 1, 0.08);
       });
     }
 
@@ -543,12 +559,24 @@ export const stair = definePainter<StairP>("hall.stair", {
       const land = g.landings.find(([a, b]) => px >= a - 1 && px <= b + 1)!;
       const ly0 = land[2], yb = ly0 + g.hr + STR;
       post(c, lf, px, ly0 - NEWEL, F, "newel", true, 61 + i);
+      // sculpted concave imperial scroll brackets (chue-t'i) cradling the landing beam (compact 0.15 H clears noren 0px!)
       for (const s of [-1, 1]) {
-        const x0 = px + s * POST, x1 = px + s * (POST + 0.2 * H);
-        poly(c, [x0, yb, x1, yb, x0, yb + 0.24 * H], (X, Y, lx, ly) => {
+        const bw = 0.15 * H, bh = 0.20 * H;
+        const x0 = px + s * POST, x1 = px + s * (POST + bw);
+        rect(c, Math.min(x0, x1), yb, Math.max(x0, x1), yb + bh, (X, Y, lx, ly) => {
+          const u = Math.abs(lx - x0) / bw; // 0 at post .. 1 at tip
+          const v = (ly - yb) / bh; // 0 at beam .. 1 at bottom
+          // graceful concave quarter-arch curve with carved inner scroll step
+          const curve = (1 - Math.sqrt(Math.max(0, 1 - (1 - u) * (1 - u)))) * 0.92 + (1 - u) * 0.14;
+          const cut = Math.min(1, 1 - u * 0.85 - Math.pow(u, 0.65) * 0.18);
+          const edge = Math.max(curve * 0.45 + cut * 0.55, 0);
+          if (v > edge) return 0;
           const l = lf.get(lx, ly);
-          const e = Math.abs(lx - x0) / Math.abs(x1 - x0) + (ly - yb) / (0.24 * H);
-          return mt(M.wood, V(l, e > 0.86 ? 0.28 : ly - yb < 1.5 ? 0.6 : 0.45, 0, e > 0.86 ? 0.7 : 0), X, Y, 0.2, 1);
+          if (v > edge - 0.12 || u < 0.09) return P.umber[5]!;
+          if (v < 0.10) return mt(M.gold, V(l, 0.72, 0, -0.5), X, Y, 0.12, 1);
+          const scroll = Math.hypot(u - 0.28, v - 0.30) < 0.14 && Math.hypot(u - 0.28, v - 0.30) > 0.06;
+          if (scroll) return mt(M.gold, V(l, 0.62), X, Y, 0.15, 1);
+          return mt(M.lacq, V(l, 0.52 + (1 - v) * 0.16, s * 0.25, v > edge - 0.22 ? 0.5 : -0.2), X, Y, 0.12, 1, 0.12);
         });
       }
     }
@@ -620,24 +648,35 @@ function paintRail(c: PaintCtx, lf: LitField, g: StairGeo, newels: number[]): vo
   for (const bx of posts) {
     if (onNewel(bx) || bx < x0 || bx > x1) continue;
     const yTop = railY(bx) + 6, yBot = g.top(bx);
+    const landB = onLanding(bx);
     lathe(c, bx, yTop, yBot, (ly) => {
       const t = (ly - yTop) / Math.max(1, yBot - yTop);
-      return 1.5 + (Math.abs(t - 0.62) < 0.08 ? 1.2 : 0) + (t > 0.9 ? 0.8 : 0);
-    }, (X, Y, u, lx, ly) => mt(railRamp(bx), cyl(0.35 + lf.get(lx, ly).k * 0.8, u, clamp(lf.get(lx, ly).dx * 1.6, -1, 1)) * (onLanding(bx) ? 0.8 : 0.62), X, Y, onLanding(bx) ? 0.2 : 0.4, 1));
+      return 1.6 + (Math.abs(t - 0.62) < 0.08 ? 1.25 : 0) + (t < 0.09 || t > 0.89 ? 0.75 : 0);
+    }, (X, Y, u, lx, ly) => {
+      const t = (ly - yTop) / Math.max(1, yBot - yTop);
+      const l = lf.get(lx, ly);
+      const sd = clamp(l.dx * 1.6, -1, 1);
+      // subtle antique-bronze ferrule collars on carved flight balusters so they match the imperial woodwork
+      if (!landB && (t < 0.07 || t > 0.91 || Math.abs(t - 0.62) < 0.04)) {
+        return mt(M.bronze, cyl(0.45 + l.k * 0.75, u, sd) * 0.88, X, Y, 0.12, 1);
+      }
+      return mt(railRamp(bx), cyl(0.42 + l.k * 0.85, u, sd) * (landB ? 0.84 : 0.78), X, Y, landB ? 0.16 : 0.22, 1);
+    });
   }
-  // the rail itself: a rounded red lacquer bar, a lit top, its underside dark
+  // the rail itself: sculpted molded bar with sunlit top arris bevel, carved mid-bead & deep underside shadow
   rect(c, x0, Math.min(railY(x0), railY(x1)) - 2, x1, Math.max(railY(x0), railY(x1)) + 8, (X, Y, lx, ly) => {
     const ry = railY(lx);
     const v = ly - ry;
-    if (v < 0 || v >= 6.5 || onNewel(lx)) return 0;
+    if (v < 0 || v >= 6.8 || onNewel(lx)) return 0;
     const l: Lit = lf.get(lx, ly);
     if (onLanding(lx)) {
-      if (v < 1.3) return mt(M.verm, V(l, 0.85, 0, -0.9), X, Y, 0.0, 1);
-      if (v > 5) return mt(M.verm, V(l, 0.3, 0, 0.9), X, Y, 0.2, 1);
-      return mt(M.verm, V(l, 0.6), X, Y, 0.1, 1);
+      if (v < 1.4) return mt(M.verm, V(l, 0.90, 0, -0.9), X, Y, 0.0, 1);
+      if (v > 5.2) return mt(M.verm, V(l, 0.26, 0, 0.9), X, Y, 0.2, 1);
+      return mt(M.verm, V(l, 0.64), X, Y, 0.1, 1);
     }
-    if (v < 1.3) return mt(M.wood, V(l, 0.7, 0, -0.9), X, Y, 0.3, 1);
-    if (v > 5) return mt(M.wood, V(l, 0.25, 0, 0.9), X, Y, 0.5, 1);
-    return mt(M.wood, V(l, 0.42) + grain(lx, ly, 641, false) * 0.06, X, Y, 0.45, 1);
+    if (v < 1.5) return mt(M.wood, V(l, 0.94, 0, -0.95), X, Y, 0.08, 1);
+    if (Math.abs(v - 3.3) < 0.65) return mt(M.bronze, V(l, 0.62, 0, -0.3), X, Y, 0.22, 1);
+    if (v > 5.3) return mt(M.lacq, V(l, 0.22, 0, 0.9), X, Y, 0.35, 1);
+    return mt(M.wood, V(l, 0.56) + grain(lx, ly, 641, false) * 0.08, X, Y, 0.24, 1);
   });
 }

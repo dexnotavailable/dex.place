@@ -14,8 +14,33 @@
 
 import { h } from "../../config.ts";
 import type { WorldBuilder } from "../build.ts";
-import { KUMOJI_X1, TSUJI_Y, rampart } from "./shanshui.ts";
+import { KUMOJI_X1, TSUJI_Y } from "./shanshui.ts";
 import { ringTop } from "./yuemen.ts";
+
+/**
+ * Open-arcade imperial viaduct stretch: registers the exact same stone walk and supporting
+ * Zhangjiajie monolith pillars as shanshui's rampart, WITHOUT placing a solid flat-grey `mass`
+ * slab behind `tsuji.causeway` so its carved barrel-vault archways open cleanly onto the gorge.
+ */
+function viaductRampart(b: WorldBuilder, road: number[], name: string, pillars: [number, number][]): (x: number) => number {
+  b.walk(road, { surface: "stone", depth: h(2.6), name });
+  const x0 = road[0]!, x1 = road[road.length - 2]!;
+  const yAt = (x: number): number => {
+    for (let i = 2; i < road.length; i += 2) {
+      if (x <= road[i]! || i === road.length - 2) {
+        return road[i - 1]! + ((x - road[i - 2]!) / (road[i]! - road[i - 2]!)) * (road[i + 1]! - road[i - 1]!);
+      }
+    }
+    return road[1]!;
+  };
+  for (const [x, w] of pillars) {
+    // Seat monolith tops cleanly behind the lower viaduct deck sill (h(2.42) < h(2.6) deck depth)
+    // so there is zero gap beneath the viaduct and zero horizontal slab cutting across open arches.
+    const top = yAt(Math.min(x1, Math.max(x0, h(x)))) + h(2.42);
+    b.piece("play", "pillar", h(x), top, { w: h(w), h: h(226) - top }, { z: -2 });
+  }
+  return yAt;
+}
 
 /** Tsuji's street, and where Kumoji goes on east of it. */
 export const TSUJI_X1 = h(410);
@@ -26,16 +51,39 @@ export const PEAK_Y = h(31.6);
 const PAV_X0 = h(454.4), PAV_X1 = h(462.4), PAV_Y = h(71.4);
 
 export function tsuji(b: WorldBuilder): void {
-  // --- the street
-  const yT = rampart(b, [KUMOJI_X1, TSUJI_Y, TSUJI_X1, TSUJI_Y], "tsuji", [[386, 4.2], [399, 3.6]]);
-  for (const [x, w, hh] of [[h(381.2), 170, 150], [h(392.6), 190, 160], [h(397.8), 150, 140], [h(402.6), 170, 150]] as const) b.piece("play", "hut", x, yT(x), { w, h: hh }, { z: 0 });
-  b.piece("play", "canopy", h(380), TSUJI_Y, { w: h(26), h: h(2.4) }, { z: 3 });
-  for (const x of [h(383), h(388), h(395), h(401)]) b.piece("play", "hanglantern", x, TSUJI_Y - h(2.5), { drop: 10, r: 13 }, { z: 4 });
+  // --- the street: weathered imperial sky-causeway masonry, carved back stone parapet, crossroads
+  // tea pavilions & wayside rest shrine, and covered glazed-jade gallery arcade aligned cleanly between bays
+  const yT = viaductRampart(b, [KUMOJI_X1, TSUJI_Y, TSUJI_X1, TSUJI_Y], "tsuji", [[386, 4.2], [399, 3.6]]);
+  // One continuous weathered-stone imperial sky-causeway spanning Tsuji's flat crossroads AND the climbing
+  // kumoji-east ramp (362..448 H) so the 410 H transition has 0 seam, 0 sliced arch, and 0 beige cutoff!
+  b.piece("play", "tsuji.causeway", KUMOJI_X1, TSUJI_Y, {
+    w: h(448) - KUMOJI_X1,
+    depth: h(2.6),
+    pts: [0, 0, TSUJI_X1 - KUMOJI_X1, 0, h(430) - KUMOJI_X1, -h(1.4), h(448) - KUMOJI_X1, h(71.6) - TSUJI_Y],
+    piers: [386, 399, 416, 429, 442].map((x) => h(x) - KUMOJI_X1),
+  }, { z: -0.5 });
+  // crossroads tea inns, lantern/scroll merchant shops & Sky Well lift headhouse (zero cardboard boxes!)
+  b.piece("play", "tsuji.house", h(382.0), yT(h(382.0)), { w: 178, h: 158, variant: 0 }, { z: 0 });
+  b.piece("play", "tsuji.house", h(393.0), yT(h(393.0)), { w: 212, h: 174, variant: 1 }, { z: 0 });
+  b.piece("play", "tsuji.house", h(397.8), yT(h(397.8)), { w: 168, h: 152, variant: 2 }, { z: 0 });
+  b.piece("play", "tsuji.house", h(401.8), yT(h(401.8)), { w: 164, h: 150, variant: 0 }, { z: 0 });
+  // imperial glazed-jade covered gallery canopy with oxblood columns positioned cleanly BETWEEN shop bays
+  const tsujiCols = [0, 3.8, 6.2, 8.6, 11.4, 14.6, 16.4, 19.2, 23.2, 26.0].map((v) => h(v));
+  b.piece("play", "canopy", h(380), TSUJI_Y, { w: h(26), h: h(2.68), cols: tsujiCols, jade: true, lanterns: true, banners: true }, { z: 2 });
+  // crossroads rest shrine (bench, antique bronze bell, rainwater stone basin, shide rope)
   b.usable({ id: "tsuji-shrine", x0: h(386.6), y0: TSUJI_Y - h(1.6), x1: h(388.2), y1: TSUJI_Y, label: "the rest shrine", action: { kind: "say", text: "A rest shrine at the crossroads: a bench, a bell, a bowl of rainwater. You sit a moment and catch your breath." } });
-  b.piece("play", "hut", h(387.4), TSUJI_Y, { w: 120, h: 96 }, { z: 1 });
+  b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 136, h: 114 }, { z: 1 });
+  // grounded wayside street props (stone lantern, bench, tea barrels, jars & crates — clear of Zhusha spawn at 390 H!)
+  b.piece("play", "court.lanternpillar", h(384.9), TSUJI_Y, { h: 132, lit: true, s: 0.72 }, { z: 1 });
+  b.piece("play", "op.barrel", h(383.2), TSUJI_Y, { h: 36, ladle: true }, { z: 1 });
+  b.piece("play", "crate", h(395.3), TSUJI_Y, { w: 36, h: 32 }, { z: 1 });
+  b.piece("play", "jar", h(395.8), TSUJI_Y, { h: 28, glaze: "celadon" }, { z: 1 });
+  b.piece("play", "jar", h(396.15), TSUJI_Y, { h: 22, glaze: "ink" }, { z: 1 });
+  b.piece("play", "op.bench", h(399.5), TSUJI_Y, { w: 86 }, { z: 1 });
   // the bamboo flume's mouth: the way down to Yuemen, one way (sections/yuemen.ts)
   b.usable({ id: "tsuji-flume", x0: h(378.8), y0: TSUJI_Y - h(1.4), x1: h(380.4), y1: TSUJI_Y, label: "ride the flume down", action: { kind: "ride", ride: "flume", dir: 1 } });
-  b.piece("play", "hut", h(405.2), TSUJI_Y, { w: 200, h: 170 }, { z: 0 });
+  // Sky Well lift headhouse (iron winch pulley & chain inside gable bay)
+  b.piece("play", "tsuji.house", h(405.2), TSUJI_Y, { w: 204, h: 178, variant: 3 }, { z: 0 });
   b.usable({ id: "skywell-lift-top", x0: h(404.2), y0: TSUJI_Y - h(1.8), x1: h(406.2), y1: TSUJI_Y, label: "the Sky Well lift", action: { kind: "say", text: "The Sky Well lift's cage is down at the bottom of the well, chained. It opens from the floor." } });
   b.spawn({ id: "tsuji", x: h(390), y: TSUJI_Y, facing: 1 });
   b.place({ id: "tsuji", name: "Tsuji", x0: KUMOJI_X1 + h(2), x1: TSUJI_X1, y0: h(66), y1: h(90), title: "place", spawn: "tsuji" });
@@ -43,10 +91,11 @@ export function tsuji(b: WorldBuilder): void {
   chainStair(b);
   eastward(b);
 
-  // --- the frames: the town narrow at play zoom; the stair a little wide, looking up the needle
+  // --- the frames: the town narrow at play zoom (horizon lifted so Bell & Drum sky palaces stay unclipped);
+  // the stair a little wide, looking up the needle
   b.track({ id: "tsuji", x0: KUMOJI_X1, x1: TSUJI_X1, y0: h(70), y1: h(100), bounds: [h(240), h(480)], keys: [
-    { x: KUMOJI_X1, zoom: 1, anchor: 0.66, horizon: 0.38, lead: 0.06 },
-    { x: TSUJI_X1, zoom: 1, anchor: 0.66, horizon: 0.38, lead: 0.06 },
+    { x: KUMOJI_X1, zoom: 1, anchor: 0.69, horizon: 0.45, lead: 0.06 },
+    { x: TSUJI_X1, zoom: 1, anchor: 0.69, horizon: 0.45, lead: 0.06 },
   ] });
   b.track({ id: "chain-stair", x0: NEEDLE_X0 - h(3), x1: NEEDLE_X1 + h(3), y0: h(25), y1: TSUJI_Y - h(0.8), keys: [
     { x: NEEDLE_X0 - h(3), zoom: 0.78, anchor: 0.55, horizon: 0.4, lead: 0, fixX: (NEEDLE_X0 + NEEDLE_X1) / 2 },
@@ -76,7 +125,7 @@ function chainStair(b: WorldBuilder): void {
   flights.forEach(([fx, fy, tx, ty], k) => {
     const pts = fx < tx ? [fx, fy, tx, ty] : [tx, ty, fx, fy];
     b.walk(pts, { surface: "stone", stair: true, name: `chain-stair-${k + 1}` });
-    b.piece("play", "boardwalk", 0, 0, { pts }, { z: 2 });
+    b.piece("play", "plank", pts[0]!, pts[1]! - 2, { w: pts[2]! - pts[0]!, y1: pts[3]! - pts[1]!, stair: true }, { z: 2 });
     if (k === flights.length - 1) return;
     // the landing at its top, a rail on its outer side
     const right = tx > fx;
@@ -90,19 +139,23 @@ function chainStair(b: WorldBuilder): void {
   b.walk([h(366.4), PEAK_Y, h(368.4), PEAK_Y], { surface: "stone", oneWay: true, name: "the-peak" });
   b.wall({ x: h(366.35), y0: PEAK_Y - h(3), y1: PEAK_Y + h(0.1), reason: "rail", from: "right" });
   b.piece("front", "rail", 0, 0, { pts: [h(366.3), PEAK_Y + 2, h(366.7), PEAK_Y + 2], h: 46, every: 30 }, { z: 1 });
-  b.piece("play", "hut", h(367.3), PEAK_Y, { w: 100, h: 84 }, { z: 1 });
+  b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 108, h: 96, summit: true }, { z: 1 });
+  // summit sanctuary dressing across the Needle crown: stone lantern pillar, gnarled Huangshan cliff pines rooted into mossy crag mounds & wayside bench
+  b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 112, lit: true, s: 0.66 }, { z: 0 });
+  b.piece("play", "op.pine", h(371.4), PEAK_Y + 10, { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32 }, { z: 0, seed: 711 });
+  b.piece("play", "op.bench", h(373.0), PEAK_Y, { w: 74 }, { z: 1 });
+  b.piece("play", "op.pine", h(375.5), PEAK_Y + 12, { h: 214, dir: 1, arm: [148, 0.56], bend: 1.05, armsFrom: 0.36, roots: 58, grip: 38 }, { z: 0, seed: 719 });
   b.usable({ id: "peak-shrine", x0: h(366.6), y0: PEAK_Y - h(1.4), x1: h(368.0), y1: PEAK_Y, label: "the summit shrine", action: { kind: "say", text: "The summit shrine on the needle: a bell rope, a bowl of coins, the whole land below. Beside it the Kite Line's post, its line strung down to the East Pavilion." } });
   b.spawn({ id: "the-peak", x: h(367.6), y: PEAK_Y, facing: 1 });
   b.place({ id: "the-peak", name: "The Peak", x0: h(366), x1: h(378), y0: h(25), y1: h(36), title: "place", spawn: "the-peak" });
 }
 
 function eastward(b: WorldBuilder): void {
-  // --- Kumoji's east stretch, rising gently to the pavilion's bridge
-  const yE = rampart(b, [TSUJI_X1, TSUJI_Y, h(430), TSUJI_Y - h(1.4), h(448), h(71.6)], "kumoji-east", [[416, 4.0], [429, 3.6], [442, 4.4]]);
-  void yE;
-  // the plank bridge to the pavilion (a gap below, the sea of mist)
+  // --- Kumoji's east stretch, rising gently to the pavilion's bridge (dressed by the continuous tsuji.causeway above)
+  const yE = viaductRampart(b, [TSUJI_X1, TSUJI_Y, h(430), TSUJI_Y - h(1.4), h(448), h(71.6)], "kumoji-east", [[416, 4.0], [429, 3.6], [442, 4.4]]);
+  // the arched cedar & hemp suspension footbridge to the East Pavilion (grounded onto both bridgeheads!)
   b.walk([h(448), h(71.6), PAV_X0, PAV_Y], { surface: "wood", oneWay: true, name: "pavilion-bridge" });
-  b.piece("play", "boardwalk", 0, 0, { pts: [h(448), h(71.6) - 1, PAV_X0, PAV_Y - 1] }, { z: 2 });
+  b.piece("play", "plank", h(448), h(71.6), { w: PAV_X0 - h(448), y1: PAV_Y - h(71.6), bridge: true }, { z: 2 });
   // --- the East Pavilion: galleries stacked up a lone pillar, stairs zigzagging between them
   // (each flight comes out on a small landing at a side, never under a floor, so the way down
   // leads on too: up the east side, back west, up east to the top gallery and the kite station)
@@ -111,7 +164,7 @@ function eastward(b: WorldBuilder): void {
   b.piece("play", "pillar", (PAV_X0 + PAV_X1) / 2, crown, { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true }, { z: -2 });
   b.walk([PAV_X0, PAV_Y, PAV_X1, PAV_Y], { surface: "wood", depth: h(1), name: "pavilion-1" });
   b.wall({ x: PAV_X1 + h(0.05), y0: crown - h(2), y1: PAV_Y + h(1), reason: "rail", from: "left" });
-  floors.forEach((y, i) => b.piece("play", "canopy", PAV_X0 - h(0.4), y, { w: PAV_X1 - PAV_X0 + h(0.8), h: h(i === floors.length - 1 ? 2.6 : 2.2) }, { z: 3 }));
+  floors.forEach((y, i) => b.piece("play", "canopy", PAV_X0 - h(0.4), y, { w: PAV_X1 - PAV_X0 + h(0.8), h: h(i === floors.length - 1 ? 2.6 : 2.2), jade: true, lanterns: true, banners: i === floors.length - 1, deck: true, pillarSpan: [h(1.1), h(7.7)] }, { z: 3 }));
   const flights: [number[], number[]][] = [
     // [the flight (x increasing), the landing at its top]
     [[h(455.0), floors[0]! - h(0.02), h(461.6), floors[1]!], [h(461.6), floors[1]!, PAV_X1, floors[1]!]],
@@ -120,7 +173,7 @@ function eastward(b: WorldBuilder): void {
   ];
   flights.forEach(([pts, landing], i) => {
     b.walk(pts, { surface: "wood", stair: true, name: `pavilion-stair-${i + 1}` });
-    b.piece("play", "boardwalk", 0, 0, { pts }, { z: 1 });
+    b.piece("play", "plank", pts[0]!, pts[1]! - 2, { w: pts[2]! - pts[0]!, y1: pts[3]! - pts[1]!, stair: true }, { z: 1 });
     b.walk(landing, { surface: "wood", oneWay: true, name: `pavilion-${i + 2}` });
     b.piece("play", "plank", landing[0]! - h(0.05), landing[1]!, { w: landing[2]! - landing[0]! + h(0.1) }, { z: 2 });
   });
@@ -141,12 +194,12 @@ function eastward(b: WorldBuilder): void {
     { x: h(362), zoom: 0.62, anchor: 0.5, horizon: 0.42, lead: -0.06 },
     { x: h(464), zoom: 0.62, anchor: 0.5, horizon: 0.42, lead: -0.06 },
   ] });
-  b.spawn({ id: "east-pavilion", x: h(446), y: h(71.8), facing: 1 });
-  b.place({ id: "east-pavilion", name: "East Pavilion", x0: h(447), x1: PAV_X1, y0: h(50), y1: h(80), title: "place", spawn: "east-pavilion" });
+  b.spawn({ id: "east-pavilion", x: h(446), y: yE(h(446)), facing: 1 });
+  b.place({ id: "east-pavilion", name: "East Pavilion", x0: h(445), x1: PAV_X1, y0: h(50), y1: h(80), title: "place", spawn: "east-pavilion" });
   // framed from low on its bridge: the bridge leads in, the pavilion rises out of the top edge
   b.track({ id: "kumoji-east", x0: TSUJI_X1, x1: PAV_X1 + h(2), y0: h(50), y1: h(90), bounds: [h(240), h(480)], keys: [
-    { x: TSUJI_X1, zoom: 1, anchor: 0.62, horizon: 0.4, lead: 0.06 },
-    { x: h(440), zoom: 1, anchor: 0.62, horizon: 0.4, lead: 0.06 },
+    { x: TSUJI_X1, zoom: 1, anchor: 0.66, horizon: 0.45, lead: 0.06 },
+    { x: h(440), zoom: 1, anchor: 0.66, horizon: 0.45, lead: 0.06 },
     { x: h(449), zoom: 0.82, anchor: 0.84, horizon: 0.46, lead: 0, fixX: h(453.5) },
     { x: PAV_X1, zoom: 0.82, anchor: 0.7, horizon: 0.46, lead: 0, fixX: h(456.5) },
   ] });

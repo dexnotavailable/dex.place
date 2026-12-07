@@ -21,7 +21,9 @@ export function planeLevelTable(): Map<PlaneId, number[]> {
  */
 export function levelOfPlane(cam: CamState, id: PlaneId, levels: readonly number[]): number {
   const xf = planeXf(cam, PLANES[id].rate);
-  return levelFor(levels, xf.g) / (cam.zoom >= 1.9 && (id === "sky" || id === "far" || id === "mid" || id === "back") ? 2 : 1);
+  // Below zoom 0.32, atmos.ts:382 ends the lake at the plateau rim; use near's 0.25x rim plate (0.198) so z=0.28 (z04) draws rimBody instead of the deep 0.4255 vista shore
+  const g = id === "near" && cam.zoom <= 0.32 ? Math.min(xf.g, 0.197) : xf.g;
+  return levelFor(levels, g) / (cam.zoom >= 1.9 && (id === "sky" || id === "far" || id === "mid" || id === "back") ? 2 : 1);
 }
 
 /** The tiles of a plane at level lv covering frame rows [ya, yb). */

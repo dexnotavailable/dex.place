@@ -9,6 +9,7 @@
 
 import feel from "../../tesu/zhusha/feel.json" with { type: "json" };
 import { OFUDA_H, OFUDA_IN_IDLE, OFUDA_W } from "./pixel-loader.ts";
+import { isScrolling, whenScrollIdle } from "./quiet.ts";
 
 /** Her art: 128 px skull to sole (tesu/zhusha/contract.ts FIGURE_H). */
 export const FIGURE = 128;
@@ -51,30 +52,61 @@ export function ofudaOnHat(pivot: readonly [number, number] = IDLE_PIVOT): { x: 
 const load = (src: string): Promise<HTMLImageElement> =>
   new Promise((res, rej) => {
     const img = new Image();
-    img.onload = () => res(img);
+    img.decoding = "async";
+    img.onload = () => {
+      if (typeof img.decode === "function") img.decode().then(() => res(img), () => res(img));
+      else res(img);
+    };
     img.onerror = () => rej(new Error(src));
     img.src = src;
   });
 
-/** One move's drawings (only the first with `still`), or null if they cannot be had. */
-export async function loadHer(still: boolean, base: string = HOLDING): Promise<Her | null> {
+/** One move's drawings: loads frame 0 immediately (zero 16-PNG decode burst), then gently backfills remaining
+ *  frames one-at-a-time on idle slices (only frame 0 with `still`), or null if they cannot be had. */
+export async function loadHer(still: boolean, base: string = HOLDING, onMore?: () => void): Promise<Her | null> {
   try {
     const res = await fetch(base + "anim.json");
     if (!res.ok) return null;
     const def = (await res.json()) as AnimJson;
-    const use = still ? def.frames.slice(0, 1) : def.frames;
-    const frames = await Promise.all(use.map((f) => load(base + f.file)));
-    const f0 = frames[0]!;
-    return { frames, ticks: use.map((f) => Math.max(1, f.ticks)), w: f0.naturalWidth, h: f0.naturalHeight, pivot: def.pivot };
+    if (!def.frames.length) return null;
+    const f0 = await load(base + def.frames[0]!.file);
+    const frames: HTMLImageElement[] = [f0];
+    const ticks: number[] = [Math.max(1, def.frames[0]!.ticks)];
+    const her: Her = { frames, ticks, w: f0.naturalWidth, h: f0.naturalHeight, pivot: def.pivot };
+    if (!still && def.frames.length > 1) {
+      let idx = 1;
+      const next = (): void => {
+        if (idx >= def.frames.length) return;
+        if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+          void whenScrollIdle(260).then(next);
+          return;
+        }
+        const f = def.frames[idx++]!;
+        void load(base + f.file).then((im) => {
+          frames.push(im);
+          ticks.push(Math.max(1, f.ticks));
+          if (frames.length === 2) onMore?.();
+          if (idx < def.frames.length) {
+            if (typeof requestIdleCallback === "function") requestIdleCallback(next, { timeout: 1000 });
+            else setTimeout(next, 50);
+          }
+        }, () => undefined);
+      };
+      void whenScrollIdle(260).then(() => {
+        if (typeof requestIdleCallback === "function") requestIdleCallback(next, { timeout: 800 });
+        else setTimeout(next, 60);
+      });
+    }
+    return her;
   } catch {
     return null;
   }
 }
 
 /** The first of `bases` that loads (her waiting loop, falling back to her idle). */
-export async function loadFirst(still: boolean, bases: readonly string[]): Promise<{ her: Her; base: string } | null> {
+export async function loadFirst(still: boolean, bases: readonly string[], onMore?: () => void): Promise<{ her: Her; base: string } | null> {
   for (const base of bases) {
-    const her = await loadHer(still, base);
+    const her = await loadHer(still, base, onMore);
     if (her) return { her, base };
   }
   return null;

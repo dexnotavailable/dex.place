@@ -128,7 +128,8 @@ export const roof = definePainter<RoofP>("hall.roof", {
       const bx = ((lx % (BAY * H)) + BAY * H) % (BAY * H);
       const fx = bx < BAY * H / 2 ? bx : bx - BAY * H; // from the frame's centre
       const haze = clamp((hgt - 16.4) / (RIDGE - 16.4), 0, 1);
-      const fr = frame(X, Y, fx, hgt, haze, dayAt(lx, ly), Math.floor(lx / (BAY * H)));
+      const frameBay = Math.abs(fx) < BAY * H * 0.25 ? Math.round(lx / (BAY * H)) : Math.floor(lx / (BAY * H));
+      const fr = frame(X, Y, fx, hgt, haze, dayAt(lx, ly), frameBay);
       if (fr) return fr;
       // --- purlins: a lit underside lip, the body, a dark top where the rafters sit on it
       const pr = purlinAt(hgt);
@@ -314,29 +315,42 @@ function frame(X: number, Y: number, fx: number, hgt: number, haze: number, day:
   // and a small set half way between frames
   const big = ((bay % 2) + 2) % 2 === 0;
   const mid = a > BAY / 2 - 0.5;
-  // the bracket set on the tie beam (16.4 .. 17.0 H): three tiers, each wider
-  if (hgt < (mid ? 16.82 : 17.0)) {
-    const t = (hgt - 16.4) / (mid ? 0.42 : 0.6); // 0 at the beam .. 1 under the first purlin's frame
-    const tier = Math.min(2, Math.floor(t * 3));
+  // the bracket set on the tie beam (16.4 .. 17.04 H): BOTH main and mid-bay dougong corbels rise solidly all
+  // the way into the 17.15 H first purlin's underside (17.00 H) via a top timber bolster cap — ZERO floating T-blocks!
+  if (hgt < 17.04) {
+    const t = (hgt - 16.4) / 0.64; // 0 at the beam .. 1 flush under the first purlin
     if (mid) a = BAY / 2 - a;
-    const sc = mid ? 0.5 : big ? 1.12 : 0.8;
-    const hw = [0.16, 0.42, 0.7][tier]! * sc;
+    const sc = mid ? 0.62 : big ? 1.12 : 0.84;
+    // top timber bolster cap (t > 0.82) tying every bracket directly into the purlin underside
+    if (t > 0.82) {
+      const capHw = 0.72 * sc;
+      if (a > capHw) return 0;
+      const capEdge = a > capHw - 0.06 || t > 0.94;
+      return wood(haze, (capEdge ? 0.72 : 0.44) - day * 0.24, X, Y);
+    }
+    const tier = Math.min(2, Math.floor((t / 0.82) * 3));
+    const hw = [0.20, 0.44, 0.68][tier]! * sc;
     if (a > hw) return 0;
-    const tv = t * 3 - tier;
-    const block = a < 0.13 || tv > 0.55;
+    const tv = (t / 0.82) * 3 - tier;
+    // solid load-bearing stepped corbel core (no thin disconnected floating bars!)
+    const coreHw = tier === 0 ? 0.16 * sc : [0.16, 0.28, 0.46][tier]! * sc;
+    const block = a < coreHw || tv > 0.46;
     if (!block) return 0;
-    if (tv > 0.86) return wood(haze, 0.95, X, Y); // its shadowed underside
+    if (tv > 0.88) return wood(haze, 0.92, X, Y);
     const end = a > hw - 0.07;
-    // (round 4, W2-g: every set the same teal and gold, a stamp every half bay) each bay's sets painted their own way:
-    // teal blocks with gold ends, red blocks with teal ends, or plain dark timber with only gold ends; a mid set
-    // takes its own bay's paint a step darker
+    // subdued imperial mineral-jade / oxblood / dark-timber attic patina matching lower woodwork
     const paint = Math.floor(hash(bay, mid ? 7 : 5, 5141) * 3);
-    if (paint === 2) return tv < 0.66 && !end ? mt(M.gold, 0.3 + day * 0.3, X, Y, 0.4, 1, 0) : wood(haze, (end ? 0.38 : 0.55) - day * 0.25, X, Y);
-    if (end) return paint === 1 ? tn(P.jade, clamp(0.75 - day * 0.2, 0, 1), X, Y, 0) : mt(M.gold, 0.32 + day * 0.3 + (mid ? 0.1 : 0), X, Y, 0.35, 1, 0);
-    if (paint === 1) return mt(M.verm, 0.3 + day * 0.25 - (mid ? 0.08 : 0) + (tv < 0.7 ? 0.04 : -0.04), X, Y, 0.45, 1, 0);
-    return tn(P.jade, clamp(0.8 - day * 0.2 + (mid ? 0.06 : 0) + (tv < 0.7 ? -0.05 : 0.05), 0, 1), X, Y, 0);
+    if (paint === 2) return tv < 0.62 && !end ? mt(M.gold, 0.28 + day * 0.26, X, Y, 0.45, 1, 0) : wood(haze, (end ? 0.42 : 0.56) - day * 0.22, X, Y);
+    if (end) return paint === 1 ? tn(P.jade, clamp(0.84 - day * 0.14, 0.68, 1), X, Y, 0) : mt(M.gold, 0.30 + day * 0.26 + (mid ? 0.08 : 0), X, Y, 0.40, 1, 0);
+    if (paint === 1) return mt(M.verm, 0.26 + day * 0.22 - (mid ? 0.06 : 0) + (tv < 0.68 ? 0.04 : -0.04), X, Y, 0.50, 1, 0);
+    return tn(P.jade, clamp(0.86 - day * 0.14 + (mid ? 0.04 : 0) + (tv < 0.68 ? -0.04 : 0.04), 0.70, 1), X, Y, 0);
   }
-  if (mid) return 0;
+  // subtle vertical stub-post tying mid-bay brackets up from the first purlin into the second purlin (17.04..18.15 H)
+  if (mid) {
+    a = BAY / 2 - a;
+    if (hgt < 18.15 && a < 0.085) return wood(Math.min(1, haze + 0.02), (fx < 0 ? 0.46 : 0.68) - day * 0.22, X, Y);
+    return 0;
+  }
   // (round 4, W2-g) every third frame carries a pair of carved pendants (hanging-flower posts) let down from its first
   // beam's ends either side of the bracket set: a short square post, a gilt collar, a lotus bud turned in red lacquer
   if (((bay % 3) + 3) % 3 === 0 && hgt > 16.5 && hgt < 17.32) {

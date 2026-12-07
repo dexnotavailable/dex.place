@@ -26,6 +26,8 @@ export const wisp = definePainter<WispP>("sky.wisp", {
   paint(c, p) {
     const b = c.buf;
     const frame = (p.frame ?? 0) & 3;
+    const pfA = frame / 4, pfB = ((frame + 2) & 3) / 4;
+    const wA = 0.5 - 0.5 * Math.cos(pfA * Math.PI * 2);
     const dens = p.density ?? 0.7;
     const X0 = Math.max(b.ox, Math.floor(c.X(0))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w)));
     const Y0 = Math.max(b.oy, Math.floor(c.Y(-p.h * 0.75))), Y1 = Math.min(b.y1, Math.ceil(c.Y(p.h * 0.6)));
@@ -40,9 +42,10 @@ export const wisp = definePainter<WispP>("sky.wisp", {
         const ly = c.ly(y + 0.5);
         const v = (ly - mid) / Math.max(1e-3, half);
         if (v < -1 || v > 1) continue;
-        // denser along the lower half (mist lies on something), rolling inner texture
+        // denser along the lower half (mist lies on something), seamlessly periodic 4-frame rolling drift
         const prof = (1 - v * v) * (v > 0 ? 1 : 0.8);
-        const roll = vnoise(lx / (p.h * 1.2) + frame * 0.35, ly / (p.h * 0.45), c.seed + 3);
+        const uR = lx / (p.h * 1.2), vR = ly / (p.h * 0.45);
+        const roll = wA * vnoise(uR + pfA * 1.4, vR, c.seed + 3) + (1 - wA) * vnoise(uR + pfB * 1.4, vR, c.seed + 17);
         const a = prof * along * dens * (0.55 + 0.7 * roll);
         if (bayer4(x, y) >= clamp(a, 0, 1)) continue;
         b.set(x, y, a > 0.75 && v < -0.2 ? P.cloud[0]! : a > 0.45 ? P.cloud[1]! : P.cloud[2]!);

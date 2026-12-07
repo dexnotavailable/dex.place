@@ -159,7 +159,7 @@
 .bpost__link { text-decoration: none; }
 .bpost__link::after { content: ""; position: absolute; inset: 0; }
 .bpost__link:focus-visible { outline: none; box-shadow: none; }
-.bpost:has(.bpost__link:focus-visible) { outline: var(--bw) solid var(--yellow); outline-offset: 4px; transform: translate(-2px, -2px) scale(1.01); border-color: var(--cyan); box-shadow: 6px 6px 0 var(--cyan); }
+.bpost:has(.bpost__link:focus-visible) { outline: var(--bw) solid var(--azure); outline-offset: 4px; transform: translate(-2px, -2px) scale(1.01); border-color: var(--cyan); box-shadow: 6px 6px 0 var(--cyan); }
 .bpost__sum { margin-top: 4px; color: var(--fg-2); max-width: 62ch; }
 .bpost__meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: var(--fs-14); color: var(--muted); text-align: right; }
 .bpost__go { line-height: 0; color: var(--muted); transition: translate var(--d-pop) steps(2, end), color var(--d-hover) var(--ease-std); }
@@ -280,7 +280,7 @@
 /* On this page (wide screens) */
 .dtoc { position: sticky; top: calc(var(--hdr-h) + 24px); isolation: isolate; padding-left: 14px; border-left: var(--bw) solid var(--line); }
 .dtoc__title { margin-bottom: 10px; padding-left: 10px; }
-.toc-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
+.toc-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
 .toc-list a {
   display: block;
   padding: 6px 10px;
@@ -306,7 +306,7 @@
   border: var(--bw) solid var(--shadow);
   box-shadow: 2px 2px 0 var(--shadow);
   opacity: 0;
-  transition: translate 300ms var(--ease-move), height 300ms var(--ease-move), opacity 160ms var(--ease-std);
+  transition: translate 120ms var(--ease-out), height 120ms var(--ease-out), opacity 120ms var(--ease-std);
 }
 .dtoc[data-ready] .dtoc__ind { opacity: 1; }
 /* Without the scroll-spy the current entry has no block: keep its text light. */
@@ -426,13 +426,21 @@
 @keyframes readbar { from { scale: 0 1; } to { scale: 1 1; } }
 
 /* ================================================================ prose */
+/* Prose headings own their exact header clearance directly (88px desktop / 76px mobile) so hash & TOC jumps never
+   clip under the 64px sticky navbar or double-stack with html scroll-padding-top; focusable controls keep 80px. */
+html:has(.prose) { scroll-padding-top: 0; }
+html:has(.prose) .hdr, html:has(.prose) .hdr * { scroll-margin-top: 0; }
+html:has(.prose) .prose :is(a, button, input, summary, [tabindex]) { scroll-margin-top: calc(var(--hdr-h) + 16px); }
 .prose { max-width: var(--measure); font-size: var(--fs-body); line-height: 1.7; overflow-wrap: break-word; color: var(--fg); }
 .prose > * + * { margin-top: 1.15em; }
 .prose h2, .prose h3, .prose h4 {
   position: relative;
   line-height: 1.2;
-  scroll-margin-top: 16px;
+  scroll-margin-top: calc(var(--hdr-h) + 24px);
   text-wrap: balance;
+}
+@media (max-width: 699px) {
+  .prose h2, .prose h3, .prose h4 { scroll-margin-top: calc(var(--hdr-h) + 12px); }
 }
 /* Section headings in the pixel face (short); everything else plain. */
 /* h2 opens a new part: a hairline across the measure above it, so long pages scan in blocks. */
@@ -499,7 +507,8 @@
   line-height: 1.5;
 }
 
-.prose .keys { white-space: nowrap; }
+.prose .keys { display: inline-block; white-space: nowrap; }
+.prose td kbd { margin-block: 2px; }
 
 .prose blockquote {
   padding: 4px 0 4px 20px;
@@ -541,6 +550,11 @@
   text-align: center;
 }
 .nsfw__veil .tag { min-height: 28px; padding: 0 12px; font-size: var(--fs-14); }
+@media (max-width: 560px) {
+  /* Wide strip figures on 390px phones stay ~86px tall: side-by-side keeps badge + 44px button clear of edges */
+  .nsfw__veil { flex-direction: row; flex-wrap: wrap; gap: 10px; padding: 8px 12px; }
+  .nsfw__show { min-height: 44px; }
+}
 .nsfw__nojs { display: none; max-width: 28ch; color: var(--fg); font-size: var(--fs-14); line-height: 1.4; }
 /* No scripts: the key is gone and a note says why. The page's `js` class is dropped after
    3 s if main.ts has not run yet (render/layout.ts), so `ready` (main.ts finished) also counts. */
@@ -551,7 +565,7 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 .nsfw[data-shown] .nsfw__veil { display: none; }
 .nsfw[data-shown] .nsfw__img { filter: none !important; transform: none; pointer-events: auto; }
 @media (prefers-reduced-motion: no-preference) {
-  .nsfw__img { transition: filter var(--d-reveal) var(--ease-std), transform var(--d-reveal) var(--ease-std); }
+  .nsfw__img { transition: filter 140ms var(--ease-out), transform 140ms var(--ease-out); }
 }
 /* Print keeps it blurred, opened or not. */
 @media print {
@@ -620,15 +634,26 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 .code__lang { font: 400 var(--fs-12) / 1 var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg); }
 .code__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); color: var(--fg-2); }
 .code__copy { margin-left: auto; }
-.code__copy .btn { --pop-off: 2px; width: 32px; min-height: 32px; }
+.code__copy .btn { --pop-off: 2px; width: 36px; min-height: 36px; touch-action: manipulation; }
+/* Keep code blocks on Departure Mono's exact 11px whole-pixel grid (1rem * 68.75% size-adjust = 11.0px; 0.875rem shrank to 9.6px blur) */
 .prose .code pre {
   margin: 0;
   padding: 16px 20px 18px;
   overflow-x: auto;
   color: #eceef2;
-  font-size: 0.875rem;
-  line-height: 1.65;
+  font-size: 1rem;
+  line-height: 1.7;
   tab-size: 2;
+}
+@media (max-width: 699px) {
+  .code__copy .btn { width: 40px; min-height: 40px; }
+}
+@media (max-width: 560px) {
+  .prose .code pre { padding: 14px 14px 16px; }
+  .prose th, .prose td { padding: 8px 10px; font-size: 0.92em; }
+  .prose td:has(kbd) { min-width: 126px; line-height: 1.75; }
+  .prose blockquote { padding: 4px 0 4px 16px; font-size: 1.06em; }
+  .callout { padding: 12px 14px 14px; }
 }
 .prose .code pre:focus-visible { outline-offset: -4px; box-shadow: none; }
 .prose .code code { font-size: inherit; }

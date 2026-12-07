@@ -12,6 +12,7 @@
 
 import { gsap } from "gsap";
 import { pull } from "./choreo-plan.ts";
+import { isScrolling } from "./quiet.ts";
 
 /** The keys that pull (the cards' own keys are lane K's; the header's sit still under the nav's indicator). */
 const KEYS = ".btn, .pick, .ftr__chip, .ftr__nav a, .ftr__kofi, .ftr__mark";
@@ -86,6 +87,8 @@ export function initPointer(root: ParentNode): Pointer {
   const frame = (): void => {
     raf = 0;
     if (Number.isNaN(px)) return;
+    // Never force a 30-button getBoundingClientRect() pass mid-scroll
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) return;
     const now = performance.now();
     if (now - measured > 1000) measure();
     const gx = px + scrollX, gy = py + scrollY;

@@ -110,7 +110,11 @@ export const docsShelf: PanelSpec = {
       if (!books.length) continue;
       const row = el("section", "shelf-row", el("h3", "", g.label));
       const ul = el("ul", "books");
-      for (const d of books) ul.append(el("li", "book", link(`/docs/${d.slug}/`, d.title, "book-title"), d.summary ? el("p", "", d.summary) : null));
+      for (const d of books) {
+        const a = el("a", "book-link", el("span", "book-title", d.title), d.summary ? el("p", "", d.summary) : null);
+        a.href = `/docs/${d.slug}/`;
+        ul.append(el("li", "book", a));
+      }
       row.append(ul);
       b.append(row);
     }
@@ -146,23 +150,31 @@ export const offeringBox: PanelSpec = {
     // the bank QR: no amount by default; a pick fills one in
     const qrBox = el("div", "qr");
     const tag = el("p", "qr-tag");
+    const picks = el("div", "picks");
+    const chips: { bt: HTMLButtonElement; amount: number }[] = [];
+    const syncChips = (amount: number): void => {
+      for (const c of chips) {
+        const active = c.amount === amount;
+        c.bt.classList.toggle("on", active);
+        c.bt.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+    };
     const draw = (amount: number): void => {
       qrBox.replaceChildren(qrCanvas(vietQrPayload(amount), 4));
       qrBox.setAttribute("role", "img");
       qrBox.setAttribute("aria-label", amount ? `Personal bank QR for ${formatVnd(amount)}` : "Personal bank QR, any amount");
       tag.textContent = amount ? formatVnd(amount) : "Any amount (your bank app asks)";
+      syncChips(amount);
     };
-    const picks = el("div", "picks");
-    const any = el("button", "chip", "Any amount");
-    any.type = "button";
-    any.addEventListener("click", () => draw(0));
-    picks.append(any);
-    for (const a of QUICK_PICKS) {
-      const bt = el("button", "chip", formatVnd(a));
+    const addChip = (label: string, amount: number): void => {
+      const bt = el("button", "chip", label);
       bt.type = "button";
-      bt.addEventListener("click", () => draw(a));
+      bt.addEventListener("click", () => draw(amount));
+      chips.push({ bt, amount });
       picks.append(bt);
-    }
+    };
+    addChip("Any amount", 0);
+    for (const a of QUICK_PICKS) addChip(formatVnd(a), a);
     draw(0);
     b.append(el("section", "give", el("h3", "", "Personal bank"), el("p", "", "Vietnamese banking. Scan with any banking app."), qrBox, tag, picks));
     // the ticket wheel under the box, drawn idle until dex accounts exist
@@ -188,9 +200,12 @@ export function hankoDesk(host: SlipHost): PanelSpec {
       b.append(el("p", "lede", "\"Registration opens later. Until then, a ledger slip: your progress, written down, to carry to another device.\""));
       const code = host.writeSlip();
       const out = el("input", "slip-code");
+      out.type = "text";
       out.readOnly = true;
       out.value = code;
+      out.placeholder = "No ledger slip recorded yet";
       out.setAttribute("aria-label", "Your ledger slip");
+      out.addEventListener("click", () => out.select());
       const copy = el("button", "btn", "Copy the slip");
       copy.type = "button";
       copy.addEventListener("click", async () => {
@@ -271,7 +286,8 @@ export function galleryFrame(id: string): PanelSpec {
       img.width = item.width;
       img.height = item.height;
       img.decoding = "async";
-      b.append(el("figure", "piece", img), el("p", "foot", link(`/gallery/${item.id}/`, "Open it on the website", "plain")));
+      const cap = item.alt ? el("figcaption", "art-cap", item.alt) : null;
+      b.append(el("figure", "piece", img, cap), el("p", "foot", link(`/gallery/${item.id}/`, "Open it on the website", "plain")));
     },
   };
 }

@@ -113,6 +113,9 @@ void main() {
   if (uMirror >= 0.0 && row < uMirror) discard;
   // the row of the plane this frame px shows (y down; mirrored about the waterline in the reflection)
   float cy = uMirror >= 0.0 ? 2.0 * uMirror - row : row;
+  // (Round 3) never mirror off-screen upper-world plates (e.g. Kagami's far plain 133 H above Hoai Pho)
+  // down into a lower zone's water reflection when the plane waterline sits in the upper half of the frame
+  if (uMirror >= 0.0 && cy < -8.0 && uMirror < uRes.y * 0.48) discard;
   float px = floor(gl_FragCoord.x);
   float k = vA.z;
   int idx;

@@ -231,9 +231,9 @@ function lookOf(p: KarstP, row: number): Look {
     return { rock: P.range, veg: P.range, vegDark: P.range, lit: 0.26 - row * 0.08, shade: 0.6 - row * 0.12, vegLit: 0.82 - row * 0.14, detail: look === "far" ? 0 : 1 };
   }
   if (look === "mid" || row > 0) {
-    return { rock: P.karst, veg: P.pine, vegDark: P.pine, lit: 0.14, shade: 0.46, vegLit: 0.15, detail: 1 };
+    return { rock: P.karst, veg: P.pine, vegDark: P.pine, lit: 0.24, shade: 0.58, vegLit: 0.2, detail: 1 };
   }
-  return { rock: P.karst, veg: P.moss, vegDark: P.pine, lit: 0.08, shade: 0.56, vegLit: 0.3, detail: 2 };
+  return { rock: P.karst, veg: P.moss, vegDark: P.pine, lit: 0.28, shade: 0.68, vegLit: 0.36, detail: 2 };
 }
 
 /**

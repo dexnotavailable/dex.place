@@ -24,7 +24,7 @@ import { Camera, framingAt } from "./camera.ts";
 import { Collision } from "./collide.ts";
 import { Court, type Prize } from "./court.ts";
 import { Props } from "./props.ts";
-import { Rides } from "./ride.ts";
+import { alightOffset, promptAnchor, Rides } from "./ride.ts";
 import { blendAtmos } from "./atmos-blend.ts";
 import { Sound } from "./sound.ts";
 import { placeAt, THEME_FADE } from "./region-music.ts";
@@ -35,6 +35,7 @@ import { levelOfPlane, openingTiles, tileSpanOf } from "./plates/span.ts";
 import type { ZhushaAssets } from "./player.ts";
 import { Atmos, waterHolds, type MistBand, type SkyGlow } from "./render/atmos.ts";
 import { Motes } from "./render/motes.ts";
+import { drawFlumeRibbon, drawFlumeWake } from "./render/ride-art.ts";
 import { SpriteRenderer } from "./render/sprites.ts";
 import { Opening } from "./opening.ts";
 import { SilentLink, type OpeningLink, type PaperFrom } from "./opening/conductor.ts";
@@ -44,6 +45,7 @@ import { Veils, fallAir, fallHaze } from "./opening/sky.ts";
 import { FallSky, fallSkyOf } from "./opening/fall-sky.ts";
 import { Titles } from "./title.ts";
 import { PlaneRenderer, type PlaneLook, type TileQuad } from "./render/planes.ts";
+import { planePriority, prefetchMotion, prefetchRequests, tileUploadCap, type PrefetchMotion } from "./render/prefetch.ts";
 import { eyeY, planeLevels, planeXf, rowOf, type CamState } from "./render/view.ts";
 import { currentWorld } from "./world/current.ts";
 import { isReload, loadSave, resumePlace, writeSave, type TesuSave } from "./save.ts";
@@ -179,7 +181,7 @@ export class TesuGame {
     }
   }
   readonly save: TesuSave;
-  readonly motes = new Motes({ colours: [[1, 0.98, 0.9], [0.95, 0.97, 1], [1, 0.93, 0.7]], count: 46, drift: [7, -3], sway: 9, size: 1 });
+  readonly motes = new Motes({ colours: [[1, 0.96, 0.84], [0.99, 0.92, 0.72], [0.97, 0.95, 0.86]], count: 46, drift: [7, -3], sway: 9, size: 1 });
   refl: Target;
   debug = false;
   manual = false;
@@ -211,10 +213,20 @@ export class TesuGame {
   /** (round 7) The frame size the last picture was drawn at; the first scene has been shown. */
   private drawnAt = "";
   private shown = false;
+  /** Previous frame camera centre & per-frame camera velocity (world px/frame) for directional tile prefetch. */
+  private prevCam: [number, number] | null = null;
+  private camVel: [number, number] = [0, 0];
+  /** Reused scratch camera for zero-allocation door-cut & falling landing-zone tile lookahead. */
+  private scratchCam = new Camera();
+  /** Cached Yuemen Flume polyline for 1:1 pixel-art rushing water ribbon & wake rendering. */
+  private flumePts: readonly number[] | null = null;
+  /** Instantaneous rider velocity `[vx, vy]` (world px/tick) during active rides for spray wake alignment. */
+  private rideVel: [number, number] = [0, 0];
 
   constructor(readonly r: WorldRenderer, input: Input, assets: ZhushaAssets, opts: TesuOpts) {
     // (engine, perf) adopted at boot (main.ts): the bake's, a worker's, or built there when neither
     this.world = currentWorld();
+    this.flumePts = this.world.rides.find((rd) => rd.id === "flume")?.pts ?? null;
     this.collision = new Collision(this.world.walks, this.world.walls);
     this.collision.minX = 0;
     this.collision.maxX = this.world.w;
@@ -245,7 +257,7 @@ export class TesuGame {
       // TESU's moment: the palace's gate is pinned at 0.8 of the width, so the title keeps to
       // the sky between, at most 56% of the frame wide (on narrow screens it shrinks instead)
       title: (text, hold, out, after, maxFrac) => {
-        this.titles.show(text, true, false, after, maxFrac, { hold, out, fadeIn: this.feel.reducedMotion ? 0.3 : 0 });
+        this.titles.show(text, true, false, after, maxFrac, { hold, out, fadeIn: this.feel.reducedMotion ? 0.08 : 0 });
         this.setFlag("title:tesu");
       },
       titleAt: (t) => this.titles.setTime(true, t),
@@ -255,7 +267,10 @@ export class TesuGame {
       framing: (x) => this.trackFraming(x, false),
       frameW: () => this.r.iw,
       frameH: () => this.r.ih,
-      cut: () => { this.cutFade = 1; },
+      cut: () => {
+        if (this.opening.T >= BEATS.camera.widest.from && this.opening.T < BEATS.camera.easeIn.from) return;
+        this.cutFade = 1;
+      },
       cine: (on) => { document.documentElement.classList.toggle("cine", on); },
     });
     this.refl = makeTarget(gl, r.iw, r.ih, false);
@@ -278,6 +293,7 @@ export class TesuGame {
     this.feel = new Feel(labCam, assets.feel);
     cam.reducedMotion = this.feel.reducedMotion;
     this.titles.reducedMotion = this.feel.reducedMotion;
+    this.opening.reducedMotion = this.feel.reducedMotion;
     SpriteRenderer.driftScale = this.feel.reducedMotion ? 0.25 : 1;
     // frozen controls read nothing; "down" only means drop-through on one-way ground
     this.inputProxy = new Proxy(input, {
@@ -419,8 +435,26 @@ export class TesuGame {
     writeSave(this.save);
   }
 
-  spawnAt(s: Spawn): void {
+  private syncRidingHud(): void {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.classList.toggle("riding", !!this.rides.active);
+    root.classList.toggle("in-transit", !!(this.rides.active || this.cloudDrop || this.cut || this.tug));
+  }
+
+  spawnAt(s: Spawn, keepCut = false): void {
     const b = this.player.body;
+    if (this.rides.active) {
+      this.flags.delete(`ride:${this.rides.active.def.id}`);
+      this.rides.active = null;
+    }
+    this.cloudDrop = false;
+    this.tug = null;
+    if (!keepCut) {
+      this.cut = null;
+      this.fadeCut = 0;
+    }
+    this.syncRidingHud();
     b.x = s.x;
     b.y = s.y;
     b.vx = b.vy = 0;
@@ -429,7 +463,16 @@ export class TesuGame {
     this.player.checkpoint = [s.x, s.y];
     this.collision.move(b, 0, 1);
     this.lastSafe = [b.x, b.y];
+    this.vista = null;
+    if (!this.opening.active) this.titles.clear();
+    else this.titles.clearPlace();
+    this.camera.W = this.r.iw;
+    this.camera.H = this.r.ih;
     this.camera.snap(b.x, b.y, this.framing(), s.facing);
+    this.prevCam = [this.camera.cx, this.camera.cy];
+    this.camVel = [0, 0];
+    // Post-boot warps/spawns/doors: immediately queue & dispatch visible tiles before the next RAF.
+    if (this.shown && !this.holding) this.prefetchCam(this.camera.state(), true, 0);
   }
 
   /** Puts her at world x (y = the ground there) and settles the camera. */
@@ -443,7 +486,7 @@ export class TesuGame {
   /** Doors, services and things to inspect within reach (nearest first). */
   near: Usable | null = null;
   /** A scene cut in progress (through a door). */
-  private cut: { t: number; to: Spawn; title?: string } | null = null;
+  private cut: { t: number; to: Spawn; title?: string; hold?: number } | null = null;
   /** What happens when she uses something (panels live in the page, not here). */
   onUse: (u: Usable) => void = () => {};
   /** Places already entered this visit (place names show once each). */
@@ -497,6 +540,10 @@ export class TesuGame {
 
   /** The world window is covered by the website: no ticks, no drawing, sound faded down. */
   away = false;
+  /** Player-toggled audio mute (M key or top-right speaker pill). */
+  muted = false;
+  /** Optional master mute GainNode gating Opening Track 1 (standalonePress or embedded Conductor track). */
+  private openingGain: GainNode | null = null;
   /** Waiting for PLAY in the page column (controls held, Kagami still). */
   holding = false;
   /**
@@ -569,6 +616,39 @@ export class TesuGame {
     }
   }
 
+  /** Attaches the GainNode gating Track 1 during standalone Opening playback and syncs current mute state. */
+  attachOpeningGain(gain: GainNode | null): void {
+    this.openingGain = gain;
+    this.syncOpeningMute(true);
+  }
+
+  private syncOpeningMute(instant = false): void {
+    const node = this.openingGain;
+    if (!node) return;
+    const g = node.gain;
+    const target = this.muted ? 0 : 1;
+    const ctx = node.context;
+    if (ctx && typeof g.cancelScheduledValues === "function") {
+      const now = ctx.currentTime;
+      g.cancelScheduledValues(now);
+      if (instant) {
+        g.setValueAtTime(target, now);
+      } else {
+        g.setValueAtTime(g.value, now);
+        g.linearRampToValueAtTime(target, now + 0.015);
+      }
+    } else {
+      g.value = target;
+    }
+  }
+
+  setMuted(muted: boolean): void {
+    if (muted === this.muted) return;
+    this.muted = muted;
+    this.sound.setMuted(muted);
+    this.syncOpeningMute(false);
+  }
+
   /**
    * The press (PLAY or "continue"): the opening starts on the link's clock (the page's conductor: Track 1 as
    * heard). Without one (tools) it runs silent on the world's own simulated time.
@@ -579,6 +659,21 @@ export class TesuGame {
     this.awaitingPress = false;
     this.frozen = 0;
     this.sound.locked = false;
+    this.sound.setMuted(this.muted);
+    // Route embedded Conductor's Track 1 through a muteable GainNode before t0 (+50 ms) when not already wrapped by standalonePress.
+    const linkTrack = (link as { track?: { out?: GainNode } } | undefined)?.track;
+    if (!this.openingGain && link?.ctx && linkTrack?.out && typeof linkTrack.out.disconnect === "function" && typeof link.ctx.createGain === "function") {
+      try {
+        const g = link.ctx.createGain();
+        g.gain.setValueAtTime(this.muted ? 0 : 1, link.ctx.currentTime);
+        linkTrack.out.disconnect();
+        linkTrack.out.connect(g);
+        g.connect(link.ctx.destination);
+        this.openingGain = g;
+      } catch { /* mocked audio context */ }
+    } else {
+      this.syncOpeningMute(true);
+    }
     if (link?.ctx) this.sound.start(link.ctx, (url) => link.decoded?.(url) ?? null);
     this.openingLink = link ?? null;
     // (way 4) from the jetty's window: the camera eases from that held frame into way 4's own keys
@@ -725,9 +820,9 @@ export class TesuGame {
       this.camera.update(b.x, b.y, this.player.facing, b.vx, keep !== null && keep < f.zoom ? { ...f, zoom: keep } : f);
     }
     this.paperTick();
-    // reduced motion: a cut between held frames is a short dithered cross-fade, not a swing
+    // reduced motion: a cut between held frames is a brisk cross-fade so beat reveals (e.g. TESU at bar 16) land full-bright
     if (this.camera.cuts !== cuts && this.tick > 2) this.cutFade = 1;
-    this.cutFade = Math.max(0, this.cutFade - 1 / 12);
+    this.cutFade = Math.max(0, this.cutFade - 1 / 4);
     this.tugTick();
     this.cutTick();
     if (this.vista) {
@@ -737,9 +832,10 @@ export class TesuGame {
     this.syncGates();
     this.syncFall();
     this.doorTick();
+    if (this.court.busy) this.warmCourtSprites(this.camera.state());
     this.near = this.cut || this.tug || this.rides.active || this.warp || this.opening.state === "cine" || this.holding || this.player.r.active ? null : this.findNear();
     this.placeNames();
-    this.motes.update(1 / 60);
+    this.motes.update(this.feel.reducedMotion ? 1 / 240 : 1 / 60);
     this.scoreTick();
     this.titles.update(1 / 60);
     if (this.tick % 60 === 0) this.notePlace();
@@ -772,17 +868,27 @@ export class TesuGame {
     // on a ropeway: the car carries her, its floor is her ground, nothing else applies
     if (this.rides.active) {
       this.frozen = Math.max(this.frozen, 2);
-      const was = b.x;
+      const wasX = b.x, wasY = b.y;
       const done = this.rides.tick(b);
-      // on a slide she faces the way the flume runs
-      if (this.rides.active?.def.slide && Math.abs(b.x - was) > 0.2) this.player.facing = b.x > was ? 1 : -1;
-      // a slide's feel: spray kicked up on the steep runs, the frame jolting at the drops
-      if (this.rides.active?.def.slide && this.tick % 6 === 0) {
-        const sl = this.rides.slope();
-        if (sl > 0.25) this.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: this.player.facing });
-        if (sl > 0.8) this.camera.shake(1.5, 6);
+      const active = this.rides.active;
+      const rdx = b.x - wasX, rdy = b.y - wasY;
+      if (Math.hypot(rdx, rdy) > 0.05) this.rideVel = [rdx, rdy];
+      // Face the true direction of travel on both slides (Flume) and the Kite Line
+      if (active && (active.def.slide || active.def.id === "kite-line") && Math.abs(rdx) > 0.15) {
+        this.player.facing = rdx > 0 ? 1 : -1;
+      }
+      // Subtle drop rumble on steep flume plunges (white-jade spray wake renders cleanly in ride-art.ts)
+      if (active?.def.slide && this.tick % 6 === 0 && this.rides.slope() > 0.8) {
+        this.camera.shake(1.5, 6);
       }
       this.player.update(this.inputProxy, this.rides.world as unknown as MoveWorld);
+      if (active) {
+        if (active.def.id === "kite-line") {
+          this.player.ridePose("ride_kite");
+        } else if (active.def.slide) {
+          this.player.ridePose(this.rides.slope() > 0.32 ? "ride_flume_steep" : "ride_flume");
+        }
+      }
       this.court.tick();
       this.player.afterHits();
       this.props.tick();
@@ -1033,10 +1139,12 @@ export class TesuGame {
     this.drawOfuda(cam, false, true);
   }
 
-  /** How near the lens the falling paper is now (opening/timeline.ts paperLensAt; reduced motion: never). */
+  /** How near the lens the falling paper is now (opening/timeline.ts paperLensAt; reduced motion holds full lens detail on the still sky shot). */
   private paperLens(): number {
     const o = this.opening;
-    return o.active && o.T < HANDOFF_T && !this.feel.reducedMotion ? paperLensAt(o.T, o.way) : 0;
+    if (!o.active || o.T >= HANDOFF_T) return 0;
+    if (this.feel.reducedMotion) return o.T < (BEATS.camera.reduced[1]?.from ?? 8.622) ? Math.max(0.95, paperLensAt(o.T, o.way)) : 0;
+    return paperLensAt(o.T, o.way);
   }
 
   /** (the lens) Near the camera the falling paper is in front of every plane (the fog in front of the camera passes over it). */
@@ -1076,7 +1184,8 @@ export class TesuGame {
     if (!this.opening.hint) return;
     const xf = planeXf(cam, 1), b = this.player.body;
     const fx = Math.round(b.x * xf.s + xf.offX + 0.5 * H * Math.min(1, xf.s) + 8);
-    const fy = Math.round((b.y - 0.62 * H) * xf.s + xf.offY + Math.round(Math.sin(this.time * 4) * 1.5));
+    const bob = this.feel.reducedMotion ? 0 : Math.round(Math.sin(this.time * 4) * 1.5);
+    const fy = Math.round((b.y - 0.62 * H) * xf.s + xf.offY + bob);
     const r = this.r;
     const ink: [number, number, number] = [0.106, 0.098, 0.133];
     r.begin(0, 0, DAY, []);
@@ -1413,6 +1522,9 @@ export class TesuGame {
     let best: Usable | null = null, bd = Infinity;
     for (const u of this.world.usables) {
       if (u.unless && this.flags.has(u.unless)) continue;
+      // During an active Prize Court bout, suppress all ring/board prompts (incl. prow-stair under the Lion's back);
+      // only the west Hall exit doors remain reachable if the player chooses to leave and cancel the bout.
+      if (this.court.busy && u.id !== "court-doors") continue;
       if (b.x < u.x0 - reach || b.x > u.x1 + reach || b.y < u.y0 - reach || b.y - b.h > u.y1 + reach) continue;
       // the thing she stands in front of wins over a neighbour whose centre is nearer
       const edge = b.x < u.x0 ? u.x0 - b.x : b.x > u.x1 ? b.x - u.x1 : 0;
@@ -1425,16 +1537,23 @@ export class TesuGame {
   /** F, Enter or a tap on the thing: use what is within reach. */
   use(u: Usable | null = this.near): void {
     if (!u || this.cut || this.tug || this.opening.state === "cine" || this.holding) return;
-    // the board waits while a bout is on; leaving through a door ends the bout
-    if (this.court.busy && u.action.kind === "panel" && u.action.panel === "board") return;
+    // the board and ring stairwell wait while a bout is on; leaving through the Hall doors ends the bout
+    if (this.court.busy && u.id !== "court-doors") return;
     if (u.action.kind === "ride") {
       if (this.rides.active) return;
       this.court.cancel();
       const b = this.player.body;
       if (!this.rides.board(u.action.ride, u.action.dir, b)) return;
       this.flags.add(`ride:${u.action.ride}`);
-      this.player.facing = u.action.dir;
+      const [dvx, dvy] = this.rides.direction();
+      this.rideVel = [dvx, dvy];
+      this.player.facing = Math.abs(dvx) > 1 ? (dvx > 0 ? 1 : -1) : u.action.dir;
+      const rideId = u.action.ride;
+      const rDef = this.world.rides.find((rd) => rd.id === rideId);
+      if (rideId === "kite-line") this.player.ridePose("ride_kite");
+      else if (rDef?.slide) this.player.ridePose(this.rides.slope() > 0.32 ? "ride_flume_steep" : "ride_flume");
       this.frozen = Math.max(this.frozen, 2);
+      this.syncRidingHud();
       this.feel.sound("lift-start", 1);
       return;
     }
@@ -1461,6 +1580,14 @@ export class TesuGame {
   private arrive(def: WorldDef["rides"][number], dir: 1 | -1): void {
     const b = this.player.body;
     this.flags.delete(`ride:${def.id}`);
+    this.rideVel = [0, 0];
+    this.syncRidingHud();
+    this.player.posed("still");
+    const stepOut = alightOffset(def.id, dir, H);
+    if (stepOut !== 0) {
+      b.x += stepOut;
+      this.player.facing = dir;
+    }
     b.grounded = false;
     b.vy = 0;
     // (from a hair above, so a station's ground a pixel off the car's floor still takes her)
@@ -1493,6 +1620,7 @@ export class TesuGame {
     const b = this.player.body;
     for (const u of this.world.usables) {
       if (u.unless && this.flags.has(u.unless)) continue;
+      if (this.court.busy && u.id !== "court-doors") continue;
       if (x >= u.x0 && x <= u.x1 && y >= u.y0 - H && y <= u.y1 && Math.abs(b.x - (u.x0 + u.x1) / 2) < 4 * H) return u;
     }
     return null;
@@ -1502,10 +1630,20 @@ export class TesuGame {
   private cutTick(): void {
     const c = this.cut;
     if (!c) return;
+    if (c.t === 0) {
+      // Pre-warm destination tiles across the 16-tick fade-to-black so arrival never flashes sky holes.
+      this.prefetchCam(this.camForSpot(c.to.x, c.to.y, c.to.facing), false, 1, ["play", "back", "front"]);
+    }
+    if (c.t === 16 && !this.manual && this.loading && (c.hold ?? 0) < 18) {
+      c.hold = (c.hold ?? 0) + 1;
+      this.frozen = Math.max(this.frozen, 2);
+      this.fadeCut = 1;
+      return;
+    }
     c.t++;
     this.frozen = Math.max(this.frozen, 2);
     if (c.t === 16) {
-      this.spawnAt(c.to);
+      this.spawnAt(c.to, true);
       if (c.to.y >= INTERIOR_Y && !this.entered.has(`vista:${c.to.id}`)) {
         // the held Vista entrance shot of an indoors-grand room (about 2.5 s; moving ends it)
         this.entered.add(`vista:${c.to.id}`);
@@ -1513,6 +1651,7 @@ export class TesuGame {
         if (room && room.vista !== undefined) {
           this.vista = { zoom: 0.5, x: (room.x0 + room.x1) / 2, y: room.vista, anchor: 0.82, t: 2.5 };
           this.camera.snap(this.player.body.x, this.player.body.y, this.framing(), c.to.facing);
+          if (this.shown) this.prefetchCam(this.camera.state(), true, 0);
         }
       }
     }
@@ -1523,20 +1662,76 @@ export class TesuGame {
     }
   }
 
+  /** Computes the snapped camera state for an upcoming destination (door cut or falling landing track). */
+  private camForSpot(x: number, y: number, facing: 1 | -1): CamState {
+    const has = (fl: string): boolean => (fl === "opening" ? false : this.flags.has(fl));
+    let f = framingAt(this.world.tracks, x, has, y);
+    if (!f.bounds && y < INTERIOR_Y) f = { ...f, bounds: [0, this.world.w] };
+    const sc = this.scratchCam;
+    sc.W = this.r.iw;
+    sc.H = this.r.ih;
+    sc.reducedMotion = this.camera.reducedMotion;
+    sc.snap(x, y, f, facing);
+    return sc.state();
+  }
+
+  private static readonly COURT_SPRITES = ["champion", "bao", "gong", "stands", "glint", "install-bar", "champion-hp"] as const;
+
+  /** Pre-warms every pose of the Prize Court cast & champion so stagger/bow/out never fall back to idle frame 0. */
+  private warmCourtSprites(cam: CamState): void {
+    if (cam.W <= 0 || cam.H <= 0) return;
+    let queued = false;
+    for (const id of TesuGame.COURT_SPRITES) {
+      const def = this.spriteById.get(id);
+      if (def && this.sprites.warm(def, cam, this.manual)) queued = true;
+    }
+    if (queued && !this.manual && !this.isScrollPaused()) this.store.pump(6, 24);
+  }
+
+  /** Queues visible tiles for `cam` center-out and dispatches them to workers immediately. */
+  private prefetchCam(cam: CamState, immediate: boolean, priBase = 0, planes: readonly PlaneId[] = PLANE_IDS): void {
+    if (cam.W <= 0 || cam.H <= 0) return;
+    for (const id of planes) {
+      const lv = this.levelOf(cam, id);
+      const { tx0, tx1, ty0, ty1 } = this.tileSpan(cam, id, lv, 0, cam.H);
+      const cxT = (tx0 + tx1) / 2, cyT = (ty0 + ty1) / 2;
+      const planePri = planePriority(id);
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) {
+          const pri = priBase + planePri + Math.hypot(tx - cxT, ty - cyT) * 0.5;
+          if (immediate) this.store.get(id, lv, tx, ty, pri);
+          else this.store.want(id, lv, tx, ty, pri);
+        }
+      }
+    }
+    if (!this.manual && !this.isScrollPaused()) this.store.pump(6, 24);
+  }
+
   /** Small place names, once each per visit, as she crosses into a place. */
   private placeNames(): void {
     const b = this.player.body;
+    const pad = 2 * H;
+    let activePlace: string | undefined;
+    let activeBig: string | undefined;
     for (const p of this.world.places) {
-      if ((p.title !== "place" && p.title !== "big") || this.entered.has(p.id)) continue;
+      if (p.title !== "place" && p.title !== "big") continue;
+      const yMin = p.y0 !== undefined ? p.y0 - pad : -Infinity;
+      const yMax = p.y1 !== undefined ? p.y1 + pad : (p.y0 === undefined ? INTERIOR_Y : Infinity);
+      if (b.x >= p.x0 - pad && b.x <= p.x1 + pad && b.y >= yMin && b.y <= yMax) {
+        if (p.title === "place") activePlace = p.name;
+        else activeBig = p.name;
+      }
+      if (this.entered.has(p.id)) continue;
       if (b.x < p.x0 || b.x > p.x1) continue;
       if ((p.y0 !== undefined && b.y < p.y0) || (p.y1 !== undefined && b.y > p.y1)) continue;
       if (p.y0 === undefined && b.y >= INTERIOR_Y) continue;
       this.entered.add(p.id);
       if (this.opening.active) continue;
       // a region's big title (YUEMEN) slams in once a visit, written after the back plane
-      if (p.title === "big") this.titles.show(p.name, true, false, "back", 0.6);
+      if (p.title === "big") this.titles.show(p.name, true, false, "back", 0.6, undefined, true);
       else this.titles.show(p.name, false, b.y >= INTERIOR_Y);
     }
+    this.titles.clearPlace(activePlace, activeBig);
   }
 
   // --- drawing ------------------------------------------------------------
@@ -1579,6 +1774,10 @@ export class TesuGame {
     } else {
       this.drawOfuda(c, false);
       if (s !== 1) r.setTransform(s, focus);
+      if (this.rides.active?.def.slide) {
+        const b = this.player.body;
+        drawFlumeWake(r, b.x, b.y, this.rideVel[0], this.rideVel[1], this.rides.slope(), this.time, this.feel.reducedMotion);
+      }
       if (!split) this.drawFx(c, focus, "front");
       this.vfx.draw(r as unknown as LabRenderer, "front");
     }
@@ -1722,7 +1921,7 @@ export class TesuGame {
     return tileSpanOf(cam, id, lv, ya, yb);
   }
 
-  private planeQuads(cam: CamState, id: PlaneId, ya: number, yb: number, a: AtmosDef, prefetch: boolean): PlaneDraw {
+  private planeQuads(cam: CamState, id: PlaneId, ya: number, yb: number, a: AtmosDef, prefetch: boolean, motion?: PrefetchMotion): PlaneDraw {
     const rate = PLANES[id].rate;
     const xf = planeXf(cam, rate);
     // (round 6, the critic's E3/S9) at the catch's 2x the sky's, far and mid planes' plates sit on
@@ -1736,9 +1935,10 @@ export class TesuGame {
     let complete = true;
     const add = (lv: number, mark: boolean): void => {
       const k = xf.g / lv;
-      const { tx0, tx1, ty0, ty1 } = this.tileSpan(cam, id, lv, ya, yb);
+      const span = this.tileSpan(cam, id, lv, ya, yb);
+      const { tx0, tx1, ty0, ty1 } = span;
       const cxT = (tx0 + tx1) / 2, cyT = (ty0 + ty1) / 2;
-      const planePri = id === "play" ? 0 : id === "front" || id === "back" ? 1 : 2;
+      const planePri = planePriority(id);
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
           const pri = planePri + Math.hypot(tx - cxT, ty - cyT) * 0.5 + (mark ? 0 : 10);
@@ -1755,14 +1955,9 @@ export class TesuGame {
           });
         }
       }
-      if (prefetch && mark) {
-        for (let tx = tx0 - 1; tx <= tx1 + 1; tx++) {
-          this.store.want(id, lv, tx, ty0 - 1, planePri + 20);
-          this.store.want(id, lv, tx, ty1 + 1, planePri + 20);
-        }
-        for (let ty = ty0; ty <= ty1; ty++) {
-          this.store.want(id, lv, tx0 - 1, ty, planePri + 20);
-          this.store.want(id, lv, tx1 + 1, ty, planePri + 20);
+      if (prefetch && mark && motion) {
+        for (const [tx, ty, pri] of prefetchRequests(span, planePri, motion)) {
+          this.store.want(id, lv, tx, ty, pri);
         }
       }
     };
@@ -1798,12 +1993,21 @@ export class TesuGame {
   }
 
   render(): void {
+    this.syncRidingHud();
     const r = this.r, gl = r.gl;
+    const cam = this.camera.state();
+    if (this.prevCam) {
+      const dx = cam.cx - this.prevCam[0], dy = cam.cy - this.prevCam[1];
+      this.camVel = Math.hypot(dx, dy) > 4 * H ? [0, 0] : [dx, dy];
+    }
+    this.prevCam = [cam.cx, cam.cy];
+    const pb = this.player.body;
+    const motion = prefetchMotion(this.rides.direction(), pb.vx, pb.vy, pb.grounded, this.cloudDrop, this.cloudSpeed, this.camVel[0], this.camVel[1]);
+    const uploadCap = tileUploadCap(this.loading, !!this.cut, !!this.rides.active, motion.fastMove);
     if (this.manual) this.store.drain();
-    else if (!this.isScrollPaused()) this.store.pump(6, this.loading ? 16 : 4);
+    else if (!this.isScrollPaused()) this.store.pump(6, uploadCap);
     this.sprites.newFrame();
     this.store.frame++;
-    const cam = this.camera.state();
     const W = cam.W, Hf = cam.H;
     const a = this.atmosAt(cam.cx, cam.cy);
     const hz = cam.horizon * Hf;
@@ -1821,7 +2025,25 @@ export class TesuGame {
     const glow: SkyGlow | undefined = a.glow && a.glow.strength > 0 ? { radius: a.glow.radius * Hf, strength: a.glow.strength, colour: hexRgb(a.glow.colour), cell: cam.zoom >= 1.9 ? 2 : 1, plain: a.glow.plain } : undefined;
     const water = this.activeWater(cam);
     const draws = new Map<PlaneId, PlaneDraw>();
-    for (const id of PLANE_IDS) draws.set(id, this.planeQuads(cam, id, 0, Hf, a, !this.manual));
+    for (const id of PLANE_IDS) draws.set(id, this.planeQuads(cam, id, 0, Hf, a, !this.manual, motion));
+    // Pre-warm all Prize Court actor/champion frames on court entry or during a bout so dramatic poses
+    // (stagger frame 6, ceremonial bow frame 7, unmasked performers frame 8) never fall back to idle frame 0.
+    if (this.court.busy || (pb.x >= 166 * H && pb.x <= 198 * H && pb.y < 80 * H)) {
+      this.warmCourtSprites(cam);
+    }
+    // During steep falls, look ahead along upcoming camera tracks (e.g. Shiraito Village zoom=0.5 or
+    // Hoài Phố zoom=1.0) so zoom-level switches already have warm play+back tiles on landing!
+    if (!this.manual && !this.isScrollPaused()) {
+      if (!pb.grounded && motion.moveDown && this.tick % 3 === 0) {
+        const lookY = pb.y + (this.cloudDrop ? 30 * H : 16 * H);
+        const landCam = this.camForSpot(pb.x, lookY, this.player.facing as 1 | -1);
+        if (Math.abs(Math.log(landCam.zoom / Math.max(0.05, cam.zoom))) > 0.15) {
+          this.prefetchCam(landCam, false, 6, ["play", "back"]);
+        }
+      }
+      // Dispatch newly queued visible tiles on the exact same frame (eliminating 1-frame worker idle delay).
+      if (this.store.pending > 0) this.store.pump(6, uploadCap);
+    }
     // the world shows once its plates are in and its rendered giants have a frame to show
     const wasLoading = this.loading;
     this.loading = ![...draws.values()].every((d) => d.complete) || (this.sprites.waiting > 0 && this.tick < 60 * 20);
@@ -1871,7 +2093,7 @@ export class TesuGame {
         if (f.plane !== id || f.density <= 0 || (f.behind ?? false) !== behind) continue;
         const rate = PLANES[id].rate, xf = planeXf(cam, rate);
         this.atmos.drawFog(W, Hf, {
-          wl: rowOf(cam, rate, water.y), g: xf.g, offX: xf.offX, drift: -this.time * (f.drift ?? 1.5),
+          wl: rowOf(cam, rate, water.y), g: xf.g, offX: xf.offX, drift: -this.time * (f.drift ?? 1.5) * (this.feel.reducedMotion ? 0.25 : 1),
           density: f.density, height: f.height, apron: f.apron ?? f.height * 0.5, roll: f.roll ?? 0.6, size: f.size ?? 260, foot: f.foot ?? 0, pools: f.pools, cover: f.cover, veils: f.veils,
           cell: cam.zoom >= 1.9 ? 2 : 1, colour: hexRgb(f.colour ?? a.haze), mirrored,
         });
@@ -1903,8 +2125,11 @@ export class TesuGame {
         } else if (id === "play") {
           r.begin(camX, camY, DAY, lights);
           r.setTransform(s4, focus, wlPlay);
+          gl.blendColor(0, 0, 0, 0.05);
+          gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
           if (cam.zoom < 1.9) this.reflActors(cam, focus, wlPlay);
           r.flush();
+          gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           r.setTransform();
         }
       }
@@ -1994,6 +2219,14 @@ export class TesuGame {
       this.sprites.draw(this.spUnder, cam, look, this.time, null, this.manual);
       this.planes.draw(d.quads, look, W, Hf);
       this.sprites.draw(this.spOver, cam, look, this.time, null, this.manual);
+      // Animated 1:1 white-jade rushing water ribbon seated flush inside Yuemen's cedar flume trough (behind Zhusha)
+      if (id === "play" && this.flumePts && cam.cx > 315 * H) {
+        r.begin(camX, camY, DAY, lights);
+        r.setTransform(s4, focus);
+        drawFlumeRibbon(r, cam, this.flumePts, this.time, this.feel.reducedMotion);
+        r.flush();
+        r.setTransform();
+      }
       // banks of mist lying in valleys at this depth
       for (const m of this.world.mists) {
         if (m.after !== id) continue;
@@ -2001,7 +2234,7 @@ export class TesuGame {
         const fx0 = m.x0 * m.rate * xf.g + xf.offX, fx1 = m.x1 * m.rate * xf.g + xf.offX;
         if (fx1 < 0 || fx0 > W) continue;
         const row = m.y * m.rate * xf.g + xf.offY;
-        this.atmos.drawMist(W, Hf, [{ row, half: m.half * m.rate * xf.g, density: m.density, drift: 5 }], hexRgb(a.mistColour), this.time, cam.cx * m.rate, [fx0, fx1]);
+        this.atmos.drawMist(W, Hf, [{ row, half: m.half * m.rate * xf.g, density: m.density, drift: this.feel.reducedMotion ? 1.25 : 5 }], hexRgb(a.mistColour), this.time, cam.cx * m.rate, [fx0, fx1]);
       }
       // a big title written into the landscape after its plane (nearer planes pass in front)
       this.titles.draw(W, Hf, id);
@@ -2045,8 +2278,10 @@ export class TesuGame {
     const u = this.near;
     if (!u || this.cut) return;
     const xf = planeXf(cam, 1);
-    const fx = Math.round(((u.x0 + u.x1) / 2) * xf.s + xf.offX);
-    const fy = Math.round(u.y0 * xf.s + xf.offY - 18 + Math.round(Math.sin(this.time * 4) * 1.5));
+    const [px, py] = promptAnchor(u, H);
+    const fx = Math.round(px * xf.s + xf.offX);
+    const bob = this.feel.reducedMotion ? 0 : Math.round(Math.sin(this.time * 4) * 1.5);
+    const fy = Math.round(py * xf.s + xf.offY - 18 + bob);
     const r = this.r;
     r.begin(0, 0, DAY, []);
     const ink: [number, number, number] = [0.106, 0.098, 0.133];
@@ -2068,6 +2303,7 @@ export class TesuGame {
       grounded: b.grounded, vx: +b.vx.toFixed(2), vy: +b.vy.toFixed(2), facing: this.player.facing,
       on: this.collision.standingOn?.name ?? null, surface: this.collision.lastSurface,
       zoom: +cam.zoom.toFixed(4), wantZoom: +cam.wantZoom.toFixed(4), atLevel: cam.atLevel, anchor: +cam.anchor.toFixed(3), horizon: +cam.horizon.toFixed(3),
+      muted: this.muted,
       cam: [Math.round(cam.cx), Math.round(cam.cy)], loading: this.loading, fade: +this.fade.toFixed(2), cloudDrop: this.cloudDrop,
       tiles: this.store.stats(), fps: Math.round(this.fps), frame: [this.r.iw, this.r.ih], present: this.r.presenter.rect,
       clip: this.player.anim.role, zhusha: this.player.debug(), slots: this.zdraw.anims.size,

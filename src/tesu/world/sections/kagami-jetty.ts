@@ -48,7 +48,7 @@ export function kagamiJetty(b: WorldBuilder): void {
   const shadeAt = (x: number, w: number, reach: number): [number, number] => [x - JETTY_X0 - w / 2 + 2, x - JETTY_X0 + w / 2 + reach];
   // (and the lift's top station's, under its east posts, the roof's shadow reaching a little past them)
   const shade: [number, number][] = [shadeAt(h(96.2), 38, 4), shadeAt(h(96.6), 30, 9), shadeAt(h(97.12), 14, 5), shadeAt(h(97.4), 16, 6), shadeAt(CATCH_X + h(2.6), 26, 6), [h(107.25) - JETTY_X0, h(107.75) - JETTY_X0]];
-  const jp: JettyP = { w: W, water, west, east, gap: [LIFT_X - 88 - JETTY_X0, LIFT_X + 19 - JETTY_X0], sag: [[880, 3.2], [2240, 2.6], [3420, 3.4], [4660, 2.8], [5244, 3]], shade };
+  const jp: JettyP = { w: W, water, west, east, gap: [LIFT_X - 88 - JETTY_X0, LIFT_X + 19 - JETTY_X0], sag: [[880, 1.5], [2240, 1.2], [3420, 1.6], [4660, 1.3], [5244, 1.4]], shade };
 
   // the great pine on the east lip (behind the jetty): rooted on the shelf against the road's
   // rock, its long arm reaching west over the station and the jetty's end
@@ -64,9 +64,9 @@ export function kagamiJetty(b: WorldBuilder): void {
   // (kagami9 round 1, the critic's W2-7: the deck stopped at the rock with no landing) the rock the deck
   // runs into, on the front plane in front of its last span (west of its end only: past it is the vista's)
   b.piece("front", "op.landing", JETTY_X1, DECK_Y, { end: "join", ground: [], water }, { z: 2, reflect: false, seed: fresh(5) });
-  // its lit face, in sprites the lake does not mirror
+  // its lit face, in sprites the lake does not mirror (+4px overlap eliminates 1px seams at fractional zoom)
   for (let i = 0, x = -4; x < W; i++, x += 800) {
-    b.sprite({ id: `jetty-face-${i}`, plane: "play", kind: "op.jetty", x: JETTY_X0, y: DECK_Y, p: { ...jp, part: "face", from: x, to: Math.min(W, x + 800), plan: jet.seed }, frames: 1, reflect: false, seed: seed() });
+    b.sprite({ id: `jetty-face-${i}`, plane: "play", kind: "op.jetty", x: JETTY_X0, y: DECK_Y, p: { ...jp, part: "face", from: x, to: Math.min(W, x + 804), plan: jet.seed }, frames: 1, reflect: false, seed: seed() });
   }
 
   // the lift's top station, built into the jetty under its prompt: narrow (106.5 to 107.58 H
@@ -97,6 +97,21 @@ export function kagamiJetty(b: WorldBuilder): void {
     if (((i * 2654435761) >>> 0) % 100 < 9) rings.push([JETTY_X0 + q.x + q.lean * ((q.foot - water) / Math.max(1, q.foot - q.top)), 12 + q.hw * 2, 2]);
   });
   rings.forEach(([x, rx, k], i) => b.sprite({ id: `jetty-ripple-${i}`, plane: "front", kind: "sky.ripple", x, y: LAKE_Y, p: { rx, rings: k }, frames: 8, fps: 8, reflect: false, seed: seed() }));
+  // (Round 17 G1) Delicate concentric water-collar ripples around remaining front jetty piling bents
+  // (explicit fresh seeds preserve bit-identical downstream seeds; >= 34px dedupe avoids double-ring clutter on twin piles)
+  const placedRippleXs = rings.map(([x]) => x);
+  let extraRipple = 0;
+  plan.piles.forEach((q) => {
+    if (q.back || q.foot < water + 18 || q.x < 260 || Math.abs(JETTY_X0 + q.x - LIFT_X) < 90) return;
+    const rxPos = JETTY_X0 + q.x + q.lean * ((q.foot - water) / Math.max(1, q.foot - q.top));
+    if (placedRippleXs.some((px) => Math.abs(px - rxPos) < 34)) return;
+    placedRippleXs.push(rxPos);
+    b.sprite({
+      id: `jetty-pile-ripple-${extraRipple}`, plane: "front", kind: "sky.ripple",
+      x: rxPos, y: LAKE_Y, p: { rx: Math.round(13 + q.hw * 1.9), rings: 2 },
+      frames: 8, fps: 7, reflect: false, seed: fresh(20 + extraRipple++),
+    });
+  });
 
   // reeds where the jetty's ends meet the shore
   b.sprite({ id: "jetty-reeds-west", plane: "play", kind: "op.reeds", x: JETTY_X0 + 44, y: LAKE_Y + 1, p: { w: 46, h: 30, density: 3.6, ox: 44 }, frames: 4, fps: 6, seed: seed() });
@@ -123,9 +138,11 @@ export function kagamiJetty(b: WorldBuilder): void {
   for (let i = 1; i < bents.length; i++) if (bents[i]! - bents[i - 1]! > bay[1] - bay[0]) bay = [bents[i - 1]!, bents[i]!];
   const boatX = (bay[0] + bay[1]) / 2 - BOAT_W * 0.42;
   b.piece("front", "op.boat", boatX, LAKE_Y, { w: BOAT_W }, { z: 1, seed: fresh(2) });
-  // its line, slack, from the bow post up to the mooring post at 88.1 H
+  // its line, slack, from the bow post up to the mooring post at 88.1 H, plus gentle bow/stern waterline ripples
   const bowX = boatX + BOAT_W * 0.07, bowY = LAKE_Y - 21;
   b.piece("front", "op.rope", bowX, bowY, { dx: h(88.1) + 4 - bowX, dy: DECK_Y - 17 - bowY, sag: 0.12 }, { z: 2, seed: fresh(3) });
+  b.sprite({ id: "boat-ripple-bow", plane: "front", kind: "sky.ripple", x: bowX + 12, y: LAKE_Y + 1, p: { rx: 18, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(8) });
+  b.sprite({ id: "boat-ripple-stern", plane: "front", kind: "sky.ripple", x: boatX + BOAT_W * 0.86, y: LAKE_Y + 1, p: { rx: 14, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(9) });
 
   // the fisher's corner by the catch: a coil of rope, a heap of net, a fish basket, and the
   // builder's crate (a jar on it) and bucket

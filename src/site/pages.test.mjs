@@ -54,7 +54,7 @@ test("a deep page's head: the way back as breadcrumbs, one h1, its article label
   const nf = render("/404.html");
   assert.match(nf, /<h1 class="dh__title dh__title--display" id="page-title">Not found<\/h1>/);
   assert.match(nf, /data-hanko/);
-  for (const href of ["/", "/projects/", "/downloads/", "/gallery/", "/docs/", "/blog/", "/donate/"]) assert.ok(nf.includes(`href="${href}"`), href);
+  for (const href of ["/", "/tesu/", "/projects/", "/downloads/", "/gallery/", "/docs/", "/blog/", "/donate/"]) assert.ok(nf.includes(`href="${href}"`), href);
 });
 
 test("the stubs say what works until they open, linking only real pages and anchors", () => {
@@ -122,6 +122,8 @@ test("code on a doc reads on its pale well: ink and every syntax colour pass WCA
     const hex = res(c);
     assert.ok(contrast(hex, well) >= 4.5, `.t-${k} ${hex}: ${contrast(hex, well).toFixed(2)}:1`);
   }
+  const proseLink = /\.prose a \{ color: (#[0-9a-f]{6});/.exec(css("v2.css"))?.[1];
+  assert.ok(proseLink && contrast(proseLink, "#ffffff") >= 6, `prose link ${proseLink}: ${proseLink ? contrast(proseLink, "#ffffff").toFixed(2) : 0}:1`);
 });
 
 test("a project's own page: the deep pages' kicker leads back to /projects/ and counts its place", () => {

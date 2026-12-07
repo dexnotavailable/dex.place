@@ -16,10 +16,11 @@
 
 import { H } from "../../config.ts";
 import type { WorldBuilder } from "../build.ts";
+import type { Bob } from "../../render/bob.ts";
 import { PLANES, type PlaneId } from "../types.ts";
 import { BEATS, keysAt } from "../../opening/timeline.ts";
 import { planeScale } from "../../render/view.ts";
-import { DECK_Y } from "./common.ts";
+import { DECK_Y, LAKE_Y } from "./common.ts";
 import { PIXEL_CLOUDS } from "../../art/library/opening/pixel-clouds.ts";
 
 /** The frame the placements are composed on (Dex plays at 1920 x 1080, one art px per screen px). */
@@ -71,70 +72,332 @@ export function cloudBounds(id: string): [number, number, number, number] {
  * draws in front.
  */
 export const FALL_CLOUDS: readonly FallCloud[] = [
-  // (round 3: W1-4 one tower per stretch, never the same heap filling the right third all the way down; W1-5 six to
-  // ten pieces per frame on three planes, the low stratus layer under the cumulus, a field of far heaps under the
-  // drop; W1-8 the drop's wisp curved and fibrous; W1-9 faint far cirrus in the blue between the clouds)
-  // --- the drop out of the black (0.64-1.3 s): the great tower east, a curved wisp west of the paper, faint cirrus in
-  // the blue, and the sky's lower third a field of far heaps and stratus under the paper (the far plane barely moves:
-  // the depth the rest is measured against; these stay far all the way down)
-  { id: "fall-cirrus-drop-a", plane: "far", T: 0.8, fx: 0.66, fy: 0.2, cloud: "px-ci-l" },
-  { id: "fall-cirrus-drop-b", plane: "far", T: 0.8, fx: 0.12, fy: 0.3, cloud: "px-ci-l" },
-  { id: "fall-wisp-hi-a", plane: "far", T: 1.0, fx: 0.14, fy: 0.38, cloud: "px-ci-l" },
-  { id: "fall-wisp-hi-b", plane: "far", T: 1.0, fx: 0.78, fy: 0.72, cloud: "px-ci-s" },
-  { id: "fall-cirrus-b", plane: "far", T: 2.94, fx: 0.92, fy: 0.2, cloud: "px-ci-s" },
-  { id: "fall-st-drop-a", plane: "far", T: 0.8, fx: 0.3, fy: 0.85, cloud: "px-st-l" },
-  { id: "fall-st-drop-b", plane: "far", T: 0.8, fx: 0.74, fy: 0.9, cloud: "px-st-l" },
-  { id: "fall-far-field-a", plane: "far", T: 0.8, fx: 0.36, fy: 0.9, cloud: "px-far-s" },
-  { id: "fall-far-field-b", plane: "far", T: 0.8, fx: 0.63, fy: 1.06, cloud: "px-far-s" },
-  // (round 5, from round 4: the drop was ~70% empty gradient) a towering cumulus in the west, its column whole in the
-  // frame (never cut by its edge), its foot under the bottom bar: the first sudden view has a mass to measure the
-  // world below by. On the mid plane (never the far plane, where it would stand west of the paper all the way down):
-  // it rises past on the ride, the big west mass framing the paper, and is gone off the top before the lens fog. It
-  // takes the place of round 3's west heap (cu-heap-c, mid plane), which stacked on its column on the ride
-  { id: "fall-tower-west", plane: "mid", T: 0.8, fx: 0.26, fy: 0.95, cloud: "px-tower-s" },
+  // --- the drop out of the black (0.64-1.3 s): grand Shinkai towers flanking the drop, 4 unique zenith cirrus forms,
+  // and distinct windswept stratus ribbons + distant sunlit far banks (ZERO vertically stacked duplicate silhouettes!)
+  { id: "fall-cirrus-drop-a", plane: "far", T: 0.8, fx: 0.68, fy: 0.24, cloud: "px-ci-l" },
+  { id: "fall-cirrus-drop-b", plane: "far", T: 0.8, fx: 0.14, fy: 0.34, cloud: "px-ci-l" },
+  { id: "fall-wisp-hi-a", plane: "far", T: 1.0, fx: 0.19, fy: 0.44, cloud: "px-ci-w" },
+  { id: "fall-wisp-hi-b", plane: "far", T: 1.0, fx: 0.85, fy: 0.62, cloud: "px-ci-w" },
+  { id: "fall-cirrus-b", plane: "far", T: 2.94, fx: 0.88, fy: 0.22, cloud: "px-ci-f" },
+  { id: "fall-st-drop-a", plane: "far", T: 0.8, fx: 0.24, fy: 0.84, cloud: "px-st-l" },
+  { id: "fall-st-drop-b", plane: "far", T: 0.8, fx: 0.78, fy: 0.92, cloud: "px-st-w" },
+  { id: "fall-far-field-a", plane: "far", T: 0.8, fx: 0.36, fy: 0.92, cloud: "px-far-s" },
+  { id: "fall-far-field-b", plane: "far", T: 0.8, fx: 0.66, fy: 1.04, cloud: "px-far-m" },
+  { id: "fall-tower-west", plane: "mid", T: 0.8, fx: 0.10, fy: 0.96, cloud: "px-tower-s" },
   { id: "fall-tower", plane: "mid", T: 0.8, fx: 1.05, fy: 1.32, cloud: "px-tower-l" },
-  // (r019b, D03) the far heaps a row smaller than the library's (far-l to far-m, far-m to far-s): beside the back
-  // plane's puffs at 6.6 s they read as big as them, flattening the depth
-  // --- the ride (2.5-7 s, zoom 4): far heaps and low stratus in the lower frame, the great tower's body on the right,
-  // a second tower (cu-tower-b) rising on the LEFT whose crown passes the paper at the fog and stands west of it at
-  // the gust (W1-4: the towers change sides and sizes down the fall), puffs on the back plane rushing past the edges
-  { id: "fall-far-heap-a", plane: "far", T: 3.0, fx: 0.06, fy: 1.02, cloud: "px-far-m" },
-  { id: "fall-far-heap-b", plane: "far", T: 3.0, fx: 0.72, fy: 1.08, cloud: "px-far-s" },
-  { id: "fall-far-heap-c", plane: "far", T: 6.6, fx: 0.98, fy: 1.04, cloud: "px-far-s" },
-  { id: "fall-st-ride-a", plane: "far", T: 4.633, fx: 0.26, fy: 0.8, cloud: "px-st-l" },
-  { id: "fall-st-ride-b", plane: "far", T: 4.633, fx: 0.86, fy: 0.76, cloud: "px-st-m" },
-  { id: "fall-cirrus-ride", plane: "far", T: 4.633, fx: 0.36, fy: 0.13, cloud: "px-ci-l" },
+  // --- the ride (2.5-7 s, zoom 4): continuous multi-depth Shinkai skyfall with ZERO stacked or repeated twin stamps —
+  // one unique arched px-ci-s on upper-right, S-curved px-ci-f feathering, varied stratus & distinct far crests
+  { id: "fall-cirrus-mid-c1", plane: "far", T: 4.2, fx: 0.58, fy: 0.24, cloud: "px-ci-f" },
+  { id: "fall-cirrus-mid-c2", plane: "far", T: 4.2, fx: 0.76, fy: 0.43, cloud: "px-ci-s" },
+  { id: "fall-st-mid-c1", plane: "far", T: 4.2, fx: 0.25, fy: 0.54, cloud: "px-st-w" },
+  { id: "fall-far-mid-c", plane: "far", T: 4.2, fx: 0.63, fy: 0.68, cloud: "px-far-w" },
+  { id: "fall-cirrus-mid-hi", plane: "far", T: 6.2, fx: 0.44, fy: 0.18, cloud: "px-ci-w" },
+  { id: "fall-st-mid-lo", plane: "far", T: 6.2, fx: 0.72, fy: 0.46, cloud: "px-st-m" },
+  { id: "fall-far-heap-a", plane: "far", T: 3.0, fx: 0.08, fy: 1.02, cloud: "px-far-m" },
+  { id: "fall-far-heap-b", plane: "far", T: 3.0, fx: 0.74, fy: 1.08, cloud: "px-far-s" },
+  { id: "fall-far-heap-c", plane: "far", T: 6.6, fx: 0.94, fy: 1.02, cloud: "px-far-w" },
+  { id: "fall-st-ride-a", plane: "far", T: 4.633, fx: 0.14, fy: 0.78, cloud: "px-st-m" },
+  { id: "fall-st-ride-b", plane: "far", T: 4.633, fx: 0.86, fy: 0.88, cloud: "px-st-l" },
+  { id: "fall-cirrus-ride", plane: "far", T: 4.633, fx: 0.34, fy: 0.16, cloud: "px-ci-l" },
   { id: "fall-tower-b", plane: "mid", T: 8.2, fx: -0.06, fy: 0.9, cloud: "px-tower-m" },
   { id: "fall-puff-e", plane: "back", T: 3.6, fx: 0.97, fy: 0.62, cloud: "px-puff-l" },
   { id: "fall-puff-w", plane: "back", T: 5.6, fx: 0.08, fy: 0.6, cloud: "px-puff-m" },
-  // (round 5) no puff north-west on the ride (fall-puff-ride-n, cu-puff-c): the drop's west tower passes there now
-  // --- the fog and the gust (6-9 s): puffs on the back plane passing low in the frame, stratus under the west tower
+  // --- the fog and the gust (6-9 s): sunlit puffs rushing past the flanks, sweeping stratus ribbon under the west tower
   { id: "fall-puff-fog-w", plane: "back", T: 6.95, fx: -0.06, fy: 0.8, cloud: "px-puff-l" },
   { id: "fall-puff-fog-e", plane: "back", T: 6.95, fx: 0.86, fy: 0.9, cloud: "px-puff-s" },
-  { id: "fall-st-gust", plane: "far", T: 8.2, fx: 0.18, fy: 0.78, cloud: "px-st-l" },
-  // --- the deck (round 2b, re-solved on rev 6): a CEILING on the BACK plane the camera falls through over 7.5-11.6 s:
-  // its crowns rise under the paper at the gust (7.3-9.1), then its rolls and undersides pass up past it. The chunks
-  // part round the paper's column: the paper falls down a canyon of sky between deck-m (west) and deck-e1 (east)
-  // (W1-9: sky behind it, never a lit crown). Later = in front: the lowest last.
-  { id: "fall-cirrus-deck", plane: "far", T: 10.617, fx: 0.86, fy: 0.15, cloud: "px-ci-l" },
-  { id: "fall-st-deck", plane: "far", T: 10.617, fx: 0.7, fy: 0.62, cloud: "px-st-l" },
+  { id: "fall-st-gust", plane: "far", T: 8.2, fx: 0.16, fy: 0.72, cloud: "px-st-w" },
+  // --- the deck (7.5-11.6 s): Shinkai cumulus deck canyon parting cleanly around the paper's column
+  { id: "fall-cirrus-deck", plane: "far", T: 10.617, fx: 0.78, fy: 0.20, cloud: "px-ci-f" },
+  { id: "fall-st-deck", plane: "far", T: 10.617, fx: 0.68, fy: 0.58, cloud: "px-st-l" },
   { id: "fall-deck-e2", plane: "back", T: 10.617, fx: 1.47, fy: 318 / 1080, cloud: "px-deck-l", low: true },
   { id: "fall-deck-e", plane: "back", T: 10.617, fx: 1.37, fy: 343 / 1080, cloud: "px-deck-m", low: true },
   { id: "fall-deck-w", plane: "back", T: 10.617, fx: -0.32, fy: 361 / 1080, cloud: "px-deck-l", low: true },
   { id: "fall-deck-m", plane: "back", T: 10.617, fx: -0.056, fy: 400 / 1080, cloud: "px-deck-s", low: true },
-  // --- under the deck (10-12 s): one bank of heaps at different heights rushing up past the frame's foot on the
-  // back plane (W1-6: never a row of same-size domes; the column under the paper the lowest), in front of the
-  // underside's top
+  // --- under the deck (10-12 s): sunlit cumulus billows rushing past the frame's foot
   { id: "fall-bank-deck-e", plane: "back", T: 10.617, fx: 0.87, fy: 1.49, cloud: "px-heap", low: true },
   { id: "fall-bank-deck-m", plane: "back", T: 10.617, fx: 0.5, fy: 1.09, cloud: "px-puff-l", low: true },
-  // --- coming out under the clouds (12.6-14.6 s): NO ceiling this round (art director, round 3 integration). The
-  // deck-under piece (back plane, T 14.6 fx 0.48 fy 0.06) drew as a row of five round blobs with a golf-ball cell
-  // texture: separate balls overhead at the come-out, and a bubbly cluster over the Walker in the glimpse (zoom 0.16
-  // sees every placement). The come-out reads as open, serene haze until the underside is re-made as long flat rolls
-  // (round 4); the library keeps the piece.
 ];
 
+/**
+ * Multi-depth Makoto Shinkai pixel-art sky architecture for the TESU world (plane "sky", native level 1.0).
+ * Added with explicit seeds in openingSky() (which runs last in buildWorld, zero reseeding of existing land).
+ * Non-"fall-" ids stay active across the entire world (Kagami, widest TESU vista, Sky Palaces, Ink Palace, Shanshui)
+ * and transition seamlessly from the opening plunge.
+ * - `under: true` layers draw behind the hero cumulus and Bell/Drum sky islands (high zenith cirrus, panoramic
+ *   horizon cumulus banks dissolving into the far mist sea via `fadeFoot`, and mid-far sunlit cumulus wings).
+ * - `under: false` aerial mist veils bob in lockstep with Bell & Drum sky palaces to soften their dark rocky roots.
+ */
+function tesuSkyArchitecture(b: WorldBuilder): void {
+  const rs = PLANES.sky.rate;
+  const wrap: [number, number] = [-2200 / rs, 3000 / rs];
+  let idx = 0;
+  const skyPart = (
+    id: string,
+    part: string,
+    sx: number,
+    up: number,
+    opts: { drift?: number; fade?: number; fadeFoot?: [number, number]; under?: boolean; reach?: number; bob?: Bob; frame?: number } = {},
+  ): void => {
+    b.sprite({
+      id,
+      plane: "sky",
+      kind: "frames",
+      x: sx / rs,
+      y: LAKE_Y - up / rs,
+      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: opts.reach ?? 1100 },
+      frames: 1,
+      fps: 1,
+      ...(opts.frame !== undefined ? { frame: opts.frame } : { path: wrap, drift: opts.drift ?? 0.65 }),
+      ...(opts.bob ? { bob: opts.bob } : {}),
+      reflect: false,
+      under: opts.under ?? true,
+      fade: opts.fade ?? 0,
+      ...(opts.fadeFoot ? { fadeFoot: opts.fadeFoot } : {}),
+      seed: 7919 * (9200 + idx++),
+    });
+  };
+
+  // Layer 1 (farthest): High-altitude sweeping Shinkai pixel cirrus wisps across the cobalt zenith
+  // Sweeping gracefully across upper cobalt sky while keeping the morning sun core + bloom and lifted crimson TESU
+  // title zone (x = 27.5%..63.5%, y = 17.1%..33.3% in widest reveal) 100% unobstructed at every zoom
+  skyPart("sky-cirrus-far-w", "sky-cirrus-east", -1040, 395, { drift: 0.42, fade: 0.14, reach: 700 });
+  skyPart("sky-cirrus-w1", "sky-cirrus-west", 172, 484, { drift: 0.46, fade: 0.14, reach: 700 });
+  skyPart("sky-cirrus-e1", "sky-cirrus-east", 780, 442, { drift: 0.48, fade: 0.10, reach: 700 });
+  skyPart("sky-cirrus-tsuji", "sky-cirrus-tsuji", 1095, 294, { drift: 0.46, fade: 0.10, reach: 700 });
+  skyPart("sky-cirrus-far-e", "sky-cirrus-west", 1480, 420, { drift: 0.45, fade: 0.14, reach: 700 });
+
+  // Layer 2 (far horizon): Continuous rolling sunlit distant horizon cumulus banks rising directly out of the far mist sea
+  // Overlapping saddles (including `sky-horizon-bridge-w` behind Walker's west flank and `sky-horizon-bridge-c` across
+  // the east-of-Walker saddle) cover `uHz` completely at every zoom so zero straight horizontal sky-to-mist shelf shows
+  skyPart("sky-horizon-far-w", "sky-horizon-east", -1360, -38, { drift: 0.58, fade: 0.18, fadeFoot: [0.46, 0.88], reach: 1050 });
+  skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 0.62, fade: 0.16, fadeFoot: [0.46, 0.88], reach: 1050 });
+  skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 0.56, fade: 0.28, fadeFoot: [0.50, 0.92], reach: 1050 });
+  skyPart("sky-horizon-c1", "sky-horizon-east", 110, -38, { drift: 0.60, fade: 0.18, fadeFoot: [0.46, 0.88], reach: 1050 });
+  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 0.58, fade: 0.26, fadeFoot: [0.50, 0.92], reach: 1050 });
+  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 0.64, fade: 0.16, fadeFoot: [0.46, 0.88], reach: 1050 });
+  skyPart("sky-horizon-e2", "sky-horizon-east", 1560, -38, { drift: 0.60, fade: 0.18, fadeFoot: [0.46, 0.88], reach: 1050 });
+  skyPart("sky-horizon-far-e", "sky-hoaipho-bank", 2160, -32, { drift: 0.58, fade: 0.18, fadeFoot: [0.46, 0.88], reach: 1050 });
+
+  // Layer 3 (mid-far cumulus wings): Distinct sunlit Shinkai cumulus banks spanning west, east, Tsuji, and far-east sky
+  // Never flipped (sun always upper-left), native level 1.0, atmospheric `fadeFoot` blending bases softly into horizon air
+  skyPart("sky-mid-west", "sky-cumulus-west", -490, 56, { drift: 0.82, fade: 0.05, fadeFoot: [0.26, 0.60], reach: 950 });
+  skyPart("sky-mid-east", "sky-fall-deck-l", 730, 50, { drift: 0.78, fade: 0.26, fadeFoot: [0.36, 0.78], reach: 1150 });
+  skyPart("sky-mid-tsuji-e", "sky-hoaipho-bank", 1085, 66, { drift: 0.74, fade: 0.14, fadeFoot: [0.34, 0.78], reach: 820 });
+  skyPart("sky-mid-far-east", "sky-hoaipho-tower", 1820, 62, { drift: 0.80, fade: 0.14, fadeFoot: [0.32, 0.76], reach: 950 });
+
+  // Layer 4 (sky-isle aerial mist): Unique gossamer blue-white mist veils bobbing in lockstep with Bell & Drum sky palaces
+  // Drawn after the island roots (`under: false`) so each isle floats on its own distinct curved Shinkai mist ribbon
+  const BELL: Bob = { ay: 6, py: 7.4, ax: 2, px: 11.0, ph: 0 };
+  const DRUM: Bob = { ay: 5, py: 6.1, ax: 2, px: 9.3, ph: 2.1 };
+  skyPart("sky-isle-veil-bell", "sky-isle-veil", 562, 188, { frame: 0, bob: BELL, under: false, fade: 0.22, fadeFoot: [0.45, 0.72], reach: 380 });
+  skyPart("sky-isle-veil-drum", "sky-isle-veil-drum", 744, 217, { frame: 0, bob: DRUM, under: false, fade: 0.18, fadeFoot: [0.42, 0.68], reach: 380 });
+
+  // Layer 5 (Yuemen & Shanshui far-east rolling cloud-sea crests on plane "far", native level 1.0, static so they never
+  // drift into Kagami): sit right over `far` `plain`'s flat top (`y = LAKE_Y`, row 114 in Yuemen) with `under: false`
+  // while staying strictly behind mid/back Shanshui karst monoliths, turning Yuemen's top edge into an organic sunlit
+  // sea of clouds meeting the cobalt-azure sky.
+  const rf = PLANES.far.rate;
+  const farPart = (
+    id: string,
+    part: string,
+    fx: number,
+    baseY: number,
+    up: number,
+    opts: { fade?: number; fadeFoot?: [number, number]; white?: number; under?: boolean; reach?: number } = {},
+  ): void => {
+    b.sprite({
+      id,
+      plane: "far",
+      kind: "frames",
+      x: fx / rf,
+      y: baseY - up / rf,
+      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: opts.reach ?? 900 },
+      frames: 1,
+      fps: 1,
+      frame: 0,
+      reflect: false,
+      under: opts.under ?? true,
+      fade: opts.fade ?? 0.2,
+      ...(opts.fadeFoot ? { fadeFoot: opts.fadeFoot } : {}),
+      ...(opts.white !== undefined ? { white: opts.white } : {}),
+      seed: 7919 * (9200 + idx++),
+    });
+  };
+  farPart("sky-yuemen-crest-w0", "sky-yuemen-crest", 2080, LAKE_Y, -44, { under: false, fade: 0.28, fadeFoot: [0.48, 0.96], reach: 780 });
+  farPart("sky-yuemen-crest-w1", "sky-hoaipho-bank", 2450, LAKE_Y, -14, { under: false, fade: 0.24, fadeFoot: [0.48, 0.96], reach: 820 });
+  farPart("sky-yuemen-crest-c",  "sky-yuemen-crest", 2940, LAKE_Y, -16, { under: false, fade: 0.22, fadeFoot: [0.48, 0.96], reach: 780 });
+  farPart("sky-yuemen-crest-e1", "sky-hoaipho-bank", 3400, LAKE_Y, -38, { under: false, fade: 0.26, fadeFoot: [0.48, 0.96], reach: 820 });
+  farPart("sky-yuemen-crest-e2", "sky-yuemen-crest", 3860, LAKE_Y, -44, { under: false, fade: 0.28, fadeFoot: [0.48, 0.96], reach: 780 });
+  farPart("sky-yuemen-crest-e3", "sky-hoaipho-bank", 4340, LAKE_Y, -40, { under: false, fade: 0.26, fadeFoot: [0.48, 0.96], reach: 820 });
+
+  // Layer 5a (Kite Line & The Peak mid-lower sunlit altocumulus bridge on plane "far", up = -162..-170):
+  // Bridges the vertical haze gap between Layer 5 (`up = -14..-44`) and Layer 5b (`up = -305..-310`) across
+  // Kite Line (`y = 55..78%`), The Peak, Tsuji, Flume, and East Pavilion, while staying 100% off-screen east of
+  // Hoài Phố, Kagami, Widest TESU, and Prize Court (`fx >= 2630`, `x0 > 1600`).
+  farPart("sky-kite-alto-w",  "sky-horizon-east", 2630, LAKE_Y, -162, { under: false, fade: 0.36, fadeFoot: [0.46, 0.94], white: 0.08, reach: 820 });
+  farPart("sky-kite-alto-c",  "sky-hoaipho-bank", 3160, LAKE_Y, -170, { under: false, fade: 0.38, fadeFoot: [0.46, 0.94], white: 0.08, reach: 820 });
+  farPart("sky-kite-alto-e1", "sky-horizon-west", 3720, LAKE_Y, -164, { under: false, fade: 0.36, fadeFoot: [0.46, 0.94], white: 0.08, reach: 820 });
+  farPart("sky-kite-alto-e2", "sky-horizon-east", 4280, LAKE_Y, -168, { under: false, fade: 0.38, fadeFoot: [0.46, 0.94], white: 0.08, reach: 820 });
+
+  // Layer 5b (Silk Line & Eastern sky-realm mid-chasm Unkai cloud waves on plane "far", up = -322..-305, behind mid/back
+  // karst pillars): sweeps luminous high-altitude Makoto Shinkai sea-of-clouds billows across the upper Silk Line climb
+  // sky (`t10..t20`, `fx = 1040..1780`, strictly off-screen above `y = 0` in desktop & mobile Hoài Phố!), behind Kumoji
+  // Station & Kumoji road (`1232..3035`), beneath The Peak (`y = 635..900`), above East Pavilion's prayer-flag suspension
+  // bridge (`y = 400..700`), and behind Tsuji/Yuemen's towering karst spires.
+  farPart("sky-eastern-unkai-w2", "sky-unkai-swirl", 1040, LAKE_Y, -322, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], white: 0.14, reach: 820 });
+  farPart("sky-eastern-unkai-w1", "sky-unkai-crest", 1420, LAKE_Y, -318, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], white: 0.14, reach: 820 });
+  farPart("sky-eastern-unkai-w0", "sky-unkai-crest", 1780, LAKE_Y, -310, { under: false, fade: 0.56, fadeFoot: [0.44, 0.94], white: 0.16, reach: 820 });
+  farPart("sky-eastern-unkai-w",  "sky-unkai-swirl", 2420, LAKE_Y, -305, { under: false, fade: 0.54, fadeFoot: [0.44, 0.94], white: 0.14, reach: 820 });
+  farPart("sky-eastern-unkai-c",  "sky-unkai-crest", 3120, LAKE_Y, -310, { under: false, fade: 0.54, fadeFoot: [0.44, 0.94], white: 0.14, reach: 820 });
+  farPart("sky-eastern-unkai-e1", "sky-unkai-swirl", 3840, LAKE_Y, -305, { under: false, fade: 0.54, fadeFoot: [0.44, 0.94], white: 0.14, reach: 820 });
+  farPart("sky-eastern-unkai-e2", "sky-unkai-crest", 4480, LAKE_Y, -310, { under: false, fade: 0.54, fadeFoot: [0.44, 0.94], white: 0.14, reach: 820 });
+
+  // Layer 5bc (Flume mid-lower chasm altocumulus/Unkai bridge on plane "far", up = -448..-454):
+  // Bridges the pale mid-lower gap between Layer 5b (`up = -310`) and Layer 5c (`up = -585`) behind the Flume
+  // karst pillars (`y = 48..74%`), strictly east of Hoài Phố, Kagami, Widest TESU & Prize Court (`fx >= 2630`).
+  farPart("sky-flume-band-w",  "sky-horizon-east", 2630, LAKE_Y, -452, { under: false, fade: 0.48, fadeFoot: [0.46, 0.96], white: 0.10, reach: 820 });
+  farPart("sky-flume-band-c",  "sky-unkai-swirl",  3140, LAKE_Y, -448, { under: false, fade: 0.48, fadeFoot: [0.46, 0.96], white: 0.10, reach: 820 });
+  farPart("sky-flume-band-e1", "sky-horizon-west", 3680, LAKE_Y, -454, { under: false, fade: 0.48, fadeFoot: [0.46, 0.96], white: 0.10, reach: 820 });
+  farPart("sky-flume-band-e2", "sky-unkai-crest",  4240, LAKE_Y, -450, { under: false, fade: 0.48, fadeFoot: [0.46, 0.96], white: 0.10, reach: 820 });
+
+  // Layer 5m (Kumoji Upper Station, Kumoji Road, Tsuji, Flume & East Pavilion mid-plane sunlit Shinkai cloud-sea strata
+  // on plane "mid", `under: true`): draws AFTER `"sky"` & `"far"` (sealing `far` `plain`'s secondary `farPlainY` edge
+  // across Kumoji Upper Station, Kumoji Road, Tsuji & East Pavilion) and BEFORE `"mid"`'s baked plate (`P2` karst
+  // pillars, since `MID_SEA` now ends at `mid x = 6300` west of Kumoji Station!) so `fadeFoot` never stamps flat
+  // horizontal notches across dark-grey `P2` Zhangjiajie karst pillars! Also fills Kumoji's Silk Line chasm & Tsuji's
+  // leftmost viaduct arch, and adds a third live parallax cloud stratum across the eastern sky realms — staying 100%
+  // mathematically off-screen across ALL 17 protected vistas (`x >= 248 H`, `midX left >= 6270 > 6243`).
+  const midCloud = (id: string, part: string, xH: number, yH: number, opts: { fade?: number; fadeFoot?: [number, number]; white?: number; reach?: number } = {}): void => {
+    b.sprite({
+      id,
+      plane: "mid",
+      kind: "frames",
+      x: xH * H,
+      y: yH * H,
+      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: opts.reach ?? 700 },
+      frames: 1,
+      fps: 1,
+      frame: 0,
+      reflect: false,
+      under: true,
+      fade: opts.fade ?? 0.44,
+      ...(opts.fadeFoot ? { fadeFoot: opts.fadeFoot } : {}),
+      ...(opts.white !== undefined ? { white: opts.white } : {}),
+      seed: 7919 * (9200 + idx++),
+    });
+  };
+  midCloud("sky-kumoji-mid-w0",    "sky-horizon-east", 248,   74.6, { fade: 0.34, fadeFoot: [0.46, 0.94], white: 0.08, reach: 820 });
+  midCloud("sky-kumoji-mid-w0b",   "sky-unkai-swirl",  248.5, 79.4, { fade: 0.44, fadeFoot: [0.46, 0.94], white: 0.10, reach: 820 });
+  midCloud("sky-kumoji-mid-w1",    "sky-yuemen-crest", 263,   73.8, { fade: 0.34, fadeFoot: [0.46, 0.94], white: 0.08, reach: 780 });
+  midCloud("sky-kumoji-chasm-w0",  "sky-horizon-west", 251,   92.8, { fade: 0.50, fadeFoot: [0.46, 0.96], white: 0.10, reach: 820 });
+  midCloud("sky-kumoji-chasm-w1",  "sky-hoaipho-bank", 274,   94.0, { fade: 0.50, fadeFoot: [0.46, 0.96], white: 0.10, reach: 820 });
+  midCloud("sky-kumoji-mid-w",     "sky-yuemen-crest", 278,   73.2, { fade: 0.36, fadeFoot: [0.46, 0.94], white: 0.08, reach: 780 });
+  midCloud("sky-kumoji-mid-c",     "sky-hoaipho-bank", 294,   73.4, { fade: 0.36, fadeFoot: [0.46, 0.94], white: 0.08, reach: 820 });
+  midCloud("sky-kumoji-mid-e",     "sky-yuemen-crest", 322,   72.8, { fade: 0.38, fadeFoot: [0.46, 0.94], white: 0.08, reach: 780 });
+  midCloud("sky-tsuji-mid-w",      "sky-hoaipho-bank", 344,   72.2, { fade: 0.38, fadeFoot: [0.44, 0.92], white: 0.08, reach: 820 });
+  midCloud("sky-flume-mid-w",      "sky-cirrus-east",  356,   76.8, { fade: 0.42, fadeFoot: [0.44, 0.94], white: 0.10, reach: 660 });
+  midCloud("sky-flume-mid-c",      "sky-unkai-swirl",  384,   77.6, { fade: 0.44, fadeFoot: [0.48, 0.94], white: 0.10, reach: 820 });
+  midCloud("sky-flume-mid-e",      "sky-cirrus-west",  408,   77.0, { fade: 0.42, fadeFoot: [0.44, 0.94], white: 0.10, reach: 660 });
+  midCloud("sky-tsuji-arch-mid-w", "sky-hoaipho-bank", 348,   92.5, { fade: 0.50, fadeFoot: [0.46, 0.96], white: 0.08, reach: 820 });
+  midCloud("sky-east-pav-mid-w",   "sky-unkai-swirl",  428,   72.2, { fade: 0.38, fadeFoot: [0.46, 0.94], white: 0.08, reach: 820 });
+  midCloud("sky-east-pav-mid-e",   "sky-yuemen-crest", 454,   73.2, { fade: 0.40, fadeFoot: [0.46, 0.94], white: 0.08, reach: 780 });
+
+  // Layer 5c (Tsuji & East Pavilion open viaduct archway chasm mist): luminous high-key cloud-sea billows glowing softly
+  // through Tsuji's newly opened vaulted stone viaduct arches (y = 664..934, 100% below deck y = 621) and beneath East
+  // Pavilion's cliff catwalk (y = 707..900), while staying strictly east of Prize Court/Prow (left edge >= 2276 > 2269),
+  // strictly below Kumoji's bridge deck, off-screen below The Peak, and softly tucked behind Yuemen's stone dome.
+  farPart("sky-tsuji-chasm-w",  "sky-yuemen-crest", 2650, LAKE_Y, -590, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], reach: 780 });
+  farPart("sky-tsuji-chasm-c",  "sky-hoaipho-bank", 3220, LAKE_Y, -580, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], reach: 820 });
+  farPart("sky-tsuji-chasm-e1", "sky-yuemen-crest", 3800, LAKE_Y, -590, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], reach: 780 });
+  farPart("sky-tsuji-chasm-e2", "sky-hoaipho-bank", 4360, LAKE_Y, -580, { under: false, fade: 0.56, fadeFoot: [0.46, 0.96], reach: 820 });
+
+  // Layer 5d (Pillar Hop & Prize Court Prow swirling Shinkai Sea of Clouds / Unkai on plane "play", `under: true`):
+  // Draws AFTER court.ts:54's solid-white `after: "back"` mist sheet and BEFORE Prize Court's stone cliff, cliff pine,
+  // prow plank, Pillar Hop pillars, rope cables, hanging paper charms, and Zhusha — transforming the giant flat white
+  // fog void on the right 65% of Pillar Hop (`192..252 H`) into a breathtaking multi-depth sunlit ocean of clouds at
+  // exact 1:1 native pixel parity (stays 100% off-screen east of widest/Prize Court and west of Kumoji Station).
+  const playUnkai = (
+    id: string,
+    part: string,
+    xH: number,
+    yH: number,
+    opts: { fade?: number; fadeFoot?: [number, number]; white?: number; reach?: number } = {},
+  ): void => {
+    b.sprite({
+      id,
+      plane: "play",
+      kind: "frames",
+      x: xH * H,
+      y: yH * H,
+      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: opts.reach ?? 520 },
+      frames: 1,
+      fps: 1,
+      frame: 0,
+      reflect: false,
+      under: true,
+      fade: opts.fade ?? 0.2,
+      ...(opts.fadeFoot ? { fadeFoot: opts.fadeFoot } : {}),
+      ...(opts.white !== undefined ? { white: opts.white } : {}),
+      seed: 7919 * (9200 + idx++),
+    });
+  };
+  // Band A (upper-abyss sunlit misty Unkai crests emerging softly right beneath the misty Shanshui karst spires)
+  playUnkai("sky-unkai-hop-a1", "sky-unkai-crest", 196.2, 61.75, { fade: 0.36, fadeFoot: [0.38, 0.72], white: 0.24 });
+  playUnkai("sky-unkai-hop-a2", "sky-unkai-swirl", 203.2, 61.95, { fade: 0.38, fadeFoot: [0.38, 0.74], white: 0.24 });
+  playUnkai("sky-unkai-hop-a3", "sky-unkai-crest", 210.8, 63.10, { fade: 0.36, fadeFoot: [0.38, 0.72], white: 0.24 });
+  playUnkai("sky-unkai-hop-a4", "sky-unkai-swirl", 219.5, 66.20, { fade: 0.36, fadeFoot: [0.38, 0.72], white: 0.22 });
+  playUnkai("sky-unkai-hop-a5", "sky-unkai-crest", 229.0, 69.50, { fade: 0.36, fadeFoot: [0.38, 0.72], white: 0.22 });
+  playUnkai("sky-unkai-hop-a6", "sky-unkai-swirl", 238.5, 72.80, { fade: 0.36, fadeFoot: [0.38, 0.72], white: 0.22 });
+  playUnkai("sky-unkai-hop-a7", "sky-unkai-crest", 247.2, 75.80, { fade: 0.36, fadeFoot: [0.38, 0.72], white: 0.22 });
+  // Band B (mid-abyss sweeping swirling Shinkai cloud-sea billows across the full Pillar Hop chasm)
+  playUnkai("sky-unkai-hop-b1", "sky-unkai-swirl", 194.8, 62.90, { fade: 0.22, fadeFoot: [0.30, 0.56], white: 0.12 });
+  playUnkai("sky-unkai-hop-b2", "sky-unkai-crest", 201.4, 63.20, { fade: 0.22, fadeFoot: [0.30, 0.56], white: 0.12 });
+  playUnkai("sky-unkai-hop-b3", "sky-unkai-swirl", 208.2, 63.80, { fade: 0.22, fadeFoot: [0.30, 0.56], white: 0.12 });
+  playUnkai("sky-unkai-hop-b4", "sky-unkai-crest", 217.5, 67.60, { fade: 0.22, fadeFoot: [0.30, 0.56], white: 0.12 });
+  playUnkai("sky-unkai-hop-b5", "sky-unkai-swirl", 227.5, 71.10, { fade: 0.22, fadeFoot: [0.30, 0.56], white: 0.12 });
+  playUnkai("sky-unkai-hop-b6", "sky-unkai-crest", 237.5, 74.40, { fade: 0.22, fadeFoot: [0.30, 0.56], white: 0.12 });
+  playUnkai("sky-unkai-hop-b7", "sky-unkai-swirl", 247.0, 77.50, { fade: 0.22, fadeFoot: [0.30, 0.56], white: 0.12 });
+  // Band C (deep lower-abyss sunlit cloud canyon & sweeping billows filling solidly past y = 900+)
+  playUnkai("sky-unkai-hop-c0", "sky-unkai-deep",  199.4, 65.25, { fade: 0.26, white: 0.10 });
+  playUnkai("sky-unkai-hop-c1", "sky-unkai-swirl", 195.4, 64.65, { fade: 0.14, white: 0.06 });
+  playUnkai("sky-unkai-hop-c2", "sky-unkai-swirl", 200.6, 65.50, { fade: 0.15, white: 0.06 });
+  playUnkai("sky-unkai-hop-c3", "sky-unkai-crest", 203.2, 64.85, { fade: 0.14, white: 0.06 });
+  playUnkai("sky-unkai-hop-c4", "sky-unkai-swirl", 210.6, 65.55, { fade: 0.16, white: 0.08 });
+  playUnkai("sky-unkai-hop-c5", "sky-unkai-deep",  222.0, 70.60, { fade: 0.22, white: 0.08 });
+  playUnkai("sky-unkai-hop-c6", "sky-unkai-swirl", 233.5, 74.20, { fade: 0.16, white: 0.08 });
+  playUnkai("sky-unkai-hop-c7", "sky-unkai-crest", 244.5, 77.60, { fade: 0.16, white: 0.08 });
+
+  // Layer 5e (Lower-chasm valley mist bridging Kagami's cliff chasm & Gate Road's arched valley in Widest TESU):
+  // Draws strictly `after: "back"` (softly veiling `op.wall` at `y = 757..900` in Widest TESU without touching Gate Road's
+  // `play` stone arches, Shiraito's `play` plank walks, Shiraito Village `115..140 H`, or Kagami jetty `62 H`).
+  b.mist({ x0: 72 * H, x1: 204 * H, y: 82.5 * H, half: 10.5 * H, rate: 0.62, after: "back", density: 0.98 });
+
+  // Layer 6 (Hoài Phố & Silk Line Shinkai sky on plane "far" anchored to HARBOUR_Y = 197.2 H):
+  // `under: false` draws AFTER the two flat `far` `plain` slabs (while staying strictly BEHIND `mid` Guilin peaks,
+  // `back` stilt village & Shanshui karst pillars). Continuous overlapping low rolling mist-skirt banks dissolve
+  // cleanly to `fadeFoot: [0.86..0.88, 1.00]` (`uHaze`) right across `HARBOUR_Y` (zero `white` override!) so Silk Line
+  // climbs (`t05`/`t14`/`t20`) have ZERO flat horizontal cutoff where the cumulus meets the chasm haze, harmonizing
+  // seamlessly behind Shanshui's sweeping horizontal cloud veils while staying clean in Hoài Phố & Yuemen!
+  const HARBOUR_Y = 197.2 * H;
+  farPart("sky-hoaipho-ci-w", "sky-cirrus-west", 520, HARBOUR_Y, 186, { under: false, fade: 0.14, reach: 660 });
+  farPart("sky-hoaipho-ci-c", "sky-cirrus-east", 1180, HARBOUR_Y, 178, { under: false, fade: 0.14, reach: 660 });
+  farPart("sky-hoaipho-ci-e", "sky-cirrus-west", 1620, HARBOUR_Y, 162, { under: false, fade: 0.14, reach: 660 });
+  farPart("sky-hoaipho-cu-w", "sky-hoaipho-tower", 240, HARBOUR_Y, 12, { under: false, fade: 0.12, fadeFoot: [0.62, 1.0], reach: 900 });
+  farPart("sky-hoaipho-cu-c", "sky-cumulus-east", 1040, HARBOUR_Y, 18, { under: false, fade: 0.14, fadeFoot: [0.64, 1.0], reach: 900 });
+  farPart("sky-hoaipho-cu-e", "sky-hoaipho-tower", 1540, HARBOUR_Y, 14, { under: false, fade: 0.12, fadeFoot: [0.64, 1.0], reach: 900 });
+  farPart("sky-hoaipho-bk-w0", "sky-hoaipho-bank", -180, HARBOUR_Y, -6, { under: false, fade: 0.24, fadeFoot: [0.90, 1.0], reach: 820 });
+  farPart("sky-hoaipho-bk-w1", "sky-yuemen-crest", 260, HARBOUR_Y, -8, { under: false, fade: 0.26, fadeFoot: [0.90, 1.0], reach: 780 });
+  farPart("sky-hoaipho-bk-w2", "sky-hoaipho-bank", 640, HARBOUR_Y, -6, { under: false, fade: 0.26, fadeFoot: [0.90, 1.0], reach: 820 });
+  farPart("sky-hoaipho-bk-m",  "sky-yuemen-crest", 1020, HARBOUR_Y, -8, { under: false, fade: 0.28, fadeFoot: [0.90, 1.0], reach: 780 });
+  farPart("sky-hoaipho-bk-c",  "sky-hoaipho-bank", 1420, HARBOUR_Y, -6, { under: false, fade: 0.26, fadeFoot: [0.90, 1.0], reach: 820 });
+  farPart("sky-hoaipho-bk-e0", "sky-yuemen-crest", 1820, HARBOUR_Y, -8, { under: false, fade: 0.28, fadeFoot: [0.90, 1.0], reach: 780 });
+  farPart("sky-hoaipho-bk-e",  "sky-hoaipho-bank", 2220, HARBOUR_Y, -6, { under: false, fade: 0.26, fadeFoot: [0.90, 1.0], reach: 820 });
+  // Mid-climb Silk Line gorge Unkai cloud swirl softly dissolving into chasm haze (`fadeFoot` reaches 1.0, zero white)
+  farPart("sky-hoaipho-silk-e", "sky-unkai-swirl", 2060, HARBOUR_Y, 4, { under: false, fade: 0.34, fadeFoot: [0.88, 1.0], reach: 820 });
+}
+
 export function openingSky(b: WorldBuilder): void {
+  tesuSkyArchitecture(b);
   FALL_CLOUDS.forEach((c, i) => {
     const [x, y] = fallPoint(c.T, c.plane, c.fx, c.fy);
     const e = PIXEL_CLOUDS[c.cloud];

@@ -8,7 +8,9 @@
 function set(root: HTMLElement, open: boolean): void {
   const img = root.querySelector<HTMLImageElement>(".nsfw__img");
   if (!img) return;
+  if (!img.dataset.blur && img.style.filter) img.dataset.blur = img.style.filter;
   root.toggleAttribute("data-shown", open);
+  img.style.filter = open ? "blur(0px)" : (img.dataset.blur ?? "");
   img.alt = open ? (img.dataset.alt ?? "") : "";
   root.querySelector<HTMLElement>(open ? "[data-nsfw-hide]" : "[data-nsfw-show]")?.focus({ preventScroll: true });
 }

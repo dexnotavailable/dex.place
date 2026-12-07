@@ -49,7 +49,7 @@ export const DESK_TOP = h(0.57);
 export const GALLERY_HANG: [number, number, number, number, number][] = [
   [0, 6.3, 1.45, 1.0, 2.45], [1, 7.95, 1.45, 1.0, 2.62],
   [2, 12.4, 2.5, 1.6, 1.95],
-  [5, 16.0, 1.3, 1.6, 2.35], [3, 17.4, 1.15, 0.7, 2.85], [4, 17.4, 1.15, 0.7, 1.95], [7, 18.75, 1.0, 1.45, 2.12], [8, 19.85, 1.0, 1.3, 2.4],
+  [5, 16.0, 1.3, 1.6, 2.35], [3, 17.4, 1.15, 0.7, 3.18], [4, 17.4, 1.15, 0.7, 1.95], [7, 18.75, 1.0, 1.45, 2.12], [8, 19.85, 1.0, 1.3, 2.4],
 ];
 // (Round 4, W1-j: the hero's and the salon's lower edges still sat on one line, y 665-685) the salon's tall portrait
 // 0.3 H higher and its last piece 0.42 H higher, so the salon steps 2.35 / 1.95 / 2.12 / 2.4 against the hero's 1.95
@@ -71,7 +71,7 @@ function frameSize(i: number, w: number, maxH: number): [number, number] {
 /** The area she uses a frame from (it reaches down to the floor she stands on). */
 function useBox(i: number, x: number, y: number, w: number, maxH: number): { x0: number; y0: number; x1: number; y1: number } {
   const [fw, fh] = frameSize(i, w, maxH);
-  return { x0: x - Math.max(fw / 2, h(0.5)), y0: y - fh - h(0.3), x1: x + Math.max(fw / 2, h(0.5)), y1: y + h(2.4) };
+  return { x0: x - Math.max(fw / 2, h(0.5)), y0: y - fh - h(0.3), x1: x + Math.max(fw / 2, h(0.5)), y1: y + h(3.0) };
 }
 
 function hang(b: WorldBuilder, i: number, x: number, y: number, w: number, maxH = h(1.6), use = useBox(i, x, y, w, maxH)): void {

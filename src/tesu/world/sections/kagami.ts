@@ -36,9 +36,12 @@ export function kagami(b: WorldBuilder): void {
   // block 1 (kagami-rock.ts): the plateau rock and the spring
   seedAt(b, s0 + BLOCK.land);
   kagamiRock(b);
-  // collision: the pass and the west shore, then the jetty
-  b.walk([h(0), h(59.2), h(5), h(59.0), h(9), h(58.6), h(14), h(58.5), h(19), h(59.0), h(25), h(59.9), h(31), h(60.9), h(36), h(61.6), h(40), h(62.1), h(44.1), h(62.25)],
-    { surface: "grass", name: "kagami-west" });
+  // collision: the pass and the west shore (exact to 43.6 H, then stepping over the split-log landing onto the jetty)
+  b.walk([
+    h(0), h(59.2), h(5), h(59.0), h(9), h(58.6), h(14), h(58.5), h(19), h(59.0), h(25), h(59.9),
+    h(31), h(60.9), h(36), h(61.6), h(40), h(62.1), h(43.6), h(62.25),
+    JETTY_X0 - 24, DECK_Y + 11, JETTY_X0 - 12, DECK_Y + 11, JETTY_X0, DECK_Y,
+  ], { surface: "grass", name: "kagami-west" });
   b.walk([JETTY_X0, DECK_Y, JETTY_X1, DECK_Y], { surface: "wood", depth: h(0.1), name: "jetty" });
   // the west end: the road bends away into the far mountains; she stops and turns back
   b.wall({ x: h(2.2), y0: h(50), y1: h(60), reason: "world-end", from: "right" });
@@ -69,8 +72,8 @@ export function kagami(b: WorldBuilder): void {
   b.void({ x0: LAKE_X0, x1: LAKE_X1, y: LAKE_Y + h(0.5), y1: h(66) });
 
   b.spawn({ id: "catch", x: CATCH_X, y: DECK_Y, facing: 1 });
-  b.spawn({ id: "western-pass", x: h(12), y: h(58.5), facing: 1 });
-  b.place({ id: "kagami", name: "Kagami", x0: 0, x1: JETTY_X1, title: "place", spawn: "catch" });
+  b.spawn({ id: "western-pass", x: h(12), y: h(58.54), facing: 1 });
+  b.place({ id: "kagami", name: "Kagami", x0: 0, x1: JETTY_X1, y1: h(74), title: "place", spawn: "catch" });
 
   // block 4 (kagami-backdrop.ts): the light and water colours, the sky, P1 and P2
   seedAt(b, s0 + BLOCK.backdrop);

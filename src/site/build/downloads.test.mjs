@@ -34,7 +34,7 @@ test("downloads page & home band: official YUKI lockup + direct yukiai.app redir
   for (const html of [downloadsPage(), downloadsSection()]) {
     assert.match(html, /<article class="dlf" id="yuki" data-yuki="site"/);
     assert.match(html, /<svg class="yk-lockup dlf__yklock"/, "official YUKI stacked lockup rendered");
-    assert.ok(html.includes('src="/site/yuki/cube-portrait.webp"'), "official snow-cube portrait");
+    assert.ok(html.includes('src="/site/yuki/app-workspace.webp"'), "official YUKI desktop workspace screenshot");
     assert.ok(html.includes('src="/site/yuki/yuki-tile.svg"'), "official YUKI app tile SVG");
     assert.match(html, /<a class="btn btn--yk btn--l dlf__go" href="https:\/\/yukiai\.app" target="_blank" rel="noopener noreferrer"/);
     assert.ok(html.includes('href="/yuki/"'), "links YUKI overview");

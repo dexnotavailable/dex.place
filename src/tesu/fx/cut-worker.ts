@@ -2,12 +2,13 @@
 // thread (fx/contract.ts fxCells); the page only pastes the cells on its atlas pages. One message per drawing:
 // { n, url } in, { n, w, h, cells } or { n, error } out (the cells' pixels transferred, not copied).
 import { fxCells } from "./contract.ts";
+import { applyFxSharpen, type FxSharpenMode } from "./sharpen.ts";
 
 let scratch: OffscreenCanvas | null = null;
 let g: OffscreenCanvasRenderingContext2D | null = null;
 
-self.onmessage = async (e: MessageEvent<{ n: number; url: string }>) => {
-  const { n, url } = e.data;
+self.onmessage = async (e: MessageEvent<{ n: number; url: string; sharpen?: { mode: FxSharpenMode; pivotY: number } }>) => {
+  const { n, url, sharpen } = e.data;
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`could not load ${url} (HTTP ${res.status})`);
@@ -22,7 +23,9 @@ self.onmessage = async (e: MessageEvent<{ n: number; url: string }>) => {
     g.clearRect(0, 0, w, h);
     g.drawImage(bmp, 0, 0);
     bmp.close();
-    const cells = fxCells(g.getImageData(0, 0, w, h).data, w, h);
+    const img = g.getImageData(0, 0, w, h);
+    if (sharpen) applyFxSharpen(img.data, w, h, sharpen);
+    const cells = fxCells(img.data, w, h);
     (self as unknown as Worker).postMessage({ n, w, h, cells }, cells.map((c) => c.px.buffer as ArrayBuffer));
   } catch (err) {
     (self as unknown as Worker).postMessage({ n, error: err instanceof Error ? err.message : String(err) });

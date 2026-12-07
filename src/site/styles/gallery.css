@@ -99,10 +99,10 @@ html:not(.js) .film__link img[data-defer] { display: none; }
    simpler version below. A black shadow would vanish on the dark page. */
 .art:focus-within { z-index: 3; }
 .art__link:focus-visible {
-  outline: var(--bw) solid var(--yellow);
+  outline: 3px solid var(--azure);
   outline-offset: 2px;
   border-color: var(--fg);
-  box-shadow: 5px 5px 0 var(--yellow);
+  box-shadow: 5px 5px 0 var(--yellow), 0 0 0 2px #fff;
 }
 .art__link:focus-visible .art__open { scale: 1; }
 .art[data-lift] { z-index: 3; }
@@ -147,12 +147,18 @@ html:not(.js) .film__link img[data-defer] { display: none; }
 }
 .viewer::backdrop { background: transparent; }
 .viewer:focus { outline: none; }
+/* High-contrast golden focus ring on the dark lightbox scrim (>12:1 AAA contrast on rgb(14 11 20)). */
+.viewer :focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px rgb(14 11 20);
+}
 
 .viewer__bg {
   position: absolute;
   inset: 0;
-  background-color: rgb(10 11 15 / 0.97);
-  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-color: rgb(14 11 20 / 0.99);
+  background-image: radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px);
   background-size: 32px 32px;
   opacity: 0;
   transition: opacity 220ms var(--ease-std);
@@ -197,9 +203,12 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   pointer-events: none;
 }
 .viewer__bar > * { pointer-events: auto; }
-.viewer__full { margin-left: auto; }
+.viewer__full { margin-left: auto; min-height: 46px; }
 .viewer__count {
-  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 14px;
   background: var(--panel);
   border: var(--bw) solid var(--line-2);
   box-shadow: var(--sh-s);

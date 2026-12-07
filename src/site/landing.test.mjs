@@ -43,10 +43,10 @@ test("landing lists the projects in Dex's order, renders YUKI's official vector 
   assert.match(strips, /<span class="pban__nm" aria-hidden="true"><span class="pban__ch pban__yklogo"><svg class="yk-lockup pban__yklock"/);
   assert.ok(strips.includes(`href="${YUKI_SITE_URL}" target="_blank" rel="noopener noreferrer"`));
   assert.doesNotMatch(strips, /yuki-releases|\.exe|No public download yet/i);
-  // portfolio overview bar renders real counts and jumps
-  assert.match(html, /<div class="poverview">/);
-  // dexCode and dexClient: one small line under the strips, nothing else
-  assert.match(html, /<p class="retired retired--projects">/);
+  // home opens straight on the project banners without a redundant overview bar, and keeps the retired note once on Downloads (and on /projects/)
+  assert.doesNotMatch(html, /<div class="poverview">/);
+  assert.match(html, /<p class="retired retired--downloads">/);
+  assert.match(projectsIndex(), /<p class="retired retired--projects">/);
   assert.doesNotMatch(strips, /dexCode|dexClient/);
 });
 

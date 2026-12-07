@@ -17,12 +17,12 @@ export const fileName = (f: DownloadFile): string => decodeURIComponent(f.href.s
 const lineOf = (id: string): string => projects.find((p) => p.id === id)?.line ?? "";
 const nameOf = (id: string): string => projects.find((p) => p.id === id)?.name ?? id;
 
-/** YUKI's visual pane: official Blender snow-cube portrait with official YUKI app icon tag. */
+/** YUKI's visual pane on Downloads: crisp live desktop workspace screenshot (distinct from the snow-cube on Projects). */
 function yukiSiteArt(): string {
   return (
     `<div class="dlf__art dlf__art--yuki" aria-hidden="true">` +
-    `<img class="dlf__shot" src="/site/yuki/cube-portrait.webp" width="720" height="900" alt="" loading="lazy" decoding="async">` +
-    `<span class="dlf__ykbadge"><img src="/site/yuki/yuki-tile.svg" width="28" height="28" alt="" loading="lazy" decoding="async"><span>yukiai.app</span></span>` +
+    `<img class="dlf__shot" src="/site/yuki/app-workspace.webp" width="1440" height="900" alt="" decoding="async">` +
+    `<span class="dlf__ykbadge"><img src="/site/yuki/yuki-tile.svg" width="28" height="28" alt="" decoding="async"><span>yukiai.app</span></span>` +
     `</div>`
   );
 }
@@ -40,13 +40,13 @@ function externalCard(d: DownloadEntry, level: Level): string {
     (isYuki ? yukiSiteArt() : "") +
     `<div class="dlf__body${isYuki ? " dlf__body--yuki" : ""}">` +
     `<div class="dlf__head">` +
-    (isYuki ? `<span class="dlf__badge" aria-hidden="true"><img class="dlf__tile-mob" src="/site/yuki/yuki-tile.svg" width="48" height="48" alt="" loading="lazy" decoding="async"></span>` : "") +
+    (isYuki ? `<span class="dlf__badge" aria-hidden="true"><img class="dlf__tile-mob" src="/site/yuki/yuki-tile.svg" width="48" height="48" alt="" decoding="async"></span>` : "") +
     `<div class="dlf__title">` +
     (isYuki
       ? `<${h} class="dlf__name dlf__name--yk" id="${d.id}-name">${yukiLockupStacked({ className: "dlf__yklock" })}<span class="sr">${esc(d.name)}</span></${h}>`
       : `<${h} class="dlf__name" id="${d.id}-name">${esc(d.name)}</${h}>`) +
     `</div></div>` +
-    `<p class="dlf__line">${esc(lineOf(d.id))}</p>` +
+    (isYuki ? "" : `<p class="dlf__line">${esc(lineOf(d.id))}</p>`) +
     `<div class="dlf__cta">` +
     `<a class="btn btn--yk btn--l dlf__go" href="${esc(href)}" target="_blank" rel="noopener noreferrer" aria-label="Download ${esc(d.name)} on its official website ${esc(host)}">` +
     `<span class="btn__label">Download on ${esc(host)}</span><span class="btn__ic">${icon("external", 3)}</span></a>` +

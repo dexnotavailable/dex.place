@@ -6,7 +6,7 @@
 
 import { definePainter, painter, type PaintCtx } from "../painter.ts";
 import { P } from "../palette.ts";
-import { bayer4, hash, tone } from "../raster.ts";
+import { clamp, hash, tone } from "../raster.ts";
 
 function fill(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, col: (x: number, y: number, u: number, v: number) => number): void {
   const X0 = Math.round(c.X(x0)), X1 = Math.round(c.X(x1)), Y0 = Math.round(c.Y(y0)), Y1 = Math.round(c.Y(y1));
@@ -26,7 +26,7 @@ export interface CrateP {
   h?: number;
 }
 
-/** A timber crate with corner boards and a cross brace. */
+/** A weathered timber crate with beveled corner boards, plank grain, and wrought-iron corner nails. */
 export const crate = definePainter<CrateP>("crate", {
   bounds(p) {
     const w = p.w ?? 40, h = p.h ?? 36;
@@ -35,13 +35,24 @@ export const crate = definePainter<CrateP>("crate", {
   paint(c, p) {
     const w = p.w ?? 40, h = p.h ?? 36;
     fill(c, -w / 2, -h, w / 2, 0, (x, y, u, v) => {
-      if (u < 0.05 || u > 0.95 || v < 0.06 || v > 0.94) return P.timber[5]!;
-      if (u < 0.14 || u > 0.86 || v < 0.15 || v > 0.85) return tone(P.timber, u < 0.5 ? 0.25 : 0.45, x, y, 0.3);
-      const d1 = Math.abs((u - 0.14) / 0.72 - (v - 0.15) / 0.7);
-      if (d1 < 0.07) return tone(P.timber, 0.3, x, y, 0.3);
-      const plank = Math.floor((v - 0.15) / 0.7 * 3);
-      if (Math.abs(((v - 0.15) / 0.7) * 3 - Math.round(((v - 0.15) / 0.7) * 3)) < 0.06 && plank > 0) return P.timber[5]!;
-      return tone(P.timber, 0.5 + 0.12 * u, x, y, 0.3);
+      if (u < 0.04 || u > 0.96 || v < 0.05 || v > 0.95) return P.umber[5]!;
+      const grain = ((hash(Math.floor(x / 3), Math.floor(y / 2), c.seed) - 0.5) * 0.14);
+      // iron corner brackets
+      if ((u < 0.13 || u > 0.87) && (v < 0.15 || v > 0.85)) return tone(P.lacquer, u < 0.5 ? 0.42 : 0.72, x, y, 0.25);
+      // outer frame stiles and rails
+      if (u < 0.15 || u > 0.85 || v < 0.16 || v > 0.84) {
+        const lit = v < 0.16 ? 0.22 : u < 0.15 ? 0.30 : u > 0.85 ? 0.62 : 0.54;
+        return tone(P.timber, Math.min(0.95, Math.max(0.12, lit + grain)), x, y, 0.26);
+      }
+      // diagonal cross brace
+      const d1 = Math.abs((u - 0.15) / 0.7 - (v - 0.16) / 0.68);
+      if (d1 < 0.085) return tone(P.timber, Math.min(0.95, Math.max(0.15, (d1 > 0.065 ? 0.72 : 0.36) + grain)), x, y, 0.26);
+      // recessed horizontal planks with dark gaps & upper catch-light
+      const pv = ((v - 0.16) / 0.68) * 3;
+      const frac = pv - Math.floor(pv);
+      if (frac < 0.08) return P.umber[5]!;
+      const plankShift = (hash(Math.floor(pv), 7, c.seed) - 0.5) * 0.12;
+      return tone(P.timber, Math.min(0.95, Math.max(0.24, 0.54 + u * 0.18 + plankShift + grain + (v < 0.22 ? 0.14 : 0))), x, y, 0.26);
     });
   },
 });
@@ -54,30 +65,82 @@ export interface JarP {
   glaze?: string;
 }
 
-/** A glazed storage jar with a narrow neck and a cloth tied over its mouth. */
+/**
+ * Hand-thrown Song/Ming Longquan celadon-jade, oil-spot Tenmoku lacquer & kiln-fired stoneware jars:
+ * unglazed terracotta foot-ring, sculptural high-shouldered baluster profile with antique-bronze collar,
+ * incised wave-band shoulder frieze, silky multi-step cylindrical glaze bloom (ZERO neon cyan blobs!),
+ * pleated unbleached cloth cover & braided crimson silk tie cord.
+ */
 export const jar = definePainter<JarP>("jar", {
   bounds(p) {
     const h = p.h ?? 34;
-    return [-h * 0.42 - 1, -h - 3, h * 0.42 + 1, 1];
+    return [-h * 0.44 - 2, -h - 3, h * 0.44 + 2, 1];
   },
   paint(c, p) {
     const h = p.h ?? 34;
-    const ramp = p.glaze === "ink" ? P.lacquer : p.glaze === "clay" ? P.earth : P.jade;
-    const r = h * 0.42;
-    fill(c, -r, -h, r, 0, (x, y, _u, v) => {
+    const isInk = p.glaze === "ink";
+    const isClay = p.glaze === "clay";
+    // Authentic Song-dynasty Longquan sage-celadon ("celadon"), oil-spot Tenmoku mahogany-bronze ("ink"), stoneware ("clay")
+    const ramp = isInk
+      ? [P.bronze[3]!, P.umber[1]!, P.umber[2]!, P.umber[3]!, P.lacquer[3]!, P.lacquer[4]!]
+      : isClay
+        ? [P.earth[0]!, P.earth[1]!, P.earth[2]!, P.earth[3]!, P.earth[4]!, P.umber[3]!, P.umber[4]!]
+        : [P.jade[2]!, P.jade[3]!, P.jade[4]!, P.jade[5]!, P.jade[6]!, P.pine[4]!, P.pine[5]!];
+    const shEdge = isInk ? P.lacquer[4]! : isClay ? P.umber[5]! : P.pine[5]!;
+    const r = h * 0.38;
+    fill(c, -r - 1, -h - 1, r + 1, 1, (x, y) => {
       const ly = c.ly(y + 0.5), lx = c.lx(x + 0.5);
-      // the profile: a round belly, a narrow neck, a lip
-      const t = -ly / h;
-      const half = t > 0.86 ? r * 0.42 : t > 0.76 ? r * (0.42 + (0.86 - t) * 3) : r * Math.sin(Math.min(1, (t + 0.08) / 0.84) * Math.PI) ** 0.6;
-      if (Math.abs(lx) > half) return 0;
-      if (t > 0.86) return tone(P.paper, lx < 0 ? 0.1 : 0.35, x, y, 0.3);
-      if (Math.abs(lx) > half - 1.2) return ramp[ramp.length - 1]!;
-      const lit = -lx / Math.max(1, half) * 0.6 - (v - 0.5) * 0.8;
-      if (lit > 0.55 && bayer4(x, y) > 0.3) return P.paper[0]!;
-      return tone(ramp, Math.min(0.9, Math.max(0.05, 0.45 - lit * 0.35)), x, y, 0.35);
+      const t = -ly / h; // 0 at foot .. 1 at top
+      if (t < 0 || t > 1.02) return 0;
+      const clothCap = t > 0.85;
+      const footRing = t < 0.11;
+      // graceful Song baluster amphora silhouette: narrow unglazed foot-ring, swelling high shoulder, slender collared neck
+      const half = clothCap
+        ? r * (0.40 + Math.sin(((1.02 - t) / 0.17) * Math.PI) * 0.07)
+        : t > 0.74
+          ? r * (0.31 + ((0.85 - t) / 0.11) * 0.24)
+          : footRing
+            ? r * (0.48 + (t / 0.11) * 0.10)
+            : r * (0.52 + 0.48 * Math.pow(Math.sin(Math.min(1, (t + 0.04) / 0.82) * Math.PI), 0.58));
+      const adx = Math.abs(lx);
+      if (adx > half) return 0;
+      const u = lx / Math.max(1, half); // -1 west (sunlit) .. +1 east (shaded)
+      if (t < 0.045) return P.umber[5]!;
+      if (adx > half - 1.15 && u > 0.06) return shEdge;
+      if (adx > half - 1.15 && u < -0.10 && !clothCap && !footRing) return isInk ? P.umber[2]! : isClay ? P.earth[1]! : P.jade[4]!;
+      // pleated unbleached linen cloth lid tied over jar mouth
+      if (clothCap) {
+        if (t > 0.96 && u > 0.18) return P.umber[4]!;
+        const pleat = Math.sin(u * 8.5) * 0.09;
+        const ct = clamp(0.18 + (u + 1) * 0.24 + (t < 0.90 ? 0.20 : 0) + pleat, 0.06, 0.86);
+        return tone(P.paper, ct, x, y, 0.12);
+      }
+      // braided crimson silk tie cord & carved antique-bronze shoulder collar
+      if (t > 0.80 && t <= 0.85) {
+        return u < -0.15 ? P.red[3]! : u < 0.45 ? P.red[4]! : P.red[5]!;
+      }
+      if (t > 0.74 && t <= 0.80) {
+        return tone(P.bronze, clamp(0.24 + (u + 1) * 0.34, 0.14, 0.88), x, y, 0.12);
+      }
+      // unglazed raw stoneware foot ring + subtle bronze trim ring
+      if (footRing) {
+        if (t > 0.09) return P.umber[4]!;
+        return tone(P.earth, clamp(0.44 + u * 0.28 + (0.11 - t) * 1.8, 0.24, 0.92), x, y, 0.12);
+      }
+      // subtle incised Song double-ring shoulder collar & wave-band frieze (t in 0.56..0.68)
+      const inBand = t > 0.57 && t < 0.68;
+      const bandRim = Math.abs(t - 0.575) < 0.016 || Math.abs(t - 0.675) < 0.016;
+      const waveIncise = inBand && Math.sin(u * 10 + t * 22) > 0.72;
+      const frieze = bandRim ? 0.14 : waveIncise ? 0.08 : 0;
+      // silky continuous 5-step cylindrical glaze shading (deep Longquan sage-celadon or warm oil-spot Tenmoku!)
+      const underNeckSh = t > 0.68 ? (t - 0.68) * 1.8 : 0;
+      const rib = Math.sin(t * 26) > 0.74 ? 0.04 : 0;
+      const uLit = Math.exp(-Math.pow((u + 0.40) / 0.56, 2)) * 0.46 + (0.5 - u * 0.45) * 0.34;
+      const spec = !isClay ? Math.exp(-Math.pow((u + 0.44) / 0.24, 2) - Math.pow((t - 0.56) / 0.16, 2)) : 0;
+      const bounce = u > 0.44 && t > 0.14 && t < 0.44 ? -0.09 : 0;
+      const shade = clamp(0.88 - uLit * 0.60 - spec * 0.32 + underNeckSh + rib + frieze + bounce + (1 - t) * 0.12, 0.04, 0.96);
+      return tone(ramp, shade, x, y, 0.10);
     });
-    // a red cord round the neck
-    fill(c, -r * 0.45, -h * 0.86, r * 0.45, -h * 0.83, () => P.red[3]!);
   },
 });
 
@@ -89,17 +152,56 @@ export interface PostP {
   arm?: number;
 }
 
-/** A timber lantern post with an arm at the top (a paper lantern hangs from it). */
+/** A weathered timber lantern post on a carved stone plinth, with curved knee brace, bronze collars & iron hook. */
 export const lanternpost = definePainter<PostP>("lanternpost", {
   bounds(p) {
-    return [-12, -p.h - 8, (p.arm ?? 40) + 8, 2];
+    return [-14, -p.h - 10, (p.arm ?? 40) + 10, 2];
   },
   paint(c, p) {
     const arm = p.arm ?? 40;
-    fill(c, -10, -12, 10, 0, (x, y, u) => tone(P.stone, u < 0.3 ? 0.2 : 0.5, x, y, 0.3));
-    fill(c, -5, -p.h, 5, -12, (x, y, u) => (u < 0.15 || u > 0.85 ? P.timber[6]! : tone(P.timber, u < 0.5 ? 0.35 : 0.6, x, y, 0.3)));
-    fill(c, -5, -p.h - 6, arm + 4, -p.h, (x, y, _u, v) => (v < 0.25 ? P.timber[1]! : tone(P.timber, 0.55, x, y, 0.3)));
-    fill(c, arm - 1, -p.h, arm + 1, -p.h + 10, () => P.ink[0]!);
+    // chamfered weathered stone plinth base with subtle dark moss
+    fill(c, -12, -16, 12, 0, (x, y, u, v) => {
+      if (v < 0.18 && (u < 0.12 || u > 0.88)) return 0;
+      if (u < 0.06 || u > 0.94 || v > 0.92) return P.karst[7]!;
+      if (v < 0.22) return u < 0.55 ? P.stone[1]! : P.stone[3]!;
+      if (v > 0.72 && ((hash(Math.floor(x / 2), Math.floor(y / 2), c.seed + 5) > 0.62))) return P.pine[3]!;
+      const grain = (hash(Math.floor(x / 3), Math.floor(y / 3), c.seed + 3) - 0.5) * 0.16;
+      return tone(P.stone, Math.min(0.92, Math.max(0.22, (u < 0.35 ? 0.36 : u < 0.72 ? 0.54 : 0.74) + grain)), x, y, 0.22);
+    });
+    // vertical weathered cedar shaft with dark contour, grain & bronze strap bands
+    fill(c, -6, -p.h - 4, 6, -15, (x, y, u, v) => {
+      if (u < 0.12 || u > 0.88) return P.umber[5]!;
+      const ly = c.ly(y + 0.5);
+      // antique bronze mounting collars near base and top arm joint
+      if (Math.abs(ly + 24) < 2.2 || Math.abs(ly + p.h - 10) < 2.2) {
+        return tone(P.bronze, u < 0.4 ? 0.24 : u < 0.75 ? 0.52 : 0.78, x, y, 0.22);
+      }
+      const grain = (hash(Math.floor(x / 2), Math.floor(y / 6), c.seed + 9) - 0.5) * 0.14;
+      const eaveShade = v < 0.08 ? 0.18 : 0;
+      return tone(P.timber, Math.min(0.95, Math.max(0.22, (u < 0.38 ? 0.34 : u < 0.72 ? 0.54 : 0.76) + grain + eaveShade)), x, y, 0.22);
+    });
+    // small sloped timber cap atop the post
+    fill(c, -9, -p.h - 9, 9, -p.h - 3, (x, y, u, v) => {
+      if (v < 0.35 && (u < 0.18 || u > 0.82)) return 0;
+      if (u < 0.08 || u > 0.92 || v > 0.82) return P.umber[5]!;
+      return tone(P.lacquer, v < 0.4 ? 0.34 : 0.64, x, y, 0.22);
+    });
+    // carved curved timber knee brace cradling the horizontal arm
+    const bLen = Math.min(22, arm * 0.55);
+    fill(c, 5, -p.h, 5 + bLen, -p.h + bLen, (x, y, u, v) => {
+      const diag = u + v;
+      if (diag < 0.76 || diag > 1.18) return 0;
+      if (diag < 0.84 || diag > 1.10) return P.umber[5]!;
+      return tone(P.timber, diag < 0.98 ? 0.40 : 0.68, x, y, 0.22);
+    });
+    // horizontal timber arm with upturned carved tip & wrought-iron hanging ring
+    fill(c, -5, -p.h - 6, arm + 6, -p.h, (x, y, u, v) => {
+      if (v < 0.14 || v > 0.86 || u > 0.94) return P.umber[5]!;
+      if (u > 0.84) return tone(P.bronze, v < 0.45 ? 0.28 : 0.62, x, y, 0.22);
+      const grain = (hash(Math.floor(x / 5), Math.floor(y / 2), c.seed + 11) - 0.5) * 0.12;
+      return tone(P.timber, Math.min(0.95, Math.max(0.18, (v < 0.36 ? 0.28 : v < 0.72 ? 0.50 : 0.72) + grain)), x, y, 0.22);
+    });
+    fill(c, arm - 1.5, -p.h, arm + 1.5, -p.h + 9, (_x, _y, u) => (u < 0.5 ? P.lacquer[2]! : P.ink[0]!));
   },
 });
 
@@ -108,26 +210,54 @@ export interface PaperLanternP {
   r?: number;
 }
 
-/** A red paper lantern on a short cord, anchored at its hook. */
+/** A sculpted imperial crimson paper lantern on a cord: glowing ember core, shaded bamboo ribs, bronze/lacquer caps & tassel. */
 export const paperlantern = definePainter<PaperLanternP>("paperlantern", {
   bounds(p) {
     const r = p.r ?? 14;
-    return [-r - 2, -1, r + 2, r * 2.8 + 16];
+    return [-r - 3, -1, r + 3, r * 2.8 + 18];
   },
   paint(c, p) {
     const r = p.r ?? 14;
-    const cy = 8 + r * 1.2;
+    const cy = 8 + r * 1.15;
+    const rx = r, ry = r * 1.12;
+    // iron cord + bronze suspension ring
     fill(c, -1, 0, 1, 8, () => P.ink[0]!);
-    fill(c, -r * 0.5, 6, r * 0.5, 9, () => P.gold[3]!);
-    fill(c, -r, cy - r * 1.1, r, cy + r * 1.1, (x, y, u, v) => {
-      const du = (u - 0.5) * 2, dv = (v - 0.5) * 2;
-      if (du * du + dv * dv > 1) return 0;
-      if (Math.abs(dv) > 0.86) return P.gold[3]!;
-      const rib = Math.floor(v * 6) % 2 === 0 && Math.abs(du) > 0.1;
-      return tone(P.red, du < -0.3 ? 0.02 : du < 0.3 ? 0.15 + (rib ? 0.1 : 0) : 0.42, x, y, 0.3);
+    fill(c, -r * 0.54, 6, r * 0.54, 10, (x, y, u, v) => {
+      if (v < 0.22 || v > 0.82 || u < 0.08 || u > 0.92) return P.umber[5]!;
+      return v < 0.55 ? tone(P.bronze, u < 0.4 ? 0.22 : 0.58, x, y, 0.22) : tone(P.lacquer, 0.58, x, y, 0.22);
     });
-    fill(c, -r * 0.5, cy + r * 1.05, r * 0.5, cy + r * 1.2, () => P.gold[3]!);
-    fill(c, -1, cy + r * 1.2, 2, cy + r * 1.2 + 8, () => P.red[3]!);
+    // ribbed imperial lantern globe: crisp dark outline, curved bamboo meridian ribs, warm ember core, deep oxblood shadow
+    fill(c, -rx - 1, cy - ry - 1, rx + 1, cy + ry + 1, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const du = lx / rx, dv = (ly - cy) / ry;
+      const d2 = du * du + dv * dv;
+      if (d2 > 1.0) return 0;
+      const edge = Math.sqrt(d2);
+      if (edge > 0.90) return P.umber[5]!;
+      // dark lacquer top & bottom cap rings seated onto the globe
+      if (Math.abs(dv) > 0.82) return dv < 0 ? (du < 0.2 ? P.bronze[2]! : P.lacquer[3]!) : P.lacquer[3]!;
+      // curved vertical bamboo ribs + horizontal hoop lines
+      const ribU = du / Math.max(0.25, Math.sqrt(1 - dv * dv));
+      const vRib = Math.abs(Math.abs(ribU) - 0.38) < 0.07 || Math.abs(Math.abs(ribU) - 0.74) < 0.06;
+      const hRib = Math.abs((((dv + 1) * 3.5) % 1) - 0.5) < 0.06;
+      const core = Math.hypot((du + 0.16) * 1.15, dv * 1.05);
+      if (vRib) return core < 0.45 ? P.red[4]! : P.umber[4]!;
+      // warm glowing candle core fading through aged crimson to deep oxblood on the shaded east rim
+      if (core < 0.34) return tone(P.ember, Math.min(0.95, core * 2.1 + (hRib ? 0.18 : 0)), x, y, 0.24);
+      const t = Math.min(1, Math.max(0.35, 0.42 + (du + 0.25) * 0.36 + Math.abs(dv) * 0.22 + (hRib ? 0.12 : 0)));
+      if (t > 0.94) return tone(P.umber, 0.62, x, y, 0.22);
+      return tone(P.red, t, x, y, 0.24);
+    });
+    // bottom dark lacquer collar + bronze bead + braided crimson tassel
+    fill(c, -r * 0.48, cy + ry * 0.86, r * 0.48, cy + ry * 1.06, (x, y, u, v) => {
+      if (u < 0.1 || u > 0.9 || v > 0.8) return P.umber[5]!;
+      return v < 0.45 ? tone(P.lacquer, 0.55, x, y, 0.22) : tone(P.bronze, u < 0.45 ? 0.26 : 0.62, x, y, 0.22);
+    });
+    fill(c, -2.5, cy + ry * 1.06, 2.5, cy + ry * 1.06 + 11, (x, y, u, v) => {
+      if (v < 0.22) return P.bronze[2]!;
+      if (Math.abs(u - 0.5) > 0.22 + v * 0.28) return 0;
+      return tone(P.red, u < 0.45 ? 0.68 : 0.92, x, y, 0.22);
+    });
   },
 });
 

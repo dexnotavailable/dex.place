@@ -70,6 +70,18 @@ export const SKY_MANIFEST: SkyAsset[] = [
     use: "{ w: 300-900, h: 5-12, layers: 1-3 }, low over the far ranges and near the horizon: the layered-mist look between sky and karst.",
   },
   {
+    id: "sky-shinkai-parts",
+    kind: "frames",
+    as: "sprite",
+    planes: ["sky"],
+    density: "Native level 1.0 (1 art px = 1 sky px, lossless zero-EXIF WebP under /art/parts/sky-*).",
+    animation: "Slow east wind drift (0.42-0.86 sky px/s, wrapping); sky-isle aerial mist veils bob in lockstep with Bell & Drum.",
+    reflect: "No (sky sprites stay out of the land-alpha water reflection target).",
+    transparency: "Bayer4 pixel-dithered feathered wisps + fadeFoot atmospheric horizon dissolve.",
+    glow: "None. Warm cream/gold sunlit upper-left rims with luminous sky-cyan inner light and cool periwinkle shadows.",
+    use: "Multi-depth sky stack placed in world/sections/opening-sky.ts: high zenith cirrus (sky-cirrus-*), far horizon cumulus banks (sky-horizon-*), mid-far cumulus wings (sky-cumulus-*), and aerial sky-isle mist veils (sky-isle-veil).",
+  },
+  {
     id: "mist-wisp",
     kind: "sky.wisp",
     as: "sprite",

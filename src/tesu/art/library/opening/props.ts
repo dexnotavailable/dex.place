@@ -262,10 +262,10 @@ export const rail = definePainter<RailP>("op.rail", {
         }
       }
     }
-    // (round 5) the road's rock (kerb.ts): the chunks rising past the road's front edge stand in
-    // front of the post feet (the rail's ground is 3 px under the road's walk line; only the chunks
-    // inside its run, which the road's rock under it paints too)
-    const R = kerbRocks(x0, x1).filter((q) => q.top < 10 && q.kind !== "pebble" && q.x0 > x0 - 6 && q.x1 < x1 + 6);
+    // (round 5 -> Round 1 kerb polish) only chunks that actually rise above the road's walk line
+    // (q.top < 1) paint on the front plane in front of the post feet; low embedded cliff stones
+    // below foot level stay cleanly on the play plane so Zhusha's boots & ankles are never occluded.
+    const R = kerbRocks(x0, x1).filter((q) => q.top < 1 && q.kind !== "pebble" && q.x0 > x0 - 6 && q.x1 < x1 + 6);
     // (round 7: blocks of the face, big ones up to 45 px over the road; margins for their wandering
     // sides and stepped tops)
     for (const q of R) {

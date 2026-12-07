@@ -49,10 +49,15 @@ export const ripple = definePainter<RippleP>("sky.ripple", {
         if (X === lastX && Y === lastY) continue;
         lastX = X; lastY = Y;
         // gaps: a ring is never a perfect line on real water
-        if (hash(Math.floor((a / (Math.PI * 2)) * 11), i, c.seed) < 0.18) continue;
+        const seg = Math.floor((a / (Math.PI * 2)) * 13);
+        const hSeg = hash(seg, i, c.seed);
+        if (hSeg < 0.18) continue;
         if (bayer4(X, Y) > keep) continue;
         const far = Math.sin(a) < 0;
-        b.set(X, Y, far ? P.jade[5]! : ph < 0.5 ? P.cloud[0]! : P.jade[0]!);
+        const col = far
+          ? (ph < 0.42 ? P.jade[6]! : P.jade[5]!)
+          : (ph < 0.38 && hSeg > 0.80 ? P.ember[1]! : ph < 0.52 ? P.cloud[0]! : P.jade[0]!);
+        b.set(X, Y, col);
       }
     }
   },

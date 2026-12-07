@@ -31,6 +31,7 @@ import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P, paletteRGBA } from "../../palette.ts";
 import { bayer4, clamp, hash, hash1, rng, tone, vnoise, vnoise1 } from "../../raster.ts";
 import { cached } from "./kit.ts";
+import { face } from "./face.ts";
 
 export type MassKind =
   | "shelf" | "outcrop" | "rise" | "knoll" | "reeds" | "mud" | "snag" | "pads" | "stone"
@@ -94,6 +95,8 @@ export interface MassSpec {
   deep?: number;
   /** (kagami9 round 1) A rise: clusters of broad leaves breaking its crown's silhouette (ref 04). */
   leaves?: number;
+  /** (Round 18 W2) Embedded weathered karst rock outcrops, shoreline stones & sunlit moss relief on foreground rises. */
+  rocks?: boolean;
   /** (kagami9 round 1) A "shore": the highest any of it reaches, as [x, y] points (local y, below the
    *  waterline positive); between them it follows the line, never above it. A third number on a point
    *  is how far its skyline may sag there (default `amp`). */
@@ -489,10 +492,32 @@ interface Chunk {
    *  dying out `th` px down, so a block is never a box with square shoulders. */
   tp?: number;
   th?: number;
+  /** (Round 14 W2a) Sculpted fractured karst crag mode (Kagami Lift-Top foreground): pitched angular
+   *  ridges, battered flared flanks, and stratified face() sunlit limestone + moss shading. */
+  crag?: boolean;
 }
 
 function chunkTop(k: Chunk, lx: number): number {
   const s = k.seed;
+  if (k.crag) {
+    // Fractured angular karst ridge crest: asymmetric pitched peak with stepped rock shoulders
+    // (zero flat horizontal tabletop!)
+    const w = Math.max(8, k.x1 - k.x0);
+    const uc = clamp((lx - k.x0) / w, -0.35, 1.35);
+    const peakU = 0.24 + 0.52 * hash1(3, s);
+    const dist = Math.abs(uc - peakU);
+    const shoulderDrop = Math.pow(dist, 1.28) * Math.min(34, w * 0.44);
+    const ridge = (vnoise1(lx / 21, s + 1) - 0.5) * 9.0 + (vnoise1(lx / 8.5, s + 2) - 0.5) * 4.2 + (vnoise1(lx / 3.1, s + 3) - 0.5) * 1.6;
+    const stepW = lx + 8 * vnoise1(lx / 13, s + 4);
+    const ci = Math.floor(stepW / (11 + 7 * hash1(2, s)));
+    const notch = hash1(ci, s + 5) < 0.34 ? (2.5 + 7.5 * hash1(ci, s + 6)) : 0;
+    let t = k.top - 4 + k.tilt * 0.55 * (lx - (k.x0 + w * peakU)) + shoulderDrop + ridge + notch;
+    if (k.bkd) {
+      const e = (lx - k.bkx!) * k.bks! + (vnoise1(lx / 3.2, s + 11) - 0.5) * 2.4;
+      if (e > 0) t += k.bkd * clamp(e / 3.2, 0, 1);
+    }
+    return t;
+  }
   let t = k.top + k.tilt * (lx - k.x0) + (vnoise1(lx / 17, s + 1) - 0.5) * 3.4 + (vnoise1(lx / 5.3, s + 2) - 0.5) * 1.5 + (vnoise1(lx / 1.9, s + 3) - 0.5) * 0.7;
   // blocky chips out of the top edge here and there, never evenly spaced
   const w = lx + 6 * vnoise1(lx / 11, s + 4);
@@ -508,6 +533,18 @@ function chunkTop(k: Chunk, lx: number): number {
 
 function chunkSide(k: Chunk, ly: number, side: number): number {
   const s = k.seed + (side > 0 ? 50 : 0);
+  if (k.crag) {
+    // Battered flared karst flank with irregular stepped limestone strata shelves (zero straight vertical wall!)
+    const dy = Math.max(0, ly - k.top);
+    const flare = Math.min(34, dy * (0.14 + 0.14 * hash1(4, s)));
+    const jh = 15 + 14 * hash1(1, s);
+    const j = Math.floor((ly + 6 * vnoise1(ly / 11, s + 7)) / jh);
+    const shelf = (hash1(j, s + 8) - 0.38) * 10.5;
+    const cragWob = (vnoise1(ly / 19, s + 9) - 0.5) * 11 + (vnoise1(ly / 6.2, s + 10) - 0.5) * 3.6;
+    let x = (side < 0 ? k.x0 : k.x1) - k.lean * dy + side * (flare + shelf + cragWob);
+    if (k.tp && dy < k.th!) x -= side * (k.tp * 1.6) * Math.pow(1 - dy / k.th!, 1.35);
+    return x;
+  }
   // a side breaks along the joints: short runs with a jog between them
   // (round 5: longer runs, smaller jogs: a sawtooth profile read as noise down a tall column)
   const jh = 14 + 16 * hash1(1, s);
@@ -535,6 +572,7 @@ function inChunk(k: Chunk, lx: number, ly: number): boolean {
 }
 
 const ROCK = [P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.pine[4]!, P.pine[5]!];
+const ROCK_CRAG = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.karst[8]!, P.pine[5]!];
 const CAP = [P.moss[2]!, P.moss[3]!, P.moss[4]!, P.moss[5]!, P.moss[6]!, P.moss[7]!];
 
 /**
@@ -565,6 +603,42 @@ function chunkCol(c: PaintCtx, ks: Chunk[], i: number, lx: number, ly: number, x
     if (de < 2 + 2.6 * vnoise1(ly / 6, sd + 28)) return vnoise1(ly / 2.6, sd + 29) > 0.66 ? P.moss[6]! : P.pine[5]!;
   }
   const sh = k.dark ?? 0;
+  if (k.crag) {
+    // Unified stratified sunlit karst crag shading (matches rock-cove-east & op.rock: crisp diagonal
+    // limestone facets, sunlit upper-left bevels, cool slate crevices & lush overhanging moss cushions)
+    const drip = vnoise1(lx / 3.4, sd + 22);
+    const capT = k.cap * (2.4 + 6.4 * vnoise1(lx / 11, sd + 23)) + (drip > 0.64 ? (drip - 0.64) * 42 * k.cap : 0);
+    if (s < capT) {
+      const mRel = s / Math.max(1, capT);
+      const mn = vnoise(lx / 4.2, ly / 3.8, sd + 131);
+      const mt = 0.08 + mRel * 0.56 + u * 0.22 + k.dep * 0.24 + (0.5 - mn) * 0.28 + sh * 0.45;
+      if (s < 1.6 && u < 0.68 && mn > 0.35 && k.dep < 0.5) return u < 0.38 ? P.moss[1]! : P.moss[2]!;
+      return step(c, CAP, clamp(mt, 0, 1), x, y, 0.14);
+    }
+    const fOpts = { col: 15, bed: 28, veg: 0.56, shade: 0.04 + k.dep * 0.22 };
+    const F = face(lx * 1.08 + sd * 1.9, ly * 1.08, Math.max(0, s), fOpts, sd, c.d);
+    let t = F.t * 0.88 + k.dep * 0.24 + u * 0.26 - 0.08 + sh;
+    // Crisp sunlit limestone ridge bevel along lit upper-left crest & flank
+    if (s < capT + 3.2 && u < 0.62) t -= 0.16 * (1 - u * 0.7);
+    if (lx - xL < 4.5 && u < 0.25 && k.dep < 0.55) t -= 0.14 * (1 - (lx - xL) / 4.5);
+    // Diagonal karst cleavage planes catching morning sun
+    const diag = vnoise((lx * 0.85 + ly * 0.55) / 14, (ly * 0.85 - lx * 0.4) / 7, sd + 137);
+    t += (diag - 0.48) * 0.22;
+    // Dark undercut shadow directly beneath moss cap lip
+    if (s >= capT && s < capT + 3.6 && k.cap > 0.3) t += 0.15 * (1 - (s - capT) / 3.6);
+    // Cast shadow from nearer foreground crags (deep crisp crevice contact)
+    for (let j = i + 1; j < ks.length; j++) {
+      if (inChunk(ks[j]!, lx - 1.5, ly - 1.0)) { t += 0.46; break; }
+      if (inChunk(ks[j]!, lx - 4.0, ly - 2.6)) { t += 0.26; break; }
+      if (inChunk(ks[j]!, lx - 8.0, ly - 5.5)) { t += 0.12; break; }
+    }
+    // Natural draped moss pockets nestled into fractured ledges across the crag face
+    if (F.mat === "moss" && u < 0.85) {
+      const mt = clamp(t * 0.82 + 0.10, 0.14, 0.94);
+      return mt > 0.56 ? step(c, P.pine, clamp(mt * 0.78 + 0.08, 0.14, 0.92), x, y, 0.14) : step(c, CAP, mt, x, y, 0.14);
+    }
+    return step(c, ROCK_CRAG, clamp(t, 0.04, 0.96), x, y, 0.14);
+  }
   const drip = vnoise1(lx / 3.1, sd + 22);
   const capT = k.cap * (1.2 + 3.8 * vnoise1(lx / 13, sd + 23)) + (drip > 0.72 ? (drip - 0.72) * 34 * k.cap : 0);
   if (s < capT) {
@@ -1196,69 +1270,82 @@ function stackBody(s: MassSpec, seed: number, wl: number, deep: number): Part[] 
   const ks: Chunk[] = [];
   const add = (a: number, b: number, top: number, bot: number, dep: number, cap: number, i: number, perched: boolean): void => {
     const [x0, x1] = span(a, b);
-    const k = chunk(x0, x1, top, bot, dep, cap, seed + 10 + i * 17, (r() - 0.5) * 0.1 - dir * 0.04, (r() - 0.5) * 0.04, perched ? Infinity : undefined);
+    const k = chunk(x0, x1, top, bot, dep, cap, seed + 10 + i * 17, (r() - 0.5) * 0.26 - dir * 0.12, (r() - 0.5) * 0.08, perched ? Infinity : undefined);
+    k.crag = true;
+    k.bx0 -= 44;
+    k.bx1 += 44;
     if (bot === Infinity && a < 0.05) { k.wside = wside; k.wfrom = wl; }
     ks.push(k);
   };
   // (round 5, Dex's crop 19, the critic: "organ pipes: near-equal widths, even spacing, flat grass
-  // tops") columns of very different widths (2:1 and more) standing at two depths: the back row
-  // recessed, darker and cooler, the front row standing forward, lit on the left and lighter,
-  // overlapping the back ones with a shadow between; their tops at their own heights; one in front
-  // broken off along a joint, its top a slanted break, its fallen blocks lying at the low end
+  // tops"; Round 14 W2a: sculpted fractured karst crags matching rock-cove-east & op.rock)
   if (s.w < 140) {
-    // a small stack: one broad block, a lower one standing forward of its low end, a fallen
-    // block on that one's ledge
-    add(-0.02, 0.64 + 0.06 * r(), wl - H, Infinity, 0.5, 0.9, 0, false);
-    add(0.5 + 0.05 * r(), 1.0, wl - H * (0.55 + 0.1 * r()), Infinity, 0.1, 0.8, 1, false);
+    // a small stack: fractured sloped karst outcrop stepping down into the water
+    add(-0.04, 0.66 + 0.06 * r(), wl - H, Infinity, 0.42, 0.95, 0, false);
+    add(0.46 + 0.05 * r(), 1.04, wl - H * (0.58 + 0.1 * r()), Infinity, 0.12, 0.85, 1, false);
     const low = ks[1]!;
-    const [fa, fb] = span(0.78 + 0.04 * r(), 0.92);
+    const [fa, fb] = span(0.76 + 0.04 * r(), 0.96);
     const lt = Math.max(chunkTop(low, fa), chunkTop(low, fb));
-    ks.push(chunk(fa, fb, lt - 2 - (fb - fa) * 0.6, lt + 2, 0.02, 0.4, seed + 10 + 6 * 17, dir * -0.25, 0, Infinity));
-    // (round 7, the water lane: its water side dropped into the lake as one ruled cliff edge from its
-    // top to the frame's bottom) its foot steps out into the lake toward the camera, block by block
-    // (Dex's sketch: chunks stacking down into the base), each lower one standing further out and
-    // forward, its water side wet; a block fallen off it stands in the shallows at its foot on its own
-    // waterline, so the shore wanders out in steps and the water laps stone at each
-    add(-0.2 - 0.06 * r(), 0.2 + 0.08 * r(), wl + 30 + 8 * r(), Infinity, 0.08, 0.6, 7, false);
-    add(-0.44 - 0.05 * r(), -0.06 + 0.08 * r(), wl + 70 + 14 * r(), Infinity, 0.03, 0.5, 8, false);
-    for (const [a, b2, foot, hgt, i] of [[-0.6, -0.4, 26, 11, 9]] as const) {
+    const fk = chunk(fa, fb, lt - 4 - (fb - fa) * 0.65, lt + 4, 0.04, 0.6, seed + 10 + 6 * 17, dir * -0.28, 0, Infinity);
+    fk.crag = true; fk.bx0 -= 24; fk.bx1 += 24;
+    ks.push(fk);
+    add(-0.22 - 0.06 * r(), 0.24 + 0.08 * r(), wl + 26 + 8 * r(), Infinity, 0.08, 0.72, 7, false);
+    add(-0.46 - 0.05 * r(), -0.02 + 0.08 * r(), wl + 66 + 14 * r(), Infinity, 0.03, 0.62, 8, false);
+    for (const [a, b2, foot, hgt, i] of [[-0.62, -0.38, 26, 13, 9]] as const) {
       const [x0, x1] = span(a + 0.03 * r(), b2 + 0.03 * r());
       const f = wl + foot + 4 * r();
-      ks.push(chunk(x0, x1, f - hgt * (0.85 + 0.3 * r()), f, 0.04, i === 9 ? 0.5 : 0.2, seed + 10 + i * 17, (r() - 0.5) * 0.12, (r() - 0.5) * 0.06));
+      const sk = chunk(x0, x1, f - hgt * (0.85 + 0.3 * r()), f, 0.04, 0.6, seed + 10 + i * 17, (r() - 0.5) * 0.22, (r() - 0.5) * 0.08);
+      sk.crag = true; sk.bx0 -= 16; sk.bx1 += 16;
+      ks.push(sk);
     }
     return rockParts(ks, 1, seed + 3, deep);
   }
-  // back row: the tall column at the tall end, a broad lower block, running off the bottom
-  add(-0.02, 0.3 + 0.05 * r(), wl - H, Infinity, 0.62, 0.9, 0, false);
-  add(0.4 + 0.04 * r(), 0.9 + 0.04 * r(), wl - H * (0.56 + 0.08 * r()), Infinity, 0.56, 0.8, 1, false);
-  // front row: a footing bed across most of it, standing forward, and blocks stacked on it: a
-  // narrow tall one across the joint between the back ones, one broken off along a joint (its top a
-  // slanted break), its fallen blocks lying on the footing's ledge beyond it
-  // (its low end stays under 30 px over the water: guard-gate1's arch reads to the bottom past it)
-  add(0.17 + 0.03 * r(), 0.97, wl - H * (0.2 + 0.04 * r()), Infinity, 0.18, 0.9, 2, false);
+  // back row: fractured weathered karst crag spurs stepping down cleanly inside the zone table
+  // (keeps near px 9490..9950 strictly <= 30 px above waterline so Gate Road's arch reads clear!)
+  add(-0.04, 0.36 + 0.05 * r(), wl - H * 0.96, Infinity, 0.52, 0.95, 0, false);
+  add(0.35 + 0.04 * r(), 0.78 + 0.04 * r(), wl - H * (0.58 + 0.08 * r()), Infinity, 0.44, 0.85, 1, false);
+  // front row: battered mossy karst shoulder + tilted fracture crags + talus boulders
+  add(0.14 + 0.03 * r(), 0.88, wl - H * (0.20 + 0.04 * r()), Infinity, 0.16, 0.92, 2, false);
   const foot = ks[ks.length - 1]!;
-  const on = (a: number, b: number): number => Math.max(chunkTop(foot, span(a, b)[0]), chunkTop(foot, span(a, b)[1])) + 3;
+  const on = (a: number, b: number): number => Math.max(chunkTop(foot, span(a, b)[0]), chunkTop(foot, span(a, b)[1])) + 6;
   {
-    const a = 0.24 + 0.03 * r(), b = a + 0.15 + 0.04 * r();
-    add(a, b, wl - H * (0.76 + 0.08 * r()), on(a, b), 0.1, 0.7, 3, true);
+    const a = 0.20 + 0.03 * r(), b = a + 0.21 + 0.04 * r();
+    add(a, b, wl - H * (0.72 + 0.08 * r()), on(a, b), 0.10, 0.82, 3, true);
   }
   {
-    const a = 0.58 + 0.03 * r(), b = a + 0.12 + 0.03 * r();
+    const a = 0.48 + 0.03 * r(), b = a + 0.16 + 0.04 * r();
     const [x0, x1] = span(a, b);
-    ks.push(chunk(x0, x1, wl - H * (0.5 + 0.06 * r()), on(a, b), 0.05, 0, seed + 10 + 4 * 17, dir * (0.34 + 0.12 * r()), 0.02, Infinity));
-    const [fa, fb] = span(b + 0.02, b + 0.1 + 0.03 * r());
+    const bk = chunk(x0, x1, wl - H * (0.48 + 0.06 * r()), on(a, b), 0.06, 0.55, seed + 10 + 4 * 17, dir * (0.36 + 0.12 * r()), 0.05, Infinity);
+    bk.crag = true; bk.bx0 -= 24; bk.bx1 += 24;
+    ks.push(bk);
+    const [fa, fb] = span(b - 0.02, b + 0.10 + 0.03 * r());
     const lt = Math.max(chunkTop(foot, fa), chunkTop(foot, fb));
-    ks.push(chunk(fa, fb, lt - 3 - (fb - fa) * (0.55 + 0.2 * r()), lt + 3, 0.02, 0.5, seed + 10 + 6 * 17, dir * -0.3, 0.12 * dir, Infinity));
-    const [ga, gb] = span(b + 0.14 + 0.03 * r(), b + 0.19 + 0.03 * r());
+    const ck = chunk(fa, fb, lt - 4 - (fb - fa) * (0.50 + 0.18 * r()), lt + 5, 0.03, 0.65, seed + 10 + 6 * 17, dir * -0.32, 0.12 * dir, Infinity);
+    ck.crag = true; ck.bx0 -= 16; ck.bx1 += 16;
+    ks.push(ck);
+    const [ga, gb] = span(b + 0.10 + 0.02 * r(), b + 0.18 + 0.02 * r());
     const gt = Math.max(chunkTop(foot, ga), chunkTop(foot, gb));
-    ks.push(chunk(ga, gb, gt - 2 - (gb - ga) * 0.6, gt + 2, 0.04, 0, seed + 10 + 7 * 17, dir * 0.2, 0, Infinity));
+    const dk = chunk(ga, gb, gt - 2 - (gb - ga) * 0.55, gt + 4, 0.05, 0.45, seed + 10 + 7 * 17, dir * 0.26, 0, Infinity);
+    dk.crag = true; dk.bx0 -= 12; dk.bx1 += 12;
+    ks.push(dk);
   }
-  // and a low block nearer the camera at the tall end, its water side lapped by the lake
-  add(-0.07, 0.2 + 0.05 * r(), wl + 12 + 8 * r(), Infinity, 0.04, 0.6, 5, false);
+  // low sunlit karst toe stepping into the water on the west edge
+  add(-0.08, 0.24 + 0.05 * r(), wl + 10 + 8 * r(), Infinity, 0.04, 0.72, 5, false);
+  // Sloping fractured karst talus shoulders stepping smoothly toward Gate Road's arch (below wl)
+  {
+    const [sa, sb] = span(0.76 + 0.04 * r(), 1.08 + 0.06 * r());
+    const ek = chunk(sa, sb, wl + 18 + 10 * r(), Infinity, 0.20, 0.82, seed + 10 + 10 * 17, dir * (0.28 + 0.08 * r()), dir * 0.06);
+    ek.crag = true; ek.bx0 -= 32; ek.bx1 += 32;
+    ks.push(ek);
+    const [ta, tb] = span(0.90 + 0.04 * r(), 1.24 + 0.06 * r());
+    const fk = chunk(ta, tb, wl + 68 + 16 * r(), Infinity, 0.28, 0.65, seed + 10 + 11 * 17, dir * (0.32 + 0.1 * r()), dir * 0.08);
+    fk.crag = true; fk.bx0 -= 32; fk.bx1 += 32;
+    ks.push(fk);
+  }
   const parts = rockParts(ks, 1, seed + 3, deep);
-  // grass in the joints between the beds
-  for (let i = 0; i < 3; i++) {
-    const x = at(0.08 + 0.6 * r()), y = wl - H * (0.15 + 0.3 * r());
+  // grass in the joints between the beds and draping over the outer talus steps
+  for (let i = 0; i < 4; i++) {
+    const x = at(0.08 + 0.92 * r()), y = wl - H * (0.1 + 0.3 * r()) + (i === 3 ? 28 : 0);
     parts.push(tuftPart({ x, y, rx: 5 + r() * 6, ry: 7 + r() * 7, lit: 0.5, dark: 0.25, seed: seed + 300 + i * 11 }, Infinity, false));
   }
   return parts;
@@ -1433,9 +1520,10 @@ function riseBody(s: MassSpec, seed: number, wl: number, deep: number, small = f
           // (round 4, the critic: the near corner is ref 04's dark mass lit only along its rim) the
           // crown band catches the sun on its tips, everything under it sinks into shade fast
           const sh = s.shade ?? 0;
-          const lit = clamp(0.84 - q * 1.6 - Math.max(0, io) * 0.5 + (r() - 0.5) * 0.15 - (band > 0 ? sh : sh * 0.4), 0, 1);
+          const dapple = s.rocks && band > 0 && vnoise1(x / 23 + band * 7.3, seed + 811) > 0.54 ? 0.22 : 0;
+          const lit = clamp(0.84 - q * 1.6 - Math.max(0, io) * 0.5 + (r() - 0.5) * 0.15 - (band > 0 ? sh : sh * 0.4) + dapple, 0, 1);
           // (kagami9 round 1: a mass in deep shade goes darker below its crown than the plain clamp let it)
-          const dk = q * 0.95 + Math.max(0, io) * 0.25 + sh * 0.7 + (band > 0 && sh > 0.5 ? (sh - 0.5) * 1.4 : 0);
+          const dk = Math.max(0, q * 0.95 + Math.max(0, io) * 0.25 + sh * 0.7 + (band > 0 && sh > 0.5 ? (sh - 0.5) * 1.4 : 0) - dapple * 0.9);
           parts.push(tuftPart({ x, y, rx, ry, lit, dark: clamp(dk, 0, sh > 0.5 ? 1.5 : 1), seed: seed + 1000 + band * 300 + Math.round(x) }, f, band === 0 && !small));
         }
       }
@@ -1493,6 +1581,56 @@ function riseBody(s: MassSpec, seed: number, wl: number, deep: number, small = f
   if (bank > 0) {
     const bx0 = inner > 0 ? s.x - s.w * 0.15 : s.x + s.w * (1 - bank), bx1 = inner > 0 ? s.x + s.w * bank : s.x + s.w * 1.15;
     parts.push(...bankParts(bx0, bx1, -inner, f + 2, deep, seed + 900, 1, s.taper));
+  }
+  // (Round 18 W2) Embedded weathered cool-slate karst rock ledges, mossy boulders & foreground shoreline
+  // strata (isolated rng stream seed+820 so nothing above moves, strictly beneath crown E(x) and inside
+  // the bank's existing horizontal footprint so ZONES & open-water bottom edge stay exact!)
+  if (s.rocks) {
+    const rk = rng(seed + 820);
+    const atU = (u: number): number => s.x + s.w * u;
+    const ks: Chunk[] = [];
+    const addRock = (u0: number, u1: number, topY: number, botY: number, dep: number, cap: number, dark: number, tilt: number, lean: number, idx: number): void => {
+      const x0 = atU(u0), x1 = atU(u1);
+      const k = chunk(x0, x1, topY, botY, dep, cap, seed + 830 + idx * 19, tilt, lean);
+      k.crag = true;
+      k.dark = dark;
+      k.bx0 -= 14;
+      k.bx1 += 14;
+      ks.push(k);
+    };
+    // 1. Mid-slope striated karst shoulder emerging from mossy hillside (left-center)
+    addRock(0.20, 0.44 + 0.03 * rk(), f - s.h * 0.44, f + 6, 0.18, 0.88, 0.12, 0.14, -0.04, 0);
+    // 2. Stepped weathered limestone outcrop on lower-mid slope stepping toward water
+    addRock(0.41, 0.62 + 0.03 * rk(), f - s.h * 0.30, f + 4, 0.12, 0.82, 0.10, 0.16, 0.03, 1);
+    // 3. Foreground bottom-left bedded karst ledge descending smoothly off the frame bottom
+    addRock(0.16, 0.37 + 0.02 * rk(), f + 8, Infinity, 0.08, 0.78, 0.14, 0.10, 0.02, 2);
+    // 4. Foreground lower-mid karst boulder anchored inside the near bank skirt
+    addRock(0.32, 0.46 + 0.02 * rk(), f + 34, Infinity, 0.05, 0.72, 0.16, 0.18, -0.02, 3);
+    // 5. Half-submerged waterline karst boulder catching sunlit northwest rim & mirroring in lake
+    addRock(0.61, 0.76 + 0.02 * rk(), f - 24, f + 4, 0.06, 0.74, 0.08, 0.12, 0.03, 4);
+    // 6. Low mossy shoreline toe stone easing into Kagami's mirror water
+    addRock(0.77, 0.89 + 0.02 * rk(), f - 13, f + 3, 0.04, 0.68, 0.06, -0.08, 0.02, 5);
+    parts.push(...rockParts(ks, 0.85, seed + 860, deep));
+    // Draped mossy grass tufts & fern clusters tucking organically into rock crevices & foreground skirt
+    for (const [u, dy, rx, ry, lit, dk, i] of [
+      [0.25, -48, 12, 13, 0.68, 0.16, 0],
+      [0.45, -34, 11, 12, 0.64, 0.18, 1],
+      [0.34, 14, 13, 12, 0.56, 0.24, 2],
+      [0.24, 48, 14, 13, 0.52, 0.28, 3],
+      [0.42, 62, 12, 11, 0.48, 0.30, 4],
+      [0.64, -8, 9, 10, 0.58, 0.20, 5],
+    ] as const) {
+      const tx = atU(u);
+      parts.push({ ...tuftPart({ x: tx, y: f + dy, rx, ry, lit, dark: dk, seed: seed + 880 + i * 11 }, dy > 0 ? Infinity : f, false), noLine: true, ...(dy > 0 ? { noRefl: true } : {}) });
+    }
+    for (const [u, dy, sz, lit, i] of [
+      [0.31, -56, 22, 0.78, 0],
+      [0.54, -28, 20, 0.74, 1],
+      [0.37, 26, 20, 0.64, 2],
+    ] as const) {
+      const lx2 = atU(u), ly2 = f + dy;
+      parts.push({ box: [lx2 - sz * 1.6, ly2 - sz * 1.4, lx2 + sz * 1.6, ly2 + 2], wl: dy > 0 ? Infinity : f, noLine: true, ...(dy > 0 ? { noRefl: true } : {}), dress: (pen, d) => leafClusterP(pen, d, lx2, ly2, sz, lit, seed + 890 + i * 13) });
+    }
   }
   return parts;
 }
@@ -1696,19 +1834,24 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
     return x1 - 68 + v * 150 + (vnoise1(ly / 37, key + 37) - 0.5) * 32 + (vnoise1(ly / 11, key + 38) - 0.5) * 10;
   };
   // --- the base: where the grass gives way to bedded limestone (absolute local y, wandering)
-  const baseAt = (lx: number): number => Math.max(sky(lx) + 90, 305 + 60 * vnoise1(lx / 173, key + 40) + 18 * (vnoise1(lx / 37, key + 41) - 0.5)) - 170 * rocky(lx) * rocky(lx);
+  const baseAt = (lx: number): number => Math.max(sky(lx) + 75, (deep <= 520 ? 225 : 305) + 54 * vnoise1(lx / 173, key + 40) + 18 * (vnoise1(lx / 37, key + 41) - 0.5)) - 150 * rocky(lx) * rocky(lx);
   const parts: Part[] = [];
-  // the grown-over body behind everything: deep green going near black with depth, big soft shapes
-  // of growth in it, the odd lighter stem catching light just under the crown
+  // the grown-over body behind everything: deep green going darker with depth; when `deep <= 520`
+  // (vista/cliff zoom 0.28..0.5), it stops cleanly behind the stepped weathered limestone brow blocks
+  // so no solid black curtain hangs down over Kagami's cliff & buttresses
   parts.push({
     box: [x0 - 115, Math.min(...line.map((q) => q[1])) - 4, x1 + 115, deep], wl: Infinity, noRefl: true,
     fill: (c, lx, ly, x, y) => {
       if (lx < leftBound(ly) || lx > rightBound(ly)) return 0;
       const T = sky(lx) + 3;
       if (ly < T) return 0;
-      // (under the base it runs on dark to the bottom: the crevices between its blocks)
-      // (kagami9 round 1, worker 2: a noise of x alone hung vertical stripes down the postcard's bottom)
-      if (ly > baseAt(lx) + 12) return vnoise(lx / 6, ly / 9, key + 33) > 0.64 ? P.pine[4]! : P.pine[5]!;
+      const ba = baseAt(lx);
+      if (deep <= 520) {
+        // Organic ragged underside behind the limestone brow blocks: never a straight black wall
+        const under = ba + 28 + 26 * vnoise1(lx / 47, key + 34);
+        if (ly > under) return 0;
+      }
+      if (ly > ba + 12) return vnoise(lx / 6, ly / 9, key + 33) > 0.64 ? P.pine[4]! : P.pine[5]!;
       const v = ly - T;
       const g = vnoise(lx / 27, ly / 13, key + 31), g2 = vnoise(lx / 7, ly / 5, key + 32);
       if (v < 16 && g2 > 0.74 && slope(lx) < 0) return P.moss[5]!;
@@ -1718,7 +1861,7 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
   });
   // --- the base: two rows of bedded blocks, each its own width, the front row lower and nearer
   const base: Chunk[] = [];
-  for (const [row, BW, dep, dk, drop] of [[0, 210, 0.6, 0.5, 0], [1, 150, 0.35, 0.42, 26]] as const) {
+  for (const [row, BW, dep, dk, drop] of [[0, 210, 0.6, deep <= 520 ? 0.04 : 0.5, 0], [1, 150, 0.35, deep <= 520 ? -0.02 : 0.42, 24]] as const) {
     const i0 = Math.floor((x0 - 200) / BW), i1 = Math.ceil((x1 + 200) / BW);
     for (let i = i0; i <= i1; i++) {
       const h1 = hash1(i, key + 50 + row * 10), h2 = hash1(i, key + 51 + row * 10), h3 = hash1(i, key + 52 + row * 10);
@@ -1731,11 +1874,12 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
       if (b - a1 < 30) continue;
       const mid = (a + b) / 2;
       const top = baseAt(mid) + drop + (h3 - 0.5) * 34;
-      // deep banks run cleanly past the deepest zoom-out bottom (no horizontal block-foot line)
-      const bot = deep > 520 ? Infinity : deep - 4 - 90 * hash1(i, key + 53 + row * 10) * hash1(i, key + 54 + row * 10) - (row === 1 ? 30 : 0);
+      // Vista/cliff band (deep <= 520): blocks step down organically chunk-by-chunk onto op.rock
+      // beneath, matching its cool-slate value (zero straight black horizontal knife-cut at z=0.28!)
+      const bot = deep > 520 ? Infinity : Math.min(deep - 8, top + 66 + 96 * hash1(i, key + 53 + row * 10) * hash1(i, key + 54 + row * 10) - (row === 1 ? 18 : 0));
       if (top >= deep - 12 || (bot !== Infinity && bot - top < 22)) continue;
       const k = chunk(a1, b, top, bot, dep, 0.5 + 0.5 * h1, key + 600 + row * 7919 + i * 31, (h2 - 0.5) * 0.1, (h3 - 0.5) * 0.04, Infinity);
-      k.dark = dk + 0.1 * h3;
+      k.dark = dk + 0.08 * h3;
       base.push(k);
     }
   }
@@ -1987,31 +2131,34 @@ function rimBody(s: MassSpec, seed: number, deep: number): Part[] {
   };
   const botAt = (lx: number): number => {
     const t = topAt(lx);
-    // stepped cliff brow hanging naturally onto op.rock, staying above op.spring's mouth (~ly 202)
-    const stepW = 140;
+    // Undulating alpine cliff brow stepping deeply onto op.rock so wide zoom never reads as a
+    // ruler-straight green bar; keep a clean cleft over op.spring's mouth (near px ~7420..7880)
+    const stepW = 160;
     const bi = Math.floor(lx / stepW);
     const bf = (lx - bi * stepW) / stepW;
     const s0 = hash1(bi, key + 12), s1 = hash1(bi + 1, key + 12);
-    const blend = clamp((bf - 0.7) / 0.3, 0, 1);
-    const ledge = (s0 + (s1 - s0) * blend * blend * (3 - 2 * blend)) * 34;
-    const thick = (s.h || 54) + ledge + (vnoise1(lx / 39, key + 13) - 0.5) * 18;
-    return Math.min(maxBot - 4, Math.max(t + 36, Math.min(194, t + thick)));
+    const blend = clamp((bf - 0.65) / 0.35, 0, 1);
+    const ledge = (s0 + (s1 - s0) * blend * blend * (3 - 2 * blend)) * 68;
+    const thick = (s.h || 68) + ledge + (vnoise1(lx / 43, key + 13) - 0.5) * 28;
+    const springCap = Math.abs(lx - 7650) < 230 ? 190 : maxBot - 6;
+    return Math.min(springCap, Math.max(t + 40, t + thick));
   };
   const slope = (lx: number): number => (topAt(lx + 12) - topAt(lx - 12)) / 24;
   const parts: Part[] = [];
-  // weathered limestone brow chunks stepping along the cliff lip (slightly brighter before P5 ink so they match op.rock)
+  // weathered limestone brow chunks stepping along the cliff lip (some rising to break the turf skyline)
   const brow: Chunk[] = [];
-  const BW = 190;
+  const BW = 180;
   for (let i = Math.floor(x0 / BW); i <= Math.ceil(x1 / BW); i++) {
     const h1 = hash1(i, key + 20), h2 = hash1(i, key + 21), h3 = hash1(i, key + 22);
     const a = Math.max(x0 + 4, (i + (h1 - 0.5) * 0.45) * BW);
     const b = Math.min(x1 - 4, a + BW * (0.65 + 0.75 * h2));
     if (b - a < 42) continue;
     const mid = (a + b) / 2;
-    const top = topAt(mid) + 16 + 14 * h3;
-    const bot = botAt(mid) - 4 + 10 * h1;
-    if (bot - top < 18) continue;
-    const k = chunk(a, b, top, Math.min(maxBot - 2, bot), 0.18 + 0.32 * h2, 0.75 + 0.25 * h1, key + 300 + i * 29, (h2 - 0.5) * 0.12, (h3 - 0.5) * 0.04, Infinity);
+    const breakThru = h3 > 0.72 && Math.abs(mid - 7650) > 260;
+    const top = topAt(mid) + (breakThru ? -14 - 16 * h1 : 14 + 16 * h3);
+    const bot = botAt(mid) - 2 + 16 * h1;
+    if (bot - top < 20) continue;
+    const k = chunk(a, b, top, Math.min(maxBot - 2, bot), 0.16 + 0.34 * h2, 0.75 + 0.25 * h1, key + 300 + i * 29, (h2 - 0.5) * 0.16, (h3 - 0.5) * 0.05, Infinity);
     k.dark = -0.14 + 0.08 * h3;
     brow.push(k);
   }
@@ -2042,8 +2189,8 @@ function rimBody(s: MassSpec, seed: number, deep: number): Part[] {
       const endFade = Math.min(1, (lx - x0) / 140, (x1 - lx) / 160);
       const T = topAt(lx);
       if (ly < T) return 0;
-      const drape = (28 + 30 * vnoise1(lx / 67, key + 60) + 14 * vnoise1(lx / 19, key + 61)) * (0.45 + 0.55 * endFade);
-      const B = Math.min(botAt(lx) - 8, T + drape);
+      const drape = (34 + 54 * vnoise1(lx / 74, key + 60) + 22 * vnoise1(lx / 23, key + 61)) * (0.42 + 0.58 * endFade);
+      const B = Math.min(botAt(lx) - 6, T + drape);
       if (ly > B) return 0;
       const v = (ly - T) / Math.max(1, B - T);
       const sl = slope(lx);

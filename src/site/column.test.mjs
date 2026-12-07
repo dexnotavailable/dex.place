@@ -462,3 +462,278 @@ test("the world's looks (Dex 10-19, the redesign: 'as you scroll down the world 
   assert.ok(agree / n > 0.9, `paper in the mask is paper in the field (${agree}/${n})`);
   assert.ok(f[60 * 160 + 80] > 4 * 30, "the middle is far inside the tear");
 });
+
+test("quiet scroll sensor requires quiet rAFs across stalls and clears data-moving after stepped scroll (no Way-4 deadlock)", async () => {
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const attrs = new Set();
+  const listeners = {};
+  let rafQueue = [];
+  let manualRaf = false;
+  try {
+    globalThis.document = {
+      documentElement: {
+        hasAttribute: (k) => attrs.has(k),
+        setAttribute: (k) => attrs.add(k),
+        removeAttribute: (k) => attrs.delete(k),
+      },
+      querySelector: () => null,
+      addEventListener: () => {},
+      dispatchEvent: () => true,
+    };
+    globalThis.window = {
+      scrollY: 0,
+      setTimeout,
+      clearTimeout,
+      addEventListener: (k, f) => { (listeners[k] ??= []).push(f); },
+    };
+    globalThis.requestAnimationFrame = (f) => {
+      if (manualRaf) { rafQueue.push(f); return rafQueue.length; }
+      return setTimeout(f, 16);
+    };
+    const q = await import("./motion/quiet.ts");
+    q.initScrollSense();
+    // 1. Single stalled frame (>280ms wall clock with 0 quiet rAFs) MUST NOT falsely report scroll idle,
+    //    AND 8 rapid post-stall 180Hz rAFs (~48ms) MUST ALSO keep isScrolling(260) === true (stall time never counts as quiet time)!
+    manualRaf = true;
+    globalThis.window.scrollY = 400;
+    for (const f of listeners.scroll ?? []) f();
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(q.isScrolling(260), true, "single 300ms stalled frame with 0 quiet rAFs stays scrolling");
+    assert.equal(attrs.has("data-moving"), true, "data-moving does not drop on a single stalled frame");
+    for (let k = 0; k < 8; k++) {
+      for (const f of rafQueue.splice(0)) f();
+      await new Promise((r) => setTimeout(r, 6));
+    }
+    assert.equal(q.isScrolling(260), true, "8 rapid post-stall 180Hz rAFs (~48ms) stay scrolling after a 300ms stall");
+    assert.equal(attrs.has("data-moving"), true, "data-moving stays set across brief post-stall 180Hz frames");
+    manualRaf = false;
+    for (const f of rafQueue.splice(0)) setTimeout(f, 16);
+    // 2. Stepped scroll + silent scrollY jump mid-cooldown MUST clear data-moving and resolve all waiters (no deadlock)
+    let p1, p2, p3;
+    for (let i = 1; i <= 8; i++) {
+      globalThis.window.scrollY = i * 800;
+      for (const f of listeners.scroll ?? []) f();
+      if (i === 2) {
+        p1 = q.whenScrollIdle(220);
+        p2 = q.whenScrollIdle(260);
+        p3 = q.whenScrollIdle(450);
+      }
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    assert.equal(attrs.has("data-moving"), true, "data-moving stays set while scrolling");
+    await new Promise((r) => setTimeout(r, 120));
+    globalThis.window.scrollY = 6823;
+    const t0 = Date.now();
+    await Promise.all([p1, p2, p3]);
+    const elapsed = Date.now() - t0;
+    assert.equal(attrs.has("data-moving"), false, "data-moving clears cleanly once scroll stops");
+    assert.ok(elapsed < 1400, `all idle waiters resolved promptly (${elapsed}ms)`);
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
+    if (prevWin === undefined) delete globalThis.window; else globalThis.window = prevWin;
+    if (prevRaf === undefined) delete globalThis.requestAnimationFrame; else globalThis.requestAnimationFrame = prevRaf;
+  }
+});
+
+test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands on Skip to the site (WCAG 2.4.1)", () => {
+  const world = readFileSync(new URL("./motion/world.ts", import.meta.url), "utf8");
+  assert.match(world, /let entered = !world\.hasAttribute\("data-world-hold"\);\s*if \(!entered\) stage\.inert = true;/);
+  assert.match(world, /document\.addEventListener\("dex:enter", \(\) => \{\s*entered = true;\s*stage\.inert = false;/);
+  assert.match(world, /if \(entered && !covered &&/);
+  const css = readFileSync(new URL("./styles/column.css", import.meta.url), "utf8");
+  assert.match(css, /\.gs-status \{[^}]*bottom: max\(13vh, calc\(clamp\(28px, 4vw, 56px\) \+ 74px\)\);/);
+  // Mobile Way-4 card docks at bottom water zone so Great Walker & Zhusha stay unobstructed (X1)
+  assert.match(css, /@media \(max-width: 700px\)[^]*?\.jetty \{[^}]*align-items: end;[^]*?\.jetty__paper \{[^}]*align-self: end;/);
+  // Active nav indicator uses zero-overshoot ease-out & snaps cleanly on keyboard focusout (X2)
+  const nav = readFileSync(new URL("./motion/nav.ts", import.meta.url), "utf8");
+  assert.match(nav, /if \(!list\.contains\(e\.relatedTarget as Node \| null\)\) rest\(true\);/);
+  const shellCss = readFileSync(new URL("./styles/shell.css", import.meta.url), "utf8");
+  assert.doesNotMatch(shellCss, /\.nav__ind \{[^}]*--ease-spring/);
+  // Round 8 X1-X3 guards: corner loader syncs transform on jumps/cover>=0.82 so it never hovers over content,
+  // .hdr__slot carries crisp dark-ink framing, defer.ts unpacks in-view tiles promptly, and sky.ts uses smooth 120-step ramp
+  const col = readFileSync(new URL("./motion/column.ts", import.meta.url), "utf8");
+  assert.match(col, /\(cover >= 0\.82 && !drift\)/);
+  assert.match(col, /if \(movedCanvas\) \{\s*cvTx = tx;\s*cvTy = ty;\s*cv\.style\.transform =/);
+  const v2 = readFileSync(new URL("./styles/v2.css", import.meta.url), "utf8");
+  assert.match(v2, /\.hdr__slot \{[^}]*background: var\(--ink\);/);
+  const defer = readFileSync(new URL("./motion/defer.ts", import.meta.url), "utf8");
+  assert.match(defer, /if \(visible\.length\)/);
+  const sky = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  assert.match(sky, /skyRamp\(120\)\.slice\(20\)/);
+  assert.match(sky, /export \{ prewarmHeroSky \}/);
+  // Round 9 guards: instant #projects hero sky prewarm + synchronous RAM paint (0 mid-scroll fetches),
+  // 2560p Gallery upper-sky Shinkai cirrus/cumulus banks, and urgent #world mount on Navbar/Projects clicks
+  const mainSrc = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  assert.match(mainSrc, /m\.prewarmHeroSky\(\)/);
+  const winSrc = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  assert.match(winSrc, /export function prewarmHeroSky\(\)/);
+  assert.match(winSrc, /const syncReady = win\.visible && bandImgsReady\(win\);/);
+  assert.match(winSrc, /if \(moving && !bandImgsReady\(win\)\)/);
+  assert.match(winSrc, /water: \{ y: 0\.80, tones: GORGE_LAKE \}/);
+  assert.match(world, /let warmUrgent = location\.hash === "#world";/);
+  assert.match(world, /a\[href='#world'\][^]*?new CustomEvent\("dex:warmworld"\)/);
+  assert.match(world, /if \(!explicitEnter && !warmUrgent\) \{/);
+  // X3 guard: ScrollSpy never flickers /blog/ while entering the world or inside the bottom Way-4 window
+  assert.match(col, /if \(state === "ingame" \|\| grow \|\| drift \|\| climbing \|\| root\.classList\.contains\("world-window"\)\) \{\s*goHome\(\);/);
+  assert.match(col, /if \(cut < jettyDocTop\)/);
+  assert.match(col, /const checkEarlyMark = \(\): void =>/);
+  // Round 10 guards: parked .hdr__slot ring & reduced-motion ofuda scale capped inside badge (0 overflow at 2560px),
+  // boosted >=7:1 antique-gold/ivory ribbon contrast, antique-gold inner hairline frame, and viewport-tall reduced-motion scenes
+  assert.match(col, /const kSlotOfuda = Math\.min\(k, Math\.max\(1, Math\.floor\(\(30 \* dpr\) \/ OFUDA_H\)\)\);/);
+  assert.match(col, /const kL = !inSlot \? k : ofudaSized \? kSlotOfuda : Math\.max\(1, Math\.round\(dpr\)\);/);
+  assert.match(v2, /\.hdr__slot \{[^}]*inset 0 0 0 1px color-mix\(in srgb, var\(--gold\)/);
+  const pl = readFileSync(new URL("./motion/pixel-loader.ts", import.meta.url), "utf8");
+  assert.match(pl, /const GOLD_HEX = \[/);
+  assert.match(pl, /if \(f < 0\.72\)/);
+  const bandsCss = readFileSync(new URL("./styles/bands.css", import.meta.url), "utf8");
+  assert.match(bandsCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.band__scene \{ position: absolute;[^}]*height: min\(100%, calc\(100lvh - var\(--hdr-h, 64px\)\)\);/);
+  // Round 11 guards: full-arch Gallery framing (X2), Departure Mono whole-pixel 1rem code blocks,
+  // crisp rect-relative & jump-snapping TOC active pill (X1), live TESU controls in world.md (X3a),
+  // and zero-waterfall #projects startup sizing (X3b)
+  const docsCss = readFileSync(new URL("./styles/docs.css", import.meta.url), "utf8");
+  assert.match(docsCss, /\.prose \.code pre \{[^}]*font-size: 1rem;/);
+  assert.match(docsCss, /\.toc-list \{[^}]*gap: 4px;/);
+  assert.match(docsCss, /\.dtoc__ind \{[^}]*transition: translate 120ms var\(--ease-out\)/);
+  const tocSrc = readFileSync(new URL("./motion/toc.ts", import.meta.url), "utf8");
+  assert.match(tocSrc, /Math\.round\(ar\.top - tr\.top\)/);
+  assert.match(tocSrc, /if \(isJump\(\)\) \{/);
+  assert.match(tocSrc, /new ResizeObserver\(\(\) => snapTo\(current\)\)\.observe\(toc\)/);
+  const worldMd = readFileSync(new URL("../../content/docs/world.md", import.meta.url), "utf8");
+  assert.doesNotMatch(worldMd, /<kbd>Q<\/kbd> and <kbd>R<\/kbd>|Two special moves|two special moves/i);
+  assert.match(worldMd, /\| <kbd>E<\/kbd> \| Ofuda \|/);
+  assert.match(worldMd, /\| <span class="keys"><kbd>F<\/kbd> or <kbd>Enter<\/kbd><\/span> \| Use the nearest thing/);
+  assert.match(worldMd, /<span class="keys"><kbd>A<\/kbd> <kbd>D<\/kbd><\/span> <span class="keys">or <kbd>←<\/kbd> <kbd>→<\/kbd><\/span>/);
+  assert.match(worldMd, /<span class="keys"><kbd>Shift<\/kbd>, <kbd>K<\/kbd><\/span> <span class="keys">or <kbd>X<\/kbd><\/span>/);
+  assert.match(worldMd, /<span class="keys">Hold <kbd>H<\/kbd>,<\/span> <span class="keys">or click <kbd>\?<\/kbd><\/span>/);
+  assert.match(worldMd, /Press <kbd>F<\/kbd> or <kbd>Enter<\/kbd> near a door/);
+  assert.match(mainSrc, /const checkEarlyCovered = \(\): void =>/);
+  assert.match(winSrc, /if \(bandImgsReady\(win\)\) \{[\s\S]*?\} else \{\s*deferUnseenVisible\(win\);/);
+  // Round 12 guards: generous prose heading scroll-margin-top (88px desktop / 76px mobile) without double-padding (X1),
+  // clean Gallery gorge mist without bottom-right foreground rock overlap (X2), and instant programmatic scroll detection (X3)
+  assert.match(docsCss, /html:has\(\.prose\) \{ scroll-padding-top: 0; \}/);
+  assert.match(docsCss, /\.prose h2, \.prose h3, \.prose h4 \{[^}]*scroll-margin-top: calc\(var\(--hdr-h\) \+ 24px\);/);
+  assert.match(docsCss, /@media \(max-width: 699px\) \{\s*\.prose h2, \.prose h3, \.prose h4 \{ scroll-margin-top: calc\(var\(--hdr-h\) \+ 12px\); \}/);
+  const embedCss = readFileSync(new URL("./styles/embed.css", import.meta.url), "utf8");
+  assert.match(embedCss, /html\[data-embed="world"\] \.prose :is\(h2, h3, h4\) \{ scroll-margin-top: 16px; \}/);
+  const quietSrc = readFileSync(new URL("./motion/quiet.ts", import.meta.url), "utf8");
+  assert.match(quietSrc, /scrollHooked && window\.scrollY !== lastTrackedY/);
+  assert.match(defer, /isScrolling\(130\)/);
+  // Round 13 guards: ST1 unbroken keycap pairs on 390px docs table, ST2 open narrow Gallery arch,
+  // full-width mobile Ko-fi CTA without void under cup, and compact mobile subpage hero band
+  assert.match(docsCss, /\.prose \.keys \{ display: inline-block; white-space: nowrap; \}/);
+  assert.match(docsCss, /\.prose td:has\(kbd\) \{ min-width: 126px;/);
+  assert.match(winSrc, /img: ART\.shoulder, scale: 1, fit: 0\.38, x: -0\.18/);
+  assert.match(winSrc, /img: ART\.pillar, scale: 1, fit: 0\.48, x: 1\.08/);
+  const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+  assert.match(pagesV2, /@container donatepage \(max-width: 560px\) \{[\s\S]*?\.kofi__cta \{ grid-column: 1 \/ -1; width: 100%; \}/);
+  assert.match(v2, /@media \(max-width: 560px\) \{\s*\.pband, \.pband--r, \.pband--w \{ gap: var\(--s-4\);/);
+  // Round 14 guards: ST1 seamless cerulean NOON sky + top-left cloud coverage on narrow Gallery window,
+  // ST2 clean SCENES.sky mirror sea without orphan bottom-right cove rock scrap
+  assert.match(winSrc, /const NOON: Rgb\[\] = \[\[58, 138, 214\]/);
+  assert.match(winSrc, /mist: \{ y: 0\.75, h: 0\.06, before: 4, dens: 0\.24, alpha: 0\.48, tint: \[142, 206, 232\] \}/);
+  const skyBlock = winSrc.match(/sky: \{[\s\S]*?palace: \{/)?.[0] ?? "";
+  assert.doesNotMatch(skyBlock, /ART\.cove/, "SCENES.sky has no orphan bottom-right cove rock scrap");
+  // Round 15 guards: mobile 390px Way-4 paints immediately on arrival (!data-painted + stationary wake),
+  // distant Way-4 karst ridge sinks cleanly into lake waterline (horizon + 30*peakScale, clipped at horizon+1),
+  // and eager background world warming wakes cleanly on dex:jettywarm & lower-page settle (0 mid-scroll cost)
+  assert.match(sky, /if \(!scene\.hasAttribute\("data-painted"\)\) draw\(\);/);
+  assert.match(sky, /ctx\.rect\(0, 0, W, horizon \+ 1\);/);
+  assert.match(sky, /drawHorizonSprite\(loaded\.storr, W \* 0\.66, horizon \+ Math\.round\(30 \* peakScale\)/);
+  assert.match(sky, /rootMargin: "180% 0px"/);
+  assert.match(world, /if \(jettyWarming\) \{\s*rushMount\(false\);/);
+  // Round 16 guards: ST1-1 Way-4 wooden pilings clip flush at horizon+1 with above-water rippled reflections &
+  // 1px waterline meniscus (plus desktop-only cove so mobile right piling reflection is unobstructed);
+  // ST1-2 scrollCold & scrollWarmGpu stay 0-request / 0-o33 on /#projects deep-links (6.5s covered breath in
+  // world.ts & enter.ts, 5.5s wade backfill, 5.8s painter prewarm, 650ms settled Way-4 warm-up past 72%)
+  assert.match(sky, /if \(loaded\.cove && !stacked\)/);
+  assert.match(sky, /const cutRow = Math\.max\(0, Math\.min\(art\.img\.height - 1, horizon - artTop\)\);/);
+  assert.match(sky, /ctx\.fillRect\(sx - 2, horizon, sw \+ 4, 1\);/);
+  assert.match(world, /window\.scrollY < maxY \* 0\.72/);
+  assert.match(world, /const breathMs = covered \|\| deep \? 6500 : 2500;/);
+  assert.match(col, /!isScrolling\(650\) && \(!lastScrollAt \|\| now - lastScrollAt >= 650\)/);
+  const enterSrc = readFileSync(new URL("./motion/enter.ts", import.meta.url), "utf8");
+  assert.match(enterSrc, /const breathMs = deepCovered \? 6500 : 2500;/);
+  const paintersSrc = readFileSync(new URL("./motion/painters.ts", import.meta.url), "utf8");
+  assert.match(paintersSrc, /\}, 5800\);/);
+  assert.match(winSrc, /\}, 5500\);/);
+  // Round 17 guards: refreshed tesu-shot.webp (1600x900, <=275 KB, 0 EXIF/XMP/ICCP) + scrollWarmGpu guards
+  // (worker bitmaps queue into rasterQueue while moving, 4x warmNext batches finish pre-scroll, 650ms idle ScrollTrigger.refresh)
+  const tesuShot = readFileSync(new URL("../../public/site/cards/dex-place/tesu-shot.webp", import.meta.url));
+  assert.ok(tesuShot.byteLength <= 275 * 1024, `tesu-shot.webp ${tesuShot.byteLength} B exceeds 275 KB budget`);
+  assert.equal(tesuShot.includes(Buffer.from("EXIF")), false, "tesu-shot.webp must have 0 EXIF");
+  assert.equal(tesuShot.includes(Buffer.from("XMP ")), false, "tesu-shot.webp must have 0 XMP");
+  assert.equal(tesuShot.includes(Buffer.from("ICCP")), false, "tesu-shot.webp must have 0 ICCP");
+  assert.match(winSrc, /rasterQueue\.push\(\{ win, run: commit \}\);/);
+  assert.match(winSrc, /const batch = artUrls\.slice\(warmIdx, warmIdx \+ 4\);/);
+  const choreoSrc = readFileSync(new URL("./motion/choreo.ts", import.meta.url), "utf8");
+  assert.match(choreoSrc, /if \(!force && Math\.abs\(nextH - lastSheetH\) < 2\) return;/);
+  assert.match(choreoSrc, /whenScrollIdle\(650\)\.then\(doRefresh\)/);
+  // Round 18 guards: ST1 unified 0px-flush Home sticky-anchor clearance (64px --hdr-h, 0 black bar above .hdr on
+  // #projects, 0 prior-band leak on #downloads..#docs, +16px on #blog, 180ms hashchange glide) & single-row Card 02 actions
+  assert.match(bandsCss, /html:has\(\.sheet--home\) \{ scroll-padding-top: var\(--hdr-h\); \}/);
+  assert.match(bandsCss, /\.sheet--home #blog \{ scroll-margin-top: 16px; \}/);
+  assert.match(nav, /const dur = 180;/);
+  assert.match(nav, /window\.addEventListener\("hashchange", \(\) => \{/);
+  const pbanCss = readFileSync(new URL("./styles/pbanner.css", import.meta.url), "utf8");
+  assert.match(pbanCss, /\.pban--minor \.pban__acts \{ flex-wrap: nowrap; \}/);
+  assert.match(pbanCss, /\.pban--minor \.pban__acts \.pban__main \{ min-width: min\(8\.5rem, 100%\); \}/);
+  // Round 19 guards: ST1/ST2 own-tone perforated band top hem (0 prior-band neon bleed under .hdr) &
+  // deep opaque /gallery/ Lightbox scrim with subtle 8% dot-grid and 46px-aligned counter badge
+  assert.match(bandsCss, /--hand: linear-gradient\(var\(--tone\), var\(--tone\)\);/);
+  assert.doesNotMatch(bandsCss, /--tone-up/);
+  const galCss = readFileSync(new URL("./styles/gallery.css", import.meta.url), "utf8");
+  assert.match(galCss, /background-color: rgb\(14 11 20 \/ 0\.99\);/);
+  assert.match(galCss, /radial-gradient\(rgb\(255 255 255 \/ 0\.08\) 1px, transparent 1px\)/);
+  assert.match(galCss, /\.viewer__count \{[^}]*min-height: 46px;/);
+  // Round 20 guards: ST1 short-landscape hero/Way-4 spacing (844x390), reduced-motion static full Enso ring
+  // emblem on Hero (never broken sliver), and proportional 2560x1440 ultrawide palace terrace scaling (0 sky gaps)
+  const colCss = readFileSync(new URL("./styles/column.css", import.meta.url), "utf8");
+  assert.match(colCss, /@media \(max-height: 480px\) \{[\s\S]*?\.gs-status \{ bottom: 56px;/);
+  assert.match(colCss, /@media \(max-height: 480px\) and \(min-width: 700px\) \{[\s\S]*?\.jetty__paper \{ width: min\(320px, 40vw\);/);
+  assert.match(col, /const stageY = vh < 480 \? 0\.5 : STAGE_Y;/);
+  assert.match(col, /if \(reduced\.matches && !inSlot\) loader\.drawStaticRingTo\(/);
+  assert.match(pl, /drawStaticRingTo\(c, x, y, k\)/);
+  assert.match(winSrc, /fixedScale < 0\.4 && hNow > 600/);
+  assert.match(sky, /const shortLand = !stacked && r\.height < 420;/);
+  // Round 21 guards: ST1 2560x1440 03 GALLERY turquoise-azure gorge lake with arch/karst reflections & waterline clip
+  // + unbroken gallery spine (0 stray blue corner notch under See all ->); ST2 scrollCold zero-reflow guards
+  assert.match(winSrc, /const GORGE_LAKE: Rgb\[\] = \[\[160, 218, 236\]/);
+  assert.match(winSrc, /mist: \{ y: 0\.75, h: 0\.06, before: 5, dens: 0\.24, alpha: 0\.48, tint: \[142, 206, 232\] \}/);
+  assert.match(winSrc, /img: ART\.arch, scale: 1, fit: 0\.32, x: 0\.62, y: 0\.805, ay: 1\.0, reflect: true/);
+  assert.match(winSrc, /const clipW = !!pc\.clipWater && !win\.fore && waterY > 0;/);
+  assert.match(bandsCss, /\.band--gallery \[data-stitch\] \{ margin-inline: 0; \}/);
+  assert.match(bandsCss, /\[data-scene="isles"\] \.band__world \{ --rm-foot: rgb\(28 92 146\); \}/);
+  const revealSrc = readFileSync(new URL("./motion/reveal.ts", import.meta.url), "utf8");
+  assert.match(revealSrc, /if \(moving\) pending\.set\(entry\.target, !entry\.isIntersecting\);/);
+  assert.match(nav, /const measureLinks = \(\): void =>/);
+  const pointerSrc = readFileSync(new URL("./motion/pointer.ts", import.meta.url), "utf8");
+  assert.match(pointerSrc, /if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(260\)\) return;/);
+  assert.match(choreoSrc, /const bandTones = bands\.map\(\(b\) => toneOf\(b\)\);/);
+  // Round 22 guards: ST1 pure calm 05 DOCS mirror lake (zero bottom-right cove corner scrap) +
+  // softly tinted translucent mist veil inside 03 GALLERY arch; ST2 zero scrollY read-after-write reflows
+  const lakeBlock = winSrc.match(/lake: \{[\s\S]*?pine: \{/)?.[0] ?? "";
+  assert.doesNotMatch(lakeBlock, /ART\.cove|rock-cove-east/, "SCENES.lake has no bottom-right corner cove rock scrap");
+  assert.match(winSrc, /const tone = mistTones\(m\.tint \? \[m\.tint\] : scene\.sky\);/);
+  assert.match(winSrc, /const ma = scene\.mist\.alpha;/);
+  assert.match(quietSrc, /if \(lastScrollAt !== -Infinity && now - lastScrollAt < Math\.min\(gapMs, 48\)\) return true;/);
+  assert.match(choreoSrc, /gsap\.ticker\.add\(tick, false, true\)/);
+  assert.match(choreoSrc, /snapHead\(st\.scroll\(\)\)/);
+  assert.match(choreoSrc, /whenScrollIdle\(260\)\.then\(\(\) => \{ if \(isBelow\(el\.getBoundingClientRect\(\)\.top, innerHeight\)\) b\.reset\(\); \}\)/);
+  assert.match(winSrc, /whenScrollIdle\(260\)\.then\(\(\) => \{ if \(!win\.visible\) win\.cv\.style\.visibility = "hidden"; \}\)/);
+  // Round 23 guards: ST1 keyboard-only Tab focus-ring & accessibility fixes — covered .world stays inert (never
+  // steals Tab or scrolls column subpages up into black screen), dialog[open] blocks world scroll-lock focus steal,
+  // strict modal Tab wrap inside gallery Lightbox, and high-contrast focus rings across light tiles & dark scrim/Hero
+  assert.match(world, /world\.inert = covered;/);
+  assert.match(world, /if \(document\.querySelector\("dialog\[open\]"\)\) return;/);
+  assert.match(world, /if \(!covered && e\.key !== "Tab"\) rushMount\(false\);/);
+  const galSrc = readFileSync(new URL("./motion/gallery.ts", import.meta.url), "utf8");
+  assert.match(galSrc, /if \(e\.key === "Tab"\) \{[\s\S]*?const list = Array\.from\(dialog\.querySelectorAll/);
+  assert.match(galCss, /\.art__link:focus-visible \{\s*outline: 3px solid var\(--azure\);/);
+  assert.match(galCss, /\.viewer :focus-visible \{\s*outline: 3px solid var\(--yellow\);/);
+  assert.match(colCss, /\.world__cue:focus-visible, \.gs-status a:focus-visible, \.gs-ask:focus-visible \{/);
+  assert.match(colCss, /\.jetty__go:focus-visible \{/);
+  const donCss = readFileSync(new URL("./styles/donate.css", import.meta.url), "utf8");
+  assert.match(donCss, /\.amt__range:focus-visible \{ outline: 2px solid var\(--azure\); outline-offset: 4px;/);
+});

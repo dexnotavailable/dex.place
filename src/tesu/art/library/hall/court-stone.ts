@@ -20,8 +20,9 @@ import { M, clamp, face, fbm, hash, mt, rect, tn, vnoise, type Ramp } from "./ki
 const H = 96;
 const SIDE = -1;
 
-/** The podium's stone (round 5): cool mid-stone in morning air, stepped down a notch so the ring & tower pop cleanly against it. */
+/** The podium's weathered morning-air stone: cool karst & warm weathered limestone harmonizing with the Ink Palace terrace while staying calm behind Bao & the crimson bout rope. */
 const HAZE_STONE: Ramp = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
+const WARM_HAZE: Ramp = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.karst[6]!, P.karst[7]!];
 
 /** A row of jittered joints: which block a point lies in, and how far into it. */
 export function blockAt(lx: number, bw: number, off: number, seed: number, jit = 0.5): { j: number; inX: number; w: number } {
@@ -80,71 +81,121 @@ export function paintPodium(c: PaintCtx, p: PodiumP): void {
   rect(c, 0, -B, p.w, 0, (X, Y, lx, ly) => {
     // the light along the face is never even: a slow swell, stronger toward the sun's side
     const along = 0.06 * (vnoise(lx / (3.1 * H), 2, 227) - 0.5);
-    // --- the coping: a lit top, a rounded nose, the overhang's ragged shadow under it
+    // --- the coping: weathered ashlar coping slabs with beveled bullnose & rhythmic carved corbel dentils
     if (ly < -B + COPE) {
       const v = ly + B;
-      if (v < 1.5) return mt(HAZE_STONE, 1.08, X, Y, 0.0, 1);
-      if (v < 4) return mt(HAZE_STONE, face(0.95, SIDE, 0, -0.5) * 0.9 + along, X, Y, 0.0, 1, 0.3);
-      return mt(HAZE_STONE, face(0.95, SIDE, 0, 0.6) * 0.84 + along - (fbm(lx * 0.1, 1, 229, 2) > 0.7 ? 0.05 : 0), X, Y, 0.0, 1, 0.3);
+      const cBlk = blockAt(lx, 0.95 * H, 19, 228, 0.45);
+      const cTone = (hash(cBlk.j, 4, 228) - 0.5) * 0.10;
+      if (v < 1.6) return mt(WARM_HAZE, 1.04 + cTone * 0.5, X, Y, 0.0, 1);
+      if (cBlk.inX < 1.3) return mt(HAZE_STONE, 0.36, X, Y, 0.1, 1, 0.12);
+      if (v < 4.5) return mt(HAZE_STONE, face(0.95, SIDE, cBlk.inX < 2.8 ? -0.6 : 0, -0.5) * 0.88 + cTone + along, X, Y, 0.0, 1, 0.12);
+      return mt(HAZE_STONE, face(0.95, SIDE, 0, 0.6) * 0.78 + cTone + along - (fbm(lx * 0.1, 1, 229, 2) > 0.68 ? 0.06 : 0), X, Y, 0.0, 1, 0.12);
     }
-    const under = ly < -B + COPE + 2 + 2 * vnoise(lx * 0.08, 3, 231);
+    const dent = (((lx + 200) % 24) + 24) % 24;
+    const isDentil = ly < -B + COPE + 4.2 && dent < 11;
+    const under = ly < -B + COPE + (isDentil ? 5.2 : 2.6) + 1.8 * vnoise(lx * 0.08, 3, 231);
     // --- the arched way in: a dark passage under the stands, a lit voussoir rim, a red curtain half drawn
     if (inArch(lx, ly)) {
       const dx = lx - archX, spring = -archH + archW;
       const r = ly < spring ? Math.hypot(dx, ly - spring) : Math.abs(dx);
-      if (r > archW - 5) {
-        // the rim: a reveal, lit on its left (the far side of the opening takes the sun)
-        const lit = dx > 0 ? 0.62 : 0.4;
-        return mt(HAZE_STONE, lit + along, X, Y, 0.1, 1, 0.3);
+      if (r > archW - 5.5) {
+        const angV = ly < spring ? Math.atan2(dx, -(ly - spring)) : (dx > 0 ? 1.6 : -1.6);
+        const vj = ly < spring ? Math.abs(((angV * 6) % 1 + 1) % 1) < 0.09 : ((ly % 14) + 14) % 14 < 1.3;
+        if (vj || r > archW - 1.2) return mt(HAZE_STONE, 0.30, X, Y, 0.1, 1, 0.12);
+        const lit = dx > 0 ? 0.64 : 0.42;
+        return mt(WARM_HAZE, lit + along, X, Y, 0.1, 1, 0.20);
       }
       const curtain = dx < -archW * 0.15 && ly < spring + archW * 0.5 + Math.sin(dx * 0.4) * 2;
       if (curtain) {
         const fold = Math.sin(dx * 0.55) > 0.3 ? 0.08 : 0;
         return mt(M.verm, 0.55 + fold - (ly - (spring - archW)) / (archH * 3), X, Y, 0.15, 1, 0.3);
       }
-      // the passage: the dark falls off into the stands, its floor a little lit
       const depth = clamp((ly - (spring - archW)) / archH, 0, 1);
       return tn(P.tile, clamp(0.62 + (1 - depth) * 0.2 - (ly > -6 ? 0.12 : 0), 0, 1), X, Y, 0.3);
     }
-    // --- the pilasters: a shaft standing proud of the face, lit on its left, its shadow on the right
+    // --- the pilasters: sculpted weathered stone shafts with necking capital, recessed panel & crisp cast shadow
     for (const pl of pils) {
       const dx = lx - pl.x;
       if (dx > -PW / 2 && dx < PW / 2) {
         if (ly > -BASE) break; // the base course runs on under it
-        const edge = dx < -PW / 2 + 2.5 ? -0.8 : dx > PW / 2 - 2.5 ? 0.8 : 0;
-        const panel = Math.abs(dx) < PW / 2 - 6 && ly > -B + COPE + 14 && ly < -BASE - 10;
-        const pr = panel && (Math.abs(Math.abs(dx) - (PW / 2 - 6)) < 1.2 || Math.abs(ly + BASE + 10) < 1.2 || Math.abs(ly + B - COPE - 14) < 1.2);
-        return mt(HAZE_STONE, face(0.95, SIDE, edge, 0) * (pr ? 0.72 : 0.84) + along, X, Y, 0.0, 1, 0.3);
+        if (Math.abs(dx) > PW / 2 - 1.1) return mt(HAZE_STONE, dx < 0 ? 0.88 : 0.34, X, Y, 0.1, 1, 0.12);
+        // carved pilaster capital necking band right below the coping
+        if (ly < -B + COPE + 10) {
+          if (ly > -B + COPE + 8.4) return mt(HAZE_STONE, 0.34, X, Y, 0.1, 1, 0.12);
+          return mt(WARM_HAZE, face(0.95, SIDE, dx < -PW / 2 + 3 ? -0.7 : 0.3, -0.2) * 0.84 + along, X, Y, 0.0, 1, 0.12);
+        }
+        const edge = dx < -PW / 2 + 2.6 ? -0.8 : dx > PW / 2 - 2.6 ? 0.8 : 0;
+        const panel = Math.abs(dx) < PW / 2 - 5.5 && ly > -B + COPE + 15 && ly < -BASE - 9;
+        const pr = panel && (Math.abs(Math.abs(dx) - (PW / 2 - 5.5)) < 1.2 || Math.abs(ly + BASE + 9) < 1.2 || Math.abs(ly + B - COPE - 15) < 1.2);
+        const pJoint = Math.abs((((ly + B) % 28) + 28) % 28) < 1.2;
+        if (pJoint) return mt(HAZE_STONE, 0.38 + along, X, Y, 0.1, 1, 0.12);
+        return mt(WARM_HAZE, face(0.95, SIDE, edge, 0) * (pr ? 0.66 : 0.80) + along, X, Y, 0.0, 1, 0.12);
       }
-      if (dx >= PW / 2 && dx < PW / 2 + 5 && ly < -BASE && !under) return mt(HAZE_STONE, 0.52 + along, X, Y, 0.1, 1, 0.3);
+      if (dx >= PW / 2 && dx < PW / 2 + 6 && ly < -BASE && !under) return mt(HAZE_STONE, 0.44 + along, X, Y, 0.1, 1, 0.12);
     }
-    if (under) return mt(HAZE_STONE, 0.5 + along, X, Y, 0.1, 1, 0.3);
-    // --- the base course: a projecting plinth, its top lit, its foot damp, the floor's contact line
+    if (isDentil && ly < -B + COPE + 3.6) {
+      if (dent < 1.3 || dent > 9.7 || ly > -B + COPE + 2.4) return mt(HAZE_STONE, 0.34 + along, X, Y, 0.1, 1, 0.12);
+      return mt(WARM_HAZE, (dent < 5 ? 0.78 : 0.56) + along, X, Y, 0.0, 1, 0.12);
+    }
+    if (under) return mt(HAZE_STONE, 0.42 + along, X, Y, 0.1, 1, 0.12);
+    // --- the base course: a projecting weathered stone plinth with crisp joints, damp foot & grounded crevice moss
     if (ly > -BASE) {
       const v = ly + BASE;
-      if (v < 2) return mt(HAZE_STONE, 0.92, X, Y, 0.0, 1);
-      if (ly > -2.5) return mt(HAZE_STONE, 0.3, X, Y, 0.2, 1);
-      const blk = blockAt(lx, 1.3 * H, 37, 233, 0.6);
-      if (blk.inX < 1.4) return mt(HAZE_STONE, 0.45, X, Y, 0.1, 1);
-      const damp = clamp((v - BASE * 0.55) / (BASE * 0.45), 0, 1) * (0.06 + 0.08 * fbm(lx * 0.05, 2, 235, 2));
-      if (ly > -6 && fbm(lx * 0.09, ly * 0.2, 237, 2) > 0.7) return tn(P.moss, 0.55, X, Y, 0.3);
-      return mt(HAZE_STONE, face(0.95, SIDE, blk.inX < 3 ? -0.7 : 0, 0) * 0.68 - damp + along, X, Y, 0.0, 1, 0.3);
+      if (v < 2) return mt(WARM_HAZE, 0.90, X, Y, 0.0, 1, 0.10);
+      if (ly > -2.5) return mt(HAZE_STONE, 0.28, X, Y, 0.2, 1, 0.10);
+      const blk = blockAt(lx, 1.15 * H, 37, 233, 0.6);
+      if (blk.inX < 1.4) return hash(blk.j, 9, 234) > 0.62 ? tn(P.pine, 0.46, X, Y, 0.20) : mt(HAZE_STONE, 0.34, X, Y, 0.1, 1, 0.10);
+      const damp = clamp((v - BASE * 0.48) / (BASE * 0.52), 0, 1) * (0.08 + 0.10 * fbm(lx * 0.06, 2, 235, 2));
+      if (ly > -7.5 && fbm(lx * 0.10, ly * 0.22, 237, 2) > 0.62) return tn(P.pine, clamp(0.34 + (ly + 7.5) * 0.04, 0.24, 0.72), X, Y, 0.20);
+      const bTone = (hash(blk.j, 2, 236) - 0.5) * 0.16;
+      const rampB = hash(blk.j, 5, 236) > 0.48 ? WARM_HAZE : HAZE_STONE;
+      return mt(rampB, face(0.95, SIDE, blk.inX < 3 ? -0.7 : 0, 0) * 0.64 + bTone - damp + along, X, Y, 0.0, 1, 0.12);
     }
-    // --- the face: courses of different heights, blocks of different lengths, each its own stone
+    // --- the face: richly weathered coursed ashlar blocks (warm limestone + cool karst stratification),
+    //     crisp recessed joints, subtle carved imperial relief trim, rainwater streaks & crevice moss!
     let ri = 0;
     while (ri + 1 < rows.length && ly >= rows[ri]![1]) ri++;
     const [r0, r1] = rows[ri]!;
     const tall = r1 - r0 > 0.32 * H;
-    const blk = blockAt(lx, (tall ? 1.2 : 0.75) * H + 0.3 * H * hash(ri, 2, 239), (ri % 2) * 0.43 * H, 241 + ri * 13, 0.7);
+    const blk = blockAt(lx, (tall ? 1.05 : 0.72) * H + 0.28 * H * hash(ri, 2, 239), (ri % 2) * 0.43 * H, 241 + ri * 13, 0.7);
     const inY = ly - r0;
-    if (blk.inX < 1.3 || inY < 1.3) return mt(HAZE_STONE, 0.5 + along, X, Y, 0.1, 1, 0.3);
-    const tone = (hash(blk.j, ri, 243) - 0.5) * 0.09;
-    const edge = inY < 2.4 ? 0.1 : blk.inX < 2.4 ? 0.06 : blk.w - blk.inX < 2 ? -0.06 : r1 - ly < 2 ? -0.06 : 0;
-    // weather: faint streaks run down from the coping where water has, never evenly
-    const sv = vnoise(lx * 0.12, 5, 245);
-    const streak = sv > 0.7 && ly + B < (0.35 + 0.6 * vnoise(lx * 0.03, 6, 247)) * B ? -0.05 : 0;
-    const pit = fbm(lx * 0.25, ly * 0.25, 249, 2) > 0.76 ? -0.04 : 0;
-    return mt(HAZE_STONE, 0.72 + tone + edge + streak + pit + along, X, Y, 0.0, 1, 0.3);
+    // crisp recessed dark mortar seams + occasional damp pine moss tucked into vertical joints
+    if (blk.inX < 1.4 || inY < 1.4) {
+      if (hash(blk.j, ri, 242) > 0.76 && ly > -B * 0.55) return tn(P.pine, 0.50, X, Y, 0.20);
+      return mt(HAZE_STONE, 0.34 + along, X, Y, 0.1, 1, 0.10);
+    }
+    // subtle weathered stone hairline crack across occasional blocks
+    if (hash(blk.j, ri, 244) > 0.85 && Math.abs(blk.inX - blk.w * 0.54 - Math.sin(inY * 0.32) * 2.4) < 0.85) {
+      return mt(HAZE_STONE, 0.36 + along, X, Y, 0.1, 1, 0.10);
+    }
+    // quiet recessed imperial wall-frieze groove running along the upper ashlar band (-B + COPE + 12 .. -B + COPE + 34)
+    const bandTop = -B + COPE + 12, bandBot = -B + COPE + 34;
+    let relief = 0;
+    if (ly >= bandTop && ly <= bandBot) {
+      if (Math.abs(ly - bandTop) < 1.2 || Math.abs(ly - bandBot) < 1.2) relief = -0.14;
+      else if (Math.abs(ly - (bandTop + 1.8)) < 1.1) relief = 0.09;
+      else {
+        // subtle carved stone key-fret / diamond relief every 44 px along the frieze strip
+        const fp = 44;
+        const fx = Math.abs((((lx + 200) % fp) + fp) % fp - fp * 0.5);
+        const fy = Math.abs(ly - (bandTop + bandBot) * 0.5);
+        const dia = fx + fy;
+        if (Math.abs(dia - 8.5) < 1.2) relief = -0.10;
+        else if (Math.abs(dia - 9.8) < 1.0) relief = 0.07;
+      }
+    }
+    // whole-block warm limestone vs cool karst stratification (harmonizes with palace terrace & court foundation!)
+    const useWarm = vnoise(blk.j * 0.44, ri * 0.56, 251) > 0.50;
+    const ramp = useWarm ? WARM_HAZE : HAZE_STONE;
+    const toneShift = (hash(blk.j, ri, 243) - 0.5) * 0.20 + (hash(ri, 7, 253) - 0.5) * 0.08;
+    const edge = inY < 2.6 ? 0.11 : blk.inX < 2.6 ? 0.08 : blk.w - blk.inX < 2.2 ? -0.09 : r1 - ly < 2.2 ? -0.08 : 0;
+    // uneven rainwater weathering streaks descending from coping joints + fine limestone grain
+    const sv = vnoise(lx * 0.11, 5, 245);
+    const streak = sv > 0.66 && ly + B < (0.38 + 0.58 * vnoise(lx * 0.035, 6, 247)) * B ? -0.10 : 0;
+    const grain = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 249) - 0.5) * 0.08;
+    const pit = fbm(lx * 0.26, ly * 0.26, 249, 2) > 0.72 ? -0.08 : 0;
+    const lowDamp = clamp((ly + B) / B, 0, 1) * -0.06;
+    return mt(ramp, 0.68 + toneShift + edge + relief + streak + grain + pit + lowDamp + along, X, Y, 0.0, 1, 0.12);
   });
   // the pilasters' caps over the coping: a square cap and, on some, a small stone lantern
   for (const pl of pils) {

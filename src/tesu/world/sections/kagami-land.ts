@@ -25,7 +25,7 @@ export const NEAR_MASSES: MassSpec[] = [
   // play-west's bottom-left (0..433): a shelf of limestone chunks stepping down into the water from
   // its tall end off the frame's left edge, its nearest blocks running off the bottom; its top at
   // y 829 or lower, so p2's west shore and its reflection read above it
-  { kind: "shelf", x: 470, w: 480, h: 134, drop: 1, bank: 0.3, levels: [0.3, 9], deep: 1250 },
+  { kind: "shelf", x: 470, w: 480, h: 134, drop: 1, bank: 0.3, levels: [0.6, 9], deep: 640 },
   // play-west's open water: a lily-pad bed with sedge (her reflection at 1332..1362 stays open)
   { kind: "pads", x: 1610, w: 120, h: 14 },
   // play-west's bottom-right (1583..1920): a driftwood snag leaning out of a mud bar
@@ -49,7 +49,10 @@ export const NEAR_MASSES: MassSpec[] = [
   // its corners are framed by masses of its own, below)
   // (kagami9 round 1, the critic's W2-10: "a mid-green carpet with a red mud strip": the darkest mass in
   // play-catch, lit only along its rim, grown over to the water, broad-leaved plants breaking its crown)
-  { kind: "rise", x: 7130, w: 570, h: 168, peak: 0.42, bank: 0.42, levels: [0.9, 9], shade: 0.75, closed: true, leaves: 6 },
+  // (Round 11 G2 + Round 18 W2: shade 0.28, leaves 10 & embedded weathered cool-slate karst rock ledges/boulders
+  // (`rocks: true`) give the bottom-left foreground bank rich striated limestone, sunlit moss relief & fern detail
+  // matching Kagami's textured right shore while keeping its zone height & open-water bottom-edge share exact!)
+  { kind: "rise", x: 7130, w: 570, h: 168, peak: 0.42, bank: 0.42, levels: [0.9, 9], shade: 0.28, closed: true, leaves: 10, rocks: true },
   // at the rise's inner foot, the pull-back's left (0..149), play-catch 434..654: a reed bed in the
   // water on a mud lump
   // (round 6, the critic's "reed bar": barely any mud under it, reeds standing in the shallows at
@@ -76,15 +79,15 @@ export const NEAR_MASSES: MassSpec[] = [
   // the east limestone, overlapping Gate Road's cliff foot (jetty-6s 1013..1225, play-east
   // 1226..1446, guard-gate1 319..539): chunks up to 110 high stepping down to the right, running
   // off the bottom (past the lake's end there is no water at its foot)
-  // (levels [0.3, 9]: at wide TESU zoom <= 0.25 the plateau rim's east shoulder takes over so no
-  // deep bank block hangs chopped off in mid-air below the lake)
-  { kind: "shelf", x: 9258, w: 236, h: 100, drop: 1, bank: 1, levels: [0.3, 9], deep: 1250 },
+  // (levels [0.6, 9]: at vista/cliff zoom 0.28..0.5 shore's sloped east shoulder takes over cleanly
+  // with zero hanging black curtain; deep 640 leaves every play/guard frame cleanly by the bottom)
+  { kind: "shelf", x: 9258, w: 236, h: 100, drop: 1, bank: 1, levels: [0.6, 9], deep: 640 },
   // 9480..9950: nothing (guard-gate1's natural arch and its falls read to the bottom)
   // (round-3 integration, last so no mass is reseeded: a low block in front of the east
   // limestone's water side, running off the bottom, so the lake's end at the cliff foot meets
   // rock in jetty-6s and play-east instead of a pale wedge of the cliff's face under the water;
   // under 60, the landing and its reflection show above it)
-  { kind: "shelf", x: 9186, w: 92, h: 40, drop: 1, bank: 1, levels: [0.3, 9], deep: 1250 },
+  { kind: "shelf", x: 9186, w: 92, h: 40, drop: 1, bank: 1, levels: [0.6, 9], deep: 640 },
   // (round 4, last so no mass is reseeded) the short reeds by the half-sunk blocks at 8232, barely
   // any mud under them: reeds standing in the shallows
   { kind: "reeds", x: 8268, w: 96, h: 5, reed: 66, dense: 2.6, levels: [99, 99] },
@@ -109,7 +112,7 @@ export const NEAR_MASSES: MassSpec[] = [
   // (kagami9 round 1, W2-1: its bank ran down only to the plate's 290 px and stopped on a flat bottom
   // across the postcard, y ~1040; now it runs off the bottom. Not at the TESU frame's 1/8, where it was a
   // dark blob on the waterline: the near shore below takes that frame's bottom.)
-  { kind: "rise", x: 5600, w: 1180, h: 380, peak: 0.1, bank: 0.75, crown: [0.5, 0.5], closed: true, shade: 0.3, levels: [0.3, 0.6], deep: 1250 },
+  { kind: "rise", x: 5600, w: 1180, h: 195, peak: 0.1, bank: 0, crown: [0.5, 0.5], closed: true, shade: 0.3, levels: [0.3, 0.6], deep: 360 },
   // (kagami9 round 1, the critic's W2-1, the postcard tray: in the far frames the lake's surface ended
   // on one ruled line over the plateau's grey blocks, postcard y 994, x 160..1430; the descent at 0.54x
   // the same, y ~1005) the lake's nearest shore across that edge, a dark bank of bedded chunks with grass
@@ -123,14 +126,14 @@ export const NEAR_MASSES: MassSpec[] = [
   // - the postcard's far-left woods standing in the water on a chunked limestone foot where their inner
   //   end meets the lake (the critic: "a flat-bottomed dark mass"), at the far plates only
   { kind: "outcrop", x: 6470, w: 330, h: 120, foot: 4, levels: [0.2, 0.6] },
-  // - the vista plates (level 0.43, zoom 0.26..0.5): runs continuously from the west shore all the way
-  //   to the east limestone and tapers gracefully down into the rocky cliff foot on the right instead of
-  //   stopping on a vertical stair-step, with deep 1250 reaching past the bottom at every zoom
+  // - the vista plates (level 0.43, zoom 0.33..0.5): full deep 1250 keeps postcard & zoom-out
+  //   continuity hole-free (land.test.mjs); below zoom 0.32 (z04 at 0.28, open_06 at 0.125)
+  //   levelOfPlane hands off to the alpine plateau rim below (matching atmos.ts:382)
   { kind: "shore", x: 0, w: 9520, h: 0, foot: 215, deep: 1250, levels: [0.3, 0.6], key: 7919 * 3040, line: [[0, 45], [2200, 52], [4000, 12], [4800, -40], [5779, -36], [6000, -24], [6200, 4], [6420, 38], [6700, 72], [7100, 96], [7500, 108], [7800, 134], [8000, 140], [8250, 140], [8450, 112], [8750, 80], [9020, 64], [9240, 82], [9400, 132], [9520, 205]] },
-  // - wide-zoom alpine plateau rim (levels 0.05..0.29, zoom 0.125..0.25): crowns Kagami's cliff lip so
-  //   the lake sits inside a living mossy-limestone rim instead of cutting off flat over the cliff face,
-  //   tapering smoothly down into the east cove rocks and staying above op.spring's mouth
-  { kind: "rim", x: 120, w: 9100, h: 52, amp: 30, deep: 240, levels: [0.05, 0.29], key: 7919 * 3055, line: [[120, 68], [460, 88], [900, 96], [2400, 100], [4800, 96], [6800, 102], [7700, 98], [8600, 96], [8880, 102], [9060, 114], [9180, 134]] },
+  // - wide-zoom alpine plateau rim (levels 0.05..0.29, zoom <= 0.32): undulating mossy-limestone
+  //   brow crowning Kagami's cliff lip (breaks up the ruler-straight green bar while keeping
+  //   op.spring's mouth open and staying strictly above y=260 at the east end)
+  { kind: "rim", x: 120, w: 9100, h: 64, amp: 44, deep: 256, levels: [0.05, 0.29], key: 7919 * 3055, line: [[120, 62], [460, 88], [900, 96], [2100, 82], [3500, 104], [4800, 84], [6200, 102], [7500, 96], [8500, 84], [8880, 100], [9060, 114], [9180, 134]] },
 ];
 
 /** The lake's near shore on P5 and its reed beds (seed block 3). */

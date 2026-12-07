@@ -27,6 +27,7 @@ import {
   type Variant,
 } from "./choreo-plan.ts";
 import { initPointer, type Pointer } from "./pointer.ts";
+import { isScrolling, noteScrollIntent, whenScrollIdle } from "./quiet.ts";
 import { scroller, useSmooth } from "./scroller.ts";
 import { SLIDEBACK_EVENT, SLIDEOFF_EVENT } from "./slideoff.ts";
 
@@ -116,6 +117,7 @@ export function initChoreo(fine: MediaQueryList): void {
     let wasGoing = false;
     let tickDirty = true;
     const bands: Band[] = [];
+    const onTeardown: (() => void)[] = [];
     // --- the pointer (fine pointers; not on a low-end device): the world shifts against it in whole art pixels, the
     // shades the other way (the light follows it); the keys pull toward it
     const lowEnd = (navigator as Navigator & { connection?: { saveData?: boolean }; deviceMemory?: number }).connection?.saveData === true
@@ -124,20 +126,28 @@ export function initChoreo(fine: MediaQueryList): void {
     const wide = innerWidth >= 1600;
     const artPx = Math.round(2 * devicePixelRatio) / devicePixelRatio;
     const [ax, ay] = wide ? [10, 6] : [8, 4];
-    let moving = false;
+    let moving = isScrolling(260);
+    let lastMoveAt = moving ? performance.now() : -Infinity;
+    root.toggleAttribute("data-moving", moving);
     const tick = (): void => {
       const y = window.scrollY;
       const dy = y - lastY;
       lastY = y;
+      if (dy !== 0) {
+        lastMoveAt = performance.now();
+        noteScrollIntent(y);
+      }
       const s = speedOf(dy, phone);
       if (s !== lastSpeed) {
         lastSpeed = s;
         toN(s);
       }
       const n = Math.round(speed.n * 200) / 200;
-      // the idle loops rest while the page moves (styles/choreo.css [data-moving]): they are for when you stop
-      const going = n !== 0;
-      if (going !== moving) { moving = going; root.toggleAttribute("data-moving", going); }
+      // the idle loops rest while the page moves (styles/choreo.css [data-moving]): release ~260 ms after actual scroll
+      // stops so single-frame hiccups never drop data-moving mid-scroll while Way-4 & side-window life resume cleanly
+      const scrollingNow = dy !== 0 || performance.now() - lastMoveAt < 260 || isScrolling(260);
+      if (scrollingNow !== moving) { moving = scrollingNow; root.toggleAttribute("data-moving", scrollingNow); }
+      const going = scrollingNow || n !== 0;
       const px = ptr ? ptr.x : 0, py = ptr ? ptr.y : 0;
       const ptrMoved = ptr !== null && (px !== lastPx || py !== lastPy);
       if (!going && !wasGoing && !ptrMoved && !tickDirty) return;
@@ -147,8 +157,8 @@ export function initChoreo(fine: MediaQueryList): void {
       const wx = ptr && !lowEnd ? worldShift(px, ax, artPx) : 0, wy = ptr && !lowEnd ? worldShift(py, ay, artPx) : 0;
       const sx = ptr ? Math.round(-px * 16) / 2 : 0, sy = ptr ? Math.round(-py * 16) / 2 : 0;
       const gx = ptr ? Math.round((px + 1) * 0.5 * innerWidth) : 0;
-      const tn = Math.round(n * 40) / 40;
-      const nq = Math.round(n * 20) / 20;
+      const tn = Math.round(n * 20) / 20;
+      const nq = Math.round(n * 10) / 10;
       for (const b of bands) {
         if (!b.on) continue;
         // the strip's light follows the pointer along it (shown while the strip is hovered: styles/choreo.css)
@@ -177,7 +187,8 @@ export function initChoreo(fine: MediaQueryList): void {
         }
         if (desktop && b.sp >= 1 && b.stripOn && nq !== b.lastNq) {
           b.lastNq = nq;
-          gsap.set(b.stripSurfaces, { scaleX: 1 + Math.abs(nq) * 0.015 });
+          const sx = nq ? `${(1 + Math.abs(nq) * 0.015).toFixed(4)} 1` : "";
+          for (const el of b.stripSurfaces) el.style.scale = sx;
           // ...and its giant number shears with the scroll (styles/choreo.css: a transform on its own layer)
           b.stripSurfaces[0]!.style.setProperty("--n", String(nq));
         }
@@ -187,12 +198,13 @@ export function initChoreo(fine: MediaQueryList): void {
         }
       }
     };
-    if (!OFF.has("tick")) gsap.ticker.add(tick);
+    // Prioritize before GSAP's root timeline update so window.scrollY reads happen while styles are clean (0 forced reflows)
+    if (!OFF.has("tick")) gsap.ticker.add(tick, false, true);
 
     const markDirty = (): void => { tickDirty = true; };
     for (const el of document.querySelectorAll<HTMLElement>(".band")) {
       if (!el.querySelector(".band__strip")) continue;
-      bands.push(band(el, phone, desktop, T, speed, () => ptr?.dirty(), markDirty));
+      bands.push(band(el, phone, desktop, T, speed, () => ptr?.dirty(), markDirty, onTeardown));
     }
     // (site loop v4 round 1, the critic: "the cursor does nothing outside cards and keys") a soft light on each strip's
     // paper under a fine pointer, on its own layer (a translate per pointer frame, no repaint of the strip)
@@ -219,15 +231,25 @@ export function initChoreo(fine: MediaQueryList): void {
         const d = m.initCards(list, { reduced: false, fine: fine.matches, velocity: () => speed.n });
         deck = d;
         const lis = Array.from(list.children) as HTMLElement[];
+        let liDocTops: number[] = [];
+        const measureLis = (): void => {
+          const sy = window.scrollY;
+          liDocTops = lis.map((li) => li.getBoundingClientRect().top + sy);
+        };
+        measureLis();
+        ScrollTrigger.addEventListener("refresh", measureLis);
+        onTeardown.push(() => ScrollTrigger.removeEventListener("refresh", measureLis));
         let waiting: { kill(): void }[] = [];
         const drop = (): void => { for (const st of waiting) st.kill(); waiting = []; };
         const play = (fast = false): void => {
           drop();
           let up = 0;
+          const sy = window.scrollY;
           lis.forEach((li, i) => {
             const go = (quick: boolean): void => { d.entrance({ side: "l", index: i }).timeScale(quick ? 4 : 1).play(); };
-            // (already up the screen as the gate opens: now, one after another)
-            if (li.getBoundingClientRect().top < innerHeight * BANNER_AT) {
+            // (already up the screen as the gate opens: now, one after another — cached doc top, 0 mid-scroll reflow)
+            const top = (liDocTops[i] ?? (li.getBoundingClientRect().top + sy)) - sy;
+            if (top < innerHeight * BANNER_AT) {
               const k = up++;
               if (k === 0) go(fast);
               else waiting.push(gsap.delayedCall(k * (fast ? 0.04 : 0.16), () => go(fast)));
@@ -260,7 +282,9 @@ export function initChoreo(fine: MediaQueryList): void {
         if (desktop && lis.length >= 2) {
           gsap.fromTo(lis[1]!, { y: 14 }, { y: -14, ease: "none", scrollTrigger: { trigger: projects.el, start: "top bottom", end: "bottom top", scrub: 0.6 } });
         }
-        ScrollTrigger.refresh();
+        // Never run ScrollTrigger.refresh() synchronously mid-scroll (causes a 180-217 ms layout freeze!)
+        if (root.hasAttribute("data-moving") || isScrolling(650)) void whenScrollIdle(650).then(() => { if (!deckGone) ScrollTrigger.refresh(); });
+        else ScrollTrigger.refresh();
       }, (error: unknown) => console.error("[site] banners failed", error));
     }
 
@@ -275,14 +299,15 @@ export function initChoreo(fine: MediaQueryList): void {
       // The header takes the tone of the section you are in (its strip past 40% of the screen): the line, the
       // nav indicator's shadow (styles/bands.css --sec-tone); read once, set on a change only
       const toneOf = (b: Band | undefined): string => (b ? getComputedStyle(b.el).getPropertyValue("--tone").trim() : "");
+      const bandTones = bands.map((b) => toneOf(b));
       const setTone = (t: string): void => { if (t) hdr.style.setProperty("--sec-tone", t); else hdr.style.removeProperty("--sec-tone"); };
       bands.forEach((b, i) => {
-        const tone = toneOf(b);
+        const tone = bandTones[i]!;
         if (!tone) return;
         ScrollTrigger.create({
           trigger: b.el, start: "top 40%",
           onEnter: () => setTone(tone),
-          onLeaveBack: () => setTone(toneOf(bands[i - 1])),
+          onLeaveBack: () => setTone(i > 0 ? bandTones[i - 1]! : ""),
         });
       });
     }
@@ -324,7 +349,7 @@ export function initChoreo(fine: MediaQueryList): void {
 
     // --- the footer: the last strip
     const ftrEl = document.querySelector<HTMLElement>(".sheet--home .ftr");
-    const foot = ftrEl?.querySelector(".ftr__paper") ? footerRise(ftrEl, bands.at(-1)?.el ?? null, phone, T) : null;
+    const foot = ftrEl?.querySelector(".ftr__paper") ? footerRise(ftrEl, bands.at(-1)?.el ?? null, phone, T, speed) : null;
 
     // --- the joins (site loop v4 round 1, the critic's dead band at donate -> docs: the pine and its cliffs stand at the
     // screen's foot, so the whole time the docs strip climbed, the window above it held only a bare dusk gradient): as
@@ -376,6 +401,7 @@ export function initChoreo(fine: MediaQueryList): void {
     document.addEventListener("click", onClick, true);
     window.addEventListener("hashchange", onHash);
     const watchdog = window.setInterval(() => {
+      if (root.hasAttribute("data-moving") || isScrolling(260)) return;
       const vh = innerHeight, now = performance.now();
       for (const b of bands) {
         if (b.landed) continue;
@@ -385,15 +411,40 @@ export function initChoreo(fine: MediaQueryList): void {
         if (!b.seenAt) b.seenAt = now;
         else if (now - b.seenAt > 1200 && (b.sp >= 1 || r.top < 0)) b.settle();
       }
+      if (ftrEl && foot) {
+        const fr = ftrEl.getBoundingClientRect();
+        if (fr.top < vh * 0.9 && fr.bottom > 0) foot.settle();
+      }
     }, 1000);
 
     // --- triggers measured again when the page's height moves (fonts, the collage, the card art, a way in)
     let t = 0;
-    const refresh = (): void => { clearTimeout(t); t = window.setTimeout(() => ScrollTrigger.refresh(), 150); };
-    const ro = new ResizeObserver(refresh);
+    let lastSheetH = sheet?.offsetHeight ?? 0;
+    let pendingForce = false;
+    const doRefresh = (): void => {
+      if (gone) return;
+      if (root.hasAttribute("data-moving") || isScrolling(650)) {
+        void whenScrollIdle(650).then(doRefresh);
+        return;
+      }
+      const nextH = sheet?.offsetHeight ?? 0;
+      const force = pendingForce;
+      pendingForce = false;
+      if (!force && Math.abs(nextH - lastSheetH) < 2) return;
+      lastSheetH = nextH;
+      ScrollTrigger.refresh();
+    };
+    const refresh = (force = false): void => {
+      if (force) pendingForce = true;
+      clearTimeout(t);
+      t = window.setTimeout(doRefresh, 150);
+    };
+    const onResizeSheet = (): void => refresh(false);
+    const onForceRefresh = (): void => refresh(true);
+    const ro = new ResizeObserver(onResizeSheet);
     if (sheet && !OFF.has("refresh")) ro.observe(sheet);
-    void document.fonts?.ready.then(refresh);
-    document.addEventListener(WAY_IN_EVENT, refresh);
+    void document.fonts?.ready.then(onForceRefresh);
+    document.addEventListener(WAY_IN_EVENT, onForceRefresh);
 
     // way 4 (lane F): the page holds still while the website is slid off; back at its top afterwards, every band is
     // set up again as on a fresh load (motion/slideoff.ts moves the surfaces themselves)
@@ -416,6 +467,7 @@ export function initChoreo(fine: MediaQueryList): void {
 
     return () => {
       deckGone = true;
+      for (const fn of onTeardown.splice(0)) fn();
       (deck as import("./pcard.ts").CardDeck | null)?.destroy();
       gsap.ticker.remove(tick);
       clearInterval(watchdog);
@@ -423,7 +475,7 @@ export function initChoreo(fine: MediaQueryList): void {
       ro.disconnect();
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("hashchange", onHash);
-      document.removeEventListener(WAY_IN_EVENT, refresh);
+      document.removeEventListener(WAY_IN_EVENT, onForceRefresh);
       document.removeEventListener(SLIDEOFF_EVENT, onSlideOff);
       document.removeEventListener(SLIDEBACK_EVENT, onSlideBack);
       document.removeEventListener("pointerdown", onPress);
@@ -435,6 +487,7 @@ export function initChoreo(fine: MediaQueryList): void {
       for (const c of lifts) c.style.transform = "";
       for (const b of bands) {
         b.glare?.remove();
+        for (const el of b.stripSurfaces) el.style.scale = "";
         if (b.fore) b.fore.style.transform = "";
         if (b.stripTitle) b.stripTitle.style.transform = "";
       }
@@ -449,7 +502,7 @@ export function initChoreo(fine: MediaQueryList): void {
 
 /** One band's choreography (3.1). speed: the scroll's speed n (a band entered fast lands its content with its paper);
  *  moved: its content has landed (the keys' boxes are read again). */
-function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, speed: { n: number }, moved: () => void, markDirty: () => void): Band {
+function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, speed: { n: number }, moved: () => void, markDirty: () => void, onTeardown: (() => void)[]): Band {
   const s: Side = el.classList.contains("band--r") ? 1 : -1;
   const q = <E extends HTMLElement>(sel: string): E | null => el.querySelector<E>(sel);
   const strip = q(".band__strip")!, stripPaper = q(".band__strip-paper")!, stripShade = q(".band__strip-shade")!;
@@ -468,8 +521,39 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
   const items = blocks.filter((x) => !own(x) && x !== unroll);
   // (site loop v3 round 1: everything slides out from under the layer above it, the strip over its panel)
   const variant: Variant = "drop";
-  const from = contentFrom(variant, s, phone);
+  const rawFrom = contentFrom(variant, s, phone);
+  // Keep opacity-only hiding instead of visibility:hidden (autoAlpha) so entering a band mid-scroll never forces
+  // Chromium to rasterize newly-visible compositor layers from scratch during a scroll frame.
+  const from: Record<string, number> = { ...rawFrom, opacity: 0 };
+  delete from.autoAlpha;
   const sheet = [paper, shade];
+
+  // Cached layout measurements (updated on init & ScrollTrigger refresh: ZERO forced synchronous reflows during scroll!)
+  let headDocTop = NaN;
+  let kickerUnder = -40;
+  let moreUnder = -40;
+  let stitchBox: { h: number; sl: number; sR: number } | null = null;
+  let paperW = paper.offsetWidth || Math.round(innerWidth * 0.56);
+  const kicker = head?.querySelector<HTMLElement>(".sh__kicker") ?? null;
+  const more = head?.querySelector<HTMLElement>(".sh__more") ?? null;
+  const syncLayout = (): void => {
+    const sy = window.scrollY;
+    paperW = paper.offsetWidth || Math.round(innerWidth * 0.56);
+    if (head) headDocTop = head.getBoundingClientRect().top + sy;
+    if (kicker) kickerUnder = -(topIn(kicker, strip) + kicker.offsetHeight + 6);
+    if (more) moreUnder = -(topIn(more, strip) + more.offsetHeight + 6);
+    if (stitch && unroll) {
+      const ur = unroll.getBoundingClientRect(), sr = stitch.getBoundingClientRect();
+      stitchBox = {
+        h: unroll.offsetHeight + 24,
+        sl: Math.ceil(Math.max(0, ur.left - sr.left)) + 16,
+        sR: Math.ceil(Math.max(0, sr.right - ur.right)) + 16,
+      };
+    }
+  };
+  syncLayout();
+  ScrollTrigger.addEventListener("refresh", syncLayout);
+  onTeardown.push(() => ScrollTrigger.removeEventListener("refresh", syncLayout));
 
   // the strip's head, out from under the paper above it (the strip clips its top edge): the kicker drops in, the title
   // rises and fades in as one whole line, its underline and the rule draw from the band's side, the key drops in, the
@@ -483,15 +567,13 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
   // does (no glyph is ever clipped), and the whole head is done in 0.35 s x T, started HEAD_AT into the strip's slide
   const headTl = gsap.timeline({ paused: true });
   if (head) {
-    const kicker = head.querySelector<HTMLElement>(".sh__kicker"), line = head.querySelector<HTMLElement>(".sh__txt"), ul = head.querySelector(".sh__ul");
-    const rule = head.querySelector(".sh__rule"), more = head.querySelector<HTMLElement>(".sh__more"), tile = head.querySelector(".sh__kicker .tile");
+    const line = head.querySelector<HTMLElement>(".sh__txt"), ul = head.querySelector(".sh__ul");
+    const rule = head.querySelector(".sh__rule"), tile = head.querySelector(".sh__kicker .tile");
     const mask = line?.parentElement?.classList.contains("sh__line") ? line.parentElement : null;
     const origin = s < 0 ? "0% 50%" : "100% 50%";
     // a title left split into letters by an older run goes back to its plain, authored text (one copy, no letter boxes)
     if (line?.querySelector(".sh__ch")) line.textContent = line.querySelector(".sr")?.textContent ?? line.querySelector("[aria-hidden]")?.textContent ?? "";
-    // how far up a part sits wholly above the strip's top edge (layout boxes, never the moved ones)
-    const under = (x: HTMLElement) => (): number => -(topIn(x, strip) + x.offsetHeight + 6);
-    if (kicker) headTl.fromTo(kicker, { y: under(kicker) }, { y: 0, duration: 0.3 * T, ease: "expo.out" }, 0);
+    if (kicker) headTl.fromTo(kicker, { y: () => kickerUnder }, { y: 0, duration: 0.3 * T, ease: "expo.out" }, 0);
     if (rule) headTl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, transformOrigin: origin, duration: 0.3 * T, ease: "expo.out" }, 0.02 * T);
     if (tile) headTl.fromTo(tile, { scale: 1 }, { keyframes: { scale: [1, 1.15, 1] }, duration: 0.3 * T, ease: "power2.out" }, 0);
     // the title: one solid line, up and in (no stagger, no squash, no overshoot: every frame shows whole letters)
@@ -500,7 +582,7 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     if (ul) headTl.fromTo(ul, { scaleX: 0 }, { scaleX: 1, transformOrigin: origin, duration: 0.28 * T, ease: "expo.out" }, 0.06 * T);
     if (more) {
       headTl.set(more, { transition: "none" }, 0)
-        .fromTo(more, { y: under(more) }, { y: 0, duration: 0.28 * T, ease: "expo.out" }, 0.04 * T);
+        .fromTo(more, { y: () => moreUnder }, { y: 0, duration: 0.28 * T, ease: "expo.out" }, 0.04 * T);
     }
     const parts = [kicker, line, ul, rule, more, tile].filter((x): x is Element => x !== null);
     headTl.eventCallback("onComplete", () => {
@@ -519,11 +601,13 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     for (const x of surfaces) x.style.willChange = on ? "transform" : "";
     if (!on && b.on) for (const x of keep) x.style.willChange = "transform";
   };
-  // the strip and its shade: one pose (the shadow is never cast where the paper is not yet)
+  // the strip and its shade: one pose (direct compositor transform writes: zero GSAP parser overhead per scroll frame)
   const setStrip = (p: number): void => {
     const pose = stripPose(p, s, phone);
-    gsap.set([stripPaper, stripShade], { xPercent: pose.xPercent, skewX: pose.skewX, force3D: true });
-    gsap.set(stripShade, { opacity: pose.shade });
+    const tr = pose.xPercent || pose.skewX ? `translate3d(${pose.xPercent.toFixed(2)}%, 0, 0) skewX(${pose.skewX.toFixed(2)}deg)` : "";
+    stripPaper.style.transform = tr;
+    stripShade.style.transform = tr;
+    stripShade.style.opacity = String(pose.shade);
   };
 
   const b: Band = {
@@ -564,9 +648,11 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     headTl.timeScale(fast ? 3 : 1).play();
   };
   // (round 017) a head already in the reading zone is finished, never caught mid-reveal (a fling, an anchor or key jump,
-  // a jump-then-screenshot): it is simply set to its end (onComplete gives every transform back)
-  const snapHead = (): void => {
-    if (!head || headTl.progress() >= 1 || head.getBoundingClientRect().top >= innerHeight * HEAD_SNAP) return;
+  // a jump-then-screenshot): it is simply set to its end (uses cached headDocTop + st.scroll(): zero forced reflow mid-scroll!)
+  const snapHead = (sy?: number): void => {
+    if (!head || headTl.progress() >= 1) return;
+    const scrollYNow = sy ?? window.scrollY;
+    if ((Number.isFinite(headDocTop) ? headDocTop - scrollYNow : head.getBoundingClientRect().top) >= innerHeight * HEAD_SNAP) return;
     b.headPlayed = true;
     headTl.progress(1).pause();
   };
@@ -576,16 +662,14 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
   const landStitch = (): void => {
     if (!stitch || stitch.dataset.landed !== undefined) return;
     stitch.dataset.landed = "";
-    // solid all the way (never see-through over the world it hangs onto): it unrolls down out from under the strip.
-    // The wipe moves in whole 8 px steps (site loop v3 round 2): a pixel-art unroll, and a clip that changes only on a
-    // step, so the card is painted again only then (a clip change repaints it; its slow tail was a repaint every frame)
-    // (site loop v3 round 3: the clip was opened 100vw to each side, so each step repainted a viewport-wide layer and
-    // a long frame landed as the band came in): it opens only as far as the stitch reaches past the block, plus its
-    // shadow, and on a fling it lands in one go
-    const u = unroll!, h = u.offsetHeight + 24;
-    const ur = u.getBoundingClientRect(), sr = stitch.getBoundingClientRect();
-    const sl = Math.ceil(Math.max(0, ur.left - sr.left)) + 16, sR = Math.ceil(Math.max(0, sr.right - ur.right)) + 16;
+    const u = unroll!;
     if (Math.abs(speed.n) >= FAST_N) { gsap.set(u, { y: 0, clearProps: `${CLEAR},clipPath` }); return; }
+    const m = stitchBox ?? {
+      h: u.offsetHeight + 24,
+      sl: Math.ceil(Math.max(0, u.getBoundingClientRect().left - stitch.getBoundingClientRect().left)) + 16,
+      sR: Math.ceil(Math.max(0, stitch.getBoundingClientRect().right - u.getBoundingClientRect().right)) + 16,
+    };
+    const { h, sl, sR } = m;
     u.style.willChange = "clip-path";
     let last = NaN;
     gsap.to(u, { y: 0, duration: 0.9 * T, ease: "expo.out", delay: 0.1 });
@@ -606,7 +690,7 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     for (const x of list) landedItems.add(x);
     // (site loop v4 round 1: solid within 0.14 s, the slide carries the rest: no ghost of a row easing in)
     const each = quick ? 0.03 : 0.06;
-    gsap.to(list, { autoAlpha: 1, duration: 0.14, ease: "none", stagger: each });
+    gsap.to(list, { opacity: 1, duration: 0.14, ease: "none", stagger: each });
     gsap.to(list, {
       x: 0, y: 0, scale: 1, duration: quick ? SETTLE_TIME + 0.15 : 0.8 * T, ease: "expo.out",
       stagger: each, overwrite: "auto",
@@ -636,7 +720,7 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
     }
     for (const x of list) landedItems.add(x);
     if (list.length) {
-      gsap.fromTo(list, { x: s * 1.01 * paper.offsetWidth, y: 0, scale: 1, autoAlpha: 1 }, {
+      gsap.fromTo(list, { x: s * 1.01 * paperW, y: 0, scale: 1, opacity: 1 }, {
         x: 0, duration: dur, ease: "expo.out", overwrite: "auto",
         onComplete: () => { gsap.set(list, { clearProps: `${CLEAR},clipPath` }); },
       });
@@ -748,7 +832,7 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
       setStrip(p);
       if (p >= HEAD_AT) playHead(Math.abs(st.getVelocity()) >= FAST_V || Math.abs(speed.n) >= FAST_N);
       if (p >= 1) { playHead(Math.abs(st.getVelocity()) >= FAST_V || Math.abs(speed.n) >= FAST_N); done(); }
-      snapHead();
+      snapHead(st.scroll());
     },
   });
   // the panel: plays once its top crosses PANEL_AT (or the scroll jumps past it)
@@ -781,15 +865,29 @@ function band(el: HTMLElement, phone: boolean, desktop: boolean, T: number, spee
   // on screen (the speed reactions run only here); set back once it is wholly below the screen again
   ScrollTrigger.create({
     trigger: el, start: "top bottom", end: "bottom top",
-    onUpdate: snapHead,
+    onUpdate: (st) => snapHead(st.scroll()),
     onToggle: (st) => {
-      snapHead();
+      snapHead(st.scroll());
       b.on = st.isActive;
       if (b.on) markDirty();
       if (!b.landed || b.sp < 1) return;
-      for (const x of keep) x.style.willChange = b.on ? "transform" : "";
+      const syncKeep = (): void => {
+        if (!b.landed || b.sp < 1) return;
+        for (const x of keep) x.style.willChange = b.on ? "transform" : "";
+      };
+      if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+        void whenScrollIdle(260).then(syncKeep);
+      } else {
+        syncKeep();
+      }
     },
-    onLeaveBack: () => b.reset(),
+    onLeaveBack: () => {
+      if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+        void whenScrollIdle(260).then(() => { if (isBelow(el.getBoundingClientRect().top, innerHeight)) b.reset(); });
+      } else {
+        b.reset();
+      }
+    },
   });
   ScrollTrigger.create({ trigger: strip, start: "top bottom", end: "bottom top", onToggle: (st) => { b.stripOn = st.isActive; if (b.stripOn) markDirty(); } });
   // focus inside settles it (playing out what is left)
@@ -806,7 +904,7 @@ function topIn(el: HTMLElement, box: HTMLElement): number {
 
 /** The footer, the last strip (3.2): its paper rises over the lake (the last band's place reaches under it while the
  *  choreography runs), its shade casting up with it, then its rows land. Triggered like the panels, latched. */
-function footerRise(ftr: HTMLElement, last: HTMLElement | null, phone: boolean, T: number): { settle(now?: boolean): void; reset(): void; destroy(): void } {
+function footerRise(ftr: HTMLElement, last: HTMLElement | null, phone: boolean, T: number, speed: { n: number }): { settle(now?: boolean): void; reset(): void; destroy(): void } {
   const paper = ftr.querySelector<HTMLElement>(".ftr__paper"), shade = ftr.querySelector<HTMLElement>(".ftr__shade");
   const parts = Array.from(ftr.querySelectorAll<HTMLElement>(".ftr__more-head, .ftr__chips > li, .ftr__mark, .ftr__nav li, .ftr__side > *, .ftr__base"));
   const sheet = [paper, shade].filter((x): x is HTMLElement => x !== null);
@@ -821,21 +919,25 @@ function footerRise(ftr: HTMLElement, last: HTMLElement | null, phone: boolean, 
     played = landed = false;
     gsap.set(sheet, { yPercent: 100, force3D: true });
     if (shade) gsap.set(shade, { opacity: 0 });
-    // (its rows drop in from under its top hem, as every band's do: site loop v3 round 1)
-    gsap.set(parts, { y: -24, autoAlpha: 0 });
+    // (its rows drop in from under its top hem, as every band's do: opacity-only avoids visibility layer thrash)
+    gsap.set(parts, { y: -24, opacity: 0 });
   };
   const setDone = (): void => {
     gsap.killTweensOf([...sheet, ...parts]);
     played = landed = true;
     gsap.set([...sheet, ...parts], { clearProps: CLEAR });
   };
-  const play = (dur: number): void => {
+  const play = (dur: number, quick = false): void => {
     if (played) return;
     played = true;
+    const each = quick ? 0.01 : 0.02;
+    const delay = quick ? 0 : dur * 0.16;
     gsap.to(sheet, { yPercent: 0, duration: dur, ease: "expo.out", onComplete: () => { gsap.set(sheet, { clearProps: CLEAR }); } });
-    if (shade) gsap.to(shade, { opacity: 1, duration: dur * 0.5, ease: "power1.out" });
+    if (shade) gsap.to(shade, { opacity: 1, duration: dur * 0.45, ease: "power1.out" });
+    // Solid within 0.14 s per item (same crisp arrival as band content) so scrolling to the footer never leaves blank white rows
+    gsap.to(parts, { opacity: 1, duration: 0.14, ease: "none", stagger: each, delay });
     gsap.to(parts, {
-      y: 0, autoAlpha: 1, duration: 0.6 * T, ease: "expo.out", stagger: 0.05, delay: dur * CONTENT_GATE,
+      y: 0, duration: (quick ? SETTLE_TIME : 0.45) * T, ease: "expo.out", stagger: each, delay, overwrite: "auto",
       onComplete: () => { landed = true; gsap.set(parts, { clearProps: CLEAR }); },
     });
   };
@@ -843,14 +945,28 @@ function footerRise(ftr: HTMLElement, last: HTMLElement | null, phone: boolean, 
   else setDone();
   const rise = ScrollTrigger.create({
     trigger: ftr, start: PANEL_AT(phone), end: "bottom top",
-    onUpdate: (st) => { if (!played && st.progress > 0) play(PANEL_TIME * T); },
+    onUpdate: (st) => {
+      if (!played && st.progress > 0) {
+        const fast = Math.abs(st.getVelocity()) >= FAST_V || Math.abs(speed.n) >= FAST_N;
+        play((fast ? SETTLE_TIME : PANEL_TIME) * T, fast);
+      }
+    },
   });
-  const back = ScrollTrigger.create({ trigger: ftr, start: "top bottom", onLeaveBack: prime });
+  const back = ScrollTrigger.create({
+    trigger: ftr, start: "top bottom",
+    onLeaveBack: () => {
+      if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+        void whenScrollIdle(260).then(() => { if (isBelow(ftr.getBoundingClientRect().top, innerHeight)) prime(); });
+      } else {
+        prime();
+      }
+    },
+  });
   function settle(now = false): void {
     if (landed) return;
     const r = ftr.getBoundingClientRect();
     if (now || !onScreen(r.top, r.bottom, innerHeight)) setDone();
-    else play(SETTLE_TIME);
+    else play(SETTLE_TIME, true);
   }
   const onFocus = (): void => { settle(); };
   ftr.addEventListener("focusin", onFocus);

@@ -7,7 +7,7 @@
 
 import { definePainter, type PaintCtx } from "../painter.ts";
 import { P } from "../palette.ts";
-import { bayer4, clamp, hash, tone } from "../raster.ts";
+import { clamp, hash, tone } from "../raster.ts";
 
 function fill(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, col: (x: number, y: number, u: number, v: number) => number): void {
   const X0 = Math.round(c.X(x0)), X1 = Math.round(c.X(x1)), Y0 = Math.round(c.Y(y0)), Y1 = Math.round(c.Y(y1));
@@ -27,43 +27,51 @@ function oval(c: PaintCtx, cx: number, cy: number, rx: number, ry: number, col: 
   });
 }
 
-/** A thick stroke between two level-1 points (limbs). */
-function limb(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, w: number, col: (x: number, y: number, t: number, side: number) => number): void {
-  const len = Math.hypot(x1 - x0, y1 - y0);
-  const n = Math.max(2, Math.ceil(len * c.d));
-  const nx = -(y1 - y0) / Math.max(1e-6, len), ny = (x1 - x0) / Math.max(1e-6, len);
-  for (let i = 0; i <= n; i++) {
-    const t = i / n;
-    const cx = x0 + (x1 - x0) * t, cy = y0 + (y1 - y0) * t;
-    const m = Math.max(1, Math.ceil(w * c.d));
-    for (let j = 0; j <= m; j++) {
-      const s = j / m - 0.5;
-      const X = Math.round(c.X(cx + nx * s * w)), Y = Math.round(c.Y(cy + ny * s * w));
-      const k = col(X, Y, t, s);
-      if (k) c.buf.set(X, Y, k);
-    }
-  }
+/** Sculpted multi-clump cream-ivory fur ruff/mane band (supports arched eyebrow curve via `archLift`). */
+function furBand(c: PaintCtx, x0: number, x1: number, y: number, len: number, seed: number, pitch = 9, archLift = 0): void {
+  const span = Math.max(1, x1 - x0);
+  fill(c, x0 - 2, y - 4 - Math.max(0, archLift), x1 + 2, y + len + 4 - Math.min(0, archLift), (x, ypx) => {
+    const lx = c.lx(x + 0.5), ly = c.ly(ypx + 0.5);
+    if (lx < x0 - 1 || lx > x1 + 1) return 0;
+    const u = clamp((lx - x0) / span, 0, 1);
+    const baseY = y - Math.sin(u * Math.PI) * archLift;
+    const tuIdx = Math.floor((lx - x0) / pitch);
+    const inT = (((lx - x0) % pitch) + pitch) % pitch / pitch;
+    const arch = Math.sin(inT * Math.PI);
+    const hVar = 0.72 + 0.28 * hash(tuIdx, 7, seed);
+    const topEdge = baseY - 1.5 - arch * 1.6;
+    const botEdge = baseY + len * hVar * (0.58 + 0.42 * arch);
+    if (ly < topEdge || ly > botEdge) return 0;
+    const v = clamp((ly - topEdge) / Math.max(1, botEdge - topEdge), 0, 1);
+    const crease = (inT < 0.14 || inT > 0.86) && v > 0.25;
+    if (ly > botEdge - 1.2) return P.paper[3]!;
+    if (crease) return v > 0.65 ? P.earth[2]! : P.paper[3]!;
+    const lit = clamp(0.06 + v * 0.42 + (inT - 0.35) * 0.20, 0.02, 0.78);
+    return tone(P.paper, lit, x, ypx, 0.14);
+  });
 }
 
-/** White fur: a ragged band of strands hanging down from y over x0..x1. */
-function fur(c: PaintCtx, x0: number, x1: number, y: number, len: number, seed: number): void {
-  for (let lx = x0; lx < x1; lx += 1 / c.d) {
-    const k = hash(Math.floor(lx / 3), 7, seed);
-    const l = len * (0.6 + 0.4 * k);
-    const X = Math.round(c.X(lx));
-    const Y0 = Math.round(c.Y(y)), Y1 = Math.round(c.Y(y + l));
-    for (let yy = Y0; yy < Y1; yy++) {
-      const t = (yy - Y0) / Math.max(1, Y1 - Y0);
-      c.buf.set(X, yy, t > 0.8 && bayer4(X, yy) > 0.5 ? P.paper[2]! : tone(P.paper, t < 0.5 ? 0.0 : 0.25, X, yy, 0.3));
-    }
-  }
+/** A single sculpted billowing cloud-fur puff (used for spine tufts, tail plumes, cheek ruffs & ankle cuffs). */
+function furPuff(c: PaintCtx, cx: number, cy: number, rx: number, ry: number, seed: number, maxY = 100): void {
+  fill(c, cx - rx - 3, cy - ry - 3, cx + rx + 3, Math.min(maxY + 1, cy + ry + 3), (x, y) => {
+    const absY = c.ly(y + 0.5);
+    if (absY > maxY) return 0;
+    const lx = c.lx(x + 0.5) - cx, ly = absY - cy;
+    const ang = Math.atan2(ly / Math.max(1, ry), lx / Math.max(1, rx));
+    const scallop = 0.88 + 0.14 * Math.sin(ang * 5 + seed * 1.7) + 0.06 * Math.cos(ang * 3 - seed);
+    const d = Math.hypot(lx / (rx * scallop), ly / (ry * scallop));
+    if (d > 1) return 0;
+    if (d > 0.84 && (ly > 0 || lx < 0)) return P.paper[3]!;
+    const lit = clamp(0.18 + (ly / Math.max(1, ry)) * 0.30 - (lx / Math.max(1, rx)) * 0.22, 0.02, 0.76);
+    return tone(P.paper, lit, x, y, 0.14);
+  });
 }
 
-// --- the Lion (dexClient's champion, a proposal) ---------------------------------------------
+// --- the Imperial Guardian Lion-Dance Champion (1:1 painterly pixel art matching Bao & Ink Palace) ---
 
 export interface LionP {
   /**
-   * 0, 1: idle (a head bob), 2: blink, 3: the Update Pounce's wind-up, 4: pouncing,
+   * 0, 1: idle (a stately rhythmic head bob), 2: blink, 3: the Update Pounce's wind-up, 4: pouncing,
    * 5: flinching from a hit, 6: staggered to one knee, 7: bowing, 8: the two performers out
    * of the costume, bowing beside it.
    */
@@ -85,162 +93,633 @@ interface LionPose {
   mouth: number;
   eyes: "open" | "shut" | "swirl" | "squeeze";
   legs: "stand" | "crouch" | "leap" | "kneel" | "bow";
+  /** Ear perk (+1 perked / roaring, 0 relaxed, -1 pinned back). */
+  ears: number;
+  /** Tail lift offset (px, negative = higher). */
+  tailDy: number;
 }
 
 const POSES: LionPose[] = [
-  { hx: 118, hy: -96, rearTop: -104, frontTop: -100, rearHem: -46, frontHem: -48, x0: -160, x1: 76, mouth: 0.3, eyes: "open", legs: "stand" },
-  { hx: 120, hy: -102, rearTop: -106, frontTop: -103, rearHem: -47, frontHem: -50, x0: -160, x1: 76, mouth: 0.65, eyes: "open", legs: "stand" },
-  { hx: 118, hy: -96, rearTop: -104, frontTop: -100, rearHem: -46, frontHem: -48, x0: -160, x1: 76, mouth: 0.3, eyes: "shut", legs: "stand" },
-  { hx: 128, hy: -122, rearTop: -84, frontTop: -96, rearHem: -30, frontHem: -40, x0: -164, x1: 80, mouth: 1, eyes: "open", legs: "crouch" },
-  { hx: 140, hy: -100, rearTop: -112, frontTop: -108, rearHem: -60, frontHem: -58, x0: -176, x1: 88, mouth: 0.85, eyes: "open", legs: "leap" },
-  { hx: 102, hy: -88, rearTop: -102, frontTop: -94, rearHem: -46, frontHem: -46, x0: -160, x1: 70, mouth: 0.1, eyes: "squeeze", legs: "stand" },
-  { hx: 110, hy: -52, rearTop: -104, frontTop: -70, rearHem: -46, frontHem: -22, x0: -160, x1: 70, mouth: 0.5, eyes: "swirl", legs: "kneel" },
-  { hx: 116, hy: -40, rearTop: -112, frontTop: -66, rearHem: -54, frontHem: -18, x0: -160, x1: 70, mouth: 0, eyes: "shut", legs: "bow" },
+  { hx: 118, hy: -98, rearTop: -106, frontTop: -102, rearHem: -46, frontHem: -48, x0: -162, x1: 78, mouth: 0.32, eyes: "open", legs: "stand", ears: 0.4, tailDy: -6 },
+  { hx: 120, hy: -104, rearTop: -108, frontTop: -105, rearHem: -47, frontHem: -50, x0: -162, x1: 78, mouth: 0.68, eyes: "open", legs: "stand", ears: 0.8, tailDy: -12 },
+  { hx: 118, hy: -98, rearTop: -106, frontTop: -102, rearHem: -46, frontHem: -48, x0: -162, x1: 78, mouth: 0.28, eyes: "shut", legs: "stand", ears: 0.2, tailDy: -5 },
+  { hx: 128, hy: -124, rearTop: -84, frontTop: -96, rearHem: -30, frontHem: -40, x0: -166, x1: 82, mouth: 1.0, eyes: "open", legs: "crouch", ears: 1.0, tailDy: -18 },
+  { hx: 142, hy: -102, rearTop: -114, frontTop: -110, rearHem: -60, frontHem: -58, x0: -178, x1: 90, mouth: 0.88, eyes: "open", legs: "leap", ears: 0.9, tailDy: -14 },
+  { hx: 100, hy: -88, rearTop: -104, frontTop: -94, rearHem: -46, frontHem: -46, x0: -160, x1: 72, mouth: 0.10, eyes: "squeeze", legs: "stand", ears: -1.0, tailDy: 4 },
+  { hx: 110, hy: -54, rearTop: -104, frontTop: -70, rearHem: -46, frontHem: -22, x0: -160, x1: 72, mouth: 0.48, eyes: "swirl", legs: "kneel", ears: -0.9, tailDy: 8 },
+  { hx: 116, hy: -46, rearTop: -114, frontTop: -66, rearHem: -54, frontHem: -18, x0: -160, x1: 72, mouth: 0.0, eyes: "shut", legs: "bow", ears: -0.25, tailDy: -16 },
 ];
 
+/** Sculpted Southern Foshan/Heshan guardian lion-dance head mask (gilded lacquer, jade mirror, curved horn, tiered fur!). */
 function lionHead(c: PaintCtx, hx: number, hy: number, pose: LionPose): void {
-  // the fur ruff behind the head
-  oval(c, hx - 48, hy + 4, 24, 54, (x, y, du) => tone(P.paper, du < 0 ? 0.0 : 0.2, x, y, 0.3));
-  // the lower jaw, dropping as the mouth opens; the mouth's dark inside and a red tongue
-  const jy = hy + 34 + pose.mouth * 18;
-  if (pose.mouth > 0.15) {
-    fill(c, hx - 6, hy + 18, hx + 50, jy, (_x, _y, u) => (u > 0.75 ? P.red[5]! : P.lacquer[3]!));
-    fill(c, hx + 6, jy - 8, hx + 40, jy - 2, (x, y) => tone(P.red, 0.3, x, y, 0.3));
-    fill(c, hx + 8, hy + 18, hx + 50, hy + 22, (x) => ((x & 3) < 2 ? P.paper[0]! : P.paper[2]!));
+  const redEdge = P.umber[5]!;
+  const goldEdge = P.bronze[4]!;
+  const set = (lx: number, ly: number, v: number): void => {
+    const X = Math.round(c.X(lx)), Y = Math.round(c.Y(ly));
+    if (X >= c.buf.ox && X < c.buf.x1 && Y >= c.buf.oy && Y < c.buf.y1) c.buf.set(X, Y, v);
+  };
+
+  // 1. Billowing layered cream-ivory fur mane collar framing the back of the mask + crimson silk collar ribbons
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5;
+    const py = Math.min(-10, hy - 40 + t * 84);
+    const px = hx - 48 - Math.sin(t * Math.PI) * 10;
+    furPuff(c, px, py, 16 + Math.sin(t * Math.PI) * 5, 14, i * 11 + 3, -1);
   }
-  oval(c, hx + 22, jy, 34, 11, (x, y, du, dv) => tone(P.red, dv < -0.3 ? 0.15 : du > 0.5 ? 0.45 : 0.3, x, y, 0.3));
-  fur(c, hx - 4, hx + 52, jy + 6, 26, 31);
-  // the head: red, lit from the upper left, a gold rim
-  oval(c, hx, hy, 60, 54, (x, y, du, dv, d) => {
-    if (d > 0.86) return P.gold[3]!;
-    const lit = -du * 0.6 - dv * 0.8;
-    return tone(P.red, clamp(0.38 - lit * 0.25, 0.05, 0.8), x, y, 0.4);
+  // Trailing crimson-and-gold ceremonial collar ribbons fluttering behind the mane (tucked above floor on bowed/slumped frames!)
+  const ribBot = Math.min(-2, hy + 68);
+  if (hy < -58 && ribBot > hy + 30) {
+    fill(c, hx - 66, hy + 28, hx - 34, ribBot, (x, y, u, v) => {
+      const wave = Math.sin(v * 5 + pose.mouth) * 0.14;
+      const uu = u + wave;
+      const r1 = Math.abs(uu - 0.34) < 0.12;
+      const r2 = Math.abs(uu - 0.68) < 0.10;
+      if (!r1 && !r2) return 0;
+      if (v > 0.86) return P.gold[1]!;
+      return tone(P.red, clamp(0.42 + v * 0.30 + (r2 ? 0.10 : 0), 0.28, 0.90), x, y, 0.14);
+    });
+  }
+
+  // 2. Far flapping lion ear (behind crown) & sweeping curved antique-gold guardian unicorn horn (Jiao)
+  const drawEar = (ex: number, ey: number, sc: number, isNear: boolean): void => {
+    const tilt = pose.ears * 8;
+    fill(c, ex - 18 * sc, ey - 24 * sc - Math.max(0, tilt), ex + 18 * sc, ey + 14 * sc - Math.min(0, tilt), (x, y) => {
+      const lx = c.lx(x + 0.5) - ex, ly = c.ly(y + 0.5) - ey;
+      // angled leaf-shaped guardian ear silhouette tilting with pose.ears
+      const rx = lx * 0.92 + ly * (pose.ears < 0 ? -0.35 : 0.25);
+      const ry = -lx * (pose.ears < 0 ? -0.35 : 0.25) + ly * 0.92 + tilt * 0.5;
+      const d = Math.hypot(rx / (13 * sc), ry / (18 * sc));
+      if (d > 1) return 0;
+      if (d > 0.86) return isNear ? redEdge : P.red[5]!;
+      if (d > 0.72) return isNear ? P.gold[1]! : P.bronze[2]!;
+      // fluffy cream inner ear tuft
+      if (Math.hypot((rx - 2 * sc) / (6.5 * sc), (ry + 2 * sc) / (9 * sc)) < 1) {
+        return tone(P.paper, clamp(0.14 + (isNear ? 0 : 0.22) + (ry / 18) * 0.25, 0.04, 0.72), x, y, 0.14);
+      }
+      return tone(P.red, clamp((isNear ? 0.44 : 0.62) - rx / 30 + ry / 36, 0.28, 0.94), x, y, 0.14);
+    });
+  };
+  drawEar(hx + 24, hy - 48, 0.78, false);
+
+  // Curved carved antique-gold horn with lotus collar & crimson pom-pom finial
+  fill(c, hx - 46, hy - 86, hx + 4, hy - 38, (x, y) => {
+    const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+    const t = clamp(((hy - 42) - ly) / 38, 0, 1);
+    if (ly > hy - 42 || ly < hy - 80) return 0;
+    const hcx = hx - 10 - Math.pow(t, 1.35) * 24;
+    const hw = 9.5 * (1 - t * 0.72);
+    const dx = lx - hcx;
+    if (Math.abs(dx) > hw) return 0;
+    if (Math.abs(dx) > hw - 1.3 && dx < 0) return goldEdge;
+    // carved lotus base collar ring
+    if (t < 0.16) return Math.abs(dx) > hw - 2 ? P.bronze[4]! : dx > 0 ? P.jade[1]! : P.jade[3]!;
+    // horizontal gilded scroll ribs along horn
+    const rib = ((t * 5.5) % 1) < 0.14;
+    if (rib) return P.bronze[4]!;
+    return tone(P.gold, clamp(0.32 - (dx / Math.max(1, hw)) * 0.32 - t * 0.12, 0.04, 0.84), x, y, 0.14);
   });
-  // the snout's bulb at the front
-  oval(c, hx + 54, hy + 6, 14, 13, (x, y, du) => tone(P.gold, du < 0 ? 0.15 : 0.45, x, y, 0.3));
-  // the brow mirror and the single horn
-  oval(c, hx - 8, hy - 34, 10, 10, (_x, _y, du, dv, d) => (d > 0.7 ? P.gold[3]! : du + dv < -0.4 ? P.paper[0]! : P.blue[0]!));
-  limb(c, hx - 16, hy - 46, hx - 26, hy - 70, 9, (x, y, t) => tone(P.gold, t > 0.7 ? 0.05 : 0.35, x, y, 0.3));
-  // eyes: the near one big, the far one half seen; white fur brows over them
-  const eye = (ex: number, ey: number, r: number): void => {
-    if (pose.eyes === "shut" || pose.eyes === "squeeze") {
-      fill(c, ex - r, ey - 2, ex + r, ey + 2, () => P.ink[0]!);
-      if (pose.eyes === "squeeze") {
-        limb(c, ex - r, ey - 5, ex + r, ey + 1, 2, () => P.ink[0]!);
+  // tiny crimson pom-pom crown atop the golden horn tip
+  oval(c, hx - 34, hy - 80, 6.5, 6.5, (x, y, du, dv, d) => {
+    if (d > 0.78 && (du < 0 || dv > 0)) return redEdge;
+    if (d < 0.25 && du > 0 && dv < 0) return P.gold[1]!;
+    return tone(P.red, clamp(0.34 - du * 0.22 + dv * 0.26, 0.18, 0.88), x, y, 0.14);
+  });
+
+  // 3. Articulated Hinged Lower Jaw, Shadowed Cavern Throat, Curled Tongue, Ivory Fangs, Chin Beard & Throat Bell!
+  const jy = Math.min(-13, hy + 32 + pose.mouth * 20);
+  if (pose.mouth > 0.10) {
+    // Deep crimson-lacquer roaring mouth interior
+    fill(c, hx - 12, hy + 14, hx + 52, jy + 2, (x, y, u, v) => {
+      if (u < 0.06 || v > 0.94) return P.lacquer[4]!;
+      return tone(P.red, clamp(0.84 - u * 0.18 + v * 0.12, 0.60, 0.98), x, y, 0.14);
+    });
+    // Sculpted curled vermilion velvet tongue inside open maw
+    oval(c, hx + 22, jy - 6, 20, 7.5, (x, y, du, dv, d) => {
+      if (d > 0.82 && dv > 0) return redEdge;
+      if (Math.abs(dv + 0.15) < 0.18 && du > -0.4 && du < 0.5) return P.red[1]!;
+      return tone(P.red, clamp(0.34 + dv * 0.28 - du * 0.14, 0.18, 0.84), x, y, 0.14);
+    });
+    // Gleaming carved lower ivory fangs rising cleanly along the lower jaw rim
+    for (const [fx, fLen] of [[hx + 14, 7], [hx + 27, 5.5], [hx + 40, 8]] as const) {
+      const yBase = jy - 5;
+      fill(c, fx - 3.5, yBase - fLen, fx + 3.5, yBase, (x, y) => {
+        const lx = c.lx(x + 0.5) - fx;
+        const vt = (yBase - c.ly(y + 0.5)) / fLen;
+        const tw = 3.2 * (1 - vt * 0.72);
+        if (Math.abs(lx) > tw) return 0;
+        if (lx < -tw + 1.0) return P.paper[3]!;
+        return lx > 0 ? P.paper[0]! : P.paper[1]!;
+      });
+    }
+  }
+  // Sculpted lacquered lower jaw plate with antique gold lip rim
+  fill(c, hx - 16, jy - 8, hx + 58, jy + 13, (x, y) => {
+    const lx = c.lx(x + 0.5) - (hx + 20), ly = c.ly(y + 0.5) - (jy + 1);
+    const d = Math.hypot(lx / 36, ly / 10.5);
+    if (d > 1) return 0;
+    if (d > 0.84 && ly > 0) return redEdge;
+    if (ly < -5.8) return lx > 0 ? P.gold[0]! : P.gold[2]!; // gilded lower lip rim
+    const lit = clamp(0.50 - lx / 68 + ly / 22, 0.28, 0.94);
+    return tone(P.red, lit, x, y, 0.14);
+  });
+  // Lush cascading scalloped white-ivory lion chin beard + antique bronze throat bell (clamped cleanly above y = -1!)
+  const beardAvail = Math.max(0, -1 - (jy + 8));
+  if (beardAvail > 4) {
+    furBand(c, hx - 10, hx + 52, jy + 8, Math.min(22, beardAvail), 31, 9);
+    if (beardAvail > 12) furBand(c, hx - 2, hx + 46, jy + 14, Math.min(24, beardAvail - 6), 37, 10);
+    if (jy + 22 < -1) {
+      oval(c, hx + 18, jy + 15, 6.5, 6.5, (x, y, du, dv, d) => {
+        if (d > 0.82) return goldEdge;
+        if (Math.abs(dv - 0.15) < 0.16) return P.bronze[4]!;
+        return tone(P.gold, clamp(0.28 - du * 0.30 + dv * 0.25, 0.04, 0.82), x, y, 0.14);
+      });
+    }
+  }
+
+  // 4. Multi-Faceted Vermilion & Oxblood Guardian Lion Skull with Carved Gold Cloud-Scrolls & Jade Studs!
+  fill(c, hx - 58, hy - 54, hx + 64, hy + 34, (x, y) => {
+    const lx = c.lx(x + 0.5) - hx, ly = c.ly(y + 0.5) - hy;
+    // Sculpted lion-mask silhouette: domed cranium, flared puffed cheeks, protruding muzzle ridge!
+    const cranium = Math.hypot((lx + 4) / 52, (ly + 8) / 44);
+    const cheek = Math.hypot((lx - 14) / 48, (ly - 10) / 24);
+    const snout = Math.hypot((lx - 44) / 22, (ly - 8) / 18);
+    const d = Math.min(cranium, cheek, snout);
+    if (d > 1) return 0;
+    // Selective material-tinted shadow contour along rear/bottom rim + warm gold outer filigree trim
+    if (d > 0.92 && (lx < -10 || ly > 12)) return redEdge;
+    if (d > 0.85 && d <= 0.94 && (ly > 14 || lx < -32)) return ly > 16 ? P.gold[2]! : P.bronze[2]!;
+    // Carved gilded cheek cloud-scroll medallion on the main cheek plate
+    const scDx = lx + 12, scDy = ly - 10;
+    const scR = Math.hypot(scDx, scDy);
+    const scAng = Math.atan2(scDy, scDx);
+    if (scR > 4 && scR < 17 && Math.abs(((scR / 5.5 + scAng / (Math.PI * 2)) % 1 + 1) % 1 - 0.5) < 0.16) {
+      return scDx > 0 ? P.gold[1]! : P.bronze[2]!;
+    }
+    // Carved antique-gold brow scroll & cheek contour ridges
+    if (lx > -34 && lx < 48 && Math.abs(ly - (-26 + Math.pow((lx - 16) / 40, 2) * 12)) < 2.2) {
+      return lx > 10 ? P.gold[0]! : P.gold[2]!;
+    }
+    // Emerald-jade inlay temple stud on the cheek
+    if (Math.hypot(lx + 24, ly + 8) < 4.5) {
+      const jd = Math.hypot(lx + 24, ly + 8);
+      return jd > 3.2 ? P.gold[1]! : lx > -24 ? P.jade[0]! : P.jade[2]!;
+    }
+    // Flared carved gilded upper-lip trim curving cleanly across the muzzle
+    if (ly > 15 && lx > -8 && lx < 58 && Math.abs(ly - (20 - Math.sin((lx + 8) / 66 * Math.PI) * 5)) < 2.4) {
+      return lx > 20 ? P.gold[0]! : P.gold[2]!;
+    }
+    // Sculpted 3D Imperial lacquer lighting: deep cinnabar-vermilion to oxblood matching Ink Palace & Bao (ZERO flat coral-orange!)
+    const lit = (lx * 0.55 - ly * 0.72) / 56;
+    const specular = Math.hypot((lx - 8) / 20, (ly + 24) / 12) < 1 ? -0.10 : 0;
+    return tone(P.red, clamp(0.54 - lit * 0.24 + specular, 0.28, 0.94), x, y, 0.14);
+  });
+
+  // 4b. Gleaming Carved Upper Ivory Fangs overhanging the roaring mouth directly beneath the gilded upper lip!
+  if (pose.mouth > 0.14) {
+    for (const [fx, fLen, fW] of [
+      [hx + 8, 9.5, 3.6], [hx + 19, 6.2, 3.0], [hx + 29, 6.2, 3.0], [hx + 41, 10.2, 3.8], [hx + 50, 7.5, 3.0],
+    ] as const) {
+      const yBase = hy + 23;
+      fill(c, fx - fW - 1, yBase, fx + fW + 1, yBase + fLen + 1, (x, y) => {
+        const lx = c.lx(x + 0.5) - fx;
+        const vt = clamp((c.ly(y + 0.5) - yBase) / fLen, 0, 1);
+        const tw = fW * (1 - vt * 0.76);
+        if (Math.abs(lx) > tw) return 0;
+        if (lx < -tw + 1.1 || vt > 0.88) return P.paper[3]!;
+        return lx > 0 ? P.paper[0]! : P.paper[1]!;
+      });
+    }
+  }
+
+  // 5. Octagonal Carved Antique-Gold & Glowing Emerald-Jade Forehead Mirror (Bagua Mirror)
+  const mx = hx + 4, my = hy - 34;
+  fill(c, mx - 13, my - 13, mx + 13, my + 13, (x, y) => {
+    const dx = c.lx(x + 0.5) - mx, dy = c.ly(y + 0.5) - my;
+    const oct = Math.max(Math.abs(dx), Math.abs(dy), (Math.abs(dx) + Math.abs(dy)) * 0.72);
+    if (oct > 11.5) return 0;
+    if (oct > 9.8) return goldEdge;
+    if (oct > 7.4) return dx - dy > 0 ? P.gold[0]! : P.gold[2]!;
+    // glowing jade spirit mirror with crisp diagonal specular flash
+    if (Math.abs(dx + dy + 2) < 1.8) return P.paper[0]!;
+    return tone(P.jade, clamp(0.24 + (dy - dx) / 22, 0.04, 0.80), x, y, 0.14);
+  });
+
+  // 6. Sculpted Multi-Lobed Carved Golden Lion Snout-Bulb with Scroll Nostrils & Specular Highlight
+  const nx = hx + 50, ny = hy + 6;
+  fill(c, nx - 18, ny - 16, nx + 20, ny + 16, (x, y) => {
+    const dx = c.lx(x + 0.5) - nx, dy = c.ly(y + 0.5) - ny;
+    const lobeC = Math.hypot(dx / 15, dy / 13);
+    const lobeL = Math.hypot((dx + 9) / 9, (dy - 4) / 8);
+    const lobeR = Math.hypot((dx - 8) / 8, (dy - 4) / 8);
+    const d = Math.min(lobeC, lobeL, lobeR);
+    if (d > 1) return 0;
+    if (d > 0.86 && (dy > 2 || dx < -4)) return goldEdge;
+    // dark curled nostril scrolls
+    if (Math.hypot((dx + 5) / 3.5, (dy - 4) / 2.6) < 1 || Math.hypot((dx - 7) / 3.0, (dy - 4) / 2.4) < 1) return P.umber[5]!;
+    if (Math.hypot((dx - 2) / 5.5, (dy + 4.5) / 3.8) < 1) return P.gold[0]!;
+    return tone(P.gold, clamp(0.32 - dx / 36 + dy / 28, 0.06, 0.84), x, y, 0.14);
+  });
+
+  // 7. Expressive Sculpted Guardian Lion Eyes (Gold Eyelids, Sparkling Catchlight / Swirl / Wince) & Fluffy Fur Brows!
+  const drawEye = (ex: number, ey: number, rx: number, ry: number): void => {
+    // Gilded carved eye-socket bezel
+    oval(c, ex, ey, rx + 3, ry + 3, (x, y, du, dv, d) => {
+      if (d > 0.86 && dv > 0) return goldEdge;
+      return tone(P.gold, clamp(0.26 - du * 0.24 + dv * 0.26, 0.06, 0.80), x, y, 0.14);
+    });
+    if (pose.eyes === "shut") {
+      oval(c, ex, ey, rx, ry, (x, y, _du, dv) => tone(P.red, clamp(0.40 + dv * 0.25, 0.20, 0.86), x, y, 0.14));
+      // graceful curved gold-lashed closed eyelid arc
+      for (let lx = -rx + 1; lx <= rx - 1; lx += 0.5) {
+        const ly = ey + 2 - Math.cos((lx / rx) * Math.PI * 0.5) * 4;
+        set(ex + lx, ly, P.ink[0]!);
+        set(ex + lx, ly + 1, P.ink[0]!);
+        set(ex + lx, ly - 1, P.gold[1]!);
       }
       return;
     }
-    oval(c, ex, ey, r, r, (_x, _y, du, _dv, d) => (d > 0.75 ? P.ink[0]! : du > 0.1 && d < 0.4 ? P.ink[0]! : P.paper[0]!));
-    if (pose.eyes === "swirl") {
-      oval(c, ex, ey, r * 0.7, r * 0.7, (_x, _y, _du, _dv, d) => (d > 0.55 && d < 0.85 ? P.ink[0]! : d < 0.12 ? P.ink[0]! : P.paper[0]!));
+    if (pose.eyes === "squeeze") {
+      oval(c, ex, ey, rx, ry, (x, y, _du, dv) => tone(P.red, clamp(0.46 + dv * 0.25, 0.24, 0.88), x, y, 0.14));
+      // crisp bold wincing chevron "> <" pointing inward toward the snout bridge
+      const dir = ex < hx + 30 ? 1 : -1;
+      for (let t = 0; t <= 1; t += 0.05) {
+        const lx = ex + dir * (-rx * 0.55 + t * rx * 1.05);
+        const span = (1 - t) * (ry * 0.48);
+        set(lx, ey - span, P.ink[0]!);
+        set(lx, ey - span + 1, P.ink[0]!);
+        set(lx, ey + span, P.ink[0]!);
+        if (t < 0.7) set(lx, ey - span - 1, P.gold[1]!);
+      }
+      return;
     }
+    // Crisp expressive open or staggered swirl eye with fierce slanted gilded guardian brow-lid!
+    oval(c, ex, ey, rx, ry, (x, y, du, dv, d) => {
+      if (d > 0.82) return P.lacquer[4]!;
+      // Fierce regal slanted upper lacquer eyelid (angles boldly down toward snout -> ferocious guardian charisma!)
+      const lidCut = pose.eyes === "open" ? (-0.52 + du * (pose.mouth > 0.7 ? 0.34 : 0.22)) : -1.2;
+      if (dv < lidCut) {
+        if (dv > lidCut - 0.18) return P.gold[0]!;
+        return tone(P.red, clamp(0.36 - du * 0.20, 0.18, 0.86), x, y, 0.14);
+      }
+      if (pose.eyes === "swirl") {
+        const r = Math.sqrt(d);
+        const a = Math.atan2(dv, du);
+        const sp = ((r * 2.6 + a / (Math.PI * 2)) % 1 + 1) % 1;
+        return sp < 0.34 ? P.ink[0]! : P.paper[0]!;
+      }
+      // Bold obsidian pupil + rich golden guardian iris + crisp twin catchlights!
+      const pd = Math.hypot((du - 0.14) * 1.05, (dv - 0.04) * 1.05);
+      if (pd < 0.50) {
+        if (Math.hypot(du - 0.34, dv + 0.14) < 0.18 || Math.hypot(du + 0.02, dv - 0.20) < 0.09) return P.paper[0]!;
+        return P.ink[0]!;
+      }
+      if (pd < 0.70) return tone(P.gold, clamp(0.20 + dv * 0.36, 0.04, 0.78), x, y, 0.14);
+      return dv < lidCut + 0.18 ? P.paper[2]! : P.paper[0]!;
+    });
   };
-  eye(hx + 16, hy - 10, 13);
-  eye(hx + 42, hy - 12, 8);
-  fur(c, hx - 8, hx + 54, hy - 30, 10, 17);
+  drawEye(hx + 16, hy - 10, 12.5, 11.5);
+  drawEye(hx + 42, hy - 12, 8.0, 9.0);
+  // Expressive arched billowing scalloped cream-ivory fur eyebrows framing the jade forehead mirror!
+  furBand(c, hx - 6, hx + 54, hy - 25, 9, 17, 8, 5);
+
+  // 8. Near flapping ear & sculpted fluffy white cheek sideburn tuft framing the jaw hinge!
+  drawEar(hx - 28, hy - 44, 1.0, true);
+  furPuff(c, hx - 22, Math.min(-11, hy + 18), 13, 11, 43, -1);
+  furPuff(c, hx - 12, Math.min(-9, hy + 26), 10, 9, 47, -1);
 }
 
+/** Embroidered imperial crimson-and-gold dragon-scale lion cape, dorsal fur crest, hem border & cloud-plume tail! */
 function lionBody(c: PaintCtx, pose: LionPose): void {
   const { x0, x1 } = pose;
+  const redEdge = P.umber[5]!;
+  const goldEdge = P.bronze[4]!;
   const topAt = (lx: number): number => {
     const t = clamp((lx - x0) / (x1 - x0), 0, 1);
-    const hump = Math.sin(t * Math.PI) * 10;
+    const hump = Math.sin(t * Math.PI) * 13;
     return pose.rearTop + (pose.frontTop - pose.rearTop) * t - hump;
   };
   const hemAt = (lx: number): number => {
     const t = clamp((lx - x0) / (x1 - x0), 0, 1);
-    return pose.rearHem + (pose.frontHem - pose.rearHem) * t;
+    // graceful sagging festival silk belly curve + subtle cloth ripple
+    const sag = Math.sin(t * Math.PI) * 7 + Math.sin(t * Math.PI * 5) * 2.2;
+    return pose.rearHem + (pose.frontHem - pose.rearHem) * t + sag;
   };
-  for (let lx = x0; lx < x1; lx += 1 / c.d) {
-    const X = Math.round(c.X(lx));
-    const top = topAt(lx), hem = hemAt(lx);
-    const Y0 = Math.round(c.Y(top)), Y1 = Math.round(c.Y(hem));
-    for (let y = Y0; y < Y1; y++) {
-      const v = (y - Y0) / Math.max(1, Y1 - Y0);
-      // a gold spine stripe, red scales in gold arcs, darker toward the hem
-      if (v < 0.1) { c.buf.set(X, y, P.gold[v < 0.04 ? 1 : 2]!); continue; }
-      const ly = c.ly(y + 0.5);
-      const sc = 14;
-      const row = Math.floor((ly - top) / (sc * 0.7));
-      const ox = (row % 2) * sc * 0.5;
-      const cx = (((lx + ox) % sc) + sc) % sc - sc / 2, cy = (((ly - top) % (sc * 0.7)) + sc * 0.7) % (sc * 0.7);
-      const arc = Math.abs(Math.hypot(cx, cy) - sc * 0.5) < 0.9;
-      if (arc && v < 0.85) { c.buf.set(X, y, P.gold[3]!); continue; }
-      c.buf.set(X, y, tone(P.red, clamp(0.2 + 0.5 * v, 0, 0.9), X, y, 0.35));
+
+  // 1. Expressive Curved Lion Tail (crimson braided base, gilded collar ring & lush billowing white cloud-plume!)
+  const tx0 = x0 + 6, ty0 = pose.rearTop + 8;
+  const tx1 = x0 - (pose.tailDy > 10 ? 4 : 24), ty1 = Math.min(-18, pose.rearTop - 16 + pose.tailDy);
+  fill(c, tx1 - 24, ty1 - 26, tx0 + 8, Math.min(-1, ty0 + 16), (x, y) => {
+    const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+    if (ly > -1) return 0;
+    const t = clamp((tx0 - lx) / Math.max(1, tx0 - tx1), 0, 1);
+    const cy = ty0 + (ty1 - ty0) * Math.pow(t, 0.85) - Math.sin(t * Math.PI) * 8;
+    const hw = 7.5 - t * 2.2;
+    if (lx > tx0 || lx < tx1 || Math.abs(ly - cy) > hw) return 0;
+    if (Math.abs(ly - cy) > hw - 1.3 && ly > cy) return redEdge;
+    if (t > 0.72 && t < 0.90) return ly < cy ? P.gold[0]! : P.bronze[3]!;
+    return tone(P.red, clamp(0.38 + (ly - cy) / (hw * 2.2), 0.18, 0.90), x, y, 0.14);
+  });
+  furPuff(c, tx1 - 3, ty1 - 6, 15, 14, 71, -1);
+  furPuff(c, tx1 - 11, ty1 - 13, 11, 10, 73, -1);
+  furPuff(c, tx1 + 5, ty1 - 11, 9.5, 8.5, 79, -1);
+
+  // 2. Main Sculpted Embroidered Imperial Silk Cape (dragon scales, draped cloth valleys & obsidian/gold border!)
+  const minT = Math.min(pose.rearTop, pose.frontTop) - 18;
+  const maxH = Math.min(-1, Math.max(pose.rearHem, pose.frontHem) + 14);
+  fill(c, x0 - 4, minT, x1 + 6, maxH, (x, y) => {
+    const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+    if (lx < x0 || lx > x1 || ly > -1) return 0;
+    const top = topAt(lx), hem = Math.min(-2, hemAt(lx));
+    if (ly < top || ly > hem) return 0;
+    const v = clamp((ly - top) / Math.max(1, hem - top), 0, 1);
+    const u = clamp((lx - x0) / Math.max(1, x1 - x0), 0, 1);
+    // Organic rounded rear silk drape instead of a ruler-straight vertical edge
+    const rumpCurve = Math.pow((v - 0.5) * 2, 2) * 4.5;
+    if (lx < x0 + rumpCurve) return 0;
+    if (lx < x0 + rumpCurve + 1.5 || lx > x1 - 1.5) return redEdge;
+    // Sculpted vertical cloth drapery folds hanging gently between front & rear performers
+    const fold = Math.sin(u * Math.PI * 5.2 + v * 0.8) * 0.10 * Math.pow(v, 0.6);
+    // 2a. Gilded imperial spine ribbon inlaid with emerald-jade diamond medallions (v < 0.15)
+    if (v < 0.15) {
+      if (v > 0.125) return goldEdge;
+      const md = (((lx + 240) % 24) + 24) % 24 - 12;
+      const my = (v - 0.07) * 52;
+      if (Math.abs(md) + Math.abs(my) < 4.2) return Math.abs(md) + Math.abs(my) > 3.1 ? P.gold[0]! : P.jade[1]!;
+      return tone(P.gold, clamp(0.18 + v * 2.4 + fold, 0.04, 0.80), x, y, 0.14);
     }
+    // 2b. Ornate obsidian-lacquer & antique-gold key-fret hem border band (v > 0.78)
+    if (v > 0.78) {
+      if (v < 0.835) return v < 0.81 ? P.gold[1]! : P.bronze[3]!;
+      if (v > 0.96) return P.lacquer[4]!;
+      const kf = (((lx + 240) % 18) + 18) % 18;
+      if ((kf > 4 && kf < 14 && v > 0.865 && v < 0.925) && (kf < 6 || kf > 12 || v < 0.885 || v > 0.908)) {
+        return P.bronze[2]!;
+      }
+      return tone(P.lacquer, clamp(0.46 + (v - 0.78) * 1.4 + fold, 0.24, 0.94), x, y, 0.14);
+    }
+    // 2c. Embroidered golden dragon-scale arcs (Seigaiha silk brocade) over richly shaded vermilion silk!
+    const sc = 16;
+    const rowH = 11;
+    const row = Math.floor((ly - top) / rowH);
+    const ox = (row % 2) * (sc * 0.5);
+    const sx = (((lx + ox + 400) % sc) + sc) % sc - sc * 0.5;
+    const sy = (((ly - top) % rowH) + rowH) % rowH;
+    const rDist = Math.hypot(sx, sy);
+    if (Math.abs(rDist - sc * 0.48) < 1.15) {
+      return tone(P.gold, clamp(0.24 + v * 0.36 + fold, 0.08, 0.84), x, y, 0.14);
+    }
+    // Subtle dark scale-lap shadow directly under each golden arc (deep imperial vermilion-to-oxblood brocade!)
+    const lapSh = (rDist > sc * 0.48 && rDist < sc * 0.48 + 2.4) ? 0.15 : 0;
+    const lit = clamp(0.36 + v * 0.40 + lapSh + fold + (u < 0.18 ? (0.18 - u) * 0.7 : 0), 0.26, 0.96);
+    return tone(P.red, lit, x, y, 0.14);
+  });
+
+  // 3. Sculpted overlapping cream-ivory dorsal spine fur tufts & billowing lower hem fur fringe!
+  for (let lx = x0 + 12; lx < x1 - 6; lx += 19) {
+    furPuff(c, lx, topAt(lx) - 3, 9.5, 6.2, Math.round(lx) % 29, -1);
   }
-  // the white fur tufts along the spine and the fringe along the hem
-  for (let lx = x0 + 10; lx < x1 - 6; lx += 18) oval(c, lx, topAt(lx) - 2, 7, 5, (x, y, du) => tone(P.paper, du < 0 ? 0 : 0.2, x, y, 0.3));
-  for (let lx = x0; lx < x1; lx += 1 / c.d) {
-    const X = Math.round(c.X(lx));
-    const hem = hemAt(lx);
-    const l = 7 + 4 * hash(Math.floor(lx / 3), 3, 11);
-    for (let y = Math.round(c.Y(hem)); y < Math.round(c.Y(hem + l)); y++) c.buf.set(X, y, tone(P.paper, 0.1, X, y, 0.3));
+  const hemSteps = Math.max(8, Math.round((x1 - x0) / 14));
+  for (let i = 0; i <= hemSteps; i++) {
+    const lx = x0 + 6 + (i / hemSteps) * (x1 - x0 - 12);
+    furPuff(c, lx, Math.min(-5.5, hemAt(lx) + 3), 9.5, 6.0, i * 13 + 5, -1);
   }
-  // the tail: a fluffy tuft up at the rear
-  oval(c, x0 - 8, pose.rearTop - 4, 18, 16, (x, y, du, dv) => tone(P.paper, du + dv < -0.3 ? 0 : 0.25, x, y, 0.3));
-  oval(c, x0 - 2, pose.rearTop + 6, 8, 6, (x, y) => tone(P.gold, 0.3, x, y, 0.3));
 }
 
-/** One performer's leg: gold trousers with a red fur cuff, a black shoe. */
-function leg(c: PaintCtx, hipX: number, hipY: number, footX: number, footY: number, kneeOut: number): void {
-  const kx = (hipX + footX) / 2 + kneeOut, ky = (hipY + footY) / 2;
-  const pant = (x: number, y: number, _t: number, s: number): number => tone(P.gold, s < -0.2 ? 0.15 : s < 0.25 ? 0.35 : 0.6, x, y, 0.3);
-  limb(c, hipX, hipY, kx, ky, 15, pant);
-  limb(c, kx, ky, footX, footY - 10, 14, pant);
-  fill(c, footX - 9, footY - 16, footX + 9, footY - 9, (x, y) => tone(P.paper, 0.1, x, y, 0.3));
-  fill(c, footX - 8, footY - 9, footX + 12, footY, (x, y, u) => (u < 0.1 ? P.ink[0]! : tone(P.lacquer, 0.7, x, y, 0.3)));
-}
-
-function lionLegs(c: PaintCtx, pose: LionPose, which: "far" | "near"): void {
-  const feet: [number, number][] = which === "far" ? [[-112, 0], [28, 0]] : [[-82, 0], [58, 0]];
-  feet.forEach(([fx], i) => {
-    const front = i === 1;
-    const hem = front ? pose.frontHem : pose.rearHem;
-    let hipX = fx, footX = fx, footY = 0, knee = front ? 6 : -6;
-    switch (pose.legs) {
-      case "crouch": knee = front ? 16 : -16; footX = fx + (front ? 10 : -14); break;
-      case "leap": footX = fx + (front ? 34 : -40); footY = hem + 46; knee = front ? -4 : 4; break;
-      case "kneel": if (front) { footX = fx - 18; footY = 0; knee = 22; } break;
-      case "bow": if (front) { footX = fx + 4; knee = 18; } break;
-    }
-    if (pose.legs === "leap") hipX = fx + (front ? 8 : -8);
-    leg(c, hipX, hem + 4, footX, footY, knee);
+/** One lion-dance performer's leg: draped antique-gold brocade festival trousers, sculpted fur paw cuff & Kung-Fu slipper! */
+function leg(c: PaintCtx, hipX: number, hipY: number, footX: number, footY: number, kneeOut: number, isFar = false, flip = 1): void {
+  const kx = (hipX + footX) * 0.5 + kneeOut, ky = (hipY + footY) * 0.5;
+  const darkTint = isFar ? 0.24 : 0;
+  const goldEdge = P.bronze[4]!;
+  // Soft grounded stone contact shadow beneath planted feet
+  if (footY >= -1) {
+    fill(c, footX - 15, -1, footX + 15, 2, (x) => {
+      const lx = (c.lx(x + 0.5) - footX) * flip;
+      if (lx < -11 || lx > 14) return 0;
+      return lx > -8 && lx < 10 ? P.karst[7]! : P.karst[6]!;
+    });
+  }
+  // Sculpted baggy gold brocade trouser segments with smooth rounded capsule ends (ZERO square knee corners!)
+  const drawTrouserSeg = (ax: number, ay: number, bx: number, by: number, radA: number, radB: number): void => {
+    const dx = bx - ax, dy = by - ay, l2 = Math.max(1, dx * dx + dy * dy);
+    const len = Math.sqrt(l2);
+    const nx = -dy / len, ny = dx / len;
+    const pad = Math.max(radA, radB) + 4;
+    fill(c, Math.min(ax, bx) - pad, Math.min(ay, by) - pad, Math.max(ax, bx) + pad, Math.max(ay, by) + pad, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const t = clamp(((lx - ax) * dx + (ly - ay) * dy) / l2, 0, 1);
+      const px = ax + dx * t, py = ay + dy * t;
+      const rad = radA + (radB - radA) * t + Math.sin(t * Math.PI) * 2.0;
+      const dist = Math.hypot(lx - px, ly - py);
+      if (dist > rad) return 0;
+      const side = ((lx - px) * nx + (ly - py) * ny) * flip;
+      const u = clamp(side / Math.max(1, rad), -1, 1);
+      if (dist > rad - 1.35 && (u < 0 || isFar)) return goldEdge;
+      // ceremonial crimson trouser seam piping along outer thigh/shin
+      if (Math.abs(u - 0.12) < 0.15) return tone(P.red, clamp(0.42 + darkTint, 0.24, 0.92), x, y, 0.14);
+      const crease = Math.sin(t * Math.PI * 3.5) * 0.08;
+      return tone(P.gold, clamp(0.36 - u * 0.28 + darkTint + crease, 0.08, 0.92), x, y, 0.14);
+    });
+  };
+  drawTrouserSeg(hipX, hipY, kx, ky, 9.0, 8.6);
+  drawTrouserSeg(kx, ky, footX, footY - 12, 8.4, 6.8);
+  // Fluffy scalloped cream-ivory lion-paw fur ankle ruff!
+  furPuff(c, footX, footY - 12, 10.5, 5.2, Math.round(footX) % 19 + (isFar ? 7 : 0), footY - 2);
+  // Traditional martial-arts lacquered Kung-Fu slipper facing `flip` (+1 right, -1 left) with pale cloud sole & gilt toe trim
+  fill(c, footX - 14, footY - 10, footX + 14, footY + 1, (x, y) => {
+    const lx = (c.lx(x + 0.5) - footX) * flip, ly = c.ly(y + 0.5) - footY;
+    const toeTop = lx > 4 ? -6.5 + (lx - 4) * 0.62 : -9.8;
+    if (ly < toeTop || ly > 0 || lx < -9.5 || lx > 13.5) return 0;
+    if (ly > -0.9 || lx < -8.2) return P.lacquer[4]!;
+    if (ly > -2.8) return isFar ? P.paper[3]! : lx > 2 ? P.paper[0]! : P.paper[2]!; // crisp pale cloth sole
+    if (lx > 9.5 && ly < -2.6) return P.gold[2]!; // antique-gold shoe toe trim
+    if (ly < -7.2) return P.red[3]!; // crimson slipper collar
+    return tone(P.lacquer, clamp(0.48 - lx / 22 + darkTint, 0.24, 0.94), x, y, 0.14);
   });
 }
 
-/** A performer standing and bowing: black hair, red headband, white top, gold trousers. */
+function lionLegs(c: PaintCtx, pose: LionPose, which: "far" | "near"): void {
+  const isFar = which === "far";
+  const feet: [number, number][] = isFar ? [[-114, 0], [26, 0]] : [[-82, 0], [58, 0]];
+  feet.forEach(([fx], i) => {
+    const front = i === 1;
+    const hem = front ? pose.frontHem : pose.rearHem;
+    let hipX = fx, footX = fx, footY = 0, knee = front ? 7 : -7;
+    switch (pose.legs) {
+      case "crouch": knee = front ? 17 : -17; footX = fx + (front ? 12 : -14); break;
+      case "leap": footX = fx + (front ? 34 : -40); footY = hem + 32; knee = front ? -12 : 12; break;
+      case "kneel": if (front) { footX = fx - 18; footY = 0; knee = 23; } break;
+      case "bow": if (front) { footX = fx + 5; knee = 19; } break;
+    }
+    if (pose.legs === "leap") hipX = fx + (front ? 8 : -8);
+    leg(c, hipX, hem + 4, footX, footY, knee, isFar);
+  });
+}
+
+/** Out-of-costume martial-arts lion-dance acrobat bowing in painterly 1:1 pixel art (matching Bao & Hall folk!). */
 function performer(c: PaintCtx, x: number, flip: number, seed: number): void {
-  leg(c, x - 4, -40, x - 6, 0, 2);
-  leg(c, x + 4, -40, x + 6, 0, 2);
-  // the torso bent forward in a bow (toward +flip)
-  limb(c, x, -42, x + flip * 22, -80, 22, (xx, y, _t, s) => tone(P.paper, s < 0 ? 0.05 : 0.25, xx, y, 0.3));
-  fill(c, x - 9, -46, x + 9, -38, () => P.red[3]!);
-  const hx = x + flip * 32, hy = -90;
-  oval(c, hx, hy, 11, 11, (xx, y, du) => (du * flip > 0.4 ? tone(P.skin, 0.3, xx, y, 0.3) : tone(P.lacquer, 0.85, xx, y, 0.3)));
-  fill(c, hx - 11, hy - 4, hx + 11, hy, () => P.red[2]!);
-  // a drop of flustered sweat
-  if (hash(seed, 1, 5) > -0.5) oval(c, hx - flip * 4, hy - 18, 2.5, 4, () => P.blue[0]!);
-  // arms hanging forward
-  limb(c, x + flip * 16, -72, x + flip * 26, -46, 7, (xx, y) => tone(P.paper, 0.2, xx, y, 0.3));
+  const set = (lx: number, ly: number, v: number): void => {
+    const X = Math.round(c.X(lx)), Y = Math.round(c.Y(ly));
+    if (X >= c.buf.ox && X < c.buf.x1 && Y >= c.buf.oy && Y < c.buf.y1) c.buf.set(X, Y, v);
+  };
+  // Grounded martial stance legs & slippers oriented symmetrically in bowing direction `flip`!
+  leg(c, x - flip * 5, -42, x - flip * 7, 0, flip * 3, true, flip);
+  leg(c, x + flip * 5, -42, x + flip * 6, 0, flip * 4, false, flip);
+
+  // Fluttering crimson martial headband ribbon tails behind head (symmetric for flip = ±1)
+  const hx = x + flip * 25, hy = -84;
+  const rxA = hx - flip * 22, rxB = hx - flip * 5;
+  fill(c, Math.min(rxA, rxB), hy - 8, Math.max(rxA, rxB), hy + 12, (px, py, u, v) => {
+    const uu = flip > 0 ? 1 - u : u;
+    const wave = Math.sin(uu * 5 + seed) * 0.16;
+    const vv = v + wave;
+    if (Math.abs(vv - 0.36) < 0.11 || Math.abs(vv - 0.64) < 0.09) {
+      return tone(P.red, clamp(0.38 + uu * 0.35, 0.24, 0.88), px, py, 0.14);
+    }
+    return 0;
+  });
+
+  // Bowing cream cotton Kung-Fu tunic with crimson frog-knot front placket, standing collar & cinched waist sash
+  // (smooth tapered hem — ZERO dark half-moon butt cap!)
+  const tx0 = x - flip * 1, ty0 = -41, tx1 = x + flip * 19, ty1 = -74;
+  const dx = tx1 - tx0, dy = ty1 - ty0, l2 = dx * dx + dy * dy;
+  const tLen = Math.sqrt(l2);
+  const nx = -dy / tLen, ny = dx / tLen;
+  fill(c, Math.min(tx0, tx1) - 18, ty1 - 14, Math.max(tx0, tx1) + 18, ty0 + 12, (px, py) => {
+    const lx = c.lx(px + 0.5), ly = c.ly(py + 0.5);
+    const rawT = ((lx - tx0) * dx + (ly - ty0) * dy) / l2;
+    if (rawT < -0.14 || rawT > 1.16) return 0;
+    const t = clamp(rawT, 0, 1);
+    const cx = tx0 + dx * t, cy = ty0 + dy * t;
+    const dist = Math.hypot(lx - cx, ly - cy);
+    const rad = rawT < 0 ? 10.8 * (1 + rawT * 2.2) : 10.6 + Math.sin(t * Math.PI) * 2.0 - (t > 0.82 ? (t - 0.82) * 10 : 0);
+    if (dist > rad) return 0;
+    const side = ((lx - cx) * nx + (ly - cy) * ny) * flip; // >0 front belly, <0 upper back
+    // Draped lower cream tunic hem peeking neatly below the cinched crimson waist sash
+    if (rawT < 0.04) {
+      if (dist > rad - 1.2 && ly > cy) return P.paper[3]!;
+      return tone(P.paper, clamp(0.28 + (ly - cy) / 22, 0.10, 0.72), px, py, 0.14);
+    }
+    // Cinched oxblood-crimson silk waist sash with subtle gold tie highlight & shaded underside
+    if (rawT >= 0.04 && rawT < 0.21) {
+      if (rawT < 0.075 && ly > cy) return P.umber[4]!;
+      if (Math.abs(rawT - 0.125) < 0.025 && side > 2) return P.gold[1]!;
+      return tone(P.red, clamp(0.42 + (ly - cy) / 20, 0.24, 0.88), px, py, 0.14);
+    }
+    // Standing crimson Kung-Fu collar ring at top of tunic
+    if (rawT > 0.90) {
+      return tone(P.red, clamp(0.40 + (ly - cy) / 18, 0.24, 0.86), px, py, 0.14);
+    }
+    // Selective warm linen underside shadow only along bottom belly rim
+    if (dist > rad - 1.3 && ly > cy + 2) return P.paper[3]!;
+    // Traditional crimson front placket & tiny frog buttons along bowed chest
+    if (side > rad * 0.48 && t > 0.24 && t < 0.88) {
+      if (Math.abs(((t * 5.2) % 1) - 0.5) < 0.11 && side > rad * 0.62) return P.gold[1]!;
+      return tone(P.red, clamp(0.46 + (ly - cy) / 24, 0.26, 0.88), px, py, 0.14);
+    }
+    const fold = Math.sin(t * Math.PI * 3.0) * 0.06;
+    const lit = clamp(0.14 + (ly - cy) / 22 - (side / Math.max(1, rad)) * 0.10 + fold, 0.03, 0.72);
+    return tone(P.paper, lit, px, py, 0.14);
+  });
+  // Short trailing crimson sash ribbon fluttering at the hip
+  fill(c, tx0 - flip * 10, ty0 - 4, tx0 + flip * 6, ty0 + 13, (px, py) => {
+    const lx = (c.lx(px + 0.5) - tx0) * flip, ly = c.ly(py + 0.5) - ty0;
+    if (ly < 0 || ly > 11) return 0;
+    const rc = -3 - ly * 0.35;
+    if (Math.abs(lx - rc) > 1.7) return 0;
+    return ly > 9 ? P.gold[1]! : tone(P.red, clamp(0.44 + ly * 0.03, 0.26, 0.88), px, py, 0.14);
+  });
+
+  // Shaded neck joining the standing Kung-Fu collar cleanly to the bowed portrait head!
+  const neckX = x + flip * 21, neckY = -77;
+  fill(c, neckX - 4, neckY - 4, neckX + 4, neckY + 5, (px, py) => {
+    const d = Math.hypot((c.lx(px + 0.5) - neckX) / 3.4, (c.ly(py + 0.5) - neckY) / 4.2);
+    if (d > 1) return 0;
+    return c.ly(py + 0.5) > neckY + 1 ? P.skin[3]! : P.skin[2]!;
+  });
+
+  // Clasped arms bowed forward in respectful traditional martial-arts Baoquan (fist-in-palm) salute!
+  const shX = x + flip * 14, shY = -67, hdX = x + flip * 26, hdY = -51;
+  const adx = hdX - shX, ady = hdY - shY, al2 = Math.max(1, adx * adx + ady * ady);
+  fill(c, Math.min(shX, hdX) - 7, Math.min(shY, hdY) - 7, Math.max(shX, hdX) + 7, Math.max(shY, hdY) + 7, (px, py) => {
+    const lx = c.lx(px + 0.5), ly = c.ly(py + 0.5);
+    const t = clamp(((lx - shX) * adx + (ly - shY) * ady) / al2, 0, 1);
+    const ax = shX + adx * t, ay = shY + ady * t;
+    const d = Math.hypot(lx - ax, ly - ay);
+    const rad = t > 0.78 ? 4.4 : 4.2 + t * 0.9;
+    if (d > rad) return 0;
+    if (t > 0.80) {
+      if (d > 3.3 && ly > ay) return P.skin[3]!;
+      return (lx - ax) * flip > 0.6 ? P.skin[0]! : P.skin[1]!; // clasped martial hands
+    }
+    if (t > 0.72) return P.red[4]!; // crisp crimson sleeve cuff trim
+    if (d > rad - 1.1 && ly > ay) return P.paper[3]!;
+    return tone(P.paper, clamp(0.14 + (ly - ay) / 10, 0.04, 0.68), px, py, 0.14);
+  });
+
+  // Painterly sculpted 3/4 portrait head with topknot bun, curved dark bangs, crimson headband & joyful bowing smile!
+  // Neat martial topknot bun tucked at the back crown
+  oval(c, hx - flip * 7.5, hy - 8.5, 4.0, 3.6, (px, py, du, dv, d) => {
+    if (d > 0.80 && dv > 0) return P.lacquer[4]!;
+    return tone(P.lacquer, clamp(0.56 + dv * 0.25 - du * flip * 0.18, 0.28, 0.92), px, py, 0.14);
+  });
+  fill(c, hx - 11, hy - 11, hx + 11, hy + 11, (px, py) => {
+    const lx = (c.lx(px + 0.5) - hx) * flip, ly = c.ly(py + 0.5) - hy;
+    const jawTaper = ly > 2 ? (ly - 2) * 0.24 : 0;
+    const d = Math.hypot(lx / Math.max(4.6, 9.2 - jawTaper), ly / 9.4);
+    if (d > 1) return 0;
+    // Tied crimson headband across brow
+    if (ly > -5.2 && ly < -2.0) {
+      return ly > -2.6 ? P.umber[4]! : tone(P.red, clamp(0.38 - lx / 20, 0.20, 0.86), px, py, 0.14);
+    }
+    // Swept obsidian hair & curved temple sideburn framing the face (organic curve, zero vertical ruler chop!)
+    const hairCurve = -0.8 - Math.max(0, ly) * 0.35 + Math.sin(ly * 0.45) * 1.1;
+    if (lx < hairCurve || ly < -4.4) {
+      if (d > 0.86) return P.lacquer[4]!;
+      const sheen = Math.abs(ly + 6.4) < 1.3 && lx > -3 ? -0.18 : 0;
+      return tone(P.lacquer, clamp(0.58 - lx / 22 + ly / 28 + sheen, 0.28, 0.92), px, py, 0.14);
+    }
+    if (d > 0.84 && (ly > 2.5 || lx < 0)) return P.skin[3]!;
+    const browSh = ly < -0.8 ? 0.12 : 0;
+    return tone(P.skin, clamp(0.22 - lx / 22 + ly / 30 + browSh, 0.03, 0.64), px, py, 0.14);
+  });
+  // Joyful curved smiling bowing eye, rosy cheek & happy grin
+  set(hx + flip * 3, hy + 0.5, P.ink[0]!);
+  set(hx + flip * 4.2, hy - 0.3, P.ink[0]!);
+  set(hx + flip * 5.4, hy + 0.5, P.ink[0]!);
+  set(hx + flip * 3.5, hy + 3.2, P.red[2]!);
+  set(hx + flip * 5.2, hy + 4.4, P.red[4]!);
 }
 
 export const lion = definePainter<LionP>("lion", {
   bounds() {
-    return [-250, -200, 280, 4];
+    return [-250, -218, 280, 4];
   },
   paint(c, p) {
     const f = p.frame ?? 0;
     if (f >= 8) {
-      // out of the costume: the lion slumped flat on the floor, the two performers bowing
-      const flat: LionPose = { hx: 96, hy: -36, rearTop: -34, frontTop: -30, rearHem: -2, frontHem: -2, x0: -150, x1: 60, mouth: 0, eyes: "shut", legs: "stand" };
+      // out of the costume: soft stone contact shadow + compact imperial lion silk slumped neatly on the
+      // Prize Court flagstones, flanked cleanly inside the red rope ring by both bowing acrobat performers!
+      fill(c, -118, -1, 126, 2, (x) => {
+        const lx = c.lx(x + 0.5);
+        if (lx < -114 || lx > 122) return 0;
+        return lx > -106 && lx < 114 ? P.karst[7]! : P.karst[6]!;
+      });
+      const flat: LionPose = { hx: 58, hy: -44, rearTop: -36, frontTop: -32, rearHem: -7, frontHem: -7, x0: -102, x1: 30, mouth: 0, eyes: "shut", legs: "stand", ears: -0.5, tailDy: 14 };
       lionBody(c, flat);
       lionHead(c, flat.hx, flat.hy, flat);
-      performer(c, -200, 1, 1);
-      performer(c, 236, -1, 2);
+      performer(c, -148, 1, 1);
+      performer(c, 156, -1, 2);
       return;
     }
     const pose = POSES[f] ?? POSES[0]!;
+    if (f === 7) {
+      // soft grounded stone shadow directly under the lion's deeply bowed chin & front mane!
+      fill(c, pose.hx - 36, -1, pose.hx + 58, 2, (x) => {
+        const lx = c.lx(x + 0.5) - pose.hx;
+        if (lx < -34 || lx > 56) return 0;
+        return lx > -26 && lx < 48 ? P.karst[7]! : P.karst[6]!;
+      });
+    }
     lionLegs(c, pose, "far");
     lionBody(c, pose);
     lionLegs(c, pose, "near");
@@ -256,63 +735,354 @@ export interface BaoP {
 }
 
 /**
- * Herald Bao (GDK Appendix F): huge and soft, a gold-and-black festival coat, a lion-dance
- * head worn pushed up like a hat, the gong mallet in one hand and a handkerchief in the
- * other; theatrical, gentle, a little apologetic. Drawn facing right (toward his gong);
- * anchor at his feet.
+ * Herald Bao (GDK Appendix F), crafted in painterly 1:1 native pixel art matching Zhusha & Prize Court
+ * architecture (~94 px tall, anchor at feet; drawn facing +x and displayed with flip:true in Prize Court
+ * so his front/+x catches the Prize Court's upper-left morning daylight cleanly!):
+ * - Selective material-tinted contours (ZERO thick uniform cartoon black outlines!)
+ * - Sculpted ceremonial oxblood cloud-collar shoulder capelet (yunjian) with gilt trim over a flared
+ *   antique-gold brocade festival robe with draped vertical cloth folds & obsidian-and-gilt hem border
+ * - Cinched oxblood silk waist sash with bronze clasp & twin trailing crimson sash ribbons
+ * - Painterly 3/4 portrait shading with dark swept hair, kindly arched brows & neat mandarin goatee
+ * - Detailed guardian lion-dance headpiece pushed up on his brow: scalloped fluffy fur ruff, gilded
+ *   brow scrolls, jade forehead mirror jewel, curved golden horn, pointed ears & expressive lion eye
+ * - Draped wide bell-sleeves, lacquered rosewood gong mallet with tufted crimson striker & tassel,
+ *   and flowing cream silk herald kerchief in his far hand.
  */
 export const bao = definePainter<BaoP>("bao", {
   bounds() {
-    return [-100, -250, 124, 4];
+    return [-44, -104, 54, 4];
   },
   paint(c, p) {
     const f = p.frame ?? 0;
-    const breathe = f === 1 ? -2 : 0;
-    // legs and boots under the coat's hem
-    for (const lx of [-22, 14]) fill(c, lx, -24, lx + 16, 0, (x, y, u, v) => (v > 0.6 ? (u < 0.1 ? P.ink[0]! : tone(P.lacquer, 0.7, x, y, 0.3)) : tone(P.lacquer, 0.5, x, y, 0.3)));
-    // the coat: a big round body, gold with black lacquer panels down the front and hem, a red sash
-    oval(c, 0, -80 + breathe, 58, 66, (x, y, du, dv, d) => {
-      if (dv > 0.82) return 0;
-      if (d > 0.9) return P.gold[5]!;
-      if (Math.abs(dv - 0.1) < 0.07) return tone(P.red, 0.3, x, y, 0.3);
-      if (Math.abs(du - 0.15) < 0.18 || dv > 0.62) return tone(P.lacquer, du < 0 ? 0.35 : 0.6, x, y, 0.3);
-      if (Math.abs(du - 0.15) < 0.22) return P.gold[3]!;
-      const lit = -du * 0.6 - dv * 0.8;
-      return tone(P.gold, clamp(0.35 - lit * 0.3, 0.05, 0.8), x, y, 0.4);
+    const breathe = f === 1 ? -1 : 0;
+    // Selective material-tinted shadow contours (never a thick uniform pitch-black wireframe!)
+    const goldEdge = P.bronze[4]!;
+    const redEdge = P.umber[4]!;
+    const darkEdge = P.lacquer[4]!;
+    const skinEdge = P.skin[3]!;
+    const BROCADE = [P.bronze[0]!, P.bronze[1]!, P.bronze[2]!, P.bronze[3]!, P.bronze[4]!];
+    const set = (lx: number, ly: number, v: number): void => {
+      const X = Math.round(c.X(lx)), Y = Math.round(c.Y(ly));
+      if (X >= c.buf.ox && X < c.buf.x1 && Y >= c.buf.oy && Y < c.buf.y1) c.buf.set(X, Y, v);
+    };
+
+    // 1. Soft stepped stone contact shadow & sturdy asymmetrical festival boots with curled toes & trousers
+    fill(c, -18, -1, 20, 2, (x) => {
+      const lx = c.lx(x + 0.5);
+      if (lx < -16 || lx > 18) return 0;
+      return lx > -12 && lx < 14 ? P.karst[7]! : P.karst[6]!;
     });
-    fill(c, -52, -32, 52, -22, (x, y, u) => tone(P.lacquer, u < 0.5 ? 0.6 : 0.75, x, y, 0.3));
-    // the far arm with the handkerchief (announcing: raised out toward the court, behind him)
-    const far: [number, number] = f === 4 ? [-86, -152] : [-40, -66];
-    limb(c, -30, -118 + breathe, far[0], far[1], 18, (x, y, _t, s) => tone(P.gold, s < 0 ? 0.3 : 0.55, x, y, 0.3));
-    fill(c, far[0] - 10, far[1] - 2, far[0] + 6, far[1] + 18, (x, y, u) => tone(P.paper, u < 0.5 ? 0.0 : 0.2, x, y, 0.3));
-    // head: round, a kind face
-    const hy = -158 + breathe;
-    oval(c, 8, hy, 26, 25, (x, y, du) => tone(P.skin, du < -0.3 ? 0.05 : du < 0.4 ? 0.2 : 0.45, x, y, 0.3));
-    // the lion-dance head pushed up like a hat: red, a gold rim, white fur brows, big eyes
-    oval(c, 6, hy - 40, 34, 22, (x, y, du, dv, d) => {
-      if (d > 0.84) return P.gold[3]!;
-      return tone(P.red, clamp(0.3 + du * 0.2 + dv * 0.2, 0.05, 0.8), x, y, 0.35);
+    for (const [bx, isFront] of [[-9, false], [7.5, true]] as const) {
+      // dark embroidered trousers tucked into boot tops (-16..-9)
+      fill(c, bx - 4.5, -16, bx + 5, -9, (x, y) => {
+        const lx = c.lx(x + 0.5) - bx;
+        if (lx < -4.0) return darkEdge;
+        return tone(P.lacquer, clamp(0.56 - lx / 16 + (isFront ? -0.08 : 0.14), 0.30, 0.92), x, y, 0.16);
+      });
+      // lacquered festival boots with pale sole, lit front toe (+x faces sunlight when flipped!)
+      fill(c, bx - 5, -10, bx + 7.5, 0, (x, y) => {
+        const lx = c.lx(x + 0.5) - bx, ly = c.ly(y + 0.5);
+        const toeTop = lx > 3 ? -6.5 + (lx - 3) * 0.65 : -9.8;
+        if (ly < toeTop) return 0;
+        if (ly > -0.9 || lx < -4.2) return darkEdge;
+        if (ly > -2.8) return lx > 1 ? P.paper[1]! : P.paper[3]!;
+        if (lx > 5.8 && ly < -2.6) return P.bronze[2]!; // gilt boot toe trim
+        const lit = clamp(0.50 - lx / 15 + (isFront ? -0.10 : 0.12), 0.24, 0.90);
+        return tone(P.lacquer, lit, x, y, 0.16);
+      });
+    }
+
+    // 2. Far draped bell-sleeve & fluttering cream silk herald handkerchief (grandly raised on frame 4!)
+    const farSh: [number, number] = [-11, -52 + breathe];
+    const farEnd: [number, number] = f === 4 ? [-31, -70 + breathe] : [-19, -35 + breathe];
+    {
+      const dx = farEnd[0] - farSh[0], dy = farEnd[1] - farSh[1], l2 = Math.max(1, dx * dx + dy * dy);
+      fill(c, Math.min(farSh[0], farEnd[0]) - 8, Math.min(farSh[1], farEnd[1]) - 8, Math.max(farSh[0], farEnd[0]) + 8, Math.max(farSh[1], farEnd[1]) + 10, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const t = clamp(((lx - farSh[0]) * dx + (ly - farSh[1]) * dy) / l2, 0, 1);
+        const px = farSh[0] + dx * t, py = farSh[1] + dy * t;
+        // bell-sleeve drapes fuller downward beneath the forearm
+        const droop = ly > py ? 1.55 : 0.95;
+        const rad = (4.6 + t * 2.2);
+        const dist = Math.hypot(lx - px, (ly - py) / droop) / rad;
+        if (dist > 1) return 0;
+        if (dist > 0.84 && (ly > py || lx < px)) return goldEdge;
+        if (t > 0.80) {
+          if (t < 0.86) return P.gold[2]!;
+          return tone(P.lacquer, clamp(0.54 + (ly - py) * 0.04, 0.34, 0.90), x, y, 0.16);
+        }
+        const lit = clamp(0.38 + (ly - py) / (rad * 2.4) - (lx - px) / (rad * 4) + 0.10, 0.16, 0.88);
+        return tone(BROCADE, lit, x, y, 0.16);
+      });
+      // warm hand & flowing silk handkerchief with scalloped trailing tips
+      fill(c, farEnd[0] - 2.5, farEnd[1] - 2.5, farEnd[0] + 2.5, farEnd[1] + 2.5, (x, y) => {
+        const d = Math.hypot(c.lx(x + 0.5) - farEnd[0], c.ly(y + 0.5) - farEnd[1]);
+        return d > 2.4 ? 0 : d > 1.7 ? skinEdge : P.skin[1]!;
+      });
+      fill(c, farEnd[0] - 6.5, farEnd[1] + 1, farEnd[0] + 3.5, farEnd[1] + 13, (x, y, u, v) => {
+        const wave = Math.sin(v * 4.2 + (f === 4 ? 1.2 : 0)) * 0.12;
+        const uu = u + wave;
+        if (uu < 0.08 || uu > 0.92) return 0;
+        if (v > 0.62 && Math.abs(uu - 0.5) > 0.44 - (v - 0.62) * 0.9) return 0;
+        if (uu < 0.18 && v > 0.2) return P.umber[3]!;
+        const fold = Math.abs(uu - 0.46) < 0.08 && v > 0.25 ? 0.24 : 0;
+        return tone(P.paper, clamp(0.14 + (1 - uu) * 0.24 + v * 0.22 + fold, 0.04, 0.72), x, y, 0.16);
+      });
+    }
+
+    // 3. Layered Imperial Brocade Festival Coat with draped skirt folds, oxblood shoulder capelet & waist sash (-63..-10)
+    fill(c, -22, -63 + breathe, 22, -9, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const t = clamp((ly - (-63 + breathe)) / (53 - breathe), 0, 1);
+      // heroic tapered waist + gracefully flared ceremonial skirt (NOT a rigid barrel cylinder!)
+      const waist = Math.exp(-Math.pow((t - 0.50) / 0.19, 2)) * 2.2;
+      const flare = t > 0.55 ? (t - 0.55) * 8.5 : 0;
+      const hwL = (t < 0.16 ? 8.5 + (t / 0.16) * 8.5 : 17.0 - waist + flare);
+      const hwR = (t < 0.16 ? 9.2 + (t / 0.16) * 8.8 : 18.0 - waist + flare * 0.92);
+      if (lx < -hwL || lx > hwR) return 0;
+      // subtle central front skirt walking notch at very bottom hem
+      if (t > 0.91 && Math.abs(lx - 2) < 2.2) return 0;
+      const onBackEdge = lx < -hwL + 1.2;
+      const onFrontEdge = lx > hwR - 1.15;
+      const onBotEdge = ly > -10.4;
+
+      // 3a. Cream silk standing under-collar & lapels framing neck
+      if (t < 0.12 && lx > -3.5 && lx < 8.5) {
+        if (Math.abs(lx - (4.8 - t * 24)) < 1.8) return P.paper[0]!;
+        if (t < 0.08 && Math.abs(lx - 2) < 5.0) return P.paper[1]!;
+      }
+
+      // 3b. Sculpted ceremonial oxblood cloud-collar shoulder capelet (yunjian) with scalloped gold trim!
+      const scallop = 0.23 + Math.sin((lx + 2) * 0.42) * 0.035 + (Math.abs(lx - 2) < 6 ? 0.05 : 0);
+      if (t >= 0.06 && t < scallop) {
+        const edgeDist = scallop - t;
+        if (onBackEdge) return redEdge;
+        if (edgeDist < 0.022) return redEdge;
+        if (edgeDist < 0.048) return lx > 0 ? P.gold[1]! : P.bronze[2]!; // scalloped antique-gold filigree border
+        // subtle cloud-scroll weave motif on the mantle
+        const scroll = Math.abs(Math.sin(lx * 0.55) * Math.cos(t * 28)) > 0.78;
+        if (scroll && lx > -10) return P.bronze[2]!;
+        // lit from +x (screen-left morning sun after flip:true!)
+        const litM = clamp(0.58 - (lx / hwR) * 0.24 + (t - 0.06) * 0.5, 0.34, 0.92);
+        return tone(P.red, litM, x, y, 0.16);
+      }
+
+      // 3c. Dark obsidian-lacquer & gold-piped ceremonial lower hem border
+      if (t > 0.81) {
+        if (onBackEdge || onBotEdge) return darkEdge;
+        if (t < 0.845) return lx > -2 ? P.gold[1]! : P.bronze[2]!;
+        if (t > 0.93 && lx > -8) return P.bronze[3]!;
+        const hemFold = (Math.abs(lx + 7) < 1.3 || Math.abs(lx - 9) < 1.3) ? 0.16 : 0;
+        return tone(P.lacquer, clamp(0.52 - (lx / hwR) * 0.24 + hemFold, 0.28, 0.94), x, y, 0.16);
+      }
+
+      // 3d. Cinched oxblood silk waist sash with carved bronze medallion buckle & shaded underside
+      if (Math.abs(t - 0.52) < 0.068) {
+        const dv = t - 0.52;
+        if (dv > 0.052 || onBackEdge) return redEdge;
+        if (dv < -0.052) return P.bronze[3]!;
+        if (Math.abs(lx - 4.5) < 3.6) {
+          const bd = Math.hypot((lx - 4.5) / 3.4, dv / 0.055);
+          if (bd < 0.55) return P.jade[1]!; // tiny jade inlay inside bronze herald clasp
+          return tone(P.gold, clamp(0.28 - (lx - 4.5) / 10 + dv * 4, 0.06, 0.76), x, y, 0.16);
+        }
+        return tone(P.red, clamp(0.54 - (lx / hwR) * 0.24 + dv * 3.0, 0.34, 0.92), x, y, 0.16);
+      }
+
+      // 3e. Twin fluttering crimson-and-gold silk sash ribbons hanging below the bronze clasp
+      if (t > 0.57 && t < 0.86) {
+        const rib1 = Math.abs(lx - (3.5 + (t - 0.57) * 5.5)) < 1.9;
+        const rib2 = Math.abs(lx - (6.8 + (t - 0.57) * 9.5)) < 1.5;
+        if (rib1 || rib2) {
+          if (t > 0.82) return P.gold[1]!; // gold ribbon fringe tips
+          return tone(P.red, clamp(0.46 + (rib2 ? 0.10 : 0) + (t - 0.57) * 0.5, 0.32, 0.88), x, y, 0.16);
+        }
+      }
+
+      // 3f. Central obsidian front placket with gilt piping & traditional frog knots
+      if (Math.abs(lx - 4.5) < 4.6 && t < 0.48) {
+        if (Math.abs(Math.abs(lx - 4.5) - 4.0) < 0.9) return lx > 4.5 ? P.gold[1]! : P.bronze[2]!;
+        const frog = Math.abs(lx - 4.5) < 2.2 && Math.abs(((t * 6.5) % 1) - 0.5) < 0.13 && t > 0.22 && t < 0.45;
+        if (frog) return P.gold[0]!;
+        return tone(P.lacquer, clamp(0.48 - (lx - 4.5) / 14, 0.26, 0.90), x, y, 0.16);
+      }
+
+      // 3g. Draped antique-gold imperial brocade body with sculptural cloth folds & subtle woven diamond sheen
+      if (onBackEdge) return goldEdge;
+      if (onFrontEdge) return t > 0.55 ? P.bronze[2]! : P.bronze[1]!; // sunlit warm front rim (no black border!)
+      // sculpted drapery valleys curving gently outward down the skirt
+      const f1 = Math.exp(-Math.pow((lx + 7.5 + (t - 0.5) * 4) / 2.2, 2)) * (t > 0.52 ? 0.26 : 0.08);
+      const f2 = Math.exp(-Math.pow((lx + 0.5 - (t - 0.5) * 2) / 2.0, 2)) * (t > 0.55 ? 0.22 : 0);
+      const f3 = Math.exp(-Math.pow((lx - 10.5 - (t - 0.5) * 3) / 1.9, 2)) * (t > 0.56 ? 0.18 : 0);
+      const capeSh = t >= scallop && t < scallop + 0.06 ? 0.18 : 0; // cast shadow directly below capelet!
+      const sashSh = t > 0.58 && t < 0.64 ? 0.16 : 0; // cast shadow below waist sash!
+      // delicate imperial brocade micro-pattern catching sunlight on the lit front half
+      const pat = lx > -2 && (((Math.floor(lx + ly) % 6) === 0 && (Math.floor(lx - ly) % 6) === 0)) ? -0.10 : 0;
+      const lit = clamp(0.36 - (lx / hwR) * 0.30 + t * 0.14 + f1 + f2 + f3 + capeSh + sashSh + pat, 0.05, 0.90);
+      return tone(BROCADE, lit, x, y, 0.14);
     });
-    fur(c, -18, 34, hy - 36, 6, 5);
-    oval(c, 18, hy - 46, 6, 6, (_x, _y, du, _dv, d) => (d > 0.6 ? P.ink[0]! : du > 0.2 ? P.ink[0]! : P.paper[0]!));
-    oval(c, 34, hy - 38, 7, 6, (x, y, du) => tone(P.gold, du < 0 ? 0.15 : 0.45, x, y, 0.3));
-    oval(c, -2, hy - 58, 5, 5, () => P.gold[1]!);
-    // eyebrows (kind, a little worried), eyes, a big smile or an O for the announcement
-    fill(c, 10, hy - 6, 20, hy - 3, () => P.ink[0]!);
-    fill(c, 22, hy - 4, 28, hy - 1, () => P.ink[0]!);
-    fill(c, 13, hy + 1, 16, hy + 4, () => P.ink[0]!);
-    fill(c, 24, hy + 1, 27, hy + 4, () => P.ink[0]!);
-    if (f === 3 || f === 4) oval(c, 22, hy + 13, 5, 6, () => P.red[5]!);
-    else fill(c, 14, hy + 12, 30, hy + 14, () => P.red[4]!);
-    // the near arm with the mallet: resting, raised behind, or swung through
-    const sh: [number, number] = [26, -118 + breathe];
-    const hand: [number, number] = f === 2 ? [-6, -172] : f === 3 ? [84, -110] : [44, -64];
-    limb(c, sh[0], sh[1], hand[0], hand[1], 18, (x, y, _t, s) => tone(P.gold, s < 0 ? 0.2 : 0.45, x, y, 0.3));
-    const dx = f === 2 ? -0.4 : f === 3 ? 1 : 0.3, dy = f === 2 ? -1 : f === 3 ? -0.2 : 1;
-    const len = 48, mx = hand[0] + dx * len, my = hand[1] + dy * len;
-    limb(c, hand[0], hand[1], mx, my, 5, () => P.timber[3]!);
-    oval(c, mx, my, 12, 12, (x, y, du) => tone(P.red, du < 0 ? 0.15 : 0.4, x, y, 0.3));
-    oval(c, hand[0], hand[1], 8, 8, (x, y) => tone(P.skin, 0.2, x, y, 0.3));
+
+    // 4. Painterly 3/4 Portrait Face (warm morning light on front/+x, soft terracotta shadow under chin & back cheek)
+    const hy = -72 + breathe;
+    // solid shaded neck tucked cleanly into cream standing collar
+    fill(c, -4.2, hy + 5, 5.8, -60 + breathe, (x) => {
+      const lx = c.lx(x + 0.5);
+      if (lx < -3.4) return skinEdge;
+      return lx > 1.8 ? P.skin[1]! : P.skin[2]!;
+    });
+    // sculpted head & jawline (tapered chin toward +x, swept-back dark hair behind ear at -x)
+    fill(c, -8.5, hy - 8.5, 11.2, hy + 9.2, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const jawTaper = ly > hy + 2 ? (ly - (hy + 2)) * 0.22 : 0;
+      const d = Math.hypot((lx - 1.2) / Math.max(4.5, 8.6 - jawTaper), (ly - hy) / 8.3);
+      if (d > 1) return 0;
+      // swept-back obsidian hair & sideburn with cool top highlight
+      if (lx < -3.2 || (lx < -1.5 && ly < hy - 2.5)) {
+        if (d > 0.88) return darkEdge;
+        const sheen = Math.abs(ly - (hy - 3.5)) < 1.4 && lx > -5.8 ? -0.18 : 0;
+        return tone(P.lacquer, clamp(0.64 - lx / 24 + sheen, 0.34, 0.92), x, y, 0.14);
+      }
+      // selective warm terracotta contour ONLY along shaded underside/jaw (never thick black outline!)
+      if (d > 0.86 && (ly > hy + 2.5 || lx < -2)) return skinEdge;
+      // sculpted cheekbone/brow/nose-bridge lighting (+x faces morning sun!)
+      const browSh = ly < hy - 3.6 ? 0.14 : 0; // soft cast shadow under lion headpiece fur ruff
+      const litS = clamp(0.28 - (lx - 1.5) / 22 + (ly - hy) / 34 + browSh, 0.02, 0.64);
+      return tone(P.skin, litS, x, y, 0.14);
+    });
+    // expressive jovial pixel features: arched brows, dark eyes with warm spark, smile/announcement & neat goatee
+    set(2, hy - 3, P.umber[4]!); set(3, hy - 4, P.umber[4]!); set(4, hy - 3, P.umber[4]!);
+    set(7, hy - 4, P.umber[4]!); set(8, hy - 3, P.umber[4]!);
+    set(3, hy - 1, P.ink[0]!); set(3, hy, P.ink[0]!);
+    set(7, hy - 1, P.ink[0]!); set(7, hy, P.ink[0]!);
+    set(6, hy + 1, P.skin[0]!); // subtle sunlit nose tip
+    if (f === 3 || f === 4) {
+      set(5, hy + 3, P.red[4]!); set(6, hy + 3, P.red[5]!); set(5, hy + 4, P.red[5]!); set(6, hy + 4, P.red[4]!);
+    } else {
+      set(4, hy + 3, P.skin[2]!); set(5, hy + 3, P.red[4]!); set(6, hy + 3, P.red[4]!); set(7, hy + 2, P.skin[2]!);
+    }
+    // neat sculpted dark mandarin mustache corners & short beard tuft
+    set(3, hy + 3, P.lacquer[3]!); set(8, hy + 3, P.lacquer[3]!);
+    set(5, hy + 6, P.lacquer[3]!); set(6, hy + 6, P.lacquer[2]!); set(5, hy + 7, P.lacquer[4]!);
+
+    // 5. Sculpted Ceremonial Guardian Lion-Dance Headpiece pushed up on his brow (rich gilded lacquer + scalloped fur!)
+    const ly0 = hy - 13;
+    // curved golden guardian horn sweeping proudly up from crown
+    fill(c, -6, ly0 - 14, 4, ly0 - 5, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const t = clamp(((ly0 - 5) - ly) / 9, 0, 1);
+      const cx = 0.5 - t * 3.8;
+      const hw = 2.4 * (1 - t * 0.62);
+      if (Math.abs(lx - cx) > hw) return 0;
+      if (lx - cx < -hw + 0.9) return goldEdge;
+      return lx - cx > 0 ? P.gold[0]! : P.gold[2]!;
+    });
+    // tufted gilded lion ears flanking the crown
+    for (const [ex, shift] of [[-8.5, -1], [5.5, 1]] as const) {
+      fill(c, ex - 3.5, ly0 - 11, ex + 3.5, ly0 - 3, (x, y) => {
+        const lx = c.lx(x + 0.5) - ex, ly = c.ly(y + 0.5) - (ly0 - 11);
+        const w = 1.0 + ly * 0.36;
+        if (Math.abs(lx - shift * (1 - ly / 8)) > w) return 0;
+        if (lx < -w + 0.9) return redEdge;
+        if (Math.abs(lx) < w * 0.48 && ly > 2.2) return P.gold[1]!;
+        return tone(P.red, lx > 0 ? 0.34 : 0.62, x, y, 0.14);
+      });
+    }
+    // multi-faceted crimson lacquer lion-head dome with jade forehead mirror, gilded scroll ridges, sculpted eye & snout
+    fill(c, -13, ly0 - 9.5, 16.5, ly0 + 8, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      // scalloped cloud-fur brow ruff hanging slightly below the crimson shell (+x front lip!)
+      const furWave = Math.sin(lx * 0.72) * 1.4;
+      const inFur = lx > -11.5 && lx < 14.5 && ly > ly0 + 2.4 + furWave * 0.4 && ly < ly0 + 6.8 + furWave;
+      if (inFur) {
+        if (ly > ly0 + 5.7 + furWave) return P.paper[3]!;
+        const tuft = Math.abs(((lx + 20) % 4.5) - 2.25) < 0.7 ? 0.16 : 0;
+        return tone(P.paper, clamp(0.14 - lx / 36 + (ly - (ly0 + 2.4)) * 0.08 + tuft, 0.02, 0.66), x, y, 0.14);
+      }
+      const d = Math.hypot((lx - 1.5) / 13.0, (ly - ly0) / 8.2);
+      if (d > 1) return 0;
+      if (d > 0.88 && (lx < 0 || ly > ly0 + 1)) return redEdge;
+      // sculpted carved gold snout bulb projecting at front-right (+x)
+      const sn = Math.hypot((lx - 10.6) / 3.4, (ly - (ly0 + 0.6)) / 2.8);
+      if (sn < 1) {
+        if (sn > 0.80 && ly > ly0 + 1) return goldEdge;
+        if (Math.hypot(lx - 11.4, ly - (ly0 + 1.2)) < 0.9) return redEdge; // nostril notch
+        return tone(P.gold, clamp(0.16 - (lx - 10.6) / 10 + (ly - ly0) / 10, 0.04, 0.72), x, y, 0.14);
+      }
+      // glowing carved jade forehead mirror medallion ringed in gold
+      const mr = Math.hypot((lx - 2.2) / 3.0, (ly - (ly0 - 4.4)) / 2.4);
+      if (mr < 1) {
+        if (mr > 0.64) return P.gold[1]!;
+        return lx > 2.2 ? P.jade[0]! : P.jade[2]!;
+      }
+      // sweeping curved gilded brow ridge scroll over the lion eye
+      const browY = ly0 - 4.2 + Math.pow((lx - 5.2) / 4.2, 2) * 1.4;
+      if (lx > 0.5 && lx < 10.0 && Math.abs(ly - browY) < 1.05) return lx > 5 ? P.gold[0]! : P.gold[2]!;
+      // expressive wide sculpted lion-dance eye with gold lid & dark sparkling pupil
+      const ed = Math.hypot((lx - 5.6) / 2.9, (ly - (ly0 - 0.8)) / 2.6);
+      if (ed < 1) {
+        if (ed > 0.74) return P.gold[1]!;
+        if (Math.hypot(lx - 6.3, ly - (ly0 - 0.8)) < 1.1) return P.ink[0]!;
+        return P.paper[0]!;
+      }
+      // carved gilded cheek scroll on the shaded rear half of the mask
+      if (lx > -7.5 && lx < -1.5 && Math.abs(Math.hypot(lx + 4.5, ly - (ly0 + 0.2)) - 2.3) < 0.75) return P.bronze[1]!;
+      // richly shaded oxblood-to-vermilion lacquer dome (+x front lit!)
+      const litL = clamp(0.48 - (lx / 20) * 0.28 + (ly - ly0) / 22, 0.26, 0.92);
+      return tone(P.red, litL, x, y, 0.14);
+    });
+
+    // 6. Near Draped Ceremonial Bell-Sleeve & Lacquered Rosewood Gong Mallet with Tufted Crimson Striker!
+    const sh: [number, number] = [10, -48 + breathe];
+    const hand: [number, number] = f === 2 ? [20, -76 + breathe] : f === 3 ? [30, -50 + breathe] : [17, -33 + breathe];
+    {
+      const dx = hand[0] - sh[0], dy = hand[1] - sh[1], l2 = Math.max(1, dx * dx + dy * dy);
+      fill(c, Math.min(sh[0], hand[0]) - 9, Math.min(sh[1], hand[1]) - 9, Math.max(sh[0], hand[0]) + 9, Math.max(sh[1], hand[1]) + 11, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const t = clamp(((lx - sh[0]) * dx + (ly - sh[1]) * dy) / l2, 0, 1);
+        const px = sh[0] + dx * t, py = sh[1] + dy * t;
+        const droop = ly > py ? (1.15 + t * 0.65) : 0.92;
+        const rad = 3.8 + t * 3.1;
+        const dist = Math.hypot(lx - px, (ly - py) / droop) / rad;
+        if (dist > 1) return 0;
+        if (dist > 0.84 && (ly > py || lx < px)) return goldEdge;
+        if (t > 0.78) {
+          if (t < 0.85) return P.gold[1]!;
+          return tone(P.lacquer, clamp(0.46 + (ly - py) * 0.04, 0.26, 0.88), x, y, 0.14);
+        }
+        const lit = clamp(0.32 + (ly - py) / (rad * 2.2) - (lx - px) / (rad * 3.8), 0.08, 0.86);
+        return tone(BROCADE, lit, x, y, 0.14);
+      });
+    }
+    // warm sunlit herald hand gripping the mallet shaft
+    fill(c, hand[0] - 3.0, hand[1] - 3.0, hand[0] + 3.0, hand[1] + 3.0, (x, y) => {
+      const lx = c.lx(x + 0.5) - hand[0], ly = c.ly(y + 0.5) - hand[1];
+      const d = Math.hypot(lx, ly);
+      if (d > 2.9) return 0;
+      if (d > 2.1 && ly > 0.4) return skinEdge;
+      return lx > 0 ? P.skin[0]! : P.skin[1]!;
+    });
+    // tapered rosewood mallet shaft with antique bronze ferrule & small silk grip tassel
+    const mdx = f === 2 ? 0.18 : f === 3 ? 0.95 : 0.30;
+    const mdy = f === 2 ? -0.98 : f === 3 ? -0.25 : 0.95;
+    const mLen = 20, mx = hand[0] + mdx * mLen, my = hand[1] + mdy * mLen;
+    fill(c, Math.min(hand[0], mx) - 4, Math.min(hand[1], my) - 4, Math.max(hand[0], mx) + 4, Math.max(hand[1], my) + 4, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const t = clamp(((lx - hand[0]) * (mx - hand[0]) + (ly - hand[1]) * (my - hand[1])) / (mLen * mLen), 0, 1);
+      const px = hand[0] + (mx - hand[0]) * t, py = hand[1] + (my - hand[1]) * t;
+      const dist = Math.hypot(lx - px, ly - py);
+      if (dist > 1.8) return 0;
+      if (t > 0.72 && t < 0.84) return P.gold[2]!; // bronze collar ferrule
+      return dist > 1.15 && (ly > py || lx < px) ? P.umber[5]! : P.timber[2]!;
+    });
+    // plush tufted crimson velvet mallet striker head with sunlit highlight
+    fill(c, mx - 5, my - 5, mx + 5, my + 5, (x, y) => {
+      const lx = c.lx(x + 0.5) - mx, ly = c.ly(y + 0.5) - my;
+      const d = Math.hypot(lx, ly);
+      if (d > 4.6) return 0;
+      if (d > 3.7 && (lx < 0 || ly > 0.6)) return redEdge;
+      if (Math.hypot(lx - 1.1, ly + 1.1) < 1.7) return P.red[2]!; // sunlit plush highlight (+x front!)
+      return tone(P.red, clamp(0.48 - lx / 12 + ly / 12, 0.28, 0.92), x, y, 0.14);
+    });
   },
 });
 
@@ -322,31 +1092,58 @@ export interface GlintP {
   frame?: number;
 }
 
-/** The gold "finish" glint over a staggered champion: a four-point star that pulses (4 frames). */
+/** The gold "finish" glint over a staggered champion: crisp 8-point celestial starburst (4 frames). */
 export const glint = definePainter<GlintP>("glint", {
   bounds() {
     return [-70, -70, 70, 70];
   },
   paint(c, p) {
     const f = p.frame ?? 0;
-    const r = [34, 50, 64, 50][f % 4]!;
-    const w = [5, 7, 8, 7][f % 4]!;
-    for (const [ax, ay] of [[1, 0], [0, 1]] as const) {
-      for (let t = -r; t <= r; t += 1 / c.d) {
-        const k = 1 - Math.abs(t) / r;
-        const half = Math.max(0.5, w * k * k);
-        for (let s = -half; s <= half; s += 1 / c.d) {
-          const x = ax ? t : s, y = ay ? t : s;
-          const X = Math.round(c.X(x)), Y = Math.round(c.Y(y));
-          c.buf.set(X, Y, Math.abs(s) < half * 0.4 ? P.gold[0]! : P.gold[2]!);
+    const r = [36, 52, 64, 52][f % 4]!;
+    const w = [5.5, 7.0, 8.2, 7.0][f % 4]!;
+    const diagR = r * 0.44;
+    // Crisp subtle sparkle ring on bright frames (1px pixel-stepped dots, zero muddy blob!)
+    if (f % 2 === 1) {
+      const rr = r * 0.56;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + (f === 3 ? 0.2 : 0);
+        const sx = Math.cos(a) * rr, sy = Math.sin(a) * rr;
+        const X = Math.round(c.X(sx)), Y = Math.round(c.Y(sy));
+        c.buf.set(X, Y, i % 2 === 0 ? P.gold[0]! : P.gold[2]!);
+        if (i % 4 === 0) { c.buf.set(X + 1, Y, P.gold[1]!); c.buf.set(X, Y + 1, P.gold[1]!); }
+      }
+    }
+    // 4 shorter crisp diagonal star spikes
+    for (const [ax, ay] of [[0.707, 0.707], [-0.707, 0.707]] as const) {
+      const nx = -ay, ny = ax;
+      for (let t = -diagR; t <= diagR; t += 0.6 / c.d) {
+        const k = 1 - Math.abs(t) / diagR;
+        const half = Math.max(0.5, w * 0.45 * k * k);
+        for (let s = -half; s <= half; s += 0.6 / c.d) {
+          const X = Math.round(c.X(ax * t + nx * s)), Y = Math.round(c.Y(ay * t + ny * s));
+          c.buf.set(X, Y, Math.abs(s) < half * 0.45 ? P.gold[1]! : P.bronze[2]!);
         }
       }
     }
-    oval(c, 0, 0, 7, 7, () => P.paper[0]!);
-    if (f % 2 === 1) {
-      // a dithered ring on the bright beats
-      oval(c, 0, 0, r * 0.6, r * 0.6, (x, y, _du, _dv, d) => (d > 0.82 && bayer4(x, y) > 0.4 ? P.gold[1]! : 0));
+    // 4 long razor-sharp cardinal starburst rays
+    for (const [ax, ay] of [[1, 0], [0, 1]] as const) {
+      for (let t = -r; t <= r; t += 0.6 / c.d) {
+        const k = 1 - Math.abs(t) / r;
+        const half = Math.max(0.5, w * k * k);
+        for (let s = -half; s <= half; s += 0.6 / c.d) {
+          const x = ax ? t : s, y = ay ? t : s;
+          const X = Math.round(c.X(x)), Y = Math.round(c.Y(y));
+          c.buf.set(X, Y, Math.abs(s) < half * 0.34 ? P.paper[0]! : Math.abs(s) < half * 0.72 ? P.gold[0]! : P.gold[2]!);
+        }
+      }
     }
+    // Glowing diamond ivory-and-gold core
+    fill(c, -9, -9, 9, 9, (x, y) => {
+      const d = Math.abs(c.lx(x + 0.5)) + Math.abs(c.ly(y + 0.5));
+      if (d > 8.5) return 0;
+      if (d < 4.5) return P.paper[0]!;
+      return d < 6.8 ? P.gold[0]! : P.gold[1]!;
+    });
   },
 });
 
@@ -355,7 +1152,7 @@ export interface HpBarP {
   frame?: number;
 }
 
-/** The champion's HP: a paper strip with a red ink fill and a gold rim; the last twentieth is the sliver. */
+/** The champion's HP: carved imperial scroll plaque bar with gilded rollers, vermilion seal-ink & segment ticks. */
 export const hpbar = definePainter<HpBarP>("hpbar", {
   bounds() {
     return [-76, -18, 76, 2];
@@ -363,12 +1160,30 @@ export const hpbar = definePainter<HpBarP>("hpbar", {
   paint(c, p) {
     const k = clamp((p.frame ?? 20) / 20, 0, 1);
     const sliver = k <= 0.05;
-    fill(c, -72, -16, 72, 0, (x, y, u, v) => {
-      // an ink edge, a gold rim (it pulses brighter at the sliver), red ink over paper
-      if (v < 0.1 || v > 0.9 || u < 0.012 || u > 0.988) return P.ink[0]!;
-      if (v < 0.24 || v > 0.76 || u < 0.03 || u > 0.97) return sliver ? P.gold[1]! : P.gold[3]!;
-      if ((u - 0.03) / 0.94 < k) return tone(P.red, v < 0.45 ? 0.15 : 0.4, x, y, 0.3);
-      return tone(P.paper, 0.15, x, y, 0.3);
+    // Carved gilded scroll end-roller finials at left & right ends
+    for (const sx of [-72, 72] as const) {
+      fill(c, sx - 3.5, -17, sx + 3.5, 1, (x, y, u, v) => {
+        if (v < 0.06 || v > 0.94 || u < 0.12 || u > 0.88) return P.umber[5]!;
+        if (v < 0.20 || v > 0.80) return u < 0.5 ? P.gold[0]! : P.bronze[2]!;
+        return tone(P.lacquer, clamp(0.38 + u * 0.36, 0.22, 0.88), x, y, 0.14);
+      });
+    }
+    // Main framed vermilion-and-parchment HP bar
+    fill(c, -69, -15, 69, -1, (x, y, u, v) => {
+      if (v < 0.10 || v > 0.90 || u < 0.01 || u > 0.99) return P.umber[5]!;
+      if (v < 0.24 || v > 0.76 || u < 0.025 || u > 0.975) {
+        return sliver ? (v < 0.5 ? P.gold[0]! : P.gold[1]!) : (v < 0.5 ? P.gold[1]! : P.bronze[3]!);
+      }
+      const fu = (u - 0.025) / 0.95;
+      // subtle quarter-HP gold tick marks along the top edge
+      if (v < 0.36 && (Math.abs(fu - 0.25) < 0.008 || Math.abs(fu - 0.50) < 0.008 || Math.abs(fu - 0.75) < 0.008)) {
+        return P.bronze[3]!;
+      }
+      if (fu < k) {
+        if (Math.abs(fu - k) < 0.012 && k < 0.99) return P.gold[0]!; // gleaming leading edge
+        return v < 0.42 ? P.red[1]! : v < 0.62 ? P.red[2]! : tone(P.red, 0.54, x, y, 0.14);
+      }
+      return v < 0.40 ? P.paper[2]! : tone(P.paper, 0.30, x, y, 0.14);
     });
   },
 });
@@ -378,7 +1193,7 @@ export interface InstallBarP {
   frame?: number;
 }
 
-/** The Lion's install bar: ten paper tiles lying on the floor, each turning gold as it is laid. */
+/** The Lion's install bar: ten imperial talisman tiles along the stone ring, igniting gold & vermilion as laid. */
 export const installbar = definePainter<InstallBarP>("installbar", {
   bounds() {
     return [-180, -8, 180, 10];
@@ -388,12 +1203,19 @@ export const installbar = definePainter<InstallBarP>("installbar", {
     for (let i = 0; i < 10; i++) {
       const x0 = -170 + i * 34;
       const on = i < n;
-      fill(c, x0, -4, x0 + 30, 6, (x, y, u, v) => {
-        const edge = u < 0.05 || u > 0.95 || v < 0.15 || v > 0.85;
-        if (!on) return edge ? P.paper[3]! : bayer4(x, y) > 0.75 ? P.paper[1]! : 0;
-        if (edge) return P.gold[3]!;
-        if (Math.abs(u - 0.5) < 0.12 && Math.abs(v - 0.5) < 0.3) return P.red[3]!;
-        return tone(P.gold, 0.15, x, y, 0.3);
+      fill(c, x0, -5, x0 + 30, 6, (x, y, u, v) => {
+        const edge = u < 0.06 || u > 0.94 || v < 0.14 || v > 0.86;
+        if (!on) {
+          if (edge) return v < 0.5 ? P.stone[2]! : P.karst[6]!;
+          return Math.abs(u - 0.5) < 0.08 && Math.abs(v - 0.5) < 0.22 ? P.stone[3]! : 0;
+        }
+        if (edge) return v < 0.5 ? P.gold[0]! : P.bronze[4]!;
+        if (u < 0.13 || u > 0.87 || v < 0.24 || v > 0.76) return P.gold[1]!;
+        // crisp vermilion seal stamp emblem in tile center
+        if (Math.abs(u - 0.5) < 0.16 && Math.abs(v - 0.5) < 0.24) {
+          return Math.abs(u - 0.5) < 0.05 && Math.abs(v - 0.5) < 0.10 ? P.gold[0]! : P.red[2]!;
+        }
+        return tone(P.gold, clamp(0.14 + v * 0.24, 0.06, 0.64), x, y, 0.14);
       });
     }
   },

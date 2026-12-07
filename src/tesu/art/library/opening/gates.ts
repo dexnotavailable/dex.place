@@ -29,14 +29,18 @@ import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { clamp, hash, hash1, tone, vnoise, vnoise1 } from "../../raster.ts";
 
-// (r023) the red lacquer aged toward the Ink Palace's crimson: every P.red tone here is pushed this far
-// down the ramp, so the shafts sit in #ca3220/#9c2217 with #ee4c31 for the lit stripe, and the two
-// palest steps survive only as the 1-px lit bevels (the direct P.red[1] picks). P.red itself is shared.
-const LACQUER_AGE = 0.14;
-const redT = (t: number): number => clamp(t + LACQUER_AGE, 0, 1);
-// (r023) a paifang's fore-and-aft braces: short steep knee props socketed at the foot, not an A-frame
-// across the road (the head at a share of the outer post's height, the foot's reach a share of the gate's)
-const BRACE_TOP = 0.26, BRACE_D = 0.11;
+// (r023 -> Round 1 Palace Unification) Deep weathered Imperial Crimson lacquer matched to the Ink
+// Palace & Watchtower: sunlit west bevel in #ca3220 (P.red[3]), body in #9c2217/#6c1610 (P.red[4..5]),
+// core shade & contours turning into rich P.umber[3..5] (zero screaming neon orange-red!).
+const LACQUER_AGE = 0.34;
+/** Weathered imperial crimson pixel: deep oxblood body turning to dark umber in deep shadow. */
+function crimsonPx(t: number, X: number, Y: number): number {
+  const ct = clamp(t + LACQUER_AGE, 0.52, 1.35);
+  if (ct > 1.02) return tone(P.umber, clamp(0.45 + (ct - 1.02) * 1.5, 0.35, 0.98), X, Y, 0.28);
+  return tone(P.red, clamp(ct, 0.52, 1), X, Y, 0.28);
+}
+// (r023) a paifang's carved stone clamp plinth reach along the road
+const BRACE_TOP = 0.22, BRACE_D = 0.095;
 
 export interface GateP {
   kind?: "torii" | "paifang";
@@ -211,39 +215,42 @@ interface PillarO {
  */
 function pillarPx(c: PaintCtx, u: number, a: number, k: number, X: number, Y: number, o: PillarO): number {
   const rt = roundT(u) * (o.far ? 0.55 : 1);
+  // Crisp dark pixel-art contour matching Ink Palace columns
+  if (!o.small && (u < 0.05 || u > 0.95)) return P.umber[5]!;
   if (o.wet) {
     const wh = 4 + 2 * hash1(o.seed, 3);
     if (a < 0.7 / c.d) return P.cloud[2]!;
-    if (a < wh) return tone(P.red, redT(0.8 + rt * 0.5), X, Y, 0.3);
+    if (a < wh) return crimsonPx(0.84 + rt * 0.4, X, Y);
   }
   const sleeve = a < o.sleeve;
-  if (o.sleeve > 0 && Math.abs(a - o.sleeve) < 1.3 / c.d) return tone(P.gold, u < 0.4 ? 0.3 : u < 0.8 ? 0.55 : 0.8, X, Y, 0.3);
+  if (o.sleeve > 0 && Math.abs(a - o.sleeve) < 1.3 / c.d) return tone(P.bronze, u < 0.38 ? 0.24 : u < 0.78 ? 0.48 : 0.78, X, Y, 0.28);
   if (sleeve) {
-    let t = 0.5 + rt * 0.9 + (o.far ? 0.12 : 0);
-    // splashes of road dust on the black, low down
-    if (!o.small && a < o.sleeve * 0.35 && vnoise(u * 7, a / 3, o.seed + 9) > 0.66) return tone(P.stone, 0.62, X, Y, 0.3);
-    return tone(P.lacquer, clamp(t, 0, 1), X, Y, 0.3);
+    let t = 0.56 + rt * 0.85 + (o.far ? 0.14 : 0);
+    // weathered stone dust & lichen flecks near the base
+    if (!o.small && a < o.sleeve * 0.35 && vnoise(u * 7, a / 3, o.seed + 9) > 0.68) return tone(P.karst, 0.72, X, Y, 0.3);
+    return tone(P.lacquer, clamp(t, 0.18, 1), X, Y, 0.28);
   }
-  let ramp: readonly number[] = P.red;
-  let t = 0.46 + rt + (o.far ? 0.14 : 0);
+  let t = 0.48 + rt + (o.far ? 0.20 : 0);
   // the beams' shadow falls on the shaft under them, the sun high and west: deeper on the east
   for (const [top, len] of o.shadows) {
     const below = top - a;
-    if (below > -0.5 && below < len * (0.45 + 0.55 * u)) t += below < len * 0.3 ? 0.24 : 0.18;
+    if (below > -0.5 && below < len * (0.45 + 0.55 * u)) t += below < len * 0.3 ? 0.28 : 0.20;
   }
   if (!o.small) {
-    // rain streaks run down from the beams, darker where the water runs most
-    const st = vnoise(u * 9, a / 38, o.seed + 3);
-    if (st > 0.68 && k > 0.25) t += 0.1 * (k - 0.25) / 0.75 + 0.05;
-    // sun-faded lacquer: a paler patch on the lit side
-    if (u > 0.08 && u < 0.42 && vnoise(u * 5, a / 16, o.seed + 4) > 0.68) t -= 0.08;
-    // chips near the foot: dark wood showing through
-    if (c.d >= 0.5 && a < o.sleeve + 40 && hash(Math.floor(u * 12), Math.floor(a / 2), o.seed + 5) < 0.03) {
-      ramp = P.timber;
-      t = 0.82;
+    // subtle vertical timber grain & weathered lacquer seams
+    const grain = (vnoise(u * 14, a / 22, o.seed + 2) - 0.5) * 0.10;
+    t += grain;
+    // rain streaks run down from the beams, darker where water runs most
+    const st = vnoise(u * 9, a / 36, o.seed + 3);
+    if (st > 0.66 && k > 0.20) t += 0.12 * (k - 0.20) / 0.80 + 0.06;
+    // sun-weathered patina on lit side (muted, never bright orange)
+    if (u > 0.10 && u < 0.38 && vnoise(u * 5, a / 16, o.seed + 4) > 0.72) t -= 0.06;
+    // chips & bark-wear near the foot: dark weathered cedar showing through
+    if (c.d >= 0.5 && a < o.sleeve + 46 && hash(Math.floor(u * 12), Math.floor(a / 2), o.seed + 5) < 0.04) {
+      return tone(P.umber, clamp(0.68 + rt * 0.4, 0.4, 1), X, Y, 0.28);
     }
   }
-  return tone(ramp, ramp === P.red ? redT(t) : clamp(t, 0, 1), X, Y, 0.3);
+  return crimsonPx(t, X, Y);
 }
 
 /**
@@ -254,55 +261,62 @@ function pillarPx(c: PaintCtx, u: number, a: number, k: number, X: number, Y: nu
  * GateP.ground): deeper on the downhill side instead of floating over the road there, cut at the
  * road on the uphill side instead of hanging over its edge.
  */
-function drum(v: View, x: number, z: number, gy: number, r: number, hh: number, seed: number, ground?: [number, number]): void {
+function drum(v: View, x: number, z: number, gy: number, r: number, hh: number, seed: number, ground?: [number, number], gx0 = x, gOff = 0): void {
   const { c, D, s } = v;
   const xc = x + s * z;
   const d = c.d;
   // the plinth: a low squared block, its top edge lit, chipped corners, half in the path
   const pr = r * 1.22, ph = hh * 0.42;
   {
-    const sink = Math.max(0, groundAt(ground, xc - pr - x), groundAt(ground, xc + pr - x));
+    const sink = Math.max(0, groundAt(ground, xc - pr - gx0) - gOff, groundAt(ground, xc + pr - gx0) - gOff);
     const Ya = Math.max(D.Y0, Math.floor(c.Y(gy - ph))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(gy + 3 + sink)));
     const Xa = Math.max(D.X0, Math.floor(c.X(xc - pr))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(xc + pr)));
     for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
       const lx = c.lx(X + 0.5) - xc, ly = c.ly(Y + 0.5) - gy;
-      // the road's line under this column, px below the gate's foot
-      const g = groundAt(ground, c.lx(X + 0.5) - x);
+      // the road's line under this column, px below this plinth's own foot
+      const g = groundAt(ground, c.lx(X + 0.5) - gx0) - gOff;
       if (ly >= 3 + g) continue;
       const ex = pr - Math.abs(lx);
-      // chipped corners
-      if (ly < -ph + 2.5 && ex < 2.5 - (ly + ph) * 0.6 + 2 * hash1(Math.sign(lx) + 3, seed)) continue;
+      // rough-hewn chipped stone corners & weathered quarry edges (never smooth cake slabs)
+      if (ly < -ph + 3.0 && ex < 3.0 - (ly + ph) * 0.65 + 2.2 * hash1(Math.sign(lx) + 3, seed)) continue;
       const u = (lx + pr) / (2 * pr);
-      let t = u < 0.12 ? 0.22 : u < 0.6 ? 0.38 : u < 0.9 ? 0.55 : 0.72;
-      if (ly < -ph + 1.4 / d) t = u < 0.6 ? 0.08 : 0.3;
-      if (d >= 0.5 && vnoise(lx / 2.5, ly / 1.5, seed + 3) > 0.7) t += 0.13;
-      let col = tone(P.stone, clamp(t, 0, 1), X, Y, 0.3);
-      if (ly > -ph * (0.3 + 0.6 * vnoise1(lx / 4, seed + 4)) && vnoise1(lx / 5 + 9, seed + 5) > 0.45) col = tone(P.moss, clamp(0.5 + u * 0.25 + (ly > g ? 0.15 : 0), 0, 1), X, Y, 0.35);
-      if (ly > g) col = tone(P.karst, 0.82 + (u > 0.5 ? 0.1 : 0), X, Y, 0.3);
+      const grain = (vnoise(lx / 4.2, ly / 3.4, seed + 19) - 0.5) * 0.22;
+      let t = (u < 0.14 ? 0.44 : u < 0.60 ? 0.56 : u < 0.88 ? 0.72 : 0.86) + grain;
+      if (ly < -ph + 1.5 / d) t = u < 0.58 ? 0.30 : 0.54;
+      // dark weathered stone border & vertical joint fissure
+      if (ex < 1.2 / d) t = 0.92;
+      if (d >= 0.5 && Math.abs(lx - (hash1(1, seed + 8) - 0.5) * pr * 0.7) < 0.8 && ly > -ph + 2) t += 0.24;
+      const useWarm = vnoise(lx / 8, ly / 6, seed + 22) > 0.56 && t < 0.66;
+      let col = tone(useWarm ? P.stone : P.karst, clamp(t, 0.24, 0.96), X, Y, 0.22);
+      if (ly > -ph * (0.28 + 0.58 * vnoise1(lx / 4, seed + 4)) && vnoise1(lx / 5 + 9, seed + 5) > 0.44) {
+        col = tone(ly > g - 2 ? P.pine : P.moss, clamp(0.50 + u * 0.25 + (ly > g ? 0.15 : 0), 0.30, 0.94), X, Y, 0.28);
+      }
+      if (ly > g) col = tone(P.karst, 0.84 + (u > 0.5 ? 0.1 : 0), X, Y, 0.26);
       D.put(X, Y, z - pr * 0.8, col);
     }
   }
-  // the drum: rounded, its lit shoulder west
+  // the kamebara drum: rough-hewn weathered dark granite/limestone collar, deeply carved & mossy
   const g2 = gy - ph + 1;
   const Ya = Math.max(D.Y0, Math.floor(c.Y(g2 - hh))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(g2)));
   for (let Y = Ya; Y < Yb; Y++) {
     const ly = c.ly(Y + 0.5) - g2;
     const up = clamp(-ly / hh, 0, 1);
-    const rr = r * Math.pow(Math.max(0, 1 - Math.pow(up, 2.6)), 1 / 2.6);
+    const rr = r * Math.pow(Math.max(0, 1 - Math.pow(up, 2.4)), 1 / 2.4) * (1 + (vnoise1(ly / 3, seed + 29) - 0.5) * 0.06);
     const Xa = Math.max(D.X0, Math.floor(c.X(xc - rr))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(xc + rr)));
     for (let X = Xa; X < Xb; X++) {
       const lx = c.lx(X + 0.5) - xc;
       const dx = lx / rr;
       if (dx < -1 || dx > 1) continue;
-      let t = dx < -0.7 ? 0.2 : dx < -0.2 ? 0.08 : dx < 0.35 ? 0.3 : dx < 0.75 ? 0.5 : 0.66;
-      if (up > 0.8) t -= 0.1;
-      // a groove round the drum a third of the way up
-      if (Math.abs(up - 0.3) < 0.06) t += 0.22;
-      if (d >= 0.5 && vnoise(lx / 3, ly / 2, seed) > 0.72) t += 0.14;
-      let col = tone(P.stone, clamp(t, 0, 1), X, Y, 0.3);
-      // lichen on the shoulder, moss in the groove
-      if (up > 0.55 && vnoise(lx / 2.2, ly / 2.2, seed + 6) > 0.74) col = tone(P.moss, 0.25 + (dx > 0 ? 0.2 : 0), X, Y, 0.3);
-      else if (Math.abs(up - 0.3) < 0.08 && vnoise1(lx / 3, seed + 7) > 0.5) col = tone(P.moss, 0.55 + dx * 0.15, X, Y, 0.35);
+      const grain = (vnoise(lx / 3.5, ly / 2.8, seed + 25) - 0.5) * 0.22;
+      let t = (dx < -0.68 ? 0.42 : dx < -0.18 ? 0.34 : dx < 0.35 ? 0.54 : dx < 0.76 ? 0.70 : 0.86) + grain;
+      if (up > 0.82) t -= 0.08;
+      // deeply carved molding groove + dark outer edge contour
+      if (Math.abs(up - 0.34) < 0.075 || Math.abs(dx) > 0.90) t += 0.24;
+      const useWarm = vnoise(lx / 7, ly / 5, seed + 26) > 0.52 && t < 0.64;
+      let col = tone(useWarm ? P.stone : P.karst, clamp(t, 0.24, 0.96), X, Y, 0.22);
+      // dark lichen & moss tucked into groove and lower shoulder
+      if (up > 0.56 && vnoise(lx / 2.4, ly / 2.4, seed + 6) > 0.72) col = tone(P.moss, 0.44 + (dx > 0 ? 0.22 : 0), X, Y, 0.28);
+      else if (Math.abs(up - 0.34) < 0.09 && vnoise1(lx / 3, seed + 7) > 0.48) col = tone(P.pine, 0.42 + dx * 0.18, X, Y, 0.28);
       D.put(X, Y, z - r * Math.sqrt(1 - dx * dx), col);
     }
   }
@@ -312,21 +326,21 @@ function drum(v: View, x: number, z: number, gy: number, r: number, hh: number, 
       const gx = xc + (hash1(i, seed + 7) - 0.5) * pr * 2.6;
       const gh = 2 + 7 * hash1(i, seed + 8);
       const lean = (hash1(i, seed + 9) - 0.5) * 0.8;
-      const gg = gy + 1 + groundAt(ground, gx - x);
+      const gg = gy + 1 + groundAt(ground, gx - gx0) - gOff;
       for (let a = 0; a < gh; a += 1 / d) D.put(Math.round(c.X(gx + lean * a)), Math.round(c.Y(gg - a)), z - pr - 1, P.moss[a < gh * 0.4 ? 5 : a < gh * 0.75 ? 3 : 2]!);
     }
   }
 }
 
 /** Contact shadow on the road east of a foot (the sun is west and high): two hard steps, on the road where it is (`ground`). */
-function contactShadow(v: View, x: number, z: number, gy: number, w: number, ground?: [number, number]): void {
+function contactShadow(v: View, x: number, z: number, gy: number, w: number, ground?: [number, number], gx0 = x, gOff = 0): void {
   const { c, D, s } = v;
   const xc = x + s * z;
-  const ga = groundAt(ground, xc - w * 0.3 - x), gb = groundAt(ground, xc + w * 1.15 - x);
+  const ga = groundAt(ground, xc - w * 0.3 - gx0) - gOff, gb = groundAt(ground, xc + w * 1.15 - gx0) - gOff;
   const Ya = Math.max(D.Y0, Math.floor(c.Y(gy - 1 + Math.min(0, ga, gb)))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(gy + 3 + Math.max(0, ga, gb))));
   const Xa = Math.max(D.X0, Math.floor(c.X(xc - w * 0.3))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(xc + w * 1.15)));
   for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
-    const ly = c.ly(Y + 0.5) - gy - groundAt(ground, c.lx(X + 0.5) - x);
+    const ly = c.ly(Y + 0.5) - gy - (groundAt(ground, c.lx(X + 0.5) - gx0) - gOff);
     if (ly < -1 || ly >= 3) continue;
     const out = (c.lx(X + 0.5) - xc) / w;
     D.put(X, Y, z + 4, out < 0.75 ? P.karst[7]! : P.karst[6]!);
@@ -362,30 +376,41 @@ const groundAt = (ground: [number, number] | undefined, dx: number): number => (
 /** The torii's parts' sizes, from its pillar diameter. */
 function toriiDims(o: Pick<ToriiO, "span" | "h" | "pw" | "small">) {
   const { span, h, pw } = o;
+  const big = !o.small;
   const half = span / 2;
-  const capH = Math.max(1.5, pw * 0.4), redH = Math.max(1.5, pw * 0.38), gapH = Math.max(0.5, pw * 0.05);
-  const kW = pw * 1.75, shimW = pw * 1.16;
-  const sweepK = Math.max(1.5, capH * 0.75);
-  const daiH = Math.max(1, pw * 0.2);
-  const yK = -h, yS = -h + capH + gapH;
+  const capH = Math.max(1.5, pw * (big ? 0.56 : 0.42)), redH = Math.max(1.5, pw * (big ? 0.36 : 0.38)), gapH = Math.max(0.5, pw * 0.05);
+  // Sleek wide concave glazed-jade canopy eaves matching Paifang & Foxiang Ge (snugly seated on shimaki — zero dark gap box!)
+  const kW = pw * (big ? 3.55 : 1.85), shimW = pw * (big ? 1.24 : 1.16);
+  const sweepK = Math.max(1.5, capH * (big ? 0.28 : 0.75));
+  const peak = capH * (big ? 1.08 : 0.42);
+  const ridgeH = big ? Math.max(3, capH * 0.32) : 0;
+  const daiH = Math.max(1, pw * (big ? 0.24 : 0.2));
+  // Seat shimaki snugly right under the concave eave arch (big: +gapH; small: +capH+gapH) so zero blank box sits under the roof
+  const yK = -h, yS = -h + (big ? gapH : capH + gapH);
   const pillarTop = yS + redH + daiH;
-  const nukiY = -h + Math.max(o.small ? 0 : 60, h * 0.24), nukiH = Math.max(1.5, pw * 0.6), nukiW = Math.max(1.5, pw * 0.42);
-  const LK = half + 2.3 * pw, LS = half + 1.5 * pw, LN = half + 1.05 * pw;
-  const legD = h * 0.27, legH = h * 0.46, legR = pw * 0.33;
-  return { half, capH, redH, gapH, kW, shimW, sweepK, daiH, yK, yS, pillarTop, nukiY, nukiH, nukiW, LK, LS, LN, legD, legH, legR };
+  const nukiY = -h + Math.max(o.small ? 0 : 62, h * 0.24), nukiH = Math.max(1.5, pw * 0.56), nukiW = Math.max(1.5, pw * 0.46);
+  const LK = half + 2.1 * pw, LS = half + 1.45 * pw, LN = half + 1.05 * pw;
+  // Ryōbu bracing legs: stately ~0.71h tiered-gate height & balanced stance framing the main shaft
+  const legD = h * 0.245, legH = h * 0.71, legR = pw * 0.35;
+  return { half, capH, redH, gapH, kW, shimW, sweepK, peak, ridgeH, daiH, yK, yS, pillarTop, nukiY, nukiH, nukiW, LK, LS, LN, legD, legH, legR };
 }
 
 /** The box a torii paints, level-1 px around its foot. */
 export function toriiBounds(o: Pick<ToriiO, "span" | "h" | "pw" | "s" | "legs" | "small" | "wet" | "garland" | "ground">): [number, number, number, number] {
   const D = toriiDims(o);
-  const spread = Math.abs(o.s) * D.LK + D.kW / 2 + 4;
-  const legs = o.legs ? D.legD + D.legR * 3.5 + Math.abs(o.s) * D.half + 4 : 0;
+  const spread = Math.abs(o.s) * D.LK + D.kW / 2 + 6;
+  const legCap = D.legR * 4.2;
+  const legPlinth = D.legR * 1.48 * 1.22 + 3;
+  const legs = o.legs ? D.legD + Math.max(legCap, legPlinth) + Math.abs(o.s) * D.half + 6 : 0;
   const foot = o.pw * 1.4;
-  const w = Math.max(spread, legs, foot + Math.abs(o.s) * D.half + 6);
+  const corbel = !o.small && !o.legs ? o.pw * 1.35 + Math.abs(o.s) * D.half + 6 : 0;
+  const w = Math.max(spread, legs, corbel, foot + Math.abs(o.s) * D.half + 6);
   // (torii-1021) the plinths' and the contact shadows' feet follow the road too (drum, contactShadow)
   const foot0 = o.wet || o.small ? 0 : o.pw * 1.4 + Math.abs(o.s) * D.half + 2;
-  const sink = Math.max(0, groundAt(o.ground, -foot0), groundAt(o.ground, foot0), ...(o.legs ? [groundAt(o.ground, -D.legD), groundAt(o.ground, D.legD)] : []));
-  const b: [number, number, number, number] = [-w - 4, -o.h - D.sweepK - D.capH * 0.3 - 6, w + o.pw * 1.4 + 4, 8 + Math.ceil(sink)];
+  const legSpan = D.legD + legPlinth + Math.abs(o.s) * D.half + 2;
+  const sink = Math.max(0, groundAt(o.ground, -foot0), groundAt(o.ground, foot0), ...(o.legs ? [groundAt(o.ground, -legSpan), groundAt(o.ground, legSpan)] : []));
+  const topRise = D.sweepK + D.peak + D.ridgeH * 2.2 + 8;
+  const b: [number, number, number, number] = [-w - 4, -o.h - topRise, w + o.pw * 1.4 + 4, 8 + Math.ceil(sink)];
   if (o.garland) {
     const [gx, gy] = o.garland;
     b[0] = Math.min(b[0], gx - 12);
@@ -404,86 +429,185 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
   const { pw, seed } = o;
   const d = c.d;
   const T = toriiDims(o);
-  const { half, capH, redH, gapH, kW, shimW, sweepK, daiH, yK, yS, pillarTop, nukiY, nukiH, nukiW, LK, LS, LN } = T;
+  const { half, capH, redH, gapH, kW, shimW, sweepK, peak, ridgeH, daiH, yK, yS, pillarTop, nukiY, nukiH, nukiW, LK, LS, LN } = T;
   const lean = Math.max(1, o.span * 0.014);
   const sleeve = o.wet ? 0 : Math.max(8, o.h * 0.1);
   // shadows down the shafts: the cap's (long, the sun high) and the nuki's
-  const shadows: [number, number][] = [[-pillarTop, pw * 1.1], [-nukiY - nukiH, pw * 0.55]];
+  const shadows: [number, number][] = [[-pillarTop, pw * 1.35], [-nukiY - nukiH, pw * 0.65]];
   // the shafts and their stones (far first; the depth test sorts the rest)
   for (const zs of [1, -1]) {
     const far = zs > 0;
     const sd = seed + (far ? 2 : 1);
-    shaft(v, x, zs * half, y, -pillarTop, pw / 2, pw * 0.43, -zs * lean, (u, a, k, X, Y) => pillarPx(c, u, a, k, X, Y, { sleeve, seed: sd, far, shadows, wet: o.wet, small: o.small }));
-    // the daiwa: a black ring at the pillar's head, under the shimaki
+    shaft(v, x, zs * half, y, -pillarTop, pw / 2, pw * 0.43, -zs * lean, (u, a, k, X, Y) => {
+      // Ornate bronze collar ring midway up tall standalone tunnel gate pillars (Ryōbu uses its horizontal tie beams)
+      if (!o.small && !o.legs && Math.abs(k - 0.54) < 0.014 && u > 0.05 && u < 0.95) {
+        return tone(P.bronze, u < 0.36 ? 0.26 : u < 0.76 ? 0.54 : 0.80, X, Y, 0.28);
+      }
+      return pillarPx(c, u, a, k, X, Y, { sleeve, seed: sd, far, shadows, wet: o.wet, small: o.small });
+    });
+    // the daiwa: a dark lacquered collar with antique bronze trim at the pillar's head, under the shimaki
     const zt = zs * half - zs * lean;
-    sweep(v, x, zt - pw * 0.5, zt + pw * 0.5, () => y + pillarTop - daiH, [-pw * 0.56, pw * 0.56, 0, daiH], (sx, sy, end, X, Y) => {
-      const u = (sx + pw * 0.56) / (pw * 1.12);
-      if (end) return tone(P.lacquer, clamp(0.5 + roundT(u) * 0.8 + (sy < daiH * 0.25 ? -0.2 : 0) + (far ? 0.1 : 0), 0, 1), X, Y, 0.3);
+    sweep(v, x, zt - pw * 0.52, zt + pw * 0.52, () => y + pillarTop - daiH, [-pw * 0.58, pw * 0.58, 0, daiH], (sx, sy, end, X, Y) => {
+      const u = (sx + pw * 0.58) / (pw * 1.16);
+      if (end) {
+        if (!o.small && sy > daiH * 0.76) return tone(P.bronze, u < 0.4 ? 0.24 : 0.64, X, Y, 0.28);
+        return tone(P.lacquer, clamp(0.5 + roundT(u) * 0.8 + (sy < daiH * 0.25 ? -0.2 : 0) + (far ? 0.1 : 0), 0, 1), X, Y, 0.3);
+      }
       return tone(P.lacquer, 0.3, X, Y, 0.3);
     });
     if (!o.wet && !o.small) {
-      drum(v, x, zs * half, y, pw * 0.86, Math.max(6, pw * 0.5), sd + 10, o.ground);
+      drum(v, x, zs * half, y, pw * 0.86, Math.max(6, pw * 0.52), sd + 10, o.ground);
       contactShadow(v, x, zs * half, y, pw * 1.05, o.ground);
     }
-    // ryōbu: a leg fore and aft of the pillar along the road, tied to it at two heights, capped
+    // Carved dark-lacquer & crimson scrolled cloud corbels under the nuki on tunnel torii
+    if (!o.small && !o.legs) {
+      const zc = zs * half;
+      const corbelY = y + nukiY + nukiH * 0.28;
+      const corbelReach = pw * 0.94;
+      const corbelH = pw * 0.88;
+      for (const dir of [-1, 1]) {
+        const Xa = Math.max(D.X0, Math.floor(c.X(x + o.s * zc + (dir < 0 ? -corbelReach : pw * 0.36)))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(x + o.s * zc + (dir < 0 ? -pw * 0.36 : corbelReach))));
+        const Ya = Math.max(D.Y0, Math.floor(c.Y(corbelY - 1))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(corbelY + corbelH)));
+        for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
+          const lx = (c.lx(X + 0.5) - (x + o.s * zc)) * dir;
+          const ly = c.ly(Y + 0.5) - corbelY;
+          const u = (lx - pw * 0.36) / Math.max(1, corbelReach - pw * 0.36);
+          const vv = ly / corbelH;
+          if (u < 0 || u > 1 || vv < 0 || vv > 1) continue;
+          // Graceful concave temple cloud-scroll bracket (no flat yellow shelf!)
+          const topDip = u > 0.65 ? Math.pow((u - 0.65) / 0.35, 2) * 0.14 : 0;
+          const curve = Math.pow(1 - u, 1.45) * 0.94 + (u > 0.70 && vv < 0.34 ? 0.18 : 0);
+          if (vv < topDip || vv > curve) continue;
+          let col: number;
+          if (vv < topDip + 0.10 || vv > curve - 0.14 || u > 0.90) col = P.umber[5]!;
+          else if (u > 0.72 && vv < 0.34) col = tone(P.jade, (dir < 0 ? 0.62 : 0.84) + (far ? 0.12 : 0), X, Y, 0.26);
+          else if (u > 0.38 && u < 0.60 && vv > 0.14 && vv < 0.30) col = tone(P.bronze, (dir < 0 ? 0.38 : 0.62) + (far ? 0.16 : 0), X, Y, 0.28);
+          else col = crimsonPx((dir < 0 ? 0.38 : 0.60) + (far ? 0.18 : 0) + vv * 0.18, X, Y);
+          D.put(X, Y, zc - pw * 0.22, col);
+        }
+      }
+      // Warm hanging temple lantern suspended cleanly on the near pillar's clear east side (or west on final gate without garland)
+      if (!far && d >= 0.5) {
+        const lDir = o.garland ? -1 : 1;
+        // Clear the far shaft on the west side by reaching slightly past it on an iron hook arm
+        const hookReach = lDir < 0 ? corbelReach * 1.24 : corbelReach * 1.06;
+        const lhx = x + o.s * zc + lDir * hookReach;
+        const lhy = corbelY + 6;
+        // Dark wrought-iron hook bar from corbel tip to lantern ring
+        const hx0 = Math.min(x + o.s * zc + lDir * corbelReach * 0.78, lhx);
+        const hx1 = Math.max(x + o.s * zc + lDir * corbelReach * 0.78, lhx);
+        for (let hx = hx0; hx <= hx1; hx += 0.5 / d) D.put(Math.round(c.X(hx)), Math.round(c.Y(corbelY + 2)), zc - pw * 0.24, P.lacquer[3]!);
+        for (let sy = 2; sy < 6; sy += 0.5 / d) D.put(Math.round(c.X(lhx)), Math.round(c.Y(corbelY + sy)), zc - pw * 0.24, P.lacquer[3]!);
+        const lr = 4.5, lh = 13.5;
+        const Ya = Math.max(D.Y0, Math.floor(c.Y(lhy))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(lhy + lh + 6)));
+        const Xa = Math.max(D.X0, Math.floor(c.X(lhx - lr - 1))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(lhx + lr + 1)));
+        for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
+          const u = (c.lx(X + 0.5) - (lhx - lr)) / (2 * lr), vv = (c.ly(Y + 0.5) - lhy) / lh;
+          if (vv > 1.0) {
+            if (Math.abs(u - 0.5) < 0.14 && vv < 1.38) D.put(X, Y, zc - pw * 0.25, P.red[4]!);
+            continue;
+          }
+          const kx = Math.abs(u - 0.5) * 2;
+          if (vv < 0.14 || vv > 0.86) {
+            if (kx < 0.68) D.put(X, Y, zc - pw * 0.25, vv < 0.08 ? P.bronze[2]! : P.lacquer[3]!);
+            continue;
+          }
+          if (kx > Math.sqrt(Math.max(0, 1 - Math.pow(vv * 2 - 1, 2))) * 1.05) continue;
+          const core = Math.hypot(u - 0.44, (vv - 0.5) * 1.25);
+          const col = core < 0.28 ? tone(P.ember, 0.16 + core * 2.2, X, Y, 0.3) : crimsonPx(u < 0.32 ? 0.20 : u < 0.70 ? 0.42 : 0.72, X, Y);
+          D.put(X, Y, zc - pw * 0.25, col);
+        }
+      }
+    }
+    // ryōbu: a stately leg fore and aft of the pillar along the road, grounded on its own carved stone drum,
+    // tied to the main shaft at two heights with bronze-strapped crimson beams, and crowned with a sweeping jade gable cap
     if (o.legs) {
       const { legD, legH, legR } = T;
       for (const lx of [-legD, legD]) {
         const ls = sd + 20 + (lx > 0 ? 1 : 0);
         // (round 7) its foot on the road where the road is (the cap and the ties stay level)
         const gl = groundAt(o.ground, lx);
-        shaft(v, x + lx, zs * half, y + gl, legH + gl, legR, legR * 0.9, 0, (u, a, k, X, Y) => pillarPx(c, u, a, k, X, Y, { sleeve: sleeve * 0.8, seed: ls, far, shadows: [[legH + gl, legR * 2.2]], wet: o.wet, small: o.small }));
-        // the ties: two beams along the road from the leg into the pillar, seen whole from the side
-        for (const [ta, th] of [[legH * 0.92, legR * 1.3], [legH * 0.5, legR * 1.1]] as const) {
+        shaft(v, x + lx, zs * half, y + gl, legH + gl, legR, legR * 0.9, 0, (u, a, k, X, Y) => pillarPx(c, u, a, k, X, Y, { sleeve: sleeve * 0.85, seed: ls, far, shadows: [[legH + gl, legR * 2.6]], wet: o.wet, small: o.small }));
+        // Grounded carved stone drum plinth & contact shadow under EVERY ryōbu side leg!
+        if (!o.wet && !o.small) {
+          drum(v, x + lx, zs * half, y + gl, legR * 1.48, Math.max(5, legR * 1.15), ls + 10, o.ground, x, gl);
+          contactShadow(v, x + lx, zs * half, y + gl, legR * 1.8, o.ground, x, gl);
+        }
+        // the ties: two weathered crimson beams along the road from the leg into the pillar, with bronze collar bands
+        for (const [ta, th] of [[legH * 0.88, legR * 1.28], [legH * 0.50, legR * 1.08]] as const) {
           const xa = lx < 0 ? x + lx - legR * 1.6 : x + pw * 0.3, xb = lx < 0 ? x - pw * 0.3 : x + lx + legR * 1.6;
           const len = xb - xa;
           bar(v, xa, xb, zs * half - legR * 0.2, y - ta, th, (u, w, X, Y) => {
             const along = u * len;
-            // the ends past the leg cut square, a darker end grain; lit along the top, the
-            // underside in shade; a wedge driven down beside the main pillar; rain stains
             const outer = lx < 0 ? along : len - along, inner = lx < 0 ? len - along : along;
-            if (outer < legR * 0.6) return tone(P.red, redT(0.62 + (far ? 0.1 : 0) + (w < 0.2 ? -0.2 : 0)), X, Y, 0.3);
-            if (Math.abs(inner - pw * 0.52) < Math.max(1, legR * 0.2) && w > 0.15) return tone(P.lacquer, 0.55, X, Y, 0.3);
-            let t = w < 0.16 ? 0.06 : w < 0.3 ? 0.28 : w < 0.72 ? 0.42 : 0.62;
-            if (w > 0.3 && vnoise(along / 9, w * 2, seed + Math.round(lx) + 7) > 0.72) t += 0.08;
-            if (far) t += 0.12;
-            return tone(P.red, redT(t), X, Y, 0.3);
+            if (w < 0.09 || w > 0.91) return P.umber[5]!;
+            // antique bronze collar strap clamping tie beam to outer leg & main shaft
+            if (Math.abs(outer - legR * 1.55) < 1.3 || Math.abs(inner - pw * 0.42) < 1.3) {
+              return tone(P.bronze, w < 0.3 ? 0.24 : w < 0.72 ? 0.50 : 0.78, X, Y, 0.28);
+            }
+            if (outer < legR * 0.6) return crimsonPx(0.66 + (far ? 0.12 : 0) + (w < 0.2 ? -0.18 : 0), X, Y);
+            if (Math.abs(inner - pw * 0.58) < Math.max(1, legR * 0.2) && w > 0.15) return tone(P.lacquer, 0.55, X, Y, 0.3);
+            let t = w < 0.20 ? 0.18 : w < 0.36 ? 0.34 : w < 0.72 ? 0.50 : 0.72;
+            if (w > 0.3 && vnoise(along / 9, w * 2, seed + Math.round(lx) + 7) > 0.70) t += 0.10;
+            if (far) t += 0.16;
+            return crimsonPx(t, X, Y);
           });
         }
-        // the leg's cap: a small black rain cover running along the road, seen along its length
-        // from this side (a little kasagi face-on: its ends swept up), a red layer under it
-        const capL = legR * 3.4, capT = Math.max(2, legR * 0.85), capRed = Math.max(1.5, legR * 0.6);
-        const zc = zs * half - legR * 1.2;
+        // the leg's cap: sweeping concave glazed emerald-jade temple gable rain roof with upturned tips,
+        // fluted tile ribs, bronze ridge ornament, teal bracket block & deep crimson soffit beam
+        const capL = legR * 3.9, capT = Math.max(3, legR * 1.15), capRed = Math.max(2, legR * 0.62);
+        const zc = zs * half - legR * 1.1;
         const ya = y - legH;
-        const Xa = Math.max(D.X0, Math.floor(c.X(x + lx + o.s * zc - capL - 1))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(x + lx + o.s * zc + capL + 1)));
-        const Ya = Math.max(D.Y0, Math.floor(c.Y(ya - capRed - capT * 2.4))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(ya + 1)));
+        const Xa = Math.max(D.X0, Math.floor(c.X(x + lx + o.s * zc - capL - 2))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(x + lx + o.s * zc + capL + 2)));
+        const Ya = Math.max(D.Y0, Math.floor(c.Y(ya - capRed - capT * 2.6))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(ya + 3)));
         for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
           const sx = c.lx(X + 0.5) - (x + lx + o.s * zc), ly = c.ly(Y + 0.5) - ya;
           const k = Math.abs(sx) / capL;
           if (k > 1) continue;
-          const up = capT * 1.1 * Math.pow(Math.max(0, k - 0.35) / 0.65, 2.2);
-          const redTop = -capRed, capTop = redTop - capT - up * 0.6;
-          const lipBot = redTop - up * 0.6 + (k > 0.7 ? 0 : 0);
+          const up = capT * 0.85 * Math.pow(Math.max(0, k - 0.52) / 0.48, 2.2);
+          const dome = capT * 0.92 * Math.pow(Math.max(0, 1 - k / 0.95), 1.45);
+          const redTop = -capRed;
+          const roofBot = redTop - up * 0.55 + (k > 0.84 ? 0 : 1.2);
+          const roofTop = redTop - capT * 0.55 - dome - up;
           let col = 0;
-          if (ly < 0 && ly >= redTop && k < 0.78) col = tone(P.red, redT(ly < redTop + 1 / d ? 0.1 : 0.42 + (far ? 0.12 : 0)), X, Y, 0.3);
-          else if (ly < lipBot && ly >= capTop - capT * 0.25 * (1 - k * k)) {
-            const w = (ly - (capTop - capT * 0.25 * (1 - k * k))) / (lipBot - capTop + capT * 0.25 * (1 - k * k));
-            col = w < 0.22 ? tone(P.lacquer, 0.1, X, Y, 0.3) : w > 0.82 ? P.lacquer[4]! : tone(P.lacquer, (sx < 0 ? 0.42 : 0.58) + (far ? 0.12 : 0), X, Y, 0.3);
+          // bronze ridge pearl / crest atop the small side roof (receded & darker on far leg so it never looks like twin yellow ears)
+          if (k < 0.09 && ly < roofTop && ly >= roofTop - Math.max(2.2, capT * 0.42)) {
+            col = far ? tone(P.jade, 0.86, X, Y, 0.26) : tone(P.bronze, sx < 0 ? 0.22 : 0.58, X, Y, 0.28);
+          } else if (ly < 2 && ly >= redTop && k < 0.52) {
+            // painted teal-and-bronze mini-bracket + crimson collar directly under the eave
+            col = ly < redTop + 2.0 ? tone(P.jade, (sx < 0 ? 0.56 : 0.82) + (far ? 0.14 : 0), X, Y, 0.26) : (Math.abs(sx) > capL * 0.36 ? tone(P.bronze, 0.44 + (far ? 0.22 : 0), X, Y, 0.28) : crimsonPx(0.46 + (far ? 0.18 : 0), X, Y));
+          } else if (ly < roofBot && ly >= roofTop) {
+            const w = (ly - roofTop) / Math.max(1, roofBot - roofTop);
+            if (k > 0.92 || ly < roofTop + 1.0 / d || ly > roofBot - 1.1 / d) {
+              col = P.pine[5]!;
+            } else if (w > 0.76) {
+              const cap = sx / 4.2 - Math.floor(sx / 4.2) - 0.5;
+              col = Math.abs(cap) < 0.32 ? tone(P.jade, (cap < 0 ? 0.48 : 0.82) + (far ? 0.14 : 0), X, Y, 0.26) : P.pine[5]!;
+            } else {
+              const run = (sx + capL) / 3.4;
+              const fr = run - Math.floor(run);
+              const t = 0.66 + (fr < 0.28 ? -0.22 : fr > 0.72 ? 0.24 : 0) + k * 0.12 + (sx > 0 ? 0.12 : -0.06) + (far ? 0.18 : 0);
+              col = t > 0.88 ? tone(P.pine, clamp(0.45 + (t - 0.88) * 3.0, 0.35, 1), X, Y, 0.26) : tone(P.jade, clamp(t, 0.32, 0.98), X, Y, 0.26);
+            }
           }
           if (col) D.put(X, Y, zc - 0.5, col);
         }
       }
     }
   }
-  // the nuki: its end block toward us, lacquered red, a wedge driven in beside each pillar
+  // the nuki: its end block toward us, weathered imperial crimson with sculpted bronze medallion, dark wedge beside each pillar
   sweep(v, x, -LN, LN, () => nukiY + y, [-nukiW / 2, nukiW / 2, 0, nukiH], (sx, sy, end, X, Y) => {
     const u = (sx + nukiW / 2) / nukiW, w = sy / nukiH;
     if (end) {
-      if (u > 0.84 || w > 0.84) return P.red[5]!;
-      if (w < 0.14) return P.red[1]!;
-      return tone(P.red, redT(u < 0.3 ? 0.5 : 0.62), X, Y, 0.3);
+      if (u > 0.86 || w > 0.86 || u < 0.08) return P.umber[5]!;
+      if (w < 0.14) return P.red[3]!;
+      if (!o.small && d >= 0.5) {
+        const r = Math.hypot((u - 0.48) * nukiW, (w - 0.5) * nukiH);
+        if (r < nukiW * 0.34) return Math.abs(r - nukiW * 0.24) < 0.8 ? P.bronze[1]! : r < nukiW * 0.12 ? P.bronze[2]! : P.lacquer[3]!;
+      }
+      return crimsonPx(u < 0.32 ? 0.50 : 0.66, X, Y);
     }
-    return tone(P.red, redT(w < 0.18 ? 0.08 : w > 0.8 ? 0.5 : 0.24), X, Y, 0.3);
+    return crimsonPx(w < 0.18 ? 0.22 : w > 0.80 ? 0.64 : 0.38, X, Y);
   });
   if (!o.small) {
     for (const zs of [1, -1]) {
@@ -496,54 +620,102 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
       });
     }
   }
-  // (the strut and the plaque between the nuki and the shimaki hang edge-on at the road's middle,
-  // hidden behind the near pillar from this side)
   // the shimaki and the kasagi sweep up toward their ends
   const lift = (z: number, L: number, k: number): number => k * Math.pow(Math.max(0, Math.abs(z) / L - 0.38) / 0.62, 2.1);
   const sweepS = sweepK * 0.42;
-  // the shimaki: the red beam under the cap, its end plated
+  // Painted Ink-Palace teal-and-bronze dougong bracket collar directly beneath the shimaki (full-size gates)
+  if (!o.small) {
+    brackets(v, x, -half - pw * 0.65, half + pw * 0.65, y + yS + redH - 1, shimW * 0.68, Math.max(9, pw * 0.52), pw * 0.48);
+  }
+  // the shimaki: the deep imperial crimson beam under the cap, accented with an antique bronze bead along its upper edge
   sweep(v, x, -LS, LS, (z) => yS + y - lift(z, LS, sweepS), [-shimW / 2, shimW / 2, 0, redH], (sx, sy, end, X, Y) => {
+    const u = (sx + shimW / 2) / shimW, w = sy / redH;
     if (end) {
-      const u = (sx + shimW / 2) / shimW, w = sy / redH;
-      if (u > 0.9 || w > 0.86) return P.red[5]!;
-      if (w < 0.14) return P.red[1]!;
-      return tone(P.red, redT(u < 0.12 ? 0.36 : 0.54), X, Y, 0.3);
+      if (u > 0.88 || w > 0.86 || u < 0.08) return P.umber[5]!;
+      if (!o.small && w < 0.18) return tone(P.bronze, u < 0.45 ? 0.24 : 0.56, X, Y, 0.28);
+      if (w < 0.14) return P.red[3]!;
+      return crimsonPx(u < 0.16 ? 0.42 : 0.60, X, Y);
     }
-    const w = sy / redH;
-    return tone(P.red, redT(w < 0.2 ? 0.02 : w > 0.78 ? 0.42 : 0.16), X, Y, 0.3);
+    if (!o.small && w < 0.18) return P.bronze[2]!;
+    return crimsonPx(w < 0.20 ? 0.20 : w > 0.78 ? 0.60 : 0.34, X, Y);
   });
-  // the kasagi: a heavy black cap, crowned, its lip overhanging the shimaki both sides; its ends
-  // sweep up (the cap's underside lifts at both ends of the profile); gold end plates
-  // the kasagi's section is a small roof over the shimaki (it sheds the rain): a low gable on top,
-  // the lips overhanging both sides and turned up a little at their tips, so from its end the cap
-  // reads as a roof, not a box
-  const peak = capH * 0.42;
-  const kTop = (ax: number): number => -peak * (1 - ax) - capH * 0.2 * Math.pow(Math.max(0, ax - 0.8) / 0.2, 2);
-  const kBot = (ax: number): number => capH * (1 - 0.5 * ax * ax) - capH * 0.18 * Math.pow(Math.max(0, ax - 0.8) / 0.2, 2);
-  sweep(v, x, -LK, LK, (z) => yK + y - lift(z, LK, sweepK), [-kW / 2, kW / 2, -peak - capH * 0.25, capH + gapH], (sx, sy, end, X, Y) => {
+  // the kasagi: for full-size Gate Road torii, a sleek sweeping concave glazed emerald-jade tiled temple canopy
+  // with sharp upturned eaves, fluted barrel tiles, antique bronze ridge finial & dark pine drip caps
+  // (matching the Paifang, Watchtower & Ink Palace roof language with zero bulky belly underneath!).
+  const slab = Math.max(4.5, capH * 0.42);
+  const kTop = (ax: number): number => {
+    if (o.small) return -peak * (1 - ax) - capH * 0.2 * Math.pow(Math.max(0, ax - 0.8) / 0.2, 2);
+    return -peak * Math.pow(Math.max(0, 1 - ax / 0.96), 1.55) - capH * 0.58 * Math.pow(Math.max(0, (ax - 0.58) / 0.42), 2.4);
+  };
+  const kBot = (ax: number): number => {
+    if (o.small) return capH * (1 - 0.5 * ax * ax) - capH * 0.18 * Math.pow(Math.max(0, ax - 0.8) / 0.2, 2);
+    return kTop(ax) + slab * (0.55 + 0.62 * (1 - ax * 0.72));
+  };
+  sweep(v, x, -LK, LK, (z) => yK + y - lift(z, LK, sweepK), [-kW / 2 - 1, kW / 2 + 1, -peak - ridgeH * 2.2 - 2, capH + gapH + 2], (sx, sy, end, X, Y) => {
     const ax = Math.abs(sx) / (kW / 2);
     if (ax > 1) return 0;
     const top = kTop(ax), bot = kBot(ax);
+    // Glazed jade ridge & sculpted antique bronze crest ornament on full-size torii
+    if (!o.small && ax < 0.16) {
+      const rt = -peak - ridgeH * (1 - Math.pow(ax / 0.16, 2.8));
+      if (sy >= rt && sy < top) {
+        return end ? tone(P.jade, sx < 0 ? 0.52 : 0.86, X, Y, 0.26) : P.jade[5]!;
+      }
+      if (end && ax < 0.10 && sy < rt && sy > -peak - ridgeH * 2.15) {
+        const k = (-peak - ridgeH - sy) / Math.max(1, ridgeH * 1.15);
+        const hw = (kW / 2) * (0.08 - 0.045 * k);
+        if (Math.abs(sx) < hw) return k > 0.55 ? tone(P.bronze, sx < 0 ? 0.18 : 0.54, X, Y, 0.28) : tone(P.jade, sx < 0 ? 0.54 : 0.86, X, Y, 0.26);
+      }
+    }
     if (sy < top) return 0;
     if (sy > bot) {
-      // the shadow gap between the cap and the shimaki
-      if (Math.abs(sx) > shimW / 2 || sy > capH + gapH) return 0;
-      return P.lacquer[4]!;
+      // Snug recessed gable pediment between the arched jade underside and the shimaki beam
+      if (Math.abs(sx) > shimW * 0.46 || sy > yS - yK + 1) return 0;
+      if (o.small) return P.lacquer[4]!;
+      // Carved dark-crimson gable recess with bronze center boss under the arched roof peak
+      const edge = Math.abs(sx) > shimW * 0.40 || sy < bot + 1.4;
+      if (!end) return P.pine[5]!;
+      if (edge) return P.pine[5]!;
+      if (Math.abs(sx) < 2.2 && sy > bot + 2.0 && sy < yS - yK - 1.2) return tone(P.bronze, sx < 0 ? 0.28 : 0.58, X, Y, 0.28);
+      return crimsonPx(0.76 + (sx > 0 ? 0.14 : 0), X, Y);
     }
     const w = (sy - top) / Math.max(0.5, bot - top);
-    if (end) {
-      // the cut end: the two slopes of the little roof (west lit, east in shade), its lip's dark edge
-      if (sy < top + 1 / d) return tone(P.lacquer, sx < 0 ? 0.02 : 0.25, X, Y, 0.3);
-      if (w > 0.8 || sy > bot - 1.2 / d) return P.lacquer[4]!;
-      return tone(P.lacquer, sx < 0 ? 0.42 : 0.66, X, Y, 0.3);
+    if (o.small) {
+      if (end) {
+        if (sy < top + 1 / d) return tone(P.lacquer, sx < 0 ? 0.02 : 0.25, X, Y, 0.3);
+        if (w > 0.8 || sy > bot - 1.2 / d) return P.lacquer[4]!;
+        return tone(P.lacquer, sx < 0 ? 0.42 : 0.66, X, Y, 0.3);
+      }
+      if (w < 0.3) return P.lacquer[0]!;
+      if (w > 0.78) return P.lacquer[3]!;
+      return tone(P.lacquer, 0.22, X, Y, 0.3);
     }
-    // the sunlit west side trailing off to the far end (rising with the sweep): the slope catches
-    // the sky, the lip dark under it
-    if (w < 0.3) return P.lacquer[0]!;
-    if (w > 0.78) return P.lacquer[3]!;
-    return tone(P.lacquer, 0.22, X, Y, 0.3);
+    // Full-size glazed emerald-jade tiled torii canopy: sleek trailing roof slope matching Paifang roofEnd()
+    if (!end) {
+      return sy < top + 1.2 / d ? P.jade[4]! : tone(P.jade, 0.84, X, Y, 0.26);
+    }
+    if (ax > 0.94 || sy < top + 1.0 / d) return P.pine[5]!;
+    // Eave lip: round glazed jade drip-tile end caps over crisp dark pine soffit
+    if (sy > bot - Math.max(1.8, slab * 0.42)) {
+      if (sy > bot - 1.0 / d) return P.pine[5]!;
+      const cap = sx / 4.8 - Math.floor(sx / 4.8) - 0.5;
+      return Math.abs(cap) < 0.32 ? tone(P.jade, cap < 0 ? 0.46 : 0.80, X, Y, 0.26) : P.pine[5]!;
+    }
+    // Deep crimson gable board with antique bronze trim tucked high under the ridge
+    const gab = 0.42 * (1 - (sy + peak) / Math.max(1, peak * 0.78));
+    if (ax < gab && sy < -peak * 0.22) {
+      return ax > gab - 0.055 ? tone(P.bronze, sx < 0 ? 0.24 : 0.54, X, Y, 0.28) : crimsonPx(0.56 + (sx > 0 ? 0.14 : 0), X, Y);
+    }
+    // Fluted cylindrical emerald-jade barrel tiles catching sunlight on the west slope
+    const run = (sx + kW / 2) / 3.6;
+    const fr = run - Math.floor(run);
+    let t = 0.66 + (fr < 0.28 ? -0.22 : fr > 0.72 ? 0.24 : 0) + ax * 0.14 + (sx > 0 ? 0.14 : -0.08);
+    if (d >= 0.5 && hash(Math.floor(run), Math.floor(sy / 2), seed) < 0.06) t += 0.16;
+    if (t > 0.90) return tone(P.pine, clamp(0.45 + (t - 0.90) * 3.2, 0.35, 1), X, Y, 0.26);
+    return tone(P.jade, clamp(t, 0.30, 0.98), X, Y, 0.26);
   });
-  if (o.garland) garland(v, x, y + pillarTop + nukiH * 0.6, o.garland, seed);
+  // Tie the lantern garland directly into the carved nuki beam height so the rope anchors structurally!
+  if (o.garland) garland(v, x, y + nukiY + nukiH * 0.42, o.garland, seed);
   D.out(c, o.part === "front" ? (z) => z < 0 : () => true);
 }
 
@@ -592,9 +764,9 @@ function garland(v: View, x: number, y: number, to: [number, number], seed: numb
       if (kx > Math.sqrt(Math.max(0, 1 - Math.pow(vv * 2 - 1, 2))) * 1.05) continue;
       const core = Math.hypot(u - 0.42, (vv - 0.5) * 1.3);
       let col: number;
-      if (core < 0.2) col = tone(P.ember, 0.15 + core * 2.5, X, Y, 0.3);
-      else if (d >= 1 && Math.abs(((vv * 5) % 1) - 0.5) < 0.1) col = white ? P.paper[3]! : P.red[4]!;
-      else col = white ? tone(P.paper, u < 0.3 ? 0.05 : u < 0.7 ? 0.25 : 0.55, X, Y, 0.3) : tone(P.red, redT(u < 0.3 ? 0.05 : u < 0.7 ? 0.2 : 0.5), X, Y, 0.3);
+      if (core < 0.2) col = tone(P.ember, 0.20 + core * 2.5, X, Y, 0.3);
+      else if (d >= 1 && Math.abs(((vv * 5) % 1) - 0.5) < 0.1) col = white ? P.paper[3]! : P.umber[4]!;
+      else col = white ? tone(P.paper, u < 0.3 ? 0.12 : u < 0.7 ? 0.32 : 0.60, X, Y, 0.3) : crimsonPx(u < 0.3 ? 0.22 : u < 0.7 ? 0.44 : 0.74, X, Y);
       D.put(X, Y, 0.2, col);
     }
   }
@@ -603,10 +775,9 @@ function garland(v: View, x: number, y: number, to: [number, number], seed: numb
 // --- the paifang -------------------------------------------------------------------------------
 
 /**
- * A hip-and-gable roof seen from its gable end, swept across the road from z1 to z0: the end
- * shows the gable's red board under the ridge, tile runs on the hip slope below it, a row of
- * round tile ends along the eave; the eaves sweep out and turn up at both sides; the ridge ends in
- * a beast curling up. eave: the eave line's y; rise: to the ridge; R: the eaves' reach either side.
+ * A hip-and-gable roof seen from its gable end, swept across the road from z1 to z0, glazed in
+ * Ink-Palace emerald jade tiles (P.jade + P.pine) with dark lacquered chiwen dragon finials,
+ * deep imperial crimson gable board with antique bronze trim, and shadowed jade tile drip caps.
  */
 function roofEnd(v: View, x: number, z0: number, z1: number, eave: number, rise: number, R: number, seed: number): void {
   const d = v.c.d;
@@ -616,92 +787,97 @@ function roofEnd(v: View, x: number, z0: number, z1: number, eave: number, rise:
     const a = Math.abs(sx) / R;
     if (a > 1) return 0;
     const top = topAt(a);
-    // the ridge and the beast on its end (a curl rising from the ridge, gold-tipped)
+    // the glazed jade ridge & sculpted chiwen dragon finial (antique bronze tip, deep emerald body)
     if (a < 0.16) {
       const rt = -rise - ridgeH * (1 - Math.pow(a / 0.16, 3));
-      if (sy >= rt && sy < top) return end ? tone(P.lacquer, sx < 0 ? 0.35 : 0.6, X, Y, 0.3) : P.lacquer[1]!;
+      if (sy >= rt && sy < top) return end ? tone(P.jade, sx < 0 ? 0.56 : 0.86, X, Y, 0.26) : P.jade[5]!;
       if (end && a < 0.11 && sy < rt && sy > -rise - ridgeH * 2.7) {
         const k = (-rise - ridgeH - sy) / (ridgeH * 1.7);
         const cx = -0.04 * R + k * k * 0.07 * R;
-        if (Math.abs(sx - cx) < R * (0.075 - 0.035 * k)) return k > 0.8 ? P.gold[2]! : tone(P.lacquer, sx < cx ? 0.3 : 0.6, X, Y, 0.3);
+        if (Math.abs(sx - cx) < R * (0.075 - 0.035 * k)) return k > 0.8 ? P.bronze[2]! : tone(P.jade, sx < cx ? 0.58 : 0.88, X, Y, 0.26);
       }
     }
     const bottom = top + slab * (0.7 + 0.5 * (1 - a));
     if (sy < top || sy > bottom) return 0;
     if (!end) {
-      // the roof's side, at a grazing angle: dark tiles, the slope's top edge lit
-      return sy < top + 1.2 / d ? P.tile[1]! : tone(P.tile, 0.62, X, Y, 0.3);
+      // the roof's side, at a grazing angle: rich deep glazed emerald-jade tiles, sunlit rim on top
+      return sy < top + 1.2 / d ? P.jade[4]! : tone(P.jade, 0.84, X, Y, 0.26);
     }
-    // the eave's edge: round tile ends over a dark fascia, a gold drip line
+    // crisp dark outline on the outer upturned tip
+    if (a > 0.94 || sy < top + 1.0 / d) return P.pine[5]!;
+    // the eave's edge: round glazed jade tile caps over a deep pine-ink shadow soffit
     if (sy > bottom - Math.max(1.5, slab * 0.45)) {
       const cap = sx / 5.2 - Math.floor(sx / 5.2) - 0.5;
-      if (sy > bottom - 1 / d) return P.lacquer[4]!;
-      return Math.abs(cap) < 0.32 ? tone(P.tile, cap < 0 ? 0.3 : 0.6, X, Y, 0.3) : P.lacquer[4]!;
+      if (sy > bottom - 1 / d) return P.pine[5]!;
+      return Math.abs(cap) < 0.32 ? tone(P.jade, cap < 0 ? 0.48 : 0.80, X, Y, 0.26) : P.pine[5]!;
     }
-    // the gable: a red board with a gold rim, high under the ridge
+    // the gable: deep imperial crimson board with antique bronze rim high under the ridge
     const gab = 0.5 * (1 - (sy + rise) / (rise * 0.62));
-    if (a < gab && sy < -rise * 0.36) return a > gab - 0.06 ? tone(P.gold, 0.4, X, Y, 0.3) : tone(P.red, redT(0.48 + (sx > 0 ? 0.1 : 0)), X, Y, 0.3);
-    // the hip slope: tile runs falling toward us, each lit on its west side
-    const run = (sx + R) / 3.4;
+    if (a < gab && sy < -rise * 0.36) return a > gab - 0.06 ? tone(P.bronze, 0.36, X, Y, 0.28) : crimsonPx(0.56 + (sx > 0 ? 0.14 : 0), X, Y);
+    // the hip slope: deep glazed emerald-jade cylindrical tile ribs matching Ink Palace roofs!
+    const run = (sx + R) / 3.6;
     const fr = run - Math.floor(run);
-    let t = 0.42 + (fr < 0.3 ? -0.18 : fr > 0.76 ? 0.2 : 0) + a * 0.1;
-    if (d >= 0.5 && hash(Math.floor(run), Math.floor(sy / 2), seed) < 0.05) t += 0.15;
-    return tone(P.tile, clamp(t, 0, 1), X, Y, 0.3);
+    let t = 0.68 + (fr < 0.28 ? -0.22 : fr > 0.72 ? 0.24 : 0) + a * 0.14 + (sx > 0 ? 0.12 : -0.06);
+    if (d >= 0.5 && hash(Math.floor(run), Math.floor(sy / 2), seed) < 0.06) t += 0.16;
+    if (t > 0.90) return tone(P.pine, clamp(0.45 + (t - 0.90) * 3.2, 0.35, 1), X, Y, 0.26);
+    return tone(P.jade, clamp(t, 0.32, 0.98), X, Y, 0.26);
   });
 }
 
-/** A set of brackets stepping out under an eave, end-on: three tiers of gold blocks on black arms. */
+/** A set of painted Ink-Palace teal-and-bronze dougong brackets stepping out under an eave. */
 function brackets(v: View, x: number, z0: number, z1: number, eave: number, reach: number, hgt: number, base: number): void {
   sweep(v, x, z0, z1, () => eave, [-reach, reach, 0, hgt], (sx, sy, end, X, Y) => {
     const tier = Math.min(2, Math.floor((sy / hgt) * 3));
     const w = reach - (reach - base) * (tier / 2.4) - (sy / hgt) * 2;
     if (Math.abs(sx) > w) return 0;
-    if (!end) return P.lacquer[2]!;
+    if (!end) return P.pine[4]!;
     const f = (sy / hgt) * 3 - tier;
-    if (f < 0.42 && Math.abs(sx) > w - 4.2) return tone(P.gold, sx < 0 ? 0.2 : 0.5, X, Y, 0.3);
-    if (f < 0.42 && Math.abs(sx) < 3) return P.red[3]!;
-    return f > 0.85 ? P.lacquer[4]! : P.lacquer[2]!;
+    if (f < 0.42 && Math.abs(sx) > w - 4.2) return tone(P.bronze, sx < 0 ? 0.22 : 0.52, X, Y, 0.28);
+    if (f < 0.42 && Math.abs(sx) < 3) return P.red[4]!;
+    return f > 0.85 ? P.pine[5]! : tone(P.jade, sx < 0 ? 0.60 : 0.80, X, Y, 0.28);
   });
 }
 
 /**
- * A raking strut from a post at (x, z) down to the ground at x + dx (gy below the post's foot: round 7,
- * the road's slope): a round timber, lacquered, on a small footing stone.
+ * A carved weathered stone buttress & iron-strapped dark timber knee brace holding a paifang's
+ * outer post against gorge winds — rugged ancient masonry & dark cedar, never a bright red flare.
  */
 function strut(v: View, x: number, z: number, top: number, dx: number, r: number, far: boolean, seed: number, gy = 0): void {
   const { c, D, s } = v;
   const xs = x + s * z;
   const len = Math.hypot(dx, top + gy);
   const n = Math.ceil(len * c.d * 1.5) + 2;
-  // along the strut from its foot (t 0) to its head (t 1)
+  // Dark lacquered iron-bound timber knee brace tucked tight to the stone clamp
   for (let i = 0; i <= n; i++) {
     const t = i / n;
     const cx = xs + dx * (1 - t), cy = gy * (1 - t) - top * t;
-    // the strut's normal on screen, pointing east: q runs across it from its west side
     const nx = (top + gy) / len, ny = -dx / len;
-    const rr = r * (1 - 0.15 * t);
+    const rr = r * 0.86 * (1 - 0.18 * t);
     for (let q = -rr; q <= rr; q += 0.5 / c.d) {
       const X = Math.round(c.X(cx + nx * q)), Y = Math.round(c.Y(cy + ny * q));
       const u = (q + rr) / (2 * rr);
       const a = gy - cy;
       let col: number;
-      if (a < 9) col = tone(P.lacquer, clamp(0.45 + roundT(u) * 0.8 + (far ? 0.12 : 0), 0, 1), X, Y, 0.3);
-      else col = tone(P.red, redT(0.44 + roundT(u) * (far ? 0.5 : 1) + (far ? 0.24 : 0) + (vnoise(u * 6, a / 30, seed) > 0.72 ? 0.08 : 0)), X, Y, 0.3);
+      if (u < 0.14 || u > 0.86) col = P.umber[5]!;
+      else if (a < 10 || Math.abs(t - 0.72) < 0.08) col = tone(P.lacquer, clamp(0.48 + roundT(u) * 0.75 + (far ? 0.14 : 0), 0, 1), X, Y, 0.28);
+      else col = tone(P.umber, clamp(0.42 + roundT(u) * (far ? 0.45 : 0.85) + (far ? 0.22 : 0), 0.18, 0.96), X, Y, 0.28);
       D.put(X, Y, z - rr * Math.sqrt(Math.max(0, 1 - (q / rr) ** 2)) - 0.5, col);
     }
   }
-  // its footing: a squat stone the strut's foot is socketed into
-  const fx = xs + dx, fw = r * 2.4, fh = r * 1.5;
+  // Rough-hewn weathered karst/limestone footing socket bedded in the road
+  const fx = xs + dx, fw = r * 2.2, fh = r * 1.45;
   const Ya = Math.max(D.Y0, Math.floor(c.Y(gy - fh))), Yb = Math.min(D.Y0 + D.h, Math.ceil(c.Y(gy + 2)));
   const Xa = Math.max(D.X0, Math.floor(c.X(fx - fw))), Xb = Math.min(D.X0 + D.w, Math.ceil(c.X(fx + fw)));
   for (let Y = Ya; Y < Yb; Y++) for (let X = Xa; X < Xb; X++) {
     const lx = c.lx(X + 0.5) - fx, ly = c.ly(Y + 0.5) - gy;
     const ax = Math.abs(lx) / fw;
-    if (ly < -fh * (1 - Math.pow(ax, 3))) continue;
-    let t = lx < -fw * 0.5 ? 0.2 : lx < fw * 0.3 ? 0.38 : 0.6;
-    if (ly < -fh * (1 - Math.pow(ax, 3)) + 1.2 / c.d) t -= 0.14;
-    let col = tone(P.stone, clamp(t + (far ? 0.1 : 0), 0, 1), X, Y, 0.3);
-    if (ly > -fh * 0.35 && vnoise1(lx / 3 + 5, seed + 2) > 0.45) col = tone(P.moss, 0.55 + ax * 0.2, X, Y, 0.35);
+    if (ly < -fh * (1 - Math.pow(ax, 2.8))) continue;
+    const grain = (vnoise(lx / 3.2, ly / 2.6, seed + 17) - 0.5) * 0.22;
+    let t = (lx < -fw * 0.5 ? 0.42 : lx < fw * 0.3 ? 0.58 : 0.76) + grain;
+    if (ly < -fh * (1 - Math.pow(ax, 2.8)) + 1.2 / c.d) t -= 0.12;
+    if (ax > 0.88) t = 0.90;
+    let col = tone(P.karst, clamp(t + (far ? 0.12 : 0), 0.24, 0.96), X, Y, 0.24);
+    if (ly > -fh * 0.35 && vnoise1(lx / 3 + 5, seed + 2) > 0.44) col = tone(P.pine, 0.45 + ax * 0.24, X, Y, 0.30);
     D.put(X, Y, z - fw * 0.5, col);
   }
 }
@@ -712,8 +888,7 @@ function paifang(c: PaintCtx, p: GateP, s: number, pw: number, seed: number): vo
   const D = new Depth(c, b[0], b[1], b[2], b[3]);
   if (D.empty) return;
   const v: View = { c, D, s };
-  // four posts across the road (the middle pair taller), each held in a pair of stone clamps and
-  // braced fore and aft along the road by a raking strut
+  // four posts across the road (the middle pair taller), each held in a pair of weathered carved stone clamps
   const posts = [-half, -half * 0.36, half * 0.36, half];
   const braceTop = (h - 74) * BRACE_TOP, braceD = h * BRACE_D;
   posts.forEach((zp, i) => {
@@ -722,38 +897,40 @@ function paifang(c: PaintCtx, p: GateP, s: number, pw: number, seed: number): vo
     const far = zp > 0;
     const shadows: [number, number][] = [[h - 84 - 18, pw * 0.7], [-top, pw * 0.8]];
     shaft(v, 0, zp, 0, -top, pw * (tall ? 0.56 : 0.5), pw * (tall ? 0.5 : 0.45), 0, (u, a, k, X, Y) => pillarPx(c, u, a, k, X, Y, { sleeve: 16, seed: seed + i * 13, far, shadows }));
-    // the outer posts carry the struts (the ones that take the wind)
-    if (!tall) for (const dir of [-1, 1]) strut(v, 0, zp + (far ? 2 : -2), braceTop, dir * braceD, pw * 0.24, far, seed + i * 13 + dir, groundAt(p.ground, dir * braceD));
-    // the clamp stones: tall blocks either side of the post along the road, their tops rounded
-    // (torii-1021) their feet bedded in the road where it is (GateP.ground), not level over its slope
-    const ch = Math.max(14, h * 0.1), cw = pw * 1.1;
+    // the outer posts carry dark iron-bound knee braces seated in weathered stone footings
+    if (!tall) for (const dir of [-1, 1]) strut(v, 0, zp + (far ? 2 : -2), braceTop, dir * braceD, pw * 0.22, far, seed + i * 13 + dir, groundAt(p.ground, dir * braceD));
+    // the carved stone clamp blocks (baogushi): weathered dark karst/limestone with iron bands & moss
+    const ch = Math.max(15, h * 0.105), cw = pw * 1.15;
     const sinkC = Math.max(0, groundAt(p.ground, -cw - Math.abs(s) * half - 2), groundAt(p.ground, cw + Math.abs(s) * half + 2));
     sweep(v, 0, zp - pw * 0.64, zp + pw * 0.64, () => 0, [-cw, cw, -ch - 4, 2 + sinkC], (sx, sy, end, X, Y) => {
       const ax = Math.abs(sx) / cw;
-      const top = -ch * (0.62 + 0.38 * Math.sqrt(Math.max(0, 1 - Math.pow(ax, 2.5)))) - (ax < 0.3 ? 3 : 0);
+      const top = -ch * (0.64 + 0.36 * Math.sqrt(Math.max(0, 1 - Math.pow(ax, 2.4)))) - (ax < 0.32 ? 3 : 0);
       if (sy < top || sy >= 2 + groundAt(p.ground, c.lx(X + 0.5))) return 0;
-      if (!end) return tone(P.stone, sy < top + 1.5 ? 0.1 : 0.32, X, Y, 0.3);
-      let t = sx < -cw * 0.5 ? 0.18 : sx < cw * 0.25 ? 0.38 : 0.6;
-      if (sy < top + 1.4) t -= 0.14;
-      if (far) t += 0.1;
-      // the iron band round the clamp, and moss creeping up from the road
+      if (!end) return tone(P.karst, sy < top + 1.5 ? 0.30 : 0.52, X, Y, 0.26);
+      const grain = (vnoise(sx / 3.5, sy / 2.8, seed + i * 7) - 0.5) * 0.22;
+      let t = (sx < -cw * 0.5 ? 0.42 : sx < cw * 0.25 ? 0.58 : 0.76) + grain;
+      if (sy < top + 1.5) t -= 0.14;
+      if (ax > 0.90) t = 0.92;
+      if (far) t += 0.12;
+      // dark wrought-iron clamp band + carved molding groove + mossy base
       if (Math.abs(sy + ch * 0.55) < 1.6) return P.lacquer[3]!;
-      if (sy > -ch * (0.12 + 0.3 * vnoise1(sx / 4, seed + i)) && vnoise1(sx / 3 + 7, seed + i + 3) > 0.4) return tone(P.moss, 0.5 + ax * 0.2, X, Y, 0.35);
-      if (c.d >= 0.5 && vnoise(sx / 3, sy / 2, seed + i * 7) > 0.74) t += 0.12;
-      return tone(P.stone, clamp(t, 0, 1), X, Y, 0.3);
+      if (sy > -ch * (0.14 + 0.32 * vnoise1(sx / 4, seed + i)) && vnoise1(sx / 3 + 7, seed + i + 3) > 0.42) {
+        return tone(P.pine, 0.42 + ax * 0.24, X, Y, 0.30);
+      }
+      const useWarm = vnoise(sx / 8, sy / 6, seed + i * 11) > 0.55 && t < 0.66;
+      return tone(useWarm ? P.stone : P.karst, clamp(t, 0.24, 0.96), X, Y, 0.24);
     });
     contactShadow(v, 0, zp, 0, cw * 1.1, p.ground);
   });
-  // the lintels end-on: the great lower one across all four posts, a second under the middle bay
+  // the lintels end-on: deep weathered imperial crimson with antique bronze end medallion
   const lin = (z0: number, z1: number, y: number, th: number, w: number): void => {
     sweep(v, 0, z0, z1, () => y, [-w / 2, w / 2, 0, th], (sx, sy, end, X, Y) => {
       const u = (sx + w / 2) / w, k = sy / th;
-      if (!end) return tone(P.red, redT(k < 0.2 ? 0.08 : k > 0.8 ? 0.5 : 0.24), X, Y, 0.3);
-      if (u > 0.88 || k > 0.84) return P.red[5]!;
-      // the painted end: a gold ring on dark lacquer, the beam's mark
+      if (!end) return crimsonPx(k < 0.2 ? 0.22 : k > 0.8 ? 0.62 : 0.38, X, Y);
+      if (u > 0.88 || k > 0.84 || u < 0.08) return P.umber[5]!;
       const r = Math.hypot((u - 0.48) * w, (k - 0.5) * th);
-      if (c.d >= 0.5 && r < th * 0.36) return Math.abs(r - th * 0.26) < 0.8 ? P.gold[1]! : r < th * 0.12 ? P.gold[2]! : P.lacquer[3]!;
-      return tone(P.red, redT(k < 0.15 ? 0.25 : 0.48), X, Y, 0.3);
+      if (c.d >= 0.5 && r < th * 0.36) return Math.abs(r - th * 0.26) < 0.8 ? P.bronze[1]! : r < th * 0.12 ? P.bronze[2]! : P.lacquer[3]!;
+      return crimsonPx(k < 0.16 ? 0.34 : 0.56, X, Y);
     });
   };
   lin(-half - 18, half + 18, -h + 84, 18, pw * 0.9);
@@ -776,7 +953,7 @@ function turnOf(p: GateP, key: number): number {
 }
 
 function pwOf(p: GateP): number {
-  return Math.max(p.pw ?? 0, p.h * (p.kind === "paifang" ? 0.072 : 0.092), 22);
+  return Math.max(p.pw ?? 0, p.h * (p.kind === "paifang" ? 0.072 : 0.082), 23);
 }
 
 /**

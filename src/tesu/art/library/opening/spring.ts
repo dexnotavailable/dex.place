@@ -11,7 +11,7 @@
 
 import { definePainter } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4, clamp, hash, vnoise1 } from "../../raster.ts";
+import { bayer4, clamp, fbm, hash, hash1, vnoise1 } from "../../raster.ts";
 
 export interface SpringP {
   /** Mouth width and height, px. */
@@ -22,16 +22,296 @@ export interface SpringP {
   drop: number;
   /** Paint only the fall (for the animated overlay), not the mouth. */
   fallOnly?: boolean;
+  /** Multi-strand foaming Shanshui cascade mode (Shiraito mill race behind Hoai Pho quay). */
+  cascade?: boolean;
+  /** Local y where billowing splash mist plumes erupt (e.g. behind Hoai Pho's quay parapet). */
+  splashY?: number;
+  /** Animated downward foam-streak overlay only (compact periodic 4-frame sprite over static cascade plate). */
+  flowOnly?: boolean;
+  /** World y offset from cascade lip when flowOnly overlays a lower section (keeps strand drift aligned!). */
+  yOff?: number;
+  /** Full cascade drop height when flowOnly overlays a sub-range (keeps flare exact with static plate!). */
+  totalDrop?: number;
+  /** Front-plane delicate mist veil spilling over Hoai Pho's quay parapet + shimmering canal reflection outflow. */
+  canalSpill?: boolean;
+  /** Vertical drop from quay parapet top (ly = 0) down to canal waterline (HARBOUR_Y - QUAY_Y), px. */
+  quayH?: number;
   frame?: number;
 }
 
 export const spring = definePainter<SpringP>("op.spring", {
   bounds(p) {
+    if (p.canalSpill) {
+      const qh = p.quayH ?? 115;
+      return [-p.w - 64, -26, p.w + 64, qh + 202];
+    }
+    if (p.cascade && p.flowOnly) {
+      const xPad = p.splashY !== undefined ? 104 : 48;
+      return [-p.w - xPad, -12, p.w + xPad, p.drop + 20];
+    }
+    if (p.cascade) return [-p.w - 110, -16, p.w + 120, p.drop + 48];
     return [-p.mw / 2 - 30, -p.mh - 6, p.mw / 2 + p.w * 2 + 40, p.drop + 30];
   },
   paint(c, p) {
     const b = c.buf, d = c.d, seed = c.seed;
     const frame = p.frame ?? -1;
+    if (p.canalSpill) {
+      // Delicate 4-frame periodic pixel-art mist veil curling softly over Hoài Phố's sandstone quay lip
+      // + fine spray droplets drifting down to the waterline + shimmering pale-jade/whitewater outflow
+      // and horizontal canal reflection shimmer directly beneath the giant waterfall!
+      const qh = p.quayH ?? 115;
+      const f = frame >= 0 ? (frame & 3) : 0;
+      const pfA = f / 4;
+      const pfB = ((f + 2) & 3) / 4;
+      const wA = 0.5 - 0.5 * Math.cos(pfA * Math.PI * 2);
+      const ang = pfA * Math.PI * 2;
+      const X0 = Math.max(b.ox, Math.floor(c.X(-96)));
+      const X1 = Math.min(b.x1, Math.ceil(c.X(96)));
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(-24)));
+      const Y1 = Math.min(b.y1, Math.ceil(c.Y(qh + 196)));
+      for (let y = Y0; y < Y1; y++) {
+        const ly = c.ly(y + 0.5);
+        for (let x = X0; x < X1; x++) {
+          const lx = c.lx(x + 0.5);
+          // 1. Airy curling mist veil spilling softly OVER the sandstone parapet lip (ly = -18..+38 px):
+          //    organic drifting cloud tendrils & soft scalloped wisps (never chunky Bayer screen-door or opaque block!)
+          if (ly >= -18 && ly <= 38 && Math.abs(lx) <= 88) {
+            const driftX = lx - Math.sin(ang) * 4.0;
+            const wisp = wA * fbm(driftX / 20, (ly - pfA * 18) / 10, seed + 13, 3)
+              + (1 - wA) * fbm(driftX / 20, (ly - pfB * 18) / 10, seed + 13, 3);
+            const tendril = Math.sin(lx * 0.13 + seed) * 5 + (vnoise1(lx / 14, seed + 19) - 0.5) * 14;
+            const maxDown = 22 + 15 * wisp + tendril * 0.5;
+            const lobeW = 74 + 14 * wisp - Math.max(0, ly) * 0.65;
+            const envX = Math.max(0, 1 - Math.abs(lx) / Math.max(16, lobeW));
+            const envY = ly < 0
+              ? clamp((ly + 18) / 16, 0, 1)
+              : clamp(1 - ly / Math.max(8, maxDown), 0, 1);
+            const cov = envX * envY * (0.45 + 0.85 * wisp);
+            // Soft wispy plume curling over the stone coping: delicate solid core right along the top edge,
+            // feathering cleanly into lacy 1px wisps so stone masonry, lantern & pot stay crisp!
+            if (cov > 0.36 && (cov > 0.64 || bayer4(x, y) < clamp((cov - 0.30) * 1.45, 0, 0.72))) {
+              b.set(x, y, cov > 0.62 ? P.cloud[0]! : cov > 0.48 ? P.cloud[1]! : P.jade[0]!);
+              continue;
+            }
+          }
+          // 2. Crisp 1px falling spray droplets & subtle mist streaks descending the damp stone bay (ly = 24..qh-6)
+          if (ly > 24 && ly < qh - 6 && Math.abs(lx) <= 58) {
+            const envX = Math.max(0, 1 - Math.abs(lx) / 58);
+            const dropX = Math.floor(lx);
+            const dropY = Math.floor(ly - pfA * 32);
+            const laneH = hash(dropX, Math.floor(dropY / 9), seed + 29);
+            const subY = ((dropY % 9) + 9) % 9;
+            if (laneH > 0.962 && subY <= 1 && envX > 0.25) {
+              b.set(x, y, subY === 0 && laneH > 0.980 ? P.cloud[0]! : P.jade[0]!);
+              continue;
+            }
+          }
+          // 3. Boiling pale-jade/whitewater spillway foam cushion at the canal waterline + horizontal pixel-art
+          //    water-reflection shimmer streaks bridging smoothly ACROSS the reflected stone quay lip (dy = qh)
+          //    into the luminous reflected waterfall pillar below (ly = qh-6 .. qh+192, zero horizontal break!)
+          if (ly >= qh - 6 && ly <= qh + 192) {
+            const dy = ly - qh; // 0 right at HARBOUR_Y waterline; dy === qh (~115) is the reflected quay lip
+            const spread = dy < 0 ? 54 : Math.max(36, 76 - dy * 0.17);
+            if (Math.abs(lx) > spread + 14) continue;
+            const envX = Math.max(0, 1 - Math.abs(lx) / Math.max(18, spread));
+            if (dy <= 15) {
+              // Crisp frothy spillway boil along the canal edge directly beneath the waterfall
+              const boil = wA * fbm(lx / 13, (dy - pfA * 14) / 4.8, seed + 41, 2)
+                + (1 - wA) * fbm(lx / 13, (dy - pfB * 14) / 4.8, seed + 41, 2);
+              const envY = dy < 0 ? clamp((dy + 5) / 5, 0, 1) : clamp(1 - dy / 15, 0, 1);
+              const bCov = envX * envY * (0.62 + 0.72 * boil);
+              if (bCov > 0.34) {
+                b.set(x, y, bCov > 0.68 ? P.cloud[0]! : bCov > 0.50 ? P.jade[0]! : P.jade[1]!);
+                continue;
+              }
+            }
+            if (dy > 5) {
+              // Smooth dual-zone vertical attenuation: bright frothy outflow near the waterline (dy 5..36)
+              // easing gracefully across the reflected quay stone (dy 36..qh) and carrying delicate
+              // translucent aqua-jade & sunlit shimmer strokes ~75px past the reflected quay lip (dy qh..192)
+              // so the reflected waterfall column dissolves optically with zero y=88% cutoff!
+              const nearBoil = Math.pow(clamp(1 - (dy - 5) / 48, 0, 1), 1.35);
+              const longTail = Math.pow(clamp(1 - (dy - 5) / 188, 0, 1), 1.05);
+              // Gentle shimmer bridge weaving directly across the reflected quay lip (dy ~ qh-14 .. qh+56)
+              const lipDist = (dy - (qh + 18)) / 44;
+              const lipBridge = Math.exp(-lipDist * lipDist) * 0.38 * clamp(1 - Math.max(0, dy - qh) / 82, 0, 1);
+              const fadeY = clamp(nearBoil * 0.36 + longTail * 0.66 + lipBridge, 0, 1);
+              const rowI = Math.floor(dy);
+              // Leave crisp 1-3px dark mirror-water troughs between horizontal shimmer ripples
+              const rowPhase = hash1(rowI, seed + 51);
+              const waveBeat = 0.5 + 0.5 * Math.sin(dy * 0.82 - ang + rowPhase * 4.5);
+              if (waveBeat < 0.42 + (1 - fadeY) * 0.25) continue;
+              const sway = Math.sin(dy * 0.22 + ang + rowPhase * 6.28) * (3.8 + dy * 0.045);
+              const rx = (lx - sway) / Math.max(14, spread * (0.76 + 0.16 * Math.sin(dy * 0.13)));
+              const core = Math.max(0, 1 - rx * rx);
+              if (core <= 0.05) continue;
+              // Continuous horizontal dash runs (periodic 2-phase crossfade for 0-pop 4-frame loop!)
+              const seg = wA * fbm((lx - sway) / 22, (dy - pfA * 16) / 2.2, seed + 59, 2)
+                + (1 - wA) * fbm((lx - sway) / 22, (dy - pfB * 16) / 2.2, seed + 59, 2);
+              const sCov = core * fadeY * clamp((seg - 0.28) / 0.46, 0, 1);
+              if (sCov > 0.16) {
+                // Keep pure white P.cloud[0] strictly near the waterline boil; across the reflected quay & lip,
+                // shift smoothly into soft luminous P.cloud[1] & translucent P.jade[0]/P.jade[1] matching WATER_FS!
+                const allowPureWhite = dy < 44 && Math.abs(rx) < 0.46;
+                const col = (allowPureWhite && sCov > 0.56) ? P.cloud[0]!
+                  : (sCov > 0.40 && dy < qh + 44) ? P.cloud[1]!
+                  : sCov > 0.25 ? P.jade[0]! : P.jade[1]!;
+                b.set(x, y, col);
+              }
+            }
+          }
+        }
+      }
+      void d;
+      return;
+    }
+    if (p.cascade) {
+      // Multi-strand foaming pixel-art mountain waterfall (braided turquoise-jade & whitewater ribbons,
+      // lacy irregular edges, misty tumbling spray, and a billowing splash-foam bloom at its foot).
+      // Periodic 2-phase downward flow crossfade guarantees 0-pop seamless 4-frame animation loops!
+      const end = p.drop;
+      const yOff = p.yOff ?? 0;
+      const totalDrop = p.totalDrop ?? (p.flowOnly ? Math.max(end + yOff, 6800) : end);
+      const splashCenter = p.splashY ?? end;
+      const f = frame >= 0 ? (frame & 3) : -1;
+      const pfA = f >= 0 ? f / 4 : 0;
+      const pfB = f >= 0 ? ((f + 2) & 3) / 4 : 0;
+      const wA = f >= 0 ? 0.5 - 0.5 * Math.cos(pfA * Math.PI * 2) : 1;
+      const ang = pfA * Math.PI * 2;
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(p.flowOnly ? 0 : -8)));
+      const Y1 = Math.min(b.y1, Math.ceil(c.Y(end + (p.flowOnly ? 4 : 36))));
+      const nStrands = 5;
+      const strands = Array.from({ length: nStrands }, (_, i) => ({
+        u0: -0.68 + (1.36 * i) / (nStrands - 1) + (hash1(i + 3, seed + 17) - 0.5) * 0.14,
+        sw: 0.22 + 0.14 * hash1(i + 11, seed + 19),
+        ph: hash1(i + 23, seed + 29) * Math.PI * 2,
+        sp: 0.7 + 0.6 * hash1(i + 31, seed + 37),
+      }));
+      for (let y = Y0; y < Y1; y++) {
+        const ly = c.ly(y + 0.5);
+        const absY = ly + yOff;
+        const k = clamp(absY / Math.max(1, totalDrop), 0, 1.12);
+        const flare = 1 + 0.42 * k * k;
+        const hw = (p.w * 0.5) * flare;
+        const drift = Math.sin(absY / 68 + seed) * 3.5 + (vnoise1(absY / 110, seed + 5) - 0.5) * 8;
+        // Billowing whitewater splash spray & rising mist plumes erupting ABOVE splashCenter (e.g. Hoai Pho quay parapet!)
+        const aboveSplash = splashCenter - ly; // > 0 above wall/plunge line
+        const hasSplash = p.splashY !== undefined;
+        const splashBand = hasSplash && aboveSplash >= -24 && aboveSplash <= 156;
+        const splashH = clamp(1 - Math.max(0, aboveSplash) / 150, 0, 1);
+        const footK = p.flowOnly ? 0 : clamp((ly - (end - 85)) / 95, 0, 1);
+        const xSpread = splashBand ? Math.max(hw + 16, 98) : hw + (p.flowOnly ? 10 : 28);
+        const X0 = Math.max(b.ox, Math.floor(c.X(drift - xSpread))), X1 = Math.min(b.x1, Math.ceil(c.X(drift + xSpread)));
+        for (let x = X0; x < X1; x++) {
+          const lx = c.lx(x + 0.5);
+          const rx = lx - drift;
+          const u = rx / Math.max(4, hw);
+          // Evaluate braided water strands + turbulent periodic downward foam streaks
+          let strandVal = 0;
+          if (Math.abs(u) < 1.45) {
+            for (const st of strands) {
+              const scx = st.u0 * hw + Math.sin(absY / (42 * st.sp) + st.ph) * (3.5 + 4 * k);
+              const shw = Math.max(2.6, st.sw * hw * (0.85 + 0.35 * vnoise1(absY / 26 + st.ph, seed + 41)));
+              const du = Math.abs(rx - scx) / shw;
+              if (du < 1.25) strandVal = Math.max(strandVal, Math.pow(Math.max(0, 1 - du / 1.25), 0.72));
+            }
+          }
+          const streak = f >= 0
+            ? wA * fbm(lx / 4.2, (absY - pfA * 64) / 26, seed + 53, 2) + (1 - wA) * fbm(lx / 4.2, (absY - pfB * 64) / 26, seed + 53, 2)
+            : fbm(lx / 4.2, absY / 28, seed + 53, 2);
+          if (p.flowOnly) {
+            // 1. Live periodic rising billowing aqua+whitewater splash plume above quay parapet (strictly inside +-92 px,
+            //    zero frozen blob, zero teleporting horizontal dart!)
+            if (splashBand && Math.abs(rx) <= 94) {
+              const billow = f >= 0
+                ? wA * fbm(lx / 17, (absY + pfA * 46) / 13, seed + 71, 3) + (1 - wA) * fbm(lx / 17, (absY + pfB * 46) / 13, seed + 71, 3)
+                : fbm(lx / 17, absY / 13, seed + 71, 3);
+              const wisp = f >= 0
+                ? wA * fbm(lx / 26 + Math.cos(ang) * 0.22, (absY + pfA * 34) / 10, seed + 79, 2) + (1 - wA) * fbm(lx / 26 + Math.cos(ang) * 0.22, (absY + pfB * 34) / 10, seed + 79, 2)
+                : fbm(lx / 26, absY / 10, seed + 79, 2);
+              const swayC = Math.sin(ang) * 4.5, swayS = Math.cos(ang) * 3.5;
+              const lobeR = (68 + 22 * splashH) * (0.76 + 0.36 * billow);
+              const lobeCenter = Math.max(0, 1 - Math.hypot((rx - swayC * 0.6) / Math.max(12, lobeR), Math.max(0, aboveSplash) / (134 * (0.76 + 0.38 * billow))));
+              const lobeLeft = Math.max(0, 1 - Math.hypot((rx + 42 + swayS) / 52, Math.max(0, aboveSplash - 6) / (94 * (0.74 + 0.38 * wisp))));
+              const lobeRight = Math.max(0, 1 - Math.hypot((rx - 44 - swayS) / 54, Math.max(0, aboveSplash - 5) / (98 * (0.74 + 0.38 * wisp))));
+              const lowBoil = aboveSplash >= -14 && aboveSplash <= 44
+                ? Math.max(0, 1 - Math.abs(rx) / (86 + 8 * wisp)) * Math.max(0, 1 - Math.max(0, aboveSplash) / 44) * (0.58 + 0.62 * wisp)
+                : 0;
+              const plume = Math.max(Math.max(lobeCenter, lobeLeft * 0.92, lobeRight * 0.94) * (0.58 + 0.68 * billow), lowBoil);
+              // Keep plume safely tucked inside +-90px so it never touches adjacent storefront props
+              const margin = clamp((92 - Math.abs(rx)) / 14, 0, 1);
+              const pCov = plume * margin;
+              if (pCov > 0.35) {
+                const col = pCov > 0.72 ? P.cloud[0]! : pCov > 0.56 ? P.cloud[1]! : pCov > 0.44 ? P.cloud[2]! : P.jade[1]!;
+                b.set(x, y, col);
+                continue;
+              }
+            }
+            // 2. Animated downward-rushing whitewater foam crests & shimmering jade streaks along waterfall shaft
+            // Organic noise-feathered top/bottom blend + crest-only feathering so ZERO straight horizontal grey/jade
+            // boundary line can ever cut across the bright static waterfall plate!
+            if (strandVal < 0.32) continue;
+            const topOff = 12 + (vnoise1(lx / 6.5, seed + 59) - 0.5) * 48;
+            const botOff = 10 + (vnoise1(lx / 6.5, seed + 67) - 0.5) * 44;
+            const endFade = clamp((ly - topOff) / 64, 0, 1) * clamp((end - ly - botOff) / 56, 0, 1);
+            if (endFade <= 0.02) continue;
+            const foam = strandVal * (0.54 + 0.58 * streak) * (0.45 + 0.55 * endFade);
+            if (foam > 0.72) b.set(x, y, P.cloud[0]!);
+            else if (endFade > 0.78 && foam > 0.56 && Math.abs(u) < 0.88) b.set(x, y, u > 0.25 ? P.jade[0]! : P.cloud[1]!);
+            else if (endFade > 0.90 && foam > 0.44 && Math.abs(u) < 0.74) b.set(x, y, P.jade[1]!);
+            continue;
+          }
+          const mist = fbm(lx / 14, absY / 16, seed + 61, 2);
+          // Soft rounded rocky-crest lip at the top so the cascade spills naturally over mossy rock
+          // (zero ruler-flat horizontal top cutoff!) + lacy fade-out at the bottom plunge
+          const crestStart = -1 + 11 * u * u + (mist - 0.5) * 6;
+          const topFade = ly < crestStart + 10 ? clamp((ly - crestStart) / 10, 0, 1) : 1;
+          const crestFoam = ly >= crestStart - 2 && ly < crestStart + 14
+            ? Math.max(0, 1 - Math.abs(ly - (crestStart + 5)) / 9) * Math.max(0, 1 - Math.abs(u) / 1.12) * (0.65 + 0.55 * mist)
+            : 0;
+          const botFade = ly > end - 14 ? clamp(1 - (ly - (end - 14)) / (26 + 18 * mist), 0, 1) : 1;
+          // Rising billowing mist/foam clouds near the splash base + multi-lobe spray plumes above quay parapet
+          let plume = 0;
+          if (splashBand) {
+            const billow = fbm(lx / 20, absY / 15, seed + 71, 3);
+            const wisp = fbm(lx / 36, absY / 9, seed + 79, 2);
+            // 3 swirling splash lobes rising from the plunge base (tallest center + asymmetric side plumes)
+            const lobeR = (96 + 34 * splashH) * (0.72 + 0.42 * billow);
+            const lobeCenter = Math.max(0, 1 - Math.hypot(rx / Math.max(12, lobeR), Math.max(0, aboveSplash) / (155 * (0.76 + 0.38 * billow))));
+            const lobeLeft = Math.max(0, 1 - Math.hypot((rx + 54) / 68, Math.max(0, aboveSplash - 10) / (108 * (0.75 + 0.35 * wisp))));
+            const lobeRight = Math.max(0, 1 - Math.hypot((rx - 58) / 72, Math.max(0, aboveSplash - 8) / (114 * (0.75 + 0.35 * wisp))));
+            const lobeVal = Math.max(lobeCenter, lobeLeft * 0.90, lobeRight * 0.92);
+            // Low drifting lateral mist veil skimming just above the stone quay parapet
+            const lowVeil = aboveSplash >= -14 && aboveSplash <= 58
+              ? Math.max(0, 1 - Math.abs(rx) / (112 + 24 * wisp)) * Math.max(0, 1 - Math.max(0, aboveSplash) / 58) * (0.48 + 0.72 * wisp)
+              : 0;
+            plume = Math.max(lobeVal * (0.58 + 0.68 * billow), lowVeil);
+          }
+          const bloom = Math.max(
+            footK > 0 ? footK * Math.max(0, 1 - Math.abs(u) / (1.35 + 0.35 * mist)) * (0.45 + 0.85 * mist) : 0,
+            plume,
+          );
+          const cov = Math.max(strandVal * (0.58 + 0.56 * streak) * topFade, crestFoam * 0.92, bloom) * botFade;
+          if (cov < 0.34) continue;
+          // Layered translucent jade edges -> cool cloud foam -> bright sunlit whitewater core
+          let col: number;
+          if (bloom > strandVal * 0.82 && (footK > 0.25 || plume > 0.34)) {
+            col = cov > 0.74 ? P.cloud[0]! : cov > 0.56 ? P.cloud[1]! : cov > 0.44 ? P.cloud[2]! : P.jade[1]!;
+          } else if (cov < 0.44) {
+            col = u > 0.15 ? P.jade[3]! : P.jade[2]!;
+          } else if (cov < 0.58) {
+            col = u > 0.25 ? P.jade[2]! : streak > 0.5 ? P.jade[0]! : P.jade[1]!;
+          } else if (cov < 0.76) {
+            col = u > 0.3 ? P.cloud[3]! : streak > 0.48 ? P.cloud[1]! : P.cloud[2]!;
+          } else {
+            col = P.cloud[0]!;
+          }
+          b.set(x, y, col);
+        }
+      }
+      void d;
+      return;
+    }
     if (!p.fallOnly) {
       // the mouth: a ragged hollow, darkest at its back, a mossy lip over it, wet rock below
       const X0 = Math.max(b.ox, Math.floor(c.X(-p.mw / 2 - 4))), X1 = Math.min(b.x1, Math.ceil(c.X(p.mw / 2 + 4)));

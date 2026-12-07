@@ -6,6 +6,7 @@ import { definePainter, type PaintCtx } from "../../painter.ts";
 import { lut, tint } from "./tint.ts";
 import { P } from "../../palette.ts";
 import { M, clamp, cyl, face, fbm, grain, hash, lathe, mt, rect, tn, vnoise, type Ramp } from "./kit.ts";
+import { face as karstFace } from "../opening/face.ts";
 
 const H = 96;
 const SIDE = -1;
@@ -53,8 +54,19 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       x += w;
     }
     const bayAt = (lx: number): [number, number, boolean] => bays.find((b) => lx >= b[0] && lx < b[1]) ?? bays[bays.length - 1]!;
-    rect(c, 0, p.y1 - p.head - 4, p.x1, 14, (X, Y, lx, ly) => {
+    // Hanging Song lantern centers & recessed timber/stone tunnel rib bents matching painters/shiraito.ts `stairgallery` across 176 H!
+    const lanternXs: number[] = [];
+    for (let lx = 70 + 0.57 * H; lx < p.x1 - 40; lx += 2 * 1.15 * H) lanternXs.push(lx);
+    const ribXs: number[] = [];
+    for (let rx = 24.5; rx < p.x1 - 60; rx += 220.8) {
+      if (yAt(rx) - p.head > m1 + 14) ribXs.push(rx);
+    }
+    rect(c, 0, p.y1 - p.head - 4, p.x1 + 10, 14, (X, Y, lx, ly) => {
       if (ly < m0 + 1) return 0; // nothing above the floor line: the mouth opens there
+      // Seal tiny east well-lip gap directly under the top step & grate's east apron (m0+6..m0+18)
+      if (lx >= p.x1 - 14 && lx <= p.x1 + 10 && ly >= m0 + 6 && ly <= m0 + 18) {
+        return mt(M.stone, ly < m0 + 9 ? 0.36 : 0.62 + (fbm(lx * 0.16, ly * 0.16, 327, 2) - 0.5) * 0.14, X, Y, 0.15, 1);
+      }
       const ty = stepTop(lx), line = yAt(lx);
       // in the rock the cut's head is rough-hewn, never a ruled line
       const rough = ty - p.head > m1 ? (fbm(lx * 0.03, 3.1, 17, 3) - 0.5) * 0.5 * H + Math.abs(Math.sin(lx * 0.045)) * 0.12 * H : 0;
@@ -84,15 +96,39 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
             return tn(M.glow, clamp(0.62 - (ey + WH) / (2 * WH) * 0.3, 0, 1), X, Y, 0.4);
           }
           const course = Math.floor((ly - m0) / 16);
-          const joint = ((((ly - m0) % 16) + 16) % 16) < 1.2 || ((((lx + (course % 2) * 22) % 44) + 44) % 44) < 1.2;
-          return mt(M.stone, face(0.95, SIDE, k < 2 ? -0.7 : BAY - k < 2 ? 0.7 : 0, 0) * (joint ? 0.7 : 0.92), X, Y, 0.1, 1);
+          const inY = (((ly - m0) % 16) + 16) % 16;
+          const bx = Math.floor((lx + (course % 2) * 22) / 44);
+          const inX = (((lx + (course % 2) * 22) % 44) + 44) % 44;
+          const joint = inY < 1.2 || inX < 1.2;
+          const bTone = (hash(bx, course, 309) - 0.5) * 0.22;
+          const rough = (fbm(lx * 0.14, ly * 0.14, 313, 2) - 0.5) * 0.14;
+          const damp = clamp((ly - (m1 - 0.7 * H)) / (0.7 * H), 0, 1) * 0.14;
+          if (joint) return mt(M.stone, 0.34 - damp * 0.4, X, Y, 0.18, 1);
+          return mt(M.stone, face(0.95, SIDE, k < 2 ? -0.7 : BAY - k < 2 ? 0.7 : 0, inY < 2.4 ? -0.45 : 0) * 0.86 + bTone + rough - damp, X, Y, 0.08, 1);
         }
         const pier = k < pw;
-        const arch = Math.max(0, (ly - top) / (0.22 * H));
-        const shoulder = !pier && arch < 1 && Math.hypot((k - pw - (BAY - pw) / 2) / ((BAY - pw) / 2), 1 - arch) > 1;
+        const arch = Math.max(0, (ly - top) / (0.24 * H));
+        const openW = Math.max(8, BAY - pw);
+        const ax = (k - pw - openW / 2) / (openW / 2);
+        const archDist = !pier && arch < 1 ? Math.hypot(ax, 1 - arch) : 0;
+        const shoulder = !pier && arch < 1 && archDist > 1;
         if (pier || shoulder || ly < top + 2) {
-          const edge = pier && (k < 2 || k > pw - 2);
-          return mt(M.stone, face(0.95, SIDE, edge ? (k < 2 ? -0.7 : 0.7) : 0, 0) * (edge ? 0.85 : 0.95), X, Y, 0.1, 1);
+          // coursed weathered ashlar blocks + carved arch voussoirs matching court.foundation!
+          const course = Math.floor((ly - m0) / 18);
+          const inY = (((ly - m0) % 18) + 18) % 18;
+          const bw = 34 + (course % 2) * 10;
+          const bx = Math.floor((lx + (course % 2) * 17) / bw);
+          const inX = (((lx + (course % 2) * 17) % bw) + bw) % bw;
+          const isVous = shoulder && archDist < 1.24;
+          const vousJoint = isVous && Math.abs((((Math.atan2(1 - arch, ax) * 6) % 1) + 1) % 1 - 0.5) > 0.42;
+          const joint = isVous ? (vousJoint || archDist < 1.04) : (inY < 1.3 || inX < 1.3);
+          const bTone = (hash(bx, course, 311) - 0.5) * 0.24;
+          const rough = (fbm(lx * 0.14, ly * 0.14, 317, 2) - 0.5) * 0.14;
+          const edge = pier && (k < 2.2 || k > pw - 2.2);
+          const damp = clamp((ly - (m1 - 0.55 * H)) / (0.55 * H), 0, 1) * 0.18;
+          if (damp > 0.09 && fbm(lx * 0.22, ly * 0.22, 319, 2) > 0.64) return tn(P.pine, 0.36 + damp, X, Y, 0.25);
+          if (joint) return mt(M.stone, 0.32 - damp * 0.4, X, Y, 0.18, 1);
+          return mt(M.stone, face(0.95, SIDE, edge ? (k < 2.2 ? -0.75 : 0.75) : 0, inY < 2.5 ? -0.5 : 0) * 0.86 + bTone + rough - damp, X, Y, 0.08, 1);
         }
       }
       if (ly < top) return mt(M.stone, face(0.95, SIDE, 0, -0.8) * 0.85, X, Y, 0.1, 1);
@@ -102,27 +138,90 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
         const nose = ly - ty < 2.2;
         const riser = k > RUN - 2.2;
         const worn = nose && k > 4 && k < 10 && fbm(lx * 0.4, 1.7, 23, 1) > 0.6 ? -0.12 : 0;
-        return mt(M.stone, nose ? 0.95 + worn : riser ? 0.42 : 0.55 - (ly - ty) * 0.025 + (fbm(lx * 0.2, ly * 0.2, 29, 2) - 0.5) * 0.12, X, Y, 0.1, 1);
+        const grainS = (fbm(lx * 0.2, ly * 0.2, 29, 2) - 0.5) * 0.14;
+        return mt(M.stone, nose ? 0.94 + worn : riser ? 0.36 : 0.52 - (ly - ty) * 0.025 + grainS, X, Y, 0.1, 1);
       }
       // inside: the back wall lit warm by the lanterns, darker toward the top
-      const v = (ly - top) / p.head;
-      const glow = 0.18 + 0.45 * v;
+      const dCeil = ly - top;
+      const dFloor = ty - ly;
+      const v = dCeil / p.head;
+      let glow = 0.16 + 0.42 * v;
       if (inMasonry) {
         const course = Math.floor((ly - m0) / 18);
         const joint = ((((ly - m0) % 18) + 18) % 18) < 1.2 || ((((lx + (course % 2) * 26) % 52) + 52) % 52) < 1.2;
-        return mt(M.stone, glow * (joint ? 0.45 : 0.62), X, Y, 0.45, 1);
+        const bt = (hash(Math.floor(lx / 52), course, 323) - 0.5) * 0.14;
+        return mt(M.stone, (glow + bt) * (joint ? 0.42 : 0.62), X, Y, 0.42, 1);
       }
+      // Rock-cut cavern section (ly >= m1): bit-matched to painters/shiraito.ts `stairgallery` across 176 H!
+      let nearRib = -1e9;
+      for (const rx of ribXs) if (Math.abs(lx - rx) < Math.abs(lx - nearRib)) nearRib = rx;
+      const dxR = lx - nearRib;
+      const adxR = Math.abs(dxR);
+      if (adxR <= 23) {
+        // Carved stone footing plinth anchoring the rib post flush on the stair step
+        if (adxR <= 7.5 && dFloor <= 13) {
+          if (adxR > 6.3 || dFloor > 11.7) return P.umber[5]!;
+          const pLit = clamp(0.56 - dxR * 0.025 + (dFloor > 9.5 ? 0.14 : 0), 0.20, 0.80);
+          return mt(M.stone, pLit, X, Y, 0.24, 1);
+        }
+        // Heavy vertical weathered timber tunnel post
+        if (adxR <= 5.2) {
+          if (adxR > 4.1) return P.umber[5]!;
+          const grainT = (vnoise(lx * 0.5, ly * 0.09, 613) - 0.5) * 0.16;
+          if (Math.abs(dCeil - 10) < 1.3 && adxR < 1.6) return P.bronze[2]!;
+          return tn(P.timber, clamp(0.62 + (dxR / 5.2) * 0.24 + grainT, 0.38, 0.94), X, Y, 0.18);
+        }
+        // Horizontal timber bolster head beam wedged tightly against the rough cavern roof
+        if (dCeil <= 7.5 && adxR <= 22) {
+          if (dCeil > 6.3 || adxR > 20.8) return P.umber[5]!;
+          return tn(P.timber, clamp(0.60 + dCeil * 0.035, 0.42, 0.92), X, Y, 0.18);
+        }
+        // Angled timber ceiling knee-braces locking post to bolster beam
+        const braceY = 26 - (adxR - 5.2) * 1.15;
+        if (adxR <= 21 && dCeil >= braceY - 5.2 && dCeil <= braceY + 1.2) {
+          if (dCeil < braceY - 4.0 || dCeil > braceY) return P.umber[5]!;
+          return tn(P.timber, clamp(0.66 + (dxR > 0 ? 0.10 : -0.06), 0.44, 0.92), X, Y, 0.18);
+        }
+      }
+      // Radial warm glow behind hanging Song lanterns + subtle east rib-post shadow
+      for (const llx of lanternXs) {
+        const lRough = (fbm(llx * 0.03, 3.1, 17, 3) - 0.5) * 0.5 * H + Math.abs(Math.sin(llx * 0.045)) * 0.12 * H;
+        const lly = yAt(llx) - p.head + lRough + 22;
+        const dist = Math.hypot((lx - llx) * 0.82, ly - lly);
+        if (dist < 78) glow += (1 - dist / 78) * (1 - dist / 78) * 0.38;
+      }
+      if (dxR > 5.2 && dxR < 11) glow *= 0.72 + ((dxR - 5.2) / 5.8) * 0.28;
+      const stWarp = (fbm(lx * 0.025, 4.3, 41, 2) - 0.5) * 8;
+      const stY = ly + stWarp;
+      const course = Math.floor(stY / 17);
+      const inC = ((stY % 17) + 17) % 17;
+      const bCol = Math.floor((lx + (course % 2) * 26) / 52);
+      const inX = (((lx + (course % 2) * 26) % 52) + 52) % 52;
+      const seam = inC < 1.5 || (inX < 1.3 && hash(bCol, course, 47) > 0.38);
+      const ledgeLip = !seam && inC < 3.6 ? 0.14 : 0;
+      const blockTone = (hash(bCol, course, 53) - 0.5) * 0.18;
       const n = fbm(lx * 0.06, ly * 0.06, 13, 3);
-      return mt(M.stone, glow * (0.55 + (n - 0.5) * 0.4), X, Y, 0.5, 1);
+      const relief = seam ? 0.36 : clamp(0.56 + (n - 0.5) * 0.42 + blockTone + ledgeLip, 0.28, 0.96);
+      return mt(M.stone, glow * relief, X, Y, 0.46, 1);
     });
+    // Sculpted timber-and-paper corridor hanging lanterns (replacing flat orange ovals!)
     for (let lx = 70 + 0.57 * H; lx < p.x1 - 40; lx += 2 * 1.15 * H) {
       const cy = yAt(lx) - p.head + 4;
       if (cy < p.masonry + 2) continue;
-      rect(c, lx - 0.5, cy, lx + 0.5, cy + 14, (X, Y) => tn(M.dark, 0.6, X, Y, 0));
-      rect(c, lx - 7, cy + 14, lx + 7, cy + 32, (X, Y, x, y) => {
-        const q = Math.hypot((x - lx) / 7, (y - cy - 23) / 9);
-        return q > 1 ? 0 : tn(M.glow, clamp(q * 0.6, 0, 1), X, Y, 0.5);
+      // iron hanging rod + bronze hook cap
+      rect(c, lx - 0.8, cy, lx + 0.8, cy + 12, (X, Y) => tn(M.ink, 0.1, X, Y, 0));
+      rect(c, lx - 4.5, cy + 11, lx + 4.5, cy + 14, (X, Y, x) => (Math.abs(x - lx) > 3.5 ? P.umber[5]! : tn(M.bronze, x < lx ? 0.25 : 0.55, X, Y, 0)));
+      // dark lacquer wood frame lantern box with vertical ribs, glowing ember core & crimson tassel
+      rect(c, lx - 6.5, cy + 14, lx + 6.5, cy + 31, (X, Y, x, y) => {
+        const u = (x - (lx - 6.5)) / 13, v = (y - (cy + 14)) / 17;
+        const ax = Math.abs(u - 0.5) * 2;
+        if (ax > 0.78 + Math.sin(v * Math.PI) * 0.22) return 0;
+        if (ax > 0.68 + Math.sin(v * Math.PI) * 0.16 || v < 0.12 || v > 0.88) return P.umber[5]!;
+        if (Math.abs(ax - 0.36) < 0.08) return tn(M.lacq, 0.45, X, Y, 0);
+        const core = Math.hypot((u - 0.45) * 1.4, (v - 0.52) * 1.2);
+        return core < 0.42 ? tn(M.glow, clamp(core * 1.4, 0, 0.85), X, Y, 0.25) : tn(P.red, clamp(0.45 + core * 0.45, 0.35, 0.92), X, Y, 0.25);
       });
+      rect(c, lx - 1, cy + 31, lx + 1, cy + 36, (X, Y) => tn(P.red, 0.72, X, Y, 0));
     }
     const [g0, g1] = p.grate;
     rect(c, g0, p.y1 - 2, g1, p.y1 + 9, (X, Y, lx, ly) => {
@@ -158,60 +257,103 @@ export interface ButtressP {
   dy?: number;
 }
 
-/** A chunk: x0, x1 (px from the centre), top, bottom (px down from the anchor). */
-type Chunk = [number, number, number, number];
+/** A sculpted sloping karst crag rib: [x0, x1, topL, topR, bot, peakU, z] (px from anchor; z in 0..1 forwardness). */
+type Crag = [number, number, number, number, number, number, number];
 
 /**
- * Paints a stack of terrain chunks, Dex's construction: flat moss-capped tops, wobbly sides. Listed back to front: the
- * upper tiers first, the lower ones after (they stand out in front and overlap the feet of the ones above). `dark`
- * lifts the whole stack toward the ramp's dark end (a near layer carries the darkest darks).
+ * Paints layered, craggy natural karst rock spurs matching opening/face.ts (stratified P.karst limestone,
+ * oblique fractured ridges, feathered organic pine-moss pockets in crevices — ZERO flat-topped rectangular
+ * Tetris blocks, ZERO 1px black box borders, ZERO horizontal neon-green top stripes). Listed back to front.
+ * When `taperBot` is true (e.g. pier footing boulders), the bottom silhouette narrows and fractures organically
+ * into the cliff face with zero straight horizontal cutoff.
  */
-function chunkStack(c: PaintCtx, chunks: Chunk[], seed: number, ramp: Ramp, dark = 0): void {
-  // each chunk's wobbly edges: its sides lean and wander a pixel or two, its top tilts a little
-  const L = (k: number, y: number): number => chunks[k]![0] + (vnoise(y * 0.08, k, seed) - 0.5) * 4 + (hash(k, 1, seed) - 0.5) * 3;
-  const R = (k: number, y: number): number => chunks[k]![1] + (vnoise(y * 0.08, k + 40, seed) - 0.5) * 4;
-  const T = (k: number, x: number): number => chunks[k]![2] + (x - chunks[k]![0]) * (hash(k, 2, seed) - 0.5) * 0.06 + (vnoise(x * 0.1, k + 80, seed) - 0.5) * 2;
-  const B = (k: number, x: number): number => chunks[k]![3] + (vnoise(x * 0.12, k + 120, seed) - 0.5) * 4;
+function craggyKarst(c: PaintCtx, crags: Crag[], seed: number, dark = 0.08, taperBot = false): void {
+  const L = (k: number, y: number): number => {
+    const [x0, , tL, tR, bot] = crags[k]!;
+    const t = clamp((y - Math.min(tL, tR)) / Math.max(16, bot - Math.min(tL, tR)), 0, 1);
+    const flare = taperBot ? (t < 0.62 ? t * 11 : 6.8 - (t - 0.62) * 26) : t * 9;
+    return x0 - flare + (fbm(y * 0.045, k * 3.1, seed + 11, 2) - 0.5) * 14 + (vnoise(y * 0.14, k + 7, seed + 13) - 0.5) * 4;
+  };
+  const R = (k: number, y: number): number => {
+    const [, x1, tL, tR, bot] = crags[k]!;
+    const t = clamp((y - Math.min(tL, tR)) / Math.max(16, bot - Math.min(tL, tR)), 0, 1);
+    const flare = taperBot ? (t < 0.62 ? t * 13 : 8.0 - (t - 0.62) * 28) : t * 11;
+    return x1 + flare + (fbm(y * 0.045, k * 4.3 + 19, seed + 17, 2) - 0.5) * 14 + (vnoise(y * 0.14, k + 23, seed + 19) - 0.5) * 4;
+  };
+  const T = (k: number, x: number): number => {
+    const [x0, x1, tL, tR, , peakU] = crags[k]!;
+    const u = clamp((x - x0) / Math.max(1, x1 - x0), 0, 1);
+    // Natural sloped/peaked karst ridge crest + multi-octave craggy notches (NEVER a ruler-flat top!)
+    const ridge = tL + (tR - tL) * u - Math.sin(clamp(1 - Math.abs(u - peakU) / Math.max(0.25, peakU, 1 - peakU), 0, 1) * Math.PI * 0.5) * 14;
+    const jagged = (fbm(x * 0.055, k * 2.7, seed + 29, 3) - 0.5) * 18 + (vnoise(x * 0.22, k + 5, seed + 31) - 0.5) * 5;
+    return ridge + jagged;
+  };
+  const B = (k: number, x: number): number => {
+    const [x0, x1, , , bot] = crags[k]!;
+    const u = clamp((x - x0) / Math.max(1, x1 - x0), 0, 1);
+    const taper = taperBot ? -Math.pow(Math.abs(u - 0.5) * 2, 1.5) * 24 : 0;
+    return bot + taper + (fbm(x * 0.045, k * 3.7, seed + 37, 3) - 0.5) * (taperBot ? 28 : 14) + (vnoise(x * 0.16, k + 11, seed + 39) - 0.5) * 6;
+  };
   const inside = (k: number, x: number, y: number): boolean => y >= T(k, x) && y <= B(k, x) && x >= L(k, y) && x <= R(k, y);
-  const x0 = Math.min(...chunks.map((k) => k[0])) - 4, x1 = Math.max(...chunks.map((k) => k[1])) + 4;
-  const y0 = Math.min(...chunks.map((k) => k[2])) - 4, y1 = Math.max(...chunks.map((k) => k[3])) + 4;
+  const x0 = Math.min(...crags.map((k) => k[0])) - 28;
+  const x1 = Math.max(...crags.map((k) => k[1])) + 28;
+  const y0 = Math.min(...crags.map((k) => Math.min(k[2], k[3]))) - 28;
+  const y1 = Math.max(...crags.map((k) => k[4])) + 24;
+
   rect(c, x0, y0, x1, y1, (X, Y, lx, ly) => {
     let k = -1;
-    for (let i = chunks.length - 1; i >= 0; i--) if (inside(i, lx, ly)) { k = i; break; }
+    for (let i = crags.length - 1; i >= 0; i--) if (inside(i, lx, ly)) { k = i; break; }
     if (k < 0) return 0;
     const l = L(k, ly), r = R(k, ly), t = T(k, lx), b = B(k, lx);
-    const u = (lx - l) / Math.max(1, r - l), d = ly - t, depth = (ly - t) / Math.max(1, b - t);
-    // the outline: where this chunk meets air or a chunk behind it
-    if (lx - l < 1 || r - lx < 1 || b - ly < 1) return tn(ramp, 1, X, Y, 0);
-    // the moss: on the top ledge only, a few px thick, a drip or two down the face
-    const drip = hash(Math.floor(lx / 3), k, seed + 3) > 0.84 ? 2 + 4 * hash(Math.floor(lx / 3), k, seed + 4) : 0;
-    if (d < 2.5 + drip && fbm(lx * 0.4, k, seed + 5, 2) > 0.22) return tn(P.moss, d < 1.2 ? 0.25 : 0.5 + (drip ? 0.15 : 0), X, Y, 0.3);
-    // the crevice: where a chunk in front stands against this one, the face just above its top ledge is in shade
-    let shade = 0;
-    for (let j = k + 1; j < chunks.length; j++) {
-      const tj = T(j, lx);
-      if (lx > L(j, ly) - 2 && lx < R(j, ly) + 4 && tj - ly > 0 && tj - ly < 7) { shade = 0.24 * (1 - (tj - ly) / 7) + 0.08; break; }
+    const w = Math.max(1, r - l), d = ly - t, u = (lx - l) / w;
+    const z = crags[k]![6];
+
+    // Organic feathered alpine moss/fern pockets strictly tucked along angled upper ledges (zero flat green bars!)
+    const slope = Math.abs(T(k, lx + 3) - T(k, lx - 3)) / 6;
+    const shelf = clamp(1 - slope * 0.75, 0, 1);
+    const mossDepth = shelf * (2.5 + 7.5 * fbm(lx * 0.09, k * 5.1, seed + 41, 2));
+    if (d < mossDepth && fbm(lx * 0.16, ly * 0.16 + k, seed + 43, 2) > 0.36) {
+      const mt0 = clamp(0.18 + (d / Math.max(2, mossDepth)) * 0.58 + u * 0.24, 0.12, 0.96);
+      return d < 2.2 && u < 0.58 ? tn(P.moss, clamp(0.46 + u * 0.32, 0.38, 0.88), X, Y, 0.22) : tn(P.pine, mt0, X, Y, 0.22);
     }
-    // the face: lit west strip, a mid body darkening downward, the east strip in shadow; a crack or two, a bedding line
-    const crack = Math.abs(lx - (l + (r - l) * (0.3 + 0.4 * hash(k, 5, seed))) - (fbm(ly * 0.1, k, seed + 7, 2) - 0.5) * 6) < 0.7 && d > 6;
-    const bed = Math.abs(d - (b - t) * (0.45 + 0.2 * hash(k, 6, seed))) < 0.6 && fbm(lx * 0.12, k, seed + 9, 2) > 0.45;
-    let v = d < 4 ? 0.18 : u < 0.12 ? 0.3 : u > 0.86 ? 0.7 : 0.45 + depth * 0.18 + (fbm(lx * 0.07, ly * 0.07, seed + 11, 2) - 0.5) * 0.12;
-    if (crack || bed) v += 0.18;
-    return tn(ramp, clamp(v + shade + dark, 0, 0.94), X, Y, 0.35);
+
+    // Stratified weathered karst face matching @water's opening/face.ts directly behind Prize Court
+    const fo = karstFace(lx + k * 73, ly + k * 37, d, { bed: 64, col: 20, veg: 0.36, shade: dark + (1 - z) * 0.14 }, seed + 101 + k * 17, c.d);
+    if (fo.mat === "moss") {
+      return tn(P.pine, clamp(0.24 + fo.t * 0.62, 0.16, 0.94), X, Y, 0.20);
+    }
+    let val = fo.t;
+    // Soft directional crag volume: sunlit fractured west rim, cool deep east cliff face, soft inter-crag cast shadow
+    if (d < 4.5 && u < 0.72) val -= 0.14 * (1 - d / 4.5);
+    if (u < 0.14) val -= 0.16 * (1 - u / 0.14);
+    else if (u > 0.78) val += 0.20 * ((u - 0.78) / 0.22);
+    // Feather lower rock contour naturally into the cliff's horizontal fracture shadow when taperBot is enabled
+    if (taperBot && b - ly < 9) {
+      val += (1 - (b - ly) / 9) * 0.18;
+    }
+    // Cast shadow where a nearer crag stands in front of this one (down and right, matching upper-left daylight)
+    for (let j = k + 1; j < crags.length; j++) {
+      if (inside(j, lx - 6, ly - 5)) { val = Math.max(val + 0.24, 0.74); break; }
+    }
+    // Crisp dark crevice strictly on shaded east flank (never a cartoon 1px black box outline!)
+    if (r - lx < 1.2) val = Math.max(val + 0.22, 0.82);
+    const ramp = fo.mat === "warm" && val < 0.44 ? P.stone : P.karst;
+    return tn(ramp, clamp(val, 0.08, 0.94), X, Y, 0.16);
   });
 }
 
 export const buttress = definePainter<ButtressP>("court.buttress", {
   bounds(p) {
-    return [-p.w / 2 - 0.4 * H, -0.9 * H, p.w / 2 + 0.4 * H, p.h + 8];
+    if (p.kind === "pier") {
+      return [-p.w / 2 - 1.0 * H, -0.9 * H, p.w / 2 + 1.0 * H, p.h + 0.56 * H];
+    }
+    return [-p.w / 2 - 0.5 * H, -0.9 * H, p.w / 2 + 0.5 * H, p.h + 0.24 * H];
   },
   paint(c, p) {
     const W = p.w / 2;
     if (p.kind === "pier") {
       const dy = p.dy ?? Math.round(0.14 * H);
-      // (round 5: replaced abrupt stacked-box ledges with a continuously battered sloped masonry buttress,
-      // subtle beveled water-table drip courses, a curved corbel shoulder tying into the stair wall, and
-      // uneven karst cliff boulders organically swallowing its base)
+      const GREEN_FOOT: Ramp = [P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.pine[4]!];
       const F1 = 14 + 0.62 * H;
       const HEIGHTS = [0.2, 0.42, 0.24, 0.17, 0.36, 0.28, 0.46, 0.2];
       const rows: [number, number][] = [];
@@ -221,89 +363,192 @@ export const buttress = definePainter<ButtressP>("court.buttress", {
         y += hh;
       }
       const t0 = F1 - dy - 4, len = Math.max(24, p.h - t0);
-      const waterTables = [t0, t0 + Math.round(len * 0.34), t0 + Math.round(len * 0.68)];
+      const waterTables = [t0, t0 + Math.round(len * 0.34), t0 + Math.round(len * 0.66)];
       // continuous graceful outward batter (concave flared stone slope, widest at the cliff foot)
       const halfAt = (ly: number): number => {
         const t = clamp((ly - t0) / len, 0, 1);
         return W * 0.86 + (t ** 1.35) * 0.36 * H;
       };
-      // east cast shadow slanting cleanly down the battered profile
+      // Irregular rock-seated pier bottom contour so the masonry NEVER ends in a straight horizontal cut!
+      const pierSeatAt = (lx: number): number => {
+        const u = lx / Math.max(1, W + 0.45 * H);
+        const step = Math.round((fbm(lx * 0.065, 2.1, p.seed + 51, 2) - 0.5) * 22)
+          - Math.abs(u) * 18
+          + (u > 0.15 ? 8 : -5);
+        return p.h - 10 + step;
+      };
+      // east cast shadow slanting cleanly down the battered profile onto the weathered foundation ashlar
+      // (textured with matching courses, mottling & karst-damp GREEN_FOOT so it never looks like a flat tan stripe!)
       const SH = 0.22 * H;
-      rect(c, W * 0.7, t0 + 4, W + 0.4 * H + SH, p.h, (X, Y, lx, ly) => {
+      const dampElev = (ly: number): number => clamp((ly - (p.h - 1.72 * H)) / (1.05 * H), 0, 1);
+      rect(c, W * 0.7, t0 + 4, W + 0.48 * H + SH, p.h + 10, (X, Y, lx, ly) => {
         const half = halfAt(ly);
         const e = lx - half;
-        if (e < 0 || e > SH || ly < t0 + 6 + e * 0.8) return 0;
+        const shBot = pierSeatAt(half) + 4 - e * 0.35 + (fbm(lx * 0.14, 7.1, p.seed + 53, 2) - 0.5) * 8;
+        if (e < 0 || e > SH || ly < t0 + 6 + e * 0.8 || ly > shBot) return 0;
         let ri = 0;
         while (ri + 1 < rows.length && ly >= rows[ri]![1]) ri++;
-        const joint = ly - rows[ri]![0] < 1.5;
-        return mt(M.stone, (joint ? 0.28 : 0.52 + (hash(ri, 9, p.seed) - 0.5) * 0.1) - (e > SH - 3 ? -0.08 : 0), X, Y, 0.2, 1);
+        const inY = ly - rows[ri]![0];
+        const joint = inY < 1.5;
+        const mottle = (fbm(lx * 0.12, ly * 0.14, p.seed + 71, 2) - 0.5) * 0.18;
+        const low = dampElev(ly);
+        const vSh = (joint ? 0.26 : 0.46 + (hash(ri, Math.floor(lx / 36), p.seed + 9) - 0.5) * 0.18 + mottle) - (e > SH - 3 ? -0.06 : 0) - low * 0.12;
+        if (low > 0.14 && fbm(lx * 0.065, ly * 0.09, p.seed + 73, 3) < low * 0.84) {
+          return mt(GREEN_FOOT, vSh - 0.04, X, Y, 0.15, 1, 0.15);
+        }
+        return mt(M.stone, vSh, X, Y, 0.18, 1);
       });
-      rect(c, -W - 0.45 * H, t0 - 2, W + 0.42 * H, p.h + 6, (X, Y, lx, ly) => {
+      rect(c, -W - 0.52 * H, t0 - 2, W + 0.52 * H, p.h + 12, (X, Y, lx, ly) => {
         const half = halfAt(ly);
         // subtle arched corbel shoulder projecting west just under the top coping to tie into the stair arcade
         const corbelT = clamp((ly - t0) / (0.45 * H), 0, 1);
         const corbelW = ly >= t0 && ly < t0 + 0.45 * H ? (1 - corbelT) ** 1.6 * 0.16 * H : 0;
         const leftEdge = -half - corbelW;
-        if (lx < leftEdge || lx > half || ly > p.h || ly < t0) return 0;
-        // sloped beveled water-table weatherings (cap + two gentle drip courses with moss streaks)
+        const seatY = pierSeatAt(lx);
+        if (lx < leftEdge || lx > half || ly > seatY || ly < t0) return 0;
+        const low = dampElev(ly);
+        // sloped beveled water-table weatherings: richly weathered stone drip ledges harmonized with court.foundation
         for (const sy of waterTables) {
           const e = ly - sy;
           if (e >= 0 && e < 6.5) {
-            if (e > 5.0) return mt(M.stone, 0.34, X, Y, 0.2, 1);
-            if (e < 1.8 && sy > t0 && fbm(lx * 0.28, sy, p.seed + 13, 2) > 0.48) return tn(P.moss, 0.36, X, Y, 0.3);
-            return mt(M.stone, face(0.95, SIDE, lx < leftEdge + 3.5 ? -0.65 : lx > half - 3.5 ? 0.65 : 0, -0.92) * (1.0 - e * 0.035), X, Y, 0.05, 1);
+            if (e > 5.0) return mt(low > 0.45 ? GREEN_FOOT : M.stone, 0.30, X, Y, 0.2, 1);
+            const wtMoss = sy > t0 && e < 2.8 && fbm(lx * 0.22, sy, p.seed + 13, 2) > (sy > t0 + len * 0.5 ? 0.44 : 0.52);
+            if (wtMoss) return tn(P.pine, clamp(0.26 + e * 0.18, 0.18, 0.86), X, Y, 0.24);
+            const wtChip = fbm(lx * 0.26, ly * 0.35, p.seed + 77, 2) > 0.72 ? -0.18 : 0;
+            const wtRough = (fbm(lx * 0.15, ly * 0.2, p.seed + 79, 2) - 0.5) * 0.16;
+            const wtVal = face(0.88, SIDE, lx < leftEdge + 3.5 ? -0.6 : lx > half - 3.5 ? 0.65 : 0, e < 2.2 ? -0.78 : -0.25) * (0.92 - e * 0.045) + wtRough + wtChip - low * 0.14;
+            if (low > 0.25 && fbm(lx * 0.08, ly * 0.10, p.seed + 81, 2) < low * 0.78) {
+              return mt(GREEN_FOOT, wtVal - 0.06, X, Y, 0.08, 1, 0.15);
+            }
+            return mt(M.stone, wtVal, X, Y, 0.08, 1);
           }
         }
-        // masonry courses aligned with the foundation behind, long-and-short dressed batter blocks
+        // subtle dark rainwater runoff streaks dripping beneath each water-table weathering ledge
+        let wtDrip = 0;
+        for (const sy of waterTables) {
+          const dyW = ly - (sy + 6.5);
+          if (dyW >= 0 && dyW < 28) {
+            const streak = vnoise(lx * 0.16, sy * 0.07, p.seed + 83);
+            if (streak > 0.48) wtDrip = Math.max(wtDrip, (1 - dyW / 28) * (streak - 0.48) * 0.42);
+          }
+        }
+        // multi-block staggered ashlar courses aligned with court.foundation behind (2-3 blocks per course!)
         let ri = 0;
         while (ri + 1 < rows.length && ly >= rows[ri]![1]) ri++;
         const [r0, r1] = rows[ri]!;
-        const jx = (ri % 2 ? -0.28 : 0.34) * half;
         const inY = ly - r0;
-        if (inY < 1.5 || Math.abs(lx - jx) < 0.85) return ly > p.h * 0.56 && fbm(lx * 0.2, ly * 0.2, p.seed + 3, 2) > 0.56 ? tn(P.moss, 0.55, X, Y, 0.3) : mt(M.stone, 0.38, X, Y, 0.2, 1);
-        // crisp sunlit battered west bevel vs shadowed east return face
-        if (lx < leftEdge + 2.6) return mt(M.stone, 1.0, X, Y, 0.0, 1);
-        if (lx > half - 2.6) return mt(M.stone, 0.4, X, Y, 0.2, 1);
-        const nx = lx < leftEdge + 6 ? -0.82 : lx > half - 7 ? 0.88 : -0.15;
-        const tone = (hash(ri, lx < jx ? 0 : 1, p.seed + 15) - 0.5) * 0.32;
-        const rough = (fbm(lx * 0.15, ly * 0.15, 43, 2) - 0.5) * 0.11;
-        const chipped = fbm(lx * 0.3, ly * 0.3, p.seed + 17, 2) > 0.78 ? -0.15 : 0;
-        const edge = inY < 3 ? 0.11 : r1 - ly < 3 ? -0.08 : 0;
-        const baseDamp = clamp((ly - (p.h - 0.85 * H)) / (0.85 * H), 0, 1) * 0.16;
-        return mt(M.stone, face(0.95, SIDE, nx, 0) * 0.88 + tone + edge + rough + chipped - baseDamp, X, Y, 0.1, 1);
+        const bw = half > 42 ? (ri % 2 === 0 ? 34 : 42) : (ri % 2 === 0 ? 32 : 38);
+        const shift = (ri % 2) * (bw * 0.48) + (hash(ri, 3, p.seed + 19) - 0.5) * 10;
+        const bxPos = lx + shift + 200;
+        const bi = Math.floor(bxPos / bw);
+        const inX = ((bxPos % bw) + bw) % bw;
+        const isVJoint = inX < 1.35 && lx > leftEdge + 5 && lx < half - 5;
+        if (inY < 1.5 || isVJoint) {
+          if ((low > 0.18 || wtDrip > 0.06) && fbm(lx * 0.20, ly * 0.20, p.seed + 3, 2) > 0.48) {
+            return tn(P.pine, clamp(0.34 + low * 0.26, 0.24, 0.84), X, Y, 0.24);
+          }
+          return mt(low > 0.42 ? GREEN_FOOT : M.stone, 0.34 - low * 0.08, X, Y, 0.18, 1);
+        }
+        // hairline diagonal weathering fissures on occasional stone blocks (matches court-found.ts:408!)
+        if (hash(bi, ri, p.seed + 85) > 0.80 && Math.abs(inX - bw * 0.52 - Math.sin(inY * 0.28) * 2.4 - inY * 0.24) < 0.85) {
+          return mt(low > 0.35 ? GREEN_FOOT : M.stone, 0.26, X, Y, 0.2, 1);
+        }
+        // weathered sunlit battered west bevel vs shadowed east return face (chipped, never neon white!)
+        const edgeChip = fbm(lx * 0.28, ly * 0.22, p.seed + 87, 2) > 0.72 ? -0.18 : 0;
+        if (lx < leftEdge + 2.4) return mt(low > 0.52 ? GREEN_FOOT : M.stone, 0.88 + edgeChip - low * 0.12, X, Y, 0.04, 1);
+        if (lx > half - 2.6) return mt(low > 0.42 ? GREEN_FOOT : M.stone, 0.36 - low * 0.08, X, Y, 0.2, 1);
+        const nx = lx < leftEdge + 6 ? -0.78 : lx > half - 7 ? 0.86 : -0.12;
+        const courseShift = (hash(ri, 7, p.seed + 13) - 0.5) * 0.14;
+        const toneV = (hash(bi, ri, p.seed + 15) - 0.5) * 0.36 + courseShift;
+        const rough = (fbm(lx * 0.11, ly * 0.13, p.seed + 43, 3) - 0.5) * 0.22;
+        const chipped = fbm(lx * 0.28, ly * 0.28, p.seed + 17, 2) > 0.74 ? -0.16 : 0;
+        const edge = inY < 2.8 ? 0.11 : inX < 3.0 ? 0.07 : bw - inX < 3.0 ? -0.08 : r1 - ly < 2.8 ? -0.08 : 0;
+        const nearSeat = clamp((ly - (seatY - 52)) / 52, 0, 1);
+        const baseDamp = low * 0.14 + nearSeat * 0.16 + wtDrip;
+        // subtle moss strictly tucked along wet horizontal joints & lowest cliff footing (NEVER heavy green smear across mid-pier face!)
+        const nearJoint = inY < 4.5 || r1 - ly < 3.5;
+        if ((nearJoint && low > 0.25 && fbm(lx * 0.18, ly * 0.20, p.seed + 89, 2) > 0.66) || (ly > seatY - 22 && fbm(lx * 0.16, ly * 0.18, p.seed + 89, 2) > 0.62)) {
+          return tn(P.pine, clamp(0.32 + low * 0.32, 0.22, 0.88), X, Y, 0.24);
+        }
+        const v0 = face(0.92, SIDE, nx, 0) * 0.80 + toneV + edge + rough + chipped - baseDamp;
+        if ((low > 0.14 && fbm(lx * 0.06, ly * 0.09, p.seed + 57, 3) < low * 0.84) || (nearSeat > 0.20 && fbm(lx * 0.09, ly * 0.11, p.seed + 59, 2) < nearSeat * 0.82)) {
+          return mt(GREEN_FOOT, v0 - low * 0.10, X, Y, 0.05, 1, 0.15);
+        }
+        return mt(M.stone, v0, X, Y, 0.08, 1, 0.14);
       });
-      // asymmetric staggered karst cliff boulders swallowing the splayed foot unevenly
+
+      // Three asymmetric, organically tapered craggy karst shoulders surging up around the battered pier flanks
+      // (taperBot = true + generous bounds => ZERO flat horizontal bottom cut, ZERO clipped side walls!)
       const RW = W + 0.45 * H, q = (n: number): number => Math.round(n * H);
-      chunkStack(c, [
-        [-RW - q(0.06), q(0.08), p.h - q(0.76), p.h + 8],
-        [q(-0.14), RW + q(0.04), p.h - q(0.54), p.h + 8],
-        [-RW + q(0.18), RW - q(0.22), p.h - q(0.32), p.h + 8],
-      ], p.seed + 21, P.karst, 0.1);
+      craggyKarst(c, [
+        [-RW - q(0.24), q(0.06), p.h - q(0.48), p.h - q(0.22), p.h + q(0.34), 0.32, 0.62],
+        [-q(0.20), RW + q(0.26), p.h - q(0.24), p.h - q(0.46), p.h + q(0.36), 0.68, 0.78],
+        [-q(0.52), q(0.48), p.h - q(0.26), p.h - q(0.20), p.h + q(0.30), 0.46, 0.92],
+      ], p.seed + 21, 0.10, true);
+
+      // Irregular stepped weathered foundation rubble stones + dark mossy crevice seating stepping unevenly into karst
+      const rubbleStones: [number, number, number, number, number][] = [
+        [-RW + 2, -24, p.h - 46, p.h - 24, p.seed + 61],
+        [-28, 6, p.h - 38, p.h - 18, p.seed + 63],
+        [4, 34, p.h - 42, p.h - 22, p.seed + 65],
+        [30, RW + 6, p.h - 48, p.h - 26, p.seed + 67],
+      ];
+      for (const [rx0, rx1, ry0, ry1, rsd] of rubbleStones) {
+        rect(c, rx0 - 3, ry0 - 3, rx1 + 3, ry1 + 5, (X, Y, lx, ly) => {
+          const wobL = rx0 + (vnoise(ly * 0.22, 1, rsd) - 0.5) * 4;
+          const wobR = rx1 + (vnoise(ly * 0.22, 2, rsd) - 0.5) * 4;
+          const wobT = ry0 + (vnoise(lx * 0.18, 3, rsd) - 0.5) * 4;
+          const wobB = ry1 + (vnoise(lx * 0.18, 4, rsd) - 0.5) * 5;
+          if (lx < wobL || lx > wobR || ly < wobT || ly > wobB) return 0;
+          const inL = lx - wobL, inR = wobR - lx, inT = ly - wobT, inB = wobB - ly;
+          if (inB < 1.6 || inR < 1.3) return P.karst[7]!;
+          if (inT < 1.6 && fbm(lx * 0.26, ly * 0.26, rsd + 7, 2) > 0.44) return tn(P.pine, 0.30, X, Y, 0.22);
+          const bev = inT < 2.8 ? 0.12 : inL < 2.4 ? 0.09 : inR < 2.6 ? -0.14 : -0.05;
+          const rough = (fbm(lx * 0.16, ly * 0.16, rsd + 11, 2) - 0.5) * 0.18;
+          const ramp = hash(rsd, 3, 19) > 0.38 ? GREEN_FOOT : M.stone;
+          return mt(ramp, clamp(0.58 + bev + rough - (ly - ry0) * 0.010, 0.18, 0.90), X, Y, 0.12, 1);
+        });
+      }
+
+      // Soft cast contact occlusion shadow + nestled dark-pine moss pockets right along the uneven rubble-to-karst seam
+      rect(c, -RW - 14, p.h - 46, RW + 18, p.h + 6, (X, Y, lx, ly) => {
+        const seamY = p.h - 24 + (fbm(lx * 0.08, 3.1, p.seed + 75, 2) - 0.5) * 16 - Math.abs(lx / Math.max(1, RW)) * 12;
+        const d = ly - seamY;
+        if (d < -3 || d > 12) return 0;
+        const edgeFade = clamp(1 - Math.abs(lx) / (RW + 14), 0, 1);
+        if (edgeFade < 0.08) return 0;
+        const m = fbm(lx * 0.22, ly * 0.24, p.seed + 77, 2);
+        if (d >= -2 && d < 6 && m > 0.46) {
+          return tn(P.pine, clamp(0.22 + (d + 2) * 0.09, 0.14, 0.92), X, Y, 0.22);
+        }
+        if (d >= 1 && d < 10 && m > 0.30 && m < 0.56) {
+          return tn(P.karst, clamp(0.76 + (d / 11) * 0.16, 0.68, 0.94), X, Y, 0.22);
+        }
+        return 0;
+      });
       return;
     }
-    // the outcrop: Dex's chunks in tiers, wider than tall; the top tier first, each lower tier standing out in front of
-    // the one above; the skyline steps 0 / 0.32 / 0.5 H; the base runs out of the frame
+    // Natural multi-ribbed craggy Zhangjiajie karst spur cradling the Prow Stair's rocky cut (matches opening/face.ts!)
     const q = (n: number): number => Math.round(n * H * (p.w / (1.9 * H)));
-    const chunks: Chunk[] = [
-      [q(-0.35), q(0.3), q(0.0), q(0.58)],
-      [q(-0.82), q(-0.24), q(0.32), q(0.84)],
-      [q(0.2), q(0.78), q(0.5), q(0.98)],
-      [q(-0.95), q(-0.06), q(0.74), q(1.32)],
-      [q(-0.18), q(0.56), q(0.86), q(1.42)],
-      [q(0.44), q(0.95), q(0.92), q(1.52)],
-      [q(-0.9), q(0.12), q(1.26), q(1.98)],
-      [q(0.0), q(0.9), q(1.36), q(2.06)],
-      [q(-0.95), q(0.95), q(1.92), p.h + 8],
+    const crags: Crag[] = [
+      [q(-0.42), q(0.36), q(0.16), q(0.34), q(1.25), 0.36, 0.52],
+      [q(-0.92), q(-0.18), q(0.56), q(0.40), q(1.75), 0.58, 0.64],
+      [q(0.14), q(0.86), q(0.54), q(0.76), q(1.92), 0.34, 0.68],
+      [q(-0.98), q(0.16), q(0.96), q(1.16), p.h + 10, 0.42, 0.80],
+      [q(-0.08), q(0.96), q(1.20), q(1.02), p.h + 10, 0.64, 0.90],
     ];
-    chunkStack(c, chunks, p.seed, P.karst, 0.1);
-    // a tuft of grass on two of the ledges (no tree: the chunks are the shape)
-    for (const [k, fx] of [[0, 0.6], [4, 0.3]] as const) {
-      const [a0, a1, top] = chunks[k]!;
+    craggyKarst(c, crags, p.seed, 0.08);
+    // Subtle windswept alpine grass tufts nestled organically into two angled rock clefts
+    for (const [k, fx] of [[0, 0.42], [2, 0.38]] as const) {
+      const [a0, a1, tL, tR] = crags[k]!;
       const cx = a0 + (a1 - a0) * fx;
-      rect(c, cx - 6, top - 7, cx + 6, top + 1, (X, Y, lx, ly) => {
-        const dx = lx - cx, h2 = 6 - Math.abs(dx) * 0.8 + (fbm(lx * 0.6, 3, p.seed + k, 2) - 0.5) * 4;
-        if (top - ly > h2 || Math.abs(dx) > 6) return 0;
-        return tn(P.moss, clamp(0.3 + ((ly - (top - h2)) / 8) * 0.4 + (dx > 0 ? 0.15 : 0), 0, 1), X, Y, 0.3);
+      const top = tL + (tR - tL) * fx - 4;
+      rect(c, cx - 7, top - 8, cx + 7, top + 2, (X, Y, lx, ly) => {
+        const dx = lx - cx;
+        const blades = Math.sin(dx * 1.35 + k) > 0.05;
+        const h2 = 6.5 - Math.abs(dx) * 0.72 + (fbm(lx * 0.55, 3, p.seed + k, 2) - 0.5) * 3.5;
+        if (!blades || top - ly > h2 || Math.abs(dx) > 6.5) return 0;
+        return tn(P.pine, clamp(0.16 + ((ly - (top - h2)) / 8) * 0.52 + (dx > 0 ? 0.14 : 0), 0.10, 0.92), X, Y, 0.22);
       });
     }
   },
@@ -383,36 +628,78 @@ export interface TiersP {
 
 export const tiers = definePainter<TiersP>("court.tiers", {
   bounds(p) {
-    return [-p.w / 2 - 10, -p.rows * 34 - 80, p.w / 2 + 10, 120];
+    return [-p.w / 2 - 10, -p.rows * 34 - 80, p.w / 2 + 10, 18];
   },
   paint(c, p) {
     const hw = p.w / 2;
-    // (round 5: balanced cool-shaded stone bleachers clearly quieter than the focal gong tower & combat ring,
-    // without crushing risers to black)
-    rect(c, -hw, -20, hw, 120, (X, Y, lx, ly) => {
-      const course = Math.floor((ly + 20) / 14);
-      const joint = (((ly + 20) % 14) + 14) % 14 < 1 || ((((lx + (course % 2) * 20) % 40) + 40) % 40) < 1;
-      return mt(M.stone, face(0.88, SIDE) * (joint ? 0.34 : 0.48) - (ly > 0 ? 0.1 : 0), X, Y, 0.28, 1);
+    const WARM_TIER: Ramp = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.karst[6]!, P.karst[7]!];
+    const COOL_TIER: Ramp = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
+    // compact weathered stone plinth ending cleanly at y = +4 (seated behind the Prize Court podium, NEVER jutting past the cliff!)
+    rect(c, -hw, -20, hw, 6, (X, Y, lx, ly) => {
+      const taper = ly > -4 ? (ly + 4) * 1.2 : 0;
+      if (Math.abs(lx) > hw - taper) return 0;
+      if (Math.abs(lx) > hw - taper - 1.5 || ly > 4.4) return P.karst[7]!;
+      const course = Math.floor((ly + 20) / 12);
+      const inY = (((ly + 20) % 12) + 12) % 12;
+      const bw = 42;
+      const bi = Math.floor((lx + (course % 2) * 21) / bw);
+      const inX = ((((lx + (course % 2) * 21) % bw) + bw) % bw);
+      if (inY < 1.2 || inX < 1.2) return P.karst[6]!;
+      const bt = (hash(bi, course, 411) - 0.5) * 0.16;
+      const ramp = hash(bi, course, 413) > 0.45 ? WARM_TIER : COOL_TIER;
+      return mt(ramp, clamp(0.56 + bt + (inY < 2.2 ? 0.08 : 0) - (ly > -2 ? 0.08 : 0), 0.22, 0.88), X, Y, 0.12, 1, 0.10);
     });
     for (let r = p.rows - 1; r >= 0; r--) {
       const top = -r * 34 - 20, inset = r * 26;
       const x0 = -hw + inset, x1 = hw - inset;
+      // weathered stepped warm-limestone & cool-karst bleacher risers (ZERO flat 4x4 grey Bayer static!)
       rect(c, x0, top, x1, top + 34, (X, Y, lx, ly) => {
-        if (ly < top + 2.5) return mt(M.stone, 0.7, X, Y, 0.18, 1);
-        const k = (((lx - x0) % 46) + 46) % 46;
-        return mt(M.stone, face(0.88, SIDE) * (k < 1 ? 0.34 : 0.5) - (ly - top) / 34 * 0.12, X, Y, 0.28, 1);
+        if (ly < top + 2.6) return mt(WARM_TIER, 0.84, X, Y, 0.08, 1, 0.10); // crisp sunlit upper bench nosing
+        if (ly < top + 4.0) return P.karst[6]!;
+        const bw = 46;
+        const bi = Math.floor((lx - x0 + r * 17) / bw);
+        const k = (((lx - x0 + r * 17) % bw) + bw) % bw;
+        if (k < 1.3) return P.karst[6]!;
+        const bt = (hash(bi, r, 419) - 0.5) * 0.18;
+        const ramp = hash(bi, r, 421) > 0.46 ? WARM_TIER : COOL_TIER;
+        const vShade = ((ly - top) / 34) * 0.14;
+        return mt(ramp, clamp(0.62 + bt - vShade + (k < 2.6 ? 0.06 : 0), 0.24, 0.88), X, Y, 0.12, 1, 0.10);
       });
+      // carved aged oxblood-and-timber tier railing with crisp posts
       rect(c, x0, top - 9, x1, top - 1, (X, Y, lx, ly) => {
         const k = (((lx - x0) % 46) + 46) % 46;
-        if (k < 3) return mt(M.verm, face(0.88, SIDE, -0.5, 0) * 0.76, X, Y, 0.26, 1);
-        return ly < top - 7 ? mt(M.verm, face(0.88, SIDE, 0, -0.8) * 0.82, X, Y, 0.24, 1) : 0;
+        if (k < 3) return mt(M.verm, face(0.88, SIDE, -0.5, 0) * 0.72, X, Y, 0.24, 1, 0.10);
+        if (ly < top - 6.8) return mt(M.verm, face(0.88, SIDE, 0, -0.8) * 0.80, X, Y, 0.22, 1, 0.10);
+        if (Math.abs(ly - (top - 3.5)) < 0.8) return P.umber[4]!;
+        return 0;
       });
-      for (const sx of [x0, x1 - 10]) rect(c, sx, top - 4, sx + 10, top + 34, (X, Y, lx) => mt(M.stone, face(0.88, SIDE, lx - sx < 5 ? -0.6 : 0.6, 0) * 0.54, X, Y, 0.24, 1));
+      // sculpted stepped masonry end-buttress corner piers capping both flanks of each tier cleanly (zero raw cut edges!)
+      for (const sx of [x0, x1 - 12]) {
+        const isEast = sx > 0;
+        rect(c, sx - 1, top - 11, sx + 13, top + 34, (X, Y, lx, ly) => {
+          const d = lx - sx;
+          if (ly < top - 5) {
+            // carved stepped lotus-cap finial atop each tier's end newel pier
+            const u = (d - 6) / 6;
+            const v = (ly - (top - 11)) / 6;
+            const wCap = v < 0.35 ? 0.32 + v * 1.1 : 0.92;
+            if (Math.abs(u) > wCap) return 0;
+            if (Math.abs(u) > wCap - 0.18 || v < 0.16) return P.karst[7]!;
+            return mt(WARM_TIER, face(0.92, SIDE, u < 0 ? -0.6 : 0.6, -0.7) * 0.84, X, Y, 0.08, 1, 0.10);
+          }
+          if (d < 0 || d > 12) return 0;
+          if (d < 1.2 || d > 10.8 || ly < top - 3.8) return P.karst[7]!;
+          const cJoint = Math.abs(((ly - top) % 14 + 14) % 14) < 1.2;
+          if (cJoint) return P.karst[6]!;
+          const lit = d < 4.2 ? -0.7 : d > 8.2 ? 0.75 : (isEast ? 0.2 : -0.15);
+          return mt(WARM_TIER, face(0.9, SIDE, lit, ly < top - 1 ? -0.5 : 0) * 0.72, X, Y, 0.14, 1, 0.10);
+        });
+      }
     }
     // lacquer posts carrying the lantern strings, and the strings themselves sagging between
     const ptop = -p.rows * 34 - 60;
     const posts = [-hw + 4, -hw / 3, hw / 3, hw - 4];
-    for (const px of posts) lathe(c, px, ptop, -p.rows * 34 - 20 + 34, () => 2.2, (X, Y, u) => mt(M.lacqDay, cyl(0.9, u, SIDE, 0.2), X, Y, 0.05, 1));
+    for (const px of posts) lathe(c, px, ptop, -20, () => 2.2, (X, Y, u) => mt(M.lacqDay, cyl(0.9, u, SIDE, 0.2), X, Y, 0.05, 1));
     for (let i = 0; i + 1 < posts.length; i++) {
       const a = posts[i]!, b = posts[i + 1]!;
       const n = Math.ceil((b - a) * c.d);

@@ -1,6 +1,5 @@
-// Hoài Phố 懷浦 (GDK A.3; Lowlands, shore): a lantern harbour on a still lake at the bottom of
-// て, under the palace prow. Layout and systems first, neutral stand-ins (flat values, simple
-// silhouettes) for the place's owner to dress later.
+// Hoài Phố 懷浦 (GDK A.3; Lowlands, shore): a Hội An-inspired lantern harbour on a still
+// limestone lagoon at the bottom of て, under the palace prow.
 //
 // The ways in and out, as the map's loop has them:
 // - down from Shiraito's village: the mill race pours off the village's west lip into the gap
@@ -11,13 +10,19 @@
 //   opens from below (the first ride up opens it for good), and from above it says so;
 // - the Silk Line's lower station at the east end: the ropeway up to Kumoji (sections/shanshui.ts).
 //
-// The harbour street runs along the near shore: the West Shore's quay under the massif, a
-// street of stilt houses on posts in the water (Mai's lantern shop, the mirror-polisher's
-// stall), a covered bridge, the east quay, the splash pool with steps out on both sides.
+// The harbour street runs along the near shore: the mossy carved-stone West Shore embankment,
+// a weathered timber boardwalk (op.jetty) lined with native 1:1 pixel-art river stilt houses
+// (Mai's lantern shophouse, the mirror-polisher's open timber pavilion), the iconic curved-roof
+// covered bridge (Chùa Cầu), carved timber lantern standards with celadon lotus planters,
+// moored bamboo-canopy river sampans, floating lotus pads, the carved 5-step stone splash pool,
+// and the East Quay Silk Line terminal station.
 
 import { h } from "../../config.ts";
+import { jettyPlan, type JettyP } from "../../art/library/opening/jetty.ts";
 import type { WorldBuilder } from "../build.ts";
+import { PLANES, type PlaneId } from "../types.ts";
 import { DECK_Y, JETTY_X1 } from "./common.ts";
+import { seedAt, seedNow } from "./kagami-place.ts";
 
 /** The street's level, the still water's surface, the pool's floor (world px). */
 export const QUAY_Y = h(196);
@@ -32,64 +37,341 @@ const POOL_X0 = h(190.6), POOL_X1 = h(197.6);
 const LIFT_LOW_X = h(75.2);
 const LIFT_TOP_X = JETTY_X1 - h(1.6);
 
+/** Deterministic explicit seeds for Hoài Phố dressing so downstream sections (Shanshui/Tsuji/Yuemen) never reseed. */
+const hpSeed = (n: number): number => 7919 * (7100 + n);
+
+/** Places a native level-1.0 modular pixel-art WebP part from /art/parts/. */
+function hpArt(
+  b: WorldBuilder,
+  id: string,
+  plane: PlaneId,
+  part: string,
+  x: number,
+  y: number,
+  opts: { reach?: number; flip?: boolean; reflect?: boolean; under?: boolean; fade?: number; frames?: number; fps?: number; seed: number },
+): void {
+  const frames = opts.frames ?? 1;
+  b.sprite({
+    id,
+    plane,
+    kind: "frames",
+    x,
+    y,
+    p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: opts.reach ?? 560 },
+    frames,
+    fps: opts.fps ?? (frames > 1 ? 8 : 1),
+    ...(frames === 1 ? { frame: 0 } : {}),
+    flip: opts.flip ?? false,
+    reflect: opts.reflect ?? true,
+    ...(opts.under ? { under: true } : {}),
+    ...(opts.fade !== undefined ? { fade: opts.fade } : {}),
+    seed: opts.seed,
+  });
+}
+
 export function hoaipho(b: WorldBuilder): void {
+  const seedStart = seedNow(b);
+  let sn = 1;
+  const nextSeed = (): number => hpSeed(sn++);
+  const water = HARBOUR_Y - QUAY_Y;
+
   // --- the ground: the West Shore at the massif's foot, the street, the pool, the east quay
   // (each end of the street runs right up to its wall, and the walls reach down past the lake
   // bed: she is stopped at the edge with her feet still on the quay, and never slips past)
-  b.walk([HARBOUR_X0 - h(0.1), QUAY_Y, h(189.4), QUAY_Y], { surface: "wood", depth: h(1), name: "hoai-pho" });
-  b.walk([h(189.4), QUAY_Y, POOL_X0 + h(0.3), POOL_Y], { surface: "stone", stair: true, name: "pool-steps-west" });
+  b.walk([HARBOUR_X0 - h(0.1), QUAY_Y, h(189.1), QUAY_Y], { surface: "wood", depth: h(1), name: "hoai-pho" });
+  b.walk([h(189.1), QUAY_Y, POOL_X0 + h(0.3), POOL_Y], { surface: "stone", stair: true, name: "pool-steps-west" });
   b.walk([POOL_X0, POOL_Y, POOL_X1, POOL_Y], { surface: "water", depth: h(1), name: "splash-pool" });
-  b.walk([POOL_X1 - h(0.3), POOL_Y, h(198.9), QUAY_Y], { surface: "stone", stair: true, name: "pool-steps-east" });
-  b.walk([h(198.9), QUAY_Y, HARBOUR_X1 + h(0.1), QUAY_Y], { surface: "wood", depth: h(1), name: "east-quay" });
+  b.walk([POOL_X1 - h(0.3), POOL_Y, h(199.1), QUAY_Y], { surface: "stone", stair: true, name: "pool-steps-east" });
+  b.walk([h(199.1), QUAY_Y, HARBOUR_X1 + h(0.1), QUAY_Y], { surface: "wood", depth: h(1), name: "east-quay" });
   b.wall({ x: HARBOUR_X0 - h(0.1), y0: QUAY_Y - h(6), y1: HARBOUR_Y + h(3), reason: "cliff", from: "right" });
   b.wall({ x: HARBOUR_X1 + h(0.1), y0: QUAY_Y - h(6), y1: HARBOUR_Y + h(3), reason: "wall", from: "left" });
   // below the street and the pool is the lake: a fall into it is tugged back to the quay
   b.void({ x0: h(60), x1: h(212), y: HARBOUR_Y + h(1.8), y1: h(240) });
 
-  // the West Shore's quay at the massif's foot (the massif's face: sections/shiraito.ts); the
-  // pool's stone basin
+  // --- underlying West Shore stone mass tucked strictly behind our 1:1 native stone quay wall sprites
+  // (provides solid bedrock backing without any pale Voronoi face or lime-green cap poking through)
   b.piece("play", "mass", 0, 0, {
-    top: [h(58), QUAY_Y, h(100), QUAY_Y],
-    bottom: [h(100.4), QUAY_Y + h(0.8), h(90), HARBOUR_Y + h(1.4), h(70), HARBOUR_Y + h(2.4), h(58), HARBOUR_Y + h(3)],
-    rock: "earth", flat: true,
-  }, { z: 0 });
-  b.piece("play", "mass", 0, 0, {
-    top: [POOL_X0 - h(0.4), POOL_Y, POOL_X1 + h(0.4), POOL_Y],
-    bottom: [POOL_X1 + h(0.4), POOL_Y + h(1.2), POOL_X0 - h(0.4), POOL_Y + h(1.2)],
-    rock: "stone", flat: true,
-  }, { z: 0 });
-  // the lake's bed under the whole harbour (the cross-section seen from the street)
-  b.piece("play", "mass", 0, 0, {
-    top: [h(99), HARBOUR_Y + h(1.5), HARBOUR_X1 + h(4), HARBOUR_Y + h(1.5)],
-    bottom: [HARBOUR_X1 + h(4), HARBOUR_Y + h(9), h(99), HARBOUR_Y + h(9)],
-    rock: "earth", flat: true,
-  }, { z: -1 });
-  // the street and the east quay on posts in the water
-  b.piece("play", "jetty", h(100), QUAY_Y, { w: h(89.4), water: HARBOUR_Y - QUAY_Y }, { z: 1 });
-  b.piece("play", "jetty", h(198.9), QUAY_Y, { w: HARBOUR_X1 - h(198.9), water: HARBOUR_Y - QUAY_Y }, { z: 1 });
-  b.piece("play", "waterBody", h(100), HARBOUR_Y, { w: HARBOUR_X1 - h(100) + h(2), depth: h(1.6) }, { z: 0, reflect: false });
-  b.water({ y: HARBOUR_Y, x0: h(70), x1: h(206), fx0: h(-40), fx1: h(320), near: 1.9, far: 0.06, kind: "lake" });
+    top: [h(58), QUAY_Y + 6, h(99.2), QUAY_Y + 6],
+    bottom: [h(99.2), HARBOUR_Y + h(0.6), h(90), HARBOUR_Y + h(1.6), h(70), HARBOUR_Y + h(2.6), h(58), HARBOUR_Y + h(3.2)],
+    rock: "stone", cap: "none", flat: false, shade: 0.14,
+  }, { z: 0, seed: nextSeed() });
 
-  // --- the street: stilt houses, the covered bridge, lanterns, boats
-  for (const [x, w, hh] of [[h(104), 150, 128], [h(141), 160, 136], [h(176), 150, 124]] as const) b.piece("play", "hut", x, QUAY_Y, { w, h: hh }, { z: 0 });
-  b.piece("play", "hut", h(116.5), QUAY_Y, { w: 190, h: 150 }, { z: 0 });
+  // --- the pool's stone basin (submerged floor + tucked backing behind our 1:1 carved 5-step stone staircases)
+  const stepPts = (x0: number, y0: number, x1: number, y1: number, n = 5): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = i / n, c = (i + 1) / n;
+      const xa = x0 + (x1 - x0) * a + 2, xc = x0 + (x1 - x0) * c - 2;
+      const y = y0 + (y1 - y0) * ((i + 0.5) / n) + 5;
+      out.push(xa, y, xc, y);
+    }
+    return out;
+  };
+  b.piece("play", "mass", 0, 0, {
+    top: [
+      h(189.1), QUAY_Y + 5,
+      ...stepPts(h(189.1), QUAY_Y, POOL_X0 + h(0.3), POOL_Y),
+      POOL_X0 + h(0.3), POOL_Y - 1, POOL_X1 - h(0.3), POOL_Y - 1,
+      ...stepPts(POOL_X1 - h(0.3), POOL_Y, h(199.1), QUAY_Y),
+      h(199.1), QUAY_Y + 5,
+    ],
+    bottom: [h(199.1), POOL_Y + h(1.2), h(189.1), POOL_Y + h(1.2)],
+    rock: "stone", cap: "none", flat: false, shade: 0.12,
+  }, { z: 1, seed: nextSeed() });
+
+  // --- deep lagoon bed & water body (pushed well past portrait-mobile zoom ~0.63 bottom edge so
+  // no pale sky gap or tan earth strip ever peeks out below the water reflection on 390x844 phones)
+  b.piece("play", "mass", 0, 0, {
+    top: [h(99), HARBOUR_Y + h(6.8), HARBOUR_X1 + h(4), HARBOUR_Y + h(6.8)],
+    bottom: [HARBOUR_X1 + h(4), HARBOUR_Y + h(12), h(99), HARBOUR_Y + h(12)],
+    rock: "earth", flat: true,
+  }, { z: -1, seed: nextSeed() });
+  b.piece("play", "waterBody", h(100), HARBOUR_Y, { w: HARBOUR_X1 - h(100) + h(2), depth: h(6.8) }, { z: 0, reflect: false, seed: nextSeed() });
+  b.water({ y: HARBOUR_Y, x0: h(70), x1: h(206), fx0: h(-40), fx1: h(320), near: 10.0, far: 0.06, kind: "lake" });
+
+  // --- weathered braced timber piers (op.jetty plate + lit plank face sprites, sag: [] for exact 0px foot grounding)
+  // Split cleanly at Chùa Cầu's west & east solid stone abutments (155.53..156.44 H & 161.55..162.46 H) so
+  // ZERO wooden pilings, diagonal braces, or pile-ripples ever clip through the bridge's open water arches!
+  const bridgeWestX = h(156.05);
+  const bridgeEastX = h(161.95);
+  const westW = bridgeWestX - h(100);
+  const midEastW = h(189.1) - bridgeEastX;
+  const eastW = HARBOUR_X1 - h(199.1);
+  const mainWestBank = [-16, 0, 12, 16, 34, 52, 56, water + 22];
+  const westJp: JettyP = { w: westW, water, every: 114, west: mainWestBank, sag: [], shade: [] };
+  const midEastJp: JettyP = { w: midEastW, water, every: 114, sag: [], shade: [] };
+  const eastJp: JettyP = { w: eastW, water, every: 108, sag: [], shade: [] };
+  const westJet = b.piece("play", "op.jetty", h(100), QUAY_Y, { ...westJp, part: "plate" }, { z: 2, seed: nextSeed() });
+  const midEastJet = b.piece("play", "op.jetty", bridgeEastX, QUAY_Y, { ...midEastJp, part: "plate" }, { z: 2, seed: nextSeed() });
+  const eastJet = b.piece("play", "op.jetty", h(199.1), QUAY_Y, { ...eastJp, part: "plate" }, { z: 2, seed: nextSeed() });
+  const westPlan = jettyPlan(westJp, westJet.seed);
+  const midEastPlan = jettyPlan(midEastJp, midEastJet.seed);
+
+  // --- 1:1 native weathered sandstone/granite West Shore quay wall (pilaster-aligned 141px seamless bays + corner
+  // return at 100 H) & carved 5-step stone pool staircases (exact 0px fit to pool-steps-west/east)
+  const cornerLeftX = h(100) - 199;
+  const firstWallX = cornerLeftX - 169;
+  for (let i = 0, wx = firstWallX; wx >= h(66); i++, wx -= 141) {
+    hpArt(b, `hp-quay-wall-${i}`, "play", "hoaipho-quay-wall", wx, QUAY_Y, { reach: 240, flip: false, reflect: true, seed: nextSeed() });
+  }
+  hpArt(b, "hp-quay-corner", "play", "hoaipho-quay-corner", h(100), QUAY_Y, { reach: 260, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-pool-steps-w", "play", "hoaipho-pool-steps", h(189.1), QUAY_Y, { reach: 260, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-pool-steps-e", "play", "hoaipho-pool-steps", h(199.1), QUAY_Y, { reach: 260, flip: true, reflect: true, seed: nextSeed() });
+
+  // --- play-plane Hội An riverfront architecture (drawn behind op.jetty's sunlit boardwalk face so Zhusha walks
+  // cleanly on the planks in front of every shop, stilt house, and station, while buildings cast warm reflections)
+  // West Shore solid stone quay buildings (75..100 H): Waterwheel Lift Station + Merchant Shophouses (ground-seated,
+  // zero wooden stilts hanging over solid stone quay walls!)
+  hpArt(b, "hp-lift-station", "play", "hoaipho-station",   h(78.2),  QUAY_Y, { reach: 440, flip: true,  reflect: true, frames: 6, fps: 8, seed: nextSeed() });
+  hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+
+  // Harbour stilt street (100..189.1 H): stilt houses, Mai's Lantern Shop (116.5 H), Mirror-Polisher's Stall (128.5 H)
+  hpArt(b, "hp-stilt-103",    "play", "hoaipho-stilt-a",   h(103.6), QUAY_Y, { reach: 380, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-110",    "play", "hoaipho-stilt-a",   h(110.6), QUAY_Y, { reach: 380, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-mai-shop",     "play", "hoaipho-shophouse", h(116.5), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-mirror-stall", "play", "hoaipho-stilt-b",   h(128.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-136",    "play", "hoaipho-stilt-a",   h(136.5), QUAY_Y, { reach: 380, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-shop-143",     "play", "hoaipho-shophouse", h(143.2), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-149",    "play", "hoaipho-stilt-a",   h(149.8), QUAY_Y, { reach: 380, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-168",    "play", "hoaipho-stilt-b",   h(168.5), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-175",    "play", "hoaipho-stilt-a",   h(175.8), QUAY_Y, { reach: 380, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-shop-181",     "play", "hoaipho-shophouse", h(181.8), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-186",    "play", "hoaipho-stilt-a",   h(186.2), QUAY_Y, { reach: 380, flip: true,  reflect: true, seed: nextSeed() });
+
+  // East Quay Silk Line terminal station (199.29..203.41 H — flush on east-quay, clear of both pool steps & silk-car at 204.1 H)
+  hpArt(b, "hp-silk-station", "play", "hoaipho-station",   h(201.35), QUAY_Y, { reach: 440, flip: false, reflect: true, frames: 6, fps: 8, seed: nextSeed() });
+
+  // --- sunlit op.jetty boardwalk plank faces (drawn over building plinths/veranda edges; +4px strip overlap
+  // prevents 1px sub-pixel seams at fractional zoom; reflected so the lagoon mirror bridges pilings 0px flush)
+  for (let i = 0, x = -4; x < westW; i++, x += 800) {
+    b.sprite({
+      id: `hp-jetty-face-w-${i}`, plane: "play", kind: "op.jetty", x: h(100), y: QUAY_Y,
+      p: { ...westJp, part: "face", from: x, to: Math.min(westW, x + 804), plan: westJet.seed },
+      frames: 1, reflect: true, seed: nextSeed(),
+    });
+  }
+  for (let i = 0, x = -4; x < midEastW; i++, x += 800) {
+    b.sprite({
+      id: `hp-jetty-face-e-${i}`, plane: "play", kind: "op.jetty", x: bridgeEastX, y: QUAY_Y,
+      p: { ...midEastJp, part: "face", from: x, to: Math.min(midEastW, x + 804), plan: midEastJet.seed },
+      frames: 1, reflect: true, seed: nextSeed(),
+    });
+  }
+  b.sprite({
+    id: "hp-east-jetty-face", plane: "play", kind: "op.jetty", x: h(199.1), y: QUAY_Y,
+    p: { ...eastJp, part: "face", from: -4, to: eastW, plan: eastJet.seed },
+    frames: 1, reflect: true, seed: nextSeed(),
+  });
+
+  // --- iconic curved-roof Chùa Cầu covered bridge centerpiece (155.1..162.9 H, stone piers plunging cleanly into HARBOUR_Y)
+  hpArt(b, "hp-covered-bridge", "play", "hoaipho-bridge", h(159.0), QUAY_Y, { reach: 800, flip: false, reflect: true, seed: nextSeed() });
+
+  // --- carved timber Hội An lantern standards & celadon lotus planters along quay, street, bridge & pool approach
+  const lanternPosts: [number, boolean][] = [
+    [h(81.6), false],
+    [h(93.8), false],
+    [h(98.9), true],
+    [h(107.1), false],
+    [h(113.5), false],
+    [h(119.6), true],
+    [h(124.2), false],
+    [h(132.8), true],
+    [h(140.0), false],
+    [h(146.6), true],
+    [h(153.8), false],
+    [h(164.2), true],
+    [h(172.4), false],
+    [h(178.9), true],
+    [h(188.3), false],
+  ];
+  lanternPosts.forEach(([x, flip], i) => {
+    hpArt(b, `hp-lantern-${i}`, "play", "hoaipho-lantern-post", x, QUAY_Y, { reach: 160, flip, reflect: true, seed: nextSeed() });
+  });
+
+  // --- weathered mooring posts, shore reeds & grounded harbour deck props (reflect: false on small deck props)
+  const mooringPosts: [number, number, boolean, number][] = [
+    [h(100.3), 38, true, 7],
+    [h(112.4), 34, true, 6.5],
+    [h(122.2), 42, true, 7],
+    [h(134.8), 32, false, 6],
+    [h(147.6), 36, true, 6.5],
+    [h(170.6), 40, true, 7],
+    [h(184.4), 30, false, 6],
+    [h(199.45), 32, true, 6.5],
+    [h(203.25), 36, true, 6.5],
+  ];
+  mooringPosts.forEach(([x, hh, rope, hw], i) => {
+    b.sprite({ id: `hp-post-${i}`, plane: "play", kind: "op.post", x, y: QUAY_Y, p: { h: hh, down: water, rope, hw }, frames: 1, seed: nextSeed() });
+  });
+
+  // reeds where West Shore stone quay meets water and tucked under pier bays
+  b.sprite({ id: "hp-reeds-west", plane: "play", kind: "op.reeds", x: h(100.4), y: HARBOUR_Y + 1, p: { w: 48, h: 34, density: 3.5, ox: 120 }, frames: 4, fps: 6, seed: nextSeed() });
+  b.sprite({ id: "hp-reeds-mid",  plane: "play", kind: "op.reeds", x: h(146.2), y: HARBOUR_Y + 1, p: { w: 42, h: 30, density: 3.0, ox: 460 }, frames: 4, fps: 6, seed: nextSeed() });
+  b.sprite({ id: "hp-reeds-east", plane: "play", kind: "op.reeds", x: h(188.6), y: HARBOUR_Y + 1, p: { w: 36, h: 28, density: 3.0, ox: 820 }, frames: 4, fps: 6, seed: nextSeed() });
+
+  // --- 1:1 native pixel-art cliff-lift passenger cage parked at LIFT_LOW_X (draws over liftcable's bottom anchor,
+  // driven by hp-lift-station's waterwheel right beside it — no redundant primitive stick millwheel!)
+  hpArt(b, "hp-lift-cage", "play", "hoaipho-lift-cage", LIFT_LOW_X, QUAY_Y, { reach: 180, flip: false, reflect: true, seed: nextSeed() });
+
+  // --- 1:1 native Hội An wharf cargo clusters (timber crates, glazed celadon/terracotta jars, silk basket & hemp rope)
+  // and subtle weathered rope coils, replacing flat procedural basket/jar stand-ins beside the lotus planters
+  const cargoSpots: [number, boolean][] = [
+    [h(92.9),  false],
+    [h(106.2), true],
+    [h(120.6), false],
+    [h(133.4), true],
+    [h(173.4), false],
+    [h(187.2), true],
+    [h(202.9), false],
+  ];
+  cargoSpots.forEach(([x, flip], i) => {
+    hpArt(b, `hp-cargo-${i}`, "play", "hoaipho-cargo", x, QUAY_Y, { reach: 120, flip, reflect: false, seed: nextSeed() });
+  });
+  b.sprite({ id: "hp-coil-0", plane: "play", kind: "op.coil", x: h(99.6),  y: QUAY_Y, p: { r: 12, hang: 9 }, frames: 1, reflect: false, seed: nextSeed() });
+  b.sprite({ id: "hp-coil-1", plane: "play", kind: "op.coil", x: h(121.8), y: QUAY_Y, p: { r: 13, hang: 10 }, frames: 1, reflect: false, seed: nextSeed() });
+  b.sprite({ id: "hp-coil-3", plane: "play", kind: "op.coil", x: h(199.7), y: QUAY_Y, p: { r: 12, hang: 9 }, frames: 1, reflect: false, seed: nextSeed() });
+
+  // --- moored wooden bamboo-canopy sampans floating in front of the pier pilings (front plane, reflecting in lagoon)
+  const sampans: [number, boolean, number | null][] = [
+    [h(101.9), false, h(100.3)],
+    [h(123.6), true,  h(122.2)],
+    [h(146.4), false, h(147.6)],
+    [h(172.0), true,  h(170.6)],
+  ];
+  sampans.forEach(([sx, flip, postX], i) => {
+    hpArt(b, `hp-sampan-${i}`, "front", "hoaipho-sampan", sx, HARBOUR_Y, { reach: 260, flip, reflect: true, seed: nextSeed() });
+    if (postX !== null) {
+      // Tie the mooring line to the hull tip nearest the post so the rope never slices across the bamboo canopy
+      const nearEnd = postX > sx ? 1 : -1;
+      const bowSide = flip ? 1 : -1;
+      const bowX = sx + nearEnd * (nearEnd === bowSide ? 94 : 104), bowY = HARBOUR_Y - 24;
+      b.piece("front", "op.rope", bowX, bowY, { dx: postX - bowX, dy: QUAY_Y - 16 - bowY, sag: 0.14 }, { z: 2, seed: nextSeed() });
+    }
+    b.sprite({ id: `hp-sampan-ripple-${i}`, plane: "front", kind: "sky.ripple", x: sx, y: HARBOUR_Y + 3, p: { rx: 32, rings: 3 }, frames: 8, fps: 7, reflect: false, seed: nextSeed() });
+  });
+
+  // gentle lantern-glinted ripple rings around select pier pilings (clear of Chùa Cầu's stone piers)
+  const addPileRipples = (baseX: number, plan: ReturnType<typeof jettyPlan>, prefix: string, minLocalX: number, maxLocalX: number): void => {
+    plan.piles.forEach((q, i) => {
+      if (q.back || q.foot < water + 18 || q.x < minLocalX || q.x > maxLocalX) return;
+      if (((i * 2654435761) >>> 0) % 100 < 14) {
+        const rx = baseX + q.x + q.lean * ((q.foot - water) / Math.max(1, q.foot - q.top));
+        b.sprite({ id: `${prefix}-${i}`, plane: "front", kind: "sky.ripple", x: rx, y: HARBOUR_Y, p: { rx: 14 + q.hw * 2, rings: 2 }, frames: 8, fps: 7, reflect: false, seed: nextSeed() });
+      }
+    });
+  };
+  addPileRipples(h(100), westPlan, "hp-pile-ripple-w", 240, westW - 80);
+  addPileRipples(bridgeEastX, midEastPlan, "hp-pile-ripple-e", 80, midEastW - 40);
+
+  // --- @water's floating lotus & lily pads across quiet foreground bays (strictly in open lagoon water > 100 H,
+  // never on the West Shore stone quay, and keeping the 189.1..199.1 H splash-pool landing zone 100% open)
+  const lotusSpots: [number, number, boolean][] = [
+    [h(101.0), HARBOUR_Y + 48, false],
+    [h(105.6), HARBOUR_Y + 38, true],
+    [h(114.8), HARBOUR_Y + 52, false],
+    [h(127.6), HARBOUR_Y + 42, true],
+    [h(139.2), HARBOUR_Y + 48, false],
+    [h(154.6), HARBOUR_Y + 40, true],
+    [h(166.4), HARBOUR_Y + 50, false],
+    [h(180.5), HARBOUR_Y + 44, true],
+    [h(186.8), HARBOUR_Y + 54, false],
+    [h(200.6), HARBOUR_Y + 48, true],
+  ];
+  lotusSpots.forEach(([x, y, flip], i) => {
+    hpArt(b, `hp-lotus-${i}`, "front", "water-hoaipho-lotus", x, y, { reach: 240, flip, reflect: false, seed: nextSeed() });
+  });
+
+  // --- @water's mossy foreground stone lagoon banks on P5 ("near", rate 1.35, seated flush into the bottom
+  // frame edge without blocking Zhusha, the HOÀI PHỐ bottom-left title at x=96H, or the splash pool)
+  const nr = PLANES.near.rate;
+  const nearY = HARBOUR_Y + 78 / nr;
+  const nearBanks: [string, number][] = [
+    ["water-hoaipho-bank-w", h(82.0)],
+    ["water-hoaipho-bank-e", h(104.8)],
+    ["water-hoaipho-bank-w", h(114.5)],
+    ["water-hoaipho-bank-e", h(135.2)],
+    ["water-hoaipho-bank-w", h(149.2)],
+    ["water-hoaipho-bank-e", h(169.8)],
+    ["water-hoaipho-bank-w", h(181.2)],
+    ["water-hoaipho-bank-e", h(205.8)],
+  ];
+  nearBanks.forEach(([part, x], i) => {
+    hpArt(b, `hp-near-bank-${i}`, "near", part, x, nearY, { reach: 400, flip: false, reflect: false, seed: nextSeed() });
+  });
+
+  // --- across the lagoon (P3 "back", rate 0.62): perspective-true 0.62x native 1:1 Hội An riverfront village,
+  // spaced cleanly into OPEN lagoon bays between play-plane buildings (zero eclipsed back-plane houses casting
+  // double-stacked ghost reflections underneath foreground pier houses!), plus lush wooded far shore (w: 14500)
+  // and misty Guilin karst peaks (P2)
+  const backVillage: [number, string, boolean][] = [
+    [h(81.0),  "hoaipho-bg-shophouse", true],
+    [h(95.6),  "hoaipho-bg-shophouse", true],
+    [h(101.8), "hoaipho-bg-stilt-a",   true],
+    [h(122.4), "hoaipho-bg-shophouse", true],
+    [h(132.4), "hoaipho-bg-stilt-a",   false],
+    [h(147.2), "hoaipho-bg-shophouse", false],
+    [h(166.8), "hoaipho-bg-stilt-a",   true],
+    [h(178.4), "hoaipho-bg-stilt-b",   false],
+    [h(190.4), "hoaipho-bg-stilt-a",   false],
+    [h(195.8), "hoaipho-bg-shophouse", false],
+  ];
+  backVillage.forEach(([x, part, flip], i) => {
+    hpArt(b, `hp-bg-house-${i}`, "back", part, x, HARBOUR_Y, { reach: 420, flip, reflect: true, seed: nextSeed() });
+  });
+  b.piece("back", "plain", h(40), HARBOUR_Y, { w: 14500, foot: 400, ramp: "pine", amp: 6, fadeEnd: 600 }, { z: 0, seed: nextSeed() });
+  b.piece("mid", "plain", h(20), HARBOUR_Y, { w: 7000, foot: 400, ramp: "range", amp: 18 }, { z: 0, seed: nextSeed() });
+  b.piece("far", "plain", h(-400), HARBOUR_Y, { w: 9000, foot: 900, ramp: "range", amp: 4 }, { z: 0, seed: nextSeed() });
+  // (back-plane harbour mist now lives in mirrored HOAIPHO_FOG in kagami-backdrop.ts — no unmirrored y=74% cut!)
+
+  // --- interactive harbour shops (framed dead-center by hp-mai-shop & hp-mirror-stall)
   b.usable({ id: "mai-shop", x0: h(115.5), y0: QUAY_Y - h(1.6), x1: h(117.5), y1: QUAY_Y, label: "Mai's lantern shop", action: { kind: "say", text: "Mai's lantern shop: paper, paste and a dozen half-made lanterns. \"Back soon,\" says the sign." } });
-  b.piece("play", "hut", h(128.5), QUAY_Y, { w: 120, h: 104 }, { z: 0 });
   b.usable({ id: "mirror-stall", x0: h(127.8), y0: QUAY_Y - h(1.3), x1: h(129.2), y1: QUAY_Y, label: "the mirror-polisher's stall", action: { kind: "say", text: "A stall of polished bronze mirrors. Its sign is painted back to front." } });
-  b.piece("play", "canopy", h(150), QUAY_Y, { w: h(18), h: h(2.6) }, { z: 3 });
-  for (const x of [h(152), h(156), h(160), h(164), h(108), h(122), h(134), h(146), h(182)]) b.piece("play", "hanglantern", x, QUAY_Y - h(2.7), { drop: 12, r: 14 }, { z: 4 });
-  for (const [x, w] of [[h(112), h(2.4)], [h(137), h(2.8)], [h(171), h(2.2)]] as const) b.piece("play", "boat", x, HARBOUR_Y + 2, { w }, { z: 1 });
-  // the stilt houses across the water (P3), low hills behind them (P2)
-  for (let i = 0; i < 9; i++) b.piece("back", "hut", h(96 + i * 13), HARBOUR_Y, { w: 120 + (i % 3) * 20, h: 96 + (i % 2) * 18 }, { z: 2 });
-  b.piece("back", "plain", h(40), HARBOUR_Y, { w: 9000, foot: 400, ramp: "pine", amp: 6 }, { z: 0 });
-  b.piece("mid", "plain", h(20), HARBOUR_Y, { w: 7000, foot: 400, ramp: "range", amp: 18 }, { z: 0 });
-  b.piece("far", "plain", h(-400), HARBOUR_Y, { w: 9000, foot: 900, ramp: "range", amp: 4 }, { z: 0 });
-  b.mist({ x0: h(66), x1: h(210), y: HARBOUR_Y - h(1.2), half: h(1.6), rate: 0.62, after: "back", density: 0.6 });
 
-  // --- the waterwheel lift: a wheel in the harbour drives the cable up the massif's face
-  b.sprite({ id: "lift-wheel", plane: "play", kind: "millwheel", x: LIFT_LOW_X - h(1.6), y: QUAY_Y - h(0.6), p: { r: 70 }, frames: 8, fps: 2 });
-  // (the cable hangs close down the massif's face: between the face and Shiraito's mill race)
-  b.piece("play", "liftcable", 0, 0, { pts: [LIFT_TOP_X, DECK_Y - h(0.2), h(104.4), h(84), h(88.6), h(112), h(80.4), h(127.5), h(75.6), h(141), LIFT_LOW_X, QUAY_Y] }, { z: 2 });
+  // --- the waterwheel lift: braided twin cables down the massif's face feeding straight into hp-lift-cage's top pulley
+  // shackle (driven by hp-lift-station's waterwheel right beside it; plumb vertical lower drop from 141 H -> QUAY_Y for
+  // zero stair-step jog; minLevel keeps cable hidden in wide TESU vistas)
+  b.piece("play", "liftcable", 0, 0, { pts: [LIFT_TOP_X, DECK_Y - h(0.2), h(104.4), h(84), h(88.6), h(112), h(80.4), h(127.5), LIFT_LOW_X, h(141), LIFT_LOW_X, QUAY_Y - 10] }, { z: 2, minLevel: 0.45, seed: nextSeed() });
   b.usable({
     id: "lift-low", x0: LIFT_LOW_X - h(0.8), y0: QUAY_Y - h(1.8), x1: LIFT_LOW_X + h(0.8), y1: QUAY_Y, label: "the waterwheel lift",
     action: { kind: "door", to: "lift-top", opens: "lift:waterwheel" },
@@ -99,9 +381,7 @@ export function hoaipho(b: WorldBuilder): void {
     action: { kind: "door", to: "lift-low", needs: "lift:waterwheel", closed: "The lift's cage is chained at the bottom of the cliff. It opens from the harbour." },
   });
 
-  // --- the Silk Line's lower station: its car docks at the quay's east end (the ropeway up to
-  // Kumoji, its cable and cars: sections/shanshui.ts)
-  b.piece("play", "hut", h(202.2), QUAY_Y, { w: 210, h: 170 }, { z: 0 });
+  // --- the Silk Line's lower station usable (car docks at 204.1 H: sections/shanshui.ts)
   b.usable({ id: "silk-line", x0: h(203.3), y0: QUAY_Y - h(2), x1: h(205), y1: QUAY_Y, label: "the Silk Line", action: { kind: "ride", ride: "silk-line", dir: 1 } });
 
   b.spawn({ id: "hoai-pho", x: h(96), y: QUAY_Y, facing: 1 });
@@ -115,4 +395,7 @@ export function hoaipho(b: WorldBuilder): void {
     { x: HARBOUR_X0, zoom: 1, anchor: 0.64, horizon: 0.4, lead: 0.06 },
     { x: HARBOUR_X1, zoom: 1, anchor: 0.64, horizon: 0.4, lead: 0.06 },
   ] });
+
+  // Preserve original auto-seed advance (+39) so Shanshui, Tsuji & Yuemen keep bit-identical procedural seeds
+  seedAt(b, seedStart + 39);
 }

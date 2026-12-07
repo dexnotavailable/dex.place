@@ -15,7 +15,7 @@ import { BEATS } from "../../tesu/opening/beats.ts";
 import { startT } from "../../tesu/opening/timeline.ts";
 import { Conductor, makeAudio, readOpeningNote, type OpeningLink, type PaperFrom } from "../../tesu/opening/conductor.ts";
 import { Track1 } from "../../tesu/opening/track.ts";
-import { afterMark } from "./quiet.ts";
+import { afterMark, isScrolling, whenScrollIdle } from "./quiet.ts";
 
 export type Way = "continue" | "corner" | "top" | "bottom";
 
@@ -48,19 +48,49 @@ export function initOpening(opts: { reduced: MediaQueryList; world: () => Playab
   let audio: AudioContext | null = null;
   let track: Track1 | null = null;
   let trackIn = false;
-  const wake = (): void => {
+  let breathTimer = 0;
+  const wakeNow = (): void => {
+    clearTimeout(breathTimer);
+    breathTimer = 0;
     if (audio || trackIn) return;
     audio = makeAudio();
     track = audio ? new Track1(audio, audio.destination) : null;
     trackIn = !track;
     void track?.aReady.then(() => { trackIn = true; }, () => { trackIn = true; });
   };
+  const wakeWhenCalm = (): void => {
+    if (audio || trackIn) return;
+    if (root.hasAttribute("data-moving") || isScrolling(350)) {
+      void whenScrollIdle(350).then(wakeWhenCalm);
+      return;
+    }
+    wakeNow();
+  };
+  const wake = (): void => {
+    if (audio || trackIn) return;
+    // Always respect the calm breath window (never bypass it when landing on a fragment scroll like /#projects,
+    // which otherwise stalls cold scroll on a synchronous AudioContext init); world mount/warm still wakes at once.
+    const deepCovered = !!location.hash && location.hash !== "#world" && window.scrollY > 100;
+    const breathMs = deepCovered ? 6500 : 2500;
+    if (!breathTimer) {
+      breathTimer = window.setTimeout(() => { breathTimer = 0; wakeWhenCalm(); }, breathMs);
+    }
+  };
+  const wakeAfterIdle = (): void => {
+    clearTimeout(breathTimer);
+    breathTimer = 0;
+    void whenScrollIdle(350).then(wakeWhenCalm);
+  };
+  document.addEventListener("dex:world", wakeAfterIdle);
+  document.addEventListener("dex:warmworld", wakeAfterIdle);
+  document.addEventListener("dex:loadworld", wakeAfterIdle);
+  document.addEventListener("dex:jettywarm", (e) => { if ((e as CustomEvent<boolean>).detail) wakeAfterIdle(); });
   void afterMark().then(wake);
   let conductor: Conductor | null = null;
 
   document.addEventListener(ENTER_EVENT, (e) => {
     if (conductor) return;
-    wake();
+    wakeNow();
     const way = (e as CustomEvent<EnterDetail>).detail?.way ?? "continue";
     const paperFrom = (e as CustomEvent<EnterDetail>).detail?.paper ?? null;
     if (audio && audio.state === "suspended") void audio.resume();
@@ -81,7 +111,7 @@ export function initOpening(opts: { reduced: MediaQueryList; world: () => Playab
 
   return {
     unlock: () => {
-      wake();
+      wakeNow();
       if (audio && audio.state === "suspended") void audio.resume();
     },
     ready: () => trackIn,

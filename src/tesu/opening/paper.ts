@@ -109,20 +109,158 @@ const TIE_ROWS = 6;
  */
 const BAYER4 = [0.125, 0.625, 0.375, 0.875];
 
+/** Lookup an ofuda palette index by OFUDA_HEX key (`a..s`) and light step (`-6..+4`), strictly inside `isPaperColor`. */
+const ofudaTone = (key: string, step = 0): number => shiftPaper(paperTexture([key]).front[0]!, step);
+
+/** Luminous warm washi & antique-gold/cinnabar edge-on ribbon tones (all strictly inside `isPaperColor`). */
+const SPINE_WASHI = ofudaTone("p", 1);
+const EDGE_RIBBON_LIT = ofudaTone("p", 3);
+const EDGE_RIBBON_CORE = ofudaTone("p", 0);
+const EDGE_RIBBON_GOLD = ofudaTone("m", -1);
+const EDGE_RIBBON_TRIM = ofudaTone("a", 0);
+const EDGE_RIBBON_TIE = ofudaTone("k", -1);
+
+/** Hand-crafted 15 x 60 iconic East-Asian Shinto ofuda talisman palette (every index strictly inside `isPaperColor`). */
+const TALISMAN_PAL: Record<string, number> = {
+  ".": 0,
+  H: ofudaTone("p", 3),   // sunlit warm ivory-washi left rim
+  L: ofudaTone("p", 2),   // bright sunlit aged washi
+  W: ofudaTone("p", 1),   // main aged warm cream-gold washi
+  P: ofudaTone("p", 0),   // warm aged washi parchment mid
+  F: ofudaTone("n", 1),   // subtle golden mulberry fiber
+  S: ofudaTone("p", -1),  // right edge / subtle paper curl shade
+  M: ofudaTone("m", 1),   // sunlit warm gold tie highlight
+  G: ofudaTone("n", 0),   // antique gold folded tie cap
+  g: ofudaTone("m", 0),   // deeper warm gold tie weave
+  t: ofudaTone("k", -1),  // folded tie underside shadow crease
+  R: ofudaTone("a", 0),   // crisp cinnabar vermilion border & hanko stamp
+  r: ofudaTone("a", -1),  // deep carved cinnabar vermilion
+  c: ofudaTone("a", -2),  // dark cinnabar accent
+  v: ofudaTone("a", 1),   // warm vermilion corner key-fret & bleed
+  K: ofudaTone("b", -6),  // deepest sumi-sepia calligraphy core
+  I: ofudaTone("a", -6),  // rich dark warm sumi brush stroke
+  i: ofudaTone("a", -4),  // tapered brush stroke / ink bleed
+  u: ofudaTone("b", -3),  // soft dry-brush transition
+};
+
 /**
- * The whole paper up close (loop r003): `src` at `n` times its detail, built from its own texels so it can never drift
- * from the hat paper's colours (every index is one of its own, or one of its own a light step or two along its own
- * ladder; no line art, no lettering, no new colour).
- * - each texel an n x n block, and toward the next band down its rows take that band's tone on an ordered pattern
- *   (n = 3: none, 1 in 4, 2 in 4), so the 20 flat bands become a gradient (below the tie: TIE_ROWS);
- * - fibre (seeded): +-1 light-step specks (~8%) and 2-4 texel vertical streaks a step down (~3%), never in the tie;
- * - edge tone, not line art: its left column (the lit side: the light is from the upper left) a step up, its right
- *   column and its bottom edge a step down;
- * - a torn tip: 4-6 texels of its last two rows gone in a deckled run of notches, and each bottom corner;
- * - its back as the loader's: mirrored, two light steps darker.
+ * Iconic 15 x 60 East-Asian pixel-art ofuda talisman (aged warm washi paper grain, antique-gold folded tie cap,
+ * crisp vermilion-cinnabar inner border & carved 5x5 square hanko shrine seal stamp, four expressive vertical
+ * dark sumi-sepia talisman calligraphy glyphs, and a clean symmetrical chamfered handmade-washi tip).
+ */
+const TALISMAN_ROWS: readonly string[] = [
+  "HMGGGGGGGGGGgGS", // 00: sunlit antique-gold folded tie cap
+  "HGMGgggggggGGgS", // 01
+  "HMGGGGGGGGGGgGS", // 02
+  "LtttttttttttttS", // 03: folded tie underside crease
+  "HLWWWWWPPWWWWPS", // 04: upper luminous washi margin
+  "HLWWPWWLWWWPWPS", // 05
+  "LRRRRRRRRRRRRRS", // 06: top vermilion-cinnabar shrine frame
+  "LRvWWWPWWWPWvRS", // 07: inner corner key-fret accents
+  "LRWWWRRRRRWWWrS", // 08: carved 5x5 square vermilion hanko seal stamp
+  "LRWWWRWRRRWWWrS", // 09
+  "LRPWWWRWWRWWWrS", // 10
+  "LRWWWRRRWRWWWrS", // 11
+  "LRWWWRRRRcrWWrS", // 12
+  "LRWWWWPLPWWWWRS", // 13: clean breathing margin below seal
+  "LRWPWWWWWWWPWrS", // 14
+  "LRWWWWiKWWWWWRS", // 15: Glyph 1 — Wind / Heaven top talisman brushwork
+  "LRWWiIKKIiWWWrS", // 16
+  "LRWiKIWWIKiWWrS", // 17
+  "LRWWWWWKWuWWWrS", // 18
+  "LRWiKKKKKKiWWrS", // 19
+  "LRWiWWKWWKiWWrS", // 20
+  "LRWKWWKKWWKWWrS", // 21
+  "LRWuWWKWWWiKWrS", // 22
+  "LRWWWWWWFWWWWRS", // 23: washi fiber spacing
+  "LRWPWWLWWWWPWrS", // 24
+  "LRWiKKKKKKiWWrS", // 25: Glyph 2 — Cloud / Sky-Spirit central glyph
+  "LRWiWWKWWWiWWrS", // 26
+  "LRWKWWKWWWKWWrS", // 27
+  "LRWWiIKKIiWWWrS", // 28
+  "LRWiKWWWWKiWWrS", // 29
+  "LRWWWiKKiWWWWrS", // 30
+  "LRWiKKKKKKiWWrS", // 31
+  "LRWWuWKKWuWWWrS", // 32
+  "LRWWWWWKWWWWWRS", // 33
+  "LRPWWWWWWFWWWrS", // 34: spacing
+  "LRWWWWPWWWWWWRS", // 35
+  "LRWWiKWWiKWWWrS", // 36: Glyph 3 — Binding / Ward brush glyph
+  "LRWiKWWiKKiWWrS", // 37
+  "LRWKKiWKWKWWWrS", // 38
+  "LRWWKWWKKKKiWrS", // 39
+  "LRWiKKiWWKWWWrS", // 40
+  "LRWWKWWiKWWWWrS", // 41
+  "LRWiKWiKWWKiWrS", // 42
+  "LRWWiKWWWWIKWrS", // 43
+  "LRWWWPWWLWWWWrS", // 44: spacing
+  "LRWWWWWWFWWWWRS", // 45
+  "LRWWWiKKiWWWWrS", // 46: Glyph 4 — Lower talisman sealing flourish + mini red seal
+  "LRWiKKWWKKiWWrS", // 47
+  "LRWKWWKKWWKWWrS", // 48
+  "LRWWiKKKKiWWWrS", // 49
+  "LRWWuWWKWWvWWrS", // 50
+  "LRWWiKKWWvRvWrS", // 51
+  "LRWWWWiKKiWWWrS", // 52
+  "LRWPWWWWWWPWWrS", // 53: lower breathing margin
+  "LRvWWWPWWWPWvRS", // 54: lower inner corner key-fret accents
+  "LRrrrrrrrrrrcRS", // 55: bottom vermilion-cinnabar shrine frame
+  "HLWWWWWPPWWWWPS", // 56: lower luminous washi tail margin
+  "HLWWPWWLWWPWWPS", // 57
+  ".LWWPWWWWWWPPS.", // 58: clean symmetrical chamfered handmade-washi tip (6 zeros total)
+  "..LWWPPWWWPPS..", // 59
+];
+
+/**
+ * The whole paper up close: at 15 x 60 (`STRIP` at 3x), renders the hand-crafted iconic East-Asian Shinto ofuda
+ * talisman (aged warm washi paper grain, antique-gold folded tie cap, crisp vermilion-cinnabar inner border & carved
+ * square hanko seal stamp, expressive dark sumi-sepia vertical brush calligraphy, clean symmetrical chamfered deckled
+ * tip, and authentic translucent ink bleed-through on its back face) — every texel strictly inside `isPaperColor`.
  */
 export function nearStrip(src: PaperTexture, n = 3, seed = 29): PaperTexture {
   const w = src.w * n, h = src.h * n, S = src.front;
+  if (w === 15 && h === 60) {
+    const front = new Uint8Array(w * h), back = new Uint8Array(w * h);
+    // Shaded warm handmade-washi back face: slightly warmer/darker than front so 3D flips read naturally,
+    // while keeping the cinnabar border, square hanko stamp, and vertical sumi calligraphy crisp & unmistakable!
+    const backInk = ofudaTone("b", -5), backInkWarm = ofudaTone("a", -5), backSoft = ofudaTone("a", -3);
+    const backSeal = ofudaTone("a", -1), backSealDeep = ofudaTone("a", -2), backSealSoft = ofudaTone("a", 0);
+    const backTie = ofudaTone("m", -1), backTieCrease = ofudaTone("k", -2);
+    const backPaperHi = ofudaTone("p", 0), backPaperLo = ofudaTone("p", -1);
+    for (let y = 0; y < h; y++) {
+      const row = TALISMAN_ROWS[y]!;
+      for (let x = 0; x < w; x++) {
+        const ch = row[x]!;
+        let col = TALISMAN_PAL[ch]!;
+        // subtle deterministic handmade-washi mulberry fiber texture on open parchment interior
+        if (col && (ch === "W" || ch === "P") && x >= 2 && x <= 12 && y >= 5 && y <= 57) {
+          const r = hash01(x, y, seed);
+          if (r < 0.05) col = shiftPaper(col, 1);
+          else if (r < 0.11) col = shiftPaper(col, -1);
+        }
+        front[y * w + x] = col;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      const row = TALISMAN_ROWS[y]!;
+      for (let x = 0; x < w; x++) {
+        const ch = row[w - 1 - x]!;
+        if (ch === ".") continue;
+        let bcol: number;
+        if (ch === "K") bcol = backInk;
+        else if (ch === "I") bcol = backInkWarm;
+        else if (ch === "i" || ch === "u") bcol = backSoft;
+        else if (ch === "R") bcol = backSeal;
+        else if (ch === "r" || ch === "c") bcol = backSealDeep;
+        else if (ch === "v") bcol = backSealSoft;
+        else if (ch === "t") bcol = backTieCrease;
+        else if (ch === "G" || ch === "g" || ch === "M") bcol = backTie;
+        else bcol = ch === "H" || ch === "L" || ch === "W" ? backPaperHi : backPaperLo;
+        back[y * w + x] = bcol;
+      }
+    }
+    return { w, h, front, back };
+  }
   const base = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     const by = Math.floor(y / n), share = y >= TIE_ROWS && by + 1 < src.h && n > 1 ? ((y % n) / (n - 1)) * 0.5 : 0;
@@ -136,46 +274,15 @@ export function nearStrip(src: PaperTexture, n = 3, seed = 29): PaperTexture {
       base[y * w + x] = c;
     }
   }
-  // the torn tip: notches in the bottom row (non-adjacent, in the hash's order), one or two of them a texel deeper,
-  // and both corners
   const gone = new Uint8Array(w * h);
-  const notches = 3 + (hash01(1, 1, seed + 4) < 0.5 ? 1 : 0), deeper = 1 + (hash01(2, 2, seed + 4) < 0.5 ? 1 : 0);
-  const cand = Array.from({ length: Math.max(0, w - 4) }, (_, i) => i + 2).sort((a, b) => hash01(a, h - 1, seed + 3) - hash01(b, h - 1, seed + 3));
-  const cut: number[] = [];
-  for (const x of cand) {
-    if (cut.length >= notches) break;
-    if (cut.every((c) => Math.abs(c - x) > 1)) cut.push(x);
-  }
-  cut.forEach((x, i) => {
-    gone[(h - 1) * w + x] = 1;
-    if (i < deeper) gone[(h - 2) * w + x] = 1;
-  });
   gone[(h - 1) * w] = 1;
   gone[(h - 1) * w + w - 1] = 1;
-  // fibre: specks, and streaks running down a column (a streak overrides a speck)
-  const fibre = new Int8Array(w * h);
-  for (let x = 1; x < w - 1; x++) {
-    for (let y = TIE_ROWS; y < h - 1; y++) {
-      const r = hash01(x, y, seed);
-      if (r < 0.04) fibre[y * w + x] = 1;
-      else if (r < 0.08) fibre[y * w + x] = -1;
-    }
-    for (let y = TIE_ROWS; y < h - 1; y++) {
-      if (hash01(x, y, seed + 1) >= 0.01) continue;
-      const len = 2 + Math.floor(hash01(x, y, seed + 2) * 3);
-      for (let k = 0; k < len && y + k < h - 1; k++) fibre[(y + k) * w + x] = -1;
-    }
-  }
   const front = new Uint8Array(w * h), back = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       if (gone[i] || !base[i]) continue;
-      // the paper's own edges (after the tear: a notch's floor is bottom edge too) take an edge tone, its inside fibre
-      const bottom = y === h - 1 || !!gone[i + w];
-      const edge = x === 0 || x === w - 1 || bottom;
-      const s = edge ? (x === 0 ? 1 : 0) - (x === w - 1 ? 1 : 0) - (bottom ? 1 : 0) : fibre[i]!;
-      front[i] = shiftPaper(base[i]!, s);
+      front[i] = base[i]!;
     }
   }
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) back[y * w + x] = shiftPaper(front[y * w + (w - 1 - x)]!, -2);
@@ -223,8 +330,8 @@ const TRAIL_JUMP = 0.25;
 const RIM_BIT = 256;
 /** The whole paper's stiffness against bending and twisting (the loader's paper: 1). */
 const WHOLE_STIFF = 2.5;
-/** Falling, the whole paper turns back to face the viewer by this share a tick (it shows its face, turning now and then). */
-const WHOLE_FACE = 0.06;
+/** Falling, the whole paper turns back to face the viewer by this share a tick (flutters & curls while keeping the talisman readable). */
+const WHOLE_FACE = 0.1;
 
 export type PaperMode = "off" | "fall" | "hat";
 
@@ -545,11 +652,13 @@ export class WorldPaper {
     // how many frame px an art px is here (small: a few frame px, its shaded side darkened so it reads as paper)
     const len0 = Math.hypot(F[10]![0] + F[11]![0] - F[0]![0] - F[1]![0], F[10]![1] + F[11]![1] - F[0]![1] - F[1]![1]) / 2;
     const T = pose.tex;
-    // the lens: scaled about its middle; never under a speck of KMIN frame px per art px (the camera's widest frames
-    // would shrink it under a pixel: about 3 x 5 px, so the eye can follow it)
+    // the lens: scaled about its middle; under prefers-reduced-motion the held opening sky shot may omit `lens`, so
+    // preserve crisp 15x60 calligraphy readability (~180 px) whenever the close held strip is drawn (`len0 >= 28`)
+    // while leaving small hat/hand-off poses (`len0 < 28`) untouched; never under KMIN frame px per art px.
+    const effLens = !lens && reduced && T === STRIP && len0 >= 28 ? { h: Math.max(180, len0 * 3.5), w: 1 } : lens;
     let g = 1;
-    const lensOn = !!lens && lens.w > 0;
-    if (len0 > 0 && lens && lens.w > 0 && lens.h > 0) g = Math.exp(Math.log(lens.h / len0) * Math.min(1, lens.w));
+    const lensOn = !!effLens && effLens.w > 0;
+    if (len0 > 0 && effLens && effLens.w > 0 && effLens.h > 0) g = Math.exp(Math.log(effLens.h / len0) * Math.min(1, effLens.w));
     if (len0 > 0 && (len0 * g) / T.h < KMIN) g = (KMIN * T.h) / len0;
     // its own pixel: near the lens a square block of B frame px (drawn on a grid B times coarser, fixed to its middle's
     // frame pixel, so it moves a frame px at a time and its pixels stay square and upright), B from its length on the
@@ -559,7 +668,7 @@ export class WorldPaper {
     // (loop r003) up close: the whole paper dissolves (texel by texel, the fixed order) into STRIP_NEAR as the lens takes
     // it and back before it leaves; under any other dissolve (the turn from the loader's crop, the clip's grain), so it
     // comes in with the turn rather than all at once after it. Past halfway the sun's rim light comes in the same way.
-    const near = lensOn ? smooth01((lens!.w - NEAR_FROM) / NEAR_OVER) : 0;
+    const near = lensOn ? smooth01((effLens!.w - NEAR_FROM) / NEAR_OVER) : 0;
     const close = near > 0 && T === STRIP ? { to: STRIP_NEAR, share: near, rim: Math.max(0, (near - 0.5) / 0.5) } : undefined;
     const m = F.reduce<[number, number]>((a, q) => [a[0] + q[0] / F.length, a[1] + q[1] / F.length], [0, 0]);
     const o: [number, number] = B > 1 ? [Math.floor(m[0]), Math.floor(m[1])] : [0, 0];
@@ -572,19 +681,89 @@ export class WorldPaper {
     out.clear();
     const set = (x: number, y: number, c: number): void => { out.set((y + 32768) * 65536 + x + 32768, c); };
     const at = (x: number, y: number, c: RGB): void => put(o[0] + x * B, o[1] + y * B, c, B);
-    // the spine: a 1 px line of its own gold down its middle, so edge-on it is still a line of paper (no dark line art)
-    let px = NaN, py = NaN;
-    for (let r = 0; r <= SEG; r++) {
-      const mx = Math.floor((F[r * 2]![0] + F[r * 2 + 1]![0]) / 2), my = Math.floor((F[r * 2]![1] + F[r * 2 + 1]![1]) / 2);
-      if (!Number.isNaN(px)) line(px, py, mx, my, (x, y) => set(x, y, MID_PAPER));
-      px = mx; py = my;
+    // the spine & edge-on ribbon floor: up close, whenever any segment turns edge-on or twists through zero width,
+    // keep a continuous >= 2.6-cell (~8 screen px at B=3) solid 4-connected warm ivory+gold folded paper ribbon
+    // (zero 1px dotted lines, zero bow-tie pinches, zero random dark dots at grazing angles!)
+    const midPt = (r: number): [number, number] => [(F[r * 2]![0] + F[r * 2 + 1]![0]) / 2, (F[r * 2]![1] + F[r * 2 + 1]![1]) / 2];
+    const rowW = Array.from({ length: SEG + 1 }, (_, r) => Math.hypot(F[r * 2 + 1]![0] - F[r * 2]![0], F[r * 2 + 1]![1] - F[r * 2]![1]));
+    const spinePts: [number, number][] = Array.from({ length: SEG + 1 }, (_, r) => midPt(r));
+    if (close) {
+      const nrm: [number, number][] = spinePts.map((_, r) => {
+        const p0 = spinePts[Math.max(0, r - 1)]!, p1 = spinePts[Math.min(SEG, r + 1)]!;
+        const tx = p1[0] - p0[0], ty = p1[1] - p0[1], tl = Math.hypot(tx, ty) || 1;
+        return [-ty / tl, tx / tl];
+      });
+      const proj = Array.from({ length: SEG + 1 }, (_, r) => (F[r * 2 + 1]![0] - F[r * 2]![0]) * nrm[r]![0] + (F[r * 2 + 1]![1] - F[r * 2]![1]) * nrm[r]![1]);
+      // continuous ~3-cell-wide (~9 screen px at B=3) warm ivory+gold+cinnabar ribbon wherever a segment is edge-on or twists
+      const EDGE_HALF = 1.45;
+      const chordX = spinePts[SEG]![0] - spinePts[0]![0], chordY = spinePts[SEG]![1] - spinePts[0]![1];
+      const ribbonSign = -chordY * LIGHT[0] + chordX * LIGHT[1] >= 0 ? 1 : -1;
+      for (let r = 0; r < SEG; r++) {
+        const wMin = Math.min(rowW[r]!, rowW[r + 1]!), wMax = Math.max(rowW[r]!, rowW[r + 1]!);
+        const twisted = proj[r]! * proj[r + 1]! <= 0;
+        if (wMin >= 4.6 && !twisted) continue;
+        const p0 = spinePts[r]!, p1 = spinePts[r + 1]!;
+        const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+        const steps = Math.max(4, Math.ceil(segLen * 3));
+        const tx = (p1[0] - p0[0]) / (segLen || 1), ty = (p1[1] - p0[1]) / (segLen || 1);
+        // consistent ribbon-wide normal orientation so curved arcs never flip lit/shaded sides at a segment joint
+        const nx = -ty * ribbonSign, ny = tx * ribbonSign;
+        const startT = r === 0 ? 0.05 : 0, endT = r === SEG - 1 ? 0.95 : 1;
+        for (let s = 0; s <= steps; s++) {
+          const u = startT + ((endT - startT) * s) / steps;
+          const v = (r + u) / SEG;
+          const cx = p0[0] + (p1[0] - p0[0]) * u, cy = p0[1] + (p1[1] - p0[1]) * u;
+          const half = wMax < 4.1 ? EDGE_HALF : Math.max(1.0, EDGE_HALF * Math.min(1, (4.8 - wMin) / 2.0));
+          const bx0 = Math.floor(cx - half - 0.5), bx1 = Math.ceil(cx + half + 0.5);
+          const by0 = Math.floor(cy - half - 0.5), by1 = Math.ceil(cy + half + 0.5);
+          for (let gy = by0; gy <= by1; gy++) {
+            for (let gx = bx0; gx <= bx1; gx++) {
+              const dx = gx + 0.5 - cx, dy = gy + 0.5 - cy;
+              if (dx * dx + dy * dy > half * half) continue;
+              const across = dx * nx + dy * ny;
+              // sunlit warm ivory top edge + luminous cream washi core + antique-gold/cinnabar shaded underside
+              // (pops cleanly against BOTH deep cobalt sky AND bright sunlit cream cumulus clouds!)
+              const col = v < 0.075
+                ? (across > half * 0.25 ? EDGE_RIBBON_GOLD : EDGE_RIBBON_TIE)
+                : across > half * 0.30 ? EDGE_RIBBON_LIT
+                : across < -half * 0.34 ? (v > 0.11 && v < 0.91 ? EDGE_RIBBON_TRIM : EDGE_RIBBON_GOLD)
+                : EDGE_RIBBON_CORE;
+              set(gx, gy, col);
+            }
+          }
+        }
+      }
+      // quiet interior 1px spine backup for wide segments (inset at tie/tip so 0 rogue pixels ever poke out)
+      const inset: [number, number][] = spinePts.map((pt) => [pt[0], pt[1]]);
+      inset[0] = [inset[0]![0] + (inset[1]![0] - inset[0]![0]) * 0.15, inset[0]![1] + (inset[1]![1] - inset[0]![1]) * 0.15];
+      inset[SEG] = [inset[SEG]![0] + (inset[SEG - 1]![0] - inset[SEG]![0]) * 0.15, inset[SEG]![1] + (inset[SEG - 1]![1] - inset[SEG]![1]) * 0.15];
+      let px = NaN, py = NaN;
+      for (let r = 0; r <= SEG; r++) {
+        const mx = Math.floor(inset[r]![0]), my = Math.floor(inset[r]![1]);
+        if (!Number.isNaN(px) && rowW[r]! >= 4.1 && rowW[r - 1]! >= 4.1) line(px, py, mx, my, (x, y) => set(x, y, SPINE_WASHI));
+        px = mx; py = my;
+      }
+    } else {
+      let px = NaN, py = NaN;
+      for (let r = 0; r <= SEG; r++) {
+        const mx = Math.floor(spinePts[r]![0]), my = Math.floor(spinePts[r]![1]);
+        if (!Number.isNaN(px)) line(px, py, mx, my, (x, y) => set(x, y, MID_PAPER));
+        px = mx; py = my;
+      }
     }
     const order = Array.from({ length: SEG }, (_, r) => r).sort((ra, rb) => zOf(F, ra) - zOf(F, rb));
     for (const r of order) {
       const a = r * 2, b = a + 1, c = a + 2, d = a + 3;
       const va = r / SEG, vc = (r + 1) / SEG;
-      tri(F, a, b, d, [0, va], [1, va], [1, vc], k, T, set, pose.into, close);
-      tri(F, a, d, c, [0, va], [1, vc], [0, vc], k, T, set, pose.into, close);
+      const segW = Math.max(rowW[r]!, rowW[r + 1]!);
+      // when edge-on / steep grazing up close (< 4.1 cells wide), let the crisp warm ivory+gold+cinnabar folded
+      // ribbon stand cleanly without crushing 15-wide calligraphy into speckled brown dots!
+      if (close && segW < 4.1) continue;
+      // unified per-quad lighting normal so the two triangles of a fluttering segment never split into a diagonal seam
+      const qShift = quadShift(F, a, b, d, c, k);
+      const borderBoost = !!close && segW < 13.8;
+      tri(F, a, b, d, [0, va], [1, va], [1, vc], k, T, set, pose.into, close, qShift, borderBoost);
+      tri(F, a, d, c, [0, va], [1, vc], [0, vc], k, T, set, pose.into, close, qShift, borderBoost);
     }
     // the rim light: a texel of its silhouette's sunward side (nothing above it or to its left) two light steps up,
     // lit from inside its edge (nothing drawn outside it, no line art)
@@ -602,7 +781,7 @@ export class WorldPaper {
     if (trail && lensOn) {
       // (no copies until the close look is half in, all three once it is three quarters in; none in reduced motion)
       const most = reduced ? 0 : Math.max(0, Math.min(TRAIL_N, Math.floor(((near - 0.5) / 0.25) * TRAIL_N + 1e-9)));
-      trail.see(pose, m[0], m[1], lens!.h, most);
+      trail.see(pose, m[0], m[1], effLens!.h, most);
       for (let j = trail.copies; j >= 1; j--) {
         const dx = roundAway((-trail.vx * j) / B), dy = roundAway((-trail.vy * j) / B);
         if (!dx && !dy) continue;
@@ -642,23 +821,45 @@ function zOf(F: [number, number, number][], r: number): number {
   return z;
 }
 
+/** Unified per-quad lighting step (averages both triangles' normals so twisting facets never show a diagonal shade split). */
+function quadShift(F: [number, number, number][], a: number, b: number, d: number, c: number, scale: number): number {
+  const triN = (i: number, j: number, k: number): [number, number, number] => {
+    const [ax, ay, az] = F[i]!, [bx, by, bz] = F[j]!, [cx, cy, cz] = F[k]!;
+    const e1 = [bx - ax, by - ay, (bz - az) * scale], e2 = [cx - ax, cy - ay, (cz - az) * scale];
+    let nx = e1[1]! * e2[2]! - e1[2]! * e2[1]!, ny = e1[2]! * e2[0]! - e1[0]! * e2[2]!, nz = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
+    if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    return [nx, ny, nz];
+  };
+  const n1 = triN(a, b, d), n2 = triN(a, d, c);
+  let nx = n1[0] + n2[0], ny = n1[1] + n2[1], nz = n1[2] + n2[2];
+  const nl = Math.hypot(nx, ny, nz) || 1;
+  nx /= nl; ny /= nl; nz /= nl;
+  const lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2] - LIGHT[2];
+  return Math.max(-4, Math.min(1, Math.round(lit * 7)));
+}
+
 /**
  * One facet triangle in frame px, textured from the sprite (nearest texel). `close`: (up close) under `into`, the
  * texels dissolving into the close look (`share`), and a share of them (`rim`) the rim light may take (RIM_BIT).
  */
-function tri(F: [number, number, number][], i: number, j: number, k: number, ti: number[], tj: number[], tk: number[], scale: number, T: PaperTexture, put: (x: number, y: number, c: number) => void, into?: { to: PaperTexture; share: number }, close?: { to: PaperTexture; share: number; rim: number }): void {
+function tri(F: [number, number, number][], i: number, j: number, k: number, ti: number[], tj: number[], tk: number[], scale: number, T: PaperTexture, put: (x: number, y: number, c: number) => void, into?: { to: PaperTexture; share: number }, close?: { to: PaperTexture; share: number; rim: number }, forcedShift?: number, borderBoost = false): void {
   const [ax, ay, az] = F[i]!, [bx, by, bz] = F[j]!, [cx, cy, cz] = F[k]!;
   const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
   if (Math.abs(area) < 1e-6) return;
   const front = area > 0;
-  // the lit side's normal (frame px across, art px in depth: near enough for a few-px paper) and how it faces the light
-  const e1 = [bx - ax, by - ay, (bz - az) * scale], e2 = [cx - ax, cy - ay, (cz - az) * scale];
-  let nx = e1[1]! * e2[2]! - e1[2]! * e2[1]!, ny = e1[2]! * e2[0]! - e1[0]! * e2[2]!, nz = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
-  const nl = Math.hypot(nx, ny, nz) || 1;
-  nx /= nl; ny /= nl; nz /= nl;
-  if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
-  const lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2] - LIGHT[2];
-  const shift = Math.max(-4, Math.min(1, Math.round(lit * 7)));
+  let shift: number;
+  if (forcedShift !== undefined) {
+    shift = forcedShift;
+  } else {
+    // the lit side's normal (frame px across, art px in depth: near enough for a few-px paper) and how it faces the light
+    const e1 = [bx - ax, by - ay, (bz - az) * scale], e2 = [cx - ax, cy - ay, (cz - az) * scale];
+    let nx = e1[1]! * e2[2]! - e1[2]! * e2[1]!, ny = e1[2]! * e2[0]! - e1[0]! * e2[2]!, nz = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl; ny /= nl; nz /= nl;
+    if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    const lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2] - LIGHT[2];
+    shift = Math.max(-4, Math.min(1, Math.round(lit * 7)));
+  }
   const tex = front ? T.front : T.back;
   const minX = Math.floor(Math.min(ax, bx, cx)), maxX = Math.ceil(Math.max(ax, bx, cx));
   const minY = Math.floor(Math.min(ay, by, cy)), maxY = Math.ceil(Math.max(ay, by, cy));
@@ -681,8 +882,14 @@ function tri(F: [number, number, number][], i: number, j: number, k: number, ti:
       let rim = 0;
       if (close) {
         const D = close.to;
-        let dx = Math.min(D.w - 1, Math.max(0, Math.floor(u * D.w)));
+        const fx = u * D.w;
+        let dx = Math.min(D.w - 1, Math.max(0, Math.floor(fx)));
         const dy = Math.min(D.h - 1, Math.max(0, Math.floor(v * D.h)));
+        // preserve crisp 1px vermilion inner frame continuity under 3D foreshortening (prevents dotted breaks mid-tumble)
+        if (borderBoost && dy >= 6 && dy <= 55) {
+          if (Math.abs(fx - 1.5) < 0.72) dx = 1;
+          else if (Math.abs(fx - 13.5) < 0.72) dx = 13;
+        }
         if (!front) dx = D.w - 1 - dx;
         const ord = texelOrder(dx, dy);
         if (ord < close.share) c = (front ? D.front : D.back)[dy * D.w + dx]!;

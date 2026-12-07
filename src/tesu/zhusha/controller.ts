@@ -1631,6 +1631,12 @@ export class Zhusha {
     this.tickPose();
   }
 
+  /** Ride stances (Kite Line overhead crossbar glide & Flume crouched/steep surfing) using Phase-1 hand-drawn frames. */
+  ridePose(role: "ride_kite" | "ride_flume" | "ride_flume_steep"): void {
+    if (this.anim.role !== role) this.anim = { role, t: 0, hitAt: null, hidden: false, flame: 0 };
+    this.state = "free";
+  }
+
   // --- the box's procedural pose (squash, stretch, lean), sprung ----------------
 
   private tickPose(): void {

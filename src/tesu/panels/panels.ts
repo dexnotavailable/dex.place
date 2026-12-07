@@ -31,6 +31,9 @@ export class Panels {
   constructor(private input: Input, private world: HTMLElement) {
     this.root = document.createElement("div");
     this.root.id = "panel-layer";
+    this.root.addEventListener("click", (e) => {
+      if (e.target === this.root) this.close();
+    });
     document.getElementById("stage")!.append(this.root);
     window.addEventListener("keydown", (e) => this.key(e), true);
   }
@@ -77,6 +80,7 @@ export class Panels {
     el.append(head, body);
     this.root.append(el);
     this.root.classList.add("on");
+    document.documentElement.classList.add("panel-open");
     this.current = { el, spec, closeKey };
     const done = spec.body(body, this);
     const focusFirst = (): void => {
@@ -96,6 +100,7 @@ export class Panels {
     this.current.el.remove();
     this.current = null;
     this.root.classList.remove("on");
+    document.documentElement.classList.remove("panel-open");
     this.input.paused = false;
     this.input.releaseAll();
     if (refocus) (this.world as HTMLElement).focus({ preventScroll: true });
@@ -112,12 +117,22 @@ export class Panels {
       return;
     }
     if (e.code === "Tab") {
-      // keep focus inside the panel
-      const items = [...c.el.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex='0']")].filter((n) => !n.hasAttribute("disabled"));
+      // keep focus strictly trapped inside the active modal dialog
+      const items = [...c.el.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea, [tabindex='0']")]
+        .filter((n) => !n.hasAttribute("disabled") && !n.hidden && !n.closest("[hidden]"));
       if (!items.length) return;
+      const active = document.activeElement as HTMLElement | null;
       const first = items[0]!, last = items[items.length - 1]!;
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      if (!active || !c.el.contains(active)) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && active === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault();
+        first.focus();
+      }
     }
   }
 }

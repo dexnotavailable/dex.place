@@ -220,7 +220,7 @@ html:not(.js) .amt { display: none; }
   cursor: pointer;
   touch-action: pan-y;
 }
-.amt__range:focus-visible { outline: none; box-shadow: none; }
+.amt__range:focus-visible { outline: 2px solid var(--azure); outline-offset: 4px; box-shadow: 0 0 0 2px #fff; }
 .amt__range::-webkit-slider-runnable-track { height: 44px; background: transparent; border: 0; }
 .amt__range::-moz-range-track { height: 44px; background: transparent; border: 0; }
 .amt__range::-webkit-slider-thumb {
@@ -254,8 +254,8 @@ html:not(.js) .amt { display: none; }
 }
 .amt__range:active::-webkit-slider-thumb { scale: 0.9; translate: 1px 1px; box-shadow: 0 0 0 var(--shadow); }
 .amt__range:active::-moz-range-thumb { scale: 0.9; translate: 1px 1px; box-shadow: 0 0 0 var(--shadow); }
-.amt__range:focus-visible::-webkit-slider-thumb { outline: var(--bw) solid var(--yellow); outline-offset: 3px; box-shadow: 3px 3px 0 var(--shadow), 0 0 0 3px var(--bg); }
-.amt__range:focus-visible::-moz-range-thumb { outline: var(--bw) solid var(--yellow); outline-offset: 3px; box-shadow: 3px 3px 0 var(--shadow), 0 0 0 3px var(--bg); }
+.amt__range:focus-visible::-webkit-slider-thumb { outline: var(--bw) solid var(--azure); outline-offset: 3px; box-shadow: 3px 3px 0 var(--shadow), 0 0 0 3px #fff; }
+.amt__range:focus-visible::-moz-range-thumb { outline: var(--bw) solid var(--azure); outline-offset: 3px; box-shadow: 3px 3px 0 var(--shadow), 0 0 0 3px #fff; }
 
 .amt__ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; }
 .amt__ticks span {
@@ -284,7 +284,7 @@ html:not(.js) .amt { display: none; }
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 8px;
   background: var(--panel-2);
   color: var(--fg);

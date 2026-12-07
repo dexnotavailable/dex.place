@@ -7,7 +7,11 @@ import { DEEP_PLACES, deepHead } from "./deep.ts";
 import { button } from "./glyphs.ts";
 
 export function notFoundPage(): string {
-  const links = [{ href: "/", label: "Home", icon: "arrow" as const }, ...NAV.map((n) => ({ href: n.page, label: n.label, icon: n.icon }))];
+  const links: { href: string; label: string; icon: "arrow" | "up" | (typeof NAV)[number]["icon"]; tone?: "ink" }[] = [
+    { href: "/", label: "Home", icon: "arrow" },
+    { href: "/tesu/", label: "World", icon: "up", tone: "ink" },
+    ...NAV.map((n) => ({ href: n.page, label: n.label, icon: n.icon })),
+  ];
   return (
     `<div class="page page--nf">` +
     `<div class="wrap">` +
@@ -20,7 +24,7 @@ export function notFoundPage(): string {
       face: "display",
       sum: "Nothing lives at this address. Try one of these:",
       after: `<ul class="nf__links">${links
-        .map((n) => `<li>${button({ href: n.href, label: n.label, icon: n.icon, iconFirst: true, size: "m" })}</li>`)
+        .map((n) => `<li>${button({ href: n.href, label: n.label, icon: n.icon, iconFirst: true, tone: n.tone, size: "m" })}</li>`)
         .join("")}</ul>`,
       place: DEEP_PLACES.notfound,
       withHanko: true,

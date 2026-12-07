@@ -248,9 +248,9 @@
 #p-yuki .pcard__line { font-family: var(--yk-body); }
 
 /* ================================================================== YUKI on Downloads (render/downloads.ts) */
-.dlf__art--yuki { position: relative; min-height: 320px; overflow: hidden; border-right: var(--bw) solid var(--ink); background: #d6e4f2; }
+.dlf__art--yuki { position: relative; min-height: 320px; overflow: hidden; border-right: var(--bw) solid var(--ink); background: #0b0c10; }
 .dlf__art--yuki .ykart { position: absolute; inset: 0; }
-.dlf__art--yuki .dlf__shot { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 54% 52%; display: block; }
+.dlf__art--yuki .dlf__shot { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 42%; display: block; }
 .dlf__ykbadge {
   position: absolute;
   left: 14px;

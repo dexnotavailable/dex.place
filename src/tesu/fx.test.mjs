@@ -421,3 +421,218 @@ test("FxWalk (qdust 10-21 r2): floors, steps, lips that land, voids, walls", () 
   assert.ok(Math.abs(walled.x(walled.wall(k(1060))) - 1050) < FX_STRIP * a);
   assert.equal(W(() => 500, { py: 0 }).g0, null);
 });
+
+test("sharpenQWave: strips soft outer white halo, preserves debris & spark needles, keeps strictly binary alpha", async () => {
+  const { sharpenQWave } = await import("./fx/sharpen.ts");
+  const w = 80, h = 80;
+  const px = new Uint8ClampedArray(w * h * 4);
+  const put = (x, y, r, g, b, a = 255) => {
+    const o = (y * w + x) * 4;
+    px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = a;
+  };
+  // Solid blue flame blob (x=12..52, y=10..74) with white outer halo on right border + tan debris chip + detached spark needle
+  for (let y = 10; y <= 74; y++) {
+    for (let x = 12; x <= 52; x++) {
+      if (x >= 49) put(x, y, 250, 254, 255); // soft white outer halo
+      else put(x, y, 42, 74, 240);           // blue body
+    }
+  }
+  put(30, 68, 158, 143, 129); // warm stone debris chip
+  for (let i = 0; i < 6; i++) put(68 + (i >> 1), 12 + i, 138, 253, 255); // detached flying spark needle
+  sharpenQWave(px, w, h, 72);
+  assert.deepEqual(checkFxDrawing(px, w, h, "f000.png"), [], "strictly binary alpha after sharpen");
+  // Debris chip preserved unchanged
+  const d0 = (68 * w + 30) * 4;
+  assert.deepEqual([px[d0], px[d0 + 1], px[d0 + 2], px[d0 + 3]], [158, 143, 129, 255]);
+  // Detached spark needle preserved at full bright electric cyan-white
+  const s0 = (14 * w + 69) * 4;
+  assert.equal(px[s0 + 3], 255);
+  assert.ok(px[s0 + 1] >= 240 && px[s0 + 2] === 255);
+  // Outer white halo pixels on upper right either trimmed or converted below blinding white
+  let blindingOuter = 0;
+  for (let y = 14; y <= 40; y++) {
+    const o = (y * w + 51) * 4;
+    if (px[o + 3] === 255 && px[o] >= 230 && px[o + 1] >= 240) blindingOuter++;
+  }
+  assert.equal(blindingOuter, 0, "blinding white outer halo stripped from upper silhouette");
+});
+
+test("fxDrawPassInfo: q_wave and q_wave_p1 route to back pass and are never dropped on both passes", async () => {
+  const { fxDrawPassInfo } = await import("./fx/sharpen.ts");
+  const drawnIn = (id, declared, own, ground, wallDemoted = false) => {
+    const passes = [];
+    for (const layer of ["back", "front"]) {
+      const { baseLayer, canDemote } = fxDrawPassInfo(id, declared, own, ground);
+      if (!canDemote && baseLayer !== layer) continue;
+      const effLayer = !own && canDemote && wallDemoted ? "back" : baseLayer;
+      if (effLayer !== layer) continue;
+      passes.push(layer);
+    }
+    return passes;
+  };
+  const dir = join(import.meta.dirname, "../../public/assets/fx");
+  for (const id of ["q_wave", "q_wave_p1"]) {
+    const def = validateFx(JSON.parse(readFileSync(join(dir, id, "fx.json"), "utf8")), id);
+    assert.deepEqual(drawnIn(def.id, def.layer, false, def.ground), ["back"], `${id} draws on back pass (not dropped)`);
+  }
+  assert.deepEqual(drawnIn("m1_1", "front", false, undefined), ["front"]);
+  assert.deepEqual(drawnIn("q_fire", "front", false, { mode: "follow", x: 0 }), ["front"]);
+  assert.deepEqual(drawnIn("q_boom", "front", false, { mode: "anchor", x: 120 }, false), ["front"]);
+  assert.deepEqual(drawnIn("q_boom", "front", false, { mode: "anchor", x: 120 }, true), ["back"]);
+  assert.deepEqual(drawnIn("r_nuke", "front", true, undefined), ["front"]);
+  assert.deepEqual(drawnIn("r_back", "back", true, undefined), ["back"]);
+});
+
+test("Round 7 VFX polish: q_wave breaks flat white plank base, cleanETapDischarge tapers flat top/bottom without touching Zhusha, cleanEMuzzle trims below-floor tail", async () => {
+  const { sharpenQWave, cleanETapDischarge, cleanEMuzzle } = await import("./fx/sharpen.ts");
+  // 1. q_wave: a solid white slab along floorRow = pivotY - 4 must not survive as an unbroken flat white line
+  const qw = 180, qh = 80, py = 74, floorRow = py - 4;
+  const qpx = new Uint8ClampedArray(qw * qh * 4);
+  for (let y = 10; y <= 76; y++) {
+    for (let x = 20; x < 160; x++) {
+      const o = (y * qw + x) * 4;
+      qpx[o] = 248; qpx[o + 1] = 252; qpx[o + 2] = 255; qpx[o + 3] = 255;
+    }
+  }
+  sharpenQWave(qpx, qw, qh, py);
+  assert.deepEqual(checkFxDrawing(qpx, qw, qh, "q_wave_base.png"), []);
+  let flatWhiteRun = 0, maxFlatWhiteRun = 0, carvedGaps = 0;
+  for (let x = 30; x < 150; x++) {
+    const o = (floorRow * qw + x) * 4;
+    if (qpx[o + 3] === 0) { carvedGaps++; flatWhiteRun = 0; }
+    else if (qpx[o] >= 235 && qpx[o + 1] >= 245) { flatWhiteRun++; if (flatWhiteRun > maxFlatWhiteRun) maxFlatWhiteRun = flatWhiteRun; }
+    else flatWhiteRun = 0;
+  }
+  assert.ok(carvedGaps >= 12, `expected organic gaps carved along floorRow (got ${carvedGaps})`);
+  assert.ok(maxFlatWhiteRun < 20, `expected zero long flat white bar along floorRow (max run=${maxFlatWhiteRun})`);
+
+  // 2. e_tap: synthetic cropped blue/white discharge wall + red body pixel + muddy grey fringe
+  const ew = 220, eh = 168, pvx = 80, pvy = 157;
+  const epx = new Uint8ClampedArray(ew * eh * 4);
+  const putE = (x, y, r, g, b, a = 255) => {
+    const o = (y * ew + x) * 4;
+    epx[o] = r; epx[o + 1] = g; epx[o + 2] = b; epx[o + 3] = a;
+  };
+  // Zhusha red/crimson sleeve & boot on left (lx <= 18) must stay pixel-identical
+  for (let y = 60; y <= 155; y++) putE(pvx + 8, y, 210, 34, 42, 255);
+  // Flat-topped & flat-bottomed cropped discharge curtain (lx = 55..105, y = 3..157)
+  for (let y = 3; y <= 157; y++) {
+    for (let x = pvx + 55; x <= pvx + 105; x++) putE(x, y, 160, 235, 255, 255);
+  }
+  // Muddy grey fringe smudge outside curtain
+  putE(pvx + 115, 90, 96, 108, 114, 255);
+  cleanETapDischarge(epx, ew, 0, 0, ew, eh, -pvx, -pvy, 8);
+  // Body untouched
+  const b0 = (100 * ew + (pvx + 8)) * 4;
+  assert.deepEqual([epx[b0], epx[b0 + 1], epx[b0 + 2], epx[b0 + 3]], [210, 34, 42, 255]);
+  // Muddy grey dot stripped
+  assert.equal(epx[(90 * ew + (pvx + 115)) * 4 + 3], 0, "muddy grey smudge stripped");
+  // Flat top corner (y=3, lx=56) and flat bottom (y=154, lx=80) cleanly tapered away
+  assert.equal(epx[(3 * ew + (pvx + 56)) * 4 + 3], 0, "flat top corner tapered");
+  assert.equal(epx[(154 * ew + (pvx + 80)) * 4 + 3], 0, "flat bottom edge tapered above planks");
+  // Midsection core preserved
+  assert.equal(epx[(80 * ew + (pvx + 80)) * 4 + 3], 255, "midsection discharge core intact");
+
+  // 3. e_muzzle: pixels at/below floorRow = pivotY - 4 trimmed cleanly
+  const mw = 40, mh = 40, mpy = 30;
+  const mpx = new Uint8ClampedArray(mw * mh * 4);
+  for (let y = 5; y < 38; y++) {
+    const o = (y * mw + 20) * 4;
+    mpx[o] = 90; mpx[o + 1] = 230; mpx[o + 2] = 255; mpx[o + 3] = 255;
+  }
+  cleanEMuzzle(mpx, mw, mh, mpy);
+  assert.equal(mpx[((mpy - 4) * mw + 20) * 4 + 3], 0, "below-floor e_muzzle tail trimmed");
+  assert.equal(mpx[(10 * mw + 20) * 4 + 3], 255, "upper e_muzzle arc intact");
+});
+
+test("Round 18 G1: Q skill VFX replaces neon-cobalt blob with Tesu indigo/jade/vermilion swept crescent & harmonizes q_fire", async () => {
+  const { sharpenQWave, sharpenQFire, fxSharpenSpec } = await import("./fx/sharpen.ts");
+
+  // 1. Wide royal-blue gas-sim wall (x=20..300, y=20..180) with hot right leading crest
+  const w = 340, h = 200, py = 186;
+  const px = new Uint8ClampedArray(w * h * 4);
+  for (let y = 20; y <= 180; y++) {
+    for (let x = 20; x <= 300; x++) {
+      const o = (y * w + x) * 4;
+      if (x >= 278) { px[o] = 220; px[o + 1] = 248; px[o + 2] = 255; px[o + 3] = 255; }
+      else if (x >= 250) { px[o] = 48; px[o + 1] = 178; px[o + 2] = 255; px[o + 3] = 255; }
+      else { px[o] = 38; px[o + 1] = 58; px[o + 2] = 226; px[o + 3] = 255; }
+    }
+  }
+  // Trailing blue-shadow dither dot behind wave (must not turn into bright cyan spark artifact)
+  const dt = (100 * w + 12) * 4;
+  px[dt] = 38; px[dt + 1] = 58; px[dt + 2] = 226; px[dt + 3] = 255;
+
+  sharpenQWave(px, w, h, py);
+  assert.deepEqual(checkFxDrawing(px, w, h, "q_wave_r18.png"), [], "strictly binary alpha after Round 18 sharpenQWave");
+
+  let neonCobalt = 0, jadeCrest = 0, rearTotal = 0, rearOpen = 0;
+  for (let y = 20; y <= 180; y++) {
+    for (let x = 20; x <= 300; x++) {
+      const o = (y * w + x) * 4;
+      const a = px[o + 3];
+      if (x <= 120) {
+        rearTotal++;
+        if (a === 0) rearOpen++;
+      }
+      if (a === 255) {
+        const r = px[o], g = px[o + 1], b = px[o + 2];
+        if (b > 190 && g < 130 && r < 80) neonCobalt++;
+        if (x >= 245 && g >= 185 && b >= 200) jadeCrest++;
+      }
+    }
+  }
+  assert.equal(neonCobalt, 0, "zero blinding electric neon-cobalt pixels remain in q_wave");
+  assert.ok(rearOpen / rearTotal > 0.75, `swept crescent carves open negative space in rear wake (${(rearOpen / rearTotal * 100).toFixed(1)}% open)`);
+  assert.ok(jadeCrest > 1500, `leading slashing crescent retains bright glacier-jade / ivory-cyan core (${jadeCrest} px)`);
+  assert.equal(px[dt + 3], 0, "trailing dust-zone dither dot behind wave is cleared cleanly");
+
+  // 2. q_fire ground flames route through sharpenQFire with zero electric cobalt remaining
+  assert.deepEqual(fxSharpenSpec("q_fire", 186), { mode: "q_fire", pivotY: 186 });
+  const fp = new Uint8ClampedArray(16 * 16 * 4);
+  for (let i = 0; i < fp.length; i += 4) { fp[i] = 36; fp[i + 1] = 56; fp[i + 2] = 232; fp[i + 3] = 255; }
+  sharpenQFire(fp, 16, 16);
+  let fireNeon = 0;
+  for (let i = 0; i < fp.length; i += 4) {
+    if (fp[i + 3] === 255 && fp[i + 2] > 190 && fp[i + 1] < 130 && fp[i] < 80) fireNeon++;
+  }
+  assert.equal(fireNeon, 0, "q_fire remaps neon-cobalt edges onto Tesu indigo/jade palette");
+});
+
+test("Round 19 G1: cleanSkillQBeam strips blunt pale-blue laser box on skill_q into razor glacier-jade lance without touching Zhusha", async () => {
+  const { cleanSkillQBeam } = await import("./fx/sharpen.ts");
+  const w = 360, h = 171, pvx = 178, pvy = 159;
+  const px = new Uint8ClampedArray(w * h * 4);
+  const put = (lx, ly, r, g, b, a = 255) => {
+    const o = ((pvy + ly) * w + (pvx + lx)) * 4;
+    px[o] = r; px[o + 1] = g; px[o + 2] = b; px[o + 3] = a;
+  };
+  // Zhusha crimson sweep & dark sleeve must remain pixel-identical
+  for (let lx = 0; lx <= 70; lx++) put(lx, -20, 212, 36, 48);
+  put(10, -72, 26, 22, 30);
+  // Blunt rectangular pale-blue fog box (lx=20..112, ly=-96..-58) + bright cyan spine at ly=-78
+  for (let ly = -96; ly <= -58; ly++) {
+    for (let lx = 20; lx <= 112; lx++) {
+      if (Math.abs(ly + 78) <= 1) put(lx, ly, 195, 248, 255);
+      else put(lx, ly, 54, 114, 192);
+    }
+  }
+  cleanSkillQBeam(px, w, 0, 0, w, h, -pvx, -pvy, 6);
+  assert.deepEqual(checkFxDrawing(px, w, h, "skill_q_f006.png"), [], "strictly binary alpha after cleanSkillQBeam");
+  // Red sweep & dark sleeve preserved
+  const redO = ((pvy - 20) * w + (pvx + 40)) * 4;
+  assert.deepEqual([px[redO], px[redO + 1], px[redO + 2], px[redO + 3]], [212, 36, 48, 255]);
+  const slvO = ((pvy - 72) * w + (pvx + 10)) * 4;
+  assert.deepEqual([px[slvO], px[slvO + 1], px[slvO + 2], px[slvO + 3]], [26, 22, 30, 255]);
+  // Blunt pale-blue fog box outer corners stripped cleanly
+  assert.equal(px[((pvy - 92) * w + (pvx + 80)) * 4 + 3], 0, "upper pale-blue box fog stripped");
+  assert.equal(px[((pvy - 64) * w + (pvx + 80)) * 4 + 3], 0, "lower pale-blue box fog stripped");
+  // Core glacier-jade lance spine stays intact and luminous
+  const coreO = ((pvy - 78) * w + (pvx + 55)) * 4;
+  assert.equal(px[coreO + 3], 255, "blade lance spine preserved");
+  assert.ok(px[coreO + 1] >= 185 && px[coreO + 2] >= 200, "blade lance uses glacier-jade / ivory-cyan core");
+
+  // Wired into BOTH packed atlas and dev raw frame loader in zhusha/anims.ts
+  const animsSrc = readFileSync(new URL("./zhusha/anims.ts", import.meta.url), "utf8");
+  assert.ok(animsSrc.includes("cleanSkillQBeam") && animsSrc.includes('group.slots["skill_q"]'), "zhusha/anims.ts wires cleanSkillQBeam for packed atlas & dev frames");
+});

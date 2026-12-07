@@ -83,11 +83,8 @@ export interface Veil {
  */
 export const VEILS: readonly Veil[] = [
   { T: 6.95, speed: 0.6, half: 0.72, density: 1, w: 1.1, fx: 0.46, fy: 0.5, par: 0.8, pan: 0.1, drift: 40, tone: "lit", tear: 0.34, soft: 0.6, edge: 1, tail: 0 },
-  { T: 3.35, speed: 0.8, half: 0.3, density: 0.8, w: 0.22, fx: 0.94, fy: 0.42, par: 1.1, pan: 0.1, drift: 30, tone: "lit", tear: 0.3, soft: 1, edge: 0, tail: 0.2 },
-  { T: 4.633, speed: 0.8, half: 0.38, density: 0.95, w: 0.26, fx: 0.08, fy: 0.82, par: 1.1, pan: 0.1, drift: 40, tone: "lit", tear: 0.28, soft: 1, edge: 0, tail: 0.25 },
-  { T: 4.633, speed: 0.8, half: 0.17, density: 0.7, w: 0.16, fx: 0.99, fy: 0.16, par: 1.25, pan: 0.1, drift: 40, tone: "lit", tear: 0.3, soft: 1, edge: 0, tail: 0.3 },
   { T: 5.95, speed: 0.7, half: 0.26, density: 0.72, w: 0.55, fx: 0.7, fy: 0.5, par: 0.85, pan: 0.1, drift: 40, tone: "lit", tear: 0.44, soft: 0.7, edge: 0, tail: 0.35 },
-  { T: 6.75, speed: 0.6, half: 0.62, density: 0.55, w: 1.2, fx: 0.52, fy: 0.46, par: 0.34, pan: 0.1, drift: 30, tone: "lit", tear: 0.38, soft: 0.4, edge: 0.4, tail: 0 },
+  { T: 6.75, speed: 0.6, half: 0.48, density: 0.55, w: 1.2, fx: 0.52, fy: 0.46, par: 0.62, pan: 0.1, drift: 30, tone: "lit", tear: 0.38, soft: 0.4, edge: 0.4, tail: 0 },
   { T: 7.2, speed: 0.6, half: 0.48, density: 0.9, w: 0.7, fx: 0.24, fy: 0.56, par: 1.1, pan: 0.1, drift: 55, tone: "lit", tear: 0.26, soft: 1, edge: 1, tail: 0.3 },
   { T: 8.2, speed: 0.8, half: 0.12, density: 0.9, w: 0.15, fx: 0.57, fy: 0.57, par: 0.22, pan: 0.1, drift: 22, tone: "lit", tear: 0.3, soft: 0.3, edge: 0, tail: 1 },
   { T: 8.2, speed: 0.8, half: 0.26, density: 0.92, w: 0.2, fx: 0.98, fy: 0.2, par: 1.1, pan: 0.1, drift: 60, tone: "lit", tear: 0.3, soft: 1, edge: 0, tail: 0.7 },
@@ -95,9 +92,9 @@ export const VEILS: readonly Veil[] = [
   { T: 9.6, speed: 0.8, half: 0.2, density: 0.42, w: 0.9, fx: 0.46, fy: 0.62, par: 0.5, pan: 0.1, drift: 30, tone: "base", tear: 0.42, soft: 0.5, edge: 0, tail: 0.3 },
   { T: 10.617, speed: 0.8, half: 0.3, density: 0.92, w: 0.2, fx: 0.05, fy: 0.5, par: 1.1, pan: 0.1, drift: 40, tone: "base", tear: 0.28, soft: 1, edge: 0, tail: 0.3 },
   { T: 11.8, speed: 0.8, half: 0.3, density: 0.92, w: 0.22, fx: 0.95, fy: 0.72, par: 1.1, pan: 0.1, drift: 40, tone: "base", tear: 0.3, soft: 1, edge: 0, tail: 0.3 },
-  { T: 12.9, speed: 0.8, half: 0.26, density: 0.92, w: 0.2, fx: 0.05, fy: 0.24, par: 1.1, pan: 0.1, drift: 40, tone: "base", tear: 0.3, soft: 1, edge: 0, tail: 0.3 },
+  { T: 12.9, speed: 0.8, half: 0.24, density: 0.85, w: 0.18, fx: 0.06, fy: 0.78, par: 1.1, pan: 0.1, drift: 40, tone: "base", tear: 0.3, soft: 1, edge: 0, tail: 0.3 },
   { T: 13.75, speed: 0.8, half: 0.24, density: 0.92, w: 0.2, fx: 0.95, fy: 0.3, par: 1.1, pan: 0.1, drift: 40, tone: "base", tear: 0.3, soft: 1, edge: 0, tail: 0.3 },
-  { T: 14.6, speed: 0.8, half: 0.27, density: 0.92, w: 0.24, fx: 0.06, fy: 0.13, par: 1.0, pan: 0.1, drift: 40, tone: "lit", tear: 0.3, soft: 1, edge: 0, tail: 0.4 },
+  { T: 14.6, speed: 0.8, half: 0.24, density: 0.85, w: 0.22, fx: 0.94, fy: 0.24, par: 1.0, pan: 0.1, drift: 40, tone: "lit", tear: 0.3, soft: 1, edge: 0, tail: 0.4 },
 ];
 
 /** At most this many fog layers on the frame at once (the shader's arrays). */
@@ -343,37 +340,43 @@ export function fallRibbons(T: number, W: number, Hf: number, paper: readonly [n
 export const LEAVES = 10;
 
 /**
- * The leaves at T: [x, y, turn (rad), face (-1..1: its tumble; the sign is which side shows), length px, kind, alpha]
- * each. Blown up from Kagami's trees, they come in from the east edge in the gusts and tumble west across the frame,
- * bobbing and rising a little; never near the paper. Not in the vast frame (a leaf would be the paper's size there).
+ * The leaves & blossom petals at T: [x, y, turn (rad), face (-1..1: tumble), length px, kind (0..1), alpha] each.
+ * Strictly suppressed at high plunge altitude (`altAt(T) > 3.5`) so zero green specks ever float in the upper cobalt
+ * zenith or high cirrus clouds; only drifts gently through the low lakeside canopy breeze (`T >= ~15.6s`) as graceful
+ * outline-free Makoto Shinkai sage-bamboo leaves and luminous mountain blossom petals.
  */
 export function fallLeaves(T: number, W: number, Hf: number, paper: readonly [number, number] | null, zoom: number): number[][] {
   const out: number[][] = [];
   if (zoom < 0.45) return out;
+  const alt = altAt(T);
+  // Keep high-altitude skyfall 100% pure cobalt sky + clouds + ofuda (zero tree leaves miles above the canopy!)
+  const lowK = 1 - smooth(1.0, 3.5, alt);
+  if (lowK <= 0.02) return out;
   const sched: [number, number][] = [];
   GUSTS.forEach((q, gi) => {
     const m = Math.abs(q.dx) / GMAX;
-    if (q.T < 6) return;
-    const n = Math.round(2 + 7 * m * m);
+    if (q.T < 11) return;
+    const n = Math.round(2 + 4 * m * m);
     for (let j = 0; j < n; j++) sched.push([q.T - 0.3 + q.dur * ((j + 0.6 * hash(gi * 7.7 + j * 3.3)) / n) * 0.85, gi * 20 + j]);
   });
   for (const [t0, k] of sched) {
-    if (out.length >= LEAVES) break;
+    if (out.length >= 5) break;
     const r = (j: number): number => hash(k * 17.9 + j * 2.31 + 0.71);
     const age = T - t0;
     if (age < 0) continue;
-    const v0 = 330 + 330 * r(1);
-    const x = W + 24 - v0 * (age + 2.2 * (gustRun(T) - gustRun(t0)));
+    const v0 = 260 + 260 * r(1);
+    const x = W + 24 - v0 * (age + 1.8 * (gustRun(T) - gustRun(t0)));
     if (x < -30 || age > 9) continue;
-    const y0 = (0.12 + 0.76 * r(2)) * Hf;
-    const y = y0 + 18 * Math.sin(age * (2.4 + 2 * r(3)) + r(4) * 6.283) - (36 + 50 * r(5)) * age;
-    let a = 1;
-    if (paper) a *= smooth(26, 44, Math.hypot(x - paper[0], y - paper[1]));
+    const y0 = (0.28 + 0.48 * r(2)) * Hf;
+    const y = y0 + 16 * Math.sin(age * (2.2 + 1.8 * r(3)) + r(4) * 6.283) - (18 + 26 * r(5)) * age;
+    let a = lowK;
+    if (paper) a *= smooth(34, 58, Math.hypot(x - paper[0], y - paper[1]));
     if (a <= 0.05) continue;
-    const turn = r(6) * 6.283 + (r(7) < 0.5 ? -1 : 1) * (3 + 5 * r(8)) * age;
-    const face = Math.cos(r(9) * 6.283 + (5 + 6 * r(10)) * age);
-    const len = 7 + 3.5 * r(11);
-    out.push([Math.round(x), Math.round(y), turn, face, len, r(12) < 0.65 ? 0 : 1, a]);
+    const turn = r(6) * 6.283 + (r(7) < 0.5 ? -1 : 1) * (2.4 + 3.6 * r(8)) * age;
+    const face = Math.cos(r(9) * 6.283 + (4.2 + 5.0 * r(10)) * age);
+    const kind = r(12);
+    const len = kind < 0.55 ? 14 + 5 * r(11) : 10 + 4 * r(11);
+    out.push([Math.round(x), Math.round(y), turn, face, len, kind, a]);
   }
   return out;
 }
@@ -431,6 +434,8 @@ export interface FallAir {
   sun: [number, number];
   /** Warm light shafts slanting from the deck's gaps (top-left) under the cloud deck: strength 0..1. */
   shafts: number;
+  /** Gently breathing clock (s) for subtle atmospheric crepuscular shimmer. */
+  shaftTime?: number;
   /** (round 3, W2-8) The catch's pocket behind the paper: a darker, cooler haze round it so it keeps a value gap over
    *  the Walker's pale reflection on its last stretch to her hand (0..1). */
   pocket: number;
@@ -451,7 +456,7 @@ export function fallAir(T: number, W: number, Hf: number, way: Way, reduced: boo
   return {
     veils, gust: gustAt(T),
     ribbons: fallRibbons(T, W, Hf, paper, zoom, veils), leaves: fallLeaves(T, W, Hf, paper, zoom), streaks: fallStreaks(T, W, Hf, paper),
-    paper, sun: sunAt, shafts, pocket: smooth(16.4, 17.0, T),
+    paper, sun: sunAt, shafts, shaftTime: T, pocket: smooth(16.4, 17.0, T),
   };
 }
 
@@ -533,6 +538,16 @@ uniform vec4 uH2[6];   // seed, kind (0 bank, 1 ribbon, 2 air, 3 band), 0, 0
 uniform int uHN;
 uniform vec2 uSun;
 out vec4 o;
+float bayer4(vec2 p) {
+  ivec2 i = ivec2(mod(floor(p), 4.0));
+  int k = i.x + i.y * 4;
+  const float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  return (m[k] + 0.5) / 16.0;
+}
+float stepd(float v, float n, vec2 c) {
+  float x = clamp(v, 0.0, 1.0) * n;
+  return (floor(x) + step(bayer4(c), fract(x))) / n;
+}
 float h2(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -554,7 +569,10 @@ float fbm(vec2 p) {
   return s / 0.9375;
 }
 void main() {
-  vec2 p = floor(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y));
+  vec2 raw = floor(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y));
+  // native 1px pixel-art grid with narrow Bayer4 stepped seams matching Kagami FOG_FS (zero blurry haze or 2px checker!)
+  vec2 cell = raw;
+  vec2 p = raw + 0.5;
   float A = 0.0, lit = 0.0;
   for (int i = 0; i < 6; i++) {
     if (i >= uHN) break;
@@ -591,10 +609,13 @@ void main() {
         if (dd > d) { d = dd; l = 1.0 - smoothstep(-0.8, 0.6, dq.y); }
       }
     } else if (hk.y < 2.5) {
-      // the air: a soft haze lying under the deck, thickest at its middle row
-      float u = (p.y - h.x) / h.y;
-      float n = fbm(vec2(x / 420.0, p.y / 170.0) + hk.x);
-      d = exp(-u * u * 2.2) * (0.55 + 0.7 * n) * smoothstep(0.32, 0.6, fbm(vec2(x / 560.0, hk.x + 2.0)));
+      // the air: organic billowing haze lying under the deck (vertically fbm-warped & sun-cleared: zero horizontal seam!)
+      float wy = p.y + h.y * 0.65 * (fbm(vec2(x / 280.0, hk.x + 4.7)) - 0.5);
+      float u = (wy - h.x) / h.y;
+      float n = fbm(vec2(x / 420.0, wy / 170.0) + hk.x);
+      float rawAir = exp(-u * u * 2.2) * (0.55 + 0.7 * n);
+      float sunGap = smoothstep(180.0, 440.0, length(p - uSun.xy));
+      d = smoothstep(0.08, 0.36, rawAir) * rawAir * smoothstep(0.32, 0.6, fbm(vec2(x / 560.0, hk.x + 2.0))) * sunGap;
       l = 1.0 - smoothstep(-1.0, 1.0, u);
     } else if (hk.y > 3.5) {
       // the breath (round 3, W2-8): a thin torn streamer drifting west at her height, riding up and down, broken into
@@ -624,15 +645,15 @@ void main() {
     if (d > A) { A = d; lit = l; }
   }
   if (A <= 0.004) discard;
-  // soft (no dither, no grain): mist is the one thing here with lost edges
-  float a = A * 0.88;
-  // Kagami's mist family, a little whiter than the hazy air behind it so each layer reads by its lit top: a milky
-  // white-cyan body, its underside cooler, warm-lit along its top, brighter on the sun's side (where light falls)
+  // silky 16-tier 1px Bayer4 pixel-art translucency on native 1px grid (5% steps: zero 4x4 polka-dot cut lines or topo bands!)
+  float a = stepd(A, 16.0, cell) * 0.82;
+  if (a <= 0.004) discard;
+  // Shinkai morning mist harmonized to Kagami's azure sky & sunlit cream clouds in 3 crisp Bayer4-dithered tones
   float sunSide = 1.0 - smoothstep(0.0, uRes.x * 0.9, abs(p.x - uSun.x));
-  vec3 body = vec3(0.915, 0.945, 0.94), shade = vec3(0.845, 0.9, 0.915), top = vec3(1.0, 0.975, 0.93);
-  vec3 c = mix(shade, body, smoothstep(0.1, 0.5, lit));
-  c = mix(c, top, smoothstep(0.75, 0.98, lit) * (0.55 + 0.45 * sunSide));
-  c = min(c + vec3(0.025, 0.02, 0.01) * sunSide, vec3(1.0));
+  float litStep = stepd(lit, 2.0, cell);
+  vec3 body = vec3(0.915, 0.96, 0.988), shade = vec3(0.825, 0.905, 0.962), top = vec3(1.0, 0.982, 0.935);
+  vec3 c = litStep < 0.5 ? shade : (litStep < 0.95 ? body : mix(body, top, 0.62 + 0.38 * sunSide));
+  c = min(c + vec3(0.02, 0.016, 0.008) * sunSide, vec3(1.0));
   o = vec4(c * a, a);
 }`;
 
@@ -659,6 +680,16 @@ uniform vec4 uShaft;      // the light shafts' strength (0..1)
 uniform vec4 uPocket;     // the catch's pocket behind the paper (0..1)
 out vec4 o;
 
+float bayer4(vec2 p) {
+  ivec2 i = ivec2(mod(floor(p), 4.0));
+  int k = i.x + i.y * 4;
+  const float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  return (m[k] + 0.5) / 16.0;
+}
+float stepd(float v, float n, vec2 c) {
+  float x = clamp(v, 0.0, 1.0) * n;
+  return (floor(x) + step(bayer4(c), fract(x))) / n;
+}
 float h2(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
@@ -749,24 +780,28 @@ vec4 ribbonAt(vec2 p) {
       if (d > w + 1.0) continue;
       float al = mix(a.w, b.w, t);
       float u = d / max(w, 0.6) + 0.22 * (vn(vec2(dot(p, normalize(ab + 1e-4)) / (6.0 + w * 0.8), float(r) * 3.1)) - 0.5);
-      // (a hair stays a hair; a wide sheet melts away across its width)
-      float cov = w < 1.6 ? 1.0 - smoothstep(0.7, 1.15, u) : 1.0 - smoothstep(w > 10.0 ? 0.05 : 0.35, 1.0, u);
+      // crisp pixel-art wind stroke profile (no blurry soft-brush halo): tight inner core + clean edge falloff for Bayer4 mask
+      float cov = w < 1.6 ? 1.0 - smoothstep(0.65, 1.0, u) : 1.0 - smoothstep(w > 10.0 ? 0.25 : 0.45, 0.96, u);
       if (cov * al > best) {
         best = cov * al;
-        side = w > 2.0 ? clamp(-off.y / w, -1.0, 1.0) : 0.0;
+        side = w > 2.0 ? clamp(-off.y / w, -1.0, 1.0) : 0.5;
       }
     }
   }
-  vec3 col = mix(vec3(0.8, 0.85, 0.92), vec3(1.0, 0.982, 0.95), smoothstep(-0.6, 0.6, side));
+  // crisp 2-tone Shinkai pixel wind-ribbon palette (sunlit cream-white upper pixels, luminous sky-cyan lower pixels)
+  vec3 col = side > 0.05 ? vec3(1.0, 0.988, 0.955) : vec3(0.84, 0.935, 0.992);
   return vec4(col, best);
 }
 
 void main() {
-  vec2 px = floor(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y));
+  vec2 pxRaw = floor(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y));
+  // native 1px pixel-art cells with tight Bayer4 seams (silky Shinkai mist & shafts, zero coarse 2px checkerboard!)
+  vec2 cell = pxRaw;
+  vec2 px = pxRaw + 0.5;
   vec2 toP = uPaper.z > 0.5 ? px - uPaper.xy : vec2(1e4);
   float paperD = length(toP);
   bool touched = false;
-  vec3 bg = src(px);
+  vec3 bg = src(pxRaw);
 
   // --- the fog: layer over layer (premultiplied)
   float keep = 1.0;
@@ -785,12 +820,15 @@ void main() {
   vec2 tw = toP + 90.0 * (vec2(fbm3(px / 260.0 + 4.1), fbm3(px / 260.0 + 9.6)) - 0.5);
   float pd = uPaper.z > 0.5 ? length(vec2(tw.x * (tw.x < 0.0 ? 0.5 : 0.8), tw.y / 1.45)) : 1e4;
   float nearP = 1.0 - smoothstep(70.0, 260.0, pd);
-  float inLayer = 0.0;
+  // organic wind-torn clearance around the morning sun so corner wisps never box or smudge the sun bloom & crepuscular shafts
+  vec2 sw = (px - uSun.xy) + 75.0 * (vec2(fbm3(px / 240.0 + 1.9), fbm3(px / 240.0 + 6.4)) - 0.5);
+  float sunClear = smoothstep(160.0, 380.0, length(sw));
   for (int i = 0; i < 8; i++) {
     if (i >= uN) break;
     vec4 l0 = uL0[i], b = uL1[i], c = uL2[i], e = uL3[i];
     vec2 q = (px - l0.xy) / l0.z;
-    float soft = c.z;
+    // crisp sculpted wind-shredded pixel mist edges (tighter than smooth airbrush lens blur so wisps match pixel clouds!)
+    float soft = min(c.z, 0.42);
     // its west side dragged out along the wind (more in the gusts)
     float tl = e.x * (1.0 + 0.6 * c.y);
     // (eased in across its middle: no seam where the stretch begins)
@@ -799,22 +837,23 @@ void main() {
     if (er > 1.7) continue;
     float sc = b.y;
     // its form: big lobes carrying smaller ones round a core (a cloud's own silhouette, never an ellipse), the lobes
-    // churning slowly; a tailed lobe's east edge denser and rounder
+    // churning slowly; a tailed lobe's east edge denser and rounder; radially tapered well inside er = 1.7 (zero hard clip box!)
     vec2 wq = qe / (sc * vec2(0.62, 0.5)) + b.z + vec2(c.x * 0.05, c.x * 0.02);
     vec2 wp = vec2(fbm3(wq * 0.6 + 7.7), fbm3(wq * 0.6 + 2.9)) - 0.5;
     float rough = e.x > 0.01 ? mix(1.0, 0.6, smoothstep(-0.25 * b.x, 0.35 * b.x, q.x)) : 1.0;
-    float shape = (1.0 - er) * 1.25 + rough * (1.1 * (fbm3(wq + wp * 1.2) - 0.5) + 0.3 * (vn(qe / (sc * 0.15) + b.z * 1.7) - 0.5));
-    float ew = mix(0.1, 0.42, soft);
-    float env = smoothstep(0.0, ew, shape);
-    // the tails: the west side breaks into long strands that taper to nothing
+    float rFade = 1.0 - smoothstep(0.75, 1.48, er);
+    float finePuff = 0.26 * (vn(qe / (sc * 0.14) + b.z * 1.7) - 0.5) + 0.16 * (vn(qe / vec2(44.0, 18.0) + b.z * 3.1) - 0.5);
+    float shape = (1.0 - er) * 1.25 + rough * rFade * (1.1 * (fbm3(wq + wp * 1.2) - 0.5) + finePuff);
+    float ew = mix(0.025, 0.065, soft);
+    float env = smoothstep(0.0, ew, shape) * (1.0 - smoothstep(0.95, 1.56, er));
+    // the tails: the west side breaks into long strands that taper to nothing well inside the clip radius
     if (e.x > 0.0 && q.x < 0.0) {
       float along = clamp(-q.x / (b.x * (1.0 + 2.0 * tl)), 0.0, 1.0);
       float st = 0.62 * vn(vec2(q.x / (b.x * 0.9) + c.x * 0.3 + b.z, q.y / (sc * 0.16) + b.z * 0.3)) + 0.38 * vn(vec2(q.x / (b.x * 0.35) + b.z, q.y / (sc * 0.07)));
-      float strands = smoothstep(0.38, 0.72, st) * (1.0 - smoothstep(0.5, 1.0, along));
+      float strands = smoothstep(0.38, 0.72, st) * (1.0 - smoothstep(0.5, 1.0, along)) * (1.0 - smoothstep(1.05, 1.60, er));
       env = mix(env, max(env * strands, strands * smoothstep(-0.5, 0.2, shape)), smoothstep(0.08, 0.5, along) * min(1.0, e.x));
     }
     if (env <= 0.002) continue;
-    inLayer = max(inLayer, env * l0.w);
     // thick and thin inside
     float body = fbm3(qe / (sc * vec2(0.5, 0.32)) + b.z * 2.1 + vec2(c.x * 0.04, 0.0));
     // (the lens's own fog is thicker toward the frame's edges and corners, thinner in the middle)
@@ -822,15 +861,17 @@ void main() {
     float D = env * mix(mix(0.4, 0.6, soft), 1.0, smoothstep(0.3, 0.66, body)) * edgeW * l0.w;
     // the rifts: long, streaming west, more of them toward the frame's middle and round the paper
     float th = c.w + 0.1 * e.y * (1.0 - rv) + 0.06 * nearP;
-    float hw = mix(0.035, 0.1, soft);
+    float hw = mix(0.06, 0.14, soft);
     float hole = smoothstep(th + hw, th - hw, riftOf(q, i));
-    float a = D * (1.0 - (0.45 + 0.55 * overSky) * hole);
+    float a = D * (1.0 - (0.38 + 0.44 * overSky) * hole);
     // (over a cloud it ghosts the cloud, never bleaches it to one flat white)
     // (the lens's own near mist is in front of everything: it veils a cloud as much as the sky)
     a *= mix(0.6 + 0.35 * smoothstep(0.8, 1.0, soft), 1.0, overSky);
     // (round 5, from round 4's lens fog) the paper's opening: each layer thins round it, so the paper sits in a clear
     // rift inside thick fog (soft: round 3's smooth fog keeps its wind streaks; no flat steps)
     if (uPaper.z > 0.5) a *= mix(0.25, 1.0, smoothstep(70.0, 300.0, pd));
+    // keep the morning sun bloom & crepuscular shafts unobstructed by corner wisps (full lens passage e.y=1 stays intact)
+    a *= mix(sunClear, 1.0, e.y);
     if (a <= 0.002) continue;
     // its light: its form seen from the sun's side (where the form thins toward the sun, its face is lit; where it
     // thickens toward the sun, it is in its own shade), warm toward the sun and high, the clouds' cool blue away
@@ -842,55 +883,62 @@ void main() {
     float warm = 0.5 + 0.42 * face + 0.22 * (1.0 - clamp(dsun * 1.3, 0.0, 1.0)) - 0.1 + 0.08 * (1.0 - px.y / uRes.y) - 0.18 * smoothstep(0.55, 0.85, body) * (1.0 - env * 0.0);
     warm = mix(warm, warm * 0.7, b.w);
     warm = clamp(warm, 0.0, 1.0);
-    vec3 shade = vec3(0.64, 0.71, 0.85), mid = vec3(0.865, 0.895, 0.945), lit = vec3(1.0, 0.972, 0.928);
-    vec3 col = warm < 0.5 ? mix(shade, mid, warm * 2.0) : mix(mid, lit, warm * 2.0 - 1.0);
-    acc = col * a + acc * (1.0 - a);
-    keep *= 1.0 - a;
+    // crisp 3-tone Shinkai pixel-art mist palette (warm ivory, luminous sky-white, airy cerulean — zero muddy grey!)
+    float wStep = stepd(warm, 2.0, cell);
+    vec3 shade = vec3(0.68, 0.87, 0.99), mid = vec3(0.90, 0.965, 1.0), lit = vec3(1.0, 0.99, 0.945);
+    vec3 col = wStep < 0.25 ? shade : (wStep < 0.75 ? mid : lit);
+    float aStep = clamp(a * 0.46, 0.0, 1.0);
+    acc = col * aStep + acc * (1.0 - aStep);
+    keep *= 1.0 - aStep;
   }
   float Dt = 1.0 - keep;
-  // (round 5, from round 4) a rift inside a layer is clearer air lit by the fog round it: a thin film of the sky's own
-  // light, lighter than the open sky (never a dark stain where the fog parts)
-  float filmA = 0.16 * inLayer * smoothstep(0.08, 0.2, inLayer);
   // the paper keeps a soft pocket: 22% at most within ~110 px of it, easing out by ~230 px (never an edge across it)
   if (uPaper.z > 0.5 && Dt > 0.004) {
     float cap = mix(0.22, 1.0, smoothstep(80.0, 330.0, pd));
     if (Dt > cap) { acc *= cap / Dt; Dt = cap; }
   }
-  if (Dt > 0.004 || filmA > 0.004) {
-    // a film this thin over the deep sky is the sky's own light scattered (a cerulean, never grey)
-    vec3 glow = min(bg * vec3(1.02, 1.04, 1.03) + vec3(0.07, 0.08, 0.07), vec3(1.0));
-    vec3 fog = Dt > 0.004 ? acc / Dt : glow;
-    fog = mix(glow, fog, smoothstep(0.05, 0.22, Dt));
-    bg = mix(bg, fog, max(Dt, filmA));
-    touched = true;
+  if (Dt > 0.004) {
+    // 4-step flat pixel-art mist terraces with tight Bayer4 seams (matching Kagami FOG_FS: zero airbrush blur or 4x4 polka-dot screen door!)
+    vec3 glow = min(bg * vec3(1.03, 1.06, 1.06) + vec3(0.06, 0.09, 0.11), vec3(1.0));
+    vec3 fog = mix(glow, acc / Dt, smoothstep(0.06, 0.22, Dt));
+    float sx = clamp(Dt / 0.44, 0.0, 1.0) * 4.0;
+    float fl = floor(sx), fr = fract(sx);
+    float mixA = (fl + step(bayer4(cell), clamp((fr - 0.56) / 0.44, 0.0, 1.0))) / 4.0 * 0.44;
+    if (mixA > 0.004) {
+      bg = mix(bg, fog, mixA);
+      touched = true;
+    }
   }
 
-  // --- the catch's pocket (round 3, W2-8): behind the paper (never on it: its warm pixels are left alone) a soft torn
+  // --- the catch's pocket (round 3, W2-8): behind the paper (never on it: its warm pixels are left alone) a pixel-dithered
   // patch of darker, cooler haze, so the paper keeps a value gap over the Walker's pale reflection to her hand
   if (uPocket.x > 0.003 && uPaper.z > 0.5) {
     float r = length(toP / vec2(104.0, 70.0)) + 0.4 * (fbm3(px / 34.0 + 2.2) - 0.5);
     float m = (1.0 - smoothstep(0.3, 1.0, r)) * uPocket.x;
     float paperish = smoothstep(0.1, 0.2, bg.r - bg.b);
-    if (m * (1.0 - paperish) > 0.003) {
-      bg = mix(bg, bg * vec3(0.7, 0.82, 0.88), 0.6 * m * (1.0 - paperish));
+    float pa = stepd(clamp(0.54 * m * (1.0 - paperish) / 0.45, 0.0, 1.0), 3.0, cell) * 0.45;
+    if (pa > 0.003) {
+      bg = mix(bg, bg * vec3(0.72, 0.84, 0.91), pa);
       touched = true;
     }
   }
 
-  // --- the light shafts under the deck: a fan of warm rays of varied width from the deck's gap round the sun, down
-  // and to the right, only through open air (the deck's body, the karsts and the isles shade them); where a ray lands
-  // on the mist it pools brighter (ref 01's light breaking through onto the valley's mist)
+  // --- the light shafts under the deck: crisp 3-tier 1px Bayer4 pixel-art Makoto Shinkai crepuscular sunbeams
+  // emerging cleanly from the sun bloom and pooling warmly onto Kagami's valley mist (ZERO smooth anti-aliased fuzz!)
   if (uShaft.x > 0.003) {
     vec2 r = px - uSun.xy;
     float dist = length(r);
     vec2 dir = r / max(dist, 1.0);
     // 0: straight down; +: toward the right
     float ang = atan(dir.x, dir.y);
-    float cone = 1.0 - smoothstep(0.32, 0.62, abs(ang - 0.36));
-    if (cone > 0.0 && dist > 60.0) {
-      float beam = smoothstep(0.4, 0.78, vn(vec2(ang * 30.0, 3.0))) * (0.5 + 0.5 * vn(vec2(ang * 110.0, 7.0)));
-      float drop = exp(-dist / (uRes.y * 0.8)) * smoothstep(60.0, 240.0, dist);
-      float a = uShaft.x * 0.3 * beam * drop * cone * smoothstep(40.0, 90.0, paperD);
+    float cone = 1.0 - smoothstep(0.28, 0.68, abs(ang - 0.34));
+    if (cone > 0.0 && dist > 24.0) {
+      float broad = smoothstep(0.32, 0.78, vn(vec2(ang * 12.0, 3.1)));
+      float sub = 0.58 + 0.42 * vn(vec2(ang * 28.0, 7.4));
+      float shimmer = 0.94 + 0.06 * sin(uShaft.y * 0.65 + ang * 9.0);
+      float beam = broad * sub * shimmer;
+      float drop = exp(-dist / (uRes.y * 0.85)) * smoothstep(24.0, 150.0, dist);
+      float a = uShaft.x * 0.24 * beam * drop * cone * smoothstep(40.0, 90.0, paperD);
       if (uSkyOn > 0.5 && a > 0.003) {
         vec3 c0 = src(px);
         float lum = dot(c0, vec3(0.299, 0.587, 0.114));
@@ -898,11 +946,15 @@ void main() {
         float mist = smoothstep(0.78, 0.84, lum) * (1.0 - smoothstep(0.1, 0.15, sat)) * smoothstep(uRes.y * 0.36, uRes.y * 0.6, px.y);
         vec3 d0 = abs(c0 - skySrc(px));
         float air = 1.0 - smoothstep(0.08, 0.12, max(d0.r, max(d0.g, d0.b)));
-        a *= shaftLit(px, dir, true) * max(air, mist) * (1.0 + 1.3 * mist);
+        a *= shaftLit(px, dir, true) * max(air, mist) * (1.0 + 1.15 * mist);
       }
       if (a > 0.003) {
-        bg = mix(bg, vec3(1.0, 0.95, 0.82), min(a, 0.45));
-        touched = true;
+        // silky 8-tier 1px Bayer4 crepuscular sunbeams (3.75% steps up to 30%): crisp pixel-art shafts with zero coarse dot seams
+        float sa = stepd(clamp(a / 0.30, 0.0, 1.0), 8.0, cell) * 0.30;
+        if (sa > 0.003) {
+          bg = mix(bg, vec3(1.0, 0.978, 0.89), sa);
+          touched = true;
+        }
       }
     }
   }
@@ -922,57 +974,78 @@ void main() {
     float a = s2.x * (1.0 - smoothstep(0.1, 1.0, u)) * smoothstep(0.0, 0.08, u);
     if (puff) a *= 1.0 - smoothstep(0.2, 1.0, dx / max(hw, 0.5));
     else a *= smoothstep(0.32, 0.56, vn(vec2(u * s.z / 30.0, float(i) * 7.3 + s2.z))) * (1.0 - 0.6 * smoothstep(0.55, 1.0, dx / max(hw, 0.5)));
-    if (a > 0.004) {
-      bg = mix(bg, vec3(0.965, 0.98, 1.0), a);
+    float aQ = stepd(a, 4.0, cell);
+    if (aQ > 0.004) {
+      bg = mix(bg, vec3(0.965, 0.98, 1.0), aQ);
       touched = true;
     }
   }
 
-  // --- the wind's ribbons
+  // --- the wind's ribbons: crisp 1px Bayer4-masked pixel-art wind wisps (zero blurry swoosh or isolated dot rectangles!)
   if (uNR > 0) {
     vec4 rb = ribbonAt(px);
-    // (over a cloud's body a stroke thins: it reads as torn off that cloud's edge, at its depth)
-    float aq = rb.a * mix(0.65, 1.0, overSky);
-    if (aq > 0.004) {
-      bg = mix(bg, rb.rgb, aq);
-      touched = true;
+    float rawA = rb.a * mix(0.72, 1.0, overSky);
+    // require a real wind stroke core (> 0.25) so faint sheet fringes never spawn stray Bayer4 dot rectangles beside the ofuda
+    if (rawA > 0.25) {
+      float covMask = clamp((rawA - 0.25) / 0.28, 0.0, 1.0);
+      if (covMask > bayer4(cell)) {
+        float tone = rawA > 0.46 ? 0.86 : 0.62;
+        bg = mix(bg, rb.rgb, tone);
+        touched = true;
+      }
     }
   }
 
-  // --- the leaves: a pointed leaf, turned and tumbling (its width the tumble), two greens; the half toward the sun lit
+  // --- low-altitude lakeside bamboo/willow leaves & sunlit blossom petals: graceful outline-free Shinkai pixel art
+  // (strictly below canopy altitude via fallLeaves; zero harsh dark cartoon outlines or neon-green specks in open sky!)
   for (int i = 0; i < 10; i++) {
     if (i >= uNL) break;
     vec4 a = uLeaf[i * 2], b = uLeaf[i * 2 + 1];
-    vec2 d = px + 0.5 - a.xy;
-    if (abs(d.x) > 9.0 || abs(d.y) > 9.0) continue;
+    vec2 d = px - a.xy;
+    if (abs(d.x) > 16.0 || abs(d.y) > 16.0) continue;
     float c = cos(a.z), s = sin(a.z);
     vec2 l = vec2(c * d.x + s * d.y, -s * d.x + c * d.y);
     float hl = b.x * 0.5;
-    float wid = b.x * 0.34 * max(abs(a.w), 0.18);
-    float u = l.x / hl;
-    if (u > 1.12 || u < -1.5) continue;
-    // its stem
-    if (u < -1.0) {
-      if (abs(l.y) > 0.55 || abs(a.w) < 0.3) continue;
-      bg = mix(bg, vec3(0.2, 0.33, 0.2), b.z);
-      touched = true;
-      continue;
-    }
-    float edge = wid * (1.0 - u * u) + 0.35;
-    // a one-px darker rim round it (it reads against sky and cloud alike), a stem at its base
-    bool rimPx = abs(l.y) > edge;
-    if (rimPx && abs(l.y) > edge + 0.95) continue;
-    vec2 sd = normalize(uSun.xy - a.xy + vec2(0.001));
-    bool lit = dot(d, sd) > -0.3;
-    bool front = a.w > 0.0;
+    float tumble = max(abs(a.w), 0.26);
+    float u = l.x / max(hl, 1.0);
+    bool front = a.w >= 0.0;
     vec3 col;
-    if (b.y < 0.5) col = front ? (lit ? vec3(0.66, 0.82, 0.32) : vec3(0.38, 0.6, 0.25)) : (lit ? vec3(0.5, 0.68, 0.36) : vec3(0.27, 0.45, 0.26));
-    else col = front ? (lit ? vec3(0.8, 0.85, 0.4) : vec3(0.54, 0.64, 0.26)) : (lit ? vec3(0.62, 0.7, 0.38) : vec3(0.37, 0.49, 0.25));
-    // the midrib along a face seen flat
-    if (!rimPx && abs(a.w) > 0.55 && abs(l.y) < 0.5 && abs(u) < 0.75) col *= 0.82;
-    if (rimPx) col = vec3(0.13, 0.26, 0.2);
-    bg = mix(bg, col, b.z);
-    touched = true;
+    if (b.y < 0.55) {
+      // slender curved Kagami sage-bamboo leaf (3-tone celadon/jade/pine shading + sunlit midrib glint, zero black rim)
+      if (u > 1.05 || u < -1.25) continue;
+      float taper = max(0.0, 1.0 - u * u);
+      float cy = l.y - 1.65 * taper * (0.45 + 0.55 * u);
+      if (u < -0.95) {
+        if (abs(cy) > 0.52 || abs(a.w) < 0.35) continue;
+        col = vec3(0.28, 0.45, 0.35);
+      } else {
+        float wid = b.x * 0.185 * tumble * pow(taper, 0.78) * (1.08 - 0.25 * u);
+        if (abs(cy) > wid + 0.25) continue;
+        vec2 sd = normalize(uSun.xy - a.xy + vec2(0.001));
+        float sunCross = cy * (-s * sd.x + c * sd.y);
+        bool inLit = front ? sunCross > -0.15 : sunCross > 0.35;
+        if (cy > wid * 0.32) col = front ? vec3(0.23, 0.42, 0.34) : vec3(0.19, 0.35, 0.30);
+        else if (abs(cy) < 0.45 && abs(u) < 0.65 && abs(a.w) > 0.5) col = front ? vec3(0.74, 0.87, 0.64) : vec3(0.52, 0.72, 0.56);
+        else if (inLit) col = front ? vec3(0.58, 0.78, 0.52) : vec3(0.44, 0.66, 0.50);
+        else col = front ? vec3(0.37, 0.59, 0.44) : vec3(0.30, 0.50, 0.41);
+      }
+    } else {
+      // luminous sunlit mountain blossom petal (sunlit ivory-blush top, soft sakura mid, warm rose underside)
+      if (u > 1.02 || u < -1.02) continue;
+      float taper = max(0.0, 1.0 - u * u);
+      float cy = l.y - 1.1 * taper;
+      float wid = b.x * 0.32 * tumble * pow(taper, 0.58) * (0.72 + 0.42 * (u + 0.3));
+      float notch = (u > 0.72 && abs(cy) < wid * 0.28) ? 0.38 * wid : 0.0;
+      if (abs(cy) > wid - notch + 0.15) continue;
+      if (u > 0.82 && abs(cy) < 0.65) continue;
+      if (cy < -wid * 0.15) col = front ? vec3(1.0, 0.965, 0.955) : vec3(0.98, 0.89, 0.90);
+      else if (cy < wid * 0.35) col = front ? vec3(0.975, 0.835, 0.865) : vec3(0.91, 0.74, 0.80);
+      else col = front ? vec3(0.85, 0.56, 0.66) : vec3(0.78, 0.50, 0.61);
+    }
+    if (b.z >= 0.98 || b.z > bayer4(cell)) {
+      bg = col;
+      touched = true;
+    }
   }
 
   if (!touched) discard;
@@ -1123,7 +1196,7 @@ export class Veils {
     ss.forEach((q, i) => S.set([q[0]!, q[1]!, q[2]!, q[3]!, q[4]!, q[5]!, q[6]!, 0], i * 8));
     if (u.uStreak) gl.uniform4fv(u.uStreak, S);
     if (u.uNS) gl.uniform1i(u.uNS, ss.length);
-    if (u.uShaft) gl.uniform4f(u.uShaft, air.shafts, 0, 0, 0);
+    if (u.uShaft) gl.uniform4f(u.uShaft, air.shafts, air.shaftTime ?? 0, 0, 0);
     if (u.uPocket) gl.uniform4f(u.uPocket, air.pocket, 0, 0, 0);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

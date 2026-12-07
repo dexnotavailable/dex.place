@@ -16,24 +16,29 @@
 
 import type { CloudEntry } from "./cloud-library.ts";
 
-const set = (id: string, ...levels: number[]): CloudEntry["sets"] =>
-  levels.map((l) => ({ level: l, base: `/tesu/art/fall-px/${id}/l${String(Math.round(l * 100)).padStart(3, "0")}/` }));
+const single = (id: string): CloudEntry["sets"] => [{ level: 1, base: `/art/parts/${id}/` }];
+const ladder = (id: string, ...levels: number[]): CloudEntry["sets"] =>
+  levels.map((l) => ({ level: l, base: `/art/parts/${id}/l${String(Math.round(l * 100)).padStart(3, "0")}/` }));
 
 export const PIXEL_CLOUDS = {
-  "px-tower-l": { what: "great tower", w: 978, h: 1214, ax: 399.08, ay: 1198.99, sets: set("px-tower-l", 1, 0.5) },
-  "px-tower-m": { what: "tower", w: 789, h: 979, ax: 323.66, ay: 931, sets: set("px-tower-m", 1, 0.5) },
-  "px-tower-s": { what: "drop tower", w: 419, h: 520, ax: 176.26, ay: 508, sets: set("px-tower-s", 1, 0.5) },
-  "px-heap": { what: "heap", w: 976, h: 551, ax: 434.37, ay: 515, sets: set("px-heap", 1) },
-  "px-puff-l": { what: "puff", w: 418, h: 236, ax: 167.05, ay: 223, sets: set("px-puff-l", 1) },
-  "px-puff-m": { what: "puff", w: 315, h: 178, ax: 147.6, ay: 173, sets: set("px-puff-m", 1) },
-  "px-puff-s": { what: "small puff", w: 207, h: 117, ax: 98.48, ay: 114, sets: set("px-puff-s", 1) },
-  "px-far-m": { what: "far heap", w: 415, h: 176, ax: 186.58, ay: 164, sets: set("px-far-m", 1, 0.5) },
-  "px-far-s": { what: "far heap", w: 292, h: 124, ax: 126.81, ay: 117, sets: set("px-far-s", 1, 0.5) },
-  "px-st-l": { what: "low stratus, far", w: 922, h: 52, ax: 282, ay: 53, sets: set("px-st-l", 1, 0.5, 0.25) },
-  "px-st-m": { what: "low stratus", w: 586, h: 40, ax: 227, ay: 55.71, sets: set("px-st-m", 1, 0.5, 0.25) },
-  "px-ci-l": { what: "faint far cirrus", w: 578, h: 55, ax: 108.68, ay: 55, sets: set("px-ci-l", 1, 0.5, 0.25) },
-  "px-ci-s": { what: "high cirrus", w: 432, h: 50, ax: 104, ay: 76.67, sets: set("px-ci-s", 1, 0.5, 0.25) },
-  "px-deck-l": { what: "deck chunk, long", w: 1294, h: 549, ax: 608.24, ay: 428, sets: set("px-deck-l", 1) },
-  "px-deck-m": { what: "deck chunk (the gust's hero crown east of the paper)", w: 1346, h: 571, ax: 592.36, ay: 450, sets: set("px-deck-m", 1) },
-  "px-deck-s": { what: "deck chunk (hanging low west of the paper)", w: 849, h: 360, ax: 352, ay: 289.79, sets: set("px-deck-s", 1) },
+  "px-tower-l": { what: "great tower", w: 896, h: 1200, ax: 367.36, ay: 1182.0, sets: ladder("sky-fall-tower-l", 1, 0.5) },
+  "px-tower-m": { what: "tower", w: 667, h: 865, ax: 293.48, ay: 826.07, sets: ladder("sky-fall-tower-m", 1, 0.5) },
+  "px-tower-s": { what: "drop tower", w: 358, h: 463, ax: 157.52, ay: 451.43, sets: ladder("sky-fall-tower-s", 1, 0.5) },
+  "px-heap": { what: "heap", w: 927, h: 421, ax: 417.15, ay: 393.64, sets: single("sky-fall-heap") },
+  "px-puff-l": { what: "puff", w: 405, h: 205, ax: 170.1, ay: 193.72, sets: single("sky-fall-puff-l") },
+  "px-puff-m": { what: "puff", w: 300, h: 151, ax: 135.0, ay: 145.72, sets: single("sky-fall-puff-m") },
+  "px-puff-s": { what: "small puff", w: 199, h: 100, ax: 93.53, ay: 96.5, sets: single("sky-fall-puff-s") },
+  "px-far-m": { what: "far heap", w: 419, h: 144, ax: 188.55, ay: 134.64, sets: ladder("sky-fall-far-m", 1, 0.5) },
+  "px-far-s": { what: "far heap", w: 294, h: 108, ax: 129.36, ay: 102.06, sets: ladder("sky-fall-far-s", 1, 0.5) },
+  "px-far-w": { what: "far rolling crest", w: 324, h: 109, ax: 162.0, ay: 98.1, sets: ladder("sky-fall-far-w", 1, 0.5) },
+  "px-st-l": { what: "low stratus, far", w: 470, h: 125, ax: 211.5, ay: 115.0, sets: ladder("sky-fall-stratus-l", 1, 0.5, 0.25) },
+  "px-st-m": { what: "low stratus", w: 423, h: 99, ax: 190.35, ay: 91.08, sets: ladder("sky-fall-stratus-m", 1, 0.5, 0.25) },
+  "px-st-w": { what: "slender windswept stratus ribbon", w: 385, h: 51, ax: 200.2, ay: 45.9, sets: ladder("sky-fall-stratus-w", 1, 0.5, 0.25) },
+  "px-ci-l": { what: "faint far cirrus", w: 469, h: 185, ax: 178.22, ay: 162.8, sets: ladder("sky-fall-cirrus-l", 1, 0.5, 0.25) },
+  "px-ci-s": { what: "high cirrus", w: 363, h: 130, ax: 152.46, ay: 114.4, sets: ladder("sky-fall-cirrus-s", 1, 0.5, 0.25) },
+  "px-ci-w": { what: "brushed zenith cirrus veil", w: 343, h: 129, ax: 164.64, ay: 109.65, sets: ladder("sky-fall-cirrus-w", 1, 0.5, 0.25) },
+  "px-ci-f": { what: "undulating S-curved feather cirrus", w: 376, h: 107, ax: 180.48, ay: 90.95, sets: ladder("sky-fall-cirrus-f", 1, 0.5, 0.25) },
+  "px-deck-l": { what: "deck chunk, long", w: 1093, h: 450, ax: 513.71, ay: 360.0, sets: single("sky-fall-deck-l") },
+  "px-deck-m": { what: "deck chunk (the gust's hero crown east of the paper)", w: 1058, h: 522, ax: 476.1, ay: 417.6, sets: single("sky-fall-deck-m") },
+  "px-deck-s": { what: "deck chunk (hanging low west of the paper)", w: 726, h: 298, ax: 319.44, ay: 244.36, sets: single("sky-fall-deck-s") },
 } as const satisfies Record<string, CloudEntry>;

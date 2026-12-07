@@ -162,7 +162,7 @@ export function gateRoad(b: WorldBuilder): void {
   // (the tunnel's gates tied into one way through by a rope of paper lanterns along the road's middle)
   TUNNEL_GATE_XS.forEach((x, i) => {
     const next = TUNNEL_GATE_XS[i + 1];
-    gateAt(x, { kind: "torii", span: h(2.1), h: h(3.4), pw: 33, ...(next !== undefined ? { garland: [next - x, yOn(ROAD, next) - yOn(ROAD, x)] as [number, number] } : {}) });
+    gateAt(x, { kind: "torii", span: h(2.1), h: h(3.12), pw: 26, ...(next !== undefined ? { garland: [next - x, yOn(ROAD, next) - yOn(ROAD, x)] as [number, number] } : {}) });
   });
   seedAt(b, seed0 + 2 * NINE.length);
 
@@ -173,8 +173,10 @@ export function gateRoad(b: WorldBuilder): void {
     for (let x = x0; x <= x1; x += h(0.5)) out.push(x, yOn(ROAD, x) + 3);
     return out;
   };
-  b.piece("front", "op.rail", 0, 0, { pts: railPts(h(110.4), leap0 - h(0.2)), h: 50, every: 56, breaks: feet }, { z: 0 });
-  b.piece("front", "op.rail", 0, 0, { pts: railPts(leap1 + h(0.2), HALL_DOOR_X - h(2.2)), h: 50, every: 56, breaks: feet }, { z: 0 });
+  // Keep a clear doorway gap in the stone fence directly in front of the West Watchtower arch (142.2 H)
+  const railBreaks: [number, number][] = [...feet, [h(142.2), 26]];
+  b.piece("front", "op.rail", 0, 0, { pts: railPts(h(110.4), leap0 - h(0.2)), h: 50, every: 56, breaks: railBreaks }, { z: 0 });
+  b.piece("front", "op.rail", 0, 0, { pts: railPts(leap1 + h(0.2), HALL_DOOR_X - h(2.4)), h: 50, every: 56, breaks: railBreaks }, { z: 0 });
   // the viewing terrace (art: env-opening): a paved platform on a cut-stone face built out
   // over the rock; great cliff pines lean out over the valley from the road's lip (one before
   // the gates, one between the terrace and the tunnel); bamboo at the forecourt
@@ -186,7 +188,8 @@ export function gateRoad(b: WorldBuilder): void {
   b.piece("play", "op.heap", h(110.7), yOn(ROAD, h(111.05)) + 5, {
     w: 70, plan: [[0, 0.3, 13, 0.35], [0.22, 0.6, 22, 0.55], [0.52, 0.84, 10, 0.8], [0.76, 1.04, 17, 0.45]], haze: 0.15,
   }, { z: 0.5, seed: 7919 * 3061 });
-  b.sprite({ id: "forecourt-bamboo", plane: "play", kind: "op.bamboo", x: h(143.9), y: yOn(ROAD, h(143.9)) + 2, p: { w: 70, h: 420 }, frames: 4, fps: 4 });
+  // (forecourt-bamboo moved to sections/palace.ts right after palace-terrace-seam so its grounded
+  // mossy roots rest cleanly on the flagstone ledge while tucked behind palace-wing-w's eaves)
   // the viewing terrace: a stone bench and two water barrels, Zhusha small at the rail
   b.piece("play", "op.bench", TERRACE_X0 + h(0.6), h(59.3), { w: h(1.5) }, { z: 3 });
   // (the barrels break: cosmetic, back when she has gone; a crate with a jar on it, the support rule's example)
@@ -209,8 +212,9 @@ export function gateRoad(b: WorldBuilder): void {
     { x0: h(110.2), x1: h(118.2), padL: h(2.8), padR: h(2.6), crownY: h(62.4), springY: h(66.1), botY: h(74.5), ring: 54, soffit: 13, seed: 7919 * 6101 },
     // Span 2: Pillar 1 (120.0 H) -> Pillar 2 (136.0 H)
     { x0: h(121.6), x1: h(134.2), padL: h(2.6), padR: h(2.6), crownY: h(60.95), springY: h(66.8), botY: h(76.5), ring: 64, soffit: 15, seed: 7919 * 6102 },
-    // Span 3: Pillar 2 (136.0 H) -> Ink Palace corner massif (148.6..151.5 H)
-    { x0: h(137.6), x1: h(148.2), padL: h(2.6), padR: h(3.6), crownY: h(59.6), springY: h(65.0), botY: h(75.5), ring: 62, soffit: 15, seed: 7919 * 6103 },
+    // Span 3: Pillar 2 (136.0 H) -> Ink Palace west cliff abutment (144.3..148.4 H), completing its
+    // full curved eastern stone arch & weathered ashlar springer cleanly into the sloped palace massif!
+    { x0: h(137.4), x1: h(144.6), padL: h(2.6), padR: h(3.2), crownY: h(59.35), springY: h(64.0), botY: h(75.5), ring: 58, soffit: 15, seed: 7919 * 6103 },
   ];
   for (const a of archDefs) {
     b.piece("play", "op.arch", 0, 0, {

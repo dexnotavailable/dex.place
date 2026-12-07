@@ -53,11 +53,14 @@ export interface Thread {
 }
 
 function lipOf(p: WallP): number[] {
-  const l = p.lip && p.lip.length >= 4 ? p.lip : [0, 0, p.w, 0];
-  const out: number[] = [];
-  for (let x = 0; x <= p.w; x += 6) out.push(x, yAt(l, x) + (vnoise1(x / 13, 7) - 0.5) * 4);
-  if (out[out.length - 2] !== p.w) out.push(p.w, yAt(l, p.w));
-  return out;
+  const key = `wall-lip|${p.w}|${p.lip ? p.lip.join(",") : ""}`;
+  return cached(key, () => {
+    const l = p.lip && p.lip.length >= 4 ? p.lip : [0, 0, p.w, 0];
+    const out: number[] = [];
+    for (let x = 0; x <= p.w; x += 6) out.push(x, yAt(l, x) + (vnoise1(x / 13, 7) - 0.5) * 4);
+    if (out[out.length - 2] !== p.w) out.push(p.w, yAt(l, p.w));
+    return out;
+  });
 }
 
 export function threadsOf(p: WallP, seed: number): Thread[] {
@@ -95,7 +98,10 @@ export function threadsOf(p: WallP, seed: number): Thread[] {
 /** The thread's centre x at depth `below` under the lip: it clings to the face and wanders (a veil's threads together). */
 export function threadX(t: Thread, below: number): number {
   const s = t.veil !== undefined ? t.seed - (t.seed % 97) : t.seed;
-  return t.x + Math.sin(below / 47 + s) * Math.min(1.6, below / 60) + (vnoise1(below / 90, s) - 0.5) * Math.min(5, below / 30) + (t.veil !== undefined ? (vnoise1(below / 23, t.seed) - 0.5) * Math.min(1.2, below / 40) : 0);
+  return t.x
+    + Math.sin(below / 47 + s) * Math.min(2.8, below / 55)
+    + (vnoise1(below / 85, s) - 0.5) * Math.min(9.0, below / 28)
+    + (t.veil !== undefined ? (vnoise1(below / 22, t.seed) - 0.5) * Math.min(2.4, below / 32) : 0);
 }
 
 /** Ledges a veil strikes on its way down: [depth below the lip, how far it steps out]. */
@@ -105,141 +111,268 @@ function ledgesOf(t: Thread, H: number): [number, number][] {
     const out: [number, number][] = [];
     let y = 40 + 60 * hash1(1, s);
     for (let i = 0; y < H && i < 40; i++) {
-      if (hash1(i + 3, s) < 0.6) out.push([y, (hash1(i + 5, s) - 0.45) * 9]);
-      y += 50 + 110 * hash1(i + 7, s);
+      if (hash1(i + 3, s) < 0.66) out.push([y, (hash1(i + 5, s) - 0.45) * 12]);
+      y += 55 + 105 * hash1(i + 7, s);
     }
     return out;
   });
 }
 
 /**
- * Where a veil is at `below` under the lip: how far it has stepped out on the ledges above (an
- * offset of its own for each drop, never adding up to a drift), its width there (each drop its
- * own, narrow where it leaves a ledge and spreading as it falls), and how far below the ledge.
+ * Where a veil is at `below` under the lip: smooth rock-hugging lateral deflection across ledges
+ * (never a 1px horizontal stair-step shear cut!), its width there, and a smooth symmetric
+ * billowing splash factor (0..1) centered on the nearest rock ledge impact.
  */
 function dropAt(ledges: [number, number][], below: number, seed: number): [number, number, number] {
   let k = -1;
-  for (let i = 0; i < ledges.length; i++) if (below >= ledges[i]![0]) k = i;
-  const shift = k < 0 ? 0 : ledges[k]![1];
+  let nearLedge = 0;
+  for (let i = 0; i < ledges.length; i++) {
+    const ly = ledges[i]![0];
+    if (below >= ly) k = i;
+    const dist = below - ly;
+    if (Math.abs(dist) < 34) {
+      // Smooth rounded Gaussian splash envelope (asymmetric: slight soft lip swell above, lush billowing mist below)
+      const rad = dist < 0 ? 9 : 18;
+      const g = Math.exp(-Math.pow(dist / rad, 2)) * (0.65 + 0.35 * hash1(i + 19, seed));
+      if (g > nearLedge) nearLedge = g;
+    }
+  }
+  const prevShift = k <= 0 ? 0 : ledges[k - 1]![1];
+  const curShift = k < 0 ? 0 : ledges[k]![1];
   const ds = k < 0 ? below : below - ledges[k]![0];
-  const wk = (k < 0 ? 0.85 : 0.6 + 0.65 * hash1(k + 11, seed)) * (0.72 + 0.28 * Math.min(1, ds / 26));
-  return [shift, wk, ds];
+  // Smooth S-curve deflection over 30px so cascades curve organically around rock shelves (zero flat horizontal notches!)
+  const tS = k < 0 ? 1 : clamp(ds / 30, 0, 1);
+  const smooth = tS * tS * (3 - 2 * tS);
+  const shift = k < 0 ? 0 : prevShift + (curShift - prevShift) * smooth;
+  const prevW = k <= 0 ? 0.94 : 0.78 + 0.36 * hash1(k + 10, seed);
+  const curW = k < 0 ? 0.94 : 0.78 + 0.36 * hash1(k + 11, seed);
+  const wk = k < 0 ? 0.88 + 0.08 * Math.min(1, ds / 32) : prevW + (curW - prevW) * smooth;
+  return [shift, wk, nearLedge];
 }
 
 export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -1, flowH = Infinity): void {
-  const b = c.buf, d = c.d;
+  const b = c.buf;
   const lip = lipOf(p);
-  const fadeY = p.fadeY ?? p.h * 0.6;
-  const fadeH = p.fadeH ?? p.h * 0.2;
+  const wide = c.d <= 0.36;
+  const rawFadeY = p.fadeY ?? p.h * 0.6;
+  const rawFadeH = p.fadeH ?? p.h * 0.2;
+  // At wide-vista LOD (TESU widest reveal, c.d <= 0.36), dissolve waterfalls organically into the
+  // valley mist right beneath Gate Road's stone arches (matching kagami-rock.ts's chasm fade depth
+  // so zero vertical white stripes stab through the bottom mist, while play/Shiraito c.d >= 0.62 stays full!)
+  const fadeY = wide ? Math.min(rawFadeY, 540) : rawFadeY;
+  const fadeH = wide ? Math.min(rawFadeH, 300) : rawFadeH;
   const C = P.cloud;
-  // the veils' bodies first (the static plate only), their threads over them
+  const J = P.jade;
+  // the veils' bodies first (the static plate only), their foaming cascade ribbons over them
+  // (Tuck cascades cleanly behind Gate Road's climbing stone parapet & viaduct deck:
+  //  - Kagami west shore veil (vx~44): +5px anchored at the cove lip
+  //  - West & mid Gate Road climbing parapet (vx 180..1260, incl. Veil 3 at vx=1136 beside gate 130.4 H):
+  //    +142px at play zoom (+106px at wide TESU LOD) so 0px white splash stubs peek above the bridge parapet
+  //    across 1280x720/2560x1440, 1366x768, 1600x900 & 1920x1080 while still emerging cleanly behind Span 2's arch crown
+  //  - East Gate Road Span 3 arches (vx >= 1420): +76px at play zoom (+36px wide) tucked below the road kerb & above Span 3's crown!)
   const landAt = (x: number): number => (p.land && x >= p.land[0] && x <= p.land[1] ? p.land[2] : Infinity);
+  const lipDrop = (x: number): number => {
+    if (wide) return x <= 180 ? 5 : x < 920 ? 106 : x < 1060 ? 106 - ((x - 920) / 140) * 70 : 36;
+    return x <= 180 ? 5 : x < 1260 ? 142 : x < 1420 ? 142 - ((x - 1260) / 160) * 66 : 76;
+  };
   if (frame < 0) for (const t of threads) {
     if (!t.lead || !t.vw) continue;
-    const top = yAt(lip, t.x) + 3;
-    const end = top + (fadeY + fadeH - top) * (0.15 + 0.85 * t.life) + 20;
-    paintVeilBody(c, t, top, end, ledgesOf(t, end - top), p.w, landAt(t.vx ?? t.x));
+    const vx = t.vx ?? t.x;
+    const top = yAt(lip, vx) + lipDrop(vx);
+    const end = wide
+      ? Math.min(fadeY + fadeH * 0.85, top + (fadeY + fadeH - top) * (0.45 + 0.45 * t.life))
+      : top + (fadeY + fadeH - top) * (0.15 + 0.85 * t.life) + 20;
+    paintVeilBody(c, t, top, end, ledgesOf(t, end - top), p.w, landAt(vx));
   }
   for (const t of threads) {
-    const top = yAt(lip, t.x) + 3;
-    const end = top + (fadeY + fadeH - top) * (0.15 + 0.85 * t.life) + 20;
-    const land = landAt(t.vx ?? t.x);
-    const vw = t.vw ?? 0;
-    const reach = t.w + 8 + (t.lead ? vw * 2.6 : 0);
     const cxv = t.vx ?? t.x;
+    const top = yAt(lip, cxv) + lipDrop(cxv);
+    const end = wide
+      ? Math.min(fadeY + fadeH * 0.85, top + (fadeY + fadeH - top) * (0.45 + 0.45 * t.life))
+      : top + (fadeY + fadeH - top) * (0.15 + 0.85 * t.life) + 20;
+    const land = landAt(cxv);
+    const vw = t.vw ?? 0;
+    const uVeil = vw > 0 ? clamp((t.x - cxv) / vw, -1, 1) : 0;
+    const reach = t.w + 10 + (t.lead ? vw * 2.6 : 0);
     if (!b.touches(Math.floor(c.X(Math.min(t.x, cxv) - reach)), Math.floor(c.Y(top)), Math.ceil(c.X(Math.max(t.x, cxv) + reach)), Math.ceil(c.Y(end)))) continue;
     const ledges = t.veil !== undefined ? ledgesOf(t, end - top) : [];
-    const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, top + flowH, land))));
+    const landStop = land < Infinity ? land + 6 : Infinity;
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, top + flowH, landStop))));
+    // Smooth curved entry tucked beneath the overhanging moss lip (zero spiky jagged comb teeth)
+    const startBelow = t.veil !== undefined ? 2.5 + 4.5 * uVeil * uVeil + 1.4 * hash1(3, t.seed) : 1;
+    // Periodic 4-frame cascade cell length so frames 0..3 loop smoothly downward at 12 fps
+    const L = 4 + Math.floor(hash1(t.seed, 3) * 4);
+    const phase = (frame >= 0 ? frame : 0) * L;
+    const cellOff = hash1(t.seed, 4) * 4;
     for (let y = Y0; y < Y1; y++) {
       const ly = c.ly(y + 0.5);
       const below = ly - top;
+      if (below < startBelow) continue;
       const k = below / Math.max(1, end - top);
-      // where the veil has struck a ledge: a splash band, then it steps out a little
-      let splash = false;
-      const [shift, wk] = t.veil !== undefined ? dropAt(ledges, below, t.seed - (t.seed % 97)) : [0, 1];
-      // (a thread of a veil starts a little below the lip, at its own depth: the veil leaves the
-      // lip as one sheet, never a comb of like teeth)
-      if (t.veil !== undefined && below < 3 + 9 * hash1(3, t.seed)) continue;
-      for (const [ly0] of ledges) {
-        // (each thread splashes at its own height on the ledge, some not at all)
-        const j = (hash1(Math.round(ly0), t.seed) - 0.5) * 4;
-        if (below >= ly0 - 1 + j && below < ly0 + j + (1.2 + 2 * hash1(Math.round(ly0), t.seed + 1)) / d && hash1(Math.round(ly0), t.seed + 2) < 0.7) splash = true;
-      }
-      const vc = t.veil !== undefined ? threadX({ ...t, x: t.vx ?? t.x }, below) : 0;
-      const cx = t.veil !== undefined ? vc + (threadX(t, below) - vc) * wk + shift : threadX(t, below);
-      const half = Math.max(0.5 / d, t.w / 2 + below * 0.004) * (splash ? 1.6 : 1);
-      const xa = Math.floor(c.X(cx - half - 1.2)), xb = Math.ceil(c.X(cx + half + 1.2));
-      // the flow: a periodic pattern of brighter dashes, one cell down per frame, so four frames
-      // loop seamlessly (12 fps); each thread has its own cell size and offset
-      const L = 3 + Math.floor(hash1(t.seed, 3) * 4);
-      const phase = (frame >= 0 ? frame : 0) * L;
+      // Soft rolling spray dissolution near lake landing (bug_01: never hard-clip on one horizontal row)
+      const nearLand = land < Infinity ? clamp(1 - (land - ly) / 26, 0, 1.25) : 0;
+      const [shift, wk, nearLedge] = t.veil !== undefined ? dropAt(ledges, below, t.seed - (t.seed % 97)) : [0, 1, 0];
+      // Smooth billowing ledge-impact foam burst (rounded Gaussian envelope — zero flat stair-step cuts!)
+      const ledgeFoam = below > 28 ? nearLedge : 0;
+      const vc = t.veil !== undefined ? threadX({ ...t, x: cxv }, below) : 0;
+      // Tuck outer ribbons smoothly inside the veil sheet while keeping individual braids articulated
+      const cx = t.veil !== undefined ? vc + (threadX(t, below) - vc) * wk * 0.90 + shift : threadX(t, below);
+      // Bounded braided ribbon width (capped so deep chasm threads stay distinct sculpted streams; slightly fuller on Kagami west cove)
+      const lipTaper = Math.min(1, (below - startBelow + 2) / 9);
+      const coveFall = land < Infinity;
+      const baseHalf = Math.min(coveFall ? 4.4 : 3.3, Math.max(0.85, (t.w * (coveFall ? 0.82 : 0.58) + (coveFall ? 0.55 : 0.34)) + Math.min(1.3, below * 0.0012))) * (0.75 + 0.25 * lipTaper);
+      // Soft billowing mist taper over the bottom 44% of flowH (and wide-LOD end) so animated op.falls
+      // sprites & wide chasm veils dissolve organically into mist plumes instead of blunt square tails!
+      const flowTail = flowH < Infinity ? clamp((below - flowH * 0.44) / Math.max(1, flowH * 0.42), 0, 1) : 0;
+      const wideTail = wide ? clamp((k - 0.46) / 0.50, 0, 1) : 0;
+      const tailMix = Math.max(flowTail, wideTail);
+      const half = Math.min(7.5, baseHalf * (1 + ledgeFoam * 0.95 + tailMix * 0.48) * (1 + nearLand * nearLand * 0.72));
+      const xa = Math.floor(c.X(cx - half - 1.5)), xb = Math.ceil(c.X(cx + half + 1.5));
       for (let x = Math.max(xa, b.ox); x < Math.min(xb, b.x1); x++) {
         const lx = c.lx(x + 0.5);
-        const u = (lx - cx) / half;
-        if (Math.abs(u) > 1.6) continue;
-        // fraying: lower down the thread breaks up into a dithered screen of spray
-        const keep = 1 - clamp((k - 0.5) * 2, 0, 1) * (0.8 + 0.2 * vnoise1(ly / 9, t.seed));
-        if (Math.abs(u) > 1) {
-          // wet rock right beside the water, a halo of mist where it frays
-          if (k > 0.55 && bayK(x, y, Math.max(1, Math.round(d))) < 0.18 * (k - 0.55) * 4) b.set(x, y, C[2]!);
-          continue;
+        const u = (lx - cx) / Math.max(0.5, half);
+        if (Math.abs(u) > 1.35) continue;
+        // Organic billowy edge noise: 2-phase periodic half-cycle downward crossfade so 4-frame loop wraps 100% seamlessly (zero snap!)
+        let mistN: number;
+        if (frame >= 0) {
+          const pfA = (frame & 3) / 4;
+          const pfB = ((frame + 2) & 3) / 4;
+          const wA = 0.5 - 0.5 * Math.cos(pfA * Math.PI * 2);
+          mistN = wA * fbm(lx / 4.2, (ly - pfA * 2 * L) / 8.5, t.seed + 19, 2)
+            + (1 - wA) * fbm(lx / 4.2, (ly - pfB * 2 * L) / 8.5, t.seed + 19, 2);
+        } else {
+          mistN = fbm(lx / 4.2, ly / 8.5, t.seed + 19, 2);
         }
-        if (bayK(x, y, Math.max(1, Math.round(d))) >= keep) continue;
-        if (splash) { b.set(x, y, Math.abs(u) < 0.7 ? P.paper[0]! : C[1]!); continue; }
-        const cellI = ((Math.floor((ly - phase) / L + hash1(t.seed, 4) * 4) % 4) + 4) % 4;
-        const dash = hash(cellI, Math.floor(lx * 1.3), t.seed) < 0.5;
-        // flow: bright foam dashes over a cooler body, so the movement reads even when faded
+        const landFade = nearLand > 0 ? clamp(1 - Math.max(0, nearLand - 0.55) * 1.3, 0, 1) * (0.62 + 0.38 * mistN) : 1;
+        const frayFade = clamp(1 - Math.max(0, k - 0.58) * 1.9, 0, 1);
+        const tailFade = tailMix > 0 ? Math.pow(Math.max(0, 1 - tailMix), 1.35) * (0.58 + 0.72 * mistN) : 1;
+        const edgeMask = 1 - Math.abs(u) * (0.76 + 0.42 * (1 - mistN));
+        const density = edgeMask * frayFade * landFade * tailFade + ledgeFoam * 0.42 * tailFade + nearLand * 0.28 * landFade;
+        if (density < 0.30) continue;
+        // Smoothly looping 4-frame vertical foam wave (modulus 4*L guarantees seamless loop!)
+        const loopSpan = 4 * L;
+        const yScroll = (((ly - phase) % loopSpan) + loopSpan) % loopSpan;
+        const wave = Math.sin((yScroll / loopSpan) * Math.PI * 2 + cellOff * 1.57 + vnoise1(lx / 2.8, t.seed + 11) * 2.2);
+        const cellI = Math.floor((yScroll / L + cellOff)) & 3;
+        const foamCrest = wave > 0.56 || (wave > 0.22 && hash(cellI, Math.floor(lx * 0.85), t.seed) < 0.24);
+        const midCrest = wave > 0.08 || mistN > 0.58;
+        // Layered painterly cascade palette: crisp sunlit foam crests over translucent turquoise-jade streams & shaded cleft flanks
         let col: number;
-        if (u > 0.45 && half * d > 0.9) col = dash ? C[2]! : C[4]!;
-        else if (u < -0.5 && half * d > 1.4) col = dash ? P.paper[0]! : C[2]!;
-        else col = dash ? C[0]! : C[3]!;
+        if (tailMix > 0.35) {
+          col = (density > 0.54 && foamCrest) ? C[1]! : C[2]!;
+        } else if (ledgeFoam > 0.28 || nearLand > 0.45) {
+          col = (foamCrest && Math.abs(u) < 0.72) ? C[0]! : midCrest ? C[1]! : J[0]!;
+        } else if (below - startBelow < 7) {
+          // Tumbling lip spillover: bright crest blending smoothly into cool jade water
+          col = foamCrest ? C[0]! : uVeil > 0.30 ? J[2]! : C[1]!;
+        } else if (Math.abs(u) > 0.78) {
+          // Soft translucent turquoise-mist spray along ribbon margin
+          col = (uVeil > 0.20 && u > 0) ? J[3]! : mistN > 0.54 ? C[2]! : J[1]!;
+        } else if (uVeil > 0.24 && u > 0.12) {
+          // Shaded east side of veil: deep cool turquoise-jade depth
+          col = foamCrest ? C[2]! : midCrest ? J[2]! : J[3]!;
+        } else if (coveFall) {
+          // Silky cohesive painterly curtain on Kagami's west cove veil (soft braided aqua & sunlit foam — zero 1px vertical barcode!)
+          col = foamCrest
+            ? (u < 0.30 ? C[0]! : C[1]!)
+            : midCrest
+              ? (uVeil > 0.35 ? J[1]! : C[1]!)
+              : (uVeil > 0.25 ? J[1]! : J[0]!);
+        } else {
+          // Braided core stream: sunlit white crests strictly on peaks over icy foam & translucent turquoise-jade water
+          col = foamCrest
+            ? (u < 0.22 && uVeil < 0.28 ? C[0]! : C[1]!)
+            : midCrest
+              ? (uVeil < 0.08 ? J[0]! : J[1]!)
+              : (mistN > 0.42 ? J[2]! : J[3]!);
+        }
         b.set(x, y, col);
       }
     }
   }
 }
 
-/** Between a veil's threads a thin screen of falling water; below, the spray blooming into the mist. */
+/** Cohesive layered foaming cascade sheet with wet rock cleft framing, ledge bursts, and rolling mist plumes. */
 function paintVeilBody(c: PaintCtx, t: Thread, top: number, end: number, ledges: [number, number][], w: number, stop = Infinity): void {
-  const b = c.buf, d = c.d;
+  const b = c.buf;
   const C = P.cloud;
+  const J = P.jade;
   const vw = t.vw ?? 0, vx = t.vx ?? t.x;
   const lead = { ...t, x: vx };
   if (!b.touches(Math.floor(c.X(vx - vw * 3.5)), Math.floor(c.Y(top)), Math.ceil(c.X(vx + vw * 3.5)), Math.ceil(c.Y(end)))) return;
-  const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, stop))));
+  const stopEnd = stop < Infinity ? stop + 10 : Infinity;
+  const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, stopEnd))));
   for (let y = Y0; y < Y1; y++) {
     const ly = c.ly(y + 0.5);
     const below = ly - top;
     const k = below / Math.max(1, end - top);
-    const [shift, wk, ds] = dropAt(ledges, below, t.seed - (t.seed % 97));
+    const [shift, wk, nearLedge] = dropAt(ledges, below, t.seed - (t.seed % 97));
     const cx = threadX(lead, below) + shift;
-    // the bloom: lower down the veil spreads into spray, wider and thinner the further it falls
-    const bloom = clamp((k - 0.5) * 2, 0, 1.4);
-    // (it leaves the lip narrow, curling over it, then spreads)
-    const lipK = Math.min(1, 0.55 + below / 14);
-    const half = vw * (1 + 0.25 * k) * (1 + 0.9 * bloom * bloom) * wk * lipK;
-    // (a sheet off the lip and off each ledge, breaking into streaks as it falls)
-    const sheet = Math.max(0, 1 - below / 16) + Math.max(0, 1 - ds / 7) * 0.6;
-    const X0 = Math.max(b.ox, Math.floor(c.X(Math.max(-38, cx - half)))), X1 = Math.min(b.x1, Math.ceil(c.X(Math.min(w + 38, cx + half))));
+    // Rolling splash-spray plume flaring smoothly where the veil lands in Kagami's lake
+    const nearStop = stop < Infinity ? clamp(1 - (stop - ly) / 30, 0, 1.3) : 0;
+    const stopFade = nearStop > 0.8 ? clamp(1 - (nearStop - 0.8) / 0.5, 0, 1) : 1;
+    // Lower valley mist bloom & smooth billowing rock-shelf ledge impact spray bursts
+    const bloom = Math.max(clamp((k - 0.52) * 1.9, 0, 1.35), nearStop * 0.95);
+    const ledgeSplash = below > 28 ? nearLedge : 0;
+    // Natural full-shoulder lip spillover + undulating rock-hugging flank silhouette (never a vertical ruler bar!)
+    const lipK = Math.min(1, 0.86 + below / 24);
+    const flankWobble = 1 + (vnoise1(below / 34, t.seed + 23) - 0.5) * 0.30 + (vnoise1(below / 13, t.seed + 29) - 0.5) * 0.16;
+    const half = vw * (0.98 + 0.18 * k) * flankWobble * (1 + 0.78 * bloom * bloom + 0.48 * ledgeSplash) * wk * lipK;
+    const sheet = Math.max(0, 1 - below / 22) * 0.55 + ledgeSplash * 0.78;
+    const X0 = Math.max(b.ox, Math.floor(c.X(Math.max(-38, cx - half * 1.18)))), X1 = Math.min(b.x1, Math.ceil(c.X(Math.min(w + 38, cx + half * 1.18))));
     for (let x = X0; x < X1; x++) {
       const lx = c.lx(x + 0.5);
-      const u = Math.abs(lx - cx) / Math.max(1e-3, half);
-      if (u >= 1) continue;
-      // a sheet of falling water: long streaks of foam and cooler water, solid in its core,
-      // ragged and thinning at its sides, cloudier where it blooms into spray lower down
-      const streak = vnoise(lx / 1.7, ly / 26 - (t.seed % 13), t.seed + 7);
-      const cloud = vnoise(lx / 6, ly / 9, t.seed + 8);
-      const side = 1 - u * u * (0.6 + 0.8 * vnoise(lx / 3, ly / 14, t.seed + 9));
-      const cov = ((bloom > 0 ? 0.45 + 0.4 * bloom * cloud : 0.42 + 0.45 * streak) + 0.5 * sheet) * side;
-      if (cov > 0.62) {
-        // the shaded right edge cooler, foam streaks bright
-        const i = u > 0.6 && lx > cx ? 3 : streak > 0.62 ? 0 : streak > 0.4 ? 1 : 2;
-        b.set(x, y, C[i]!);
+      const su = (lx - cx) / Math.max(1e-3, half);
+      const u = Math.abs(su);
+      if (u >= 1.16) continue;
+      // Smooth curved spillover crest tucked neatly beneath the mossy cliff lip
+      const lipCut = 2.5 * u * u + 2.2 * vnoise1(lx / 5.5, t.seed + 3);
+      if (below < lipCut) continue;
+      // Subtle cool wet rock cleft shading hugging the cascade's immediate flanks (blended to match hazed rock)
+      if (u >= 0.94 && u < 1.12 && bloom < 0.35 && nearStop < 0.3) {
+        const wetN = vnoise(lx / 4.0, ly / 16, t.seed + 14);
+        if (wetN > 0.48 && b.get(x, y) !== 0) b.set(x, y, wetN > 0.74 ? P.karst[7]! : P.karst[6]!);
         continue;
       }
-      // (thin water between the streaks: one step of dither on its cells, at the edges only)
-      const kc = Math.max(1, Math.round(d));
-      if (cov > 0.5 && bayer4(Math.floor(x / kc), Math.floor(y / kc)) < 0.5) b.set(x, y, bloom > 0.3 && cloud > 0.55 ? C[0]! : C[1]!);
+      if (u >= 1) continue;
+      // Braided flowing water sheet + rolling cloud spray contours (ZERO flat chalk bars or Bayer screens!)
+      const coveFall = stop < Infinity;
+      const flow = fbm(lx / (coveFall ? 4.4 : 3.4), ly / 24 - (t.seed % 13), t.seed + 7, 2);
+      const billow = fbm(lx / 7.5, ly / 9.5, t.seed + 8, 2);
+      const braidFreq = coveFall ? 2.0 : vw > 16 ? 3.4 : vw > 9 ? 2.4 : 1.6;
+      const braid = 0.5 + 0.5 * Math.sin(su * Math.PI * braidFreq + vnoise1(below / 38, t.seed + 33) * 3.4);
+      // Let wet rock clefts peek gently between braided strands on deep chasm falls (never carve dark 1px barcode stripes on Kagami's short cove veil!)
+      if (!coveFall && vw > 10 && braid < 0.16 && flow < 0.44 && ledgeSplash < 0.22 && bloom < 0.25 && nearStop < 0.25 && u < 0.72) {
+        if (b.get(x, y) !== 0) b.set(x, y, flow < 0.30 ? P.karst[7]! : P.karst[6]!);
+        continue;
+      }
+      const side = 1 - Math.pow(u, 2.0) * (0.68 + 0.52 * vnoise(lx / 4.2, ly / 16, t.seed + 9));
+      const baseCov = bloom > 0.05 ? 0.54 + 0.46 * billow : coveFall ? 0.60 + 0.30 * flow + 0.14 * braid : 0.48 + 0.34 * flow + 0.22 * braid;
+      const tailFade = c.d <= 0.36 ? Math.pow(clamp(1 - Math.max(0, k - 0.46) / 0.52, 0, 1), 1.35) * (0.68 + 0.55 * billow) : 1;
+      const cov = (baseCov + 0.48 * sheet) * side * stopFade * tailFade * (0.76 + 0.24 * billow);
+      if (cov < 0.36) continue;
+      // Outer soft misty wisp contour
+      if (cov < 0.48) {
+        b.set(x, y, (bloom > 0.25 || nearStop > 0.25 || ledgeSplash > 0.22) ? C[2]! : (su > 0.12 ? J[2]! : J[1]!));
+        continue;
+      }
+      // Interior painterly waterfall shading: sunlit ledge-burst foam -> silky icy ribbons -> deep turquoise-jade hollows
+      if (nearStop > 0.42 || ledgeSplash > 0.34) {
+        b.set(x, y, billow > 0.52 ? C[0]! : billow > 0.34 ? C[1]! : J[0]!);
+      } else if (coveFall) {
+        // Silky cohesive painterly curtain on Kagami's west cove veil (soft braided aqua & foam — zero dark barcode gaps!)
+        if (su > 0.45 && flow < 0.54) b.set(x, y, flow < 0.36 ? J[2]! : J[1]!);
+        else if (su < -0.25 && flow > 0.50) b.set(x, y, flow > 0.64 ? C[0]! : C[1]!);
+        else b.set(x, y, flow > 0.66 ? C[0]! : flow > 0.48 ? C[1]! : flow > 0.34 ? J[0]! : J[1]!);
+      } else if (su > 0.36 && flow < 0.62) {
+        b.set(x, y, flow < 0.36 ? J[3]! : flow < 0.50 ? J[2]! : J[1]!);
+      } else if (su < -0.28 && flow > 0.50 && braid > 0.52) {
+        b.set(x, y, flow > 0.68 ? C[0]! : C[1]!);
+      } else if (braid < 0.34) {
+        b.set(x, y, flow > 0.52 ? J[1]! : J[2]!);
+      } else {
+        b.set(x, y, flow > 0.74 && braid > 0.64 ? C[0]! : flow > 0.56 ? C[1]! : flow > 0.42 ? J[0]! : flow > 0.30 ? J[1]! : J[2]!);
+      }
     }
   }
 }
@@ -251,32 +384,43 @@ export const wall = definePainter<WallP>("op.wall", {
     return [-40, mn - 20, p.w + 40, p.h + 4];
   },
   paint(c, p) {
-    const lip = lipOf(p);
-    // (round 4, the critic: "a 65 px column with a straight left edge" at the catch's right edge)
-    // its west end breaks back up the face block by block, each block's corner stepping in or
-    // out by its own amount at its own height, so the wall ends in chunks, never a ruled column
-    const west: number[] = [];
-    {
+    const wide = c.d <= 0.36;
+    const rawFadeY = p.fadeY ?? p.h * 0.6;
+    const rawFadeH = p.fadeH ?? p.h * 0.2;
+    const rpKey = `wall-rock|${c.seed}|${p.w}|${p.h}|${wide ? 1 : 0}|${rawFadeY}|${rawFadeH}|${p.veg ?? ""}|${p.col ?? ""}|${p.bed ?? ""}|${p.lip ? p.lip.join(",") : ""}`;
+    const rp = cached<RockP>(rpKey, () => {
+      const lip = lipOf(p);
+      // (round 4, the critic: "a 65 px column with a straight left edge" at the catch's right edge)
+      // its west end breaks back up the face block by block, each block's corner stepping in or
+      // out by its own amount at its own height, so the wall ends in chunks, never a ruled column
+      const west: number[] = [];
       const r = rng(c.seed + 77);
       const ys: number[] = [];
-      for (let yy = lip[1]! + 34 + r() * 24; yy < Math.min(p.h - 20, lip[1]! + 900); yy += 18 + r() * 44) ys.push(yy);
+      // Continue rugged stepped karst block profile all the way down into Shiraito; below ly=340
+      // (where Kagami's cliff fades into valley mist), step organically with wider craggy recession
+      // so zero straight vertical ruler cut ever appears at the west chasm edge!
+      for (let yy = lip[1]! + 34 + r() * 24; yy < p.h - 20; yy += 22 + r() * 52) ys.push(yy);
       let x = -14;
       for (let i = ys.length - 1; i >= 0; i--) {
-        const nx = -26 + 22 * r();
-        west.push(x, ys[i]! + 2, nx, ys[i]!);
+        const yStep = ys[i]!;
+        const nx = yStep > 340 ? -18 + 38 * r() : -28 + 24 * r();
+        west.push(x, yStep + 2, nx, yStep);
         x = nx;
       }
       // (the top block straight up under the lip's corner)
       west.push(x, lip[1]! + 30);
-    }
-    const rp: RockP = {
-      top: lip,
-      bottom: [p.w + 20, lip[lip.length - 1]! + 30, p.w + 10, p.h, -10, p.h, ...west, -20, lip[1]! + 30],
-      cap: "grass", capH: 7, rough: 8, teeth: 0, veg: p.veg ?? 0.65, shade: 0.06, haze: 0.48,
-      // (round 5, the critic: "the blank lip face") smaller beds, so the face reads as bedded blocks with
-      // lit ledges and dark joints even through the haze, not one smooth plate
-      col: p.col ?? 14, bed: p.bed ?? 58, fadeY: p.fadeY ?? p.h * 0.6, fadeH: p.fadeH ?? p.h * 0.2,
-    };
+      return {
+        top: lip,
+        bottom: [p.w + 20, lip[lip.length - 1]! + 30, p.w + 10, p.h, -10, p.h, ...west, -20, lip[1]! + 30],
+        cap: "grass", capH: 9, rough: 10, teeth: 0.15, veg: p.veg ?? 0.72, shade: 0.14, haze: 0.30,
+        // (round 5, the critic: "the blank lip face") smaller beds, so the face reads as bedded blocks with
+        // lit ledges and dark joints even through the haze, not one smooth plate; chasmDepth deepens wet
+        // basalt/granite slate contrast below Gate Road's arches so Shiraito Chasm pops dramatically!
+        col: p.col ?? 14, bed: p.bed ?? 58, chasmDepth: 240,
+        fadeY: wide ? Math.min(rawFadeY, 540) : rawFadeY,
+        fadeH: wide ? Math.min(rawFadeH, 300) : rawFadeH,
+      };
+    });
     paintRock(c, rp);
     paintThreads(c, p, threadsOf(p, c.seed));
   },
@@ -302,7 +446,7 @@ export const falls = definePainter<FallsP>("op.falls", {
     for (let i = 1; i < (p.lip?.length ?? 0); i += 2) mn = Math.min(mn, p.lip![i]!);
     let mx = 0;
     for (let i = 1; i < (p.lip?.length ?? 0); i += 2) mx = Math.max(mx, p.lip![i]!);
-    return [x0, mn - 6, x1, Math.min((p.fadeY ?? p.h * 0.6) + (p.fadeH ?? p.h * 0.2) + 24, mx + 12 + (p.flowH ?? Infinity))];
+    return [x0, mn - 6, x1, Math.min((p.fadeY ?? p.h * 0.6) + (p.fadeH ?? p.h * 0.2) + 24, mx + 150 + (p.flowH ?? Infinity))];
   },
   paint(c, p) {
     paintThreads(c, p, threadsOf(p, p.wallSeed).slice(p.from, p.to), p.frame ?? 0, p.flowH ?? Infinity);
@@ -389,7 +533,13 @@ export const spray = definePainter<SprayP>("op.spray", {
     const at = p.at ?? [[p.w * 0.2, p.h * 0.4], [p.w * 0.55, p.h * 0.6], [p.w * 0.85, p.h * 0.35]];
     const X0 = Math.max(b.ox, Math.floor(c.X(-p.h * 0.8))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w + p.h * 0.8)));
     const Y0 = Math.max(b.oy, Math.floor(c.Y(-p.h * 1.3))), Y1 = Math.min(b.y1, Math.ceil(c.Y(0)));
-    const ph = f * 0.9;
+    // Seamless 4-frame periodic phases: 2-phase rising billow crossfade + circular surface-boil orbit (zero loop-wrap snap!)
+    const pfA = f / 4;
+    const pfB = ((f + 2) & 3) / 4;
+    const wA = 0.5 - 0.5 * Math.cos(pfA * Math.PI * 2);
+    const wB = 1 - wA;
+    const ang = pfA * Math.PI * 2;
+    const oxC = Math.cos(ang) * 0.65, oyC = Math.sin(ang) * 0.65;
     // the wet foot of the face standing in the water: a dark band whose top wanders, darker at
     // the waterline, a bright line broken where the water laps it
     if (p.foot) {
@@ -421,7 +571,7 @@ export const spray = definePainter<SprayP>("op.spray", {
       // foam lapping round them: lumps on the water, brightest at the chunks' feet
       for (let x = Math.max(b.ox, Math.floor(c.X(cx0 - 6))); x < Math.min(b.x1, Math.ceil(c.X(cx1 + 8))); x++) {
         const lx = c.lx(x + 0.5);
-        const fh = (0.6 + 2.6 * vnoise1(lx / 4 + ph, seed + 25)) * (hgt(lx) > 0 ? 0.7 : 1.2);
+        const fh = (0.6 + 2.6 * (0.5 + 0.5 * Math.sin(lx * 0.42 + ang + vnoise1(lx / 7, seed + 25) * 3))) * (hgt(lx) > 0 ? 0.7 : 1.2);
         for (let y = Math.max(b.oy, Math.floor(c.Y(-fh))); y < Math.min(b.y1, Math.ceil(c.Y(0.2))); y++) {
           const a = -c.ly(y + 0.5);
           if (a > fh - 1 / d && bayK(x, y, K) >= 0.5) continue;
@@ -445,15 +595,18 @@ export const spray = definePainter<SprayP>("op.spray", {
       for (let y = Y0; y < Y1; y++) {
         const a = -c.ly(y + 0.5);
         if (a > top * 1.25) continue;
-        // density: falling with height, broken by billows that churn with the frames; the boil
-        // on the water at the landing solid and bright, its own lumpy top
-        const n = fbm(lx / (p.h * 0.35) + ph, a / (p.h * 0.25) - ph * 0.5, seed + 3, 3) - 0.5;
-        const boil = onBoil > 0 ? top * (0.1 + 0.16 * Math.sqrt(onBoil) * (0.5 + vnoise1(lx / 3 + ph, seed + 5))) : 0;
-        if (a < boil && a >= 0) { b.set(x, y, a > boil - 1.5 / c.d ? C[0]! : n > 0 ? C[1]! : C[2]!); continue; }
-        const cov = Math.min((1 - a / top) * 1.35, (a - foot) / (p.h * 0.2)) + n * 1.25;
-        if (cov >= 0.8) { b.set(x, y, n > 0.12 ? C[0]! : a > top * 0.5 ? C[2]! : C[1]!); continue; }
-        // (its lumps end in one cell of dither: never a dissolve screen)
-        if (cov >= 0.66 && bayK(x + f, y, K) < 0.5) b.set(x, y, a < top * 0.4 ? C[1]! : C[2]!);
+        // density: falling with height, broken by seamlessly rising periodic billows across all 4 frames;
+        // the boil on the water at the landing solid and bright, its own lumpy top
+        const uN = lx / (p.h * 0.35), vN = a / (p.h * 0.25);
+        const n = (wA * fbm(uN + oxC * 0.35, vN + oyC * 0.18 - pfA * 1.6, seed + 3, 3)
+          + wB * fbm(uN + oxC * 0.35, vN + oyC * 0.18 - pfB * 1.6, seed + 3, 3)) - 0.5;
+        const boilWave = 0.5 + 0.5 * Math.sin(lx * 0.45 + ang + vnoise1(lx / 5, seed + 5) * 3.2);
+        const boil = onBoil > 0 ? top * (0.1 + 0.16 * Math.sqrt(onBoil) * (0.5 + boilWave)) : 0;
+        if (a < boil && a >= 0) { b.set(x, y, a > boil - 1.5 / c.d ? C[0]! : n > 0.05 ? C[1]! : P.jade[0]!); continue; }
+        const cov = Math.min((1 - a / top) * 1.25, (a - foot) / (p.h * 0.22)) + n * 1.15;
+        if (cov >= 0.84) { b.set(x, y, (n > 0.18 && a < top * 0.58) ? C[0]! : a > top * 0.52 ? P.jade[0]! : C[1]!); continue; }
+        // Soft feathery aqua-mist crown tips (replaces jagged solid white triangle spikes!)
+        if (cov >= 0.66 && n > -0.06) b.set(x, y, a < top * 0.45 ? C[2]! : P.jade[1]!);
       }
     }
   },

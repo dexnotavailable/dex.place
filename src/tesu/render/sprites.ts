@@ -8,6 +8,7 @@ import { hasPainter, painter } from "../art/painter.ts";
 import type { SpriteDone, SpriteJob } from "../plates/store.ts";
 import { PLANES, type SpriteDef } from "../world/types.ts";
 import { bobOffset } from "./bob.ts";
+import { IMPERIAL_KITE_BOUNDS, IMPERIAL_KITE_FPS, IMPERIAL_KITE_FRAMES, paintImperialKite } from "./imperial-kite.ts";
 import type { SpritePixels } from "./sprite-paint.ts";
 import { SHOW_GLSL, type PlaneLook } from "./planes.ts";
 import { REDUCE_CONST_GLSL, REDUCE_RGBA_GLSL } from "./reduce.ts";
@@ -290,8 +291,9 @@ export class SpriteRenderer {
     };
     load(want);
     if (n > 1) {
-      load((want + 1) % n);
-      load((want + 2) % n);
+      // Compact animated loops (e.g. 6-frame Hoài Phố waterwheel) warm all frames on sight for 0-stutter loop entry
+      const ahead = n <= 12 ? n - 1 : 2;
+      for (let k = 1; k <= ahead; k++) load((want + k) % n);
     }
     this.useTick++;
     let got = s.tex.get(want);
@@ -314,6 +316,10 @@ export class SpriteRenderer {
    */
   async: ((job: SpriteJob, done: (r: SpriteDone | null) => void) => boolean) | null = null;
   private asking = new Set<string>();
+  /** Number of in-flight async frames per `${def.id}|${level}` so one heavy animated sprite never floods all workers. */
+  private askingDef = new Map<string, number>();
+  /** State-driven sprites already pre-warmed across all frames at a level (`${def.id}|${level}|${force}`). */
+  private warmed = new Set<string>();
   private noAsync = new Set<string>();
   /** A sprite's painted frames (its stand-ins while one it needs is being painted). */
   private byDef = new Map<string, Frame[]>();
@@ -391,6 +397,7 @@ export class SpriteRenderer {
   private bounds = new Map<SpriteDef, { p: Record<string, unknown>; b: [number, number, number, number] }>();
   /** A painted sprite's bounds in level-1 px around its anchor (kept until its params change). */
   private boundsOf(def: SpriteDef): [number, number, number, number] {
+    if (def.kind === "kite") return IMPERIAL_KITE_BOUNDS;
     const have = this.bounds.get(def);
     if (have && have.p === def.p) return have.b;
     // its painter here (the props', or all of them once loaded), else the boot's bounds, else no culling
@@ -399,21 +406,52 @@ export class SpriteRenderer {
     return b;
   }
 
-  private frame(def: SpriteDef, f: number, level: number, force: boolean): Frame | null {
+  /**
+   * Pre-warms every frame (`0..frames-1`) of a compact state-driven sprite (e.g. Prize Court's
+   * `champion`, `bao`, `gong`, `stands`, `glint`, `champion-hp`) at the camera's active level
+   * so dramatic pose switches (`stagger`, `bow`, `out`) render immediately with zero fallback-to-0.
+   */
+  warm(def: SpriteDef, cam: CamState, force = false): boolean {
+    if (def.kind === "frames" || def.kind === "image") return false;
+    const n = Math.max(1, def.frames ?? 1);
+    const rate = PLANES[def.plane].rate;
+    const xf = planeXf(cam, rate);
+    const snap = cam.zoom >= 1.9 && (def.plane === "sky" || def.plane === "far" || def.plane === "mid" || def.plane === "back");
+    const level = levelFor(planeLevels(rate), xf.g) / (snap ? 2 : 1);
+    const wk = `${def.id}|${level}|${force ? 1 : 0}`;
+    if (this.warmed.has(wk)) return false;
+    this.warmed.add(wk);
+    for (let f = 0; f < n; f++) this.frame(def, f, level, force, true);
+    return true;
+  }
+
+  private frame(def: SpriteDef, f: number, level: number, force: boolean, eager = false): Frame | null {
     const key = `${def.id}|${f}|${level}`;
     const have = this.frames.get(key);
     if (have !== undefined) return have;
+    if (def.kind === "kite") return this.keep(def, key, this.upload(paintImperialKite(f, level), f, level));
     if (def.kind === "image") return this.imageFrame(def, level, key);
     if (!force && this.async && !this.noAsync.has(key)) {
+      const defKey = `${def.id}|${level}`;
       if (!this.asking.has(key)) {
+        // Keep at most one frame in flight per sprite+level during lazy streaming so heavy multi-frame
+        // sprites (e.g. Shiraito waterfall bands) never flood workers, while explicit `warm()` queues all poses.
+        if (!eager && (this.askingDef.get(defKey) ?? 0) > 0) return null;
         const ok = this.async({ key, kind: def.kind, p: def.p, seed: def.seed, frame: f, level }, (res) => {
           this.asking.delete(key);
+          const rem = (this.askingDef.get(defKey) ?? 1) - 1;
+          if (rem <= 0) this.askingDef.delete(defKey);
+          else this.askingDef.set(defKey, rem);
           if (!res) { this.noAsync.add(key); return; }
           if (!this.frames.has(key)) this.keep(def, key, this.upload(res, f, level));
           this.landed++;
         });
-        if (ok) this.asking.add(key);
-        else this.noAsync.add(key);
+        if (ok) {
+          this.asking.add(key);
+          this.askingDef.set(defKey, (this.askingDef.get(defKey) ?? 0) + 1);
+        } else {
+          this.noAsync.add(key);
+        }
       }
       if (this.asking.has(key)) return null;
     }
@@ -502,8 +540,13 @@ export class SpriteRenderer {
       }
       if ((def.speed ?? 0) < 0) flip = !flip;
     }
+    const [bx, by] = def.bob ? bobOffset(def.bob, time, PLANES[def.plane].rate, SpriteRenderer.driftScale) : [0, 0];
+    if (def.kind === "kite") {
+      const frame = SpriteRenderer.driftScale < 1 ? 0 : Math.floor(time * IMPERIAL_KITE_FPS) % IMPERIAL_KITE_FRAMES;
+      return { x: def.x + bx, y: def.y + by, frame, flip: !!def.flip };
+    }
     const frame = Math.floor(time * (def.fps ?? 0)) % Math.max(1, def.frames ?? 1);
-    return { x, y: def.y, frame, flip };
+    return { x: x + bx, y: def.y + by, frame, flip };
   }
 
   /** Draws the sprites of one plane (mirrored about `mirror` for the reflection target). */
@@ -611,9 +654,9 @@ export class SpriteRenderer {
         if (!fr) {
           if (force || !this.async) fr = this.frame(def, 0, level, true);
           else {
-            // (round 7) frame 0 at this level, asked for too, or a stand-in while they paint; a sprite
-            // with nothing painted yet holds the first scene back (like its plates)
-            fr = this.frame(def, 0, level, false) ?? this.standIn(def, pos.frame, level);
+            // (round 7 + R22/R23) Hold the nearest preceding painted pose (`standIn`) before falling back to
+            // frame 0, without queuing a second duplicate worker job alongside `pos.frame`.
+            fr = this.standIn(def, pos.frame, level) ?? this.frames.get(`${def.id}|0|${level}`) ?? null;
             if (!fr) this.waitingNow++;
             else if (fr.lv !== undefined) level = fr.lv;
           }

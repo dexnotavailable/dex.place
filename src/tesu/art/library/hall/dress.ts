@@ -199,7 +199,7 @@ export function dressHall(b: WorldBuilder): void {
   for (const g of groups) {
     const x0 = g.x0 - h(0.3), x1 = g.x1 + h(0.3);
     const leaves = Math.max(2, Math.round((x1 - x0) / h(1.3)));
-    b.piece("play", "hall.screen", x0, GY, { w: x1 - x0, h: GY - g.top + h(0.32), leaves, at: at(x0, GY) }, { z: 3 });
+    b.piece("play", "hall.screen", x0, GY, { w: x1 - x0, h: GY - g.top + h(0.49), leaves, at: at(x0, GY) }, { z: 3 });
   }
   const th = sv("teahouse");
   b.piece("play", "hall.teahouse", th.x0, GY, { w: th.x1 - th.x0, h: GY - th.y0, at: at(th.x0, GY) }, { z: 4 });
@@ -234,7 +234,7 @@ export function dressHall(b: WorldBuilder): void {
       [X(15.54), FY, "bundle", -1, 34, 5.5, { robe: 0, dim: 0.52 }],
       [X(20.45), FY, "point", 1, 61, 4.5, { k: 0.68, robe: 2 }],
       [X(32.72), FY, "crate", -1, 52, 4.5, { robe: 5 }],
-      [X(31.3), FY, "doze", -1, 77, 5.5, { robe: 1 }],
+      [X(31.22), FY, "doze", -1, 77, 5.5, { robe: 1 }],
     ];
     for (const [x, y, pose, facing, seed, z, o] of extras) b.piece("play", "hall.extra", x, y, { pose, facing, s: H, seed, ...o, at: at(x, y) }, { z });
   }
@@ -301,7 +301,7 @@ export function dressHall(b: WorldBuilder): void {
   const craneX = cd.x0 + Math.round((cd.x1 - cd.x0) * 0.3);
   const rise = deskTopC - (FY - BEAM);
   b.sprite({ id: "hall-crane-flight", plane: "play", kind: "hall.craneflight", x: craneX, y: deskTopC, p: { rise, drift: h(0.9) }, frames: 64, fps: 8, reflect: false });
-  b.sprite({ id: "hall-smoke-brazier", plane: "back", kind: "hall.smoke", x: X(26.0), y: FY - Math.round(0.84 * H), p: { h: Math.round(h(3.2) * r3) }, frames: 16, fps: 4, reflect: false });
+  b.sprite({ id: "hall-smoke-brazier", plane: "back", kind: "hall.smoke", x: X(26.0), y: FY - Math.round(0.84 * H), p: { h: Math.round(h(1.35) * r3) }, frames: 16, fps: 4, reflect: false });
 
   // --- the skylight's shaft beside the gate, breathing, and the dust turning in it
   const fascia: [number, number] = [GY - FY - 2, GY + D - FY + 2];
@@ -368,26 +368,30 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const HOLD = bout?.keys[0]?.fixX ?? MID + h(3.7);
 
   // --- the arena's paved surface with the great seal, receding to the stands (P3)
-  // (on the play plane: the court's camera is fixed, so the band's depth is exact there, and
-  // it covers the stands' trestles where the floor runs in front of them)
-  const band = Math.round((0.68 - 0.36) * 864 * (1 - r3));
+  // (on the play plane: read anchor/horizon from the court track so the podium always meets the stands' base flush)
+  const courtKey = b.def.tracks.find((t) => t.id === "court")?.keys[0];
+  const band = Math.round(((courtKey?.anchor ?? 0.79) - (courtKey?.horizon ?? 0.42)) * 864 * (1 - r3));
   // (round 1, L14: the seal painted on the floor in perspective is gone (a 3D top in a side-on game; its radius
   // is 0 now); the ring is side-on instead: court.ring, a dais in the paving, kerbs, posts, the rope, banners)
   b.piece("play", "court.floor", CX0, Y, { w: CX1 - CX0 - h(0.3), u: band / 1.05, below: band, seal: [MID - CX0, 0.001] }, { z: 0, reflect: false, minLevel: 0.9 });
   // (round 3, W1-2) the ring starts just past the gong tower's east post: its west banner pole would stand in the
   // tower's foot, so the tower is the ring's west marker (poles: [west, east])
   const ringPoles: [boolean, boolean] = [!(o.ring && o.ring[0] - h(0.52) < o.gongX + h(1.6)), true];
-  // (z 2.4: over the Prow Stair's grate, which the ring now crosses, so its front curb runs unbroken)
-  if (o.ring) b.piece("play", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles }, { z: 2.4, reflect: false });
+  // (round 8: split side-on ring cleanly across "play" back-layer behind Zhusha/Lion & "front" curb/low-rope in front of them!)
+  if (o.ring) {
+    b.piece("play", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "back" }, { z: 2.4, reflect: false });
+    b.piece("front", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "front" }, { z: 2, reflect: false });
+  }
 
   // --- the foundation under the floor's front edge, the stairwell's mouth left open
   const pil: number[] = [];
   for (let x = CX0 + h(1.3); x < CX1; x += h(2.6)) if (x < WELL0 - h(0.5) || x > WELL1 + h(0.5)) pil.push(x - (CX0 - h(0.3)));
   const foundP = { w: CX1 - CX0 + h(0.5), depth: h(2.7), well: [WELL0 - (CX0 - h(0.3)), WELL1 - (CX0 - h(0.3))] as [number, number], pilasters: pil, centre: MID - (CX0 - h(0.3)) };
   b.piece("play", "court.foundation", CX0 - h(0.3), Y, foundP, { z: 1 });
-  // (round 5) stepped masonry quoins, overlapping mossy karst boulders & hanging vines drawn at z: 4.5 right across
-  // the palace terrace edge (op.palace z: 4 ends at ~176.1 H) to erase the hard straight vertical rock-to-frieze seam
-  b.piece("play", "court.foundation", CX0 - h(0.3), Y, { ...foundP, seamOnly: true }, { z: 4.5 });
+  // (round 5 -> R2) stepped masonry quoins, overlapping mossy karst boulders & hanging vines drawn on the
+  // front plane (rate 1, strictly ly >= 2 below walk line so boots are never touched) directly across
+  // palace-terrace-e's vertical right edge (176.00 H) so the Ink Palace terrace flows seamlessly into Prize Court!
+  b.piece("front", "court.foundation", CX0 - h(0.3), Y, { ...foundP, seamOnly: true }, { z: 0, reflect: false });
 
   // --- the gatehouse porch against the hall's east wall
   const cd = usable(b, "court-doors");
@@ -411,9 +415,8 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const inRing = (x: number): boolean => !!o.ring && x > o.ring[0] - h(0.6) && x < o.ring[1] + h(1.2);
   for (const x of [MID - h(1.7), WELL1 + h(0.9)]) if (!inRing(x)) b.piece("play", "court.lanternpillar", x, Y, { h: h(2.2) }, { z: 2 });
   for (const x of [WELL0 - h(0.25), WELL1 + h(0.25)]) if (!inRing(x)) b.piece("play", "court.newel", x, Y, { h: h(0.95) }, { z: 3 });
-  // (round 3, W1-2) the ring's front corners: a short stone newel with its paper lantern on the ring's front curb at
-  // each end, nearer and lower than the rope's posts (the critic: the ring had no front edge, only the rope behind)
-  if (o.ring) for (const x of [o.ring[0] - h(0.16), o.ring[1] + h(0.16)]) b.piece("play", "court.newel", x, Y + h(0.13), { h: h(0.6) }, { z: 3 });
+  // (round 8: place both foreground ring corner lantern newels on "front" z: 2.5 so both Zhusha & the Lion fight cleanly INSIDE the 3D ring!)
+  if (o.ring) for (const x of [o.ring[0] - h(0.16), o.ring[1] + h(0.16)]) b.piece("front", "court.newel", x, Y + h(0.13), { h: h(0.6) }, { z: 2.5, reflect: false });
   // the near plane frames the bottom corners with cliff pines growing out of the rock under
   // the prow; their crowns top out just below the floor line, so they never cover her or a
   // service (GDK A.1: P5 never hides what matters). The bout's sides are framed by the hall's
@@ -432,8 +435,8 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
 
   // --- festival banners on tall poles among the stands (P3 sprites), each in the wind
   const r3b = PLANES.back.rate;
-  // (hall loop round 1) each its own height, width, length, gust and pattern: never a pair of twins
-  const flagSet: [number, number, number, number, number, number][] = [[-6.2, 5.6, 0.55, 1.7, 1.0, 0], [-2.4, 6.1, 0.48, 2.2, 1.35, 1], [1.6, 5.2, 0.6, 1.35, 0.8, 2], [5.4, 5.8, 0.44, 1.95, 1.2, 1]];
+  // (hall loop round 1 -> R17: anchored cleanly over the trimmed 700px stands so zero east banner floats past the cliff prow!)
+  const flagSet: [number, number, number, number, number, number][] = [[-7.2, 5.6, 0.55, 1.7, 1.0, 0], [-4.4, 6.1, 0.48, 2.2, 1.35, 1], [-1.5, 5.2, 0.6, 1.35, 0.8, 2], [1.4, 5.8, 0.44, 1.95, 1.2, 1]];
   flagSet.forEach(([dx, ph, bw, dr, gust, style], i) => {
     b.sprite({ id: `court-banner-${i}`, plane: "back", kind: "court.banner", x: HOLD + h(dx), y: Y, p: { h: Math.round(h(ph) * r3b), w: Math.round(h(bw) * r3b), drop: Math.round(h(dr) * r3b), phase: (i * 0.37) % 1, gust, style }, frames: 8, fps: 5, reflect: false });
   });
@@ -558,15 +561,15 @@ function courtCasters(b: WorldBuilder, CX0: number, Y: number, o: { gongX: numbe
     const [r0, r1] = o.ring;
     for (const [i, [px, out]] of ([[r0 - h(0.16), -1], [r1 + h(0.16), 1]] as const).entries()) {
       box(px - h(0.14), px + h(0.14), 0, h(0.24));
-      rod(px, h(0.15), 0, h(1.45));
-      box(px - 5, px + 5, h(1.45), h(1.65));
+      rod(px, h(0.15), 0, h(1.04));
+      box(px - 5, px + 5, h(1.04), h(1.24));
       if (!o.poles[i]) continue;
       const qx = px + out * h(0.42);
       box(qx - 13, qx + 13, 0, h(0.18));
       rod(qx, 9, h(0.18), h(0.78));
       box(qx - 11, qx + 11, h(0.78), h(1.06));
     }
-    box(r0 - h(0.16), r1 + h(0.16), h(1.27), h(1.33));
+    box(r0 - h(0.16), r1 + h(0.16), h(0.84), h(0.92));
   }
   // the bench and the stone rail at the tip
   const bn = o.cx1 - h(1.75);

@@ -203,17 +203,29 @@ export class Collision {
         b.vx = 0;
       }
       if (wasGrounded) {
-        const rise = Math.max(this.stepUp, PHYSICS.maxSlope * Math.abs(nx - b.x));
+        const moveX = Math.abs(nx - b.x);
+        const rise = Math.max(this.stepUp, PHYSICS.maxSlope * moveX);
+        const drop = Math.max(this.stepDown, PHYSICS.maxSlope * moveX);
+        const stairDropMax = Math.max(drop, 0.55 * H + PHYSICS.maxSlope * moveX);
         let best: Walk | null = null, by = 0;
         let stay: Walk | null = null, sy = 0, foot: Walk | null = null, fy = 0;
+        let stairCatch: Walk | null = null, scy = Infinity;
         for (const w of this.walksAt(nx)) {
           if (this.off.has(w.id)) continue;
           if (w.oneWay && b.dropThrough > 0) continue;
           const wy = walkY(w, nx);
           if (wy === null) continue;
-          if (wy < b.y - rise - EPS || wy > b.y + this.stepDown + EPS) continue;
-          // one-way ground is only stepped onto from at or above it
-          if (w.oneWay && wy < b.y - this.stepUp - EPS) continue;
+          if (wy < b.y - rise - EPS) continue;
+          if (wy > b.y + drop + EPS) {
+            // stepping off the end of an upper deck onto a descending stair just below its lip
+            if (w.stair && w !== walk && wy <= b.y + stairDropMax + EPS && wy < scy) {
+              stairCatch = w;
+              scy = wy;
+            }
+            continue;
+          }
+          // one-way ground is only stepped onto from at or above it (not while already following its slope)
+          if (w.oneWay && w !== walk && wy < b.y - this.stepUp - EPS) continue;
           if (w.stair && w !== walk && wy < b.y - EPS) {
             // a stair is walked onto from its foot, heading up it (unless she holds down to
             // pass under it); from anywhere else under it she walks on underneath. The one she
@@ -225,23 +237,18 @@ export class Collision {
             }
           }
           if (walk && w === walk) { stay = w; sy = wy; }
-          if (!best || wy < by) { best = w; by = wy; }
+          if (!this.massBlocks(nx, wy - b.h, wy) && (!best || wy < by)) { best = w; by = wy; }
         }
-        // the foot of a stair wins, then staying on the same ground, then the highest
-        if (foot) { best = foot; by = fy; }
-        else if (stay) { best = stay; by = sy; }
+        // the foot of a stair wins, then staying on the same ground (if unblocked), then the highest unblocked
+        if (foot && !this.massBlocks(nx, fy - b.h, fy)) { best = foot; by = fy; }
+        else if (stay && !this.massBlocks(nx, sy - b.h, sy)) { best = stay; by = sy; }
+        else if (!best && !stay && stairCatch && !this.massBlocks(nx, scy - b.h, scy)) { best = stairCatch; by = scy; }
         if (best) {
-          // stepping onto best: the body must fit (no solid mass above the new feet)
-          if (this.massBlocks(nx, by - b.h, by)) {
-            nx = b.x;
-            b.vx = 0;
-          } else {
-            // walking off the low end of a stair onto other ground: remember it
-            if (walk && walk.stair && best !== walk && by >= (walkY(walk, b.x) ?? by) - EPS) this.cameDown = { w: walk, x: nx };
-            b.y = by;
-            walk = best;
-          }
-        } else if (this.massBlocks(nx, b.y - b.h, b.y)) {
+          // walking off the low end of a stair onto other ground: remember it
+          if (walk && walk.stair && best !== walk && by >= (walkY(walk, b.x) ?? by) - EPS) this.cameDown = { w: walk, x: nx };
+          b.y = by;
+          walk = best;
+        } else if (stay || foot || this.massBlocks(nx, b.y - b.h, b.y)) {
           nx = b.x;
           b.vx = 0;
         } else {
@@ -279,9 +286,10 @@ export class Collision {
         ny = best;
         landed = true;
       } else if (wasGrounded && walk) {
-        // stay glued to the walk going down a slope
+        // stay glued to the walk going down a slope (scaled by horizontal move for fast dashes)
         const wy = walkY(walk, b.x);
-        if (wy !== null && wy - prevY <= this.stepDown) {
+        const stepDrop = Math.max(this.stepDown, PHYSICS.maxSlope * Math.abs(dx));
+        if (wy !== null && wy - prevY <= stepDrop) {
           ny = wy;
           landed = true;
           on = walk;

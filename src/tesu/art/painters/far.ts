@@ -4,7 +4,8 @@
 
 import { definePainter } from "../painter.ts";
 import { P } from "../palette.ts";
-import { bayer4, clamp, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } from "../raster.ts";
+import { bayer4, clamp, fbm, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } from "../raster.ts";
+import { faceCached, prepFace } from "../library/opening/face.ts";
 
 // ---------------------------------------------------------------------------
 // Far ranges: a ridge line of peaks, lit flanks facing the morning sun (upper left),
@@ -307,6 +308,20 @@ export interface CliffWallP {
   lip?: number[];
   /** Falls per 100 px of lip. */
   falls?: number;
+  /** Animated periodic 4-frame waterfall flow overlay only (compact sprite over static cliffwall). */
+  flowOnly?: boolean;
+  /** Seed of the underlying cliffwall piece so animated water ribbons match exact cascade paths. */
+  wallSeed?: number;
+  /** Sub-window bounds in cliffwall-local px when flowOnly is true. */
+  x0?: number;
+  x1?: number;
+  y0?: number;
+  y1?: number;
+  /** Optional diagonal shear line [x0, y0, x1, y1] (cliffwall-local px) where cascades erupt in crisp billowing spray plumes. */
+  sprayLine?: [number, number, number, number];
+  /** Optional [x0, x1] exclusion bands (cliffwall-local px) leaving bare misty rock behind foreground features (e.g. millwheel spill-off). */
+  skipX?: [number, number][];
+  frame?: number;
 }
 
 function lipAt(p: CliffWallP, x: number): number {
@@ -322,66 +337,529 @@ function lipAt(p: CliffWallP, x: number): number {
   return l[l.length - 1]!;
 }
 
+interface FallDesc {
+  x: number;
+  w: number;
+  startY: number;   // fraction of p.h where trickle emerges (0 = lip, >0 = rock cleft)
+  endY: number;     // fraction of p.h where fall dissolves into mist
+  tierY: number;    // upper rocky ledge shelf breaking fall into a misty plunge tier
+  tierY2: number;   // secondary lower rock shelf creating multi-tier cascade silhouette
+  strands: number;
+  fseed: number;
+}
+
+const FALLS_CACHE = new Map<string, FallDesc[]>();
+
+function fallsOf(p: CliffWallP, seed: number): FallDesc[] {
+  const per = p.falls ?? 1.4;
+  const skipKey = p.skipX ? p.skipX.map((s) => `${s[0]}:${s[1]}`).join(",") : "";
+  const key = `${seed}|${p.w}|${p.h}|${per}|${skipKey}`;
+  const hit = FALLS_CACHE.get(key);
+  if (hit) return hit;
+  // Organic clustered Shanshui waterfalls (broad primary misty curtains + paired narrow mossy
+  // trickles + wide bare craggy cliff walls between groups — NEVER uniform barcode stripes!)
+  const r = rng(seed + 5);
+  const falls: FallDesc[] = [];
+  const skipX = p.skipX;
+  const isSkipped = (fx: number): boolean =>
+    skipX !== undefined && skipX.some(([a, q]) => fx >= a && fx <= q);
+  // Wide natural spacing (260..520 px between major waterfall clusters)
+  const stepBase = Math.max(240, 320 / Math.max(0.4, per));
+  for (let cx = 95; cx < p.w - 95; ) {
+    cx += stepBase * (0.62 + 0.92 * r());
+    if (cx >= p.w - 70) break;
+    const majorW = 24 + Math.floor(r() * 24);
+    const tierY = 0.28 + 0.34 * r();
+    const endY = 0.88 + 0.14 * r();
+    const fseed = Math.floor(r() * 1e5);
+    const tierY2 = Math.min(0.76, tierY + 0.18 + 0.14 * hash1(fseed, 71));
+    if (!isSkipped(cx)) {
+      falls.push({
+        x: cx, w: majorW, startY: 0, endY, tierY, tierY2,
+        strands: majorW > 34 ? 4 : 3, fseed,
+      });
+    }
+    // 1-2 delicate flanking silver trickles emerging from mossy rock clefts near the main veil
+    const nSide = r() < 0.65 ? 1 : 2;
+    for (let k = 0; k < nSide; k++) {
+      const side = k === 0 ? (r() < 0.5 ? -1 : 1) : -1;
+      const off = side * (majorW * 0.9 + 26 + r() * 58);
+      if (cx + off < 24 || cx + off > p.w - 24) continue;
+      const sw = 3.5 + r() * 5.5;
+      const sStart = r() < 0.45 ? 0 : 0.12 + 0.30 * r();
+      const sEnd = 0.58 + 0.36 * r();
+      const sTier = 0.45 + 0.3 * r();
+      const sSeed = Math.floor(r() * 1e5);
+      if (!isSkipped(cx + off)) {
+        falls.push({
+          x: cx + off, w: sw, startY: sStart, endY: sEnd, tierY: sTier,
+          tierY2: Math.min(0.82, sTier + 0.20), strands: 1, fseed: sSeed,
+        });
+      }
+    }
+  }
+  if (FALLS_CACHE.size > 64) FALLS_CACHE.clear();
+  FALLS_CACHE.set(key, falls);
+  return falls;
+}
+
+/** Bit-exact scanline-cached 2D vnoise sampler (caches cell corners across horizontal pixels). */
+interface RowNoise {
+  yi: number;
+  fy: number;
+  xi: number;
+  a: number;
+  ba: number;
+  ca: number;
+  abcd: number;
+}
+function makeRowNoise(): RowNoise {
+  return { yi: -2147483648, fy: 0, xi: -2147483648, a: 0, ba: 0, ca: 0, abcd: 0 };
+}
+function setRowNoiseY(rn: RowNoise, ny: number): void {
+  const yi = Math.floor(ny);
+  const t = ny - yi;
+  rn.yi = yi;
+  rn.fy = t * t * (3 - 2 * t);
+  rn.xi = -2147483648;
+}
+function sampleRowNoise(rn: RowNoise, nx: number, seed: number): number {
+  const xi = Math.floor(nx);
+  if (xi !== rn.xi) {
+    rn.xi = xi;
+    const yi = rn.yi;
+    const a = hash(xi, yi, seed);
+    const b = hash(xi + 1, yi, seed);
+    const c = hash(xi, yi + 1, seed);
+    const d = hash(xi + 1, yi + 1, seed);
+    rn.a = a; rn.ba = b - a; rn.ca = c - a; rn.abcd = a - b - c + d;
+  }
+  const u = nx - xi;
+  const fx = u * u * (3 - 2 * u);
+  return rn.a + rn.ba * fx + rn.ca * rn.fy + rn.abcd * fx * rn.fy;
+}
+
 export const cliffwall = definePainter<CliffWallP>("cliffwall", {
   bounds(p) {
+    if (p.flowOnly) return [(p.x0 ?? 0) - 2, (p.y0 ?? 0) - 2, (p.x1 ?? p.w) + 2, (p.y1 ?? p.h) + 2];
     let mn = 0;
     for (let i = 1; i < (p.lip?.length ?? 0); i += 2) mn = Math.min(mn, p.lip![i]!);
     return [-2, mn - 10, p.w + 2, p.h + 2];
   },
   paint(c, p) {
-    const b = c.buf, d = c.d, seed = c.seed;
-    const per = p.falls ?? 1.4;
-    // the falls: where each pours from the lip, its width and how far it holds together
-    const r = rng(seed + 5);
-    const falls: [number, number, number][] = [];
-    for (let x = 10; x < p.w - 10; ) {
-      x += (100 / per) * (0.4 + 1.2 * r());
-      falls.push([x, 3 + Math.floor(r() * 5), 0.45 + 0.5 * r()]);
-    }
-    const X0 = Math.max(b.ox, Math.floor(c.X(0))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w)));
-    for (let x = X0; x < X1; x++) {
-      const lx = c.lx(x + 0.5);
-      const top = lipAt(p, lx) + (vnoise1(lx / 13, seed) - 0.5) * 6;
-      const Yt = Math.ceil(c.Y(top)), Yb = Math.min(b.y1, Math.ceil(c.Y(p.h)));
-      for (let y = Math.max(Yt, b.oy); y < Yb; y++) {
-        const ly = c.ly(y + 0.5);
-        const below = ly - top;
-        if (y === Yt) { b.set(x, y, P.moss[2]!); continue; }
-        // the lip: a moss cap with a ragged hem
-        if (below < 7 + 5 * vnoise1(lx / 6, seed + 9)) {
-          b.set(x, y, tone(P.moss, below < 2 ? 0.25 : 0.55, x, y, 0.3));
-          continue;
-        }
-        // a fall here? it sways a little as it drops and frays toward the bottom
-        let fall = 0, rim = false;
-        for (const [fx, fw, fs] of falls) {
-          const sway = Math.sin(below / 61 + fx) * Math.min(2, below / 80);
-          // the stream widens a little as it falls
-          const half = fw / 2 + below * 0.012;
-          const dx = Math.abs(lx - fx - sway);
-          if (dx <= half) {
-            const fray = clamp(below / (p.h * fs), 0, 1);
-            fall = Math.max(fall, 1 - fray * fray);
-            if (dx > half - 1.2 / d) rim = true;
+    const b = c.buf, d = c.d, seed = p.wallSeed ?? c.seed;
+    const falls = fallsOf(p, seed);
+    // Compact periodic 4-frame animated waterfall flow overlay (paints ONLY moving downward water
+    // ribbons & breathing tier-shelf mist puffs across [x0..x1, y0..y1] — 0 loop-wrap pop!)
+    if (p.flowOnly) {
+      const fx0 = p.x0 ?? 0, fx1 = p.x1 ?? p.w, fy0 = p.y0 ?? 0, fy1 = p.y1 ?? p.h;
+      const fIdx = (p.frame ?? 0) & 3;
+      const pfA = fIdx / 4, pfB = ((fIdx + 2) & 3) / 4;
+      const wA = 0.5 - 0.5 * Math.cos(pfA * Math.PI * 2);
+      const wB = 1 - wA;
+      const hasA = wA > 1e-9, hasB = wB > 1e-9;
+      const ang = pfA * Math.PI * 2;
+      const sinAng28 = Math.sin(ang) * 2.8;
+      const cosAng18 = Math.cos(ang) * 0.18;
+      const sLine = p.sprayLine;
+      const localFalls = falls.filter((f) => f.x + f.w * 2.8 + 84 >= fx0 && f.x - f.w * 2.8 - 84 <= fx1);
+      const X0 = Math.max(b.ox, Math.floor(c.X(fx0))), X1 = Math.min(b.x1, Math.ceil(c.X(fx1)));
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(fy0))), Y1 = Math.min(b.y1, Math.ceil(c.Y(fy1)));
+      if (X0 >= X1 || Y0 >= Y1 || !localFalls.length) return;
+      const nCols = X1 - X0;
+      const lx0 = c.lx(X0 + 0.5), lxStep = c.lx(X0 + 1.5) - lx0;
+      const topCol = new Float64Array(nCols);
+      const capHCol = new Float64Array(nCols);
+      const xEdgeCol = new Float64Array(nCols);
+      for (let i = 0; i < nCols; i++) {
+        const lx = lx0 + i * lxStep;
+        topCol[i] = lipAt(p, lx) + (vnoise1(lx / 13, seed) - 0.5) * 6;
+        capHCol[i] = 8 + 6 * vnoise1(lx / 8, seed + 9);
+        xEdgeCol[i] = clamp((lx - fx0) / 14, 0, 1) * clamp((fx1 - lx) / 14, 0, 1);
+      }
+      const invPh = 1 / Math.max(1, p.h);
+      const rnFA0 = makeRowNoise(), rnFA1 = makeRowNoise(), rnFB0 = makeRowNoise(), rnFB1 = makeRowNoise();
+      const rnWA0 = makeRowNoise(), rnWA1 = makeRowNoise(), rnWB0 = makeRowNoise(), rnWB1 = makeRowNoise();
+      // Iterate falls back-to-front so earlier falls overwrite later falls — 100% bit-exact same
+      // precedence as first-match break, while skipping ~85% of empty columns & zero-weight crossfade terms!
+      for (let fi = localFalls.length - 1; fi >= 0; fi--) {
+        const f = localFalls[fi]!;
+        const maxReach = f.w * 1.45 + 34;
+        const hasShear = !!(sLine && f.w >= 14 && f.x >= sLine[0] - 40 && f.x <= sLine[2] + 40);
+        const sy = hasShear ? sLine![1] + clamp((f.x - sLine![0]) / Math.max(1, sLine![2] - sLine![0]), 0, 1) * (sLine![3] - sLine![1]) : 0;
+        const plumeR = f.w * 0.88 + 18;
+        const fallReach = Math.max(maxReach, hasShear ? plumeR + 40 : 0);
+        const fX0 = Math.max(X0, Math.floor(c.X(f.x - fallReach)));
+        const fX1 = Math.min(X1, Math.ceil(c.X(f.x + fallReach)));
+        if (fX0 >= fX1) continue;
+        const startPx = f.startY * p.h;
+        const endPx = f.endY * p.h;
+        const invEndPx = 1 / Math.max(1, endPx);
+        const tierPx = f.tierY * p.h;
+        const tierPx2 = f.tierY2 * p.h;
+        const tierShift = (hash1(f.fseed, 73) - 0.5) * 9;
+        const fx03 = f.x * 0.03;
+        const isBroad = f.w > 18;
+        for (let y = Y0; y < Y1; y++) {
+          const ly = c.ly(y + 0.5);
+          const yEdge = clamp((ly - fy0) / 22, 0, 1) * clamp((fy1 - ly) / 22, 0, 1);
+          if (yEdge <= 0) continue;
+          const dyS = hasShear ? sy - ly : 0;
+          const inShearBand = hasShear && dyS > -72 && dyS < 96;
+          if (hasA) {
+            const fyA = (ly - pfA * 60) / 24;
+            setRowNoiseY(rnFA0, fyA); setRowNoiseY(rnFA1, fyA * 2.03);
+            if (inShearBand) { const wyA = (ly + pfA * 30) / 11; setRowNoiseY(rnWA0, wyA); setRowNoiseY(rnWA1, wyA * 2.03); }
+          }
+          if (hasB) {
+            const fyB = (ly - pfB * 60) / 24;
+            setRowNoiseY(rnFB0, fyB); setRowNoiseY(rnFB1, fyB * 2.03);
+            if (inShearBand) { const wyB = (ly + pfB * 30) / 11; setRowNoiseY(rnWB0, wyB); setRowNoiseY(rnWB1, wyB * 2.03); }
+          }
+          for (let x = fX0; x < fX1; x++) {
+            const ix = x - X0;
+            const xEdge = xEdgeCol[ix]!;
+            if (xEdge <= 0) continue;
+            const lx = lx0 + ix * lxStep;
+            const top = topCol[ix]!;
+            const below = ly - top;
+            if (below < capHCol[ix]!) continue;
+            const vFrac = clamp(below * invPh, 0, 1);
+            let shearSpray = 0;
+            if (inShearBand) {
+              const dropS = below > startPx ? below - startPx : 0;
+              const swayS = Math.sin(dropS / 74 + fx03) * Math.min(5.5, dropS / 55) + (vnoise1(dropS / 95, f.fseed) - 0.5) * 7;
+              const rxS = lx - (f.x + swayS);
+              if (Math.abs(rxS) < plumeR + 26) {
+                const bxS = (lx - dyS * 0.16) / 14;
+                const billowS = (hasA ? wA * fbm(bxS, (ly + pfA * 42) / 16, f.fseed + 31, 3) : 0)
+                  + (hasB ? wB * fbm(bxS, (ly + pfB * 42) / 16, f.fseed + 31, 3) : 0);
+                const wxS = lx / 20 + cosAng18;
+                const wispS = (hasA ? wA * ((sampleRowNoise(rnWA0, wxS, f.fseed + 37) * 0.5 + sampleRowNoise(rnWA1, wxS * 2.03, f.fseed + 138) * 0.25) / 0.75) : 0)
+                  + (hasB ? wB * ((sampleRowNoise(rnWB0, wxS, f.fseed + 37) * 0.5 + sampleRowNoise(rnWB1, wxS * 2.03, f.fseed + 138) * 0.25) / 0.75) : 0);
+                const widthTap = plumeR * (0.65 + 0.45 * clamp(1 - Math.abs(dyS) / 96, 0, 1)) * (0.72 + 0.42 * billowS);
+                const core = Math.max(0, 1 - Math.hypot((rxS - sinAng28) / Math.max(10, widthTap), (dyS - 14) / (86 * (0.72 + 0.40 * billowS))));
+                const trail = Math.max(0, 1 - Math.hypot((rxS - dyS * 0.24 - 10) / (plumeR * 0.72), (dyS - 36) / (64 * (0.70 + 0.42 * wispS))));
+                shearSpray = Math.max(core * (0.50 + 0.74 * billowS), trail * 0.84 * (0.48 + 0.72 * wispS)) * xEdge * yEdge;
+              }
+            }
+            if (Math.abs(lx - f.x) > maxReach) {
+              if (shearSpray < 0.38) continue;
+              b.set(x, y, shearSpray > 0.72 ? P.cloud[0]! : shearSpray > 0.56 ? P.cloud[1]! : shearSpray > 0.44 ? P.cloud[2]! : P.jade[1]!);
+              continue;
+            }
+            if (below < startPx - 4) continue;
+            const dropY = below - startPx;
+            const sway = Math.sin(dropY / 68 + fx03) * Math.min(8.5, dropY / 48)
+              + (vnoise1(dropY / 88, f.fseed) - 0.5) * 11
+              + (below > tierPx ? tierShift : 0);
+            const dyT1 = below - tierPx, dyT2 = below - tierPx2;
+            const a1 = dyT1 > -10 && dyT1 < 26 ? Math.exp(-Math.pow((dyT1 - 2) / (dyT1 < 0 ? 6.5 : 15), 2)) : 0;
+            const a2 = isBroad && dyT2 > -10 && dyT2 < 26 ? Math.exp(-Math.pow((dyT2 - 2) / (dyT2 < 0 ? 6.5 : 15), 2)) : 0;
+            const nearTier = isBroad ? Math.max(a1, 0.90 * a2) : 0.45 * a1;
+            const half = (f.w * 0.48 + dropY * 0.010 + nearTier * f.w * 0.28) * (0.80 + 0.36 * vnoise1(dropY / 42, f.fseed + 3));
+            const rx = lx - (f.x + sway);
+            const su = rx / Math.max(1.8, half);
+            const u = Math.abs(su);
+            if (u > 1.50) {
+              if (shearSpray < 0.38) continue;
+              b.set(x, y, shearSpray > 0.72 ? P.cloud[0]! : shearSpray > 0.56 ? P.cloud[1]! : shearSpray > 0.44 ? P.cloud[2]! : P.jade[1]!);
+              continue;
+            }
+            const fray = clamp((below * invEndPx - 0.56) / 0.44, 0, 1);
+            let strand = 0;
+            if (f.strands > 1) {
+              for (let s = 0; s < f.strands; s++) {
+                const sFrac = -0.66 + (1.32 * s) / (f.strands - 1);
+                const scx = sFrac * half + Math.sin(dropY / (34 + s * 9) + f.fseed + s * 2.1) * (3.2 + nearTier * 5);
+                const shw = Math.max(2.0, (half / f.strands) * (0.82 + 0.44 * vnoise1(dropY / 28 + s * 4, f.fseed + 11)));
+                const du = Math.abs(rx - scx) / shw;
+                if (du < 1.12) strand = Math.max(strand, Math.pow(Math.max(0, 1 - du / 1.12), 0.78));
+              }
+            } else if (u < 1.05) {
+              strand = Math.pow(Math.max(0, 1 - u / 1.05), 0.72);
+            }
+            if (strand === 0 && nearTier === 0) {
+              if (shearSpray < 0.38) continue;
+              b.set(x, y, shearSpray > 0.72 ? P.cloud[0]! : shearSpray > 0.56 ? P.cloud[1]! : shearSpray > 0.44 ? P.cloud[2]! : P.jade[1]!);
+              continue;
+            }
+            const mistK = clamp((vFrac - 0.53) / 0.16, 0, 1);
+            const needTierNoise = nearTier > 0;
+            let flow = 0;
+            if (strand > 0 || mistK > 0.48) {
+              const fxN = lx / 3.8;
+              flow = (hasA ? wA * ((sampleRowNoise(rnFA0, fxN, f.fseed + 7) * 0.5 + sampleRowNoise(rnFA1, fxN * 2.03, f.fseed + 108) * 0.25) / 0.75) : 0)
+                + (hasB ? wB * ((sampleRowNoise(rnFB0, fxN, f.fseed + 7) * 0.5 + sampleRowNoise(rnFB1, fxN * 2.03, f.fseed + 108) * 0.25) / 0.75) : 0);
+            }
+            const billow = (needTierNoise || mistK > 0.48)
+              ? (hasA ? wA * fbm(lx / 6.2, (ly + pfA * 20) / 6.5, f.fseed + 8, 2) : 0) + (hasB ? wB * fbm(lx / 6.2, (ly + pfB * 20) / 6.5, f.fseed + 8, 2) : 0)
+              : 0;
+            const fineWisp = needTierNoise
+              ? (hasA ? wA * vnoise(lx / 3.2, (ly - pfA * 18) / 3.8, f.fseed + 14) : 0) + (hasB ? wB * vnoise(lx / 3.2, (ly - pfB * 18) / 3.8, f.fseed + 14) : 0)
+              : 0;
+            const wispMask = needTierNoise ? clamp((billow * 0.65 + fineWisp * 0.35 - 0.34) / 0.44, 0, 1) : 0;
+            const tierMist = needTierNoise && u <= 1.48 ? nearTier * Math.max(0, 1 - u / 1.42) * wispMask * 0.88 : 0;
+            const startFade = f.startY > 0 ? clamp(dropY / 18, 0, 1) : 1;
+            const streamCov = Math.max(strand * (0.50 + 0.56 * flow), tierMist) * startFade * (1 - fray * 0.76) * xEdge * yEdge;
+            const cov = Math.max(streamCov, shearSpray);
+            if (cov < 0.38) continue;
+            let col: number;
+            if (shearSpray >= streamCov && shearSpray > 0.36) {
+              col = shearSpray > 0.72 ? P.cloud[0]! : shearSpray > 0.56 ? P.cloud[1]! : shearSpray > 0.44 ? P.cloud[2]! : P.jade[1]!;
+            } else if (mistK > 0.48 && flow + billow * 0.4 > 0.76) {
+              col = mistK > 0.72 ? P.cloud[2]! : P.cloud[1]!;
+            } else if (tierMist > strand * 0.68 && nearTier > 0.25) {
+              col = (cov > 0.76 && fineWisp > 0.68 && u < 0.72) ? P.cloud[1]! : cov > 0.54 ? P.jade[1]! : P.jade[2]!;
+            } else if (cov < 0.50) {
+              col = su > 0.14 ? P.range[1]! : P.jade[2]!;
+            } else if (su > 0.36 && flow < 0.60) {
+              col = flow < 0.40 ? P.jade[3]! : P.jade[2]!;
+            } else {
+              col = (flow > 0.78 && su < -0.15 && mistK < 0.45)
+                ? P.cloud[0]!
+                : flow > 0.58 ? P.cloud[1]!
+                : flow > 0.46 ? P.cloud[2]!
+                : flow > 0.34 ? P.jade[1]! : P.jade[2]!;
+            }
+            b.set(x, y, col);
           }
         }
-        if (fall > 0 && bayer4(x, y) < fall + 0.1) {
-          b.set(x, y, rim ? P.cloud[3]! : tone(P.cloud, fall > 0.6 ? 0 : 0.25, x, y, 0.3));
+      }
+      return;
+    }
+    // Monumental distant canyon scale (broader blocks + stronger atmospheric mist recession so the
+    // back waterfall wall cleanly recedes behind Shiraito's sunlit midground village bluff & dark left massif!)
+    const faceOpts = { col: 28, bed: 86, veg: 0.68, shade: 0.08, haze: 0.44 };
+    const X0 = Math.max(b.ox, Math.floor(c.X(0))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w)));
+    if (X0 >= X1) return;
+    const nCols = X1 - X0;
+    const lx0 = c.lx(X0 + 0.5), lxStep = c.lx(X0 + 1.5) - lx0;
+    const tileLxMin = Math.min(lx0, lx0 + (nCols - 1) * lxStep);
+    const tileLxMax = Math.max(lx0, lx0 + (nCols - 1) * lxStep);
+    // Filter waterfalls to ONLY those overlapping this tile's x span (usually 0-2 instead of all 15+!)
+    const tileFalls = falls.filter((f) => {
+      const maxReach = f.w * 1.9 + 52;
+      return f.x + maxReach >= tileLxMin && f.x - maxReach <= tileLxMax;
+    });
+    // Precompute column-only lip top, capH, canyon macro shadow, exp(top/380), and active fall bitmask!
+    const topCol = new Float64Array(nCols);
+    const capHCol = new Float64Array(nCols);
+    const canyonCol = new Float64Array(nCols);
+    const expTopCol = new Float64Array(nCols);
+    const ytCol = new Int32Array(nCols);
+    const colFallMask = new Uint32Array(nCols);
+    let minYt = b.y1;
+    for (let i = 0; i < nCols; i++) {
+      const lx = lx0 + i * lxStep;
+      const top = lipAt(p, lx) + (vnoise1(lx / 13, seed) - 0.5) * 6;
+      topCol[i] = top;
+      capHCol[i] = 8 + 6 * vnoise1(lx / 8, seed + 9);
+      canyonCol[i] = (fbm1(lx / 210, seed + 173, 3) - 0.5) * 0.28;
+      expTopCol[i] = Math.exp(top / 380);
+      const yt = Math.ceil(c.Y(top));
+      ytCol[i] = yt;
+      if (yt < minYt) minYt = yt;
+      let mask = 0;
+      for (let fi = 0; fi < tileFalls.length && fi < 32; fi++) {
+        const f = tileFalls[fi]!;
+        if (Math.abs(lx - f.x) <= f.w * 1.9 + 52) mask |= (1 << fi);
+      }
+      colFallMask[i] = mask;
+    }
+    const Y0 = Math.max(minYt, b.oy), Yb = Math.min(b.y1, Math.ceil(c.Y(p.h)));
+    if (Y0 >= Yb) return;
+    const fc = prepFace(lx0, lxStep, nCols, faceOpts, seed);
+    const invPh = 1 / Math.max(1, p.h);
+    // Bit-exact scanline-cached 2D noise states for mist fbm, face grain, and shelf moss
+    const rnM1a = makeRowNoise(), rnM1b = makeRowNoise(), rnM2a = makeRowNoise(), rnM2b = makeRowNoise();
+    const rnGrain = makeRowNoise(), rnMoss = makeRowNoise();
+    // Row-major scanline order unlocks L1 cache locality + horizontal scanline slab caching in faceCached()!
+    for (let y = Y0; y < Yb; y++) {
+      const ly = c.ly(y + 0.5);
+      setRowNoiseY(rnM1a, ly / 24);
+      setRowNoiseY(rnM1b, (ly / 24) * 2.03);
+      setRowNoiseY(rnM2a, ly / 12);
+      setRowNoiseY(rnM2b, (ly / 12) * 2.03);
+      setRowNoiseY(rnGrain, ly / 7);
+      setRowNoiseY(rnMoss, ly / 30);
+      for (let x = X0; x < X1; x++) {
+        const ix = x - X0;
+        if (y < ytCol[ix]!) continue;
+        const lx = lx0 + ix * lxStep;
+        const top = topCol[ix]!;
+        const below = ly - top;
+        const vFrac = clamp(below * invPh, 0, 1);
+        const capH = capHCol[ix]!;
+        // Atmospheric hazed alpine moss lip harmonized with op.wall's distant cliff top
+        if (below < capH) {
+          const u = below / Math.max(1, capH);
+          const ramp = u > 0.65 ? P.range : P.moss;
+          const t = below < 1.8 ? 0.34 : u < 0.65 ? 0.52 + u * 0.16 : 0.38 + (u - 0.65) * 0.32;
+          b.set(x, y, tone(ramp, clamp(t, 0, 1), x, y, 0.16));
           continue;
         }
-        // wet rock: dark, vertically streaked, moss on the ledges
-        const runnel = vnoise(lx / 5, ly / 90, seed + 3);
-        // moss along the bedding ledges: long thin strips, thicker where they catch the light
-        const bed = Math.abs(Math.sin((ly + 30 * vnoise1(lx / 90, seed + 13)) / 21));
-        const ledge = bed < 0.16 && vnoise(lx / 30, ly / 21, seed + 7) > 0.48;
-        if (ledge && d >= 0.25) {
-          b.set(x, y, tone(P.moss, bed < 0.07 ? 0.48 : 0.68, x, y, 0.4));
+        const mistK = clamp((vFrac - 0.53) / 0.15, 0, 1);
+        // Check multi-tier organic braided waterfalls, sculpted wet rock deflection shelves & billowing gorge spray
+        let waterCol = 0;
+        let ledgeCol = 0;   // sculpted wet dark-slate protruding rock ledge right under each waterfall deflection!
+        let wetChute = 0;   // 0..1 deep glistening wet rock groove behind & flanking each cascade
+        let gorgeSpray = 0; // billowing misty plunge spray hovering behind Shiraito cottages
+        const fMask = colFallMask[ix]!;
+        if (fMask !== 0) for (let fi = 0; fi < tileFalls.length; fi++) {
+          if ((fMask & (1 << fi)) === 0) continue;
+          const f = tileFalls[fi]!;
+          const startPx = f.startY * p.h;
+          if (below < startPx - 4) continue;
+          const dropY = below - startPx;
+          const endPx = f.endY * p.h;
+          const tierPx = f.tierY * p.h;
+          const tierPx2 = f.tierY2 * p.h;
+          const sway = Math.sin(dropY / 68 + f.x * 0.03) * Math.min(8.5, dropY / 48)
+            + (vnoise1(dropY / 88, f.fseed) - 0.5) * 11
+            + (below > tierPx ? (hash1(f.fseed, 73) - 0.5) * 9 : 0);
+          const dyT1 = below - tierPx, dyT2 = below - tierPx2;
+          const isBroad = f.w > 18;
+          // Sculpted protruding wet dark-slate karst rock shelf jutting beneath each major waterfall deflection
+          if (isBroad) {
+            const shelfDy = Math.abs(dyT1) < Math.abs(dyT2) ? dyT1 : dyT2;
+            const shelfIdx = Math.abs(dyT1) < Math.abs(dyT2) ? 0 : 1;
+            if (shelfDy > -10 && shelfDy < 34) {
+              const stepDir = (hash1(f.fseed, 73) - 0.5) >= 0 ? -1 : 1;
+              const shelfCx = f.x + sway + stepDir * f.w * 0.22;
+              const shelfHW = f.w * 1.25 + 24;
+              const lsx = (lx - shelfCx) / shelfHW;
+              if (Math.abs(lsx) < 1.15) {
+                const cragTop = -4.5 + 5.0 * vnoise1(lx / 9.5, f.fseed + 83 + shelfIdx * 11) + lsx * lsx * 8.5;
+                const cragBot = 17.5 + 7.5 * vnoise1(lx / 12, f.fseed + 89 + shelfIdx * 11) - lsx * lsx * 11.0;
+                const underSh = cragBot + 7.5 + 4.0 * vnoise1(lx / 8, f.fseed + 97);
+                if (shelfDy >= cragTop && shelfDy <= cragBot) {
+                  const sFrac = (shelfDy - cragTop) / Math.max(1, cragBot - cragTop);
+                  const rockN = vnoise(lx / 5.5, ly / 4.5, f.fseed + 101);
+                  if (sFrac < 0.24 && Math.abs(lsx) > 0.56 && rockN > 0.40) {
+                    ledgeCol = rockN > 0.64 ? P.pine[2]! : P.pine[3]!;
+                  } else if (sFrac < 0.26 && lsx < 0.35) {
+                    ledgeCol = rockN > 0.48 ? P.karst[4]! : P.karst[5]!;
+                  } else if (sFrac > 0.68) {
+                    ledgeCol = rockN > 0.54 ? P.karst[7]! : P.karst[8]!;
+                  } else {
+                    ledgeCol = rockN > 0.60 ? P.karst[5]! : rockN > 0.32 ? P.karst[6]! : P.karst[7]!;
+                  }
+                } else if (shelfDy > cragBot && shelfDy <= underSh && Math.abs(lsx) < 0.96) {
+                  ledgeCol = P.karst[8]!;
+                }
+              }
+            }
+          }
+          const a1 = dyT1 > -10 && dyT1 < 26 ? Math.exp(-Math.pow((dyT1 - 2) / (dyT1 < 0 ? 6.5 : 15), 2)) : 0;
+          const a2 = isBroad && dyT2 > -10 && dyT2 < 26 ? Math.exp(-Math.pow((dyT2 - 2) / (dyT2 < 0 ? 6.5 : 15), 2)) : 0;
+          const nearTier = isBroad ? Math.max(a1, 0.90 * a2) : 0.45 * a1;
+          const half = (f.w * 0.48 + dropY * 0.010 + nearTier * f.w * 0.28) * (0.80 + 0.36 * vnoise1(dropY / 42, f.fseed + 3));
+          const rx = lx - (f.x + sway);
+          const su = rx / Math.max(1.8, half);
+          const u = Math.abs(su);
+          const fray = clamp((below / Math.max(1, endPx) - 0.56) / 0.44, 0, 1);
+          // Billowing misty plunge-spray clouds pooling beneath Shiraito Village's rock shelf (vFrac 0.48..0.86)
+          // (Skip when mistK >= 1.0 since totalMist = max(mistK, gorgeSpray * 0.92) is already 1.0!)
+          if (isBroad && mistK < 1.0 && vFrac > 0.46 && vFrac < 0.90 && u < 3.4) {
+            const spBand = Math.exp(-Math.pow((vFrac - 0.60) / 0.11, 2));
+            if (spBand * 1.25 > mistK || (mistK <= 0.02 && spBand * 1.35 > 0.12)) {
+              const spN = fbm(lx / 28, ly / 16, f.fseed + 19, 2);
+              gorgeSpray = Math.max(gorgeSpray, spBand * Math.max(0, 1 - u / (2.8 + 0.6 * spN)) * (0.55 + 0.80 * spN));
+            }
+          }
+          if (u > 1.80) continue;
+          if (u <= 1.68 && fray < 0.58) {
+            const chuteK = clamp(1 - Math.max(0, u - 0.78) / 0.90, 0, 1);
+            wetChute = Math.max(wetChute, chuteK * (isBroad ? 1.0 : 0.68));
+          }
+          if (u > 1.50) continue;
+          let strand = 0;
+          if (f.strands > 1) {
+            for (let s = 0; s < f.strands; s++) {
+              const sFrac = -0.66 + (1.32 * s) / (f.strands - 1);
+              const scx = sFrac * half + Math.sin(dropY / (34 + s * 9) + f.fseed + s * 2.1) * (3.2 + nearTier * 5);
+              const shw = Math.max(2.0, (half / f.strands) * (0.82 + 0.44 * vnoise1(dropY / 28 + s * 4, f.fseed + 11)));
+              const du = Math.abs(rx - scx) / shw;
+              if (du < 1.12) strand = Math.max(strand, Math.pow(Math.max(0, 1 - du / 1.12), 0.78));
+            }
+          } else if (u < 1.05) {
+            strand = Math.pow(Math.max(0, 1 - u / 1.05), 0.72);
+          }
+          if (strand === 0 && nearTier === 0) continue;
+          const flow = strand > 0 ? fbm(lx / 3.8, ly / 26, f.fseed + 7, 2) : 0;
+          let tierMist = 0, fineWisp = 0;
+          if (nearTier > 0) {
+            const billow = fbm(lx / 6.2, ly / 6.5, f.fseed + 8, 2);
+            fineWisp = vnoise(lx / 3.2, ly / 3.8, f.fseed + 14);
+            const wispMask = clamp((billow * 0.65 + fineWisp * 0.35 - 0.34) / 0.44, 0, 1);
+            tierMist = nearTier * Math.max(0, 1 - u / 1.42) * wispMask * 0.88;
+          }
+          const startFade = f.startY > 0 ? clamp(dropY / 18, 0, 1) : 1;
+          const cov = Math.max(strand * (0.50 + 0.52 * flow), tierMist) * startFade * (1 - fray * 0.76);
+          if (cov < 0.38) continue;
+          if (tierMist > strand * 0.68 && nearTier > 0.25) {
+            waterCol = (cov > 0.76 && fineWisp > 0.68 && u < 0.72) ? P.cloud[1]! : cov > 0.54 ? P.jade[1]! : P.jade[2]!;
+          } else if (cov < 0.50) {
+            waterCol = su > 0.14 ? P.range[1]! : P.jade[2]!;
+          } else if (su > 0.36 && flow < 0.60) {
+            waterCol = flow < 0.40 ? P.jade[3]! : P.jade[2]!;
+          } else {
+            waterCol = (flow > 0.78 && su < -0.15 && vFrac < 0.62)
+              ? P.cloud[0]!
+              : flow > 0.58 ? P.cloud[1]!
+              : flow > 0.46 ? P.cloud[2]!
+              : flow > 0.34 ? P.jade[1]! : P.jade[2]!;
+          }
+          break;
+        }
+        // Soft billowing rising canyon mist pooling directly beneath Shiraito Village's rock bluff (vFrac 0.53..0.72)
+        // + misty gorge spray plumes hovering behind Shiraito cottages (bit-exact scanline-cached 2-octave fbm!)
+        const totalMist = clamp(Math.max(mistK, gorgeSpray * 0.92), 0, 1);
+        let mn = 0;
+        if (mistK > 0.02 || gorgeSpray > 0.12) {
+          const nx1 = lx / 62, nx2 = lx / 24;
+          const f1 = (sampleRowNoise(rnM1a, nx1, seed + 313) * 0.5 + sampleRowNoise(rnM1b, nx1 * 2.03, seed + 414) * 0.25) / 0.75;
+          const f2 = (sampleRowNoise(rnM2a, nx2, seed + 317) * 0.5 + sampleRowNoise(rnM2b, nx2 * 2.03, seed + 418) * 0.25) / 0.75;
+          mn = 0.65 * f1 + 0.35 * f2;
+        }
+        if (waterCol) {
+          if (totalMist > 0.34 && totalMist * 0.92 + mn * 0.48 > 0.72) {
+            b.set(x, y, mn > 0.56 ? P.cloud[1]! : P.cloud[2]!);
+          } else b.set(x, y, waterCol);
           continue;
         }
-        let t = 0.48 + 0.14 * runnel + 0.14 * clamp(below / p.h, 0, 1);
-        if (bed < 0.24 && !ledge) t += 0.1;
-        t += (vnoise(lx / 60, ly / 50, seed + 11) - 0.5) * 0.14;
-        b.set(x, y, tone(P.karst, clamp(t, 0, 1), x, y, 0.45));
+        if (ledgeCol && totalMist < 0.55) {
+          b.set(x, y, ledgeCol);
+          continue;
+        }
+        // Early-exit pure cloud-mist pixels BEFORE faceCached() & grain noise (100% bit-exact!)
+        if (totalMist > 0.04 && totalMist * 1.06 + (mn - 0.34) * 0.64 > 0.62) {
+          b.set(x, y, mn > 0.62 ? P.cloud[1]! : mn > 0.38 ? P.cloud[2]! : P.cloud[3]!);
+          continue;
+        }
+        // Atmospheric cool blue-slate canyon wall (P.range recession so Shiraito's warm foreground rock pops!)
+        const F = faceCached(fc, ix, lx, ly, below, faceOpts, d, expTopCol[ix]!);
+        let t = F.t * 0.76 + 0.14 + canyonCol[ix]! + (sampleRowNoise(rnGrain, lx / 7, seed + 201) - 0.5) * 0.05;
+        if (below < capH + 8) t = Math.max(t, 0.62 - (below - capH) * 0.02);
+        const wetK = wetChute > 0.02
+          ? clamp(wetChute * 0.92 + (F.t - 0.48) * 0.42 + (vnoise(lx / 14, ly / 18, seed + 221) - 0.5) * 0.38, 0, 1)
+          : 0;
+        if (wetK > 0.15) t += wetK * 0.28;
+        if (totalMist > 0.04) {
+          t = t * (1 - totalMist * 0.62) + 0.08 * totalMist;
+        }
+        if (wetK > 0.72 && totalMist < 0.52) {
+          b.set(x, y, tone(P.karst, clamp(t + 0.14, 0.44, 0.94), x, y, 0.12));
+          continue;
+        }
+        const shelfMoss = F.mat === "moss" || (F.t < 0.44 && sampleRowNoise(rnMoss, lx / 40, seed + 241) > 0.74);
+        if (shelfMoss && totalMist < 0.45 && wetK < 0.50) {
+          const mt = clamp(0.46 + t * 0.38, 0.34, 0.88);
+          b.set(x, y, mt < 0.54 ? P.moss[5]! : tone(P.pine, clamp(mt - 0.18, 0.22, 0.78), x, y, 0.12));
+        } else {
+          b.set(x, y, tone(P.range, clamp(t * 0.90 + 0.04, 0.08, 0.94), x, y, 0.12));
+        }
       }
     }
   },
@@ -402,17 +880,246 @@ export interface PlainP {
   amp?: number;
   /** Dissolves into the haze over this many px at its east end (default 0: a plain cut). */
   fadeEnd?: number;
+  /** Dissolves organically into cloud-mist over this many px at its bottom edge (default 0: solid to foot). */
+  fadeSouth?: number;
 }
 
 export const plain = definePainter<PlainP>("plain", {
   bounds(p) {
-    return [-2, -(p.amp ?? 6) - 4, p.w + 2, p.foot + 2];
+    const amp = p.amp ?? 6;
+    const topPad = p.ramp === "range" && amp >= 12 ? Math.max(150, amp * 8) : p.ramp === "pine" && amp >= 5 ? 68 : amp + 4;
+    return [-2, -topPad, p.w + 2, p.foot + 2];
   },
   paint(c, p) {
-    const b = c.buf;
+    const b = c.buf, seed = c.seed;
     const ramp = p.ramp === "moss" ? P.moss : p.ramp === "pine" ? P.pine : p.ramp === "karst" ? P.karst : P.range;
     const amp = p.amp ?? 6;
     const X0 = Math.max(b.ox, Math.floor(c.X(0))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w)));
+    if (X0 >= X1) return;
+
+    // 1. Misty Guilin / Ha Long limestone karst mountain horizon (Hoai Pho mid plane: ramp="range", amp >= 12)
+    // Multi-tiered rounded karst sugarloaves, compound limestone domes & wooded foothills with soft draped foliage
+    // and wandering cove mist — ZERO 45-degree straight-sided triangle pyramids or flat horizontal grey bands!
+    if (p.ramp === "range" && amp >= 12) {
+      const Yb = Math.min(b.y1, Math.ceil(c.Y(p.foot)));
+      // Compound Guilin karst cluster profile: clusters of 2-3 steep rounded bell/dome limestone towers
+      // with organic shoulder crags & connecting saddles (never linear geometric triangle cones!)
+      const karstLayer = (lx: number, cell: number, sOff: number, maxH: number, towerPow: number): { h: number; spineX: number; pkH: number } => {
+        const ci = Math.floor(lx / cell);
+        let bestH = 0, bestSpine = lx, bestPkH = maxH * 0.5;
+        for (let k = ci - 2; k <= ci + 2; k++) {
+          if (hash1(k, seed + sOff + 3) < 0.14) continue;
+          const baseCx = (k + 0.18 + 0.64 * hash1(k, seed + sOff)) * cell;
+          const mainH = maxH * (0.44 + 0.56 * hash1(k, seed + sOff + 31));
+          const mainW = cell * (0.18 + 0.16 * hash1(k, seed + sOff + 17));
+          // 1 main limestone sugarloaf + 2 asymmetric flanking shoulder domes/turrets per cluster
+          const subCount = hash1(k, seed + sOff + 7) > 0.35 ? 3 : 2;
+          for (let j = 0; j < subCount; j++) {
+            const jOff = j === 0 ? 0 : (j === 1 ? -1 : 1) * mainW * (0.68 + 0.42 * hash1(k * 7 + j, seed + sOff + 19));
+            const cx = baseCx + jOff;
+            const hw = mainW * (j === 0 ? 1.0 : 0.62 + 0.28 * hash1(k * 7 + j, seed + sOff + 23));
+            const pkH = mainH * (j === 0 ? 1.0 : 0.54 + 0.32 * hash1(k * 7 + j, seed + sOff + 29));
+            const dx = (lx - cx) / hw;
+            if (Math.abs(dx) >= 1.08) continue;
+            // Rounded steep-flanked Guilin karst dome (superellipse bell curve — broad rounded crown, steep flanks,
+            // flared talus skirt at the foot — NEVER a sharp 45-degree triangular point!)
+            const lean = (hash1(k * 11 + j, seed + sOff + 43) - 0.5) * 0.34;
+            const u = clamp(Math.abs(dx - lean * (1 - Math.abs(dx) * 0.7)), 0, 1.08);
+            const bell = u < 1 ? Math.pow(1 - Math.pow(u, towerPow), 0.58) : 0;
+            const skirt = Math.exp(-u * u * 2.8) * 0.22;
+            // Craggy weathered limestone shoulder ledges & scalloped summit silhouette
+            const crag = 0.86 + 0.22 * fbm1(lx / 22 + k * 2.3 + j * 4.1, seed + sOff + 59, 3)
+              + 0.08 * vnoise1(lx / 9 + j * 5.7, seed + sOff + 61);
+            const hh = pkH * clamp(bell * 0.92 + skirt, 0, 1.04) * crag;
+            if (hh > bestH) {
+              bestH = hh;
+              bestSpine = cx + lean * hw * 0.35;
+              bestPkH = pkH;
+            }
+          }
+        }
+        // Organic wooded headland foothills that open into tranquil mirror-water lagoon bays between
+        // karst clusters (never ruling an unbroken shelf across open bays!)
+        const bay = clamp((fbm1(lx / 240, seed + sOff + 73, 2) - 0.36) / 0.34, 0, 1);
+        const footH = bay > 0.02 ? (6 + 19 * fbm1(lx / 95, seed + sOff + 71, 3)) * bay * bay : 0;
+        if (footH > bestH) return { h: footH, spineX: lx + 12, pkH: Math.max(20, footH) };
+        return { h: bestH, spineX: bestSpine, pkH: bestPkH };
+      };
+      for (let x = X0; x < X1; x++) {
+        const lx = c.lx(x + 0.5);
+        // Three overlapping depth tiers: far misty peaks, mid sculpted karst towers, near wooded limestone hillocks
+        const farR = karstLayer(lx + 155, 360, 101, 134, 2.25);
+        const midR = karstLayer(lx + 42, 270, 211, 104, 2.35);
+        const nearR = karstLayer(lx - 68, 195, 317, 56, 2.05);
+        const topY = -Math.max(farR.h, midR.h, nearR.h);
+        const Yt = Math.max(b.oy, Math.floor(c.Y(topY)));
+        // Localized mountain-cove mist pockets (kept strictly tucked under tall karst clusters —
+        // zero flat pale-cyan stripe across open bays; HOAIPHO_FOG carries the true mirrored air mist!)
+        const peakPresence = clamp((Math.max(farR.h, midR.h, nearR.h) - 18) / 48, 0, 1);
+        const mistPool = peakPresence * Math.max(0, 10 * (fbm1(lx / 118, seed + 307, 2) - 0.34) + 5 * vnoise1(lx / 46, seed + 309));
+        for (let y = Yt; y < Yb; y++) {
+          const ly = c.ly(y + 0.5);
+          if (p.fadeEnd && lx > p.w - p.fadeEnd && bayer4(x, y) >= (p.w - lx) / p.fadeEnd) continue;
+          if (ly >= 0) {
+            // Soft deep blue-slate bay water base below the horizon waterline
+            const dt = 0.42 + 0.34 * clamp(ly / Math.max(1, p.foot), 0, 1) + (vnoise(lx / 24, ly / 10, seed + 5) - 0.5) * 0.1;
+            b.set(x, y, tone(P.range, clamp(dt, 0.24, 0.86), x, y, 0.14));
+            continue;
+          }
+          const elev = -ly;
+          const inNear = elev <= nearR.h;
+          const inMid = elev <= midR.h;
+          const inFar = elev <= farR.h;
+          if (!inNear && !inMid && !inFar) continue;
+          // Soft patchy bay mist wisps drifting gently around coves (never a flat horizontal band!)
+          const mistN = mistPool > 1 && elev < mistPool * 1.85 ? fbm(lx / 38, ly / 14, seed + 311, 2) : 0;
+          const mistWisp = mistPool > 1 ? clamp(1 - elev / Math.max(4, mistPool * (0.75 + 0.65 * mistN)), 0, 1) * (0.48 + 0.52 * mistN) : 0;
+
+          if (inNear) {
+            // Nearer misty blue-slate Guilin foothills & tree-tufted headland ridges (harmonized with
+            // Hoai Pho's atmospheric blue-slate depth — never harsh dark grey blobs or neon mint stripes!)
+            const belowTop = nearR.h - elev;
+            const warp = (fbm(lx / 18, ly / 22, seed + 341, 2) - 0.5) * 26;
+            const litSide = clamp((lx + warp - nearR.spineX) / 48, -1, 1);
+            const foliage = fbm(lx / 10, ly / 8, seed + 351, 2);
+            const flute = (fbm(lx / 10, ly / 24, seed + 353, 2) - 0.5) * 0.22;
+            const baseLift = clamp(1 - elev / (22 + 12 * vnoise1(lx / 58, seed + 359)), 0, 1) * 0.14;
+            let t = 0.44 + litSide * 0.16 + flute + (0.5 - foliage) * 0.14 - baseLift;
+            if (belowTop < 2.2 && litSide < 0.2) t -= 0.10;
+            t = t * (1 - mistWisp * 0.62) + 0.08 * mistWisp;
+            if (mistWisp > 0.72) { b.set(x, y, P.cloud[2]!); continue; }
+            b.set(x, y, tone(P.range, clamp(t, 0.18, 0.72), x, y, 0.14));
+          } else if (inMid) {
+            // Mid-distance sculpted Guilin karst massifs: wandering ridge spurs, vertical limestone flutes,
+            // misty blue-slate shadow gullies & soft horizon lift (ZERO flat 45-deg cones or mint outlines!)
+            const belowTop = midR.h - elev;
+            const ridgeWobble = (fbm1(ly / 18 + lx / 160, seed + 241, 3) - 0.5) * 34;
+            const relX = (lx + ridgeWobble - midR.spineX) / 44;
+            const flute = (fbm(lx / 10, ly / 28, seed + 251, 3) - 0.5) * 0.26;
+            const strata = (fbm(lx / 26, ly / 10, seed + 257, 2) - 0.5) * 0.14;
+            const gully = fbm(lx / 15, ly / 19, seed + 263, 2);
+            // Sunlit pale-mist west limestone face vs cool blue-slate shaded east gullies
+            const shade = clamp(0.28 + Math.tanh(relX * 1.15) * 0.18 + flute + strata + (gully < 0.34 ? 0.08 : 0), 0.10, 0.68);
+            const baseLift = clamp(1 - elev / (26 + 14 * vnoise1(lx / 64, seed + 269)), 0, 1) * 0.14;
+            let t = shade - baseLift - (belowTop < 2.2 && relX < 0.2 ? 0.08 : 0);
+            t = t * (1 - mistWisp * 0.65) + 0.06 * mistWisp;
+            if (mistWisp > 0.68) { b.set(x, y, P.cloud[2]!); continue; }
+            b.set(x, y, tone(P.range, clamp(t, 0.08, 0.64), x, y, 0.14));
+          } else {
+            // Far pale misty Guilin domes receding softly into sunlit horizon air
+            const belowTop = farR.h - elev;
+            const ridgeWobble = (fbm1(ly / 22 + lx / 200, seed + 141, 2) - 0.5) * 38;
+            const relX = (lx + ridgeWobble - farR.spineX) / 56;
+            const tex = (fbm(lx / 16, ly / 24, seed + 151, 2) - 0.5) * 0.16;
+            let t = 0.14 + Math.tanh(relX * 0.95) * 0.09 + tex - (belowTop < 2.0 ? 0.05 : 0);
+            t *= 1 - mistWisp * 0.58;
+            if (mistWisp > 0.60 || t < 0.05) { b.set(x, y, P.cloud[2]!); continue; }
+            b.set(x, y, tone(P.range, clamp(t, 0.04, 0.38), x, y, 0.12));
+          }
+        }
+      }
+      return;
+    }
+
+    // 2. Organic wooded lagoon islets, willow/cypress spits & reed shoals (Hoai Pho back plane: ramp="pine", amp >= 5)
+    // Leaves wide tranquil open-water mirror bays between wooded headlands so reflected Guilin peaks read
+    // clearly — ZERO ruler-straight row of uniform green dome bumps!
+    if (p.ramp === "pine" && amp >= 5) {
+      const Yb = Math.min(b.y1, Math.ceil(c.Y(p.foot)));
+      const fadeW = p.fadeEnd ?? 140;
+      for (let x = X0; x < X1; x++) {
+        const lx = c.lx(x + 0.5);
+        const eastTaper = fadeW > 0 && lx > p.w - fadeW ? clamp((p.w - lx) / fadeW, 0, 1) : 1;
+        // Broad organic islet/spit distribution (~42% open mirror lagoon bays, varied headland widths)
+        const isleN = fbm1(lx / 270, seed + 17, 2) * 0.64 + vnoise1(lx / 110, seed + 19) * 0.36;
+        const landRaw = clamp((isleN - 0.45) / 0.25, 0, 1);
+        const landK = landRaw * landRaw * (3 - 2 * landRaw) * eastTaper;
+        // Delicate detached shoreline reed-shoal wisps occasionally breaking open water bays
+        const reedPatch = landK <= 0.04 && fbm1(lx / 48, seed + 25, 2) > 0.66
+          ? clamp((fbm1(lx / 48, seed + 25, 2) - 0.66) / 0.16, 0, 1) * eastTaper : 0;
+        if (landK <= 0.03 && reedPatch <= 0.04) continue;
+
+        let crownH = 0;
+        let crownDx = 0;
+        let isSpire = false;
+        let isReed = false;
+        if (landK > 0.03) {
+          // Tapered mossy spit base + asymmetric multi-scale trees (tall narrow cypress spires + broad willows)
+          const bankBase = (1.5 + 4.5 * fbm1(lx / 36, seed + 23, 2)) * landK;
+          crownH = bankBase;
+          const ci = Math.floor(lx / 46);
+          for (let k = ci - 2; k <= ci + 2; k++) {
+            const hKeep = hash1(k, seed + 29);
+            if (hKeep < 0.26) continue;
+            const cx = (k + 0.14 + 0.72 * hash1(k, seed + 31)) * 46;
+            const tall = hash1(k, seed + 33) > 0.60;
+            const rx = tall ? (11 + 10 * hash1(k, seed + 37)) : (16 + 22 * hash1(k, seed + 37));
+            const dx = (lx - cx) / rx;
+            if (Math.abs(dx) >= 1) continue;
+            // Organic multi-tuft willow domes & rounded irregular riverside cypress/pine clusters (zero geometric cones!)
+            const dome = Math.pow(1 - dx * dx, tall ? 0.85 : 0.52);
+            const tier = tall ? (0.80 + 0.34 * Math.cos(dx * 5.2 + k) * (1 - Math.abs(dx)) + 0.24 * fbm1(lx / 4.8 + k * 3.1, seed + 43, 2)) : (0.82 + 0.30 * fbm1(lx / 6.2 + k * 2.7, seed + 43, 2));
+            const peakH = tall
+              ? (20 + 24 * hash1(k, seed + 41)) * Math.pow(landK, 0.68)
+              : (10 + 20 * hash1(k, seed + 41)) * Math.pow(landK, 0.75);
+            const ch = peakH * dome * tier;
+            if (ch > crownH) { crownH = ch; crownDx = dx; isSpire = tall; }
+          }
+          // Low feathery shoreline reeds tapering off the islet tips
+          if (landK < 0.38) {
+            const rh = (4 + 7 * hash1(Math.floor(lx / 2.6), seed + 51)) * clamp(landK / 0.30, 0, 1) * (vnoise1(lx / 7.5, seed + 52) > 0.35 ? 1 : 0.3);
+            if (rh > crownH) { crownH = rh; isReed = true; }
+          }
+        } else {
+          // Sparse reed tuft rising quietly out of an open bay shoal
+          const blade = hash1(Math.floor(lx / 2.2), seed + 55);
+          if (blade < 0.34) continue;
+          crownH = (3 + 8 * blade) * reedPatch;
+          isReed = true;
+        }
+        if (crownH < 1.2) continue;
+        // Gently undulating water-edge contact line (never a razor-flat horizontal dark bar!)
+        const wlY = 1.5 - 2.6 * landK * vnoise1(lx / 16, seed + 53);
+        const Yt = Math.max(b.oy, Math.floor(c.Y(-crownH)));
+        const yBot = isReed && landK <= 0.03 ? Math.min(Yb, Math.ceil(c.Y(2))) : Yb;
+        for (let y = Yt; y < yBot; y++) {
+          const ly = c.ly(y + 0.5);
+          if (ly < -crownH) continue;
+          if (eastTaper < 1 && ly >= 0 && bayer4(x, y) >= eastTaper) continue;
+          if (ly >= 2) {
+            // Underwater bank body strictly beneath actual wooded headlands (zero Bayer vertical bars!)
+            if (landK < 0.16) continue;
+            const dt = 0.52 + 0.34 * clamp(ly / Math.max(1, p.foot), 0, 1) + (vnoise(lx / 12, ly / 6, seed + 47) - 0.5) * 0.14;
+            b.set(x, y, tone(P.pine, clamp(dt, 0.34, 0.96), x, y, 0.14));
+            continue;
+          }
+          if (isReed) {
+            const rn = vnoise(lx / 2.2, ly / 4.0, seed + 63);
+            if (ly < -crownH * 0.65 && rn < 0.42) continue;
+            b.set(x, y, ly > -1.5 ? P.pine[3]! : rn > 0.62 ? P.moss[4]! : P.pine[1]!);
+            continue;
+          }
+          // Soft mossy earth/stone water edge tapering gently into the lagoon
+          if (ly > wlY - 1.4 && landK > 0.25) {
+            const rn = vnoise(lx / 6.5, ly / 3.5, seed + 59);
+            b.set(x, y, rn > 0.66 ? P.karst[6]! : rn > 0.34 ? P.pine[3]! : P.pine[4]!);
+            continue;
+          }
+          // Layered painterly willow & alpine cypress canopy shading (airy rim breakups + sunlit upper-left tips)
+          const depth = ly - (-crownH);
+          const dFrac = clamp(depth / Math.max(4, crownH), 0, 1);
+          const fn = vnoise(lx / (isSpire ? 2.8 : 4.0), ly / 3.4, seed + 61);
+          if (depth < 2.6 && fn < 0.24) continue;
+          const sh = dFrac * 0.64 + crownDx * 0.26 + (0.5 - fn) * 0.36 + (isSpire ? 0.08 : 0);
+          if (depth < 2.8 && crownDx < 0.25 && fn > 0.48) { b.set(x, y, isSpire ? P.pine[0]! : P.moss[4]!); continue; }
+          b.set(x, y, sh < 0.22 ? P.pine[0]! : sh < 0.46 ? P.pine[1]! : sh < 0.72 ? P.pine[2]! : P.pine[3]!);
+        }
+      }
+      return;
+    }
+
+    // 3. Default flat/gently undulating ground plain (Kagami backdrop & far plain)
+    const southFade = p.fadeSouth ?? 0;
     for (let x = X0; x < X1; x++) {
       const lx = c.lx(x + 0.5);
       const top = -amp * fbm1(lx / 70, c.seed, 3);
@@ -420,11 +1127,26 @@ export const plain = definePainter<PlainP>("plain", {
       for (let y = Math.max(Yt, b.oy); y < Yb; y++) {
         const ly = c.ly(y + 0.5);
         const below = ly - top;
+        // Organic billowing cloud-sea underside feathering (eliminates hard horizontal bottom shelf during Silk Line climbs!)
+        let southCloud = 0;
+        if (southFade > 0 && ly > p.foot - southFade) {
+          const ry = p.foot - ly;
+          const n0 = fbm(lx / 64, ly / 26, c.seed + 41, 3);
+          const n1 = vnoise(lx / 18, ly / 12, c.seed + 43);
+          const k = clamp((ry + (n0 - 0.48) * southFade * 0.95 + (n1 - 0.5) * southFade * 0.24) / southFade, 0, 1);
+          if (k < 0.44 + (vnoise1(lx / 150, c.seed + 47) - 0.5) * 0.08) continue;
+          southCloud = clamp(1 - (k - 0.44) / 0.42, 0, 1);
+        }
         // nearer rows (further down the frame) are a little darker and more textured
         let t = 0.3 + 0.35 * clamp(below / Math.max(1, p.foot), 0, 1) + (vnoise(lx / 11, ly / 5, c.seed + 3) - 0.5) * 0.18;
-        if (y === Yt) t = 0.15;
+        if (y === Yt && p.ramp !== "range") t = 0.15;
         // (its east end thins out pixel by pixel into the haze)
         if (p.fadeEnd && lx > p.w - p.fadeEnd && bayer4(x, y) >= (p.w - lx) / p.fadeEnd) continue;
+        if (southCloud > 0.45) {
+          b.set(x, y, southCloud > 0.78 ? P.cloud[1]! : P.cloud[2]!);
+          continue;
+        }
+        if (southCloud > 0.02) t = t * (1 - southCloud * 0.72) + 0.08 * southCloud;
         b.set(x, y, tone(ramp, clamp(t, 0, 1), x, y, 0.5));
       }
     }

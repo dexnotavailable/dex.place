@@ -4,9 +4,25 @@
 //   node --test src/tesu/art/library/sky/sky.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import "./index.ts";
 import { painter, ctxFor } from "../../painter.ts";
 import { IdxBuf } from "../../raster.ts";
+import { openingSky, FALL_CLOUDS, fallPoint } from "../../../world/sections/opening-sky.ts";
+import { kagamiBackdrop } from "../../../world/sections/kagami-backdrop.ts";
+import { bobOffset } from "../../../render/bob.ts";
+import { keysAt, BEATS } from "../../../opening/timeline.ts";
+import { PLANES } from "../../../world/types.ts";
+import { planeXf, rowOf } from "../../../render/view.ts";
+import { H } from "../../../config.ts";
+import { DECK_Y, LAKE_Y } from "../../../world/sections/common.ts";
+import { VEILS, altAt, fallAir, fallLeaves, fallVeils } from "../../../opening/sky.ts";
+import { fallSkyShare } from "../../../opening/fall-sky.ts";
+import { Camera, adaptFraming, framingAt } from "../../../camera.ts";
+import { STRIP, STRIP_NEAR, WorldPaper } from "../../../opening/paper.ts";
+import { COLORS, isPaperColor } from "../../../../site/motion/pixel-loader.ts";
 
 const CASES = [
   ["sky.karst", { w: 900, h: 216, rows: 3, look: "far", mist: 40, green: 0.6 }],
@@ -53,3 +69,832 @@ for (const [kind, p] of CASES) {
     }
   });
 }
+
+function collectSkyManifestDirs(root) {
+  const dirs = [];
+  for (const name of readdirSync(root)) {
+    if (!name.startsWith("sky-")) continue;
+    const p = join(root, name);
+    if (!statSync(p).isDirectory()) continue;
+    if (existsSync(join(p, "manifest.json"))) dirs.push(p);
+    for (const sub of readdirSync(p)) {
+      const sp = join(p, sub);
+      if (statSync(sp).isDirectory() && existsSync(join(sp, "manifest.json"))) dirs.push(sp);
+    }
+  }
+  return dirs.sort();
+}
+
+function webpChunks(buf) {
+  assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", "WebP RIFF header");
+  assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", "WebP signature");
+  const chunks = [];
+  let off = 12;
+  while (off + 8 <= buf.length) {
+    const tag = buf.subarray(off, off + 4).toString("ascii");
+    const len = buf.readUInt32LE(off + 4);
+    chunks.push(tag);
+    off += 8 + len + (len & 1);
+  }
+  return chunks;
+}
+
+test("public/art/parts/sky-* assets: valid manifests (count 1) and lossless zero-EXIF WebPs", () => {
+  const partsRoot = fileURLToPath(new URL("../../../../../public/art/parts", import.meta.url));
+  const dirs = collectSkyManifestDirs(partsRoot);
+  assert.ok(dirs.length >= 30, `expected >= 30 sky part manifest dirs, found ${dirs.length}`);
+  for (const dir of dirs) {
+    const man = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    assert.equal(man.count, 1, `${dir}: manifest count must be 1`);
+    assert.ok(Number.isInteger(man.w) && man.w > 0, `${dir}: invalid w ${man.w}`);
+    assert.ok(Number.isInteger(man.h) && man.h > 0, `${dir}: invalid h ${man.h}`);
+    assert.ok(man.ax >= 0 && man.ax <= man.w, `${dir}: ax out of bounds`);
+    assert.ok(man.ay >= 0 && man.ay <= man.h, `${dir}: ay out of bounds`);
+    const webpPath = join(dir, "00.webp");
+    assert.ok(existsSync(webpPath), `${dir}: missing 00.webp`);
+    const chunks = webpChunks(readFileSync(webpPath));
+    assert.ok(chunks.includes("VP8L"), `${dir}: 00.webp must be lossless VP8L (chunks: ${chunks.join(",")})`);
+    for (const forbidden of ["EXIF", "XMP ", "ICCP"]) {
+      assert.ok(!chunks.includes(forbidden), `${dir}: 00.webp contains stripped metadata chunk ${forbidden}`);
+    }
+  }
+});
+
+test("openingSky: places multi-depth TESU Shinkai sky architecture (native 1.0, unflipped, reflect: false)", () => {
+  const sprites = [], mists = [];
+  const stub = { sprite: (s) => sprites.push(s), mist: (m) => mists.push(m) };
+  openingSky(stub);
+  assert.ok(mists.some((m) => m.after === "back" && m.x0 <= 75 * H && m.x1 >= 200 * H && m.density >= 0.95), "missing lower-chasm valley mist bridging Kagami and Gate Road");
+  const worldSky = sprites.filter((s) => (s.plane === "sky" || s.plane === "far" || s.plane === "mid" || s.plane === "play") && !s.id.startsWith("fall-"));
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  assert.ok(worldSky.some((s) => s.id === "sky-cirrus-tsuji"), "missing Tsuji/eastern zenith cirrus layer");
+  assert.ok(worldSky.filter((s) => s.id.startsWith("sky-horizon-")).length >= 7, "missing panoramic horizon bank layer");
+  assert.ok(worldSky.some((s) => s.id.startsWith("sky-mid-")), "missing mid-far cumulus wings");
+  assert.ok(worldSky.filter((s) => s.id.startsWith("sky-yuemen-crest-")).length >= 5, "missing Yuemen rolling cloud-sea crests");
+  assert.ok(worldSky.filter((s) => s.id.startsWith("sky-eastern-unkai-")).length >= 4, "missing eastern summit mid-chasm Unkai cloud waves");
+  assert.ok(worldSky.filter((s) => s.id.startsWith("sky-tsuji-chasm-")).length >= 4, "missing Tsuji/East Pavilion chasm cloud-sea billows");
+  assert.ok(worldSky.filter((s) => s.id.startsWith("sky-unkai-hop-")).length >= 12, "missing Pillar Hop swirling Unkai cloud sea");
+  assert.ok(worldSky.filter((s) => s.id.startsWith("sky-hoaipho-")).length >= 6, "missing Hoài Phố harbour Shinkai sky layers");
+  for (const s of worldSky.filter((q) => q.id.startsWith("sky-hoaipho-"))) {
+    assert.equal(s.under, false, `${s.id}: Hoài Phố / Silk Line clouds must draw over far plain slabs (under: false) to avoid horizontal cutoff`);
+  }
+  const bellVeil = worldSky.find((s) => s.id === "sky-isle-veil-bell");
+  const drumVeil = worldSky.find((s) => s.id === "sky-isle-veil-drum");
+  assert.ok(bellVeil, "missing Bell sky-isle aerial mist veil");
+  assert.ok(drumVeil, "missing Drum sky-isle aerial mist veil");
+  assert.notEqual(bellVeil.p.sets[0].base, drumVeil.p.sets[0].base, "Bell and Drum must use distinct aerial mist veil parts");
+  for (const s of worldSky) {
+    assert.equal(s.reflect, false, `${s.id}: sky sprites must not corrupt water landAt reflection buffer`);
+    assert.ok(!s.flip, `${s.id}: sky clouds must never flip (consistent upper-left sun)`);
+    assert.ok(Array.isArray(s.p?.sets) && s.p.sets.length === 1 && s.p.sets[0].level === 1.0, `${s.id}: must use native level 1.0`);
+    const base = s.p.sets[0].base;
+    assert.ok(base.startsWith("/art/parts/sky-"), `${s.id}: unexpected part base ${base}`);
+    assert.ok(existsSync(join(partsRoot, base, "00.webp")), `${s.id}: missing asset ${base}00.webp`);
+    if (s.id.startsWith("sky-horizon-") || s.id.startsWith("sky-yuemen-crest-") || s.id.startsWith("sky-tsuji-chasm-")) {
+      assert.ok(Array.isArray(s.fadeFoot) && s.fadeFoot.length === 2, `${s.id}: horizon/sea crest must dissolve into mist via fadeFoot`);
+    }
+    if (s.id.startsWith("sky-unkai-hop-")) {
+      assert.equal(s.plane, "play", `${s.id}: Pillar Hop Unkai cloud sea must live on play plane after back mist`);
+      assert.equal(s.under, true, `${s.id}: Pillar Hop Unkai cloud sea must draw under play cliff/pillars/cables/charms`);
+    }
+    if (s.id.startsWith("sky-isle-veil-")) {
+      assert.equal(s.under, false, `${s.id}: aerial veil must draw over isle root`);
+      assert.ok(s.bob && s.bob.ay > 0 && s.bob.py > 0, `${s.id}: aerial veil must bob with sky isle`);
+    }
+  }
+});
+
+test("FALL_CLOUDS opening plunge: zero nearby vertically stacked duplicate silhouettes across plunge beats", () => {
+  for (const T of [1.8, 5.0, 9.0, 11.0]) {
+    const s0 = keysAt(T, BEATS.her.catchXH * H, 1600, 900);
+    const cam = { cx: s0.cx, cy: DECK_Y, zoom: s0.zoom, anchor: s0.anchor, horizon: s0.horizon, W: 1600, H: 900 };
+    const vis = [];
+    for (const c of FALL_CLOUDS) {
+      const [wx, wy] = fallPoint(c.T, c.plane, c.fx, c.fy);
+      const r = PLANES[c.plane].rate, xf = planeXf(cam, r);
+      const sx = wx * r * xf.g + xf.offX, sy = wy * r * xf.g + xf.offY;
+      if (sx > -100 && sx < 1700 && sy > -50 && sy < 950) vis.push({ id: c.id, cloud: c.cloud, sx, sy });
+    }
+    for (let i = 0; i < vis.length; i++) {
+      for (let j = i + 1; j < vis.length; j++) {
+        const a = vis[i], b = vis[j];
+        if (a.cloud !== b.cloud) continue;
+        assert.ok(
+          Math.abs(a.sx - b.sx) >= 350 || Math.abs(a.sy - b.sy) >= 420,
+          `T=${T}: stacked duplicate silhouette ${a.cloud}: ${a.id} (${Math.round(a.sx)},${Math.round(a.sy)}) vs ${b.id} (${Math.round(b.sx)},${Math.round(b.sy)})`,
+        );
+      }
+    }
+  }
+});
+
+test("opening VEILS: no corner wisp parked directly over the top-left morning sun quadrant", () => {
+  for (const v of VEILS) {
+    if (v.edge > 0) continue; // full-frame cloud passages (e.g. T=6.95) stay intact
+    assert.ok(
+      !(v.fx < 0.25 && v.fy < 0.35),
+      `corner veil at T=${v.T} (fx=${v.fx}, fy=${v.fy}) overlaps the top-left morning sun`,
+    );
+  }
+});
+
+test("opening STRIP_NEAR talisman: high-contrast washi + cinnabar + sumi brushwork with clean chamfered tip", () => {
+  assert.equal(STRIP_NEAR.w, 15);
+  assert.equal(STRIP_NEAR.h, 60);
+  const lum = (c) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+  let minL = Infinity, maxL = -Infinity;
+  let cinnabar = 0;
+  for (const idx of STRIP_NEAR.front) {
+    if (!idx) continue;
+    assert.ok(isPaperColor(idx), `non-paper index ${idx}`);
+    const rgb = COLORS[idx];
+    const l = lum(rgb);
+    if (l < minL) minL = l;
+    if (l > maxL) maxL = l;
+    if (rgb[0] - rgb[2] > 110 && rgb[0] > 160 && rgb[1] < 115) cinnabar++;
+  }
+  assert.ok(maxL - minL > 140, `talisman needs bold washi-vs-sumi contrast (${(maxL - minL).toFixed(1)})`);
+  assert.ok(cinnabar >= 120, `talisman needs crisp vermilion-cinnabar border & hanko (${cinnabar} texels)`);
+  // clean symmetrical chamfered tip: row 58 has 2 corner tapers, row 59 has 4 corner tapers (6 total)
+  const r58 = [...STRIP_NEAR.front.slice(58 * 15, 59 * 15)];
+  const r59 = [...STRIP_NEAR.front.slice(59 * 15, 60 * 15)];
+  assert.equal(r58[0], 0);
+  assert.equal(r58[14], 0);
+  assert.equal(r58.filter((c) => !c).length, 2);
+  assert.equal(r59[0], 0);
+  assert.equal(r59[1], 0);
+  assert.equal(r59[13], 0);
+  assert.equal(r59[14], 0);
+  assert.equal(r59.filter((c) => !c).length, 4);
+});
+
+test("opening WorldPaper edge-on & 3D-twist tumble: continuous solid 4-connected ivory+gold ribbon with zero dot dropout", () => {
+  const rot2 = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  const mk = (fn) => {
+    const pts = [];
+    for (let r = 0; r <= 5; r++) {
+      const [lx, ly, lz, rx, ry, rz] = fn(r / 5);
+      pts.push([lx, ly, lz], [rx, ry, rz]);
+    }
+    return { pts, tex: STRIP };
+  };
+  const cases = [
+    ["edge-84deg-arc", mk((v) => {
+      const y = (v * 20 - 10) * 0.66, c = -Math.sin(v * Math.PI) * 3.8, hw = 2.5 * 0.66 * 0.08;
+      const [lx, ly] = rot2(c - hw, y, 0.68), [rx, ry] = rot2(c + hw, y, 0.68);
+      return [lx, ly, -2.5, rx, ry, 2.5];
+    })],
+    ["edge-90deg-zero", mk((v) => {
+      const y = (v * 20 - 10) * 0.66, c = -Math.sin(v * Math.PI) * 4.2;
+      const [lx, ly] = rot2(c, y, 0.72);
+      return [lx, ly, -2.5, lx, ly, 2.5];
+    })],
+    ["twist-bowtie", mk((v) => {
+      const y = (v * 20 - 10) * 0.66, a = v * Math.PI, hw = 2.5 * 0.66 * Math.cos(a), z = 2.5 * Math.sin(a);
+      const [lx, ly] = rot2(-hw, y, 0.42), [rx, ry] = rot2(hw, y, 0.42);
+      return [lx, ly, -z, rx, ry, z];
+    })],
+  ];
+  const rgbPaper = new Set(COLORS.map((c, i) => (i && isPaperColor(i) ? c.map((v) => v / 255).join() : null)).filter(Boolean));
+  for (const [label, pose] of cases) {
+    const cells = [];
+    WorldPaper.draw(pose, (x, y) => [x * 2 + 200, y * 2 + 200], null, false, (x, y, c, s) => cells.push({ x, y, c, s }), { h: 180, w: 1 });
+    assert.ok(cells.length >= 170, `${label}: too thin (${cells.length} cells)`);
+    const B = cells[0].s;
+    assert.equal(B, 3, `${label}: expected B=3`);
+    for (const q of cells) assert.ok(rgbPaper.has(q.c.join()), `${label}: non-paper RGB`);
+    const grid = new Set(cells.map((q) => `${q.x},${q.y}`));
+    const seen = new Set();
+    let comps = 0;
+    for (const k of grid) {
+      if (seen.has(k)) continue;
+      comps++;
+      const stack = [k];
+      seen.add(k);
+      while (stack.length) {
+        const [cx, cy] = stack.pop().split(",").map(Number);
+        for (const [dx, dy] of [[B, 0], [-B, 0], [0, B], [0, -B]]) {
+          const nk = `${cx + dx},${cy + dy}`;
+          if (grid.has(nk) && !seen.has(nk)) { seen.add(nk); stack.push(nk); }
+        }
+      }
+    }
+    assert.equal(comps, 1, `${label}: must form 1 solid 4-connected ribbon (got ${comps} fragments)`);
+  }
+});
+
+test("opening fallLeaves: zero green tree-leaf specks at high plunge altitudes (T <= 15.0)", () => {
+  for (const T of [3.0, 6.5, 9.0, 12.0, 13.6, 14.8]) {
+    const leaves = fallLeaves(T, 1600, 900, [800, 450], 4);
+    assert.equal(leaves.length, 0, `T=${T}: high-altitude sky must have zero ambient tree leaves (got ${leaves.length})`);
+  }
+});
+
+test("opening WorldPaper reduced-motion held sky shot: renders crisp full-scale STRIP_NEAR calligraphy even without lens", () => {
+  const pts = [];
+  for (let r = 0; r <= 5; r++) {
+    const y = (r * 4 - 10) * 0.66;
+    pts.push([-2.5 * 0.66, y, 0], [2.5 * 0.66, y, 0]);
+  }
+  const cells = [];
+  // len0 = 48 px (scale = 3.636, matching zoom=4 held reduced-motion sky shot at T=3.1s)
+  WorldPaper.draw({ pts, tex: STRIP }, (x, y) => [x * 3.636 + 800, y * 3.636 + 340], null, true, (x, y, c, s) => cells.push({ x, y, c, s }));
+  assert.ok(cells.length >= 800, `reduced-motion sky talisman should draw full STRIP_NEAR (${cells.length} cells)`);
+  assert.equal(cells[0].s, 3, "expected crisp 3px cell scale (~180px tall)");
+  const cinnabar = cells.filter((q) => (q.c[0] - q.c[2]) * 255 > 100 && q.c[0] * 255 > 155 && q.c[1] * 255 < 120).length;
+  assert.ok(cinnabar >= 100, `expected crisp vermilion border & hanko in reduced-motion sky (${cinnabar})`);
+});
+
+test("Round 11 S1 & S2: Silk Line Layer 6 clouds dissolve to full haze at HARBOUR_Y and zenith cirrus clears lifted TESU", () => {
+  const sprites = [], mists = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: (m) => mists.push(m) });
+  // S1: Layer 6 cumulus & horizon banks dissolve completely to uHaze (fadeFoot[1] === 1, zero white override)
+  const hpLower = sprites.filter((s) => s.id.startsWith("sky-hoaipho-") && !s.id.startsWith("sky-hoaipho-ci-"));
+  assert.ok(hpLower.length >= 10, `expected continuous overlapping Silk Line bank chain (got ${hpLower.length})`);
+  for (const s of hpLower) {
+    assert.equal(s.under, false, `${s.id}: must draw over far plain`);
+    assert.ok(Array.isArray(s.fadeFoot) && s.fadeFoot[0] >= 0.60 && s.fadeFoot[1] === 1, `${s.id}: fadeFoot must dissolve fully to 1.0 haze (got ${JSON.stringify(s.fadeFoot)})`);
+    assert.ok(!s.white, `${s.id}: must not set white override above fadeFoot`);
+  }
+  const banks = sprites.filter((s) => s.id.startsWith("sky-hoaipho-bk-")).map((s) => s.x * PLANES.far.rate).sort((a, b) => a - b);
+  for (let i = 1; i < banks.length; i++) {
+    assert.ok(banks[i] - banks[i - 1] <= 460, `gap between adjacent Silk Line horizon banks too wide (${banks[i] - banks[i - 1]}px)`);
+  }
+  // S2: sky-cirrus-w1 sits cleanly above lifted widest TESU title (y >= 17.1% at 1600x900)
+  const cw = sprites.find((s) => s.id === "sky-cirrus-w1");
+  assert.ok(cw, "missing sky-cirrus-w1");
+  const cam = { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W: 1600, H: 900 };
+  const xf = planeXf(cam, PLANES.sky.rate);
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const man = JSON.parse(readFileSync(join(partsRoot, cw.p.sets[0].base, "manifest.json"), "utf8"));
+  const sy = cw.y * PLANES.sky.rate * xf.g + xf.offY;
+  const bottomY = sy + (man.h - man.ay) * xf.g;
+  assert.ok(bottomY <= 900 * 0.171, `sky-cirrus-w1 bottom (${bottomY.toFixed(1)}px) intrudes into lifted TESU title (y >= 153.9px)`);
+});
+
+test("Round 12 S1: Silk Line upper Unkai sky continuity (zero Hoài Phố bleed) and Mobile 390x844 boss sky coverage", () => {
+  const sprites = [], mists = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: (m) => mists.push(m) });
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const w2 = sprites.find((s) => s.id === "sky-eastern-unkai-w2");
+  const w1 = sprites.find((s) => s.id === "sky-eastern-unkai-w1");
+  assert.ok(w2 && w1, "missing Silk Line mid-climb upper Unkai cloud waves (w2, w1)");
+  // Must stay strictly off-screen above y = 0 in desktop & mobile Hoài Phố
+  for (const cam of [
+    { cx: 120 * H, cy: 196 * H, zoom: 1.0, anchor: 0.62, horizon: 0.4, W: 1600, H: 900 },
+    { cx: 196 * H, cy: 196 * H, zoom: 1.0, anchor: 0.62, horizon: 0.4, W: 1600, H: 900 },
+    { cx: 120 * H, cy: 196 * H, zoom: 0.63, anchor: 0.62, horizon: 0.4, W: 390, H: 844 },
+  ]) {
+    const xf = planeXf(cam, PLANES.far.rate);
+    for (const s of [w2, w1]) {
+      const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const sy = s.y * PLANES.far.rate * xf.g + xf.offY;
+      const y1 = sy + (man.h - man.ay) * xf.g;
+      assert.ok(y1 < 0, `${s.id} bled into Hoài Phố (${cam.W}x${cam.H}) at y1=${y1.toFixed(1)}`);
+    }
+  }
+  // Mobile 390x844 Portrait Prize Court boss camera (live adaptFraming: zoom ~0.506, anchor=0.68, horizon ~0.482)
+  // must keep continuous Shinkai cumulus & horizon cloud coverage across the full 390px width up past y <= 0
+  const adapted = adaptFraming({ zoom: 1, anchor: 0.79, horizon: 0.42, lead: 0, fixX: 186.6 * H, pin: null }, 390, 844);
+  const mobBout = { cx: 186.6 * H, cy: 56 * H, zoom: adapted.zoom, anchor: adapted.anchor, horizon: adapted.horizon, W: 390, H: 844 };
+  const xfS = planeXf(mobBout, PLANES.sky.rate);
+  const mHero = JSON.parse(readFileSync(join(partsRoot, "/art/parts/sky-cumulus-hero/manifest.json"), "utf8"));
+  const topHeroY = (62 * H - 120 / PLANES.sky.rate) * PLANES.sky.rate * xfS.g + xfS.offY - mHero.ay * xfS.g;
+  assert.ok(topHeroY <= 0, `mobile 390x844 boss sky top void: sky-cumulus-hero starts at y=${topHeroY.toFixed(1)} > 0`);
+  const hBr = sprites.find((s) => s.id === "sky-horizon-bridge-c");
+  assert.ok(hBr, "missing Prize Court horizon layer (sky-horizon-bridge-c)");
+  const mBr = JSON.parse(readFileSync(join(partsRoot, hBr.p.sets[0].base, "manifest.json"), "utf8"));
+  const brX0 = hBr.x * PLANES.sky.rate * xfS.g + xfS.offX - mBr.ax * xfS.g;
+  const brX1 = brX0 + mBr.w * xfS.g;
+  assert.ok(brX0 <= 0 && brX1 >= 390, `mobile 390x844 boss horizon cloud gap: [${brX0.toFixed(0)}, ${brX1.toFixed(0)}]`);
+});
+
+test("Round 13 S1: Opening T=0..5s crystal-clear sky has zero blurry procedural veil blobs (pixel-art FALL_CLOUDS only)", () => {
+  for (const T of [0.5, 2.5, 3.35, 4.5, 4.633, 5.0]) {
+    const vs = fallVeils(T, 1600, 900, "continue", false);
+    assert.equal(vs.length, 0, `T=${T}: open-sky plunge must have 0 procedural fog blobs clashing with 1:1 pixel clouds (got ${vs.length})`);
+  }
+  // Thick cloud passage at T=6.95s remains active with stepped pixel-art mist
+  assert.ok(fallVeils(6.95, 1600, 900, "continue", false).length >= 2, "T=6.95s cloud passage must remain active");
+});
+
+test("Round 14 S1: Kite Line & Flume mid-altitude cloud layers enrich ride corridors with 0px bleed into Hoài Phố/Palace/Kagami/Widest", () => {
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const kiteAlto = sprites.filter((s) => s.id.startsWith("sky-kite-alto-"));
+  const flumeBand = sprites.filter((s) => s.id.startsWith("sky-flume-band-"));
+  const flumeMid = sprites.filter((s) => s.id.startsWith("sky-flume-mid-"));
+  assert.ok(kiteAlto.length >= 4, "missing Kite Line mid-lower altocumulus bridge");
+  assert.ok(flumeBand.length >= 4, "missing Flume lower-mid Unkai bridge");
+  assert.ok(flumeMid.length >= 3, "missing Flume upper mid-plane cirrus/Unkai veils");
+  const allNew = [...kiteAlto, ...flumeBand, ...flumeMid];
+  // Strictly off-screen in Hoài Phố, Kagami, Widest TESU, and Prize Court
+  const protectedVistas = [
+    ["hoaipho_street", { cx: 120 * H, cy: 196 * H, zoom: 1.0, anchor: 0.62, horizon: 0.4, W: 1600, H: 900 }],
+    ["hoaipho_east",   { cx: 196 * H, cy: 196 * H, zoom: 1.0, anchor: 0.62, horizon: 0.4, W: 1600, H: 900 }],
+    ["widest_tesu",    { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W: 1600, H: 900 }],
+    ["kagami_play",    { cx: 88 * H, cy: 62 * H, zoom: 1.0, anchor: 0.62, horizon: 0.42, W: 1600, H: 900 }],
+    ["palace_court",   { cx: 186.6 * H, cy: 56 * H, zoom: 1.0, anchor: 0.79, horizon: 0.42, W: 1600, H: 900 }],
+  ];
+  for (const [vname, cam] of protectedVistas) {
+    for (const s of allNew) {
+      const rate = PLANES[s.plane].rate, xf = planeXf(cam, rate);
+      const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = s.x * rate * xf.g + xf.offX - man.ax * xf.g, x1 = x0 + man.w * xf.g;
+      const y0 = s.y * rate * xf.g + xf.offY - man.ay * xf.g, y1 = y0 + man.h * xf.g;
+      assert.ok(x1 <= 0 || x0 >= cam.W || y1 <= 0 || y0 >= cam.H, `${s.id} bled into ${vname}: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+  }
+  // Confirm active coverage across Kite Line (y=55..78%) and Flume (y=0..28% and y=48..74%)
+  const kiteCam = { cx: 416 * H, cy: 31 * H, zoom: 0.62, anchor: 0.5, horizon: 0.42, W: 1600, H: 900 };
+  const kiteVis = kiteAlto.filter((s) => {
+    const xf = planeXf(kiteCam, PLANES.far.rate);
+    const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+    const x0 = s.x * PLANES.far.rate * xf.g + xf.offX - man.ax * xf.g, x1 = x0 + man.w * xf.g;
+    const y0 = s.y * PLANES.far.rate * xf.g + xf.offY - man.ay * xf.g, y1 = y0 + man.h * xf.g;
+    return x1 > 0 && x0 < 1600 && y0 < 900 * 0.65 && y1 > 900 * 0.78;
+  });
+  assert.ok(kiteVis.length >= 3, `Kite Line mid-lower gap needs >=3 visible altocumulus banks (got ${kiteVis.length})`);
+  const flumeCam = { cx: 386 * H, cy: 86 * H, zoom: 0.72, anchor: 0.5, horizon: 0.42, W: 1600, H: 900 };
+  const flumeMidVis = flumeMid.filter((s) => {
+    const xf = planeXf(flumeCam, PLANES.mid.rate);
+    const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+    const x0 = s.x * PLANES.mid.rate * xf.g + xf.offX - man.ax * xf.g, x1 = x0 + man.w * xf.g;
+    const y0 = s.y * PLANES.mid.rate * xf.g + xf.offY - man.ay * xf.g, y1 = y0 + man.h * xf.g;
+    return x1 > 0 && x0 < 1600 && y0 < 900 * 0.25 && y1 > 900 * 0.15;
+  });
+  assert.ok(flumeMidVis.length === 3, `Flume upper corridor needs all 3 mid-plane cirrus/Unkai veils visible (got ${flumeMidVis.length})`);
+});
+
+test("Round 15 A1: Kumoji/Tsuji/East Pavilion mid-plane Shinkai cloud-sea strata eliminate horizon gaps with 0px western bleed", () => {
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const r15Ids = [
+    "sky-kumoji-mid-w", "sky-kumoji-mid-c", "sky-kumoji-mid-e",
+    "sky-tsuji-mid-w", "sky-tsuji-arch-mid-w",
+    "sky-east-pav-mid-w", "sky-east-pav-mid-e",
+  ];
+  const r15Mid = r15Ids.map((id) => {
+    const s = sprites.find((sp) => sp.id === id);
+    assert.ok(s, `missing Round 15 A1 mid-plane cloud ${id}`);
+    assert.equal(s.plane, "mid", `${id} must sit on plane "mid"`);
+    assert.equal(s.under, true, `${id} must draw under:true (after far plain, behind mid P2 karst pillars & play)`);
+    assert.equal(s.reflect, false, `${id} must not reflect`);
+    assert.equal(s.p.sets[0].level, 1.0, `${id} must be native level 1.0`);
+    assert.ok(Array.isArray(s.fadeFoot) && s.fadeFoot.length === 2, `${id} must define fadeFoot`);
+    return s;
+  });
+
+  // Strictly 100% off-screen across ALL protected western/central/summit vistas (desktop + mobile 390x844)
+  const protectedVistas = [
+    ["kagami_play",    { cx: 88 * H,    cy: 62 * H,  zoom: 1.0,  anchor: 0.62, horizon: 0.42,  W: 1600, H: 900 }],
+    ["widest_tesu",    { cx: 103.5 * H, cy: 62 * H,  zoom: 0.16, anchor: 0.69, horizon: 0.57,  W: 1600, H: 900 }],
+    ["west_gate_road", { cx: 132 * H,   cy: 58 * H,  zoom: 1.0,  anchor: 0.50, horizon: 0.44,  W: 1600, H: 900 }],
+    ["gate_road",      { cx: 148 * H,   cy: 56 * H,  zoom: 1.0,  anchor: 0.50, horizon: 0.44,  W: 1600, H: 900 }],
+    ["palace_court",   { cx: 186.6 * H, cy: 56 * H,  zoom: 1.0,  anchor: 0.79, horizon: 0.42,  W: 1600, H: 900 }],
+    ["palace_mob390",  { cx: 186.6 * H, cy: 56 * H,  zoom: 1.0,  anchor: 0.50, horizon: 0.482, W: 390,  H: 844 }],
+    ["palace_prow",    { cx: 204 * H,   cy: 58 * H,  zoom: 1.0,  anchor: 0.50, horizon: 0.44,  W: 1600, H: 900 }],
+    ["pillar_hop_w",   { cx: 222 * H,   cy: 61 * H,  zoom: 1.0,  anchor: 0.50, horizon: 0.46,  W: 1600, H: 900 }],
+    ["hoaipho_street", { cx: 120 * H,   cy: 196 * H, zoom: 1.0,  anchor: 0.62, horizon: 0.40,  W: 1600, H: 900 }],
+    ["hoaipho_east",   { cx: 196 * H,   cy: 196 * H, zoom: 1.0,  anchor: 0.62, horizon: 0.40,  W: 1600, H: 900 }],
+    ["hoaipho_mob390", { cx: 196 * H,   cy: 196 * H, zoom: 1.0,  anchor: 0.50, horizon: 0.44,  W: 390,  H: 844 }],
+    ["the_peak",       { cx: 372 * H,   cy: 24 * H,  zoom: 0.62, anchor: 0.42, horizon: 0.42,  W: 1600, H: 900 }],
+    ["kite_mid",       { cx: 416 * H,   cy: 31 * H,  zoom: 0.62, anchor: 0.50, horizon: 0.42,  W: 1600, H: 900 }],
+  ];
+  for (const [vname, cam] of protectedVistas) {
+    const xf = planeXf(cam, PLANES.mid.rate);
+    for (const s of r15Mid) {
+      const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = s.x * PLANES.mid.rate * xf.g + xf.offX - man.ax * xf.g, x1 = x0 + man.w * xf.g;
+      const y0 = s.y * PLANES.mid.rate * xf.g + xf.offY - man.ay * xf.g, y1 = y0 + man.h * xf.g;
+      assert.ok(x1 <= 0 || x0 >= cam.W || y1 <= 0 || y0 >= cam.H, `${s.id} bled into ${vname}: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+  }
+
+  // Confirm active multi-plane cloud coverage across Tsuji (left arch + upper sky) and East Pavilion (y=28..68%)
+  const tsujiCam = { cx: 376 * H, cy: 74.6 * H, zoom: 1.0, anchor: 0.62, horizon: 0.4, W: 1600, H: 900 };
+  const xfTM = planeXf(tsujiCam, PLANES.mid.rate);
+  const archW = r15Mid.find((s) => s.id === "sky-tsuji-arch-mid-w");
+  const mArch = JSON.parse(readFileSync(join(partsRoot, archW.p.sets[0].base, "manifest.json"), "utf8"));
+  const ax0 = archW.x * PLANES.mid.rate * xfTM.g + xfTM.offX - mArch.ax * xfTM.g, ax1 = ax0 + mArch.w * xfTM.g;
+  const ay0 = archW.y * PLANES.mid.rate * xfTM.g + xfTM.offY - mArch.ay * xfTM.g, ay1 = ay0 + mArch.h * xfTM.g;
+  assert.ok(ax0 <= 80 && ax1 >= 260 && ay0 <= 740 && ay1 >= 880, `Tsuji leftmost viaduct arch not covered by sky-tsuji-arch-mid-w: x=[${ax0.toFixed(0)},${ax1.toFixed(0)}] y=[${ay0.toFixed(0)},${ay1.toFixed(0)}]`);
+
+  const epCam = { cx: 453.5 * H, cy: 71 * H, zoom: 0.82, anchor: 0.84, horizon: 0.46, W: 1600, H: 900 };
+  const xfEM = planeXf(epCam, PLANES.mid.rate);
+  const epMidVis = r15Mid.filter((s) => {
+    const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+    const x0 = s.x * PLANES.mid.rate * xfEM.g + xfEM.offX - man.ax * xfEM.g, x1 = x0 + man.w * xfEM.g;
+    const y0 = s.y * PLANES.mid.rate * xfEM.g + xfEM.offY - man.ay * xfEM.g, y1 = y0 + man.h * xfEM.g;
+    return x1 > 0 && x0 < 1600 && y0 < 900 * 0.65 && y1 > 900 * 0.35;
+  });
+  assert.ok(epMidVis.length >= 2, `East Pavilion y=28..68% gulf needs >=2 mid-plane Shinkai cloud banks (got ${epMidVis.length})`);
+});
+
+test("Round 16 S1: Kumoji Upper Station left-sky & Silk Line chasm mid-plane strata seal horizon with 0px bleed across 17 vistas", () => {
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const r16Ids = [
+    "sky-kumoji-mid-w0", "sky-kumoji-mid-w0b", "sky-kumoji-mid-w1",
+    "sky-kumoji-chasm-w0", "sky-kumoji-chasm-w1",
+  ];
+  const r16Mid = r16Ids.map((id) => {
+    const s = sprites.find((sp) => sp.id === id);
+    assert.ok(s, `missing Round 16 S1 Kumoji cloud ${id}`);
+    assert.equal(s.plane, "mid", `${id} must sit on plane "mid"`);
+    assert.equal(s.under, true, `${id} must draw under:true (behind mid P2 karst pillars so fadeFoot never notches rock)`);
+    assert.equal(s.reflect, false, `${id} must not reflect`);
+    assert.equal(s.p.sets[0].level, 1.0, `${id} must be native level 1.0`);
+    assert.ok(Array.isArray(s.fadeFoot) && s.fadeFoot.length === 2, `${id} must define fadeFoot`);
+    return s;
+  });
+  // No vertically stacked identical silhouettes in Kumoji left-sky
+  assert.notEqual(
+    r16Mid.find((s) => s.id === "sky-kumoji-mid-w0b").p.sets[0].base,
+    r16Mid.find((s) => s.id === "sky-kumoji-chasm-w0").p.sets[0].base,
+    "sky-kumoji-mid-w0b and sky-kumoji-chasm-w0 must use distinct cloud silhouettes",
+  );
+
+  // Strictly 100% off-screen across ALL 17 protected vistas (incl. Prize Court Prow / Pillar Hop, Kagami Spawn, Chùa Cầu, Tsuji, East Pavilion, Peak, Kite, Flume, Yuemen)
+  const protectedVistas = [
+    ["kagami_spawn",   { cx: 42 * H,    cy: 62 * H,   zoom: 1.0,  anchor: 0.50, horizon: 0.42,  W: 1600, H: 900 }],
+    ["kagami_play",    { cx: 88 * H,    cy: 62 * H,   zoom: 1.0,  anchor: 0.62, horizon: 0.42,  W: 1600, H: 900 }],
+    ["widest_tesu",    { cx: 103.5 * H, cy: 62 * H,   zoom: 0.16, anchor: 0.69, horizon: 0.57,  W: 1600, H: 900 }],
+    ["west_gate_road", { cx: 132 * H,   cy: 58 * H,   zoom: 1.0,  anchor: 0.50, horizon: 0.44,  W: 1600, H: 900 }],
+    ["gate_road",      { cx: 148 * H,   cy: 56 * H,   zoom: 1.0,  anchor: 0.50, horizon: 0.44,  W: 1600, H: 900 }],
+    ["palace_court",   { cx: 186.6 * H, cy: 56 * H,   zoom: 1.0,  anchor: 0.79, horizon: 0.42,  W: 1600, H: 900 }],
+    ["palace_mob390",  { cx: 186.6 * H, cy: 56 * H,   zoom: 1.0,  anchor: 0.50, horizon: 0.482, W: 390,  H: 844 }],
+    ["palace_prow",    { cx: 202.5 * H, cy: 58 * H,   zoom: 1.0,  anchor: 0.36, horizon: 0.46,  W: 1600, H: 900 }],
+    ["chua_cau",       { cx: 162 * H,   cy: 196 * H,  zoom: 1.0,  anchor: 0.62, horizon: 0.40,  W: 1600, H: 900 }],
+    ["hoaipho_east",   { cx: 196 * H,   cy: 196 * H,  zoom: 1.0,  anchor: 0.62, horizon: 0.40,  W: 1600, H: 900 }],
+    ["hoaipho_mob390", { cx: 196 * H,   cy: 196 * H,  zoom: 1.0,  anchor: 0.50, horizon: 0.44,  W: 390,  H: 844 }],
+    ["the_peak",       { cx: 372 * H,   cy: 24 * H,   zoom: 0.62, anchor: 0.42, horizon: 0.42,  W: 1600, H: 900 }],
+    ["kite_mid",       { cx: 416 * H,   cy: 31 * H,   zoom: 0.62, anchor: 0.50, horizon: 0.42,  W: 1600, H: 900 }],
+    ["tsuji",          { cx: 376 * H,   cy: 74.6 * H, zoom: 1.0,  anchor: 0.62, horizon: 0.40,  W: 1600, H: 900 }],
+    ["east_pavilion",  { cx: 453.5 * H, cy: 71 * H,   zoom: 0.82, anchor: 0.84, horizon: 0.46,  W: 1600, H: 900 }],
+    ["flume_mid",      { cx: 386 * H,   cy: 86 * H,   zoom: 0.72, anchor: 0.50, horizon: 0.42,  W: 1600, H: 900 }],
+    ["yuemen",         { cx: 345 * H,   cy: 132 * H,  zoom: 0.82, anchor: 0.50, horizon: 0.46,  W: 1600, H: 900 }],
+  ];
+  for (const [vname, cam] of protectedVistas) {
+    const xf = planeXf(cam, PLANES.mid.rate);
+    for (const s of r16Mid) {
+      const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = s.x * PLANES.mid.rate * xf.g + xf.offX - man.ax * xf.g, x1 = x0 + man.w * xf.g;
+      const y0 = s.y * PLANES.mid.rate * xf.g + xf.offY - man.ay * xf.g, y1 = y0 + man.h * xf.g;
+      assert.ok(x1 <= 0 || x0 >= cam.W || y1 <= 0 || y0 >= cam.H, `${s.id} bled into ${vname}: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+  }
+
+  // Confirm continuous left-sky & lower chasm coverage in Kumoji Upper Station (263.5 H, 79 H)
+  const kumojiCam = { cx: 263.5 * H, cy: 79 * H, zoom: 1.0, anchor: 0.44, horizon: 0.44, W: 1600, H: 900 };
+  const xfKM = planeXf(kumojiCam, PLANES.mid.rate);
+  const visUpper = r16Mid.filter((s) => {
+    const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+    const x0 = s.x * PLANES.mid.rate * xfKM.g + xfKM.offX - man.ax * xfKM.g, x1 = x0 + man.w * xfKM.g;
+    const y0 = s.y * PLANES.mid.rate * xfKM.g + xfKM.offY - man.ay * xfKM.g, y1 = y0 + man.h * xfKM.g;
+    return x0 < 900 && x1 > 0 && y0 < 270 && y1 > 270;
+  });
+  assert.ok(visUpper.length >= 3, `Kumoji Upper Station farPlainY=270 left sky needs >=3 overlapping mid-plane banks (got ${visUpper.length})`);
+  const visChasm = r16Mid.filter((s) => {
+    const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+    const x0 = s.x * PLANES.mid.rate * xfKM.g + xfKM.offX - man.ax * xfKM.g, x1 = x0 + man.w * xfKM.g;
+    const y0 = s.y * PLANES.mid.rate * xfKM.g + xfKM.offY - man.ay * xfKM.g, y1 = y0 + man.h * xfKM.g;
+    return x0 < 1200 && x1 > 100 && y0 < 780 && y1 > 580;
+  });
+  assert.ok(visChasm.length >= 2, `Kumoji Upper Station Silk Line chasm needs >=2 mid-plane Unkai banks (got ${visChasm.length})`);
+});
+
+test("Round 17 S1: All Layer 5m mid-plane clouds draw under:true behind P2 karst pillars & frame Kumoji seated arch piers", () => {
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const midSprites = sprites.filter((s) => s.plane === "mid" && s.id.startsWith("sky-"));
+  assert.equal(midSprites.length, 15, `expected all 15 Layer 5m mid-plane sky clouds (got ${midSprites.length})`);
+  for (const s of midSprites) {
+    assert.equal(s.under, true, `${s.id} must have under:true so fadeFoot never stamps horizontal notches over P2 karst pillars`);
+    assert.ok(s.x >= 248 * H, `${s.id} must stay strictly east of MID_SEA/palace_prow (>= 248 H)`);
+  }
+  // Confirm Kumoji's newly seated eastern arch piers (268.90 H, 271.23 H, 273.57 H) have mid-plane chasm clouds glowing behind them
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const kumojiCam = { cx: 263.5 * H, cy: 79 * H, zoom: 1.0, anchor: 0.44, horizon: 0.44, W: 1600, H: 900 };
+  const xfM = planeXf(kumojiCam, PLANES.mid.rate);
+  const behindPiers = midSprites.filter((s) => {
+    const man = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+    const x0 = s.x * PLANES.mid.rate * xfM.g + xfM.offX - man.ax * xfM.g, x1 = x0 + man.w * xfM.g;
+    const y0 = s.y * PLANES.mid.rate * xfM.g + xfM.offY - man.ay * xfM.g, y1 = y0 + man.h * xfM.g;
+    return x0 < 1400 && x1 > 1050 && y0 < 820 && y1 > 650;
+  });
+  assert.ok(behindPiers.length >= 1, "Kumoji seated eastern arch piers (x=72..93%) need mid-plane chasm clouds glowing behind them");
+});
+
+test("Round 18 S1: Bell & Drum Sky Palaces float cleanly framed by sunlit clouds & aerial veils across Kumoji Station and Kumoji Road", () => {
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const bellVeil = sprites.find((s) => s.id === "sky-isle-veil-bell");
+  const drumVeil = sprites.find((s) => s.id === "sky-isle-veil-drum");
+  assert.ok(bellVeil && drumVeil, "missing sky-isle-veil-bell or sky-isle-veil-drum");
+  for (const v of [bellVeil, drumVeil]) {
+    assert.equal(v.plane, "sky");
+    assert.equal(v.under, false);
+    assert.equal(v.reflect, false);
+    assert.equal(v.p.sets[0].level, 1.0);
+    assert.ok(v.bob && v.bob.ay > 0, `${v.id} must bob in lockstep with sky palace`);
+  }
+  const kumojiVistas = [
+    ["kumoji_station", { cx: 263.5 * H, cy: 79 * H, zoom: 1.0, anchor: 0.44, horizon: 0.44, W: 1600, H: 900 }],
+    ["kumoji_road",    { cx: 295 * H,   cy: 78 * H, zoom: 1.0, anchor: 0.50, horizon: 0.44, W: 1600, H: 900 }],
+  ];
+  for (const [vname, cam] of kumojiVistas) {
+    const xfS = planeXf(cam, PLANES.sky.rate);
+    // Both aerial mist veils stay visible inside the upper sky framing Bell & Drum roots
+    for (const v of [bellVeil, drumVeil]) {
+      const m = JSON.parse(readFileSync(join(partsRoot, v.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = v.x * PLANES.sky.rate * xfS.g + xfS.offX - m.ax * xfS.g, x1 = x0 + m.w * xfS.g;
+      const y0 = v.y * PLANES.sky.rate * xfS.g + xfS.offY - m.ay * xfS.g, y1 = y0 + m.h * xfS.g;
+      assert.ok(x1 > 550 && x0 < 1350 && y0 < 260 && y1 > 60, `${vname} ${v.id} drifted out of Sky Palace cradle: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+    // Upper sky behind cleared spires (x = 40..80%, y = 0..220) is continuously backed by sunlit sky-plane cumulus
+    const upperBackdrop = sprites.filter((s) => {
+      if (s.plane !== "sky" || !s.p?.sets?.[0]?.base || s.id.startsWith("sky-isle-veil-")) return false;
+      const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = s.x * PLANES.sky.rate * xfS.g + xfS.offX - m.ax * xfS.g, x1 = x0 + m.w * xfS.g;
+      const y0 = s.y * PLANES.sky.rate * xfS.g + xfS.offY - m.ay * xfS.g, y1 = y0 + m.h * xfS.g;
+      return x0 < 1280 && x1 > 640 && y0 < 180 && y1 > 60;
+    });
+    assert.ok(upperBackdrop.length >= 4, `${vname} upper Sky Palace backdrop needs >=4 sunlit cloud layers (got ${upperBackdrop.length})`);
+  }
+});
+
+test("Round 19 S1: Main Palace Center & East Courtyard sky backdrop frames imperial roofs & Sky Palaces with 0px Layer 5m bleed", () => {
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const palaceVistas = [
+    ["palace_center", { cx: 156 * H, cy: 57.2 * H, zoom: 1.0, anchor: 0.50, horizon: 0.44, W: 1600, H: 900 }],
+    ["palace_east",   { cx: 174 * H, cy: 57.2 * H, zoom: 1.0, anchor: 0.50, horizon: 0.44, W: 1600, H: 900 }],
+  ];
+  const midClouds = sprites.filter((s) => s.plane === "mid" && s.id.startsWith("sky-"));
+  for (const [vname, cam] of palaceVistas) {
+    // 0px Layer 5m mid-plane eastern cloud bleed into Main Palace exterior
+    const xfM = planeXf(cam, PLANES.mid.rate);
+    for (const s of midClouds) {
+      const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = s.x * PLANES.mid.rate * xfM.g + xfM.offX - m.ax * xfM.g, x1 = x0 + m.w * xfM.g;
+      const y0 = s.y * PLANES.mid.rate * xfM.g + xfM.offY - m.ay * xfM.g, y1 = y0 + m.h * xfM.g;
+      assert.ok(x1 <= 0 || x0 >= cam.W || y1 <= 0 || y0 >= cam.H, `${s.id} bled into ${vname}: x=[${x0.toFixed(0)},${x1.toFixed(0)}]`);
+    }
+    // Continuous multi-layer sunlit sky-plane cumulus & cirrus backdrop framing roofs and Sky Palaces
+    const xfS = planeXf(cam, PLANES.sky.rate);
+    const visSky = sprites.filter((s) => {
+      if (s.plane !== "sky" || !s.p?.sets?.[0]?.base) return false;
+      const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = s.x * PLANES.sky.rate * xfS.g + xfS.offX - m.ax * xfS.g, x1 = x0 + m.w * xfS.g;
+      const y0 = s.y * PLANES.sky.rate * xfS.g + xfS.offY - m.ay * xfS.g, y1 = y0 + m.h * xfS.g;
+      return x1 > 0 && x0 < cam.W && y1 > 0 && y0 < cam.H;
+    });
+    assert.ok(visSky.length >= 10, `${vname} needs >=10 multi-depth sky-plane clouds/veils visible (got ${visSky.length})`);
+  }
+});
+
+test("Milestone Round 20 S1: Full 135..176 H Gate Road -> West Watchtower -> Palace West/Center/East skyline stays 100% seamless", () => {
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const midClouds = sprites.filter((s) => s.plane === "mid" && s.id.startsWith("sky-"));
+  const skylineVistas = [
+    ["gate_climb_135H",      { cx: 135 * H, cy: 59.0 * H, zoom: 1.0, anchor: 0.50, horizon: 0.44, W: 1600, H: 900 }],
+    ["watchtower_142H",      { cx: 142 * H, cy: 58.0 * H, zoom: 1.0, anchor: 0.50, horizon: 0.44, W: 1600, H: 900 }],
+    ["palace_west_147H",     { cx: 147 * H, cy: 57.2 * H, zoom: 1.0, anchor: 0.50, horizon: 0.44, W: 1600, H: 900 }],
+    ["palace_center_156H",   { cx: 156 * H, cy: 57.2 * H, zoom: 1.0, anchor: 0.50, horizon: 0.44, W: 1600, H: 900 }],
+    ["palace_east_176H",     { cx: 176 * H, cy: 57.2 * H, zoom: 1.0, anchor: 0.50, horizon: 0.44, W: 1600, H: 900 }],
+  ];
+  for (const [vname, cam] of skylineVistas) {
+    // 0px eastern Layer 5m mid-plane cloud bleed anywhere along 135..176 H
+    const xfM = planeXf(cam, PLANES.mid.rate);
+    for (const s of midClouds) {
+      const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = s.x * PLANES.mid.rate * xfM.g + xfM.offX - m.ax * xfM.g, x1 = x0 + m.w * xfM.g;
+      const y0 = s.y * PLANES.mid.rate * xfM.g + xfM.offY - m.ay * xfM.g, y1 = y0 + m.h * xfM.g;
+      assert.ok(x1 <= 0 || x0 >= cam.W || y1 <= 0 || y0 >= cam.H, `${s.id} bled into ${vname}: x=[${x0.toFixed(0)},${x1.toFixed(0)}]`);
+    }
+    // Continuous sunlit multi-layer sky-plane cumulus, zenith cirrus & Sky Palace aerial veils
+    const xfS = planeXf(cam, PLANES.sky.rate);
+    const visSky = sprites.filter((s) => {
+      if (s.plane !== "sky" || !s.p?.sets?.[0]?.base) return false;
+      const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+      const x0 = s.x * PLANES.sky.rate * xfS.g + xfS.offX - m.ax * xfS.g, x1 = x0 + m.w * xfS.g;
+      const y0 = s.y * PLANES.sky.rate * xfS.g + xfS.offY - m.ay * xfS.g, y1 = y0 + m.h * xfS.g;
+      return x1 > 0 && x0 < cam.W && y1 > 0 && y0 < cam.H;
+    });
+    assert.ok(visSky.length >= 11, `${vname} needs >=11 multi-depth sky-plane clouds/veils visible (got ${visSky.length})`);
+    assert.ok(visSky.some((s) => s.id === "sky-isle-veil-bell"), `${vname} missing Bell Sky Palace aerial veil`);
+    assert.ok(visSky.some((s) => s.id === "sky-isle-veil-drum"), `${vname} missing Drum Sky Palace aerial veil`);
+  }
+});
+
+test("Round 21 S1: Multi-frame Sky Palace bob + root-veil lockstep (0px detachment across t=0..11s) & smooth cloud drift", () => {
+  const skySprites = [];
+  openingSky({ sprite: (s) => skySprites.push(s), mist: () => {} });
+  const bgSprites = [];
+  kagamiBackdrop({
+    atmos: () => {},
+    piece: () => {},
+    sprite: (s) => bgSprites.push(s),
+    nextSeed: 1000,
+  });
+
+  const pairs = [
+    ["isle-bell", "isle-bell-root", "sky-isle-veil-bell"],
+    ["isle-drum", "isle-drum-root", "sky-isle-veil-drum"],
+  ];
+  const sr = PLANES.sky.rate;
+  for (const [topId, rootId, veilId] of pairs) {
+    const top = bgSprites.find((s) => s.id === topId);
+    const root = bgSprites.find((s) => s.id === rootId);
+    const veil = skySprites.find((s) => s.id === veilId);
+    assert.ok(top && root && veil, `missing Sky Palace lockstep sprites: ${topId}/${rootId}/${veilId}`);
+    assert.deepEqual(veil.bob, top.bob, `${veilId} bob must match ${topId} bit-for-bit`);
+    assert.deepEqual(veil.bob, root.bob, `${veilId} bob must match ${rootId} bit-for-bit`);
+
+    // Verify 0.00px relative detachment across 28 timed frames (t = 0.0..10.8s, 400ms steps) in full & reduced motion
+    const seenDy = new Set();
+    for (const scale of [1, 0.25]) {
+      for (let i = 0; i < 28; i++) {
+        const t = i * 0.4;
+        const [tx, ty] = bobOffset(top.bob, t, sr, scale);
+        const [rx, ry] = bobOffset(root.bob, t, sr, scale);
+        const [vx, vy] = bobOffset(veil.bob, t, sr, scale);
+        assert.equal(vx, tx, `${veilId} x detached from ${topId} at t=${t}s`);
+        assert.equal(vy, ty, `${veilId} y detached from ${topId} at t=${t}s`);
+        assert.equal(vx, rx, `${veilId} x detached from ${rootId} at t=${t}s`);
+        assert.equal(vy, ry, `${veilId} y detached from ${rootId} at t=${t}s`);
+        if (scale === 1) seenDy.add(Math.round(vy * sr));
+      }
+    }
+    assert.ok(seenDy.size >= 5, `${topId} must smoothly animate across multiple vertical bob levels (got ${seenDy.size})`);
+  }
+
+  // Confirm drifting sky-plane clouds maintain calm positive east drift speeds (0 < drift <= 1.0)
+  const driftingClouds = skySprites.filter((s) => s.plane === "sky" && s.drift !== undefined);
+  assert.ok(driftingClouds.length >= 14, `expected >=14 drifting multi-depth sky clouds (got ${driftingClouds.length})`);
+  for (const s of driftingClouds) {
+    assert.ok(s.drift > 0 && s.drift <= 1.0, `${s.id} drift=${s.drift} out of calm Shinkai range (0, 1.0]`);
+    assert.ok(Array.isArray(s.path) && s.path[1] > s.path[0], `${s.id} must have valid wrap path`);
+  }
+});
+
+test("Round 22 S1: 2560x1440@2x (1280x720) & desktop Bell/Drum Sky Palace headroom + 0px farPlainY/Layer5m seam across all 9 upper-world realms", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+  const sBell = byId("isle-bell"), sDrum = byId("isle-drum");
+  const sBellV = byId("sky-isle-veil-bell"), sDrumV = byId("sky-isle-veil-drum");
+  assert.ok(sBell && sDrum && sBellV && sDrumV, "Bell/Drum Sky Palaces & aerial veils must exist");
+  const mBell = JSON.parse(readFileSync(join(partsRoot, sBell.p.sets[0].base, "manifest.json"), "utf8"));
+  const mDrum = JSON.parse(readFileSync(join(partsRoot, sDrum.p.sets[0].base, "manifest.json"), "utf8"));
+  const mBellV = JSON.parse(readFileSync(join(partsRoot, sBellV.p.sets[0].base, "manifest.json"), "utf8"));
+  const mDrumV = JSON.parse(readFileSync(join(partsRoot, sDrumV.p.sets[0].base, "manifest.json"), "utf8"));
+
+  const skyClouds = world.sprites.filter((s) => s.plane === "sky" && s.id.startsWith("sky-"));
+  const midClouds = world.sprites.filter((s) => s.plane === "mid" && s.id.startsWith("sky-"));
+  const farClouds = world.sprites.filter((s) => s.plane === "far" && s.id.startsWith("sky-"));
+
+  const upperRealms = ["catch", "gate-road", "terrace", "hall-door", "court-gate", "kumoji", "tsuji", "east-pavilion", "the-peak"];
+  const westernProtected = new Set(["catch", "gate-road", "terrace", "hall-door", "court-gate"]);
+  const easternCloudSea = new Set(["kumoji", "tsuji", "east-pavilion"]);
+
+  for (const [vpLabel, W, Hf] of [
+    ["2560x1440@2x (1280x720)", 1280, 720],
+    ["1366x768", 1366, 768],
+    ["1600x900", 1600, 900],
+    ["1920x1080", 1920, 1080],
+  ]) {
+    for (const spawnId of upperRealms) {
+      const sp = world.spawns.find((s) => s.id === spawnId);
+      assert.ok(sp, `spawn ${spawnId} exists`);
+      const f = framingAt(world.tracks, sp.x, () => false, sp.y);
+      const cam = new Camera();
+      cam.W = W;
+      cam.H = Hf;
+      cam.snap(sp.x, sp.y, f, 1);
+      const st = cam.state();
+      const xfS = planeXf(st, PLANES.sky.rate);
+
+      // Both Bell & Drum pagoda finials must clear top viewport edge y=0 even at peak upward bob!
+      const bellTopPeak = sBell.y * PLANES.sky.rate * xfS.g + xfS.offY - (mBell.ay + (sBell.bob?.ay ?? 0)) * xfS.g;
+      const drumTopPeak = sDrum.y * PLANES.sky.rate * xfS.g + xfS.offY - (mDrum.ay + (sDrum.bob?.ay ?? 0)) * xfS.g;
+      assert.ok(bellTopPeak >= 14, `${vpLabel} ${spawnId}: Bell peak-bob finial top (${bellTopPeak.toFixed(1)}px) clipped near y=0`);
+      assert.ok(drumTopPeak >= 11, `${vpLabel} ${spawnId}: Drum peak-bob finial top (${drumTopPeak.toFixed(1)}px) clipped near y=0`);
+
+      if (W === 1280 && Hf === 720) {
+        // Aerial veils stay visibly framed under Bell & Drum roots at 2560x1440@2x
+        for (const [v, m] of [[sBellV, mBellV], [sDrumV, mDrumV]]) {
+          const vx0 = v.x * PLANES.sky.rate * xfS.g + xfS.offX - m.ax * xfS.g, vx1 = vx0 + m.w * xfS.g;
+          const vy0 = v.y * PLANES.sky.rate * xfS.g + xfS.offY - m.ay * xfS.g, vy1 = vy0 + m.h * xfS.g;
+          assert.ok(vx1 > 0 && vx0 < W && vy0 >= 60 && vy1 <= 320, `2560x1440 ${spawnId} ${v.id} out of cradle: y=[${vy0.toFixed(0)},${vy1.toFixed(0)}]`);
+        }
+        // Continuous multi-depth sunlit sky backdrop (>= 10 sky-plane clouds/veils)
+        let visSky = 0;
+        for (const s of skyClouds) {
+          const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+          const x0 = s.x * PLANES.sky.rate * xfS.g + xfS.offX - m.ax * xfS.g, x1 = x0 + m.w * xfS.g;
+          const y0 = s.y * PLANES.sky.rate * xfS.g + xfS.offY - m.ay * xfS.g, y1 = y0 + m.h * xfS.g;
+          if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) visSky++;
+        }
+        assert.ok(visSky >= 10, `2560x1440 ${spawnId}: expected >=10 sunlit sky clouds/veils (got ${visSky})`);
+
+        // 0px eastern Layer 5m mid-plane cloud bleed into western realms at 2560x1440@2x
+        const xfM = planeXf(st, PLANES.mid.rate);
+        if (westernProtected.has(spawnId)) {
+          for (const s of midClouds) {
+            const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+            const x0 = s.x * PLANES.mid.rate * xfM.g + xfM.offX - m.ax * xfM.g, x1 = x0 + m.w * xfM.g;
+            const y0 = s.y * PLANES.mid.rate * xfM.g + xfM.offY - m.ay * xfM.g, y1 = y0 + m.h * xfM.g;
+            assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `2560x1440 ${spawnId}: ${s.id} bled into frame`);
+          }
+        }
+
+        // 0/1280 uncovered farPlainY columns across Kumoji, Tsuji & East Pavilion at 2560x1440@2x
+        if (easternCloudSea.has(spawnId)) {
+          const farPlainY = rowOf(st, PLANES.far.rate, LAKE_Y);
+          const xfF = planeXf(st, PLANES.far.rate);
+          const cov = new Uint8Array(W);
+          for (const s of [...farClouds, ...midClouds]) {
+            const r = s.plane === "mid" ? PLANES.mid.rate : PLANES.far.rate;
+            const xf = s.plane === "mid" ? xfM : xfF;
+            const m = JSON.parse(readFileSync(join(partsRoot, s.p.sets[0].base, "manifest.json"), "utf8"));
+            const x0 = Math.max(0, Math.floor(s.x * r * xf.g + xf.offX - m.ax * xf.g));
+            const x1 = Math.min(W, Math.ceil(s.x * r * xf.g + xf.offX + (m.w - m.ax) * xf.g));
+            const y0 = s.y * r * xf.g + xf.offY - m.ay * xf.g, y1 = y0 + m.h * xf.g;
+            if (y0 <= farPlainY - 8 && y1 >= farPlainY + 8) for (let x = x0; x < x1; x++) cov[x] = 1;
+          }
+          let uncov = 0;
+          for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+          assert.equal(uncov, 0, `2560x1440 ${spawnId}: farPlainY=${farPlainY.toFixed(0)} left ${uncov}/1280 uncovered cols`);
+        }
+      }
+    }
+  }
+});
+
+test("Round 23 S1: 2560x1440 Kagami/GateRoad Drum Sky Palace right-edge & .controls-m clearance + veil x-lock + mid-plunge T=6.95..14.5s invariants", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+  const sBell = byId("isle-bell"), sBellR = byId("isle-bell-root"), sBellV = byId("sky-isle-veil-bell");
+  const sDrum = byId("isle-drum"), sDrumR = byId("isle-drum-root"), sDrumV = byId("sky-isle-veil-drum");
+  assert.ok(sBell && sBellR && sBellV && sDrum && sDrumR && sDrumV, "Bell & Drum tops, roots, and aerial veils exist");
+
+  // 1. Exact horizontal cradle lockstep between tops, roots, and aerial veils (never drift apart!)
+  const sr = PLANES.sky.rate;
+  assert.equal(sBell.x, sBellR.x, "isle-bell and isle-bell-root share exact x");
+  assert.equal(sDrum.x, sDrumR.x, "isle-drum and isle-drum-root share exact x");
+  assert.equal(Math.round((sBellV.x - sBell.x) * sr), 2, "sky-isle-veil-bell holds exact +2 sky-px cradle offset");
+  assert.equal(Math.round((sDrumV.x - sDrum.x) * sr), 4, "sky-isle-veil-drum holds exact +4 sky-px cradle offset");
+
+  // 2. Drum Sky Palace clears right border AND top-right .controls-m pill (right:14, w:32, 2px ink border -> 48 CSS px)
+  //    across 2560x1440@2x (1280x720), 1366x768, 1600x900 & 1920x1080 on Kagami Spawn & Gate Road even at worst-case +ax bob!
+  const mBell = JSON.parse(readFileSync(join(partsRoot, sBell.p.sets[0].base, "manifest.json"), "utf8"));
+  const mDrum = JSON.parse(readFileSync(join(partsRoot, sDrum.p.sets[0].base, "manifest.json"), "utf8"));
+  for (const [vpLabel, W, Hf, cssMult] of [
+    ["2560x1440@2x (1280x720)", 1280, 720, 2],
+    ["1366x768", 1366, 768, 1],
+    ["1600x900", 1600, 900, 1],
+    ["1920x1080", 1920, 1080, 1],
+  ]) {
+    const muteLeft = W - 48 / cssMult;
+    for (const spawnId of ["catch", "gate-road"]) {
+      const sp = world.spawns.find((s) => s.id === spawnId);
+      const f = framingAt(world.tracks, sp.x, () => false, sp.y);
+      const cam = new Camera();
+      cam.W = W;
+      cam.H = Hf;
+      cam.snap(sp.x, sp.y, f, 1);
+      const xfS = planeXf(cam.state(), sr);
+      const bellRight = (sBell.x * sr + (mBell.w - mBell.ax) + (sBell.bob?.ax ?? 0)) * xfS.g + xfS.offX;
+      const drumLeft = (sDrum.x * sr - mDrum.ax - (sDrum.bob?.ax ?? 0)) * xfS.g + xfS.offX;
+      const drumRightPeak = (sDrum.x * sr + (mDrum.w - mDrum.ax) + (sDrum.bob?.ax ?? 0)) * xfS.g + xfS.offX;
+      assert.ok(W - drumRightPeak >= 30, `${vpLabel} ${spawnId}: Drum right edge (${drumRightPeak.toFixed(1)}/${W}) too close to right border`);
+      assert.ok(muteLeft - drumRightPeak >= 10, `${vpLabel} ${spawnId}: Drum right edge (${drumRightPeak.toFixed(1)}) overlaps .controls-m (${muteLeft.toFixed(1)})`);
+      assert.ok(drumLeft - bellRight >= 55, `${vpLabel} ${spawnId}: Bell-to-Drum sky separation (${(drumLeft - bellRight).toFixed(1)}px) cramped`);
+    }
+  }
+
+  // 3. Opening Mid-Plunge T=6.95s -> 14.5s sky-air transition invariants: monotonic cobalt->Kagami dissolve,
+  //    peak under-deck crepuscular sunbeams at T=12.0s, zero high-altitude stray leaves, smooth landing air fade
+  const shares = [6.95, 9.5, 12.0, 14.5].map((T) => fallSkyShare(altAt(T)));
+  assert.equal(shares[0], 1, "T=6.95s mid-plunge holds full deep Shinkai cobalt sky");
+  assert.ok(shares[1] >= 0.99 && shares[2] > 0.5 && shares[2] < 1, `T=12.0s eases smoothly out of fall sky (${shares[2].toFixed(3)})`);
+  assert.equal(shares[3], 0, "T=14.5s landing dissolves 100% into Kagami morning sky");
+  const air695 = fallAir(6.95, 1600, 900, "top", false, [800, 450], [320, 100]);
+  const air1200 = fallAir(12.0, 1600, 900, "top", false, [800, 450], [320, 100]);
+  const air1450 = fallAir(14.5, 1600, 900, "top", false, [800, 450], [320, 100]);
+  assert.ok(air695 && air695.veils.length >= 2 && air695.shafts === 0, "T=6.95s shows cloud-plunge veils with shafts still off");
+  assert.ok(air1200 && air1200.shafts >= 0.95, `T=12.0s renders full under-deck sunbeams (shafts=${air1200?.shafts})`);
+  assert.ok(air1450 && air1450.shafts <= 0.12 && air1450.leaves.length === 0, "T=14.5s eases shafts down cleanly with zero stray high leaves");
+});

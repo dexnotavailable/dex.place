@@ -109,7 +109,7 @@ function bankCard(level: Level): string {
     `<section class="card bank" aria-labelledby="bank-title" data-donate data-state="none" data-reveal style="--i:1">` +
     // the donation box sits on Hanko's desk (GDK 3.7)
     hanko() +
-    head("bank", "Personal bank", "Vietnamese banking", `h${level}`, "bank-title") +
+    head("bank", "Personal bank", "MB Bank · VietQR", `h${level}`, "bank-title") +
     `<div class="bank__grid">` +
     qrWindow() +
     amountPanel() +
@@ -129,7 +129,6 @@ export function donateSection(): string {
     `<section class="sec sec--donate" id="donate" aria-labelledby="donate-title">` +
     `<div class="wrap">` +
     sectionHead({ id: "donate-title", kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", more: { href: "/donate/", label: "See all" } }) +
-    `<p class="donate__lead">Donating never unlocks anything.</p>` +
     donateBody(3) +
     `</div></section>`
   );
@@ -140,7 +139,7 @@ export function donatePage(): string {
     `<div class="page page--donate">` +
     `<div class="wrap">` +
     // the one fact a donor needs before giving (content/docs/about-dex-place.md, "Donating")
-    pageHead({ kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", lead: "Donating never unlocks anything." }) +
+    pageHead({ kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", aside: "Donating never unlocks anything." }) +
     donateBody(2) +
     `</div></div>`
   );

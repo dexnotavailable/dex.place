@@ -100,7 +100,7 @@
   box-shadow: calc(var(--off-s) + 2px) calc(var(--off-s) + 2px) 0 var(--mint);
   border-color: var(--fg);
 }
-.spec__sha:has(.spec__link:focus-visible) { outline: 2px solid var(--yellow); outline-offset: 3px; }
+.spec__sha:has(.spec__link:focus-visible) { outline: 2px solid var(--azure); outline-offset: 3px; }
 .spec__sha:has(.spec__link:hover) dd, .spec__sha:has(.spec__link:focus-visible) dd { background: var(--mint-t); }
 .spec__link:hover .px, .spec__link:focus-visible .px { translate: 0 2px; }
 .spec__sha:has(.spec__link:active) {

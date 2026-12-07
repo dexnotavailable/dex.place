@@ -5,33 +5,888 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { buildWorld } from "./world/index.ts";
+import { h } from "./config.ts";
+import { QUAY_Y } from "./world/sections/hoaipho.ts";
+import { face, faceCached, prepFace } from "./art/library/opening/face.ts";
+import { vapourBand } from "./art/library/opening/mistfoot.ts";
+import { paintThreads, threadsOf } from "./art/library/opening/wall.ts";
+import { P, paletteRGBA } from "./art/palette.ts";
+import { PlateIndex, paintRegion } from "./plates/paint.ts";
+import { blendAtmos } from "./atmos-blend.ts";
+import { ctxFor, painter } from "./art/painter.ts";
+import { IdxBuf } from "./art/raster.ts";
+import "./art/painters/index.ts";
 
 const buttresses = () => buildWorld().sprites.filter((s) => s.id.startsWith("kagami-buttress-"));
 
-test("every kagami buttress has its own art and none is mirrored (r021)", () => {
+function assertLosslessPart(base) {
+  const dir = new URL(`../../public${base}`, import.meta.url);
+  assert.ok(existsSync(new URL("00.webp", dir)), `${base}00.webp missing`);
+  assert.ok(existsSync(new URL("manifest.json", dir)), `${base}manifest.json missing`);
+  const buf = readFileSync(new URL("00.webp", dir));
+  assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${base}: RIFF header`);
+  assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${base}: WEBP header`);
+  assert.ok(buf.includes(Buffer.from("VP8L")), `${base}: must be lossless VP8L`);
+  for (const bad of ["EXIF", "XMP ", "ICCP"]) {
+    assert.ok(!buf.includes(Buffer.from(bad)), `${base}: forbidden metadata chunk ${bad}`);
+  }
+  const m = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+  assert.equal(m.count, 1, `${base}: count must be 1`);
+  assert.ok(m.w > 0 && m.h > 0 && m.ax > 0 && m.ay > 0 && m.ay <= m.h, `${base}: sane dims and anchor`);
+}
+
+test("every kagami buttress has its own art and none is mirrored (r021 / Round 1)", () => {
   const parts = buttresses();
   assert.ok(parts.length >= 7, `expected the seven buttresses, found ${parts.length}`);
   const seen = new Map();
   for (const s of parts) {
     assert.ok(!s.flip, `${s.id}: mirrored (a mirrored repeat still reads as the same outline)`);
+    assert.ok(!s.solid, `${s.id}: solid must be false so fadeFoot melts into mist without a blue-grey bar`);
     const bases = s.p.sets.map((set) => set.base);
     assert.equal(bases.length, 1, `${s.id}: one art set`);
     const base = bases[0];
-    assert.match(base, /^\/tesu\/art\/kagami-buttress-[a-z]\/$/, `${s.id}: a kagami-buttress part`);
+    assert.match(base, /^\/art\/parts\/rock-buttress-[a-z]\/$/, `${s.id}: a rock-buttress part`);
     assert.ok(!seen.has(base), `${s.id}: ${base} already used by ${seen.get(base)}`);
     seen.set(base, s.id);
   }
 });
 
-test("every kagami buttress part is on disk: one lossless frame and its manifest (r021)", () => {
+test("every kagami buttress part is on disk: one lossless zero-EXIF frame and its manifest", () => {
   for (const s of buttresses()) {
-    for (const set of s.p.sets) {
-      const dir = new URL(`../../public${set.base}`, import.meta.url);
-      assert.ok(existsSync(new URL("00.webp", dir)), `${set.base}00.webp missing`);
-      assert.ok(existsSync(new URL("manifest.json", dir)), `${set.base}manifest.json missing`);
-      const m = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
-      assert.equal(m.count, 1, `${set.base}: one frame`);
-      assert.ok(m.w > 0 && m.h > 0 && m.ay > 0 && m.ay <= m.h, `${set.base}: a sane size and anchor`);
+    for (const set of s.p.sets) assertLosslessPart(set.base);
+  }
+});
+
+test("all Round 1 rock-* art parts (Storr crags, bridge, east cove, pine ledge) exist as lossless zero-EXIF WebPs", () => {
+  for (const name of ["rock-storr-west", "rock-storr-east", "rock-storr-bridge", "rock-cove-east", "rock-pine-ledge"]) {
+    assertLosslessPart(`/art/parts/${name}/`);
+  }
+});
+
+test("all Round 3 water-hoaipho-* art parts exist as lossless zero-EXIF VP8L WebPs", () => {
+  for (const name of ["water-hoaipho-bank-w", "water-hoaipho-bank-e", "water-hoaipho-lotus"]) {
+    assertLosslessPart(`/art/parts/${name}/`);
+  }
+});
+
+test("all Round 11 water-gorge-veil-* Silk Line mist parts exist as lossless zero-EXIF VP8L WebPs", () => {
+  for (const name of ["water-gorge-veil-a", "water-gorge-veil-b", "water-gorge-veil-c"]) {
+    assertLosslessPart(`/art/parts/${name}/`);
+  }
+});
+
+test("Round 12 faceCached matches face() bit-identically across strata, moss, haze, giant, and LODs", () => {
+  const configs = [
+    { o: { col: 28, bed: 56, veg: 0.66, shade: 0.06, haze: 0.14 }, seed: 7919 * 17, d: 1 },
+    { o: { col: 14, bed: 40, veg: 0.36, shade: 0.12, haze: 0.06 }, seed: 7919 * 31, d: 0.25 },
+    { o: { col: 22, bed: 72, veg: 0.8, shade: 0.04, haze: 0.35, giant: 420 }, seed: 7919 * 53, d: 0.5 },
+  ];
+  for (const { o, seed, d } of configs) {
+    const n = 96, lx0 = 123.5, step = 1 / d;
+    const fc = prepFace(lx0, step, n, o, seed);
+    for (let y = 0; y < 80; y++) {
+      const ly = 1400.5 + y * step;
+      for (let i = 0; i < n; i++) {
+        const lx = lx0 + i * step;
+        const depth = ly - 12.25;
+        const ref = face(lx, ly, depth, o, seed, d);
+        const fast = faceCached(fc, i, lx, ly, depth, o, d, Math.exp(12.25 / 380));
+        assert.equal(fast.mat, ref.mat, `mat mismatch at (${lx},${ly}) d=${d}`);
+        assert.ok(Math.abs(fast.t - ref.t) < 1e-12, `t mismatch at (${lx},${ly}) d=${d}: ${fast.t} vs ${ref.t}`);
+      }
     }
   }
+});
+
+test("Round 13 W1: Prize Court op.rock shelf moss breaks organically without ruler-straight green stripes", () => {
+  const o = { col: 18, bed: 44, veg: 0.6, shade: 0.3 };
+  const seed = 7919 * 7;
+  const w = 640;
+  const fc = prepFace(17600.5, 1, w, o, seed);
+  let maxRowMossFrac = 0;
+  let totalMoss = 0;
+  for (let y = 0; y < 320; y++) {
+    const ly = 5800.5 + y;
+    let mossInRow = 0;
+    for (let i = 0; i < w; i++) {
+      const r = faceCached(fc, i, 17600.5 + i, ly, 120 + y, o, 1, Math.exp(5680.5 / 380));
+      if (r.mat === "moss") { mossInRow++; totalMoss++; }
+    }
+    maxRowMossFrac = Math.max(maxRowMossFrac, mossInRow / w);
+  }
+  assert.ok(totalMoss > 200, `expected natural cliff moss pockets, found only ${totalMoss} px`);
+  assert.ok(maxRowMossFrac < 0.36, `horizontal moss stripe regression: max row fraction ${(maxRowMossFrac * 100).toFixed(1)}% >= 36%`);
+  assert.ok(P.pine.length >= 6 && P.moss.length >= 8);
+});
+
+test("Round 13 W2: tall Hoai Pho waterfall flow overlay has full viewport height, exact totalDrop flare, and zero horizontal seam", () => {
+  const world = buildWorld();
+  const foot = world.sprites.find((s) => s.id === "shiraito-cascade-foot-flow");
+  const lip = world.sprites.find((s) => s.id === "shiraito-cascade-lip-flow");
+  const stat = world.pieces.find((pc) => pc.kind === "op.spring" && pc.p.cascade && !pc.p.flowOnly);
+  assert.ok(foot && lip && stat, "Shiraito cascade static + flow overlays must exist");
+  assert.ok(QUAY_Y - foot.y >= h(13), `foot-flow must extend >=13H above QUAY_Y (got ${((QUAY_Y - foot.y) / h(1)).toFixed(2)}H)`);
+  assert.equal(foot.p.totalDrop, stat.p.drop, "foot-flow totalDrop must match static cascade drop for 0px flare parity");
+  assert.equal(lip.p.totalDrop, stat.p.drop, "lip-flow totalDrop must match static cascade drop for 0px flare parity");
+  const idx = new PlateIndex(world);
+  const pal = paletteRGBA();
+  const stripW = 160;
+  const ox = Math.floor(foot.x) - stripW / 2;
+  const checkBand = (targetY, label) => {
+    const oy = Math.floor(targetY) - 64;
+    const bh = 128;
+    const base = paintRegion(idx, "play", 1, ox, oy, stripW, bh);
+    const comp = new IdxBuf(stripW, bh, ox, oy, 1);
+    comp.px.set(base.px);
+    painter("op.spring").paint(ctxFor(comp, 1, foot.x, foot.y, foot.seed), { ...foot.p, frame: 0 });
+    const rowLuma = (y) => {
+      let s = 0, n = 0;
+      for (let x = stripW / 2 - 32; x <= stripW / 2 + 32; x++) {
+        const pi = comp.px[y * stripW + x];
+        if (!pi) continue;
+        s += 0.299 * pal[pi * 4] + 0.587 * pal[pi * 4 + 1] + 0.114 * pal[pi * 4 + 2];
+        n++;
+      }
+      return n ? s / n : 0;
+    };
+    let maxJump = 0;
+    for (let y = 16; y < bh - 16; y++) {
+      const above = (rowLuma(y - 3) + rowLuma(y - 2) + rowLuma(y - 1)) / 3;
+      const below = (rowLuma(y) + rowLuma(y + 1) + rowLuma(y + 2)) / 3;
+      maxJump = Math.max(maxJump, Math.abs(below - above));
+    }
+    assert.ok(maxJump < 7.0, `${label}: horizontal luma seam jump ${maxJump.toFixed(1)} >= 7.0`);
+  };
+  checkBand(QUAY_Y - h(8.5), "old y=25% seam");
+  checkBand(foot.y, "new foot-flow top join");
+});
+
+test("Round 14 W1 & W2: Hoai Pho mirrored horizon fog + organic islets + waterfall canal spill + sculpted lift-top crags & Flume crowns", async () => {
+  const { PLANES } = await import("./world/types.ts");
+  const { INTERIOR_Y } = await import("./config.ts");
+  const { HARBOUR_Y } = await import("./world/sections/hoaipho.ts");
+  const { LAKE_Y } = await import("./world/sections/common.ts");
+  const world = buildWorld();
+  const idx = new PlateIndex(world);
+
+  // W1a: Outdoor lake/harbour atmos uses mirrored FogLayer[] (mist=0) and wandering far-horizon water melt
+  for (const a of world.atmos.filter((e) => e.y0 === undefined || e.y0 < INTERIOR_Y)) {
+    assert.equal(a.mist, 0, "no legacy unmirrored horizontal drawMist bands");
+    assert.ok(Array.isArray(a.fog) && a.fog.length >= 4, "mirrored FogLayer[] required on lake/harbour atmos");
+    assert.ok((a.water?.near?.[3] ?? 0) >= 0.85, "wandering far-edge water horizon melt enabled");
+    assert.ok((a.water?.edge?.[1] ?? 0) > 0, "far-plane horizon haze melt enabled");
+  }
+  // W1a: Hoai Pho back-plane shore has open mirror-water bays (not a continuous ruler-straight green-dot wall)
+  const rBack = PLANES.back.rate;
+  const shoreBuf = paintRegion(idx, "back", 1, Math.floor(h(70) * rBack), Math.floor(HARBOUR_Y * rBack) - 64, 960, 64);
+  let openCols = 0, woodedCols = 0;
+  for (let x = 0; x < shoreBuf.w; x++) {
+    let hasPx = false;
+    for (let y = 0; y < shoreBuf.h; y++) if (shoreBuf.px[y * shoreBuf.w + x]) { hasPx = true; break; }
+    if (hasPx) woodedCols++; else openCols++;
+  }
+  assert.ok(openCols / shoreBuf.w >= 0.18 && woodedCols / shoreBuf.w >= 0.25,
+    `Hoai Pho distant shoreline must mix open bays & wooded islets (open=${(openCols * 100 / shoreBuf.w).toFixed(1)}%, wooded=${(woodedCols * 100 / shoreBuf.w).toFixed(1)}%)`);
+
+  // W1b: Waterfall canal spill sprite + widened race-rings
+  const spill = world.sprites.find((s) => s.id === "shiraito-cascade-quay-spill");
+  const rings = world.sprites.find((s) => s.id === "race-rings");
+  assert.ok(spill && spill.plane === "front" && spill.p.canalSpill && spill.frames === 4, "quay canal spill sprite exists");
+  assert.ok(rings && rings.p.rx >= 70, "canal ripple rings widened around spillway");
+  const sBuf = new IdxBuf(200, 290, Math.floor(spill.x) - 100, Math.floor(QUAY_Y) - 24, 1);
+  painter("op.spring").paint(ctxFor(sBuf, 1, spill.x, spill.y, spill.seed), { ...spill.p, frame: 0 });
+  let veilPx = 0, canalPx = 0;
+  for (let y = 0; y < sBuf.h; y++) {
+    const wy = sBuf.oy + y;
+    for (let x = 0; x < sBuf.w; x++) {
+      if (!sBuf.px[y * sBuf.w + x]) continue;
+      if (wy < QUAY_Y + 40) veilPx++;
+      else if (wy >= HARBOUR_Y) canalPx++;
+    }
+  }
+  assert.ok(veilPx >= 200 && canalPx >= 600, `canal spill must paint parapet veil (${veilPx}) and canal shimmer (${canalPx})`);
+
+  // W2a: Kagami Lift-Top foreground crags include sunlit karst highlights (not flat dark slate slabs)
+  const nr = PLANES.near.rate;
+  const cragBuf = paintRegion(idx, "near", 1, Math.floor(h(38) * nr) + 9160, Math.floor(LAKE_Y * nr) - 120, 360, 220);
+  const litKarst = new Set([P.karst[1], P.karst[2], P.karst[3], P.karst[4]]);
+  let litPx = 0, totalCragPx = 0;
+  for (let i = 0; i < cragBuf.px.length; i++) {
+    const v = cragBuf.px[i];
+    if (!v) continue;
+    totalCragPx++;
+    if (litKarst.has(v)) litPx++;
+  }
+  assert.ok(totalCragPx > 25000 && litPx / totalCragPx >= 0.08,
+    `Lift-Top foreground crags must carry sunlit limestone facets (lit=${(litPx * 100 / Math.max(1, totalCragPx)).toFixed(1)}%)`);
+
+  // W2b: Flume background karst pillar crowns have sculpted peaked vertical relief (zero flat roofs)
+  const flumeBack = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "pillar" && pc.p.crown && pc.x >= h(380) && pc.x <= h(420));
+  assert.ok(flumeBack, "Flume back crown pillar exists");
+  const pw = Math.ceil(flumeBack.box[2] - flumeBack.box[0]) + 16;
+  const pBuf = paintRegion(idx, "back", 1, Math.floor(flumeBack.box[0]) - 8, Math.floor(flumeBack.box[1]) - 4, pw, 220);
+  let minTop = 999, maxTop = 0;
+  for (let x = 20; x < pBuf.w - 20; x++) {
+    for (let y = 0; y < pBuf.h; y++) {
+      if (pBuf.px[y * pBuf.w + x]) {
+        if (y < minTop) minTop = y;
+        if (y > maxTop) maxTop = y;
+        break;
+      }
+    }
+  }
+  assert.ok(maxTop - minTop >= 24, `Flume pillar crown must have sculpted peak relief >=24px (got ${maxTop - minTop}px)`);
+});
+
+test("Round 15 W1-W4: MID_SEA east trim, horizontal mistfoot billows, sculpted Shiraito cascades & West Gate Road cleanup", () => {
+  const world = buildWorld();
+
+  // W1: MID_SEA trimmed clear of Kumoji/Tsuji/East Pavilion with wide organic eastern torn taper (Round 17 sync w/ sky #370/#374)
+  const midSea = world.pieces.find((pc) => pc.plane === "mid" && pc.kind === "op.sea" && pc.x > h(50));
+  assert.ok(midSea, "mid-plane MID_SEA exists");
+  assert.equal(midSea.p.w, 3400, "MID_SEA width trimmed to 3400 (mid x 2900..6300, 55px west of kumoji_station)");
+  assert.equal(midSea.p.floorEast, 450, "MID_SEA has 450px torn east floor taper");
+  assert.equal(midSea.p.ends, 450, "MID_SEA has 450px torn east bank taper");
+
+  // W2: vapourBand breaks tall-pillar mist transitions into 2D horizontal billows (zero smooth 1D arch) & stays 0 above fadeY
+  const fadeY = h(72), fadeH = h(9);
+  const fogAt = (_lx, ly) => (ly > fadeY ? Math.min(1, Math.max(0, (ly - fadeY) / fadeH)) : 0);
+  for (let lx = 0; lx <= 400; lx += 25) {
+    assert.equal(vapourBand(fogAt, lx, fadeY - 400, fadeH, 7919), 0, "far above fadeY stays clear rock");
+    assert.equal(vapourBand(fogAt, lx, fadeY + fadeH + 200, fadeH, 7919), 3, "far below fadeY+fadeH dissolves cleanly");
+  }
+  let nonMonotonicCols = 0;
+  for (let lx = 0; lx < 360; lx += 8) {
+    let prev = 0, inversions = 0;
+    for (let ly = fadeY - 120; ly <= fadeY + fadeH; ly += 6) {
+      const b = vapourBand(fogAt, lx, ly, fadeH, 7919);
+      if (b < prev) inversions++;
+      prev = b;
+    }
+    if (inversions > 0) nonMonotonicCols++;
+  }
+  assert.ok(nonMonotonicCols >= 12, `vapourBand must form 2D horizontal mist wisps/billows (got ${nonMonotonicCols} non-monotonic cols)`);
+
+  // W3a + W4a: op.wall / op.falls Shiraito Chasm cascades carry rich turquoise-jade depth (not flat chalk whitewash)
+  // AND West Gate Road veils (vx ~ 614, 741) stay tucked behind the climbing stone parapet (0px peeking stubs!)
+  const wall = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.wall");
+  assert.ok(wall, "op.wall exists");
+  const flows = world.sprites.filter((s) => s.kind === "op.falls");
+  assert.ok(flows.length >= 4, "op.falls sprites exist");
+  // Check West Gate Road veil#1 (vx ~ 614) & veil#2 (vx ~ 741) have 0 water pixels above lip+95 (tucked below bridge parapet)
+  const stubBuf = new IdxBuf(260, 95, 560, 0);
+  for (const fl of flows) {
+    painter("op.falls").paint(ctxFor(stubBuf, 1, 0, 0, fl.seed), { ...fl.p, frame: 0 });
+  }
+  let stubPx = 0;
+  for (let i = 0; i < stubBuf.px.length; i++) if (stubBuf.px[i]) stubPx++;
+  assert.equal(stubPx, 0, `West Gate Road op.falls must stay tucked behind bridge parapet (got ${stubPx} peeking px)`);
+  // Check Shiraito Chasm depth (op.falls at ly 420..740 + static paintThreads at deep ly 1020..1340) carries rich turquoise-jade depth (<38% pure white)
+  const jadeSet = new Set([P.jade[0], P.jade[1], P.jade[2], P.jade[3]]);
+  const fallBuf = new IdxBuf(260, 320, 620, 420);
+  for (const fl of flows) {
+    painter("op.falls").paint(ctxFor(fallBuf, 1, 0, 0, fl.seed), { ...fl.p, frame: 0 });
+  }
+  const deepBuf = new IdxBuf(260, 320, 620, 1020);
+  paintThreads(ctxFor(deepBuf, 1, 0, 0, wall.seed), wall.p, threadsOf(wall.p, wall.seed), -1);
+  for (const [label, buf] of [["op.falls", fallBuf], ["op.wall deep", deepBuf]]) {
+    let total = 0, white = 0, jade = 0;
+    for (let i = 0; i < buf.px.length; i++) {
+      const v = buf.px[i];
+      if (!v) continue;
+      total++;
+      if (v === P.cloud[0]) white++;
+      if (jadeSet.has(v)) jade++;
+    }
+    assert.ok(total > 1500 && jade / total >= 0.30 && white / total <= 0.38,
+      `Shiraito Chasm ${label} must show rich jade depth (total=${total}, jade=${(jade * 100 / Math.max(1, total)).toFixed(1)}%, white=${(white * 100 / Math.max(1, total)).toFixed(1)}%)`);
+  }
+
+  // W3b: Shiraito Village cliffwall omits background cascade behind waterwheel (skipX) & keeps distant falls atmospherically hazed
+  const cw = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "cliffwall");
+  assert.ok(cw && Array.isArray(cw.p.skipX) && cw.p.skipX.length >= 1, "Shiraito cliffwall carries waterwheel skipX exclusion");
+  const cwFlows = world.sprites.filter((s) => s.kind === "cliffwall" && s.p.flowOnly);
+  assert.equal(cwFlows.length, 3, "3 Shiraito cliffwall flow sprites exist");
+  for (const s of cwFlows) assert.deepEqual(s.p.skipX, cw.p.skipX, `${s.id} matches static cliffwall skipX`);
+  const wheelBgBuf = new IdxBuf(180, 260, 910, 1800);
+  for (const s of cwFlows) painter("cliffwall").paint(ctxFor(wheelBgBuf, 1, 0, 0, s.seed), { ...s.p, frame: 0 });
+  let wheelBgWater = 0;
+  for (let i = 0; i < wheelBgBuf.px.length; i++) if (wheelBgBuf.px[i]) wheelBgWater++;
+  assert.equal(wheelBgWater, 0, `waterwheel background cliffwall zone must stay clear of background falls (got ${wheelBgWater}px)`);
+  // Distant village cascades stay atmospherically recessed (<18% pure white) behind cottages/fish
+  const cottageBgBuf = new IdxBuf(220, 320, 1420, 1780);
+  for (const s of cwFlows) painter("cliffwall").paint(ctxFor(cottageBgBuf, 1, 0, 0, s.seed), { ...s.p, frame: 0 });
+  let vilTotal = 0, vilWhite = 0;
+  for (let i = 0; i < cottageBgBuf.px.length; i++) {
+    const v = cottageBgBuf.px[i];
+    if (!v) continue;
+    vilTotal++;
+    if (v === P.cloud[0]) vilWhite++;
+  }
+  assert.ok(vilTotal > 1500 && vilWhite / vilTotal <= 0.18,
+    `Shiraito Village distant cascades must stay atmospherically recessed (total=${vilTotal}, white=${(vilWhite * 100 / Math.max(1, vilTotal)).toFixed(1)}%)`);
+
+  // W4b: op.pool plume behind West Gate Road's left curved pine stays tucked low (0 bright white px above ly = -68)
+  const pool = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "op.pool");
+  assert.ok(pool, "op.pool exists");
+  const poolBuf = new IdxBuf(480, 140, -20, -208);
+  painter("op.pool").paint(ctxFor(poolBuf, 1, 0, 0, pool.seed), pool.p);
+  let highWhite = 0;
+  for (let i = 0; i < poolBuf.px.length; i++) {
+    const v = poolBuf.px[i];
+    if (v === P.cloud[0] || v === P.cloud[1]) highWhite++;
+  }
+  assert.equal(highWhite, 0, `op.pool must not poke a chalk-white plume above ly=-68 behind the left pine (got ${highWhite}px)`);
+});
+
+test("Round 16 W1-W4: Shiraito rock ledges/ramp/millrace, Chasm wet basalt contrast, Cove/Central falls & Western Pass mist", () => {
+  const world = buildWorld();
+
+  // W1a + P1 sync: millrace piece placed connecting shiraito-wheel to cliff-edge waterfall lip
+  const race = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "millrace");
+  assert.ok(race && race.seed === 7919 * 569, "Shiraito millrace piece placed with explicit seed");
+  assert.ok(Math.abs(race.p.wheelX - h(1.42)) < 2 && race.p.w === 66, "millrace spans wheel to cascade lip");
+
+  // W1b: Shiraito Village cliffwall sculpts protruding wet dark-slate rock ledges at tier deflections (no opaque white cotton balls!)
+  const cw = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "cliffwall");
+  assert.ok(cw, "Shiraito cliffwall exists");
+  const ledgeBuf = new IdxBuf(140, 900, 1435, 1100);
+  painter("cliffwall").paint(ctxFor(ledgeBuf, 1, 0, 0, cw.seed), cw.p);
+  const darkLedgeSet = new Set([P.karst[5], P.karst[6], P.karst[7], P.karst[8]]);
+  let ledgeRockPx = 0, brightCottonPx = 0, waterishPx = 0;
+  for (let i = 0; i < ledgeBuf.px.length; i++) {
+    const v = ledgeBuf.px[i];
+    if (darkLedgeSet.has(v)) ledgeRockPx++;
+    if (v === P.cloud[0]) brightCottonPx++;
+    if (v === P.cloud[0] || v === P.cloud[1] || v === P.cloud[2] || v === P.jade[1] || v === P.jade[2]) waterishPx++;
+  }
+  assert.ok(ledgeRockPx >= 250, `cliffwall must sculpt wet protruding dark-slate rock ledges under waterfall tiers (got ${ledgeRockPx}px)`);
+  assert.ok(brightCottonPx / Math.max(1, waterishPx) <= 0.08,
+    `cliffwall tier spray must be translucent aqua/mist, not snow-white cotton balls (${(brightCottonPx * 100 / Math.max(1, waterishPx)).toFixed(1)}%)`);
+
+  // W1c: Shiraito Village climbing right ramp breaks stiff green strip with exposed weathered granite & has 0 steep-ramp underside vines
+  const vilMass = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "mass" && pc.p.vines && pc.p.flags);
+  assert.ok(vilMass, "Shiraito unified village+ramp mass exists");
+  // Sample along steep right ramp surface (101..107 H, y ~ 117..125 H)
+  const rampBuf = new IdxBuf(580, 560, Math.floor(h(101)), Math.floor(h(117.5)));
+  painter("mass").paint(ctxFor(rampBuf, 1, 0, 0, vilMass.seed), vilMass.p);
+  let rockTopCols = 0, mossTopCols = 0;
+  const rockRampSet = new Set([...P.karst, ...P.stone]);
+  const mossRampSet = new Set([...P.moss, ...P.pine]);
+  for (let x = 20; x < rampBuf.w - 20; x += 2) {
+    for (let y = 0; y < rampBuf.h; y++) {
+      const v = rampBuf.px[y * rampBuf.w + x];
+      if (!v) continue;
+      if (rockRampSet.has(v)) rockTopCols++;
+      else if (mossRampSet.has(v)) mossTopCols++;
+      break;
+    }
+  }
+  assert.ok(rockTopCols >= 30 && mossTopCols >= 30,
+    `steep climbing ramp top must alternate exposed granite & alpine moss tufts (rock=${rockTopCols}, moss=${mossTopCols})`);
+
+  // W2: Shiraito Chasm op.wall deepens into high-contrast wet basalt slate below Gate Road while keeping upper lip light
+  const wall = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.wall");
+  assert.ok(wall, "op.wall exists");
+  const upperBuf = new IdxBuf(180, 140, 260, 40);
+  const chasmBuf = new IdxBuf(180, 240, 260, 820);
+  painter("op.wall").paint(ctxFor(upperBuf, 1, 0, 0, wall.seed), wall.p);
+  painter("op.wall").paint(ctxFor(chasmBuf, 1, 0, 0, wall.seed), wall.p);
+  const deepSlate = new Set([P.karst[5], P.karst[6], P.karst[7], P.karst[8]]);
+  const shareDark = (buf) => {
+    let dark = 0, tot = 0;
+    for (let i = 0; i < buf.px.length; i++) {
+      const v = buf.px[i];
+      if (!v) continue;
+      tot++;
+      if (deepSlate.has(v)) dark++;
+    }
+    return dark / Math.max(1, tot);
+  };
+  const upDark = shareDark(upperBuf), chDark = shareDark(chasmBuf);
+  assert.ok(chDark >= 0.50 && chDark > upDark + 0.20,
+    `Shiraito Chasm wall must deepen into dramatic wet basalt contrast (chasm=${(chDark * 100).toFixed(1)}% vs upper=${(upDark * 100).toFixed(1)}%)`);
+
+  // W3: Kagami west cove cascade has zero dark rock barcode stripes inside core & op.spray has no stray east outlier
+  const spray = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.spray");
+  assert.ok(spray && spray.p.h <= 36 && spray.p.at.every(([ax]) => ax <= 80),
+    `op.spray must center cleanly under west cove veil without east outlier (h=${spray?.p.h}, at=${JSON.stringify(spray?.p.at)})`);
+  const coveBuf = new IdxBuf(28, 90, 30, 95);
+  paintThreads(ctxFor(coveBuf, 1, 0, 0, wall.seed), wall.p, threadsOf(wall.p, wall.seed), -1);
+  let coveRockGap = 0, coveWater = 0;
+  for (let i = 0; i < coveBuf.px.length; i++) {
+    const v = coveBuf.px[i];
+    if (!v) continue;
+    if (v === P.karst[6] || v === P.karst[7]) coveRockGap++;
+    else coveWater++;
+  }
+  assert.ok(coveWater > 1800 && coveRockGap === 0,
+    `Kagami cove cascade must paint cohesive braided flow with 0 dark rock barcode gaps (water=${coveWater}, rockGaps=${coveRockGap})`);
+
+  // W4b: Western Pass west mid op.sea paints zero glaring pure-white (P.cloud[0]) horizontal zebra spots across horizon
+  const westSea = world.pieces.find((pc) => pc.plane === "mid" && pc.kind === "op.sea" && pc.p.wetFrom !== undefined);
+  assert.ok(westSea, "Western Pass west op.sea exists");
+  const wSeaBuf = new IdxBuf(1200, 180, 800, 0);
+  painter("op.sea").paint(ctxFor(wSeaBuf, 1, 0, 0, westSea.seed), westSea.p);
+  let starkWhite = 0;
+  for (let i = 0; i < wSeaBuf.px.length; i++) if (wSeaBuf.px[i] === P.cloud[0]) starkWhite++;
+  assert.equal(starkWhite, 0, `Western Pass west op.sea must not paint stark white P.cloud[0] zebra spots (got ${starkWhite}px)`);
+});
+
+test("Round 17 W1-W2: Kumoji karst rock spurs, MID_SEA 3400 east trim & Kagami left pine crag reflection clarity", () => {
+  const world = buildWorld();
+
+  // W1: 3 sculpted spur:true Zhangjiajie karst pillars seated beneath Kumoji Station eastern arch piers (268.90 / 271.23 / 273.57 H)
+  const spurs = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p.spur === true);
+  assert.equal(spurs.length, 3, "3 Kumoji eastern arch karst spurs placed");
+  const wantXH = [268.90, 271.23, 273.57];
+  const wantSeeds = [7919 * 6201, 7919 * 6202, 7919 * 6203];
+  spurs.sort((a, b) => a.x - b.x).forEach((sp, i) => {
+    assert.ok(Math.abs(sp.x - h(wantXH[i])) < 1.5, `spur #${i} centered at ${wantXH[i]} H`);
+    assert.equal(sp.z, -2, `spur #${i} sits on play z=-2 behind tsuji.causeway z=-0.5`);
+    assert.equal(sp.seed, wantSeeds[i], `spur #${i} uses explicit seed 7919*${6201 + i} (0 downstream reseed)`);
+    const buf = new IdxBuf(280, 90, -140, -10);
+    painter("pillar").paint(ctxFor(buf, 1, 0, 0, sp.seed), sp.p);
+    // At arch sill (ly = 2 -> y = 12), rock top must stay tucked inside ±50px solid arch shaft (0px intruding into open vaulted arches!)
+    let topMin = 999, topMax = -999, shMin = 999, shMax = -999;
+    for (let x = 0; x < buf.w; x++) {
+      if (buf.px[12 * buf.w + x]) { topMin = Math.min(topMin, x - 140); topMax = Math.max(topMax, x - 140); }
+      if (buf.px[56 * buf.w + x]) { shMin = Math.min(shMin, x - 140); shMax = Math.max(shMax, x - 140); }
+    }
+    assert.ok(topMin >= -50 && topMax <= 50 && topMax - topMin >= 60,
+      `spur #${i} crown at ly=2 must tuck cleanly inside ±50px arch pier shaft (got ${topMin}..${topMax})`);
+    assert.ok(shMax - shMin >= 150,
+      `spur #${i} shoulders at ly=46 must flare wide (>=150px) to clasp stepped masonry plinth (got ${shMin}..${shMax})`);
+  });
+
+  // W1c: Kumoji wide monoliths (266..321 H) sculpt organic mossy sloped rock shoulders outside central ±62px pier footing (no flat tabletop under open Zhaozhou arches!)
+  const kumojiMonos = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p.shoulder);
+  assert.equal(kumojiMonos.length, 5, "all 5 Kumoji rampart monoliths sculpt organic shoulders");
+  const mono279 = kumojiMonos.find((pc) => Math.abs(pc.x - h(279)) < 2);
+  assert.ok(mono279 && mono279.p.shoulder === true, "279 H monolith uses symmetric shoulder sculpting");
+  const shBuf = new IdxBuf(440, 64, -220, 0);
+  painter("pillar").paint(ctxFor(shBuf, 1, 0, 0, mono279.seed), mono279.p);
+  let outerDropOk = 0, outerTopStone = 0;
+  for (const sx of [-195, -170, 170, 195]) {
+    const col = sx + 220;
+    let firstY = -1;
+    for (let y = 0; y < shBuf.h; y++) {
+      const v = shBuf.px[y * shBuf.w + col];
+      if (v) { firstY = y; if (P.stone.includes(v)) outerTopStone++; break; }
+    }
+    if (firstY >= 12) outerDropOk++;
+  }
+  assert.equal(outerDropOk, 4, `279 H outer cliff shoulders must slope naturally downward >=12px (got ${outerDropOk}/4 cols)`);
+  assert.equal(outerTopStone, 0, `279 H outer cliff shoulders must not paint flat stone sidewalk coping (got ${outerTopStone})`);
+
+  // W2: Kagami left pine crag islet (back x = 5330) cleared of white waterline mist bar & shaded in rich cool-slate
+  const kagAtmos = world.atmos.find((a) => a.x === 0 && a.y1 === h(90));
+  assert.ok(kagAtmos && Array.isArray(kagAtmos.fog), "Kagami atmosphere fog array exists");
+  const backMainFog = kagAtmos.fog.find((f) => f.plane === "back" && f.pools && f.pools.some(([px]) => px < 6000));
+  assert.ok(backMainFog, "Kagami back main fog layer exists");
+  for (const [px, hw] of backMainFog.pools ?? []) {
+    assert.ok(Math.abs(px - 5330) > hw + 60, `BACK_POOLS [${px}, ${hw}] must stay clear of left pine islet (back x=5330)`);
+  }
+  for (const [vx, hw] of backMainFog.veils ?? []) {
+    assert.ok(vx + hw < 5260 || vx - hw > 5400, `BACK_VEILS [${vx}, ${hw}] must stay clear of left pine islet (back x=5330)`);
+  }
+  const crag = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.islet" && pc.p.kind === "crag");
+  assert.ok(crag, "Kagami left pine crag islet exists");
+  const cragBuf = new IdxBuf(160, 80, -80, -76);
+  painter("op.islet").paint(ctxFor(cragBuf, 1, 0, 0, crag.seed), crag.p);
+  const darkSlate = new Set([P.karst[6], P.karst[7], P.karst[8]]);
+  let rockTot = 0, darkRock = 0, chalkBase = 0;
+  for (let y = 0; y < cragBuf.h; y++) for (let x = 0; x < cragBuf.w; x++) {
+    const v = cragBuf.px[y * cragBuf.w + x];
+    if (!v) continue;
+    if (P.karst.includes(v)) { rockTot++; if (darkSlate.has(v)) darkRock++; }
+    if (y >= cragBuf.h - 10 && (v === P.cloud[0] || v === P.cloud[1] || v === P.cloud[2])) chalkBase++;
+  }
+  assert.ok(rockTot >= 1200 && darkRock / rockTot >= 0.45,
+    `Kagami left pine crag must use weathered cool-slate contrast (dark=${(darkRock * 100 / Math.max(1, rockTot)).toFixed(1)}%, rockTot=${rockTot})`);
+  assert.equal(chalkBase, 0, `Kagami left pine crag waterline must paint zero chalk-white pixels (got ${chalkBase})`);
+});
+
+test("Round 18 W1-W2: Kumoji P2 spires clear Bell/Drum Sky Palaces, 266 H corner weld & Kagami bottom-left rocky shore texture", () => {
+  const world = buildWorld();
+
+  // W1a: Every visible mid-plane P2 karst spire near Bell or Drum across Kumoji Station & Road clears their floating roots by >=60px
+  const bellRoot = world.sprites.find((s) => s.id === "isle-bell-root");
+  const drumRoot = world.sprites.find((s) => s.id === "isle-drum-root");
+  assert.ok(bellRoot && drumRoot, "Bell & Drum floating sky isle roots exist");
+  const midPillars = world.pieces.filter((pc) => pc.plane === "mid" && pc.kind === "pillar");
+  for (const mp of midPillars) {
+    if (mp.x >= h(250)) assert.ok(mp.y >= h(72), `Kumoji/Tsuji mid pillar at ${(mp.x / 96).toFixed(1)} H must stay <= sky palaces (topH=${(mp.y / 96).toFixed(1)})`);
+  }
+  const H = 1080, W = 1920;
+  for (const [label, pxH, pyH] of [["kumoji_station", 265.2, 79.0], ["kumoji_road", 289.5, 78.2], ["kumoji_east_road", 315.0, 77.5]]) {
+    const camX = h(pxH), camY = h(pyH) - (0.62 - 0.40) * H;
+    const bellBotY = H * 0.40 + (bellRoot.y - camY) * 0.02 + 78;
+    const drumBotY = H * 0.40 + (drumRoot.y - camY) * 0.02 + 78;
+    const bellSx = W * 0.5 + (bellRoot.x - camX) * 0.02;
+    const drumSx = W * 0.5 + (drumRoot.x - camX) * 0.02;
+    for (const mp of midPillars) {
+      const sx = W * 0.5 + (mp.x - camX) * 0.28;
+      const nearBell = Math.abs(sx - bellSx) < 160;
+      const nearDrum = Math.abs(sx - drumSx) < 160;
+      if (!nearBell && !nearDrum) continue;
+      const b = painter("pillar").bounds(mp.p);
+      const topH = Math.ceil(-b[1]);
+      const buf = new IdxBuf(Math.ceil(b[2] - b[0]), topH + 30, Math.floor(b[0]), Math.floor(b[1]));
+      painter("pillar").paint(ctxFor(buf, 1, 0, 0, mp.seed), mp.p);
+      let minLy = 0;
+      outer: for (let y = 0; y < buf.h; y++) for (let x = 0; x < buf.w; x++) {
+        if (buf.px[y * buf.w + x]) { minLy = Math.floor(b[1]) + y; break outer; }
+      }
+      const peakSy = H * 0.40 + (mp.y - camY) * 0.28 + minLy;
+      const refBot = nearBell ? bellBotY : drumBotY;
+      assert.ok(peakSy - refBot >= 60, `${label} mid spire at ${(mp.x / 96).toFixed(1)} H must clear ${nearBell ? "Bell" : "Drum"} by >=60px (gap=${(peakSy - refBot).toFixed(0)}px)`);
+    }
+  }
+
+  // W1b: 266.0 H east shoulder holds solid rock airtight across 267.09..267.24 H inner barrel-vault pilaster (lx = 104..128)
+  const mono266 = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "pillar" && Math.abs(pc.x - h(266.0)) < 2);
+  assert.ok(mono266 && mono266.p.shoulder === "east", "266.0 H monolith uses east shoulder sculpting");
+  const weldBuf = new IdxBuf(160, 40, 80, 0);
+  painter("pillar").paint(ctxFor(weldBuf, 1, 0, 0, mono266.seed), mono266.p);
+  for (let lx = 102; lx <= 128; lx += 2) {
+    assert.ok(weldBuf.px[2 * weldBuf.w + (lx - 80)] > 0, `266.0 H rock must weld airtight at lx=${lx} behind Kumoji left arch pilaster`);
+  }
+  const spurs = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p.spur === true);
+  for (const sp of spurs) {
+    const sbuf = new IdxBuf(220, 36, -110, 0);
+    painter("pillar").paint(ctxFor(sbuf, 1, 0, 0, sp.seed), sp.p);
+    let rMax = -999;
+    for (let x = 0; x < sbuf.w; x++) if (sbuf.px[22 * sbuf.w + x]) rMax = Math.max(rMax, x - 110);
+    assert.ok(rMax >= 64, `Kumoji spur at ${(sp.x / 96).toFixed(2)} H must flare >= +64px at ly=22 to catch 3D inner vault wall (got ${rMax})`);
+  }
+
+  // W2: Kagami Start Spawn bottom-left foreground rise (near x=7130) embeds weathered cool-slate karst rock ledges & moss highlights
+  const bank = world.pieces.find((pc) => pc.plane === "near" && pc.kind === "op.bank");
+  assert.ok(bank, "Kagami near op.bank exists");
+  const leftRise = bank.p.masses.find((m) => m.kind === "rise" && m.x === 7130);
+  assert.ok(leftRise && leftRise.rocks === true, "Kagami Start Spawn bottom-left rise enables rocks:true");
+  const shoreBuf = new IdxBuf(480, 280, 7256, -170, 1);
+  painter("op.bank").paint(ctxFor(shoreBuf, 1, 0, 0, bank.seed), bank.p);
+  const rockCol = new Set([P.karst[2], P.karst[3], P.karst[4], P.karst[5], P.karst[6], P.karst[7]]);
+  const mossLit = new Set([P.moss[2], P.moss[3], P.moss[4], P.moss[5]]);
+  let rockPx = 0, mossPx = 0;
+  for (let i = 0; i < shoreBuf.px.length; i++) {
+    const v = shoreBuf.px[i];
+    if (rockCol.has(v)) rockPx++;
+    if (mossLit.has(v)) mossPx++;
+  }
+  assert.ok(rockPx >= 10000, `Kagami bottom-left foreground bank must embed rich weathered karst rock detail (got ${rockPx}px)`);
+  assert.ok(mossPx >= 2500, `Kagami bottom-left foreground bank must carry sunlit moss/fern relief (got ${mossPx}px)`);
+});
+
+test("Round 19 P0/P1: Prow Stair stairgallery seamless 176 H join + west stone portal & Walker low hoof mist skirt", () => {
+  const world = buildWorld();
+
+  // P0: stairgallery matches court.stairrun seamlessly across 176 H (craggy ceiling, warm stone/umber recess, stepped treads & Song lanterns)
+  const sg = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "stairgallery");
+  const sr = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "court.stairrun");
+  assert.ok(sg && sr, "both stairgallery and court.stairrun exist");
+  const seamX = Math.round(sr.x);
+  const seamY = Math.round(sr.y);
+  const leftBuf = new IdxBuf(12, 220, seamX - 12, seamY - 170);
+  const rightBuf = new IdxBuf(12, 220, seamX, seamY - 170);
+  painter("stairgallery").paint(ctxFor(leftBuf, 1, 0, 0, sg.seed), sg.p);
+  painter("court.stairrun").paint(ctxFor(rightBuf, 1, sr.x, sr.y, sr.seed), sr.p);
+  const colSpan = (buf, col) => {
+    let y0 = -1, y1 = -1;
+    for (let y = 0; y < buf.h; y++) if (buf.px[y * buf.w + col]) { if (y0 < 0) y0 = y; y1 = y; }
+    return [y0, y1];
+  };
+  const [ly0, ly1] = colSpan(leftBuf, leftBuf.w - 1);
+  const [ry0, ry1] = colSpan(rightBuf, 0);
+  // Ceiling matches within <=2px across 176 H; bottom steps up by exactly 1 stair riser (RUN=15 * |slope| ~= 7.8px) at rlx=0!
+  assert.ok(ly0 >= 0 && ry0 >= 0 && Math.abs(ly0 - ry0) <= 2 && Math.abs((ly1 - ry1) - 8) <= 2,
+    `stairgallery & court.stairrun must join seamlessly at 176 H (left=${ly0}..${ly1} vs right=${ry0}..${ry1})`);
+  // Verify west stone portal arch (x < 170 H) paints weathered stone/moss & interior carries warm amber/red Song lantern glow (zero legacy grey karst wall)
+  const [bx0, by0, bx1, by1] = painter("stairgallery").bounds(sg.p);
+  const fullW = Math.ceil(bx1 - bx0), fullH = Math.ceil(by1 - by0);
+  const full = new IdxBuf(fullW, fullH, Math.floor(bx0), Math.floor(by0));
+  painter("stairgallery").paint(ctxFor(full, 1, 0, 0, sg.seed), sg.p);
+  const emberSet = new Set(P.ember);
+  const warmStone = new Set([...P.stone, ...P.umber]);
+  let portalPx = 0, emberPx = 0, warmWallPx = 0;
+  for (let y = 0; y < fullH; y++) for (let x = 0; x < fullW; x++) {
+    const v = full.px[y * fullW + x];
+    if (!v) continue;
+    const wx = full.ox + x;
+    if (wx < sg.p.pts[0] - 2) portalPx++;
+    if (emberSet.has(v)) emberPx++;
+    if (wx >= sg.p.pts[0] + 40 && warmStone.has(v)) warmWallPx++;
+  }
+  assert.ok(portalPx >= 800, `west portal arch/jamb must frame mouth west of 170 H (got ${portalPx}px)`);
+  assert.ok(emberPx >= 60, `ornate Song lanterns must emit warm ember core glow (got ${emberPx}px)`);
+  assert.ok(warmWallPx >= 40000, `cavern recess & treads must use warm stone/umber palette matching court.stairrun (got ${warmWallPx}px)`);
+  // Seamless 2x2 tile split parity across the west portal + lantern bay
+  const tx0 = Math.floor(sg.p.pts[0] - 28), ty0 = Math.floor(sg.p.pts[1] - 165);
+  const tw = 220, th = 210;
+  const whole = new IdxBuf(tw, th, tx0, ty0);
+  painter("stairgallery").paint(ctxFor(whole, 1, 0, 0, sg.seed), sg.p);
+  const mx = tx0 + 111, my = ty0 + 103;
+  for (const [ax, ay, zx, zy] of [[tx0, ty0, mx, my], [mx, ty0, tx0 + tw, my], [tx0, my, mx, ty0 + th], [mx, my, tx0 + tw, ty0 + th]]) {
+    const sub = new IdxBuf(zx - ax, zy - ay, ax, ay);
+    painter("stairgallery").paint(ctxFor(sub, 1, 0, 0, sg.seed), sg.p);
+    for (let y = ay; y < zy; y++) for (let x = ax; x < zx; x++) {
+      assert.equal(sub.get(x, y), whole.get(x, y), `stairgallery tile seam at ${x},${y}`);
+    }
+  }
+
+  // P1 (synced w/ @sky #404): WALKER_VEILS carries 2 low torn mist ribbons (<=48 far px per D05) dissolving hooves on 390x844
+  const kagAtmos = world.atmos.find((a) => a.x === 0 && a.y1 === h(90));
+  const farFrontFog = kagAtmos?.fog?.find((f) => f.plane === "far" && !f.behind);
+  assert.ok(farFrontFog && (farFrontFog.veils?.length ?? 0) >= 2, "Kagami far fog carries 2 layered WALKER_VEILS hoof ribbons");
+  for (const [vx, hw, vh, thick, str, tear] of farFrontFog.veils ?? []) {
+    assert.ok(vx - hw <= 600 && vx + hw >= 700, `WALKER_VEILS [${vx}, ${hw}] must span portrait front-hoof zone (600..700)`);
+    assert.ok(vh + thick <= 48, `WALKER_VEILS top (${vh + thick}) must stay <= 48 far px below knees/belly (D05)`);
+    assert.ok(str >= 0.88 && tear <= 0.52, `WALKER_VEILS must feather flat hoof line without punching wide gaps (str=${str}, tear=${tear})`);
+  }
+});
+
+test("Round 20 W1: Prow Stair cavern strata + timber ribs, rock-bonded quoin west portal & 176 H karst cliff rib", () => {
+  const world = buildWorld();
+
+  // W1a: stairgallery interior carries recessed timber rib bents + chiseled horizontal rock-bedding strata variation
+  const sg = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "stairgallery");
+  assert.ok(sg, "stairgallery piece exists");
+  const [bx0, by0, bx1, by1] = painter("stairgallery").bounds(sg.p);
+  const full = new IdxBuf(Math.ceil(bx1 - bx0), Math.ceil(by1 - by0), Math.floor(bx0), Math.floor(by0));
+  painter("stairgallery").paint(ctxFor(full, 1, 0, 0, sg.seed), sg.p);
+  const timberSet = new Set(P.timber);
+  let timberPx = 0;
+  for (let i = 0; i < full.px.length; i++) if (timberSet.has(full.px[i])) timberPx++;
+  assert.ok(timberPx >= 1200, `stairgallery must paint recessed weathered-timber tunnel rib bents (got ${timberPx}px)`);
+  // Vertical scanline inside the cavern back wall (between portal and first rib) must vary across >=3 distinct warm stone/umber steps
+  const sampleX = Math.round(sg.p.pts[0] + 100);
+  const sampleY0 = Math.round(sg.p.pts[1] - 130);
+  const wallTones = new Set();
+  for (let y = sampleY0; y < sampleY0 + 80; y++) {
+    const v = full.get(sampleX, y);
+    if (v) wallTones.add(v);
+  }
+  assert.ok(wallTones.size >= 3, `cavern interior wall must show chiseled rock-bedding relief (got ${wallTones.size} tones)`);
+
+  // W1b: West portal jamb breaks ruler-straight outer vertical edge with alternating stepped rock-bonded quoins & zero above-path beak
+  const x0 = sg.p.pts[0], y0 = sg.p.pts[1];
+  let minLeftX = 999999, maxLeftX = -999999;
+  for (let y = Math.round(y0 - 80); y <= Math.round(y0 - 15); y += 3) {
+    for (let x = Math.round(x0 - 36); x < Math.round(x0); x++) {
+      if (full.get(x, y)) {
+        minLeftX = Math.min(minLeftX, x);
+        maxLeftX = Math.max(maxLeftX, x);
+        break;
+      }
+    }
+  }
+  assert.ok(maxLeftX - minLeftX >= 5, `west portal jamb outer edge must step organically via rock-bonded quoins (spread=${maxLeftX - minLeftX}px)`);
+  let beakPx = 0;
+  for (let dx = -50; dx <= -34; dx++) {
+    const wx = Math.round(x0 + dx);
+    const pathY = Math.round(y0 + dx * -0.828);
+    for (let y = pathY - 18; y < pathY - 3; y++) if (full.get(wx, y)) beakPx++;
+  }
+  assert.equal(beakPx, 0, `west portal retaining apron must hug DIAG -0.828 slope with zero stone beak above path (got ${beakPx}px)`);
+
+  // W1c: Irregular fractured karst cliff rib masks 176 H vertical cliff join above & below tunnel (strictly below court.foundation!)
+  const rib = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "op.rock" && pc.seed === 7919 * 573);
+  assert.ok(rib && rib.z === -0.5 && rib.minLevel === 0.45, "176 H karst seam-patch rib placed at z=-0.5, minLevel=0.45 with explicit seed");
+  assert.ok(rib.p.top[1] >= h(59.7), `176 H karst rib must start below Prize Court / Palace East view (topY=${(rib.p.top[1] / 96).toFixed(2)} H)`);
+  for (const [label, wy] of [["above tunnel", h(61.2)], ["below tunnel", h(68.2)]]) {
+    const rbuf = new IdxBuf(120, 80, Math.round(h(176) - 60), Math.round(wy));
+    painter("op.rock").paint(ctxFor(rbuf, 1, 0, 0, rib.seed), rib.p);
+    let filled = 0;
+    for (let i = 0; i < rbuf.px.length; i++) if (rbuf.px[i]) filled++;
+    assert.ok(filled >= 6000, `176 H karst rib must densely bridge strata seam ${label} (got ${filled}px)`);
+  }
+});
+
+test("Round 21 W1 + W2a + W2b: stepped cliffpath flagstones, Watchtower arch karst shoulder & Palace West Walker mist veil", () => {
+  const world = buildWorld();
+
+  // W1: Stepped mountain stone flagstones + mossy retaining masonry (`cliffpath`) replace legacy bare concrete ribbon
+  const cp = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "cliffpath");
+  assert.ok(cp && cp.z === 1.8 && cp.seed === 7919 * 575 && cp.minLevel === 0.45, "cliffpath placed on play at z=1.8, seed=7919*575, minLevel=0.45");
+  const pts = cp.p.pts;
+  assert.ok(pts[0] <= h(149.3) && pts[pts.length - 2] >= h(170), `cliffpath must span boardwalk (149.2 H) to west portal (170 H)`);
+  const upperLedges = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "op.rock" && pc.seed === 31337);
+  assert.ok(upperLedges.length >= 2, "upper diagonal bedrock ledges exist with explicit seed 31337");
+  for (const ul of upperLedges) assert.equal(ul.p.cap, "bare", "upper ledge must use cap:'bare' (no sheared concrete ribbon or pale kerbRocks icicle)");
+
+  const xA = Math.round(h(166)), xB = Math.round(h(170.2));
+  const yA = Math.round(pts[pts.length - 1] - 40), yB = Math.round(pts[pts.length - 1] + 410);
+  const cbuf = new IdxBuf(xB - xA, yB - yA, xA, yA);
+  painter("cliffpath").paint(ctxFor(cbuf, 1, 0, 0, cp.seed), cp.p);
+  const stoneSet = new Set(P.stone);
+  const mossSet = new Set([...P.moss, ...P.pine]);
+  let stonePx = 0, mossPx = 0;
+  for (let i = 0; i < cbuf.px.length; i++) {
+    const v = cbuf.px[i];
+    if (stoneSet.has(v)) stonePx++;
+    if (mossSet.has(v)) mossPx++;
+  }
+  assert.ok(stonePx >= 2500, `cliffpath must paint stepped weathered limestone treads/masonry (got ${stonePx}px)`);
+  assert.ok(mossPx >= 250, `cliffpath must paint alpine moss joints & draping pockets (got ${mossPx}px)`);
+  // Check substantial 3-4 course retaining masonry thickness (~35+ px) along upper approach
+  const checkX = Math.round(h(168));
+  let topY = Infinity, botY = -Infinity;
+  for (let y = yA; y < yB; y++) {
+    if (cbuf.get(checkX, y)) { topY = Math.min(topY, y); botY = Math.max(botY, y); }
+  }
+  assert.ok(botY - topY >= 36, `cliffpath must build deep stepped retaining wall + cliff shadow at 168 H (got ${botY - topY}px)`);
+  // Seamless 2x2 tile-split determinism
+  const tw = 220, th = 220, tx0 = Math.round(h(168) - 110), ty0 = Math.round(topY - 30);
+  const whole = new IdxBuf(tw, th, tx0, ty0);
+  painter("cliffpath").paint(ctxFor(whole, 1, 0, 0, cp.seed), cp.p);
+  const mx = tx0 + 111, my = ty0 + 109;
+  for (const [ax, ay, zx, zy] of [[tx0, ty0, mx, my], [mx, ty0, tx0 + tw, my], [tx0, my, mx, ty0 + th], [mx, my, tx0 + tw, ty0 + th]]) {
+    const sub = new IdxBuf(zx - ax, zy - ay, ax, ay);
+    painter("cliffpath").paint(ctxFor(sub, 1, 0, 0, cp.seed), cp.p);
+    for (let y = ay; y < zy; y++) for (let x = ax; x < zx; x++) {
+      assert.equal(sub.get(x, y), whole.get(x, y), `cliffpath tile seam at ${x},${y}`);
+    }
+  }
+
+  // W2a (synced w/ @palace #426/#431): Watchtower arch-to-Palace karst shoulder crag clasps Span 3 abutment cleanly
+  const crag = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "op.rock" && pc.seed === 7919 * 577);
+  assert.ok(crag && crag.z === -0.5 && crag.minLevel === 0.45, "Watchtower karst shoulder crag placed at z=-0.5, seed=7919*577, minLevel=0.45");
+  const archVoid = new IdxBuf(Math.round(h(2.5)), Math.round(h(3.5)), Math.round(h(141.4)), Math.round(h(59.6)));
+  painter("op.rock").paint(ctxFor(archVoid, 1, 0, 0, crag.seed), crag.p);
+  let intrude = 0;
+  for (let i = 0; i < archVoid.px.length; i++) if (archVoid.px[i]) intrude++;
+  assert.equal(intrude, 0, `Watchtower karst crag must not protrude into Span 3 open arch / waterfall (got ${intrude}px)`);
+  const bridgeBox = new IdxBuf(Math.round(h(1.5)), Math.round(h(3.0)), Math.round(h(144.6)), Math.round(h(59.0)));
+  painter("op.rock").paint(ctxFor(bridgeBox, 1, 0, 0, crag.seed), crag.p);
+  let bridged = 0;
+  for (let i = 0; i < bridgeBox.px.length; i++) if (bridgeBox.px[i]) bridged++;
+  assert.ok(bridged >= 18000, `Watchtower karst crag must densely bridge Span 3 <-> Palace abutment (got ${bridged}px)`);
+
+  // W2b (synced w/ @sky #429/#430): Gate Road / Palace West Wing (x >= 111 H, y <= 90 H) keeps WALKER_VEILS + pools
+  // while Hoài Phố harbour (y > 90 H) remains 100% untouched
+  const palWestAtmos = blendAtmos(world.atmos, h(144.8), h(55), h(300));
+  const palFarFog = palWestAtmos.fog?.find((f) => f.plane === "far" && !f.behind);
+  assert.ok(palFarFog && (palFarFog.veils?.length ?? 0) >= 2, "Palace West Wing far fog carries 2 layered WALKER_VEILS");
+  for (const [vx, hw, vh, thick] of palFarFog.veils ?? []) {
+    assert.ok(vx - hw <= 600 && vx + hw >= 700, `Palace West WALKER_VEILS [${vx}, ${hw}] must span Walker hooves`);
+    assert.ok(vh + thick <= 48, `Palace West WALKER_VEILS top (${vh + thick}) must stay <= 48 far px (D05)`);
+  }
+  assert.ok((palFarFog.pools?.length ?? 0) >= 1 && palFarFog.pools.some(([px, hw]) => px - hw <= 560 && px + hw >= 700), "Palace West far fog carries Walker wading pools");
+
+  const hpAtmos = blendAtmos(world.atmos, h(180), h(195), h(300));
+  const hpFarFog = hpAtmos.fog?.find((f) => f.plane === "far" && !f.behind);
+  assert.ok(hpFarFog, "Hoài Phố far fog exists");
+  assert.equal(hpFarFog.veils, undefined, "Hoài Phố harbour (y > 90 H) far fog stays 100% untouched (no WALKER_VEILS)");
+  assert.equal(hpFarFog.pools, undefined, "Hoài Phố harbour (y > 90 H) far fog stays 100% untouched (no Walker pools)");
+});
+
+test("Round 22 W1 + W2: Shiraito accelerated tile-split parity & Hoai Pho canal waterfall shimmer lip continuity", () => {
+  const world = buildWorld();
+
+  // W1: Accelerated op.rock (TileSpans/EdgeGrid), op.wall (cached lip/rp), mass (cached craggy outline),
+  // and cliffwall (cached fallsOf + RowNoise + flowOnly) stay 0-diff seamless across 2x2 tile splits
+  const idx = new PlateIndex(world);
+  const splitChecks = [
+    ["back", 0.6171875, 13 * 256 + 64, 17 * 256 + 64, 160, 160],
+    ["back", 0.6171875, 15 * 256 + 32, 16 * 256 + 32, 160, 160],
+    ["play", 0.5, 13 * 256 + 48, 22 * 256 + 48, 160, 160],
+  ];
+  for (const [plane, lv, ox, oy, w, hh] of splitChecks) {
+    const whole = paintRegion(idx, plane, lv, ox, oy, w, hh);
+    const mx = ox + (w >> 1) + 3, my = oy + (hh >> 1) - 5;
+    for (const [ax, ay, zx, zy] of [[ox, oy, mx, my], [mx, oy, ox + w, my], [ox, my, mx, oy + hh], [mx, my, ox + w, oy + hh]]) {
+      const sub = paintRegion(idx, plane, lv, ax, ay, zx - ax, zy - ay);
+      for (let y = ay; y < zy; y++) for (let x = ax; x < zx; x++) {
+        assert.equal(sub.get(x, y), whole.get(x, y), `Round 22 W1 ${plane} tile-split seam at ${x},${y}`);
+      }
+    }
+  }
+  // Verify cliffwall flowOnly accelerated back-to-front painter produces live moving 4-frame loops
+  const fallSpr = world.sprites.find((s) => s.id === "shiraito-back-falls-e");
+  assert.ok(fallSpr, "shiraito-back-falls-e sprite exists");
+  const fb = painter("cliffwall").bounds(fallSpr.p);
+  const f0 = new IdxBuf(160, 180, Math.floor((fb[0] + 180) * 0.6171875), Math.floor((fb[1] + 220) * 0.6171875));
+  const f1 = new IdxBuf(160, 180, f0.ox, f0.oy);
+  painter("cliffwall").paint(ctxFor(f0, 0.6171875, 0, 0, fallSpr.seed), { ...fallSpr.p, frame: 0 });
+  painter("cliffwall").paint(ctxFor(f1, 0.6171875, 0, 0, fallSpr.seed), { ...fallSpr.p, frame: 1 });
+  let fPainted = 0, fDiff = 0;
+  for (let i = 0; i < f0.px.length; i++) {
+    if (f0.px[i]) fPainted++;
+    if (f0.px[i] !== f1.px[i]) fDiff++;
+  }
+  assert.ok(fPainted >= 400 && fDiff >= 200, `cliffwall flowOnly must paint lively animated cascades (painted=${fPainted}, diff=${fDiff})`);
+
+  // W2 (paired w/ @gameplay G2 #447): Hoai Pho canal waterfall shimmer bridges smoothly across the reflected quay lip (dy === quayH)
+  const spill = world.sprites.find((s) => s.id === "shiraito-cascade-quay-spill");
+  assert.ok(spill && spill.p.canalSpill === true, "shiraito-cascade-quay-spill sprite exists");
+  const qh = spill.p.quayH;
+  const sb = painter("op.spring").bounds(spill.p);
+  assert.ok(sb[3] >= qh + 190, `canalSpill bounds must extend >=190px below waterline past reflected quay lip (got ${sb[3] - qh})`);
+  const jadeCloudSet = new Set([P.cloud[1], P.jade[0], P.jade[1]]);
+  for (let f = 0; f < 4; f++) {
+    const buf = new IdxBuf(180, Math.ceil(qh + 204), -90, 0);
+    painter("op.spring").paint(ctxFor(buf, 1, 0, 0, spill.seed), { ...spill.p, frame: f });
+    let pureWhiteMidQuay = 0, crossLipPx = 0, belowLipPx = 0, bottomEdgePx = 0;
+    for (let ly = Math.floor(qh + 50); ly < Math.floor(qh + 108); ly++) {
+      for (let lx = -80; lx <= 80; lx++) if (buf.get(lx, ly) === P.cloud[0]) pureWhiteMidQuay++;
+    }
+    for (let ly = Math.floor(qh * 2 - 12); ly < Math.floor(qh * 2 + 12); ly++) {
+      for (let lx = -64; lx <= 64; lx++) if (jadeCloudSet.has(buf.get(lx, ly))) crossLipPx++;
+    }
+    for (let ly = Math.floor(qh * 2 + 12); ly < Math.floor(qh * 2 + 56); ly++) {
+      for (let lx = -64; lx <= 64; lx++) if (jadeCloudSet.has(buf.get(lx, ly))) belowLipPx++;
+    }
+    for (let ly = Math.floor(qh + 194); ly < Math.floor(qh + 202); ly++) {
+      for (let lx = -80; lx <= 80; lx++) if (buf.get(lx, ly)) bottomEdgePx++;
+    }
+    assert.equal(pureWhiteMidQuay, 0, `frame ${f}: pure-white P.cloud[0] must stay near waterline boil, not mid-quay (got ${pureWhiteMidQuay})`);
+    assert.ok(crossLipPx >= 120, `frame ${f}: translucent aqua/cloud shimmer must bridge reflected quay lip (got ${crossLipPx}px)`);
+    assert.ok(belowLipPx >= 120, `frame ${f}: tapering shimmer ripples must weave >=40px into reflected waterfall below lip (got ${belowLipPx}px)`);
+    assert.equal(bottomEdgePx, 0, `frame ${f}: canal shimmer must feather cleanly to 0 before bounds bottom (got ${bottomEdgePx}px)`);
+  }
+});
+
+test("Round 23 W1: Gate Road x=33..36% Veil 3 tucked cleanly below road kerb across all 4 viewports while keeping Span 2/3 & Widest TESU cascades intact", () => {
+  const world = buildWorld();
+  const ow = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.wall");
+  assert.ok(ow, "op.wall piece exists");
+  const T = threadsOf(ow.p, ow.seed);
+  const veil3 = T.find((t) => t.lead && (t.vx ?? t.x) > 1050 && (t.vx ?? t.x) < 1260);
+  assert.ok(veil3, "Veil 3 exists around vx=1136");
+  const vx = veil3.vx ?? veil3.x;
+  // Paint static op.wall threads-only at play zoom (d = 1) around Veil 3's upper wall face (lip + 10..135 px):
+  // MUST have 0 bright white/cyan waterfall pixels peeking above Gate Road's road kerb!
+  const lipYAtV3 = 23.56 + (-23.56 - 23.56) * ((vx - 595.2) / (1785.6 - 595.2));
+  const peekBuf = new IdxBuf(80, 120, Math.floor(vx - 40), Math.floor(lipYAtV3 + 10));
+  paintThreads(ctxFor(peekBuf, 1, 0, 0, ow.seed), ow.p, T);
+  const brightSet = new Set([P.cloud[0], P.cloud[1], P.cloud[2], P.jade[0], P.jade[1]]);
+  let peekPx = 0;
+  for (let i = 0; i < peekBuf.px.length; i++) if (brightSet.has(peekBuf.px[i])) peekPx++;
+  assert.equal(peekPx, 0, `Veil 3 must stay tucked below lip+142px at play zoom (0 peeking splash px above Gate Road kerb, got ${peekPx})`);
+
+  // Below Span 2's arch crown (lip + 175..275 px), Veil 3 MUST emerge richly as a full foaming cascade!
+  const archBuf = new IdxBuf(80, 100, Math.floor(vx - 40), Math.floor(lipYAtV3 + 175));
+  paintThreads(ctxFor(archBuf, 1, 0, 0, ow.seed), ow.p, T);
+  let archPx = 0;
+  for (let i = 0; i < archBuf.px.length; i++) if (brightSet.has(archBuf.px[i])) archPx++;
+  assert.ok(archPx >= 1200, `Veil 3 must still pour richly beneath Span 2 arch crown (got ${archPx}px)`);
+
+  // Animated op.falls sprites matching Veil 3 also obey lipDrop (0 peeking px above Gate Road kerb!)
+  const flowSprites = world.sprites.filter((s) => s.kind === "op.falls");
+  let animPeekPx = 0;
+  for (const fs of flowSprites) {
+    const ab = new IdxBuf(80, 120, Math.floor(vx - 40), Math.floor(lipYAtV3 + 10));
+    painter("op.falls").paint(ctxFor(ab, 1, 0, 0, fs.seed), { ...fs.p, frame: 0 });
+    for (let i = 0; i < ab.px.length; i++) if (brightSet.has(ab.px[i])) animPeekPx++;
+  }
+  assert.equal(animPeekPx, 0, `animated op.falls sprites must also stay tucked below lip+142px at Veil 3 (got ${animPeekPx}px)`);
+
+  // At Widest TESU LOD (d = 0.25 <= 0.36), Veil 3 keeps legacy lipDrop=36 so Widest TESU waterfalls stay 100% intact!
+  const wideBuf = new IdxBuf(24, 30, Math.floor((vx - 40) * 0.25), Math.floor((lipYAtV3 + 40) * 0.25));
+  paintThreads(ctxFor(wideBuf, 0.25, 0, 0, ow.seed), ow.p, T);
+  let widePx = 0;
+  for (let i = 0; i < wideBuf.px.length; i++) if (brightSet.has(wideBuf.px[i])) widePx++;
+  assert.ok(widePx >= 40, `Widest TESU LOD must keep Veil 3 emerging right below lip+36px (got ${widePx}px)`);
 });

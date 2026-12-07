@@ -3,6 +3,8 @@
 // only when a place that needs one comes near. The worker URLs are written out so the build bundles each entry with just
 // its painters.
 
+import { isScrolling, whenScrollIdle } from "./quiet.ts";
+
 export type PainterEntry = "sky" | "palace" | "kagami";
 
 const workers: Partial<Record<PainterEntry, Worker>> = {};
@@ -18,16 +20,22 @@ export function painterWorker(e: PainterEntry): Worker {
   return w;
 }
 
-/** Start every painter worker after the first paint, when the page is idle (never before it has painted). */
+/** Pre-warm only the kagami painter worker once the visitor has genuinely rested at idle (never collides with cold
+ *  or warm scroll passes; sky/palace workers spawn strictly on-demand when an idle band needs procedural pieces). */
 export function warmPainters(): void {
   if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
-  // only the page column jumps between windows onto every place; a deep page's one window starts its own painter
   if (!document.querySelector(".sheet--column")) return;
-  const idle = (f: () => void): void => {
-    if (typeof requestIdleCallback === "function") requestIdleCallback(f, { timeout: 3000 });
-    else setTimeout(f, 200);
+  const start = (): void => {
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(450)) {
+      void whenScrollIdle(450).then(start);
+      return;
+    }
+    painterWorker("kagami");
   };
-  requestAnimationFrame(() => setTimeout(() => idle(() => {
-    for (const e of ["sky", "palace", "kagami"] as const) painterWorker(e);
-  }), 0));
+  setTimeout(() => {
+    void whenScrollIdle(450).then(() => {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 1500 });
+      else setTimeout(start, 150);
+    });
+  }, 5800);
 }

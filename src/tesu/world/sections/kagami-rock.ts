@@ -42,13 +42,14 @@ export function kagamiRock(b: WorldBuilder): void {
     // the shore shelves under the water, the plateau's rim just below the lake, the east lip
     h(45), h(62.75), h(48), h(62.85), h(104), h(62.85), h(107.4), h(62.7), h(109.2), h(62.4),
   ];
-  // the massif's east face steps down into Shiraito's gorge in rugged karst ledges (no straight diagonal cut)
+  // the massif's east face steps down into Shiraito's gorge in rugged karst ledges (extends cleanly
+  // across Gate Road Span 1's left pier so op.arch's rectangular foot never peeks through mist in r2_01)
   const bottom = [
-    h(110.8), h(63.6), h(110.2), h(66.2), h(108.6), h(68.4), h(109.0), h(71.4), h(106.2), h(74.8), h(103.5), h(78.5),
+    h(110.8), h(63.6), h(110.3), h(66.4), h(109.8), h(69.2), h(110.3), h(72.0), h(110.1), h(75.6), h(108.4), h(78.2), h(105.2), h(81.0),
     h(97), h(92), h(90.4), h(106), h(83), h(120),
     h(76), h(134), h(72.4), h(160), h(70.4), h(190), h(8), h(190), h(12), h(150), h(8), h(110), h(4), h(80), h(0), h(66),
   ];
-  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(70.5), fadeH: h(8), water: h(62.6) - h(0), joinL: h(1), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
+  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(71.6), fadeH: h(8.5), water: h(62.6) - h(0), joinL: h(1), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
   // the west shore where the jetty leaves it (play-west): limestone steps going down from the
   // walk line to the water, mud and pebbles, sunk stones, a fallen trunk (in front of the rock;
   // the walk line itself is the rock's and stays exact)
@@ -63,24 +64,20 @@ export function kagamiRock(b: WorldBuilder): void {
   // (round 5: the chain runs further toward the camera, so the cliff face under the lake's end never
   // shows as a pale wedge with a ruled side below the blocks)
   b.piece("front", "op.scree", SCREE.x, LAKE_Y, { w: SCREE.w, deep: SCREE.deep, h: SCREE.h }, { z: 0, seed: 7919 * 3020 });
-  // (round 5, the critic's "teal triangle", fourth round) the east lip behind the jetty's end: a
-  // stack of chunks standing in the lake where it runs out against Shiraito's wall, the wall's
-  // first veil pouring down a gully in it into the falls' pool at its foot (behind the station,
-  // the great pine and the road's rock), so the lake's end never shows as a flat polygon with a
-  // ruled diagonal against the wall's foot
-  b.piece("play", "op.pool", h(107.2), LAKE_Y, { w: h(3.35), h: 186 }, { z: -1, seed: 7919 * 3022 });
-  // (round 6, the critic's P3, catch's right edge, fourth round) at the foot of Shiraito's wall where
-  // it meets the lake (back plane, in front of the wall's west end and behind its falls' spray): a
-  // stack of chunks standing in the water, tall against the wall and stepping down to the west, so
-  // the wall's end is no column with a ruled base and the lake's end no smooth diagonal there
+  // (round 5 + Round 1, Dex bug_01) terraced mossy boulders & splash pool extending behind the
+  // east pine and first rope posts so water never terminates in a hard cutoff
+  b.piece("play", "op.pool", h(107.0), LAKE_Y, { w: h(4.4), h: 196 }, { z: -1, seed: 7919 * 3022 });
+  // (round 6 + Round 1) at the foot of Shiraito's wall where it meets the lake (back plane, in front
+  // of the wall's west end and behind its falls' spray): overlapping mossy karst boulders & plumes
   bg(b, "back", 6418, "op.heap", {
-    w: 180,
+    w: 225,
     plan: [
-      [0.6, 1.08, 84, 0.3], [0.28, 0.64, 54, 0.4], [-0.02, 0.32, 40, 0.36],
-      [0.66, 0.97, 44, 0.78], [0.4, 0.7, 30, 0.86], [0.14, 0.44, 21, 0.9], [-0.1, 0.17, 13, 0.84],
-      [-0.3, -0.16, 7, 0.9],
+      [0.6, 1.08, 86, 0.3], [0.28, 0.64, 56, 0.4], [-0.02, 0.32, 42, 0.36], [0.84, 1.2, 68, 0.44],
+      [0.66, 0.98, 46, 0.78], [0.4, 0.7, 32, 0.86], [0.14, 0.44, 22, 0.9], [-0.1, 0.17, 14, 0.84],
+      [-0.3, -0.16, 8, 0.9],
     ],
-    haze: 0.32,
+    spray: [[0.86, 30, 38]],
+    haze: 0.24,
   }, LAKE_Y, 2.5, 7919 * 3024);
   // Kagami's spring: the lake drains through the karst and bursts from the cliff below it
   b.piece("play", "op.spring", h(97), h(65.4), { mw: 80, mh: 50, w: 44, drop: h(11) }, { z: 1, reflect: false });
@@ -96,16 +93,25 @@ export function kagamiRock(b: WorldBuilder): void {
     top: [0, 8, h(4.5) * r3, 8, h(9.5) * r3, 6],
     bottom: [h(9.5) * r3, h(42) * r3, h(5) * r3, h(42) * r3, h(2.5) * r3, h(23) * r3, 0, h(13) * r3],
     cap: "bare", rough: 10, teeth: 0.2, col: 14, bed: 58, veg: 0.35, shade: 0.06, haze: 0.48,
-    fadeY: h(34) * r3, fadeH: h(10) * r3,
+    fadeY: h(14) * r3, fadeH: h(10) * r3,
   }, { z: 1, reflect: false, seed: 7919 * 3028 });
-  // stepped mossy shoreline boulders & white water-lip foam right at Kagami's east shore (front plane)
-  // so the lake laps naturally into stepping limestone rocks; sized below road level so Zhusha stays
-  // 100% visible walking onto Gate Road, with gate-shoulder-0 wrapping its east edge cleanly
+  // stepped mossy shoreline boulders & ferns right at Kagami's east shore (front plane, side-view
+  // cool-slate matching op.rock; zero baked water or vertical edge cuts; stays below road level so
+  // Zhusha stays 100% visible walking onto Gate Road)
   b.sprite({
     id: "kagami-east-cove-rocks", plane: "front", kind: "frames",
-    x: h(108.55), y: LAKE_Y + h(0.68),
-    p: { sets: [{ level: 1.0, base: "/tesu/art/cove-rocks/" }], reach: 450 },
+    x: h(108.65), y: LAKE_Y + h(0.60),
+    p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 450 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3029,
+  });
+  // (Round 1 + Round 2, Dex bug_01) terraced mossy waterfall boulders & hanging roots on the back plane
+  // tucked neatly on the west flank of Shiraito's first cascade veil — frames the foaming waterfall
+  // cascade behind the east pine and stone rope posts without overlapping the cascade's upper lip
+  b.sprite({
+    id: "kagami-pine-ledge", plane: "back", kind: "frames",
+    x: h(110.22), y: LAKE_Y + 8 / r3,
+    p: { sets: [{ level: 1.0, base: "/art/parts/rock-pine-ledge/" }], reach: 500 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3037,
   });
 }
 
@@ -132,11 +138,12 @@ export function kagamiRock(b: WorldBuilder): void {
  * near water, drawn after the play plane, covers whatever reaches past the lip). The depth-2 parts
  * keep their quarter haze; the depth-1 parts stay unhazed and darkest; no two feet share a falloff.
  */
-const BUTTRESS_LEVEL = 0.11;
+// Exact 1:1 match to wide TESU 0.125 zoom (zero mixels); solid: false dissolves jagged roots cleanly into white mist
+const BUTTRESS_LEVEL = 0.125;
 /** The parts' anchors (manifest.json ay, art px): the base row the anchor stands on. */
 const BUTTRESS_AY: Record<string, number> = {
-  "kagami-buttress-a": 159.08, "kagami-buttress-b": 126.1, "kagami-buttress-c": 104.76,
-  "kagami-buttress-d": 166.84, "kagami-buttress-e": 155.2, "kagami-buttress-f": 96.96, "kagami-buttress-g": 101.76,
+  "rock-buttress-a": 174.72, "rock-buttress-b": 170.88, "rock-buttress-c": 128.64,
+  "rock-buttress-d": 160.32, "rock-buttress-e": 149.76, "rock-buttress-f": 93.12, "rock-buttress-g": 100.8,
 };
 
 function kagamiButtresses(b: WorldBuilder): void {
@@ -145,22 +152,19 @@ function kagamiButtresses(b: WorldBuilder): void {
       id, plane: "play", kind: "frames",
       // the part's top `topBelow` px under the waterline (its anchor sits ay art px below its top)
       x, y: LAKE_Y + topBelow + BUTTRESS_AY[art]! / BUTTRESS_LEVEL,
-      p: { sets: [{ level: BUTTRESS_LEVEL, base: `/tesu/art/${art}/` }], reach: 900 },
-      frames: 1, fps: 1, frame: 0, reflect: false, fade: o.fade, solid: true, fadeFoot: o.foot, seed,
+      p: { sets: [{ level: BUTTRESS_LEVEL, base: `/art/parts/${art}/` }], reach: 900 },
+      frames: 1, fps: 1, frame: 0, reflect: false, fade: o.fade, solid: false, fadeFoot: o.foot, seed,
     });
   };
-  // The tops sit 20..40 px above the cliff's moss line under the lake's lip (about 103 px under the
-  // waterline at the widest frame, where the near water ends about 95 px under it), staggered, so the
-  // near water hides every top edge and the rock reads as running on up under the lake.
-  // depth 2 (behind, hazed a little): a twin-fluted pillar pair under the west shore, the low
-  // three-lobed ledge west of mid-lake, the leaning spire mid-lake, the cleft massif west of the
-  // spring (126 art px wide so it stays clear of the fall), the low ledge under the east lip
-  part("kagami-buttress-w", "kagami-buttress-d", h(45), 72, { fade: 0.18, foot: [0.42, 0.8] }, 7919 * 3030);
-  part("kagami-buttress-west", "kagami-buttress-f", h(66.5), 80, { fade: 0.18, foot: [0.4, 0.78] }, 7919 * 3031);
-  part("kagami-buttress-mid", "kagami-buttress-e", h(78), 66, { fade: 0.18, foot: [0.44, 0.81] }, 7919 * 3032);
-  part("kagami-buttress-east", "kagami-buttress-g", h(90), 76, { fade: 0.18, foot: [0.46, 0.82] }, 7919 * 3033);
-  part("kagami-buttress-lip", "kagami-buttress-c", h(103.6), 82, { fade: 0.18, foot: [0.43, 0.79] }, 7919 * 3036);
-  // depth 1 (nearest): the wide stepped massif shoulder, the pillar pair over the ledge
-  part("kagami-buttress-shoulder", "kagami-buttress-a", h(56), 70, { foot: [0.34, 0.78] }, 7919 * 3034);
-  part("kagami-buttress-ledge", "kagami-buttress-b", h(84.5), 78, { foot: [0.37, 0.77] }, 7919 * 3035);
+  // The tops sit tucked up under the lake's near lip & rim, staggered so the lake and rim hide every
+  // top edge and every buttress grows organically out of op.rock into the valley mist with zero flat bar.
+  // depth 2 (behind, lightly hazed): twin-fluted pillar pair, three-lobed ledge, leaning spire, cleft massif, sweeping lip
+  part("kagami-buttress-w", "rock-buttress-d", h(45), 72, { fade: 0.16, foot: [0.42, 0.90] }, 7919 * 3030);
+  part("kagami-buttress-west", "rock-buttress-f", h(66.5), 80, { fade: 0.16, foot: [0.40, 0.88] }, 7919 * 3031);
+  part("kagami-buttress-mid", "rock-buttress-e", h(78), 66, { fade: 0.16, foot: [0.44, 0.92] }, 7919 * 3032);
+  part("kagami-buttress-east", "rock-buttress-g", h(90), 76, { fade: 0.16, foot: [0.46, 0.91] }, 7919 * 3033);
+  part("kagami-buttress-lip", "rock-buttress-c", h(103.6), 78, { fade: 0.14, foot: [0.42, 0.90] }, 7919 * 3036);
+  // depth 1 (nearest): wide fluted massif shoulder, tall narrow angled spire
+  part("kagami-buttress-shoulder", "rock-buttress-a", h(56), 68, { foot: [0.36, 0.90] }, 7919 * 3034);
+  part("kagami-buttress-ledge", "rock-buttress-b", h(84.5), 74, { foot: [0.38, 0.88] }, 7919 * 3035);
 }

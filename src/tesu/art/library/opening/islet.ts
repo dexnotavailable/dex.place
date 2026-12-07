@@ -450,31 +450,32 @@ function crag(c: PaintCtx, w: number, h: number, dir: number, seed: number): Lob
       // where a front lobe stands against the one behind it: a dark crevice
       const behind = edges.some((e, i) => i !== k && i < k && e && lx >= e[0] && lx <= e[1]);
       const crevice = behind && (lx - el < 1.2 || er - lx < 1.2);
-      // the wet band and the wet line at the water
-      const wetH = 1.8 + 2.4 * vnoise1(lx / 6, seed + 9);
-      // (the bright line only where the lit side meets the water, broken by lumps and weed)
-      if (up < 0.6) col = q < 0.1 && vnoise1(lx / 2.2, seed + 10) > 0.38 ? P.cloud[2]! : q < 0.5 && hash1(Math.floor(lx), seed + 12) < 0.4 ? P.jade[3]! : P.karst[8]!;
-      else if (up < wetH) col = q < 0 ? P.karst[7]! : P.karst[8]!;
+      // the wet band and irregular rocky contact at the water (avoiding a ruler-flat horizontal shelf!)
+      const wetH = 2.6 + 3.2 * vnoise1(lx / 6, seed + 9);
+      const baseCut = 0.65 * (vnoise1(lx / 3.8, seed + 10) - 0.35);
+      if (up < baseCut) continue;
+      if (up < baseCut + 0.9) col = q < 0.05 && vnoise1(lx / 2.4, seed + 10) > 0.52 ? P.jade[2]! : q < 0.45 && hash1(Math.floor(lx), seed + 12) < 0.38 ? P.jade[4]! : P.karst[8]!;
+      else if (up < wetH) col = q < -0.15 ? P.karst[7]! : P.karst[8]!;
       else if (crevice) col = P.karst[8]!;
       else {
-        // planes lit from the upper left; the crown and the ledges face the sky
-        let t = q < -0.52 ? 0 : q < 0.05 ? 1 : q < 0.55 ? 2 : 3;
-        if (v > 0.84 && q < 0.3) t = Math.max(0, t - 1);
+        // Weathered cool-slate karst crag matching Kagami's cliffs so BOTH rock & lake mirror read with crisp contrast!
+        let t = q < -0.62 ? 0 : q < -0.10 ? 1 : q < 0.44 ? 2 : 3;
+        if (v > 0.84 && q < 0.22) t = Math.max(0, t - 1);
         if (q > 0.9 && v < 0.45) t = 2;
         // the lower rock a step darker toward the wet band, damp
-        if (v < 0.22 && t < 3) t++;
+        if (v < 0.28 && t < 3) t++;
         // limestone mottling: pits and dissolution hollows
-        if (vnoise(lx / 2.6, up / 3.6, seed + 13) > 0.74) t = Math.min(4, t + 1);
-        let ramp = [P.karst[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!][t]!;
+        if (vnoise(lx / 2.6, up / 3.6, seed + 13) > 0.72) t = Math.min(4, t + 1);
+        let ramp = [P.karst[3]!, P.karst[4]!, P.karst[6]!, P.karst[7]!, P.karst[8]!][t]!;
         // bedding ledges: grass and moss on top, a dark lip under, stains running down below
         for (const hl of ledges[k]!) {
           const ly0 = hl + (q - 0.2) * L.bw * 0.12 * dir + (vnoise1(lx / 4, seed + 14) - 0.5) * 1.2;
           const du = up - ly0;
           const [s0, s1] = shelf[k]!;
           if (q < s0 || q > s1 + 0.3) continue;
-          if (du >= 0 && du < 1.6 && q < s1) ramp = du < 0.8 ? P.moss[q < -0.3 ? 3 : 4]! : P.moss[5]!;
-          else if (du < 0 && du > -1.1) ramp = P.karst[6]!;
-          else if (du < -1.1 && du > -6 - 4 * hash1(Math.floor(lx * 0.8), seed + 15) && hash1(Math.floor(lx * 0.8), seed + 16) < 0.3 && q > -0.6) ramp = P.karst[t >= 2 ? 6 : 4]!;
+          if (du >= 0 && du < 1.8 && q < s1) ramp = du < 0.8 ? P.moss[q < -0.3 ? 3 : 4]! : P.pine[2]!;
+          else if (du < 0 && du > -1.2) ramp = P.karst[7]!;
+          else if (du < -1.2 && du > -6 - 4 * hash1(Math.floor(lx * 0.8), seed + 15) && hash1(Math.floor(lx * 0.8), seed + 16) < 0.32 && q > -0.6) ramp = P.karst[t >= 2 ? 7 : 5]!;
         }
         // fissures: open at the top, closing lower down
         for (const [fq, fv] of fissures[k]!) {
@@ -484,20 +485,26 @@ function crag(c: PaintCtx, w: number, h: number, dir: number, seed: number): Lob
         }
         // moss on the crown, thickest on the lit shoulder
         const crown = L.ht * (1 + 0.12 * (vnoise1(L.x * 0.3 + up / 5, L.s + 7) - 0.5)) - up;
-        if (crown < 2.5 + 3 * vnoise1(lx / 3, seed + 17) && q < 0.6) ramp = P.moss[crown < 1 && q < 0 ? 2 : q < -0.2 ? 3 : 5]!;
+        if (crown < 2.8 + 3.2 * vnoise1(lx / 3, seed + 17) && q < 0.6) ramp = P.moss[crown < 1 && q < 0 ? 3 : q < -0.2 ? 4 : 6]!;
         col = ramp;
       }
       dot(c, lx, ly, col);
     }
   }
-  // stones fallen at its foot, half in the water
-  for (let i = 0; i < 3; i++) {
-    const sx = (i === 0 ? -1 : i === 1 ? 1 : -0.4) * w * (0.36 + 0.12 * r()) * (i === 2 ? 0.6 : 1), rx = 2.5 + 3.5 * r(), ry = 1.6 + 1.6 * r();
+  // stones fallen at its foot, half in the water (wrapping both flanks & front shore to soften waterline)
+  const stones: [number, number, number][] = [
+    [-w * (0.36 + 0.10 * r()), 3.2 + 3.4 * r(), 2.0 + 1.8 * r()],
+    [w * (0.35 + 0.10 * r()), 3.0 + 3.2 * r(), 1.8 + 1.6 * r()],
+    [-w * 0.16, 4.2 + 2.8 * r(), 2.2 + 1.8 * r()],
+    [w * 0.11, 3.6 + 2.4 * r(), 1.8 + 1.5 * r()],
+    [-w * 0.02, 2.8 + 2.0 * r(), 1.6 + 1.2 * r()],
+  ];
+  for (const [sx, rx, ry] of stones) {
     for (let oy = -ry; oy <= 0.5; oy += 0.5) for (let ox = -rx; ox <= rx; ox += 0.5) {
       const e = (ox / rx) ** 2 + (oy / ry) ** 2;
       if (e > 1) continue;
       const lit = -ox / rx * 0.6 - oy / ry * 0.6;
-      dot(c, sx + ox, oy, oy > -0.7 ? P.karst[8]! : lit > 0.4 ? P.karst[2]! : lit > -0.1 ? P.karst[4]! : P.karst[6]!);
+      dot(c, sx + ox, oy, oy > -0.9 ? P.karst[8]! : lit > 0.45 ? P.karst[3]! : lit > -0.05 ? P.karst[5]! : P.karst[7]!);
     }
   }
   return lobes[0]!;
@@ -540,9 +547,9 @@ function isletBase(c: PaintCtx, cx: number, w: number, h: number, nb: number, se
         const sl = a + (vnoise1(ly / 3.7, seed + 9) - 0.5) * 1.2, sr = z + (vnoise1(ly / 3.3, seed + 10) - 0.5) * 1.2;
         if (lx < sl || lx > sr || ly < bt || ly > 0.5) continue;
         const u = (lx - sl) / Math.max(1, sr - sl), s = ly - bt;
-        col = s < 1.1 + 1.4 * vnoise1(lx / 4, seed + 11) ? (u < 0.6 ? P.moss[3]! : P.moss[4]!)
-          : ly > -1.6 ? P.karst[7]!
-          : u < 0.3 ? P.karst[3]! : u < 0.72 ? P.karst[4]! : P.karst[6]!;
+        col = s < 1.3 + 1.8 * vnoise1(lx / 4, seed + 11) ? (u < 0.55 ? P.moss[4]! : P.moss[5]!)
+          : ly > -1.8 ? P.karst[8]!
+          : u < 0.28 ? P.karst[4]! : u < 0.7 ? P.karst[6]! : P.karst[7]!;
       }
       if (!col && T > 0.3 && ly >= -T && ly <= 0.5) {
         const s = ly + T;
@@ -620,8 +627,10 @@ function paintIslet(c: PaintCtx, p: IsletP): void {
     // the pine roots in the crown's lit shoulder
     const top = L.ht * 0.9;
     islandPine(c, L.x + L.lean * top + dir * L.bw * 0.15, -top + 1.5, h * 1.0 + 16, dir, seed + 60);
-    reedPatch(c, dir * w * 0.4, w * 0.14, 12, 7, seed + 5);
-    pads(c, 0, w * 0.6, 10, seed + 30);
+    // Reeds & shoreline sedges tucking organically into the crag's coves & front waterline (no flat horizontal base!)
+    reedPatch(c, dir * w * 0.40, w * 0.22, 16, 12, seed + 5);
+    reedPatch(c, -dir * w * 0.14, w * 0.24, 11, 9, seed + 7);
+    pads(c, 0, w * 0.65, 14, seed + 30);
   } else {
     // the torii's islet: a low mossy rock and a stone, reeds on both sides, the torii's posts
     // standing in the shallows with wet dark feet

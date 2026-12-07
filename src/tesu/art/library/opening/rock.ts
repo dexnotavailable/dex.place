@@ -14,11 +14,11 @@
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { Spans, bayer4, clamp, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } from "../../raster.ts";
-import { boxOf, cached, clump, spansFor, toAbs, yAt } from "./kit.ts";
-import { chunkAt, chunkSides, chunkTop, face, inChunk, limeChunk, nextLedge, type FaceOpts, type LimeChunk } from "./face.ts";
+import { clamp, fbm, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } from "../../raster.ts";
+import { boxOf, cached, clump, yAt } from "./kit.ts";
+import { chunkAt, chunkSides, chunkTop, faceCached, inChunk, limeChunk, nextLedge, prepFace, type FaceOpts, type LimeChunk } from "./face.ts";
 import { needlePad } from "./flora.ts";
-import { MIST_STEP, VAPOUR_MIX, vapourBand } from "./mistfoot.ts";
+import { MIST_STEP, VAPOUR_MIX } from "./mistfoot.ts";
 import { LX, LY, bladePath, dot, grass, reflOf, stroke } from "./bank.ts";
 import { KERB_DEPTH, KERB_REACH, kerbAt, kerbGrit, kerbPx, kerbRocks, kerbShade, kerbTop, type KerbRock } from "./kerb.ts";
 
@@ -58,10 +58,184 @@ export interface RockP {
   /** Keep the outline exact this many px from each end of the top (where it joins other ground). */
   joinL?: number;
   joinR?: number;
+  /** Deep wet-basalt chasm contrast ramp starting below this depth (px), keeping upper lips light while deepening chasm walls. */
+  chasmDepth?: number;
+}
+
+const EDGE_BAND = 128;
+
+interface EdgeGrid {
+  /** Flat [xi, yi, xj, yj] for every non-horizontal edge of outline in local coords. */
+  edges: Float64Array;
+  minY: number;
+  maxY: number;
+  b0: number;
+  buckets: Int32Array[];
+}
+
+function buildEdgeGrid(pts: readonly number[]): EdgeGrid {
+  const n = pts.length >> 1;
+  let minY = Infinity, maxY = -Infinity, cnt = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const yi = pts[i * 2 + 1]!, yj = pts[j * 2 + 1]!;
+    if (yi < minY) minY = yi;
+    if (yi > maxY) maxY = yi;
+    if (yi !== yj) cnt++;
+  }
+  const edges = new Float64Array(cnt * 4);
+  const b0 = Math.floor(minY / EDGE_BAND);
+  const b1 = Math.floor(maxY / EDGE_BAND);
+  const lists: number[][] = Array.from({ length: Math.max(1, b1 - b0 + 1) }, () => []);
+  let ei = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = pts[i * 2]!, yi = pts[i * 2 + 1]!, xj = pts[j * 2]!, yj = pts[j * 2 + 1]!;
+    if (yi === yj) continue;
+    const o = ei * 4;
+    edges[o] = xi; edges[o + 1] = yi; edges[o + 2] = xj; edges[o + 3] = yj;
+    const lo = Math.floor(Math.min(yi, yj) / EDGE_BAND) - b0;
+    const hi = Math.floor(Math.max(yi, yj) / EDGE_BAND) - b0;
+    for (let k = lo; k <= hi; k++) lists[k]!.push(ei);
+    ei++;
+  }
+  return { edges, minY, maxY, b0, buckets: lists.map((l) => Int32Array.from(l)) };
+}
+
+function rowHas(r: readonly number[], x: number): boolean {
+  for (let i = 0; i + 1 < r.length; i += 2) {
+    if (x < r[i]!) return false;
+    if (x <= r[i + 1]!) return true;
+  }
+  return false;
+}
+
+/** Bit-exact drop-in replacement for Spans using Y-bucketed active edges & flat row cache. */
+class TileSpans {
+  readonly y0: number;
+  readonly y1: number;
+  private readonly yBase: number;
+  private readonly rows: (number[] | undefined)[];
+  private readonly extra = new Map<number, number[]>();
+  private readonly minY: number;
+  private readonly maxY: number;
+  private readonly ae: Float64Array;
+
+  constructor(c: PaintCtx, grid: EdgeGrid, yA: number, yB: number) {
+    this.minY = c.Y(grid.minY);
+    this.maxY = c.Y(grid.maxY);
+    this.y0 = Math.max(yA, Math.floor(this.minY));
+    this.y1 = Math.min(yB, Math.ceil(this.maxY) + 1);
+    this.yBase = yA - 2;
+    this.rows = new Array(Math.max(1, yB - yA + 8));
+    if (this.y0 >= this.y1) {
+      this.ae = new Float64Array(0);
+      return;
+    }
+    const lyA = c.ly(yA - 2) - 1, lyB = c.ly(yB + 5) + 1;
+    const lo = Math.max(0, Math.floor(lyA / EDGE_BAND) - grid.b0);
+    const hi = Math.min(grid.buckets.length - 1, Math.floor(lyB / EDGE_BAND) - grid.b0);
+    const ge = grid.edges;
+    const picked: number[] = [];
+    for (let k = lo; k <= hi; k++) {
+      const bandMin = (k + grid.b0) * EDGE_BAND;
+      const bkt = grid.buckets[k]!;
+      for (let m = 0; m < bkt.length; m++) {
+        const ei = bkt[m]!;
+        const o = ei * 4;
+        const yi = ge[o + 1]!, yj = ge[o + 3]!;
+        const eMin = yi < yj ? yi : yj;
+        const eMax = yi > yj ? yi : yj;
+        if (k > lo && eMin < bandMin) continue; // already picked in an earlier bucket
+        if (eMax < lyA || eMin > lyB) continue;
+        picked.push(ei);
+      }
+    }
+    const ae = new Float64Array(picked.length * 4);
+    for (let i = 0; i < picked.length; i++) {
+      const so = picked[i]! * 4, doff = i * 4;
+      ae[doff] = c.X(ge[so]!);
+      ae[doff + 1] = c.Y(ge[so + 1]!);
+      ae[doff + 2] = c.X(ge[so + 2]!);
+      ae[doff + 3] = c.Y(ge[so + 3]!);
+    }
+    this.ae = ae;
+  }
+
+  row(y: number): number[] {
+    const idx = y - this.yBase;
+    if (idx >= 0 && idx < this.rows.length) {
+      const hit = this.rows[idx];
+      if (hit !== undefined) return hit;
+    } else {
+      const hit = this.extra.get(y);
+      if (hit !== undefined) return hit;
+    }
+    const r: number[] = [];
+    const yc = y + 0.5;
+    if (yc >= this.minY && yc <= this.maxY) {
+      const xs: number[] = [];
+      const ae = this.ae;
+      for (let o = 0; o < ae.length; o += 4) {
+        const yi = ae[o + 1]!, yj = ae[o + 3]!;
+        if ((yi > yc) !== (yj > yc)) {
+          const xi = ae[o]!, xj = ae[o + 2]!;
+          xs.push(xi + ((yc - yi) / (yj - yi)) * (xj - xi));
+        }
+      }
+      xs.sort((a, b) => a - b);
+      for (let i = 0; i + 1 < xs.length; i += 2) {
+        const a = Math.ceil(xs[i]! - 0.5), b = Math.floor(xs[i + 1]! - 0.5);
+        if (b >= a) r.push(a, b);
+      }
+    }
+    if (idx >= 0 && idx < this.rows.length) this.rows[idx] = r;
+    else this.extra.set(y, r);
+    return r;
+  }
+
+  inside(x: number, y: number): boolean {
+    return rowHas(this.row(y), x);
+  }
+}
+
+/** Fast local-space inside query during build() using the exact same EdgeGrid buckets. */
+function makeLocalInside(grid: EdgeGrid): (x: number, y: number) => boolean {
+  const rowCache = new Map<number, number[]>();
+  const ge = grid.edges;
+  return (x: number, y: number): boolean => {
+    let r = rowCache.get(y);
+    if (r === undefined) {
+      r = [];
+      const yc = y + 0.5;
+      if (yc >= grid.minY && yc <= grid.maxY) {
+        const bi = Math.floor(yc / EDGE_BAND) - grid.b0;
+        const bkt = grid.buckets[bi];
+        if (bkt) {
+          const xs: number[] = [];
+          for (let m = 0; m < bkt.length; m++) {
+            const o = bkt[m]! * 4;
+            const yi = ge[o + 1]!, yj = ge[o + 3]!;
+            if ((yi > yc) !== (yj > yc)) {
+              const xi = ge[o]!, xj = ge[o + 2]!;
+              xs.push(xi + ((yc - yi) / (yj - yi)) * (xj - xi));
+            }
+          }
+          xs.sort((a, b) => a - b);
+          for (let i = 0; i + 1 < xs.length; i += 2) {
+            const a = Math.ceil(xs[i]! - 0.5), b = Math.floor(xs[i + 1]! - 0.5);
+            if (b >= a) r.push(a, b);
+          }
+        }
+      }
+      if (rowCache.size > 4096) rowCache.clear();
+      rowCache.set(y, r);
+    }
+    return rowHas(r, x);
+  };
 }
 
 interface Built {
   outline: number[];
+  grid: EdgeGrid;
   box: [number, number, number, number];
   plants: Plant[];
   /** (round 4) A paved road's stones and the rock breaking over its front edge (cap "path"). */
@@ -154,10 +328,11 @@ function build(p: RockP, seed: number): Built {
   // the outline: the top exact; the bottom broken into chunks (its ends kept where they join the top)
   const bot = chunkEdge([top[top.length - 2]!, top[top.length - 1]!, ...p.bottom, top[0]!, top[1]!], rough, p.teeth ?? 0.4, p.joinR ?? 6, p.joinL ?? 6, p, seed);
   const outline = [...top, ...bot.slice(2, -2)];
+  const grid = buildEdgeGrid(outline);
   const box = boxOf(outline);
   const veg = p.veg ?? 0.6;
   const plants: Plant[] = [];
-  const inOutline = new Spans(outline, Math.floor(box[1]) - 2, Math.ceil(box[3]) + 2);
+  const inOutline = makeLocalInside(grid);
   if (veg > 0) {
     const r = rng(seed + 77);
     const x0 = top[0]!, x1 = top[top.length - 2]!;
@@ -190,7 +365,7 @@ function build(p: RockP, seed: number): Built {
         y = ledge + 2;
         if (ledge > box[3] - 6) break;
         // only on the face itself (not on a ledge line that runs out past the outline)
-        if (!inOutline.inside(Math.floor(x), Math.floor(ledge + 3)) || !inOutline.inside(Math.floor(x), Math.floor(ledge + 12))) continue;
+        if (!inOutline(Math.floor(x), Math.floor(ledge + 3)) || !inOutline(Math.floor(x), Math.floor(ledge + 12))) continue;
         if (ledge < ty + 18) continue;
         if (p.fadeY !== undefined && ledge > p.fadeY + (p.fadeH ?? 80) * 0.2) break;
         if (r() > veg * 0.55 * rich) continue;
@@ -232,14 +407,25 @@ function build(p: RockP, seed: number): Built {
       const rr = (7 + r() * 14) * (0.6 + rich * 0.6), sd = Math.floor(r() * 1e6);
       // (round 3) green only on a chunk's top ledge: the forest stands on the nearest ledge inside the rock
       const L = nextLedge(x, yAt(top, x) + fy - 40, p, seed);
-      if (L && Math.abs(L.y - (yAt(top, x) + fy)) < 70 && inOutline.inside(Math.floor(x), Math.floor(L.y + 3))) plants.push({ kind: "bush", x, y: L.y + 1, r: rr, seed: sd });
+      if (L && Math.abs(L.y - (yAt(top, x) + fy)) < 70 && inOutline(Math.floor(x), Math.floor(L.y + 3))) plants.push({ kind: "bush", x, y: L.y + 1, r: rr, seed: sd });
     }
   }
-  return { outline, box, plants, road };
+  return { outline, grid, box, plants, road };
 }
 
+const BUILT_WM = new WeakMap<RockP, Map<number, Built>>();
+
 function builtFor(p: RockP, seed: number): Built {
-  return cached(`rock|${seed}|${JSON.stringify(p).length}|${p.forest?.length}|${p.top.length}|${p.top[0]}|${p.top[1]}|${p.bottom.length}|${p.bottom[0]}|${p.rough}|${p.veg}`, () => build(p, seed));
+  let bySeed = BUILT_WM.get(p);
+  if (bySeed) {
+    const hit = bySeed.get(seed);
+    if (hit) return hit;
+  }
+  const key = `rock|${seed}|${p.top.length}|${p.top[0]}|${p.top[1]}|${p.top[p.top.length - 2]}|${p.top[p.top.length - 1]}|${p.bottom.length}|${p.bottom[0]}|${p.bottom[1]}|${p.rough}|${p.teeth}|${p.veg}|${p.cap}|${p.capH}|${p.col}|${p.bed}|${p.fadeY ?? ""}|${p.fadeH ?? ""}|${p.joinL ?? ""}|${p.joinR ?? ""}|${p.water ?? ""}|${p.forest?.join(",") ?? ""}`;
+  const res = cached(key, () => build(p, seed));
+  if (!bySeed) { bySeed = new Map(); BUILT_WM.set(p, bySeed); }
+  bySeed.set(seed, res);
+  return res;
 }
 
 /** The joint at or left of x in a sorted list: [its index, it, the next one]. */
@@ -274,139 +460,196 @@ export function paintRock(c: PaintCtx, p: RockP): void {
     const b = c.buf, d = c.d;
     const seed = c.seed;
     const B = builtFor(p, seed);
-    const abs = toAbs(c, B.outline);
-    const sp = spansFor(c, abs);
     const capKind = p.cap ?? "grass";
     const capH = p.capH ?? 10;
     const K = P.karst;
-    const y0 = Math.max(sp.y0, b.oy), y1 = Math.min(sp.y1, b.y1);
     const fadeY = p.fadeY, fadeH = p.fadeH ?? 80;
-    // the mist foot: organic rolling wave so the cliff never dissolves along a dead-flat ruler row
-    // (0 above the mist line)
-    const fogAt = (lx: number, ly: number): number => {
-      if (fadeY === undefined) return 0;
-      const fy = fadeY + (vnoise1(lx / 220, seed + 205) - 0.5) * fadeH * 0.42 + (vnoise1(lx / 61, seed + 206) - 0.5) * fadeH * 0.16;
-      return ly > fy ? clamp((ly - fy) / fadeH, 0, 1) : 0;
-    };
-    for (let y = y0; y < y1; y++) {
-      const row = sp.row(y);
-      for (let k = 0; k + 1 < row.length; k += 2) {
-        const xa = Math.max(row[k]!, b.ox), xb = Math.min(row[k + 1]!, b.x1 - 1);
-        for (let x = xa; x <= xb; x++) {
-          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-          const inTop = lx >= p.top[0]! && lx <= p.top[p.top.length - 2]!;
-          const ty = inTop ? yAt(p.top, lx) : B.box[1];
-          const depth = Math.max(0, ly - ty);
-          // (loop r017, D08) the foot sinks into vapour in hard value bands, no hole-punch dither
-          // (mistfoot.ts vapourBand): band 3 is the mist's, the mass ends there
-          const vb = fadeY === undefined ? 0 : vapourBand(fogAt, lx, ly, fadeH, seed);
-          if (vb === 3) continue;
-          const above = sp.inside(x, y - 1);
-          const leftIn = sp.inside(x - 1, y), rightIn = sp.inside(x + 1, y), belowIn = sp.inside(x, y + 1);
-          // (round 4) a paved road: its stones and the rock breaking over its front edge
-          if (inTop && capKind === "path" && B.road) {
-            const R = B.road;
-            const Q = depth < KERB_DEPTH ? rocksNear(R, lx) : NONE;
-            const q = Q.length ? kerbAt(Q, lx, depth) : null;
-            if (q) {
-              // (round 7) a block of the face rising past the road (kerb.ts: the face's own block model)
-              b.set(x, y, kerbPx(q, lx, depth, d, x, y));
-              continue;
-            }
-            // a chunk's shadow on what lies behind it: its cast shadow down and to the right, the
-            // contact shadow under its foot
-            const sh = Q.length ? kerbShade(Q, lx, depth) : 0;
-            let col = roadPx(c, R, lx, depth, x, y, seed);
-            if (col > 0) {
-              // grit fallen from the chunks on the road's lit top
-              if (depth < 3 && Q.length) col = kerbGrit(Q, lx, depth) || col;
-              b.set(x, y, sh ? DARKER.get(col) ?? col : col);
-              continue;
-            }
-            if (col < 0) {
-              // below the road: the shadow under its soil, then the rock (a chunk's shadow on it too)
-              const under = -col - 1;
-              if (sh === 2) { b.set(x, y, K[8]!); continue; }
-              if (under < 3 / Math.max(d, 0.5)) { b.set(x, y, tone(P.earth, sh ? 0.95 : 0.82, x, y, 0.3)); continue; }
-              if (under < 8 / Math.max(d, 0.5)) {
-                b.set(x, y, tone(K, clamp(0.7 - under * 0.01 + (p.shade ?? 0) * 0.2 + (sh ? 0.15 : 0), 0, 1), x, y, 0.4));
-                continue;
-              }
-              if (sh) {
-                const F = face(lx, ly, depth, p, seed, d);
-                b.set(x, y, tone(K, clamp(Math.max(F.t + 0.3, 0.72), 0, 1), x, y, 0.12));
-                continue;
-              }
-            }
+    const hasFade = fadeY !== undefined;
+    // Fast skip of the polygon body pass when this tile doesn't touch B.box at all
+    if (b.touches(Math.floor(c.X(B.box[0])) - 6, Math.floor(c.Y(B.box[1])) - 6, Math.ceil(c.X(B.box[2])) + 6, Math.ceil(c.Y(B.box[3])) + 6)) {
+      const sp = new TileSpans(c, B.grid, b.oy - 6, b.y1 + 6);
+      const y0 = Math.max(sp.y0, b.oy), y1 = Math.min(sp.y1, b.y1);
+      if (y0 < y1) {
+        const lx0 = c.lx(b.ox + 0.5), lxStep = c.lx(b.ox + 1.5) - lx0;
+        const fc = prepFace(lx0, lxStep, b.w, p, seed);
+        const topX0 = p.top[0]!, topX1 = p.top[p.top.length - 2]!;
+        const boxY1 = B.box[1];
+        const inTopCol = new Uint8Array(b.w);
+        const tyCol = new Float64Array(b.w);
+        const expTopCol = new Float64Array(b.w);
+        const fyCol = hasFade ? new Float64Array(b.w) : null;
+        const macroCol = hasFade ? new Float64Array(b.w) : null;
+        const needLip = capKind !== "bare" && !(capKind === "path" && B.road);
+        const hemCol = needLip ? new Float64Array(b.w) : null;
+        const fadeAmpW1 = Math.min(fadeH * 0.24, 96);
+        const fadeAmpW2 = Math.min(fadeH * 0.08, 28);
+        const macroAmp = Math.min(fadeH * 0.14, 42);
+        const scaleV = Math.min(fadeH, 320);
+        const maxBillow = 0.35 * scaleV + 1e-6;
+        const band3Cut = fadeH * 0.68;
+        const invFadeH = 1 / fadeH;
+        for (let i = 0; i < b.w; i++) {
+          const lx = lx0 + i * lxStep;
+          const inT = lx >= topX0 && lx <= topX1;
+          inTopCol[i] = inT ? 1 : 0;
+          const ty = inT ? yAt(p.top, lx) : boxY1;
+          tyCol[i] = ty;
+          expTopCol[i] = Math.exp(ty / 380);
+          if (hasFade) {
+            fyCol![i] = fadeY!
+              + (vnoise1(lx / 220, seed + 205) - 0.5) * fadeAmpW1
+              + (vnoise1(lx / 61, seed + 206) - 0.5) * fadeAmpW2;
+            macroCol![i] = (vnoise1(lx / 140, seed + 311) - 0.5) * macroAmp;
           }
-          // the lip
-          if (inTop && capKind !== "bare" && !(capKind === "path" && B.road)) {
+          if (needLip && inT) {
             const rich = vnoise1(lx / 70, seed + 6);
             const cl = capH * (0.45 + 0.9 * rich) * (0.75 + 0.5 * vnoise1(lx / 19, seed + 5));
-            const hem = cl + (d >= 0.5 ? Math.abs(Math.sin(lx / 2.7 + vnoise1(lx / 9, seed) * 5)) * (1 + 2.5 * rich) : 0);
-            if (depth < hem) {
-              const u = depth / Math.max(1, hem);
-              let t: number;
-              let ramp: readonly number[] = P.moss;
-              if (capKind === "path") {
-                // a worn road: packed earth with a lit edge, grass only in the margins
-                ramp = depth < hem * 0.5 ? P.earth : P.moss;
-                t = depth < 1.2 / d ? 0.1 : ramp === P.earth ? 0.3 + 0.3 * u + (hash(x >> 1, y, seed) < 0.07 ? 0.25 : 0) : 0.5 + 0.3 * u;
-              } else {
-                // grass: a sunlit top, a body that darkens into its own shade, a dark hem
-                // (clamp density floor so thin grass caps stay cohesive on zoom-out instead of snapping dark)
-                const dc = Math.max(d, 0.5);
-                t = depth < 1.2 / dc ? 0.08 : u < 0.3 ? 0.24 : u < 0.62 ? 0.4 : 0.6;
-                if (d >= 0.5 && u > 0.3 && hash(x, Math.floor(y / 2), seed + 7) < 0.12) t -= 0.18;
-              }
-              if (!belowIn || depth > hem - 1 / Math.max(d, 0.5)) t = Math.max(t, 0.86);
-              b.set(x, y, tone(ramp, clamp(t, 0, 1), x, y, 0.3));
-              continue;
-            }
-            // the soil and shadow under the lip, on the rock right below it
-            const under = depth - hem;
-            if (under < 3 / Math.max(d, 0.5)) {
-              b.set(x, y, tone(P.earth, 0.82, x, y, 0.3));
-              continue;
-            }
-            if (under < 10 / Math.max(d, 0.5)) {
-              b.set(x, y, tone(K, clamp(0.72 - under * 0.01 + (p.shade ?? 0) * 0.2, 0, 1), x, y, 0.4));
-              continue;
-            }
+            hemCol![i] = cl + (d >= 0.5 ? Math.abs(Math.sin(lx / 2.7 + vnoise1(lx / 9, seed) * 5)) * (1 + 2.5 * rich) : 0);
           }
-          const F = face(lx, ly, depth, p, seed, d);
-          let t = F.t;
-          const hz = p.haze ?? 0;
-          // edges: the shadow side and the underside go dark, the sunward side catches light
-          if (!rightIn || !belowIn) t = Math.max(t + 0.28 * (1 - hz * 0.6), 0.78 - hz * 0.34);
-          else if (!leftIn || (!above && !inTop)) t -= 0.16 * (1 - hz * 0.55);
-          else if (d >= 0.5 && (!sp.inside(x + 2, y + 2) || !sp.inside(x, y + 3))) t += 0.14 * (1 - hz * 0.55);
-          // a wet band where the rock meets still water
-          if (p.water !== undefined && ly > p.water - 7 && ly < p.water + 1) t += 0.22;
-          if (vb === 1) t = t * (1 - 0.25);
-          const mat = F.mat;
-          // hard ramp steps, dithered only along a thin seam where two steps meet; a little slow
-          // noise in the tone so no wide area sits on a seam (no checker fields, no moire when
-          // the camera scales the plate between levels)
-          t += (vnoise(lx / 7, ly / 7, seed + 201) - 0.5) * 0.06;
-          if (mat === "moss" && rightIn && belowIn) b.set(x, y, tone(P.moss, clamp(t + 0.1, 0, 1), x, y, 0.12));
-          else if (mat === "warm" && t < 0.42 && rightIn && belowIn && leftIn) b.set(x, y, tone(P.stone, clamp(t * 0.9, 0, 1), x, y, 0.12));
-          else b.set(x, y, tone(K, clamp(t, 0, 1), x, y, 0.12));
         }
-      }
-    }
-    // the mist foot, layered (loop r017, D08): band 2 of the vapour is the rock mixed 55% toward
-    // the mist, one flat step (only this mass's own pixels; band 3 left what lies behind showing)
-    if (fadeY !== undefined) {
-      for (let y = y0; y < y1; y++) {
-        const row = sp.row(y);
-        for (let k = 0; k + 1 < row.length; k += 2) {
-          const xa = Math.max(row[k]!, b.ox), xb = Math.min(row[k + 1]!, b.x1 - 1);
-          for (let x = xa; x <= xb; x++) {
-            const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-            if (vapourBand(fogAt, lx, ly, fadeH, seed) !== 2) continue;
-            const v = b.get(x, y);
-            if (v !== 0) b.set(x, y, VAPOUR_MIX.get(v) ?? MIST_STEP[1]!.get(v) ?? v);
+        const hz = p.haze ?? 0;
+        const shadeVal = p.shade ?? 0;
+        const hasJoinR = p.joinR !== undefined;
+        const hasJoinL = p.joinL !== undefined;
+        const joinRX = topX1 - 36;
+        const joinLX = topX0 + 36;
+        const dcLip = Math.max(d, 0.5);
+        const put = (x: number, y: number, col: number, vb: number): void => {
+          b.set(x, y, vb === 2 ? (VAPOUR_MIX.get(col) ?? MIST_STEP[1]!.get(col) ?? col) : col);
+        };
+        for (let y = y0; y < y1; y++) {
+          const row = sp.row(y);
+          if (!row.length) continue;
+          const ly = c.ly(y + 0.5);
+          const prevRow = sp.row(y - 1);
+          const nextRow = sp.row(y + 1);
+          const rowP2 = d >= 0.5 ? sp.row(y + 2) : null;
+          const rowP3 = d >= 0.5 ? sp.row(y + 3) : null;
+          for (let k = 0; k + 1 < row.length; k += 2) {
+            const rk0 = row[k]!, rk1 = row[k + 1]!;
+            const xa = Math.max(rk0, b.ox), xb = Math.min(rk1, b.x1 - 1);
+            for (let x = xa; x <= xb; x++) {
+              const ix = x - b.ox;
+              const lx = lx0 + ix * lxStep;
+              // (loop r017, D08) single-pass bit-exact vapourBand with exact mathematical fast-skip
+              // outside the mist band (zero vnoise calls above fadeY - maxBillow, instant skip below band 3!)
+              let vb: 0 | 1 | 2 | 3 = 0;
+              if (hasFade) {
+                const fy = fyCol![ix]!;
+                const baseLy = ly + macroCol![ix]!;
+                if (baseLy + maxBillow > fy) {
+                  if (baseLy - maxBillow >= fy + band3Cut) continue;
+                  const billowY = (
+                    (vnoise(lx / 78, ly / 16, seed + 312) - 0.5) * 0.22
+                    + (vnoise(lx / 46, ly / 18, seed + 313) - 0.5) * 0.24
+                    + (vnoise(lx / 20, ly / 7, seed + 317) - 0.5) * 0.16
+                    + (vnoise(lx / 10, ly / 4, seed + 319) - 0.5) * 0.08
+                  ) * scaleV;
+                  const shifted = baseLy + billowY;
+                  if (shifted > fy) {
+                    const f = clamp((shifted - fy) * invFadeH, 0, 1);
+                    if (f >= 0.68) continue;
+                    vb = f < 0.38 ? 1 : 2;
+                  }
+                }
+              }
+              const inTop = inTopCol[ix]! === 1;
+              const ty = tyCol[ix]!;
+              const rawDepth = ly - ty;
+              const depth = rawDepth > 0 ? rawDepth : 0;
+              const above = rowHas(prevRow, x);
+              const leftIn = x > rk0 || rowHas(row, x - 1);
+              const rightIn = x < rk1 || rowHas(row, x + 1);
+              const belowIn = rowHas(nextRow, x);
+              // (round 4) a paved road: its stones and the rock breaking over its front edge
+              if (inTop && capKind === "path" && B.road) {
+                const R = B.road;
+                const Q = depth < KERB_DEPTH ? rocksNear(R, lx) : NONE;
+                const q = Q.length ? kerbAt(Q, lx, depth) : null;
+                if (q) {
+                  put(x, y, kerbPx(q, lx, depth, d, x, y), vb);
+                  continue;
+                }
+                const sh = Q.length ? kerbShade(Q, lx, depth) : 0;
+                let col = roadPx(c, R, lx, depth, x, y, seed);
+                if (col > 0) {
+                  if (depth < 3 && Q.length) col = kerbGrit(Q, lx, depth) || col;
+                  put(x, y, sh ? DARKER.get(col) ?? col : col, vb);
+                  continue;
+                }
+                if (col < 0) {
+                  const under = -col - 1;
+                  if (sh === 2) { put(x, y, K[8]!, vb); continue; }
+                  if (under < 3 / dcLip) { put(x, y, tone(P.earth, sh ? 0.95 : 0.82, x, y, 0.3), vb); continue; }
+                  if (under < 8 / dcLip) {
+                    put(x, y, tone(K, clamp(0.7 - under * 0.01 + shadeVal * 0.2 + (sh ? 0.15 : 0), 0, 1), x, y, 0.4), vb);
+                    continue;
+                  }
+                  if (sh) {
+                    const F = faceCached(fc, ix, lx, ly, depth, p, d, rawDepth >= 0 ? expTopCol[ix]! : undefined);
+                    put(x, y, tone(K, clamp(Math.max(F.t + 0.3, 0.72), 0, 1), x, y, 0.12), vb);
+                    continue;
+                  }
+                }
+              }
+              // the lip
+              if (inTop && needLip) {
+                const hem = hemCol![ix]!;
+                if (depth < hem) {
+                  const u = depth / Math.max(1, hem);
+                  let t: number;
+                  let ramp: readonly number[] = P.moss;
+                  if (capKind === "path") {
+                    ramp = depth < hem * 0.5 ? P.earth : P.moss;
+                    t = depth < 1.2 / d ? 0.1 : ramp === P.earth ? 0.3 + 0.3 * u + (hash(x >> 1, y, seed) < 0.07 ? 0.25 : 0) : 0.5 + 0.3 * u;
+                  } else {
+                    if (hz > 0.08) {
+                      ramp = u > 0.62 ? P.pine : P.moss;
+                      t = depth < 1.2 / dcLip ? 0.34 + hz * 0.22 : u < 0.35 ? 0.44 + hz * 0.18 : u < 0.62 ? 0.58 + hz * 0.14 : 0.24 + hz * 0.2;
+                    } else {
+                      t = depth < 1.2 / dcLip ? 0.16 : u < 0.3 ? 0.28 : u < 0.62 ? 0.46 : 0.68;
+                      if (d >= 0.5 && u > 0.3 && hash(x, Math.floor(y / 2), seed + 7) < 0.12) t -= 0.14;
+                    }
+                  }
+                  if (!belowIn || depth > hem - 1 / dcLip) t = Math.max(t, 0.86);
+                  put(x, y, tone(ramp, clamp(t, 0, 1), x, y, 0.3), vb);
+                  continue;
+                }
+                const under = depth - hem;
+                if (under < 3 / dcLip) {
+                  put(x, y, tone(P.earth, 0.82, x, y, 0.3), vb);
+                  continue;
+                }
+                if (under < 10 / dcLip) {
+                  put(x, y, tone(K, clamp(0.72 - under * 0.01 + shadeVal * 0.2, 0, 1), x, y, 0.4), vb);
+                  continue;
+                }
+              }
+              const F = faceCached(fc, ix, lx, ly, depth, p, d, rawDepth >= 0 ? expTopCol[ix]! : undefined);
+              let t = F.t;
+              if (p.chasmDepth !== undefined && depth > p.chasmDepth) {
+                const chasmK = clamp((depth - p.chasmDepth) / 380, 0, 1);
+                t = (t - 0.36) * (1 + 0.55 * chasmK) + 0.36 + 0.28 * chasmK;
+              }
+              const atJoinR = hasJoinR && lx > joinRX;
+              const atJoinL = hasJoinL && lx < joinLX;
+              if ((!rightIn && !atJoinR) || !belowIn) t = Math.max(t + 0.28 * (1 - hz * 0.6), 0.78 - hz * 0.34);
+              else if ((!leftIn && !atJoinL) || (!above && !inTop)) t -= 0.16 * (1 - hz * 0.55);
+              else if (rowP2 !== null && ((!rowHas(rowP2, x + 2) && !atJoinR) || !rowHas(rowP3!, x))) t += 0.14 * (1 - hz * 0.55);
+              if (p.water !== undefined && ly > p.water - 7 && ly < p.water + 1) t += 0.22;
+              if (vb === 1) t = t * (1 - 0.25);
+              const mat = F.mat;
+              t += (vnoise(lx / 7, ly / 7, seed + 201) - 0.5) * 0.06;
+              let col: number;
+              if (mat === "moss" && rightIn && belowIn) {
+                const coolMoss = t > 0.54 || shadeVal >= 0.22;
+                col = coolMoss
+                  ? tone(P.pine, clamp(t * 0.76 + 0.06, 0.14, 0.92), x, y, 0.12)
+                  : tone(P.moss, clamp(t + 0.18, 0.36, 0.96), x, y, 0.12);
+              } else if (mat === "warm" && t < 0.42 && rightIn && belowIn && leftIn) col = tone(P.stone, clamp(t * 0.9, 0, 1), x, y, 0.12);
+              else col = tone(K, clamp(t, 0, 1), x, y, 0.12);
+              put(x, y, col, vb);
+            }
           }
         }
       }
@@ -508,10 +751,14 @@ function roadPx(c: PaintCtx, R: Road, lx: number, depth: number, x: number, y: n
 
 function paintPlants(c: PaintCtx, B: Built): void {
   const b = c.buf, d = c.d;
+  const tlx0 = c.lx(b.ox) - 2, tlx1 = c.lx(b.x1) + 2;
+  const tly0 = c.ly(b.oy) - 2, tly1 = c.ly(b.y1) + 2;
   for (const pl of B.plants) {
     const reach = pl.kind === "pine" ? pl.r * 2.2 : pl.kind === "strand" ? 6 : pl.r * 2.6;
+    if (pl.x + reach < tlx0 || pl.x - reach > tlx1) continue;
     const down = pl.kind === "strand" ? pl.r + 4 : pl.kind === "pine" ? pl.r * 0.5 : pl.r * 3.2;
     const up = pl.kind === "pine" ? pl.r * 1.6 : pl.r * 1.4;
+    if (pl.y + down < tly0 || pl.y - up > tly1) continue;
     if (!b.touches(Math.floor(c.X(pl.x - reach)), Math.floor(c.Y(pl.y - up)), Math.ceil(c.X(pl.x + reach)), Math.ceil(c.Y(pl.y + down)))) continue;
     if (pl.kind === "bush") {
       if (d < 0.25 && pl.r < 5) continue;
@@ -623,11 +870,15 @@ export interface HeadlandP {
 /** The headland's ground top at local x (0 west .. w east), px above the waterline. */
 function headTop(p: HeadlandP, lx: number, seed: number): number {
   const u = lx / p.w;
-  if (u < -0.02 || u > 1) return -Infinity;
-  // high and wooded to the west; to the east it steps down to the water in ledges of rock,
-  // each its own height and width, their lips rounded off
+  if (u < 0 || u > 1) return -Infinity;
+  // high and wooded in the middle; tapers organically down on BOTH west (Western Pass) and
+  // east (lake shore) ends so it never terminates in a vertical knife-cut forest wall
   let sh = 1;
-  if (u > 0.6) {
+  if (u < 0.28) {
+    const kw = clamp(u / 0.28, 0, 1);
+    const step = kw * kw * (3 - 2 * kw);
+    sh = Math.pow(step, 0.85) * (0.86 + 0.14 * vnoise1(lx / 28, seed + 17));
+  } else if (u > 0.6) {
     const k = (u - 0.6) / 0.4;
     const edges = [0, 0.22 + 0.1 * hash1(1, seed), 0.5 + 0.1 * hash1(2, seed), 0.74 + 0.08 * hash1(3, seed), 1];
     const lv = [1, 0.62 + 0.12 * hash1(4, seed), 0.36 + 0.1 * hash1(5, seed), 0.14 + 0.06 * hash1(6, seed), 0];
@@ -662,7 +913,7 @@ export const headland = definePainter<HeadlandP>("op.headland", {
   },
   paint(c, p) {
     const b = c.buf, d = c.d, seed = c.seed;
-    const X0 = Math.max(b.ox, Math.floor(c.X(-30))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w + 2)));
+    const X0 = Math.max(b.ox, Math.floor(c.X(0))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w + 2)));
     // (art loop round 3) the far wooded shore (P3: cooler, simpler, its darks lifted): the woods
     // as masses of leaf clusters of very different sizes with dark pockets between them (never a
     // field of shaded balls), limestone blocks breaking out of the slope with a cap of green, a
@@ -674,20 +925,20 @@ export const headland = definePainter<HeadlandP>("op.headland", {
       // big trees first (they stand up out of the canopy), then medium, then small ones filling
       for (const [n, r0, r1] of [[34, 18, 34], [150, 9, 17], [280, 4, 9]] as const) {
         for (let i = 0; i < n; i++) {
-          const x = p.w * 0.9 * r() - 10;
-          const T = headTop(p, Math.max(0, x), seed);
+          const x = p.w * (0.04 + 0.86 * r());
+          const T = headTop(p, x, seed);
           if (T === -Infinity || T < 8) continue;
           const depth = (24 + 80 * fbm1(x / 120, seed + 24, 2)) * clamp((0.9 - x / p.w) / 0.14, 0, 1);
           if (depth < 6) continue;
-          const R = r0 + (r1 - r0) * r() * (0.55 + 0.45 * (1 - x / p.w));
-          const y = r0 > 15 ? -T - R * (0.3 + 0.35 * r()) : -T + Math.pow(r(), r0 < 8 ? 0.7 : 1.3) * depth - R * 0.3;
+          const R = r0 + (r1 - r0) * r() * (0.55 + 0.45 * (1 - x / p.w)) * clamp(T / 36, 0.45, 1);
+          const y = r0 > 15 ? -T - R * (0.3 + 0.35 * r()) : -T + Math.pow(r(), r0 < 8 ? 0.7 : 1.3) * Math.min(depth, T * 0.85) - R * 0.3;
           out.push([x, y, R, Math.floor(r() * 1e6)]);
         }
       }
       // (round 3) the slope below the canopy, filled with crowns down to the shore
       for (let i = 0; i < 260; i++) {
-        const x = p.w * 0.84 * r() - 10;
-        const T = headTop(p, Math.max(0, x), seed);
+        const x = p.w * (0.04 + 0.80 * r());
+        const T = headTop(p, x, seed);
         if (T === -Infinity || T < 14) continue;
         const R = 5 + Math.pow(r(), 1.8) * 12;
         out.push([x, -T + R * 0.4 + r() * Math.max(0, T - R - 6), R, Math.floor(r() * 1e6)]);
@@ -698,7 +949,7 @@ export const headland = definePainter<HeadlandP>("op.headland", {
     const blocks = cached(`headland-blocks|${seed}|${p.w}|${p.h}`, () => {
       const r = rng(seed + 140);
       const out: LimeChunk[] = [];
-      for (const fx of [0.12, 0.31, 0.47, 0.63, 0.74]) {
+      for (const fx of [0.16, 0.31, 0.47, 0.63, 0.74]) {
         const x = p.w * (fx + (r() - 0.5) * 0.05), T = headTop(p, x, seed);
         if (T === -Infinity || T < 10) continue;
         const w = 18 + r() * 40, top = -T + 6 + r() * Math.min(40, T * 0.5);
@@ -709,9 +960,12 @@ export const headland = definePainter<HeadlandP>("op.headland", {
     // the ground under the woods: shade, two steps of it, and the shoreline
     for (let x = X0; x < X1; x++) {
       const lx = LX(c, x);
-      const T = headTop(p, Math.max(0, lx), seed);
-      if (T === -Infinity) continue;
-      const Y0 = Math.max(b.oy, Math.floor(c.Y(-T) - 1)), Y1 = Math.min(b.y1, Math.ceil(c.Y(136)));
+      const T = headTop(p, lx, seed);
+      if (T === -Infinity || T < 0.5) continue;
+      const u = lx / p.w;
+      // Taper the below-waterline shore skirt smoothly along the western peninsula edge (no vertical green wall!)
+      const skirtMax = u < 0.30 ? Math.max(2, 136 * Math.pow(clamp((u - 0.02) / 0.28, 0, 1), 1.35) + (vnoise1(lx / 18, seed + 19) - 0.5) * 14) : 136;
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(-T) - 1)), Y1 = Math.min(b.y1, Math.ceil(c.Y(skirtMax)));
       // the shoreline's kind here: wet rock, mud, or grass running down to the water
       const kind = vnoise1(lx / 19, seed + 9) * 0.7 + vnoise1(lx / 6, seed + 10) * 0.3;
       const sh = kind < 0.36 ? 3 + 9 * vnoise1(lx / 7, seed + 8) * vnoise1(lx / 2.5, seed + 11) + 2 * vnoise1(lx / 3, seed + 12) : kind < 0.55 ? 1 + vnoise1(lx / 3, seed + 7) : 3 + 3 * vnoise1(lx / 5, seed + 6);
@@ -758,11 +1012,15 @@ export const headland = definePainter<HeadlandP>("op.headland", {
       crown(c, cx, cy, R, cs, COL, 2.1 + v * 2.2 + clamp(cx / p.w - 0.5, 0, 1) * 0.6, -1.5, 0.9);
     }
     const r = rng(seed + 20);
-    // a pine or two standing out of the woods
-    for (let x = 40; x < p.w * 0.7; x += 140 + r() * 260) {
+    // a pine or two standing out of the woods, anchored cleanly into the canopy
+    for (let x = p.w * 0.14; x < p.w * 0.7; x += 140 + r() * 260) {
       const T = headTop(p, x, seed);
       const R = 8 + r() * 8;
-      if (d >= 0.3 && T > 30) needlePad(c, x, -T - 26 - R * 0.6, R * 2.6, R * 0.7, seed + Math.round(x * 3), 0.2);
+      if (d >= 0.3 && T > 36) {
+        const py = -T - 10 - R * 0.35;
+        stroke(c, [[x, py + 1], [x + (r() - 0.5) * 3, -T + 8]], () => 1.6, () => P.umber[3]!);
+        needlePad(c, x, py, R * 2.6, R * 0.7, seed + Math.round(x * 3), 0.2);
+      }
     }
     // shrubs leaning out over the water here and there, their undersides dark over the lake
     for (let x = 30; x < p.w * 0.86; x += 40 + r() * 90) {
@@ -774,7 +1032,7 @@ export const headland = definePainter<HeadlandP>("op.headland", {
     // own rng: nothing above is reseeded), roots going down into the water under them
     {
       const r2 = rng(seed + 300);
-      for (let x = -10 + r2() * 20; x < p.w * 0.8;) {
+      for (let x = p.w * 0.04 + r2() * 20; x < p.w * 0.8;) {
         const run = vnoise1(x / 70, seed + 301);
         if (run > 0.42) {
           const R = 5 + r2() * 9;
@@ -788,7 +1046,7 @@ export const headland = definePainter<HeadlandP>("op.headland", {
       }
     }
     // the water's edge: reeds and grass in clumps, wet stones standing out in the lake
-    for (let x = -20; x < p.w; x += 24 + r() * r() * 110) {
+    for (let x = p.w * 0.03; x < p.w; x += 24 + r() * r() * 110) {
       const n = 3 + Math.floor(r() * 10), tall = 5 + r() * 15;
       for (let k = 0; k < n; k++) {
         const bx = x + (r() - 0.5) * 16, a = (r() - 0.45) * 0.5, bd = (r() - 0.45) * 0.8, l = r() * 0.7, ln = tall * (0.4 + 0.6 * r());
@@ -1308,7 +1566,7 @@ export const scree = definePainter<ScreeP>("op.scree", {
     ];
     const ks: LimeChunk[] = plan.map(([a, q, bs, hs, tl, z, sh], i) => {
       const base = D * bs, x0 = W * a + (r() - 0.5) * 6, x1 = W * q + (r() - 0.5) * 6;
-      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh, cap: i % 3 === 1 ? 0 : 1.2 + r() * 2, water: base, round: i % 2 ? 0.5 : 0.22, flat: i === 4, seed: seed + 100 + i * 17 };
+      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh + 0.08, cap: i % 3 === 1 ? 1.5 : 2.8 + r() * 2.5, water: base, round: i % 2 ? 0.55 : 0.28, flat: i === 4, seed: seed + 100 + i * 17 };
     });
     // stones half sunk off the west sides, in the open water
     for (const [a, bs, sw, sh] of [[-0.3, 0.08, 13, 5], [-0.27, 0.36, 9, 4], [-0.36, 0.84, 16, 6]] as const) {
@@ -1433,26 +1691,22 @@ export const pool = definePainter<PoolP>("op.pool", {
     const W = p.w, H = p.h;
     const r = rng(seed + 3);
     const C = P.cloud;
-    const K = Math.max(1, Math.round(d));
-    // [from, to (shares of w), top (share of h), z, shade]: back row first, then the front row
-    const plan: [number, number, number, number, number][] = [
-      [0.0, 0.3, 0.7, 0.46, 0.06], [0.22, 0.48, 1.0, 0.52, 0.04], [0.53, 0.8, 0.82, 0.42, 0.08], [0.74, 1.04, 0.62, 0.48, 0.06],
-      [-0.06, 0.16, 0.3, 0.86, 0], [0.12, 0.31, 0.52, 0.76, 0], [0.28, 0.44, 0.36, 0.92, 0], [0.56, 0.72, 0.56, 0.72, 0], [0.68, 0.88, 0.32, 0.88, 0], [0.84, 1.02, 0.44, 0.8, 0],
+    // Sculpted weathered cool-slate boulders stepping down into the gorge pool (replaces pale square tombstones)
+    // [from, to (shares of w), top (share of h), z, shade, tilt]: irregular overlapping mossy crags
+    const plan: [number, number, number, number, number, number][] = [
+      [-0.04, 0.28, 0.56, 0.44, 0.12, -0.22], [0.18, 0.47, 0.92, 0.50, 0.10, -0.16], [0.51, 0.80, 0.78, 0.42, 0.14, 0.20], [0.73, 1.08, 0.54, 0.48, 0.12, 0.24],
+      [-0.08, 0.18, 0.28, 0.86, 0.06, -0.18], [0.11, 0.34, 0.44, 0.74, 0.08, -0.14], [0.28, 0.46, 0.32, 0.92, 0.06, 0.16], [0.55, 0.75, 0.48, 0.72, 0.08, 0.18], [0.68, 0.91, 0.30, 0.88, 0.06, 0.22], [0.85, 1.10, 0.38, 0.80, 0.08, 0.14],
     ];
-    const ks: LimeChunk[] = plan.map(([a, q, t, z, sh], i) => {
+    const ks: LimeChunk[] = plan.map(([a, q, t, z, sh, tl], i) => {
       const x0 = W * a + (r() - 0.5) * 6, x1 = W * q + (r() - 0.5) * 6;
-      // (standing back toward the wall, in its haze: paler than the jetty and her, so she keeps
-      // her darks against it; the back row more than the front)
-      // (round 6, the critic's P4: "the lip chunks the same pale grey as the wall behind them, so the
-      // nearer chunks don't separate") a step darker than the wall, the front row darker still; their
-      // tops and left flanks keep the light
-      return { x0, x1, top: -H * t * (0.94 + 0.12 * r()), foot: 3, tilt: (r() - 0.5) * 0.14, z, shade: sh + (i < 4 ? 0.1 : 0.06), cap: i < 4 ? 2.5 + 3 * r() : 1.5 + 2.5 * r(), water: 0, round: 0.6, haze: i < 4 ? 0.3 : 0.12, seed: seed + 100 + i * 17 };
+      // Unified cool-slate boulder shading & generous draping moss matching rock-cove-east and rock-pine-ledge
+      return { x0, x1, top: -H * t * (0.94 + 0.12 * r()), foot: 3, tilt: tl + (r() - 0.5) * 0.1, z, shade: sh + (i < 4 ? 0.12 : 0.08), cap: i < 4 ? 5 + 4 * r() : 3.5 + 3.5 * r(), water: 0, round: 0.78, haze: i < 4 ? 0.14 : 0.04, seed: seed + 100 + i * 17 };
     });
     const back = ks.slice(0, 4), front = ks.slice(4);
     // (round 6) each back block's shadow on the wall behind it, down and to the right (the sun is up
     // and left): a cool band along its right side, ragged, where nothing of the lip stands
     {
-      const SH = [P.range[4]!, P.range[5]!];
+      const SH = [P.karst[6]!, P.karst[7]!];
       for (const k of back) {
         const ox = 6 + 4 * hash1(1, k.seed), oy = 4 + 3 * hash1(2, k.seed);
         const X0 = Math.max(b.ox, Math.floor(c.X(k.x0))), X1 = Math.min(b.x1, Math.ceil(c.X(k.x1 + ox + 2)));
@@ -1474,24 +1728,33 @@ export const pool = definePainter<PoolP>("op.pool", {
     const gx0 = Math.max(ks[1]!.x1 - 6, W * 0.47), gx1 = Math.min(ks[2]!.x0 + 6, W * 0.53);
     // the back row (the front row's shadows on it)
     back.forEach((k, i) => limeChunk(c, k, [...back.slice(i + 1), ...front]));
-    // the falls' pool: a boil of spray rising where the veil lands, lumpy, lit on its upper left,
-    // thinning at its edges by one cell of dither, churned white water at its foot
+    // the falls' pool: soft low foaming mist veil & turquoise water boil tucked behind the front mossy boulders
     {
-      const sx = (gx0 + gx1) / 2, sw = W * 0.22, sh = H * 0.36;
-      const X0 = Math.max(b.ox, Math.floor(c.X(sx - sw * 1.3))), X1 = Math.min(b.x1, Math.ceil(c.X(sx + sw * 1.3)));
+      const sx = (gx0 + gx1) / 2, sw = W * 0.34, sh = H * 0.24;
+      const X0 = Math.max(b.ox, Math.floor(c.X(sx - sw * 1.25))), X1 = Math.min(b.x1, Math.ceil(c.X(sx + sw * 1.25)));
       for (let x = X0; x < X1; x++) {
         const lx = LX(c, x);
         const u = (lx - sx) / sw;
-        const T = sh * Math.pow(Math.max(0, 1 - u * u), 0.9) * (0.75 + 0.5 * vnoise1(lx / 9, seed + 8)) + 6 * (vnoise1(lx / 4, seed + 9) - 0.5);
-        if (T < 1) continue;
-        for (let y = Math.max(b.oy, Math.floor(c.Y(-T))); y < Math.min(b.y1, Math.ceil(c.Y(0))); y++) {
-          const a = -LY(c, y), e = T - a;
-          if (e < 2.2 && bayer4(Math.floor(x / K), Math.floor(y / K)) < 0.5) continue;
-          const cs = 7 + 5 * (a / Math.max(1, T));
-          const qx = lx / cs + vnoise1(a / 9, seed + 10) * 0.7, qy = a / cs + vnoise1(lx / 11, seed + 11) * 0.7;
-          const fx = qx - Math.floor(qx) - 0.5, fy = qy - Math.floor(qy) - 0.5;
-          const lit = -0.62 * fx + 0.78 * fy;
-          b.set(x, y, a < 4 && vnoise1(lx / 3, seed + 12) > 0.6 ? P.jade[1]! : lit > 0.15 ? C[0]! : lit > -0.15 ? C[1]! : C[2]!);
+        const env = Math.pow(Math.max(0, 1 - u * u), 1.35);
+        const T = sh * env * (0.76 + 0.30 * fbm(lx / 24, seed * 0.01, seed + 8, 2)) + 2.2 * (vnoise1(lx / 12, seed + 9) - 0.5);
+        if (T < 1.5) continue;
+        for (let y = Math.max(b.oy, Math.floor(c.Y(-T - 4))); y < Math.min(b.y1, Math.ceil(c.Y(0))); y++) {
+          const a = -LY(c, y);
+          // Soft rounded atmospheric mist contour tucked below the pine & fence (zero jagged chalk-white stalagmites!)
+          const bn = fbm(lx / 16, a / 11, seed + 10, 2);
+          const edge = T + (bn - 0.5) * 6.5 * Math.min(1, env + 0.2);
+          if (a > edge) continue;
+          const rel = a / Math.max(1, edge);
+          if (rel > 0.72 && bn < 0.44 + (rel - 0.72) * 1.1) continue;
+          const lit = (fbm((lx - 2.4) / 14, (a + 2.2) / 11, seed + 11, 2) - bn) * 2.2 + (0.45 - rel) * 0.35;
+          let col: number;
+          if (a < 6 + 3.5 * bn && lit < 0.12) col = a < 3 ? P.jade[2]! : P.jade[1]!;
+          else if (rel > 0.68 || a > edge - 3.5) col = bn > 0.56 ? C[2]! : P.jade[1]!;
+          else if (lit > 0.24 && a < sh * 0.48) col = C[0]!;
+          else if (lit > 0.02) col = C[1]!;
+          else if (lit > -0.18) col = P.jade[0]!;
+          else col = C[2]!;
+          b.set(x, y, col);
         }
       }
     }
@@ -1510,15 +1773,15 @@ export const pool = definePainter<PoolP>("op.pool", {
         }
       }
     }
-    // shrubs and grass on the ledges
+    // shrubs, hanging vines, and grass draping over the terraced boulders
     if (d >= 0.3) for (const k of ks) {
       const rr = rng(k.seed + 5);
-      const n = 2 + Math.floor(rr() * 4);
+      const n = 3 + Math.floor(rr() * 5);
       for (let j = 0; j < n; j++) {
-        const gx = k.x0 + (k.x1 - k.x0) * (0.1 + 0.8 * rr());
-        grass(c, gx, chunkTop(k, gx) + 1.2, 3 + rr() * 9, (rr() - 0.5) * 0.8, (rr() - 0.4) * 1.2, rr());
+        const gx = k.x0 + (k.x1 - k.x0) * (0.08 + 0.84 * rr());
+        grass(c, gx, chunkTop(k, gx) + 1.2, 4 + rr() * 11, (rr() - 0.5) * 0.9, (rr() - 0.4) * 1.2, rr());
       }
-      if (rr() < 0.5) bush(c, k.x0 + (k.x1 - k.x0) * (0.2 + 0.6 * rr()), chunkTop(k, (k.x0 + k.x1) / 2) + 1, 4 + rr() * 5, k.seed + 9);
+      if (rr() < 0.72) bush(c, k.x0 + (k.x1 - k.x0) * (0.18 + 0.64 * rr()), chunkTop(k, (k.x0 + k.x1) / 2) + 1, 5 + rr() * 6, k.seed + 9);
     }
   },
 });
@@ -1554,31 +1817,30 @@ export const heap = definePainter<HeapP>("op.heap", {
     const W = p.w, hz = p.haze ?? 0.3;
     const r = rng(seed + 3);
     const C = P.cloud;
-    const K = Math.max(1, Math.round(d));
     const ks: LimeChunk[] = p.plan.map(([a, q, t, z], i) => {
       const x0 = W * a + (r() - 0.5) * 4, x1 = W * q + (r() - 0.5) * 4;
-      return { x0, x1, top: -t * (0.94 + 0.12 * r()), foot: 3, tilt: (r() - 0.5) * 0.12, z, shade: z < 0.6 ? 0.08 : 0, cap: z < 0.6 ? 2.5 + 3 * r() : 1.4 + 2.2 * r(), water: 0, round: 0.4, haze: clamp(hz * (1.5 - z), 0, 0.7), seed: seed + 100 + i * 17 };
+      return { x0, x1, top: -t * (0.94 + 0.12 * r()), foot: 3, tilt: (r() - 0.5) * 0.22, z, shade: z < 0.6 ? 0.16 : 0.08, cap: z < 0.6 ? 4 + 3 * r() : 2.5 + 2.5 * r(), water: 0, round: 0.65, haze: clamp(hz * (1.2 - z * 0.8), 0, 0.45), seed: seed + 100 + i * 17 };
     });
     // back to front by how far forward each stands, each casting on the ones behind it
     const order = ks.map((_, i) => i).sort((i, j) => ks[i]!.z - ks[j]!.z);
     order.forEach((i, n) => limeChunk(c, ks[i]!, order.slice(n + 1).map((j) => ks[j]!)));
-    // spray where water falls on them: a lumpy plume, lit on its upper left, one cell of dither at its edge
+    // spray where water falls on them: organic billowing mist & turquoise splash boil
     for (const [su, hw, sh] of p.spray ?? []) {
       const sx = su * W;
       const X0 = Math.max(b.ox, Math.floor(c.X(sx - hw * 1.3))), X1 = Math.min(b.x1, Math.ceil(c.X(sx + hw * 1.3)));
       for (let x = X0; x < X1; x++) {
         const lx = LX(c, x);
         const u = (lx - sx) / hw;
-        const T = sh * Math.pow(Math.max(0, 1 - u * u), 0.9) * (0.7 + 0.6 * vnoise1(lx / 7, seed + 8)) + 4 * (vnoise1(lx / 3.5, seed + 9) - 0.5);
-        if (T < 1) continue;
-        for (let y = Math.max(b.oy, Math.floor(c.Y(-T))); y < Math.min(b.y1, Math.ceil(c.Y(0))); y++) {
-          const a = -LY(c, y), e = T - a;
-          if (e < 2.2 && bayer4(Math.floor(x / K), Math.floor(y / K)) < 0.5) continue;
-          const cs = 6 + 4 * (a / Math.max(1, T));
-          const qx = lx / cs + vnoise1(a / 8, seed + 10) * 0.7, qy = a / cs + vnoise1(lx / 10, seed + 11) * 0.7;
-          const fx = qx - Math.floor(qx) - 0.5, fy = qy - Math.floor(qy) - 0.5;
-          const lit = -0.62 * fx + 0.78 * fy;
-          b.set(x, y, lit > 0.15 ? C[0]! : lit > -0.15 ? C[1]! : C[2]!);
+        const env = Math.pow(Math.max(0, 1 - u * u), 0.9);
+        const T = sh * env * (0.72 + 0.48 * fbm(lx / 11, seed * 0.01, seed + 8, 2)) + 4 * (vnoise1(lx / 4.5, seed + 9) - 0.5);
+        if (T < 1.5) continue;
+        for (let y = Math.max(b.oy, Math.floor(c.Y(-T - 3))); y < Math.min(b.y1, Math.ceil(c.Y(0))); y++) {
+          const a = -LY(c, y);
+          const bn = fbm(lx / 8, a / 7.5, seed + 10, 2);
+          const edge = T + (bn - 0.48) * 9 * Math.min(1, env + 0.25);
+          if (a > edge) continue;
+          const lit = (fbm((lx - 2) / 8.5, (a + 2) / 7.5, seed + 11, 2) - bn) * 2.5;
+          b.set(x, y, a < 4.5 && lit < 0.05 ? P.jade[1]! : a > edge - 2.6 ? C[2]! : lit > 0.14 ? C[0]! : lit > -0.1 ? C[1]! : C[2]!);
         }
       }
     }

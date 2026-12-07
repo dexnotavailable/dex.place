@@ -16,25 +16,40 @@ import type { Zhusha as Player, ZHit } from "./zhusha/controller.ts";
 import { downloads, type DownloadEntry, type DownloadFile } from "../site/data/downloads.ts";
 import { H } from "./config.ts";
 import { gongFrame } from "./art/library/hall/gong.ts";
-import { BAO_X, GONG_X, LION_X, RING_X0, RING_X1 } from "./world/sections/court-marks.ts";
+import { BAO_X, GONG_X, LION_X, RING_SHOW_X0, RING_X1 } from "./world/sections/court-marks.ts";
 import type { SpriteDef } from "./world/types.ts";
 
-/** What a bout wins: the product picked on the board and the file its download is. */
+/** What a bout wins: the product picked on the board and its file (or official home site when externally hosted). */
 export interface Prize {
   /** The plaque picked on the Prize Board. */
   picked: DownloadEntry;
   /** The entry that owns the file (the same, or the one it installs through). */
   owner: DownloadEntry;
-  file: DownloadFile;
+  /** Direct file hosted/mirrored by dex.place, or null when downloads live on `website`. */
+  file: DownloadFile | null;
+  /** Official external website presented on victory when `file` is null (e.g. https://yukiai.app). */
+  website?: string;
 }
 
-/** The prize for a board plaque, or null when nothing real can be downloaded for it. */
+/** The direct-download prize for a board plaque, or null when no local/mirrored file exists. */
 export function prizeFor(id: string): Prize | null {
   const picked = downloads.find((d) => d.id === id);
   if (!picked) return null;
   const owner = picked.file ? picked : downloads.find((d) => d.id === picked.installedBy);
   if (!owner?.file) return null;
   return { picked, owner, file: owner.file };
+}
+
+/**
+ * The bout for a board plaque: a direct download prize when one exists, or a challenge bout whose
+ * victory slip points to the product's official website (`website`, e.g. https://yukiai.app).
+ */
+export function boutFor(id: string): Prize | null {
+  const direct = prizeFor(id);
+  if (direct) return direct;
+  const picked = downloads.find((d) => d.id === id);
+  if (!picked?.website) return null;
+  return { picked, owner: picked, file: null, website: picked.website };
 }
 
 /** A champion's own four pieces (and its numbers); everything else is the template's. */
@@ -52,15 +67,15 @@ interface ChampionDef {
   glint: [number, number];
 }
 
-/** The Prize Court's guardian champion (guards YUKI's release download). Entrance: it installs itself. Move: the Update Pounce. */
+/** The Prize Court's guardian champion (guards YUKI's release). Entrance: it installs itself. Move: the Update Pounce. */
 const LION: ChampionDef = {
   product: "yuki",
   kind: "lion",
   hp: 120,
   body: { x: -170, y: -165, w: 345, h: 165 },
-  half: 1.9 * H,
+  half: 1.92 * H,
   frames: { idle: [0, 1], blink: 2, windup: 3, move: 4, flinch: 5, stagger: 6, bow: 7, out: 8 },
-  glint: [1.15 * H, -1.85 * H],
+  glint: [0.95 * H, -1.35 * H],
 };
 
 export interface CourtHost {
@@ -122,6 +137,10 @@ export class Court {
     return this.state === "stagger" || this.state === "finish";
   }
 
+  /** Fighter's west challenger mark inside the drawn red rope ring so she faces the Lion cleanly on every viewport. */
+  private static readonly CHALLENGER_X = RING_SHOW_X0 + 0.45 * H;
+  private stepFrom: number | null = null;
+
   /** The board's pick: Bao strikes the gong and the champion comes out. */
   summon(prize: Prize): void {
     if (this.busy) return;
@@ -129,9 +148,13 @@ export class Court {
     this.def = LION; // guardian champion for the active release
     this.hp = this.def.hp;
     this.x = LION_X;
+    this.clampX();
     this.facing = -1;
     this.ai = { phase: "walk", t: 0, next: 70, from: 0, to: 0, hitHer: false };
     this.hits = 0;
+    const p = this.host.player;
+    this.stepFrom = p.body.x < Court.CHALLENGER_X ? p.body.x : null;
+    if (this.stepFrom !== null) p.facing = 1;
     this.go("gong");
     this.host.setFlag("bout", true);
     // her R is full at the start of every bout
@@ -165,6 +188,22 @@ export class Court {
 
   private hide(): void {
     for (const id of ["champion", "install-bar", "glint", "champion-hp"]) this.host.sprite(id).hidden = true;
+  }
+
+  private ringBounds(): [number, number] {
+    // Facing-aware clearance inside the drawn red rope posts (RING_SHOW_X0..RING_X1): the Lion's
+    // snout/jaws extend ~1.92 H forward in pounce while its rear tail extends ~1.72 H behind, so
+    // keeping 1.92 H on the facing side prevents clipping the foreground left post or gong beam.
+    const west = this.facing < 0 ? 1.92 * H : 1.72 * H;
+    const east = this.facing > 0 ? 1.92 * H : 1.72 * H;
+    const lo = RING_SHOW_X0 + west;
+    const hi = Math.max(lo, RING_X1 - east);
+    return [lo, hi];
+  }
+
+  private clampX(): void {
+    const [lo, hi] = this.ringBounds();
+    this.x = Math.min(hi, Math.max(lo, this.x));
   }
 
   private bodyBox(): WorldBox {
@@ -223,6 +262,14 @@ export class Court {
   }
 
   private tickGong(): void {
+    if (this.stepFrom !== null) {
+      const u = Math.min(1, this.t / 24);
+      const s = u * u * (3 - 2 * u);
+      const p = this.host.player;
+      p.body.x = this.stepFrom + (Court.CHALLENGER_X - this.stepFrom) * s;
+      p.facing = 1;
+      if (u >= 1) this.stepFrom = null;
+    }
     if (this.t === 14) {
       // the strike: the gong booms, the court shakes a little, the arena theme swells in
       this.host.camera.shake(4, 16);
@@ -267,20 +314,28 @@ export class Court {
 
   private tickFight(p: Player): void {
     const b = p.body;
-    const def = this.def;
-    const lo = RING_X0 + def.half, hi = RING_X1 - def.half;
+    const [lo, hi] = this.ringBounds();
     const ai = this.ai;
     ai.t++;
     if (ai.phase === "walk") {
       this.facing = b.x < this.x ? -1 : 1;
-      // a lion-dance shuffle to a respectful distance
-      const want = b.x - this.facing * 3.3 * H;
+      // a lion-dance shuffle to a respectful distance inside the drawn rope ring
+      const want = Math.min(hi, Math.max(lo, b.x - this.facing * 3.3 * H));
       const d = want - this.x;
       if (Math.abs(d) > 8) this.x += Math.sign(d) * Math.min(Math.abs(d), 1.1);
       if (ai.t >= ai.next) {
         ai.phase = "windup";
         ai.t = 0;
-        this.host.vfx.spawn("ring.small", { x: this.x + this.facing * 1.2 * H, y: this.y, facing: this.facing });
+        ai.to = Math.min(hi, Math.max(lo, b.x - this.facing * 0.6 * H));
+        // Flat pixel-crisp landing telegraph seated squarely on the ring deck (never dipping onto the terrace lip)
+        // plus a crisp golden flare at the rearing head so the Update Pounce reads cleanly.
+        const tx = Math.min(RING_X1 - 0.7 * H, Math.max(RING_SHOW_X0 + 0.7 * H, ai.to));
+        this.host.vfx.spawn("ring.small", {
+          x: tx, y: this.y - 5, facing: this.facing,
+          params: { r1: 58, thickness: 4, flat: 0.08, glow: 0, duration: 28 },
+        });
+        this.host.vfx.spawn("flash.gold", { x: this.x + this.facing * 0.9 * H, y: this.y - 1.25 * H, facing: this.facing, scale: 1.4 });
+        this.host.vfx.spawn("sparks.hit", { x: this.x + this.facing * 0.9 * H, y: this.y - 1.15 * H, facing: this.facing });
         this.host.feel.sound("lion-windup");
       }
     } else if (ai.phase === "windup") {
@@ -308,13 +363,14 @@ export class Court {
         ai.t = 0;
         ai.next = 100 + Math.floor(Math.random() * 60);
         this.host.vfx.spawn("dust.land", { x: this.x, y: this.y, facing: 1 });
-        this.host.vfx.spawn("ring.dust", { x: this.x, y: this.y, facing: 1 });
+        this.host.vfx.spawn("ring.dust", { x: this.x, y: this.y - 4, facing: 1, params: { flat: 0.1 } });
         this.host.camera.shake(3, 10);
         this.host.feel.sound("lion-land");
       }
     }
-    this.x = Math.min(hi, Math.max(lo, this.x));
+    this.clampX();
     this.takeHits(p);
+    this.clampX();
   }
 
   /** Her hits on the champion: each hitbox group once per swing; nothing but her press finishes it. */
@@ -357,7 +413,10 @@ export class Court {
     this.flinch = h.heavy || reach ? 16 : 10;
     this.cheer = Math.max(this.cheer, 30);
     this.host.feel.freeze(h.hitstop);
-    if (this.ai.phase !== "leap") this.x += dir * Math.min(reach ? 40 : h.heavy ? 26 : 10, Math.abs(h.knockback[0]) * 2);
+    if (this.ai.phase !== "leap") {
+      this.x += dir * Math.min(reach ? 40 : h.heavy ? 26 : 10, Math.abs(h.knockback[0]) * 2);
+      this.clampX();
+    }
     if (this.hp <= floor) {
       this.go("stagger");
       this.ai.phase = "walk";
@@ -409,6 +468,7 @@ export class Court {
 
     const champ = this.host.sprite("champion");
     if (s === "idle" || s === "gong") return;
+    this.clampX();
     champ.x = this.x;
     champ.flip = this.facing < 0;
     champ.white = this.white > 0 ? 1 : 0;
@@ -427,11 +487,13 @@ export class Court {
     champ.y = this.y - this.hopY();
     const hp = this.host.sprite("champion-hp");
     hp.x = this.x;
+    // Track the champion's jump arc cleanly above its head/horn so the HP bar never slices across its body during pounces
+    hp.y = (s === "stagger" || s === "finish") ? this.y - 2.05 * H : champ.y - 2.15 * H;
     hp.hidden = s === "entrance" || s === "bow" || s === "out" || champ.hidden === true;
     hp.frame = s === "finish" ? 0 : Math.max(1, Math.round((this.hp / this.def.hp) * 20));
     const g = this.host.sprite("glint");
     g.hidden = s !== "stagger";
-    g.x = this.x + (this.facing > 0 ? this.def.glint[0] : -this.def.glint[0]) * 0.55;
+    g.x = this.x + (this.facing > 0 ? this.def.glint[0] : -this.def.glint[0]);
     g.y = this.y + this.def.glint[1];
     g.frame = Math.floor(this.t / 8) % 4;
   }

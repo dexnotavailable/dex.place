@@ -29,14 +29,26 @@ function spy(reduced: MediaQueryList): void {
 
   let current = -1;
   let raf = 0;
+  let lastY = window.scrollY;
   const place = (i: number): void => {
     const a = links[i];
     if (!a || a.offsetParent === null) return;
-    ind.style.setProperty("--y", `${a.offsetTop}px`);
-    ind.style.setProperty("--h", `${a.offsetHeight}px`);
+    const tr = toc.getBoundingClientRect();
+    const ar = a.getBoundingClientRect();
+    ind.style.setProperty("--y", `${Math.round(ar.top - tr.top)}px`);
+    ind.style.setProperty("--h", `${Math.round(ar.height)}px`);
   };
-  const update = (): void => {
+  const snapTo = (i: number): void => {
+    ind.style.transition = "none";
+    place(i);
+    void ind.offsetWidth;
+    ind.style.transition = reduced.matches ? "none" : "";
+  };
+  const isJump = (): boolean => Math.abs(window.scrollY - lastY) > Math.max(160, window.innerHeight * 0.25);
+  const update = (forceSnap = false): void => {
     raf = 0;
+    const jump = forceSnap || isJump();
+    lastY = window.scrollY;
     // The section being read is the last heading that has reached the top
     // third of the viewport; at the very bottom it is the last one.
     const line = Math.min(innerHeight * 0.33, 220);
@@ -45,30 +57,49 @@ function spy(reduced: MediaQueryList): void {
       if (el.getBoundingClientRect().top <= line) i = n;
     });
     if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = targets.length - 1;
-    if (i === current) return;
-    links[current]?.removeAttribute("aria-current");
+    if (i === current) {
+      if (forceSnap) snapTo(i);
+      return;
+    }
+    const prev = current;
+    links[prev]?.removeAttribute("aria-current");
     links[i]?.setAttribute("aria-current", "location");
     current = i;
-    place(i);
+    if (jump || prev < 0 || reduced.matches || Math.abs(i - prev) > 1) snapTo(i);
+    else place(i);
   };
   const schedule = (): void => {
-    if (!raf) raf = requestAnimationFrame(update);
+    if (isJump()) {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      update(true);
+      return;
+    }
+    if (!raf) raf = requestAnimationFrame(() => update(false));
   };
 
   // First placement without the glide, then let it move.
-  ind.style.transition = "none";
-  update();
+  update(true);
   toc.setAttribute("data-ready", "");
-  void ind.offsetWidth;
-  ind.style.transition = "";
   if (reduced.matches) ind.style.transition = "none";
 
   addEventListener("scroll", schedule, { passive: true });
+  addEventListener("hashchange", () => requestAnimationFrame(() => update(true)));
+  toc.addEventListener("click", (e) => {
+    if ((e.target as Element | null)?.closest('a[href^="#"]')) {
+      requestAnimationFrame(() => update(true));
+    }
+  });
   addEventListener("resize", () => {
-    place(current);
+    snapTo(current);
     schedule();
   });
-  void document.fonts?.ready.then(() => place(current));
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => snapTo(current)).observe(toc);
+  }
+  void document.fonts?.ready.then(() => snapTo(current));
 }
 
 function anchors(): void {

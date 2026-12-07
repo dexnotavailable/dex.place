@@ -27,14 +27,15 @@ const FLUME_H: [number, number][] = [
   [379.6, 74.6], [380.4, 76.2], [381.2, 78.4],
   [395, 79.6], [411.4, 81.0], [412.8, 81.6], [413.5, 82.6], [412.9, 83.5],
   [400, 84.9], [386.5, 86.0], [384.2, 88.4], [382.4, 91.6],
-  [370, 92.9], [352, 94.0], [342.6, 94.8], [340.6, 95.4], [340.3, 96.4], [341.6, 97.2],
-  [350, 96.4], [357, 96.9], [359.6, 98.8], [361, ringTop(h(361)) / 96],
+  [370, 92.6], [352, 93.7], [342.6, 94.5], [340.6, 95.3], [340.3, 96.4], [341.6, 97.5],
+  [350, 97.25], [357, 97.55], [359.6, 99.1], [361, ringTop(h(361)) / 96],
 ];
 export const FLUME_PTS = FLUME_H.flatMap(([x, y]) => [h(x), h(y)]);
 
 export function yuemen(b: WorldBuilder): void {
-  // --- the ring, its legs down into the Sky Well's mouth, the town on its top
+  // --- the ring, its monumental carved stone moon-gate dome facade, its legs down into the Sky Well's mouth
   b.piece("play", "ring", RING_CX, RING_CY, { r: RING_R, w: RING_W }, { z: -3 });
+  b.piece("play", "yuemen.dome", RING_CX, RING_CY, { r: RING_R, w: RING_W, x0: -RING_R, x1: RING_R }, { z: -2 });
   for (const [a0, a1, f0, f1] of [[h(335.4), h(341.2), h(329.6), h(337.6)], [h(368.8), h(374.6), h(372.4), h(380.4)]] as const) {
     const yb = RING_CY + Math.sqrt(Math.max(0, RING_R * RING_R - (a0 - RING_CX) ** 2)) - h(2);
     b.piece("play", "mass", 0, 0, { top: [a0, yb, a1, yb], bottom: [f1, h(232), f0, h(232)], rock: "karst", flat: true, deep: 0.62 }, { z: -4 });
@@ -47,9 +48,30 @@ export function yuemen(b: WorldBuilder): void {
   b.wall({ x: YUEMEN_X0 - h(0.05), y0: ringTop(YUEMEN_X0) - h(4), y1: ringTop(YUEMEN_X0) + h(0.1), reason: "rail", from: "right" });
   b.piece("front", "rail", 0, 0, { pts: [YUEMEN_X0 - h(0.1), ringTop(YUEMEN_X0) + 2, YUEMEN_X0 + h(0.4), ringTop(YUEMEN_X0 + h(0.4)) + 2], h: 46, every: 30 }, { z: 1 });
   b.wall({ x: YUEMEN_X1 + h(0.05), y0: ringTop(YUEMEN_X1) - h(6), y1: ringTop(YUEMEN_X1) + h(0.1), reason: "wall", from: "left" });
-  // the night market, folded away by day: stalls, bare lantern poles
-  for (const [x, w, hh] of [[h(344.2), 150, 120], [h(349.8), 170, 130], [h(355.4), 130, 110], [h(363.4), 160, 125]] as const) b.piece("play", "hut", x, ringTop(x), { w, h: hh }, { z: 0 });
-  for (const x of [h(347), h(352.6), h(358.4)]) b.piece("play", "hanglantern", x, ringTop(x) - h(2.6), { drop: 10, r: 13 }, { z: 4 });
+  // --- the night market on the stone ring: weathered stone coping along the walkable arc, folded-away
+  // daytime timber stalls seated level atop curved-ring-hugging stone terraces, grounded timber lantern
+  // poles with sagging lantern cables (zero floating stilts or floating mid-air lanterns!), and crates/jars
+  b.piece("play", "yuemen.kerb", RING_CX, RING_CY, { x0: YUEMEN_X0 - h(1.0) - RING_CX, x1: YUEMEN_X1 + h(0.4) - RING_CX, r: RING_R }, { z: -1 });
+  const stalls: [number, number, number, number][] = [
+    [h(344.5), 156, 124, 0],
+    [h(349.8), 176, 136, 1],
+    [h(355.6), 148, 122, 2],
+    [h(363.8), 158, 128, 3],
+  ];
+  for (const [x, w, hh, variant] of stalls) {
+    const sy = ringTop(x);
+    b.piece("play", "yuemen.stall", x, sy, { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant }, { z: 0 });
+  }
+  // grounded timber lantern poles & cables spanning the market west and east of the flume splash (361 H),
+  // raised clear above the scalloped stall roofs so the sagging lanterns frame the skyline cleanly
+  b.piece("play", "yuemen.string", RING_CX, RING_CY, { poles: [h(342.4) - RING_CX, h(347.2) - RING_CX, h(352.6) - RING_CX, h(358.4) - RING_CX], r: RING_R, h: 168 }, { z: 1 });
+  b.piece("play", "yuemen.string", RING_CX, RING_CY, { poles: [h(361.9) - RING_CX, h(366.0) - RING_CX], r: RING_R, h: 166 }, { z: 1 });
+  // folded-market crates, barrels & glazed jars seated cleanly into the stone coping beside the stalls
+  b.piece("play", "op.barrel", h(346.1), ringTop(h(346.1)) + 6, { h: 34 }, { z: 1 });
+  b.piece("play", "crate", h(351.35), ringTop(h(351.35)) + 5, { w: 34, h: 30 }, { z: 1 });
+  b.piece("play", "jar", h(356.95), ringTop(h(356.95)) + 2, { h: 28, glaze: "celadon" }, { z: 1 });
+  b.piece("play", "jar", h(357.28), ringTop(h(357.28)) + 2, { h: 22, glaze: "ink" }, { z: 1 });
+  b.piece("play", "op.barrel", h(362.55), ringTop(h(362.55)) + 6, { h: 32, ladle: true }, { z: 1 });
   b.usable({ id: "yuemen-market", x0: h(349), y0: ringTop(h(349.8)) - h(1.6), x1: h(350.6), y1: ringTop(h(349.8)), label: "the night market", action: { kind: "say", text: "A night market folded away for the day: awnings rolled, lantern poles bare, crates stacked under cloths. It opens at dusk." } });
   b.usable({ id: "yuemen-leg-stair", x0: YUEMEN_X0, y0: ringTop(YUEMEN_X0) - h(1.6), x1: YUEMEN_X0 + h(1.4), y1: ringTop(YUEMEN_X0), label: "the stair down the leg", action: { kind: "say", text: "A stair cut down the ring's leg toward the Sky Well, roped off. It opens later." } });
   // the needle's door: its inner stair up to Tsuji's street, and the same stair down
@@ -64,8 +86,17 @@ export function yuemen(b: WorldBuilder): void {
   b.mist({ x0: h(318), x1: h(412), y: h(176), half: h(14), rate: 1, after: "play", density: 0.9 });
   b.void({ x0: h(326), x1: h(410), y: h(114), y1: h(240) });
 
-  // --- the flume from Tsuji: one way, a slide (faster on the drops), a splash at the foot
-  b.piece("play", "flume", 0, 0, { pts: FLUME_PTS }, { z: 3 });
+  // --- the weathered cedar & bound-bamboo aqueduct flume from Tsuji: braced timber trestle bents on the
+  // ring approach, cliff-bolted diagonal knee-braces anchored into every karst monolith behind the chute,
+  // underslung timber truss chords, carved lantern-bracket mounts, and stone splash basin at the foot
+  const flumePillars: [number, number, number][] = [
+    [h(338.7), h(342.1), h(77.0)],   // 340.4 H ring column (west hairpin)
+    [h(367.6), h(376.4), h(31.6)],   // 372 H Needle massif
+    [h(383.9), h(388.1), h(77.02)],  // 386 H Tsuji monolith (main steep chute)
+    [h(397.2), h(400.8), h(77.02)],  // 399 H Tsuji monolith
+    [h(414.0), h(418.0), h(76.6)],   // 416 H Kumoji-East monolith (east hairpin)
+  ];
+  b.piece("play", "yuemen.flume", 0, 0, { pts: FLUME_PTS, rx: RING_CX, ry: RING_CY, r: RING_R, pillars: flumePillars }, { z: 3 });
   b.ride({
     id: "flume", pts: FLUME_PTS, secs: 40, cars: [], hang: 0, oneWay: true, slide: { min: 2.2, gain: 7 }, splash: true,
     top: { x: RING_CX, y: ringTop(h(361)), anchor: 0.72, secs: 4 },

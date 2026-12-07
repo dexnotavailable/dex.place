@@ -14,18 +14,19 @@ import { FULL_VS } from "../../lab/engine/shaders.ts";
 type RGB = readonly [number, number, number];
 
 /**
- * The fall's sky by height above the horizon (frame heights): deep cobalt high overhead, cerulean, pale and a breath
- * warm toward the haze (the sky ref's top (0, 72, 120), its middle (54, 158, 191); ref 04's haze (209, 230, 230)).
+ * The fall's sky by height above the horizon (frame heights): deep Shinkai cobalt overhead,
+ * vibrant luminous azure in mid-sky, transitioning seamlessly into Kagami's sunlit crystal
+ * morning horizon (#1b68c6 -> #64b3ea -> #daf1fb).
  */
 const FALL: readonly [number, RGB][] = [
-  [1.3, [6, 58, 116]],
-  [1.08, [14, 84, 150]],
-  [0.88, [30, 114, 178]],
-  [0.7, [58, 146, 198]],
-  [0.56, [106, 178, 212]],
-  [0.42, [160, 205, 224]],
-  [0.24, [200, 225, 230]],
-  [0, [214, 230, 228]],
+  [1.3, [8, 56, 128]],
+  [1.08, [16, 86, 166]],
+  [0.88, [28, 118, 198]],
+  [0.7, [56, 152, 218]],
+  [0.56, [100, 182, 232]],
+  [0.42, [152, 208, 240]],
+  [0.24, [196, 229, 246]],
+  [0, [218, 241, 251]],
 ];
 
 /** How much of the fall's sky shows at an altitude (H above her feet): all of it high up, none under the deck. */
@@ -99,8 +100,23 @@ uniform vec3 uSun;      // x, y, core radius
 uniform vec3 uGlow;     // bloom radius, strength, (unused)
 uniform vec3 uGlowCol;
 out vec4 o;
-// interleaved gradient noise: a fine, even grain with no pattern (blue-noise-like), two decorrelated taps
+float bayer4(vec2 p) {
+  ivec2 i = ivec2(mod(floor(p), 4.0));
+  int k = i.x + i.y * 4;
+  const float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+  return (m[k] + 0.5) / 16.0;
+}
+// interleaved gradient noise for dissolve-out without a moving edge
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+// silky 1px Bayer4 ordered dithering across fine sky ramp (zero horizontal striping at 1x/4x!)
+float bayerRamp(float v, float n, vec2 c) {
+  float x = v * n;
+  return (floor(x) + step(bayer4(c), fract(x))) / n;
+}
+float stepd(float v, float n, vec2 c) {
+  float x = clamp(v, 0.0, 1.0) * n;
+  return (floor(x) + step(bayer4(c), fract(x))) / n;
+}
 vec3 ramp(float e) {
   vec3 c = uCols[0];
   for (int i = 0; i < ${STOPS.length - 1}; i++) {
@@ -112,28 +128,24 @@ vec3 ramp(float e) {
 }
 void main() {
   vec2 p = floor(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y));
-  // (the fall's share dissolves in and out by grain, never by a moving edge)
+  // native 1px pixel-art grid matching Kagami SKY_FS & sunOver (zero 2px staircase rings around the sun!)
+  vec2 qpx = p + 0.5;
+  // (the fall's share dissolves in and out cleanly by pixel grain, never a hard moving seam)
   if (ign(p + vec2(17.0, 41.0)) >= uKeep) discard;
-  float e = (uHz - p.y - 0.5) / uRes.y;
-  // fine flat steps (1/96 of a frame height each: under 3 levels of colour apart), the grain choosing between a
-  // step and the next
-  float n = 96.0;
-  float s = e * n;
-  float fl = floor(s);
-  float q = (fl + step(ign(p), fract(s))) / n;
+  float e = (uHz - qpx.y) / uRes.y;
+  // silky 1px Bayer4-dithered cobalt-to-azure Shinkai sky gradient (zero 28px horizontal stripes!)
+  float q = bayerRamp(e, 128.0, p);
   vec3 col = ramp(q);
   if (uSun.z > 0.0) {
-    float d = length(p - uSun.xy);
-    // the broad warm wash toward the sun, then the bloom close round it: the same grain on its steps
-    // (screened over the sky, never mixed into it: on the deep blue a mix greys, light only adds)
-    float wash = uGlow.y * exp(-d / uGlow.x);
-    float w = floor(wash * 48.0 + ign(p + 7.0)) / 48.0;
-    col = 1.0 - (1.0 - col) * (1.0 - uGlowCol * clamp(w, 0.0, 1.0) * 0.75);
+    float d = length(qpx - uSun.xy);
+    // broad warm sunlit atmospheric wash & double-exponential bloom matching Kagami sunOver (zero ring banding!)
+    float wash = clamp(uGlow.y * exp(-d / uGlow.x), 0.0, 1.0);
+    col = mix(col, uGlowCol, stepd(wash, 40.0, p) * 0.80);
     float ed = max(0.0, d - uSun.z);
-    float bloom = 0.8 * exp(-ed / (uSun.z * 1.8)) + 0.3 * exp(-ed / (uSun.z * 6.0));
-    float b = floor(clamp(bloom, 0.0, 1.0) * 48.0 + ign(p + 13.0)) / 48.0;
-    col = mix(col, vec3(1.0, 0.975, 0.9), b);
-    if (d < uSun.z - 0.5 || (d < uSun.z + 0.5 && ign(p + 3.0) < uSun.z + 0.5 - d)) col = vec3(1.0, 0.995, 0.965);
+    float bloom = clamp(0.82 * exp(-ed / (uSun.z * 1.85)) + 0.32 * exp(-ed / (uSun.z * 6.0)), 0.0, 1.0);
+    col = mix(col, vec3(1.0, 0.978, 0.905), stepd(bloom, 40.0, p));
+    float coreK = clamp((uSun.z - d) + 0.5, 0.0, 1.0);
+    if (coreK > bayer4(p)) col = vec3(1.0, 0.996, 0.968);
   }
   o = vec4(col, 1.0);
 }`;

@@ -21,6 +21,8 @@ import type { PlayView } from "./units.ts";
 const hex = (s: string): RGB => [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.slice(3, 5), 16) / 255, parseInt(s.slice(5, 7), 16) / 255];
 const INK = hex("#1b1922"), PAPER = hex("#fbf8f1"), HURT = hex("#ffd2c8"), VERM = hex("#d8232c"), GOLD = hex("#f5d25c");
 const AZURE = hex("#6fc8ff"), AZURE_DEEP = hex("#2a6fb8");
+const JADE_WIND = hex("#3ec6d6"), JADE_PALE = hex("#c8f4f4"), CRIMSON_SCARF = hex("#c9304f");
+const CRIMSON_DEEP = hex("#9e1e3f"), INDIGO_INK = hex("#16203a"), IVORY_SPARK = hex("#fff6e0");
 
 /**
  * Her run's playback rate when it plays by time (no root-motion marks), per form: feel.json run.playRate (Dex 10-20:
@@ -186,10 +188,51 @@ export class ZhushaDraw {
       return;
     }
     const tint: [number, number, number, number] | undefined = z.flash > 0 ? [1, 0.35, 0.4, z.flash > 5 ? 0.8 : 0.4] : undefined;
+    // Bold 1:1 pixel-art crimson-scarf & glacier-jade calligraphy wind-ribbon wake across full Shift Dash (opacity=1: zero Bayer dots)
+    if (z.state === "dash" && z.t >= 1 && z.t <= FEEL.dash.ticks) this.dashWake(r, z);
     // (dive 10-21) the chop's floor splash stops where the floor under it ends
     const sp = z.diveSplash, lip = sp && s.index >= sp.from && s.index <= sp.to ? this.lip(z, s, sp) : null;
     // (Dex 10-20) a few art px low, and behind the ground's front edge: visual only (her body and hit boxes stay put)
     drawArt(r, view, s.slot, s.index, b.x, b.y + this.dip * ART_PX, z.facing < 0, ART_PX, { tint, opacity, clipY: this.clipY(z, view), lip: lip && sp ? { lip, band: sp.band } : null });
+  }
+
+  /** Sleek, razor-crisp 1:1 pixel-art crimson-scarf & glacier-jade curving wind-ribbons behind Zhusha during Shift Dash (opacity=1). */
+  private dashWake(r: WorldRenderer, z: Zhusha): void {
+    const b = z.body, back = -z.facing;
+    // Stay kinetic across the full burst (ticks 1..9) and taper cleanly through heel-skid (ticks 10..16)
+    const k = z.t <= 8 ? 1.0 - (z.t - 1) * 0.032 : Math.max(0.28, 0.78 - (z.t - 8) * 0.062);
+    const phase = (z.t % 4) * 0.5;
+    // [yFrac from feet, startBack px, length px, gentle curve arch px, rim/shadow, main, bright tip]
+    const ribbons: readonly [number, number, number, number, RGB, RGB, RGB][] = [
+      [0.68, 22, 46 * k, -4.5, INDIGO_INK, JADE_WIND, JADE_PALE],
+      [0.50, 15, 64 * k, -3.0, CRIMSON_DEEP, CRIMSON_SCARF, GOLD],
+      [0.34, 24, 50 * k, 2.5, INDIGO_INK, JADE_PALE, JADE_WIND],
+      [0.14, 14, 48 * k, -2.5, CRIMSON_DEEP, JADE_WIND, IVORY_SPARK],
+    ];
+    for (let i = 0; i < ribbons.length; i++) {
+      const [yf, off, len, arch, rim, main, tip] = ribbons[i]!;
+      if (len < 8) continue;
+      const yBase = b.y - yf * BODY_H + (i % 2 ? 0.5 : -0.5) * phase;
+      const segs = 7;
+      const segW = len / segs;
+      for (let s = 0; s < segs; s++) {
+        const u0 = s / segs, u1 = (s + 1) / segs, um = (u0 + u1) * 0.5;
+        const sx = b.x + back * (off + um * len);
+        const sy = yBase + arch * um * um;
+        // Smooth calligraphic taper: 2px core near Zhusha -> razor 1px whip tail (zero chunky 3px rectangles)
+        const thick = s < 3 ? 2 : 1;
+        const col = s < 2 ? main : s < 5 ? (i === 1 ? VERM : main) : tip;
+        if (s < 4) this.quad(r, sx, sy + (thick > 1 ? 1.2 : 0.8), segW + 1, 1, 0, rim, 1);
+        this.quad(r, sx, sy, segW + 1, thick, 0, col, 1);
+      }
+      // 2 crisp detached 1:1 wind-spark flecks peeling off the curving tail
+      const f1 = off + len + 5 + ((i * 5 + z.t * 2) % 8);
+      const yEnd = yBase + arch;
+      this.quad(r, b.x + back * f1, yEnd + (i % 2 ? 1.5 : -1.5), 3, 1, 0, tip, 1);
+      if (z.t <= 12) {
+        this.quad(r, b.x + back * (f1 + 7 + (i % 2) * 3), yEnd + (i % 2 ? -1 : 2), 2, 1, 0, main, 1);
+      }
+    }
   }
 
   /** A solid quad centred at (x, y), w x h, rotated. */

@@ -49,7 +49,7 @@ export const WALK_H_PER_S = 2;
 
 export const PHYSICS = {
   /** Steepest walkable slope (rise over run). Steeper ground is a wall or a step. */
-  maxSlope: 1.05,
+  maxSlope: 1.22,
   /** Step up onto a ledge this high without jumping, in H. */
   stepUp: 0.26,
   /** Snap down onto ground this far below while walking (slopes, stair noses), in H. */

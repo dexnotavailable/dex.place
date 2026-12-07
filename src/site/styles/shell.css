@@ -15,7 +15,10 @@
   background: var(--sunk);
   color: var(--fg);
 }
-.world[data-covered] { visibility: hidden; }
+.world[data-covered]:not([data-warming]) { visibility: hidden; }
+/* While idle-warming behind the opaque site sheet (e.g. Way-4 arrival), avoid visibility:hidden so Chromium does
+   not throttle the embedded /tesu/ iframe's boot & rAF loop to background speed. */
+.world[data-covered][data-warming] { opacity: 0; pointer-events: none; }
 /* Programmatic landing target for "World" links (motion/world.ts), like main. */
 .world:focus { outline: none; box-shadow: none; }
 .world-top { height: 0; }
@@ -184,8 +187,8 @@
   opacity: 0;
   pointer-events: none;
   transition:
-    translate 320ms var(--ease-spring),
-    width 320ms var(--ease-spring),
+    translate 180ms var(--ease-out),
+    width 180ms var(--ease-out),
     opacity 120ms linear;
 }
 /* While the block sits under a hovered, not-current link, that link's text
@@ -233,6 +236,7 @@
 }
 .menu::backdrop { background: rgb(0 0 0 / 0.6); }
 .menu__top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.menu__top .btn--icon { width: 44px; height: 44px; }
 .menu__top .mark { font-size: 36px; padding-left: 4px; color: var(--yellow); }
 .menu__list { display: grid; gap: 10px; }
 .menu__link {
@@ -251,7 +255,8 @@
 .menu__link:active { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--shadow); transition-duration: var(--d-press); }
 .menu__link[aria-current] { border-color: var(--yellow); box-shadow: var(--off) var(--off) 0 var(--yellow); }
 .menu__arrow { margin-left: auto; color: var(--muted); }
-.menu__foot { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; }
+.menu__foot { display: flex; flex-wrap: wrap; gap: 12px; margin-top: auto; padding-top: var(--s-4); border-top: var(--bw) solid var(--line); }
+.menu__foot .btn { width: 100%; min-height: 52px; justify-content: center; }
 @media (prefers-reduced-motion: no-preference) {
   .menu:popover-open { transition: opacity 160ms linear, translate 320ms var(--ease-out); }
   @starting-style {

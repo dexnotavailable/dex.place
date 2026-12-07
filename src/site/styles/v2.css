@@ -201,7 +201,7 @@
 :root {
   --ink: #1f1729;
   --scarlet: #c9304f;
-  --azure: #1e6cab;
+  --azure: #12549c;
   --gold: #ffbe3d;
 
   /* ---- the sections' tones (home bands): vivid for marks, deep for text */
@@ -304,6 +304,12 @@ html { color-scheme: light; background: #000; }
 body { background: #000; color: var(--fg); }
 ::selection { background: var(--gold); color: var(--ink); }
 :focus-visible { outline-color: var(--azure); box-shadow: 0 0 0 2px #fff; }
+/* Keep button/pop focus crisp on white paper: single azure ring + ink shadow (eliminates blue+yellow double-box clash) */
+.btn:focus-visible, .pop:focus-visible {
+  outline: var(--bw) solid var(--azure);
+  outline-offset: 2px;
+  box-shadow: var(--pop-off) var(--pop-off) 0 var(--ink), 0 0 0 2px #fff;
+}
 
 /* ------------------------------------------------------------------ the sheet over the world */
 .sheet {
@@ -341,13 +347,31 @@ body { background: #000; color: var(--fg); }
 .ftr__mark { color: var(--ink); display: inline-block; padding-top: 18px; }
 .menu__link { font: 400 clamp(1.125rem, 5vw, 1.375rem) / 1 var(--f-px); }
 .menu__link[aria-current] { border-color: var(--ink); box-shadow: var(--off) var(--off) 0 var(--gold); }
-/* the corner slot in the header: the loader and the ofuda settle here (motion/column.ts), right of World on a
-   desktop, left of Menu on narrower screens; it keeps its room so nothing in the header shifts */
-.hdr__slot { flex: none; display: block; width: 44px; height: 48px; margin-left: 6px; }
+/* the corner slot in the header: dark-ink shrine seal housing cradling the pixel loader / fluttering ofuda
+   so every cream-to-vermilion pixel of the talisman reads crisply against dark ink (right of World on desktop,
+   left of Menu on narrow screens); dissolves cleanly once in-game while keeping layout width steady */
+.hdr__slot {
+  flex: none;
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin-left: 6px;
+  background: var(--ink);
+  border: var(--bw) solid var(--ink);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 62%, transparent), 3px 3px 0 var(--gold);
+  transition: background-color 180ms linear, border-color 180ms linear, box-shadow 180ms linear;
+}
+html[data-flow="ingame"] .hdr__slot,
+html[data-world-ask] .hdr__slot {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
 .sheet:not(.sheet--column) .hdr__slot { display: none; }
 @media (max-width: 1099px) {
-  .hdr__slot { margin-left: auto; }
-  .hdr__menu { margin-left: 8px; }
+  .hdr__slot { width: 40px; height: 44px; margin-left: auto; }
+  .hdr__menu { margin-left: 10px; min-height: 44px; touch-action: manipulation; }
+  .sheet:not(.sheet--column) .hdr__menu { margin-left: auto; }
 }
 
 /* ------------------------------------------------------------------ the windows (a section's own page)
@@ -400,6 +424,11 @@ body { background: #000; color: var(--fg); }
   }
   .pband--w > .pband__win { height: clamp(240px, 64vw, 520px); }
 }
+@media (max-width: 560px) {
+  .pband, .pband--r, .pband--w { gap: var(--s-4); padding-block: var(--s-4) var(--s-7); }
+  .pband__win, .pband--r > .pband__win, .pband--w > .pband__win { height: clamp(190px, 52vw, 232px); }
+  .pband > .page .sh { margin-bottom: var(--s-4); }
+}
 /* ink-on-ink spots of the dark theme: key cells and tags on ink get white text */
 .spec dt, .pspec dt, .pick--none[aria-pressed="true"] { color: #fff; }
 .qr__tag { background: var(--ink); color: #fff; }
@@ -443,9 +472,10 @@ h1, h2, h3, h4 { font-weight: 400; }
 .spec__link .px, .dl-notes li::before, .cmd span { color: var(--mint-d); }
 .dlg__caveat .px { color: var(--yellow-d); }
 .amt__unit { color: var(--scarlet); }
-[data-state="amount"] .qr__tag { color: var(--yellow-d); }
-.prose a { color: var(--azure); text-decoration-color: rgb(30 108 171 / 0.4); }
-.prose a:hover { background: var(--cyan-t); }
+/* Dark ink badge (#1f1729): bright luminous gold (#ffbe3d) achieves 10.8:1 AAA contrast (var(--yellow-d) was dark-on-dark) */
+[data-state="amount"] .qr__tag { color: var(--gold); }
+.prose a { color: #0d4b91; text-decoration-color: rgb(13 75 145 / 0.65); }
+.prose a:hover { color: #083366; background: var(--cyan-t); text-decoration-color: #083366; }
 .prose ul > li::marker, .prose ol > li::marker { color: var(--scarlet); }
 .prose input[type="checkbox"] { accent-color: var(--azure); }
 .post__end { color: var(--azure); }
@@ -463,21 +493,8 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
 
 /* ------------------------------------------------------------------ the footer */
 .ftr { background: #fff; border-top: var(--bw) solid var(--ink); margin-top: 0; }
-.sheet--column .jetty { border-top: 0; }
-/* the jetty is the last window: its scene dissolves into the white above it and beside its column */
-.jetty__scene::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: var(--win-fade);
-  z-index: 1;
-  pointer-events: none;
-  background-image: var(--scatter-b, none), linear-gradient(180deg, #fff 0, var(--fade-soft));
-  background-repeat: repeat-x, no-repeat;
-  background-size: var(--scatter-edge-size, auto 100%), 100% 100%;
-}
+.sheet--column .jetty { border-top: var(--bw) solid var(--ink); }
+/* Clean crisp ink top border instead of blurry white airbrush fade on the full-bleed Way-4 world window. */
 /* the header's row lines up with the papers' content (the left papers' start, the right papers' end) */
 @media (min-width: 1100px) {
   .hdr__in { max-width: calc(var(--col) + var(--win-gap) + 1080px); }
@@ -518,11 +535,11 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
 .hanko {
   --hanko-sheet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23c9304f' d='M3 2h10v8H3zM19 2h10v8H19z'/%3E%3Cpath fill='%23922037' d='M3 10h10v1H3zM19 10h10v1H19z'/%3E%3Cpath fill='%23ffc857' d='M6 0h4v1H6zM22 0h4v1h-4z'/%3E%3Cpath fill='%232b2233' d='M3 1h10v1H3zM2 2h1v9H2zM13 2h1v9h-1zM3 11h10v1H3zM19 1h10v1H19zM18 2h1v9h-1zM29 2h1v9h-1zM19 11h10v1H19zM5 4h1v2H5zM10 4h1v2h-1zM7 7h2v1H7zM20 5h2v1h-2zM26 5h2v1h-2zM23 7h2v1h-2z'/%3E%3Cpath fill='%23fff' d='M5 4h1v1H5zM10 4h1v1h-1z'/%3E%3Cpath fill='%23ff9fb4' d='M4 7h1v1H4zM11 7h1v1h-1zM20 7h1v1h-1zM27 7h1v1h-1z'/%3E%3C/svg%3E");
   position: absolute;
-  top: -14px;
-  right: -12px;
+  top: -12px;
+  right: 12px;
   z-index: 2;
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   pointer-events: none;
 }
 .hanko__face {
@@ -543,7 +560,7 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
   98%, 100% { background-position: 0 0; }
 }
 @media (max-width: 600px) {
-  .hanko { width: 40px; height: 40px; top: -12px; right: -6px; }
+  .hanko { width: 38px; height: 38px; top: -10px; right: 10px; }
 }
 
 /* callouts in docs and posts: the label in the tone's deep text colour, the bar in its fill */

@@ -18,7 +18,7 @@
 // - The address follows the scroll on "/" with no reload and no Back-button pile-up (replaceState only).
 
 import { playIntro, type IntroHandle } from "../../intro/index.ts";
-import { markDone as quietDone, markStart } from "./quiet.ts";
+import { isScrolling, markDone as quietDone, markStart, whenScrollIdle } from "./quiet.ts";
 import { BEATS } from "../../tesu/opening/beats.ts";
 import { pressContinues } from "../../tesu/opening/press.ts";
 import type { OpeningSet } from "../../tesu/mount.ts";
@@ -86,17 +86,34 @@ export function initColumn(reduced: MediaQueryList): void {
   const anchor = document.querySelector<HTMLElement>(".world-top");
   let gsH = gs.offsetHeight || innerHeight;
   let anchorTop = anchor?.offsetTop ?? 0;
-  let slotBox: DOMRect | null = null;
+  let docClientW = document.documentElement.clientWidth || innerWidth;
+  let slotMetrics: { left: number; width: number; height: number; restTop: number; stuckTop: number } | null = null;
   let hdrBottom = 0;
   const syncMetrics = (): void => {
     gsH = gs.offsetHeight || innerHeight;
     anchorTop = anchor?.offsetTop ?? 0;
-    slotBox = null;
+    docClientW = document.documentElement.clientWidth || innerWidth;
     hdrBottom = 0;
+    if (slot) {
+      const sy = window.scrollY;
+      const r = slot.getBoundingClientRect();
+      const hdrTop = hdr ? hdr.getBoundingClientRect().top : r.top;
+      const offsetInHdr = r.top - hdrTop;
+      const sheetTop = sheet.getBoundingClientRect().top + sy;
+      slotMetrics = r.width ? { left: r.left, width: r.width, height: r.height, restTop: sheetTop + offsetInHdr, stuckTop: offsetInHdr } : null;
+    } else {
+      slotMetrics = null;
+    }
   };
+  syncMetrics();
   window.addEventListener("resize", syncMetrics, { passive: true });
   void document.fonts?.ready?.then(syncMetrics);
-  if (typeof ResizeObserver === "function") new ResizeObserver(syncMetrics).observe(gs);
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(() => {
+      if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) void whenScrollIdle(260).then(syncMetrics);
+      else syncMetrics();
+    }).observe(gs);
+  }
   const coverOf = (): number => Math.max(0, Math.min(1, (window.scrollY - anchorTop) / (gsH || innerHeight)));
   const root = document.documentElement;
   const home = sheet.dataset.page === "home";
@@ -112,6 +129,7 @@ export function initColumn(reduced: MediaQueryList): void {
   corner.type = "button";
   corner.className = "ofuda-btn";
   corner.setAttribute("aria-label", "Enter the world (the ofuda)");
+  corner.title = "Enter the world";
   corner.hidden = true;
   // way 4's cut up to the game screen
   const cut = document.createElement("div");
@@ -139,7 +157,10 @@ export function initColumn(reduced: MediaQueryList): void {
   let failed: string | null = null;
   const onWorld = (w: ColumnWorld): void => {
     world = w;
-    void w.ready?.then(() => { worldReady = true; }, (e: unknown) => {
+    void w.ready?.then(() => {
+      worldReady = true;
+      lastSetCheck = -Infinity;
+    }, (e: unknown) => {
       failed = e instanceof Error && /WebGL2/.test(e.message) ? "webgl" : "failed";
     });
   };
@@ -157,7 +178,7 @@ export function initColumn(reduced: MediaQueryList): void {
     if (intro) return;
     try {
       markStart();
-      intro = playIntro({ parent: title, reducedMotion: reduced.matches, stay: true, y: MARK_Y });
+      intro = playIntro({ parent: title, reducedMotion: reduced.matches, stay: true, y: innerHeight < 480 ? 0.27 : MARK_Y });
       void intro.written.then(() => { markDone = true; quietDone(); });
     } catch {
       markDone = true;
@@ -174,13 +195,17 @@ export function initColumn(reduced: MediaQueryList): void {
   /** Way 4: the drift into the jetty, then the catch. */
   let drift: { at: number; from: { x: number; y: number } } | null = null;
   let caughtAt = -1;
+  // Way 4 enters directly at Kagami's jetty (bar 6, never Ways 1-3's sky-fall plunge whose plates `s.plates` pre-warms):
+  // as soon as the jetty's first scene & opening audio are ready, Way 4's CTA & live window open immediately.
+  const isWay4Ready = (): boolean => worldReady && opening.ready() && !failed && !root.hasAttribute("data-world-ask");
+
   const setState = (s: FlowState): void => {
     if (s === state) return;
     state = s;
     root.dataset.flow = s;
     const b = bottomView(s);
     jetty?.toggleAttribute("data-her", b.zhusha);
-    if (jettyGo) jettyGo.hidden = !b.button;
+    if (jettyGo) jettyGo.hidden = !b.button && !(s === "loading" && isWay4Ready());
   };
   root.dataset.flow = state;
   setState("loading");
@@ -209,8 +234,9 @@ export function initColumn(reduced: MediaQueryList): void {
     return { x: pos.x, y: pos.y, k, nodes };
   };
   const enter = (w: Way, liveBottom = false): void => {
-    if (state !== "loaded") return;
+    if (state !== "loaded" && !(w === "bottom" && state === "loading" && isWay4Ready())) return;
     way = w;
+    if (home) goHome();
     const from = w !== "bottom" || liveBottom ? handPaper() : null;
     setState("ingame");
     intro?.release();
@@ -264,7 +290,7 @@ export function initColumn(reduced: MediaQueryList): void {
 
   // way 4: "experience the world we made"
   jettyGo?.addEventListener("click", () => {
-    if (state !== "loaded" || climbing || drift || grow) return;
+    if ((state !== "loaded" && !(state === "loading" && isWay4Ready())) || climbing || drift || grow) return;
     opening.unlock();
     jettyGo.hidden = true;
     // live: the world in the window takes the corner's ofuda where it is and the window opens to the full screen
@@ -290,18 +316,37 @@ export function initColumn(reduced: MediaQueryList): void {
   let liveTop = 0;
   let held = "";
   let lastWinKey = "";
+  let holdBottomAt = -1;
+  let jettyWarmSent = false;
+  const setJettyWarm = (on: boolean): void => {
+    if (on === jettyWarmSent) return;
+    jettyWarmSent = on;
+    document.dispatchEvent(new CustomEvent("dex:jettywarm", { detail: on }));
+  };
+  // Verify the live TESU iframe has actually finished painting Kagami's jetty play-tiles before revealing
+  // html.world-window (prevents a 1-frame flash of Zhusha floating over bare water before planks paint).
+  const isBottomPainted = (now: number): boolean => {
+    if (holdBottomAt < 0 || now - holdBottomAt < 100) return false;
+    const ifr = gs.querySelector<HTMLIFrameElement>("[data-world-frame]");
+    const g = (ifr?.contentWindow as { __tesu?: { game?: { loading?: boolean; shown?: boolean; sprites?: { waiting?: number } } } } | null)?.__tesu?.game;
+    if (g) return !!g.shown && (g.sprites?.waiting ?? 0) === 0;
+    return now - holdBottomAt >= 300;
+  };
   const jettyScene = jetty?.querySelector<HTMLElement>("[data-jetty-scene]") ?? null;
   let jettyNear = !jetty || typeof IntersectionObserver !== "function";
   if (jetty && typeof IntersectionObserver === "function") {
     new IntersectionObserver((entries) => {
       for (const e of entries) jettyNear = e.isIntersecting;
-    }, { rootMargin: "150px 0px" }).observe(jetty);
+    }, { rootMargin: "1000px 0px" }).observe(jetty);
   }
-  let lastMoveAt = 0;
+  let prevScrollY = window.scrollY;
+  let lastScrollAt = 0;
+  let warmAsked = false;
   const ease = (u: number): number => (u < 0.5 ? 16 * u ** 5 : 1 - (-2 * u + 2) ** 5 / 2);
   const setLive = (on: boolean): void => {
     if (root.classList.contains("world-window") === on) return;
     root.classList.toggle("world-window", on);
+    if (on && home) goHome();
     document.dispatchEvent(new CustomEvent("dex:worldwindow"));
     if (!on) {
       held = "";
@@ -309,7 +354,7 @@ export function initColumn(reduced: MediaQueryList): void {
       (world as ColumnWorld & { hold?: ColumnWorld["hold"] } | null)?.hold?.("top");
     }
   };
-  const liveTick = (now: number, scrolling: boolean): void => {
+  const liveTick = (now: number): void => {
     const scene = jettyScene;
     const w = world as ColumnWorld | null;
     const canLive = !!scene && !!w?.hold && worldReady && !failed && !root.hasAttribute("data-world-ask");
@@ -332,17 +377,26 @@ export function initColumn(reduced: MediaQueryList): void {
     }
     const wasLive = live !== null;
     live = null;
-    if (!canLive || state !== "loaded" || drift || climbing || (!wasLive && !jettyNear)) { setLive(false); return; }
-    // Wait briefly for scroll inertia to settle before opening the live world window for the first time,
-    // avoiding a mid-scroll WebGL iframe layout/FBO resize stall while scrolling down the homepage.
-    if (!wasLive && (scrolling || (lastMoveAt > 0 && now - lastMoveAt < 120))) return;
+    const bottomReady = state === "loaded" || (state === "loading" && isWay4Ready());
+    if (!canLive || !bottomReady || drift || climbing || (!wasLive && !jettyNear)) {
+      setJettyWarm(false);
+      holdBottomAt = -1;
+      setLive(false);
+      return;
+    }
+    // Wait until actual scroll pauses (~80 ms) before switching TESU to bottom-jetty mode (0 mid-scroll spikes).
+    if (!wasLive && (root.hasAttribute("data-moving") || (lastScrollAt > 0 && now - lastScrollAt < 80))) return;
     const r = scene.getBoundingClientRect();
     const hb = hdr ? (hdrBottom || (hdrBottom = hdr.getBoundingClientRect().bottom)) : 0;
-    if (r.bottom <= Math.max(r.top, hb) + 8 || r.top >= innerHeight || r.width < 8) { setLive(false); return; }
+    if (r.bottom <= Math.max(r.top, hb) + 8 || r.top >= innerHeight || r.width < 8) {
+      setJettyWarm(false);
+      holdBottomAt = -1;
+      setLive(false);
+      return;
+    }
     // the window reaches up under the header when the scene starts at its foot (the header covers it; as the header
     // slides off at the press the world is already there, never the page's black)
     const top = r.top <= hb + 1 ? 0 : r.top;
-    live = r;
     liveTop = top;
     const wt = top.toFixed(2), wl = r.left.toFixed(2), wr = (innerWidth - r.right).toFixed(2), wb = (innerHeight - r.bottom).toFixed(2);
     const winKey = `${wt},${wl},${wr},${wb}`;
@@ -360,9 +414,17 @@ export function initColumn(reduced: MediaQueryList): void {
       const key = `${fx.toFixed(4)},${fy.toFixed(4)},${art.toFixed(3)}`;
       if (key !== held) {
         held = key;
+        if (holdBottomAt < 0) holdBottomAt = now;
         w!.hold!("bottom", fx, fy, art);
       }
     }
+    // Keep the grounded static .jetty canvas visible until the iframe's jetty planks & sprites finish painting
+    if (!wasLive && !isBottomPainted(now)) {
+      setJettyWarm(true);
+      return;
+    }
+    setJettyWarm(false);
+    live = r;
     setLive(true);
   };
   const ws = (document.querySelector<HTMLElement>("[data-world-mount]") ?? gs).style;
@@ -402,18 +464,44 @@ export function initColumn(reduced: MediaQueryList): void {
     window.addEventListener("pagehide", () => goHome());
   }
   let lastRouteY = -1;
-  let lastRouteAt = -Infinity;
-  const route = (vh: number, now: number, scrolling: boolean): void => {
+  let sectionTops: [number, string][] = [];
+  let jettyDocTop = Infinity;
+  const measureRoute = (): void => {
+    const sy = window.scrollY;
+    sectionTops = sections.map(([el, p]) => [el.getBoundingClientRect().top + sy, p]);
+    jettyDocTop = jetty ? jetty.getBoundingClientRect().top + sy : Infinity;
+  };
+  measureRoute();
+  window.addEventListener("resize", measureRoute);
+  if (typeof ResizeObserver === "function") {
+    let rT = 0;
+    new ResizeObserver(() => {
+      clearTimeout(rT);
+      rT = window.setTimeout(() => {
+        if (root.hasAttribute("data-moving") || isScrolling(260)) void whenScrollIdle(260).then(measureRoute);
+        else measureRoute();
+      }, 150);
+    }).observe(document.body);
+  }
+  const route = (vh: number, scrolling: boolean): void => {
     if (!home) return;
+    // Never replaceState /blog/ while entering the world or inside the bottom Way-4 live world window
+    if (state === "ingame" || grow || drift || climbing || root.classList.contains("world-window")) {
+      goHome();
+      return;
+    }
+    // Update browser address cleanly once scroll pauses: avoids 5+ mid-scroll history commits & /favicon.svg refetches
+    if (scrolling) return;
     const sy = window.scrollY;
     if (sy === lastRouteY) return;
-    if (scrolling && now - lastRouteAt < 120) return;
     lastRouteY = sy;
-    lastRouteAt = now;
     const st = history.state as { gallery?: string } | null;
     if (st && typeof st === "object" && "gallery" in st) return; // the gallery's viewer owns the address
+    const cut = sy + vh / 2;
     let path = "/";
-    for (const [el, p] of sections) if (el.getBoundingClientRect().top <= vh / 2) path = p;
+    if (cut < jettyDocTop) {
+      for (const [top, p] of sectionTops) if (top <= cut) path = p;
+    }
     if (path !== address) {
       address = path;
       history.replaceState(history.state, "", path);
@@ -447,14 +535,27 @@ export function initColumn(reduced: MediaQueryList): void {
     last = now;
     const dpr = window.devicePixelRatio || 1;
     const vw = innerWidth, vh = innerHeight;
-    const scrolling = root.hasAttribute("data-moving");
-    if (scrolling) lastMoveAt = now;
+    const scrolling = root.hasAttribute("data-moving") || isScrolling(350);
+    const jumped = Math.abs(window.scrollY - prevScrollY) > vh * 0.6;
+    if (window.scrollY !== prevScrollY) {
+      prevScrollY = window.scrollY;
+      lastScrollAt = now;
+    }
     const h = gsH || vh;
     const cover = coverOf();
     const p = (now - t0) / 1000;
     if (cover < 0.98) startMark();
     // opened covered (a deep link, a restored scroll): no mark now, so nothing waits for one
     else if (!intro) quietDone();
+    // scrolled past halfway while "dex" was still drawing off-screen: release the world & windows immediately
+    if (cover >= 0.5 && !markDone) { markDone = true; quietDone(); }
+    // eager background world warm-up once near Way-4 (#jetty) AND scroll has genuinely settled (>= 650 ms uninterrupted
+    // quiet frames), so brief bottom bounces (e.g. scrollWarmGpu turnaround) never trigger a mid-scroll /tesu/ WebGL
+    // mount while real Way-4 arrivals still warm promptly right after landing.
+    if (!warmAsked && state === "loading" && asked && !failed && jettyNear && !scrolling && !isScrolling(650) && (!lastScrollAt || now - lastScrollAt >= 650)) {
+      warmAsked = true;
+      document.dispatchEvent(new CustomEvent("dex:warmworld"));
+    }
     const away = cover > 0.5;
     if (away !== awayOn) {
       awayOn = away;
@@ -462,8 +563,8 @@ export function initColumn(reduced: MediaQueryList): void {
     }
     opening.covered(cover >= 0.999);
 
-    // loading -> loaded (poll world progress at most every 100 ms instead of 180x/s)
-    if (state === "loading" && !failed && now - lastSetCheck >= 100) {
+    // loading -> loaded (poll world progress every 45 ms so Way-4 transitions immediately once warmed)
+    if (state === "loading" && !failed && now - lastSetCheck >= 45) {
       lastSetCheck = now;
       if (isSetIn()) {
         setState("loaded");
@@ -504,25 +605,32 @@ export function initColumn(reduced: MediaQueryList): void {
       staticDrawKey = "";
     }
 
-    // where it wants to be (skip layout read when covered and sticky header has locked at top)
+    // where it wants to be (pure arithmetic from cached anchorTop: zero layout reads per scroll frame!)
     const headerStuck = cover >= 1 && window.scrollY > anchorTop + h + 8;
-    const gsTop = headerStuck ? 0 : gs.getBoundingClientRect().top;
-    const homeAt = { x: vw / 2, y: Math.round(gsTop + h * STAGE_Y) };
+    const gsTop = headerStuck ? 0 : Math.max(0, anchorTop - window.scrollY);
+    const stageY = vh < 480 ? 0.5 : STAGE_Y;
+    const homeAt = { x: vw / 2, y: Math.round(gsTop + h * stageY) };
     // the website's corner: the slot in the header (right of World, or left of Menu), the thing centred in it;
     // never lower than home (it rides up with the website as it comes up)
     const f = trail(cover);
     const inSlot = f > 0.55;
-    const kL = landed || !inSlot ? k : Math.max(1, Math.round(k / 2));
+    // Under prefers-reduced-motion the corner slot shows the static 7x13 ofuda at crisp badge scale kSlotOfuda
+    // (14x26 CSS px, centered inside the 44px .hdr__slot), while the full-screen hero preloader shows a complete
+    // static Enso ring emblem (never a tiny sliver); while the live 36x36 spinning ring sits in .hdr__slot, cap to
+    // 1 CSS px/art px (Math.round(dpr)) so it fits inside with clean margin at 390..2560px.
+    const ofudaSized = landed || (reduced.matches && inSlot);
+    const kSlotOfuda = Math.min(k, Math.max(1, Math.floor((30 * dpr) / OFUDA_H)));
+    const kL = !inSlot ? k : ofudaSized ? kSlotOfuda : Math.max(1, Math.round(dpr));
     const kcL = kL / dpr;
-    // (positions are the ofuda's tie: the middle of its top edge; the box is drawn round it)
-    if (!headerStuck) slotBox = null;
-    const sr = slot ? (slotBox ?? (headerStuck ? (slotBox = slot.getBoundingClientRect()) : slot.getBoundingClientRect())) : undefined;
+    // (positions are the ofuda's tie: the middle of its top edge; the box is drawn round it — zero per-frame layout reads!)
+    const srTop = slotMetrics ? Math.max(slotMetrics.stuckTop, slotMetrics.restTop - window.scrollY) : 0;
+    const sr = slotMetrics ? { left: slotMetrics.left, right: slotMetrics.left + slotMetrics.width, top: srTop, bottom: srTop + slotMetrics.height, width: slotMetrics.width, height: slotMetrics.height } : undefined;
     const cornerAt = sr && sr.width
       ? {
         x: sr.left + sr.width / 2,
-        y: Math.min(landed ? sr.top + (sr.height - OFUDA_H * kc) / 2 : sr.top + sr.height / 2 - (BOX_H / 2 - TIE.y) * kcL, homeAt.y),
+        y: Math.min(ofudaSized ? sr.top + (sr.height - OFUDA_H * (landed ? kc : kcL)) / 2 : sr.top + sr.height / 2 - (BOX_H / 2 - TIE.y) * kcL, homeAt.y),
       }
-      : { x: (document.documentElement.clientWidth || vw) - 30, y: Math.min(homeAt.y, 78) };
+      : { x: docClientW - 30, y: Math.min(homeAt.y, 78) };
     let target = trailPoint(f, homeAt, cornerAt, vw);
     // the air the paper hangs in: the loader's own breeze at home, a headwind while it trails, a still corner
     let wind = 6, gust = 0.4, show = true;
@@ -530,7 +638,7 @@ export function initColumn(reduced: MediaQueryList): void {
     else if (f >= 0.98) { wind = 4; gust = 0.3; }
 
     // way 4, live: the world laid over the jetty's window (and, after the press, opening to the full screen)
-    liveTick(now, scrolling);
+    liveTick(now);
 
     // way 2: up to the game screen, then the same cutscene
     if (climbing) {
@@ -583,14 +691,15 @@ export function initColumn(reduced: MediaQueryList): void {
       if (now - handAt > (grow ? GROW_S * 1000 + 600 : 600)) handAt = -2;
     } else if (state === "ingame") show = false;
 
-    // it eases toward where it is going (paper on the wind, not a cursor); after a stall it is simply there
-    if (!placed || reduced.matches || stalled) {
+    // it eases toward where it is going (paper on the wind, not a cursor); once the hero is mostly covered (>= 0.82),
+    // after a stall, or on a jump into the corner slot it locks cleanly into .hdr__slot so it never hovers over page content
+    if (!placed || reduced.matches || stalled || (cover >= 0.82 && !drift) || (jumped && !drift && f >= 0.98)) {
       pos.x = target.x;
       pos.y = target.y;
-      if (placed && stalled && paper) { paper.moveTie(target.x / kc, target.y / kc); paper.reset(); }
+      if (placed && (stalled || jumped) && paper) { paper.moveTie(target.x / kc, target.y / kc); paper.reset(); }
       placed = true;
     } else {
-      const ease = drift ? 1 - Math.pow(0.00002, frameDt) : 1 - Math.pow(0.004, frameDt);
+      const ease = drift ? 1 - Math.pow(0.00002, frameDt) : 1 - Math.pow(0.00012, frameDt);
       pos.x += (target.x - pos.x) * ease;
       pos.y += (target.y - pos.y) * ease;
     }
@@ -617,33 +726,36 @@ export function initColumn(reduced: MediaQueryList): void {
       }
       const orgX = Math.round((pos.x * dpr) / k) * k - 32 * k;
       const orgY = Math.round((pos.y * dpr) / k) * k - 24 * k;
-      const parked = landed && f >= 0.98 && !drift && !climbing && handAt < 0
+      const tx = orgX / dpr, ty = orgY / dpr;
+      const movedCanvas = tx !== cvTx || ty !== cvTy;
+      // Always sync compositor transform even while scrolling so an instant jump off the hero never leaves the
+      // ofuda frozen at mid-screen over project cards until the scroll cooldown ends.
+      if (movedCanvas) {
+        cvTx = tx;
+        cvTy = ty;
+        cv.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
+      }
+      const parked = f >= 0.98 && !drift && !climbing && handAt < 0
         && now - pokeAt > 650
         && Math.abs(target.x - pos.x) < 0.25 && Math.abs(target.y - pos.y) < 0.25;
       stepAcc = Math.min(0.05, stepAcc + frameDt);
       let shouldDraw: boolean;
       let nextStaticKey = "";
-      if (parked && scrolling && drawn && !paperFresh) {
-        // Pause corner talisman redraws while the website is actively scrolling: zero 2D canvas uploads.
+      if (parked && scrolling && drawn && !paperFresh && !movedCanvas && !jumped) {
+        // Pause corner loader/talisman redraws while actively scrolling: zero 2D canvas uploads during scroll!
         shouldDraw = false;
         stepAcc = 0;
-      } else if (reduced.matches && landed && drawn && !paperFresh) {
-        nextStaticKey = `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${failed ? 1 : 0}`;
+      } else if (reduced.matches && drawn && !paperFresh) {
+        nextStaticKey = `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${kL},${landed ? 1 : 0},${inSlot ? 1 : 0},${failed ? 1 : 0}`;
         shouldDraw = nextStaticKey !== staticDrawKey;
       } else {
         const minGap = parked ? 33 : 16;
-        shouldDraw = !drawn || paperFresh || stalled || now - lastDrawAt >= minGap;
+        shouldDraw = !drawn || paperFresh || movedCanvas || jumped || stalled || now - lastDrawAt >= minGap;
       }
       if (shouldDraw) {
         const dt = stepAcc;
         stepAcc = 0;
         lastDrawAt = now;
-        const tx = orgX / dpr, ty = orgY / dpr;
-        if (tx !== cvTx || ty !== cvTy) {
-          cvTx = tx;
-          cvTy = ty;
-          cv.style.transform = `translate3d(${tx}px, ${ty}px, 0)`;
-        }
         ctx.clearRect(0, 0, cv.width, cv.height);
         ctx.globalAlpha = failed ? 0.4 : 1;
         if (!landed) {
@@ -651,7 +763,9 @@ export function initColumn(reduced: MediaQueryList): void {
           if (!asking || state !== "loading") loader.tick(dt);
           const drawX = Math.round(((pos.x - TIE.x * kcL) * dpr) / kL) * kL;
           const drawY = Math.round(((pos.y - TIE.y * kcL) * dpr) / kL) * kL;
-          loader.drawTo(ctx, drawX - orgX, drawY - orgY, kL);
+          if (reduced.matches && !inSlot) loader.drawStaticRingTo(ctx, drawX - orgX, drawY - orgY, kL);
+          else loader.drawTo(ctx, drawX - orgX, drawY - orgY, kL);
+          if (reduced.matches) staticDrawKey = nextStaticKey || `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${kL},0,${inSlot ? 1 : 0},${failed ? 1 : 0}`;
         } else {
           // the paper alone, from where the loader's paper hangs at the landing (at rest then: no jump)
           if (!paper || paperFresh) {
@@ -692,7 +806,9 @@ export function initColumn(reduced: MediaQueryList): void {
       readyAt = Infinity;
     }
     status.hidden = state !== "loading";
-    if (jettyNote) jettyNote.hidden = state !== "loading";
+    const way4Up = state === "loaded" || (state === "loading" && isWay4Ready());
+    if (jettyGo) jettyGo.hidden = state === "ingame" || !way4Up;
+    if (jettyNote) jettyNote.hidden = state !== "loading" || way4Up;
 
     // the corner ofuda is a way in (way 2) once it has settled there
     const inCorner = cornerView(state) === "ofuda" && f >= 0.98 && landed && !climbing && !drift && show;
@@ -712,9 +828,21 @@ export function initColumn(reduced: MediaQueryList): void {
       }
     }
 
-    route(vh, now, scrolling);
+    route(vh, scrolling);
     requestAnimationFrame(tick);
   };
+  // Release afterMark() immediately if already covered on init or the instant the visitor scrolls past halfway
+  // (shaves a full rAF off #projects hero window first-paint without affecting y=0 "dex" drawing).
+  const checkEarlyMark = (): void => {
+    if (markDone) return;
+    if (coverOf() >= 0.5) {
+      markDone = true;
+      quietDone();
+      window.removeEventListener("scroll", checkEarlyMark);
+    }
+  };
+  checkEarlyMark();
+  if (!markDone) window.addEventListener("scroll", checkEarlyMark, { passive: true });
   requestAnimationFrame(tick);
 
   window.__dexFlow = () => ({

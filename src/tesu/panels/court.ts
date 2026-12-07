@@ -4,7 +4,7 @@
 // of Bao's paper with the product, version, size, checksum, the docs and a plain link.
 
 import { downloads, formatBytes, type DownloadEntry } from "../../site/data/downloads.ts";
-import { prizeFor, type Prize } from "../court.ts";
+import { boutFor, type Prize } from "../court.ts";
 import { el, type PanelSpec, type Panels } from "./panels.ts";
 
 /**
@@ -36,9 +36,9 @@ const link = (href: string, text: string, cls = ""): HTMLAnchorElement => {
   return a;
 };
 
-function facts(e: DownloadEntry): HTMLElement {
+function facts(e: DownloadEntry): HTMLElement | null {
   const f = e.file;
-  if (!f) return el("p", "meta", e.notes[0] ?? "");
+  if (!f) return null;
   return el("p", "meta", `Version ${f.version} · ${formatBytes(f.bytes)} · ${f.platform}`);
 }
 
@@ -49,24 +49,34 @@ export function prizeBoard(summon: (p: Prize) => void): PanelSpec {
     look: "board",
     body(b, panels) {
       b.append(el("p", "lede", "Pick a prize. Bao strikes the gong, its champion comes out, and your last hit brings the prize home."));
-      const list = el("ul", "notices plaques");
+      const list = el("ul", downloads.length === 1 ? "notices plaques single" : "notices plaques");
       for (const e of downloads) {
-        const prize = prizeFor(e.id);
+        const bout = boutFor(e.id);
         const li = el("li", "notice plaque");
         li.append(el("h3", "", e.name));
         // the main action first, so it shows without scrolling on a short screen
-        if (prize) {
-          const go = el("button", "btn big", e.installedBy ? `Install (through ${prize.owner.name})` : "Install");
+        if (bout) {
+          const label = bout.file
+            ? (e.installedBy ? `Install (through ${bout.owner.name})` : "Install")
+            : "Challenge champion";
+          const go = el("button", "btn big", label);
           go.type = "button";
-          go.addEventListener("click", () => pick(prize, b, panels, summon));
+          go.addEventListener("click", () => {
+            if (bout.file) pick(bout, b, panels, summon);
+            else {
+              panels.close();
+              summon(bout);
+            }
+          });
           li.append(go);
         }
-        li.append(facts(e));
+        const meta = facts(e);
+        if (meta) li.append(meta);
         if (!e.installedBy) for (const n of e.notes) li.append(el("p", "meta", n));
         list.append(li);
       }
       b.append(list);
-      b.append(el("p", "foot", "Every file is also on the website below, directly: ", link("/downloads/", "Downloads"), "."));
+      b.append(el("p", "foot", "Every file is also on the website below: ", link("/downloads/", "Downloads", "plain")));
     },
   };
 }
@@ -77,10 +87,11 @@ function pick(prize: Prize, b: HTMLElement, panels: Panels, summon: (p: Prize) =
     panels.close();
     summon(prize);
   };
-  if (isWindowsPC()) return go();
+  const f = prize.file;
+  if (!f || isWindowsPC()) return go();
   b.replaceChildren();
   b.append(el("p", "lede", "This download is PC only, continue to boss?"));
-  b.append(el("p", "", `${prize.owner.name} is a ${prize.file.platform} program. The file will land in this device's downloads; open dex.place on your PC to install it.`));
+  b.append(el("p", "", `${prize.owner.name} is a ${f.platform} program. The file will land in this device's downloads; open dex.place on your PC to install it.`));
   const yes = el("button", "btn big", "Yes, to the boss");
   yes.type = "button";
   yes.addEventListener("click", go);
@@ -93,11 +104,27 @@ function pick(prize: Prize, b: HTMLElement, panels: Panels, summon: (p: Prize) =
 
 /** The note after the bow: a slip of Bao's paper. */
 export function celebrationNote(prize: Prize): PanelSpec {
+  const f = prize.file;
+  if (!f) {
+    const href = prize.website ?? prize.owner.guide ?? "/downloads/";
+    const host = (() => { try { return new URL(href).host; } catch { return href; } })();
+    return {
+      title: "Champion bested",
+      look: "slip",
+      body(b) {
+        b.append(el("p", "lede", `Bao bows. ${prize.owner.name} lives at its official home site — ready for Windows or web.`));
+        const visit = link(href, `Open ${host}`, "btn big");
+        visit.target = "_blank";
+        visit.rel = "noopener noreferrer";
+        b.append(visit);
+        b.append(el("p", "foot", link("/downloads/", "Downloads", "plain"), " · ", link(`/${prize.owner.id}/`, `About ${prize.owner.name}`, "plain")));
+      },
+    };
+  }
   return {
     title: "It's in your downloads",
     look: "slip",
     body(b) {
-      const f = prize.file;
       b.append(el("p", "lede", `${prize.owner.name} ${f.version}, ${formatBytes(f.bytes)}.`));
       if (prize.picked.id !== prize.owner.id) {
         b.append(el("p", "", `${prize.picked.name} installs through ${prize.owner.name}: run it and pick ${prize.picked.name}.`));

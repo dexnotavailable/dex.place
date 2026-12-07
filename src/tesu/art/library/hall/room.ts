@@ -145,9 +145,9 @@ export const hallFloor = definePainter<FloorP>("hall.floor", {
           else { if (fall > warmRefl) warmRefl = fall; }
         }
       }
-      if (!joint && dayRefl > 0.18) {
-        const v = dayRefl * (1 + (bevelCatch > 0 ? 0.35 : 0)) + woodGrain * 0.6;
-        const idx = v > 0.48 ? 0 : v > 0.35 ? 1 : v > 0.25 ? 2 : 3;
+      if (!joint && dayRefl > 0.24) {
+        const v = dayRefl * (0.88 + (bevelCatch > 0 ? 0.28 : 0)) + woodGrain * 0.75;
+        const idx = v > 0.56 ? 0 : v > 0.42 ? 1 : v > 0.30 ? 2 : 3;
         return REFL_SKY[idx]!;
       }
       if (!joint && warmRefl > 0.18) {
@@ -177,9 +177,9 @@ function panelAt(lx: number): { x0: number; w: number; style: number } {
   return { x0: k * run, w: L[0]!, style: 0 };
 }
 
-/** The floorboard reflections: subtle warm amber & muted cool-timber specular glints across dark planks. */
+/** The floorboard reflections: subtle warm amber & muted cool-ash hardwood polish glints across dark planks (never sky-blue puddles!). */
 const REFL_WARM = [P.timber[3]!, P.umber[0]!, P.umber[1]!, P.umber[2]!] as const;
-const REFL_SKY = [P.stone[5]!, P.tile[3]!, P.dusk[2]!, P.umber[2]!] as const;
+const REFL_SKY = [P.stone[5]!, P.stone[6]!, P.umber[1]!, P.umber[2]!] as const;
 
 interface Refl { x: number; w: number; k: number; len: number; day: boolean; seed: number }
 const REFLS = new WeakMap<readonly [number, number, number][], Refl[]>();
@@ -773,9 +773,29 @@ function screenWall(c: PaintCtx, w0: number, w1: number, top: number, s: number,
       const u = (lx - ix0) / (ix1 - ix0), v = (ly - sy + ihp) / ihp;
       if (u > 1) return v > 0.25 ? mt(M.lacq, 0.08, X, Y, 0.2, 1) : 0; // its shadow on the boards
       if (kind === "vase") {
-        const prof = 0.5 * (v < 0.22 ? 0.42 : Math.sin(Math.min(1, (v - 0.12) * 1.15) * Math.PI) * 0.95 + 0.05);
-        if (Math.abs(u - 0.5) > prof) return 0;
-        return mt(P.blue, cyl(lum(l) + 0.25, (u - 0.5) / Math.max(0.05, prof), -0.6, 0.2) * 0.9, X, Y, 0.2, 1);
+        // Antique Song Longquan muted sage-celadon stoneware vase with slender neck, bronze lip/foot
+        // rings, subtle incised floral band & soft misty ash-celadon catchlight (ZERO turquoise/cyan pop!)
+        const CELADON = [P.karst[4]!, P.karst[5]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!] as const;
+        const prof = 0.5 * (
+          v < 0.09 ? 0.34 - v * 0.7 :
+          v < 0.24 ? 0.25 + ((v - 0.09) / 0.15) * 0.12 :
+          v > 0.90 ? 0.44 + (v - 0.90) * 0.6 :
+          0.36 + Math.sin(Math.min(1, (v - 0.20) / 0.74) * Math.PI) * 0.58
+        );
+        const du = u - 0.5;
+        if (Math.abs(du) > prof) return 0;
+        const uN = du / Math.max(0.05, prof);
+        // crisp shaded outer contour & antique bronze lip / unglazed stoneware foot ring
+        if (Math.abs(uN) > 0.88 && uN > 0) return P.umber[5]!;
+        if (v < 0.06 || v > 0.92) return mt(M.bronze, cyl(lum(l) + 0.16, uN, -0.7, 0.2) * 0.76, X, Y, 0.16, 1);
+        // subtle gilded neck collar & decorative incised belly scroll band
+        if (Math.abs(v - 0.22) < 0.03) return mt(M.bronze, cyl(lum(l) + 0.12, uN, -0.7, 0.2) * 0.70, X, Y, 0.20, 1);
+        const band = v > 0.44 && v < 0.56 && ((Math.floor(uN * 6) + Math.floor(v * 20)) & 1) === 0 ? -0.10 : 0;
+        // muted ash-celadon shoulder catchlight & smooth cylindrical falloff matching 1F/2F/3F stoneware
+        const spec = v > 0.30 && v < 0.50 && Math.abs(uN + 0.44) < 0.08;
+        if (spec) return v < 0.39 ? P.karst[4]! : P.karst[5]!;
+        const cLit = cyl(clamp(lum(l) + 0.28, 0.36, 0.88), uN, -0.78, 0.16) * 0.78 + band - v * 0.10 - (uN > 0.28 ? 0.12 : 0);
+        return mt(CELADON, clamp(cLit, 0.14, 0.92), X, Y, 0.16, 1, 0.08);
       }
       if (kind === "case") {
         if (v < 0.12) return mt(M.gold, lum(l, 0, -0.8), X, Y, 0.2, 1);
@@ -1047,9 +1067,9 @@ export const balustrade = definePainter<RailP>("hall.balustrade", {
       if (v > 0.38 && v < 0.46) return mt(M.verm, lum(l) * 0.8, X, Y, 0.25, 1);
       if (v > 0.9) return mt(M.verm, lum(l) * 0.7, X, Y, 0.3, 1);
       if (v > 0.46 && v < 0.9) {
-        // an open fret: thin bars, mostly air, so she stays readable behind it
+        // an open fret: thin bars evenly spaced inside every bay (was `lx - k`, constant per bay, filling unlucky bays solid!)
         const s = 0.22 * H;
-        const a = (((lx - k + 2 * postW) % s) + s) % s;
+        const a = (((k - postW) % s) + s) % s;
         const mid = Math.abs(v - 0.68) < 0.025;
         if (a < 2 || mid) return mt(M.verm, lum(l) * 0.7, X, Y, 0.3, 1);
         // little carved cloud knots in the middle of each span

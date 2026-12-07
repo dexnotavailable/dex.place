@@ -16,7 +16,7 @@ import { initSharpen } from "./motion/piece.ts";
 import { initIdle, initReveal } from "./motion/reveal.ts";
 import { initScatter } from "./motion/scatter.ts";
 import { initSlideoff } from "./motion/slideoff.ts";
-import { afterMark } from "./motion/quiet.ts";
+import { afterMark, initScrollSense, isScrolling, markDone, noteScrollIntent, whenScrollIdle } from "./motion/quiet.ts";
 import { initWorld } from "./motion/world.ts";
 
 const root = document.documentElement;
@@ -43,6 +43,7 @@ let cardFinish = "vector";
 try { cardFinish = finishOfPage(); } catch { /* vector */ }
 
 const steps: [string, () => void][] = [
+  ["scrollSense", () => initScrollSense()],
   ["embed", () => initEmbed()],
   // Gallery tiles past the first screen (render/gallery.ts).
   ["defer", () => initDefer()],
@@ -61,15 +62,43 @@ const steps: [string, () => void][] = [
   }],
   // the white paper's pixel edge (styles/v2.css .band)
   ["scatter", () => initScatter()],
-  // the windows into the world beside the sections and the jetty at the bottom, painted once the page has loaded
-  // and "dex" has written itself (motion/quiet.ts), own chunk (and workers)
+  // the windows into the world beside the sections and the jetty at the bottom, painted once "dex" has written itself
+  // (motion/quiet.ts) or immediately when the visitor jumps/lands on #projects, own chunk (and workers)
   ["sky", () => {
     if (!document.querySelector("[data-window], [data-jetty]")) return;
-    const go = (): void => {
-      afterMark().then(() => import("./motion/sky.ts")).then((m) => m.initSky(reduced), failed("sky"));
+    // Start off-thread prefetch + async decode of the 7 small #projects sky WebPs (~78 KB) immediately on DOMContentLoaded
+    // (never waiting for window.load!) so jumping to #projects at T<300ms paints Walker + Bell Palace + clouds synchronously
+    // from RAM (<100ms) with zero main-thread cost while "dex" writes and zero mid-scroll requests during scrollCold.
+    if (document.querySelector('[data-window="sky"]')) {
+      const warmHero = (): void => {
+        if (window.scrollY > 100 || (!isScrolling(260) && !root.hasAttribute("data-moving"))) {
+          void import("./motion/sky.ts").then((m) => m.prewarmHeroSky()).catch(() => undefined);
+        }
+      };
+      warmHero();
+    }
+    // Release afterMark() immediately if the visitor already jumped/scrolled past half the hero (without waiting
+    // on column.ts dynamic import waterfall); at y=0 this is a no-op so "dex" still writes on a 100% quiet thread.
+    const checkEarlyCovered = (): void => {
+      const world = document.querySelector<HTMLElement>(".world");
+      const h = world?.offsetHeight || window.innerHeight || 1;
+      if (window.scrollY >= h * 0.5) {
+        window.removeEventListener("scroll", checkEarlyCovered);
+        markDone();
+      }
     };
-    if (document.readyState === "complete") go();
-    else window.addEventListener("load", go, { once: true });
+    checkEarlyCovered();
+    window.addEventListener("scroll", checkEarlyCovered, { passive: true });
+    void afterMark().then(() => window.removeEventListener("scroll", checkEarlyCovered));
+    afterMark().then(() => import("./motion/sky.ts")).then((m) => m.initSky(reduced), failed("sky"));
+    const decodeShots = (): void => {
+      // Pre-decode eager home hero/card WebPs off-thread while calm so Chromium's GPU image decode cache never stalls scroll
+      for (const im of document.querySelectorAll<HTMLImageElement>(".dlf__shot, .pban__img")) {
+        if (typeof im.decode === "function") void im.decode().catch(() => undefined);
+      }
+    };
+    if (document.readyState === "complete") decodeShots();
+    else window.addEventListener("load", decodeShots, { once: true });
   }],
   ["nav", () => initNav()],
   ["stuck", () => initStuck()],
@@ -99,11 +128,12 @@ const steps: [string, () => void][] = [
   ["choreo", () => {
     if (reduced.matches || root.dataset.embed || !document.querySelector(".band__strip")) return;
     let started = false;
-    const start = (): void => {
+    const start = (ev?: Event | void): void => {
       if (started) return;
       started = true;
       intents.forEach((t) => window.removeEventListener(t, start));
-      import("./motion/choreo.ts").then((m) => m.initChoreo(fine), failed("choreo"));
+      if (ev && (ev.type === "wheel" || ev.type === "touchstart")) noteScrollIntent();
+      whenScrollIdle(260).then(() => import("./motion/choreo.ts")).then((m) => whenScrollIdle(260).then(() => m.initChoreo(fine)), failed("choreo"));
     };
     const intents = ["wheel", "touchstart", "keydown"] as const;
     intents.forEach((t) => window.addEventListener(t, start, { once: true, passive: true }));
@@ -116,6 +146,15 @@ const steps: [string, () => void][] = [
     const loaded = new Promise<void>((done) => {
       if (document.readyState === "complete") done();
       else window.addEventListener("load", () => done(), { once: true });
+    });
+    // Pre-parse choreo + pcard chunks while calm (~180ms after load) so afterMark() never bursts JS parse mid-scroll
+    void loaded.then(() => {
+      setTimeout(() => {
+        if (!isScrolling(260) && !root.hasAttribute("data-moving")) {
+          void import("./motion/choreo.ts").catch(() => undefined);
+          void import("./motion/pcard.ts").catch(() => undefined);
+        }
+      }, 180);
     });
     void loaded.then(afterMark).then(idle).then(start);
   }],

@@ -334,12 +334,16 @@ export class Sound {
   readonly played = new Map<string, number>();
   /** Held silent (the world waits for the opening's press): start() does nothing until it is let go. */
   locked = false;
+  private muted = false;
+  private visible = 1;
   /** Buffers the page decoded before the press (the opening's speech: link.decoded), by URL. */
   private given: ((url: string) => Promise<AudioBuffer | null> | null) | null = null;
 
   constructor() {
-    const go = (): void => this.start();
-    for (const ev of ["keydown", "pointerdown", "touchend"]) window.addEventListener(ev, go, { capture: true });
+    if (typeof window !== "undefined") {
+      const go = (): void => this.start();
+      for (const ev of ["keydown", "pointerdown", "touchend"]) window.addEventListener(ev, go, { capture: true });
+    }
   }
 
   /**
@@ -364,8 +368,11 @@ export class Sound {
     this.master = ctx.createGain();
     // Click-free 20 ms open: opening SFX (T=0) and speech (T=0.3 s) speak cleanly at full level
     // instead of fading in over 2 s from -80 dB; ambience beds keep their own gentle 0.7 s swell in setBed().
+    // If already muted before the first gesture (saved `tesu:muted` or pre-opening toggle), stay flat at 0.0001
+    // so zero audio burst leaks through at T=0 or on first key/click.
+    const openLevel = this.muted ? 0.0001 : Math.max(0.0001, 0.9 * this.visible);
     this.master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    this.master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 0.02);
+    if (openLevel > 0.0001) this.master.gain.linearRampToValueAtTime(openLevel, ctx.currentTime + 0.02);
     this.master.connect(masterLimiter(ctx, ctx.destination));
     // the music and the beds dip under her voice and the big hits; the effects a little
     this.musicDuck = new Ducker(ctx, this.master);
@@ -407,10 +414,28 @@ export class Sound {
     return file.endsWith(".wav") ? AUDIO + file : `${AUDIO}${file}.${this.ext}`;
   }
 
+  /** Player audio mute: honored before start() with zero burst, and crisp 15 ms click-free ramp once running. */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    const g = this.master.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(Math.max(0.0001, g.value), now);
+    const target = muted ? 0.0001 : Math.max(0.0001, 0.9 * this.visible);
+    g.linearRampToValueAtTime(target, now + 0.015);
+  }
+
+  get isMuted(): boolean {
+    return this.muted;
+  }
+
   /** The world scrolls out of view (the page column): its sound fades down, and back. */
   setVisible(k: number): void {
+    this.visible = Math.max(0, Math.min(1, k));
     if (!this.ctx || !this.master) return;
-    this.master.gain.setTargetAtTime(Math.max(0.0001, 0.9 * k), this.ctx.currentTime, 0.4);
+    const target = this.muted ? 0.0001 : Math.max(0.0001, 0.9 * this.visible);
+    this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.4);
   }
 
   /** A / B: the mix on, or every effect off (the voice bus dry, no layers, no ducking). */

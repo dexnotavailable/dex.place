@@ -554,6 +554,18 @@ function initViewer(dialog: HTMLDialogElement, pieces: readonly Piece[], reduced
   });
   dialog.addEventListener("keydown", (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === "Tab") {
+      // Strict modal focus trap (WCAG 2.4.3): wrap cleanly inside the viewer controls so Tab never escapes to <body>.
+      const list = Array.from(dialog.querySelectorAll<HTMLElement>("a[href], button:not([disabled])"))
+        .filter((el) => el.offsetParent !== null);
+      if (list.length) {
+        e.preventDefault();
+        const at = list.indexOf(document.activeElement as HTMLElement);
+        const next = at < 0 ? (e.shiftKey ? list.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + list.length) % list.length;
+        list[next]!.focus();
+      }
+      return;
+    }
     if (e.key === "ArrowRight") { e.preventDefault(); go(1); }
     else if (e.key === "ArrowLeft") { e.preventDefault(); go(-1); }
   });

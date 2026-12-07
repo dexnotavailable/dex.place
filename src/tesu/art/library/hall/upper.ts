@@ -57,6 +57,8 @@ export function loftLampFrac(seed: number): number {
 // Ramps (light to dark)
 // ---------------------------------------------------------------------------------------------------
 const TEAL: Ramp = [P.jade[4]!, P.jade[5]!, P.jade[6]!, P.jade[7]!, P.dusk[4]!, P.dusk[5]!];
+/** Unified muted Song Longquan sage-celadon ceramic glaze matching 1F/2F Hall stoneware (zero bright cyan/mint pop). */
+const CELADON_JAR: Ramp = [P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!, P.dusk[4]!, P.umber[4]!];
 const BLUE: Ramp = [P.blue[2]!, P.blue[3]!, P.blue[4]!, P.dusk[3]!, P.dusk[4]!, P.dusk[5]!];
 const RED: Ramp = [P.red[4]!, P.red[5]!, P.umber[2]!, P.umber[3]!, P.umber[4]!, P.umber[5]!];
 const GOLD: Ramp = [P.gold[3]!, P.gold[4]!, P.gold[5]!, P.umber[2]!, P.umber[3]!, P.umber[4]!];
@@ -548,8 +550,9 @@ function loft(c: PaintCtx, b: Bay, x0: number, x1: number, fy: number, cy: numbe
           const jv = (v - jTop) / jh;
           const prof = jv < 0.18 ? 0.18 : 0.44 * Math.sin(Math.min(1, (jv - 0.1) * 1.15) * Math.PI);
           if (Math.abs(ju - 0.5) < prof) {
-            const ramp = ji === 1 ? TEAL : ji === 0 ? BLUE : (P.stone.slice(2) as Ramp);
-            return st(ramp, 0.48 + (ju - 0.5) * 0.7 - g * 0.5, X, Y);
+            const ramp = ji === 1 ? CELADON_JAR : ji === 0 ? BLUE : (P.stone.slice(2) as Ramp);
+            const lip = jv < 0.09 ? 0.16 : 0;
+            return st(ramp, clamp(0.46 + (ju - 0.5) * 0.65 - g * 0.28 + lip, 0.10, 0.96), X, Y);
           }
         }
       }

@@ -54,10 +54,12 @@ const ROCK_LUT_M = new Uint8Array(256);
   }
 })();
 
+let rockTexBuf: Uint8Array | null = null;
 function rockTexAt(tx: number, ty: number): number {
+  const buf = rockTexBuf ?? (rockTexBuf = rockTexData());
   const x = ((tx % ROCK_TEX_W) + ROCK_TEX_W) % ROCK_TEX_W;
   const y = ((ty % ROCK_TEX_H) + ROCK_TEX_H) % ROCK_TEX_H;
-  return rockTexData()[y * ROCK_TEX_W + x]!;
+  return buf[y * ROCK_TEX_W + x]!;
 }
 
 /** Samples rock-tex.ts per irregular geological slab with randomized offset, mirror, and scale (zero tiling repeat). */
@@ -77,6 +79,395 @@ function sampleSlabGrain(lx: number, sy: number, row: number, sid: number, seed:
   const t = t0 * 0.5 + ROCK_LUT_T[i1]! * 0.25 + ROCK_LUT_T[i2]! * 0.25;
   const mat = m0 === MAT_WARM && t < 0.42 ? MAT_WARM : MAT_ROCK;
   return { t, mat };
+}
+
+/**
+ * Column-hoisted & scanline-cached state for bit-identical fast face() evaluation over a tile rect.
+ * Hoists lx-only noise (foldY, macroZ X-fbm, per-column bedLine cache) and horizontal scanline
+ * slab constants (row/col/sid hashes) across consecutive pixels with ZERO per-pixel allocations.
+ */
+export interface FaceCache {
+  n: number;
+  bedH: number;
+  slabW: number;
+  veg: number;
+  shade: number;
+  haze: number;
+  topShade: number;
+  giant: number;
+  seed: number;
+  foldY: Float64Array;
+  macroX: Float64Array;
+  // Per-column bedLine cache: (lastRow -> yt, yb)
+  colRow: Int32Array;
+  colYt: Float64Array;
+  colYb: Float64Array;
+  // Scanline 2D-noise cell caches (broad oct0/oct1, stain, grit: xi stays constant for 14..340px!)
+  b0Yi: number; b0Fy: number; b0Xi: number; b0Va: number; b0Vb: number;
+  b1Yi: number; b1Fy: number; b1Xi: number; b1Va: number; b1Vb: number;
+  stYi: number; stFy: number; stXi: number; stVa: number; stVb: number;
+  grYi: number; grFy: number; grXi: number; grVa: number; grVb: number;
+  // Scanline 1D-noise cell caches (macroY, slab wx/wy jitter: xi stays constant for 60..170px!)
+  mXi: number; mA: number; mB: number;
+  wxXi: number; wxA: number; wxB: number;
+  wyXi: number; wyA: number; wyB: number;
+  // Scanline cached Math.exp(-ly / 380) so depthDark avoids per-pixel Math.exp()!
+  expNegLy380: number;
+  tex: Uint8Array;
+  // Scanline row/slab cache (invalidated when ly, row, col, or sid changes)
+  sLy: number;
+  sRow: number;
+  sRw: number;
+  sRPhase: number;
+  sCol: number;
+  sXl: number;
+  sXr: number;
+  sHasLeftCrack: boolean;
+  sSid: number;
+  // Slab-constant hashes for (sSidRow, sSidVal)
+  sSlabRow: number;
+  sSlabSid: number;
+  sZHash: number;
+  sShelfStep: number;
+  sOv: number;
+  sLip: number;
+  sU0: number;
+  sV0: number;
+  sFx: number;
+  sFy: number;
+  sSc: number;
+}
+
+// Local zero-overhead copy of raster.ts's exact 32-bit integer hash so V8 TurboFan inlines
+// every hash site inside faceCached() without cross-module call overhead (100% bit-identical).
+function fhash(x: number, y: number, seed: number): number {
+  let h = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(seed | 0, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+function fhash1(x: number, seed: number): number {
+  return fhash(x, 0x5bd1e995, seed);
+}
+function fvnoise1(x: number, seed: number): number {
+  const xi = Math.floor(x), f = x - xi, sf = f * f * (3 - 2 * f);
+  const a = fhash1(xi, seed), b = fhash1(xi + 1, seed);
+  return a + (b - a) * sf;
+}
+
+const FACE_OUT: FaceOut = { t: 0, mat: "rock" };
+
+// Reusable per-column typed-array pool (zero heap allocations per tile in workers!)
+let poolN = 0;
+let poolFoldY = new Float64Array(0);
+let poolMacroX = new Float64Array(0);
+let poolColRow = new Int32Array(0);
+let poolColYt = new Float64Array(0);
+let poolColYb = new Float64Array(0);
+
+/** Precomputes lx-only face() fields for `n` columns (lx = lx0 + i * step) for bit-identical fast painting. */
+export function prepFace(lx0: number, step: number, n: number, o: FaceOpts, seed: number): FaceCache {
+  if (n > poolN) {
+    poolN = Math.max(n, 264);
+    poolFoldY = new Float64Array(poolN);
+    poolMacroX = new Float64Array(poolN);
+    poolColRow = new Int32Array(poolN);
+    poolColYt = new Float64Array(poolN);
+    poolColYb = new Float64Array(poolN);
+  }
+  const foldY = poolFoldY;
+  const macroX = poolMacroX;
+  const colRow = poolColRow;
+  colRow.fill(-0x7fffffff, 0, n);
+  const colYt = poolColYt;
+  const colYb = poolColYb;
+  const giant = o.giant ?? 0;
+  for (let i = 0; i < n; i++) {
+    const lx = lx0 + i * step;
+    foldY[i] = (fbm1(lx / 520, seed + 301, 2) - 0.5) * 78 + (fvnoise1(lx / 155, seed + 302) - 0.5) * 22;
+    if (!giant) macroX[i] = fbm1(lx / 560 + 3.1, seed + 90, 3) * 0.75;
+  }
+  return {
+    n,
+    bedH: Math.max(48, (o.bed ?? 76) * 0.96),
+    slabW: Math.max(104, (o.col ?? 22) * 6.8),
+    veg: o.veg ?? 0.6,
+    shade: o.shade ?? 0,
+    haze: o.haze ?? 0,
+    topShade: o.topShade ?? 0,
+    giant,
+    seed,
+    foldY,
+    macroX,
+    colRow,
+    colYt,
+    colYb,
+    b0Yi: -0x7fffffff, b0Fy: 0, b0Xi: -0x7fffffff, b0Va: 0, b0Vb: 0,
+    b1Yi: -0x7fffffff, b1Fy: 0, b1Xi: -0x7fffffff, b1Va: 0, b1Vb: 0,
+    stYi: -0x7fffffff, stFy: 0, stXi: -0x7fffffff, stVa: 0, stVb: 0,
+    grYi: -0x7fffffff, grFy: 0, grXi: -0x7fffffff, grVa: 0, grVb: 0,
+    mXi: -0x7fffffff, mA: 0, mB: 0,
+    wxXi: -0x7fffffff, wxA: 0, wxB: 0,
+    wyXi: -0x7fffffff, wyA: 0, wyB: 0,
+    expNegLy380: 1,
+    tex: rockTexBuf ?? (rockTexBuf = rockTexData()),
+    sLy: NaN,
+    sRow: -0x7fffffff,
+    sRw: 0,
+    sRPhase: 0,
+    sCol: -0x7fffffff,
+    sXl: 0,
+    sXr: 0,
+    sHasLeftCrack: false,
+    sSid: 0,
+    sSlabRow: -0x7fffffff,
+    sSlabSid: -0x7fffffff,
+    sZHash: 0,
+    sShelfStep: 0,
+    sOv: 0,
+    sLip: 0,
+    sU0: 0,
+    sV0: 0,
+    sFx: 1,
+    sFy: 1,
+    sSc: 1,
+  };
+}
+
+/** Bit-identical fast face() using column-hoisted & scanline-cached state (returns shared FACE_OUT). */
+export function faceCached(fc: FaceCache, ix: number, lx: number, ly: number, depth: number, o: FaceOpts, d: number, expTop380 = 0): FaceOut {
+  const seed = fc.seed;
+  const bedH = fc.bedH;
+  const sy = ly + fc.foldY[ix]!;
+  let row: number, yt: number, yb: number;
+  if (fc.colRow[ix] !== -0x7fffffff && sy >= fc.colYt[ix]! && sy < fc.colYb[ix]!) {
+    row = fc.colRow[ix]!;
+    yt = fc.colYt[ix]!;
+    yb = fc.colYb[ix]!;
+  } else {
+    row = Math.floor(sy / bedH);
+    yt = (row + (fhash1(row, seed + 310) - 0.5) * 0.48) * bedH + (fvnoise1(lx / 46 + row * 3.7, seed + 311) - 0.5) * 11;
+    yb = (row + 1 + (fhash1(row + 1, seed + 310) - 0.5) * 0.48) * bedH + (fvnoise1(lx / 46 + (row + 1) * 3.7, seed + 311) - 0.5) * 11;
+    if (sy < yt) {
+      yb = yt; row--;
+      yt = (row + (fhash1(row, seed + 310) - 0.5) * 0.48) * bedH + (fvnoise1(lx / 46 + row * 3.7, seed + 311) - 0.5) * 11;
+    } else if (sy >= yb) {
+      yt = yb; row++;
+      yb = (row + 1 + (fhash1(row + 1, seed + 310) - 0.5) * 0.48) * bedH + (fvnoise1(lx / 46 + (row + 1) * 3.7, seed + 311) - 0.5) * 11;
+    }
+    fc.colRow[ix] = row;
+    fc.colYt[ix] = yt;
+    fc.colYb[ix] = yb;
+  }
+  const dyTop = sy - yt;
+  const dyBot = yb - sy;
+
+  if (row !== fc.sRow || ly !== fc.sLy) {
+    if (row !== fc.sRow) {
+      fc.sRow = row;
+      fc.sRw = fc.slabW * (0.72 + 0.68 * fhash1(row, seed + 314));
+      fc.sRPhase = fhash1(row, seed + 315) * fc.sRw * 4.7;
+    }
+    if (ly !== fc.sLy) {
+      fc.sLy = ly;
+      fc.expNegLy380 = Math.exp(-ly / 380);
+      // Refresh scanline y-coordinates for broad (2-oct fbm), stain, and grit (constant across entire row!)
+      const by0 = ly / 230, by0i = Math.floor(by0), bf0 = by0 - by0i;
+      fc.b0Yi = by0i; fc.b0Fy = bf0 * bf0 * (3 - 2 * bf0); fc.b0Xi = -0x7fffffff;
+      const by1 = by0 * 2.03, by1i = Math.floor(by1), bf1 = by1 - by1i;
+      fc.b1Yi = by1i; fc.b1Fy = bf1 * bf1 * (3 - 2 * bf1); fc.b1Xi = -0x7fffffff;
+      const sty = ly / 190, styi = Math.floor(sty), stf = sty - styi;
+      fc.stYi = styi; fc.stFy = stf * stf * (3 - 2 * stf); fc.stXi = -0x7fffffff;
+      const gry = ly / 10, gryi = Math.floor(gry), grf = gry - gryi;
+      fc.grYi = gryi; fc.grFy = grf * grf * (3 - 2 * grf); fc.grXi = -0x7fffffff;
+    }
+    fc.sCol = -0x7fffffff;
+  }
+  const rw = fc.sRw;
+  const sx = lx + fc.sRPhase;
+  let xl: number, xr: number, hasLeftCrack: boolean, sid: number;
+  if (fc.sCol !== -0x7fffffff && sx >= fc.sXl && sx < fc.sXr) {
+    xl = fc.sXl; xr = fc.sXr; hasLeftCrack = fc.sHasLeftCrack; sid = fc.sSid;
+  } else {
+    let col = Math.floor(sx / rw);
+    const ly32 = ly / 32 + row * 5.3;
+    xl = (col + (fhash(row, col, seed + 316) - 0.5) * 0.52) * rw + (fvnoise1(ly32 + col * 2.9, seed + 317) - 0.5) * 14;
+    xr = (col + 1 + (fhash(row, col + 1, seed + 316) - 0.5) * 0.52) * rw + (fvnoise1(ly32 + (col + 1) * 2.9, seed + 317) - 0.5) * 14;
+    if (sx < xl) {
+      xr = xl; col--;
+      xl = (col + (fhash(row, col, seed + 316) - 0.5) * 0.52) * rw + (fvnoise1(ly32 + col * 2.9, seed + 317) - 0.5) * 14;
+    } else if (sx >= xr) {
+      xl = xr; col++;
+      xr = (col + 1 + (fhash(row, col + 1, seed + 316) - 0.5) * 0.52) * rw + (fvnoise1(ly32 + (col + 1) * 2.9, seed + 317) - 0.5) * 14;
+    }
+    hasLeftCrack = fhash(row, col, seed + 318) > 0.38;
+    sid = col;
+    if (!hasLeftCrack) {
+      sid--;
+      if (fhash(row, sid, seed + 318) <= 0.38) sid--;
+    }
+    fc.sCol = col; fc.sXl = xl; fc.sXr = xr; fc.sHasLeftCrack = hasLeftCrack; fc.sSid = sid;
+  }
+
+  if (row !== fc.sSlabRow || sid !== fc.sSlabSid) {
+    fc.sSlabRow = row;
+    fc.sSlabSid = sid;
+    fc.sZHash = (fhash(row, sid, seed + 321) - 0.5) * 0.34;
+    fc.sShelfStep = fhash(row, sid, seed + 322) - 0.46;
+    fc.sOv = 7.5 + 5.5 * fhash(row, sid, seed + 323);
+    fc.sLip = 8 + 5 * fhash(row, sid, seed + 324);
+    fc.sU0 = fhash(row, sid, seed + 330) * ROCK_TEX_W;
+    fc.sV0 = fhash(row, sid, seed + 331) * ROCK_TEX_H;
+    fc.sFx = fhash(row, sid, seed + 332) < 0.5 ? 1 : -1;
+    fc.sFy = fhash(row, sid, seed + 333) < 0.5 ? 1 : -1;
+    fc.sSc = 0.85 + 0.35 * fhash(row, sid, seed + 334);
+  }
+
+  let mz: number;
+  if (fc.giant) {
+    mz = macroZ(lx, ly, o, seed);
+  } else {
+    const mx = lx / 170 + ly / 400, mxi = Math.floor(mx), mf = mx - mxi, msf = mf * mf * (3 - 2 * mf);
+    if (mxi !== fc.mXi) {
+      fc.mXi = mxi;
+      fc.mA = fhash1(mxi, seed + 96);
+      fc.mB = fhash1(mxi + 1, seed + 96);
+    }
+    mz = fc.macroX[ix]! + (fc.mA + (fc.mB - fc.mA) * msf) * 0.25;
+  }
+  // Exact 2-octave fbm(lx / 340, ly / 230, seed + 320, 2) using scanline-cached vertical edge pairs
+  const bx0 = lx / 340, bx0i = Math.floor(bx0), bfx0 = bx0 - bx0i, sfx0 = bfx0 * bfx0 * (3 - 2 * bfx0);
+  if (bx0i !== fc.b0Xi) {
+    fc.b0Xi = bx0i;
+    const s0 = seed + 320, yi = fc.b0Yi, fy = fc.b0Fy;
+    const a = fhash(bx0i, yi, s0), c = fhash(bx0i, yi + 1, s0);
+    const b = fhash(bx0i + 1, yi, s0), dd = fhash(bx0i + 1, yi + 1, s0);
+    fc.b0Va = a + (c - a) * fy;
+    fc.b0Vb = b + (dd - b) * fy;
+  }
+  const v0Broad = fc.b0Va + (fc.b0Vb - fc.b0Va) * sfx0;
+  const bx1 = bx0 * 2.03, bx1i = Math.floor(bx1), bfx1 = bx1 - bx1i, sfx1 = bfx1 * bfx1 * (3 - 2 * bfx1);
+  if (bx1i !== fc.b1Xi) {
+    fc.b1Xi = bx1i;
+    const s1 = seed + 421, yi = fc.b1Yi, fy = fc.b1Fy;
+    const a = fhash(bx1i, yi, s1), c = fhash(bx1i, yi + 1, s1);
+    const b = fhash(bx1i + 1, yi, s1), dd = fhash(bx1i + 1, yi + 1, s1);
+    fc.b1Va = a + (c - a) * fy;
+    fc.b1Vb = b + (dd - b) * fy;
+  }
+  const v1Broad = fc.b1Va + (fc.b1Vb - fc.b1Va) * sfx1;
+  const broad = (v0Broad * 0.5 + v1Broad * 0.25) / 0.75;
+  const zSlab = clamp(0.5 + (mz - 0.5) * 0.92 + (broad - 0.5) * 0.44 + fc.sZHash, 0, 1);
+
+  const wxx = sy / 72 + row * 1.9, wxxi = Math.floor(wxx), wxf = wxx - wxxi, wxsf = wxf * wxf * (3 - 2 * wxf);
+  if (wxxi !== fc.wxXi) {
+    fc.wxXi = wxxi;
+    fc.wxA = fhash1(wxxi, seed + 335);
+    fc.wxB = fhash1(wxxi + 1, seed + 335);
+  }
+  const wyx = lx / 84 + sid * 2.3, wyxi = Math.floor(wyx), wyf = wyx - wyxi, wysf = wyf * wyf * (3 - 2 * wyf);
+  if (wyxi !== fc.wyXi) {
+    fc.wyXi = wyxi;
+    fc.wyA = fhash1(wyxi, seed + 336);
+    fc.wyB = fhash1(wyxi + 1, seed + 336);
+  }
+  const wx = fc.sU0 + fc.sFx * lx * fc.sSc + (fc.wxA + (fc.wxB - fc.wxA) * wxsf - 0.5) * 14;
+  const wy = fc.sV0 + fc.sFy * sy * fc.sSc + (fc.wyA + (fc.wyB - fc.wyA) * wysf - 0.5) * 10;
+  const ixT = Math.floor(wx), iyT = Math.floor(wy);
+  const buf = fc.tex;
+  const tx0 = ixT & 255; // ROCK_TEX_W === 256
+  const ty0 = ((iyT % ROCK_TEX_H) + ROCK_TEX_H) % ROCK_TEX_H;
+  const idx0 = buf[(ty0 << 8) | tx0]!;
+  let texT = ROCK_LUT_T[idx0]!;
+  let texM = ROCK_LUT_M[idx0]!;
+  if (d < 0.35) {
+    const tx1 = (tx0 + 1) & 255;
+    const ty1 = ty0 + 1 < ROCK_TEX_H ? ty0 + 1 : 0;
+    texT = texT * 0.5 + ROCK_LUT_T[buf[(ty0 << 8) | tx1]!]! * 0.25 + ROCK_LUT_T[buf[(ty1 << 8) | tx0]!]! * 0.25;
+    texM = texM === MAT_WARM && texT < 0.42 ? MAT_WARM : MAT_ROCK;
+  }
+
+  const depthDark = 0.14 * (1 - (expTop380 > 0 ? fc.expNegLy380 * expTop380 : Math.exp(-depth / 380)));
+  const topLipShadow = fc.topShade > 0 ? fc.topShade * 0.38 * Math.exp(-depth / 210) : 0;
+
+  let t = 0.71 - 0.44 * zSlab + (texT - 0.50) * 0.52 + depthDark + fc.shade * 0.30 + topLipShadow;
+  let mat: FaceMat = texM === MAT_WARM && zSlab > 0.56 && t < 0.40 ? "warm" : "rock";
+
+  const px = 1 / Math.max(d, 0.25);
+  if (dyTop < Math.max(1.8, px * 1.1)) {
+    t += 0.26;
+    mat = "rock";
+  } else if (fc.sShelfStep <= 0.08) {
+    if (dyTop < fc.sOv) t += 0.20 * (1 - dyTop / fc.sOv);
+  } else {
+    if (dyTop < fc.sLip) {
+      t -= 0.16 * (1 - dyTop / fc.sLip);
+      if (fc.veg > 0.08) {
+        const patch = fvnoise1(lx / 54 + row * 3.3, seed + 341);
+        const clump = fvnoise1(lx / 18 + row * 11.7, seed + 342);
+        const score = patch * 0.56 + clump * 0.44;
+        const thr = 0.72 - fc.veg * 0.28;
+        if (score > thr) {
+          const pocket = clamp((score - thr) / 0.16, 0, 1);
+          const topJit = 1.4 + (fvnoise1(lx / 6.5 + row * 4.1, seed + 343) - 0.35) * 3.4;
+          const mossReach = topJit + (2.5 + 6.5 * fc.veg) * (0.45 + 0.75 * fvnoise1(lx / 22 + row * 7.1, seed + 340)) * pocket;
+          if (dyTop >= topJit && dyTop < mossReach) {
+            const rel = (dyTop - topJit) / Math.max(1, mossReach - topJit);
+            const edgeShadow = dyTop > mossReach - 1.6 ? 0.16 : 0;
+            const mt = clamp(0.46 + rel * 0.34 + edgeShadow + (0.5 - mz) * 0.18 + fc.shade * 0.26 + topLipShadow * 0.6, 0.30, 0.96);
+            if (fc.haze > 0.05) {
+              FACE_OUT.t = clamp(mt * (1 - fc.haze * 0.35) + 0.44 * fc.haze, 0.32, 0.92);
+              FACE_OUT.mat = fc.haze > 0.38 && patch < 0.62 ? "rock" : "moss";
+            } else {
+              FACE_OUT.t = mt;
+              FACE_OUT.mat = "moss";
+            }
+            return FACE_OUT;
+          }
+        }
+      }
+    }
+  }
+
+  if (hasLeftCrack) {
+    const dxL = sx - xl;
+    if (dxL < Math.max(1.7, px * 0.95)) t += 0.24;
+    else if (dxL < 6.5) t -= 0.09 * (1 - dxL / 6.5);
+  }
+  if (dyBot < 4.5) t += 0.09 * (1 - dyBot / 4.5);
+
+  const stx = lx / 16, stxi = Math.floor(stx), stfx = stx - stxi, stsf = stfx * stfx * (3 - 2 * stfx);
+  if (stxi !== fc.stXi) {
+    fc.stXi = stxi;
+    const ss = seed + 345, yi = fc.stYi, fy = fc.stFy;
+    const a = fhash(stxi, yi, ss), c = fhash(stxi, yi + 1, ss);
+    const b = fhash(stxi + 1, yi, ss), dd = fhash(stxi + 1, yi + 1, ss);
+    fc.stVa = a + (c - a) * fy;
+    fc.stVb = b + (dd - b) * fy;
+  }
+  const stain = fc.stVa + (fc.stVb - fc.stVa) * stsf;
+  if (stain > 0.72) t += (stain - 0.72) * 0.38;
+
+  const grx = lx / 14, grxi = Math.floor(grx), grfx = grx - grxi, grsf = grfx * grfx * (3 - 2 * grfx);
+  if (grxi !== fc.grXi) {
+    fc.grXi = grxi;
+    const gs = seed + 347, yi = fc.grYi, fy = fc.grFy;
+    const a = fhash(grxi, yi, gs), c = fhash(grxi, yi + 1, gs);
+    const b = fhash(grxi + 1, yi, gs), dd = fhash(grxi + 1, yi + 1, gs);
+    fc.grVa = a + (c - a) * fy;
+    fc.grVb = b + (dd - b) * fy;
+  }
+  t += (fc.grVa + (fc.grVb - fc.grVa) * grsf - 0.5) * 0.07;
+
+  if (fc.haze > 0) {
+    t = t * (1 - fc.haze * 0.56) + 0.24 * fc.haze;
+    if (fc.haze > 0.3) mat = "rock";
+  }
+
+  FACE_OUT.t = clamp(t, 0.04, 0.96);
+  FACE_OUT.mat = mat;
+  return FACE_OUT;
 }
 
 export interface FaceOpts {
@@ -265,7 +656,7 @@ export function face(lx: number, ly: number, depth: number, o: FaceOpts, seed: n
   const depthDark = 0.14 * (1 - Math.exp(-depth / 380));
   const topLipShadow = topShade > 0 ? topShade * 0.38 * Math.exp(-depth / 210) : 0;
 
-  let t = 0.70 - 0.42 * zSlab + (tex.t - 0.52) * 0.42 + depthDark + shade * 0.30 + topLipShadow;
+  let t = 0.71 - 0.44 * zSlab + (tex.t - 0.50) * 0.52 + depthDark + shade * 0.30 + topLipShadow;
   let mat: FaceMat = tex.mat === MAT_WARM && zSlab > 0.56 && t < 0.40 ? "warm" : "rock";
 
   // 4. Crisp bedding seams, overhang shadows, outward sunlit shelves & natural ledge-hugging moss
@@ -273,26 +664,35 @@ export function face(lx: number, ly: number, depth: number, o: FaceOpts, seed: n
   const shelfStep = hash(row, sid, seed + 322) - 0.46;
   if (dyTop < Math.max(1.8, px * 1.1)) {
     // recessed horizontal bedding crevice
-    t += 0.23;
+    t += 0.26;
     mat = "rock";
   } else if (shelfStep <= 0.08) {
     // protruding bed above casts an overhang shadow on this slab's upper band
-    const ov = 7 + 5 * hash(row, sid, seed + 323);
-    if (dyTop < ov) t += 0.16 * (1 - dyTop / ov);
+    const ov = 7.5 + 5.5 * hash(row, sid, seed + 323);
+    if (dyTop < ov) t += 0.20 * (1 - dyTop / ov);
   } else {
     // this slab steps outward: catches upper-left key light and grows natural shelf moss
     const lip = 8 + 5 * hash(row, sid, seed + 324);
     if (dyTop < lip) {
-      t -= 0.15 * (1 - dyTop / lip);
+      t -= 0.16 * (1 - dyTop / lip);
       if (veg > 0.08) {
-        const mossReach = (3.5 + 8.5 * veg) * (0.55 + 0.7 * vnoise1(lx / 26 + row * 7.1, seed + 340));
-        const patch = vnoise1(lx / 68 + row * 3.3, seed + 341);
-        if (dyTop < mossReach && patch > 0.68 - veg * 0.48) {
-          const mt = clamp(0.30 + (dyTop / Math.max(1, mossReach)) * 0.34 + (0.5 - mz) * 0.20 + shade * 0.22 + topLipShadow * 0.6, 0.12, 0.92);
-          if (haze > 0.05) {
-            return { t: clamp(mt * (1 - haze * 0.45) + 0.36 * haze, 0.18, 0.88), mat: haze > 0.38 && patch < 0.62 ? "rock" : "moss" };
+        const patch = vnoise1(lx / 54 + row * 3.3, seed + 341);
+        const clump = vnoise1(lx / 18 + row * 11.7, seed + 342);
+        const score = patch * 0.56 + clump * 0.44;
+        const thr = 0.72 - veg * 0.28;
+        if (score > thr) {
+          const pocket = clamp((score - thr) / 0.16, 0, 1);
+          const topJit = 1.4 + (vnoise1(lx / 6.5 + row * 4.1, seed + 343) - 0.35) * 3.4;
+          const mossReach = topJit + (2.5 + 6.5 * veg) * (0.45 + 0.75 * vnoise1(lx / 22 + row * 7.1, seed + 340)) * pocket;
+          if (dyTop >= topJit && dyTop < mossReach) {
+            const rel = (dyTop - topJit) / Math.max(1, mossReach - topJit);
+            const edgeShadow = dyTop > mossReach - 1.6 ? 0.16 : 0;
+            const mt = clamp(0.46 + rel * 0.34 + edgeShadow + (0.5 - mz) * 0.18 + shade * 0.26 + topLipShadow * 0.6, 0.30, 0.96);
+            if (haze > 0.05) {
+              return { t: clamp(mt * (1 - haze * 0.35) + 0.44 * haze, 0.32, 0.92), mat: haze > 0.38 && patch < 0.62 ? "rock" : "moss" };
+            }
+            return { t: mt, mat: "moss" };
           }
-          return { t: mt, mat: "moss" };
         }
       }
     }
@@ -301,8 +701,8 @@ export function face(lx: number, ly: number, depth: number, o: FaceOpts, seed: n
   // 5. Staggered short vertical rock fissures (terminating cleanly at bedding seams)
   if (hasLeftCrack) {
     const dxL = sx - xl;
-    if (dxL < Math.max(1.6, px * 0.9)) t += 0.20;
-    else if (dxL < 6) t -= 0.08 * (1 - dxL / 6);
+    if (dxL < Math.max(1.7, px * 0.95)) t += 0.24;
+    else if (dxL < 6.5) t -= 0.09 * (1 - dxL / 6.5);
   }
   if (dyBot < 4.5) t += 0.09 * (1 - dyBot / 4.5);
 
@@ -591,62 +991,86 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
       // (round 5: quieter still, runs of it only, a step darker: long cyan dashes read as ruled lines)
       // (round 6: rarer still; a slab's waterline dashes read as a ruled cyan line)
       if (k.water !== undefined && ly > k.water - 0.5) { b.set(x, y, u > 0.08 && u < 0.92 && vnoise1(lx / 3.2, s0 + 19) > (k.flat ? 0.8 : 0.62) ? (u < 0.5 ? P.jade[3]! : P.jade[5]!) : P.karst[8]!); continue; }
-      // the moss on its top ledge: a lit top row, the body, a ragged hem hanging over the stone
-      const hem = cap > 0 ? cap * (0.55 + 0.7 * vnoise1(lx / 5, s0 + 13)) + (vnoise1(lx / 1.8, s0 + 14) > 0.72 ? 1.8 : 0) : 0;
-      if (s < hem) { b.set(x, y, s < 1 ? (u < 0.55 ? P.moss[2]! : P.moss[3]!) : s > hem - 1 ? P.moss[6]! : u > 0.7 ? P.moss[5]! : P.moss[4]!); continue; }
-      // its edges: a dark crevice down its right side and along its foot where it meets the next
-      if (sb - lx < 0.9 || (k.water === undefined && F - ly < 0.9)) { b.set(x, y, P.karst[8 - Math.round((k.haze ?? 0) * 4)]!); continue; }
+      // the moss on its top ledge: lush multi-toned draping alpine cushion matching rock-cove-east & rock-pine-ledge
+      const hz = k.haze ?? 0;
+      const hem = cap > 0 ? cap * (0.62 + 0.78 * vnoise1(lx / 5.5, s0 + 13)) + (vnoise1(lx / 2.1, s0 + 14) > 0.66 ? 2.4 : 0) : 0;
+      if (s < hem) {
+        const mn = vnoise(lx / 3.2, ly / 3.2, s0 + 31);
+        if (s > hem - 1.1) { b.set(x, y, hz > 0.12 ? P.pine[2]! : P.pine[3]!); continue; }
+        if (s < 1.15) {
+          b.set(x, y, hz > 0.12 ? (u < 0.55 ? P.moss[3]! : P.moss[4]!) : (u < 0.5 && mn > 0.38 ? P.moss[2]! : P.moss[3]!));
+          continue;
+        }
+        const mDepth = (s / Math.max(1, hem)) * 0.55 + u * 0.35 + (0.5 - mn) * 0.32 + hz * 0.22;
+        b.set(x, y, mDepth > 0.72 ? P.pine[2]! : mDepth > 0.52 ? P.moss[6]! : mDepth > 0.34 ? P.moss[5]! : P.moss[4]!);
+        continue;
+      }
+      // its edges: a crisp dark cool-slate crevice down its right side and along its foot where it meets the next
+      if (sb - lx < 1.1 || (k.water === undefined && F - ly < 1.05)) { b.set(x, y, P.karst[8 - Math.round(hz * 3)]!); continue; }
+      // Chiseled stratified rock texture (rock-tex.ts) + diagonal boulder facets matching hand-drawn rock-cove-east
+      const tex = sampleSlabGrain(lx * 1.25, ly * 1.25, s0 & 31, (s0 >> 5) & 31, s0, c.d);
+      const facet = (fbm((lx + ly * 0.42) / 22, ly / 16, s0 + 29, 2) - 0.5) * 0.28;
       // (the sun stands beyond the lake: a face toward us is in its own shade, its top and its
       // upper-left rim catch the light)
-      let t = 0.7 - 0.3 * k.z + (k.shade ?? 0);
-      // the shadow under the moss, then the stone's rim (or its bare top) catching the sun
-      if (cap > 0 && s < hem + 1.2) t += 0.16;
-      else if (s < hem + (cap > 0 ? 2.6 : 1.6)) t -= 0.38;
-      // its lit left flank and the right side turning into shade
-      if (u < 0.1) t -= 0.2;
-      else if (u < 0.2) t -= 0.08;
-      else t += 0.24 * Math.pow(clamp((u - 0.5) / 0.5, 0, 1), 1.2);
+      let t = 0.73 - 0.34 * k.z + (k.shade ?? 0) + (tex.t - 0.50) * 0.42 + facet;
+      // deep crevice shadow tucked beneath the draping moss overhang, then sunlit stone bevel below
+      if (cap > 0 && s < hem + 1.8) t = Math.max(t + 0.24, 0.78);
+      else if (s < hem + (cap > 0 ? 3.4 : 2.0)) t -= 0.34;
+      // its lit left flank and the right side turning into deep cool-slate shade
+      if (u < 0.11) t -= 0.22;
+      else if (u < 0.22) t -= 0.09;
+      else t += 0.28 * Math.pow(clamp((u - 0.48) / 0.52, 0, 1), 1.15);
       // darker toward its foot; the wet zone over the water dark with a film of algae
-      t += 0.16 * clamp((s - H * 0.45) / (H * 0.55), 0, 1);
+      t += 0.18 * clamp((s - H * 0.42) / (H * 0.58), 0, 1);
       if (k.water !== undefined) {
         const wetH = k.flat ? 1.2 + 2.6 * vnoise1(lx / 6, s0 + 15) : 2.5 + 4 * vnoise1(lx / 6, s0 + 15);
         if (k.water - ly < wetH) {
-          if (k.water - ly > wetH - 1.4 && vnoise1(lx / 2.5, s0 + 16) > 0.45) { b.set(x, y, P.moss[6]!); continue; }
-          t = Math.max(t + 0.3, 0.84);
+          if (k.water - ly > wetH - 1.5 && vnoise1(lx / 2.5, s0 + 16) > 0.42) { b.set(x, y, P.pine[3]!); continue; }
+          t = Math.max(t + 0.32, 0.86);
         }
       }
-      // a fracture down the block: the part beyond it turned a little away from the sun
-      if (w > 20) {
-        const fu = 0.38 + 0.34 * hash1(34, s0) + (s / Math.max(1, H)) * (hash1(35, s0) - 0.5) * 0.25;
-        if (Math.abs(u - fu) < 0.5 / Math.max(1, sb - sa)) t = Math.max(t + 0.3, 0.82);
-        else if (u > fu) t += 0.1;
+      // a fracture down the block: chiseled diagonal cleft turning the right facet into deeper shade
+      if (w > 18) {
+        const fu = 0.36 + 0.34 * hash1(34, s0) + (s / Math.max(1, H)) * (hash1(35, s0) - 0.5) * 0.3;
+        if (Math.abs(u - fu) < 0.65 / Math.max(1, sb - sa)) t = Math.max(t + 0.34, 0.86);
+        else if (u > fu) t += 0.13;
       }
-      // the stone's own surface: long stains running down from its top, a cluster of pits
-      if (vnoise(lx / 3.4 + s0 * 0.01, ly / 22, s0 + 17) > 0.66) t += 0.1;
-      if (vnoise(lx / 2.2, ly / 2.2, s0 + 18) > 0.8 && s > hem + 2) t += 0.18;
-      // cracks: a dark line with the light catching its left lip, narrowing to its end
+      // organic moss pockets tucked into upper stone crevices & moisture cracks (matches rock-cove-east!)
+      if (cap > 0 && s > hem + 2.5 && s < H * 0.68 && u > 0.12 && u < 0.88) {
+        const mp = vnoise(lx / 6.5, ly / 4.8, s0 + 33);
+        if (mp > 0.78 && tex.t > 0.54) {
+          b.set(x, y, u > 0.55 || mp < 0.83 ? P.pine[2]! : P.moss[5]!);
+          continue;
+        }
+      }
+      // the stone's own surface: water-seepage stains running down from top moss, weathered pits
+      if (vnoise(lx / 3.4 + s0 * 0.01, ly / 22, s0 + 17) > 0.64) t += 0.12;
+      if (vnoise(lx / 2.2, ly / 2.2, s0 + 18) > 0.78 && s > hem + 2) t += 0.20;
+      // cracks: a dark chiseled line with crisp sunlight catching its left lip
       for (let i = 0; i < nCr; i++) {
         const cx = k.x0 + w * (0.22 + 0.56 * hash1(10 + i, s0)) + wob(ly * 1.3, s0 + 20 + i) * 0.8;
         const cl = H * (0.3 + 0.6 * hash1(12 + i, s0));
         if (s > hem && s < cl) {
-          if (Math.abs(lx - cx) < 0.55) t = Math.max(t + 0.34, 0.82);
-          else if (lx - cx > -1.6 && lx - cx < -0.5) t -= 0.1;
+          if (Math.abs(lx - cx) < 0.65) t = Math.max(t + 0.36, 0.86);
+          else if (lx - cx > -1.8 && lx - cx < -0.5) t -= 0.12;
         }
       }
       if (bedY > 0 && H > (k.flat ? 9 : 14)) {
         const by = T + H * bedY + wob(lx * 0.8, s0 + 25) * (k.flat ? 0.3 : 0.6);
-        if (Math.abs(ly - by) < 0.55 && u > (k.flat ? 0.03 : 0.08 + 0.3 * hash1(4, s0)) && u < 0.95) t = Math.max(t + 0.3, 0.8);
-        else if (ly - by > 0.5 && ly - by < 1.6 && u < 0.9) t -= 0.08;
+        if (Math.abs(ly - by) < 0.65 && u > (k.flat ? 0.03 : 0.08 + 0.3 * hash1(4, s0)) && u < 0.95) {
+          if (cap > 0 && vnoise1(lx / 4.2, s0 + 37) > 0.62) { b.set(x, y, P.pine[2]!); continue; }
+          t = Math.max(t + 0.34, 0.84);
+        }
+        else if (ly - by > 0.5 && ly - by < 1.8 && u < 0.9) t -= 0.10;
       }
       if (bedY2 > 0 && H > 16) {
         const by = T + H * bedY2 + wob(lx * 0.7, s0 + 26) * 0.3;
-        if (Math.abs(ly - by) < 0.55 && u > 0.12 + 0.3 * hash1(6, s0) && u < 0.97) t = Math.max(t + 0.26, 0.78);
-        else if (ly - by > 0.5 && ly - by < 1.5 && u < 0.9) t -= 0.06;
+        if (Math.abs(ly - by) < 0.65 && u > 0.12 + 0.3 * hash1(6, s0) && u < 0.97) t = Math.max(t + 0.30, 0.82);
+        else if (ly - by > 0.5 && ly - by < 1.6 && u < 0.9) t -= 0.08;
       }
       // a nearer chunk's shadow on it, down and to the right
-      for (const q of casters) if (!inChunk(q, lx, ly) && inChunk(q, lx - 4, ly - 3)) { t = Math.max(t + 0.3, 0.8); break; }
-      const hz = k.haze ?? 0;
-      b.set(x, y, tone(P.karst, clamp((0.12 + t * 0.85) * (1 - hz * 0.55), 0, 1), x, y, 0));
+      for (const q of casters) if (!inChunk(q, lx, ly) && inChunk(q, lx - 4, ly - 3)) { t = Math.max(t + 0.32, 0.84); break; }
+      b.set(x, y, tone(P.karst, clamp((0.12 + t * 0.86) * (1 - hz * 0.52), 0, 1), x, y, 0));
     }
   }
 }

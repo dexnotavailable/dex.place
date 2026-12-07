@@ -47,7 +47,9 @@ export function palace(b: WorldBuilder): void {
   // the valley mist, with rugged stepped west gorge ledges gripping Gate Road's east viaduct arch
   // and a rich top overhang shadow blending the palace terrace's hanging crags seamlessly into bedrock.
   // (art: env-opening west of 176 H, the hall's east wall; env-hall east of it: the seam)
-  const top = [HALL_DOOR_X - h(2.6), FLOOR_Y + h(0.5), h(176.4), FLOOR_Y + h(0.5)];
+  // (Round 21 P1/W2 weld: sloped craggy west karst abutment hugging Span 3's eastern extrados
+  //  from 144.3 H down-right to 148.4 H — zero vertical guillotine cut across the arch opening!)
+  const top = [h(144.3), FLOOR_Y + h(0.5), h(176.4), FLOOR_Y + h(0.5)];
   const bottom = [
     h(176.8), FLOOR_Y + h(2.4),
     h(176.6), h(79.5),
@@ -58,8 +60,10 @@ export function palace(b: WorldBuilder): void {
     h(151.6), h(73.8),
     h(149.2), h(70.2),
     h(148.4), h(65.4),
-    h(146.6), h(62.2),
-    HALL_DOOR_X - h(3.0), FLOOR_Y + h(3.2),
+    h(146.8), h(63.6),
+    h(145.4), h(61.8),
+    h(144.6), h(59.8),
+    h(144.2), FLOOR_Y + h(1.4),
   ];
   b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 7, rough: 18, teeth: 0.48, veg: 0.58, shade: 0.30, topShade: 0.92, fadeY: h(71), fadeH: h(9.5), joinR: h(3) }, { z: -1 });
   // --- env-hall's block: the prow rock east of the seam (176 H) to the tip. Stand-in params in
@@ -78,53 +82,67 @@ export function palace(b: WorldBuilder): void {
   // (keeps op.palace placed for manifest/bake invariants and acts as an instant fallback while WebPs fetch)
   b.piece("play", "op.palace", h(156.0), FLOOR_Y, { w: h(8.4), h0: h(2.4), h1: h(1.8), h2: h(1.4), door: [h(3.0), h(2.4), h(1.8)] }, { z: 4 });
 
-  // Ceremonial West Watchtower on Gate Road (restyled in Foxiang Ge jade roofs, Imperial Crimson &
-  // white hanbaiyu marble balustrade; stands clear at 142.2 H between the last torii gate at 140 H
-  // and forecourt-bamboo at 143.9 H, leaving a crisp open-air span for the festival banners)
-  const westTowerH = h(7.6);
+  // Ceremonial West Watchtower on Gate Road: modular native 1.0 Foxiang Ge pixel-art sprite
+  // (palace-watchtower) matching palace-keep/palace-wing/palace-terrace-w pixel-for-pixel, with
+  // tucked procedural op.tower fallback inside its silhouette for manifest/bake invariants.
   const lx = h(142.2);
   const ly = yOn(ROAD_PTS(), lx);
-  const towerMainY = ly + 4 - westTowerH * 0.725;
-  const towerSkirtY = ly + 4 - westTowerH * 0.50;
-  // Cable stays anchored behind the watchtower (z: 6 < 7) at its west jade eaves down to Gate Road
-  b.piece("play", "op.stay", lx - 44, towerMainY, { dx: -h(3.8), dy: ly - towerMainY - h(0.25) }, { z: 6 });
-  b.piece("play", "op.stay", lx - 42, towerSkirtY, { dx: -h(2.3), dy: ly - towerSkirtY - h(0.1) }, { z: 6 });
-  b.piece("play", "op.tower", lx, ly + 4, { h: westTowerH, w: 96 }, { z: 7 });
+  // Cable stays anchored behind the watchtower (z: 6 < 7) at its west upper/lower dougong brackets,
+  // landing squarely on the climbing Gate Road surface at each anchor point (zero floating ends!)
+  const stayX0 = lx - 44;
+  const stayTopY = ly - 538;
+  const stayMidY = ly - 392;
+  const stay1EndX = stayX0 - h(3.7);
+  const stay2EndX = stayX0 - h(2.2);
+  b.piece("play", "op.stay", stayX0, stayTopY, { dx: stay1EndX - stayX0, dy: yOn(ROAD_PTS(), stay1EndX) - 1 - stayTopY }, { z: 6 });
+  b.piece("play", "op.stay", stayX0, stayMidY, { dx: stay2EndX - stayX0, dy: yOn(ROAD_PTS(), stay2EndX) - 1 - stayMidY }, { z: 6 });
+  // Tucked procedural fallback strictly inside palace-watchtower's stone bastion & shaft (0 poking px)
+  b.piece("play", "op.tower", lx, ly + 2, { h: h(4.4), w: 42 }, { z: 7 });
 
   // --- Modular Foxiang Ge 佛香阁 Imperial Citadel ("frames" sprites on play plane, native level 1.0) ---
-  // 1. Continuous 3-part seamless limestone & white-marble balustrade terrace (144.50..176.00 H):
-  //    Each 1008x356 at native level 1.0 (10.50 H flush steps, zero mixels, 16.5 px architectural stone
-  //    courses matching op.tower & op.arch, tapered stone west approach meeting Gate Road smoothly,
-  //    and crisp 1x1 shadowed crag tips melting directly into the dark op.rock palace cliff massif!)
-  artSprite(b, "palace-terrace-w", "/tesu/art/palace-terrace-w/", h(149.75), FLOOR_Y + 8, 1.0, 800, false);
-  artSprite(b, "palace-terrace-m", "/tesu/art/palace-terrace-m/", h(160.25), FLOOR_Y + 8, 1.0, 800, false);
-  artSprite(b, "palace-terrace-e", "/tesu/art/palace-terrace-e/", h(170.75), FLOOR_Y + 8, 1.0, 800, false);
+  // 1. Continuous 3-part seamless limestone & white-marble balustrade terrace (144.50..176.00 H),
+  //    lifted to FLOOR_Y + 2 so the flat marble terrace top sits flush under Zhusha's boots at FLOOR_Y,
+  //    with cool weathered P.karst[4..8] cliff-skirt crags harmonized seamlessly into the karst below!
+  artSprite(b, "palace-terrace-w", "/art/parts/palace-terrace-w/", h(149.75), FLOOR_Y + 2, 1.0, 800, false);
+  artSprite(b, "palace-terrace-m", "/art/parts/palace-terrace-m/", h(160.25), FLOOR_Y + 2, 1.0, 800, false);
+  artSprite(b, "palace-terrace-e", "/art/parts/palace-terrace-e/", h(170.75), FLOOR_Y + 2, 1.0, 800, false);
 
-  // 2. Soaring 4-tier octagonal Foxiang Ge central pagoda keep (1140x1256 at native level 1.0 =
-  //    11.88 H wide x 13.08 H tall, seated flush on the marble terrace deck at FLOOR_Y + 6)
-  artSprite(b, "palace-keep", "/tesu/art/palace-keep/", h(160.2), FLOOR_Y + 6, 1.0, 900, false);
+  // 1b. Slope-matched mossy ashlar-to-karst west terrace transition bridging palace-terrace-w's left
+  //     edge (144.5 H) seamlessly into Gate Road's dark karst cliff rock & bamboo grove footing
+  artSprite(b, "palace-terrace-seam", "/art/parts/palace-terrace-seam/", h(144.80), FLOOR_Y + 2, 1.0, 420, false);
+
+  // 1c. Grounded forecourt bamboo grove rising from palace-terrace-seam's mossy flagstone ledge,
+  //     tucked cleanly behind palace-wing-w's overhanging jade eaves
+  b.sprite({ id: "forecourt-bamboo", plane: "play", kind: "op.bamboo", x: h(143.75), y: yOn(ROAD_PTS(), h(144.1)) + 2, p: { w: 68, h: 420 }, frames: 4, fps: 4 });
+
+  // 2. Soaring 4-tier octagonal Foxiang Ge central pagoda keep (1140x1256 at native level 1.0,
+  //    seated flush on the marble terrace deck at FLOOR_Y)
+  artSprite(b, "palace-keep", "/tesu/art/palace-keep/", h(160.2), FLOOR_Y, 1.0, 900, false);
 
   // 3. Flanking two-story jade-roofed pavilions & open-pillared crimson corridors (1118x606 at native
-  //    level 1.0 = 11.64 H wide x 6.31 H tall, exact 1:1 pixel match with op.doors, op.tower & Zhusha):
-  //    - West Wing (palace-wing-west): 1x1 native candlelit Hall of Works cavity behind animated op.doors
-  //    - East Wing (palace-wing, flip: true): mirrors cleanly east, ending flush at HALL_X1 = 176.0 H
-  artSprite(b, "palace-wing-w", "/tesu/art/palace-wing-west/", h(150.1), FLOOR_Y + 6, 1.0, 820, false);
-  artSprite(b, "palace-wing-e", "/tesu/art/palace-wing/", h(170.2), FLOOR_Y + 6, 1.0, 820, true);
+  //    level 1.0, bottom marble step seated flush at FLOOR_Y so Zhusha stands squarely on the terrace)
+  artSprite(b, "palace-wing-w", "/tesu/art/palace-wing-west/", h(150.1), FLOOR_Y, 1.0, 820, false);
+  artSprite(b, "palace-wing-e", "/tesu/art/palace-wing/", h(170.2), FLOOR_Y, 1.0, 820, true);
 
-  // 4. Festival banners strung cleanly from the West Watchtower's east main jade eave across the
-  //    forecourt bamboo gap directly to the West Pavilion's upturned west upper jade eave (144.48 H)
-  const bannerX0 = lx + 46;
-  const bannerY = FLOOR_Y - h(4.80);
-  b.sprite({ id: "hall-banners", plane: "play", kind: "op.banners", x: bannerX0, y: bannerY, p: { w: h(144.48) - bannerX0, drop: h(1.42), n: 3 }, frames: 4, fps: 6 });
+  // 3b. Native 1.0 Ink-Palace-matched West Watchtower standing flush on Gate Road (doorway threshold
+  //     at ay=738, mossy karst crags draping organically into the cliff below the road)
+  artSprite(b, "palace-watchtower", "/art/parts/palace-watchtower/", lx, ly + 2, 1.0, 900, false);
+
+  // 4. Festival banners strung cleanly from the West Watchtower's upper-east column/bracket (physically
+  //    tied with zero floating rope gap) across the bamboo gap to the West Pavilion's upturned upper jade eave
+  const bannerX0 = lx + 44;
+  const bannerY = ly - 532;
+  const bannerEndY = FLOOR_Y - 464;
+  b.sprite({ id: "hall-banners", plane: "play", kind: "op.banners", x: bannerX0, y: bannerY, p: { w: h(144.58) - bannerX0, dy: bannerEndY - bannerY, drop: h(1.42), n: 3 }, frames: 4, fps: 6 });
 
   // 5. Animated swinging imperial crimson & rosewood-lattice doors pixel-locked 1:1 inside West Pavilion's
-  //    exact doorway cavity (x = 223..385, y = 427..574 at native level 1.0 -> world x 14074, w 162, h 147)
+  //    exact doorway cavity (shifted -6 px with palace-wing-w to y = FLOOR_Y - 31)
   b.sprite({
     id: "hall-doors-leaves",
     plane: "play",
     kind: "op.doors",
     x: 14074,
-    y: FLOOR_Y - 25,
+    y: FLOOR_Y - 31,
     p: { w: 162, h: 147, frames: 12 },
     frames: 12,
     frame: 0,

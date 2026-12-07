@@ -215,6 +215,7 @@ export class TileStore {
               const done = this.sprWait.get(d.key);
               this.sprWait.delete(d.key);
               done?.(d.rgba ? { rgba: new Uint8Array(d.rgba), w: d.w!, h: d.h!, ax: d.ax!, ay: d.ay! } : null);
+              if (!this.paused) this.feedSlot(slot);
               return;
             }
             this.inFlight--;
@@ -226,7 +227,7 @@ export class TileStore {
               this.readyUploads.push({ key: d.key, px: new Uint8Array(d.px), ms: d.ms });
             }
             // (engine, perf) the worker that answered gets the next job now, unless paused or upload queue is full.
-            if (!this.paused && this.readyUploads.length < 32) this.feed(slot);
+            if (!this.paused && this.readyUploads.length < 48) this.feedSlot(slot);
           };
           w.onerror = (e) => console.error("plate worker", e.message);
           this.workers.push(slot);
@@ -349,6 +350,14 @@ export class TileStore {
 
   private drainUploads(maxUploads: number, budgetMs: number): void {
     if (!this.readyUploads.length) return;
+    // Prioritize currently visible (`shown`) tiles ahead of off-screen prefetch tiles when capped.
+    if (this.readyUploads.length > maxUploads) {
+      this.readyUploads.sort((a, b) => {
+        const ea = this.entries.get(a.key), eb = this.entries.get(b.key);
+        const sa = ea?.shown ? 0 : 1, sb = eb?.shown ? 0 : 1;
+        return sa - sb || (ea?.pri ?? 99) - (eb?.pri ?? 99);
+      });
+    }
     const t0 = performance.now();
     let done = 0;
     while (this.readyUploads.length && done < maxUploads) {
@@ -359,8 +368,83 @@ export class TileStore {
     }
   }
 
+  /** True when any queued plate tile is urgently needed on screen (or imminent arrival/fall). */
+  private hasUrgentTile(): boolean {
+    if (!this.queue.size) return false;
+    this.ensureSorted();
+    for (let i = this.sorted.length - 1; i >= 0; i--) {
+      const j = this.sorted[i]!;
+      if (this.queue.has(j.key)) return j.pri < 10;
+    }
+    return false;
+  }
+
+  /** Dispatches one queued sprite frame to `slot` if permitted. */
+  private dispatchSprite(slot: { w: Worker; busy: number }): boolean {
+    if (!this.sprQueue.length || this.sync || slot.busy >= 2) return false;
+    const { job, done } = this.sprQueue.shift()!;
+    slot.busy++;
+    this.sprInFlight++;
+    this.sprWait.set(job.key, done);
+    try {
+      slot.w.postMessage({ sprite: true, ...job });
+      return true;
+    } catch {
+      // (params a worker cannot be sent: painted on the main thread)
+      slot.busy--;
+      this.sprInFlight--;
+      this.sprWait.delete(job.key);
+      done(null);
+      return false;
+    }
+  }
+
+  /** Feeds a single worker slot cleanly without starving urgent plate tiles behind sprites. */
+  private feedSlot(slot: { w: Worker; busy: number }): void {
+    if (this.paused || this.sync) return;
+    const urgent = this.hasUrgentTile();
+    const maxSpr = urgent ? Math.max(1, Math.floor(this.workers.length / 2)) : this.workers.length;
+    if (urgent) {
+      while (slot.busy < 2) {
+        if (this.feed(slot)) continue;
+        if (this.sprQueue.length && this.sprInFlight < maxSpr && this.dispatchSprite(slot)) continue;
+        break;
+      }
+      return;
+    }
+    if (this.sprQueue.length && slot.busy < (this.queue.size ? 1 : 2)) this.dispatchSprite(slot);
+    while (slot.busy < 2 && this.feed(slot)) { /* fed */ }
+    if (!this.queue.size) {
+      while (slot.busy < 2 && this.dispatchSprite(slot)) { /* fed */ }
+    }
+  }
+
   private feedAll(): void {
-    if (this.paused || this.sync || !this.bakeIndexReady || !this.queue.size || this.sprQueue.length || this.readyUploads.length >= 32) return;
+    if (this.paused || this.sync || !this.bakeIndexReady || this.readyUploads.length >= 48) return;
+    const urgent = this.hasUrgentTile();
+    const maxSpr = urgent ? Math.max(1, Math.floor(this.workers.length / 2)) : this.workers.length;
+    if (urgent) {
+      // Pass 1: give every idle worker an urgent on-screen tile FIRST so sky holes never wait behind slow sprites.
+      for (const slot of this.workers) {
+        if (slot.busy < 1) this.feed(slot);
+      }
+      // Pass 2: allow bounded concurrent sprite painting alongside tiles (never starving tile slots!).
+      for (const slot of this.workers) {
+        if (slot.busy < 2 && this.sprQueue.length && this.sprInFlight < maxSpr) this.dispatchSprite(slot);
+      }
+      // Pass 3: top up every remaining worker slot with plate tiles.
+      for (const slot of this.workers) {
+        while (slot.busy < 2 && this.feed(slot)) { /* fed */ }
+      }
+      return;
+    }
+    if (this.sprQueue.length) {
+      const most = this.queue.size ? 1 : 2;
+      for (const slot of this.workers) {
+        while (slot.busy < most && this.sprQueue.length) this.dispatchSprite(slot);
+      }
+    }
+    if (!this.queue.size) return;
     for (const slot of this.workers) {
       while (slot.busy < 2 && this.feed(slot)) { /* fed */ }
     }
@@ -404,7 +488,19 @@ export class TileStore {
   /** Asks for a tile ahead of need (prefetch) without marking it used this frame. */
   want(plane: PlaneId, level: number, tx: number, ty: number, pri: number): void {
     const k = key(plane, level, tx, ty);
-    if (this.entries.has(k)) return;
+    const prev = this.entries.get(k);
+    if (prev) {
+      if (prev.layer === -1) {
+        prev.used = Math.max(prev.used, this.frame - 1);
+        if (pri < prev.pri) prev.pri = pri;
+        const j = this.queue.get(k);
+        if (j && pri < j.pri) {
+          j.pri = pri;
+          this.sortedDirty = true;
+        }
+      }
+      return;
+    }
     this.entries.set(k, { layer: -1, used: this.frame - 1, pri });
     this.queue.set(k, { key: k, plane, level, tx, ty, pri });
     this.sortedDirty = true;
@@ -569,7 +665,7 @@ export class TileStore {
 
   /** (engine, perf) One worker's next job: pops the highest-priority ready job from the cached sorted tail. */
   private feed(slot: { w: Worker; busy: number }): boolean {
-    if (this.paused || this.sync || !this.bakeIndexReady || slot.busy >= 2 || !this.queue.size || this.sprQueue.length || this.readyUploads.length >= 32) return false;
+    if (this.paused || this.sync || !this.bakeIndexReady || slot.busy >= 2 || !this.queue.size || this.readyUploads.length >= 48) return false;
     const best = this.popReadyJob();
     if (!best) return false;
     this.dispatchJob(slot, best);
@@ -581,30 +677,6 @@ export class TileStore {
     this.watchdog();
     if (this.paused) return;
     this.drainUploads(maxUploads, maxUploads <= 4 ? 3 : Math.min(6, budgetMs));
-    // (round 7) sprite frames first: one is on screen now, a tile may only be the margin's. (The opening's fix
-    // pass, film v0: while tiles wait, sprites take one of a worker's two places, not both: a steady stream of
-    // sprite frames, a giant's frames at each new zoom of a camera move, kept every place full and no tile was
-    // sent for 24 s of the opening on a slow machine.)
-    if (this.sprQueue.length && !this.sync) {
-      const most = this.queue.size ? 1 : 2;
-      for (const slot of this.workers) {
-        while (slot.busy < most && this.sprQueue.length) {
-          const { job, done } = this.sprQueue.shift()!;
-          slot.busy++;
-          this.sprInFlight++;
-          this.sprWait.set(job.key, done);
-          try {
-            slot.w.postMessage({ sprite: true, ...job });
-          } catch {
-            // (params a worker cannot be sent: painted on the main thread)
-            slot.busy--;
-            this.sprInFlight--;
-            this.sprWait.delete(job.key);
-            done(null);
-          }
-        }
-      }
-    }
     // drop requests nobody has looked at for a while (the camera moved on); amortized every 30 frames
     if (this.queue.size && (this.sync || this.frame - this.lastPrune >= 30)) {
       this.lastPrune = this.frame;
@@ -622,12 +694,18 @@ export class TileStore {
         }
       }
     }
-    if (!this.queue.size) return;
     if (!this.sync && !this.bakeIndexReady) {
-      if (!this.firstSend) this.firstSend = performance.now();
+      if (this.queue.size && !this.firstSend) this.firstSend = performance.now();
+      // Still allow sprites while waiting on the baked tile index
+      if (this.sprQueue.length) {
+        for (const slot of this.workers) {
+          while (slot.busy < 1 && this.sprQueue.length) this.dispatchSprite(slot);
+        }
+      }
       return;
     }
     if (this.sync) {
+      if (!this.queue.size) return;
       // (engine, perf) the page loads the world's painters only when it paints itself (the workers stopped)
       if (!this.paintersHere) {
         this.loadingPainters ??= import("../world/index.ts").then(() => { this.paintersHere = true; });

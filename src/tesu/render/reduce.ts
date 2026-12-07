@@ -307,7 +307,14 @@ export class ActorLayer {
     const [fx0, fy0, fx1, fy1] = m.rect;
     gl.useProgram(p);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (mirror !== null) {
+      // Tag reflected actor texels with alpha 0.05 (distinct from sky 0.0 and land/fog > 0.08) so WATER_FS's
+      // land-gap filler never clones Zhusha's boots upward into open water and never overwrites her reflection.
+      gl.blendColor(0, 0, 0, 0.05);
+      gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    } else {
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.target.color.tex);
     gl.uniform1i(u.uTex!, 0);
@@ -319,5 +326,6 @@ export class ActorLayer {
     gl.uniform4f(u.uRect!, fx0, fy0, fx1, fy1);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (mirror !== null) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 }

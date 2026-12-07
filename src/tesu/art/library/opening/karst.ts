@@ -321,16 +321,17 @@ function lookOf(p: KarstP, row: number): Look {
   // front of it)
   if (look === "far" || look === "mid") {
     const r = look === "far" ? row : row + 1;
-    return { rock: P.range, veg: P.range, dark: P.range, lit: 0.2 + r * 0.06, shade: 0.52 - r * 0.07, vegT: 0.66 - r * 0.1, detail: look === "far" ? 0 : 1, foot: 0.6 };
+    return { rock: P.range, veg: P.range, dark: P.range, lit: 0.22 + r * 0.06, shade: 0.58 - r * 0.07, vegT: 0.7 - r * 0.09, detail: look === "far" ? 0 : 1, foot: look === "far" ? 0.62 : 0.5 };
   }
-  if (row > 0) return { rock: P.karst, veg: P.pine, dark: P.pine, lit: 0.18, shade: 0.5, vegT: 0.15, detail: 1, foot: 0.4 };
-  return { rock: P.karst, veg: P.moss, dark: P.pine, lit: 0.1, shade: 0.5, vegT: 0.4, detail: 2, foot: 0.3 };
+  if (row > 0) return { rock: P.karst, veg: P.pine, dark: P.pine, lit: 0.24, shade: 0.6, vegT: 0.22, detail: 1, foot: 0.34 };
+  // Unified weathered cool-slate alpine karst matching Storr crags (P.karst[2..8], never pale chalk plaster)
+  return { rock: P.karst, veg: P.moss, dark: P.pine, lit: 0.32, shade: 0.72, vegT: 0.38, detail: 2, foot: 0.18 };
 }
 
 /**
  * The forest's own five steps for a look, light to dark: a lit rim, the canopy, its shade, the
- * pockets between clumps and the deepest of them. Cooler and greyer than the play plane's
- * greens (P2 sits far off: decision 2); the far looks stay in the range's blue-grey.
+ * pockets between clumps and the deepest of them. Harmonized with Storr crag alpine moss & pine;
+ * the far looks stay in the range's blue-grey.
  */
 function forestOf(K: Look): number[] {
   if (K.veg === P.range) {
@@ -338,7 +339,7 @@ function forestOf(K: Look): number[] {
     return [R[Math.min(6, 1 + o)]!, R[Math.min(6, 2 + o)]!, R[Math.min(6, 3 + o)]!, R[Math.min(6, 4 + o)]!, R[Math.min(6, 5 + o)]!];
   }
   if (K.veg === P.pine) return [P.pine[0]!, P.pine[1]!, P.pine[2]!, P.pine[3]!, P.pine[4]!];
-  return [P.moss[3]!, P.pine[0]!, P.pine[1]!, P.pine[2]!, P.pine[3]!];
+  return [P.moss[2]!, P.moss[4]!, P.moss[6]!, P.pine[3]!, P.pine[4]!];
 }
 
 /**
@@ -557,64 +558,91 @@ function paintLobe(c: PaintCtx, f: Form, L: Lobe, K: Look, green: number, first:
         b.set(x, y, toneK(ramp, clamp(t, 0, 1), x, y, kc, 0.2));
         continue;
       }
-      let t = u < ridge ? K.lit + 0.1 * clamp((u + 1) / (ridge + 1), 0, 1) : K.shade + 0.1 * clamp((u - ridge) / (1 - ridge), 0, 1);
+      let t = u < ridge ? K.lit + 0.14 * clamp((u + 1) / (ridge + 1), 0, 1) : K.shade + 0.12 * clamp((u - ridge) / (1 - ridge), 0, 1);
       if (L.ink && d >= 0.25) {
-        // fissures: wandering dark lines down from the summit, and the ledges' shadows
+        // fluted vertical crag ribs & deep fissures matching Storr spires
+        const rib = fbm(lx / 7, a / 26, L.seed + 79, 2) - 0.5;
+        t += rib * 0.22;
         for (let q = 0; q < 3; q++) {
-          if (hash1(q, L.seed + 80) > 0.75) continue;
+          if (hash1(q, L.seed + 80) > 0.78) continue;
           const fu = (hash1(q, L.seed + 81) - 0.5) * 1.3 + (vnoise1(a / 25 + q * 4, L.seed + 82) - 0.5) * 0.25;
-          const len = L.h * (0.25 + 0.6 * hash1(q, L.seed + 83));
-          if (L.h - a < len && Math.abs(u - fu) * (u < 0 ? hl : hr) < 0.6 / d) t += 0.22;
+          const len = L.h * (0.3 + 0.62 * hash1(q, L.seed + 83));
+          const fdx = (u - fu) * (u < 0 ? hl : hr);
+          if (L.h - a < len) {
+            if (Math.abs(fdx) < 0.85 / d) t += 0.24;
+            else if (fdx < 0 && fdx > -2.4 / d) t -= 0.1;
+          }
         }
         const bh = Math.max(6, L.h * 0.13);
-        if (((a % bh) + bh) % bh < 1.2 / d && vnoise1(lx / 9, L.seed + 84) > 0.45) t += 0.15;
+        const tiltA = a + lx * 0.14;
+        if (((tiltA % bh) + bh) % bh < 1.3 / d && vnoise1(lx / 9, L.seed + 84) > 0.42) t += 0.16;
       }
       if (!L.ink && K.detail > 0 && d >= 0.25) {
-        // bedded limestone, simplified for the distance: a few big beds stepping up the face, each
-        // ledge a lit lip over the shadow of its overhang, joints cutting the beds into blocks of
-        // their own tones; green only as a cap on a ledge's top (lit side mostly)
-        const beds = bedsOf(L);
-        let k = -1, ba = 0;
-        for (let q = 0; q < beds.length; q++) {
-          const at = beds[q]![0] + 1.6 * (vnoise1(lx / 18, L.seed + 210 + q) - 0.5);
-          if (at <= a) { k = q; ba = at; }
-        }
-        const nb = k + 1 < beds.length ? beds[k + 1]![0] + 1.6 * (vnoise1(lx / 18, L.seed + 211 + k) - 0.5) : L.h + 99;
-        const open = vnoise1(lx / 13, L.seed + 220 + k) > 0.22;
-        if (k + 1 < beds.length && open && nb - a < beds[k + 1]![1] / Math.max(0.5, d) + 0.6) t += 0.17;
-        else if (k >= 0 && open && a - ba < 1.1 / d) t -= 0.12;
-        // (the ledge's moss cap: a lumpy strip on the ledge's top, broken, mostly on the lit side)
-        if (k >= 0 && green > 0 && beds[k]![2] > 0.3 && a >= ba) {
-          const mh = (1.2 + 2.8 * vnoise1(lx / 5, L.seed + 230 + k)) * (vnoise1(lx / 17, L.seed + 231 + k) > 0.45 - 0.3 * clamp(-u, 0, 1) ? 1 : 0);
-          if (a - ba < mh) {
+        // Sculpted craggy alpine slate facets + angled strata + mossy diagonal talus shoulders
+        // (eliminates flat chalk-block masonry clash against Storr crags)
+        const tilt = (f.lean >= 0 ? 1 : -1) * 0.18;
+        const diagA = a + (lx - m) * tilt;
+        // Bold fractured crag facets (angular lit shoulders & recessed dark slate clefts)
+        const cragMacro = fbm(lx / 18, diagA / 24, L.seed + 251, 2) - 0.5;
+        const cragFacet = vnoise((lx + a * 0.24) / 8.5, diagA / 15, L.seed + 252) - 0.5;
+        const flute = vnoise(lx / 4.2, a / 28, L.seed + 253) - 0.5;
+        t += cragMacro * 0.22 + cragFacet * 0.20 + flute * 0.12;
+        // Mossy alpine turf shoulders sloping diagonally over lower/mid crag flanks (harmonizes with Storr grassy slopes)
+        if (K.detail >= 2 && green > 0 && a < L.h * 0.62 && a > 5) {
+          const slopeH = L.h * (f.kind === "cone" ? 0.52 : 0.34) * clamp(0.95 - u * 0.55, 0.15, 1.15);
+          const diagBand = vnoise((lx - a * 0.72) / 26, (a + lx * 0.32) / 14, L.seed + 260);
+          const turfMask = clamp((slopeH - a) / (L.h * 0.18), 0, 1) * (u < ridge + 0.18 ? 1 : 0.45);
+          if (turfMask > 0.25 && diagBand > 0.66 - 0.22 * turfMask) {
             const V = forestOf(K);
-            const ii = (a - ba > mh - 1.1 / d && u < ridge ? 0 : 1) + (u > ridge ? 1 : 0) - Math.round(footK * 2);
+            const litGrass = u < ridge && diagBand > 0.74;
+            const ii = (litGrass ? 0 : u < ridge ? 1 : 2) + (a < L.h * 0.15 ? 1 : 0) - Math.round(footK * 1.5);
             b.set(x, y, V[clamp(ii, 0, 4)]!);
             continue;
           }
         }
-        // joints: a dark crack with a lit edge on its sunward side; each block its own tone
+        // Angled weathered strata overhangs & moss-capped rock ledges (not ruler-flat horizontal bricks)
+        const beds = bedsOf(L);
+        let k = -1, ba = 0;
+        for (let q = 0; q < beds.length; q++) {
+          const at = beds[q]![0] - (lx - m) * tilt * 0.85 + 3.2 * (vnoise1(lx / 16, L.seed + 210 + q) - 0.5);
+          if (at <= a) { k = q; ba = at; }
+        }
+        const nb = k + 1 < beds.length ? beds[k + 1]![0] - (lx - m) * tilt * 0.85 + 3.2 * (vnoise1(lx / 16, L.seed + 211 + k) - 0.5) : L.h + 99;
+        const open = vnoise1(lx / 13, L.seed + 220 + k) > 0.26;
+        if (k + 1 < beds.length && open && nb - a < beds[k + 1]![1] / Math.max(0.5, d) + 0.8) t += 0.18;
+        else if (k >= 0 && open && a - ba < 1.3 / d) t -= 0.13;
+        // Ledge moss drape: richer organic moss pockets along weathered shelves
+        if (k >= 0 && green > 0 && beds[k]![2] > 0.26 && a >= ba) {
+          const mh = (1.6 + 4.2 * vnoise1(lx / 5.5, L.seed + 230 + k)) * (vnoise1(lx / 15, L.seed + 231 + k) > 0.38 - 0.28 * clamp(-u, 0, 1) ? 1 : 0);
+          if (a - ba < mh) {
+            const V = forestOf(K);
+            const ii = (a - ba > mh - 1.2 / d && u < ridge ? 0 : 1) + (u > ridge ? 1 : 0) - Math.round(footK * 1.5);
+            b.set(x, y, V[clamp(ii, 0, 4)]!);
+            continue;
+          }
+        }
+        // Deep fractured vertical crag clefts with sunlit left lips (replaces stiff 1px brick joints)
         let j = 0;
-        const nj = 1 + Math.floor(hash1(k + 3, L.seed + 240) * 3);
+        const nj = 2 + Math.floor(hash1(k + 3, L.seed + 240) * 3);
         for (let q = 0; q < nj; q++) {
-          const ju = -0.85 + 1.7 * hash1(q + k * 7, L.seed + 241) + 0.08 * (vnoise1(a / 9, L.seed + 242 + q) - 0.5);
+          const ju = -0.82 + 1.64 * hash1(q + k * 7, L.seed + 241) + 0.14 * (vnoise1(a / 13, L.seed + 242 + q) - 0.5);
           const dx = (u - ju) * (u < 0 ? hl : hr);
-          if (Math.abs(dx) < 0.55 / d) t += 0.2;
-          else if (dx < 0 && dx > -1.6 / d) t -= 0.05;
+          if (Math.abs(dx) < 0.85 / d) t += 0.23;
+          else if (dx > 0 && dx < 2.2 / d) t += 0.11;
+          else if (dx < 0 && dx > -2.4 / d) t -= 0.11;
           if (u > ju) j++;
         }
-        t += (hash1(k * 13 + j, L.seed + 243) - 0.5) * 0.1;
+        t += (hash1(k * 13 + j, L.seed + 243) - 0.5) * 0.14;
       }
-      if (edgeR) t += 0.14;
-      else if (edgeL && !first) t -= 0.08;
+      if (edgeR) t += 0.15;
+      else if (edgeL && !first) t -= 0.1;
       if (K.detail >= 1 && d >= 0.25) {
-        // (dark streaks only where water runs down, and the stain under the canopy)
-        if (vnoise(lx / 1.8, a / 34, L.seed + 3) > 0.76) t += 0.08;
-        if (below < capD * 1.6 + 16 && vnoise(lx / 2.2, a / 14, L.seed + 5) > 0.72) t += 0.1;
+        // Dark wet mineral streaks and canopy shadow stains
+        if (vnoise(lx / 1.9, a / 34, L.seed + 3) > 0.72) t += 0.11;
+        if (below < capD * 1.6 + 18 && vnoise(lx / 2.2, a / 14, L.seed + 5) > 0.68) t += 0.12;
       }
-      // paler toward the foot, where the form rises out of the mist; standing in the lake, darker
-      // and wetter toward the water instead
-      t = wetForm ? t + 0.34 * wetK : t * (1 - footK);
+      // Subtle atmospheric lift near base (or dark wet splash band where standing in Kagami's lake)
+      t = wetForm ? t + 0.30 * wetK : t * (1 - footK * 0.65);
       b.set(x, y, toneK(K.rock, clamp(t, 0, 1), x, y, kc));
     }
     if (f.fall && first && d >= 0.25 && a < L.h * 0.82 && veil <= 1) {
@@ -887,8 +915,13 @@ function paintVeil(c: PaintCtx, f: Form, L: Lobe, y: number, a: number, fallX: n
   while (s < ledges.length && ledges[s]! > a) s++;
   const top = s === 0 ? a0 : ledges[s - 1]!;
   const ds = top - a;
+  // Smooth rock-hugging shift across ledges (eliminates hard step-kinks)
   let shift = 0;
-  for (let k = 0; k < s; k++) shift += (hash1(80 + k, f.seed) < 0.5 ? -1 : 1) * L.hw * (0.05 + 0.08 * hash1(84 + k, f.seed));
+  for (let k = 0; k < s; k++) {
+    const stepAmt = (hash1(80 + k, f.seed) < 0.5 ? -1 : 1) * L.hw * (0.05 + 0.08 * hash1(84 + k, f.seed));
+    const blend = k === s - 1 ? clamp(ds / 12, 0, 1) : 1;
+    shift += stepAmt * blend * blend * (3 - 2 * blend);
+  }
   const bend = Math.sin(a / 41 + f.seed) * Math.min(2.4, (a0 - a) / 30) + (vnoise1(a / 70, f.seed + 63) - 0.5) * L.hw * 0.07;
   const cx = fallX + f.lean * a + bend + shift;
   const base = Math.max(0.9 / d, L.hw * 0.035 * veil);
@@ -901,51 +934,71 @@ function paintVeil(c: PaintCtx, f: Form, L: Lobe, y: number, a: number, fallX: n
   // dark notch cut in the rock above it (paintNotch)
   const lipK = clamp((a0 - a) / Math.max(4, L.h * 0.06), 0, 1);
   half *= 0.78 + 0.22 * Math.sqrt(lipK);
-  // the burst where it strikes the ledge above (this drop's first rows)
-  const sh = (2.2 + 2 * vnoise1(a, f.seed + 64)) / Math.max(0.5, d);
-  // (and the foam thrown up over the ledge just before it strikes: a lumpy blob, never a bar)
-  const toNext = s < ledges.length ? a - ledges[s]! : Infinity;
-  const crest = toNext < (1.5 + 2.5 * vnoise1(a * 0.7, f.seed + 68)) / Math.max(0.5, d);
-  const splash = (s > 0 && ds < sh) || crest;
-  if (splash) half = Math.max(half, wS) * (crest ? 1.12 : 1.3);
+  // Smooth Gaussian ledge-impact plume centered softly on each rock shelf (eliminates straight horizontal dotted spray bars!)
+  let nearLedge = 0;
+  for (let k = 0; k < ledges.length; k++) {
+    const dist = ledges[k]! - a; // >0 just below ledge
+    if (Math.abs(dist) < 14) {
+      const rad = dist < 0 ? 3.8 : 6.8;
+      nearLedge = Math.max(nearLedge, Math.exp(-Math.pow(dist / rad, 2)));
+    }
+  }
+  const splash = nearLedge > 0.22;
+  half *= 1 + 0.28 * nearLedge;
   // the spray bloom at the foot, where it meets the mist
   const bloomH = Math.max(12, L.h * 0.16);
   const bloom = clamp(1 - a / bloomH, 0, 1);
   half *= 1 + 2.4 * bloom * bloom;
   // a split round a rib of rock in one drop
-  const split = s > 0 && !splash && hash1(95 + s, f.seed) < 0.4 && ds > sh * 2;
+  const split = s > 0 && nearLedge < 0.32 && hash1(95 + s, f.seed) < 0.4 && ds > 5;
   const C = P.cloud;
-  const reach = splash ? 2.3 : 1;
+  const reach = 1.44 + 0.34 * nearLedge;
   const X0 = Math.floor(c.X(cx - half * reach)), X1 = Math.ceil(c.X(cx + half * reach));
   for (let x = Math.max(X0, b.ox); x < Math.min(X1, b.x1); x++) {
     const lx = c.lx(x + 0.5);
     const u = (lx - cx) / half;
-    if (splash && Math.abs(u) > 1) {
-      // drops flung out to the sides of the burst, falling back
-      const k = (Math.abs(u) - 1) / (reach - 1);
-      if (bay(x, y, cellOf(d)) < 0.35 * (1 - k) && hash1(Math.floor(lx * 2) + Math.floor(a) * 131, f.seed + 66) < 0.5) b.set(x, y, C[1]!);
+    if (Math.abs(u) > 1 && nearLedge > 0.25) {
+      // Soft rounded mist puff fanning gently from the ledge impact (zero straight horizontal dotted lines!)
+      const k = (Math.abs(u) - 1) / Math.max(0.1, reach - 1);
+      const puff = fbm(lx / 4.2, a / 4.8, f.seed + 66, 2) * nearLedge * (1 - k);
+      if (puff > 0.34) b.set(x, y, puff > 0.52 ? C[1]! : C[2]!);
+      continue;
+    }
+    // Softly feathered wet rock cleft recession hugging the cascade's flanks (organic fbm contours —
+    // ZERO straight vertical dark stippled border!)
+    if (!splash && bloom < 0.35 && Math.abs(u) > 1.0 && Math.abs(u) < 1.38) {
+      const k = (Math.abs(u) - 1.0) / 0.38;
+      const cleftN = fbm(lx / 4.8, a / 13, f.seed + 77, 2);
+      if (cleftN > 0.46 + k * 0.42) {
+        b.set(x, y, cleftN > 0.72 && k < 0.45 ? P.karst[6]! : P.range[5]!);
+      }
       continue;
     }
     if (u < -1 || u > 1) continue;
     if (split && Math.abs(u - 0.1 * Math.sin(a / 9)) < 0.17 + 0.08 * Math.min(1, ds / 20)) continue;
-    // ragged sides: the edges dither out, more so lower down and in the bloom
+    // Feathered painterly mist-wisp flanks (organic fbm edge mask — eliminates straight vertical Bayer stipple!)
     const edge = 1 - Math.abs(u);
-    const keepA = clamp(edge * (2.4 - 1.2 * bloom) + 0.15 * (vnoise(lx / 2, a / 5, f.seed + 64) - 0.5), 0, 1);
-    if (bay(x, y, cellOf(d)) >= (bloom > 0 ? keepA * (1 - 0.55 * bloom) : keepA > 0.55 ? 1 : keepA) * (0.85 + 0.15 * lipK)) continue;
-    // the spill over the lip: its top rows lit, the water bulging forward over the edge
-    if (s === 0 && a0 - a < 1.6 / Math.max(0.5, d) + 0.8 * vnoise1(lx / 2, f.seed + 70)) { b.set(x, y, Math.abs(u) < 0.8 ? P.paper[0]! : C[1]!); continue; }
-    if (splash) {
-      // (the foam's lower edge is lumpy: never a bar across the fall)
-      const fe = sh * (0.55 + 0.6 * vnoise1(lx / 2.2, f.seed + 67));
-      if (!crest && ds > fe) { if (bay(x, y, cellOf(d)) < 0.5) b.set(x, y, C[1]!); continue; }
-      if (crest && toNext > (1 + 2.5 * vnoise1(lx / 1.8, f.seed + 69)) / Math.max(0.5, d)) { if (bay(x, y, cellOf(d)) < 0.25) b.set(x, y, C[1]!); continue; }
-      b.set(x, y, Math.abs(u) < 0.75 ? P.paper[0]! : C[1]!);
+    const mistEdge = fbm(lx / 3.6, a / 10, f.seed + 64, 2);
+    const keepA = clamp(edge * (2.2 - 1.0 * bloom) + (mistEdge - 0.48) * 0.65 + nearLedge * 0.22, 0, 1) * (0.85 + 0.15 * lipK);
+    if (keepA < (bloom > 0 ? 0.32 + 0.24 * bloom : 0.30)) continue;
+    // Outer feathered mist-aqua halo along the cascade silhouette
+    if (keepA < 0.48 && nearLedge < 0.45) {
+      b.set(x, y, u > 0.25 ? P.jade[1]! : C[2]!);
       continue;
     }
-    // strands: a few brighter ribbons of foam over a cooler body; the shaded right edge cooler
-    const strand = vnoise1(u * 2.6 + a / 90, f.seed + 65) + 0.25 * (vnoise(lx / 1.5, a / 7, f.seed + 66) - 0.5);
-    let i = strand > 0.62 ? 0 : strand > 0.4 ? 1 : 2;
-    if (u > 0.55) i = Math.min(4, i + 1);
+    // the spill over the lip: its top rows lit, the water bulging forward over the edge
+    if (s === 0 && a0 - a < 1.6 / Math.max(0.5, d) + 0.8 * vnoise1(lx / 2, f.seed + 70)) { b.set(x, y, Math.abs(u) < 0.8 ? P.paper[0]! : C[1]!); continue; }
+    if (nearLedge > 0.45) {
+      // Soft curved billowing foam cushion breaking over the rock shelf (never a sharp horizontal bar!)
+      const foamB = fbm(lx / 4.0, a / 4.5, f.seed + 67, 2);
+      b.set(x, y, (Math.abs(u) < 0.65 && foamB > 0.44) ? C[0]! : foamB > 0.32 ? C[1]! : C[2]!);
+      continue;
+    }
+    // strands: silky braided ribbons of sunlit foam over cool jade-cyan water; softly shaded east flank
+    const strand = vnoise1(u * 2.6 + a / 90, f.seed + 65) + 0.25 * (vnoise(lx / 1.8, a / 8, f.seed + 66) - 0.5);
+    if (u > 0.54 && strand < 0.48 && bloom < 0.35) { b.set(x, y, strand < 0.34 ? P.jade[1]! : P.jade[0]!); continue; }
+    let i = strand > 0.64 ? 0 : strand > 0.42 ? 1 : 2;
+    if (u > 0.52) i = Math.min(3, i + 1);
     if (bloom > 0.4) i = Math.max(0, i - 1);
     b.set(x, y, C[i]!);
   }
@@ -1098,12 +1151,10 @@ export function mistBank(c: PaintCtx, x0: number, x1: number, by: number, mh: nu
         cov = Math.max(cov, dens * (1 - v * v) * Math.pow(1 - al * al, 0.6) * (0.5 + 0.8 * vnoise(lx / (mh * 0.5), a / (mh * 0.3), seed + 18)));
       }
       if (thin > 0 && onLake > 0.4) {
-        // on the lake it is a veil of haze over the feet, not a body: mostly the three dissolve
-        // steps, solid only in its thickest lumps, so the rock and its wet foot read through it
-        // (soft lobes: solid where thick, one cell of dither on their boundary, nothing between)
-        const v = cov * (0.62 + 0.38 * lobe);
-        if (v >= 1.02) { b.set(x, y, li(v > 1.3 && a > coreL - 2 / d ? 1 : v < 1.1 ? 3 : 2)); continue; }
-        if (v >= 0.92 && bay(x, y, kc) < 0.5) b.set(x, y, li(3));
+        // on the lake it is a soft broken veil of haze over the feet, never a solid white bar
+        const v = cov * (0.55 + 0.35 * lobe);
+        if (v >= 1.12) { b.set(x, y, li(v > 1.38 && a > coreL - 2 / d ? 1 : v < 1.2 ? 3 : 2)); continue; }
+        if (v >= 0.96 && bay(x, y, kc) < 0.5) b.set(x, y, li(3));
         continue;
       }
       if (cov >= 0.85) {

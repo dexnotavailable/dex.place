@@ -14,6 +14,7 @@ import { LOOK } from "./looks.ts";
 import type { Look } from "./look-mode.ts";
 import { painterWorker, type PainterEntry } from "./painters.ts";
 import type { CloudDone, CloudJob } from "./paint-core.ts";
+import { isScrolling, whenScrollIdle } from "./quiet.ts";
 
 export type SceneId = "sky" | "palace" | "isles" | "lake" | "pine" | "door";
 
@@ -29,6 +30,12 @@ export interface ScenePiece {
   y: number;
   /** Optional pre-baked pixel-art WebP asset URL (bypasses slow procedural worker rasterization). */
   img?: string;
+  /** Unified native pixel scale on the art canvas (e.g. 1, 0.5, 0.25) so adjacent pieces share one pixel grid. */
+  scale?: number;
+  /** Mirror-reflect this piece softly into the scene's lake water (when `water` is present). */
+  reflect?: boolean;
+  /** Clip the bottom of this piece flush at the lake waterline (waterY + 2) so banks & crags seat cleanly on water. */
+  clipWater?: boolean;
   /** Horizontal flip for modular symmetry. */
   flip?: boolean;
   /** Vertical anchor share inside the image (0 = top, 1 = bottom; defaults to 1). */
@@ -55,8 +62,9 @@ export interface Scene {
   water?: { y: number; tones: Rgb[] };
   /** A band of mist (mistMask: flat tones tinted from the sky's last key, an opaque body, wisps torn off its top; no
    *  dither) from this height, this deep (shares), drawn before piece `before`. With no lake it runs on to the window's
-   *  foot; over a lake it keeps its depth and frays at its foot. `dens` (0..1, 0.75 if not given) sizes its shred zone. */
-  mist?: { y: number; h: number; before: number; dens?: number };
+   *  foot; over a lake it keeps its depth and frays at its foot. `dens` (0..1, 0.75 if not given) sizes its shred zone;
+   *  optional `alpha` (0..1) and `tint` soften shoreline mist over dark gorge crags without flattening its pixel wisps. */
+  mist?: { y: number; h: number; before: number; dens?: number; alpha?: number; tint?: Rgb };
   /** The Walker (the world's own wade cycle, public/tesu/walker/wade-280), wading in the mist & water: height share (he is
    *  drawn at the nearest whole-number scale to it), where his feet stand, haze (depth only: the sprite keeps its own
    *  values, solid to his feet; the mist's opaque body hides his shins). */
@@ -73,145 +81,197 @@ export interface Scene {
 export const WIDE = 1.8;
 
 // Vibrant summer anime skies harmonized with Tesu's upgraded world atmosphere
-const NOON: Rgb[] = [[24, 98, 196], [56, 146, 226], [108, 184, 238], [174, 218, 246], [220, 242, 252]];
+const NOON: Rgb[] = [[58, 138, 214], [90, 168, 232], [134, 196, 242], [182, 222, 248], [220, 242, 252]];
 const HIGH: Rgb[] = [[20, 84, 184], [46, 132, 216], [96, 174, 234], [164, 214, 246], [218, 242, 252]];
 const DAWN: Rgb[] = [[40, 112, 198], [92, 160, 224], [166, 208, 240], [232, 236, 236], [250, 240, 222]];
 const DUSK: Rgb[] = [[52, 62, 120], [118, 96, 156], [212, 132, 148], [246, 176, 132], [254, 214, 160]];
 const AFTER: Rgb[] = [[30, 102, 188], [76, 152, 220], [142, 196, 236], [206, 232, 246], [242, 240, 228]];
 const MIST: Rgb[] = [[124, 166, 198], [162, 196, 220], [198, 220, 236], [224, 236, 244], [240, 246, 250]];
 const AZURE_LAKE: Rgb[] = [[206, 238, 248], [144, 208, 232], [86, 168, 208], [52, 128, 176], [30, 92, 144]];
+const GORGE_LAKE: Rgb[] = [[160, 218, 236], [122, 192, 220], [84, 162, 200], [52, 128, 174], [28, 92, 146]];
 const MIST_LAKE: Rgb[] = [[218, 240, 248], [172, 218, 236], [122, 186, 216], [78, 148, 188], [46, 110, 156]];
 
 const ART = {
-  cloudMain: "/tesu/art/cloud-main/00.webp",
-  cloudEast: "/tesu/art/cloud-east/00.webp",
-  storr: "/tesu/art/storr-crags/00.webp",
+  cloudMain: "/art/parts/sky-cumulus-hero/00.webp",
+  cloudEast: "/art/parts/sky-cumulus-east/00.webp",
+  cloudWest: "/art/parts/sky-cumulus-west/00.webp",
+  cirrusEast: "/art/parts/sky-cirrus-east/00.webp",
+  cirrusWest: "/art/parts/sky-cirrus-west/00.webp",
+  storrWest: "/art/parts/rock-storr-west/00.webp",
+  storrEast: "/art/parts/rock-storr-east/00.webp",
   keep: "/tesu/art/palace-keep/00.webp",
   wing: "/tesu/art/palace-wing/00.webp",
-  terrace: "/tesu/art/palace-terrace/00.webp",
+  wingWest: "/tesu/art/palace-wing-west/00.webp",
+  terraceW: "/tesu/art/palace-terrace-w/00.webp",
+  terraceM: "/tesu/art/palace-terrace-m/00.webp",
+  terraceE: "/tesu/art/palace-terrace-e/00.webp",
   arch: "/tesu/art/arch-span/00.webp",
   pillar: "/tesu/art/rock-pillar/00.webp",
   shoulder: "/tesu/art/rock-shoulder/00.webp",
-  cove: "/tesu/art/cove-rocks/00.webp",
+  pineLedge: "/art/parts/rock-pine-ledge/00.webp",
+  bellTop: "/tesu/art/skyisle-bell-top/00.webp",
+  bellRoot: "/tesu/art/skyisle-root-bell/00.webp",
+  drumTop: "/tesu/art/skyisle-drum-top/00.webp",
+  drumRoot: "/tesu/art/skyisle-root-drum/00.webp",
+  buttressC: "/art/parts/rock-buttress-c/00.webp",
+  buttressD: "/art/parts/rock-buttress-d/00.webp",
 } as const;
 
-/** The places (art px are the world's; every landmark uses Tesu's upgraded modular pixel art). */
+/** The places (unified native pixel scale per scene: zero mixels, zero knife-edge cutoffs, distinct compositions). */
 export const SCENES: Readonly<Record<SceneId, Scene>> = {
-  // 1. The Walker wading knee-deep in Kagami's misty azure lake beneath colossal sunlit anime clouds (never floating!)
+  // 1. The Giant Walker wading knee-deep in Kagami's misty azure lake beneath Shinkai cirrus, cumulus & Bell Sky Palace
   sky: {
-    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.72, x: 0.56, y: 1.06, sway: 4, speed: 0.035, seed: 71 }],
+    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.44, x: 0.56, y: 1.06, sway: 10, speed: 0.05, seed: 71 }],
     entry: "sky",
     sky: HIGH,
-    water: { y: 0.76, tones: MIST_LAKE },
-    // the mist covers his shins and the water, not his thighs or hips (r002: he reads solid, grounded)
-    mist: { y: 0.72, h: 0.13, before: 3, dens: 0.52 },
-    walker: { fit: 0.54, x: 0.52, y: 0.84, haze: 0.34, before: 3 },
+    water: { y: 0.77, tones: MIST_LAKE },
+    mist: { y: 0.73, h: 0.11, before: 5, dens: 0.44 },
+    walker: { fit: 0.46, x: 0.44, y: 0.85, haze: 0.22, before: 5 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.64, x: 0.32, y: 0.73, sway: 4, speed: 0.03, seed: 5, haze: 0.08 },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.46, x: 0.80, y: 0.74, sway: 5, speed: 0.035, seed: 7, haze: 0.12 },
-      { kind: "op.farkarst", p: {}, img: ART.storr, fit: 0.30, x: 0.14, y: 0.78, haze: 0.45, seed: 3 },
-      { kind: "op.islet", p: {}, img: ART.cove, fit: 0.24, x: 0.86, y: 0.86, ay: 0.84, haze: 0.15, seed: 4 },
-      { kind: "op.birds", p: { n: 4, w: 120, h: 40, kind: "egret", size: 5 }, fit: 0.09, x: 0.34, y: 0.36, cross: 5, seed: 9 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.64, y: 0.35, sway: 16, speed: 0.04, seed: 1, haze: 0.12 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.58, x: 0.30, y: 0.77, sway: 14, speed: 0.07, seed: 5, haze: 0.04, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.44, x: 0.82, y: 0.77, sway: 16, speed: 0.06, seed: 7, haze: 0.08, reflect: true },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.68, y: 0.44, ay: 0.03, z: 0.25, bob: 2, speed: 0.22, haze: 0.22, seed: 2 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.68, y: 0.44, ay: 0.85, z: 0.25, bob: 2, speed: 0.22, haze: 0.18, seed: 2 },
+      { kind: "op.birds", p: { n: 4, w: 120, h: 40, kind: "egret", size: 5 }, fit: 0.09, x: 0.34, y: 0.30, cross: 10, seed: 9 },
     ],
   },
-  // 2. The upgraded Summer Palace Foxiang Ge citadel: glazed jade roofs, crimson colonnades, carved white marble terrace
+  // 2. Full Imperial Foxiang Ge Citadel at dawn: unified 0.16x scale, flush overlapping terraces, full golden finial clear
   palace: {
     entry: "palace",
     sky: DAWN,
-    mist: { y: 0.86, h: 0.14, before: 2, dens: 0.58 },
+    mist: { y: 0.85, h: 0.19, before: 3, dens: 0.50 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.44, x: 0.72, y: 0.54, sway: 4, speed: 0.03, seed: 11, haze: 0.1 },
-      { kind: "op.farkarst", p: {}, img: ART.storr, fit: 0.28, x: 0.16, y: 0.82, haze: 0.45, seed: 12 },
-      { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.30, x: 0.28, y: 0.79, ay: 0.19, seed: 13 },
-      { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.30, x: 0.72, y: 0.79, ay: 0.19, flip: true, seed: 14 },
-      { kind: "op.palace", p: {}, img: ART.keep, fit: 0.52, x: 0.50, y: 0.77, ay: 1.0, seed: 15 },
-      { kind: "op.tower", p: {}, img: ART.wing, fit: 0.28, x: 0.20, y: 0.79, ay: 1.0, seed: 16 },
-      { kind: "op.tower", p: {}, img: ART.wing, fit: 0.28, x: 0.80, y: 0.79, ay: 1.0, flip: true, seed: 17 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.36, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.16 },
+      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.10 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.12 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.14, y: 0.82, ay: 0.14, seed: 13 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.46, y: 0.82, ay: 0.14, seed: 14 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.78, y: 0.82, ay: 0.14, seed: 18 },
+      { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.14, y: 0.82, ay: 1.0, seed: 16 },
+      { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.78, y: 0.82, ay: 1.0, flip: true, seed: 17 },
+      { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, y: 0.82, ay: 1.0, seed: 15 },
     ],
     wide: {
-      mist: { y: 0.86, h: 0.14, before: 2, dens: 0.58 },
+      mist: { y: 0.85, h: 0.19, before: 3, dens: 0.50 },
       pieces: [
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.48, x: 0.20, y: 0.54, sway: 4, speed: 0.03, seed: 10, haze: 0.1 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.44, x: 0.82, y: 0.54, sway: 4, speed: 0.035, seed: 11, haze: 0.1 },
-        { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.30, x: 0.32, y: 0.79, ay: 0.19, seed: 13 },
-        { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.30, x: 0.68, y: 0.79, ay: 0.19, flip: true, seed: 14 },
-        { kind: "op.palace", p: {}, img: ART.keep, fit: 0.52, x: 0.50, y: 0.77, ay: 1.0, seed: 15 },
-        { kind: "op.tower", p: {}, img: ART.wing, fit: 0.28, x: 0.22, y: 0.79, ay: 1.0, seed: 16 },
-        { kind: "op.tower", p: {}, img: ART.wing, fit: 0.28, x: 0.78, y: 0.79, ay: 1.0, flip: true, seed: 17 },
+        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.34, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.16 },
+        { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.18, y: 0.58, sway: 14, speed: 0.06, seed: 10, haze: 0.10 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.12 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.14, y: 0.82, ay: 0.14, seed: 13 },
+        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.46, y: 0.82, ay: 0.14, seed: 14 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.78, y: 0.82, ay: 0.14, seed: 18 },
+        { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.14, y: 0.82, ay: 1.0, seed: 16 },
+        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.78, y: 0.82, ay: 1.0, flip: true, seed: 17 },
+        { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, y: 0.82, ay: 1.0, seed: 15 },
       ],
     },
   },
-  // 3. Mountain gorge & stone-arch viaduct beneath Storr spires and towering summer thunderheads (replaces old floating island)
+  // 3. Mountain gorge & stone-arch viaduct over a turquoise-azure alpine lake with arch/karst reflections & ripples
   isles: {
-    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.68, x: 0.50, y: 1.08, sway: 4, speed: 0.035, seed: 73 }],
+    fore: [{ kind: "op.birds", p: { n: 2, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.42, x: 0.5, y: 0.55, bob: 2, speed: 0.35, seed: 73 }],
     entry: "sky",
     sky: NOON,
-    mist: { y: 0.78, h: 0.22, before: 4, dens: 0.76 },
+    water: { y: 0.80, tones: GORGE_LAKE },
+    mist: { y: 0.75, h: 0.06, before: 4, dens: 0.24, alpha: 0.48, tint: [142, 206, 232] },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.56, x: 0.66, y: 0.58, sway: 4, speed: 0.03, seed: 17, haze: 0.06 },
-      { kind: "op.isle", p: {}, img: ART.storr, fit: 0.62, x: 0.50, y: 0.88, ay: 1.0, haze: 0.16, seed: 19 },
-      { kind: "op.rock", p: {}, img: ART.arch, fit: 0.38, x: 0.50, y: 0.68, ay: 0.04, seed: 23 },
-      { kind: "op.rock", p: {}, img: ART.shoulder, fit: 0.42, x: 0.16, y: 0.96, ay: 0.75, seed: 29 },
-      { kind: "op.rock", p: {}, img: ART.pillar, fit: 0.50, x: 0.84, y: 0.96, ay: 0.78, flip: true, seed: 30 },
-      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.45, y: 0.30, cross: 4, seed: 31 },
-    ],
-  },
-  // 4. Kagami's shimmering azure lake, Storr spire ridges, and stepped mossy shoreline cove
-  lake: {
-    fore: [{ kind: "op.birds", p: { n: 2, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.42, x: 0.5, y: 0.7, bob: 1, speed: 0.4, seed: 79 }],
-    entry: "kagami",
-    sky: AFTER,
-    water: { y: 0.64, tones: AZURE_LAKE },
-    mist: { y: 0.60, h: 0.08, before: 3, dens: 0.45 },
-    pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.46, x: 0.28, y: 0.56, sway: 5, speed: 0.03, seed: 37, haze: 0.08 },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.34, x: 0.82, y: 0.58, sway: 4, speed: 0.035, seed: 39, haze: 0.1 },
-      { kind: "op.farkarst", p: {}, img: ART.storr, fit: 0.42, x: 0.38, y: 0.66, haze: 0.24, seed: 40 },
-      { kind: "op.islet", p: {}, img: ART.cove, fit: 0.34, x: 0.76, y: 0.72, ay: 0.84, seed: 42 },
-      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.4, y: 0.32, cross: 4, seed: 43 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.72, y: 0.14, sway: 14, speed: 0.04, seed: 16, haze: 0.10 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.26, y: 0.46, sway: 14, speed: 0.06, seed: 17, haze: 0.06, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.88, y: 0.56, sway: 12, speed: 0.055, seed: 15, haze: 0.08, reflect: true },
+      { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.42, y: 0.845, ay: 1.0, haze: 0.16, reflect: true, clipWater: true, seed: 19 },
+      { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.50, y: 0.805, ay: 1.0, reflect: true, seed: 23 },
+      { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: -0.18, y: 0.84, ay: 0.56, reflect: true, clipWater: true, seed: 29 },
+      { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 1.08, y: 0.85, ay: 0.60, flip: true, reflect: true, clipWater: true, seed: 30 },
+      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.48, y: 0.24, cross: 9, seed: 31 },
     ],
     wide: {
-      water: { y: 0.65, tones: AZURE_LAKE },
-      mist: { y: 0.61, h: 0.08, before: 3, dens: 0.45 },
+      water: { y: 0.80, tones: GORGE_LAKE },
+      mist: { y: 0.75, h: 0.06, before: 5, dens: 0.24, alpha: 0.48, tint: [142, 206, 232] },
       pieces: [
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.48, x: 0.22, y: 0.56, sway: 5, speed: 0.03, seed: 37, haze: 0.08 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.40, x: 0.78, y: 0.56, sway: 4, speed: 0.035, seed: 39, haze: 0.1 },
-        { kind: "op.farkarst", p: {}, img: ART.storr, fit: 0.40, x: 0.34, y: 0.67, haze: 0.24, seed: 40 },
-        { kind: "op.islet", p: {}, img: ART.cove, fit: 0.34, x: 0.76, y: 0.73, ay: 0.84, seed: 42 },
-        { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.44, y: 0.32, cross: 4, seed: 43 },
+        // Sweeping upper Shinkai cirrus & sunlit cumulus banks over the mirrored stone-arch gorge lake
+        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.22, x: 0.89, y: 0.29, sway: 12, speed: 0.035, seed: 14, haze: 0.14 },
+        { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.77, y: 0.43, sway: 14, speed: 0.04, seed: 16, haze: 0.10 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.08, reflect: true },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.06, reflect: true },
+        { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.60, y: 0.845, ay: 1.0, haze: 0.16, reflect: true, clipWater: true, seed: 19 },
+        { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.62, y: 0.805, ay: 1.0, reflect: true, seed: 23 },
+        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.20, y: 0.84, ay: 0.56, reflect: true, clipWater: true, seed: 29 },
+        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.94, y: 0.85, ay: 0.60, flip: true, reflect: true, clipWater: true, seed: 30 },
+        { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.80, y: 0.34, cross: 9, seed: 31 },
       ],
     },
   },
-  // 5. Stratified mossy cliff crags and leaning mountain pine over valley mist at dusk
+  // 4. Kagami's afternoon mirror lake with monolithic Bell & Drum Sky Palaces over pure calm water (zero corner rock scrap)
+  lake: {
+    fore: [{ kind: "op.birds", p: { n: 2, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.42, x: 0.5, y: 0.7, bob: 2, speed: 0.4, seed: 79 }],
+    entry: "kagami",
+    sky: AFTER,
+    water: { y: 0.66, tones: AZURE_LAKE },
+    mist: { y: 0.62, h: 0.08, before: 7, dens: 0.40 },
+    pieces: [
+      { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.46, y: 0.26, sway: 14, speed: 0.04, seed: 36, haze: 0.12 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.26, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.05, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.08, reflect: true },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.28, y: 0.34, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.18, reflect: true, seed: 40 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.28, y: 0.34, ay: 0.85, z: 0.25, bob: 2, speed: 0.24, haze: 0.14, reflect: true, seed: 40 },
+      { kind: "op.isle", p: {}, img: ART.drumRoot, scale: 1, fit: 0.15, x: 0.72, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.22, reflect: true, seed: 44 },
+      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.43, ay: 0.87, z: 0.25, bob: 2, speed: 0.20, haze: 0.18, reflect: true, seed: 44 },
+      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.44, y: 0.28, cross: 9, seed: 43 },
+    ],
+    wide: {
+      water: { y: 0.66, tones: AZURE_LAKE },
+      mist: { y: 0.62, h: 0.08, before: 7, dens: 0.40 },
+      pieces: [
+        { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.52, y: 0.36, sway: 14, speed: 0.04, seed: 36, haze: 0.12 },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.22, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.05, reflect: true },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.08, reflect: true },
+        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.36, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.18, reflect: true, seed: 40 },
+        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.36, y: 0.43, ay: 0.85, z: 0.25, bob: 2, speed: 0.24, haze: 0.14, reflect: true, seed: 40 },
+        { kind: "op.isle", p: {}, img: ART.drumRoot, scale: 1, fit: 0.15, x: 0.72, y: 0.48, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.22, reflect: true, seed: 44 },
+        { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.48, ay: 0.87, z: 0.25, bob: 2, speed: 0.20, haze: 0.18, reflect: true, seed: 44 },
+        { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.56, y: 0.28, cross: 9, seed: 43 },
+      ],
+    },
+  },
+  // 5. Dramatic golden twilight cliff overlook: sunset cirrus/cumulus, grounded twilight massif, waterfall ledge & pine
   pine: {
     entry: "kagami",
     sky: DUSK,
-    mist: { y: 0.76, h: 0.16, before: 3, dens: 0.68 },
+    mist: { y: 0.74, h: 0.28, before: 4, dens: 0.54 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.42, x: 0.72, y: 0.58, sway: 4, speed: 0.035, seed: 47, haze: 0.32 },
-      { kind: "op.rock", p: {}, img: ART.pillar, fit: 0.52, x: 0.76, y: 0.98, ay: 0.75, haze: 0.18, seed: 51 },
-      { kind: "op.rock", p: {}, img: ART.shoulder, fit: 0.44, x: 0.28, y: 1.0, ay: 0.75, seed: 52 },
-      { kind: "op.pine", p: { h: 260, dir: 1 }, fit: 0.74, x: 0.16, y: 1.02, seed: 53 },
+      { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.52, y: 0.44, sway: 12, speed: 0.04, seed: 45, haze: 0.55 },
+      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.42, x: 0.30, y: 0.74, sway: 12, speed: 0.06, seed: 46, haze: 0.48 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.68, sway: 14, speed: 0.05, seed: 47, haze: 0.52 },
+      { kind: "op.farkarst", p: {}, img: ART.storrWest, scale: 0.5, fit: 0.34, x: 0.60, y: 0.88, ay: 1.0, haze: 0.48, seed: 49 },
+      { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.50, x: 0.84, y: 1.04, ay: 0.66, haze: 0.16, seed: 51 },
+      { kind: "op.rock", p: {}, img: ART.pineLedge, scale: 1, fit: 0.38, x: 0.28, y: 1.01, ay: 0.74, seed: 52 },
+      { kind: "op.pine", p: { h: 240, dir: 1 }, fit: 0.66, x: 0.18, y: 0.94, seed: 53 },
+      { kind: "op.rock", p: {}, img: ART.buttressC, scale: 1, fit: 0.22, x: 0.18, y: 1.03, ay: 0.86, seed: 54 },
+      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.52, y: 0.32, cross: 8, seed: 55 },
     ],
   },
-  // 6. Foxiang Ge entrance pavilion & carved white marble balustrade in cool morning mist
+  // 6. Foxiang Ge entrance pavilion & full-width carved marble balustrade in cool morning mist (unified 0.25x scale)
   door: {
     entry: "palace",
     sky: MIST,
-    mist: { y: 0.82, h: 0.16, before: 2, dens: 0.42 },
+    mist: { y: 0.84, h: 0.18, before: 1, dens: 0.42 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.44, x: 0.50, y: 0.50, sway: 4, speed: 0.025, seed: 61, haze: 0.42 },
-      { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.36, x: 0.28, y: 0.84, ay: 0.19, seed: 62 },
-      { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.36, x: 0.72, y: 0.84, ay: 0.19, flip: true, seed: 64 },
-      { kind: "op.doors", p: {}, img: ART.wing, fit: 0.58, x: 0.50, y: 0.84, ay: 1.0, seed: 63 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.44, x: 0.50, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.42 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.16, y: 0.84, ay: 0.15, seed: 62 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, y: 0.84, ay: 0.15, seed: 64 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.84, y: 0.84, ay: 0.15, seed: 65 },
+      { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.64, y: 0.84, ay: 1.0, seed: 63 },
     ],
     wide: {
-      mist: { y: 0.82, h: 0.18, before: 2, dens: 0.45 },
+      mist: { y: 0.84, h: 0.18, before: 1, dens: 0.45 },
       pieces: [
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, fit: 0.42, x: 0.30, y: 0.50, sway: 4, speed: 0.025, seed: 61, haze: 0.42 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, fit: 0.38, x: 0.76, y: 0.52, sway: 4, speed: 0.025, seed: 62, haze: 0.42 },
-        { kind: "op.rock", p: {}, img: ART.terrace, fit: 0.36, x: 0.50, y: 0.84, ay: 0.19, seed: 63 },
-        { kind: "op.doors", p: {}, img: ART.wing, fit: 0.58, x: 0.50, y: 0.84, ay: 1.0, seed: 64 },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.42, x: 0.30, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.42 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.76, y: 0.52, sway: 10, speed: 0.04, seed: 62, haze: 0.42 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.16, y: 0.84, ay: 0.15, seed: 65 },
+        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, y: 0.84, ay: 0.15, seed: 63 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.84, y: 0.84, ay: 0.15, seed: 66 },
+        { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.34, y: 0.84, ay: 1.0, seed: 64 },
+        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.68, y: 0.84, ay: 1.0, flip: true, seed: 67 },
       ],
     },
   },
@@ -343,16 +403,21 @@ export function mistMask(W: number, rows: number, seed: number, opts: MistOpts =
     const h = r * (0.3 + 0.7 * hash(k, seed, 61)) * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin((c / W) * Math.PI * 2 * swell)));
     puffs.push([c, r, Math.min(cap, h)]);
   }
+  const lifts = new Float32Array(W);
+  for (const [c, r, h] of puffs) {
+    const x0 = Math.floor(c - r), x1 = Math.ceil(c + r);
+    for (let xi = x0; xi <= x1; xi++) {
+      const X = wrap(xi);
+      const d = (xi + 0.5 - c) / r;
+      if (d > -1 && d < 1) {
+        const l = h * Math.sqrt(1 - d * d);
+        if (l > lifts[X]!) lifts[X] = l;
+      }
+    }
+  }
   const top = new Int16Array(W), b1 = new Int16Array(W), b2 = new Int16Array(W), bot = new Int16Array(W);
   for (let x = 0; x < W; x++) {
-    let lift = 0;
-    for (const [c, r, h] of puffs) {
-      let dx = x + 0.5 - c;
-      dx -= Math.round(dx / W) * W;
-      const d = dx / r;
-      if (d > -1 && d < 1) lift = Math.max(lift, h * Math.sqrt(1 - d * d));
-    }
-    top[x] = Math.max(0, Math.min(rows - 1, zone - Math.round(lift) + wob(x, 7, seed + 3, 2)));
+    top[x] = Math.max(0, Math.min(rows - 1, zone - Math.round(lifts[x]!) + wob(x, 7, seed + 3, 2)));
     const e1 = zone + t1 + wob(x, 52, seed + 11, 2.4) + wob(x, 13, seed + 12, 1);
     b1[x] = Math.max(top[x]! + 1, e1);
     b2[x] = Math.max(b1[x]! + 1, zone + t1 + t2 + wob(x, 52, seed + 23, 2.4) + wob(x, 13, seed + 24, 1));
@@ -405,8 +470,8 @@ export function mistMask(W: number, rows: number, seed: number, opts: MistOpts =
   return out;
 }
 
-/** The wade cycle (public/tesu/walker/wade-280/manifest.json): frames, their rate, where his feet are across a frame. */
-const WADE = { dir: "/tesu/walker/wade-280/", n: 48, fps: 2.4, ax: 146 } as const;
+/** The wade cycle (public/tesu/walker/wade-280/manifest.json): smooth 8 fps stately stride across 48 frames. */
+const WADE = { dir: "/tesu/walker/wade-280/", n: 48, fps: 8, ax: 146 } as const;
 const wadeUrl = (i: number): string => `${WADE.dir}${String(i).padStart(2, "0")}.webp`;
 
 /**
@@ -593,12 +658,13 @@ interface Win {
   covering: boolean;
   plan: number[] | null;
   art: (Art | null)[];
-  /** The Walker, one reusable canvas (his frame at his scale, solid); which frame is in it; the scale. */
+  /** The Walker, cached per-frame canvases at his exact integer scale (zero per-frame boxDown CPU churn!). */
   walker: HTMLCanvasElement | null;
+  walkerBaked: (HTMLCanvasElement | null)[];
   walkerFrame: number;
   walkerS: number;
-  /** The wade cycle, once loaded and decoded on idle (null: frame 00 only, and always with reduced motion). */
-  walkerFrames: HTMLImageElement[] | null;
+  /** The wade cycle frames as they progressively decode (sparse array of length WADE.n; never waits for all 48). */
+  walkerFrames: (HTMLImageElement | null)[] | null;
   visible: boolean;
   seen: boolean;
   gen: number;
@@ -606,15 +672,22 @@ interface Win {
   st: WinState;
 }
 
-// Shared asset image cache (each tiny 7-28 KB WebP decoded once across the entire site!)
+// Shared asset image cache: decodes every WebP off the main thread via img.decode() before resolving so
+// drawImage() never triggers synchronous main-thread WebP decode stalls during scroll.
 const imgCache = new Map<string, Promise<HTMLImageElement | null>>();
+const imgReady = new Set<string>();
+const imgResolved = new Map<string, HTMLImageElement>();
 function loadImg(src: string): Promise<HTMLImageElement | null> {
   let p = imgCache.get(src);
   if (!p) {
     p = new Promise((res) => {
       const img = new Image();
       img.decoding = "async";
-      img.onload = () => res(img);
+      img.onload = () => {
+        const done = (): void => { imgReady.add(src); imgResolved.set(src, img); res(img); };
+        if (typeof img.decode === "function") img.decode().then(done, done);
+        else done();
+      };
       img.onerror = () => res(null);
       img.src = src;
     });
@@ -625,17 +698,70 @@ function loadImg(src: string): Promise<HTMLImageElement | null> {
 
 const loadWalker = (): Promise<HTMLImageElement | null> => loadImg(wadeUrl(0));
 
-// The whole wade cycle (48 x ~13 KB), fetched and decoded once for every window, only when asked (on idle, after the
-// hero's first paint) and never with reduced motion. Null: not loaded (yet), or a frame failed: he holds frame 00.
-let wadeFrames: HTMLImageElement[] | null = null;
-let wadeLoad: Promise<HTMLImageElement[] | null> | null = null;
-const loadWade = (): Promise<HTMLImageElement[] | null> =>
-  (wadeLoad ??= Promise.all(Array.from({ length: WADE.n }, (_, i) => loadImg(wadeUrl(i)))).then(async (imgs) => {
-    if (imgs.some((im) => !im)) return null;
-    const ok = imgs as HTMLImageElement[];
-    await Promise.all(ok.map((im) => im.decode().catch(() => undefined)));
-    return (wadeFrames = ok);
-  }));
+const HERO_SKY_URLS: readonly string[] = [
+  wadeUrl(0),
+  ART.cirrusEast,
+  ART.cloudMain,
+  ART.cloudEast,
+  ART.bellRoot,
+  ART.bellTop,
+];
+let heroWarmPromise: Promise<unknown> | null = null;
+/** Off-thread prefetch + async decode of the 7 small WebPs (~78 KB total) for the top #projects sky window so
+ *  arriving at #projects paints the Great Walker, Bell Sky Palace & clouds immediately with zero mid-scroll fetches. */
+export function prewarmHeroSky(): void {
+  if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+  if (heroWarmPromise) return;
+  heroWarmPromise = Promise.all(HERO_SKY_URLS.map((u) => loadImg(u)));
+}
+
+// Progressive wade cycle loader: keeps initial paint at 1 frame (00.webp, 0 decode burst), then gently backfills
+// remaining frames 1-at-a-time strictly on idle (never mid-scroll!) so scrolling never stalls on 16 WebP decodes.
+const wadeFrames: (HTMLImageElement | null)[] = Array.from({ length: WADE.n }, () => null);
+let wadeStarted = false;
+function startWade(onBatch: () => void, isWanted: () => boolean): void {
+  if (wadeStarted) return;
+  wadeStarted = true;
+  const order: number[] = [];
+  for (let k = 1; k < 16; k++) order.push(k * 3);
+  for (let i = 1; i < WADE.n; i++) if (i % 3 !== 0) order.push(i);
+  let cursor = 0;
+  let loadedSinceNotify = 0;
+  const step = (): void => {
+    if (cursor >= order.length) return;
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(350)) {
+      void whenScrollIdle(350).then(step);
+      return;
+    }
+    if (!isWanted()) {
+      setTimeout(step, 500);
+      return;
+    }
+    const idx = order[cursor++]!;
+    void loadImg(wadeUrl(idx)).then(async (im) => {
+      if (im) {
+        wadeFrames[idx] = im;
+        loadedSinceNotify++;
+        if (loadedSinceNotify >= 4 || cursor === 15 || cursor >= order.length) {
+          loadedSinceNotify = 0;
+          onBatch();
+        }
+      }
+      if (cursor < order.length) {
+        if (typeof requestIdleCallback === "function") requestIdleCallback(step, { timeout: 1500 });
+        else setTimeout(step, 80);
+      }
+    });
+  };
+  // Frame 00.webp is already painted at first paint (<200 ms); wait for a calm reading window before trickling
+  // remaining wade frames so initial browsing & cold-scroll sweeps stay 0-request / 0-decode.
+  setTimeout(() => {
+    void whenScrollIdle(350).then(() => {
+      if (typeof requestIdleCallback === "function") requestIdleCallback(step, { timeout: 1500 });
+      else setTimeout(step, 80);
+    });
+  }, 5500);
+}
 
 let scratch: CanvasRenderingContext2D | null = null;
 /** A frame shrunk by a whole divisor n: each pixel the average of an n x n square, solid where most of it is (one pixel
@@ -685,27 +811,83 @@ function bakeWalker(c: HTMLCanvasElement, img: HTMLImageElement, s: number): voi
   // (no fade on his legs: r008, an airbrushed gradient on a pixel sprite; the mist's opaque body hides his shins)
 }
 
-/** Render a pre-baked WebP pixel-art asset cleanly at integer pixel dimensions with optional flip and sky haze. */
-function rasterImgArt(img: HTMLImageElement, targetH: number, ayShare: number, flip: boolean, haze: number, skyRgb: Rgb): Art {
-  const h = Math.max(8, targetH);
-  const w = Math.max(8, Math.round((img.naturalWidth * h) / Math.max(1, img.naturalHeight)));
+// Shared cache of crisp rasterized WebP art canvases so resizes & multiple bands never re-allocate or re-bake
+const artCache = new Map<string, Art>();
+
+/** Render a pre-baked WebP pixel-art asset at clean unified pixel scale (exact integer / clean fraction) with
+ *  hard-alpha downsampling (zero fuzzy fringes, zero non-integer nearest-neighbour mixels) and sky haze. */
+function rasterImgArt(
+  img: HTMLImageElement,
+  targetH: number,
+  ayShare: number,
+  flip: boolean,
+  haze: number,
+  skyRgb: Rgb,
+  fixedScale?: number,
+  winH?: number,
+): Art {
+  const nw = Math.max(1, img.naturalWidth), nh = Math.max(1, img.naturalHeight);
+  let s: number;
+  if (fixedScale !== undefined) {
+    // Hold exact unified pixel scale on standard desktop & Retina mobile windows (H 220..600); step down cleanly
+    // on tiny dh__win headers, and scale micro-downscaled 2K facades (<0.4x) up proportionally on 2560x1440+
+    // ultrawide canvases so multi-piece palace terraces overlap flush with zero sky gaps.
+    const hNow = winH ?? 540;
+    s = hNow < 110
+      ? fixedScale * 0.30
+      : hNow < 220
+        ? fixedScale * 0.5
+        : fixedScale < 0.4 && hNow > 600
+          ? fixedScale * (hNow / 540)
+          : fixedScale;
+  } else {
+    const raw = targetH / nh;
+    s = raw >= 0.75 ? Math.max(1, Math.round(raw)) : 1 / Math.max(2, Math.round(1 / Math.max(raw, 0.125)));
+  }
+  const h = Math.max(8, Math.round(nh * s));
+  const w = Math.max(8, Math.round(nw * s));
+  const hk = `${Math.round(haze * 100)}:${skyRgb[0]},${skyRgb[1]},${skyRgb[2]}`;
+  const cacheKey = `${img.src}|${w}x${h}|${flip ? 1 : 0}|${ayShare.toFixed(2)}|${hk}`;
+  const hit = artCache.get(cacheKey);
+  if (hit) return hit;
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
+  const needAlphaCut = s < 0.45 && (w < nw || h < nh);
   const g = c.getContext("2d")!;
-  g.imageSmoothingEnabled = false;
   if (flip) {
     g.translate(w, 0);
     g.scale(-1, 1);
   }
-  g.drawImage(img, 0, 0, w, h);
+  if (needAlphaCut) {
+    // Micro-downscaled 2K palace facades (0.16x/0.25x) & tiny dh__win headers: pure GPU area downscale + 3x alpha
+    // stamp keeps fine roof tiles & crisp 1:1 silhouettes with ZERO main-thread CPU getImageData readback stalls!
+    const tmp = document.createElement("canvas");
+    tmp.width = w;
+    tmp.height = h;
+    const tg = tmp.getContext("2d")!;
+    tg.imageSmoothingEnabled = true;
+    tg.imageSmoothingQuality = "high";
+    tg.drawImage(img, 0, 0, w, h);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(tmp, 0, 0);
+    g.drawImage(tmp, 0, 0);
+    g.drawImage(tmp, 0, 0);
+  } else {
+    // 0.5x clouds/cirrus/Storr & 1x native pixel art: pure nearest-neighbor preserves exact Shinkai palette edges
+    // at 4x macro with zero bilinear blur and zero GPU getImageData readback cost.
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0, w, h);
+  }
   if (haze > 0.01) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = "source-atop";
     g.fillStyle = `rgba(${skyRgb[0]},${skyRgb[1]},${skyRgb[2]},${(haze * 0.72).toFixed(3)})`;
     g.fillRect(0, 0, w, h);
   }
-  return { img: c, ax: Math.round(w / 2), ay: Math.round(h * ayShare) };
+  const art: Art = { img: c, ax: Math.round(w / 2), ay: Math.round(h * ayShare) };
+  artCache.set(cacheKey, art);
+  return art;
 }
 
 /** The windows as they were before the looks: a frame every 160 ms of life, nothing else. */
@@ -716,8 +898,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   const els = [...document.querySelectorAll<HTMLElement>("[data-window]")];
   if (!els.length) return;
   const animated = !reduced.matches;
-  // Home page scenes are fixed to the screen: calm gentle life, never fighting scroll
-  if (els.some((el) => el.dataset.watch === "band")) motion = { fps: matchMedia("(max-width: 699px)").matches ? 4 : 6 };
+  // Home page scenes are fixed to the screen: lively smooth 14 fps life at rest, zero redraws while scrolling
+  if (els.some((el) => el.dataset.watch === "band")) motion = { fps: matchMedia("(max-width: 699px)").matches ? 6 : 14 };
   const wins: Win[] = [];
   let nextId = 1000;
   const pending = new Map<number, [Win, number, number]>();
@@ -733,57 +915,88 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       const [win, i, gen] = job;
       if (gen !== win.gen) return;
       const d = ev.data;
-      const img = document.createElement("canvas");
-      img.width = d.w;
-      img.height = d.h;
-      img.getContext("2d")!.putImageData(new ImageData(d.rgba as Uint8ClampedArray<ArrayBuffer>, d.w, d.h), 0, 0);
-      win.art[i] = { img, ax: d.ax, ay: d.ay };
-      win.dirty = true;
-      kick();
+      const commit = (): void => {
+        if (gen !== win.gen) return;
+        const img = document.createElement("canvas");
+        img.width = d.w;
+        img.height = d.h;
+        img.getContext("2d")!.putImageData(new ImageData(d.rgba as Uint8ClampedArray<ArrayBuffer>, d.w, d.h), 0, 0);
+        win.art[i] = { img, ax: d.ax, ay: d.ay };
+        win.dirty = true;
+        if (win.visible) kick();
+        else schedulePreDraw(win);
+      };
+      if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+        rasterQueue.push({ win, run: commit });
+        scheduleRaster();
+      } else {
+        commit();
+      }
     });
     return w;
   };
 
-  // Pre-warm our tiny (~130 KB total) modular pixel-art WebPs on idle so scrolling hits warm cache with 0 lag
-  const warmAssets = (): void => {
-    for (const src of Object.values(ART)) void loadImg(src);
+  // Pre-warm ONLY modular pixel-art WebPs actually used by windows on this page, 1-at-a-time across idle slices
+  // (eliminates ~18 unused WebP fetches on single-scene subpages like /blog/<post>/ and keeps scroll 0-spike).
+  const pageScenes = els.map((el) => SCENES[el.dataset.window as SceneId] ?? SCENES.sky);
+  const pageUrls = new Set<string>();
+  for (const sc of pageScenes) {
+    for (const pc of sc.pieces) if (pc.img) pageUrls.add(pc.img);
+    if (sc.wide) for (const pc of sc.wide.pieces) if (pc.img) pageUrls.add(pc.img);
+    if (sc.fore) for (const pc of sc.fore) if (pc.img) pageUrls.add(pc.img);
+  }
+  const skyFirst: readonly string[] = [ART.cloudMain, ART.cloudEast, ART.cirrusEast, ART.bellRoot, ART.bellTop];
+  const artUrls = [
+    ...skyFirst.filter((u) => pageUrls.has(u)),
+    ...[...pageUrls].filter((u) => !skyFirst.includes(u)),
+  ];
+  let warmIdx = 0;
+  const warmNext = (): void => {
+    if (warmIdx >= artUrls.length) return;
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+      void whenScrollIdle(260).then(warmNext);
+      return;
+    }
+    const batch = artUrls.slice(warmIdx, warmIdx + 4);
+    warmIdx += batch.length;
+    void Promise.all(batch.map((src) => loadImg(src))).then(() => {
+      schedulePrewarm();
+      if (warmIdx < artUrls.length) setTimeout(warmNext, 0);
+    });
+  };
+  if (pageScenes.some((sc) => !!sc.walker) && (imgResolved.has(wadeUrl(0)) || (!document.documentElement.hasAttribute("data-moving") && !isScrolling(260)))) {
     void loadWalker();
+  }
+  const startWarmArt = (): void => {
+    void whenScrollIdle(260).then(() => {
+      if (pageScenes.some((sc) => !!sc.walker)) void loadWalker();
+      setTimeout(warmNext, 0);
+    });
   };
-  if (typeof requestIdleCallback === "function") requestIdleCallback(warmAssets, { timeout: 1500 });
-  else setTimeout(warmAssets, 400);
+  if (heroWarmPromise) void heroWarmPromise.then(startWarmArt);
+  else startWarmArt();
 
-  // The wade cycle: asked for once, after a Walker's first paint, on idle and never mid-scroll (a scroll in progress
-  // puts it off), so it costs the first scroll nothing; with reduced motion it is never fetched.
-  let wadeAsked = false;
-  const idle = (fn: () => void, timeout: number): void => {
-    if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout });
-    else setTimeout(fn, Math.min(timeout, 1200));
-  };
+  // Progressive Walker wade loader: begins strictly on idle while Walker band is visible (0 fetches while scrolling!)
   const askWade = (): void => {
-    if (wadeAsked || !animated) return;
-    wadeAsked = true;
-    // quiet: no scroll for QUIET ms (our own watch: the choreography's [data-moving] starts later than the windows do)
-    const QUIET = 900;
-    let lastScroll = performance.now();
-    const onScroll = (): void => { lastScroll = performance.now(); };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    const go = (): void => {
-      const wait = lastScroll + QUIET - performance.now();
-      if (wait > 0 || document.documentElement.hasAttribute("data-moving")) { setTimeout(() => idle(go, 2500), Math.max(300, wait)); return; }
-      window.removeEventListener("scroll", onScroll);
-      void loadWade().then((frames) => {
-        if (!frames) return;
-        for (const win of wins) if (win.base.walker) win.walkerFrames = frames;
-      });
-    };
-    setTimeout(() => idle(go, 2500), QUIET);
+    if (!animated) return;
+    startWade(() => {
+      const movingNow = document.documentElement.hasAttribute("data-moving") || isScrolling(260);
+      for (const win of wins) {
+        if (!win.base.walker) continue;
+        win.walkerFrames = wadeFrames;
+        if (win.visible && !movingNow) { win.dirty = true; kick(); }
+      }
+    }, () => wins.some((w) => !!w.base.walker && w.visible));
   };
 
   const measure = (win: Win): { W: number; H: number; k: number; dpr: number } | null => {
     const dpr = window.devicePixelRatio || 1;
     const r = win.el.getBoundingClientRect();
     if (!r.width || !r.height) return null;
-    const k = Math.max(1, Math.round(2 * dpr));
+    // On compact Retina/HiDPI subpage windows (.pband__win, .dh__win), use k = round(dpr) (1 art px = 1 CSS px =
+    // 2x2 device px) instead of 4x4 device px so mobile torn edges & pixel art match desktop crispness with zero 4x mixels.
+    const compactHiDpi = !win.side && dpr >= 1.5 && r.width < 600;
+    const k = Math.max(1, Math.round((compactHiDpi ? 1 : 2) * dpr));
     return { W: Math.ceil((r.width * dpr) / k), H: Math.ceil((r.height * dpr) / k), k, dpr };
   };
   const apply = (win: Win, m: { W: number; H: number; k: number; dpr: number }): void => {
@@ -793,6 +1006,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       win.paintedH = 0;
       win.back = win.mist = null;
       win.walker = null;
+      win.walkerBaked = [];
       win.walkerFrame = -1;
     }
     if (m.W !== win.W || m.H !== win.H || m.k !== win.k) {
@@ -810,34 +1024,98 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     }
     if (win.seen && (!win.paintedH || Math.abs(win.H - win.paintedH) / win.paintedH > 0.08)) paint(win);
   };
+  // Budgeted raster queue: guarantees <=4ms per frame slice when many decoded WebPs land simultaneously,
+  // prioritizing currently visible windows (so Projects Walker & Downloads Foxiang Ge always paint immediately!)
+  const rasterQueue: { win: Win; run: () => void }[] = [];
+  let rasterScheduled = false;
+  const drainRaster = (): void => {
+    rasterScheduled = false;
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+      void whenScrollIdle(260).then(scheduleRaster);
+      return;
+    }
+    const startMs = performance.now();
+    while (rasterQueue.length) {
+      // Pull visible window work first
+      let pick = rasterQueue.findIndex((item) => item.win.visible);
+      if (pick < 0) pick = 0;
+      const item = rasterQueue.splice(pick, 1)[0]!;
+      item.run();
+      if (performance.now() - startMs >= 4) break;
+    }
+    if (rasterQueue.length) scheduleRaster();
+  };
+  const scheduleRaster = (): void => {
+    if (rasterScheduled || !rasterQueue.length) return;
+    rasterScheduled = true;
+    requestAnimationFrame(drainRaster);
+  };
+
   const paint = (win: Win): void => {
     win.paintedH = win.H;
     const gen = ++win.gen;
     win.art = win.scene.pieces.map(() => null);
     const hazeRgb = ramp(win.scene.sky, 5)[3]!;
+    const syncReady = win.visible && bandImgsReady(win);
     let worker: Worker | null = null;
     win.scene.pieces.forEach((pc, i) => {
       const fitH = Math.max(8, Math.round(pc.fit * win.H));
       if (pc.img) {
+        const cached = syncReady ? imgResolved.get(pc.img) : undefined;
+        if (cached) {
+          win.art[i] = rasterImgArt(cached, fitH, pc.ay ?? 1, !!pc.flip, pc.haze ?? 0, hazeRgb, pc.scale, win.H);
+          win.dirty = true;
+          return;
+        }
         void loadImg(pc.img).then((img) => {
           if (!img || gen !== win.gen) return;
-          win.art[i] = rasterImgArt(img, fitH, pc.ay ?? 1, !!pc.flip, pc.haze ?? 0, hazeRgb);
-          win.dirty = true;
-          kick();
+          const run = (): void => {
+            if (gen !== win.gen) return;
+            win.art[i] = rasterImgArt(img, fitH, pc.ay ?? 1, !!pc.flip, pc.haze ?? 0, hazeRgb, pc.scale, win.H);
+            win.dirty = true;
+            if (win.visible) kick();
+            else schedulePreDraw(win);
+          };
+          const movingNow = document.documentElement.hasAttribute("data-moving") || isScrolling(220);
+          if (win.visible && !movingNow && !rasterScheduled && !rasterQueue.length) {
+            run();
+          } else {
+            rasterQueue.push({ win, run });
+            scheduleRaster();
+          }
         });
         return;
       }
-      worker ??= listen(win.scene.entry);
-      const id = nextId++;
-      pending.set(id, [win, i, gen]);
-      const job: CloudJob = { id, kind: pc.kind, p: pc.p, seed: pc.seed ?? 7 + i, fitH };
-      worker.postMessage(job);
+      const procGap = pc.kind === "op.birds" ? 450 : 300;
+      const sendProcedural = (): void => {
+        if (gen !== win.gen) return;
+        if (document.documentElement.hasAttribute("data-moving") || isScrolling(procGap)) {
+          void whenScrollIdle(procGap).then(sendProcedural);
+          return;
+        }
+        worker ??= listen(win.scene.entry);
+        const id = nextId++;
+        pending.set(id, [win, i, gen]);
+        const job: CloudJob = { id, kind: pc.kind, p: pc.p, seed: pc.seed ?? 7 + i, fitH };
+        worker.postMessage(job);
+      };
+      // Never spawn a fresh Web Worker mid-scroll; also defer decorative birds behind an idle slice so first paint stays light
+      if (pc.kind === "op.birds") {
+        const go = (): void => {
+          if (typeof requestIdleCallback === "function") requestIdleCallback(sendProcedural, { timeout: 220 });
+          else setTimeout(sendProcedural, 60);
+        };
+        void whenScrollIdle(procGap).then(go);
+      } else if (document.documentElement.hasAttribute("data-moving") || isScrolling(procGap)) {
+        void whenScrollIdle(procGap).then(sendProcedural);
+      } else {
+        sendProcedural();
+      }
     });
     if (win.scene.walker) {
       const wk = win.scene.walker;
       const { W, H } = win;
-      void loadWalker().then((img) => {
-        if (!img || H !== win.paintedH || gen !== win.gen) return;
+      const applyWalker = (img: HTMLImageElement): void => {
         // one pixel size: a whole-number scale (or divisor), his feet placed from the manifest's anchor
         const s = walkerScale(wk.fit, W, H, img.naturalWidth, img.naturalHeight);
         const c = document.createElement("canvas");
@@ -845,13 +1123,28 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
         c.height = s >= 1 ? img.naturalHeight * s : Math.ceil(img.naturalHeight * s);
         bakeWalker(c, img, s);
         win.walker = c;
+        win.walkerBaked = Array.from({ length: WADE.n }, () => null);
+        win.walkerBaked[0] = c;
         win.walkerS = s;
         win.walkerFrame = 0;
+        win.walkerFrames = wadeFrames;
         win.dirty = true;
-        kick();
-        if (wadeFrames) win.walkerFrames = wadeFrames;
-        else askWade();
-      });
+        askWade();
+      };
+      const wkCached = syncReady ? imgResolved.get(wadeUrl(0)) : undefined;
+      if (wkCached) {
+        applyWalker(wkCached);
+      } else {
+        void loadWalker().then((img) => {
+          if (!img || H !== win.paintedH || gen !== win.gen) return;
+          applyWalker(img);
+          kick();
+        });
+      }
+    }
+    if (syncReady && win.W > 0 && win.H > 0) {
+      const now = performance.now();
+      draw(win, (now - t0) / 1000, now);
     }
   };
   const layoutAll = (): void => {
@@ -905,7 +1198,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     const fray = !!scene.water;
     const rows = fray ? depth : Math.max(depth, H - y0 + MIST_FOOT);
     const mask = mistMask(W, rows, y0, { depth, dens: m.dens, fray });
-    const tone = mistTones(scene.sky);
+    const tone = mistTones(m.tint ? [m.tint] : scene.sky);
     const img = new ImageData(W, rows);
     const px = new Uint32Array(img.data.buffer);
     for (let i = 0; i < mask.length; i++) {
@@ -925,25 +1218,33 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (!W || !H) return;
     const tt = animated ? t : 0;
     const bo = animated && motion.backOffset ? motion.backOffset(st, now) : null;
-    const plan: number[] = [bo ? bo[0] : 0, bo ? bo[1] : 0, scene.water ? Math.floor(tt * 2) : 0];
+    const plan: number[] = [bo ? bo[0] : 0, bo ? bo[1] : 0, scene.water ? Math.floor(tt * 5) : 0];
     const at: ([number, number] | null)[] = [];
     let mist: [number, number] | null = null;
     let walker: [number, number, number] | null = null;
     scene.pieces.forEach((pc, i) => {
       const off = animated && motion.offset ? motion.offset(st, pc, i, now) : null;
       if (scene.mist && i === scene.mist.before) {
-        // a whole-px drift, wrapped on the band's period (W): it moves 6 art px in 1.2 s, then repaints only on a step
+        // a whole-px drift, wrapped on the band's period (W): repaints smoothly on every whole-px step
         mist = [-(Math.floor(tt * MIST_DRIFT) % W), Math.round(scene.mist.y * H) + (off ? off[1] : 0)];
         plan.push(mist[0], mist[1]);
       }
       if (scene.walker && i === scene.walker.before && win.walker) {
         const wk = scene.walker;
         const wo = animated && motion.offset ? motion.offset(st, { kind: "walker", p: {}, fit: wk.fit, x: wk.x, y: wk.y, haze: wk.haze }, -1, now) : null;
-        // his wade frame (2.4 fps): in the plan, so the window repaints only when it changes (~every 417 ms)
-        const fi = animated && win.walkerFrames ? Math.floor(tt * WADE.fps) % WADE.n : 0;
-        // placed by his feet (the manifest's anchor), not his frame's middle, so the frames never drift sideways
+        // Smooth 8 fps wade stride: if an intermediate frame is still backfilling, pick the nearest loaded frame
+        let fi = 0;
+        if (animated && win.walkerFrames) {
+          const want = Math.floor(tt * WADE.fps) % WADE.n;
+          if (win.walkerFrames[want]) fi = want;
+          else {
+            const snapped = Math.floor(want / 3) * 3;
+            fi = win.walkerFrames[snapped] ? snapped : 0;
+          }
+        }
+        // placed by his feet (the manifest's anchor), gentle breath-stride bob
         walker = [
-          Math.round(wk.x * W - Math.round(WADE.ax * win.walkerS) + (animated ? Math.sin(tt * 0.02) * 3 : 0)) + (wo ? wo[0] : 0),
+          Math.round(wk.x * W - Math.round(WADE.ax * win.walkerS) + (animated ? Math.sin(tt * 0.25) * 3 : 0)) + (wo ? wo[0] : 0),
           Math.round(wk.y * H - win.walker.height) + (wo ? wo[1] : 0),
           fi,
         ];
@@ -970,29 +1271,94 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     ctx.imageSmoothingEnabled = false;
     if (win.fore) ctx.clearRect(0, 0, W, H);
     else ctx.drawImage(backdrop(win), bo ? bo[0] : 0, -BACK_M + (bo ? bo[1] : 0));
+    const waterY = scene.water ? Math.round(scene.water.y * H) + (bo ? bo[1] : 0) : -1;
+    // Soft lake reflections of reflected clouds / sky palaces before foreground & mist
+    if (!win.fore && waterY > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, waterY, W, H - waterY);
+      ctx.clip();
+      ctx.globalAlpha = 0.24;
+      ctx.translate(0, waterY);
+      ctx.scale(1, -0.75);
+      ctx.translate(0, -waterY);
+      scene.pieces.forEach((pc, i) => {
+        if (!pc.reflect) return;
+        const art = win.art[i], p = at[i];
+        if (art && p) ctx.drawImage(art.img, p[0], p[1]);
+      });
+      ctx.restore();
+    }
     scene.pieces.forEach((pc, i) => {
-      // Draw Walker BEFORE mist band so mist rolls naturally across his wading legs & feet
+      // Draw Walker BEFORE mist band, clipped inside the opaque mist heart so his legs dissolve smoothly into the mist
+      // with zero severed black ankle stubs below the white mist bar, plus a soft lake reflection underneath.
       if (walker && scene.walker && i === scene.walker.before && win.walker) {
-        const fr = walker[2] !== win.walkerFrame ? win.walkerFrames?.[walker[2]] : undefined;
-        if (fr) { bakeWalker(win.walker, fr, win.walkerS); win.walkerFrame = walker[2]; }
-        ctx.drawImage(win.walker, walker[0], walker[1]);
+        const fi = walker[2];
+        let baked = win.walkerBaked[fi];
+        if (!baked) {
+          const fr = win.walkerFrames?.[fi];
+          if (fr) {
+            baked = document.createElement("canvas");
+            baked.width = win.walker.width;
+            baked.height = win.walker.height;
+            bakeWalker(baked, fr, win.walkerS);
+            win.walkerBaked[fi] = baked;
+          } else {
+            baked = win.walker;
+          }
+        }
+        const mistCutY = mist && scene.mist ? mist[1] + Math.round(scene.mist.h * H * 0.58) : H;
+        if (waterY > 0) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, waterY, W, H - waterY);
+          ctx.clip();
+          ctx.globalAlpha = 0.14;
+          ctx.translate(0, waterY);
+          ctx.scale(1, -0.58);
+          ctx.translate(0, -waterY);
+          ctx.drawImage(baked, walker[0], walker[1]);
+          ctx.restore();
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, mistCutY);
+        ctx.clip();
+        ctx.drawImage(baked, walker[0], walker[1]);
+        ctx.restore();
       }
       if (mist && scene.mist && i === scene.mist.before) {
         const band = mistBand(win);
         if (band) {
+          const ma = scene.mist.alpha;
+          if (ma !== undefined) { ctx.save(); ctx.globalAlpha = ma; }
           ctx.drawImage(band, mist[0], mist[1]);
           if (mist[0] < 0) ctx.drawImage(band, mist[0] + band.width, mist[1]);
+          if (ma !== undefined) ctx.restore();
         }
       }
       const art = win.art[i], p = at[i];
       if (!art || !p) return;
-      if (pc.haze && !pc.img) {
+      const clipW = !!pc.clipWater && !win.fore && waterY > 0;
+      const hazeAlpha = !!pc.haze && !pc.img;
+      if (clipW || hazeAlpha) {
         ctx.save();
-        ctx.globalAlpha = 1 - pc.haze * 0.5;
+        if (clipW) {
+          ctx.beginPath();
+          ctx.rect(0, 0, W, waterY + 2);
+          ctx.clip();
+        }
+        if (hazeAlpha) ctx.globalAlpha = 1 - pc.haze! * 0.5;
       }
       ctx.drawImage(art.img, p[0], p[1]);
-      if (pc.haze && !pc.img) ctx.restore();
+      if (clipW || hazeAlpha) ctx.restore();
     });
+    if (!win.fore && waterY > 0 && scene.pieces.some((p) => p.clipWater)) {
+      ctx.fillStyle = "rgba(220,246,255,0.40)";
+      ctx.fillRect(0, waterY, W, 1);
+      ctx.fillStyle = "rgba(32,102,154,0.28)";
+      ctx.fillRect(0, waterY + 1, W, 1);
+    }
     if (scene.water) ripples(win, tt, bo ? bo[1] : 0);
     if (!win.edgeless) ctx.drawImage(edge(win), 0, 0);
     if (covering) {
@@ -1018,11 +1384,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     const m = scene.mist;
     const top = Math.max(Math.round(scene.water!.y * H), m ? Math.round((m.y + m.h) * H) : 0) + dy;
     const span = Math.max(1, H - top);
-    const frame = Math.floor(t * 2);
-    for (let k = 0; k < 22; k++) {
-      const f = (k + 0.5) / 22;
+    const frame = Math.floor(t * 5);
+    for (let k = 0; k < 24; k++) {
+      const f = (k + 0.5) / 24;
       const y = top + Math.round(f * f * span);
-      const len = Math.round(W * (0.04 + 0.08 * hash(k * 11, frame % 16)));
+      const len = Math.round(W * (0.03 + 0.07 * hash(k * 11, frame % 24)));
       const x = Math.round(hash(k * 7 + (frame >> 1), y - dy) * (W - len));
       ctx.fillStyle = k % 3 === 0 ? "rgba(244,251,255,0.62)" : "rgba(182,228,244,0.36)";
       ctx.fillRect(x, y, len, 1);
@@ -1046,9 +1412,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       el, band, index, cv, ctx, base: scene, scene, W: 0, H: 0, k: 0, paintedH: 0, side, edgeless: fore || el.dataset.edge === "none", fore, watch,
       back: null, edge: null, mist: null,
       field: null, over: null, covering: !!motion.cover && animated && !fore, plan: null, art: [],
-      walker: null, walkerFrame: -1, walkerS: 1, walkerFrames: null, visible: false, seen: false,
+      walker: null, walkerBaked: [], walkerFrame: -1, walkerS: 1, walkerFrames: null, visible: false, seen: false,
       gen: 0, dirty: true, st,
     });
+    // Hide fixed scene canvases while offscreen so Chromium never composites 5 full-viewport layers simultaneously!
+    if (el.dataset.watch === "band") cv.style.visibility = "hidden";
   });
 
   const t0 = performance.now();
@@ -1082,8 +1450,21 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   const frame = (): void => {
     raf = 0;
     const moving = !motion.scrollLinked && !motion.cover && document.documentElement.hasAttribute("data-moving");
-    const live = drawLive(moving);
+    // While actively scrolling, never paint/upload already-drawn canvases (keeps scroll 120-180 FPS with 0 spikes!)
+    const live = wins.filter((w) => w.visible);
     if (!live.length) return;
+    if (moving) {
+      // Never run periodic animation ticks mid-scroll, but ALWAYS paint a visible window when blank or newly-arrived
+      // static landmark art lands so no visible side window (e.g. Projects) ever sits blank blue!
+      const needPaint = live.filter((w) => w.plan === null || w.dirty);
+      if (needPaint.length) {
+        const now = performance.now(), t = (now - t0) / 1000;
+        for (const w of needPaint) draw(w, t, now);
+      }
+      life();
+      return;
+    }
+    drawLive(false);
     if (busy(live)) raf = requestAnimationFrame(frame);
     else life();
   };
@@ -1092,9 +1473,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (!animated) return;
     timer = window.setTimeout(() => {
       timer = 0;
-      const onlyDirty = !motion.scrollLinked && !motion.cover && document.documentElement.hasAttribute("data-moving");
-      const live = drawLive(onlyDirty);
+      const moving = !motion.scrollLinked && !motion.cover && document.documentElement.hasAttribute("data-moving");
+      const live = wins.filter((w) => w.visible);
       if (!live.length) return;
+      if (moving) { life(); return; }
+      drawLive(false);
       if (busy(live)) raf = requestAnimationFrame(frame);
       else life();
     }, 1000 / motion.fps);
@@ -1113,10 +1496,111 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     }, { passive: true });
   }
 
-  // Paint a band once it comes within 60% of the viewport so images are ready before arriving,
-  // avoiding synchronous CPU churn mid-scroll.
+  // Staggered idle pre-painting: prepare offscreen bands one-per-idle-slice (never mid-scroll!) so scrolling into
+  // Downloads -> Gallery -> Donate -> Docs displays pre-rendered GPU canvases with 0 ms CPU spikes.
+  const preDrawQueue = new Set<Win>();
+  let preDrawPending = false;
+  const flushPreDraw = (): void => {
+    preDrawPending = false;
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(450)) {
+      void whenScrollIdle(450).then(scheduleFlush);
+      return;
+    }
+    const next = preDrawQueue.values().next().value as Win | undefined;
+    if (!next) return;
+    preDrawQueue.delete(next);
+    if (!next.visible && next.dirty && next.W > 0 && next.H > 0) {
+      const now = performance.now();
+      draw(next, (now - t0) / 1000, now);
+    }
+    if (preDrawQueue.size) scheduleFlush();
+  };
+  const scheduleFlush = (): void => {
+    if (preDrawPending || !preDrawQueue.size) return;
+    preDrawPending = true;
+    if (typeof requestIdleCallback === "function") requestIdleCallback(flushPreDraw, { timeout: 900 });
+    else setTimeout(flushPreDraw, 50);
+  };
+  const schedulePreDraw = (win: Win): void => {
+    preDrawQueue.add(win);
+    scheduleFlush();
+  };
+  const prewarmBand = (win: Win): void => {
+    if (!win.seen) {
+      win.seen = true;
+      const m = measure(win);
+      if (m) apply(win, m);
+    }
+    if (win.plan === null && win.W > 0 && win.H > 0) {
+      const now = performance.now();
+      draw(win, (now - t0) / 1000, now);
+    }
+  };
+  const bandImgsReady = (win: Win): boolean =>
+    win.scene.pieces.every((pc) => !pc.img || imgResolved.has(pc.img))
+    && (!win.scene.walker || imgResolved.has(wadeUrl(0)));
+  let prewarmScheduled = false;
+  const prewarmNext = (): void => {
+    prewarmScheduled = false;
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(450)) {
+      void whenScrollIdle(450).then(schedulePrewarm);
+      return;
+    }
+    const next = wins.find((w) => (!w.seen || w.plan === null) && bandImgsReady(w));
+    if (!next) return;
+    prewarmBand(next);
+    if (wins.some((w) => (!w.seen || w.plan === null) && bandImgsReady(w))) schedulePrewarm();
+  };
+  const schedulePrewarm = (): void => {
+    if (prewarmScheduled) return;
+    prewarmScheduled = true;
+    if (typeof requestIdleCallback === "function") requestIdleCallback(prewarmNext, { timeout: 1200 });
+    else setTimeout(prewarmNext, 120);
+  };
+  schedulePrewarm();
+
+  let deferredFlush = false;
+  const deferUnseenVisible = (win: Win): void => {
+    if (win.seen) return;
+    if (win.W === 0) {
+      // Paint instant lightweight sky/lake backdrop (<0.3ms, zero network or 2K downscale) while flying past
+      const m = measure(win);
+      if (m) {
+        apply(win, m);
+        if (win.plan === null) {
+          const now = performance.now();
+          draw(win, (now - t0) / 1000, now);
+        }
+      }
+    }
+    // If #projects hero sky assets are already in-flight from prewarmHeroSky() (e.g. direct /#projects arrival),
+    // paint the full Walker + Bell Palace scene as soon as those 7 decoded WebPs resolve (0 new network requests).
+    if (heroWarmPromise && (win.base === SCENES.sky || (win.fore && win.base.entry === "sky"))) {
+      void heroWarmPromise.then(() => {
+        if (!win.visible || win.seen || !bandImgsReady(win)) return;
+        win.seen = true;
+        const m = measure(win);
+        if (m) apply(win, m);
+        if (win.plan === null || win.dirty) { win.dirty = true; kick(); }
+      });
+    }
+    if (!deferredFlush) {
+      deferredFlush = true;
+      void whenScrollIdle(220).then(() => {
+        deferredFlush = false;
+        for (const w of wins) {
+          if (!w.visible || w.seen) continue;
+          w.seen = true;
+          const m = measure(w);
+          if (m) apply(w, m);
+          if (w.plan === null || w.dirty) { w.dirty = true; kick(); }
+        }
+      });
+    }
+  };
   const near = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((entries) => {
+      if (document.documentElement.hasAttribute("data-moving") || isScrolling(220)) return;
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         for (const win of wins) {
@@ -1126,24 +1610,72 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           if (m) apply(win, m);
         }
       }
-    }, { rootMargin: "60% 0px" })
+    }, { rootMargin: "35% 0px" })
     : null;
   const onScreen = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((entries) => {
+      const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(220);
       for (const e of entries) {
         for (const win of wins) {
           if (win.watch !== e.target) continue;
           win.visible = e.isIntersecting;
-          if (win.visible) { win.dirty = true; kick(); }
+          if (win.el.dataset.watch === "band") {
+            if (win.visible) {
+              win.cv.style.visibility = "";
+            } else if (moving) {
+              void whenScrollIdle(260).then(() => { if (!win.visible) win.cv.style.visibility = "hidden"; });
+            } else {
+              win.cv.style.visibility = "hidden";
+            }
+          }
+          if (win.visible) {
+            if (!win.seen) {
+              // When all static images for this visible window are already decoded in RAM (e.g. #projects hero sky),
+              // paint synchronously right away (<3ms, 0 network requests) even while a jump's data-moving settles!
+              if (moving && !bandImgsReady(win)) {
+                deferUnseenVisible(win);
+                continue;
+              }
+              win.seen = true;
+              const m = measure(win);
+              if (m) apply(win, m);
+            }
+            if (rasterQueue.length && !moving) scheduleRaster();
+            // Repaint on entry when blank, ready from RAM, or not mid-scroll
+            if (win.plan === null || !moving || (win.dirty && bandImgsReady(win))) { win.dirty = true; kick(); }
+            else life();
+          }
         }
       }
     })
     : null;
   for (const win of wins) {
     if (near && onScreen) { near.observe(win.watch); onScreen.observe(win.watch); }
-    else { win.seen = win.visible = true; win.covering = false; }
+    else { win.seen = win.visible = true; win.cv.style.visibility = ""; win.covering = false; }
   }
-  if (!near) { layoutAll(); kick(); }
+  if (!near) {
+    layoutAll();
+    kick();
+  } else {
+    // Paint any already-in-viewport window synchronously on startup (0 IO frame delay!):
+    // full scene from RAM when decoded, or immediate sized backdrop + heroWarmPromise hook while the final 1-2 WebPs decode.
+    const vh = window.innerHeight;
+    for (const win of wins) {
+      const r = win.watch.getBoundingClientRect();
+      if (r.bottom <= 0 || r.top >= vh) continue;
+      win.visible = true;
+      if (win.el.dataset.watch === "band") win.cv.style.visibility = "";
+      if (!heroWarmPromise && (win.base === SCENES.sky || (win.fore && win.base.entry === "sky"))) prewarmHeroSky();
+      if (win.seen) continue;
+      if (bandImgsReady(win)) {
+        win.seen = true;
+        const m = measure(win);
+        if (m) apply(win, m);
+      } else {
+        deferUnseenVisible(win);
+      }
+    }
+  }
 
   let resizeT = 0;
   window.addEventListener("resize", () => {

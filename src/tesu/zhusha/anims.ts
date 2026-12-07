@@ -13,6 +13,7 @@ import { lipStrips, type Lip } from "./lip.ts";
 import { slotFor, SLOTS, type RoleDef } from "./roles.ts";
 import { artTransform, type PlayView } from "./units.ts";
 import { PHASE1_SLOTS, PHASE2_PRIORITY, isUltSlot, type PackedGroup, type PackedSlot } from "./atlas-types.ts";
+import { cleanETapDischarge, cleanSkillQBeam } from "../fx/sharpen.ts";
 import ART from "virtual:tesu-art";
 import ZHUSHA_ATLAS from "virtual:tesu-zhusha-atlas";
 
@@ -169,7 +170,14 @@ function slotFromPacked(id: string, packed: PackedSlot, pageSheets: Map<number, 
 /** Shared per-renderer cache of uploaded atlas page textures by URL so direct loadSlot() calls reuse GPU textures. */
 const atlasSheetCache = new WeakMap<WorldRenderer, Map<string, Promise<SpriteSheet>>>();
 
-function loadAtlasSheet(r: WorldRenderer, url: string, yieldUpload = false): Promise<SpriteSheet> {
+type CleanAtlasFrame = { kind: "e_tap" | "skill_q"; r: [number, number, number, number]; o: [number, number]; idx: number };
+
+function loadAtlasSheet(
+  r: WorldRenderer,
+  url: string,
+  yieldUpload = false,
+  cleanFrames?: readonly CleanAtlasFrame[],
+): Promise<SpriteSheet> {
   let byUrl = atlasSheetCache.get(r);
   if (!byUrl) {
     byUrl = new Map();
@@ -179,6 +187,20 @@ function loadAtlasSheet(r: WorldRenderer, url: string, yieldUpload = false): Pro
   if (existing) return existing;
   const pending = loadImage(url).then(async (img) => {
     if (yieldUpload) await yieldTurn();
+    if (cleanFrames?.length) {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const g = c.getContext("2d", { willReadFrequently: true })!;
+      g.drawImage(img, 0, 0);
+      const data = g.getImageData(0, 0, c.width, c.height);
+      for (const fr of cleanFrames) {
+        if (fr.kind === "e_tap") cleanETapDischarge(data.data, c.width, fr.r[0], fr.r[1], fr.r[2], fr.r[3], fr.o[0], fr.o[1], fr.idx);
+        else cleanSkillQBeam(data.data, c.width, fr.r[0], fr.r[1], fr.r[2], fr.r[3], fr.o[0], fr.o[1], fr.idx);
+      }
+      g.putImageData(data, 0, 0);
+      return { albedo: r.texture(c), normal: r.flatNormal, keyInfluence: 0 };
+    }
     return { albedo: r.texture(img), normal: r.flatNormal, keyInfluence: 0 };
   });
   byUrl.set(url, pending);
@@ -211,9 +233,15 @@ async function loadPackedGroup(
     }
   };
 
+  const eTap = group.slots["e_tap"];
+  const skillQ = group.slots["skill_q"];
   await Promise.all(group.pages.map(async (url, idx) => {
     try {
-      const sheet = await loadAtlasSheet(r, url, yieldBetweenPages && idx > 0);
+      const cleanFrames: CleanAtlasFrame[] = [
+        ...(eTap ? eTap.drawings.flatMap((d, fi) => (d.p === idx ? [{ kind: "e_tap" as const, r: d.r, o: d.o, idx: fi }] : [])) : []),
+        ...(skillQ ? skillQ.drawings.flatMap((d, fi) => (d.p === idx ? [{ kind: "skill_q" as const, r: d.r, o: d.o, idx: fi }] : [])) : []),
+      ];
+      const sheet = await loadAtlasSheet(r, url, yieldBetweenPages && idx > 0, cleanFrames.length ? cleanFrames : undefined);
       pageSheets.set(idx, sheet);
       commitReady();
     } catch (e) {
@@ -260,11 +288,19 @@ export async function loadSlot(r: WorldRenderer, base: string, id: string): Prom
     scratch.height = h;
     sg.clearRect(0, 0, w, h);
     sg.drawImage(img, 0, 0);
-    const data = sg.getImageData(0, 0, w, h).data;
+    const imgData = sg.getImageData(0, 0, w, h);
+    const data = imgData.data;
     const [x0, y0, x1, y1] = opaqueBox(data, w, h) ?? [pvx, pvy, pvx + 1, pvy + 1];
     const bw = x1 - x0, bh = y1 - y0;
     const [page, ax, ay] = pack.place(bw, bh);
-    pack.pages[page]!.g.drawImage(img, x0, y0, bw, bh, ax, ay, bw, bh);
+    if (id === "e_tap" || id === "skill_q") {
+      if (id === "e_tap") cleanETapDischarge(data, w, x0, y0, bw, bh, x0 - pvx, y0 - pvy, i);
+      else cleanSkillQBeam(data, w, x0, y0, bw, bh, x0 - pvx, y0 - pvy, i);
+      sg.putImageData(imgData, 0, 0);
+      pack.pages[page]!.g.drawImage(scratch, x0, y0, bw, bh, ax, ay, bw, bh);
+    } else {
+      pack.pages[page]!.g.drawImage(img, x0, y0, bw, bh, ax, ay, bw, bh);
+    }
     const hd = headOf(data, w, h, pvx, def.figure_h);
     drawings.push({
       sheet: page,

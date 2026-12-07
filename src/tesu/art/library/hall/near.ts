@@ -97,8 +97,9 @@ export const nearProp = definePainter<NearPropP>("hall.nearprop", {
       });
       rect(c, -3 * s + 0.05 * H * s, -0.24 * H * s, 3 * s + 0.07 * H * s, -0.2 * H * s, (X, Y) => tn(M.verm, 0.4, X, Y, 0));
     } else if (p.kind === "pine") {
-      // a potted pine: a glazed pot, a twisting trunk, cloud-shaped needle pads
-      lathe(c, 0, -0.5 * H * s, 0, (ly) => (0.28 + 0.06 * Math.sin(((ly + 0.5 * H * s) / (0.5 * H * s)) * Math.PI)) * H * s, (X, Y, u, lx, ly) => mt(P.jade, cyl(L(lx, ly), u, side, 0.2) * 0.9, X, Y, 0.3, 1));
+      // a potted pine: a muted Song Longquan celadon glazed pot, a twisting trunk, cloud-shaped needle pads
+      const PINE_POT = [P.karst[4]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!, P.umber[4]!] as const;
+      lathe(c, 0, -0.5 * H * s, 0, (ly) => (0.28 + 0.06 * Math.sin(((ly + 0.5 * H * s) / (0.5 * H * s)) * Math.PI)) * H * s, (X, Y, u, lx, ly) => mt(PINE_POT, cyl(L(lx, ly), u, side, 0.2) * 0.84, X, Y, 0.26, 1));
       rect(c, -0.32 * H * s, -0.52 * H * s, 0.32 * H * s, -0.46 * H * s, (X, Y, lx, ly) => mt(M.lacq, face(L(lx, ly), side, 0, -0.7), X, Y, 0.2, 1));
       for (let i = 0; i < 40; i++) {
         const t = i / 40;
@@ -166,13 +167,90 @@ export const clutter = definePainter<ClutterP>("hall.clutter", {
       for (const lx0 of [-1.0 * U, 0.88 * U]) rect(c, lx0, -0.4 * U, lx0 + 0.12 * U, 0, (X, Y, lx, ly) => mt(M.wood, face(L(lx, ly), side, -0.3, 0) * 0.8, X, Y, 0.3, 1));
       rect(c, -0.95 * U, -0.16 * U, 0.95 * U, -0.12 * U, (X, Y, lx, ly) => mt(M.wood, face(L(lx, ly), side) * 0.7, X, Y, 0.3, 1));
     } else if (p.kind === "jars") {
-      shadow(1.0 * U);
-      for (const [jx, jh, jr, gl] of [[-0.5, 1.0, 0.36, 0], [0.25, 0.75, 0.3, 1], [0.75, 0.55, 0.22, 0]] as const) {
-        const cx = jx * U;
-        lathe(c, cx, -jh * U, 0, (ly) => {
-          const t = (ly + jh * U) / (jh * U);
-          return (t < 0.12 ? jr * 0.55 : jr * (0.7 + 0.3 * Math.sin(Math.min(1, t * 1.05) * Math.PI))) * U;
-        }, (X, Y, u, lx, ly) => mt(gl ? P.jade : M.lacq, cyl(L(lx, ly), u, side, 0.25), X, Y, gl ? 0.35 : 0.1, 1));
+      shadow(1.05 * U);
+      // 3 distinct sculpted antique Song/Ming storage vessels (Tenmoku cloth-capped tea urn, Longquan celadon-jade
+      // baluster jar w/ bronze lip & incised frieze, and squat warm stoneware apothecary jar — zero flat 2-tone blobs!)
+      const CELADON = [P.karst[4]!, P.karst[5]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!, P.umber[4]!] as const;
+      const STONEWARE = [P.timber[1]!, P.timber[2]!, P.timber[3]!, P.timber[4]!, P.timber[5]!, P.timber[6]!, P.umber[5]!] as const;
+      const vessels: readonly [number, number, number, "tenmoku" | "celadon" | "stoneware"][] = [
+        [-0.50, 1.00, 0.36, "tenmoku"],
+        [0.24, 0.78, 0.31, "celadon"],
+        [0.76, 0.54, 0.23, "stoneware"],
+      ];
+      const litDir = side || -0.75;
+      for (const [jx, jh, jr, style] of vessels) {
+        const cx = jx * U, Hpx = jh * U;
+        lathe(c, cx, -Hpx, 0, (ly) => {
+          const t = clamp((ly + Hpx) / Hpx, 0, 1);
+          if (style === "tenmoku") {
+            const prof =
+              t < 0.06 ? 0.52 - t * 1.4 :
+              t < 0.17 ? 0.44 + ((t - 0.06) / 0.11) * 0.14 :
+              t > 0.91 ? 0.62 + (t - 0.91) * 0.8 :
+              0.56 + Math.sin(clamp((t - 0.14) / 0.80, 0, 1) * Math.PI) * 0.44;
+            return jr * prof * U;
+          }
+          if (style === "celadon") {
+            // Graceful Song baluster silhouette: flared rim -> pinched concave neck -> full rounded shoulder -> tapered foot
+            const prof =
+              t < 0.07 ? 0.46 - t * 1.6 :
+              t < 0.21 ? 0.35 + Math.pow((t - 0.07) / 0.14, 1.5) * 0.20 :
+              t > 0.90 ? 0.54 + (t - 0.90) * 0.9 :
+              0.52 + Math.sin(clamp((t - 0.17) / 0.77, 0, 1) * Math.PI) * 0.48;
+            return jr * prof * U;
+          }
+          // Squat stoneware apothecary jar with turned wooden lid knob
+          const prof =
+            t < 0.10 ? 0.28 + t * 1.6 :
+            t < 0.18 ? 0.46 :
+            t > 0.90 ? 0.58 :
+            0.54 + Math.sin(clamp((t - 0.15) / 0.78, 0, 1) * Math.PI) * 0.46;
+          return jr * prof * U;
+        }, (X, Y, u, lx, ly) => {
+          const t = clamp((ly + Hpx) / Hpx, 0, 1);
+          // Smooth cylindrical ceramic curve lighting so every vessel reads with 4-5 sculptural steps even in dim corners
+          const uLit = u * litDir; // +1 toward light .. -1 shadow side
+          const round = clamp(0.46 + uLit * 0.44 + (0.45 - t) * 0.24, 0, 1);
+          const lBoost = clamp(L(lx, ly) * 0.45, 0, 0.25);
+          const cVal = clamp(round * (0.78 + lBoost), 0.04, 0.96);
+          const farEdge = uLit < -0.84;
+          if (style === "tenmoku") {
+            // Folded aged-parchment cloth cap over mouth tied with a crimson silk cord at the recessed neck
+            if (t < 0.125) {
+              const fold = Math.sin(u * 10) * 0.09;
+              return mt(M.paper, clamp(cVal * 0.72 + fold, 0.12, 0.88), X, Y, 0.22, 0.94, 0.10);
+            }
+            if (t < 0.165) return mt(M.verm, clamp(cVal * 0.82, 0.16, 0.92), X, Y, 0.16, 0.94, 0.08);
+            if (farEdge) return P.umber[5]!;
+            if (t > 0.91) return mt(STONEWARE, clamp(cVal * 0.68, 0.14, 0.88), X, Y, 0.28, 0.98, 0.10);
+            // Warm glossy Tenmoku mahogany-lacquer glaze transitioning smoothly from lit brown shoulder to deep black-lacquer shadow
+            const spec = Math.exp(-Math.pow((uLit - 0.48) / 0.16, 2) - Math.pow((t - 0.34) / 0.14, 2)) * 0.26;
+            const rib = Math.abs(t - 0.34) < 0.022 || Math.abs(t - 0.60) < 0.022 ? -0.10 : 0;
+            const tenmoku = clamp(cVal * 0.72 + spec + rib, 0.04, 0.92);
+            return tenmoku > 0.62
+              ? mt(STONEWARE, clamp(tenmoku * 0.76, 0.24, 0.82), X, Y, 0.34, 0.94, 0.10)
+              : mt(M.lacq, clamp(tenmoku * 0.88, 0.06, 0.84), X, Y, 0.16, 1, 0.12);
+          }
+          if (style === "celadon") {
+            // Antique bronze mouth lip, gilt neck collar ring & unglazed stoneware foot ring
+            if (farEdge) return P.umber[5]!;
+            if (t < 0.065 || t > 0.91) return mt(M.bronze, clamp(cVal * 0.84 + (t < 0.065 ? 0.12 : -0.10), 0.14, 0.94), X, Y, 0.14, 0.96, 0.08);
+            if (Math.abs(t - 0.205) < 0.026) return mt(M.bronze, clamp(cVal * 0.78, 0.16, 0.90), X, Y, 0.18, 0.96, 0.08);
+            // Smooth continuous celadon-jade kiln glaze: soft glowing shoulder bloom -> jade belly -> deep pine shadow
+            const spec = Math.exp(-Math.pow((uLit - 0.46) / 0.16, 2) - Math.pow((t - 0.36) / 0.16, 2)) * 0.34;
+            const band = t > 0.48 && t < 0.59 && ((Math.floor((u + 1) * 5.5) + Math.floor(t * 24)) & 1) === 0 ? -0.11 : 0;
+            const neckSh = t > 0.07 && t < 0.19 ? -0.12 : 0;
+            const glaze = clamp(cVal * 0.76 + spec + band + neckSh, 0.06, 0.94);
+            return mt(CELADON, glaze, X, Y, 0.20, 0.98, 0.08);
+          }
+          // Squat stoneware apothecary jar with smooth warm ochre-timber cylindrical glaze
+          if (farEdge) return P.umber[5]!;
+          if (t < 0.14) return mt(M.wood, clamp(cVal * 0.80, 0.16, 0.90), X, Y, 0.18, 0.94, 0.08);
+          if (t > 0.90) return mt(M.lacq, clamp(cVal * 0.56, 0.10, 0.84), X, Y, 0.26, 1, 0.08);
+          const spec = Math.exp(-Math.pow((uLit - 0.46) / 0.18, 2) - Math.pow((t - 0.36) / 0.16, 2)) * 0.28;
+          const ring = Math.abs(t - 0.42) < 0.028 ? -0.12 : 0;
+          return mt(STONEWARE, clamp(cVal * 0.74 + spec + ring, 0.08, 0.92), X, Y, 0.20, 0.96, 0.08);
+        });
       }
     } else if (p.kind === "teatable") {
       shadow(1.3 * U);
@@ -186,7 +264,12 @@ export const clutter = definePainter<ClutterP>("hall.clutter", {
       }
     } else if (p.kind === "umbrellas") {
       shadow(0.5 * U);
-      lathe(c, 0, -0.75 * U, 0, () => 0.3 * U, (X, Y, u, lx, ly) => mt(P.blue, cyl(L(lx, ly), u, side, 0.2) * 0.8, X, Y, 0.3, 1));
+      const CELADON = [P.karst[4]!, P.karst[5]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!, P.umber[4]!] as const;
+      lathe(c, 0, -0.75 * U, 0, () => 0.3 * U, (X, Y, u, lx, ly) => {
+        const t = (ly + 0.75 * U) / (0.75 * U);
+        if (t < 0.08 || t > 0.92) return mt(M.bronze, cyl(L(lx, ly) + 0.12, u, side, 0.2) * 0.78, X, Y, 0.18, 1);
+        return mt(CELADON, cyl(L(lx, ly) + 0.12, u, side, 0.2) * 0.78, X, Y, 0.22, 1, 0.12);
+      });
       for (const [ux, uh, col] of [[-0.12, 1.8, 0], [0.05, 1.6, 1], [0.18, 1.7, 2]] as const) {
         const ramp = col === 0 ? M.verm : col === 1 ? M.paper : P.moss;
         rect(c, ux * U - 0.06 * U, -uh * U, ux * U + 0.06 * U, -0.6 * U, (X, Y, lx, ly) => {
@@ -196,15 +279,34 @@ export const clutter = definePainter<ClutterP>("hall.clutter", {
         });
       }
     } else if (p.kind === "plant") {
+      // Candlelit indoor bronze-rimmed stone planter with deep shadowed imperial jade-pine fronds (ZERO flat bright kelly green!)
       shadow(0.6 * U);
-      lathe(c, 0, -0.55 * U, 0, (ly) => (0.32 - 0.06 * ((ly + 0.55 * U) / (0.55 * U))) * U, (X, Y, u, lx, ly) => mt(M.stone, cyl(L(lx, ly), u, side, 0.15), X, Y, 0.3, 1));
-      for (let i = 0; i < 9; i++) {
-        const a = -Math.PI / 2 + (i - 4) * 0.28;
-        const len = (1.0 + 0.4 * hash(i, 1, 3)) * U;
-        for (let t = 0; t < 1; t += 0.04) {
-          const lx = Math.cos(a) * len * t + Math.sin(t * 3) * 3, ly = -0.55 * U + Math.sin(a) * len * t * (1 - 0.35 * t);
-          const w = 0.07 * U * Math.sin(t * Math.PI);
-          rect(c, lx - w, ly - 1, lx + w, ly + 1, (X, Y) => mt(P.moss, face(L(lx, ly), side, 0, -0.5) * 0.8, X, Y, 0.35, 1));
+      const CANDLE_PINE = [P.pine[0]!, P.pine[1]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!, P.umber[4]!] as const;
+      lathe(c, 0, -0.55 * U, 0, (ly) => (0.32 - 0.06 * ((ly + 0.55 * U) / (0.55 * U))) * U, (X, Y, u, lx, ly) => {
+        const t = (ly + 0.55 * U) / (0.55 * U);
+        if (t < 0.12) return mt(M.bronze, cyl(L(lx, ly), u, side, 0.2) * 0.72, X, Y, 0.22, 1);
+        return mt(M.stone, cyl(L(lx, ly), u, side, 0.15) * 0.84, X, Y, 0.32, 1);
+      });
+      // back shadowed inner fronds first, then graceful arching front fronds with soft lantern tip catchlight
+      for (let i = 0; i < 11; i++) {
+        const back = i < 5;
+        const spread = back ? (i - 2) * 0.42 : (i - 7.5) * 0.32;
+        const a = -Math.PI / 2 + spread;
+        const len = (back ? 0.85 + 0.28 * hash(i, 2, 7) : 0.96 + 0.34 * hash(i, 1, 3)) * U;
+        const droop = back ? 0.28 : 0.44;
+        for (let t = 0.06; t < 1; t += 0.035) {
+          const lx = Math.cos(a) * len * t + Math.sin(t * 2.6 + i) * 2.2 * Math.sign(spread || 1);
+          const ly = -0.54 * U + Math.sin(a) * len * t * (1 - droop * t);
+          const w = (back ? 0.055 : 0.065) * U * Math.sin(t * Math.PI);
+          const coreDark = t < 0.32 ? -0.26 : 0;
+          const tipLift = !back && t > 0.62 && t < 0.90 ? 0.16 : 0;
+          const depthSh = back ? -0.24 : 0;
+          rect(c, lx - w, ly - 1.2, lx + w, ly + 1.2, (X, Y, px, py) => {
+            const isSpine = Math.abs(px - lx) < 0.8 && t < 0.72;
+            if (isSpine) return P.pine[5]!;
+            const litVal = clamp(face(L(px, py), side, (px - lx) / Math.max(1, w) * 0.4, py < ly ? -0.5 : 0.3) * 0.54 + 0.16 + coreDark + tipLift + depthSh, 0.08, 0.78);
+            return mt(CANDLE_PINE, litVal, X, Y, 0.28, 1, 0.14);
+          });
         }
       }
     } else if (p.kind === "crates") {

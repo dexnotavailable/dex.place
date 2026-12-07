@@ -4,7 +4,34 @@
 // floor (a small stand-in world for the player's physics, so she idles in the car as on ground).
 
 import type { Body } from "../lab/game/world.ts";
-import type { RideDef, SpriteDef } from "./world/types.ts";
+import type { RideDef, SpriteDef, Usable } from "./world/types.ts";
+
+/** Horizontal step-out offset on arrival so Zhusha steps cleanly onto the station deck clear of the docked cabin, gantry & bollards. */
+export function alightOffset(rideId: string, dir: 1 | -1, unitH = 96): number {
+  if (rideId !== "silk-line") return 0;
+  // Kumoji upper station (dir = 1): steps onto open station apron (264.55 H) clear of cabin (263.14 H), gantry anchor (263.64 H) & bollard (263.95 H)
+  // Hoai Pho lower station (dir = -1): steps onto east-quay (202.85 H) clear of cabin (203.56 H) & mooring post (203.25 H)
+  return (dir === 1 ? 1.95 : -1.25) * unitH;
+}
+
+/**
+ * World-space `[x, y]` anchor for a usable's `[F]` prompt cap so it centers cleanly over its feature
+ * without covering lift cables, slate roof tiles, the Kumoji terminal gantry, or the Hall nook's blue noren crest.
+ */
+export function promptAnchor(u: Pick<Usable, "id" | "x0" | "x1" | "y0" | "y1" | "action">, unitH = 96): [number, number] {
+  const cx = (u.x0 + u.x1) / 2;
+  if (u.id === "lift-top") return [cx - 34.5, u.y1 - 226];
+  if (u.id === "lift-low") return [cx - 50, u.y1 - 140];
+  if (u.id === "silk-line-top") return [u.x0 + 0.5 * unitH, u.y1 - 260];
+  if (u.id === "skywell-lift-top") return [cx, u.y1 - 202];
+  if (u.id === "kite-station") return [u.x0 + 0.12 * unitH, u.y1 - 134];
+  if (u.id === "yuemen-leg-stair") return [cx, u.y0 - 36];
+  if (u.id === "docs-shelf") return [u.x0 + 1.03 * unitH, u.y0 - 4];
+  if (u.action.kind === "panel" && u.action.panel === "art" && u.y1 > 288 * unitH) {
+    return [u.x1 + 14, u.y0 + 0.64 * unitH];
+  }
+  return [cx, u.y0];
+}
 
 export interface RideHost {
   sprite(id: string): SpriteDef | undefined;
@@ -143,6 +170,16 @@ export class Rides {
     return (y1 - y0) / Math.max(1, Math.abs(x1 - x0));
   }
 
+  /** Instantaneous travel vector `[dx, dy]` (world px over a short lookahead) along the active ride's true direction. */
+  direction(): [number, number] {
+    const r = this.active;
+    if (!r) return [0, 0];
+    const s0 = this.share(r);
+    const s1 = Math.max(0, Math.min(1, s0 + r.dir * 0.01));
+    const [x0, y0] = along(r.def.pts, s0), [x1, y1] = along(r.def.pts, s1);
+    return [x1 - x0, y1 - y0];
+  }
+
   /** One sim tick of the ride: the cars move, she is carried. Returns the ride when it has arrived. */
   tick(b: Body): Riding | null {
     const r = this.active;
@@ -164,7 +201,7 @@ export class Rides {
     return null;
   }
 
-  /** She stands in her car: carried along (x) and set on its floor (y) while grounded. */
+  /** She stands in her car: carried along (x) and locked onto its floor (y) with 0px cable gap and 0px floor jitter. */
   private carry(b: Body): void {
     const r = this.active;
     if (!r) return;

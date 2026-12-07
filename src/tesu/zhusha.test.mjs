@@ -408,3 +408,171 @@ test("public/assets/zhusha holds only finished 128 px pixel art that passes the 
     assert.equal(def.figure_h, 128, `${slot}: figure_h must be 128 (one size for every character)`);
   }
 });
+
+// --- world grounding & collision seam guards -------------------------------------
+
+test("world grounding: West Pass <-> Jetty, Pool Steps at dash speed, Hall Gallery descent, spawns and slopes stay seamless", async () => {
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision } = await import("./collide.ts");
+  const { PHYSICS } = await import("./config.ts");
+  const { ringTop } = await import("./world/sections/yuemen.ts");
+  const w = buildWorld();
+  const c = new Collision(w.walks, w.walls);
+
+  // Every walk segment is within PHYSICS.maxSlope so running/dashing never detaches
+  for (const walk of w.walks) {
+    for (let i = 0; i + 2 < walk.pts.length; i += 2) {
+      const slope = Math.abs(walk.pts[i + 3] - walk.pts[i + 1]) / (walk.pts[i + 2] - walk.pts[i]);
+      assert.ok(slope <= PHYSICS.maxSlope + 1e-6, `${walk.name} seg ${i / 2}: slope ${slope.toFixed(3)} > ${PHYSICS.maxSlope}`);
+    }
+  }
+
+  // Every spawn stands cleanly on walkable ground (within 1 px)
+  for (const sp of w.spawns) {
+    const g = c.groundBelow(sp.x, sp.y - 20, false);
+    assert.ok(g && Math.abs(g.y - sp.y) <= 1, `spawn ${sp.id} grounded (${sp.y} vs ${g?.y})`);
+  }
+
+  // Place boxes cover their own primary stations/spawns and Kagami never leaks down into Shiraito/Hoai Pho
+  const placeHits = (x, y) => w.places.filter((p) => {
+    if (x < p.x0 || x > p.x1) return false;
+    if (p.y0 !== undefined && y < p.y0) return false;
+    if (p.y1 !== undefined && y > p.y1) return false;
+    if (p.y0 === undefined && p.y1 === undefined && y >= 250 * H) return false;
+    return true;
+  });
+  for (const [spawnId, expectPlace] of [
+    ["catch", "kagami"],
+    ["hoai-pho", "hoai-pho"],
+    ["lift-low", "hoai-pho"],
+    ["shiraito", "shiraito"],
+    ["silk-line-top", "kumoji"],
+    ["east-pavilion", "east-pavilion"],
+    ["the-peak", "the-peak"],
+  ]) {
+    const sp = w.spawns.find((s) => s.id === spawnId);
+    assert.ok(sp, `spawn ${spawnId} exists`);
+    const ids = placeHits(sp.x, sp.y).map((p) => p.id);
+    assert.ok(ids.includes(expectPlace), `spawn ${spawnId} inside ${expectPlace} (got ${ids.join(",") || "none"})`);
+    if (expectPlace === "hoai-pho" || expectPlace === "shiraito") {
+      assert.ok(!ids.includes("kagami"), `spawn ${spawnId} must not overlap kagami`);
+    }
+  }
+
+  // Traversal helper: walk/run/dash between x0 and x1 without snagging or falling airborne
+  const traverse = (x0, y0, x1, speed, label) => {
+    const dir = Math.sign(x1 - x0);
+    const b = { x: x0, y: y0, w: 12, h: 44, vx: 0, vy: 0, grounded: false, dropThrough: 0 };
+    c.move(b, 0, 2);
+    assert.ok(b.grounded, `${label}: starts grounded`);
+    const maxSteps = Math.ceil(Math.abs(x1 - x0) / Math.max(1, speed)) + 80;
+    for (let i = 0; i < maxSteps && (dir > 0 ? b.x < x1 : b.x > x1); i++) {
+      const prev = b.x;
+      c.move(b, dir * speed, 1);
+      assert.ok(Math.abs(b.x - prev) > 0.01, `${label}: snagged at ${(b.x / H).toFixed(2)} H`);
+      assert.ok(b.grounded, `${label}: detached airborne at ${(b.x / H).toFixed(2)} H`);
+    }
+    assert.ok(dir > 0 ? b.x >= x1 : b.x <= x1, `${label}: reached goal`);
+  };
+
+  for (const spd of [3, 8.2, 24]) {
+    traverse(40 * H, 62.1 * H, 48 * H, spd, `WestPass->Jetty @${spd}`);
+    traverse(48 * H, 62.0 * H, 40 * H, spd, `Jetty->WestPass @${spd}`);
+    traverse(187 * H, 196 * H, 203 * H, spd, `Hoaipho->Pool->EastQuay @${spd}`);
+    traverse(203 * H, 196 * H, 187 * H, spd, `EastQuay->Pool->Hoaipho @${spd}`);
+    traverse(163.3 * H, 292 * H, 150 * H, spd, `Hall Floor -> Stair UP -> Gallery @${spd}`);
+    traverse(151 * H, 284.8 * H, 163.4 * H, spd, `Hall Gallery -> Stair DOWN -> Floor @${spd}`);
+    traverse(131.5 * H, 292 * H, 163.2 * H, spd, `Hall Ground West -> East @${spd}`);
+    traverse(163.2 * H, 292 * H, 131.5 * H, spd, `Hall Ground East -> West @${spd}`);
+    traverse(133.2 * H, 284.8 * H, 152.0 * H, spd, `Hall Gallery West -> East @${spd}`);
+    traverse(152.0 * H, 284.8 * H, 133.2 * H, spd, `Hall Gallery East -> West @${spd}`);
+    traverse(339.4 * H, ringTop(339.4 * H), 367.0 * H, spd, `Yuemen arc R @${spd}`);
+    traverse(367.0 * H, ringTop(367.0 * H), 339.4 * H, spd, `Yuemen arc L @${spd}`);
+    traverse(177.9 * H, 57.2 * H, 193.9 * H, spd, `PrizeCourt across grate to ProwLeap @${spd}`);
+    traverse(193.9 * H, 57.2 * H, 177.9 * H, spd, `ProwLeap back across PrizeCourt @${spd}`);
+    traverse(83.0 * H, 127.51 * H, 169.5 * H, spd, `Shiraito Village -> Ramp UP @${spd}`);
+    const rampTop = c.groundBelow(169.5 * H, 65 * H, false);
+    assert.ok(rampTop, "Shiraito ramp top grounded");
+    traverse(169.5 * H, rampTop.y, 83.0 * H, spd, `Shiraito Ramp DOWN -> Village @${spd}`);
+    traverse(262.2 * H, 79.0 * H, 456.0 * H, spd, `Kumoji -> Tsuji -> Bridge -> EastPavL1 @${spd}`);
+    traverse(455.2 * H, 71.4 * H, 462.2 * H, spd, `EastPav L1 -> L2 @${spd}`);
+    traverse(461.8 * H, 67.0 * H, 454.6 * H, spd, `EastPav L2 -> L3 @${spd}`);
+    traverse(455.2 * H, 62.6 * H, 462.0 * H, spd, `EastPav L3 -> L4 @${spd}`);
+    traverse(366.6 * H, 31.6 * H, 375.5 * H, spd, `The Peak -> chain-stair-6 @${spd}`);
+  }
+  // Hoai Pho liftcable stays hidden at wide TESU panorama zooms (never dangles into valley mist)
+  const cable = w.pieces.find((p) => p.kind === "liftcable");
+  assert.ok(cable && (cable.minLevel ?? 0) >= 0.4, `liftcable minLevel (${cable?.minLevel}) hides wide-vista tether`);
+  // Hoai Pho splash pool stone basin spans both pool-steps-west and pool-steps-east with textured stone steps
+  const basin = w.pieces.find((p) => p.kind === "mass" && p.p?.rock === "stone" && p.box[0] <= 189.2 * H && p.box[2] >= 199.0 * H && p.box[1] >= 195 * H);
+  assert.ok(basin && basin.p.flat === false && basin.p.cap === "none", "Hoai Pho pool steps have visible textured stone geometry");
+});
+
+test("Round 3 Hoai Pho 1:1 native art parts, village overhaul & zero white-box NPC interception", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { buildWorld } = await import("./world/index.ts");
+
+  // 1. All 15 Hoai Pho modular WebPs exist as pure lossless VP8L, zero EXIF/XMP/ICCP, valid manifest (count: 1)
+  const parts = [
+    "hoaipho-shophouse", "hoaipho-stilt-a", "hoaipho-stilt-b",
+    "hoaipho-bridge", "hoaipho-station", "hoaipho-sampan", "hoaipho-lantern-post",
+    "hoaipho-bg-shophouse", "hoaipho-bg-stilt-a", "hoaipho-bg-stilt-b",
+    "hoaipho-quay-wall", "hoaipho-quay-corner", "hoaipho-pool-steps",
+    "hoaipho-lift-cage", "hoaipho-cargo",
+  ];
+  for (const name of parts) {
+    const dir = join(process.cwd(), "public", "art", "parts", name);
+    const man = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    const expectCount = name === "hoaipho-station" ? 6 : 1;
+    assert.equal(man.count, expectCount, `${name}: manifest.count must be ${expectCount}`);
+    assert.ok(man.w > 40 && man.h > 40, `${name}: valid dimensions`);
+    for (let fi = 0; fi < man.count; fi++) {
+      const file = `${String(fi).padStart(2, "0")}.webp`;
+      const buf = readFileSync(join(dir, file));
+      assert.equal(buf.toString("ascii", 0, 4), "RIFF", `${name}/${file}: RIFF header`);
+      assert.equal(buf.toString("ascii", 8, 12), "WEBP", `${name}/${file}: WEBP header`);
+      const chunks = [];
+      for (let pos = 12; pos + 8 <= buf.length; ) {
+        const id = buf.toString("ascii", pos, pos + 4);
+        const sz = buf.readUInt32LE(pos + 4);
+        chunks.push(id);
+        pos += 8 + sz + (sz & 1);
+      }
+      assert.ok(chunks.includes("VP8L"), `${name}/${file}: must be lossless VP8L (got ${chunks.join(",")})`);
+      for (const bad of ["EXIF", "XMP ", "ICCP"]) {
+        assert.ok(!chunks.includes(bad), `${name}/${file}: forbidden metadata chunk ${bad}`);
+      }
+    }
+  }
+
+  // 2. Hoai Pho uses zero cardboard stand-in hut/canopy/boat/jetty pieces and extends harbour water to near >= 3.4
+  const w = buildWorld();
+  const inHarbour = (p) => p.box[1] >= 180 * H && p.box[1] <= 210 * H && p.box[0] >= 65 * H && p.box[0] <= 210 * H;
+  for (const kind of ["hut", "canopy", "boat", "jetty"]) {
+    const bad = w.pieces.filter((p) => p.kind === kind && inHarbour(p));
+    assert.equal(bad.length, 0, `Hoai Pho should contain 0 stand-in "${kind}" pieces (found ${bad.length})`);
+  }
+  const hpWater = w.waters.find((wt) => wt.y > 190 * H);
+  assert.ok(hpWater && hpWater.near >= 8.0, `Hoai Pho water near (${hpWater?.near}) must reach past portrait 390x844 bottom edge`);
+  const { adaptFraming } = await import("./camera.ts");
+  const { rowOf } = await import("./render/view.ts");
+  const hpMob = adaptFraming({ zoom: 1, anchor: 0.64, horizon: 0.4, lead: 0.06, fixX: null, fixY: null, pin: null, bounds: null }, 390, 844);
+  const hpNearRow = rowOf({ cx: 96 * H, cy: 196 * H, zoom: hpMob.zoom, anchor: hpMob.anchor, horizon: hpMob.horizon, W: 390, H: 844 }, hpWater.near, hpWater.y);
+  assert.ok(hpNearRow > 860, `Hoai Pho portrait 390x844 water covers past frame bottom (${hpNearRow.toFixed(1)} > 860)`);
+  const hpBackPlain = w.pieces.find((p) => p.plane === "back" && p.kind === "plain" && p.y > 190 * H);
+  assert.ok(hpBackPlain && Number(hpBackPlain.p.w) >= 14000, "Hoai Pho back shore spans cleanly past east quay");
+  const hpSprites = w.sprites.filter((s) => s.id.startsWith("hp-"));
+  assert.ok(hpSprites.some((s) => s.id === "hp-covered-bridge"), "Chua Cau covered bridge sprite placed");
+  assert.ok(hpSprites.some((s) => s.id === "hp-silk-station"), "East quay Silk Line station sprite placed");
+  assert.ok(hpSprites.some((s) => s.id === "hp-mai-shop"), "Mai's lantern shophouse sprite placed");
+  assert.ok(hpSprites.some((s) => s.id === "hp-mirror-stall"), "Mirror-polisher's stilt pavilion sprite placed");
+  assert.ok(hpSprites.filter((s) => s.id.startsWith("hp-bg-house-")).length >= 10, "Back-plane stilt village placed");
+
+  // 3. NpcDraw only intercepts sprites with loaded cast slots so unslotted NPCs (bao, hanko, seo, lion) render via 1:1 painters
+  const npcsSrc = readFileSync(join(process.cwd(), "src", "tesu", "cast", "npcs.ts"), "utf8");
+  assert.ok(npcsSrc.includes("this.art.has("), "NpcDraw must gate sprite interception on loaded cast slots");
+  for (const id of ["bao", "hanko", "seo"]) {
+    assert.ok(w.sprites.some((s) => s.id === id), `cast sprite ${id} exists in world`);
+  }
+});

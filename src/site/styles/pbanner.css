@@ -186,6 +186,10 @@
 .pban--lead .pban__lift { --ban-h: clamp(260px, 38cqw, 440px); }
 .pban--minor .pban__lift { --ban-h: clamp(200px, 24cqw, 260px); --pad: clamp(16px, 2cqw, 24px); }
 .pban--minor .pban__num { --np: 4px; font-size: 100px; }
+@container pban (min-width: 560px) {
+  .pban--minor .pban__acts { flex-wrap: nowrap; }
+  .pban--minor .pban__acts .pban__main { min-width: min(8.5rem, 100%); }
+}
 .pban--lead .pban__b .pban__name { font-size: 44px; }
 @container pban (min-width: 640px) {
   .pban--lead .pban__b .pban__name { font-size: 56px; }
@@ -199,7 +203,7 @@
   .pban--minor .pban__num { --np: 6px; font-size: 150px; }
 }
 @container pban (max-width: 559px) {
-  .pban--lead .pban__lift { --ban-h: 240px; }
+  .pban--lead .pban__lift { --ban-h: 196px; }
   .pban--minor .pban__lift { --ban-h: 150px; }
 }
 /* YUKI's code-drawn layers: her night (its snow on its own grid) fills the plate's box; her window has its own snow,
@@ -230,7 +234,7 @@
   .pban__front { bottom: auto; height: var(--ban-h); }
   /* (the scrim stops where the hero window starts: the portrait is never under it) */
   .pban__scrim { right: calc(var(--hero-r) + var(--hero-w)); background: linear-gradient(to top, rgb(31 23 41 / 0.7), rgb(31 23 41 / 0) 45%); }
-  .pban__num { --np: 4px; font-size: 100px; left: 10px; right: auto; bottom: -0.04em; }
+  .pban__num { --np: 4px; font-size: 100px; left: 10px; right: auto; bottom: 14px; }
   .pban__info { width: auto; padding: 14px var(--pad) var(--pad); }
   .pban__tags { gap: 4px; }
   .pban__acts { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; }

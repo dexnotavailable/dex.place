@@ -1225,15 +1225,33 @@ export const station = definePainter<StationP>("op.station", {
     piles.forEach((pl, i) => { if (!pl.back) pileLog(c, pl, water, seed + i * 13); });
     const beam = (x0: number, x1: number, y0: number, y1: number, sh: number, s: number, slant = 0): void => {
       for (let y = Math.round(c.Y(y0)); y < Math.round(c.Y(y1)); y++) {
-        const v = (c.ly(y + 0.5) - y0) / (y1 - y0);
+        const ly = c.ly(y + 0.5);
+        const v = (ly - y0) / (y1 - y0);
         for (let x = Math.round(c.X(x0 - v * slant)); x < Math.round(c.X(x1 + v * slant)); x++) {
           const lx = c.lx(x + 0.5);
-          let t = (v < 0.2 ? 0.1 : v < 0.62 ? 0.36 : 0.62) + sh;
-          if (v > 0.84) t = 0.9;
-          if (d >= 0.5 && vnoise(lx / 18, v * 4, s) > 0.68) t += 0.12;
-          if (d >= 1 && hash(Math.floor(lx / 7), Math.floor(v * 5), s) < 0.05) t += 0.2;
-          if (lx < x0 + 2 || lx > x1 - 2) t += 0.16;
+          // crisp dark-umber mortise perimeter & warm sunlit top cedar arris (replaces flat brown bars!)
+          if (v > 0.88 || lx < x0 + 0.9 || lx > x1 - 0.9) { b.set(x, y, P.umber[5]!); continue; }
+          if (v < 0.16) { b.set(x, y, wood(x, y, clamp(0.08 + sh * 0.7, 0, 1), sh < 0.25)); continue; }
+          let t = (v < 0.56 ? 0.34 : 0.62) + sh;
+          const gr = (vnoise(lx / 14, ly / 2.2, s) - 0.5) * 0.24;
+          t += gr;
+          if (d >= 1 && hash(Math.floor(lx / 8), Math.floor(v * 4), s) < 0.05) t += 0.18;
+          if (lx < x0 + 2.4 || lx > x1 - 2.4) t += 0.14;
           b.set(x, y, wood(x, y, clamp(t, 0, 1), sh < 0.2));
+        }
+      }
+    };
+    // forged dark-iron structural corner gusset & brass rivets matching Hoai Pho's lift hardware
+    const ironStrap = (x0: number, x1: number, y0: number, y1: number): void => {
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      for (let y = Math.round(c.Y(y0)); y < Math.round(c.Y(y1)); y++) {
+        const ly = c.ly(y + 0.5);
+        for (let x = Math.round(c.X(x0)); x < Math.round(c.X(x1)); x++) {
+          const lx = c.lx(x + 0.5);
+          if (lx < x0 + 0.8 || lx > x1 - 0.8 || ly < y0 + 0.8 || ly > y1 - 0.8) { b.set(x, y, P.lacquer[4]!); continue; }
+          const bolt = Math.hypot(lx - (x0 + 2.5), ly - cy) < 1.1 || Math.hypot(lx - (x1 - 2.5), ly - cy) < 1.1 || (x1 - x0 < 7 && Math.hypot(lx - cx, ly - cy) < 1.1);
+          if (bolt) { b.set(x, y, P.bronze[1]!); continue; }
+          b.set(x, y, lx < cx ? P.lacquer[1]! : P.lacquer[3]!);
         }
       }
     };
@@ -1241,67 +1259,123 @@ export const station = definePainter<StationP>("op.station", {
     beam(ST.x0, ST.x1, 16, 22, 0.3, seed + 3);
     // the gantry: the two far posts in shadow, a little in from the near ones
     for (const [px, hw] of [[ST.wx + 7, 4.2], [ST.ex - 7, 4.3]] as const) pileLog(c, { x: px, hw, top: top - 6, foot: 1, lean: 0, wet: 0, moss: 0, age: 0.4, back: true, broken: false, lash: 0, k: 0.4 }, water, seed + 20 + Math.round(px), 0.32);
-    // the sill on the deck that the frame stands on
-    beam(ST.x0, ST.x1, -6, 0.5, 0.05, seed + 4);
-    // the tie beam that carries the drum
-    beam(ST.x0 + 3, ST.x1 - 2, -84, -77, 0.12, seed + 5);
-    // the winch drum wound with rope (seen along its axle), its flanges, the crank
-    const dx0 = -60, dx1 = -28, dy0 = -104, dy1 = -84;
+    // heavy deck sill timber anchoring the headhouse cleanly onto the jetty planks
+    beam(ST.x0, ST.x1, -6.5, 0.5, 0.06, seed + 4);
+    // sturdy mid-level tie beam carrying the iron winch pillow-blocks & coiled hemp winch drum
+    beam(ST.x0 + 2, ST.x1 - 2, -84.5, -76.5, 0.10, seed + 5);
+    // --- Sculpted cylindrical rope-wound cedar winch drum mounted in twin forged-iron pillow-blocks!
+    //     (Replaces the blocky floating tan counterweight box clipping behind the crossbeam!)
+    const dx0 = -58, dx1 = -30, dy0 = -102, dy1 = -85;
+    const dMidY = (dy0 + dy1) / 2, dRad = (dy1 - dy0) / 2;
+    // Cylindrical multi-strand coiled hemp rope barrel with rounded top highlight -> shaded underside!
     for (let y = Math.round(c.Y(dy0)); y < Math.round(c.Y(dy1)); y++) {
-      const v = (c.ly(y + 0.5) - dy0) / (dy1 - dy0);
+      const ly = c.ly(y + 0.5);
+      const ny = (ly - dMidY) / dRad; // -1 top .. +1 bottom
+      const cylLit = -0.62 * ny - 0.15;
       for (let x = Math.round(c.X(dx0)); x < Math.round(c.X(dx1)); x++) {
         const lx = c.lx(x + 0.5);
-        const lit = v < 0.2 ? 0 : v < 0.5 ? 1 : v < 0.82 ? 2 : 4;
-        const tw = ((lx * 0.9 + c.ly(y + 0.5) * 0.7) % 2.4 + 2.4) % 2.4;
-        let i = lit + 1;
-        if (d >= 0.5 && tw < 0.75) i += 1;
-        b.set(x, y, P.earth[Math.min(5, i)]!);
+        if (ly < dy0 + 1.0 || ly > dy1 - 1.0) { b.set(x, y, P.umber[5]!); continue; }
+        // sculpted tight diagonal hemp rope coils wrapping around the cylinder
+        const coil = ((lx * 0.85 + ny * 1.4) % 2.6 + 2.6) % 2.6;
+        const groove = coil < 0.72 ? 0.24 : coil > 1.9 ? -0.10 : 0;
+        const endSh = lx < dx0 + 3 || lx > dx1 - 3 ? 0.16 : 0;
+        const shade = clamp(0.46 - cylLit * 0.36 + groove + endSh, 0.06, 0.96);
+        b.set(x, y, tone(P.earth, shade, x, y, 0.14));
       }
     }
-    for (const fx of [dx0 - 2, dx1]) {
-      for (let y = Math.round(c.Y(dy0 - 4)); y < Math.round(c.Y(dy1 + 1)); y++) {
-        for (let x = Math.round(c.X(fx)); x < Math.round(c.X(fx + 2.5)); x++) {
-          const v = (c.ly(y + 0.5) - dy0 + 4) / (dy1 - dy0 + 5);
-          b.set(x, y, wood(x, y, v < 0.2 ? 0.15 : v > 0.8 ? 0.85 : x === Math.round(c.X(fx)) ? 0.3 : 0.65, false));
+    // Forged dark-iron flanged winch end-cheeks & notched iron ratchet gear + bolted pillow-block brackets!
+    for (const [fx, side] of [[dx0 - 3, -1], [dx1, 1]] as const) {
+      for (let y = Math.round(c.Y(dy0 - 3)); y < Math.round(c.Y(dy1 + 2)); y++) {
+        const ly = c.ly(y + 0.5);
+        const ny = (ly - dMidY) / (dRad + 2.5);
+        for (let x = Math.round(c.X(fx)); x < Math.round(c.X(fx + 3.2)); x++) {
+          const lx = c.lx(x + 0.5);
+          if (Math.abs(ny) > 0.92) { b.set(x, y, P.lacquer[4]!); continue; }
+          // notched ratchet teeth along the east iron flange
+          if (side > 0 && Math.abs(Math.sin(ny * 10)) > 0.65 && lx > fx + 1.6) { b.set(x, y, P.bronze[2]!); continue; }
+          b.set(x, y, ny < -0.25 ? P.lacquer[0]! : ny < 0.35 ? P.lacquer[2]! : P.lacquer[4]!);
         }
       }
+      // heavy bolted forged-iron pillow-block pedestal seating the winch axle cleanly onto the -84.5 tie-beam!
+      const pbx = side < 0 ? fx - 3 : fx + 2;
+      ironStrap(pbx - 2, pbx + 4, dMidY - 2.5, -83.5);
     }
-    // the near posts, from the deck up to the head beam
+    // the near posts, from the deck up to the head beam, reinforced with bolted wrought-iron strap collars
     for (const [px, hw, s] of [[ST.wx, ST.whw, 11], [ST.ex, ST.ehw, 12]] as const) {
       pileLog(c, { x: px, hw, top: top - 4, foot: 17, lean: 0, wet: 0, moss: 0, age: 0.25, back: false, broken: false, lash: 0, k: 0.5 + s * 0.01 }, water, seed + s);
-      // an iron band where it meets the deck, and one under the beam
-      for (const by of [-9, top + 8]) {
-        for (let y = Math.round(c.Y(by)); y < Math.round(c.Y(by + 2.6)); y++) for (let x = Math.round(c.X(px - hw - 0.5)); x < Math.round(c.X(px + hw + 0.5)); x++) b.set(x, y, x < c.X(px - hw * 0.3) ? P.lacquer[2]! : P.ink[1]!);
+      // heavy bolted wrought-iron collar bands at deck base, mid tie-beam joint & head beam joint
+      for (const by of [-10, -84.5, top + 6]) {
+        ironStrap(px - hw - 1.0, px + hw + 1.0, by, by + 4.2);
       }
     }
-    // the crank: an iron arm and a worn handle, in front of the west post
-    const ckx = dx0 - 3, cky = (dy0 + dy1) / 2;
-    for (let s = 0; s <= 12; s += 0.5 / d) b.set(Math.round(c.X(ckx - s * 0.45)), Math.round(c.Y(cky - s * 0.88)), P.ink[1]!);
-    for (let s = 0; s <= 7; s += 0.5 / d) b.set(Math.round(c.X(ckx - 5.4 - s)), Math.round(c.Y(cky - 10.6)), s < 2 ? P.timber[2]! : P.timber[4]!);
-    // a diagonal brace in the bay under the drum, a knee brace under the head beam's west end
-    beamLine(c, ST.wx + 4, -8, -46, -77, 3.6, seed + 13, 0.08);
-    beamLine(c, ST.wx + 4, top + 30, ST.wx + 22, top + 7, 3.4, seed + 14, 0.05);
-    // the head beam, its ends a little past the posts
+    // forged-iron crank arm & turned cedar hand-grip mounted on the west winch axle
+    const ckx = dx0 - 4.5, cky = dMidY;
+    for (let s = 0; s <= 12; s += 0.5 / d) {
+      const X = Math.round(c.X(ckx - s * 0.45)), Y = Math.round(c.Y(cky - s * 0.88));
+      b.set(X, Y, P.lacquer[1]!); b.set(X + 1, Y, P.lacquer[4]!);
+    }
+    for (let s = 0; s <= 7; s += 0.5 / d) {
+      const X = Math.round(c.X(ckx - 5.4 - s)), Y = Math.round(c.Y(cky - 10.6));
+      b.set(X, Y - 1, P.timber[1]!); b.set(X, Y, s < 2 ? P.bronze[2]! : P.timber[4]!); b.set(X, Y + 1, P.umber[5]!);
+    }
+    // diagonal structural timber brace under drum + symmetric carved knee-braces under both ends of the head beam
+    beamLine(c, ST.wx + 4, -8, -46, -77, 3.8, seed + 13, 0.08);
+    beamLine(c, ST.wx + 4, top + 28, ST.wx + 22, top + 6, 3.6, seed + 14, 0.05);
+    beamLine(c, ST.ex - 4, top + 24, ST.ex - 18, top + 6, 3.4, seed + 15, 0.06);
+    // heavy cedar head beam with wrought-iron end caps
     beam(ST.x0, ST.x1, top - 6, top + 6, 0.02, seed + 16);
-    // the rope from the drum up over the wheel
+    ironStrap(ST.wx - ST.whw - 1, ST.wx + ST.whw + 1, top - 6, top + 6);
+    ironStrap(ST.ex - ST.ehw - 1, ST.ex + ST.ehw + 1, top - 6, top + 6);
+    // taut braided hemp haul-rope running cleanly from top of the coiled winch drum over the grooved bullwheel
     {
-      const ax = dx1 - 3, ay = dy0 + 1, bx = ST.px - ST.pr * 0.72, by = pcy - ST.pr * 0.69;
+      const ax = dx1 - 2, ay = dy0 + 1.5, bx = ST.px - ST.pr * 0.72, by = pcy - ST.pr * 0.69;
       const n = Math.ceil(Math.hypot(bx - ax, by - ay) * d * 1.5);
       for (let i = 0; i <= n; i++) {
         const t = i / n, X = Math.round(c.X(ax + (bx - ax) * t)), Y = Math.round(c.Y(ay + (by - ay) * t));
-        b.set(X, Y, P.earth[1]!);
+        b.set(X, Y, P.earth[0]!);
         b.set(X + 1, Y, P.earth[3]!);
+        b.set(X + 1, Y + 1, P.umber[5]!);
       }
     }
-    // the two cables running off the wheel, down through the deck to where the lake takes them
+    // --- Forged-iron deck floor-hatch cable guide collar seated flush on the jetty planks (y = -10..0)!
+    //     Both taut braided cables descend ALL THE WAY from the bullwheel cleanly BETWEEN the iron
+    //     fairlead rollers into the recessed deck shaft (ZERO cables vanishing in thin air above deck!)
+    const hx0 = Math.max(ST.x0 + 4, -cdx - 9), hx1 = Math.min(ST.ex - ST.ehw - 1, cdx + 8);
+    // 1. Both taut braided lift cables descending all the way down into the floor hatch throat (y = -3, past cy!)
     for (const sx of [-1, 1]) {
       const ax = ST.px + sx * (ST.pr - 1.5), bx = sx * cdx;
-      for (let y = Math.round(c.Y(pcy)); y < Math.round(c.Y(cy + 0.5)); y++) {
-        const t = (c.ly(y + 0.5) - pcy) / (cy - pcy);
-        b.set(Math.round(c.X(ax + (bx - ax) * t)), y, P.lacquer[3]!);
+      const yEnd = Math.max(cy, -3);
+      for (let y = Math.round(c.Y(pcy)); y < Math.round(c.Y(yEnd)); y++) {
+        const ly = c.ly(y + 0.5);
+        const t = (ly - pcy) / Math.max(1, yEnd - pcy);
+        const X = Math.round(c.X(ax + (bx - ax) * t));
+        const strand = ((Math.floor(ly / 2) & 1) === 0);
+        b.set(X, y, strand ? P.lacquer[1]! : P.lacquer[2]!);
+        b.set(X + 1, y, P.lacquer[4]!);
       }
     }
-    // the roof: dark tiles in runs, upturned eaves, a ridge with curled ends, moss in the channels
+    // 2. Heavy chamfered dark-iron floor-hatch cable guide box bolted flush onto the deck sill (-10..+1)
+    for (let y = Math.round(c.Y(-10)); y < Math.round(c.Y(1)); y++) {
+      const ly = c.ly(y + 0.5);
+      for (let x = Math.round(c.X(hx0)); x < Math.round(c.X(hx1)); x++) {
+        const lx = c.lx(x + 0.5);
+        const u = (lx - hx0) / Math.max(1, hx1 - hx0);
+        // recessed dark shaft throat mouth at top center where the twin cables enter
+        if (ly < -6.5 && u > 0.16 && u < 0.84) {
+          // twin bronze guide-roller pips flanking the cable throat
+          if (Math.abs(lx + cdx) < 1.6 || Math.abs(lx - cdx) < 1.6) { b.set(x, y, P.bronze[2]!); continue; }
+          if (ly > -8.5) { b.set(x, y, P.ink[0]!); continue; }
+          continue;
+        }
+        if (ly < -9.2 && (u < 0.10 || u > 0.90)) continue;
+        if (u < 0.08 || u > 0.92 || ly > -0.6 || (ly < -8.8 && (u <= 0.16 || u >= 0.84))) { b.set(x, y, P.lacquer[4]!); continue; }
+        if (ly >= -6.5 && ly < -5.2) { b.set(x, y, u < 0.55 ? P.lacquer[0]! : P.lacquer[2]!); continue; }
+        // bolted brass corner rivets on the iron hatch cheek plate
+        if (Math.abs(ly + 3.0) < 1.1 && (Math.abs(u - 0.18) < 0.06 || Math.abs(u - 0.82) < 0.06)) { b.set(x, y, P.bronze[1]!); continue; }
+        b.set(x, y, u < 0.5 ? P.lacquer[2]! : P.lacquer[3]!);
+      }
+    }
+    // the roof: dark mossy slate tiles in crisp fluted runs, upturned eaves, sculpted wadang drip caps & ridge scrolls
     const rx0 = ST.rx0, rx1 = ST.rx1;
     const eaveAt = (lx: number): number => {
       const e = Math.abs((lx - rx0) / (rx1 - rx0) - 0.5) * 2;
@@ -1320,34 +1394,37 @@ export const station = definePainter<StationP>("op.station", {
           const ly = c.ly(y + 0.5);
           const v = (ly - rtop) / Math.max(1, bot - rtop);
           const col = (lx + v * 8 * (u - 0.5)) / 5.2;
-          const fr = col - Math.floor(col);
-          let t = (fr < 0.25 ? 0.1 : fr < 0.7 ? 0.38 : 0.7) + v * 0.25;
-          if (bot - ly < 3.2) t = (Math.floor(col) & 1) ? 0.85 : 0.6;
-          if (bot - ly < 1.2) t = 0.98;
-          if (d >= 0.5 && (Math.round(ly) % 6) === 0 && fr > 0.2) t += 0.12;
+          const fr = ((col % 1) + 1) % 1;
+          let t = (fr < 0.25 ? 0.12 : fr < 0.68 ? 0.38 : 0.72) + v * 0.24;
+          // sculpted overlapping slate tile courses & circular wadang eaves caps along bottom lip
+          if (bot - ly < 3.4) {
+            const cap = Math.abs(fr - 0.5) < 0.34;
+            t = cap ? 0.28 : 0.88;
+          }
+          if (bot - ly < 1.1) t = 0.98;
+          if (d >= 0.5 && (Math.round(ly) % 6) === 0 && fr > 0.2) t += 0.14;
           const m = vnoise(lx / 6, ly / 3, seed + 18);
-          if (v > 0.3 && fr > 0.6 && m > 0.66 - v * 0.15) { b.set(x, y, tone(P.moss, 0.55 + v * 0.3, x, y, 0.35)); continue; }
+          if (v > 0.28 && fr > 0.58 && m > 0.64 - v * 0.15) { b.set(x, y, tone(P.moss, 0.52 + v * 0.30, x, y, 0.28)); continue; }
           if (hash(Math.floor(col), Math.floor(ly / 6), seed + 19) < 0.025) t = 0.98;
-          // a warm rim of sun along the ridge's lit side
-          if (ly - rtop < 1.2 && u < 0.45) { b.set(x, y, P.paper[3]!); continue; }
-          b.set(x, y, tone(P.tile, clamp(t + 0.12, 0, 1), x, y, 0.3));
+          if (ly - rtop < 1.2 && u < 0.48) { b.set(x, y, P.paper[3]!); continue; }
+          b.set(x, y, tone(P.tile, clamp(t + 0.12, 0, 1), x, y, 0.24));
         }
-        // under the eaves: rafter ends in shadow, the lake's light lifting the overhang's underside
+        // under the eaves: carved dark-cedar rafter tails & subtle bounced lake light
         const inside = lx > ST.x0 && lx < ST.x1;
         const yEnd = inside ? Math.max(bot + 4, top - 6) : bot + 3;
         for (let y = Math.round(c.Y(bot)); y < Math.round(c.Y(yEnd)); y++) {
           const ly = c.ly(y + 0.5);
-          const rafter = ((lx / 7) % 1 + 1) % 1 < 0.35;
+          const rafter = ((lx / 6.5) % 1 + 1) % 1 < 0.38;
           if (!inside && yEnd - ly < 1.05 / d) { b.set(x, y, rafter ? P.timber[5]! : P.jade[6]!); continue; }
           b.set(x, y, ly < bot + 3 && rafter ? P.timber[4]! : P.timber[6]!);
         }
       }
       for (let x = Math.round(c.X(rx0 + 20)); x < Math.round(c.X(rx1 - 20)); x++) {
         const u = (c.lx(x + 0.5) - rx0 - 20) / (rx1 - rx0 - 40);
-        const curl = Math.pow(Math.max(0, Math.abs(u - 0.5) * 2 - 0.86) / 0.14, 2) * 7;
+        const curl = Math.pow(Math.max(0, Math.abs(u - 0.5) * 2 - 0.86) / 0.14, 2) * 7.5;
         for (let y = Math.round(c.Y(-H + 1 - curl)); y < Math.round(c.Y(-H + 9)); y++) {
           const v = (c.ly(y + 0.5) - (-H + 1 - curl)) / (8 + curl);
-          b.set(x, y, v < 0.2 ? (u < 0.5 ? P.paper[3]! : P.tile[1]!) : v < 0.65 ? P.tile[3]! : P.tile[5]!);
+          b.set(x, y, v < 0.2 ? (u < 0.5 ? P.paper[2]! : P.tile[1]!) : v < 0.65 ? P.tile[3]! : P.tile[5]!);
         }
       }
     }
@@ -1358,10 +1435,24 @@ export const station = definePainter<StationP>("op.station", {
   },
 });
 
-/** The pulley: a spoked wheel hung from the head beam on a forked iron strap, turned by rot. */
+/** Forged dark-iron & aged-cedar grooved sheave bullwheel hung from a bolted iron yoke hanger, turned by rot. */
 function paintPulley(c: PaintCtx, pcx: number, pcy: number, R: number, top: number, rot: number, seed: number): void {
   const b = c.buf;
-  for (const sx of [-2.5, 2.5]) for (let y = Math.round(c.Y(top + 6)); y < Math.round(c.Y(pcy)); y++) b.set(Math.round(c.X(pcx + sx)), y, sx < 0 ? P.lacquer[1]! : P.ink[1]!);
+  // heavy bolted forged-iron forked yoke hanger straddling the wheel from the head beam
+  for (let y = Math.round(c.Y(top + 5)); y < Math.round(c.Y(pcy + 2)); y++) {
+    const ly = c.ly(y + 0.5);
+    for (const sx of [-3.2, 3.2]) {
+      const X = Math.round(c.X(pcx + sx));
+      b.set(X, y, sx < 0 ? P.lacquer[1]! : P.lacquer[3]!);
+      b.set(X + (sx < 0 ? -1 : 1), y, P.lacquer[4]!);
+    }
+    // top iron collar bolt bar just below head beam
+    if (ly < top + 9) {
+      for (let x = Math.round(c.X(pcx - 4.5)); x <= Math.round(c.X(pcx + 4.5)); x++) {
+        b.set(x, y, Math.abs(c.lx(x + 0.5) - pcx) < 1.4 && ly > top + 6.2 && ly < top + 8.0 ? P.bronze[1]! : P.lacquer[2]!);
+      }
+    }
+  }
   const X0 = Math.floor(c.X(pcx - R - 1)), X1 = Math.ceil(c.X(pcx + R + 1));
   const Y0 = Math.floor(c.Y(pcy - R - 1)), Y1 = Math.ceil(c.Y(pcy + R + 1));
   for (let y = Y0; y < Y1; y++) {
@@ -1371,12 +1462,30 @@ function paintPulley(c: PaintCtx, pcx: number, pcy: number, R: number, top: numb
       if (rr > R) continue;
       const a = Math.atan2(ey, ex) - rot;
       const lit = (-0.62 * ex - 0.78 * ey) / Math.max(1, rr);
-      if (rr > R - 2) { b.set(x, y, rr > R - 0.8 ? P.ink[1]! : lit > 0.25 ? P.lacquer[0]! : P.lacquer[2]!); continue; }
-      if (rr > R - 4.2) { b.set(x, y, wood(x, y, clamp(0.42 - lit * 0.3 + (hash(((Math.round(a * 9) % 57) + 57) % 57, 1, seed) < 0.2 ? 0.2 : 0), 0, 1))); continue; }
-      if (rr < 3) { b.set(x, y, rr < 1.4 ? P.ink[1]! : P.lacquer[1]!); continue; }
-      // eight spokes
+      // grooved dark-iron outer tire rim with crisp sunlit shoulder & deep cable-track groove
+      if (rr > R - 2.6) {
+        if (rr > R - 0.9) { b.set(x, y, P.lacquer[4]!); continue; }
+        if (rr > R - 1.8) { b.set(x, y, lit > 0.18 ? P.lacquer[0]! : P.lacquer[2]!); continue; }
+        b.set(x, y, P.umber[5]!); continue;
+      }
+      // weathered cedar inner felloe ring with iron rim bolts
+      if (rr > R - 5.0) {
+        const bolt = Math.abs((((a / (Math.PI / 4)) % 1) + 1) % 1 - 0.5) > 0.42 && Math.abs(rr - (R - 3.8)) < 0.7;
+        if (bolt) { b.set(x, y, P.bronze[2]!); continue; }
+        b.set(x, y, wood(x, y, clamp(0.40 - lit * 0.30 + (hash(((Math.round(a * 9) % 57) + 57) % 57, 1, seed) < 0.2 ? 0.18 : 0), 0, 1)));
+        continue;
+      }
+      // bolted antique-bronze axle hub & gleaming iron cotter pin
+      if (rr < 3.6) {
+        if (rr < 1.5) { b.set(x, y, P.gold[1]!); continue; }
+        b.set(x, y, rr > 2.8 ? P.lacquer[4]! : lit > 0 ? P.bronze[1]! : P.bronze[3]!);
+        continue;
+      }
+      // eight tapered weathered cedar spokes catching warm morning bevel light
       const sp = Math.abs(((a / (Math.PI / 4)) % 1 + 1) % 1 - 0.5);
-      if (sp > 0.5 - 1.5 / Math.max(2, rr)) b.set(x, y, wood(x, y, clamp(0.34 - lit * 0.25, 0, 1)));
+      if (sp > 0.5 - 1.55 / Math.max(2, rr)) {
+        b.set(x, y, wood(x, y, clamp(0.32 - lit * 0.28, 0, 1)));
+      }
     }
   }
 }

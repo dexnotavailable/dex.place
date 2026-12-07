@@ -43,6 +43,7 @@ export class Touch {
   private stick: Stick | null = null;
   private knob: HTMLDivElement;
   private base: HTMLDivElement;
+  private hint: HTMLDivElement;
   private held = new Set<Action>();
 
   private ultEnabled: boolean;
@@ -54,6 +55,13 @@ export class Touch {
     this.knob = document.createElement("div");
     this.knob.className = "stick-knob";
     this.base.append(this.knob);
+    // Subtle resting left-thumb movement cue (hides while the floating stick is actively dragged)
+    this.hint = document.createElement("div");
+    this.hint.className = "stick-hint";
+    this.hint.setAttribute("aria-hidden", "true");
+    this.hint.dataset.label = "move";
+    this.hint.innerHTML =
+      `<span class="hint-arr l">‹</span><span class="hint-nub"></span><span class="hint-arr r">›</span>`;
     const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
     if (coarse) this.show();
     window.addEventListener("touchstart", () => this.show(), { once: true, passive: true });
@@ -68,12 +76,20 @@ export class Touch {
     if (this.shown) return;
     this.shown = true;
     this.root.hidden = false;
-    this.root.append(this.base);
-    const btn = (action: Action, label: string, aria: string, cls: string, caption: string): void => {
+    this.root.append(this.hint, this.base);
+    // Crisp, platform-consistent SVG icons (no OS-dependent emoji or desktop key letters on touch)
+    const icons = {
+      attack: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 3.5L9.8 12.2l-2.6-2.6-1.4 1.4 2.6 2.6-3.9 3.9 2 2 3.9-3.9 2.6 2.6 1.4-1.4-2.6-2.6 8.7-8.7V3.5h-2z" fill="currentColor"/><path d="M5 5.5l4.2 4.2 1.4-1.4L6.4 4.1 5 5.5zm10.6 10.6l2.9 2.9 1.4-1.4-2.9-2.9-1.4 1.4z" fill="currentColor" opacity="0.65"/></svg>`,
+      jump: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7.5 11.5h-15L12 5z" fill="currentColor"/></svg>`,
+      dash: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 6.5L11.5 12l-6 5.5v-2.8L8.5 12l-3-2.7V6.5zm6.5 0L18 12l-6 5.5v-2.8L15 12l-3-2.7V6.5z" fill="currentColor"/></svg>`,
+      skill: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.6 4.4c-1.5 0-3.8 1.5-6.6 4.3-1.7 1.7-3 3.4-3.7 4.7l2.3 2.3c1.3-.7 3-2 4.7-3.7 2.8-2.8 4.3-5.1 4.3-6.6 0-.6-.4-1-1-1z" fill="currentColor"/><path d="M7.3 14.5c-1.7.4-2.5 1.8-2.8 3.6-.1.7-.6 1.2-1.3 1.5 1.7.5 3.8.2 5.2-1.1.7-.7 1.1-1.7 1.1-2.6l-2.2-1.4z" fill="currentColor"/><path d="M4.5 20.5c3.5.4 8.5-.4 13.5-3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.72"/></svg>`,
+      ult: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.5 6.7 6.7 2.5-6.7 2.5L12 21.2l-2.5-6.7-6.7-2.5 6.7-2.5L12 2.8z" fill="currentColor"/></svg>`,
+    };
+    const btn = (action: Action, icon: string, aria: string, cls: string, caption: string): void => {
       const el = document.createElement("button");
       el.type = "button";
       el.className = `tb ${cls}`;
-      el.textContent = label;
+      el.innerHTML = icon;
       el.setAttribute("aria-label", aria);
       // a small caption under it (Dex 10-19: the controls named on touch too)
       el.dataset.label = caption;
@@ -100,11 +116,11 @@ export class Touch {
       });
       this.root.append(el);
     };
-    btn("m1", "⚔", "attack", "attack", "attack");
-    btn("jump", "▲", "jump", "jump", "jump");
-    btn("m2", "»", "dash", "dash", "dash");
-    btn("skill", "Q", "vermilion brush", "kit q", "skill");
-    if (this.ultEnabled) btn("ult", "R", "decree of the vermilion seal", "kit r", "ult");
+    btn("m1", icons.attack, "attack", "attack", "attack");
+    btn("jump", icons.jump, "jump", "jump", "jump");
+    btn("m2", icons.dash, "dash", "dash", "dash");
+    btn("skill", icons.skill, "vermilion brush", "kit q", "skill");
+    if (this.ultEnabled) btn("ult", icons.ult, "decree of the vermilion seal", "kit r", "ult");
     this.addTab();
   }
 
@@ -123,6 +139,7 @@ export class Touch {
     this.base.style.left = `${e.clientX - r.left}px`;
     this.base.style.top = `${e.clientY - r.top}px`;
     this.base.classList.add("on");
+    this.hint.classList.add("dim");
     this.knob.style.transform = "translate(-50%, -50%)";
   }
 
@@ -161,6 +178,7 @@ export class Touch {
   private releaseStick(): void {
     this.stick = null;
     this.base.classList.remove("on");
+    this.hint.classList.remove("dim");
     for (const a of [...this.held]) this.set(a, false);
   }
 

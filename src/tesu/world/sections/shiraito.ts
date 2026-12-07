@@ -17,7 +17,7 @@ import { yOn } from "./common.ts";
 import { STAIRWELL_X0, STAIRWELL_X1 } from "./court.ts";
 import { DIAG } from "./gate-road.ts";
 import { FLOOR_Y } from "./palace.ts";
-import { HARBOUR_X0, HARBOUR_Y } from "./hoaipho.ts";
+import { HARBOUR_X0, HARBOUR_Y, QUAY_Y } from "./hoaipho.ts";
 
 /** The diagonal's top, where the Prow Stair begins, and its foot, where the village is. */
 export const PATH_TOP_X = h(170);
@@ -36,6 +36,28 @@ export function shiraito(b: WorldBuilder): void {
   // keeps the stair cutaway out of the widest TESU composition while remaining crisp at play zoom)
   const galleryEnd = h(176);
   b.piece("play", "stairgallery", 0, 0, { pts: [PATH_TOP_X, topY, galleryEnd, topY + ((FLOOR_Y - topY) * (galleryEnd - PATH_TOP_X)) / (STAIRWELL_X1 - PATH_TOP_X)], head: 112 }, { z: 2, minLevel: 0.45 });
+  // (Round 20 W1c) Irregular fractured karst cliff rib spanning directly over the 176 H palace-to-prow
+  // op.rock strata join (strictly below court.foundation at FLOOR_Y+2.6 H, z=-0.5 behind the stair tunnel,
+  // explicit seed 7919*573 -> 0 downstream reseed) so zero vertical strata seam shows above or below the tunnel!
+  b.piece("play", "op.rock", 0, 0, {
+    top: [h(174.5), FLOOR_Y + h(2.6), h(177.2), FLOOR_Y + h(2.6)],
+    bottom: [
+      h(177.5), h(61.8), h(177.1), h(64.5), h(177.8), h(67.6), h(177.0), h(71.2), h(176.5), h(76.2), h(176.0), h(80.2),
+      h(174.8), h(80.2), h(174.2), h(75.4), h(174.9), h(71.0), h(174.1), h(67.2), h(174.7), h(63.8), h(174.2), h(61.4),
+    ],
+    cap: "bare", rough: 20, teeth: 0.45, veg: 0.56, shade: 0.28, fadeY: h(71), fadeH: h(9.5),
+  }, { z: -0.5, seed: 7919 * 573, minLevel: 0.45 });
+  // (Round 21 W2, synced w/ @palace #426) Moss-cracked fractured karst shoulder crag tucked strictly
+  // behind gate-road z=0 & palace-terrace-seam sprites (z=-0.5, explicit seed 7919*577) hugging Span 3's
+  // completed east arch abutment (144.3..146.4 H, strictly clear of open arch intrados & waterfall at x < 144.2 H!)
+  b.piece("play", "op.rock", 0, 0, {
+    top: [h(144.35), h(58.55), h(146.25), h(58.45)],
+    bottom: [
+      h(146.55), h(59.9), h(146.15), h(61.4), h(146.45), h(63.1),
+      h(145.35), h(63.4), h(144.82), h(61.9), h(144.48), h(60.55), h(144.32), h(59.45),
+    ],
+    cap: "bare", rough: 14, teeth: 0.42, veg: 0.62, shade: 0.28, topShade: 0.68,
+  }, { z: -0.5, seed: 7919 * 577, minLevel: 0.45 });
   // (the mouth's newel posts and their lanterns are env-hall's court dressing)
 
   // --- the path: rock ledges at both ends, the steep middle plank walks on brackets bolted
@@ -61,43 +83,176 @@ export function shiraito(b: WorldBuilder): void {
       // the upper ledge shows at approach and play zoom against the palace cliff face; keeping it
       // at minLevel 0.45 avoids carving a floating diagonal slab across the palace mountain massif
       // in the widest TESU panorama, while staying rock-solid when she walks or views Shiraito.
-      const rock = { top, bottom, cap: "path", capH: 8, rough: 10, teeth: 0.4, veg: 0.6, shade: 0.2 };
+      // (Round 21 W1: switched from cap:"path" -> cap:"bare" to eliminate the sheared 8px concrete strip
+      // & stray pale hanging kerbRock icicle; weathered stepped flagstones are painted by `cliffpath` at z=1.8!)
+      const rock = { top, bottom, cap: "bare", rough: 10, teeth: 0.4, veg: 0.55, shade: 0.26 };
       b.piece("play", "op.rock", 0, 0, { ...rock, fadeY: h(72), fadeH: h(9) }, { z: 1, seed: 31337, minLevel: 0.45 });
       b.piece("play", "op.rock", 0, 0, rock, { z: 0, seed: 31337, minLevel: 0.9 });
-    } else b.piece("play", "mass", 0, 0, { top, bottom, rock: "karst", flat: true }, { z: 1 });
+    } else b.piece("play", "mass", 0, 0, { top, bottom, rock: "karst", cap: "moss", flat: false, shade: 0.14 }, { z: 1 });
   };
-  // (the lower ledge, by the village, is never in the opening's frames: a flat stand-in)
-  ledge(FOOT_X - h(0.4), h(110), h(3.4), false, true);
+  // (upper ledge at approach/play zoom against the palace cliff face; the lower diagonal ramp at
+  // FOOT_X..110 H is unified below into ONE seamless karst mass with Shiraito Village so zero
+  // straight vertical seam cuts across the rock join!)
   ledge(h(148), PATH_TOP_X + h(0.4), h(3.6), true, false, true);
-  b.piece("play", "boardwalk", 0, 0, { pts: along(h(108), h(150), -1) }, { z: 2 });
+  // (Round 21 W1) Weathered stepped mountain stone flagstones & mossy dry-stone retaining wall
+  // connecting Shiraito's timber boardwalk (149.2 H) seamlessly up into the Prow Stair west portal (170 H)
+  b.piece("play", "cliffpath", 0, 0, { pts: along(h(149.2), PATH_TOP_X + 6) }, { z: 1.8, seed: 7919 * 575, minLevel: 0.45 });
+  // (Round 1, @gameplay #15) dy -4 keeps both boots visually planted across the steep ~1.1 diagonal slope
+  b.piece("play", "boardwalk", 0, 0, { pts: along(h(108), h(150), -4) }, { z: 2 });
 
-  // --- the massif's lower body: its east face from under the valley mist down to Hoài Phố's
-  // West Shore, the village's ledge against it, the mill race and the lift's cable beside it.
-  // (Kagami's rock, the opening's look, dissolves into the mist above; this stand-in begins
-  // below the opening's widest frame, so the opening shows only its mist.)
+  // --- the massif's lower body: its craggy east face descending from under the valley mist down
+  // to Hoài Phố's West Shore (stepped irregular outcrops + craggyKarstOutline eliminate straight cuts)
   b.piece("play", "mass", 0, 0, {
     top: [h(0), h(90), h(98.2), h(90)],
-    bottom: [h(97), h(92), h(90.4), h(106), h(83), h(120), h(76), h(134), h(72.4), h(160), h(71.2), h(185), HARBOUR_X0, HARBOUR_Y, h(0), HARBOUR_Y],
-    rock: "karst", flat: true, deep: 0.66,
+    bottom: [
+      h(97.2), h(92), h(93.8), h(98), h(90.6), h(106), h(86.4), h(113), h(83.2), h(120),
+      h(79.4), h(127), h(76.2), h(135), h(74.0), h(146), h(72.6), h(158), h(71.8), h(171),
+      h(71.6), h(184), h(72.4), HARBOUR_Y - h(1.4), HARBOUR_X0 + h(0.1), HARBOUR_Y, h(0), HARBOUR_Y,
+    ],
+    rock: "karst", cap: "none", flat: false, shade: 0.48,
   }, { z: -2 });
 
-  // --- the village at the foot: a ledge against the massif's face, over the terraces
+  // --- the village at the foot: ONE unified terraced karst cliff mass spanning both the village
+  // platform (VILLAGE_X0..FOOT_X) and the climbing right ramp (FOOT_X..110 H) — zero vertical seam!
   const footY = yOn(DIAG, FOOT_X);
   b.walk([VILLAGE_X0, footY, FOOT_X, footY], { surface: "earth", depth: h(2.4), name: "shiraito-village" });
-  // its west end is an open lip over the gap by the massif's face: the mill race pours off it,
-  // and stepping off after it is a cloud drop onto Hoài Phố's West Shore (sections/hoaipho.ts)
-  b.piece("play", "chute", VILLAGE_X0 - h(0.9), footY - h(0.2), { w: 70, h: HARBOUR_Y - footY + h(0.2) }, { z: 1 });
-  b.sprite({ id: "race-rings", plane: "front", kind: "sky.ripple", x: VILLAGE_X0 - h(0.9), y: HARBOUR_Y, p: { rx: 40, rings: 3 }, frames: 8, fps: 10, reflect: false });
+  // Craggy mossy karst cascade buttress descending seamlessly from beneath Shiraito's village cliff
+  // down behind Hoài Phố's sandstone quay wall so the foaming waterfall spills over a natural mossy
+  // rock shoulder and tumbles down wet limestone (consumes the 1 seed freed by unifying the lower
+  // ramp + village mass, keeping downstream seeds bit-identical!).
   b.piece("play", "mass", 0, 0, {
-    top: [VILLAGE_X0 - h(0.1), footY, FOOT_X + h(0.6), footY],
-    bottom: [FOOT_X + h(0.9), footY + h(1.8), FOOT_X - h(2), footY + h(3.2), h(90), footY + h(4.4), h(85), footY + h(5.4), VILLAGE_X0 + h(0.6), footY + h(4.4), VILLAGE_X0 - h(0.1), footY + h(1.2)],
-    rock: "karst", flat: true,
+    top: [
+      VILLAGE_X0 - h(1.75), footY + h(0.42),
+      VILLAGE_X0 - h(1.15), footY + h(0.16),
+      VILLAGE_X0 - h(0.45), footY + h(0.06),
+      VILLAGE_X0 + h(1.45), footY + h(0.45),
+    ],
+    bottom: [
+      VILLAGE_X0 + h(1.35), footY + h(10),
+      VILLAGE_X0 + h(0.85), footY + h(24),
+      VILLAGE_X0 + h(0.55), footY + h(42),
+      VILLAGE_X0 + h(0.42), footY + h(58),
+      VILLAGE_X0 + h(0.55), HARBOUR_Y + h(0.4),
+      VILLAGE_X0 - h(1.95), HARBOUR_Y + h(0.4),
+      VILLAGE_X0 - h(1.72), footY + h(56),
+      VILLAGE_X0 - h(1.88), footY + h(38),
+      VILLAGE_X0 - h(1.62), footY + h(20),
+      VILLAGE_X0 - h(1.75), footY + h(7),
+    ],
+    rock: "karst", cap: "moss", flat: false, shade: 0.18,
+  }, { z: -2 });
+  // its west end is an open mossy shoulder over the cascade buttress: a multi-strand foaming mountain
+  // waterfall crests cleanly over the rock lip and pours down into Hoài Phố's harbour cove
+  const cascadeDrop = HARBOUR_Y - footY + h(0.1);
+  const cascadePiece = b.piece("play", "op.spring", VILLAGE_X0 - h(0.82), footY + h(0.18), {
+    mw: 0, mh: 0, w: 66, drop: cascadeDrop, fallOnly: true, cascade: true,
   }, { z: -1 });
-  // the water mill: its house and the wheel turning in the race beside it
-  b.piece("play", "hut", h(85.9), footY, { w: 170, h: 150 }, { z: 2 });
-  b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 3 });
+  // Compact periodic 4-frame animated flow-streak overlays at BOTH Shiraito Village's lip & Lift Low's
+  // full visible cove plunge (extending 13.5 H above QUAY_Y — well above the entire Hoai Pho / Lift Shaft
+  // viewport at every zoom — with exact `totalDrop` flare parity and noise-feathered crest-only edges so
+  // ZERO horizontal seam ever cuts across the tall waterfall!)
+  b.sprite({
+    id: "shiraito-cascade-lip-flow", plane: "play", kind: "op.spring",
+    x: VILLAGE_X0 - h(0.82), y: footY + h(0.18),
+    p: { mw: 0, mh: 0, w: 66, drop: h(10.5), totalDrop: cascadeDrop, fallOnly: true, cascade: true, flowOnly: true, yOff: 0 },
+    frames: 4, fps: 10, reflect: false, seed: cascadePiece.seed,
+  });
+  b.sprite({
+    id: "shiraito-cascade-foot-flow", plane: "play", kind: "op.spring",
+    x: VILLAGE_X0 - h(0.82), y: QUAY_Y - h(13.5),
+    p: {
+      mw: 0, mh: 0, w: 66, drop: h(13.7), totalDrop: cascadeDrop, fallOnly: true, cascade: true, flowOnly: true,
+      yOff: (QUAY_Y - h(13.5)) - (footY + h(0.18)), splashY: h(13.5),
+    },
+    frames: 4, fps: 10, reflect: false, seed: cascadePiece.seed,
+  });
+  b.sprite({ id: "race-rings", plane: "front", kind: "sky.ripple", x: VILLAGE_X0 - h(0.82), y: HARBOUR_Y, p: { rx: 74, rings: 4, flat: 0.17 }, frames: 8, fps: 10, reflect: false });
+  // Delicate front-plane mist veil curling softly over the stone quay lip + shimmering pale-jade/whitewater
+  // canal outflow & reflection beneath the waterfall (explicit seed so downstream sections stay bit-identical!)
+  b.sprite({
+    id: "shiraito-cascade-quay-spill", plane: "front", kind: "op.spring",
+    x: VILLAGE_X0 - h(0.82), y: QUAY_Y,
+    p: { mw: 0, mh: 0, w: 66, drop: h(2.8), canalSpill: true, quayH: HARBOUR_Y - QUAY_Y },
+    frames: 4, fps: 10, reflect: false, seed: 7919 * 539,
+  });
+  // Mossy cliff-foot boulder embankment & fern talus layered continuously across the ENTIRE visible
+  // left cliff-to-quay seam (65.5..72.5 H, well clear of lift-low at 75.2 H) so zero flat grey-to-gold cut shows!
+  b.piece("play", "op.heap", HARBOUR_X0 + h(0.18), QUAY_Y + 6, {
+    w: 176,
+    plan: [[0.18, 0.72, 74, 0.28], [0.54, 0.96, 48, 0.36], [0.04, 0.44, 96, 0.22]],
+  }, { z: 1, reflect: false, seed: 7919 * 521 });
+  b.piece("play", "op.heap", HARBOUR_X0 - h(1.45), QUAY_Y + 8, {
+    w: 224,
+    plan: [[0.08, 0.56, 86, 0.24], [0.42, 0.88, 62, 0.32], [0.68, 0.98, 42, 0.36]],
+  }, { z: 1, reflect: false, seed: 7919 * 531 });
+  b.piece("play", "op.heap", HARBOUR_X0 - h(3.35), QUAY_Y + 6, {
+    w: 210,
+    plan: [[0.12, 0.64, 78, 0.26], [0.52, 0.94, 54, 0.34], [0.02, 0.38, 64, 0.24]],
+  }, { z: 1, reflect: false, seed: 7919 * 533 });
+  b.sprite({
+    id: "hoaipho-west-cliff-boulders", plane: "play", kind: "frames",
+    x: HARBOUR_X0 + h(0.28), y: QUAY_Y + 12,
+    p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 420 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 523,
+  });
+  b.sprite({
+    id: "hoaipho-west-cliff-boulders-mid", plane: "play", kind: "frames",
+    x: HARBOUR_X0 - h(1.75), y: QUAY_Y + 10,
+    p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 420 },
+    frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 525,
+  });
+  b.sprite({
+    id: "hoaipho-west-cliff-boulders-far", plane: "play", kind: "frames",
+    x: HARBOUR_X0 - h(3.75), y: QUAY_Y + 14,
+    p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 420 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 527,
+  });
+  const rampTop = along(FOOT_X, h(110));
+  // Dramatic stepped karst crag teeth & undercut spurs along the climbing right ramp underside
+  // (breaks up the uniform parallel wedge into natural Zhangjiajie rock teeth!) + hanging cliff vines
+  const rampTeeth: [number, number][] = [
+    [110.0, 0.95], [108.4, 1.85], [107.0, 1.20], [105.4, 2.75],
+    [103.8, 1.45], [102.2, 2.20], [100.6, 3.45], [99.1, 2.55],
+  ];
+  const unifiedBottom: number[] = [];
+  for (const [rx, dH] of rampTeeth) unifiedBottom.push(h(rx), yOn(DIAG, h(rx)) + h(dH));
+  unifiedBottom.push(
+    FOOT_X - h(0.8), footY + h(3.7), h(93.8), footY + h(4.1), h(90.0), footY + h(4.7),
+    h(86.4), footY + h(5.2), VILLAGE_X0 + h(1.1), footY + h(4.4), VILLAGE_X0 - h(0.1), footY + h(1.6),
+  );
+  b.piece("play", "mass", 0, 0, {
+    top: [VILLAGE_X0 - h(0.1), footY, ...rampTop],
+    bottom: unifiedBottom,
+    rock: "karst", cap: "moss", flat: false, shade: 0.06, vines: true,
+    flags: [VILLAGE_X0 + h(1.3), FOOT_X - h(0.3)],
+  }, { z: -1 });
+  // Sanctuary village shelf dressing: Huangshan mountain cliff pines, glowing jade-capped stone
+  // lanterns, mossy boulder curbs, wayside cedar bench, water-mill barrel/crate & glazed stoneware jars
+  // (explicit seeds keep downstream sections 100% bit-identical; 88.8 H spawn & 92.4..94.0 H inn stay clear!)
+  b.piece("play", "op.pine", h(84.78), footY + 4, { h: 172, dir: -1, bend: 0.58, armsFrom: 0.46, roots: 36, grip: 22 }, { z: 0, seed: 7919 * 541 });
+  b.piece("play", "op.pine", h(91.15), footY + 4, { h: 186, dir: -1, arm: [122, 0.58], bend: 0.62, armsFrom: 0.42, roots: 40, grip: 26 }, { z: 0, seed: 7919 * 543 });
+  b.piece("play", "op.pine", h(96.6), footY + 4, { h: 168, dir: -1, bend: 0.82, armsFrom: 0.40, roots: 38, grip: 24 }, { z: 0, seed: 7919 * 545 });
+  // Upper-right ramp cliff pine tucked solidly BEHIND the wide stepped karst spur (z: -1.5, cradled in
+  // mossy boulder pocket z: -1.2 so 0px of root overhangs the steep ramp edge!)
+  // (ramp cascade spray plumes now paint natively inside shiraito-back-falls-e via sprayLine — zero Bayer polka-dots!)
+  b.piece("play", "op.pine", h(103.05), yOn(DIAG, h(103.05)) + 26, { h: 138, dir: -1, bend: 0.82, armsFrom: 0.34, roots: 14, grip: 12 }, { z: -1.5, seed: 7919 * 547 });
+  b.piece("play", "op.heap", h(102.95), yOn(DIAG, h(102.95)) + 34, { w: 86, plan: [[0.08, 0.56, 34, 0.24], [0.46, 0.94, 24, 0.30]] }, { z: -1.2, seed: 7919 * 567 });
+  b.piece("play", "court.lanternpillar", h(84.18), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 549 });
+  b.piece("play", "court.lanternpillar", h(95.45), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 551 });
+  b.piece("play", "op.bench", h(90.55), footY, { w: 76 }, { z: 1, seed: 7919 * 553 });
+  b.piece("play", "op.heap", h(83.85), footY + 3, { w: 68, plan: [[0.08, 0.55, 22, 0.28], [0.46, 0.94, 15, 0.34]] }, { z: 1, seed: 7919 * 563 });
+  b.piece("play", "op.heap", h(96.85), footY + 3, { w: 84, plan: [[0.06, 0.50, 26, 0.26], [0.42, 0.92, 18, 0.32]] }, { z: 1, seed: 7919 * 565 });
+  // the water mill & old mountain inn: curved glazed-jade mountain sanctuary cottages (variants 5 & 6)
+  b.piece("play", "tsuji.house", h(85.9), footY, { w: 170, h: 150, variant: 5 }, { z: 2 });
+  b.piece("play", "op.barrel", h(87.05), footY, { h: 34, ladle: true }, { z: 2, seed: 7919 * 555 });
+  b.piece("play", "crate", h(87.48), footY, { w: 34, h: 30 }, { z: 2, seed: 7919 * 557 });
+  b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8 });
+  // Carved mossy granite & cedar mill-race sluice connecting the waterwheel tailrace directly to the cliff-edge waterfall lip (palace #352/#355)
+  b.piece("play", "millrace", VILLAGE_X0 - h(0.82), footY, { wheelX: h(1.42), w: 66 }, { z: 0.5, seed: 7919 * 569 });
   b.piece("play", "rack", h(88.2), footY, { w: 184 }, { z: 3 });
-  b.piece("play", "hut", h(93.2), footY, { w: 150, h: 130 }, { z: 2 });
+  b.piece("play", "tsuji.house", h(93.2), footY, { w: 150, h: 130, variant: 6 }, { z: 2 });
+  b.piece("play", "jar", h(94.45), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
+  b.piece("play", "jar", h(94.78), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
   b.usable({ id: "old-inn", x0: h(92.4), y0: footY - h(1.5), x1: h(94.0), y1: footY, label: "the old inn", action: { kind: "say", text: "An old inn, its door boarded up. The planks look newer than the door." } });
 
   // --- behind: the great wall of falls reaches back to the massif, rice terraces into the mist.
@@ -105,11 +260,35 @@ export function shiraito(b: WorldBuilder): void {
   // lake it stays under the frame, never over the water; at the widest frame the opening's own
   // valley mist fills the valley under the lake's cliff).
   const r3 = 0.62;
-  b.piece("back", "cliffwall", h(62), h(90), {
-    w: h(50) * r3, h: h(72) * r3, falls: 0.9,
-    lip: [0, h(3) * r3, h(20) * r3, h(1.5) * r3, h(50) * r3, h(1.2) * r3],
+  const wallLip = [0, h(3) * r3, h(20) * r3, h(1.5) * r3, h(44) * r3, h(0.2) * r3, h(54) * r3, -h(2.5) * r3];
+  // Clear a misty cliff-rock pocket behind the leftmost waterwheel & foreground mill-race spill-off
+  // (back local x 880..1130) so the foreground cascade separates crisply in depth from distant falls!
+  const wallSkip: [number, number][] = [[880, 1130]];
+  const wallPiece = b.piece("back", "cliffwall", h(62), h(90), {
+    w: h(54) * r3, h: h(72) * r3, falls: 0.9, lip: wallLip, skipX: wallSkip,
   }, { z: 1 });
-  b.piece("back", "paddies", h(80), footY + h(2.6), { w: 900, steps: 7, rise: 30 }, { z: 3 });
+  // Compact periodic 4-frame animated flow overlays over Shiraito Village & climbing ramp waterfalls
+  // so every background cascade pours live at 10 fps (0 loop pop, explicit seeds keep downstream identical!),
+  // with crisp solid-contour aqua+whitewater cascade spray plumes erupting along the diagonal ramp shear line!
+  const rampShear: [number, number, number, number] = [2180, 2320, 2760, 1740];
+  const wallFlowBands: [string, number, number, number, number, number, boolean][] = [
+    ["shiraito-back-falls-w", 660, 1440, 1520, 2940, 7919 * 573, false],
+    ["shiraito-back-falls-c", 1440, 2180, 1480, 2940, 7919 * 575, false],
+    ["shiraito-back-falls-e", 2180, 2960, 1340, 2940, 7919 * 577, true],
+  ];
+  for (const [id, x0, x1, y0, y1, seed, hasSpray] of wallFlowBands) {
+    b.sprite({
+      id, plane: "back", kind: "cliffwall", x: h(62), y: h(90),
+      p: {
+        w: h(54) * r3, h: h(72) * r3, falls: 0.9, lip: wallLip, skipX: wallSkip, flowOnly: true, wallSeed: wallPiece.seed,
+        x0, x1, y0, y1, ...(hasSpray ? { sprayLine: rampShear } : {}),
+      },
+      frames: 4, fps: 10, reflect: false, seed,
+    });
+  }
+  // Organic curved misty gorge rock terraces tucked into Shiraito's valley mist below the village bluff
+  // (sweeping stone-bund hillside contour dissolving organically into mist — zero rectangular barcode!)
+  b.piece("back", "paddies", h(85.2), footY + h(4.6), { w: 780, steps: 6, rise: 28 }, { z: 3 });
   b.mist({ x0: h(70), x1: h(110), y: footY + h(9), half: h(6), rate: 0.8, after: "back", density: 0.9 });
 
   b.spawn({ id: "shiraito", x: h(88.8), y: footY, facing: 1 });

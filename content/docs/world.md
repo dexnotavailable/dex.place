@@ -16,29 +16,30 @@ Wait for the world to load, then press <kbd>Enter</kbd>, or tap or click the wor
 
 | Keys | Does |
 |---|---|
-| <kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> | Walk left and right |
-| <kbd>W</kbd>, <kbd>↑</kbd> or <kbd>Space</kbd> | Jump. Hold it to jump higher, and press it again in the air to jump a second time |
-| <kbd>S</kbd> or <kbd>↓</kbd>, then jump | Drop down through a thin platform |
-| <kbd>J</kbd> or left click | Swing the sword |
-| <kbd>K</kbd>, <kbd>Shift</kbd> or right click | Dash |
-| <kbd>Q</kbd> and <kbd>R</kbd> | Two special moves |
-| <kbd>E</kbd> or <kbd>Enter</kbd> | Use the nearest thing. A small key sign shows above anything you can use |
-| <kbd>M</kbd>, or the speaker at the top right | Sound on or off |
+| <span class="keys"><kbd>A</kbd> <kbd>D</kbd></span> <span class="keys">or <kbd>←</kbd> <kbd>→</kbd></span> | Walk left and right |
+| <span class="keys"><kbd>W</kbd>, <kbd>↑</kbd></span> <span class="keys">or <kbd>Space</kbd></span> | Jump. Hold it to jump higher, and press it again in the air to jump a second time |
+| <span class="keys"><kbd>S</kbd> or <kbd>↓</kbd>,</span> <span class="keys">then jump</span> | Drop down through a thin platform |
+| <span class="keys"><kbd>J</kbd>, <kbd>Z</kbd></span> <span class="keys">or left click</span> | Swing the sword |
+| <span class="keys"><kbd>Shift</kbd>, <kbd>K</kbd></span> <span class="keys">or <kbd>X</kbd></span> | Dash |
+| <kbd>Q</kbd> | Skill (vermilion brush) |
+| <kbd>E</kbd> | Ofuda |
+| <span class="keys"><kbd>F</kbd> or <kbd>Enter</kbd></span> | Use the nearest thing. A small key sign shows above anything you can use |
+| <span class="keys">Hold <kbd>H</kbd>,</span> <span class="keys">or click <kbd>?</kbd></span> | Show the controls card again |
+| <span class="keys"><kbd>M</kbd>,</span> or the speaker <span class="keys">at the top right</span> | Sound on or off |
 | Scroll down | Go to the website. The world pauses and its sound fades until you scroll back up |
 
 ## Phone and tablet
 
-On a touch screen, buttons appear over the world:
+On a touch screen, controls appear over the world:
 
-- bottom left: walk left and right, and a down button;
-- bottom right: jump, attack, dash, and the two special moves (Q and R);
-- a use button (E), which shows only when something usable is nearby.
-
-Swipe up on the world to scroll down to the website.
+- left half of the screen: a floating stick — drag left or right to walk, and drag down to drop through a thin platform;
+- bottom right: attack, jump, dash, and skill;
+- tap directly on any usable thing nearby to use it;
+- bottom centre: the talisman tab scrolls down to the website (or swipe up on the world).
 
 ## Using things
 
-Press <kbd>E</kbd> near a door, an artwork, a document, a desk or a donation box. Things that show content open a panel. The documentation, downloads and donation panels show the same pages as the website. <kbd>Esc</kbd>, the close button, or a click outside the panel takes you back to the world. While a panel is open, <kbd>Tab</kbd> stays inside it.
+Press <kbd>F</kbd> or <kbd>Enter</kbd> near a door, an artwork, a document, a desk or a donation box. Things that show content open a panel. The documentation, downloads and donation panels show the same pages as the website. <kbd>Esc</kbd>, the close button, or a click outside the panel takes you back to the world. While a panel is open, <kbd>Tab</kbd> stays inside it.
 
 Some things stay changed once you cut them with the sword. A cut cord or rope stays cut in your save; there's no undo except starting over.
 

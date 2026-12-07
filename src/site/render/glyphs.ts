@@ -139,11 +139,16 @@ export interface PageHeadOptions {
   aside?: string;
 }
 
-/** Inner-page header: the same kit as a section head, at h1, with room above. */
+/** Inner-page header: the same kit as a section head, at h1, omitting redundant eyebrow text that merely repeats the title. */
 export function pageHead(o: PageHeadOptions): string {
+  const k = o.kicker.trim().toLowerCase();
+  const t = o.title.trim().toLowerCase();
+  const redundant = k === t || (k === "documentation" && t === "docs") || (k === "account" && t === "dex account");
+  const head = sectionHead({ id: "page-title", kicker: o.kicker, title: o.title, tone: o.tone, level: 1, ...(o.icon ? { icon: o.icon } : {}), ...(o.aside ? { aside: o.aside } : {}) });
+  const cleanHead = redundant ? head.replace(/<span class="sh__slash" aria-hidden="true">\/\/<\/span><span>[^<]*<\/span>/, "") : head;
   return (
     `<div class="phead">` +
-    sectionHead({ id: "page-title", kicker: o.kicker, title: o.title, tone: o.tone, level: 1, ...(o.icon ? { icon: o.icon } : {}), ...(o.aside ? { aside: o.aside } : {}) }) +
+    cleanHead +
     (o.lead ? `<p class="phead__lead">${esc(o.lead)}</p>` : "") +
     `</div>`
   );

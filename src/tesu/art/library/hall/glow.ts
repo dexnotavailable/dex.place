@@ -307,15 +307,16 @@ export const smoke = definePainter<SmokeP>("hall.smoke", {
   paint(c, p) {
     const f = (p.frame ?? 0) % 16;
     const ph = (f / 16) * Math.PI * 2;
+    // Soft whisper-thin incense wisp tinted to the warm dusk hall haze (ZERO bright white dot columns!)
     for (let ly = 0; ly > -p.h; ly -= 1 / c.d) {
       const t = -ly / p.h;
-      const x = Math.sin(t * 7 - ph) * 5 * t + Math.sin(t * 3.1 - ph * 0.5) * 9 * t * t;
-      const w = 0.6 + t * 6;
-      const a = (t < 0.5 ? 0.5 : 0.5 * (1 - (t - 0.5) * 2)) * (0.6 + 0.4 * Math.sin(t * 13 - ph * 2));
+      const x = Math.sin(t * 6.5 - ph) * 3.5 * t + Math.sin(t * 2.8 - ph * 0.5) * 5 * t * t;
+      const w = 0.6 + t * 2.8;
+      const a = (t < 0.35 ? 0.34 : 0.34 * (1 - (t - 0.35) / 0.65)) * (0.65 + 0.35 * Math.sin(t * 11 - ph * 2));
       for (let dx = -w; dx <= w; dx += 1 / c.d) {
         const X = Math.round(c.X(x + dx)), Y = Math.round(c.Y(ly));
         const edge = 1 - Math.abs(dx) / (w + 0.01);
-        if (keep(X, Y, a * edge)) c.buf.set(X, Y, t < 0.3 ? P.paper[1]! : P.paper[3]!);
+        if (keep(X, Y, a * edge)) c.buf.set(X, Y, t < 0.35 ? P.mauve[1]! : P.dusk[2]!);
       }
     }
   },
