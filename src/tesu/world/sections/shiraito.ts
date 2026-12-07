@@ -118,6 +118,21 @@ export function shiraito(b: WorldBuilder): void {
       frames: 6, fps: 8, reflect: false, seed: 7919 * sk,
     });
   }
+  // (Round 34 W13) Live rising cascade spray & mist wisps inside the Ink Palace west viaduct arch chutes
+  // (parallax-locked 1:1 on `back` plane onto op.wall veils 4/5/6 at 136.32/139.64/141.19 H, strictly behind
+  // foreground play-plane stone arch voussoirs; explicit seeds 7919 * 598..600 -> 0 downstream reseed!)
+  for (const [id, xH, yH, w, hh, phase, sk] of [
+    ["palace-arch-spray-w", 136.32, 62.2, 28, 116, 0.5, 598],
+    ["palace-arch-spray-m", 139.64, 62.0, 30, 120, 2.4, 599],
+    ["palace-arch-spray-e", 141.19, 62.4, 24, 112, 4.3, 600],
+  ] as const) {
+    b.sprite({
+      id, plane: "back", kind: "cascadespray",
+      x: h(xH), y: h(yH),
+      p: { w, h: hh, phase, haze: true },
+      frames: 6, fps: 8, reflect: false, seed: 7919 * sk,
+    });
+  }
   // (Round 1, @gameplay #15) dy -4 keeps both boots visually planted across the steep ~1.1 diagonal slope
   b.piece("play", "boardwalk", 0, 0, { pts: along(h(108), h(150), -4) }, { z: 2 });
 

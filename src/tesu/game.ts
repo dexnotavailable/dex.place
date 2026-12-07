@@ -308,6 +308,8 @@ export class TesuGame {
   readonly hallMotes = new Motes({ colours: [[1.0, 0.86, 0.48], [0.98, 0.72, 0.34], [1.0, 0.95, 0.78]], count: 38, drift: [2.5, -5.5], sway: 7, size: 1.5 }, [1]);
   /** Soft sunlit courtyard dust & pollen motes drifting across the Ink Palace forecourt. */
   readonly palaceMotes = new Motes({ colours: [[1.0, 0.94, 0.74], [1.0, 0.86, 0.52], [0.98, 0.96, 0.88]], count: 32, drift: [5, -4], sway: 9, size: 1.5 }, [1]);
+  /** Delicate warm golden-amber night-market lantern motes drifting over Yuemen's curved stone dome stalls. */
+  readonly yuemenMotes = new Motes({ colours: [[1.0, 0.84, 0.42], [1.0, 0.66, 0.30], [0.98, 0.92, 0.68]], count: 34, drift: [3.5, -7.5], sway: 10, size: 1.5 }, [1]);
   refl: Target;
   debug = false;
   manual = false;
@@ -970,6 +972,7 @@ export class TesuGame {
     this.lanternMotes.update(moteDt);
     this.hallMotes.update(moteDt);
     this.palaceMotes.update(moteDt);
+    this.yuemenMotes.update(moteDt);
     if (this.court.celebrating || this.court.state === "bow" || this.court.state === "out") {
       this.celebrationMotes.update(moteDt);
     }
@@ -2535,6 +2538,7 @@ export class TesuGame {
         if (cam.cy >= INTERIOR_Y) this.hallMotes.draw(r, cam, 1);
         else if (cam.cx >= 134 * H && cam.cx <= 178 * H && cam.cy < 85 * H) this.palaceMotes.draw(r, cam, 1);
         if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) this.lanternMotes.draw(r, cam, 1);
+        else if (cam.cx >= 330 * H && cam.cx <= 376 * H && cam.cy >= 90 * H && cam.cy <= 122 * H) this.yuemenMotes.draw(r, cam, 1);
         if ((this.court.celebrating || this.court.state === "bow" || this.court.state === "out") && cam.cx >= 170 * H && cam.cx <= 200 * H && cam.cy < 85 * H) {
           this.celebrationMotes.draw(r, cam, 1);
         }

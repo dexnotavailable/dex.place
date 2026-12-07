@@ -1371,3 +1371,32 @@ test("Round 33 W12: Shiraito live millrace foam & splash pearls + Kumoji west vi
   }
   assert.ok(rimBright >= 180 && archDark >= 600, `Kumoji west viaduct shoulder must pair crisp sunlit left bevel w/ dark under-arch crease (rimBright=${rimBright}, archDark=${archDark})`);
 });
+
+test("Round 34 W13: Ink Palace west viaduct arch waterfall mossy-lip emergence & live arch cascade spray", () => {
+  const world = buildWorld();
+
+  // 1. All 3 Ink Palace west viaduct arch spray plumes registered on back plane (haze: true, reflect: false) & animate cleanly
+  for (const id of ["palace-arch-spray-w", "palace-arch-spray-m", "palace-arch-spray-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.kind === "cascadespray" && sp.frames === 6 && sp.fps === 8 && sp.reflect === false && sp.p?.haze === true, `W13 arch spray ${id} registered cleanly`);
+    const b = painter("cascadespray").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("cascadespray").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("cascadespray").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 100, `W13 arch spray ${id} must animate cleanly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Ink Palace arch waterfalls (op.wall veils 4/5/6 at vx >= 1500) spill right from beneath the mossy cliff lip
+  //    (lip + 10..42 px) instead of starting abruptly 76px down bare cliff rock on a horizontal cutoff!
+  const ow = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.wall");
+  const T = threadsOf(ow.p, ow.seed);
+  const brightSet = new Set([P.cloud[0], P.cloud[1], P.cloud[2], P.jade[0], P.jade[1]]);
+  const lipBuf = new IdxBuf(340, 36, 1510, -10);
+  paintThreads(ctxFor(lipBuf, 1, 0, 0, ow.seed), ow.p, T);
+  let lipWaterPx = 0;
+  for (let i = 0; i < lipBuf.px.length; i++) if (brightSet.has(lipBuf.px[i])) lipWaterPx++;
+  assert.ok(lipWaterPx >= 180, `Ink Palace arch waterfalls must spill directly from beneath the mossy cliff lip (lipWaterPx=${lipWaterPx})`);
+});

@@ -174,9 +174,9 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 0.62, fade: 0.10, fadeFoot: [0.48, 0.92], reach: 1050 });
   skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 0.56, fade: 0.13, fadeFoot: [0.52, 0.95], reach: 1050 });
   skyPart("sky-horizon-c1", "sky-horizon-east", 110, -38, { drift: 0.60, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 0.58, fade: 0.13, fadeFoot: [0.52, 0.95], reach: 1050 });
-  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 0.64, fade: 0.10, fadeFoot: [0.48, 0.92], reach: 1050 });
-  skyPart("sky-horizon-e2", "sky-horizon-east", 1560, -38, { drift: 0.60, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
+  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 0.58, fade: 0.10, fadeFoot: [0.52, 0.95], reach: 1050 });
+  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 0.64, fade: 0.08, fadeFoot: [0.48, 0.92], reach: 1050 });
+  skyPart("sky-horizon-e2", "sky-horizon-east", 1560, -38, { drift: 0.60, fade: 0.09, fadeFoot: [0.48, 0.92], reach: 1050 });
   skyPart("sky-horizon-far-e", "sky-hoaipho-bank", 2160, -32, { drift: 0.58, fade: 0.11, fadeFoot: [0.48, 0.92], reach: 1050 });
 
   // Layer 3 (mid-far cumulus wings): Distinct sunlit Shinkai cumulus banks spanning west, east, Tsuji, and far-east sky
@@ -570,6 +570,47 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   //    (plane "far" -> strictly off-screen above Hoài Phố with 0px top-edge bleed at 1600x900 & 2560x1440!).
   airSprite("air-horizon-glow-kagami", "far", "sky.shimmer", 340, LAKE_Y, 62, { w: 184, h: 48, kind: "halo" }, {
     fps: 4, fade: 0.36, under: true, bob: { ay: 1, py: 9.0, ax: 2, px: 12.4, ph: 1.8 },
+  });
+  // Round 34 S11 — Ink Palace Panorama Horizon Depth & 2K Cloud Warmth (explicit dedicated seeds 9460+ -> 0 reseed!):
+  // 1. High sunlit cirrus crowning the open azure sky behind Foxiang Ge Imperial Keep's 3F roof & East Gallery
+  //    in zoomed-out Ink Palace panorama & 2560x1440 Prize Court / Kumoji (100% clear of lifted TESU title!).
+  b.sprite({
+    id: "sky-cirrus-keep-e",
+    plane: "sky",
+    kind: "frames",
+    x: 1180 / rs,
+    y: LAKE_Y - 392 / rs,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-cirrus-east/" }], reach: 700 },
+    frames: 1,
+    fps: 1,
+    path: wrap,
+    drift: 0.44,
+    reflect: false,
+    under: true,
+    fade: 0.08,
+    seed: 7919 * 9460,
+  });
+  // 2. Distant warm sunlit cumulus bank visible right through Ink Palace's open red-lacquer East Gallery corridor
+  //    behind its misty Shanshui karst spires, smoothly bridging into sky-yuemen-crest-w00 (fade 0.28 -> 0.30).
+  b.sprite({
+    id: "sky-palace-gallery-bk",
+    plane: "far",
+    kind: "frames",
+    x: 1180 / rf,
+    y: LAKE_Y - -24 / rf,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-hoaipho-bank/" }], reach: 820 },
+    frames: 1,
+    fps: 1,
+    frame: 0,
+    reflect: false,
+    under: false,
+    fade: 0.28,
+    fadeFoot: [0.48, 0.96],
+    seed: 7919 * 9461,
+  });
+  // 3. Subtle warm golden-hour halo shimmer floating through Ink Palace's East Gallery & Foxiang Ge right sky.
+  airSprite("air-glow-gallery", "far", "sky.shimmer", 1380, LAKE_Y, 120, { w: 184, h: 52, kind: "halo" }, {
+    fps: 4, fade: 0.34, under: true, bob: { ay: 2, py: 8.8, ax: 2, px: 12.2, ph: 1.1 },
   });
 }
 

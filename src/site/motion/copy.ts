@@ -11,15 +11,21 @@ export function initCopy(): void {
     requestAnimationFrame(() => (live.textContent = text));
   };
 
+  const timers = new WeakMap<HTMLButtonElement, number>();
   document.addEventListener("click", (e) => {
     const button = (e.target as Element | null)?.closest<HTMLButtonElement>("[data-copy]");
     if (!button) return;
     const value = button.dataset.copy ?? "";
     navigator.clipboard.writeText(value).then(
       () => {
+        const prev = timers.get(button);
+        if (prev) window.clearTimeout(prev);
         button.classList.add("is-done");
         say("Copied");
-        window.setTimeout(() => button.classList.remove("is-done"), 1600);
+        timers.set(button, window.setTimeout(() => {
+          button.classList.remove("is-done");
+          timers.delete(button);
+        }, 1600));
       },
       () => say("Copy failed. Select the text instead."),
     );

@@ -56,12 +56,13 @@ export function palace(b: WorldBuilder): void {
     h(174), h(82.5),
     h(166), h(83.2),
     h(157), h(82.6),
-    h(153.2), h(78.5),
-    h(151.6), h(73.8),
-    h(149.2), h(70.2),
-    h(148.4), h(65.4),
-    h(146.8), h(63.6),
-    h(145.4), h(61.8),
+    h(152.0), h(79.5),
+    h(148.2), h(76.2),
+    h(146.9), h(72.0),
+    h(146.6), h(68.2),
+    h(146.8), h(65.0),
+    h(146.1), h(63.2),
+    h(145.2), h(61.5),
     h(144.6), h(59.8),
     h(144.2), FLOOR_Y + h(1.4),
   ];
@@ -141,8 +142,8 @@ export function palace(b: WorldBuilder): void {
 
   // 4b. Tomoe welcoming travelers on the Ink Palace west forecourt approach (Round 25 P5; auto-intercepted by NpcDraw!)
   b.sprite({ id: "tomoe", plane: "play", kind: "seo", x: h(145.65), y: FLOOR_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7505 });
-  // 4c. Live breathing warm candlelight shimmer & swaying tassel on Watchtower's arched entrance lantern (Round 26 P6)
-  b.sprite({ id: "watchtower-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: lx, y: ly - 56, p: { rx: 8, ry: 10, tassel: 8 }, frames: 8, fps: 5, reflect: false });
+  // 4c. Live breathing warm candlelight shimmer & swaying tassel strictly inside Watchtower's arched entrance lantern (Round 26 P6 -> Round 34 P14 3x macro polish)
+  b.sprite({ id: "watchtower-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: lx, y: ly - 56, p: { rx: 6, ry: 8, tassel: 6 }, frames: 8, fps: 5, reflect: false });
 
   // 5. Animated swinging imperial crimson & rosewood-lattice doors pixel-locked 1:1 inside West Pavilion's
   //    exact doorway cavity (shifted -6 px with palace-wing-w to y = FLOOR_Y - 31)

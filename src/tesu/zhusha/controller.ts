@@ -975,15 +975,22 @@ export class Zhusha {
         b.grounded = false;
         input.consume("jump");
       } else if (b.grounded || this.coyote > 0) {
+        const slopeVault = Math.abs(this.slope) > 0.12;
         input.consume("jump");
         this.jump(J.height);
-        this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: this.facing });
+        this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: this.facing, colour: dustCol });
+        if (slopeVault) {
+          this.host.vfx.spawn("dust.kick", { x: b.x - this.facing * 6, y: b.y, facing: -this.facing, scale: 0.68, colour: dustCol });
+        }
         this.cue("jump", 0.8, "jump", "move", "light");
       } else if (this.airJumps > 0) {
         input.consume("jump");
         this.jump(J.airJumpHeight);
         this.airJumps--;
         this.host.vfx.spawn("jump.double", { x: b.x, y: b.y, facing: this.facing });
+        if (!this.host.feel.reducedMotion) {
+          this.host.vfx.spawn("ring.small", { x: b.x, y: b.y - 2, facing: this.facing, params: { r1: 28, thickness: 2, glow: 0, duration: 10 } });
+        }
         this.cue("djump", 0.8, "djump", "move", "light");
       }
     }

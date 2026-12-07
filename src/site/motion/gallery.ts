@@ -316,8 +316,8 @@ function initViewer(dialog: HTMLDialogElement, pieces: readonly Piece[], reduced
   const motion = () => !reduced.matches;
   const n = pieces.length;
 
-  // The frame edge around the image, both sides (gallery.css .viewer__frame).
-  const chromeOf = (): number => 2 * 2;
+  // Borderless floating frame (gallery.css .viewer__frame has border: 0 and centered shadow).
+  const chromeOf = (): number => 0;
 
   // Fits the piece (plus mat and outline) into the space the controls leave.
   const target = (p: Piece): Rect => {
@@ -334,8 +334,8 @@ function initViewer(dialog: HTMLDialogElement, pieces: readonly Piece[], reduced
     const scale = Math.min(maxW / p.width, maxH / p.height, 1.5);
     const width = Math.round(p.width * scale) + chrome;
     const height = Math.round(p.height * scale) + chrome;
-    // Nudge left by half the shadow so frame + shadow sit centred.
-    return { left: Math.round((vw - width) / 2 - (narrow ? 4 : 6)), top: Math.round(top + (vh - top - bottom - height) / 2), width, height };
+    // Center the borderless floating frame cleanly in the available stage box.
+    return { left: Math.round((vw - width) / 2), top: Math.round(top + (vh - top - bottom - height) / 2), width, height };
   };
 
   const place = (r: Rect) => {

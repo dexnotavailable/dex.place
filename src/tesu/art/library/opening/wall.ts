@@ -169,11 +169,12 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
   //  - West & mid Gate Road climbing parapet (vx 180..1260, incl. Veil 3 at vx=1136 beside gate 130.4 H):
   //    +142px at play zoom (+106px at wide TESU LOD) so 0px white splash stubs peek above the bridge parapet
   //    across 1280x720/2560x1440, 1366x768, 1600x900 & 1920x1080 while still emerging cleanly behind Span 2's arch crown
-  //  - East Gate Road Span 3 arches (vx >= 1420): +76px at play zoom (+36px wide) tucked below the road kerb & above Span 3's crown!)
+  //  - East Gate Road Span 3 & Ink Palace west arch (vx >= 1420): +8px tucked directly beneath the overhanging
+  //    mossy cliff lip so twin arch waterfalls pour organically over the grass brow (zero mid-cliff horizontal cutoff!))
   const landAt = (x: number): number => (p.land && x >= p.land[0] && x <= p.land[1] ? p.land[2] : Infinity);
   const lipDrop = (x: number): number => {
-    if (wide) return x <= 180 ? 5 : x < 920 ? 106 : x < 1060 ? 106 - ((x - 920) / 140) * 70 : 36;
-    return x <= 180 ? 5 : x < 1260 ? 142 : x < 1420 ? 142 - ((x - 1260) / 160) * 66 : 76;
+    if (wide) return x <= 180 ? 5 : x < 920 ? 106 : x < 1060 ? 106 - ((x - 920) / 140) * 98 : 8;
+    return x <= 180 ? 5 : x < 1260 ? 142 : x < 1420 ? 142 - ((x - 1260) / 160) * 134 : 8;
   };
   if (frame < 0) for (const t of threads) {
     if (!t.lead || !t.vw) continue;

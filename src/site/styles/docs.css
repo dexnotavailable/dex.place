@@ -669,8 +669,10 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 .code__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); color: var(--fg-2); }
 .code__copy { margin-left: auto; }
 .code__copy .btn { --btn-bg: transparent; --pop-off: 2px; width: 38px; min-height: 38px; touch-action: manipulation; }
+.code__copy .btn[data-copy].is-done { --btn-bg: var(--mint); --btn-fg: var(--on-accent); --px-a: var(--on-accent); }
 @media (hover: hover) {
   .code__copy .btn:hover { --btn-bg: color-mix(in srgb, var(--ink, #1f1729) 7%, transparent); box-shadow: none; }
+  .code__copy .btn[data-copy].is-done:hover { --btn-bg: var(--mint); }
 }
 /* Keep code blocks on Departure Mono's exact 11px whole-pixel grid (1rem * 68.75% size-adjust = 11.0px; 0.875rem shrank to 9.6px blur) */
 .prose .code pre {

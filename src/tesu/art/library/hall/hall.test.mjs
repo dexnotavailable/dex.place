@@ -493,7 +493,7 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   const palGlow = w.sprites.find((s) => s.id === "palace-door-lantern-glow");
   assert.ok(palDoor && palGlow && Math.abs(palGlow.x - (palDoor.x + Number(palDoor.p.w) / 2)) <= 1, `palace-door-lantern-glow centered on doorway (${palGlow?.x} vs ${palDoor ? palDoor.x + Number(palDoor.p.w) / 2 : "?"})`);
   checkAnimDiff("op.bamboo", { w: 68, h: 420, frames: 8 }, 0, 3);
-  checkAnimDiff("op.lanternflicker", { rx: 13, ry: 15, tassel: 11 }, 0, 3);
+  checkAnimDiff("op.lanternflicker", { rx: 13, ry: 15, tassel: 11 }, 0, 3, 100);
   checkAnimDiff("court.boardlanterns", {}, 0, 3);
 
   // Round 27 P7: Hall 2F 4th hanging lantern + 8 live museum picture lamps, East Pavilion 4-tier live
@@ -612,4 +612,27 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   assert.ok(stairLampSp && (stairLampSp.frames ?? 1) >= 8 && (stairLampSp.fps ?? 0) >= 5, `Hall stair landing stone lantern glow placed (${stairLampSp?.frames}f @ ${stairLampSp?.fps}fps)`);
   checkAnimDiff("op.keepglow", {}, 0, 4, 500);
   checkAnimDiff("court.gatehouselanterns", { w: 172, h: 298 }, 0, 4, 200);
+
+  // Round 34 P14: Harmonized cool-limestone lower pier on op.arch (zero dark-charcoal brick / zero P.ink below springY!),
+  // continuous Ink Palace lower west cliff skirt wrapping Span 3's pier, and tightened 3x Watchtower doorway lantern glow!
+  const pierBuf = new IdxBuf(440, 360);
+  archPt.paint(ctxFor(pierBuf, 1, 20, 20, 6103), {
+    x0: 80, x1: 240, padL: 60, padR: 160,
+    top: [0, 10, 420, 0], crownY: 50, springY: 160, botY: 320, ring: 54, veg: 0.58,
+  });
+  let pierTotal = 0, pierCharcoal = 0, pierInk = 0;
+  for (let y = 190; y < 325; y++) {
+    for (let x = 262; x < 395; x++) {
+      const v = pierBuf.get(x, y);
+      if (!v) continue;
+      pierTotal++;
+      if (v === P.ink[0] || v === P.ink[1]) pierInk++;
+      if (v === P.karst[8]) pierCharcoal++;
+    }
+  }
+  assert.ok(pierTotal > 10000, `op.arch lower pier painted richly (${pierTotal} px)`);
+  assert.equal(pierInk, 0, `op.arch lower pier has zero P.ink pitch-black pixels (got ${pierInk})`);
+  assert.ok(pierCharcoal / pierTotal < 0.05, `op.arch lower pier harmonized to cool limestone (darkest karst[8] share ${(pierCharcoal / pierTotal * 100).toFixed(1)}%)`);
+  const wtDoorGlow = w.sprites.find((s) => s.id === "watchtower-door-lantern-glow");
+  assert.ok(wtDoorGlow && Number(wtDoorGlow.p.rx) <= 6 && Number(wtDoorGlow.p.ry) <= 8, `watchtower-door-lantern-glow tightened cleanly inside lantern glass (rx=${wtDoorGlow?.p.rx}, ry=${wtDoorGlow?.p.ry})`);
 });

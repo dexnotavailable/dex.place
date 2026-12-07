@@ -1604,3 +1604,57 @@ test("Round 33 S10: Morning sun-halo radiance (opening/sky.ts corona + sky.shimm
     assert.equal(inTitle, false, `${s.id} center (${sx.toFixed(0)},${sy.toFixed(0)}) intrudes into lifted TESU title`);
   }
 });
+
+test("Round 34 S11: Ink Palace panorama horizon depth (sky-cirrus-keep-e, sky-palace-gallery-bk, air-glow-gallery) & 2K cloud warmth", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const keepCirrus = byId("sky-cirrus-keep-e");
+  const galBank = byId("sky-palace-gallery-bk");
+  const galGlow = byId("air-glow-gallery");
+  assert.ok(keepCirrus && keepCirrus.plane === "sky" && keepCirrus.under === true, "sky-cirrus-keep-e exists on sky plane under:true");
+  assert.ok(galBank && galBank.plane === "far" && galBank.under === false && Array.isArray(galBank.fadeFoot), "sky-palace-gallery-bk exists on far plane with fadeFoot");
+  assert.ok(galGlow && galGlow.frames === 8 && galGlow.reflect === false && galGlow.under === true, "air-glow-gallery exists as 8f non-reflective halo");
+
+  // 1. Visible across Ink Palace center/east/panorama at BOTH 1600x900 & 2560x1440@2x (1280x720)
+  const mCir = JSON.parse(readFileSync(join(partsRoot, keepCirrus.p.sets[0].base, "manifest.json"), "utf8"));
+  const mGal = JSON.parse(readFileSync(join(partsRoot, galBank.p.sets[0].base, "manifest.json"), "utf8"));
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // Panoramic Foxiang Ge view (zoom 0.42)
+    const pano = { cx: 154 * H, cy: 58 * H, zoom: 0.42, anchor: 0.69, horizon: 0.57, W, H: Hf };
+    const xfS = planeXf(pano, PLANES.sky.rate);
+    const cx0 = keepCirrus.x * PLANES.sky.rate * xfS.g + xfS.offX - mCir.ax * xfS.g;
+    const cx1 = cx0 + mCir.w * xfS.g;
+    const cy0 = keepCirrus.y * PLANES.sky.rate * xfS.g + xfS.offY - mCir.ay * xfS.g;
+    const cy1 = cy0 + mCir.h * xfS.g;
+    assert.ok(cx1 > W * 0.75 && cx0 < W && cy1 > 0 && cy0 < Hf * 0.35,
+      `${W}x${Hf} panorama sky-cirrus-keep-e frames Foxiang Ge right sky: x=[${cx0.toFixed(0)},${cx1.toFixed(0)}] y=[${cy0.toFixed(0)},${cy1.toFixed(0)}]`);
+
+    // Play-zoom Ink Palace Center & East Gallery corridor
+    for (const cxH of [160, 172]) {
+      const cam = new Camera();
+      cam.W = W;
+      cam.H = Hf;
+      cam.snap(cxH * H, 56 * H, framingAt(world.tracks, cxH * H, () => false, 56 * H), 1);
+      const xfF = planeXf(cam.state(), PLANES.far.rate);
+      const gx0 = galBank.x * PLANES.far.rate * xfF.g + xfF.offX - mGal.ax * xfF.g;
+      const gx1 = gx0 + mGal.w * xfF.g;
+      const gy0 = galBank.y * PLANES.far.rate * xfF.g + xfF.offY - mGal.ay * xfF.g;
+      const gy1 = gy0 + mGal.h * xfF.g;
+      assert.ok(gx1 > 0 && gx0 < W && gy1 > 0 && gy0 < Hf,
+        `${W}x${Hf} palace ${cxH}H sky-palace-gallery-bk frames East Gallery: x=[${gx0.toFixed(0)},${gx1.toFixed(0)}] y=[${gy0.toFixed(0)},${gy1.toFixed(0)}]`);
+    }
+  }
+
+  // 2. Smooth sunlit warmth on eastern sky-horizon banks (<= 0.10) & zero TESU title intrusion
+  const widest = { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W: 1600, H: 900 };
+  const xfWS = planeXf(widest, PLANES.sky.rate);
+  const keepX0 = keepCirrus.x * PLANES.sky.rate * xfWS.g + xfWS.offX - mCir.ax * xfWS.g;
+  assert.ok(keepX0 >= 1600 * 0.64, `sky-cirrus-keep-e (${keepX0.toFixed(0)}) stays cleanly east of lifted TESU title`);
+  for (const id of ["sky-horizon-bridge-c", "sky-horizon-e1", "sky-horizon-e2"]) {
+    const s = byId(id);
+    assert.ok(s && (s.fade ?? 1) <= 0.10, `${id} warmed to fade <= 0.10 (got ${s?.fade})`);
+  }
+});

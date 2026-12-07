@@ -118,13 +118,13 @@ export const arch = definePainter<ArchP>("op.arch", {
       if (!col) continue;
       const { lx, topY, inSpan, openY } = col;
 
-      // Deep ambient occlusion & cast shadow from flanking craggy karst abutments (stronger on east
-      // shoulder where Span 3 keys into the dark Ink Palace mountain massif)
+      // Gentle localized ambient occlusion from flanking craggy karst abutments (Round 34 P14:
+      // never blackens the lower pier into dark charcoal brick!)
       const abutDistL = Math.max(0, lx - (p.x0 - 24));
       const abutDistR = Math.max(0, (p.x1 + 24) - lx);
       const abutShadow =
-        0.30 * Math.exp(-abutDistL / 115) +
-        0.32 * Math.exp(-abutDistR / 118);
+        0.11 * Math.exp(-abutDistL / 105) +
+        0.12 * Math.exp(-abutDistR / 108);
 
       // Vertical weathered rainwater seepage streaks running down from the road kerb across
       // spandrel masonry AND voussoir stones (unifies the whole bridge face!)
@@ -156,23 +156,30 @@ export const arch = definePainter<ArchP>("op.arch", {
         // Road lip cast overhang shadow (deepens top masonry into the cliff's shadow)
         const roadShadow = depth < 34 ? 0.32 * Math.pow(1 - depth / 34, 1.25) : 0;
 
-        // 1. Deep recessed barrel-vault underside soffit rim with dark masonry ribs & subtle sky bounce
-        const effSoffit = soffit + (aboveSpring ? (vnoise1(lx / 18, seed + 62) - 0.5) * 2.4 : -5);
+        // 1. Deep recessed barrel-vault underside soffit rim above springY; below springY tapers cleanly
+        //    into a narrow chipped weathered-limestone pier corner bevel (zero straight black stripe!) (Round 34 P14)
+        const belowSpring = Math.max(0, ly - p.springY);
+        const pierEdgeWobble = belowSpring > 0 ? (vnoise1(ly / 15, seed + 63) - 0.5) * 3.0 + (fbm1(ly / 44, seed + 64, 2) - 0.5) * 3.5 : 0;
+        const effSoffit = aboveSpring
+          ? soffit + (vnoise1(lx / 18, seed + 62) - 0.5) * 2.4
+          : Math.max(3.5, soffit * Math.exp(-belowSpring / 55) + 3.2 + pierEdgeWobble * 0.45);
         if (rPx >= 0 && rPx < effSoffit) {
+          if (!aboveSpring && rPx < Math.max(0, pierEdgeWobble)) continue;
           const su = rPx / Math.max(1, effSoffit);
           const ang = Math.atan2(-ey, ex);
           const ribU = ((ang / Math.PI) * nV) % 1;
-          const onRibJoint = Math.min(ribU, 1 - ribU) < 0.08;
+          const onRibJoint = aboveSpring && Math.min(ribU, 1 - ribU) < 0.08;
           const bounce = ex > 0.22 && su < 0.42 ? -0.10 * (ex - 0.22) : 0;
           const grain = sampleStoneGrain(lx, ly, 91, Math.floor(rPx / 6), seed) * 0.14;
-          let st = 0.94 - su * 0.16 + bounce + grain + (onRibJoint ? 0.14 : 0);
-          // Darkest recessed lip right where arch ring projects over the barrel vault
-          if (su > 0.78) st = Math.max(st, 0.92);
+          let st = aboveSpring
+            ? 0.94 - su * 0.16 + bounce + grain + (onRibJoint ? 0.14 : 0)
+            : 0.72 - su * 0.16 + grain;
+          if (aboveSpring && su > 0.78) st = Math.max(st, 0.92);
           if (fog > 0) st *= 1 - fog * 0.7;
-          if (st > 0.95 && fog <= 0.1) {
+          if (aboveSpring && st > 0.95 && fog <= 0.1) {
             b.set(x, y, P.ink[1]!);
           } else {
-            b.set(x, y, tone(K, clamp(st, 0.28, 0.99), x, y, 0.14));
+            b.set(x, y, tone(K, clamp(st, 0.28, aboveSpring ? 0.99 : 0.80), x, y, 0.14));
           }
           continue;
         }
@@ -258,96 +265,115 @@ export const arch = definePainter<ArchP>("op.arch", {
           }
         }
 
-        // 3. Weathered rough-hewn horizontal ashlar spandrel masonry (matching palace-terrace & gorge rock)
+        // 3. Weathered rough-hewn horizontal ashlar spandrel & karst-blended pier masonry (Round 34 P14:
+        //    unified cool weathered P.karst/P.stone limestone matching Gate Road & Ink Palace cliff massif!)
         if (!inRing) {
-          const courseH = 17;
-          const wobbleY = (fbm1(lx / 180, seed + 21, 2) - 0.5) * 4.5 + (vnoise1(lx / 26, seed + 27) - 0.5) * 1.4;
+          // Organic stepped outer abutment feather so exposed pier edges never form a razor-straight vertical cut
+          const outerEdgeWobble = (fbm1(ly / 34, seed + 91, 2) - 0.5) * 18 + (vnoise1(ly / 11, seed + 92) - 0.5) * 6;
+          if (lx < leftX + 10 + outerEdgeWobble || lx > rightX - 10 + outerEdgeWobble) continue;
+
+          // Progressive transition below arch springY from dressed bridge ashlar into monumental cyclopean limestone courses
+          const rockBlend = clamp(belowSpring / 140, 0, 1);
+
+          const courseH = aboveSpring ? 17 : 26;
+          const wobbleY = (fbm1(lx / 180, seed + 21, 2) - 0.5) * (4.5 + rockBlend * 6.0) + (vnoise1(lx / 26, seed + 27) - 0.5) * (1.4 + rockBlend * 2.4);
           const cy = ly + wobbleY;
           const row = Math.floor(cy / courseH);
           const ryIn = cy - row * courseH;
-          const blockW = 36 + 24 * hash1(row, seed + 22);
+          const blockW = (aboveSpring ? (36 + 24 * hash1(row, seed + 22)) : (56 + 34 * hash1(row, seed + 22)));
           const rowOff = hash1(row, seed + 23) * blockW * 3.7;
-          const bx = lx + rowOff + (vnoise1(ly / 12 + row, seed + 28) - 0.5) * 1.6;
+          const bx = lx + rowOff + (vnoise1(ly / 12 + row, seed + 28) - 0.5) * (1.6 + rockBlend * 3.0);
           const colIdx = Math.floor(bx / blockW);
           const bxIn = bx - colIdx * blockW;
           const bVar = hash(row, colIdx, seed + 24);
           const bWarm = hash(row, colIdx, seed + 25);
           const grain = sampleStoneGrain(lx, ly, row, colIdx, seed);
 
-          // Rugged stepped cornice band directly beneath the Gate Road cliff overhang
+          // Rugged stepped cornice band directly beneath the Gate Road cliff overhang + carved springline impost ledge
           const inCornice = depth >= 10 && depth < 25;
+          const inImpost = Math.abs(ly - (p.springY + 3)) < 7.5 && (lx < p.x0 + 4 || lx > p.x1 - 4);
 
-          t = 0.45 + (bVar - 0.5) * 0.20 + roadShadow * 0.68 + abutShadow * 0.65 + dripStr * (0.32 + 0.40 * clamp(depth / 160, 0, 1)) + grain * 0.22;
+          // Harmonized sunlit-to-cool limestone luminance (0.32..0.64) matching op.rock massif (ZERO dark charcoal brick!)
+          const strataBand = rockBlend * (fbm1((ly + lx * 0.12) / 38, seed + 96, 2) - 0.5) * 0.22;
+          t = 0.40 + (bVar - 0.5) * 0.18 + roadShadow * 0.42 + abutShadow * 0.45 + dripStr * (0.18 + 0.18 * clamp(depth / 220, 0, 1)) + grain * 0.20 + strataBand;
           if (inCornice) {
             t -= 0.06;
-            if (depth > 21) t += 0.20; // crisp cast crease beneath cornice projection
+            if (depth > 21) t += 0.16; // crisp cast crease beneath cornice projection
+          }
+          if (inImpost) {
+            const impV = (ly - (p.springY - 4.5)) / 15;
+            if (impV < 0.26) t -= 0.11; // sunlit springer impost top bevel
+            else if (impV > 0.78) t += 0.14; // recessed impost drip shadow
           }
 
-          // Irregular weathered mortar joints + chipped corners + directional block bevels
+          // Irregular weathered slate mortar joints + chipped corners + directional block bevels;
+          // vertical brick joints dissolve organically into cliff strata on the lower pier!
           const hJoint = Math.min(ryIn, courseH - ryIn);
           const vJoint = Math.min(bxIn, blockW - bxIn);
-          const chippedCorner = hJoint < 3.4 && vJoint < 3.4 && bVar > 0.40;
-          const isMortar = hJoint < Math.max(1.5, px * 0.85) || vJoint < Math.max(1.5, px * 0.85) || chippedCorner;
+          const showVJoint = rockBlend < 0.35 || hash(row, colIdx, seed + 97) > rockBlend * 0.72;
+          const chippedCorner = showVJoint && hJoint < 3.2 && vJoint < 3.2 && bVar > 0.44;
+          const isMortar = hJoint < Math.max(1.4, px * 0.82) || (showVJoint && vJoint < Math.max(1.4, px * 0.82)) || chippedCorner;
 
           if (isMortar) {
-            t = Math.max(t + 0.26, 0.80);
+            t = clamp(t + 0.16, 0.44, 0.72);
           } else {
-            if (ryIn < 3.5) t -= 0.12; // crisp sunlit top arris
-            if (courseH - ryIn < 3.2) t += 0.12; // shaded block underside
-            if (bxIn < 3.4) t -= 0.08; // lit west edge
-            if (blockW - bxIn < 3.0) t += 0.10; // shaded east edge
-            // Occasional weathered crack splitting a spandrel block
+            if (ryIn < 3.5) t -= 0.11; // crisp sunlit top arris
+            if (courseH - ryIn < 3.2) t += 0.09; // shaded block underside
+            if (showVJoint && bxIn < 3.4) t -= 0.08; // lit west edge
+            if (showVJoint && blockW - bxIn < 3.0) t += 0.08; // shaded east edge
+            // Occasional weathered crack splitting a spandrel/pier block
             if (d >= 0.5 && bVar < 0.26) {
               const cxCrack = blockW * (0.35 + 0.3 * hash(row, colIdx, seed + 33));
-              if (Math.abs(bxIn - cxCrack + (vnoise1(ly / 5, seed + 34) - 0.5) * 3) < 0.85) t += 0.24;
+              if (Math.abs(bxIn - cxCrack + (vnoise1(ly / 5, seed + 34) - 0.5) * 3) < 0.85) t += 0.18;
             }
           }
 
-          // Stepped ashlar keying & shadowed joint modulation along the flanking abutment transitions
+          // Subtle stepped ashlar keying along the flanking abutment transitions (never darkens into charcoal!)
           const keyStep = (hash1(row, seed + 69) - 0.5) * 28;
           const nearAbutR = lx > p.x1 - 36 + keyStep;
           const nearAbutL = lx < p.x0 + 36 + keyStep;
-          const abutKeyShade = nearAbutR ? clamp((lx - (p.x1 - 36 + keyStep)) / 56, 0, 1) * 0.12
-            : nearAbutL ? clamp(((p.x0 + 36 + keyStep) - lx) / 56, 0, 1) * 0.10 : 0;
+          const abutKeyShade = nearAbutR ? clamp((lx - (p.x1 - 36 + keyStep)) / 56, 0, 1) * 0.05
+            : nearAbutL ? clamp(((p.x0 + 36 + keyStep) - lx) / 56, 0, 1) * 0.04 : 0;
           t += abutKeyShade;
 
-          if (isMortar || nearAbutR || nearAbutL || abutShadow > 0.14) {
+          if (isMortar || abutShadow > 0.16) {
             mat = "karst";
-          } else if (bWarm > 0.64 && t < 0.56) {
+          } else if (bWarm > 0.65 && t < 0.56) {
             mat = "stone";
-            t = clamp(t - 0.02, 0.18, 0.72);
+            t = clamp(t - 0.02, 0.18, 0.68);
           } else {
             mat = "karst";
           }
 
-          // Organic creeping dark moss & hanging cliff tendrils from road overhang and horizontal seams
+          // Organic creeping dark moss & hanging cliff tendrils from road overhang & sparse clustered bedrock crevices
           if (veg > 0.1) {
             const mNoise = vnoise(lx / 14, ly / 12, seed + 81);
             const mFine = vnoise(lx / 5, ly / 5, seed + 84);
+            const mCluster = vnoise(lx / 46, ly / 38, seed + 85);
             const lipHang = depth < hangDepth && (mNoise * 0.72 + mFine * 0.28) > 0.62 - veg * 0.22;
-            const seamMoss = ryIn < 4.5 && mNoise > 0.72 - veg * 0.24 && depth < 220;
+            const seamMoss = aboveSpring
+              ? (ryIn < 4.5 && mNoise > 0.73 - veg * 0.22 && depth < 240)
+              : (ryIn < 3.6 && mCluster > 0.66 && mNoise > 0.58);
             if (lipHang || seamMoss) {
               const topLit = (lipHang && depth < 10) || (seamMoss && ryIn < 2.2);
               mat = topLit && mFine > 0.45 ? "moss" : "pine";
-              t = clamp(0.42 + (depth / Math.max(12, hangDepth)) * 0.24 + roadShadow * 0.45 + abutShadow * 0.45 + (topLit ? -0.14 : 0.12), 0.22, 0.94);
+              t = clamp(0.42 + (depth / Math.max(12, hangDepth)) * 0.20 + roadShadow * 0.35 + abutShadow * 0.35 + (topLit ? -0.14 : 0.12), 0.22, 0.88);
             }
           }
         }
 
-        // Subtle depth darkening down into the shadowed gorge
-        t += 0.10 * (1 - Math.exp(-depth / 340));
+        // Subtle depth darkening down into the shadowed gorge (strictly capped below dark charcoal!)
+        t += 0.06 * (1 - Math.exp(-depth / 380));
         if (fog > 0) t *= 1 - fog * 0.7;
 
         if (mat === "pine") {
-          b.set(x, y, tone(PN, clamp(t, 0.18, 0.96), x, y, 0.14));
+          b.set(x, y, tone(PN, clamp(t, 0.18, 0.92), x, y, 0.14));
         } else if (mat === "moss") {
-          b.set(x, y, tone(M, clamp(t, 0.32, 0.94), x, y, 0.14));
+          b.set(x, y, tone(M, clamp(t, 0.32, 0.90), x, y, 0.14));
         } else if (mat === "stone") {
-          b.set(x, y, tone(S, clamp(t, 0.16, 0.88), x, y, 0.14));
-        } else if (t > 0.96 && fog <= 0.1) {
-          b.set(x, y, P.ink[1]!);
+          b.set(x, y, tone(S, clamp(t, 0.16, 0.82), x, y, 0.14));
         } else {
-          b.set(x, y, tone(K, clamp(t, 0.14, 0.96), x, y, 0.14));
+          b.set(x, y, tone(K, clamp(t, 0.14, 0.82), x, y, 0.14));
         }
       }
     }

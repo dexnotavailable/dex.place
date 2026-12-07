@@ -1487,15 +1487,14 @@ export const lanternFlicker = definePainter<LanternFlickerP>("op.lanternflicker"
         return tone(P.red, clamp(0.36 + (u + 0.25) * 0.34 + Math.abs(v) * 0.22 - pulse * 0.08, 0.24, 0.92), x, y, 0.22);
       });
     } else {
-      // Soft breathing warm candlelight shimmer preserving hand-pixelled lantern rib detail underneath
-      fill(c, -rx - 10, -ry - 9, rx + 10, ry + 9, (x, y) => {
-        const lx = c.lx(x + 0.5) - sway * 0.45, ly = c.ly(y + 0.5);
-        const d = Math.hypot(lx / (rx + 9), ly / (ry + 8));
+      // Soft breathing warm candlelight strictly hugging the painted lantern glass (zero spiky dots over dark stone arch!) (Round 34 P14)
+      fill(c, -rx - 3, -ry - 3, rx + 3, ry + 3, (x, y) => {
+        const lx = c.lx(x + 0.5) - sway * 0.35, ly = c.ly(y + 0.5);
+        const d = Math.hypot(lx / (rx + 2), ly / (ry + 2));
         if (d > 1) return 0;
-        if (d < 0.24 + pulse * 0.10) return bayer4(x, y) < 0.55 + pulse * 0.30 ? P.ember[0]! : 0;
-        if (d < 0.50 + pulse * 0.10) return bayer4(x, y) < 0.28 + pulse * 0.22 ? P.ember[1]! : 0;
-        if (d < 0.78 + pulse * 0.08) return bayer4(x, y) < 0.12 + pulse * 0.14 ? P.gold[0]! : 0;
-        return bayer4(x, y) < 0.05 + pulse * 0.08 ? P.ember[2]! : 0;
+        if (d < 0.36 + pulse * 0.14) return bayer4(x, y) < 0.55 + pulse * 0.30 ? P.ember[0]! : 0;
+        if (d < 0.68 + pulse * 0.10) return bayer4(x, y) < 0.30 + pulse * 0.22 ? P.ember[1]! : 0;
+        return bayer4(x, y) < 0.12 + pulse * 0.12 ? P.ember[2]! : 0;
       });
     }
     // Gently swaying crimson & gold tassel beneath lantern cap

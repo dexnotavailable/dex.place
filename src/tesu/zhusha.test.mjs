@@ -775,4 +775,25 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   const trailSparks = eVfx.filter((v) => v.id === "sparks.hit" && v.colour === "#9fe4ff");
   assert.ok(embers.length >= 4, `E ofuda bolt emits golden talisman trail embers during flight (${embers.length})`);
   assert.ok(trailSparks.length >= 2, `E ofuda bolt emits crisp azure-gold trail sparks during flight (${trailSparks.length})`);
+
+  // 6. Round 34 G15: Yuemen lantern motes, Lion finish golden impact flash & confetti density, slope-vault & air-jump feel
+  assert.ok(vfxIds.includes("flash.gold") && vfxIds.filter((v) => v === "feathers").length >= 8, "Lion finish spawns dramatic golden flash & dense celebratory confetti");
+  const gameSrc = readFileSync(join(process.cwd(), "src", "tesu", "game.ts"), "utf8");
+  assert.ok(gameSrc.includes("yuemenMotes") && gameSrc.includes("this.yuemenMotes.draw("), "TesuGame updates & draws warm Yuemen night-market lantern motes");
+  const jumpVfx = [];
+  const zJump = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { jumpVfx.push({ id, ...o }); } } }, [132 * H, shY]);
+  const colJ = new Collision(w.walks, w.walls);
+  colJ.move(zJump.body, 0, 1);
+  zJump.snapSlope(colJ);
+  const inpJ = new FakeInput();
+  inpJ.tick = 1;
+  zJump.update(inpJ, colJ); // arm grounded airJumps on slope
+  inpJ.tick = 2;
+  inpJ.press("jump");
+  zJump.update(inpJ, colJ);
+  assert.ok(jumpVfx.filter((v) => v.id === "dust.kick").length >= 2, "Slope vault emits twin surface-matched heel dust puffs");
+  inpJ.tick = 5;
+  inpJ.press("jump");
+  zJump.update(inpJ, colJ);
+  assert.ok(jumpVfx.some((v) => v.id === "jump.double") && jumpVfx.some((v) => v.id === "ring.small"), "Air jump emits jump.double + crisp aerodynamic ring.small burst");
 });

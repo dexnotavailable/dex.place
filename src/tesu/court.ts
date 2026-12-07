@@ -299,7 +299,9 @@ export class Court {
     const cx = Math.min(RING_X1 - 0.8 * H, Math.max(RING_SHOW_X0 + 0.8 * H, this.x + dx));
     const cy = this.y - 1.55 * H;
     this.host.vfx.spawn("feathers", { x: cx, y: cy, facing: 1 });
+    this.host.vfx.spawn("feathers", { x: cx + (dx >= 0 ? -24 : 24), y: cy - 16, facing: -1 });
     this.host.vfx.spawn("embers.gold", { x: cx, y: cy + 0.25 * H, facing: 1 });
+    this.host.vfx.spawn("sparks.hit", { x: cx, y: cy + 0.08 * H, facing: 1, scale: 0.78, colour: "#f6cf66" });
     this.host.vfx.spawn("burst.red", { x: cx, y: cy + 0.1 * H, facing: 1, scale: 0.72 });
   }
 
@@ -607,10 +609,13 @@ export class Court {
 
   private tickFinish(): void {
     if (this.t === 1) {
-      // the hit plays after the download has started: dramatic hitstop + slow-mo impact beat + festival confetti burst
+      // the hit plays after the download has started: dramatic hitstop + slow-mo impact beat + golden flash + confetti burst
       const c = this.center();
       this.white = 3;
       this.host.vfx.spawn("flash.big", { x: c[0], y: c[1], facing: 1 });
+      this.host.vfx.spawn("flash.gold", { x: c[0], y: c[1] - 0.1 * H, facing: 1, scale: 1.45 });
+      this.host.vfx.spawn("ring.halo", { x: c[0], y: c[1], facing: 1, scale: 1.25 });
+      this.host.vfx.spawn("sparks.hit", { x: c[0], y: c[1], facing: this.host.player.facing, scale: 1.35, colour: "#f6cf66" });
       this.host.vfx.spawn("burst.red", { x: c[0], y: c[1], facing: 1 });
       this.host.vfx.spawn("ring.wide", { x: c[0], y: this.y - 8, facing: 1, params: { flat: 0.12 } });
       this.host.vfx.spawn("feathers", { x: c[0], y: c[1] - 0.35 * H, facing: 1 });
@@ -623,6 +628,10 @@ export class Court {
       // the win: the crowd cheers on the killing blow
       this.host.feel.sound("cheer");
       this.cheer = 220;
+    }
+    if (this.t === 8) {
+      this.confettiBurst(-0.65 * H);
+      this.confettiBurst(0.65 * H);
     }
     if (this.t >= 28) this.go("bow");
   }
