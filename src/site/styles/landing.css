@@ -86,8 +86,8 @@
   gap: 18px;
   padding: 14px 18px 14px 14px;
   background: var(--panel);
-  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
-  box-shadow: 0 2px 12px rgb(31 23 41 / 0.04);
+  border: 0;
+  box-shadow: 0 3px 14px rgb(31 23 41 / 0.06);
 }
 .fact p { font-size: 1.0625rem; line-height: 1.5; }
 
@@ -97,13 +97,13 @@
   gap: 16px;
   padding: clamp(20px, 3vw, 28px);
   background: var(--panel);
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  box-shadow: 0 4px 18px rgb(31 23 41 / 0.06);
+  border: 0;
+  box-shadow: 0 4px 18px rgb(31 23 41 / 0.07);
 }
 .get .proj__h2 { margin-bottom: 4px; }
-.get--none { background: var(--bg-2); border-style: dashed; box-shadow: none; }
+.get--none { background: var(--bg-2); border: var(--bw) dashed var(--line-2); box-shadow: none; }
 .pspec { display: flex; flex-wrap: wrap; gap: 8px; }
-.pspec > div { display: flex; border: var(--bw-1) solid var(--line-2); }
+.pspec > div { display: flex; border: 0; }
 .pspec dt { display: flex; align-items: center; padding: 0 9px; background: var(--fg); color: var(--on-accent); font: 400 var(--fs-12) / 1 var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; }
 .pspec dd { display: flex; align-items: center; min-height: 34px; padding: 4px 10px; background: var(--panel-2); font-weight: 600; font-variant-numeric: tabular-nums; }
 .get__notes { display: grid; gap: 6px; padding-left: 1.1em; list-style: square; font-size: var(--fs-16); color: var(--fg-2); }

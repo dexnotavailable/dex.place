@@ -820,4 +820,50 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   inpH.press("jump");
   zHop.update(inpH, colHop);
   assert.ok(hopCues.includes("jump") && !hopCues.includes("djump"), "Pillar Hop narrow spire grants forgiving +3 tick edge coyote jump");
+
+  // 8. Round 36 G17: Lion Boss m1_3/Q/E directional golden-vermilion hit-juice, reducedMotion-safe micro-nudge & 3-ride end-to-end check
+  const jSprites = new Map([
+    ["champion", { id: "champion", plane: "play", kind: "lion", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+    ["install-bar", { id: "install-bar", plane: "play", kind: "installbar", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+    ["glint", { id: "glint", plane: "front", kind: "glint", x: 184 * H, y: 55.8 * H, p: {}, frames: 4, frame: 0, hidden: true }],
+    ["champion-hp", { id: "champion-hp", plane: "front", kind: "hpbar", x: 184 * H, y: 55.0 * H, p: {}, frames: 21, frame: 20, hidden: true }],
+    ["bao", { id: "bao", plane: "play", kind: "bao", x: 179 * H, y: 57.2 * H, p: {}, frames: 5, frame: 0 }],
+    ["stands", { id: "stands", plane: "back", kind: "stands", x: 183 * H, y: 57.2 * H, p: {}, frames: 4, frame: 0 }],
+    ["gong", { id: "gong", plane: "play", kind: "gong", x: 179.5 * H, y: 57.2 * H, p: {}, frames: 12, frame: 0 }],
+  ]);
+  const hitVfx = [];
+  const pHit = new Zhusha(host(), [181 * H, 57.2 * H]);
+  let rmFlag = false;
+  const cHit = new Court({
+    player: pHit,
+    vfx: { spawn: (id, o) => { hitVfx.push({ id, ...o }); } },
+    feel: { freeze() {}, slowmo() {}, sound() {}, get reducedMotion() { return rmFlag; } },
+    camera: { shake() {} },
+    sprite: (id) => jSprites.get(id),
+    setFlag() {}, freeze() {}, cue() {}, celebrate() {},
+  });
+  cHit.summon(prize);
+  for (let i = 0; i < 200 && cHit.state !== "fight"; i++) cHit.tick();
+  const cBox = cHit.foes()[0];
+  pHit.facing = 1;
+  pHit.hitboxes = () => [{ box: cBox, hb: { damage: 18, group: "m1_3#1", hitstop: 3, knockback: [3, 0], heavy: true } }];
+  cHit.tick();
+  assert.ok(hitVfx.some((v) => v.id === "flash.gold") && hitVfx.some((v) => v.id === "streak.markRed"), "m1_3/Q/E impact spawns golden-vermilion flash & directional crimson streak");
+  assert.ok(Math.abs(cHit.state_().hitNudge) >= 1.5 && Math.abs(cHit.state_().hitNudge) <= 2.6, `Heavy impact applies 1.5-2.5px directional micro-nudge (${cHit.state_().hitNudge})`);
+  rmFlag = true;
+  assert.equal(cHit.state_().hitNudge, 0, "reducedMotion disables directional hit micro-nudge cleanly");
+
+  // Smooth entry/ride/exit verification for all 3 rides (Silk Line, Yuemen Flume, East Pavilion Kite Line)
+  const { Rides, alightOffset } = await import("./ride.ts");
+  const rideMap = new Map(w.sprites.map((s) => [s.id, { ...s }]));
+  const rides = new Rides(w.rides, { sprite: (id) => rideMap.get(id) }, H);
+  for (const rideId of ["silk-line", "flume", "kite-line"]) {
+    const rb = { x: 0, y: 0, w: 30, h: 80, vx: 0, vy: 0, grounded: true, dropThrough: 0 };
+    assert.equal(rides.board(rideId, 1, rb), true, `${rideId} boards cleanly`);
+    let arrived = null;
+    for (let t = 0; t < 4000 && !arrived; t++) arrived = rides.tick(rb);
+    assert.ok(arrived && arrived.def.id === rideId, `${rideId} completes ride and docks cleanly`);
+    assert.ok(Number.isFinite(rb.x) && Number.isFinite(rb.y), `${rideId} dock position finite`);
+  }
+  assert.ok(alightOffset("silk-line", 1, H) > 0 && alightOffset("silk-line", -1, H) < 0, "Silk Line station step-out clears docked cabin at both ends");
 });

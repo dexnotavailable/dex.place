@@ -1424,3 +1424,67 @@ test("Round 35 W14: Pillar Hop canyon waterfall cascade spray plumes, upper-chas
     assert.ok(sp && sp.plane === "back" && sp.under === true && sp.reflect === false, `W14 Pillar Hop chasm mist ${id} depth-ordered cleanly`);
   }
 });
+
+test("Round 36 W15: Shiraito wet-slate Mizuha alcove, back-falls spray + waterwheel churn & Pillar Hop moorposts", () => {
+  const world = buildWorld();
+
+  // 1. Shiraito cliffwall carves a recessed dark wet-slate grotto alcove behind Mizuha (no alien P.ink!)
+  const cw = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "cliffwall");
+  assert.ok(cw && Array.isArray(cw.p?.alcove) && cw.p.alcove.length === 4, "Shiraito cliffwall alcove configured");
+  const alcBuf = new IdxBuf(180, 140, 1480, 2110);
+  painter("cliffwall").paint(ctxFor(alcBuf, 1, 0, 0, cw.seed), cw.p);
+  const darkKarst = new Set([P.karst[6], P.karst[7], P.karst[8]]);
+  let darkSlatePx = 0, inkPx = 0;
+  for (let i = 0; i < alcBuf.px.length; i++) {
+    const v = alcBuf.px[i];
+    if (darkKarst.has(v)) darkSlatePx++;
+    if (v === P.ink[0]) inkPx++;
+  }
+  assert.equal(inkPx, 0, "Shiraito cliff alcove must use unified P.karst wet slate (0 alien P.ink pixels)");
+  assert.ok(darkSlatePx >= 8000, `Shiraito cliff alcove must create rich wet-slate contrast behind Mizuha (darkSlatePx=${darkSlatePx})`);
+
+  // 2. Shiraito 4 back-plane village waterfall spray plumes + live waterwheel churn plume animate cleanly
+  for (const [id, plane, kind] of [
+    ["shiraito-village-back-spray-1", "back", "cascadespray"],
+    ["shiraito-village-back-spray-2", "back", "cascadespray"],
+    ["shiraito-village-back-spray-3", "back", "cascadespray"],
+    ["shiraito-village-back-spray-4", "back", "cascadespray"],
+    ["shiraito-wheel-churn",          "play", "plungeplume"],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === plane && sp.kind === kind && sp.frames === 6 && sp.reflect === false, `W15 spray ${id} registered cleanly`);
+    const b = painter(kind).bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter(kind).paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter(kind).paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 100, `W15 spray ${id} must animate cleanly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 3. All 10 Pillar Hop spire crown moorposts seated 100% on solid painted spire rock/turf & tied dead-on ropecable eye-rings (0px air gap!)
+  const posts = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "moorpost");
+  assert.equal(posts.length, 10, `Expected 10 Pillar Hop moorposts (2 per spire x 5), got ${posts.length}`);
+  const cables = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "ropecable");
+  const hopPillars = world.pieces.filter((pc) => pc.plane === "play" && pc.kind === "pillar" && Math.abs(pc.p.w - h(2.4)) < 2);
+  for (const mp of posts) {
+    const pil = hopPillars.find((p) => Math.abs(p.x - mp.x) < h(1.4) && Math.abs(p.y - mp.y) <= 1);
+    assert.ok(pil, `Moorpost at (${(mp.x / 96).toFixed(2)} H, ${(mp.y / 96).toFixed(2)} H) must sit on a Pillar Hop spire`);
+    const pBuf = new IdxBuf(320, 12, Math.round(pil.x) - 160, Math.round(mp.y) - 2);
+    painter("pillar").paint(ctxFor(pBuf, 1, pil.x, pil.y, pil.seed), pil.p);
+    for (let dx = -5; dx <= 5; dx++) {
+      const px = Math.round(mp.x) + dx - pBuf.ox;
+      const py = Math.round(mp.y) + 2 - pBuf.oy;
+      assert.ok(pBuf.px[py * pBuf.w + px] > 0, `Moorpost base x=${Math.round(mp.x) + dx} overhangs sky!`);
+    }
+    const tied = cables.some((cb) => {
+      const pts = cb.p.pts;
+      for (let i = 0; i < pts.length; i += 2) {
+        if (Math.abs(pts[i] - mp.x) < 1 && Math.abs(pts[i + 1] - (mp.y - 12)) < 1) return true;
+      }
+      return false;
+    });
+    assert.ok(tied, `Moorpost at (${(mp.x / 96).toFixed(2)} H, ${(mp.y / 96).toFixed(2)} H) must tie dead-on a ropecable eye-ring`);
+  }
+});

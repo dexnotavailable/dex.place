@@ -846,4 +846,10 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // on /downloads/, /gallery/, /donate/, /docs/, /blog/ while keeping home-band scrollCold reqsDuring=[] untouched)
   assert.match(winSrc, /const isHomeBand = els\.some\(\(el\) => el\.dataset\.watch === "band"\);/);
   assert.match(winSrc, /if \(bandImgsReady\(win\) \|\| !isHomeBand\) \{/);
+  // Round 36 guards: ST15 borderless floating /projects/<id>/ fact & get cards + <=270 KB zero-EXIF R35 tesu-shot.webp
+  const landingCss = readFileSync(new URL("./styles/landing.css", import.meta.url), "utf8");
+  assert.match(landingCss, /\.fact \{[^}]*border: 0;/);
+  assert.match(landingCss, /\.get \{[^}]*border: 0;/);
+  assert.match(landingCss, /\.pspec > div \{ display: flex; border: 0; \}/);
+  assert.ok(tesuShot.byteLength <= 270 * 1024, `tesu-shot.webp ${tesuShot.byteLength} B exceeds 270 KB budget`);
 });

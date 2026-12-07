@@ -390,7 +390,14 @@ function pillarHop(b: WorldBuilder): void {
     b.charm({ id: `charm-${i + 1}`, x: h(x), y: h(feet) - CHARM_PERCH });
     b.sprite({ id: `charm-${i + 1}`, plane: "play", kind: "charm", x: tops[i]![0], y: tops[i]![1], p: {}, frames: 3, frame: 0 });
   });
-  const P = HOP_PILLARS.map(([x0, x1, top]) => [h(x0), h(x1), h(top) - h(0.15)] as const);
+  // Round 36 W15: seat carved weathered stone-and-iron mooring bollards solidly onto every Pillar Hop spire crown
+  // and tie incoming/outgoing guide cables dead-center into each iron eye-ring (y = h(top) - 12, inset 24px -> 0px floating gap & 100% solid turf/stone footing!)
+  const P = HOP_PILLARS.map(([x0, x1, top], i) => {
+    const lx = h(x0) + 24, rx = h(x1) - 24, gy = h(top);
+    b.piece("play", "moorpost", lx, gy, {}, { z: 4, seed: 7919 * (6250 + i * 2) });
+    b.piece("play", "moorpost", rx, gy, {}, { z: 4, seed: 7919 * (6251 + i * 2) });
+    return [lx, rx, gy - 12] as const;
+  });
   const lines: number[][] = [
     [BRIDGE_X0, FLOOR_Y - h(0.3), ...tops[0]!, ...tops[1]!, P[0]![0], P[0]![2]],
     [P[0]![1], P[0]![2], ...tops[2]!, P[1]![0], P[1]![2]],

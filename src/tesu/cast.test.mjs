@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-  CAST_AURAS, castAuraParticles, NPC_WHISPERS, npcBox, npcProximityPose, npcSlot, npcZoneTint, pickNpcWhisper, validateCast,
+  CAST_AURAS, castAuraParticles, NPC_WHISPERS, npcBox, npcProximityPose, npcSlot, npcZoneTint, pickNpcWhisper,
+  SPIRIT_BACKDROPS, spiritBackdropBands, validateCast,
 } from "./cast/boxes.ts";
 import { validateAnim } from "./zhusha/contract.ts";
 import { drawnH } from "./zhusha/units.ts";
@@ -287,4 +288,13 @@ test("Round 32 G13: box-free floating canon NPC lore whispers & Kite/Flume ride 
     assert.equal(r.frames, 8);
     assert.equal(r.reflect, false);
   }
+
+  // Round 36 G17: All-29 canon cast check & Mizuha cool-slate tapered spirit backdrop separation
+  assert.equal(Object.keys(cast.npcs).length, 29, "All 29 canon cast.json actors registered (28 animated + champion)");
+  assert.ok(SPIRIT_BACKDROPS["kite-master"], "Mizuha spirit backdrop spec defined");
+  const bands = spiritBackdropBands("kite-master", 1000, 500);
+  assert.equal(bands.length, 18, "Mizuha spirit backdrop generates 9 tapered outer+inner feathered bands");
+  assert.ok(bands[0].w < bands[8].w && bands[16].w < bands[8].w, "spirit backdrop tapers organically top & bottom (zero hard rectangle)");
+  const mizuhaTint = npcZoneTint(88.25 * H, 134 * H, 0, H, "kite-master");
+  assert.ok(mizuhaTint && mizuhaTint[0] < 0.5, "Mizuha uses cool-slate contrast tint over bright Shiraito limestone");
 });

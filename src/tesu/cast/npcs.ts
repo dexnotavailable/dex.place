@@ -16,10 +16,15 @@ import { drawingIndex } from "../zhusha/contract.ts";
 import { ART_PX, BODY_H } from "../zhusha/controller.ts";
 import type { PlayView } from "../zhusha/units.ts";
 import {
-  CAST_AURAS, castAuraParticles, npcBox, npcProximityPose, npcSlot, npcZoneTint, pickNpcWhisper, validateCast,
-  type ActiveWhisper, type AuraParticle, type CastAuraKind, type CastAuraSpec, type CastEntry, type WhisperCandidate,
+  CAST_AURAS, castAuraParticles, npcBox, npcProximityPose, npcSlot, npcZoneTint, pickNpcWhisper,
+  SPIRIT_BACKDROPS, spiritBackdropBands, validateCast,
+  type ActiveWhisper, type AuraParticle, type BackdropBand, type CastAuraKind, type CastAuraSpec,
+  type CastEntry, type SpiritBackdropSpec, type WhisperCandidate,
 } from "./boxes.ts";
-export { CAST_AURAS, castAuraParticles, npcZoneTint, pickNpcWhisper, type ActiveWhisper, type AuraParticle, type CastAuraKind, type CastAuraSpec };
+export {
+  CAST_AURAS, castAuraParticles, npcZoneTint, pickNpcWhisper, SPIRIT_BACKDROPS, spiritBackdropBands,
+  type ActiveWhisper, type AuraParticle, type BackdropBand, type CastAuraKind, type CastAuraSpec, type SpiritBackdropSpec,
+};
 
 export const CAST = validateCast(JSON.parse(castRaw));
 
@@ -149,7 +154,7 @@ export class NpcDraw {
         const dip = e.clipAtY ? 0 : 2 * artScale;
         const footY = pos.y + (e.anchorOffsetY ?? 0) + dip + react.nodY;
         const clipY = e.clipAtY ? pos.y - 3 : (!reflection && view.mirror === null ? pos.y + (e.anchorOffsetY ?? 0) : null);
-        const tint = npcZoneTint(pos.x, footY, def.white ?? 0, H);
+        const tint = npcZoneTint(pos.x, footY, def.white ?? 0, H, def.id);
         drawArt(r, view, slot, drawingIndex(slot.starts, slot.total, t, slot.loop), pos.x, footY, facing < 0, artScale, {
           opacity,
           clipY,
@@ -207,27 +212,38 @@ export class NpcDraw {
     const halfH = cam.H / z * 0.62 + 220;
     let drew = false;
     for (const { def, e } of this.defs) {
-      if (def.hidden || def.plane !== "play" || !CAST_AURAS[def.id]) continue;
+      if (def.hidden || def.plane !== "play") continue;
+      const hasAura = !!CAST_AURAS[def.id];
+      const hasBackdrop = layer === "back" && !!SPIRIT_BACKDROPS[def.id];
+      if (!hasAura && !hasBackdrop) continue;
       const pos = SpriteRenderer.position(def, time);
       const footY = pos.y + (e.anchorOffsetY ?? 0);
       if (Math.abs(pos.x - cam.cx) > halfW || Math.abs(footY - cam.cy) > halfH) continue;
-      const pts = castAuraParticles(def.id, pos.x, footY, time, reducedMotion);
-      for (const p of pts) {
-        if (p.layer !== layer) continue;
-        r.rect(p.x, p.y, p.w, p.h, p.color, 1, p.alpha);
-        drew = true;
+      if (hasBackdrop) {
+        for (const b of spiritBackdropBands(def.id, pos.x, footY)) {
+          r.rect(b.x, b.y, b.w, b.h, b.color, 1, b.alpha);
+          drew = true;
+        }
+      }
+      if (hasAura) {
+        const pts = castAuraParticles(def.id, pos.x, footY, time, reducedMotion);
+        for (const p of pts) {
+          if (p.layer !== layer) continue;
+          r.rect(p.x, p.y, p.w, p.h, p.color, 1, p.alpha);
+          drew = true;
+        }
       }
     }
     if (drew) r.flush();
   }
 
   /** Grounded cast NPC sole positions for foreground ground-lip overdraw (skips desk-clipped Hanko). */
-  groundedFeet(time: number): { x: number; y: number; halfW: number }[] {
-    const out: { x: number; y: number; halfW: number }[] = [];
+  groundedFeet(time: number): { id: string; x: number; y: number; halfW: number }[] {
+    const out: { id: string; x: number; y: number; halfW: number }[] = [];
     for (const { def, e } of this.defs) {
       if (def.hidden || def.plane !== "play" || e.clipAtY) continue;
       const pos = SpriteRenderer.position(def, time);
-      out.push({ x: pos.x, y: pos.y + (e.anchorOffsetY ?? 0), halfW: Math.round(e.w * BODY_H * 0.55 * (e.scale ?? 1)) });
+      out.push({ id: def.id, x: pos.x, y: pos.y + (e.anchorOffsetY ?? 0), halfW: Math.round(e.w * BODY_H * 0.55 * (e.scale ?? 1)) });
     }
     return out;
   }

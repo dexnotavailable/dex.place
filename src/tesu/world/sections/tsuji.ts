@@ -71,7 +71,7 @@ export function tsuji(b: WorldBuilder): void {
   ];
   tsujiInns.forEach(([xh, w, hh, variant], i) => {
     const ix = h(xh), iy = yT(ix);
-    b.piece("play", "tsuji.house", ix, iy, { w, h: hh, variant }, { z: 0 });
+    b.piece("play", "tsuji.house", ix, iy, { w, h: hh, variant, noNoren: true }, { z: 0 });
     b.sprite({ id: `tsuji-shoji-${i}`, plane: "play", kind: "tsuji.shojiglow", x: ix, y: iy, p: { w, h: hh, variant, phase: (i * 0.27) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7700 + i) });
   });
   // imperial glazed-jade covered gallery canopy raised to h(3.38) (~324px) with oxblood columns cleanly BETWEEN shop bays;

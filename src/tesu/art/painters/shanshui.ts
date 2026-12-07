@@ -684,6 +684,39 @@ export const ropecable = definePainter<CableP>("ropecable", {
   },
 });
 
+/** Weathered carved stone-and-iron cable mooring bollard seated flush onto Pillar Hop stepping spire crowns. */
+export const moorpost = definePainter<Record<string, never>>("moorpost", {
+  bounds() {
+    return [-9, -22, 9, 5];
+  },
+  paint(c) {
+    // 1. Grounded cast contact shadow pooling directly around the bollard foot (y = -1..+3)
+    rect(c, -8, -1, 8, 3, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const d = Math.hypot(lx / 7.5, (ly - 0.8) / 2.2);
+      if (d > 1.0) return 0;
+      return d < 0.65 || ((x + y) & 1) === 0 ? P.karst[8]! : P.karst[7]!;
+    });
+    // 2. Tapered dressed granite bollard shaft w/ sunlit left bevel, cool shadowed right flank & chamfered cap
+    rect(c, -5, -17, 5, 1, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const hw = ly < -14 ? 3.2 : ly > -4 ? 4.4 : 3.6;
+      if (Math.abs(lx) > hw) return 0;
+      if (Math.abs(lx) > hw - 1.1 || ly < -16.2) return P.karst[7]!;
+      if (ly < -13.5) return lx < 0 ? P.stone[1]! : P.stone[3]!;
+      if (ly > -3.5 && lx > 1.0) return P.pine[3]!;
+      return lx < -0.6 ? P.stone[2]! : lx < 1.2 ? P.stone[4]! : P.karst[6]!;
+    });
+    // 3. Forged-iron collar band & antique bronze mooring eye-ring centered dead-on (0, -12) for ropecable tie-in!
+    rect(c, -5, -14, 5, -10, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      if (Math.abs(lx) > 4.2 || Math.abs(ly + 12) > 1.6) return 0;
+      if (Math.abs(lx) < 1.4 && Math.abs(ly + 12) < 1.1) return P.bronze[1]!;
+      return lx < 0 ? P.lacquer[2]! : P.lacquer[4]!;
+    });
+  },
+});
+
 // --- a ropeway car -----------------------------------------------------------------------------
 
 export interface CarP {

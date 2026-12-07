@@ -1695,3 +1695,43 @@ test("Round 35 S12: 1600/2560 sunlit cloud-crest brilliance & cerulean zenith ba
     assert.ok((s.fade ?? 0) <= 0.20, `${s.id} sunlit harbour horizon bank <= 0.20 (got ${s.fade})`);
   }
 });
+
+test("Round 36 S13: Floating sky-island cloud-belt collars (lockstep bob, 8f periodic) & Pillar Hop deep-chasm Unkai billow", async () => {
+  // 1. sky.shimmer "collar" paints lush 5-tone sunlit-to-cool U-cradle mist wrap, strictly 8-frame periodic, diff >= 300
+  const cP = { w: 124, h: 26, kind: "collar", frame: 0 };
+  const [bx0, by0, bx1, by1] = painter("sky.shimmer").bounds(cP);
+  const w = Math.ceil(bx1) - Math.floor(bx0) + 4, h = Math.ceil(by1) - Math.floor(by0) + 4;
+  const f0 = paintBox("sky.shimmer", cP, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  const f3 = paintBox("sky.shimmer", { ...cP, frame: 3 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  const f8 = paintBox("sky.shimmer", { ...cP, frame: 8 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  let warm = 0, cool = 0, diff = 0;
+  const warmSet = new Set([P.cumulus[0], P.cumulus[1]]);
+  const coolSet = new Set([P.cloud[2], P.fallcu[4], P.range[0]]);
+  for (let i = 0; i < f0.px.length; i++) {
+    assert.equal(f0.px[i], f8.px[i], "sky.shimmer collar must be strictly 8-frame periodic");
+    if (f0.px[i] !== f3.px[i]) diff++;
+    if (warmSet.has(f0.px[i])) warm++;
+    if (coolSet.has(f0.px[i])) cool++;
+  }
+  assert.ok(warm >= 40 && cool >= 150 && diff >= 300,
+    `sky.shimmer collar balanced sunlit crest (${warm}) + cool veil (${cool}) + live drift (diff=${diff})`);
+
+  // 2. air-collar-bell & air-collar-drum lockstep 1:1 with isle-bell / isle-drum x & bob, and sky-unkai-hop-d1 stays isolated
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+  const bell = byId("isle-bell"), bellC = byId("air-collar-bell"), bellV = byId("sky-isle-veil-bell");
+  const drum = byId("isle-drum"), drumC = byId("air-collar-drum"), drumV = byId("sky-isle-veil-drum");
+  assert.ok(bell && bellC && bellV && drum && drumC && drumV, "Bell & Drum islands, veils, and collars exist");
+  assert.equal(bellC.x, bell.x, "air-collar-bell x locked 1:1 to isle-bell");
+  assert.equal(drumC.x, drum.x, "air-collar-drum x locked 1:1 to isle-drum");
+  assert.deepEqual(bellC.bob, bell.bob, "air-collar-bell bob locked 1:1 to isle-bell");
+  assert.deepEqual(drumC.bob, drum.bob, "air-collar-drum bob locked 1:1 to isle-drum");
+  assert.equal(bellC.under, false, "air-collar-bell wraps cleanly over dark karst root fangs");
+  assert.equal(drumC.under, false, "air-collar-drum wraps cleanly over dark karst root fangs");
+  assert.ok((bellV.fade ?? 1) <= 0.15 && (drumV.fade ?? 1) <= 0.13, "luminous brightened sky-island veils");
+
+  const hopD1 = byId("sky-unkai-hop-d1");
+  assert.ok(hopD1 && hopD1.plane === "play" && hopD1.under === true && hopD1.x === 222 * H,
+    "sky-unkai-hop-d1 enriches Pillar Hop lower-left abyss cleanly under stepping spires");
+});

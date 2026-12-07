@@ -321,6 +321,8 @@ export interface CliffWallP {
   sprayLine?: [number, number, number, number];
   /** Optional [x0, x1] exclusion bands (cliffwall-local px) leaving bare misty rock behind foreground features (e.g. millwheel spill-off). */
   skipX?: [number, number][];
+  /** Optional [x0, x1, y0, y1] recessed wet-slate grotto alcove (cliffwall-local px) carving deep 3D shadow behind Shiraito plaza/Mizuha. */
+  alcove?: [number, number, number, number];
   frame?: number;
 }
 
@@ -857,6 +859,43 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
           continue;
         }
         const shelfMoss = F.mat === "moss" || (F.t < 0.44 && sampleRowNoise(rnMoss, lx / 40, seed + 241) > 0.74);
+        // Round 36 W15: weathered dark wet-limestone recessed grotto/alcove behind Shiraito Village central plaza
+        // (unified P.karst[5..8] cool wet slate + overhanging alpine moss brow -> Mizuha's pale spirit robes pop cleanly!)
+        const alc = p.alcove;
+        if (alc && totalMist < 0.55 && lx >= alc[0] - 20 && lx <= alc[1] + 20 && ly >= alc[2] - 24 && ly <= alc[3] + 10) {
+          const cxA = (alc[0] + alc[1]) * 0.5;
+          const hwA = Math.max(16, (alc[1] - alc[0]) * 0.5);
+          const uA = (lx - cxA) / hwA;
+          const wobbleA = (vnoise1(ly / 22, seed + 253) - 0.5) * 0.12;
+          const auA = Math.abs(uA) + wobbleA;
+          const browY = alc[2] + uA * uA * 48 + (vnoise1(lx / 18, seed + 251) - 0.5) * 12;
+          if (auA < 1.01 && ly >= browY - 13 && ly < browY + 3) {
+            // Overhanging mossy karst rock brow crowning the shadowed alcove
+            const bFrac = (ly - (browY - 13)) / 16;
+            const bm = vnoise(lx / 5.5, ly / 4.2, seed + 257);
+            if (bFrac < 0.54 && bm > 0.34) {
+              b.set(x, y, bFrac < 0.24 && bm > 0.58 ? P.moss[5]! : bm > 0.52 ? P.pine[2]! : P.pine[3]!);
+              continue;
+            }
+            b.set(x, y, bFrac > 0.72 ? P.karst[8]! : bm > 0.50 ? P.karst[6]! : P.karst[7]!);
+            continue;
+          }
+          if (auA < 1.00 && ly >= browY) {
+            const dyB = ly - browY;
+            const edgeK = clamp((1.00 - auA) / 0.24, 0, 1);
+            const lipAO = Math.exp(-dyB / 16) * 0.22;
+            const botFade = clamp((alc[3] - ly) / 28, 0, 1);
+            const alcK = edgeK * edgeK * (3 - 2 * edgeK) * (0.58 + 0.42 * botFade);
+            if (alcK > 0.08) {
+              // Sculpted recessed limestone strata & subtle damp mineral veins (no flat uniform dark slab!)
+              const strata = (vnoise(lx / 13, dyB / 6.5, seed + 263) - 0.5) * 0.18
+                + (vnoise(lx / 5.5, ly / 16, seed + 269) - 0.5) * 0.10;
+              const kt = clamp(0.46 + F.t * 0.34 + alcK * 0.18 + lipAO + strata, 0.50, 0.94);
+              b.set(x, y, tone(P.karst, kt, x, y, 0.12));
+              continue;
+            }
+          }
+        }
         if (shelfMoss && totalMist < 0.45 && wetK < 0.50) {
           const mt = clamp(0.46 + t * 0.38, 0.34, 0.88);
           b.set(x, y, mt < 0.54 ? P.moss[5]! : tone(P.pine, clamp(mt - 0.18, 0.22, 0.78), x, y, 0.12));

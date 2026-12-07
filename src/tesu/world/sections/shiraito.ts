@@ -307,6 +307,8 @@ export function shiraito(b: WorldBuilder): void {
   // Round 29 W8 / Round 30 W9: organic diagonally-curling mist plumes & sparkling spray along Shiraito's cliff waterfall plunge
   b.sprite({ id: "shiraito-plunge-mid",     plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(1.9), p: { w: 128, h: 86, mode: "mid" },   frames: 6, fps: 8, reflect: false, seed: 7919 * 591 });
   b.sprite({ id: "shiraito-plunge-cloud",   plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(3.9), p: { w: 146, h: 112, mode: "cloud" }, frames: 6, fps: 8, reflect: false, seed: 7919 * 592 });
+  // Round 36 W15: lively whitewater churn spray plume at Shiraito's overshot waterwheel chute
+  b.sprite({ id: "shiraito-wheel-churn",    plane: "play", kind: "plungeplume",    x: VILLAGE_X0 + h(0.18), y: footY - 8,      p: { w: 72,  h: 46, mode: "mid" },   frames: 6, fps: 10, reflect: false, seed: 7919 * 605 });
   b.sprite({ id: "shiraito-bluff-vines-w",  plane: "play", kind: "swayvine",       x: h(86.2),  y: footY + h(4.35), p: { w: 120, h: 64, count: 4, phase: 0.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 589 });
   b.sprite({ id: "shiraito-bluff-vines-e",  plane: "play", kind: "swayvine",       x: h(91.8),  y: footY + h(3.95), p: { w: 130, h: 58, count: 4, phase: 2.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 590 });
   // Round 30 W9: kite-master (canon waterfall shrine maiden mizuha) shifted cleanly off the 91.45 H white waterfall
@@ -326,9 +328,25 @@ export function shiraito(b: WorldBuilder): void {
   // Clear a misty cliff-rock pocket behind the leftmost waterwheel & foreground mill-race spill-off
   // (back local x 880..1130) so the foreground cascade separates crisply in depth from distant falls!
   const wallSkip: [number, number][] = [[880, 1130]];
+  // Round 36 W15: sculpted wet-slate recessed cliff alcove behind Shiraito Village's central plaza (Mizuha 88.25 H)
+  const wallAlcove: [number, number, number, number] = [1458, 1676, 2065, 2295];
   const wallPiece = b.piece("back", "cliffwall", h(62), h(90), {
-    w: h(54) * r3, h: h(72) * r3, falls: 0.9, lip: wallLip, skipX: wallSkip,
+    w: h(54) * r3, h: h(72) * r3, falls: 0.9, lip: wallLip, skipX: wallSkip, alcove: wallAlcove,
   }, { z: 1 });
+  // Round 36 W15: soft back-plane cascade mist plumes where the 4 major waterfalls strike behind Shiraito's village ledge & climbing ramp
+  for (const [id, xH, yPos, w, hh, phase, sk] of [
+    ["shiraito-village-back-spray-1",  85.20, footY - h(0.85),                  46, 116, 0.3, 601],
+    ["shiraito-village-back-spray-2",  91.25, footY - h(0.85),                  46, 116, 1.8, 602],
+    ["shiraito-village-back-spray-3",  95.40, footY - h(0.85),                  48, 118, 3.4, 603],
+    ["shiraito-village-back-spray-4", 102.95, yOn(DIAG, h(102.95)) - h(0.45),   46, 116, 4.9, 604],
+  ] as const) {
+    b.sprite({
+      id, plane: "back", kind: "cascadespray",
+      x: h(xH), y: yPos,
+      p: { w, h: hh, phase, haze: true },
+      frames: 6, fps: 8, reflect: false, seed: 7919 * sk,
+    });
+  }
   // Compact periodic 4-frame animated flow overlays over Shiraito Village & climbing ramp waterfalls
   // so every background cascade pours live at 10 fps (0 loop pop, explicit seeds keep downstream identical!),
   // with crisp solid-contour aqua+whitewater cascade spray plumes erupting along the diagonal ramp shear line!

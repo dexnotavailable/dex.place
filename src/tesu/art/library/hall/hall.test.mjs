@@ -656,4 +656,17 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("op.staylive", { dx: -355, dy: 590, phase: 0.25 }, 0, 4, 400);
   checkAnimDiff("hall.gatetassels", { rad: 154, cy: 156 }, 0, 4, 100);
   checkAnimDiff("hall.reqboardlife", { w: 115, h: 163 }, 0, 4, 100);
+
+  // Round 36 P16: Upgraded wind-breathing Prow Leap launch-deck prayer flags (`court-flags`, 6 flags @ 6fps + masthead streamers),
+  // live breeze-rippling Tsuji Crossroads split doorway noren curtains (`noNoren: true` on `tsuji.house` + `tsuji.shojiglow`),
+  // and Hall 3F upper-mezzanine swaying back-plane rafter lanterns (`hall-lantern-back-3f-0..3`)!
+  const leapFlagsSp = w.sprites.find((s) => s.id === "court-flags" && s.kind === "court.flags");
+  assert.ok(leapFlagsSp && (leapFlagsSp.frames ?? 1) >= 8 && (leapFlagsSp.fps ?? 0) >= 6 && Number(leapFlagsSp.p.n) >= 6, `Prow Leap launch-deck court-flags upgraded (${leapFlagsSp?.frames}f @ ${leapFlagsSp?.fps}fps, n=${leapFlagsSp?.p.n})`);
+  const tsujiOpenInns = w.pieces.filter((p) => p.kind === "tsuji.house" && p.x >= 380 * 96 && p.x <= 403 * 96 && p.p.variant !== 3);
+  assert.equal(tsujiOpenInns.length, 4, `found all 4 Tsuji Crossroads open inn bays (got ${tsujiOpenInns.length})`);
+  for (const inn of tsujiOpenInns) assert.equal(inn.p.noNoren, true, `Tsuji inn at x=${inn.x} skips static noren so live tsuji.shojiglow has zero doubles`);
+  const hall3fLans = w.sprites.filter((s) => s.id.startsWith("hall-lantern-back-3f-") && s.plane === "back");
+  assert.equal(hall3fLans.length, 4, `Hall 3F upper mezzanine has 4 live swaying back-plane rafter lanterns (got ${hall3fLans.length})`);
+  checkAnimDiff("court.flags", { w: 144, h: 182, n: 6 }, 0, 4, 400);
+  checkAnimDiff("tsuji.shojiglow", { w: 244, h: 232, variant: 1 }, 0, 4, 350);
 });

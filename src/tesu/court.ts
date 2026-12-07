@@ -81,7 +81,7 @@ const LION: ChampionDef = {
 export interface CourtHost {
   readonly player: Player;
   readonly vfx: Vfx;
-  readonly feel: { freeze(ticks: number): void; slowmo?(factor: number, ticks: number): void; sound(id: string, volume?: number): void };
+  readonly feel: { freeze(ticks: number): void; slowmo?(factor: number, ticks: number): void; sound(id: string, volume?: number): void; readonly reducedMotion?: boolean };
   readonly camera: { shake(amplitude: number, duration: number): void };
   sprite(id: string): SpriteDef;
   setFlag(f: string, on?: boolean): void;
@@ -121,6 +121,8 @@ export class Court {
   private enraged = false;
   /** Lingering post-victory celebration timer (ticks) driving golden motes across Prize Court after a win. */
   private celebrationT = 0;
+  /** Subtle 1.5-2.5px directional visual micro-nudge on heavy hits (strictly gated off under reducedMotion). */
+  private hitNudge = { dx: 0, t: 0 };
   private flinch = 0;
   private white = 0;
   private cheer = 0;
@@ -172,6 +174,7 @@ export class Court {
     this.shock = null;
     this.enraged = false;
     this.celebrationT = 0;
+    this.hitNudge = { dx: 0, t: 0 };
     this.hits = 0;
     const p = this.host.player;
     this.stepFrom = p.body.x < Court.CHALLENGER_X ? p.body.x : null;
@@ -189,6 +192,7 @@ export class Court {
     this.shock = null;
     this.enraged = false;
     this.celebrationT = 0;
+    this.hitNudge = { dx: 0, t: 0 };
     this.hide();
     this.go("idle");
     this.host.setFlag("bout", false);
@@ -246,6 +250,7 @@ export class Court {
   tick(): void {
     this.t++;
     if (this.celebrationT > 0) this.celebrationT--;
+    if (this.hitNudge.t > 0) this.hitNudge.t--;
     // the gong swings on each strike and settles (env-hall's gong: gongFrame, 12 frames)
     if (this.struck !== null) {
       this.struck++;
@@ -558,9 +563,22 @@ export class Court {
       const fxHit = (h as ZHit).fxHit, fy = (h as ZHit).fxY ?? ov.y + ov.h / 2, bx = (h as ZHit).fxX;
       const fx = bx === undefined ? ov.x + ov.w / 2 : Math.max(ov.x, Math.min(ov.x + ov.w, bx));
       if (!fxHit || !p.playFx(fxHit, { x: fx, y: fy, facing: p.facing })) this.host.vfx.spawn(h.hitVfx ?? "hit.light", { x: ov.x + ov.w / 2, y: ov.y + ov.h / 2, facing: p.facing });
-      // Crisp directional hit-spark scatter bursting along Zhusha's attack vector
-      this.host.vfx.spawn("sparks.hit", { x: fx + p.facing * 10, y: fy, facing: p.facing, scale: h.heavy ? 1.25 : 0.85 });
-      if (h.heavy) this.host.vfx.spawn("embers.gold", { x: fx + p.facing * 14, y: fy - 10, facing: p.facing });
+      // Crisp directional golden-vermilion hit-spark bursts along Zhusha's attack vector (m1_3/m1_4/Q/E impact juice!)
+      const sigHit = h.heavy || /^(m1_[34]|skill_q|e_tap|r)/.test(group);
+      this.host.vfx.spawn("sparks.hit", {
+        x: fx + p.facing * 10, y: fy, facing: p.facing,
+        scale: sigHit ? 1.32 : 0.88,
+        colour: sigHit ? "#f6cf66" : "#fff2c2",
+        edge: sigHit ? "#d83154" : "#f6cf66",
+      });
+      if (sigHit) {
+        this.host.vfx.spawn("flash.gold", { x: fx + p.facing * 8, y: fy - 4, facing: p.facing, scale: 0.95 });
+        this.host.vfx.spawn("embers.gold", { x: fx + p.facing * 14, y: fy - 10, facing: p.facing });
+        this.host.vfx.spawn("streak.markRed", { x: fx + p.facing * 12, y: fy, facing: p.facing, scale: 0.88 });
+      }
+      if (!this.host.feel.reducedMotion) {
+        this.hitNudge = { dx: p.facing * (sigHit ? 2.5 : 1.5), t: 4 };
+      }
       if (h.shake) this.host.camera.shake(h.shake.amplitude, h.shake.duration);
       if (this.state !== "fight") return;
     }
@@ -658,7 +676,9 @@ export class Court {
     const champ = this.host.sprite("champion");
     if (s === "idle" || s === "gong") return;
     this.clampX();
-    champ.x = this.x;
+    const [lo, hi] = this.ringBounds();
+    const nudgeX = this.hitNudge.t > 0 && !this.host.feel.reducedMotion ? this.hitNudge.dx * (this.hitNudge.t / 4) : 0;
+    champ.x = Math.min(hi, Math.max(lo, this.x + nudgeX));
     champ.flip = this.facing < 0;
     champ.white = this.white > 0 ? 1 : 0;
     if (this.white > 0) this.white--;
@@ -690,7 +710,8 @@ export class Court {
   }
 
   /** Debug and tests. */
-  state_(): { state: State; hp: number; x: number; hits: number; phase: string; enraged: boolean; shock: boolean; celebrating: boolean } {
-    return { state: this.state, hp: this.hp, x: Math.round(this.x), hits: this.hits, phase: this.ai.phase, enraged: this.enraged, shock: !!this.shock, celebrating: this.celebrating };
+  state_(): { state: State; hp: number; x: number; hits: number; phase: string; enraged: boolean; shock: boolean; celebrating: boolean; hitNudge: number } {
+    const nudge = this.hitNudge.t > 0 && !this.host.feel.reducedMotion ? +(this.hitNudge.dx * (this.hitNudge.t / 4)).toFixed(2) : 0;
+    return { state: this.state, hp: this.hp, x: Math.round(this.x), hits: this.hits, phase: this.ai.phase, enraged: this.enraged, shock: !!this.shock, celebrating: this.celebrating, hitNudge: nudge };
   }
 }

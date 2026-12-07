@@ -190,8 +190,8 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // Drawn after the island roots (`under: false`) so each isle floats on its own distinct curved Shinkai mist ribbon
   const BELL: Bob = { ay: 6, py: 7.4, ax: 2, px: 11.0, ph: 0 };
   const DRUM: Bob = { ay: 5, py: 6.1, ax: 2, px: 9.3, ph: 2.1 };
-  skyPart("sky-isle-veil-bell", "sky-isle-veil", 562, 188, { frame: 0, bob: BELL, under: false, fade: 0.22, fadeFoot: [0.45, 0.72], reach: 380 });
-  skyPart("sky-isle-veil-drum", "sky-isle-veil-drum", 744, 217, { frame: 0, bob: DRUM, under: false, fade: 0.18, fadeFoot: [0.42, 0.68], reach: 380 });
+  skyPart("sky-isle-veil-bell", "sky-isle-veil", 562, 200, { frame: 0, bob: BELL, under: false, fade: 0.14, fadeFoot: [0.45, 0.72], reach: 380 });
+  skyPart("sky-isle-veil-drum", "sky-isle-veil-drum", 744, 223, { frame: 0, bob: DRUM, under: false, fade: 0.12, fadeFoot: [0.42, 0.68], reach: 380 });
 
   // Layer 5 (Yuemen & Shanshui far-east rolling cloud-sea crests on plane "far", native level 1.0, static so they never
   // drift into Kagami): sit right over `far` `plain`'s flat top (`y = LAKE_Y`, row 114 in Yuemen) with `under: false`
@@ -628,6 +628,33 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // 3. Subtle warm golden-hour halo shimmer floating through Ink Palace's East Gallery & Foxiang Ge right sky.
   airSprite("air-glow-gallery", "far", "sky.shimmer", 1380, LAKE_Y, 120, { w: 184, h: 52, kind: "halo" }, {
     fps: 4, fade: 0.34, under: true, bob: { ay: 2, py: 8.8, ax: 2, px: 12.2, ph: 1.1 },
+  });
+  // Round 36 S13 — Floating Sky-Island Cloud-Belt Integration & Pillar Hop Deep-Chasm Billow (appended last -> 0 reseed!):
+  // 1. Live 8-frame drifting sunlit cloud-collar mist wraps bobbing in 100% lockstep with Bell & Drum Sky Palaces,
+  //    cradling their lower trailing karst fangs cleanly inside luminous Shinkai mist (0 top-edge clips at 1600 & 2560!).
+  airSprite("air-collar-bell", "sky", "sky.shimmer", 560, LAKE_Y, 205, { w: 124, h: 26, kind: "collar" }, {
+    fps: 4, fade: 0.14, under: false, bob: BELL,
+  });
+  airSprite("air-collar-drum", "sky", "sky.shimmer", 740, LAKE_Y, 211, { w: 136, h: 18, kind: "collar" }, {
+    fps: 4, fade: 0.12, under: false, bob: DRUM,
+  });
+  // 2. Deep lower-left Pillar Hop chasm Unkai billow enriching the pale abyss beneath spires 1..2 (strictly 222 H,
+  //    east of Prize Court prow & west of Kumoji Station -> 0px western/eastern bleed!).
+  b.sprite({
+    id: "sky-unkai-hop-d1",
+    plane: "play",
+    kind: "frames",
+    x: 222.0 * H,
+    y: 83.2 * H,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-unkai-crest/" }], reach: 520 },
+    frames: 1,
+    fps: 1,
+    frame: 0,
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    fadeFoot: [0.46, 0.96],
+    seed: 7919 * 9464,
   });
 }
 

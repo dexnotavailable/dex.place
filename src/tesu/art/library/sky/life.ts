@@ -274,8 +274,8 @@ export interface ShimmerP {
   /** Span in level-1 plane px (centered on anchor [0, 0]). */
   w: number;
   h: number;
-  /** "rays" (sun-shaft motes), "wisps" (swept Shinkai cirrus-silk plumes), or "halo" (golden-hour solar/horizon radiance). */
-  kind: "rays" | "wisps" | "halo";
+  /** "rays" (sun-shaft motes), "wisps" (swept cirrus-silk), "halo" (solar radiance), or "collar" (floating sky-island mist wrap). */
+  kind: "rays" | "wisps" | "halo" | "collar";
   /** 8-frame breathing / drifting cycle (0..7). */
   frame?: number;
 }
@@ -387,6 +387,67 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
           pxPlot(c, gx + 1, gy, cPeach);
           pxPlot(c, gx, gy - 1, cCream);
           pxPlot(c, gx, gy + 1, cWhite);
+        }
+      }
+      return;
+    }
+
+    if (p.kind === "collar") {
+      // Round 36 S13: Studio Ghibli / Makoto Shinkai floating sky-island sunlit cloud-collar mist wrap.
+      // Cradles the lower trailing karst roots of Bell & Drum Sky Palaces in a lush U-hammock cloud belt
+      // with billowing sunlit cream-peach upper puffs, luminous ivory core, cool periwinkle-mist lower
+      // veil, and soft Bayer-4 atmospheric feathering drifting eastward across all 8 frames (strictly
+      // periodic, zero hard edges, zero dark ink!).
+      const cosP = Math.cos(phase);
+      const sinP = Math.sin(phase);
+      const strands: readonly [number, number, number, number, number, number][] = [
+        // [by, cx0, halfSpan, bowlAmp, th, phOff]
+        [-hh * 0.06, -hw * 0.02, hw * 0.86, hh * 0.42, Math.max(4.4, hh * 0.42), 0.0],
+        [ hh * 0.22,  hw * 0.06, hw * 0.72, hh * 0.28, Math.max(3.4, hh * 0.34), 2.3],
+      ];
+      for (let y = Ya; y < Yb; y++) {
+        const ly = c.ly(y + 0.5);
+        for (let x = Xa; x < Xb; x++) {
+          const lx = c.lx(x + 0.5);
+          for (let bi = 0; bi < strands.length; bi++) {
+            const [by, cx0, halfSpan, bowlAmp, th, phOff] = strands[bi]!;
+            const nx = (lx - cx0) / halfSpan;
+            if (nx <= -1 || nx >= 1) continue;
+            // Gentle U-shaped cradle: dips softly across the rocky root waist & sweeps upward at both flanks
+            const bowl = (1 - nx * nx) * bowlAmp - bowlAmp * 0.42;
+            const breeze = Math.sin(nx * 2.5 - phase + phOff) * 1.6;
+            const curl = (fbm1(lx * 0.056 - cosP * 0.52 + bi * 2.3, c.seed + 503 + bi * 29, 3) - 0.5) * 3.6;
+            const spineY = by + bowl + breeze + curl;
+            const dy = ly - spineY;
+
+            // Fuller billowing puffs across the central root waist, tapering softly into feathery wisps at flanks
+            const env = Math.pow(Math.max(0, 1 - nx * nx), 0.85);
+            const lobe = 0.68 + 0.50 * fbm1(lx * 0.082 - sinP * 0.60 + bi * 4.1, c.seed + 541 + bi * 17, 2);
+            const localTh = th * env * lobe;
+            if (localTh < 0.4 || Math.abs(dy) > localTh * 1.48) continue;
+
+            const core = clamp(1 - Math.abs(dy) / (localTh * 1.42), 0, 1);
+            const endTaper = clamp(Math.min((nx + 1) * 2.2, (1 - nx) * 2.2), 0, 1);
+            const breath = 0.86 + 0.14 * Math.sin(phase + nx * 2.8 + phOff);
+            const dens = Math.pow(core, 0.96) * endTaper * breath;
+            if (dens <= 0.14) continue;
+            if (dens < 0.72 && bayer4(x, y) > dens * 1.24) continue;
+
+            // 5-tone sunlit Shinkai cloud-collar lighting: sunlit cream-peach top crest, luminous ivory body,
+            // cool periwinkle/mist shadow belly dissolving into sky air
+            let col: number;
+            if (dy < -localTh * 0.18 && dens > 0.42) {
+              col = nx < 0.25 && dens > 0.60 ? cCream : cPeach;
+            } else if (dens > 0.58) {
+              col = cWhite;
+            } else if (dens > 0.36) {
+              col = dy > localTh * 0.15 ? cPeriwinkle : cMist;
+            } else {
+              col = cAir;
+            }
+            b.set(x, y, col);
+            break;
+          }
         }
       }
       return;

@@ -660,10 +660,10 @@ export const leap = definePainter<{ w: number }>("court.leap", {
   },
 });
 
-/** Prayer flags on a line slung cleanly between the root mast and a shorter mast anchored at the leap plank's tip (a sprite: 8 frames). */
+/** Prayer flags on a wind-breathing line slung cleanly between the root mast and a shorter mast anchored at the leap plank's tip (8 frames, Round 36 P16). */
 export const flags = definePainter<{ w: number; h: number; n: number; frame?: number }>("court.flags", {
   bounds(p) {
-    return [-6, -p.h - 10, p.w + 12, 4];
+    return [-8, -p.h - 14, p.w + 26, 4];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
@@ -675,24 +675,59 @@ export const flags = definePainter<{ w: number; h: number; n: number; frame?: nu
     lathe(c, 0, -p.h - 5, -p.h, () => 3.2, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
     lathe(c, xEnd, -hEnd, 0, () => 2.1, (X, Y, u) => mt(M.wood, cyl(0.92, u, SIDE, 0.2), X, Y, 0.1, 1));
     lathe(c, xEnd, -hEnd - 4, -hEnd, () => 2.8, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
+
+    // Twin crimson-and-gold silk masthead streamers whipping eastward off both mast finials in the alpine cliff gale
+    for (const [si, mx, my, sLen] of [[0, 2, -p.h + 1, 20], [1, xEnd + 2, -hEnd + 1, 16]] as const) {
+      const sPh = ph + si * 1.5;
+      rect(c, mx, my - 6, mx + sLen + 2, my + 8, (X, Y, lx, ly) => {
+        const u = (lx - mx) / sLen;
+        if (u < 0 || u > 1) return 0;
+        const cy = my + Math.sin(u * 5.2 - sPh) * (2.6 * u + 0.6) + u * 1.2;
+        const hw = Math.max(0.8, 2.2 * (1 - u * 0.55));
+        const dy = ly - cy;
+        if (Math.abs(dy) > hw) return 0;
+        if (u < 0.16) return P.gold[0]!;
+        return mt(si === 0 ? M.verm : P.gold, 0.88 - Math.cos(u * 5.2 - sPh) * 0.16 - (dy > 0 ? 0.14 : 0), X, Y, 0.08, 0.9);
+      });
+    }
+
+    // Wind-breathing catenary bunting line (both mast tie-points stay 100% locked!)
     const y0 = -p.h + 6, y1 = -hEnd + 6;
+    const lineY = (t: number): number => {
+      const env = Math.sin(t * Math.PI);
+      return y0 + (y1 - y0) * t + env * (14 + Math.sin(ph - t * 2.6) * 3.4);
+    };
     const cols = [M.verm, P.blue, M.paper, P.moss, P.gold];
     const n = Math.ceil(xEnd * c.d);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
-      const x = t * xEnd, y = y0 + (y1 - y0) * t + 14 * Math.sin(t * Math.PI);
-      c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.umber[3]!);
+      const x = t * xEnd, y = lineY(t);
+      const X = Math.round(c.X(x)), Y = Math.round(c.Y(y));
+      c.buf.set(X, Y, P.umber[3]!);
+      c.buf.set(X, Y + 1, P.umber[5]!);
     }
-    for (let k = 0; k < p.n; k++) {
-      const t = (k + 0.55) / (p.n + 0.1);
-      const x = t * xEnd, y = y0 + (y1 - y0) * t + 14 * Math.sin(t * Math.PI);
+
+    // Billowing swallowtail mountain prayer flags with crisp dark contours, cloth folds & gold tie knots
+    const count = Math.max(5, p.n);
+    for (let k = 0; k < count; k++) {
+      const t = (k + 0.55) / (count + 0.1);
+      const x = t * xEnd, y = lineY(t);
       const ramp = cols[k % cols.length]!;
-      rect(c, x - 4, y, x + 8, y + 14, (X, Y, lx, ly) => {
-        const v = (ly - y) / 14;
-        const wave = Math.sin(v * 4 - ph + k) * 2 * v;
-        const u = lx - x - wave;
-        if (u < -3 || u > 6 || v > 1 - Math.max(0, u) * 0.03) return 0;
-        return mt(ramp, 0.85 - Math.cos(v * 4 - ph + k) * 0.12, X, Y, 0.1, 0.8);
+      const kPh = ph - k * 0.85;
+      const fw = 12, fh = 17;
+      // Gold cord knot securing flag header to the bunting line
+      c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.gold[1]!);
+      rect(c, x - 6, y + 1, x + fw + 8, y + fh + 3, (X, Y, lx, ly) => {
+        const v = (ly - (y + 1)) / fh;
+        if (v < 0 || v > 1) return 0;
+        const wind = Math.sin(v * 4.4 - kPh) * (3.6 * v) + v * v * (2.8 + Math.sin(kPh) * 1.8);
+        const u = (lx - (x - 4 + wind)) / fw;
+        if (u < 0 || u > 1) return 0;
+        // Crisp swallowtail notch at bottom of each prayer flag
+        if (v > 0.78 && Math.abs(u - 0.5) * 2 < (v - 0.78) * 4.2) return 0;
+        if (u < 0.10 || u > 0.90 || v < 0.08) return P.umber[4]!;
+        const fold = Math.cos(v * 4.4 - kPh + u * 1.4) * 0.18;
+        return mt(ramp, clamp(0.84 - fold - u * 0.12, 0.25, 0.98), X, Y, 0.08, 0.88);
       });
     }
   },

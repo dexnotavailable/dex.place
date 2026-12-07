@@ -282,6 +282,17 @@ export function dressHall(b: WorldBuilder): void {
     const lanternTop = FY - h(l.y) - Math.round(10 * l.r);
     b.sprite({ id: `hall-lantern-back-${i}`, plane: "back", kind: "hall.lantern", x: X(l.o), y: hook, p: { kind: l.kind, s: l.r * 1.9 * r3, cord: (lanternTop - hook) * r3, phase: (i * 0.61 + 0.2) % 1, lit: 0.85 }, frames: 12, fps: 4, reflect: false });
   });
+  // Distant 3F upper-mezzanine rafter lanterns on back plane (cleanly clearing skylight shaft at 14.4 H, Round 36 P16)
+  ([
+    [3.8, 12.7, "round"],
+    [11.2, 12.9, "tall"],
+    [19.6, 12.7, "palace"],
+    [28.4, 12.8, "round"],
+  ] as const).forEach(([o, yH, kind], i) => {
+    const hook = FY - h(15.1);
+    const lanternTop = FY - h(yH);
+    b.sprite({ id: `hall-lantern-back-3f-${i}`, plane: "back", kind: "hall.lantern", x: X(o), y: hook, p: { kind, s: 1.38 * r3, cord: Math.max(24, (lanternTop - hook) * r3), phase: (i * 0.43 + 0.15) % 1, lit: 0.72 }, frames: 12, fps: 4, reflect: false, seed: 7919 * (7790 + i) });
+  });
 
   // --- life: a paper crane leaves the Crane Desk now and then and rises out of the frame; rising incense
   // smoke from back-floor & foreground glowing ember braziers + offering pavilion incense bowl!
@@ -482,7 +493,7 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   if (leapW) {
     const lx0 = leapW.pts[0]!, lx1 = leapW.pts[leapW.pts.length - 2]!;
     b.piece("play", "court.leap", lx0 - h(0.1), Y, { w: lx1 - lx0 + h(0.1) }, { z: 3 });
-    b.sprite({ id: "court-flags", plane: "play", kind: "court.flags", x: lx0 + h(0.05), y: Y, p: { w: lx1 - lx0, h: Math.round(1.9 * H), n: 5 }, frames: 8, fps: 5, reflect: false });
+    b.sprite({ id: "court-flags", plane: "play", kind: "court.flags", x: lx0 + h(0.05), y: Y, p: { w: lx1 - lx0, h: Math.round(1.9 * H), n: 6 }, frames: 8, fps: 6, reflect: false });
   }
 
   // --- (hall loop round 1) the sun lands: every standing thing throws its shadow back across the

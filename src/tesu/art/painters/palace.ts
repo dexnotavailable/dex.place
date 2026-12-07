@@ -355,6 +355,8 @@ export interface YuemenStallP {
   variant?: number;
   /** Skip static eave lanterns so live swaying lantern sprites replace them cleanly with zero ghost doubles (Round 25 W4). */
   noLanterns?: boolean;
+  /** Skip static split doorway noren curtain so live billowing `tsuji.shojiglow` replaces it with zero doubles (Round 36 P16). */
+  noNoren?: boolean;
 }
 
 /**
@@ -2553,6 +2555,8 @@ export interface TsujiHouseP {
   variant?: number;
   /** Skip static eave lanterns so live swaying lantern sprites replace them cleanly with zero ghost doubles (Round 25 W4). */
   noLanterns?: boolean;
+  /** Skip static split doorway noren curtain so live billowing `tsuji.shojiglow` replaces it with zero doubles (Round 36 P16). */
+  noNoren?: boolean;
 }
 
 /**
@@ -2815,7 +2819,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
         if (Math.abs(lx - doorX) < doorHW && vv > 0.14) {
           const du = (lx - (doorX - doorHW)) / (doorHW * 2);
           if (du < 0.06 || du > 0.94 || vv < 0.16) return P.umber[5]!;
-          if (vv < 0.45) {
+          if (!p.noNoren && vv < 0.45) {
             const slit = Math.abs(du - 0.5) < 0.04 && vv > 0.21;
             if (!slit) {
               const crest = Math.hypot((du - 0.5) * (doorHW * 2), (vv - 0.31) * bodyH);
@@ -2998,8 +3002,8 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
         // recessed shadowed doorway (~135-146px tall -> ~1.5-1.6x Zhusha!) with warm interior & split dyed noren!
         const du = (lx - (doorCx - doorHW)) / (doorHW * 2);
         if (du < 0.06 || du > 0.94 || vv < 0.16) return P.umber[5]!;
-        // split noren cloth curtain (vv 0.16..0.42) with center slit & circular crest
-        if (vv < 0.42) {
+        // split noren cloth curtain (vv 0.16..0.42) with center slit & circular crest (skipped when live `tsuji.shojiglow` owns it!)
+        if (!p.noNoren && vv < 0.42) {
           const slit = Math.abs(du - 0.5) < 0.035 && vv > 0.21;
           if (!slit) {
             const crestD = Math.hypot((du - 0.5) * (doorHW * 2), (vv - 0.29) * bodyH);
@@ -3776,7 +3780,8 @@ export interface TsujiShojiGlowP {
 
 /**
  * Live 8-frame warm breathing interior candlelight strictly inside `tsuji.house`'s glowing shoji
- * lattice window & lower lantern-lit open doorway (preserving every dark cedar muntin bar & noren!).
+ * lattice window & lower lantern-lit open doorway + gentle breeze-rippling split doorway noren
+ * curtains (preserving every dark cedar muntin bar & roof overhang shadow, zero ghost doubles!) (Round 31 P11 + Round 36 P16).
  */
 export const tsujiShojiGlow = definePainter<TsujiShojiGlowP>("tsuji.shojiglow", {
   bounds(p) {
@@ -3785,7 +3790,7 @@ export const tsujiShojiGlow = definePainter<TsujiShojiGlowP>("tsuji.shojiglow", 
     const roofH = Math.round(p.h * 0.29);
     const bodyH = p.h - roofH - stepH;
     const eaveY = -stepH - bodyH;
-    return [-hw + 8, eaveY + Math.floor(bodyH * 0.17), hw - 8, -stepH + 1];
+    return [-hw + 8, eaveY + Math.floor(bodyH * 0.14), hw - 8, -stepH + 1];
   },
   paint(c, p) {
     const v = (p.variant ?? 0) % 4;
@@ -3799,11 +3804,12 @@ export const tsujiShojiGlow = definePainter<TsujiShojiGlowP>("tsuji.shojiglow", 
     const bodyH = p.h - roofH - stepH;
     const eaveY = -stepH - bodyH;
     const postW = 10;
+    const norenRamp = v === 1 ? P.red : v === 2 ? P.jade : P.dusk;
     const doorHW = Math.max(26, Math.round(p.w * 0.135));
     const doorCx = v === 1 ? -hw + postW + 10 + doorHW : hw - postW - 10 - doorHW;
     const midX = v === 1 ? doorCx + doorHW + 9 : doorCx - doorHW - 9;
 
-    fill(c, -hw + postW, eaveY + Math.floor(bodyH * 0.18), hw - postW, -stepH, (x, y, u) => {
+    fill(c, -hw + postW, eaveY + Math.floor(bodyH * 0.155), hw - postW, -stepH, (x, y, u) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const vv = (ly - eaveY) / Math.max(1, bodyH);
       const inMid = v === 3
@@ -3826,10 +3832,33 @@ export const tsujiShojiGlow = definePainter<TsujiShojiGlowP>("tsuji.shojiglow", 
         return tone(P.ember, lit, x, y, 0.22);
       }
 
-      // 2. Warm lantern-lit open inn doorway below the split dyed noren curtain (vv > 0.42)
-      if (v !== 3 && Math.abs(lx - doorCx) < doorHW && vv > 0.425) {
+      // 2. Open inn doorway: live breeze-rippling split dyed noren curtain (vv 0.16..0.44) + warm breathing hearth doorway!
+      if (v !== 3 && Math.abs(lx - doorCx) < doorHW && vv > 0.16) {
         const du = (lx - (doorCx - doorHW)) / (doorHW * 2);
         if (du < 0.06 || du > 0.94) return 0;
+        if (vv < 0.455) {
+          const bend = clamp((vv - 0.185) / 0.24, 0, 1);
+          const flapL = Math.sin(ph + 0.3) * 0.048 * bend;
+          const flapR = Math.sin(ph + 1.55) * 0.056 * bend;
+          const slitCx = 0.5 + (flapL + flapR) * 0.45;
+          const side = du < slitCx ? -1 : 1;
+          const sideFlap = side < 0 ? flapL : flapR;
+          const slitHalf = vv > 0.21 ? (0.016 + 0.032 * bend + Math.abs(flapR - flapL) * 0.34 * bend + (Math.sin(ph - vv * 8) * 0.5 + 0.5) * 0.012 * bend) : 0;
+          const hemV = 0.42 + Math.sin(ph + side * 1.35 + du * 5.2) * 0.024 * bend - Math.abs(sideFlap) * 0.22;
+          const inCurtain = vv < hemV && Math.abs(du - slitCx) >= slitHalf;
+          if (inCurtain) {
+            // Subtle dark bottom hem edge & shifting circular white crest moving with each split panel
+            if (hemV - vv < 0.014) return P.umber[5]!;
+            const uCloth = du - sideFlap * 0.85;
+            const crestD = Math.hypot((uCloth - 0.5) * (doorHW * 2), (vv - 0.29) * bodyH);
+            if (Math.abs(crestD - 7.0) < 1.3 && Math.abs(du - slitCx) > slitHalf + 0.025) return P.paper[1]!;
+            const fold = Math.sin(uCloth * 18 - ph * 1.2 + side * 0.7) * (0.06 + 0.05 * bend);
+            const nBase = v === 1 ? 0.54 : v === 2 ? 0.44 : 0.46;
+            const eaveDrop = vv < 0.26 ? 0.24 * (1 - (vv - 0.16) / 0.10) : 0;
+            return tone(norenRamp, clamp(nBase + uCloth * 0.20 + eaveDrop + fold, 0.22, 0.94), x, y, 0.20);
+          }
+        }
+        // Warm breathing lantern-lit open inn doorway visible below hem & peeking through the parting center slit!
         const glow = clamp(0.30 - pulse * 0.12 + Math.abs(du - (0.5 + sway * 1.3)) * 0.62 + (1 - vv) * 0.34, 0.08, 0.90);
         return tone(P.ember, glow, x, y, 0.24);
       }
