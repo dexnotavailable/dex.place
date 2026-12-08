@@ -194,11 +194,15 @@ function buildSpriteNormal(r: WorldRenderer, src: HTMLCanvasElement): SpriteShee
       const i = (y * w + x) * 4;
       if (data[i + 3]! < 128) continue;
       const maxC = Math.max(data[i]!, data[i + 1]!, data[i + 2]!);
-      if (maxC < 26) {
+      // The silhouette's own edge (an empty pixel beside it) counts as ink too, whatever its colour: the rim lands on
+      // the first pixel inside the ink, so it always sits inside a frame. Most of the cast (and half of Zhusha's edge)
+      // have no near-black outline, and the rim painted their outermost pixel: a bright line round the figure that
+      // read as a cut-out glow (Dex 12-09: "some have this weird white edge").
+      if (maxC < 26 || isEmpty(x - 1, y) || isEmpty(x + 1, y) || isEmpty(x, y - 1) || isEmpty(x, y + 1)) {
         dst[i] = 128; dst[i + 1] = 128; dst[i + 2] = 255; dst[i + 3] = 0;
         continue;
       }
-      // Outward silhouette direction over a 2px ring so both 1px-inside-ink and exposed edges get clean rim normals
+      // Outward silhouette direction over a 2px ring so the pixels just inside the edge get clean rim normals
       let gx = 0, gy = 0;
       for (let dy = -2; dy <= 2; dy++) {
         for (let dx = -2; dx <= 2; dx++) {
