@@ -1057,9 +1057,8 @@ test("Round 25 W3 + W4: Shiraito ramp rock-toe taper, live world animations (Shi
   // Phase 2 NPC hooks (@gameplay #490 + Round 30 W9 kite-master/mizuha shifted cleanly west of drying fish rack onto 88.25 H dark-slate clearing!)
   const kmNpc = world.sprites.find((s) => s.id === "kite-master");
   const rkNpc = world.sprites.find((s) => s.id === "ropeway-keeper");
-  const rackSpr = world.sprites.find((s) => s.id === "shiraito-rack");
-  assert.ok(kmNpc && kmNpc.plane === "play" && kmNpc.seed === 7919 * 7510 && Math.abs(kmNpc.x - h(88.25)) < 1, "kite-master (mizuha) NPC anchored cleanly at 88.25 H dark-slate clearing");
-  assert.ok(rackSpr && rackSpr.x - kmNpc.x >= 40, `kite-master (mizuha) must stand cleanly clear west of drying fish rack (gap=${(rackSpr.x - kmNpc.x).toFixed(1)}px)`);
+  // (Dex 12-09) Mizuha moved out of Shiraito to the Tsuji crossroads, with the rest of the revealing cast (cast.test.mjs)
+  assert.ok(kmNpc && kmNpc.plane === "play" && kmNpc.seed === 7919 * 7510 && Math.abs(kmNpc.x - h(392.7)) < 1, "kite-master (mizuha) NPC on the Tsuji street at 392.7 H");
   assert.ok(rkNpc && rkNpc.plane === "play" && rkNpc.seed === 7919 * 7511 && Math.abs(rkNpc.x - h(264.6)) < 1, "ropeway-keeper NPC anchored at 264.6 H");
 
   // Round 26 W5: live waterfall lip crest boil & swaying canyon bluff/arch vines animate across frames
@@ -1234,9 +1233,10 @@ test("Round 30 W9: Shiraito mizuha dark-slate clearing contrast & Shading Depth 
   const world = buildWorld();
 
   // 1. Mizuha (id "kite-master") shifted off 91.45 H bright waterfall onto open dark-slate village clearing (88.0..88.5 H)
+  // (Dex 12-09) she has since moved out to Tsuji with the rest of the revealing cast (cast.test.mjs)
   const mizuha = world.sprites.find((s) => s.id === "kite-master");
-  assert.ok(mizuha && mizuha.plane === "play" && mizuha.kind === "seo" && mizuha.reflect === false, "Shiraito mizuha (kite-master) anchor present");
-  assert.ok(mizuha.x >= h(88.0) && mizuha.x <= h(88.5), `Mizuha shifted into open dark-slate village clearing 88.0..88.5 H (got ${(mizuha.x / 96).toFixed(2)} H)`);
+  assert.ok(mizuha && mizuha.plane === "play" && mizuha.kind === "seo" && mizuha.reflect === false, "mizuha (kite-master) anchor present");
+  assert.ok(mizuha.x >= h(380), `Mizuha stands out east, past Kumoji (got ${(mizuha.x / 96).toFixed(2)} H)`);
 
   // 2. Kumoji viaduct karst spur (`spur: true`) casts deep pier-contact occlusion in its top 30px vs sunlit lower shaft
   const spurBuf = new IdxBuf(220, 180, -110, 0);

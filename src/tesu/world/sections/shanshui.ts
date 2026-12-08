@@ -173,6 +173,8 @@ export function shanshui(b: WorldBuilder): void {
   // Round 26 W5: delicate mountain cliff vines swaying softly in the cloud sea beneath Kumoji's cantilevered west corbel arch
   b.sprite({ id: "kumoji-arch-vines",       plane: "play", kind: "swayvine",    x: h(263.45),           y: KUMOJI_Y + h(1.52),   p: { w: 72, h: 44, count: 3, phase: 1.2 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6218 });
   b.sprite({ id: "ropeway-keeper",          plane: "play", kind: "seo",         x: h(264.6),            y: yAt(h(264.6)),        p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7511 });
+  // (Dex 12-09, the revealing cast away from the start) Sen, the boat keeper with her pole, from Hoai Pho's quay
+  b.sprite({ id: "hp-sen",                  plane: "play", kind: "seo",         x: h(286.5),            y: yAt(h(286.5)),        p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7528 });
   // (the road goes on east into Tsuji: sections/tsuji.ts)
 
   // --- the pillar forest: ranks on P3 and P2, each paler, the sea of mist between them. Stand-ins

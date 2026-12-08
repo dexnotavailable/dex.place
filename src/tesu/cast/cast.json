@@ -53,7 +53,7 @@
     },
     "mai": {
       "who": "kagura",
-      "name": "Kagura (Hall of Works Notice Wall)",
+      "name": "Kagura (blade for hire, The Peak)",
       "w": 0.36,
       "scale": 1.01,
       "roles": { "*": "idle" },
@@ -77,7 +77,7 @@
     },
     "sen": {
       "who": "ruyi",
-      "name": "Ruyi (Hall 2F Long Gallery hostess)",
+      "name": "Ruyi (East Pavilion hostess)",
       "w": 0.36,
       "scale": 1.01,
       "roles": { "*": "idle" },
@@ -85,7 +85,7 @@
     },
     "ren": {
       "who": "ren",
-      "name": "Ren (Hall 2F Long Gallery Salon)",
+      "name": "Ren (Tsuji crossroads)",
       "w": 0.36,
       "scale": 1.0,
       "roles": { "*": "idle" },
@@ -101,7 +101,7 @@
     },
     "hayate": {
       "who": "hayate",
-      "name": "Courier Hayate (Yuemen night-market ring)",
+      "name": "Courier Hayate (Hall 2F Long Gallery)",
       "w": 0.36,
       "scale": 0.95,
       "roles": { "*": "idle" },
@@ -125,7 +125,7 @@
     },
     "pon": {
       "who": "pon",
-      "name": "Pon (Hall of Works tanuki peddler)",
+      "name": "Pon (tanuki peddler, Yuemen market)",
       "w": 0.44,
       "scale": 0.96,
       "roles": { "*": "idle" },
@@ -133,7 +133,7 @@
     },
     "kite-master": {
       "who": "mizuha",
-      "name": "Mizuha (Shiraito waterfall shrine maiden)",
+      "name": "Mizuha (waterfall shrine maiden, Tsuji)",
       "w": 0.36,
       "scale": 0.93,
       "roles": { "*": "idle" },
@@ -173,7 +173,7 @@
     },
     "hp-mai": {
       "who": "mai",
-      "name": "Mai (Hoài Phố lantern maker)",
+      "name": "Mai (lantern maker, Yuemen market)",
       "w": 0.36,
       "scale": 0.93,
       "roles": { "*": "idle" },
@@ -181,7 +181,7 @@
     },
     "hp-sen": {
       "who": "sen",
-      "name": "Sen (Hoài Phố tall boat keeper)",
+      "name": "Sen (tall boat keeper, Kumoji)",
       "w": 0.36,
       "scale": 1.04,
       "roles": { "*": "idle" },

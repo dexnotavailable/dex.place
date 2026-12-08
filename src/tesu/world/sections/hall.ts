@@ -131,13 +131,14 @@ export function hall(b: WorldBuilder): void {
   hang(b, 6, X(27.17), FY - h(1.15), h(0.6), h(0.8));
   b.sprite({ id: "hall-cat", plane: "play", kind: "cat", x: X(28.55), y: FY - h(0.05), p: {}, frames: 2, fps: 0.6 });
 
-  // --- Phase 2/3 128px anime Hall visitors & canon tanuki peddler Pon (Round 25/30 sync #546; explicit seeds -> zero downstream reseed!)
-  b.sprite({ id: "mai", plane: "play", kind: "seo", x: X(6.55), y: FY, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7500 });
-  b.sprite({ id: "pon", plane: "play", kind: "seo", x: X(9.45), y: FY, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7526 });
+  // --- Phase 2/3 128px anime Hall visitors (Round 25/30 sync #546; explicit seeds -> zero downstream reseed!)
+  // (Dex 12-09: "if im showing this to my mom i dont want instant flashbang LOL, those who explore can get their well earned eye candy")
+  // The Hall is the portfolio's front door, so the most revealing cast went out to the far east: Kagura (id "mai") to
+  // The Peak, Pon to the Yuemen market, Ruyi (id "sen") to the East Pavilion, Ren to Tsuji (tsuji.ts, yuemen.ts);
+  // Courier Hayate came in from Yuemen to keep the Long Gallery company.
   b.sprite({ id: "npc-w1", plane: "play", kind: "seo", x: X(16.15), y: FY, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7501 });
   b.sprite({ id: "npc-m1", plane: "play", kind: "seo", x: X(20.35), y: FY, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7502 });
-  b.sprite({ id: "sen", plane: "play", kind: "seo", x: X(11.1), y: GY, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7503 });
-  b.sprite({ id: "ren", plane: "play", kind: "seo", x: X(16.6), y: GY, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7504 });
+  b.sprite({ id: "hayate", plane: "play", kind: "seo", x: X(11.1), y: GY, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7507 });
 
   // --- the Long Gallery upstairs: the Teahouse, the art in three groups on display screens (a pair, the
   // hero piece, a salon of five), a small offering box between the first two, the Request Board by the

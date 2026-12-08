@@ -371,11 +371,9 @@ export function shiraito(b: WorldBuilder): void {
   // (strictly below walk line & clear of waterfalls, waterwheel & lanterns; explicit seeds 7919 * 621..622 -> 0 reseed!)
   b.sprite({ id: "shiraito-west-overhang-vines", plane: "play", kind: "swayvine", x: h(83.65), y: footY + h(1.35), p: { w: 68, h: 44, count: 3, phase: 1.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 621 });
   b.sprite({ id: "shiraito-ramp-boulder-vines",  plane: "play", kind: "swayvine", x: h(102.85), y: yOn(DIAG, h(102.85)) + h(1.65), p: { w: 66, h: 42, count: 3, phase: 3.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 622 });
-  // Round 30 W9: kite-master (canon waterfall shrine maiden mizuha) shifted cleanly off the 91.45 H white waterfall
-  // stripe onto the wide open 88.25 H village clearing (between crate 87.73 H & drying rack 88.75 H, 53px west of
-  // spawn 88.8 H) backed 100% by darker wet-slate chasm rock so her pale silhouette pops crisply!
-  // kuro (1.22x tall wandering ronin) stands on Shiraito's east village shelf (95.95 H, clear of old-inn, lantern & pine).
-  b.sprite({ id: "kite-master",             plane: "play", kind: "seo",            x: h(88.25), y: footY,           p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7510 });
+  // (Dex 12-09, the revealing cast away from the start) Mizuha (id "kite-master") moved out to the Tsuji crossroads
+  // (tsuji.ts). kuro (1.22x tall wandering ronin) stands on Shiraito's east village shelf (95.95 H, clear of old-inn,
+  // lantern & pine).
   b.sprite({ id: "kuro",                    plane: "play", kind: "seo",            x: h(95.95), y: footY,           p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7524 });
   b.usable({ id: "old-inn", x0: h(92.2), y0: footY - h(1.6), x1: h(94.1), y1: footY, label: "the old inn", action: { kind: "say", text: "An old inn, its door boarded up. The planks look newer than the door." } });
 

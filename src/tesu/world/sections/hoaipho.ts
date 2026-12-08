@@ -513,10 +513,12 @@ export function hoaipho(b: WorldBuilder): void {
 
   // --- Canon Hoài Phố harbour cast bustling along the quay & boardwalk (cast.json + NpcDraw)
   b.sprite({ id: "town-m2", plane: "play", kind: "seo", x: h(95.0), y: QUAY_Y, p: {}, frames: 1, flip: false, reflect: true, seed: nextSeed() });
-  b.sprite({ id: "hp-mai", plane: "play", kind: "seo", x: h(115.0), y: QUAY_Y, p: {}, frames: 1, flip: false, reflect: true, seed: nextSeed() });
+  // (Dex 12-09, the revealing cast away from the start) Mai and Sen moved out to Yuemen and Kumoji (yuemen.ts,
+  // shanshui.ts); their seed draws stay so nothing after them reseeds
+  nextSeed();
   b.sprite({ id: "npc-m3", plane: "play", kind: "seo", x: h(121.3), y: QUAY_Y, p: {}, frames: 1, flip: false, reflect: true, seed: nextSeed() });
   b.sprite({ id: "mirror-polisher", plane: "play", kind: "seo", x: h(126.4), y: QUAY_Y, p: {}, frames: 1, flip: true, reflect: true, seed: nextSeed() });
-  b.sprite({ id: "hp-sen", plane: "play", kind: "seo", x: h(144.8), y: QUAY_Y, p: {}, frames: 1, flip: true, reflect: true, seed: nextSeed() });
+  nextSeed();
   b.sprite({ id: "town-m3", plane: "play", kind: "seo", x: h(152.4), y: QUAY_Y, p: {}, frames: 1, flip: true, reflect: true, seed: nextSeed() });
 
   // --- the waterwheel lift: braided twin cables down the massif's face feeding straight into hp-lift-cage's top pulley

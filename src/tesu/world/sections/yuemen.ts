@@ -99,9 +99,12 @@ export function yuemen(b: WorldBuilder): void {
   // raised clear above the scaled stall roofs (with flanking lanterns off stall eaves) and cleanly below the flume!
   b.sprite({ id: "yuemen-string-w", plane: "play", kind: "yuemen.string", x: RING_CX, y: RING_CY, p: { poles: [h(342.4) - RING_CX, h(347.2) - RING_CX, h(352.6) - RING_CX, h(357.4) - RING_CX], r: RING_R, h: 274, heights: [306, 276, 224, 184] }, frames: 8, fps: 5, reflect: false });
   b.sprite({ id: "yuemen-string-e", plane: "play", kind: "yuemen.string", x: RING_CX, y: RING_CY, p: { poles: [h(361.9) - RING_CX, h(366.0) - RING_CX], r: RING_R, h: 274 }, frames: 8, fps: 5, reflect: false });
-  // Canon fox-mask dancer Hinoe, Hayate & night-hunt broker Black Lotus along the Yuemen arc (Round 25/29/30 sync #546)
+  // Canon fox-mask dancer Hinoe & night-hunt broker Black Lotus along the Yuemen arc (Round 25/29/30 sync #546), and
+  // (Dex 12-09, the revealing cast away from the start; Hayate went to the Hall's Long Gallery) the tanuki peddler Pon
+  // from the Hall and Mai, the lantern maker, from Hoai Pho: a market's peddler and its lanterns
+  b.sprite({ id: "pon", plane: "play", kind: "seo", x: h(348.9), y: ringTop(h(348.9)), p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7526 });
   b.sprite({ id: "hinoe", plane: "play", kind: "seo", x: h(351.8), y: ringTop(h(351.8)), p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7522 });
-  b.sprite({ id: "hayate", plane: "play", kind: "seo", x: h(354.6), y: ringTop(h(354.6)), p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7507 });
+  b.sprite({ id: "hp-mai", plane: "play", kind: "seo", x: h(354.6), y: ringTop(h(354.6)), p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7527 });
   b.sprite({ id: "black-lotus", plane: "play", kind: "seo", x: h(358.9), y: ringTop(h(358.9)), p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7525 });
   // folded-market crates, barrels & glazed jars seated cleanly into the stone coping beside the stalls
   b.piece("play", "op.barrel", h(346.1), ringTop(h(346.1)) + 6, { h: 34 }, { z: 1 });

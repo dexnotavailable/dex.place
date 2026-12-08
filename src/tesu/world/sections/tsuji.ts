@@ -104,6 +104,10 @@ export function tsuji(b: WorldBuilder): void {
   b.sprite({ id: "tsuji-shrine-bell-e", plane: "play", kind: "op.eavebell", x: h(387.4) + 107, y: TSUJI_Y - 137, p: { phase: 0.66, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8011 });
   // Giant Abbot Gen (`1.46x` canon monk) beside the crossroads rest shrine, nudged cleanly clear of shrine east eave (Round 29 Addendum)
   b.sprite({ id: "abbot-gen", plane: "play", kind: "seo", x: h(388.95), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7506 });
+  // (Dex 12-09, the revealing cast away from the start) Ren from the Hall's Long Gallery, by the flume's mouth, and
+  // Mizuha (id "kite-master"), the shrine maiden, from Shiraito, on the street east of the rest shrine
+  b.sprite({ id: "ren", plane: "play", kind: "seo", x: h(382.2), y: TSUJI_Y, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7504 });
+  b.sprite({ id: "kite-master", plane: "play", kind: "seo", x: h(392.7), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7510 });
   // grounded wayside street props (stone lantern, bench, tea barrels, jars & crates — clear of Zhusha spawn at 390 H!)
   b.piece("play", "court.lanternpillar", h(384.9), TSUJI_Y, { h: 168, lit: true, s: 0.88 }, { z: 1 });
   // Round 51 P31: Live breathing amber candle flame locked 1:1 inside Tsuji Crossroads wayside stone lantern firebox
@@ -202,6 +206,9 @@ function chainStair(b: WorldBuilder): void {
   b.sprite({ id: "peak-meadow-1", plane: "play", under: true, kind: "alpinegrass", x: h(374.2), y: PEAK_Y, p: { w: 74, h: 18, blades: 19, slope: 0, flowers: 2, phase: 3.3 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6286 });
   // Master Tie welcoming climbers on The Peak's open Needle stone crown beside the bench, cleanly clear of banner & pines (Round 29 P9)
   b.sprite({ id: "master-tie", plane: "play", kind: "seo", x: h(372.3), y: PEAK_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7520 });
+  // (Dex 12-09, the revealing cast away from the start) Kagura (id "mai"), the blade for hire, from the Hall's notice
+  // wall: up here with the swordsmith, in the summit gazebo (the crown's walkable deck is only 366.4..368.4 H)
+  b.sprite({ id: "mai", plane: "play", kind: "seo", x: h(366.75), y: PEAK_Y, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7500 });
   // summit sanctuary dressing across the Needle crown: stone lantern pillar & wayside bench
   b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0 });
   // Round 51 P31: Live breathing amber candle flame locked 1:1 inside The Peak summit stone lantern firebox
@@ -250,6 +257,9 @@ function eastward(b: WorldBuilder): void {
   });
   // Armored mountain sentinel + canon hooded Kite Master resting on East Pavilion's lower cedar deck (Round 28/29 sync #536)
   b.sprite({ id: "kite-master-pav", plane: "play", kind: "seo", x: h(456.2), y: PAV_Y, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7523 });
+  // (Dex 12-09, the revealing cast away from the start) Ruyi (id "sen"), the Hall's gallery hostess, now the
+  // pavilion's: on the deck where the bridge comes in, west of the first flight
+  b.sprite({ id: "sen", plane: "play", kind: "seo", x: h(454.8), y: PAV_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7503 });
   b.sprite({ id: "town-m4", plane: "play", kind: "seo", x: h(458.4), y: PAV_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7521 });
   const flights: [number[], number[]][] = [
     // [the flight (x increasing), the landing at its top]

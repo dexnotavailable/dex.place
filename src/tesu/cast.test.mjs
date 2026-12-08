@@ -137,6 +137,19 @@ test("Round 27 G8: NPC proximity turning (~2.5 H), Hall floor isolation, counter
   assert.equal(cat.facing, 1, "hall-cat stays curled facing its resting direction");
 });
 
+test("Dex 12-09: the most revealing cast stand far from the start; those who explore find them", () => {
+  // "if im showing this to my mom i dont want instant flashbang LOL, those who explore can get their well earned eye
+  // candy": nobody in this list stands in the Hall of Works (the portfolio's front door), on Hoai Pho's quay or in
+  // Shiraito, or anywhere west of Kumoji (the opening lands at Kagami, x 100 H)
+  const w = buildWorld();
+  const revealing = ["mai", "pon", "sen", "ren", "hp-mai", "hp-sen", "kite-master", "hinoe", "black-lotus", "kite-master-pav"];
+  for (const id of revealing) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp, `${id} placed`);
+    assert.ok(sp.x >= 260 * H && sp.y < 200 * H, `${id} stands out east, past Kumoji, above the interiors (x ${(sp.x / H).toFixed(1)} H, y ${(sp.y / H).toFixed(1)} H)`);
+  }
+});
+
 test("Round 29 G10: all 22 cast.json NPCs grounded cleanly on world geometry & Kagami lift lantern live", async () => {
   const { Collision } = await import("./collide.ts");
   const w = buildWorld();
@@ -222,8 +235,8 @@ test("Round 32 G13: box-free floating canon NPC lore whispers & Kite/Flume ride 
     ["hinoe", "Stay for the night dance."],
     ["hayate", "Race you to the Peak?"],
     ["mai", "A clean blade earns coin."],
-    ["pon", "Best wares in the Hall!"],
-    ["sen", "Enjoy the gallery, dear."],
+    ["pon", "Best wares in the market!"],
+    ["sen", "Enjoy the view, dear."],
     ["ren", "Keep your guard up."],
     ["hp-mai", "Fresh lanterns at dusk."],
     ["hp-sen", "Careful on the planks, Hat."],
@@ -245,7 +258,7 @@ test("Round 32 G13: box-free floating canon NPC lore whispers & Kite/Flume ride 
   ];
   // Excludes interactive counters hanko & seo, picks single closest canon NPC (pon over mai)
   const hit = pickNpcWhisper(cands, 1020, 500);
-  assert.ok(hit && hit.id === "pon" && hit.text === "Best wares in the Hall!", `closest whisper is pon (got ${hit?.id})`);
+  assert.ok(hit && hit.id === "pon" && hit.text === "Best wares in the market!", `closest whisper is pon (got ${hit?.id})`);
   // Strictly suppressed during active boss bouts, open modals, or high-speed dashes
   assert.equal(pickNpcWhisper(cands, 1580, 500, { boutBusy: true }), null, "suppressed during Prize Court bout");
   assert.equal(pickNpcWhisper(cands, 1020, 500, { suppressed: true }), null, "suppressed while modal/ride/opening active");
