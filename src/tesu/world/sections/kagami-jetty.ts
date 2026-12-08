@@ -51,8 +51,12 @@ export function kagamiJetty(b: WorldBuilder): void {
   const jp: JettyP = { w: W, water, west, east, gap: [LIFT_X - 88 - JETTY_X0, LIFT_X + 19 - JETTY_X0], sag: [[880, 1.5], [2240, 1.2], [3420, 1.6], [4660, 1.3], [5244, 1.4]], shade };
 
   // the great pine on the east lip (behind the jetty): rooted on the shelf against the road's
-  // rock, its long arm reaching west over the station and the jetty's end
-  b.piece("play", "op.pine", h(108.72), DECK_Y + 46, { h: 530, dir: -1, arm: [570, 0.86], bend: -0.25, armsFrom: 0.8, roots: 0, grip: 22, cast: [16, 11] }, { z: 1, seed: seed() });
+  // rock, its long arm reaching west over the station and the jetty's end.
+  // Round 50 W29: split cleanly at splitU=0.46 so the rock-solid static lower trunk stays baked
+  // at z:1 BEHIND op.jetty (z:2) & op.landing (z:3), while the sweeping 570px western canopy &
+  // crown breathe gently in an 8f @ 4fps alpine breeze reflected live in Kagami Lake (0 ghost doubles!).
+  const greatPineSeed = seed();
+  b.piece("play", "peakpine", h(108.72), DECK_Y + 46, { h: 530, dir: -1, arm: [570, 0.86], bend: -0.25, armsFrom: 0.8, roots: 0, grip: 22, cast: [16, 11], part: "trunk", splitU: 0.46 }, { z: 1, seed: greatPineSeed });
 
   // the jetty: its plate (the piles; the deck as the lake sees it)
   const jet = b.piece("play", "op.jetty", JETTY_X0, DECK_Y, { ...jp, part: "plate" }, { z: 2 });
@@ -64,6 +68,9 @@ export function kagamiJetty(b: WorldBuilder): void {
   // (kagami9 round 1, the critic's W2-7: the deck stopped at the rock with no landing) the rock the deck
   // runs into, on the front plane in front of its last span (west of its end only: past it is the vista's)
   b.piece("front", "op.landing", JETTY_X1, DECK_Y, { end: "join", ground: [], water }, { z: 2, reflect: false, seed: fresh(5) });
+  // Round 50 W29: live swaying upper canopy & 570px cantilevered western arm of the Lift-Tower Great Pine
+  // (registered BEFORE jetty-face & lift-top-station, 0px seamless trunk scarf-joint at splitU=0.46, live lake reflection!)
+  b.sprite({ id: "kagami-great-pine-canopy", plane: "play", kind: "peakpine", x: h(108.72), y: DECK_Y + 46, p: { h: 530, dir: -1, arm: [570, 0.86], bend: -0.25, armsFrom: 0.8, roots: 0, grip: 22, part: "canopy", splitU: 0.46, sway: 1.05, phase: 0.6 }, frames: 8, fps: 4, reflect: true, seed: greatPineSeed });
   // its lit face, in sprites the lake does not mirror (+4px overlap eliminates 1px seams at fractional zoom)
   for (let i = 0, x = -4; x < W; i++, x += 800) {
     b.sprite({ id: `jetty-face-${i}`, plane: "play", kind: "op.jetty", x: JETTY_X0, y: DECK_Y, p: { ...jp, part: "face", from: x, to: Math.min(W, x + 804), plan: jet.seed }, frames: 1, reflect: false, seed: seed() });

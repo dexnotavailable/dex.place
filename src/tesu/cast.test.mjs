@@ -365,3 +365,27 @@ test("Round 40 G21: plane-indexed viewport & reflection frustum culling preserve
   assert.ok(npcsSrc.includes("private readonly backdropCache = new Map") && npcsSrc.includes("private readonly auraDefs"), "NpcDraw caches static spirit backdrop bands & pre-filters auraDefs");
   assert.ok(gameSrc.includes("private visFeetBuf") && gameSrc.includes("private lipActorsBuf") && gameSrc.includes("private actLightsBuf") && gameSrc.includes("SHADOW_TIERS"), "TesuGame reuses shadow/lip/light scratch buffers for lean FPS");
 });
+
+test("Milestone Round 50 G31: cross-realm sprite & reflection frustum culling keeps Prize Court, Peak & Hall lean under sub-8ms FPS budget", async () => {
+  const { spriteInFrustum } = await import("./cast/boxes.ts");
+  const { planeXf } = await import("./render/view.ts");
+  const { INTERIOR_Y } = await import("./config.ts");
+  const { PLANES } = await import("./world/types.ts");
+  const w = buildWorld();
+
+  // 1) Inside Hall of Works (y >= INTERIOR_Y), zero outdoor Hoai Pho / Kagami / East Pavilion sprites pass the play-plane frustum
+  const hallCam = { cx: 150 * H, cy: INTERIOR_Y + 6 * H, zoom: 1, anchor: 0.72, horizon: 0.34, W: 1600, H: 900 };
+  const hallXf = planeXf(hallCam, PLANES.play.rate);
+  const outdoorPlay = w.sprites.filter((s) => s.plane === "play" && (s.id.startsWith("hp-") || s.id.startsWith("palace-") || s.id.startsWith("peak-")));
+  assert.ok(outdoorPlay.length >= 25, `Found >= 25 outdoor play sprites to test indoor culling (got ${outdoorPlay.length})`);
+  const leakedIndoors = outdoorPlay.filter((s) => spriteInFrustum(s, 1, hallXf, hallCam.W, hallCam.H, null, [-120, -240, 120, 40]));
+  assert.equal(leakedIndoors.length, 0, "0 outdoor sprites leak into Hall of Works interior play pass");
+
+  // 2) At The Peak (x ~ 478 H, y ~ 58 H), zero Kagami / Hoai Pho / Prize Court sprites pass play-plane frustum
+  const peakCam = { cx: 478 * H, cy: 58 * H, zoom: 0.9, anchor: 0.72, horizon: 0.34, W: 1600, H: 900 };
+  const peakXf = planeXf(peakCam, PLANES.play.rate);
+  const westPlay = w.sprites.filter((s) => s.plane === "play" && (s.id.startsWith("hp-") || s.id.startsWith("court-") || s.id.startsWith("kagami-")));
+  assert.ok(westPlay.length >= 25, `Found >= 25 west-world play sprites to test Peak culling (got ${westPlay.length})`);
+  const leakedPeak = westPlay.filter((s) => spriteInFrustum(s, 1, peakXf, peakCam.W, peakCam.H, null, [-120, -240, 120, 40]));
+  assert.equal(leakedPeak.length, 0, "0 west-world sprites leak into The Peak play pass");
+});

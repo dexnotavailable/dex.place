@@ -943,3 +943,41 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   }
   assert.ok(ymMedPx >= 120 && ymMedDiff >= 120, `Yuemen Moon-Bridge frieze medallions render animated antique-gold glint (px=${ymMedPx}, diff=${ymMedDiff})`);
 });
+
+test("Milestone Round 50 P30: Complete 12-bell Ink Palace imperial skyline & Hall grand skylight golden dust shafts", () => {
+  const w = buildWorld();
+  const r50BellIds = [
+    "palace-wing-w-bell-2f-w", "palace-wing-w-bell-2f-e",
+    "palace-wing-e-bell-2f-w", "palace-wing-e-bell-2f-e",
+    "palace-watchtower-bell-mid-w", "palace-watchtower-bell-mid-e",
+  ];
+  for (const id of r50BellIds) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Ink Palace R50 eave wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  const allPalaceBells = w.sprites.filter((s) => s.kind === "op.eavebell");
+  assert.equal(allPalaceBells.length, 12, `Ink Palace unified imperial skyline has all 12 live eave wind-bells (got ${allPalaceBells.length})`);
+  const skyMotes = w.sprites.find((s) => s.id === "hall-skylight-motes" && s.kind === "hall.dust");
+  assert.ok(skyMotes && skyMotes.p.skylight === true && (skyMotes.frames ?? 1) >= 8 && (skyMotes.fps ?? 0) >= 4, `Hall grand skylight golden dust shaft sprite live (${skyMotes?.frames}f @ ${skyMotes?.fps}fps)`);
+  // Verify full-height skylight shaft animates cleanly between frames 0 & 4 and leaks 0px onto 2F gallery fascia
+  const smF0 = new IdxBuf(300, 1300), smF4 = new IdxBuf(300, 1300);
+  painter("hall.dust").paint(ctxFor(smF0, 1, 180, 1440, 7919 * 7966), { ...skyMotes.p, frame: 0 });
+  painter("hall.dust").paint(ctxFor(smF4, 1, 180, 1440, 7919 * 7966), { ...skyMotes.p, frame: 4 });
+  const fasciaBand = skyMotes.p.gaps[0];
+  let fasciaLeak = 0, upperMotePx = 0, skyDiff = 0;
+  for (let ly = Math.ceil(fasciaBand[0]) + 1; ly < Math.floor(fasciaBand[1]); ly++) {
+    for (let x = 0; x < 300; x++) {
+      if (smF0.get(x, 1440 + ly) !== 0 || smF4.get(x, 1440 + ly) !== 0) fasciaLeak++;
+    }
+  }
+  for (let y = 0; y < 1300; y++) {
+    for (let x = 0; x < 300; x++) {
+      const a = smF0.get(x, y), b = smF4.get(x, y);
+      if (a !== 0) upperMotePx++;
+      if (a !== b) skyDiff++;
+    }
+  }
+  assert.equal(fasciaLeak, 0, `hall-skylight-motes leaks 0px onto 2F gallery fascia beam (got ${fasciaLeak})`);
+  assert.ok(upperMotePx >= 20 && upperMotePx <= 220, `hall-skylight-motes paints crisp airy golden specks w/ zero muddy wash (${upperMotePx} px)`);
+  assert.ok(skyDiff >= 45, `hall-skylight-motes visibly animates diagonally down the shaft (${skyDiff} diff px)`);
+});

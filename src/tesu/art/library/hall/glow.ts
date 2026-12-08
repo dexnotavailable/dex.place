@@ -233,6 +233,15 @@ export interface DustP {
   lean: number;
   w: number;
   n: number;
+  /** Optional vertical span (local y, negative up from foot) for grand upper skylight dust shafts (Milestone Round 50 P30). */
+  yTop?: number;
+  yBot?: number;
+  /** Optional occluded horizontal bands [top, bottom] (e.g. gallery fascia) where no motes draw. */
+  gaps?: [number, number][];
+  /** Optional play-plane boxes [x0, y0, x1, y1] (e.g. 2F art display screens) kept 100% clear of specks. */
+  skip?: [number, number, number, number][];
+  /** Graceful 8-frame diagonal golden sunlit skylight-shaft mode (zero muddy wash, smooth twinkle fade). */
+  skylight?: boolean;
   frame?: number;
 }
 
@@ -240,9 +249,63 @@ const DUST_FRAMES = 16;
 
 export const dust = definePainter<DustP>("hall.dust", {
   bounds(p) {
-    return [-p.lean - p.w, -p.h, p.w + 4, 4];
+    const y0 = p.yTop ?? -p.h;
+    const y1 = p.yBot ?? 4;
+    const tTop = clamp(-y0 / Math.max(1, p.h), 0, 1);
+    const tBot = clamp(-y1 / Math.max(1, p.h), 0, 1);
+    const xL = Math.min(-p.lean * tTop, -p.lean * tBot) - p.w * 0.8 - 8;
+    const xR = Math.max(-p.lean * tTop, -p.lean * tBot) + p.w * 0.8 + 8;
+    return [xL, y0 - 8, xR, y1 + 8];
   },
   paint(c, p) {
+    if (p.skylight) {
+      // Grand Milestone Round 50 P30: delicate diagonal golden sunlit dust specks drifting lazily down the
+      // Hall of Works central skylight shaft from 3F through 2F toward the 1F reception hall (0 muddy wash!)
+      const f = (p.frame ?? 0) % 8;
+      const tt = f / 8;
+      const yTop = p.yTop ?? -p.h * 0.8;
+      const yBot = p.yBot ?? -p.h * 0.14;
+      const span = Math.max(40, yBot - yTop);
+      const slopeX = p.lean / Math.max(1, p.h);
+      const rays: readonly number[] = [-0.42, 0.04, 0.44];
+
+      for (let i = 0; i < p.n; i++) {
+        const phase = (tt + hash(i, 1, c.seed)) % 1;
+        const vis = Math.sin(phase * Math.PI);
+        if (vis < 0.22) continue;
+
+        // Evenly stratify motes down the shaft height so 3F, 2F & upper-1F all breathe harmoniously
+        const yFrac = (i + 0.5 + (hash(i, 3, c.seed) - 0.5) * 0.65) / Math.max(1, p.n);
+        const baseY = yTop + clamp(yFrac, 0.02, 0.98) * span;
+        // Lazy diagonal downward-right drift along the shaft + soft air-current curl (seamless fade wrap!)
+        const driftY = (phase - 0.5) * 26;
+        const ly = baseY + driftY;
+        if (ly < yTop - 4 || ly > yBot + 4) continue;
+        if (p.gaps && p.gaps.some((g) => ly > g[0] && ly < g[1])) continue;
+
+        const t = clamp(-ly / Math.max(1, p.h), 0, 1);
+        const axis = -p.lean * t;
+        const half = (p.w * (1 - 0.15 * t)) * 0.5;
+        // Gently cluster ~60% of specks near the 3 natural skylight ray axes for authentic diagonal shaft depth
+        const rPick = rays[i % rays.length]!;
+        const xSpread = i % 5 < 3
+          ? rPick + (hash(i, 2, c.seed) - 0.5) * 0.34
+          : (hash(i, 2, c.seed) * 2 - 1) * 0.88;
+        const lx = axis + xSpread * half + driftY * slopeX + Math.sin(phase * Math.PI * 2 + i * 1.7) * 3.8;
+        if (p.skip && p.skip.some((b) => lx > b[0] - 4 && lx < b[2] + 4 && ly > b[1] - 4 && ly < b[3] + 4)) continue;
+
+        const X = Math.round(c.X(lx)), Y = Math.round(c.Y(ly));
+        const col = vis > 0.80 ? P.paper[0]! : vis > 0.48 ? P.gold[0]! : P.ember[1]!;
+        c.buf.set(X, Y, col);
+        // Select warm golden peak motes get a delicate 1px sunlit shimmer tail aligned with the diagonal shaft
+        if (vis > 0.72 && hash(i, 6, c.seed) > 0.52 && c.d >= 1) {
+          c.buf.set(X, Y - 1, P.gold[0]!);
+          if (vis > 0.88 && hash(i, 7, c.seed) > 0.60) c.buf.set(X + 1, Y + 1, P.ember[0]!);
+        }
+      }
+      return;
+    }
+
     const f = (p.frame ?? 0) % DUST_FRAMES;
     const tt = f / DUST_FRAMES;
     for (let i = 0; i < p.n; i++) {

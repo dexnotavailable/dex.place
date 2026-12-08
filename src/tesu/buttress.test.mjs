@@ -2200,3 +2200,70 @@ test("Round 49 W28: The Peak wind-swaying summit pines & eastern terrace/root mo
   const pv = world.sprites.find((s) => s.id === "peak-east-cliff-vines");
   assert.ok(pv && pv.plane === "play" && pv.kind === "swayvine" && pv.frames === 6 && pv.reflect === false, "W28 peak-east-cliff-vines registered cleanly");
 });
+
+test("Round 50 W29: Kagami Lift-Tower Great Pine & Prize Court East Launch Pine live breeze flex (0 ghost doubles, 0 P.ink)", () => {
+  const world = buildWorld();
+
+  // 1. Kagami Lift-Tower Great Pine: static lower trunk at z:1 behind op.landing + live 8f @ 4fps canopy reflected in Kagami Lake
+  const oldJettyPine = world.pieces.filter((p) => p.kind === "op.pine" && p.x >= 107 * 96 && p.x <= 110 * 96);
+  assert.equal(oldJettyPine.length, 0, `W29 zero static op.pine ghost double at Kagami Lift Tower (got ${oldJettyPine.length})`);
+  const trunkPiece = world.pieces.find((p) => p.kind === "peakpine" && p.p?.part === "trunk" && p.x >= 107 * 96 && p.x <= 110 * 96);
+  assert.ok(trunkPiece && trunkPiece.z === 1 && trunkPiece.p?.splitU === 0.46, "W29 Kagami Great Pine lower trunk piece baked at z:1 behind op.landing");
+  const canopyIdx = world.sprites.findIndex((s) => s.id === "kagami-great-pine-canopy");
+  const liftIdx = world.sprites.findIndex((s) => s.id === "lift-top-station");
+  assert.ok(canopyIdx >= 0 && canopyIdx < liftIdx, `W29 kagami-great-pine-canopy registered BEFORE lift-top-station (${canopyIdx} < ${liftIdx})`);
+  const canopy = world.sprites[canopyIdx];
+  assert.ok(canopy.plane === "play" && canopy.kind === "peakpine" && canopy.p?.part === "canopy" && canopy.frames === 8 && canopy.fps === 4 && canopy.reflect === true, "W29 kagami-great-pine-canopy configured cleanly with live lake reflection");
+  {
+    const bb = painter("peakpine").bounds(canopy.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("peakpine").paint(ctxFor(f0, 1, 0, 0, canopy.seed), { ...canopy.p, frame: 0 });
+    painter("peakpine").paint(ctxFor(f2, 1, 0, 0, canopy.seed), { ...canopy.p, frame: 2 });
+    let diff = 0, inkPx = 0, seamDiff = 0;
+    const seamY = -canopy.p.h * 0.72 * canopy.p.splitU;
+    for (let y = 0; y < f0.h; y++) {
+      const ly = f0.oy + y + 0.5;
+      for (let x = 0; x < f0.w; x++) {
+        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
+        if (v0 === P.ink || v2 === P.ink) inkPx++;
+        if (v0 !== v2) {
+          diff++;
+          if (ly >= seamY - 2) seamDiff++;
+        }
+      }
+    }
+    assert.equal(inkPx, 0, `W29 kagami-great-pine-canopy paints 0 P.ink (got ${inkPx})`);
+    assert.equal(seamDiff, 0, `W29 kagami-great-pine-canopy trunk scarf-joint stays 0px locked (seamDiff=${seamDiff})`);
+    assert.ok(diff >= 10000, `W29 kagami-great-pine-canopy sweeps smoothly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Prize Court East Launch Cliff Pine: live 8f @ 4fps near-plane nearpinesway sprite (0 ghost double, west nearpine intact for manifest parity)
+  const remainingNearPines = world.pieces.filter((p) => p.kind === "court.nearpine");
+  assert.equal(remainingNearPines.length, 1, `W29 only west court.nearpine remains static for manifest parity (got ${remainingNearPines.length})`);
+  assert.ok(Number(remainingNearPines[0].p?.lean) > 0, "W29 remaining static nearpine is west (lean > 0)");
+  const eastLaunch = world.sprites.find((s) => s.id === "court-east-launch-pine");
+  assert.ok(eastLaunch && eastLaunch.plane === "near" && eastLaunch.kind === "nearpinesway" && eastLaunch.frames === 8 && eastLaunch.fps === 4 && eastLaunch.reflect === false, "W29 court-east-launch-pine registered cleanly");
+  {
+    const bb = painter("nearpinesway").bounds(eastLaunch.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("nearpinesway").paint(ctxFor(f0, 1, 0, 0, eastLaunch.seed), { ...eastLaunch.p, frame: 0 });
+    painter("nearpinesway").paint(ctxFor(f2, 1, 0, 0, eastLaunch.seed), { ...eastLaunch.p, frame: 2 });
+    let canopyDiff = 0, rootDiff = 0, inkPx = 0;
+    for (let y = 0; y < f0.h; y++) {
+      const ly = f0.oy + y + 0.5;
+      for (let x = 0; x < f0.w; x++) {
+        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
+        if (v0 === P.ink || v2 === P.ink) inkPx++;
+        if (v0 !== v2) {
+          if (ly >= -60) rootDiff++;
+          else canopyDiff++;
+        }
+      }
+    }
+    assert.equal(inkPx, 0, `W29 court-east-launch-pine paints 0 P.ink (got ${inkPx})`);
+    assert.equal(rootDiff, 0, `W29 court-east-launch-pine cliff-fissure roots & lower trunk stay 0px locked (rootDiff=${rootDiff})`);
+    assert.ok(canopyDiff >= 8000, `W29 court-east-launch-pine boughs & tufted crowns sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
+  }
+});

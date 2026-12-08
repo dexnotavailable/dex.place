@@ -4,7 +4,7 @@
 
 import { definePainter, type PaintCtx } from "../painter.ts";
 import { P } from "../palette.ts";
-import { clamp, fbm, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } from "../raster.ts";
+import { IdxBuf, clamp, fbm, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } from "../raster.ts";
 import { faceCached, prepFace } from "../library/opening/face.ts";
 import { needlePad } from "../library/opening/flora.ts";
 
@@ -1736,9 +1736,23 @@ export interface PeakPineP {
   phase?: number;
   /** 0..7 seamless 8-frame alpine wind sway cycle. */
   frame?: number;
+  /** Optional split mode: "trunk" paints rock-solid static lower trunk (behind foreground landings), "canopy" paints live swaying upper trunk + boughs + arm from splitU upward, "full" (default) paints whole tree. */
+  part?: "full" | "trunk" | "canopy";
+  /** Trunk height share where "trunk" ends and "canopy" begins (default 0.46 when split). */
+  splitU?: number;
+  /** Optional cast shadow on rock already painted behind the tree: [dx, dy] px. */
+  cast?: [number, number];
 }
 
 const PEAK_BARK = [P.earth[3]!, P.timber[4]!, P.timber[5]!, P.umber[3]!, P.timber[6]!];
+
+const PEAK_SHADE_OF = ((): Map<number, number> => {
+  const m = new Map<number, number>();
+  for (const [ramp, k] of [[P.karst, 2], [P.moss, 2], [P.earth, 1], [P.stone, 2], [P.pine, 1]] as const) {
+    ramp.forEach((v, i) => m.set(v, ramp[Math.min(ramp.length - 1, i + k)]!));
+  }
+  return m;
+})();
 
 function ppSmooth01(a: number, b: number, v: number): number {
   const t = clamp((v - a) / Math.max(1e-6, b - a), 0, 1);
@@ -1805,36 +1819,59 @@ function ppDeadStub(c: PaintCtx, x: number, y: number, ang: number, len: number,
 export const peakpine = definePainter<PeakPineP>("peakpine", {
   bounds(p) {
     const dir = p.dir ?? 1;
-    const reach = p.arm ? p.arm[0] + p.h * 0.26 : 0;
+    const bend = p.bend ?? 1;
     const grip = p.grip ?? p.h * 0.18;
-    const fwd = p.h * 1.18 + reach + 24;
+    const part = p.part ?? "full";
+    const splitU = p.splitU ?? 0.46;
+    if (part === "trunk") {
+      const trunkSpan = Math.abs(p.h * bend * 0.50) + p.h * 0.14 + (p.roots ?? p.h * 0.18) + 28;
+      return [-trunkSpan, -Math.ceil(p.h * 0.72 * (splitU + 0.05)) - 12, trunkSpan, Math.max(p.h * 0.12 + 10, grip + 16)];
+    }
+    const y1 = part === "canopy" ? -Math.floor(p.h * 0.72 * splitU) + 14 : Math.max(p.h * 0.16 + 10, grip + 16);
+    if (p.arm) {
+      const trunkLean = Math.abs(p.h * bend * 0.48);
+      const fwd = trunkLean + p.arm[0] + p.h * 0.24 + 28;
+      const back = trunkLean + p.h * 0.30 + 24;
+      const y0 = -p.h * 0.98 - 24;
+      return [dir >= 0 ? -back : -fwd, y0, dir >= 0 ? fwd : back, y1];
+    }
+    const fwd = p.h * 1.18 + 24;
     const back = p.h * 0.65 + 20;
-    return [
-      dir >= 0 ? -back : -fwd,
-      -p.h * 1.18 - (reach ? p.h * 0.12 : 0),
-      dir >= 0 ? fwd : back,
-      Math.max(p.h * 0.16 + 10, grip + 16),
-    ];
+    return [dir >= 0 ? -back : -fwd, -p.h * 1.18, dir >= 0 ? fwd : back, y1];
   },
   paint(c, p) {
+    if (p.cast) {
+      const b0 = c.buf, d0 = c.d;
+      const ox = Math.round(p.cast[0] * d0), oy = Math.round(p.cast[1] * d0);
+      const m = new IdxBuf(b0.w, b0.h, b0.ox - ox, b0.oy - oy, d0);
+      peakpine.paint({ ...c, buf: m }, { ...p, cast: undefined });
+      for (let i = 0; i < m.px.length; i++) {
+        if (!m.px[i]) continue;
+        const dk = PEAK_SHADE_OF.get(b0.px[i]!);
+        if (dk !== undefined) b0.px[i] = dk;
+      }
+    }
     const b = c.buf, d = c.d, seed = c.seed;
     const H = p.h, dir = p.dir ?? 1;
     const bend = p.bend ?? 1;
     const great = !!p.arm;
+    const part = p.part ?? "full";
+    const splitU = p.splitU ?? 0.46;
+    const flexStart = part === "full" ? 0.22 : splitU;
     const f = ((p.frame ?? 0) % 8 + 8) % 8;
     const ang0 = (f / 8) * Math.PI * 2 + (p.phase ?? 0);
-    const amp = p.sway ?? 1;
-    // Calm alpine breeze with gentle harmonic gust (0px displacement at trunk roots!)
+    const amp = part === "trunk" ? 0 : (p.sway ?? 1);
+    // Calm alpine breeze with gentle harmonic gust (0px displacement at trunk roots & splitU seam!)
     const gust = (phaseLag: number): number =>
       (Math.sin(ang0 - phaseLag) + 0.22 * Math.sin(2 * (ang0 - phaseLag) + 0.65)) * amp;
     const r = rng(seed);
 
-    // 1. Trunk centerline: rock-solid roots (u <= 0.25), subtle firm wind-flex in upper trunk
+    // 1. Trunk centerline: rock-solid roots (u <= flexStart), subtle firm wind-flex in upper trunk
     const pts: [number, number][] = [];
     if (great) {
       for (let k = 0; k <= 16; k++) {
         const u = k / 16;
-        const flex = Math.pow(ppSmooth01(0.22, 1.0, u), 1.65);
+        const flex = Math.pow(ppSmooth01(flexStart, 1.0, u), 1.65);
         const wdx = dir * gust(u * 0.45) * 2.4 * flex;
         const wdy = gust(u * 0.45 + 0.35) * 0.65 * flex;
         pts.push([
@@ -1849,7 +1886,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         const u = k / 16;
         const th = (0.08 + 0.86 * ppSmooth01(0.14, 0.86, u)) * bend;
         x += dir * Math.tan(th) * (H * 0.72 / 16);
-        const flex = Math.pow(ppSmooth01(0.22, 1.0, u), 1.65);
+        const flex = Math.pow(ppSmooth01(flexStart, 1.0, u), 1.65);
         const wdx = dir * gust(u * 0.42) * 2.8 * flex;
         const wdy = gust(u * 0.42 + 0.3) * 0.6 * flex;
         pts.push([x + (vnoise1(u * 5, seed) - 0.5) * H * 0.06 * u + wdx, -H * 0.72 * u + wdy]);
@@ -1862,7 +1899,9 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
 
     // 2. Gnarled trunk painted row-by-row with sun-lit timber bark plates & mossy root collar
     {
-      const Y0 = Math.round(c.Y(-H * 0.72 - 4)), Y1 = Math.round(c.Y(5));
+      const yTopLocal = part === "trunk" ? -H * 0.72 * (splitU + 0.02) : -H * 0.72 - 4;
+      const yBotLocal = part === "canopy" ? -H * 0.72 * splitU + 2 : 5;
+      const Y0 = Math.round(c.Y(yTopLocal)), Y1 = Math.round(c.Y(yBotLocal));
       for (let y = Math.max(Y0, b.oy); y < Math.min(Y1, b.y1); y++) {
         const ly = c.ly(y + 0.5);
         const u = clamp(-ly / (H * 0.72), 0, 1);
@@ -1889,7 +1928,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
       }
     }
 
-    // 3. Rock-locked gnarled roots gripping directly over our mossy karst cliffcorbel shoulders (0px wobble!)
+    // 3. Rock-locked gnarled roots gripping directly over mossy karst rock (always advances RNG identically!)
     {
       const nr = 5;
       for (let i = 0; i < nr; i++) {
@@ -1907,7 +1946,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
           rp.push([x, y]);
         }
         const rw = w0 * (0.38 + 0.14 * r());
-        if (spread > 0) {
+        if (spread > 0 && part !== "canopy") {
           ppLimb(c, rp, rw, claw ? 1.8 : 2.8, seed + 40 + i, true);
           const [ex, ey] = rp[rp.length - 1]!;
           for (let k = 0; k < 5; k += 0.5 / d) {
@@ -1915,8 +1954,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
           }
         }
       }
-      // Moss & alpine loam tucked into the root flare right atop the karst rock shoulder
-      if (spread > 0) {
+      if (spread > 0 && part !== "canopy") {
         const mw = w0 * 1.65;
         for (let x = Math.round(c.X(-mw)); x < Math.round(c.X(mw)); x++) {
           const lx = c.lx(x + 0.5), u = lx / mw;
@@ -1933,6 +1971,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         }
       }
     }
+    if (part === "trunk") return;
 
     // 4. Swaying upper boughs & cantilevered eastern cliff-edge arm carrying live needlePad() masses
     interface PPMass { x: number; y: number; r: number; s: number; dark: number; stem: [number, number]; bounce: number; under: boolean }
@@ -2072,5 +2111,192 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
       const wk = 2.6 + hash1(m.s, seed + 22) * 0.9;
       needlePad(c, m.x, m.y, m.r * wk, m.r * (0.82 + 0.25 * hash1(m.s, seed + 23)), m.s, m.dark, { stem: m.stem, bounce: m.bounce });
     }
+  },
+});
+
+// --- Prize Court East Launch cliff-clinging foreground pine (Round 50 W29) ---------------------
+// Matches court.nearpine's exact dramatic foreground cliff-fissure rock pocket, gnarled surface
+// roots, twisted furrowed bark trunk, articulated sweeping boughs & 3-lobe scalloped pine needle
+// crowns (0 P.ink!), while breathing gently in an 8-frame high-altitude gorge breeze (0px-locked
+// roots & lower trunk; progressive canopy bough flex staying strictly below Prize Court floor!).
+
+export interface NearPineSwayP {
+  /** Height of crown top above anchor (px) and lean (-1 left .. 1 right). */
+  h: number;
+  lean: number;
+  /** Deterministic silhouette seed matching court.nearpine. */
+  seed?: number;
+  /** Breeze phase offset in radians. */
+  phase?: number;
+  /** 0..7 seamless 8-frame gorge-breeze sway cycle. */
+  frame?: number;
+}
+
+export const nearpinesway = definePainter<NearPineSwayP>("nearpinesway", {
+  bounds(p) {
+    const fwd = p.h * 0.66 + 16;
+    const back = p.h * 0.24 + 16;
+    return [p.lean < 0 ? -fwd : -back, -p.h * 0.98 - 16, p.lean < 0 ? back : fwd, 68];
+  },
+  paint(c, p) {
+    // Match court.nearpine's play-zoom near-plane framing (minLevel 0.9 -> never clutters wide panorama!)
+    if (c.d < 0.85) return;
+    const sd = p.seed ?? 7;
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    const ang0 = (f / 8) * Math.PI * 2 + (p.phase ?? 0);
+    const gust = (lag: number): number => Math.sin(ang0 - lag) + 0.22 * Math.sin(2 * (ang0 - lag) + 0.6);
+    const BARK = [P.timber[2]!, P.timber[4]!, P.umber[2]!, P.umber[3]!, P.umber[4]!, P.umber[5]!];
+    const NEEDLE_LIT = [P.moss[1]!, P.moss[2]!, P.pine[0]!, P.pine[1]!];
+    const NEEDLE_BODY = [P.pine[1]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!, P.karst[8]!];
+    const ROCK_RAMP = [P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.karst[8]!];
+
+    const trunkAt = (t: number): [number, number] => {
+      const flex = Math.pow(ppSmooth01(0.26, 1.0, t), 1.6);
+      const wx = gust(t * 0.45) * 4.2 * flex;
+      const wy = gust(t * 0.45 + 0.5) * 1.1 * flex;
+      return [
+        p.lean * p.h * 0.42 * Math.sin(t * Math.PI * 0.72) + Math.sin(t * 6.2 + sd) * 14 * t + Math.cos(t * 3.1 + sd) * 5 + wx,
+        -p.h * 0.8 * t + wy,
+      ];
+    };
+
+    const strokeLimb = (x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, sag: number, kSeed: number): void => {
+      const steps = Math.max(12, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 3));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const cx = x0 + (x1 - x0) * t + Math.sin(t * Math.PI * 2 + kSeed) * 2.5 * t;
+        const cy = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * sag;
+        const rad = r0 + (r1 - r0) * t;
+        rect(c, cx - rad - 1, cy - rad - 1, cx + rad + 1, cy + rad + 1, (X, Y) => {
+          const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
+          const dx = (lx - cx) / Math.max(1, rad), dy = (ly - cy) / Math.max(1, rad);
+          if (dx * dx + dy * dy > 1) return 0;
+          const sunRim = dx * -0.75 + dy * -0.65;
+          const plate = fbm(lx * 0.24, ly * 0.16, sd + kSeed, 2) > 0.62 ? -0.14 : 0;
+          const fissure = Math.sin(ly * 0.45 + lx * 0.25 + fbm(lx * 0.1, ly * 0.1, sd + 3, 2) * 3) > 0.72 ? -0.16 : 0;
+          return tone(BARK, clamp(0.56 + sunRim * 0.36 + plate + fissure, 0, 1), X, Y, 0.22);
+        });
+      }
+    };
+
+    // 0. Rock-locked mossy karst cliff-fissure rock pocket & 4 gnarled roots (0px sway at base!)
+    const [rx0, ry0] = trunkAt(0);
+    const rockChunks: [number, number, number, number][] = [
+      [rx0 - 38, ry0 - 6, 32, 26],
+      [rx0 + 28, ry0 + 2, 34, 28],
+      [rx0 - 6, ry0 + 20, 44, 30],
+    ];
+    for (const [ci, [cx, cy, rw, rh]] of rockChunks.entries()) {
+      rect(c, cx - rw - 6, cy - rh - 6, cx + rw + 6, cy + rh + 6, (X, Y) => {
+        const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
+        const dx = (lx - cx) / rw, dy = (ly - cy) / rh;
+        const wob = (fbm(lx * 0.14, ly * 0.14, sd + ci * 17, 2) - 0.5) * 0.48;
+        const dd = Math.hypot(dx, dy) + wob;
+        if (dd > 1) return 0;
+        if (dd > 0.88 && dy > 0) return P.karst[8]!;
+        if (dy < -0.35 && fbm(lx * 0.22, ly * 0.22, sd + ci * 13 + 7, 2) > 0.44) {
+          return tone(P.pine, clamp(0.22 + (dy + 0.9) * 0.65, 0.12, 0.86), X, Y, 0.24);
+        }
+        const strata = Math.sin(ly * 0.34 + fbm(lx * 0.08, ly * 0.08, sd + 29, 2) * 2.2) > 0.68 ? 0.16 : 0;
+        return tone(ROCK_RAMP, clamp(0.46 + dx * 0.24 + dy * 0.26 + strata, 0.16, 0.96), X, Y, 0.26);
+      });
+    }
+    rect(c, rx0 - 24, ry0 - 12, rx0 + 24, ry0 + 24, (X, Y) => {
+      const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
+      const dd = Math.hypot((lx - rx0) / 21, (ly - (ry0 + 5)) / 14);
+      if (dd > 1) return 0;
+      return tone(ROCK_RAMP, clamp(0.76 + dd * 0.20, 0.72, 1.0), X, Y, 0.20);
+    });
+    const rootTips: [number, number, number, number][] = [
+      [rx0 - 38, ry0 + 18, 9.5, 1.8],
+      [rx0 - 20, ry0 + 42, 10.5, 2.0],
+      [rx0 + 16, ry0 + 46, 10.0, 2.0],
+      [rx0 + 40, ry0 + 24, 9.0, 1.8],
+    ];
+    for (const [ri, [ex, ey, r0, r1]] of rootTips.entries()) {
+      strokeLimb(rx0, ry0 - 4, ex, ey, r0, r1, 6, 110 + ri * 11);
+    }
+
+    // 1. Main gnarled trunk built in smooth segments (rock-locked below t=0.26, gentle wind-flex above!)
+    const N = 22;
+    for (let i = 0; i < N; i++) {
+      const t0 = i / N, t1 = (i + 1) / N;
+      const [ax, ay] = trunkAt(t0), [bx, by] = trunkAt(t1);
+      const flare0 = t0 < 0.14 ? (1 - t0 / 0.14) * 4.5 : 0;
+      const flare1 = t1 < 0.14 ? (1 - t1 / 0.14) * 4.5 : 0;
+      strokeLimb(ax, ay, bx, by, 16 * (1 - t0 * 0.66) + flare0, 16 * (1 - t1 * 0.66) + flare1, 0, i + 1);
+    }
+    rect(c, rx0 - 34, ry0 + 20, rx0 + 36, ry0 + 54, (X, Y) => {
+      const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
+      const dx = (lx - rx0) / 34, dy = (ly - (ry0 + 36)) / 14;
+      const dd = Math.hypot(dx, dy) + (fbm(lx * 0.18, ly * 0.18, sd + 47, 2) - 0.5) * 0.45;
+      if (dd > 0.92 || dy < -0.45) return 0;
+      if (dy < 0.05 && fbm(lx * 0.25, ly * 0.25, sd + 53, 2) > 0.42) return tone(P.pine, clamp(0.28 + dx * 0.22, 0.14, 0.84), X, Y, 0.24);
+      return tone(ROCK_RAMP, clamp(0.56 + dx * 0.22 + dy * 0.20, 0.24, 0.94), X, Y, 0.26);
+    });
+
+    // 2. Scalloped multi-lobe tufted needle crown painter (0 P.ink!)
+    const paintCluster = (cx: number, cy: number, rw: number, rh: number, cSeed: number): void => {
+      const subLobes: [number, number, number, number][] = [
+        [-rw * 0.42, rh * 0.1, rw * 0.56, rh * 0.78],
+        [rw * 0.42, rh * 0.12, rw * 0.54, rh * 0.75],
+        [0, -rh * 0.14, rw * 0.68, rh * 0.9],
+      ];
+      for (const [ox, oy, lxR, lyR] of subLobes) {
+        const px = cx + ox, py = cy + oy;
+        rect(c, px - lxR - 6, py - lyR - 10, px + lxR + 6, py + lyR * 0.55 + 4, (X, Y) => {
+          const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
+          const du = (lx - px) / lxR;
+          if (Math.abs(du) > 1.02) return 0;
+          const dome = Math.sqrt(Math.max(0, 1 - du * du));
+          const fan = Math.pow(0.5 + 0.5 * Math.cos((lx - px) * 0.42 + vnoise(lx * 0.08, 3, cSeed) * 3.8 + cSeed), 2.2);
+          const jagged = (vnoise(lx * 0.55, ly * 0.15, cSeed + 7) - 0.5) * 4.5;
+          const topY = py - dome * lyR - fan * 9 * dome + jagged;
+          const botY = py + dome * lyR * 0.36 + 3 - fan * 2.5 + (vnoise(lx * 0.2, 9, cSeed) - 0.5) * 3;
+          if (ly < topY || ly > botY) return 0;
+          const depth = (ly - topY) / Math.max(1, botY - topY);
+          const leftSun = clamp(0.5 - du * 0.45, 0, 1);
+          const ang = Math.atan2(ly - (py + lyR * 0.2), lx - px);
+          const needle = (((ang * 24 + fbm(lx * 0.16, ly * 0.16, cSeed + 11, 2) * 2.5) % 1) + 1) % 1;
+          const tip = depth < 0.28 + leftSun * 0.12;
+          if (tip && (fan > 0.32 || needle < 0.38)) {
+            const hl = clamp(0.15 + depth * 1.4 - leftSun * 0.25 + (needle > 0.6 ? 0.18 : 0), 0, 1);
+            return tone(NEEDLE_LIT, hl, X, Y, 0.25);
+          }
+          const belly = depth > 0.68 ? 0.25 : 0;
+          const stroke = needle < 0.28 ? -0.1 : needle > 0.78 ? 0.12 : 0;
+          const shade = clamp(0.18 + depth * 0.62 - leftSun * 0.18 + belly + stroke, 0, 1);
+          return tone(NEEDLE_BODY, shade, X, Y, 0.28);
+        });
+      }
+    };
+
+    // 3. Sweeping boughs & crowning apex tuft flexing organically in the gorge wind (staggered phase lag!)
+    const branches: [number, number, number, number, number][] = [
+      [0.44, -1, 56, 46, 22],
+      [0.54, 1, 64, 52, 24],
+      [0.64, -1, 52, 48, 22],
+      [0.74, 1, 58, 50, 23],
+      [0.86, -1, 40, 44, 21],
+    ];
+    for (const [bi, [t, dir, reach, rw, rh]] of branches.entries()) {
+      const [bx, by] = trunkAt(t);
+      const jitter = (hash(bi, 1, sd) - 0.5) * 18;
+      const gX = gust(0.45 + t * 0.9 + bi * 0.35) * (3.6 + t * 2.4);
+      const gY = gust(0.95 + t * 0.9 + bi * 0.35) * (1.8 + t * 1.1);
+      const ex = bx + dir * (reach + jitter) + p.lean * 22 + gX;
+      const ey = by - 10 - hash(bi, 2, sd) * 16 + gY;
+      strokeLimb(bx, by, ex, ey + 6, 6.2 - t * 2.4, 2.2, 7, 30 + bi * 7);
+      const fx = bx + (ex - bx) * 0.58, fy = by + (ey - by) * 0.58 - 6;
+      const sgX = gust(0.8 + t * 1.0 + bi * 0.45) * 2.2;
+      const sgY = gust(1.3 + t * 1.0 + bi * 0.45) * 1.2;
+      strokeLimb(fx, fy + 4, fx + dir * 24 + sgX, fy - 12 + sgY, 3.0, 1.4, 3, 60 + bi * 5);
+      paintCluster(ex, ey, rw + hash(bi, 3, sd) * 16, rh + hash(bi, 4, sd) * 6, sd * 13 + bi * 19 + 5);
+      paintCluster(fx + dir * 24 + sgX, fy - 14 + sgY, rw * 0.66, rh * 0.72, sd * 17 + bi * 23 + 11);
+    }
+    const [tx, ty] = trunkAt(1);
+    const topGx = gust(1.1) * 3.8, topGy = gust(1.6) * 1.6;
+    strokeLimb(tx, ty + 8, tx + p.lean * 14 + topGx, ty - 14 + topGy, 4.8, 1.8, -3, 99);
+    paintCluster(tx + p.lean * 14 + topGx, ty - 18 + topGy, 58, 28, sd * 31 + 7);
   },
 });

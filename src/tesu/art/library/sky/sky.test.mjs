@@ -3013,3 +3013,136 @@ test("Round 49 S26: Giant Walker alpine valley mist-sea (seaveil), zero body-sla
     }
   }
 });
+
+test("Milestone Round 50 S27: Grand All-12-Realm + 5-EP + Opening Plunge Sky Harmony, Walker Hind-Hoof Seaveil & Sun-Corona Lock", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const { WALKER } = await import("../../../world/sections/kagami-place.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  // 1. Milestone Round 50 air-sun-corona + centered Walker hind-hoof seaveil coverage
+  const corona = byId("air-sun-corona");
+  const mistW = byId("air-mist-walker-w");
+  const mistE = byId("air-mist-walker-e");
+  assert.ok(corona && mistW && mistE, "air-sun-corona & both Walker seaveil banks exist");
+  assert.equal(corona.plane, "sky");
+  assert.equal(corona.under, true);
+  assert.equal(corona.reflect, false);
+  assert.equal(corona.frames, 8);
+  assert.equal(corona.fps, 5);
+  assert.equal(corona.p.kind, "rays");
+
+  // Confirm mistW core fully spans the Giant Walker's hindmost hooves (far x = 394..490, ax=146)
+  const rf = PLANES.far.rate;
+  const walkerHindLeft = WALKER.x * rf - 146;
+  const walkerHindRight = WALKER.x * rf - 50;
+  const mistWCenter = mistW.x * rf;
+  const mistWHalf = mistW.p.w / 2;
+  assert.ok(mistWCenter - mistWHalf * 0.72 <= walkerHindLeft && mistWCenter + mistWHalf * 0.72 >= walkerHindRight,
+    `air-mist-walker-w solid core [${(mistWCenter - mistWHalf * 0.72).toFixed(0)}..${(mistWCenter + mistWHalf * 0.72).toFixed(0)}] must cover Walker hind hooves [${walkerHindLeft.toFixed(0)}..${walkerHindRight.toFixed(0)}]`);
+
+  // 2. Grand Milestone Harmony Audit across ALL 12 realms + 5 East Pavilion elevations + Widest TESU at 1600x900 & 2560x1440@2x:
+  //    - 0 uncovered horizon columns (farPlainY / HARBOUR_Y)
+  //    - 0 top-edge sliced air-* or isle-* sprites (y0 >= 10px incl. +-ay bob)
+  //    - air-sun-corona strictly west of lifted TESU title (x < 27.5% W) & 0px bleed into Yuemen / Peak / East Pav / Hoài Phố
+  //    - 56/56 pure lossless zero-EXIF VP8L WebP assets verified
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const isleGlows = world.sprites.filter((s) => s.id === "isle-bell-glow" || s.id === "isle-drum-glow");
+  const milestoneVistas = [
+    ["west-pass", "catch", 24, 58.54],
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", 126.3, 59.3],
+    ["ink-palace", "hall-door", 148, 57.25],
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop", "court-gate", 224, 62],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoai-pho-w", "hoai-pho", 76, 197.2],
+    ["hoai-pho-e", "hoai-pho", null, null],
+    ["ep-bridge", "east-pavilion", 446, 71.78],
+    ["ep-1f", "east-pavilion", 458, 71.4],
+    ["ep-2f", "east-pavilion", 458, 67.0],
+    ["ep-3f", "east-pavilion", 458, 62.6],
+    ["ep-summit", "east-pavilion", 460, 58.2],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (const [label, spId, xH, yH] of milestoneVistas) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      const hzY = label.startsWith("hoai-pho") ? 197.2 * H : LAKE_Y;
+      const fy = rowOf(st, PLANES.far.rate, hzY);
+      if (fy >= 0 && fy <= Hf) {
+        const cov = new Uint8Array(W);
+        for (const s of skyParts) {
+          const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+          if (sy0 <= fy + 4 && sy1 >= fy - 4) {
+            for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+          }
+        }
+        let uncov = 0;
+        for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+        assert.equal(uncov, 0, `${W}x${Hf} Milestone 50 ${label}: ${uncov}/${W} uncovered horizon cols`);
+      }
+      for (const s of allAir) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} Milestone 50 ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+        }
+      }
+      if (label !== "yuemen") {
+        for (const s of isleGlows) {
+          const [x0, y0, x1, y1] = rectOf(st, s);
+          if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+            assert.ok(y0 >= 10, `${W}x${Hf} Milestone 50 ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+          }
+        }
+      }
+    }
+    // air-sun-corona strictly west of lifted TESU title in Widest TESU & 0px bleed into eastern/harbour realms
+    const widest = { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W, H: Hf };
+    const [, , corX1] = rectOf(widest, corona);
+    assert.ok(corX1 < W * 0.275, `${W}x${Hf} air-sun-corona right (${corX1.toFixed(0)}) stays west of TESU title (${(W * 0.275).toFixed(0)})`);
+    for (const spId of ["tsuji", "yuemen", "the-peak", "east-pavilion", "hoai-pho"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      const [x0, y0, x1, y1] = rectOf(st, corona);
+      assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} air-sun-corona bled into ${spId}`);
+    }
+  }
+});

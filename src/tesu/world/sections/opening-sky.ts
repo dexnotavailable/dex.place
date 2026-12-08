@@ -1117,38 +1117,38 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0,
     seed: 7919 * 9498,
   });
-  // Round 49 S26 — Giant Walker / Kagami-Gate Road-Ink Palace alpine valley mist-sea & layered back-sky depth
+  // Round 49 S26 + Milestone Round 50 S27 — Giant Walker / Kagami-Gate Road-Ink Palace alpine valley mist-sea & layered back-sky depth
   // 1. Sculpted billowing "seaveil" valley mist-sea banks on plane "far" (`under: false`, strictly <= up 36 < knee 74)
-  //    softly enveloping the wading Giant Walker's exposed hind & forward hooves behind mid-plane karst massifs
-  //    (zero body overlap D05, zero flat horizontal cutoff, explicit seeds 9499..9502 -> 0 reseeding!)
+  //    centered dead-on the Giant Walker's hind hooves (far x = 394..490, ax=146) & forward stride (540..665) behind
+  //    mid-plane karst massifs (zero body overlap D05, zero flat horizontal cutoff, explicit seeds 9499..9503 -> 0 reseed!)
   b.sprite({
     id: "air-mist-walker-w",
     plane: "far",
     kind: "sky.shimmer",
-    x: 505 / rf,
-    y: LAKE_Y - 14 / rf,
-    p: { w: 220, h: 38, kind: "seaveil" },
+    x: 452 / rf,
+    y: LAKE_Y - 13 / rf,
+    p: { w: 236, h: 42, kind: "seaveil" },
     frames: 8,
     fps: 4,
     bob: { ay: 1, py: 9.6, ax: 3, px: 14.2, ph: 0.5 },
     reflect: false,
     under: false,
-    fade: 0.34,
+    fade: 0.32,
     seed: 7919 * 9499,
   });
   b.sprite({
     id: "air-mist-walker-e",
     plane: "far",
     kind: "sky.shimmer",
-    x: 715 / rf,
-    y: LAKE_Y - 16 / rf,
-    p: { w: 220, h: 38, kind: "seaveil" },
+    x: 648 / rf,
+    y: LAKE_Y - 14 / rf,
+    p: { w: 236, h: 42, kind: "seaveil" },
     frames: 8,
     fps: 4,
     bob: { ay: 1, py: 10.2, ax: 3, px: 14.8, ph: 2.1 },
     reflect: false,
     under: false,
-    fade: 0.36,
+    fade: 0.34,
     seed: 7919 * 9500,
   });
   // 2. High-altitude alpine cirrus-silk & warm cloud-shoulder radiance on plane "sky" (`under: true`, strictly BEHIND
@@ -1182,6 +1182,23 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     under: true,
     fade: 0.34,
     seed: 7919 * 9502,
+  });
+  // 3. Milestone Round 50 S27: Delicate morning sun-corona air-glint shimmer kissing the sunlit upper-left cloud shoulder
+  //    across Western Pass, Kagami, Gate Road, Ink Palace & Prize Court (strictly west of lifted TESU title, 0px bleed!)
+  b.sprite({
+    id: "air-sun-corona",
+    plane: "sky",
+    kind: "sky.shimmer",
+    x: -290 / rs,
+    y: LAKE_Y - 174 / rs,
+    p: { w: 152, h: 58, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.4, ph: 1.7 },
+    reflect: false,
+    under: true,
+    fade: 0.20,
+    seed: 7919 * 9503,
   });
 }
 

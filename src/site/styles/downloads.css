@@ -213,8 +213,10 @@
 /* a lit segment steps along the bar (one box, slid a segment at a time) */
 @keyframes dl-scan { 0% { translate: 0 0; } 4% { translate: calc(100% + 3px) 0; } 8% { translate: calc(200% + 6px) 0; } 12% { translate: calc(300% + 9px) 0; } 16% { translate: calc(400% + 12px) 0; } 20% { translate: calc(500% + 15px) 0; } 24% { translate: calc(600% + 18px) 0; } 28% { translate: calc(700% + 21px) 0; } 32%, 100% { translate: calc(800% + 24px) 0; } }
 
-/* Arriving on a download (#dexclient): its edge flashes yellow once. */
-.dlf:target, .dlp:target { animation: dl-ring 1200ms steps(6, end) 300ms both; }
+/* Arriving on a download (#dexclient): its edge flashes yellow once (only with motion allowed). */
+@media (prefers-reduced-motion: no-preference) {
+  .dlf:target, .dlp:target { animation: dl-ring 1200ms steps(6, end) 300ms both; }
+}
 @keyframes dl-ring {
   0%, 60% { border-color: var(--yellow); box-shadow: 8px 8px 0 var(--yellow); }
   100% { }
@@ -297,7 +299,9 @@
   border-left: var(--stripe) solid var(--mint);
   scroll-margin-top: 8px;
 }
-.verify:target { animation: dl-edge 1200ms steps(6, end) 300ms both; }
+@media (prefers-reduced-motion: no-preference) {
+  .verify:target { animation: dl-edge 1200ms steps(6, end) 300ms both; }
+}
 @keyframes dl-edge { 0%, 60% { border-color: var(--mint); box-shadow: 6px 6px 0 var(--mint); } 100% { } }
 .verify__title { display: flex; align-items: center; gap: 12px; font: 700 var(--fs-20) / 1.2 var(--f-body); }
 .verify__line { color: var(--fg-2); }

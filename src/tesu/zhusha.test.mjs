@@ -1469,3 +1469,78 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   );
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
+
+test("Milestone Round 50 G31: Imperial Lion victory bow crowns Zhusha with antique-gold laurel halo & embers (reducedMotion-safe)", async () => {
+  const Zhusha = await loadZ();
+  const { Court } = await import("./court.ts");
+  const { GONG_X } = await import("./world/sections/court-marks.ts");
+  const prize = {
+    project: "YUKI",
+    picked: { id: "yuki-win", os: "Windows", name: "YUKI-Setup.exe", file: "/downloads/yuki/YUKI-Setup.exe", size: "12 MB", note: "" },
+    all: [],
+    website: "https://yukiai.app",
+  };
+  for (const reduced of [false, true]) {
+    const bowVfx = [];
+    const sprites = new Map([
+      ["champion", { id: "champion", plane: "play", kind: "lion", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+      ["install-bar", { id: "install-bar", plane: "play", kind: "installbar", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+      ["glint", { id: "glint", plane: "front", kind: "glint", x: 184 * H, y: 55.8 * H, p: {}, frames: 4, frame: 0, hidden: true }],
+      ["champion-hp", { id: "champion-hp", plane: "front", kind: "hpbar", x: 184 * H, y: 55.0 * H, p: {}, frames: 21, frame: 20, hidden: true }],
+      ["bao", { id: "bao", plane: "play", kind: "bao", x: 179 * H, y: 57.2 * H, p: {}, frames: 5, frame: 0 }],
+      ["stands", { id: "stands", plane: "back", kind: "stands", x: 183 * H, y: 57.2 * H, p: {}, frames: 4, frame: 0 }],
+      ["gong", { id: "gong", plane: "play", kind: "gong", x: GONG_X, y: 57.2 * H, p: {}, frames: 12, frame: 0 }],
+    ]);
+    const p = new Zhusha(host(), [181.2 * H, 57.2 * H]);
+    let celebrated = false;
+    const court = new Court({
+      player: p,
+      vfx: { spawn: (id, o) => { if (court.state === "bow") bowVfx.push({ id, ...o }); } },
+      feel: { freeze() {}, slowmo() {}, sound() {}, reducedMotion: reduced },
+      camera: { shake() {} },
+      sprite: (id) => sprites.get(id),
+      setFlag() {}, freeze() {}, cue() {}, celebrate() { celebrated = true; },
+    });
+    court.summon(prize);
+    for (let i = 0; i < 180 && court.state !== "fight"; i++) court.tick();
+    const box = court.foes()[0];
+    p.facing = 1;
+    p.hitboxes = () => [{ box, hb: { damage: 220, group: "r50-win#1", hitstop: 2, knockback: [2, 0], heavy: true } }];
+    court.tick();
+    p.hitboxes = () => [];
+    assert.equal(court.state, "stagger", "Lion enters stagger cleanly");
+    assert.ok(court.finishPress(), "finishPress triggers victory sequence");
+    for (let i = 0; i < 220 && court.busy; i++) court.tick();
+    assert.equal(celebrated, true, "Victory completes cleanly into celebration");
+    const crownRings = bowVfx.filter((v) => v.id === "ring.halo" && v.layer === "front" && Math.abs(v.x - p.body.x) < 1 && Math.abs(v.y - (p.body.y - 1.08 * H)) < 1);
+    assert.equal(crownRings.length, reduced ? 1 : 2, `Victory bow crowns Zhusha with ${reduced ? 1 : 2} antique-gold laurel halo ring(s)`);
+    assert.ok(bowVfx.some((v) => v.id === "flash.gold" && v.colour === "#f7d46c" && Math.abs(v.x - p.body.x) < 1), "Victory bow emits warm antique-gold crown gleam over Zhusha");
+    const crownEmbers = bowVfx.filter((v) => v.id === "embers.gold" && v.colour === "#f7d46c" && Math.abs(v.x - p.body.x) < 1);
+    assert.equal(crownEmbers.length, reduced ? 0 : 1, "Victory crown gentle golden ember drift honors reducedMotion");
+    assert.ok(!bowVfx.some((v) => v.id === "ring.small"), "Victory bow never emits ring.small");
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Milestone Round 50 G31: gameplay hot-loop FPS guards & zero-idle hygiene stay locked across controller & game", () => {
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  const ctrlSrc = readFileSync(join(import.meta.dirname, "zhusha/controller.ts"), "utf8");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+  assert.ok(
+    gameSrc.includes("HEX_RGB_CACHE")
+    && gameSrc.includes("reflSpritesByPlane")
+    && gameSrc.includes("spriteBoundsByPlane")
+    && gameSrc.includes("mistsByPlane")
+    && gameSrc.includes("planeLooks")
+    && gameSrc.includes("whisperQueryBuf")
+    && gameSrc.includes("lastRiding")
+    && gameSrc.includes("if (this.spUnder.length) this.sprites.draw"),
+    "TesuGame preserves all sub-8ms p95 hot-loop caches, pre-buckets, dirty checks & empty-draw skips",
+  );
+  assert.ok(
+    ctrlSrc.includes("spawnAirStepVfx()")
+    && ctrlSrc.includes("tickIdleBladeGlint(")
+    && ctrlSrc.includes("surfaceDustColour("),
+    "Zhusha controller preserves air-step, idle blade micro-glint & surface-matched slope/dash feedback",
+  );
+});

@@ -185,6 +185,21 @@ export function palace(b: WorldBuilder): void {
   // 3c. Subtle warm breathing interior hearthlight behind Watchtower's carved upper & middle lattice windows (Round 32 P12)
   b.sprite({ id: "watchtower-lattice-glow", plane: "play", kind: "op.watchtowerglow", x: lx, y: ly + 2, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7750 });
 
+  // 3d. Six staggered antique-bronze imperial corner eave wind-bells (*fūrin*) bolted 0px flush onto the
+  //     upturned emerald-jade 2F roof horns of West Hall, East Hall & Watchtower's mid pagoda roof (Milestone Round 50 P30),
+  //     completing the unified 12-bell Ink Palace skyline alongside Foxiang Ge (`0` ghost doubles!)
+  const wingAndTowerBells: readonly [string, number, number, number, -1 | 1, number][] = [
+    ["palace-wing-w-bell-2f-w", h(150.1) - 542, FLOOR_Y - 455, 0.14, -1, 7960],
+    ["palace-wing-w-bell-2f-e", h(150.1) + 46,  FLOOR_Y - 455, 0.62,  1, 7961],
+    ["palace-wing-e-bell-2f-w", h(170.2) - 46,  FLOOR_Y - 455, 0.34, -1, 7962],
+    ["palace-wing-e-bell-2f-e", h(170.2) + 542, FLOOR_Y - 455, 0.82,  1, 7963],
+    ["palace-watchtower-bell-mid-w", lx - 96, (ly + 2) - 439, 0.22, -1, 7964],
+    ["palace-watchtower-bell-mid-e", lx + 95, (ly + 2) - 439, 0.70,  1, 7965],
+  ];
+  for (const [id, bx, by, phase, dir, sk] of wingAndTowerBells) {
+    b.sprite({ id, plane: "play", kind: "op.eavebell", x: bx, y: by, p: { phase, dir }, frames: 8, fps: 5, reflect: false, seed: 7919 * sk });
+  }
+
   // 4. Festival banners strung cleanly from the West Watchtower's upper-east column/bracket (physically
   //    tied with zero floating rope gap) across the bamboo gap to the West Pavilion's upturned upper jade eave
   const bannerX0 = lx + 44;

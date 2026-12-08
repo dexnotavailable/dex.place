@@ -508,7 +508,7 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
           if (best <= 0.04) continue;
           // Soft horizontal end-taper & gentle lower mist dissolution into pale horizon air
           const endTaper = clamp(Math.min((nxAll + 1) * 2.8, (1 - nxAll) * 2.8), 0, 1);
-          const footFade = ly > hh * 0.30 ? clamp(1 - (ly - hh * 0.30) / (hh * 0.68), 0, 1) : 1;
+          const footFade = ly > hh * 0.46 ? clamp(1 - (ly - hh * 0.46) / (hh * 0.54), 0, 1) : 1;
           const breath = 0.92 + 0.08 * Math.sin(phase + nxAll * 2.4 + sinP * 0.5);
           const dens = best * endTaper * footFade * breath;
           if (dens <= 0.06) continue;

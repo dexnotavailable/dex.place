@@ -290,6 +290,33 @@ export class Court {
         this.host.vfx.spawn("ring.wide", { x: GONG_X, y: this.y - 1.45 * H, facing: 1 });
         this.host.camera.shake(2.5, 10);
       }
+      if (this.t === 10) {
+        // Ceremonial antique-gold laurel/halo crown gleaming briefly above Zhusha as the champion bows (reducedMotion-safe, 0 ms idle cost)
+        const reduced = !!this.host.feel.reducedMotion;
+        const cx = p.body.x;
+        const cy = p.body.y - 1.08 * H;
+        this.host.vfx.spawn("ring.halo", {
+          x: cx, y: cy, facing: p.facing, layer: "front",
+          core: "#fff9dc", colour: "#f4c854", edge: "#b87a1e",
+          params: { r0: reduced ? 10 : 8, r1: reduced ? 24 : 34, thickness: 2.5, flat: 0.34, glow: reduced ? 1 : 2, duration: reduced ? 22 : 34 },
+        });
+        this.host.vfx.spawn("flash.gold", {
+          x: cx, y: cy - 4, facing: p.facing, scale: reduced ? 0.52 : 0.72,
+          core: "#fffdf0", colour: "#f7d46c", edge: "#c88a24",
+        });
+        if (!reduced) {
+          this.host.vfx.spawn("ring.halo", {
+            x: cx, y: cy, facing: p.facing, layer: "front", delay: 8,
+            core: "#fff6cc", colour: "#e8b43c", edge: "#9e6416",
+            params: { r0: 12, r1: 44, thickness: 1.8, flat: 0.34, glow: 1, duration: 30 },
+          });
+          this.host.vfx.spawn("embers.gold", {
+            x: cx, y: cy - 2, facing: 1,
+            colour: "#f7d46c", edge: "#c88a24",
+            params: { count: 8, areaW: 44, areaH: 14, speedMin: 0.35, speedMax: 1.1, spread: 140, angle: -90, gravity: -0.015, lifeMin: 26, lifeMax: 44 },
+          });
+        }
+      }
       if (this.t === 15) this.host.feel.sound("tink", 0.42);
       if (this.t === 14 || this.t === 28 || this.t === 42 || this.t === 56) {
         const offs = [-1.45 * H, 0, 1.45 * H, -0.7 * H];

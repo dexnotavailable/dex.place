@@ -78,4 +78,18 @@ export function court(b: WorldBuilder): void {
   // --- env-hall's dressing: the court's floor, gatehouse, board, gong tower, pillars, rail and
   // bench, read from the layout above (art/library/hall)
   dressCourt(b, { gongX: GONG_X, ring: [RING_SHOW_X0, RING_X1] });
+
+  // Round 50 W29: Animate Prize Court's iconic cliff-clinging East Launch Pine (lean < 0, bottom-left of
+  // Pillar Hop / Prow Leap) with 0px-locked cliff-fissure roots & 8f @ 4fps alpine-gorge canopy sway
+  // (replaces the static east nearpine -> 0 ghost doubles; west court.nearpine stays intact for manifest parity!)
+  const epIdx = b.def.pieces.findIndex((p) => p.kind === "court.nearpine" && Number(p.p.lean) < 0);
+  if (epIdx >= 0) {
+    const ep = b.def.pieces.splice(epIdx, 1)[0]!;
+    b.sprite({
+      id: "court-east-launch-pine", plane: "near", kind: "nearpinesway",
+      x: ep.x, y: ep.y,
+      p: { h: Number(ep.p.h), lean: Number(ep.p.lean), seed: Number(ep.p.seed ?? 7), phase: 0.9 },
+      frames: 8, fps: 4, reflect: false, seed: 7919 * 6290,
+    });
+  }
 }

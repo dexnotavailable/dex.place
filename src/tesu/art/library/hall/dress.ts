@@ -341,6 +341,9 @@ export function dressHall(b: WorldBuilder): void {
   const skip: [number, number, number, number][] = groups.map((g) => [g.x0 - h(0.3) - SHAFT.x1, g.top - h(0.35) - FY, g.x1 + h(0.3) - SHAFT.x1, GY - FY + 2]);
   b.sprite({ id: "hall-shaft", plane: "play", kind: "hall.shaft", x: SHAFT.x1, y: FY, p: { h: h(18), lean: SHAFT.x1 - SHAFT.x0, w: SHAFT.w, wTop: Math.round(SHAFT.w * 0.85), gaps: [fascia, beamGap], from: GY - FY, skip }, frames: 8, fps: 1, reflect: false });
   b.sprite({ id: "hall-dust", plane: "front", kind: "hall.dust", x: SHAFT.x1, y: FY, p: { h: h(2.6), lean: Math.round((SHAFT.x1 - SHAFT.x0) * (2.6 / 18)), w: SHAFT.w, n: 18 }, frames: 16, fps: 4, reflect: false });
+  // Grand Milestone Round 50 P30: delicate diagonal golden sunlit dust specks drifting lazily down from
+  // Hall 2F/3F's central skylight shaft toward the 1F reception hall (strictly clearing fascia & 2F art screens!)
+  b.sprite({ id: "hall-skylight-motes", plane: "front", kind: "hall.dust", x: SHAFT.x1, y: FY, p: { h: h(18), lean: SHAFT.x1 - SHAFT.x0, w: SHAFT.w, n: 44, yTop: -h(14.5), yBot: -h(2.3), gaps: [fascia], skip, skylight: true }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7966 });
 
   // --- (hall loop round 1) life overhead: strings of paper cranes and silk streamers let down from
   // the Long Gallery's underside, high over the walk line (hall.life), off the gate's bay and the

@@ -3,7 +3,7 @@
 // the page structure on every column page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { loadContent } from "./build/content.ts";
 import { INTRO_TIMING, penEase, planMark } from "../intro/intro.ts";
@@ -1029,4 +1029,78 @@ test("all-route internal link, /world/ entry, and #anchor integrity across every
   assert.ok(sawWorldLink, "/docs/world/ links cleanly to /world/");
   assert.deepEqual(brokenRoutes, [], `broken internal routes: ${brokenRoutes.join(", ")}`);
   assert.deepEqual(brokenAnchors, [], `broken #anchor targets: ${brokenAnchors.join(", ")}`);
+});
+
+test("Milestone Round 50 ST29: all site stylesheets gate active CSS animations on prefers-reduced-motion: no-preference and tesu-shot.webp stays <= 270 KB pure VP8", () => {
+  const stylesDir = new URL("./styles/", import.meta.url);
+  const cssFiles = readdirSync(stylesDir).filter((f) => f.endsWith(".css"));
+  const leaks = [];
+  for (const f of cssFiles) {
+    const raw = readFileSync(new URL(f, stylesDir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    let depth = 0;
+    let noPrefDepth = -1;
+    let i = 0;
+    while (i < raw.length) {
+      if (raw.startsWith("@media", i)) {
+        const open = raw.indexOf("{", i);
+        if (open < 0) break;
+        const header = raw.slice(i, open);
+        depth++;
+        if (/prefers-reduced-motion\s*:\s*no-preference/.test(header) && noPrefDepth < 0) noPrefDepth = depth;
+        i = open + 1;
+        continue;
+      }
+      if (raw[i] === "{") {
+        depth++;
+        i++;
+        continue;
+      }
+      if (raw[i] === "}") {
+        if (depth === noPrefDepth) noPrefDepth = -1;
+        depth = Math.max(0, depth - 1);
+        i++;
+        continue;
+      }
+      if (raw.startsWith("animation:", i) && (i === 0 || /[\s;{]/.test(raw[i - 1]))) {
+        const end = raw.indexOf(";", i);
+        const decl = raw.slice(i, end < 0 ? i + 60 : end).trim();
+        if (!/^animation:\s*none\b/.test(decl) && noPrefDepth < 0) {
+          leaks.push(`${f}: ${decl}`);
+        }
+      }
+      i++;
+    }
+  }
+  assert.deepEqual(leaks, [], `reduced-motion CSS animation leaks: ${leaks.join("; ")}`);
+
+  const shotBuf = readFileSync(new URL("../../public/site/cards/dex-place/tesu-shot.webp", import.meta.url));
+  assert.ok(shotBuf.length <= 270 * 1024, `tesu-shot.webp ${(shotBuf.length / 1024).toFixed(1)} KB exceeds 270 KB budget`);
+  assert.equal(shotBuf.toString("ascii", 0, 4), "RIFF");
+  assert.equal(shotBuf.toString("ascii", 8, 12), "WEBP");
+  assert.equal(shotBuf.toString("ascii", 12, 16), "VP8 ");
+  const w = shotBuf.readUInt16LE(26) & 0x3fff;
+  const h = shotBuf.readUInt16LE(28) & 0x3fff;
+  assert.deepEqual([w, h], [1600, 900], "tesu-shot.webp must be exact 1600x900");
+  for (const tag of ["EXIF", "XMP ", "ICCP"]) {
+    assert.equal(shotBuf.includes(tag), false, `tesu-shot.webp must not carry ${tag}`);
+  }
+});
+
+test("Milestone Round 50 ST29: all 50 rendered HTML routes carry valid canonical, OpenGraph, Twitter Card, RSS discovery, and zero local-path leaks", () => {
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const fullContent = loadContent(repoRoot);
+  const allRoutes = routes(fullContent);
+  assert.ok(allRoutes.length >= 49, `expected >= 49 routes, got ${allRoutes.length}`);
+  for (const r of allRoutes) {
+    const { head, body } = r.render();
+    assert.match(head, /<title>[^<]+<\/title>/, `${r.path}: title`);
+    assert.match(head, /<meta name="description" content="[^"]+" \/>/, `${r.path}: description`);
+    assert.match(head, /<link rel="canonical" href="https:\/\/dex\.place[^"]+" \/>/, `${r.path}: canonical`);
+    assert.match(head, /<meta property="og:title" content="[^"]+" \/>/, `${r.path}: og:title`);
+    assert.match(head, /<meta property="og:description" content="[^"]+" \/>/, `${r.path}: og:description`);
+    assert.match(head, /<meta property="og:url" content="https:\/\/dex\.place[^"]+" \/>/, `${r.path}: og:url`);
+    assert.match(head, /<meta name="twitter:card" content="summary" \/>/, `${r.path}: twitter:card`);
+    assert.match(head, /<link rel="alternate" type="application\/rss\+xml" title="dex blog" href="\/blog\/feed\.xml" \/>/, `${r.path}: RSS link`);
+    assert.doesNotMatch(`${head}\n${body}`, /(?:D:\\|C:\\Users\\|\/@fs\/)/i, `${r.path}: zero local machine paths`);
+  }
 });
