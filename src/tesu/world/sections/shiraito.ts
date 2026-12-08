@@ -367,6 +367,10 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-wheel-mist",     plane: "play", kind: "cascadespray",   x: VILLAGE_X0 - h(0.32), y: footY + 14,     p: { w: 58,  h: 68, phase: 1.6, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 620 });
   b.sprite({ id: "shiraito-bluff-vines-w",  plane: "play", kind: "swayvine",       x: h(86.2),  y: footY + h(4.35), p: { w: 120, h: 64, count: 4, phase: 0.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 589 });
   b.sprite({ id: "shiraito-bluff-vines-e",  plane: "play", kind: "swayvine",       x: h(91.8),  y: footY + h(3.95), p: { w: 130, h: 58, count: 4, phase: 2.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 590 });
+  // Round 66 W45: Subtle swaying alpine vines draping off Shiraito's western cliff overhang & ramp boulder ledge
+  // (strictly below walk line & clear of waterfalls, waterwheel & lanterns; explicit seeds 7919 * 621..622 -> 0 reseed!)
+  b.sprite({ id: "shiraito-west-overhang-vines", plane: "play", kind: "swayvine", x: h(83.65), y: footY + h(1.35), p: { w: 68, h: 44, count: 3, phase: 1.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 621 });
+  b.sprite({ id: "shiraito-ramp-boulder-vines",  plane: "play", kind: "swayvine", x: h(102.85), y: yOn(DIAG, h(102.85)) + h(1.65), p: { w: 66, h: 42, count: 3, phase: 3.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 622 });
   // Round 30 W9: kite-master (canon waterfall shrine maiden mizuha) shifted cleanly off the 91.45 H white waterfall
   // stripe onto the wide open 88.25 H village clearing (between crate 87.73 H & drying rack 88.75 H, 53px west of
   // spawn 88.8 H) backed 100% by darker wet-slate chasm rock so her pale silhouette pops crisply!

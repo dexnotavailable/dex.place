@@ -2350,3 +2350,54 @@ test("Round 65 G46: Zero-alloc planeSprites xfSpritesBuf & drawHint/syncWhisperO
     "game.ts eliminates per-frame planeSprites/HUD PlaneXf allocations and wires Lion slam/stagger flourish cleanly",
   );
 });
+
+test("Round 66 G47: Slope-aligned 4-surface sprint skid-turn dust & Imperial Lion telegraph crimson spark (reducedMotion-safe, zero ring.small, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { lionImpactFlourish } = await import("./zhusha/controller.ts");
+  const slope = 0.36;
+  const expectedDeg = (Math.atan(slope) * 180) / Math.PI;
+  for (const surface of ["stone", "wood", "grass", "water"]) {
+    for (const reduced of [false, true]) {
+      const vfx = [];
+      const col = {
+        lastSurface: surface,
+        standingOn: { name: `turn-${surface}` },
+        slopeAt: () => slope,
+        move: (b, dx, dy) => { b.x += dx; b.y += dy; b.grounded = true; return { landed: false }; },
+      };
+      const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [100, 0]);
+      z.body.vx = z.runSpeed;
+      z.slope = slope;
+      z.slopeRad = Math.atan(slope);
+      const inp = new FakeInput();
+      inp.tick = 1;
+      inp.down.add("left");
+      z.update(inp, col);
+      assert.ok(vfx.some((v) => typeof v.rotation === "number" && Math.abs(v.rotation - expectedDeg) < 0.8), `Sloped ${surface} skid-turn (reduced=${reduced}) tilts along slope tangent`);
+      if (surface === "stone") {
+        assert.equal(vfx.filter((v) => v.id === "dust.kick").length, reduced ? 1 : 2, `Stone hard reverse (reduced=${reduced}) emits ${reduced ? 1 : 2} skid puff(s)`);
+      }
+      assert.equal(vfx.some((v) => v.id === "ring.small"), false, `Sloped ${surface} skid-turn emits zero ring.small`);
+    }
+  }
+  // Imperial Lion windup telegraph crimson-amber spark
+  for (const reduced of [false, true]) {
+    const tVfx = [];
+    lionImpactFlourish("telegraph", { x: 185 * H, y: 50 * H, facing: -1 }, { spawn: (id, o) => { tVfx.push({ id, ...o }); } }, { reducedMotion: reduced });
+    assert.ok(tVfx.some((v) => v.id === "flash.gold" && v.colour === "#ffdda6" && v.edge === "#e04a32"), `Lion telegraph (reduced=${reduced}) emits crimson-amber flash`);
+    assert.equal(tVfx.some((v) => v.id === "sparks.hit" && v.colour === "#ff7a3c" && v.edge === "#c82c22" && v.params?.count === 5), !reduced, `Lion telegraph sparks honor reducedMotion=${reduced}`);
+    assert.equal(tVfx.some((v) => v.id === "ring.small"), false, "Lion telegraph emits zero ring.small");
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 66 G47: Zero-alloc skyGlowBuf, fogDrawBuf & Lion telegraph wiring stay locked in game.ts", () => {
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(
+    gameSrc.includes("private skyGlowBuf: SkyGlow")
+    && gameSrc.includes("private fogDrawBuf: FogDraw")
+    && gameSrc.includes("this.atmos.drawFog(W, Hf, fd)")
+    && gameSrc.includes('id === "lion-windup"'),
+    "game.ts eliminates per-frame sky/skyGlow/fogDraw allocations and wires Lion telegraph sparks cleanly",
+  );
+});

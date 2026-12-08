@@ -1985,6 +1985,41 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9551,
   });
+  // Round 66 S43 — Tsuji Crossroads Upper Cloud-Sea Sunlit Horizon Radiance (378..410 H)
+  // Delicate sunlit air-glint motes & soft cloud-sea horizon radiance rising cleanly east of Drum Sky-Island behind
+  // Tsuji Crossroads (`plane: "far"`, `under: true`, explicit seeds 7919 * 9552..9553 -> 0 reseed; 100% framed inside
+  // [0..W] across 378..410 H at 1600x900 & 2560x1440@2x, 0px Sky-Isle overlap, strictly 0.0px bleed into Yuemen,
+  // Kumoji, Kumoji Station, Pillar Hop, Prize Court, Shiraito, Hoài Phố & all western realms, 0 top-edge clips!)
+  b.sprite({
+    id: "air-glint-tsuji-crest",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3290 / rf,
+    y: LAKE_Y - 146 / rf,
+    p: { w: 160, h: 48, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 1.2 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9552,
+  });
+  b.sprite({
+    id: "air-halo-tsuji-horizon",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3350 / rf,
+    y: LAKE_Y - 142 / rf,
+    p: { w: 180, h: 42, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 2.4 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9553,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

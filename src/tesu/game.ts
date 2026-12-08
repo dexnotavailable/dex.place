@@ -35,7 +35,7 @@ import { CHARM_PERCH, H, INTERIOR_Y, PHYSICS, TILE } from "./config.ts";
 import { TileStore, type PlatePool } from "./plates/store.ts";
 import { levelOfPlane, openingTiles, tileSpanOf } from "./plates/span.ts";
 import type { ZhushaAssets } from "./player.ts";
-import { Atmos, waterHolds, type MistBand, type SkyGlow } from "./render/atmos.ts";
+import { Atmos, waterHolds, type FogDraw, type MistBand, type SkyGlow } from "./render/atmos.ts";
 import { Motes } from "./render/motes.ts";
 import { drawFlumeRibbon, drawFlumeWake, drawKiteWind } from "./render/ride-art.ts";
 import { SpriteRenderer } from "./render/sprites.ts";
@@ -454,6 +454,8 @@ export class TesuGame {
   private xfPassBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
   private xfQuadsBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
   private xfSpritesBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private skyGlowBuf: SkyGlow = { radius: 0, strength: 0, colour: [1, 1, 1], cell: 1 };
+  private fogDrawBuf: FogDraw = { wl: 0, g: 1, offX: 0, drift: 0, density: 0, height: 0, apron: 0, roll: 0.6, size: 260, foot: 0, cell: 1, colour: [1, 1, 1], mirrored: false };
   private prevCourtState = "idle";
   private npcPlayerBuf = { x: 0, y: 0, boutBusy: false, reducedMotion: false };
   private drawViewBuf: { s: number; focus: [number, number]; mirror: number | null } = { s: 1, focus: [0, 0], mirror: null };
@@ -592,9 +594,12 @@ export class TesuGame {
       get reducedMotion(): boolean { return feelRef.reducedMotion; },
       sound: (id: string, volume?: number): void => {
         feelRef.sound(id, volume);
-        if (id === "lion-land" && this.court.busy) {
+        if (this.court.busy && id === "lion-land") {
           const ch = this.spriteById.get("champion");
           if (ch) lionImpactFlourish("slam", { x: ch.x, y: ch.y, facing: ch.flip ? 1 : -1 }, this.vfx, { reducedMotion: feelRef.reducedMotion });
+        } else if (this.court.busy && id === "lion-windup") {
+          const ch = this.spriteById.get("champion");
+          if (ch) lionImpactFlourish("telegraph", { x: ch.x, y: ch.y, facing: ch.flip ? 1 : -1 }, this.vfx, { reducedMotion: feelRef.reducedMotion });
         }
       },
       freeze: (ticks: number): void => feelRef.freeze(ticks),
@@ -2725,9 +2730,18 @@ export class TesuGame {
       const bar = barsAt(this.opening.T, this.feel.reducedMotion, startT(this.opening.way)) * (BEATS.ui.bars.vh / 100) * Hf;
       sunPx[1] = bar + a.sun[1] * (Hf - 2 * bar);
     }
-    const sky = [hexRgb(a.sky[0]), hexRgb(a.sky[1]), hexRgb(a.sky[2])];
+    const sky0 = hexRgb(a.sky[0]), sky1 = hexRgb(a.sky[1]), sky2 = hexRgb(a.sky[2]);
     // the banded sky and the sun's bloom, where the place has them (cells of two px at the catch's 2x)
-    const glow: SkyGlow | undefined = a.glow && a.glow.strength > 0 ? { radius: a.glow.radius * Hf, strength: a.glow.strength, colour: hexRgb(a.glow.colour), cell: cam.zoom >= 1.9 ? 2 : 1, plain: a.glow.plain } : undefined;
+    let glow: SkyGlow | undefined;
+    if (a.glow && a.glow.strength > 0) {
+      const gb = this.skyGlowBuf;
+      gb.radius = a.glow.radius * Hf;
+      gb.strength = a.glow.strength;
+      gb.colour = hexRgb(a.glow.colour);
+      gb.cell = cam.zoom >= 1.9 ? 2 : 1;
+      gb.plain = a.glow.plain;
+      glow = gb;
+    }
     const water = this.activeWater(cam);
     const draws = this.planeDraws;
     let allComplete = true;
@@ -2803,11 +2817,24 @@ export class TesuGame {
       for (const f of a.fog) {
         if (f.plane !== id || f.density <= 0 || (f.behind ?? false) !== behind) continue;
         const rate = PLANES[id].rate, xf = planeXfInto(cam, rate, this.xfScratch);
-        this.atmos.drawFog(W, Hf, {
-          wl: rowOf(cam, rate, water.y), g: xf.g, offX: xf.offX, drift: -this.time * (f.drift ?? 1.5) * (this.feel.reducedMotion ? 0.25 : 1),
-          density: f.density, height: f.height, apron: f.apron ?? f.height * 0.5, roll: f.roll ?? 0.6, size: f.size ?? 260, foot: f.foot ?? 0, pools: f.pools, cover: f.cover, veils: f.veils,
-          cell: cam.zoom >= 1.9 ? 2 : 1, colour: hexRgb(f.colour ?? a.haze), mirrored,
-        });
+        const fd = this.fogDrawBuf;
+        fd.wl = rowOf(cam, rate, water.y);
+        fd.g = xf.g;
+        fd.offX = xf.offX;
+        fd.drift = -this.time * (f.drift ?? 1.5) * (this.feel.reducedMotion ? 0.25 : 1);
+        fd.density = f.density;
+        fd.height = f.height;
+        fd.apron = f.apron ?? f.height * 0.5;
+        fd.roll = f.roll ?? 0.6;
+        fd.size = f.size ?? 260;
+        fd.foot = f.foot ?? 0;
+        fd.pools = f.pools;
+        fd.cover = f.cover;
+        fd.veils = f.veils;
+        fd.cell = cam.zoom >= 1.9 ? 2 : 1;
+        fd.colour = hexRgb(f.colour ?? a.haze);
+        fd.mirrored = mirrored;
+        this.atmos.drawFog(W, Hf, fd);
       }
     };
 
@@ -2816,7 +2843,7 @@ export class TesuGame {
     if (water) {
       wlPlay = rowOf(cam, 1, water.y);
       r.bindTarget(this.refl, true, CLEAR_BLACK);
-      this.atmos.drawSky(W, Hf, hz, sky[0]!, sky[1]!, sky[2]!, sunPx, true, glow);
+      this.atmos.drawSky(W, Hf, hz, sky0, sky1, sky2, sunPx, true, glow);
       for (const id of PLANE_IDS) {
         if (id === "near") continue;
         const m = rowOf(cam, PLANES[id].rate, water.y);
@@ -2850,12 +2877,12 @@ export class TesuGame {
     r.bindTarget(r.main, true, CLEAR_BLACK);
     // (the opening's fall) high in the sky the eye-level row lies below the frame: the sky keeps its gradient over
     // the frame (deep above, paler toward the haze below), never one flat fill
-    this.atmos.drawSky(W, Hf, Math.min(hz, Hf * 1.04), sky[0]!, sky[1]!, sky[2]!, sunPx, false, glow);
+    this.atmos.drawSky(W, Hf, Math.min(hz, Hf * 1.04), sky0, sky1, sky2, sunPx, false, glow);
     // (the fall loop) the deep sky of the fall over it while the camera is high (its altitude: the frame's middle
     // above her feet), easing into this sky as it comes down through the deck
     if (this.opening.active && this.opening.T < BEATS.her.walkFrom) {
       const lift = ((cam.anchor - 0.5) * Hf) / cam.zoom / H;
-      this.fallSky.draw(W, Hf, fallSkyOf(lift, hz, sky[0]!, sky[1]!, sky[2]!, sunPx, glow ? [glow.radius, glow.strength, 0] : [Hf * 0.26, 0.5, 0], glow?.colour ?? [1, 0.945, 0.847]));
+      this.fallSky.draw(W, Hf, fallSkyOf(lift, hz, sky0, sky1, sky2, sunPx, glow ? [glow.radius, glow.strength, 0] : [Hf * 0.26, 0.5, 0], glow?.colour ?? [1, 0.945, 0.847]));
       // (fall loop r1, integration) the sky alone, kept for the fall's air: its wind tails lie only on open sky
       this.veils.skyShot(r.main);
     }

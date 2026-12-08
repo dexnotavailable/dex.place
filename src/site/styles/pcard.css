@@ -360,3 +360,13 @@ html[data-cardfinish="pixel"] .pcard__pop { display: none; }
 @keyframes rig-flicker { 0%, 49% { opacity: var(--rig-hi); } 50%, 66% { opacity: var(--rig-lo); } 67%, 100% { opacity: var(--rig-hi); } }
 @keyframes rig-drift { from { translate: 0 0; } to { translate: var(--rig-bx) var(--rig-by); } }
 @keyframes rig-drift-fade { 0% { translate: 0 0; opacity: 0; } 20%, 75% { opacity: 1; } 100% { translate: var(--rig-bx) var(--rig-by); opacity: 0; } }
+
+/* ------------------------------------------- Windows High Contrast (pcards) */
+@media (forced-colors: active) {
+  .pcard__b { background: Canvas; color: CanvasText; border: 2px solid CanvasText; }
+  .pcard__plate { display: none; }
+  .pcard .btn { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; }
+  .pcard .btn:hover { border-color: Highlight; }
+  .pcard__link:focus-visible,
+  .pcard .btn:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
+}

@@ -3111,3 +3111,42 @@ test("Round 65 W44: Pillar Hop 5/5 spire flank vines, Kumoji Station eastern cli
     assert.ok(diff >= 10, `W44 ${id} ripples smoothly f0->f2 (diff=${diff}px)`);
   }
 });
+
+test("Round 66 W45: Yuemen west moon-gate spandrel vines & Shiraito western overhang / ramp boulder vines", () => {
+  const world = buildWorld();
+  const shiraitoWalk = world.walks.find((w) => w.name === "shiraito-village");
+  assert.ok(shiraitoWalk, "shiraito-village walk exists");
+  const footY = shiraitoWalk.pts[1];
+
+  const expected = [
+    ["yuemen-spandrel-vines-w", 7919 * 6338, h(345), h(350)],
+    ["yuemen-spandrel-vines-m", 7919 * 6339, h(345), h(350)],
+    ["shiraito-west-overhang-vines", 7919 * 621, h(82.8), h(85.0)],
+    ["shiraito-ramp-boulder-vines",  7919 * 622, h(101.0), h(104.5)],
+  ];
+  for (const [id, expectedSeed, xMin, xMax] of expected) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.kind === "swayvine" &&
+      sp.frames === 6 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed,
+      `W45 ${id} registered cleanly`,
+    );
+    assert.ok(sp.x >= xMin && sp.x <= xMax, `W45 ${id} cleanly placed in target rock zone`);
+    if (id === "shiraito-west-overhang-vines") {
+      assert.ok(sp.y > footY + h(0.8), "W45 shiraito-west-overhang-vines strictly below village walk deck");
+    }
+    const pt = painter("swayvine");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f3 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f3, 1, 0, 0, sp.seed), { ...sp.p, frame: 3 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f3.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f3.px[i] === P.ink[0] || f3.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W45 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 20, `W45 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
+  }
+});

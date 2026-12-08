@@ -71,10 +71,21 @@ export function tsuji(b: WorldBuilder): void {
     [397.8, 208, 210, 2],
     [401.7, 224, 212, 0],
   ];
+  // Round 66 P46: 0px-flush outer roof-horn bronze wind-bells for all 4 Tsuji Crossroads inns (`tsuji-inn-bell-{0..3}-{w,e}`,
+  // explicit fresh seeds 7919 * 8060..8067 -> 0 reseed; strictly 0px overlap w/ gallery columns, corner lanterns & walls!)
+  const tsujiInnBells: readonly [[number, number, -1 | 1], [number, number, -1 | 1]][] = [
+    [[-141, -170, -1], [140, -170,  1]],
+    [[-139, -175,  1], [139, -176, -1]],
+    [[-120, -159,  1], [119, -159, -1]],
+    [[-133, -162, -1], [129, -161, -1]],
+  ];
   tsujiInns.forEach(([xh, w, hh, variant], i) => {
     const ix = h(xh), iy = yT(ix);
     b.piece("play", "tsuji.house", ix, iy, { w, h: hh, variant, noNoren: true }, { z: 0 });
     b.sprite({ id: `tsuji-shoji-${i}`, plane: "play", kind: "tsuji.shojiglow", x: ix, y: iy, p: { w, h: hh, variant, phase: (i * 0.27) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7700 + i) });
+    const [[dxW, dyW, dirW], [dxE, dyE, dirE]] = tsujiInnBells[i]!;
+    b.sprite({ id: `tsuji-inn-bell-${i}-w`, plane: "play", kind: "op.eavebell", x: ix + dxW, y: iy + dyW, p: { phase: (0.10 + i * 0.21) % 1, dir: dirW }, frames: 8, fps: 5, reflect: false, seed: 7919 * (8060 + i * 2) });
+    b.sprite({ id: `tsuji-inn-bell-${i}-e`, plane: "play", kind: "op.eavebell", x: ix + dxE, y: iy + dyE, p: { phase: (0.58 + i * 0.21) % 1, dir: dirE }, frames: 8, fps: 5, reflect: false, seed: 7919 * (8061 + i * 2) });
   });
   // imperial glazed-jade covered gallery canopy raised to h(3.38) (~324px) with oxblood columns cleanly BETWEEN shop bays;
   // hanging lanterns & billowing crimson/gold silk banners run as live 8-frame sprite `tsuji-canopy-life`!

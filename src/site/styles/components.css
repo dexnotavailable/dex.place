@@ -280,3 +280,13 @@ html:not(.js) [data-copy] { display: none; }
 .kv__mono { font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 
 .fine { color: var(--muted); font-size: var(--fs-14); }
+
+/* ------------------------------------------- Windows High Contrast (global) */
+@media (forced-colors: active) {
+  .btn, .pop { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; forced-color-adjust: auto; }
+  .btn:hover, .pop:hover { border-color: Highlight; }
+  .btn:focus-visible, .pop:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; box-shadow: none; }
+  .chip, .tag { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  .tile { border: 1px solid CanvasText; }
+  .card { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; }
+}

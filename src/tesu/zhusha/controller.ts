@@ -409,12 +409,27 @@ export function ringTempleBell(
  * Boss in Prize Court (reducedMotion-safe, zero ring.small, 0.0 ms idle cost outside Prize Court).
  */
 export function lionImpactFlourish(
-  kind: "slam" | "stagger",
+  kind: "slam" | "stagger" | "telegraph",
   pos: { x: number; y: number; facing: 1 | -1 },
   vfx: { spawn(id: string, o: SpawnOptions): void },
   opts: { reducedMotion?: boolean } = {},
 ): void {
   const reduced = !!opts.reducedMotion;
+  if (kind === "telegraph") {
+    // Crimson-amber roar/charge telegraph micro-spark at the Imperial Lion's rearing jaws (reducedMotion-safe, zero ring.small)
+    vfx.spawn("flash.gold", {
+      x: pos.x + pos.facing * 0.85 * H, y: pos.y - 1.08 * H, facing: pos.facing,
+      scale: reduced ? 0.62 : 0.92, core: "#ffffff", colour: "#ffdda6", edge: "#e04a32",
+    });
+    if (!reduced) {
+      vfx.spawn("sparks.hit", {
+        x: pos.x + pos.facing * 0.88 * H, y: pos.y - 1.05 * H, facing: pos.facing,
+        scale: 0.76, colour: "#ff7a3c", edge: "#c82c22",
+        params: { count: 5, speedMin: 1.2, speedMax: 3.1, spread: 95, angle: pos.facing > 0 ? -24 : 204, gravity: 0.08, lifeMin: 10, lifeMax: 18 },
+      });
+    }
+    return;
+  }
   if (kind === "slam") {
     vfx.spawn("dust.kick", { x: pos.x - 10, y: pos.y, facing: -1, scale: reduced ? 0.68 : 1.02, colour: "#d8a862", edge: "#9e682c" });
     if (!reduced) {
@@ -1292,7 +1307,7 @@ export class Zhusha {
     }
     const isDash = tier === "dash";
     this.host.vfx.spawn("dust.kick", {
-      x: isDash ? x - dir * 6 : x, y, facing: -dir,
+      x: isDash ? x - dir * 6 : x, y, facing: -dir, rotation: slopeDeg,
       scale: reduced ? (isDash ? 0.62 : 0.56) : (isDash ? 0.90 : 0.80),
       colour, edge,
     });
@@ -1355,7 +1370,7 @@ export class Zhusha {
       : tier === "turn" ? (reduced ? 12 : 18) : 14;
     if (!reduced || tier !== "stride") {
       this.host.vfx.spawn("ring.dust", {
-        x, y: y - 1, facing: dir, rotation: isLand ? slopeDeg : 0,
+        x, y: y - 1, facing: dir, rotation: isLand || tier === "turn" ? slopeDeg : 0,
         core: "#ffffff", colour: "#d8fcf8", edge: "#6cc8cc",
         params: { r0: 2, r1, thickness: tier === "landHeavy" ? 2.6 : 2, flat: 0.22, glow: 0, duration: isLand ? 16 : 12 },
       });
@@ -1443,15 +1458,23 @@ export class Zhusha {
     const dustCol = microZone === "wet-slate" ? "#8ba0ad" : (SURFACE_DUST[surf] ?? SURFACE_DUST.stone);
     const turnKick = turning && b.grounded && (Math.abs(prevVx) > V * 0.72 || (Math.abs(b.vx) > V * 0.52 && this.tick % 3 === 0));
     if (turnKick) {
+      const slopeTilt = Math.abs(this.slopeRad) > 0.08 ? this.slopeRad : 0;
+      const slopeDeg = slopeTilt !== 0 ? (slopeTilt * 180) / Math.PI : 0;
       if (surf === "water") {
-        this.spawnWaterWade(b.x, b.y, ax as 1 | -1, "turn");
+        this.spawnWaterWade(b.x, b.y, ax as 1 | -1, "turn", slopeTilt);
       } else if (surf === "wood") {
-        this.spawnWoodCedarPuff(b.x, b.y, ax as 1 | -1, "turn");
+        this.spawnWoodCedarPuff(b.x, b.y, ax as 1 | -1, "turn", 1, slopeTilt);
       } else {
-        this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax, scale: 0.82, colour: dustCol });
+        this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax, rotation: slopeDeg, scale: 0.82, colour: dustCol });
         if (!this.host.feel.reducedMotion) {
+          if (Math.abs(prevVx) > V * 0.72) {
+            const tx = Math.cos(slopeTilt) * 7, ty = Math.sin(slopeTilt) * 7;
+            this.host.vfx.spawn("dust.kick", {
+              x: b.x - ax * tx, y: b.y - ax * ty, facing: -ax, rotation: slopeDeg, scale: 0.56, colour: dustCol,
+            });
+          }
           if (surf === "grass") {
-            this.spawnGrassFlick(b.x, b.y, ax as 1 | -1, "turn");
+            this.spawnGrassFlick(b.x, b.y, ax as 1 | -1, "turn", slopeTilt);
           } else if (microZone === "wet-slate") {
             this.host.vfx.spawn("ring.dust", {
               x: b.x, y: b.y - 1, facing: -ax,

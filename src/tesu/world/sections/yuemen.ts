@@ -71,6 +71,10 @@ export function yuemen(b: WorldBuilder): void {
       frames: 8, fps: 5, reflect: false, seed: 7919 * (6330 + i),
     });
   });
+  // Round 66 W45: Natural swaying alpine cliff vines draping across Yuemen's western moon-gate masonry spandrel
+  // (strictly below the walk ring & clear of illuminated arched shoji windows; explicit seeds 7919 * 6338..6339 -> 0 reseed!)
+  b.sprite({ id: "yuemen-spandrel-vines-w", plane: "play", kind: "swayvine", x: h(346.60), y: ringTop(h(346.60)) + h(1.45), p: { w: 74, h: 48, count: 3, phase: 0.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6338 });
+  b.sprite({ id: "yuemen-spandrel-vines-m", plane: "play", kind: "swayvine", x: h(348.70), y: ringTop(h(348.70)) + h(1.65), p: { w: 72, h: 46, count: 3, phase: 3.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6339 });
   const stalls: [number, number, number, number][] = [
     [h(344.5), 220, 192, 0],
     [h(349.8), 240, 204, 1],

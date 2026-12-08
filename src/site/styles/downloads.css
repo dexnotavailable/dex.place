@@ -355,3 +355,12 @@
   .step__no { top: 16px; right: 16px; }
   .verify__row { align-items: flex-start; }
 }
+
+/* ---------------------------------------- Windows High Contrast (downloads) */
+@media (forced-colors: active) {
+  .dlf, .dlp, .step, .verify { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; }
+  .dlf .btn, .dlp .btn, .verify .btn { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; }
+  .dlf .btn:hover, .dlp .btn:hover, .verify .btn:hover { border-color: Highlight; }
+  .dlf .btn:focus-visible, .dlp .btn:focus-visible, .verify .btn:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; box-shadow: none; }
+  .hash, .cmd { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+}

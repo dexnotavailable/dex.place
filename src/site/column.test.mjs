@@ -1512,3 +1512,18 @@ test("Round 65 ST44: shell.css forced-colors header/nav/menu support and nav.ts 
   assert.match(navTs, /window\.addEventListener\("pagehide", cancelStuck\);/);
   assert.match(navTs, /window\.addEventListener\("pagehide", unlock\);/);
 });
+
+test("Round 66 ST45: global Windows High Contrast (@media (forced-colors: active)) parity across components.css, downloads.css, and pcard.css", () => {
+  for (const [file, patterns] of [
+    ["components.css", [/\.btn, \.pop \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText;/, /\.chip, \.tag \{ background: Canvas; color: CanvasText; border: 1px solid CanvasText; \}/, /\.card \{ background: Canvas; color: CanvasText; border: 1px solid CanvasText;/, /outline: 3px solid Highlight;/]],
+    ["downloads.css", [/\.dlf, \.dlp, \.step, \.verify \{ background: Canvas; color: CanvasText; border: 1px solid CanvasText;/, /\.dlf \.btn, \.dlp \.btn, \.verify \.btn \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; \}/, /outline: 3px solid Highlight;/]],
+    ["pcard.css", [/\.pcard__b \{ background: Canvas; color: CanvasText; border: 2px solid CanvasText; \}/, /\.pcard \.btn \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; \}/, /\.pcard__link:focus-visible,\s*\.pcard \.btn:focus-visible \{ outline: 3px solid Highlight;/]],
+  ]) {
+    const css = readFileSync(new URL(`./styles/${file}`, import.meta.url), "utf8");
+    const idx = css.indexOf("@media (forced-colors: active)");
+    assert.ok(idx > 0, `${file} defines @media (forced-colors: active)`);
+    const hc = css.slice(idx);
+    for (const re of patterns) assert.match(hc, re, `${file}: matches ${re}`);
+    assert.doesNotMatch(hc, /animation:|\[data-moving\]/, `${file}: forced-colors block adds 0 animations and 0 [data-moving]`);
+  }
+});

@@ -1739,3 +1739,44 @@ test("Round 65 P45: Shiraito Water Mill & Mountain Inn (4 bells) + Tsuji Sky Wel
   }
   assert.ok(Math.hypot(headE.x - galBellE.x, headE.y - galBellE.y) >= 150, "tsuji-headhouse-bell-e clears tsuji-gallery-bell-e");
 });
+
+test("Round 66 P46: 100% Living Tsuji Crossroads Roof Bronze Wind-Bells (all 4 inns = 8 bells, 14 total Tsuji bells, 0px col/lantern overlap)", () => {
+  const w = buildWorld();
+  const canopy = w.pieces.find((p) => p.kind === "canopy" && p.x === 380 * 96);
+  const inns = w.pieces.filter((p) => p.kind === "tsuji.house" && p.x >= 380 * 96 && p.x <= 403 * 96);
+  assert.equal(inns.length, 4, `Tsuji Crossroads has 4 tea inns/shops (got ${inns.length})`);
+
+  const innBells = w.sprites.filter((s) => /^tsuji-inn-bell-[0-3]-[we]$/.test(s.id) && s.kind === "op.eavebell");
+  assert.equal(innBells.length, 8, `All 4 Tsuji inns carry twin roof-horn bronze wind-bells (got ${innBells.length})`);
+  const allTsujiBells = w.sprites.filter((s) => s.id.startsWith("tsuji-") && s.id.includes("-bell-") && s.kind === "op.eavebell");
+  assert.equal(allTsujiBells.length, 14, `100% of Tsuji Crossroads architecture carries live wind-bells: gallery(2)+shrine(2)+headhouse(2)+4 inns(8)=14 (got ${allTsujiBells.length})`);
+
+  inns.forEach((pc, i) => {
+    const W = 360, H = 280, ox = 180, oy = 250;
+    const hBuf = new IdxBuf(W, H), cBuf = new IdxBuf(W, H);
+    painter("tsuji.house").paint(ctxFor(hBuf, 1, ox, oy, pc.seed), pc.p);
+    painter("canopy").paint(ctxFor(cBuf, 1, ox + (canopy.x - pc.x), oy, canopy.seed), canopy.p);
+    for (const [si, side] of (["w", "e"]).entries()) {
+      const id = `tsuji-inn-bell-${i}-${side}`;
+      const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+      assert.ok(sp && sp.plane === "play" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === 7919 * (8060 + i * 2 + si), `${id} live with exact fresh seed`);
+      const dx = Math.round(sp.x - pc.x), dy = Math.round(sp.y - pc.y);
+      assert.ok(hBuf.get(ox + dx, oy + dy) !== 0, `${id} eye-bolt seats 0px flush into solid upturned roof horn`);
+      let ovCol = 0, ovLanWall = 0;
+      for (let f = 0; f < 8; f++) {
+        const b = new IdxBuf(40, 56);
+        painter("op.eavebell").paint(ctxFor(b, 1, 20, 4, sp.seed), { ...sp.p, frame: f });
+        for (let by = 0; by < 56; by++) {
+          for (let bx = 0; bx < 40; bx++) {
+            if (!b.get(bx, by)) continue;
+            const hx = ox + dx + (bx - 20), hy = oy + dy + (by - 4);
+            if (cBuf.get(hx, hy)) ovCol++;
+            if (by - 4 >= 18 && hBuf.get(hx, hy)) ovLanWall++;
+          }
+        }
+      }
+      assert.equal(ovCol, 0, `${id} has 0px overlap with Tsuji covered gallery columns across all 8 frames (got ${ovCol})`);
+      assert.equal(ovLanWall, 0, `${id} has 0px overlap with corner lanterns & inn walls across all 8 frames (got ${ovLanWall})`);
+    }
+  });
+});
