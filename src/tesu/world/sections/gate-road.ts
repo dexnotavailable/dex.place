@@ -265,6 +265,9 @@ export function gateRoad(b: WorldBuilder): void {
   b.sprite({ id: "gate-pillar1-vines-w", plane: "play", kind: "swayvine", x: h(119.10), y: h(63.45), p: { w: 72, h: 46, count: 3, phase: 0.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6144 });
   b.sprite({ id: "gate-pillar1-vines-e", plane: "play", kind: "swayvine", x: h(121.10), y: h(64.25), p: { w: 68, h: 44, count: 3, phase: 2.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6145 });
   b.sprite({ id: "gate-pillar2-vines",   plane: "play", kind: "swayvine", x: h(136.10), y: h(62.25), p: { w: 78, h: 48, count: 3, phase: 4.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6146 });
+  // Round 67 W46: Swaying alpine cliff vines draping from Gate Road's viewing terrace underside & Span 3 eastern karst buttress (strictly below walk deck -> 0px walk/pine/gate obstruction; explicit seeds 7919 * 6147..6148!)
+  b.sprite({ id: "gate-terrace-under-vines",  plane: "play", kind: "swayvine", x: h(126.40), y: h(60.65), p: { w: 82, h: 46, count: 3, phase: 1.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6147 });
+  b.sprite({ id: "gate-span3-buttress-vines", plane: "play", kind: "swayvine", x: h(144.45), y: h(61.10), p: { w: 70, h: 46, count: 3, phase: 3.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6148 });
   // Round 58 W37: Swaying alpine meadow grass along Gate Road's green climbing cliff verge (5 organic
   // staggered tufts between gates, strictly clear of Pilgrims' Leap chasm, viewing terrace masonry &
   // scarlet gate posts; plane: "play", under: true behind Zhusha & op.rail, explicit seeds 7919 * 6139..6143!)

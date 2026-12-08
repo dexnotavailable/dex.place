@@ -35,7 +35,7 @@ import { CHARM_PERCH, H, INTERIOR_Y, PHYSICS, TILE } from "./config.ts";
 import { TileStore, type PlatePool } from "./plates/store.ts";
 import { levelOfPlane, openingTiles, tileSpanOf } from "./plates/span.ts";
 import type { ZhushaAssets } from "./player.ts";
-import { Atmos, waterHolds, type FogDraw, type MistBand, type SkyGlow } from "./render/atmos.ts";
+import { Atmos, waterHolds, type FogDraw, type MistBand, type SkyGlow, type WaterDraw } from "./render/atmos.ts";
 import { Motes } from "./render/motes.ts";
 import { drawFlumeRibbon, drawFlumeWake, drawKiteWind } from "./render/ride-art.ts";
 import { SpriteRenderer } from "./render/sprites.ts";
@@ -456,6 +456,10 @@ export class TesuGame {
   private xfSpritesBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
   private skyGlowBuf: SkyGlow = { radius: 0, strength: 0, colour: [1, 1, 1], cell: 1 };
   private fogDrawBuf: FogDraw = { wl: 0, g: 1, offX: 0, drift: 0, density: 0, height: 0, apron: 0, roll: 0.6, size: 260, foot: 0, cell: 1, colour: [1, 1, 1], mirrored: false };
+  private waterDrawBuf: WaterDraw = {
+    hz: 0, eye: 0, wy: 0, z: 1, cx: 0, lens: 1, focus: [0, 0], ext: [0, 0, 0, 0], depth: [0, 0], rows: [0, 0],
+    time: 0, deep: [0, 0, 0], body: [0, 0, 0], shallow: [0, 0, 0], haze: [0, 0, 0], glint: [1, 1, 1], still: 1,
+  };
   private prevCourtState = "idle";
   private npcPlayerBuf = { x: 0, y: 0, boutBusy: false, reducedMotion: false };
   private drawViewBuf: { s: number; focus: [number, number]; mirror: number | null } = { s: 1, focus: [0, 0], mirror: null };
@@ -1534,6 +1538,9 @@ export class TesuGame {
     if (prev !== "stagger" && cur === "stagger") {
       const ch = this.spriteById.get("champion");
       if (ch) lionImpactFlourish("stagger", { x: ch.x, y: ch.y, facing: ch.flip ? 1 : -1 }, this.vfx, { reducedMotion: this.feel.reducedMotion });
+    } else if (prev !== "bow" && cur === "bow") {
+      const ch = this.spriteById.get("champion");
+      if (ch) lionImpactFlourish("victory", { x: ch.x, y: ch.y, facing: ch.flip ? 1 : -1 }, this.vfx, { reducedMotion: this.feel.reducedMotion });
     }
     this.prevCourtState = cur;
   }
@@ -2908,29 +2915,28 @@ export class TesuGame {
         this.waterSunBuf[2] = a.water.sun[0]; this.waterSunBuf[3] = a.water.sun[1];
         sun = this.waterSunBuf;
       }
+      const wb = this.waterDrawBuf;
+      wb.hz = hz; wb.eye = eye; wb.wy = water.y; wb.z = z; wb.cx = cam.cx; wb.lens = 1; wb.focus = focus;
+      wb.ext = this.waterExtBuf; wb.depth = this.waterDepthBuf; wb.rows = waterRows;
+      wb.time = this.time;
+      wb.deep = hexRgb(a.water?.deep ?? "#1f5a60");
+      wb.body = hexRgb(a.water?.body ?? "#3f8f8a");
+      wb.shallow = hexRgb(a.water?.shallow ?? "#bfe0dc");
+      wb.haze = hexRgb(a.haze);
+      wb.glint = hexRgb(a.water?.glint ?? "#fffbe8");
+      wb.still = water.kind === "lake" ? 1 : 0.4;
+      wb.mirror = a.water?.mirror;
+      wb.cell = a.water?.near && cam.zoom >= 1.9 ? 2 : 1;
+      wb.near = a.water?.near;
+      wb.hold = waterHolds(cam, water);
+      wb.shore = water.shore;
+      wb.feet = feet;
+      wb.lip = a.water?.lip;
+      wb.sun = sun;
+      wb.look = a.water?.look;
+      wb.edge = a.water?.edge;
     }
-    const waterBase = water ? {
-      hz, eye, wy: water.y, z, cx: cam.cx, lens: 1, focus,
-      ext: this.waterExtBuf, depth: this.waterDepthBuf, rows: waterRows,
-      time: this.time,
-      deep: hexRgb(a.water?.deep ?? "#1f5a60"),
-      body: hexRgb(a.water?.body ?? "#3f8f8a"),
-      shallow: hexRgb(a.water?.shallow ?? "#bfe0dc"),
-      haze: hexRgb(a.haze),
-      glint: hexRgb(a.water?.glint ?? "#fffbe8"),
-      still: water.kind === "lake" ? 1 : 0.4,
-      mirror: a.water?.mirror,
-      cell: a.water?.near && cam.zoom >= 1.9 ? 2 : 1,
-      near: a.water?.near,
-      hold: waterHolds(cam, water),
-      shore: water.shore,
-      feet,
-      // (kagami9 r1) the lake's near shore, the sun on the water, its look
-      lip: a.water?.lip,
-      sun,
-      look: a.water?.look,
-      edge: a.water?.edge,
-    } : null;
+    const waterBase = water ? this.waterDrawBuf : null;
     const mistRgb = hexRgb(a.mistColour);
     const mist = (rate: number, strength: number, drift: number): void => {
       if (!water || a.mist <= 0) return;

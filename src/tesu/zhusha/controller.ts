@@ -409,12 +409,32 @@ export function ringTempleBell(
  * Boss in Prize Court (reducedMotion-safe, zero ring.small, 0.0 ms idle cost outside Prize Court).
  */
 export function lionImpactFlourish(
-  kind: "slam" | "stagger" | "telegraph",
+  kind: "slam" | "stagger" | "telegraph" | "victory",
   pos: { x: number; y: number; facing: 1 | -1 },
   vfx: { spawn(id: string, o: SpawnOptions): void },
   opts: { reducedMotion?: boolean } = {},
 ): void {
   const reduced = !!opts.reducedMotion;
+  if (kind === "victory") {
+    // Celebratory golden-jade spark & petal cascade on Imperial Lion Boss defeat (reducedMotion-safe, zero ring.small)
+    vfx.spawn("flash.gold", {
+      x: pos.x, y: pos.y - 1.05 * H, facing: pos.facing,
+      scale: reduced ? 0.85 : 1.24, core: "#ffffff", colour: "#fff9df", edge: "#66d8b8",
+    });
+    if (!reduced) {
+      vfx.spawn("sparks.hit", {
+        x: pos.x, y: pos.y - 0.92 * H, facing: pos.facing,
+        scale: 0.92, colour: "#f5d86e", edge: "#5ccca8",
+        params: { count: 9, speedMin: 1.5, speedMax: 4.1, spread: 150, angle: -90, gravity: 0.08, lifeMin: 16, lifeMax: 30 },
+      });
+      vfx.spawn("feathers", {
+        x: pos.x, y: pos.y - 1.18 * H, facing: pos.facing,
+        colour: "#f7e28a", edge: "#72d6b4",
+        params: { count: 6, areaW: 64, areaH: 22, speedMin: 0.5, speedMax: 1.6, spread: 160, angle: -90, gravity: 0.016, drag: 0.96, lifeMin: 28, lifeMax: 48, sizeMin: 2, sizeMax: 3 },
+      });
+    }
+    return;
+  }
   if (kind === "telegraph") {
     // Crimson-amber roar/charge telegraph micro-spark at the Imperial Lion's rearing jaws (reducedMotion-safe, zero ring.small)
     vfx.spawn("flash.gold", {
@@ -1232,6 +1252,24 @@ export class Zhusha {
           s.vfx.spawn("dust.kick", { x: this.body.x - tx, y: this.body.y - ty, facing: -1, rotation: slopeDeg, scale: velScale, colour: dustCol });
           s.vfx.spawn("dust.kick", { x: this.body.x + tx, y: this.body.y + ty, facing: 1, rotation: slopeDeg, scale: velScale, colour: dustCol });
           if (surf === "grass") this.spawnGrassFlick(this.body.x, this.body.y, way, "landHeavy", slopeTilt);
+        }
+      }
+      // Crisp steep-drop heavy landing ring + surface-matched spark accent across dry surfaces (reducedMotion-safe, zero ring.small)
+      if (surf !== "water" && this.fallSpeed >= 22) {
+        const reduced = !!s.feel.reducedMotion;
+        const rCol = surf === "wood" ? "#f0c892" : surf === "grass" ? "#8ad26a" : "#e8e0cf";
+        const rEdge = surf === "wood" ? "#a87e52" : surf === "grass" ? "#3f7337" : "#b8ae9e";
+        s.vfx.spawn("ring.dust", {
+          x: this.body.x, y: this.body.y - 1, facing: way, rotation: slopeDeg,
+          core: "#ffffff", colour: rCol, edge: rEdge,
+          params: { r0: 4, r1: reduced ? 24 : 36, thickness: 2.4, flat: 0.22, glow: 0, duration: reduced ? 12 : 16 },
+        });
+        if (!reduced) {
+          s.vfx.spawn("sparks.hit", {
+            x: this.body.x, y: this.body.y - 3, facing: way, rotation: slopeDeg, scale: 0.64,
+            colour: rCol, edge: rEdge,
+            params: { count: 5, speedMin: 1.3, speedMax: 3.1, spread: 135, angle: -90 + slopeDeg, gravity: 0.16, lifeMin: 9, lifeMax: 16 },
+          });
         }
       }
       this.cue("land", 1, "land", "land", "medium");

@@ -1776,7 +1776,7 @@ test("Round 54 G35: render hot-loop memoization & hoist locks (planeLevels cache
   const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
   assert.ok(viewSrc.includes("const LEVELS_BY_RATE = new Map"), "render/view.ts memoizes planeLevels(rate) for default ZOOMS");
   assert.ok(motesSrc.includes("private layerByRate = new Map") && motesSrc.includes("this.layerByRate.get(rate)"), "render/motes.ts uses O(1) layerByRate lookup instead of .find() closure");
-  assert.ok(gameSrc.includes("const waterBase = water ?") && gameSrc.includes("hold: waterHolds(cam, water)"), "TesuGame hoists waterBase & waterHolds() once per frame instead of 4x per slice");
+  assert.ok(gameSrc.includes("const waterBase = water ?") && (gameSrc.includes("hold: waterHolds(cam, water)") || gameSrc.includes("wb.hold = waterHolds(cam, water)")), "TesuGame hoists waterBase & waterHolds() once per frame instead of 4x per slice");
 });
 
 test("Round 55 G36: Prow-Leap high-altitude plunge into Hoai Pho splash pool triggers turquoise-white plume & dual ripples (reducedMotion-safe, FEEL.ult locked false)", async () => {
@@ -2399,5 +2399,50 @@ test("Round 66 G47: Zero-alloc skyGlowBuf, fogDrawBuf & Lion telegraph wiring st
     && gameSrc.includes("this.atmos.drawFog(W, Hf, fd)")
     && gameSrc.includes('id === "lion-windup"'),
     "game.ts eliminates per-frame sky/skyGlow/fogDraw allocations and wires Lion telegraph sparks cleanly",
+  );
+});
+
+test("Round 67 G48: Steep high-fall 4-surface landing ring+sparks & Imperial Lion victory golden-jade cascade (reducedMotion-safe, zero ring.small, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { lionImpactFlourish } = await import("./zhusha/controller.ts");
+  for (const [surface, colHex] of [["stone", "#e8e0cf"], ["wood", "#f0c892"], ["grass", "#8ad26a"]]) {
+    for (const reduced of [false, true]) {
+      const vfx = [];
+      const col = {
+        lastSurface: surface,
+        standingOn: { name: `drop-${surface}` },
+        slopeAt: () => 0.25,
+        move(b, dx, dy) { b.x += dx; b.y += dy; if (b.y >= 0) { b.y = 0; b.vy = 0; b.grounded = true; return { landed: true }; } return { landed: false }; },
+      };
+      const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [100, -10]);
+      z.body.grounded = false;
+      z.body.vy = 24;
+      const inp = new FakeInput();
+      inp.tick = 1;
+      z.update(inp, col);
+      assert.ok(vfx.some((v) => v.id === "ring.dust" && v.colour === colHex), `High-fall ${surface} landing (reduced=${reduced}) emits surface-matched ring.dust`);
+      assert.equal(vfx.some((v) => v.id === "sparks.hit" && v.colour === colHex && v.params?.count === 5), !reduced, `High-fall ${surface} sparks honor reducedMotion=${reduced}`);
+      assert.equal(vfx.some((v) => v.id === "ring.small"), false, `High-fall ${surface} landing emits zero ring.small`);
+    }
+  }
+  for (const reduced of [false, true]) {
+    const vVfx = [];
+    lionImpactFlourish("victory", { x: 185 * H, y: 50 * H, facing: -1 }, { spawn: (id, o) => { vVfx.push({ id, ...o }); } }, { reducedMotion: reduced });
+    assert.ok(vVfx.some((v) => v.id === "flash.gold" && v.colour === "#fff9df" && v.edge === "#66d8b8"), `Lion victory (reduced=${reduced}) emits golden-jade flash`);
+    assert.equal(vfxCount(vVfx, "sparks.hit", "#f5d86e"), reduced ? 0 : 1, `Lion victory spark cascade honors reducedMotion=${reduced}`);
+    assert.equal(vfxCount(vVfx, "feathers", "#f7e28a"), reduced ? 0 : 1, `Lion victory petal cascade honors reducedMotion=${reduced}`);
+    assert.equal(vVfx.some((v) => v.id === "ring.small"), false, "Lion victory emits zero ring.small");
+  }
+  function vfxCount(arr, id, colour) { return arr.filter((v) => v.id === id && v.colour === colour).length; }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 67 G48: Zero-alloc waterDrawBuf & Lion victory cascade wiring stay locked in game.ts", () => {
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(
+    gameSrc.includes("private waterDrawBuf: WaterDraw")
+    && gameSrc.includes("const waterBase = water ? this.waterDrawBuf : null;")
+    && gameSrc.includes('lionImpactFlourish("victory"'),
+    "game.ts reuses waterDrawBuf with zero per-frame WaterDraw allocs and wires Lion victory cascade cleanly",
   );
 });

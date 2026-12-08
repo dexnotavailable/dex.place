@@ -167,6 +167,10 @@ export function hoaipho(b: WorldBuilder): void {
   hpArt(b, "hp-lift-station", "play", "hoaipho-station",   h(78.2),  QUAY_Y, { reach: 440, flip: true,  reflect: true, frames: 6, fps: 8, seed: nextSeed() });
   // Round 45 P25: Living 2F shoji candlelight, exterior lanterns & swaying eave lantern on West Shore Watermill Station!
   b.sprite({ id: "hp-lift-station-life", plane: "play", kind: "hp.stationlife", x: h(78.2), y: QUAY_Y, p: { phase: 0.18 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(490) });
+  // Round 67 P47: Twin lagoon-reflected bronze wind-bells bolted 0px flush onto West Watermill Station's two
+  // 100%-empty outer jade roof horns (`flip: true`: upper-west `-159/-226`, lower-east `+192/-131` -> 0px lantern overlap!)
+  b.sprite({ id: "hp-lift-station-bell-w", plane: "play", kind: "op.eavebell", x: h(78.2) - 159, y: QUAY_Y - 226, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(540) });
+  b.sprite({ id: "hp-lift-station-bell-e", plane: "play", kind: "op.eavebell", x: h(78.2) + 192, y: QUAY_Y - 131, p: { phase: 0.64, dir: 1 },  frames: 8, fps: 5, reflect: true, seed: hpSeed(541) });
   hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
   b.sprite({ id: "hp-west-shop-2-life", plane: "play", kind: "hp.shophouselife", x: h(85.0), y: QUAY_Y, p: { phase: 0.14 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(360) });
   hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
@@ -199,6 +203,10 @@ export function hoaipho(b: WorldBuilder): void {
   // East Quay Silk Line terminal station (199.29..203.41 H — flush on east-quay, clear of both pool steps & silk-car at 204.1 H)
   hpArt(b, "hp-silk-station", "play", "hoaipho-station",   h(201.35), QUAY_Y, { reach: 440, flip: false, reflect: true, frames: 6, fps: 8, seed: nextSeed() });
   b.sprite({ id: "hp-silk-station-life", plane: "play", kind: "hp.stationlife", x: h(201.35), y: QUAY_Y, p: { phase: 0.62 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(491) });
+  // Round 67 P47: Twin lagoon-reflected bronze wind-bells bolted 0px flush onto East Silk Line Station's two
+  // 100%-empty outer jade roof horns (`flip: false`: lower-west `-192/-131`, upper-east `+159/-226` -> 0px lantern overlap!)
+  b.sprite({ id: "hp-silk-station-bell-w", plane: "play", kind: "op.eavebell", x: h(201.35) - 192, y: QUAY_Y - 131, p: { phase: 0.32, dir: -1 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(542) });
+  b.sprite({ id: "hp-silk-station-bell-e", plane: "play", kind: "op.eavebell", x: h(201.35) + 159, y: QUAY_Y - 226, p: { phase: 0.80, dir: 1 },  frames: 8, fps: 5, reflect: true, seed: hpSeed(543) });
 
   // --- sunlit op.jetty boardwalk plank faces (drawn over building plinths/veranda edges; +4px strip overlap
   // prevents 1px sub-pixel seams at fractional zoom; reflected so the lagoon mirror bridges pilings 0px flush)

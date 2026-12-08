@@ -323,3 +323,12 @@
 @keyframes pban-float { 0%, 100% { translate: 0 -3px; } 50% { translate: 0 3px; } }
 @keyframes pban-sweep { from { scale: 0 1; } to { scale: 1 1; } }
 @keyframes pban-scroll-tilt { from { transform: rotateX(4deg); } to { transform: rotateX(-4deg); } }
+
+@media (forced-colors: active) {
+  .pban__b { background: Canvas; color: CanvasText; border: 2px solid CanvasText; }
+  .pban__plate, .pban__shine { display: none; }
+  .pban__tag { background: Canvas; color: CanvasText; border: 1px solid CanvasText; }
+  .pban .btn { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; }
+  .pban .btn:hover { border-color: Highlight; }
+  .pban__link:focus-visible, .pban .btn:focus-visible, .pban .dh__crumbs a:focus-visible { outline: 3px solid Highlight; outline-offset: 3px; box-shadow: none; }
+}

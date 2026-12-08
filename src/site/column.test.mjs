@@ -1527,3 +1527,18 @@ test("Round 66 ST45: global Windows High Contrast (@media (forced-colors: active
     assert.doesNotMatch(hc, /animation:|\[data-moving\]/, `${file}: forced-colors block adds 0 animations and 0 [data-moving]`);
   }
 });
+
+test("Round 67 ST46: 100% site-wide Windows High Contrast (@media (forced-colors: active)) parity across yuki.css, donate.css (scannable VietQR), and pbanner.css", () => {
+  for (const [file, patterns] of [
+    ["yuki.css", [/\.ykh__box, \.ykfact, \.yktier, \.ykpack,/, /\.btn--yk, \.ykgo \.btn \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; \}/, /outline: 3px solid Highlight;/]],
+    ["donate.css", [/\.pick \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; \}/, /\.pick\[aria-pressed="true"\], \.pick--none\[aria-pressed="true"\] \{ background: Highlight; color: HighlightText;/, /\.qr__code, \.qr__code svg \{ forced-color-adjust: none; background: #fff; color: #000;/, /outline: 3px solid Highlight;/]],
+    ["pbanner.css", [/\.pban__b \{ background: Canvas; color: CanvasText; border: 2px solid CanvasText; \}/, /\.pban \.btn \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; \}/, /\.pban__link:focus-visible, \.pban \.btn:focus-visible, \.pban \.dh__crumbs a:focus-visible \{ outline: 3px solid Highlight;/]],
+  ]) {
+    const css = readFileSync(new URL(`./styles/${file}`, import.meta.url), "utf8");
+    const idx = css.indexOf("@media (forced-colors: active)");
+    assert.ok(idx > 0, `${file} defines @media (forced-colors: active)`);
+    const hc = css.slice(idx);
+    for (const re of patterns) assert.match(hc, re, `${file}: matches ${re}`);
+    assert.doesNotMatch(hc, /animation:|\[data-moving\]/, `${file}: forced-colors block adds 0 animations and 0 [data-moving]`);
+  }
+});

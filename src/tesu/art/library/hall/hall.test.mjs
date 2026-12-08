@@ -1780,3 +1780,49 @@ test("Round 66 P46: 100% Living Tsuji Crossroads Roof Bronze Wind-Bells (all 4 i
     }
   });
 });
+
+test("Round 67 P47: Hoài Phố Twin Station Lagoon-Reflected Bronze Wind-Bells (4 bells, flip-matched 0px flush, reflect: true)", () => {
+  const w = buildWorld();
+  const liftSt = w.sprites.find((s) => s.id === "hp-lift-station");
+  const silkSt = w.sprites.find((s) => s.id === "hp-silk-station");
+  const liftCage = w.sprites.find((s) => s.id === "hp-lift-cage");
+  const silkRide = w.rides.find((r) => r.id === "silk-line");
+  const silkCar = silkRide ? w.sprites.find((s) => s.id === silkRide.cars[0]) : undefined;
+  assert.ok(liftSt && silkSt && liftCage && silkCar, "Hoài Phố twin stations, lift cage & silk car exist");
+
+  const hpSeed = (n) => 7919 * (7100 + n);
+  const specs = [
+    ["hp-lift-station-bell-w", liftSt, -159, -226, -1, 540],
+    ["hp-lift-station-bell-e", liftSt,  192, -131,  1, 541],
+    ["hp-silk-station-bell-w", silkSt, -192, -131, -1, 542],
+    ["hp-silk-station-bell-e", silkSt,  159, -226,  1, 543],
+  ];
+  const liftLife = w.sprites.find((s) => s.id === "hp-lift-station-life");
+  const silkLife = w.sprites.find((s) => s.id === "hp-silk-station-life");
+  assert.ok(liftLife && silkLife, "Hoài Phố station life sprites exist");
+  for (const [id, st, dx, dy, dir, sk] of specs) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && sp.plane === "play" && sp.frames === 8 && sp.fps === 5 && sp.reflect === true && sp.seed === hpSeed(sk) && sp.p.dir === dir, `${id} live, lagoon-reflected & seeded`);
+    assert.equal(Math.round(sp.x - st.x), dx, `${id} exact flip-matched horn dx=${dx}`);
+    assert.equal(Math.round(sp.y - st.y), dy, `${id} exact outer horn dy=${dy}`);
+    // Verify 0px overlap against hp.stationlife across all 8 frames!
+    const lifeSp = st === liftSt ? liftLife : silkLife;
+    let ovLife = 0;
+    for (let f = 0; f < 8; f++) {
+      const lBuf = new IdxBuf(40, 56), bBuf = new IdxBuf(40, 56);
+      const ldx = lifeSp.flip ? -dx : dx;
+      painter("hp.stationlife").paint(ctxFor(lBuf, 1, 20 - ldx, 4 - dy, lifeSp.seed), { ...lifeSp.p, frame: f });
+      painter("op.eavebell").paint(ctxFor(bBuf, 1, 20, 4, sp.seed), { ...sp.p, frame: f });
+      for (let y = 0; y < 56; y++) for (let x = 0; x < 40; x++) {
+        const lx = lifeSp.flip ? (39 - x) : x;
+        if (bBuf.get(x, y) !== 0 && lBuf.get(lx, y) !== 0) ovLife++;
+      }
+    }
+    assert.equal(ovLife, 0, `${id} has 0px overlap with hp.stationlife swaying lanterns across all 8 frames (got ${ovLife})`);
+  }
+  // Verify clean separation from lift cage & silk car
+  const liftW = w.sprites.find((s) => s.id === "hp-lift-station-bell-w");
+  const silkE = w.sprites.find((s) => s.id === "hp-silk-station-bell-e");
+  assert.ok(liftW.x - liftCage.x >= 100, `hp-lift-station-bell-w clears lift cage by >= 100px (${liftW.x - liftCage.x}px)`);
+  assert.ok(silkCar.x - silkE.x >= 100, `hp-silk-station-bell-e clears silk car by >= 100px (${silkCar.x - silkE.x}px)`);
+});

@@ -343,3 +343,19 @@ html:not(.js) .amt { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .kofi, .kofi__cup, .qr, .pick, .amt__range::-webkit-slider-thumb, .amt__range::-moz-range-thumb { transition: none; }
 }
+
+/* ------------------------------------------ Windows High Contrast (/donate/) */
+@media (forced-colors: active) {
+  .kofi, .bank, .qr { background: Canvas; color: CanvasText; border: 1px solid CanvasText; box-shadow: none; }
+  .pick { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; }
+  .pick:hover { border-color: Highlight; }
+  .pick[aria-pressed="true"], .pick--none[aria-pressed="true"] { background: Highlight; color: HighlightText; border-color: Highlight; box-shadow: none; }
+  .amt__track { background: Canvas; border: 1px solid ButtonText; opacity: 1; }
+  .amt__fill { background: Highlight; forced-color-adjust: none; }
+  .amt__range::-webkit-slider-thumb, .amt__range::-moz-range-thumb { background: Highlight; border: 2px solid ButtonText; box-shadow: none; forced-color-adjust: none; }
+  .amt__picks .pick:focus-visible,
+  .amt__range:focus-visible::-webkit-slider-thumb,
+  .amt__range:focus-visible::-moz-range-thumb { outline: 3px solid Highlight; outline-offset: 2px; box-shadow: none; }
+  .qr__code, .qr__code svg { forced-color-adjust: none; background: #fff; color: #000; border: 2px solid CanvasText; }
+  .band--donate .qr__code::after { display: none; }
+}

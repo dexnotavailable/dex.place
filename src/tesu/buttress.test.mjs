@@ -3150,3 +3150,35 @@ test("Round 66 W45: Yuemen west moon-gate spandrel vines & Shiraito western over
     assert.ok(diff >= 20, `W45 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
   }
 });
+
+test("Round 67 W46: Western Pass rocky cliff brow vines & Gate Road viewing terrace / Span 3 east buttress vines", () => {
+  const world = buildWorld();
+  const expected = [
+    ["wpass-brow-vines-w",        7919 * 3060, h(14),  h(32),  h(60.0)],
+    ["wpass-brow-vines-e",        7919 * 3061, h(14),  h(32),  h(60.5)],
+    ["gate-terrace-under-vines",  7919 * 6147, h(124), h(129), h(60.0)],
+    ["gate-span3-buttress-vines", 7919 * 6148, h(143), h(146), h(60.0)],
+  ];
+  for (const [id, expectedSeed, xMin, xMax, yMin] of expected) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.kind === "swayvine" &&
+      sp.frames === 6 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed,
+      `W46 ${id} registered cleanly`,
+    );
+    assert.ok(sp.x >= xMin && sp.x <= xMax && sp.y >= yMin, `W46 ${id} strictly below walk surface in target cliff zone`);
+    const pt = painter("swayvine");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f3 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f3, 1, 0, 0, sp.seed), { ...sp.p, frame: 3 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f3.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f3.px[i] === P.ink[0] || f3.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W46 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 20, `W46 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
+  }
+});

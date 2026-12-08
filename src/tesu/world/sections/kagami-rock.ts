@@ -70,6 +70,9 @@ export function kagamiRock(b: WorldBuilder): void {
   b.sprite({ id: "wpass-cliff-vines-w",  plane: "play", kind: "swayvine",    x: h(24.6), y: h(61.55), p: { w: 78, h: 46, count: 3, phase: 0.6 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3045 });
   b.sprite({ id: "wpass-cliff-vines-m",  plane: "play", kind: "swayvine",    x: h(31.2), y: h(62.55), p: { w: 84, h: 48, count: 4, phase: 2.2 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3046 });
   b.sprite({ id: "wpass-cliff-vines-e",  plane: "play", kind: "swayvine",    x: h(37.0), y: h(63.15), p: { w: 74, h: 42, count: 3, phase: 4.0 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3047 });
+  // Round 67 W46: Natural swaying alpine vines clinging to Western Pass's rocky cliff brow below the meadow lip (14..32 H, strictly below walk surface -> 0px walk/grass obstruction; explicit seeds 7919 * 3060..3061!)
+  b.sprite({ id: "wpass-brow-vines-w",   plane: "play", kind: "swayvine",    x: h(16.8), y: yOn(top, h(16.8)) + h(1.75), p: { w: 76, h: 46, count: 3, phase: 1.2 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3060 });
+  b.sprite({ id: "wpass-brow-vines-e",   plane: "play", kind: "swayvine",    x: h(21.4), y: yOn(top, h(21.4)) + h(1.85), p: { w: 80, h: 48, count: 3, phase: 3.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3061 });
   // Round 57 W36: Living Western Pass alpine meadow grass & delicate mountain wildflowers (7 organic
   // staggered tufts across 4..38 H, plane: "play", under: true so roots tuck seamlessly behind op.rock's
   // emerald-sage turf cap while Zhusha's boots always step cleanly in front; explicit seeds 7919 * 3050..3056!)

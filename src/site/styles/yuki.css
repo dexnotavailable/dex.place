@@ -689,3 +689,22 @@ ul.ykrefunds { display: grid; gap: 10px; margin: 0; padding: 18px 20px; backgrou
   .ykfoot a { min-height: 44px; }
   .dlf__guide .link, .ykh__file .link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-block: -10px; }
 }
+
+/* ------------------------------------------- Windows High Contrast (/yuki/) */
+@media (forced-colors: active) {
+  .ykh__box, .ykfact, .yktier, .ykpack, .ykshot__fig, .ykrefunds, .ykgo {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .yktier__rank, .ykpack__pick, .ykpack__bonus, .ykshot__label, .dlf__ykbadge, .retired__tag {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+  .btn--yk, .ykgo .btn { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; }
+  .btn--yk:hover, .ykgo .btn:hover { border-color: Highlight; }
+  .btn--yk:focus-visible, .ykgo .btn:focus-visible, .ykfoot a:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; box-shadow: none; }
+}

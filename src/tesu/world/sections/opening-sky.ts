@@ -2020,6 +2020,41 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9553,
   });
+  // Round 67 S44 — Pillar Hop Abyss Cloud-Sea Sunlit Horizon Radiance (214..256 H)
+  // Delicate sunlit air-glint motes & soft horizon radiance illuminating the open cloud-sea abyss framing Pillar Hop's
+  // karst spires (`plane: "far"`, `under: true`, explicit seeds 7919 * 9554..9555 -> 0 reseed; strictly east of Prize
+  // Court farX <= 2173 & strictly above Yuemen upTop <= 116 -> 0.0px bleed into Prize Court, western realms, Yuemen,
+  // Shiraito, Hoài Phố & all 5 East Pavilion elevations, 0 top-edge clips across all 20 vistas at 1600 & 2560!)
+  b.sprite({
+    id: "air-glint-pillarhop-abyss",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2258 / rf,
+    y: LAKE_Y - 148 / rf,
+    p: { w: 160, h: 48, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 1.0 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9554,
+  });
+  b.sprite({
+    id: "air-halo-pillarhop-abyss",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2315 / rf,
+    y: LAKE_Y - 144 / rf,
+    p: { w: 180, h: 42, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 2.3 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9555,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {
