@@ -3576,3 +3576,109 @@ test("Round 54 S31: Hoài Phố West Shore twilight glow & Kumoji Ropeway Statio
     }
   }
 });
+
+test("Round 55 S32: Gate Road Span 1/2 sunlit canyon updraft & valley mist depth (0px Shiraito/Hoài Phố/Yuemen bleed, 0 top-edge clips)", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const { WALKER } = await import("../../../world/sections/kagami-place.ts");
+  const world = buildWorld();
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const upW = byId("air-updraft-gateroad-w");
+  const upE = byId("air-updraft-gateroad-e");
+  const span1 = byId("air-mist-gateroad-span1");
+  const span2 = byId("air-mist-gateroad-span2");
+  const r55 = [upW, upE, span1, span2];
+  assert.ok(r55.every(Boolean), "all 4 Round 55 S32 Gate Road canyon sprites exist");
+
+  const rf = PLANES.far.rate;
+  const walkerRightT0 = WALKER.x * rf + 125; // w=271, ax=146 -> east edge at t=0
+  for (const s of r55) {
+    assert.equal(s.plane, "far");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.ok(s.seed >= 7919 * 9522);
+    const [sbx0] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    assert.ok(s.x * rf + sbx0 >= walkerRightT0 + 100, `${s.id} sits cleanly east of Giant Walker at t=0`);
+  }
+  assert.equal(upW.p.kind, "rays");
+  assert.equal(upE.p.kind, "rays");
+  assert.equal(span1.p.kind, "seaveil");
+  assert.equal(span2.p.kind, "seaveil");
+  assert.ok((span1.fade ?? 0) >= 0.32 && (span2.fade ?? 0) >= 0.32);
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const airRect = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const ay = s.bob?.ay ?? 0;
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const all18 = [
+    ["west-pass", "catch", 24, 58.54],
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", null, null],
+    ["gate-terrace", "terrace", null, null],
+    ["ink-palace", "hall-door", 148, 57.25],
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop", "court-gate", 224, 62],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoai-pho-w", "lift-low", null, null],
+    ["hoai-pho-e", "hoai-pho", null, null],
+    ["ep-bridge", "east-pavilion", 446, 71.78],
+    ["ep-1f", "east-pavilion", 458, 71.4],
+    ["ep-2f", "east-pavilion", 458, 67.0],
+    ["ep-3f", "east-pavilion", 458, 62.6],
+    ["ep-summit", "east-pavilion", 460, 58.2],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. All 4 sprites cleanly framed across Gate Road Span 1 (gate-road 113.5H) & Span 2 (terrace 126.3H)
+    for (const spId of ["gate-road", "terrace"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of r55) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 200 && y1 < Hf * 0.70,
+          `${W}x${Hf} ${spId} ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+    // 2. Strict 0.0px bleed into Shiraito, Hoài Phố, Kumoji, Tsuji, Yuemen, The Peak & East Pavilion
+    for (const spId of ["shiraito", "lift-low", "hoai-pho", "kumoji", "tsuji", "yuemen", "the-peak", "east-pavilion"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of r55) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+    // 3. All 19 vistas zero top-edge clip lock (y0 >= 10px incl. +-ay bob)
+    for (const [label, spId, xH, yH] of all18) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      for (const s of allAir) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+        }
+      }
+    }
+  }
+});

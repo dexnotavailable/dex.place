@@ -117,6 +117,13 @@ export function kagamiRock(b: WorldBuilder): void {
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 450 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3029,
   });
+  // Round 55 W34: delicate translucent waterline meniscus softly hugging op.scree & east-cove boulders (0 chalk ovals, explicit seed -> 0 reseed!)
+  b.sprite({
+    id: "kagami-east-cove-lap", plane: "front", kind: "sky.lapfoam",
+    x: h(109.20), y: LAKE_Y + 1,
+    p: { w: 112, amp: 2.0, cycle: 8 },
+    frames: 8, fps: 5, reflect: false, seed: 7919 * 3048,
+  });
   // (Round 1 + Round 2, Dex bug_01) terraced mossy waterfall boulders & hanging roots on the back plane
   // tucked neatly on the west flank of Shiraito's first cascade veil — frames the foaming waterfall
   // cascade behind the east pine and stone rope posts without overlapping the cascade's upper lip

@@ -284,7 +284,7 @@ export function shell({ meta, main }: ShellOptions): Rendered {
   const top = column ? world({ h1: home }) : `<a class="skip" href="#main">Skip to content</a>`;
   const body =
     top +
-    `<div class="${cx("sheet", home ? "sheet--home" : "sheet--page", column && "sheet--column")}" id="site" data-page="${meta.page}">` +
+    `<div class="${cx("sheet", home ? "sheet--home" : "sheet--page", column && "sheet--column")}" id="site" tabindex="-1" data-page="${meta.page}">` +
     header(meta.page) +
     // a section's own page is one paper band, on the left (render/landing.ts band)
     `<main id="main" class="main" tabindex="-1">${column && !home ? pageBand(main, PAGE_SCENES[meta.path] ?? "sky") : main}</main>` +

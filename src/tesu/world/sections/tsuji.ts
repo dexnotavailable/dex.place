@@ -81,6 +81,9 @@ export function tsuji(b: WorldBuilder): void {
   const tsujiCols = [0, 3.8, 6.2, 8.6, 11.4, 14.6, 16.4, 19.2, 23.2, 26.8].map((v) => h(v));
   b.piece("play", "canopy", h(380), TSUJI_Y, { w: h(26.8), h: h(3.38), cols: tsujiCols, jade: true, lanterns: false, banners: false }, { z: 2 });
   b.sprite({ id: "tsuji-canopy-life", plane: "play", kind: "tsuji.canopy.life", x: h(380), y: TSUJI_Y, p: { w: h(26.8), h: h(3.38), cols: tsujiCols }, frames: 8, fps: 5, reflect: false });
+  // Round 55 P35: Twin antique-bronze eave wind-bells bolted 0px flush onto Tsuji covered gallery outer west & east jade horns!
+  b.sprite({ id: "tsuji-gallery-bell-w", plane: "play", kind: "op.eavebell", x: h(380) - 27, y: TSUJI_Y - h(3.38) - 12, p: { phase: 0.14, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7990 });
+  b.sprite({ id: "tsuji-gallery-bell-e", plane: "play", kind: "op.eavebell", x: h(380) + h(26.8) + 27, y: TSUJI_Y - h(3.38) - 12, p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7991 });
   // crossroads rest shrine (bench, live swaying antique bronze bell, rainwater stone basin, shide rope)
   b.usable({ id: "tsuji-shrine", x0: h(386.6), y0: TSUJI_Y - h(1.8), x1: h(388.2), y1: TSUJI_Y, label: "the rest shrine", action: { kind: "say", text: "A rest shrine at the crossroads: a bench, a bell, a bowl of rainwater. You sit a moment and catch your breath." } });
   b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 164, h: 186, live: true }, { z: 1 });
@@ -204,6 +207,11 @@ function eastward(b: WorldBuilder): void {
     const cw = PAV_X1 - PAV_X0 + h(0.8);
     b.piece("play", "canopy", PAV_X0 - h(0.4), y, { w: cw, h: ch, jade: true, lanterns: false, banners: false, deck: true, pillarSpan: [h(1.1), h(7.7)] }, { z: 3 });
     b.sprite({ id: `east-pav-life-${i}`, plane: "play", kind: "tsuji.canopy.life", x: PAV_X0 - h(0.4), y, p: { w: cw, h: ch, yOff: 18, noBanners: i < floors.length - 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7620 + i) });
+    // Round 55 P35: Twin antique-bronze eave wind-bells bolted 0px flush onto East Pavilion 4F Kite Summit outer jade horns!
+    if (i === floors.length - 1) {
+      b.sprite({ id: "east-pav-4f-bell-w", plane: "play", kind: "op.eavebell", x: PAV_X0 - h(0.4) - 27, y: y - ch - 12, p: { phase: 0.28, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7992 });
+      b.sprite({ id: "east-pav-4f-bell-e", plane: "play", kind: "op.eavebell", x: PAV_X0 - h(0.4) + cw + 27, y: y - ch - 12, p: { phase: 0.78, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7993 });
+    }
   });
   // Armored mountain sentinel + canon hooded Kite Master resting on East Pavilion's lower cedar deck (Round 28/29 sync #536)
   b.sprite({ id: "kite-master-pav", plane: "play", kind: "seo", x: h(456.2), y: PAV_Y, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7523 });

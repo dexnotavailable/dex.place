@@ -1489,6 +1489,70 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9521,
   });
+  // Round 55 S32 — Gate Road Span 1/2 Sunlit Canyon Updraft & Valley Mist Depth
+  // Delicate sunlit canyon updraft motes & soft billowing seaveil valley mist pillows behind Gate Road's sweeping
+  // Span 1 & Span 2 stone viaduct arches (`plane: "far"`, `under: true`, explicit seeds 7919 * 9522..9525 -> 0 reseed,
+  // strictly east of Giant Walker's t=0 body <= 665, 0.0px bleed into Shiraito, Hoài Phố, Yuemen, Tsuji or Peak!)
+  b.sprite({
+    id: "air-updraft-gateroad-w",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 920 / rf,
+    y: LAKE_Y - 108 / rf,
+    p: { w: 164, h: 58, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.6, ax: 1, px: 10.6, ph: 1.0 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9522,
+  });
+  b.sprite({
+    id: "air-updraft-gateroad-e",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1180 / rf,
+    y: LAKE_Y - 96 / rf,
+    p: { w: 164, h: 58, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 8.0, ax: 1, px: 11.0, ph: 2.2 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9523,
+  });
+  b.sprite({
+    id: "air-mist-gateroad-span1",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 960 / rf,
+    y: LAKE_Y - -12 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.8, ax: 3, px: 14.2, ph: 0.8 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9524,
+  });
+  b.sprite({
+    id: "air-mist-gateroad-span2",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1260 / rf,
+    y: LAKE_Y - -18 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 10.2, ax: 3, px: 14.8, ph: 2.4 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9525,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

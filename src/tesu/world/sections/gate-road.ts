@@ -251,6 +251,10 @@ export function gateRoad(b: WorldBuilder): void {
   b.sprite({ id: "gate-span1-vines-e", plane: "play", kind: "swayvine", x: h(115.75), y: h(62.58), p: { w: 62, h: 40, count: 3, phase: 3.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6125 });
   b.sprite({ id: "gate-span1-cove-mist", plane: "back", kind: "cascadespray", x: h(113.8), y: h(64.4), p: { w: 62, h: 96, phase: 1.8, haze: true, deckMist: true }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6126 });
   b.sprite({ id: "gate-span1-corbel-w", plane: "play", kind: "cliffcorbel", x: h(109.75), y: h(63.55), p: { w: 112, h: 36 }, frames: 1, fps: 1, reflect: false, seed: 7919 * 6127 });
+  // Round 55 W34: swaying alpine hanging vines draping naturally from Gate Road Span 1 crown & Span 2 stone spandrel shoulders (0px walk/lantern obstruction!)
+  b.sprite({ id: "gate-span1-crown-vines", plane: "play", kind: "swayvine", x: h(114.2), y: h(62.25), p: { w: 66, h: 36, count: 3, phase: 2.0 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6132 });
+  b.sprite({ id: "gate-span2-spandrel-vines-w", plane: "play", kind: "swayvine", x: h(123.35), y: h(62.20), p: { w: 68, h: 42, count: 3, phase: 0.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6133 });
+  b.sprite({ id: "gate-span2-spandrel-vines-e", plane: "play", kind: "swayvine", x: h(132.25), y: h(62.05), p: { w: 68, h: 40, count: 3, phase: 3.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6134 });
 
   b.spawn({ id: "gate-road", x: GATE_XS[0]! - h(1.5), y: yOn(ROAD, GATE_XS[0]! - h(1.5)), facing: 1 });
   b.spawn({ id: "terrace", x: (TERRACE_X0 + TERRACE_X1) / 2, y: h(59.3), facing: 1 });

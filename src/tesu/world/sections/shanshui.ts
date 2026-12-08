@@ -158,6 +158,10 @@ export function shanshui(b: WorldBuilder): void {
   b.sprite({ id: "kumoji-gantry-lantern",   plane: "play", kind: "swaylantern", x: h(261.9) + 126.2,    y: KUMOJI_Y - 200,       p: { style: "gantry",  phase: 0.7 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6212 });
   b.sprite({ id: "kumoji-station-lantern-w",plane: "play", kind: "swaylantern", x: h(266.0) - 148,      y: yAt(h(266.0)) - 175,  p: { style: "station", phase: 1.9 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6213 });
   b.sprite({ id: "kumoji-station-lantern-e",plane: "play", kind: "swaylantern", x: h(266.0) + 148,      y: yAt(h(266.0)) - 175,  p: { style: "station", phase: 3.4 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6214 });
+  // Round 55 W34: Antique-bronze wind-bells bolted 0px flush onto Kumoji Station's upper clerestory emerald-jade roof horns
+  // (ly=-273, dx=-90/+89, leaving lower swaying lanterns at ±148px 100% unobstructed; explicit seeds -> 0 reseed!)
+  b.sprite({ id: "kumoji-station-bell-w",   plane: "play", kind: "op.eavebell", x: h(266.0) - 90,       y: yAt(h(266.0)) - 273,  p: { phase: 0.14, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6320 });
+  b.sprite({ id: "kumoji-station-bell-e",   plane: "play", kind: "op.eavebell", x: h(266.0) + 89,       y: yAt(h(266.0)) - 273,  p: { phase: 0.58, dir: 1 },  frames: 8, fps: 5, reflect: false, seed: 7919 * 6321 });
   b.sprite({ id: "kumoji-cable-tag-1",      plane: "play", kind: "cabletag",    x: h(261.9) + 101.6,    y: KUMOJI_Y - 142,       p: { style: "cinnabar", phase: 0.2 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6215 });
   b.sprite({ id: "kumoji-cable-tag-2",      plane: "play", kind: "cabletag",    x: h(261.9) + 122.1,    y: KUMOJI_Y - 92,        p: { style: "gold",     phase: 2.1 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6216 });
   b.sprite({ id: "kumoji-cable-tag-west",   plane: "play", kind: "cabletag",    x: SILK_CABLE[60]!,     y: SILK_CABLE[61]!,      p: { style: "cinnabar", phase: 3.9 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6217 });

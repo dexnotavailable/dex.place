@@ -2504,3 +2504,45 @@ test("Round 54 W33: Kagami broken jetty-stub ripples & Kumoji Station / Pillar H
   const hopCorbels = world.pieces.filter((p) => p.plane === "play" && p.kind === "cliffcorbel" && p.x >= 205 * 96 && p.x <= 248 * 96);
   assert.equal(hopCorbels.length, 5, `W33 all 5 Pillar Hop spire shoulder corbels placed (got ${hopCorbels.length})`);
 });
+
+test("Round 55 W34: Kumoji Station upper-roof bronze wind-bells, Kagami East-Cove meniscus & Gate Road arch vines", () => {
+  const world = buildWorld();
+
+  // 1. Both Kumoji Ropeway Station upper clerestory bronze wind-bells bolted 0px flush (8f @ 5fps, reflect: false)
+  for (const id of ["kumoji-station-bell-w", "kumoji-station-bell-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "op.eavebell" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false, `W34 ${id} registered cleanly`);
+    const bb = painter("op.eavebell").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("op.eavebell").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("op.eavebell").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 30, `W34 ${id} wind-bell & silk tanzaku animate smoothly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Kagami East-Cove waterline meniscus (sky.lapfoam, front plane, 8f @ 5fps, 0 P.ink, explicit seed 7919*3048)
+  const lap = world.sprites.find((s) => s.id === "kagami-east-cove-lap");
+  assert.ok(lap && lap.plane === "front" && lap.kind === "sky.lapfoam" && lap.frames === 8 && lap.fps === 5 && lap.reflect === false && lap.seed === 7919 * 3048, "W34 kagami-east-cove-lap registered cleanly");
+  {
+    const bb = painter("sky.lapfoam").bounds(lap.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("sky.lapfoam").paint(ctxFor(f0, 1, 0, 0, lap.seed), { ...lap.p, frame: 0 });
+    painter("sky.lapfoam").paint(ctxFor(f2, 1, 0, 0, lap.seed), { ...lap.p, frame: 2 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f2.px[i]) diff++;
+      if (f0.px[i] === P.ink || f2.px[i] === P.ink) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W34 kagami-east-cove-lap paints 0 P.ink (got ${inkPx})`);
+    assert.ok(diff >= 20, `W34 kagami-east-cove-lap shimmers smoothly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 3. All 3 Gate Road Span 1 & Span 2 stone viaduct arch hanging vine clusters registered cleanly (0 P.ink)
+  for (const id of ["gate-span1-crown-vines", "gate-span2-spandrel-vines-w", "gate-span2-spandrel-vines-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.fps === 6 && sp.reflect === false, `W34 ${id} registered cleanly`);
+  }
+});

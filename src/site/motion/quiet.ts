@@ -92,6 +92,10 @@ function clearMovingIfCalm(): void {
 
 function tickQuiet(): void {
   quietRaf = 0;
+  if (typeof document !== "undefined" && document.hidden) {
+    lastRafAt = 0;
+    return;
+  }
   const now = performance.now();
   const dt = lastRafAt > 0 ? now - lastRafAt : 16;
   lastRafAt = now;
@@ -124,6 +128,7 @@ function tickQuiet(): void {
 
 function scheduleScrollClear(): void {
   clearTimeout(scrollClear);
+  if (typeof document !== "undefined" && document.hidden) return;
   const now = performance.now();
   const ref = quietSince !== -Infinity ? Math.max(lastScrollAt, quietSince) : now;
   const left = Math.max(24, Math.ceil(280 - (now - ref)));
@@ -179,6 +184,23 @@ export function initScrollSense(): void {
   window.addEventListener("scroll", () => markScrolling(), { passive: true });
   window.addEventListener("wheel", (e) => { if (e.deltaY !== 0) markScrolling(); }, { passive: true });
   window.addEventListener("touchmove", () => markScrolling(), { passive: true });
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        if (quietRaf && typeof cancelAnimationFrame === "function") { cancelAnimationFrame(quietRaf); quietRaf = 0; }
+        clearTimeout(scrollClear);
+        scrollClear = 0;
+        lastRafAt = 0;
+      } else if (lastScrollAt !== -Infinity) {
+        lastRafAt = performance.now();
+        if (typeof requestAnimationFrame === "function" && !quietRaf) quietRaf = requestAnimationFrame(tickQuiet);
+        const root = document.documentElement;
+        if (typeof root?.hasAttribute === "function" && !root.hasAttribute("data-choreo") && root.hasAttribute("data-moving")) {
+          scheduleScrollClear();
+        }
+      }
+    });
+  }
 }
 
 export function isScrolling(gapMs = 260): boolean {

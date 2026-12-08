@@ -154,7 +154,7 @@ export function initWorld(_reduced: MediaQueryList): void {
     if (!handle || destroyed) return;
     if (!warmed && isWarm(handle)) warmed = true;
     const moving = root.hasAttribute("data-moving") || isScrolling(260);
-    if (below) {
+    if (document.hidden || below) {
       world?.removeAttribute("data-warming");
       handle.pause();
       return;
@@ -278,6 +278,10 @@ export function initWorld(_reduced: MediaQueryList): void {
     })
     : null;
   moveObs?.observe(root, { attributes: true, attributeFilter: ["data-moving"] });
+  const onVis = (): void => {
+    if (!destroyed) syncWarm();
+  };
+  document.addEventListener("visibilitychange", onVis);
 
   document.addEventListener("click", (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -406,7 +410,7 @@ export function initWorld(_reduced: MediaQueryList): void {
   window.addEventListener("pagehide", (event) => {
     clearTimeout(warmTimer);
     if (event.persisted) handle?.pause();
-    else { destroyed = true; moveObs?.disconnect(); sizeObs?.disconnect(); handle?.destroy(); }
+    else { destroyed = true; moveObs?.disconnect(); sizeObs?.disconnect(); document.removeEventListener("visibilitychange", onVis); handle?.destroy(); }
   });
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) { syncWarm(); kick(); }

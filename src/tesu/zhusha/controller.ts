@@ -1154,7 +1154,7 @@ export class Zhusha {
       this.pose.sy.v = 0.84;
       this.pose.sx.v = 1.14;
       if (surf === "water") {
-        this.spawnWaterWade(this.body.x, this.body.y, way, "landHeavy");
+        this.spawnWaterWade(this.body.x, this.body.y, way, this.fallSpeed >= 9 ? "plunge" : "landHeavy");
       } else {
         if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: dustCol });
         // Velocity-scaled, surface-matched twin heel puffs so high drops & Pillar Hop spire leaps feel weighty
@@ -1175,7 +1175,7 @@ export class Zhusha {
       this.pose.sy.v = 0.92;
       this.pose.sx.v = 1.06;
       if (surf === "water") {
-        this.spawnWaterWade(this.body.x, this.body.y, way, "land");
+        this.spawnWaterWade(this.body.x, this.body.y, way, this.fallSpeed >= 9 ? "plunge" : "land");
       } else {
         if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6, colour: dustCol });
         if ((onSlope || onSpire || microZone === "boardwalk") && !s.feel.reducedMotion) {
@@ -1196,11 +1196,45 @@ export class Zhusha {
   }
 
   /**
-   * Dedicated turquoise water-wade splash droplets & concentric surface ripples on `surface === "water"`
-   * (Hoài Phố's sunken stone splash pool) instead of dry dust (reducedMotion-safe, 0.0 ms cost outside water).
+   * Dedicated turquoise water-wade splash droplets, Prow-Leap celebratory plunge plumes, and concentric
+   * surface ripples on `surface === "water"` (Hoài Phố's sunken stone splash pool) instead of dry dust
+   * (reducedMotion-safe, 0.0 ms cost outside water, zero ring.small).
    */
-  private spawnWaterWade(x: number, y: number, dir: 1 | -1, tier: "stride" | "turn" | "dash" | "land" | "landHeavy"): void {
+  private spawnWaterWade(x: number, y: number, dir: 1 | -1, tier: "stride" | "turn" | "dash" | "land" | "landHeavy" | "plunge"): void {
     const reduced = !!this.host.feel.reducedMotion;
+    if (tier === "plunge") {
+      // Celebratory turquoise-white Prow-Leap plunge plume + dual staggered concentric ripples
+      this.host.vfx.spawn("ring.dust", {
+        x, y: y - 1, facing: dir,
+        core: "#ffffff", colour: "#d8fcf8", edge: "#6cc8cc",
+        params: { r0: 3, r1: reduced ? 28 : 42, thickness: 2.8, flat: 0.22, glow: 0, duration: reduced ? 16 : 20 },
+      });
+      if (reduced) {
+        this.host.vfx.spawn("flash.gold", {
+          x, y: y - 8, facing: dir, scale: 0.58,
+          core: "#ffffff", colour: "#eefefc", edge: "#6cc8cc",
+        });
+        return;
+      }
+      this.host.vfx.spawn("ring.dust", {
+        x, y: y - 1, facing: dir, delay: 6,
+        core: "#ffffff", colour: "#d8fcf8", edge: "#6cc8cc",
+        params: { r0: 5, r1: 54, thickness: 2.0, flat: 0.22, glow: 0, duration: 22 },
+      });
+      // Tall celebratory turquoise-white fountain plume rising cleanly from the pool
+      this.host.vfx.spawn("sparks.hit", {
+        x, y: y - 4, facing: 1, scale: 0.92,
+        colour: "#eefefc", edge: "#5ac2c8",
+        params: { count: 11, speedMin: 2.2, speedMax: 5.4, spread: 75, angle: -90, gravity: 0.17, lifeMin: 12, lifeMax: 22 },
+      });
+      // Wide turquoise splash crown fanning outward across the pool surface
+      this.host.vfx.spawn("sparks.hit", {
+        x, y: y - 3, facing: -dir, scale: 0.72,
+        colour: "#d8fcf8", edge: "#6cc8cc",
+        params: { count: 7, speedMin: 1.4, speedMax: 3.4, spread: 145, angle: -90, gravity: 0.16, lifeMin: 10, lifeMax: 18 },
+      });
+      return;
+    }
     const isLand = tier === "land" || tier === "landHeavy";
     const r1 = tier === "landHeavy" ? (reduced ? 22 : 34)
       : tier === "dash" ? (reduced ? 16 : 24)

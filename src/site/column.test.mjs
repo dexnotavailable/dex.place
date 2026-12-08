@@ -1172,3 +1172,31 @@ test("Round 54 ST33: world.ts & toc.ts perform 0 synchronous layout reads per sc
   const ykCss = readFileSync(new URL("./styles/yuki.css", import.meta.url), "utf8");
   assert.match(ykCss, /@media \(max-width: 699px\), \(max-height: 520px\) \{\s*\.ykfoot a \{ min-height: 44px; \}\s*\.dlf__guide \.link, \.ykh__file \.link \{[^}]*min-height: 44px;/);
 });
+
+test("Round 55 ST34: background tabs pause all animation/timer loops via visibilitychange (0% idle CPU/GPU) and skip links target focusable #site/#main", () => {
+  const windowsSrc = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  assert.match(windowsSrc, /document\.addEventListener\("visibilitychange", \(\) => \{\s*if \(document\.hidden\) \{\s*if \(raf\) \{ cancelAnimationFrame\(raf\); raf = 0; \}\s*clearTimeout\(timer\);/);
+
+  const worldSrc = readFileSync(new URL("./motion/world.ts", import.meta.url), "utf8");
+  assert.match(worldSrc, /if \(document\.hidden \|\| below\) \{\s*world\?\.removeAttribute\("data-warming"\);\s*handle\.pause\(\);/);
+  assert.match(worldSrc, /document\.addEventListener\("visibilitychange", onVis\)/);
+  assert.match(worldSrc, /document\.removeEventListener\("visibilitychange", onVis\)/);
+
+  const choreoSrc = readFileSync(new URL("./motion/choreo.ts", import.meta.url), "utf8");
+  assert.match(choreoSrc, /if \(document\.hidden \|\| root\.hasAttribute\("data-moving"\) \|\| isScrolling\(260\)\) return;/);
+  assert.match(choreoSrc, /document\.addEventListener\("visibilitychange", onVis\)/);
+  assert.match(choreoSrc, /document\.removeEventListener\("visibilitychange", onVis\)/);
+
+  const colSrc = readFileSync(new URL("./motion/column.ts", import.meta.url), "utf8");
+  assert.match(colSrc, /if \(document\.hidden\) \{\s*if \(tickRaf\) \{ cancelAnimationFrame\(tickRaf\); tickRaf = 0; \}/);
+
+  const quietSrc = readFileSync(new URL("./motion/quiet.ts", import.meta.url), "utf8");
+  assert.match(quietSrc, /document\.addEventListener\("visibilitychange", \(\) => \{\s*if \(document\.hidden\) \{/);
+
+  const layoutSrc = readFileSync(new URL("./render/layout.ts", import.meta.url), "utf8");
+  assert.match(layoutSrc, /id="site" tabindex="-1" data-page=/);
+  assert.match(layoutSrc, /<main id="main" class="main" tabindex="-1">/);
+
+  const baseCss = readFileSync(new URL("./styles/base.css", import.meta.url), "utf8");
+  assert.match(baseCss, /#site:focus:not\(:focus-visible\), #main:focus:not\(:focus-visible\) \{ outline: none; box-shadow: none; \}/);
+});

@@ -36,6 +36,7 @@ html {
    instead of undershooting 16px or 80px into the black .world cover above the sticky navbar. */
 #site { scroll-margin-top: calc(-1 * (var(--hdr-h) + 16px)); }
 #main { scroll-margin-top: -16px; }
+#site:focus:not(:focus-visible), #main:focus:not(:focus-visible) { outline: none; box-shadow: none; }
 
 body {
   margin: 0;

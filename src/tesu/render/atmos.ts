@@ -1041,6 +1041,7 @@ export class Atmos {
   private veilA = new Float32Array(32);
   private veilB = new Float32Array(32);
   private holdArr = new Float32Array(12);
+  private waterSamplerBound = false;
 
   constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
     this.sky = beginCompile(gl, FULL_VS, SKY_FS, "tesu-sky");
@@ -1097,7 +1098,7 @@ export class Atmos {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(u.uRes!, w, h);
-    gl.uniform4fv(u.uBands!, arr);
+    gl.uniform4fv(u.uBands!, arr, 0, count * 4);
     gl.uniform1i(u.uCount!, count);
     gl.uniform3fv(u.uColour!, colour);
     gl.uniform1f(u.uTime!, time % 4096);
@@ -1162,11 +1163,13 @@ export class Atmos {
       arr[o + 2] = q[2];
       arr[o + 3] = 0;
     }
-    gl.uniform4fv(u.uPools!, arr);
+    if (nPools > 0) gl.uniform4fv(u.uPools!, arr, 0, nPools * 4);
     gl.uniform1i(u.uNPools!, nPools);
     gl.uniform1f(u.uCover!, d.cover ?? 1);
-    if (u.uVeilA) gl.uniform4fv(u.uVeilA, va);
-    if (u.uVeilB) gl.uniform4fv(u.uVeilB, vb);
+    if (nVeils > 0) {
+      if (u.uVeilA) gl.uniform4fv(u.uVeilA, va, 0, nVeils * 4);
+      if (u.uVeilB) gl.uniform4fv(u.uVeilB, vb, 0, nVeils * 4);
+    }
     if (u.uNVeils) gl.uniform1i(u.uNVeils, nVeils);
     gl.uniform3fv(u.uColour!, d.colour);
     gl.uniform1f(u.uMirror!, d.mirrored ? 1 : 0);
@@ -1193,7 +1196,10 @@ export class Atmos {
     gl.uniform2f(u.uRes!, w, h);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, refl);
-    gl.uniform1i(u.uRefl!, 0);
+    if (!this.waterSamplerBound) {
+      gl.uniform1i(u.uRefl!, 0);
+      this.waterSamplerBound = true;
+    }
     gl.uniform1f(u.uHz!, d.hz);
     gl.uniform1f(u.uEye!, d.eye);
     gl.uniform1f(u.uWy!, d.wy);
@@ -1242,6 +1248,5 @@ export class Atmos {
     gl.scissor(0, h - yBot, w, yBot - yTop);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.SCISSOR_TEST);
-    gl.enable(gl.BLEND);
   }
 }

@@ -443,10 +443,20 @@ export function hoaipho(b: WorldBuilder): void {
     [h(190.4), "hoaipho-bg-stilt-a",   false],
     [h(195.8), "hoaipho-bg-shophouse", false],
   ];
+  let bgShopIdx = 0;
   backVillage.forEach(([x, part, flip], i) => {
     // Cool atmospheric aerial recession (fade: 0.28) separates far-shore lagoon stilt houses behind
     // crisp high-contrast foreground quay buildings, lanterns & anime locals (Round 29 Directive 3)
     hpArt(b, `hp-bg-house-${i}`, "back", part, x, HARBOUR_Y, { reach: 420, flip, reflect: true, fade: 0.28, seed: nextSeed() });
+    // Round 55 P35: Living miniature candlelight window breath & lantern shimmer on all 5 distant lagoon shophouses!
+    if (part === "hoaipho-bg-shophouse") {
+      b.sprite({
+        id: `hp-bg-shop-life-${i}`, plane: "back", kind: "hp.bgshoplife",
+        x, y: HARBOUR_Y, p: { phase: (bgShopIdx * 0.23) % 1 },
+        frames: 8, fps: 4, flip, fade: 0.28, reflect: true, seed: hpSeed(520 + bgShopIdx),
+      });
+      bgShopIdx++;
+    }
     // Round 44 W23: Subtle damp stilt darkening & broken translucent sky-jade meniscus hugging each recessed lagoon stilt base
     const stiltW = part.includes("shophouse") ? 186 : 164;
     b.sprite({

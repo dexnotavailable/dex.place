@@ -955,7 +955,7 @@ test("Milestone Round 50 P30: Complete 12-bell Ink Palace imperial skyline & Hal
     const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
     assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Ink Palace R50 eave wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
   }
-  const allPalaceBells = w.sprites.filter((s) => s.kind === "op.eavebell");
+  const allPalaceBells = w.sprites.filter((s) => s.kind === "op.eavebell" && s.id.startsWith("palace-"));
   assert.equal(allPalaceBells.length, 12, `Ink Palace unified imperial skyline has all 12 live eave wind-bells (got ${allPalaceBells.length})`);
   const skyMotes = w.sprites.find((s) => s.id === "hall-skylight-motes" && s.kind === "hall.dust");
   assert.ok(skyMotes && skyMotes.p.skylight === true && (skyMotes.frames ?? 1) >= 8 && (skyMotes.fps ?? 0) >= 4, `Hall grand skylight golden dust shaft sprite live (${skyMotes?.frames}f @ ${skyMotes?.fps}fps)`);
@@ -1167,5 +1167,34 @@ test("Round 54 P34: 100% living Hoài Phố waterfront stilt-a houses, Yuemen al
     }
     assert.ok(fLit >= 600 && fDiff >= 300, `Yuemen flanking Moon-Gate arch (nx=${nx}) breathes richly (px=${fLit}, diff=${fDiff})`);
     assert.equal(fBleed, 0, `Yuemen flanking Moon-Gate arch (nx=${nx}) leaks 0px onto outer stone voussoirs (got ${fBleed})`);
+  }
+});
+
+test("Round 55 P35: Living distant Hoài Phố lagoon shophouses + Tsuji & East Pavilion 4F bronze eave wind-bells", () => {
+  const w = buildWorld();
+  // 1. All 5 distant back-plane hoaipho-bg-shophouse lagoon houses carry live reflected hp.bgshoplife (`fade: 0.28`)
+  const bgShops = w.sprites.filter((s) => s.kind === "hp.bgshoplife");
+  assert.equal(bgShops.length, 5, `all 5 distant Hoài Phố lagoon shophouses carry live hp.bgshoplife (got ${bgShops.length})`);
+  for (const id of ["hp-bg-shop-life-0", "hp-bg-shop-life-1", "hp-bg-shop-life-3", "hp-bg-shop-life-5", "hp-bg-shop-life-9"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "hp.bgshoplife");
+    assert.ok(sp && sp.plane === "back" && sp.reflect === true && sp.fade === 0.28 && (sp.frames ?? 1) >= 8, `distant lagoon shophouse ${id} live & reflected (${sp?.frames}f @ ${sp?.fps}fps, fade=${sp?.fade})`);
+  }
+  const bf0 = new IdxBuf(274, 204), bf4 = new IdxBuf(274, 204);
+  painter("hp.bgshoplife").paint(ctxFor(bf0, 1, 137, 198, 7919), { phase: 0, frame: 0 });
+  painter("hp.bgshoplife").paint(ctxFor(bf4, 1, 137, 198, 7919), { phase: 0, frame: 4 });
+  let bgPx = 0, bgDiff = 0, roofBleed = 0;
+  for (let y = 0; y < 204; y++) for (let x = 0; x < 274; x++) {
+    const a = bf0.get(x, y), b = bf4.get(x, y);
+    if (a !== 0) bgPx++;
+    if (a !== b) bgDiff++;
+    if (y < 52 && (a !== 0 || b !== 0)) roofBleed++;
+  }
+  assert.ok(bgPx >= 200 && bgDiff >= 200, `hp.bgshoplife breathes candlelight across windows & lanterns (px=${bgPx}, diff=${bgDiff})`);
+  assert.equal(roofBleed, 0, `hp.bgshoplife leaks 0px onto upper tiled roof (got ${roofBleed})`);
+
+  // 2. Four alpine bronze eave wind-bells bolted 0px flush onto Tsuji gallery & East Pavilion 4F outer jade roof horns
+  for (const id of ["tsuji-gallery-bell-w", "tsuji-gallery-bell-e", "east-pav-4f-bell-w", "east-pav-4f-bell-e"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5 && sp.reflect === false, `alpine bronze eave wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
   }
 });

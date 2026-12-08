@@ -1611,6 +1611,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   const busy = (live: Win[]): boolean => animated && (performance.now() < scrollUntil || live.some((w) => w.covering && w.seen));
   const frame = (): void => {
     raf = 0;
+    if (document.hidden) return;
     const moving = !motion.scrollLinked && !motion.cover && document.documentElement.hasAttribute("data-moving");
     // While actively scrolling, never paint/upload already-drawn canvases (keeps scroll 120-180 FPS with 0 spikes!)
     const live = wins.filter((w) => w.visible);
@@ -1631,10 +1632,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     else life();
   };
   const life = (): void => {
-    if (timer || raf) return;
+    if (timer || raf || document.hidden) return;
     if (!animated) return;
     timer = window.setTimeout(() => {
       timer = 0;
+      if (document.hidden) return;
       const moving = !motion.scrollLinked && !motion.cover && document.documentElement.hasAttribute("data-moving");
       const live = wins.filter((w) => w.visible);
       if (!live.length) return;
@@ -1645,7 +1647,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     }, 1000 / motion.fps);
   };
   const kick = (): void => {
-    if (raf) return;
+    if (raf || document.hidden) return;
     clearTimeout(timer);
     timer = 0;
     raf = requestAnimationFrame(frame);
@@ -1657,6 +1659,16 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       if (!raf) kick();
     }, { passive: true });
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      clearTimeout(timer);
+      timer = 0;
+    } else {
+      if (wins.some((w) => w.visible)) kick();
+      if (preDrawQueue.size) scheduleFlush();
+    }
+  });
 
   // Staggered idle pre-painting: prepare offscreen bands one-per-idle-slice (never mid-scroll!) so scrolling into
   // Downloads -> Gallery -> Donate -> Docs displays pre-rendered GPU canvases with 0 ms CPU spikes.
@@ -1664,6 +1676,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   let preDrawPending = false;
   const flushPreDraw = (): void => {
     preDrawPending = false;
+    if (document.hidden) return;
     if (document.documentElement.hasAttribute("data-moving") || isScrolling(450)) {
       void whenScrollIdle(450).then(scheduleFlush);
       return;

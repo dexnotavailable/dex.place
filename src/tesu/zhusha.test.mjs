@@ -1778,3 +1778,67 @@ test("Round 54 G35: render hot-loop memoization & hoist locks (planeLevels cache
   assert.ok(motesSrc.includes("private layerByRate = new Map") && motesSrc.includes("this.layerByRate.get(rate)"), "render/motes.ts uses O(1) layerByRate lookup instead of .find() closure");
   assert.ok(gameSrc.includes("const waterBase = water ?") && gameSrc.includes("hold: waterHolds(cam, water)"), "TesuGame hoists waterBase & waterHolds() once per frame instead of 4x per slice");
 });
+
+test("Round 55 G36: Prow-Leap high-altitude plunge into Hoai Pho splash pool triggers turquoise-white plume & dual ripples (reducedMotion-safe, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision, walkY } = await import("./collide.ts");
+  const w = buildWorld();
+  const poolWalk = w.walks.find((wk) => wk.surface === "water");
+  assert.ok(poolWalk, "Hoai Pho splash pool walk exists");
+  const poolMidX = (poolWalk.pts[0] + poolWalk.pts[poolWalk.pts.length - 2]) * 0.5;
+  const poolY = walkY(poolWalk, poolMidX);
+  const col = new Collision([poolWalk], []);
+
+  // 1) High-altitude plunge (vy = 10 & vy = 22) triggers full plunge plume + dual staggered concentric ripples
+  for (const vy of [10, 22]) {
+    for (const reduced of [false, true]) {
+      const vfx = [];
+      const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [poolMidX, poolY - 8]);
+      z.body.grounded = false;
+      z.body.vy = vy;
+      const inp = new FakeInput();
+      for (let t = 1; t <= 3 && !z.body.grounded; t++) {
+        inp.tick = t;
+        z.update(inp, col);
+      }
+      assert.equal(z.body.grounded, true, `Plunge (vy=${vy}) touches down into pool`);
+      const ripples = vfx.filter((v) => v.id === "ring.dust" && v.colour === "#d8fcf8" && v.edge === "#6cc8cc");
+      assert.equal(ripples.length, reduced ? 1 : 2, `Plunge (vy=${vy}, reduced=${reduced}) emits ${reduced ? 1 : 2} concentric turquoise ripple(s)`);
+      if (!reduced) {
+        assert.ok(ripples.some((r) => r.delay === 6 && r.params?.r1 === 54), "Plunge emits delayed outer concentric ripple");
+        assert.ok(vfx.some((v) => v.id === "sparks.hit" && v.colour === "#eefefc" && v.params?.count === 11), "Plunge emits tall 11-droplet turquoise-white fountain plume");
+        assert.ok(vfx.some((v) => v.id === "sparks.hit" && v.colour === "#d8fcf8" && v.params?.count === 7), "Plunge emits wide 7-droplet splash crown");
+      } else {
+        assert.ok(vfx.some((v) => v.id === "flash.gold" && v.colour === "#eefefc"), "reducedMotion keeps subtle foam gleam while trimming fountain sprays");
+        assert.equal(vfx.some((v) => v.id === "sparks.hit"), false, "reducedMotion trims plunge droplet sprays");
+      }
+      assert.equal(vfx.some((v) => v.id === "ring.small" || v.id === "dust.land" || v.id === "dust.kick"), false, "Plunge emits zero ring.small or dry dust");
+    }
+  }
+
+  // 2) Soft low hop (vy = 6 < 9) uses compact single-ripple land splash without the tall 11-droplet plunge plume
+  const softVfx = [];
+  const zSoft = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { softVfx.push({ id, ...o }); } } }, [poolMidX, poolY - 5]);
+  zSoft.body.grounded = false;
+  zSoft.body.vy = 6;
+  const inpS = new FakeInput();
+  inpS.tick = 1;
+  zSoft.update(inpS, col);
+  assert.equal(softVfx.filter((v) => v.id === "ring.dust").length, 1, "Soft pool hop emits compact single ripple");
+  assert.equal(softVfx.some((v) => v.id === "sparks.hit" && v.colour === "#eefefc"), false, "Soft pool hop does not fire high-altitude plunge fountain");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 55 G36: WebGL2 uniform slice uploads & one-time sampler binds stay locked in atmos.ts & planes.ts", () => {
+  const atmosSrc = readFileSync(join(import.meta.dirname, "render/atmos.ts"), "utf8");
+  const planesSrc = readFileSync(join(import.meta.dirname, "render/planes.ts"), "utf8");
+  assert.ok(
+    atmosSrc.includes("gl.uniform4fv(u.uBands!, arr, 0, count * 4)")
+    && atmosSrc.includes("if (nPools > 0) gl.uniform4fv(u.uPools!, arr, 0, nPools * 4)")
+    && atmosSrc.includes("if (nVeils > 0)")
+    && atmosSrc.includes("private waterSamplerBound = false"),
+    "Atmos slices uniform4fv uploads to active counts & binds uRefl sampler once",
+  );
+  assert.ok(planesSrc.includes("private samplersBound = false") && planesSrc.includes("if (!this.samplersBound)"), "PlaneRenderer binds uTiles/uPal sampler uniforms once per context");
+});

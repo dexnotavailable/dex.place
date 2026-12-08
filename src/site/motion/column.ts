@@ -532,7 +532,10 @@ export function initColumn(reduced: MediaQueryList): void {
   let placed = false;
   let drawn = false;
   let paperFresh = false;
+  let tickRaf = 0;
   const tick = (now: number): void => {
+    tickRaf = 0;
+    if (document.hidden) return;
     // after a stall (the world's loading can hold the page for seconds) it snaps to where it belongs
     const stalled = now - last > 100;
     const frameDt = Math.min(0.05, (now - last) / 1000);
@@ -834,8 +837,16 @@ export function initColumn(reduced: MediaQueryList): void {
     }
 
     route(vh, scrolling);
-    requestAnimationFrame(tick);
+    if (!document.hidden) tickRaf = requestAnimationFrame(tick);
   };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (tickRaf) { cancelAnimationFrame(tickRaf); tickRaf = 0; }
+    } else if (!tickRaf) {
+      last = performance.now();
+      tickRaf = requestAnimationFrame(tick);
+    }
+  });
   // Release afterMark() immediately if already covered on init or the instant the visitor scrolls past halfway
   // (shaves a full rAF off #projects hero window first-paint without affecting y=0 "dex" drawing).
   const checkEarlyMark = (): void => {
@@ -848,7 +859,7 @@ export function initColumn(reduced: MediaQueryList): void {
   };
   checkEarlyMark();
   if (!markDone) window.addEventListener("scroll", checkEarlyMark, { passive: true });
-  requestAnimationFrame(tick);
+  if (!document.hidden) tickRaf = requestAnimationFrame(tick);
 
   window.__dexFlow = () => ({
     state, cover: coverOf(), trail: trail(coverOf()),

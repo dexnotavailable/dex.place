@@ -401,7 +401,7 @@ export function initChoreo(fine: MediaQueryList): void {
     document.addEventListener("click", onClick, true);
     window.addEventListener("hashchange", onHash);
     const watchdog = window.setInterval(() => {
-      if (root.hasAttribute("data-moving") || isScrolling(260)) return;
+      if (document.hidden || root.hasAttribute("data-moving") || isScrolling(260)) return;
       const vh = innerHeight, now = performance.now();
       for (const b of bands) {
         if (b.landed) continue;
@@ -464,12 +464,23 @@ export function initChoreo(fine: MediaQueryList): void {
     };
     document.addEventListener(SLIDEOFF_EVENT, onSlideOff);
     document.addEventListener(SLIDEBACK_EVENT, onSlideBack);
+    const onVis = (): void => {
+      if (OFF.has("tick")) return;
+      if (document.hidden) {
+        gsap.ticker.remove(tick);
+      } else if (!gone) {
+        tickDirty = true;
+        gsap.ticker.add(tick, false, true);
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
 
     return () => {
       deckGone = true;
       for (const fn of onTeardown.splice(0)) fn();
       (deck as import("./pcard.ts").CardDeck | null)?.destroy();
       gsap.ticker.remove(tick);
+      document.removeEventListener("visibilitychange", onVis);
       clearInterval(watchdog);
       clearTimeout(t);
       ro.disconnect();

@@ -192,6 +192,7 @@ export class PlaneRenderer {
   private lays: Float32Array;
   private arts: Float32Array;
   private offs: Float32Array;
+  private samplersBound = false;
   drawCalls = 0;
 
   constructor(gl: WebGL2RenderingContext, layers: number) {
@@ -291,10 +292,13 @@ export class PlaneRenderer {
     if (u.uShowAt) gl.uniform3fv(u.uShowAt, look.showAt ?? DEFAULT_SHOW_AT);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tiles);
-    gl.uniform1i(u.uTiles!, 0);
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.pal);
-    gl.uniform1i(u.uPal!, 1);
+    if (!this.samplersBound) {
+      gl.uniform1i(u.uTiles!, 0);
+      gl.uniform1i(u.uPal!, 1);
+      this.samplersBound = true;
+    }
     gl.bindVertexArray(this.vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.rectBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rects, 0, n * 4);
