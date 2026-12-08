@@ -1042,6 +1042,15 @@ export class Atmos {
   private veilB = new Float32Array(32);
   private holdArr = new Float32Array(12);
   private waterSamplerBound = false;
+  private holdNonZero = true;
+  private lastSkyW = -1;
+  private lastSkyH = -1;
+  private lastMistW = -1;
+  private lastMistH = -1;
+  private lastFogW = -1;
+  private lastFogH = -1;
+  private lastWaterW = -1;
+  private lastWaterH = -1;
 
   constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
     this.sky = beginCompile(gl, FULL_VS, SKY_FS, "tesu-sky");
@@ -1055,7 +1064,11 @@ export class Atmos {
     gl.useProgram(this.sky.use()!);
     const u = this.sky.u;
     gl.disable(gl.BLEND);
-    gl.uniform2f(u.uRes!, w, h);
+    if (w !== this.lastSkyW || h !== this.lastSkyH) {
+      gl.uniform2f(u.uRes!, w, h);
+      this.lastSkyW = w;
+      this.lastSkyH = h;
+    }
     gl.uniform1f(u.uHz!, hz);
     gl.uniform3fv(u.uTop!, top);
     gl.uniform3fv(u.uMid!, mid);
@@ -1097,7 +1110,11 @@ export class Atmos {
     const u = this.mist.u;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform2f(u.uRes!, w, h);
+    if (w !== this.lastMistW || h !== this.lastMistH) {
+      gl.uniform2f(u.uRes!, w, h);
+      this.lastMistW = w;
+      this.lastMistH = h;
+    }
     gl.uniform4fv(u.uBands!, arr, 0, count * 4);
     gl.uniform1i(u.uCount!, count);
     gl.uniform3fv(u.uColour!, colour);
@@ -1145,7 +1162,11 @@ export class Atmos {
     const u = this.fog.u;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform2f(u.uRes!, w, h);
+    if (w !== this.lastFogW || h !== this.lastFogH) {
+      gl.uniform2f(u.uRes!, w, h);
+      this.lastFogW = w;
+      this.lastFogH = h;
+    }
     gl.uniform1f(u.uWl!, d.wl);
     // (engine 10-18) the drift in whole frame px of the plane, so the fog moves by whole px
     const drift = d.g > 0 ? Math.round((d.drift % 100000) * d.g) / d.g : d.drift % 100000;
@@ -1193,7 +1214,11 @@ export class Atmos {
     const u = this.water.u;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform2f(u.uRes!, w, h);
+    if (w !== this.lastWaterW || h !== this.lastWaterH) {
+      gl.uniform2f(u.uRes!, w, h);
+      this.lastWaterW = w;
+      this.lastWaterH = h;
+    }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, refl);
     if (!this.waterSamplerBound) {
@@ -1221,21 +1246,22 @@ export class Atmos {
     if (u.uCell) gl.uniform1f(u.uCell, d.cell ?? 1);
     if (u.uNear) gl.uniform4fv(u.uNear, d.near ?? ZERO4);
     if (u.uHold) {
-      const hold = this.holdArr;
-      hold.fill(0);
       const src = d.hold;
-      if (src) {
-        const n = Math.min(3, src.length);
+      const n = src ? Math.min(3, src.length) : 0;
+      if (n > 0 || this.holdNonZero) {
+        const hold = this.holdArr;
+        hold.fill(0);
         for (let i = 0; i < n; i++) {
-          const v = src[i]!;
+          const v = src![i]!;
           const o = i * 4;
           hold[o] = v[0];
           hold[o + 1] = v[1];
           hold[o + 2] = v[2];
           hold[o + 3] = v[3];
         }
+        gl.uniform4fv(u.uHold, hold);
+        this.holdNonZero = n > 0;
       }
-      gl.uniform4fv(u.uHold, hold);
     }
     if (u.uShore) gl.uniform4fv(u.uShore, d.shore ?? ZERO4);
     if (u.uFeet) gl.uniform2fv(u.uFeet, d.feet ?? ZERO2);

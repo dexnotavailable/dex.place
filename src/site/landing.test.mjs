@@ -117,7 +117,7 @@ test("home: the gallery's pieces appear only inside the collage; project/downloa
   // (The viewer dialog has two empty <img> slots it fills from the collage; banners, cards, and Downloads use official /site/yuki/ and /site/cards/ assets.)
   assert.doesNotMatch(
     outside
-      .replace(/<img class="viewer__(lo|hi)" alt="" data-viewer-(lo|hi) \/>/g, "")
+      .replace(/<img class="viewer__(lo|hi)" alt="" decoding="async" data-viewer-(lo|hi) \/>/g, "")
       .replace(/<img [^>]*src="\/site\/(?:cards|yuki)\/[^>]*alt=""[^>]*>/g, ""),
     /<img /,
   );
@@ -131,5 +131,5 @@ test("nav: anchors on the home page, home + anchor elsewhere; inner pages mark t
   assert.doesNotMatch(home, /class="nav__link"[^>]*aria-current/);
   const docs = shell({ meta: meta("docs", "/docs/"), main: "" }).body;
   for (const n of NAV) assert.ok(docs.includes(`class="nav__link" href="/${n.anchor}"`), n.id);
-  assert.match(docs, /class="nav__link" href="\/#docs" aria-current="true"/);
+  assert.match(docs, /class="nav__link" href="\/#docs" aria-current="page"/);
 });

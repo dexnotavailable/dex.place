@@ -166,8 +166,10 @@ export function dressHall(b: WorldBuilder): void {
   // --- the services, each standing on the walk line where the builder put it
   const nw = sv("notice-wall");
   b.piece("play", "hall.notice", nw.x0, FY, { w: nw.x1 - nw.x0, h: FY - nw.y0, at: at(nw.x0, FY) }, { z: 4 });
+  b.sprite({ id: "hall-notice-life", plane: "play", kind: "hall.noticelife", x: nw.x0, y: FY, p: { w: nw.x1 - nw.x0, h: FY - nw.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7995 });
   const pa = sv("patrons");
   b.piece("play", "hall.ranking", pa.x0, FY, { w: pa.x1 - pa.x0, h: FY - pa.y0, at: at(pa.x0, FY) }, { z: 4 });
+  b.sprite({ id: "hall-ranking-life", plane: "play", kind: "hall.rankinglife", x: pa.x0, y: FY, p: { w: pa.x1 - pa.x0, h: FY - pa.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7996 });
   const ob = sv("offering-box");
   // (round 2, W1-4) an offering chest wider than tall on a stone plinth, its top at 0.53 H (0.6 of her height),
   // under a small frame with a hanging sign and its own lamp on a bracket (services.ts offeringStage)
@@ -238,6 +240,7 @@ export function dressHall(b: WorldBuilder): void {
   }
   const th = sv("teahouse");
   b.piece("play", "hall.teahouse", th.x0, GY, { w: th.x1 - th.x0, h: GY - th.y0, at: at(th.x0, GY) }, { z: 4 });
+  b.sprite({ id: "hall-teahouse-life", plane: "play", kind: "hall.teahouselife", x: th.x0, y: GY, p: { w: th.x1 - th.x0, h: GY - th.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7997 });
   const ob2 = sv("offering-box-small");
   const b2x = ob2.x0 + h(0.1);
   b.piece("play", "hall.donation", b2x, GY, { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H), at: at(b2x, GY) }, { z: 5 });

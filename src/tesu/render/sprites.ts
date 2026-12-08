@@ -184,6 +184,8 @@ export class SpriteRenderer {
   private streams = new Map<string, Stream>();
   private xfBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
   private samplerBound = false;
+  private lastResW = -1;
+  private lastResH = -1;
   /** Cached descending-level copies of `def.p.sets` (eliminates per-frame `.slice().sort()` allocations). */
   private sortedSets = new WeakMap<object, FrameSet[]>();
   /** Reused scratch buffers for zero-allocation per-sprite position & frame resolution inside `draw()`. */
@@ -685,7 +687,11 @@ export class SpriteRenderer {
       gl.uniform1i(u.uTex!, 0);
       this.samplerBound = true;
     }
-    gl.uniform2f(u.uRes!, cam.W, cam.H);
+    if (cam.W !== this.lastResW || cam.H !== this.lastResH) {
+      gl.uniform2f(u.uRes!, cam.W, cam.H);
+      this.lastResW = cam.W;
+      this.lastResH = cam.H;
+    }
     gl.uniform1f(u.uMirror!, mirror ?? -1);
     gl.uniform3fv(u.uHaze!, look.haze);
     if (u.uGrade) gl.uniform4fv(u.uGrade, look.grade);

@@ -120,7 +120,7 @@ function navLink(item: NavItem, current: PageId, variant: "bar" | "menu"): strin
   // project page under Projects, ...). On the home page motion/nav.ts moves
   // the mark with the scroll; without JS nothing is marked there.
   const here = !onHome && sectionOf(current) === item.id;
-  const aria = here ? ` aria-current="true"` : "";
+  const aria = here ? ` aria-current="page"` : "";
   const href = navHref(item, onHome);
   if (variant === "menu") {
     return (

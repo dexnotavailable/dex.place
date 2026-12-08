@@ -1166,6 +1166,7 @@ export class Zhusha {
         if (!s.feel.reducedMotion) {
           s.vfx.spawn("dust.kick", { x: this.body.x - 6, y: this.body.y, facing: -1, scale: velScale, colour: dustCol });
           s.vfx.spawn("dust.kick", { x: this.body.x + 6, y: this.body.y, facing: 1, scale: velScale, colour: dustCol });
+          if (surf === "grass") this.spawnGrassFlick(this.body.x, this.body.y, way, "landHeavy");
         }
       }
       this.cue("land", 1, "land", "land", "medium");
@@ -1191,6 +1192,27 @@ export class Zhusha {
       this.cue("land", 0.5, "land", "land", "light");
     }
     this.fallSpeed = 0;
+  }
+
+  /**
+   * Subtle sunlit emerald grass-blade flicks (`#6ea854`/`#3f7337`) on `surface === "grass"` walks
+   * (Western Pass alpine meadow & grassy highland verges) during sprint turns, grounded dashes, and
+   * heavy landings — completing 4/4 distinct tactile surface FX (`grass`, `stone`, `wood`, `water`;
+   * reducedMotion-safe, zero ring.small, 0.0 ms cost outside grass).
+   */
+  private spawnGrassFlick(x: number, y: number, dir: 1 | -1, tier: "turn" | "dash" | "landHeavy"): void {
+    if (this.host.feel.reducedMotion) return;
+    const isLand = tier === "landHeavy";
+    this.host.vfx.spawn("feathers", {
+      x: isLand ? x : x - dir * 6, y: y - 3, facing: -dir,
+      colour: "#6ea854", edge: "#3f7337",
+      params: {
+        count: 2, areaW: isLand ? 20 : 14, areaH: 6,
+        speedMin: isLand ? 1.0 : 0.85, speedMax: isLand ? 2.4 : 2.1,
+        spread: isLand ? 120 : 65, angle: isLand ? -90 : (dir > 0 ? -140 : -40),
+        gravity: 0.045, drag: 0.96, lifeMin: 18, lifeMax: 30, sizeMin: 2, sizeMax: 3,
+      },
+    });
   }
 
   /**
@@ -1373,17 +1395,21 @@ export class Zhusha {
         this.spawnWoodCedarPuff(b.x, b.y, ax as 1 | -1, "turn");
       } else {
         this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax, scale: 0.82, colour: dustCol });
-        if (!this.host.feel.reducedMotion && microZone === "wet-slate") {
-          this.host.vfx.spawn("ring.dust", {
-            x: b.x, y: b.y - 1, facing: -ax,
-            core: "#e8fbff", colour: "#9de4ee", edge: "#5a9eb2",
-            params: { r0: 2, r1: 14, thickness: 2, flat: 0.24, glow: 0, duration: 11 },
-          });
-          this.host.vfx.spawn("sparks.hit", {
-            x: b.x, y: b.y - 4, facing: -ax, scale: 0.42,
-            colour: "#9de4ee", edge: "#5a9eb2",
-            params: { count: 3, speedMin: 1.0, speedMax: 2.4, spread: 70, angle: -135, gravity: 0.14, lifeMin: 7, lifeMax: 12 },
-          });
+        if (!this.host.feel.reducedMotion) {
+          if (surf === "grass") {
+            this.spawnGrassFlick(b.x, b.y, ax as 1 | -1, "turn");
+          } else if (microZone === "wet-slate") {
+            this.host.vfx.spawn("ring.dust", {
+              x: b.x, y: b.y - 1, facing: -ax,
+              core: "#e8fbff", colour: "#9de4ee", edge: "#5a9eb2",
+              params: { r0: 2, r1: 14, thickness: 2, flat: 0.24, glow: 0, duration: 11 },
+            });
+            this.host.vfx.spawn("sparks.hit", {
+              x: b.x, y: b.y - 4, facing: -ax, scale: 0.42,
+              colour: "#9de4ee", edge: "#5a9eb2",
+              params: { count: 3, speedMin: 1.0, speedMax: 2.4, spread: 70, angle: -135, gravity: 0.14, lifeMin: 7, lifeMax: 12 },
+            });
+          }
         }
       }
     } else if (b.grounded && ax !== 0 && Math.abs(b.vx) > V * 0.72) {
@@ -1627,6 +1653,7 @@ export class Zhusha {
           x: b.x - this.facing * 6, y: b.y, facing: -this.facing,
           scale: reduced ? 0.65 : 0.92, colour: dustCol,
         });
+        if (surf === "grass") this.spawnGrassFlick(b.x, b.y, this.facing, "dash");
       }
     } else {
       // Crisp aerodynamic air-dash wind-ring burst behind Zhusha

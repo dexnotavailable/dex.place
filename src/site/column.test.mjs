@@ -1215,3 +1215,44 @@ test("Round 56 ST35: Windows High Contrast (@media (forced-colors: active)) defi
   assert.match(hc, /:focus-visible,[\s\S]*?outline: 3px solid Highlight;/);
   assert.doesNotMatch(hc, /animation:|\[data-moving\]/, "forced-colors block adds 0 animations and 0 [data-moving] selectors");
 });
+
+test("Round 57 ST36: all 50 rendered routes pass semantic landmarks, single h1, aria-current='page', target=_blank rel='noopener noreferrer', and image decoding/dimension CLS=0 guards", () => {
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const allRoutes = routes(loadContent(repoRoot));
+  assert.ok(allRoutes.length >= 50, `expected >= 50 routes, got ${allRoutes.length}`);
+  const noSectionRoutes = new Set(["/", "/404.html", "/support/", "/account/", "/map/", "/forums/"]);
+
+  for (const r of allRoutes) {
+    const { body } = r.render();
+    assert.match(body, /<header\b/, `${r.path}: <header>`);
+    assert.match(body, /<nav\b/, `${r.path}: <nav>`);
+    assert.match(body, /<main id="main" class="main" tabindex="-1">/, `${r.path}: <main tabindex="-1">`);
+    assert.match(body, /<footer\b/, `${r.path}: <footer>`);
+    assert.equal((body.match(/<h1\b/g) ?? []).length, 1, `${r.path}: exact single <h1>`);
+
+    for (const m of body.matchAll(/<nav\b[^>]*>/g)) {
+      assert.match(m[0], /\baria-label=|\baria-labelledby=/, `${r.path}: labeled <nav>`);
+    }
+
+    if (!noSectionRoutes.has(r.path)) {
+      const hdr = body.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? "";
+      assert.ok((hdr.match(/aria-current="page"/g) ?? []).length >= 2, `${r.path}: active bar + menu nav links use aria-current="page"`);
+    }
+
+    for (const m of body.matchAll(/<a\b[^>]*\btarget="_blank"[^>]*>/g)) {
+      const rel = m[0].match(/\brel="([^"]*)"/)?.[1] ?? "";
+      assert.match(rel, /\bnoopener\b/, `${r.path}: target=_blank has noopener`);
+      assert.match(rel, /\bnoreferrer\b/, `${r.path}: target=_blank has noreferrer`);
+    }
+
+    for (const m of body.matchAll(/<img\b[^>]*>/g)) {
+      const tag = m[0];
+      assert.match(tag, /\balt="/, `${r.path}: <img> has alt`);
+      assert.match(tag, /\bdecoding="async"/, `${r.path}: <img> has decoding="async"`);
+      if (/\b(?:src|data-src)="/.test(tag)) {
+        assert.match(tag, /\bwidth="\d+"/, `${r.path}: content <img> has explicit width`);
+        assert.match(tag, /\bheight="\d+"/, `${r.path}: content <img> has explicit height`);
+      }
+    }
+  }
+});

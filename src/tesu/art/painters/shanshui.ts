@@ -2396,3 +2396,120 @@ export const nearpinesway = definePainter<NearPineSwayP>("nearpinesway", {
     paintCluster(tx + p.lean * 14 + topGx, ty - 18 + topGy, 58, 28, sd * 31 + 7);
   },
 });
+
+export interface AlpineGrassP {
+  /** Horizontal span of the alpine meadow tuft cluster, px (default 76). */
+  w?: number;
+  /** Peak blade height above ground spline, px (default 20). */
+  h?: number;
+  /** Number of grass blades across the cluster (default 20). */
+  blades?: number;
+  /** Local ridge slope dy/dx so roots follow the exact hillside curve (default 0). */
+  slope?: number;
+  /** Number of delicate 1-2px ivory/buttercup alpine wildflower stems (default 2). */
+  flowers?: number;
+  /** Breeze wave phase offset (radians, 0..2π). */
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Round 57 W36: Breeze-swaying alpine meadow grass & delicate highland wildflowers (`alpinegrass`,
+ * 8f @ 5fps, 0 P.ink). Placed on Western Pass's sunlit hilltop brow (`plane: "play", under: true`)
+ * so roots tuck seamlessly behind `op.rock`'s emerald-sage grass cap while slender sunlit blades
+ * and tiny ivory/buttercup alpine blossoms ripple in a rolling mountain wind wave!
+ */
+export const alpineGrass = definePainter<AlpineGrassP>("alpinegrass", {
+  bounds(p) {
+    const hw = Math.ceil((p.w ?? 76) * 0.5);
+    const hh = Math.ceil(p.h ?? 20);
+    const slopeDrop = Math.ceil(Math.abs(p.slope ?? 0) * hw) + 4;
+    return [-hw - 12, -hh - slopeDrop - 8, hw + 12, slopeDrop + 10];
+  },
+  paint(c, p) {
+    const d = c.d, sd = c.seed;
+    const w = p.w ?? 76, hw = w * 0.5;
+    const hh = p.h ?? 20;
+    const nBlades = Math.max(8, Math.round(p.blades ?? 20));
+    const slope = p.slope ?? 0;
+    const nFlowers = Math.max(0, Math.round(p.flowers ?? 2));
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    const ph = (f / 8) * Math.PI * 2 + (p.phase ?? 0);
+
+    const put = (lx: number, ly: number, col: number): void => {
+      c.buf.set(Math.round(c.X(lx)), Math.round(c.Y(ly)), col);
+    };
+
+    // 1. Layered breeze-swaying emerald-sage grass blades (back-to-front tone hierarchy, 0 P.ink!)
+    for (let i = 0; i < nBlades; i++) {
+      const u = ((i + 0.5) / nBlades) * 2 - 1; // -1..+1
+      const jitterX = (hash(i, 1, sd) - 0.5) * (w / nBlades) * 0.85;
+      const bx = clamp(u * hw + jitterX, -hw, hw);
+      const env = Math.sqrt(Math.max(0.08, 1 - (bx / (hw + 2)) ** 2));
+      const len = hh * (0.48 + 0.56 * env) * (0.76 + 0.36 * hash(i, 2, sd));
+      const by = bx * slope + 4.5 + (hash(i, 3, sd) - 0.5) * 1.5;
+
+      // Rolling mountain wind gust wave across the ridge (east-drifting alpine breeze)
+      const wave = Math.sin(ph - bx * 0.032 + hash(i, 4, sd) * 0.9);
+      const gust = 0.65 + 0.55 * wave + 0.16 * Math.sin(ph * 2 - bx * 0.05 + i * 0.7);
+      const restLean = (hash(i, 5, sd) - 0.38) * 5.2;
+      const bendX = restLean + gust * (3.4 + len * 0.16);
+      const droopY = Math.abs(bendX) * 0.14;
+
+      const lit = hash(i, 6, sd) < 0.44 || bx < -hw * 0.18;
+      const deep = hash(i, 7, sd) < 0.30;
+      const steps = Math.max(8, Math.ceil(len * Math.max(d, 0.5) * 1.6));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const t2 = t * t;
+        const lx = bx + bendX * t2;
+        const ly = by - len * t + droopY * t2;
+        let col: number;
+        if (t < 0.28) col = deep ? P.pine[3]! : P.pine[2]!;
+        else if (t < 0.64) col = deep ? P.pine[1]! : lit ? P.moss[4]! : P.moss[5]!;
+        else if (t < 0.86) col = deep ? P.moss[5]! : lit ? P.moss[3]! : P.moss[4]!;
+        else col = lit ? (hash(i, 8, sd) < 0.45 ? P.moss[1]! : P.moss[2]!) : P.moss[3]!;
+        put(lx, ly, col);
+        // Subtle 2px thick stalk near the base, tapering cleanly to a 1px whisper tip
+        if (t < 0.42) put(lx + (bendX >= 0 ? -0.9 : 0.9), ly + 0.4, deep ? P.pine[3]! : P.moss[6]!);
+      }
+    }
+
+    // 2. Delicate nodding alpine wildflowers (1-2px ivory & warm buttercup blossoms, 0 P.ink!)
+    for (let k = 0; k < nFlowers; k++) {
+      const fu = nFlowers === 1 ? 0.08 : ((k + 0.5) / nFlowers) * 1.32 - 0.66;
+      const fx = fu * hw + (hash(k, 21, sd) - 0.5) * 10;
+      const fEnv = Math.sqrt(Math.max(0.25, 1 - (fx / (hw + 2)) ** 2));
+      const flen = hh * (0.74 + 0.30 * fEnv) * (0.90 + 0.18 * hash(k, 22, sd));
+      const fy = fx * slope + 4.0;
+      const fWave = Math.sin(ph - fx * 0.032 + 0.4 + k * 1.3);
+      const fBend = (hash(k, 23, sd) - 0.35) * 4.5 + (0.75 + 0.62 * fWave) * (4.2 + flen * 0.18);
+      const fDroop = Math.abs(fBend) * 0.16;
+
+      // Slender sunlit green wildflower stem
+      const steps = Math.max(8, Math.ceil(flen * Math.max(d, 0.5) * 1.6));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const t2 = t * t;
+        put(fx + fBend * t2, fy - flen * t + fDroop * t2, t < 0.35 ? P.pine[2]! : P.moss[4]!);
+      }
+
+      // Tiny 2-3px ivory edelweiss or buttercup gold blossom nodding at the stem tip
+      const tx = fx + fBend;
+      const ty = fy - flen + fDroop;
+      const buttercup = ((k + Math.floor(hash(k, 24, sd) * 2)) & 1) === 1;
+      if (buttercup) {
+        put(tx, ty, P.gold[0]!);
+        put(tx - 1, ty, P.gold[1]!);
+        put(tx + 1, ty + 0.4, P.gold[2]!);
+        put(tx, ty - 1, P.gold[1]!);
+      } else {
+        put(tx, ty, P.gold[2]!);
+        put(tx - 1, ty, P.paper[0]!);
+        put(tx + 1, ty, P.paper[1]!);
+        put(tx, ty - 1, P.paper[0]!);
+        put(tx, ty + 1, P.paper[2]!);
+      }
+    }
+  },
+});

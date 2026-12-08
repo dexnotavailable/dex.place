@@ -1914,3 +1914,66 @@ test("Round 56 G37: Zero-alloc planeXfInto, Motes hoisting, ActorLayer GPU sciss
   assert.ok(reduceSrc.includes("gl.enable(gl.SCISSOR_TEST)") && reduceSrc.includes("private samplerBound = false") && reduceSrc.includes("planeXfInto("), "ActorLayer enables GPU SCISSOR_TEST culling, reuses buffers & binds uTex once");
   assert.ok(spritesSrc.includes("planeXfInto(cam, 1, this.xfBuf)") && spritesSrc.includes("private samplerBound = false"), "SpriteRenderer uses zero-alloc planeXfInto & binds uTex once");
 });
+
+test("Round 57 G38: Sunlit emerald grass-blade flicks (#6ea854/#3f7337) complete 4/4 tactile surfaces on sprint turn, dash & heavy land (reducedMotion-safe, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision, walkY } = await import("./collide.ts");
+  const w = buildWorld();
+  const grassWalk = w.walks.find((wk) => wk.surface === "grass");
+  assert.ok(grassWalk, "Western Pass sunlit alpine grass walk exists");
+  const midX = (grassWalk.pts[0] + grassWalk.pts[grassWalk.pts.length - 2]) * 0.5;
+  const deckY = walkY(grassWalk, midX);
+  const col = new Collision([grassWalk], []);
+
+  for (const reduced of [false, true]) {
+    // 1) Sprint turn on grass
+    const turnVfx = [];
+    const zTurn = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { turnVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [midX, deckY]);
+    col.move(zTurn.body, 0, 1);
+    zTurn.body.vx = zTurn.runSpeed;
+    const inpT = new FakeInput();
+    inpT.tick = 1;
+    inpT.down.add("left");
+    zTurn.update(inpT, col);
+    assert.ok(turnVfx.some((v) => v.id === "dust.kick" && v.colour === "#9ea976"), `Grass sprint turn (reduced=${reduced}) emits grass-matched dust`);
+    assert.equal(turnVfx.some((v) => v.id === "feathers" && v.colour === "#6ea854" && v.edge === "#3f7337" && v.params?.count === 2), !reduced, `Grass sprint turn emerald blade flick honors reducedMotion=${reduced}`);
+
+    // 2) Grounded dash on grass
+    const dashVfx = [];
+    const zDash = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { dashVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [midX, deckY]);
+    col.move(zDash.body, 0, 1);
+    const inpD = new FakeInput();
+    inpD.tick = 1;
+    zDash.update(inpD, col);
+    dashVfx.length = 0;
+    inpD.tick = 2;
+    inpD.press("m2");
+    zDash.update(inpD, col);
+    assert.equal(dashVfx.some((v) => v.id === "feathers" && v.colour === "#6ea854" && v.edge === "#3f7337" && v.params?.count === 2), !reduced, `Grass grounded dash emerald blade flick honors reducedMotion=${reduced}`);
+
+    // 3) Heavy landing on grass (vy = 22 => hs >= heavyFrom)
+    const landVfx = [];
+    const zLand = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { landVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [midX, deckY - 8]);
+    zLand.body.grounded = false;
+    zLand.body.vy = 22;
+    const inpL = new FakeInput();
+    for (let t = 1; t <= 3 && !zLand.body.grounded; t++) {
+      inpL.tick = t;
+      zLand.update(inpL, col);
+    }
+    assert.equal(zLand.body.grounded, true, "Heavy landing touches down onto Western Pass grass");
+    assert.equal(landVfx.some((v) => v.id === "feathers" && v.colour === "#6ea854" && v.edge === "#3f7337" && v.params?.count === 2), !reduced, `Grass heavy landing emerald blade flick honors reducedMotion=${reduced}`);
+    assert.equal(landVfx.some((v) => v.id === "ring.small"), false, "Grass heavy landing emits zero ring.small");
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 57 G38: Interleaved PlaneRenderer instance buffer & uRes/uHold GL micro-dedup stay locked", () => {
+  const planesSrc = readFileSync(join(import.meta.dirname, "render/planes.ts"), "utf8");
+  const atmosSrc = readFileSync(join(import.meta.dirname, "render/atmos.ts"), "utf8");
+  const spritesSrc = readFileSync(join(import.meta.dirname, "render/sprites.ts"), "utf8");
+  assert.ok(planesSrc.includes("private instBuf: WebGLBuffer") && planesSrc.includes("gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * 14)") && planesSrc.includes("w !== this.lastW || h !== this.lastH"), "PlaneRenderer uses single interleaved 56-byte instance buffer & deduplicates uRes");
+  assert.ok(atmosSrc.includes("private lastWaterW = -1") && atmosSrc.includes("private holdNonZero = true"), "Atmos deduplicates uRes and skips redundant zero uHold uploads");
+  assert.ok(spritesSrc.includes("cam.W !== this.lastResW || cam.H !== this.lastResH"), "SpriteRenderer deduplicates uRes across planes");
+});

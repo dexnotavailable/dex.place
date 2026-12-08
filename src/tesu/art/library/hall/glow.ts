@@ -10,6 +10,7 @@
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { M, SCREEN, clamp, hash, keep, lathe, poly, rect, tn, vnoise, type Ramp } from "./kit.ts";
+import { cashCoin, cloudScroll } from "./signs.ts";
 
 // ---------------------------------------------------------------------------
 // Hanging lanterns
@@ -806,5 +807,267 @@ export const sconce = definePainter<SconceP>("hall.sconce", {
     });
     const mt0 = (f / 8 + (p.phase ?? 0)) % 1;
     c.buf.set(Math.round(c.X(Math.sin(ph) * 2.0)), Math.round(c.Y(-13 - mt0 * 7)), mt0 < 0.5 ? P.ember[0]! : P.gold[1]!);
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Hall 1F Notice Wall indoor draft flutter (Round 57 P37): delicate breeze
+// lifting 2 pinned ivory paper corners strictly inside the timber backing box
+// (0px timber-frame bleed, zero ghost doubles).
+// ---------------------------------------------------------------------------
+export interface NoticeLifeP {
+  w: number;
+  h: number;
+  frame?: number;
+}
+
+export const noticeLife = definePainter<NoticeLifeP>("hall.noticelife", {
+  bounds(p) {
+    const H = 96;
+    const bx0 = 0.03 * p.w, bx1 = 0.97 * p.w;
+    const by0 = -p.h + 0.32 * H, by1 = -0.95 * H;
+    return [bx0 + 0.09 * H, by0 + 0.09 * H, bx1 - 0.09 * H, by1 - 0.09 * H];
+  },
+  paint(c, p) {
+    const H = 96;
+    const W = p.w, Ht = p.h;
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const bx0 = 0.03 * W, bx1 = 0.97 * W, by0 = -Ht + 0.32 * H, by1 = -0.95 * H;
+    const ix0 = bx0 + 0.09 * H, iy0 = by0 + 0.09 * H;
+    const iw = (bx1 - bx0) - 0.18 * H, ih = (by1 - by0) - 0.18 * H;
+
+    // Two pinned ivory sheets whose bottom-right corners gently lift & settle in the hall draft:
+    // Sheet 2 ([0.66, 0.10, 0.27, 0.36]) & Sheet 4 ([0.71, 0.52, 0.22, 0.40]) — matching hall.notice exact coords & tilt!
+    const corners: readonly [number, number, number, number, number, number][] = [
+      [2, 0.66, 0.10, 0.27, 0.36, 0.0],
+      [4, 0.71, 0.52, 0.22, 0.40, 2.35],
+    ];
+
+    for (const [idx, u0, v0, uw, vh, phOff] of corners) {
+      const sx0 = ix0 + u0 * iw, sy0 = iy0 + v0 * ih;
+      const sw = uw * iw, sh = vh * ih;
+      const tilt = (hash(idx, 1, 7) - 0.5) * 0.04;
+      const curl = 0.5 + 0.5 * Math.sin(ph + phOff);
+      // Cut diagonal advances upward-left as the draft lifts the paper corner (1.84 settled -> 1.56 lifted)
+      const cut = 1.84 - curl * 0.28;
+      const foldW = 0.12 + curl * 0.07;
+
+      const x0 = Math.max(ix0 + 1, sx0 + sw * 0.48);
+      const y0 = Math.max(iy0 + 1, sy0 + sh * 0.48);
+      const x1 = Math.min(ix0 + iw - 1, sx0 + sw + 2);
+      const y1 = Math.min(iy0 + ih - 1, sy0 + sh + 2);
+
+      rect(c, x0, y0, x1, y1, (X, Y, lx, ly) => {
+        if (lx < ix0 + 1 || lx > ix0 + iw - 1 || ly < iy0 + 1 || ly > iy0 + ih - 1) return 0;
+        const u = (lx - sx0 - (ly - sy0) * tilt) / sw;
+        const v = (ly - sy0 + (lx - sx0) * tilt) / sh;
+        if (u < 0.50 || u > 1.02 || v < 0.50 || v > 1.02) return 0;
+        const diag = u + v;
+
+        // 1. Cast drop shadow onto dark wood backing directly beneath & outside the lifted corner
+        if (diag > cut) {
+          if (u > 1.0 || v > 1.0) {
+            return (u <= 1.0 + 0.04 * curl && v <= 1.0 + 0.04 * curl) ? P.umber[5]! : 0;
+          }
+          // Exposed dark wood board backing revealed under the lifted paper corner (erases static paper edge cleanly!)
+          const dUnder = diag - cut;
+          if (dUnder < 0.05) return P.umber[5]!;
+          return ((X + Y) & 1) === 0 ? P.umber[4]! : P.umber[3]!;
+        }
+
+        // 2. Curled ivory paper underside & sunlit ridge catching warm hall lantern light
+        const dCrease = cut - diag;
+        if (dCrease <= foldW && u <= 1.0 && v <= 1.0) {
+          // Soft curled triangular flap: bright ivory highlight along the outer lip, gentle parchment shade near the bend
+          if (dCrease < foldW * 0.30) return curl > 0.35 ? P.paper[0]! : P.paper[1]!;
+          if (dCrease < foldW * 0.68) return P.paper[1]!;
+          return tn(M.paper, 0.34, X, Y, 0.15);
+        }
+
+        // 3. Subtle 1px fold-crease tint just inboard of the lifted curl
+        if (dCrease <= foldW + 0.05 && curl > 0.25 && u <= 1.0 && v <= 1.0) {
+          return ((X + Y) & 1) === 0 ? P.paper[3]! : 0;
+        }
+        return 0;
+      });
+    }
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Hall 1F Sponsors' Ranking Board gilded glint (Round 57 P37): soft sweeping
+// antique-gold specular sheen across the top crest medallion, cloud scrolls,
+// and inlaid Gold/Silver/Bronze rank tablet bevels (0px lacquer-frame bleed!).
+// ---------------------------------------------------------------------------
+export interface RankingLifeP {
+  w: number;
+  h: number;
+  frame?: number;
+}
+
+export const rankingLife = definePainter<RankingLifeP>("hall.rankinglife", {
+  bounds(p) {
+    const H = 96;
+    return [-6, -p.h, p.w + 6, -0.25 * H];
+  },
+  paint(c, p) {
+    const H = 96;
+    const W = p.w, Ht = p.h;
+    const f = (p.frame ?? 0) % 8;
+    const tt = f / 8;
+
+    // 1. Header gilded crest medallion (`cashCoin`) & flanking `cloudScroll`s — 100% pixel-locked via signs.ts!
+    const headH = 0.36 * H;
+    const hx0 = -6, hx1 = W + 6, hy0 = -Ht, hy1 = -Ht + headH;
+    const ccx = W / 2, ccy = (hy0 + hy1) / 2, cr = headH * 0.36;
+    const sweepHead = hx0 - 20 + tt * (hx1 - hx0 + 40);
+
+    const headerGlint = (X: number, Y: number, lx: number, ly: number): number => {
+      const d = Math.abs((lx - sweepHead) + (ly - ccy) * 0.45);
+      if (d < 4.5) return P.paper[0]!;
+      if (d < 11.0) return P.gold[0]!;
+      if (d < 16.5 && ((X + Y) & 1) === 0) return P.gold[1]!;
+      return 0;
+    };
+    const headerRimGlint = (X: number, Y: number, lx: number, ly: number): number => {
+      const d = Math.abs((lx - sweepHead) + (ly - ccy) * 0.45);
+      if (d < 5.0) return P.gold[0]!;
+      if (d < 11.5 && ((X + Y) & 1) === 0) return P.gold[1]!;
+      return 0;
+    };
+
+    cashCoin(c, ccx, ccy, cr, headerGlint, headerRimGlint, headerGlint);
+    cloudScroll(c, hx0 + 14, ccy, 5, 1, ccx - cr - 6 - (hx0 + 14), headerGlint);
+    cloudScroll(c, hx1 - 14, ccy, 5, -1, hx1 - 14 - (ccx + cr + 6), headerGlint);
+
+    // Subtle specular travel along the outer gilded header fillet only (0px red-lacquer interior bleed!)
+    rect(c, hx0, hy0, hx1, hy1, (X, Y, lx, ly) => {
+      const e = Math.min(lx - hx0, hx1 - lx, ly - hy0, hy1 - ly);
+      if (e >= 1.8) return 0;
+      return headerGlint(X, Y, lx, ly);
+    });
+
+    // 2. Top 3 inlaid metallic rank tablets (Gold, Silver, Bronze) — bevel sheen strictly inside each tablet rim!
+    const bx0 = 11, bx1 = W - 11, by0 = -Ht + headH + 2;
+    const tabs: readonly [number, number, number, number, number][] = [
+      [0.80, 0.24, P.paper[0]!, P.gold[0]!, P.gold[1]!],
+      [0.70, 0.17, P.paper[0]!, P.stone[0]!, P.stone[1]!],
+      [0.66, 0.17, P.gold[0]!, P.ember[1]!, P.bronze[1]!],
+    ];
+    let ty = by0 + 9;
+    for (let i = 0; i < tabs.length; i++) {
+      const [fw, fh, hiCol, midCol, tailCol] = tabs[i]!;
+      const tw = (bx1 - bx0) * fw + (i === 0 ? 10 : 0);
+      const th = fh * H;
+      const tx0 = (bx0 + bx1) / 2 - tw / 2 + (i % 2 === 1 ? -2 : 0);
+      const tx1 = tx0 + tw;
+      const y0 = ty, y1 = ty + th;
+      const ix0 = tx0 + 15, ix1 = tx1 - 4, iy0 = y0 + 3, iy1 = y1 - 3;
+      const sweepBar = tx0 - 16 + ((tt + 0.18 + i * 0.26) % 1) * (tw + 32);
+
+      rect(c, tx0 + 0.5, y0 + 0.5, tx1 - 0.5, y1 - 0.5, (X, Y, lx, ly) => {
+        // Stay strictly on the metallic tablet bevel border — keep numeral box & inner coin-stack inset untouched!
+        const inInset = lx >= ix0 && lx <= ix1 && ly >= iy0 && ly <= iy1;
+        const inNum = lx >= tx0 + 3.5 && lx <= tx0 + 14.5 && ly >= y0 + 2.5 && ly <= y1 - 2.5;
+        if (inInset || inNum) return 0;
+        const d = Math.abs((lx - sweepBar) + (ly - (y0 + y1) / 2) * 0.5);
+        if (d < 4.0) return hiCol;
+        if (d < 10.0) return midCol;
+        if (d < 15.0 && ((X + Y) & 1) === 0) return tailCol;
+        return 0;
+      });
+      ty = y1 + 6;
+    }
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Hall 2F Long Gallery Shuttered Teahouse life (Round 57 P37): subtle warm
+// amber candlelight breathing behind the shuttered plank slats + 2 faint
+// curling ivory kettle-steam wisps rising cleanly inside the teahouse arch
+// (0px gallery fascia leak, 0px `休` notice overlap!).
+// ---------------------------------------------------------------------------
+export interface TeahouseLifeP {
+  w: number;
+  h: number;
+  frame?: number;
+}
+
+export const teahouseLife = definePainter<TeahouseLifeP>("hall.teahouselife", {
+  bounds(p) {
+    const H = 96;
+    return [0.04 * H, -p.h + 0.22 * H, p.w - 0.04 * H, -0.5];
+  },
+  paint(c, p) {
+    const H = 96;
+    const W = p.w, Ht = p.h;
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    // Cosine breathing cycle peaks warmly at f0 and softens at f4 for unmistakable calm hearth cadence
+    const breath = clamp(0.5 + 0.5 * Math.cos(ph) + 0.12 * Math.sin(ph * 2 + 0.6), 0, 1);
+
+    const sx0 = 0.04 * H, sx1 = W - 0.04 * H;
+    const pw = 0.24 * H;
+    // Start strictly beneath the rolled indigo noren & its crimson tie-straps (0px noren/ribbon overlap!)
+    const yTop = -Ht + 0.24 * H;
+    // Exact `休` pasted paper notice box from hall.teahouse (plus 2px safety margin so paper stays crisp!)
+    const nx0 = W * 0.36 - 2, nx1 = W * 0.64 + 2;
+    const ny0 = -Ht * 0.85 - 2, ny1 = -Ht * 0.59 + 2;
+
+    // 1. Subtle warm amber candlelight breathing strictly inside the narrow shutter plank seams & sill crack
+    rect(c, sx0 + 2, yTop, sx1 - 2, -0.8, (X, Y, lx, ly) => {
+      // Mask out iron cross-bar (`v ~ 0.52`) and `休` paper notice cleanly
+      const v = (ly + Ht) / Ht;
+      if (ly < yTop || Math.abs(v - 0.52) < 0.045) return 0;
+      if (lx >= nx0 && lx <= nx1 && ly >= ny0 && ly <= ny1) return 0;
+
+      const u = (lx - sx0) / Math.max(1, sx1 - sx0);
+      const centerWarm = 1 - Math.abs(u - 0.5) * 1.15;
+      if (centerWarm <= 0.08) return 0;
+
+      const k = (((lx - sx0) % pw) + pw) % pw;
+      const inVertSlit = k < 1.5 && lx > sx0 + 8 && lx < sx1 - 8 && ly > yTop + 1 && ly < -3.5;
+      const inBottomSill = ly >= -2.6 && ly <= -0.9 && lx > sx0 + 8 && lx < sx1 - 8;
+      if (!inVertSlit && !inBottomSill) return 0;
+
+      const vertGlow = inBottomSill ? 0.90 : 1 - Math.abs(v - 0.65) * 1.40;
+      const heat = clamp(centerWarm * vertGlow * (0.48 + breath * 0.56), 0, 1);
+      if (heat < 0.22) return 0;
+      if (heat > 0.78) return P.ember[0]!;
+      if (heat > 0.56) return P.gold[0]!;
+      if (heat > 0.38) return P.ember[2]!;
+      return ((X + Y + f) & 1) === 0 ? P.gold[2]! : 0;
+    });
+
+    // 2. Two faint curling ivory kettle-steam wisps rising cleanly inside the teahouse arch (flanking `休` notice!)
+    const wisps: readonly [number, number, number][] = [
+      [W * 0.22, 0.0, 1.0],
+      [W * 0.78, 2.8, -1.0],
+    ];
+    const steamBot = -Ht * 0.54;
+    const steamTop = yTop + 1.0;
+    const steamH = Math.max(24, steamBot - steamTop);
+
+    for (const [baseX, wPh, dir] of wisps) {
+      for (let ly = steamBot; ly > steamTop; ly -= 1 / c.d) {
+        const t = (steamBot - ly) / steamH; // 0 at shutter seam -> 1 beneath noren
+        const curlX = baseX + dir * (Math.sin(t * 5.6 - ph + wPh) * (2.6 + t * 4.2) + t * 2.2);
+        if (curlX >= nx0 - 2 && curlX <= nx1 + 2 && ly >= ny0 - 2 && ly <= ny1 + 2) continue;
+        if (curlX < sx0 + 6 || curlX > sx1 - 6) continue;
+
+        const halfW = 0.85 + t * 1.85;
+        const alpha = Math.sin(t * Math.PI) * (0.46 + 0.18 * Math.sin(t * 7.5 - ph * 2 + wPh));
+        for (let dx = -halfW; dx <= halfW; dx += 1 / c.d) {
+          const px = curlX + dx;
+          if (px >= nx0 - 1 && px <= nx1 + 1 && ly >= ny0 - 1 && ly <= ny1 + 1) continue;
+          const X = Math.round(c.X(px)), Y = Math.round(c.Y(ly));
+          const edge = 1 - Math.abs(dx) / (halfW + 0.05);
+          if (keep(X, Y, alpha * edge)) {
+            c.buf.set(X, Y, t < 0.38 ? P.paper[2]! : t < 0.72 ? P.dusk[1]! : P.mauve[1]!);
+          }
+        }
+      }
+    }
   },
 });

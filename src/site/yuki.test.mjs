@@ -412,7 +412,7 @@ test("/yuki/ is a route under Downloads, its description plain", () => {
   assert.ok(r);
   const { head, body } = r.render();
   assert.match(head, /<title>YUKI · dex<\/title>/);
-  assert.match(body, /class="nav__link" href="\/#downloads" aria-current="true"/);
+  assert.match(body, /class="nav__link" href="\/#downloads" aria-current="page"/);
   assert.equal(body.match(/<h1[\s>]/g).length, 1);
 });
 

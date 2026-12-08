@@ -1231,3 +1231,74 @@ test("Round 56 P36: 100% living Hoài Phố distant lagoon village (10/10 reflec
     assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5 && sp.reflect === false, `Splash Pool step waterline collar ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
   }
 });
+
+test("Round 57 P37: 100% living Hall of Works fixtures (1F Notice Wall flutter, 1F Ranking Board glint & 2F Shuttered Teahouse hearth+steam)", () => {
+  const w = buildWorld();
+  const H = 96;
+
+  // 1. 1F Notice Wall indoor draft flutter (`hall-notice-life`, 8f @ 4fps, 0px timber-frame bleed!)
+  const nwSp = w.sprites.find((s) => s.id === "hall-notice-life" && s.kind === "hall.noticelife");
+  assert.ok(nwSp && nwSp.plane === "play" && nwSp.frames === 8 && nwSp.fps === 4 && nwSp.reflect === false, `hall-notice-life live (${nwSp?.frames}f @ ${nwSp?.fps}fps)`);
+  {
+    const W = nwSp.p.w, Ht = nwSp.p.h;
+    const f0 = new IdxBuf(W + 20, Ht + 20), f2 = new IdxBuf(W + 20, Ht + 20);
+    painter("hall.noticelife").paint(ctxFor(f0, 1, 10, Ht + 10, nwSp.seed), { ...nwSp.p, frame: 0 });
+    painter("hall.noticelife").paint(ctxFor(f2, 1, 10, Ht + 10, nwSp.seed), { ...nwSp.p, frame: 2 });
+    const ix0 = 0.03 * W + 0.09 * H, ix1 = 0.97 * W - 0.09 * H;
+    const iy0 = -Ht + 0.32 * H + 0.09 * H, iy1 = -0.95 * H - 0.09 * H;
+    let px = 0, diff = 0, frameBleed = 0;
+    for (let y = 0; y < Ht + 20; y++) for (let x = 0; x < W + 20; x++) {
+      const a = f0.get(x, y), b = f2.get(x, y);
+      if (a !== 0) px++;
+      if (a !== b) diff++;
+      const lx = x - 10, ly = y - (Ht + 10);
+      if ((a !== 0 || b !== 0) && (lx < ix0 || lx > ix1 || ly < iy0 || ly > iy1)) frameBleed++;
+    }
+    assert.ok(px >= 150 && diff >= 150, `hall.noticelife gently flutters 2 paper corners (px=${px}, diff=${diff})`);
+    assert.equal(frameBleed, 0, `hall.noticelife leaks 0px onto outer timber frame (got ${frameBleed})`);
+  }
+
+  // 2. 1F Sponsors' Ranking Board gilded glint (`hall-ranking-life`, 8f @ 4fps, 0px lacquer-frame bleed!)
+  const rkSp = w.sprites.find((s) => s.id === "hall-ranking-life" && s.kind === "hall.rankinglife");
+  assert.ok(rkSp && rkSp.plane === "play" && rkSp.frames === 8 && rkSp.fps === 4 && rkSp.reflect === false, `hall-ranking-life live (${rkSp?.frames}f @ ${rkSp?.fps}fps)`);
+  {
+    const W = rkSp.p.w, Ht = rkSp.p.h;
+    const f0 = new IdxBuf(W + 30, Ht + 20), f4 = new IdxBuf(W + 30, Ht + 20);
+    painter("hall.rankinglife").paint(ctxFor(f0, 1, 15, Ht + 10, rkSp.seed), { ...rkSp.p, frame: 0 });
+    painter("hall.rankinglife").paint(ctxFor(f4, 1, 15, Ht + 10, rkSp.seed), { ...rkSp.p, frame: 4 });
+    let px = 0, diff = 0, outsideHeaderBleed = 0;
+    for (let y = 0; y < Ht + 20; y++) for (let x = 0; x < W + 30; x++) {
+      const a = f0.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px++;
+      if (a !== b) diff++;
+      const lx = x - 15, ly = y - (Ht + 10);
+      // Below the header bar (`ly > -Ht + 0.36 * H`), stay strictly inside the inner tablet column (`lx in [11 .. W-11]`)
+      if ((a !== 0 || b !== 0) && ly > -Ht + 0.36 * H + 1 && (lx < 11 || lx > W - 11)) outsideHeaderBleed++;
+    }
+    assert.ok(px >= 250 && diff >= 500, `hall.rankinglife sweeps antique-gold specular across crest & rank tablets (px=${px}, diff=${diff})`);
+    assert.equal(outsideHeaderBleed, 0, `hall.rankinglife leaks 0px onto outer dark lacquer stiles (got ${outsideHeaderBleed})`);
+  }
+
+  // 3. 2F Long Gallery Shuttered Teahouse hearthlight + kettle steam (`hall-teahouse-life`, 8f @ 4fps, 0px fascia/notice leak!)
+  const thSp = w.sprites.find((s) => s.id === "hall-teahouse-life" && s.kind === "hall.teahouselife");
+  assert.ok(thSp && thSp.plane === "play" && thSp.frames === 8 && thSp.fps === 4 && thSp.reflect === false, `hall-teahouse-life live (${thSp?.frames}f @ ${thSp?.fps}fps)`);
+  {
+    const W = thSp.p.w, Ht = thSp.p.h;
+    const f0 = new IdxBuf(W + 20, Ht + 20), f4 = new IdxBuf(W + 20, Ht + 20);
+    painter("hall.teahouselife").paint(ctxFor(f0, 1, 10, Ht + 10, thSp.seed), { ...thSp.p, frame: 0 });
+    painter("hall.teahouselife").paint(ctxFor(f4, 1, 10, Ht + 10, thSp.seed), { ...thSp.p, frame: 4 });
+    const nx0 = W * 0.36, nx1 = W * 0.64, ny0 = -Ht * 0.85, ny1 = -Ht * 0.59;
+    let px = 0, diff = 0, fasciaLeak = 0, noticeLeak = 0;
+    for (let y = 0; y < Ht + 20; y++) for (let x = 0; x < W + 20; x++) {
+      const a = f0.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px++;
+      if (a !== b) diff++;
+      const lx = x - 10, ly = y - (Ht + 10);
+      if ((a !== 0 || b !== 0) && (ly >= 0 || ly < -Ht + 0.22 * H)) fasciaLeak++;
+      if ((a !== 0 || b !== 0) && lx >= nx0 && lx <= nx1 && ly >= ny0 && ly <= ny1) noticeLeak++;
+    }
+    assert.ok(px >= 600 && diff >= 400, `hall.teahouselife breathes warm slat candlelight & rising steam wisps (px=${px}, diff=${diff})`);
+    assert.equal(fasciaLeak, 0, `hall.teahouselife leaks 0px onto 2F gallery fascia or upper rolled noren (got ${fasciaLeak})`);
+    assert.equal(noticeLeak, 0, `hall.teahouselife overlaps 0px of pasted 休 paper notice (got ${noticeLeak})`);
+  }
+});

@@ -1617,6 +1617,55 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.38,
     seed: 7919 * 9529,
   });
+  // Round 57 S34 — Ink Palace Foxiang Ge High-Sky Sunlit Crown Radiance
+  // Subtle sunlit cloud-crown air-glint motes & golden-hour radiance framing Foxiang Ge's pagoda skyline
+  // (`plane: "far"`, `under: true`, explicit seeds 7919 * 9530..9532 -> 0 reseed; strictly below Bell & Drum
+  // Sky-Islands y > 165, strictly clear of lifted TESU title, 0.0px bleed into Shiraito, Hoài Phố or Yuemen!)
+  b.sprite({
+    id: "air-crown-palace-w",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1360 / rf,
+    y: LAKE_Y - 196 / rf,
+    p: { w: 164, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.6, ax: 1, px: 10.4, ph: 0.8 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9530,
+  });
+  b.sprite({
+    id: "air-crown-palace-e",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1640 / rf,
+    y: LAKE_Y - 178 / rf,
+    p: { w: 164, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 8.0, ax: 1, px: 10.8, ph: 2.1 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9531,
+  });
+  b.sprite({
+    id: "air-halo-palace-crown",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1510 / rf,
+    y: LAKE_Y - 166 / rf,
+    p: { w: 192, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 1.5 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9532,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

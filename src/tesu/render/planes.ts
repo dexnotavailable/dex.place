@@ -184,15 +184,12 @@ export class PlaneRenderer {
   private pal: WebGLTexture;
   private prog: ShaderProgram;
   private vao: WebGLVertexArrayObject;
-  private rectBuf: WebGLBuffer;
-  private layerBuf: WebGLBuffer;
-  private artBuf: WebGLBuffer;
-  private offBuf: WebGLBuffer;
-  private rects: Float32Array;
-  private lays: Float32Array;
-  private arts: Float32Array;
-  private offs: Float32Array;
+  private instBuf: WebGLBuffer;
+  private inst: Float32Array;
+  private maxQuads = 4096;
   private samplersBound = false;
+  private lastW = -1;
+  private lastH = -1;
   drawCalls = 0;
 
   constructor(gl: WebGL2RenderingContext, layers: number) {
@@ -211,36 +208,24 @@ export class PlaneRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, paletteRGBA());
-    const max = 4096;
-    this.rects = new Float32Array(max * 4);
-    this.lays = new Float32Array(max * 4);
-    this.arts = new Float32Array(max * 4);
-    this.offs = new Float32Array(max * 2);
+    // Interleaved per-instance buffer (14 floats = 56 bytes/quad): cuts 4 GL bufferSubData calls/draw down to 1.
+    this.inst = new Float32Array(this.maxQuads * 14);
     this.vao = gl.createVertexArray()!;
     gl.bindVertexArray(this.vao);
-    this.rectBuf = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.rectBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.rects.byteLength, gl.DYNAMIC_DRAW);
+    this.instBuf = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, this.inst.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 16, 0);
+    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 56, 0);
     gl.vertexAttribDivisor(0, 1);
-    this.layerBuf = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.layerBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.lays.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(1);
-    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, 0);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 56, 16);
     gl.vertexAttribDivisor(1, 1);
-    this.artBuf = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.artBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.arts.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(2);
-    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 16, 0);
+    gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 56, 32);
     gl.vertexAttribDivisor(2, 1);
-    this.offBuf = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.offBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, this.offs.byteLength, gl.DYNAMIC_DRAW);
     gl.enableVertexAttribArray(3);
-    gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 8, 0);
+    gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 56, 48);
     gl.vertexAttribDivisor(3, 1);
     gl.bindVertexArray(null);
   }
@@ -258,30 +243,36 @@ export class PlaneRenderer {
   draw(quads: readonly TileQuad[], look: PlaneLook, w: number, h: number, mirror: number | null = null): void {
     if (!quads.length) return;
     const gl = this.gl;
-    const n = Math.min(quads.length, this.offs.length / 2);
+    const n = Math.min(quads.length, this.maxQuads);
+    const inst = this.inst;
     for (let i = 0; i < n; i++) {
       const q = quads[i]!;
-      this.rects[i * 4] = q.x0;
-      this.rects[i * 4 + 1] = q.y0;
-      this.rects[i * 4 + 2] = q.x1;
-      this.rects[i * 4 + 3] = q.y1;
-      this.lays[i * 4] = q.layer;
-      this.lays[i * 4 + 1] = q.right ?? -1;
-      this.lays[i * 4 + 2] = q.down ?? -1;
-      this.lays[i * 4 + 3] = q.diag ?? -1;
+      const o = i * 14;
+      inst[o] = q.x0;
+      inst[o + 1] = q.y0;
+      inst[o + 2] = q.x1;
+      inst[o + 3] = q.y1;
+      inst[o + 4] = q.layer;
+      inst[o + 5] = q.right ?? -1;
+      inst[o + 6] = q.down ?? -1;
+      inst[o + 7] = q.diag ?? -1;
       const k = q.k ?? (q.x1 - q.x0) / TILE;
       const off = q.off ?? ZERO_OFF;
-      this.arts[i * 4] = q.ax ?? (q.x0 - off[0]) / k;
-      this.arts[i * 4 + 1] = q.ay ?? (q.y0 - off[1]) / k;
-      this.arts[i * 4 + 2] = k;
-      this.arts[i * 4 + 3] = 0;
-      this.offs[i * 2] = off[0];
-      this.offs[i * 2 + 1] = off[1];
+      inst[o + 8] = q.ax ?? (q.x0 - off[0]) / k;
+      inst[o + 9] = q.ay ?? (q.y0 - off[1]) / k;
+      inst[o + 10] = k;
+      inst[o + 11] = 0;
+      inst[o + 12] = off[0];
+      inst[o + 13] = off[1];
     }
     gl.useProgram(this.prog.use()!);
     gl.disable(gl.BLEND);
     const u = this.prog.u;
-    gl.uniform2f(u.uRes!, w, h);
+    if (w !== this.lastW || h !== this.lastH) {
+      gl.uniform2f(u.uRes!, w, h);
+      this.lastW = w;
+      this.lastH = h;
+    }
     gl.uniform1f(u.uMirror!, mirror ?? -1);
     gl.uniform3fv(u.uHaze!, look.haze);
     gl.uniform1f(u.uFade!, look.fade);
@@ -300,14 +291,8 @@ export class PlaneRenderer {
       this.samplersBound = true;
     }
     gl.bindVertexArray(this.vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.rectBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.rects, 0, n * 4);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.layerBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.lays, 0, n * 4);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.artBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.arts, 0, n * 4);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.offBuf);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.offs, 0, n * 2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * 14);
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n);
     gl.bindVertexArray(null);
     gl.activeTexture(gl.TEXTURE0);

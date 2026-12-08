@@ -5,7 +5,7 @@
 
 import { h } from "../../config.ts";
 import type { WorldBuilder } from "../build.ts";
-import { LAKE_Y } from "./common.ts";
+import { LAKE_Y, yOn } from "./common.ts";
 import { bg } from "./kagami-place.ts";
 import { PLANES, type Water, type WaterHold } from "../types.ts";
 
@@ -70,6 +70,28 @@ export function kagamiRock(b: WorldBuilder): void {
   b.sprite({ id: "wpass-cliff-vines-w",  plane: "play", kind: "swayvine",    x: h(24.6), y: h(61.55), p: { w: 78, h: 46, count: 3, phase: 0.6 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3045 });
   b.sprite({ id: "wpass-cliff-vines-m",  plane: "play", kind: "swayvine",    x: h(31.2), y: h(62.55), p: { w: 84, h: 48, count: 4, phase: 2.2 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3046 });
   b.sprite({ id: "wpass-cliff-vines-e",  plane: "play", kind: "swayvine",    x: h(37.0), y: h(63.15), p: { w: 74, h: 42, count: 3, phase: 4.0 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3047 });
+  // Round 57 W36: Living Western Pass alpine meadow grass & delicate mountain wildflowers (7 organic
+  // staggered tufts across 4..38 H, plane: "play", under: true so roots tuck seamlessly behind op.rock's
+  // emerald-sage turf cap while Zhusha's boots always step cleanly in front; explicit seeds 7919 * 3050..3056!)
+  const wpassMeadows: [number, number, number, number, number, number][] = [
+    [5.4,  70, 18, 18, 2, 0.0],
+    [10.6, 86, 21, 22, 3, 0.9],
+    [15.6, 80, 20, 20, 2, 1.8],
+    [20.8, 90, 21, 23, 3, 2.7],
+    [26.2, 84, 19, 21, 2, 3.6],
+    [31.8, 78, 19, 19, 2, 4.5],
+    [36.8, 68, 17, 17, 1, 5.4],
+  ];
+  wpassMeadows.forEach(([xH, w, hh, blades, flowers, phase], i) => {
+    const mx = h(xH);
+    const my = yOn(top, mx);
+    const slope = (yOn(top, mx + 24) - yOn(top, mx - 24)) / 48;
+    b.sprite({
+      id: `wpass-meadow-${i}`, plane: "play", under: true, kind: "alpinegrass",
+      x: mx, y: my, p: { w, h: hh, blades, slope, flowers, phase },
+      frames: 8, fps: 5, reflect: false, seed: 7919 * (3050 + i),
+    });
+  });
   // where the lake runs out against the east lip (front plane, in front of the near water): fallen
   // blocks heaped in the shallows, spreading toward the camera, so the water's end never shows
   // as a ruled edge in front of the rock (pullback, jetty-6s, play-catch, play-east); P5's east

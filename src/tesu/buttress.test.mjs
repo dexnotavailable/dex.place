@@ -2597,3 +2597,57 @@ test("Round 56 W35: Gate Road Paifang & Kagami Lift-Tower bronze wind-bells + Ga
     assert.ok(diff >= 20, `W35 ${id} sways smoothly f0->f2 (diff=${diff}px)`);
   }
 });
+
+test("Round 57 W36: Living Western Pass alpine meadow grass & wildflowers (7 staggered under:true tufts)", () => {
+  const world = buildWorld();
+  const top = [
+    h(0), h(59.2), h(5), h(59.0), h(9), h(58.6), h(14), h(58.5), h(19), h(59.0), h(25), h(59.9),
+    h(31), h(60.9), h(36), h(61.6), h(40), h(62.1), h(43.6), h(62.25),
+  ];
+  const yOnTop = (x) => {
+    for (let i = 0; i + 2 < top.length; i += 2) {
+      const x0 = top[i], y0 = top[i + 1], x1 = top[i + 2], y1 = top[i + 3];
+      if (x >= x0 && x <= x1) return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+    }
+    return top[1];
+  };
+  const jettyWalk = world.walks.find((w) => w.name === "jetty");
+  assert.ok(jettyWalk, "jetty walk exists");
+  const jettyX0 = jettyWalk.pts[0];
+
+  const meadows = [];
+  for (let i = 0; i < 7; i++) {
+    const id = `wpass-meadow-${i}`;
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.under === true && sp.kind === "alpinegrass" &&
+      sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === 7919 * (3050 + i),
+      `W36 ${id} registered cleanly (under:true, 8f@5fps, explicit seed)`,
+    );
+    assert.ok(sp.x >= h(4) && sp.x <= h(38), `W36 ${id} placed cleanly in Western Pass 4..38 H`);
+    assert.ok(sp.x < jettyX0 - h(5), `W36 ${id} strictly clear of Kagami jetty (x=${sp.x} < ${jettyX0 - h(5)})`);
+    assert.ok(Math.abs(sp.y - yOnTop(sp.x)) <= 1.5, `W36 ${id} grounded flush on Western Pass walk spline (dy=${Math.abs(sp.y - yOnTop(sp.x)).toFixed(2)})`);
+    meadows.push(sp);
+  }
+  assert.equal(meadows.length, 7, "W36 all 7 staggered Western Pass alpine meadow tufts registered");
+
+  // Verify live wind-sway pixel diff, 0 P.ink, and wildflower accent pixels on painted frames
+  for (const sp of [meadows[1], meadows[3], meadows[6]]) {
+    const pt = painter("alpinegrass");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f4 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f4, 1, 0, 0, sp.seed), { ...sp.p, frame: 4 });
+    let diff = 0, inkPx = 0, flowerPx = 0;
+    const flowerSet = new Set([P.paper[0], P.paper[1], P.gold[0], P.gold[1], P.gold[2]]);
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f4.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f4.px[i] === P.ink[0] || f4.px[i] === P.ink[1]) inkPx++;
+      if (flowerSet.has(f0.px[i])) flowerPx++;
+    }
+    assert.equal(inkPx, 0, `W36 ${sp.id} paints 0 P.ink (got ${inkPx})`);
+    assert.ok(diff >= 60, `W36 ${sp.id} sways clearly in alpine breeze f0->f4 (diff=${diff}px)`);
+    assert.ok(flowerPx >= 3, `W36 ${sp.id} carries delicate mountain wildflower accents (flowerPx=${flowerPx})`);
+  }
+});
