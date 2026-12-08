@@ -2711,3 +2711,74 @@ test("Round 46 S23: Western Pass infinite far-west horizon (12..58 H) & Opening 
     assert.ok(cirX1 < W * 0.12, `${W}x${Hf} sky-cirrus-west-hi right edge (${cirX1.toFixed(0)}) stays cleanly west of morning sun core`);
   }
 });
+
+test("Round 47 S24: Western Pass sea-stack horizon mist integration (24..72 H) & All-12-Realm + 5-EP 2K zero-clip lock", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  // 1. Subtle mid-plane sea-stack water-horizon b.mist veil strictly scoped to 18..72 H (0 intrusion into Kagami foreground!)
+  const ssMist = world.mists.find((m) => m.after === "mid" && m.rate === PLANES.mid.rate && m.x0 === 18 * H && m.x1 === 72 * H);
+  assert.ok(ssMist && ssMist.y === LAKE_Y && ssMist.half <= 2 * H && ssMist.density >= 0.40 && ssMist.density <= 0.52,
+    "Western Pass sea-stack mid-plane mist veil present with delicate density & 18..72 H scope");
+
+  // 2. Both far-west low-horizon silk mist wisps exist with atmospheric fade >= 0.42, under:true, 8f @ 4fps
+  const wpMist = byId("air-mist-westpass-horizon");
+  const ssWisp = byId("air-mist-seastack-horizon");
+  assert.ok(wpMist && ssWisp, "air-mist-westpass-horizon and air-mist-seastack-horizon exist");
+  for (const s of [wpMist, ssWisp]) {
+    assert.equal(s.plane, "far");
+    assert.equal(s.frames, 8);
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.ok((s.fade ?? 0) >= 0.42, `${s.id} mist wisp must stay softly translucent (fade=${s.fade})`);
+  }
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const airRect = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const ay = s.bob?.ay ?? 0;
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // Sea-stack mist projects dead-on mid LAKE_Y across Western Pass 24..52 H
+    for (const [xH, yH] of [[24, 58.54], [38, 59.5], [52, 61.0]]) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      const xfM = planeXf(st, ssMist.rate);
+      const row = ssMist.y * ssMist.rate * xfM.g + xfM.offY;
+      const midLake = rowOf(st, PLANES.mid.rate, LAKE_Y);
+      assert.ok(Math.abs(row - midLake) <= 1, `${W}x${Hf} wp ${xH}H sea-stack mist locked to mid LAKE_Y`);
+      const fx0 = ssMist.x0 * ssMist.rate * xfM.g + xfM.offX;
+      const fx1 = ssMist.x1 * ssMist.rate * xfM.g + xfM.offX;
+      assert.ok(fx1 > 0 && fx0 < W, `${W}x${Hf} wp ${xH}H sea-stack mist spans visible sea-stacks`);
+    }
+    // Both far-west mist wisps frame Western Pass 24..38 H cleanly & have 0.0px Hoài Phố / Yuemen / Kumoji / Tsuji bleed
+    const wp24 = snapCam(24 * H, 58.54 * H, W, Hf);
+    for (const s of [wpMist, ssWisp]) {
+      const [x0, y0, x1, y1] = airRect(wp24, s);
+      assert.ok(x1 > 0 && x0 < W && y0 >= 300 && y1 < Hf * 0.65,
+        `${W}x${Hf} wp-24H ${s.id} horizon framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+    for (const spId of ["hoai-pho", "yuemen", "kumoji", "tsuji", "east-pavilion"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of [wpMist, ssWisp]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+  }
+});

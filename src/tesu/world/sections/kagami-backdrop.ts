@@ -106,8 +106,8 @@ const WALKER_BEHIND: Veil[] = [
 ];
 const MID_POOLS: [number, number, number][] = [
   // the karst standing in the lake (P2 below): pools at their feet, soft varied density so mist
-  // cradles the Storr crags, bridge ridge, and op.karst massifs organically (no bright white horizontal ovals!)
-  [700, 120, 0.9], [1230, 75, 0.35], [1820, 185, 0.82], [2680, 165, 0.44], [2970, 185, 0.50], [3260, 240, 0.72], [3640, 150, 0.78], [4020, 150, 0.48], [4520, 160, 0.85], [5250, 130, 0.42],
+  // cradles Western Pass sea-stacks (700/1230), Storr crags, bridge ridge, and op.karst massifs organically (no bright white ovals!)
+  [735, 165, 0.82], [1230, 115, 0.62], [1820, 185, 0.82], [2680, 165, 0.44], [2970, 185, 0.50], [3260, 240, 0.72], [3640, 150, 0.78], [4020, 150, 0.48], [4520, 160, 0.85], [5250, 130, 0.42],
 ];
 /**
  * (kagami9 r1, W1-9; reference 4's three depths of fog) Mist drifting over the open water between
@@ -502,6 +502,37 @@ export function kagamiBackdrop(b: WorldBuilder): void {
     id: "kagami-lift-falls-spray", plane: "back", kind: "cascadespray",
     x: 6565 / PLANES.back.rate, y: LAKE_Y - 58 / PLANES.back.rate, p: { w: 42, h: 96, phase: 1.4, haze: true },
     frames: 6, fps: 8, reflect: true, seed: seed1(354),
+  });
+  // Round 47 W26: Damp wet-limestone waterline tide rims, broken sky-jade meniscus & soft feathered lake mist skirts
+  // softening Western Pass / Kagami mid-plane sea-stack clusters (700, 1230, 1880) seamlessly into Kagami's mirror reflection
+  // (strictly ly <= 0 with reflect: true -> 0 reflection clip, 0 P.ink, explicit seeds -> 0 downstream reseed!)
+  b.sprite({
+    id: "kagami-seastack-base-w1", plane: "mid", kind: "seastackbase",
+    x: 700 / rm, y: LAKE_Y,
+    p: { spans: [[-105, -75], [-66, 66], [90, 130], [134, 204]], mistH: 26, phase: 0.3 },
+    frames: 6, fps: 6, reflect: true, seed: seed1(355),
+  });
+  b.sprite({
+    id: "kagami-seastack-base-w2", plane: "mid", kind: "seastackbase",
+    x: 1230 / rm, y: LAKE_Y,
+    p: { spans: [[-66, 18], [34, 65]], mistH: 24, phase: 2.1 },
+    frames: 6, fps: 6, reflect: true, seed: seed1(356),
+  });
+  b.sprite({
+    id: "kagami-seastack-base-w3", plane: "mid", kind: "seastackbase",
+    x: 1880 / rm, y: LAKE_Y,
+    p: { spans: [[-192, -146], [-136, 136]], mistH: 26, phase: 4.0 },
+    frames: 6, fps: 6, reflect: true, seed: seed1(357),
+  });
+  b.sprite({
+    id: "kagami-seastack-falls-w1", plane: "mid", kind: "sky.fallsmist",
+    x: 702 / rm, y: LAKE_Y, p: { w: 66, h: 32 },
+    frames: 6, fps: 7, reflect: true, seed: seed1(358),
+  });
+  b.sprite({
+    id: "kagami-seastack-falls-w2", plane: "mid", kind: "sky.fallsmist",
+    x: 1228 / rm, y: LAKE_Y, p: { w: 48, h: 24 },
+    frames: 6, fps: 7, reflect: true, seed: seed1(359),
   });
 }
 

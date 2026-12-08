@@ -345,9 +345,9 @@ export interface PicLampP {
 
 export const picLamp = definePainter<PicLampP>("hall.piclamp", {
   bounds(p) {
-    const hw = Math.min(31, p.w * 0.22) + 22;
+    const hw = Math.max(Math.min(31, p.w * 0.22) + 22, p.w / 2 + 12);
     const hy = -p.h - 10 - 19.2;
-    return [-hw, hy - 3, hw, -p.h - 5];
+    return [-hw, hy - 3, hw, 12];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
@@ -400,6 +400,39 @@ export const picLamp = definePainter<PicLampP>("hall.piclamp", {
       const mx = Math.sin(mPh + i * 0.8) * (hw * 0.52);
       const my = hy + 7.5 + ((f * 1.4 + i * 4.5) % 9.5);
       c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), i === 0 ? P.gold[1]! : P.ember[1]!);
+    }
+
+    // 4. Hall 2F gallery gilded-frame specular catchlight shimmer (Round 47 P27):
+    //    Glides smoothly along the lit inner bottom gold fillet lip & beveled outer gold corners
+    //    (strictly outside the artwork canvas `(-p.w/2 .. +p.w/2, -p.h .. 0)` -> zero clutter!)
+    const x0 = -p.w / 2 - 10, x1 = p.w / 2 + 10, y1 = 10;
+    const lipSpan = Math.max(12, p.w * 0.38);
+    const lipGx = Math.sin(ph - 0.65) * lipSpan;
+    rect(c, lipGx - 14, 0.5, lipGx + 14, 2.5, (X, Y, lx) => {
+      if (lx < -p.w / 2 - 2 || lx > p.w / 2 + 2) return 0;
+      const d = Math.abs(lx - lipGx);
+      if (d < 3.2 && pulse > 0.45) return P.paper[0]!;
+      if (d < 8.5) return P.gold[0]!;
+      return d < 13.5 && ((X + Y) & 1) === 0 ? P.gold[1]! : 0;
+    });
+    // Subtle slow specular glint alternating across top-left & bottom-right outer gold corner beads
+    const corners: readonly [number, number, number][] = [
+      [x0 + 2.5, y0 + 2.5, 0.0],
+      [x1 - 2.5, y0 + 2.5, 1.57],
+      [x1 - 2.5, y1 - 2.5, 3.14],
+      [x0 + 2.5, y1 - 2.5, 4.71],
+    ];
+    for (const [cx, cy, cOff] of corners) {
+      const cp = 0.5 + 0.5 * Math.sin(ph + cOff);
+      if (cp < 0.68) continue;
+      const px = Math.round(c.X(cx)), py = Math.round(c.Y(cy));
+      c.buf.set(px, py, cp > 0.88 ? P.paper[0]! : P.gold[0]!);
+      c.buf.set(px - 1, py, P.gold[1]!);
+      c.buf.set(px + 1, py, P.gold[1]!);
+      if (cp > 0.84) {
+        c.buf.set(px, py - 1, P.gold[1]!);
+        c.buf.set(px, py + 1, P.gold[1]!);
+      }
     }
   },
 });

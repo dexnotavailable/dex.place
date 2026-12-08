@@ -1299,5 +1299,76 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
     && gameSrc.includes("lastRiding") && gameSrc.includes("if (this.spUnder.length) this.sprites.draw"),
     "TesuGame locks Round 46 G27 hot-loop trims (hexRgb cache, reflection/mist pre-bucketing, dirty-checked HUD & empty-draw skips)",
   );
+
+  // 18. Round 47 G28: Zhusha m1-to-dash cancel jade-gold sparks & Imperial Lion recovery counter-strike accent (reducedMotion-safe)
+  for (const reduced of [false, true]) {
+    const cVfx = [];
+    const zCan = new Zhusha(
+      { ...host(), vfx: { spawn: (id, o) => { cVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } },
+      [120 * H, hpWalk.pts[1]],
+    );
+    const colC = new Collision(w.walks, w.walls);
+    colC.move(zCan.body, 0, 1);
+    const inpC = new FakeInput();
+    inpC.tick = 1;
+    inpC.press("m1");
+    zCan.update(inpC, colC);
+    let cancelledToDash = false;
+    for (let k = 0; k < 20; k++) {
+      inpC.tick++;
+      if (k === 5) {
+        cVfx.length = 0;
+        inpC.press("m2");
+      }
+      zCan.update(inpC, colC);
+      if (zCan.state === "dash") { cancelledToDash = true; break; }
+    }
+    assert.ok(cancelledToDash, `m1 swing cancels cleanly into dash (reduced=${reduced})`);
+    assert.ok(cVfx.some((v) => v.id === "sparks.hit" && v.colour === "#9ef0d6" && v.edge === "#f5cf66"), "m1-to-dash cancel emits crisp jade-gold directional sparks");
+    assert.equal(cVfx.some((v) => v.id === "flash.gold" && v.colour === "#b8f7e4"), !reduced, "m1-to-dash cancel gleam honors reducedMotion");
+
+    // Imperial Lion post-attack recovery window counter-strike accent
+    const rVfx = [];
+    const rSounds = [];
+    const rSprites = new Map([
+      ["champion", { id: "champion", plane: "play", kind: "lion", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+      ["install-bar", { id: "install-bar", plane: "play", kind: "installbar", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+      ["glint", { id: "glint", plane: "front", kind: "glint", x: 184 * H, y: 55.8 * H, p: {}, frames: 4, frame: 0, hidden: true }],
+      ["champion-hp", { id: "champion-hp", plane: "front", kind: "hpbar", x: 184 * H, y: 55.0 * H, p: {}, frames: 21, frame: 20, hidden: true }],
+      ["bao", { id: "bao", plane: "play", kind: "bao", x: 179 * H, y: 57.2 * H, p: {}, frames: 5, frame: 0 }],
+      ["stands", { id: "stands", plane: "back", kind: "stands", x: 183 * H, y: 57.2 * H, p: {}, frames: 4, frame: 0 }],
+      ["gong", { id: "gong", plane: "play", kind: "gong", x: GONG_X, y: 57.2 * H, p: {}, frames: 12, frame: 0 }],
+    ]);
+    const pR = new Zhusha(host(), [181 * H, 57.2 * H]);
+    const cR = new Court({
+      player: pR,
+      vfx: { spawn: (id, o) => { rVfx.push({ id, ...o }); } },
+      feel: { freeze() {}, slowmo() {}, sound(id) { rSounds.push(id); }, reducedMotion: reduced },
+      camera: { shake() {} },
+      sprite: (id) => rSprites.get(id),
+      setFlag() {}, freeze() {}, cue() {}, celebrate() {},
+    });
+    cR.summon(prize);
+    for (let i = 0; i < 180 && cR.state !== "fight"; i++) cR.tick();
+    // Let Lion complete its first attack and enter its post-attack walk recovery window
+    let sawAttack = false;
+    for (let i = 0; i < 180; i++) {
+      cR.tick();
+      const ph = cR.state_().phase;
+      if (ph !== "walk") sawAttack = true;
+      else if (sawAttack && ph === "walk") break;
+    }
+    assert.ok(sawAttack, "Lion completes attack before entering recovery window");
+    rVfx.length = 0;
+    rSounds.length = 0;
+    const boxR = cR.foes()[0];
+    pR.facing = 1;
+    pR.hitboxes = () => [{ box: boxR, hb: { damage: 14, group: "counter-test#1", hitstop: 2, knockback: [2, 0], heavy: false } }];
+    cR.tick();
+    assert.ok(rVfx.some((v) => v.id === "sparks.hit" && v.colour === "#8ef0d0" && v.edge === "#f5cf66"), `Recovery counter-strike emits jade-gold sparks (reduced=${reduced})`);
+    assert.equal(rVfx.some((v) => v.id === "ring.halo" && v.colour === "#a2f5dc" && v.params?.flat === 1), !reduced, "Recovery counter-strike halo honors reducedMotion");
+    assert.ok(!rVfx.some((v) => v.id === "ring.small"), "Recovery counter-strike never emits ring.small");
+    assert.ok(rSounds.includes("tink"), "Recovery counter-strike chimes approved tink cue");
+  }
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

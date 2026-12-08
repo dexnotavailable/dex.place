@@ -130,7 +130,7 @@ export const projects: readonly Project[] = [
         src: "/site/cards/dex-place/tesu-shot.webp",
         w: 1600,
         h: 900,
-        pos: "84% 48%",
+        pos: "54% 44%",
         pixelated: true,
       },
       backdrop: {

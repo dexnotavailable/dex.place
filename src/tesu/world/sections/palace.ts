@@ -153,6 +153,19 @@ export function palace(b: WorldBuilder): void {
   artSprite(b, "palace-keep", "/tesu/art/palace-keep/", h(160.2), FLOOR_Y, 1.0, 900, false);
   // 2b. Subtle warm breathing interior temple-candlelight behind Foxiang Ge's carved 2F & 3F lattice windows (Round 33 P13)
   b.sprite({ id: "palace-keep-lattice-glow", plane: "play", kind: "op.keepglow", x: h(160.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7770 });
+  // 2c. Six delicate swaying antique-bronze corner eave wind-bells (*fūrin*) bolted 0px flush onto Foxiang Ge's upturned
+  //     1F, 2F & 3F jade roof eaves with fluttering vermilion silk *tanzaku* slips (compact 32x48 sprites, Round 47 P27)
+  const keepBells: readonly [string, number, number, number, -1 | 1, number][] = [
+    ["palace-keep-bell-1f-w", -558, -347, 0.08, -1, 7945],
+    ["palace-keep-bell-1f-e",  557, -347, 0.54,  1, 7946],
+    ["palace-keep-bell-2f-w", -465, -719, 0.28, -1, 7947],
+    ["palace-keep-bell-2f-e",  464, -719, 0.76,  1, 7948],
+    ["palace-keep-bell-3f-w", -431, -934, 0.42, -1, 7949],
+    ["palace-keep-bell-3f-e",  430, -934, 0.88,  1, 7950],
+  ];
+  for (const [id, dx, dy, phase, dir, sk] of keepBells) {
+    b.sprite({ id, plane: "play", kind: "op.eavebell", x: h(160.2) + dx, y: FLOOR_Y + dy, p: { phase, dir }, frames: 8, fps: 5, reflect: false, seed: 7919 * sk });
+  }
 
   // 3. Flanking two-story jade-roofed pavilions & open-pillared crimson corridors (1118x606 at native
   //    level 1.0, bottom marble step seated flush at FLOOR_Y so Zhusha stands squarely on the terrace)

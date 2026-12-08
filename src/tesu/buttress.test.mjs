@@ -2052,3 +2052,39 @@ test("Round 46 W25: Western Pass chiseled cliff corbels, swaying vines & far-wes
   const wr = world.sprites.find((s) => s.id === "wpass-shore-reeds-far");
   assert.ok(wr && wr.plane === "front" && wr.kind === "op.reeds" && wr.frames === 8 && wr.reflect === false, "W25 wpass-shore-reeds-far registered cleanly");
 });
+
+test("Round 47 W26: Western Pass / Kagami distant sea-stack wet-limestone tide rims, mist skirts & mirrored waterfall bases", () => {
+  const world = buildWorld();
+
+  // 1. All 3 Western Pass / Kagami mid-plane sea-stack base sprites paint strictly above y=0 (reflect: true, 0 P.ink, 0 chalk blobs)
+  for (const id of ["kagami-seastack-base-w1", "kagami-seastack-base-w2", "kagami-seastack-base-w3"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "mid" && sp.kind === "seastackbase" && sp.frames === 6 && sp.reflect === true, `W26 ${id} registered cleanly`);
+    const sb = painter("seastackbase").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(sb[2] - sb[0]) + 4, Math.ceil(sb[3] - sb[1]) + 4, Math.floor(sb[0]) - 2, Math.floor(sb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("seastackbase").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("seastackbase").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0, inkPx = 0, dampPx = 0, belowWater = 0;
+    for (let y = 0; y < f0.h; y++) {
+      const ly = f0.oy + y + 0.5;
+      for (let x = 0; x < f0.w; x++) {
+        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
+        if (v0 !== v2) diff++;
+        if (v0 === P.ink || v2 === P.ink) inkPx++;
+        if (v0 === P.karst[6] || v0 === P.karst[7]) dampPx++;
+        if (ly > 1 && (v0 || v2)) belowWater++;
+      }
+    }
+    assert.equal(inkPx, 0, `W26 ${id} paints 0 P.ink (got ${inkPx})`);
+    assert.equal(belowWater, 0, `W26 ${id} stays strictly above waterline ly <= 0 for seam-free reflections (got ${belowWater}px below)`);
+    assert.ok(dampPx >= 180, `W26 ${id} paints damp wet-limestone waterline tide rim (got ${dampPx}px)`);
+    assert.ok(diff >= 80, `W26 ${id} low mist skirt & meniscus animate crisply f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Both Western Pass sea-stack waterfalls dissolve into mirrored sky.fallsmist spray plumes
+  for (const id of ["kagami-seastack-falls-w1", "kagami-seastack-falls-w2"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "mid" && sp.kind === "sky.fallsmist" && sp.frames === 6 && sp.reflect === true, `W26 ${id} registered cleanly`);
+  }
+});

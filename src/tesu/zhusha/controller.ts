@@ -1632,7 +1632,26 @@ export class Zhusha {
     if (t >= cancelAt) {
       if (this.skillCd <= 0 && m.id !== "skill_q" && this.live(input, "skill", B.skill)) { input.consume("skill"); this.startMove("skill_q", input); return; }
       if (this.eReady(input) && m.id !== "e_tap" && this.live(input, "e", B.skill)) { input.consume("e"); this.startMove("e_tap", input); return; }
-      if (this.dashReady() && this.live(input, "m2", B.dash)) { input.consume("m2"); this.startDash(input); return; }
+      if (this.dashReady() && this.live(input, "m2", B.dash)) {
+        input.consume("m2");
+        if (mi >= 0) {
+          // Crisp jade-gold directional sparks accent when cancelling an m1 swing into a dash (reducedMotion-safe, 0 ms idle cost)
+          const reduced = !!this.host.feel.reducedMotion;
+          const dashDir = (input.axis() || this.facing) as 1 | -1;
+          this.host.vfx.spawn("sparks.hit", {
+            x: b.x + dashDir * 0.25 * BODY_H, y: b.y - 0.52 * BODY_H, facing: dashDir,
+            scale: reduced ? 0.62 : 0.92, colour: "#9ef0d6", edge: "#f5cf66",
+          });
+          if (!reduced) {
+            this.host.vfx.spawn("flash.gold", {
+              x: b.x + dashDir * 0.2 * BODY_H, y: b.y - 0.52 * BODY_H, facing: dashDir,
+              scale: 0.68, core: "#ffffff", colour: "#b8f7e4", edge: "#f5cf66",
+            });
+          }
+        }
+        this.startDash(input);
+        return;
+      }
       if (this.live(input, "jump", FEEL.jump.buffer) && (b.grounded || this.coyote > 0 || this.airJumps > 0)) {
         this.endMove(input);
         this.tickFree(input, world);

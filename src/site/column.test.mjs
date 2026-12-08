@@ -926,6 +926,18 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(v2Css, /@media print \{[\s\S]*?html, body \{ background: #fff; color: var\(--ink\); \}[\s\S]*?\.dside, \.dtoc, \.jumps, \.apager, \.code__copy/);
   assert.match(galCss, /@media \(max-height: 520px\) \{[\s\S]*?\.film__link \{ display: inline-flex; justify-content: center; min-width: 44px; height: 54px;/);
   assert.match(pagesV2Css, /@media \(max-height: 520px\) \{[\s\S]*?\.dh__crumbs a \{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
+  // Round 47 guards: ST26 upgraded 5-structure symmetric Ink Palace tesu-shot.webp (<= 270 KB, pure VP8, 0 EXIF/XMP/ICCP)
+  // and centered Foxiang Ge hero window focal crop (54% 44%)
+  const projectsSrc = readFileSync(new URL("./data/projects.ts", import.meta.url), "utf8");
+  assert.match(projectsSrc, /src: "\/site\/cards\/dex-place\/tesu-shot\.webp",\s*w: 1600,\s*h: 900,\s*pos: "54% 44%"/);
+  const shotBuf = readFileSync(new URL("../../public/site/cards/dex-place/tesu-shot.webp", import.meta.url));
+  assert.ok(shotBuf.length <= 270 * 1024, `tesu-shot.webp ${Math.round(shotBuf.length / 1024)} KB exceeds 270 KB budget`);
+  assert.equal(shotBuf.toString("ascii", 0, 4), "RIFF");
+  assert.equal(shotBuf.toString("ascii", 8, 12), "WEBP");
+  assert.equal(shotBuf.toString("ascii", 12, 16), "VP8 ");
+  assert.equal(shotBuf.includes("EXIF"), false, "tesu-shot.webp must not carry EXIF");
+  assert.equal(shotBuf.includes("XMP "), false, "tesu-shot.webp must not carry XMP");
+  assert.equal(shotBuf.includes("ICCP"), false, "tesu-shot.webp must not carry ICCP");
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

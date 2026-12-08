@@ -878,4 +878,26 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   }
   assert.equal(centerDoorLeak, 0, `noCenterDoor:true leaks 0px into West Hall swinging doorway cavity (got ${centerDoorLeak})`);
   assert.ok(cloisterLanPx >= 320, `Covered Cloister bays 1 & 2 render both sculpted imperial lanterns (${cloisterLanPx} px)`);
+
+  // Round 47 P27: Foxiang Ge 6 upturned corner eave antique-bronze wind-bells (*fūrin*, `op.eavebell`, 8f @ 5fps) +
+  // Hall 2F gallery gilded-frame specular catchlight shimmer inside `hall.piclamp` (strictly 0px canvas leak!)
+  const keepBellIds = [
+    "palace-keep-bell-1f-w", "palace-keep-bell-1f-e",
+    "palace-keep-bell-2f-w", "palace-keep-bell-2f-e",
+    "palace-keep-bell-3f-w", "palace-keep-bell-3f-e",
+  ];
+  for (const id of keepBellIds) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Foxiang Ge eave wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  checkAnimDiff("op.eavebell", { phase: 0.08, dir: -1 }, 0, 4, 80);
+  checkAnimDiff("hall.piclamp", { w: 120, h: 90, phase: 0.1 }, 0, 4, 90);
+  // Verify hall.piclamp gilded-frame shimmer paints 0px inside the artwork canvas `(-w/2..+w/2, -h..0)`!
+  const plBuf = new IdxBuf(200, 180);
+  painter("hall.piclamp").paint(ctxFor(plBuf, 1, 100, 150, 7919), { w: 120, h: 90, phase: 0.1, frame: 2 });
+  let canvasLeak = 0, bottomLipPx = 0;
+  for (let ly = -89; ly <= -1; ly++) for (let lx = -59; lx <= 59; lx++) if (plBuf.get(100 + lx, 150 + ly) !== 0) canvasLeak++;
+  for (let ly = 0; ly <= 4; ly++) for (let lx = -62; lx <= 62; lx++) if (plBuf.get(100 + lx, 150 + ly) !== 0) bottomLipPx++;
+  assert.equal(canvasLeak, 0, `hall.piclamp paints 0px inside artwork canvas (got ${canvasLeak})`);
+  assert.ok(bottomLipPx >= 10, `hall.piclamp paints gliding gilded bottom-lip catchlight (${bottomLipPx} px)`);
 });

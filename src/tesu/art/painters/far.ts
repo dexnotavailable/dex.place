@@ -1476,3 +1476,119 @@ export const cliffcorbel = definePainter<CliffCorbelP>("cliffcorbel", {
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// Distant Kagami mid-plane sea-stack wet-limestone tide rims & feathered lake mist skirts
+// (Round 47 W26): strictly ly <= 0 so Kagami's mirror shader reflects both the damp dark
+// wet-limestone waterline rim and silky drifting mist curls cleanly into the glassy lake
+// with ZERO reflection clip, ZERO P.ink, and ZERO pixels painted in open water gaps!
+// ---------------------------------------------------------------------------
+export interface SeaStackBaseP {
+  /** Individual sea-stack horizontal waterline footprints [x0, x1] in local plane px. */
+  spans: [number, number][];
+  /** Peak low mist skirt height above y = 0, px (default 24). */
+  mistH?: number;
+  /** Phase offset in radians. */
+  phase?: number;
+  /** 0..5 seamless 6-frame mist skirt & waterline meniscus cycle. */
+  frame?: number;
+}
+
+export const seastackbase = definePainter<SeaStackBaseP>("seastackbase", {
+  bounds(p) {
+    let x0 = Infinity, x1 = -Infinity;
+    for (const [a, q] of p.spans) { if (a < x0) x0 = a; if (q > x1) x1 = q; }
+    const mh = Math.max(14, p.mistH ?? 24);
+    return [x0 - 28, -mh - 10, x1 + 28, 2];
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const f = ((p.frame ?? 0) % 6 + 6) % 6;
+    const pfA = f / 6, pfB = ((f + 3) % 6) / 6;
+    const wA = 0.5 - 0.5 * Math.cos((f / 6) * Math.PI * 2);
+    const ang = (f / 6) * Math.PI * 2 + (p.phase ?? 0);
+    const mh = Math.max(14, p.mistH ?? 24);
+    let minX = Infinity, maxX = -Infinity;
+    for (const [a, q] of p.spans) { if (a < minX) minX = a; if (q > maxX) maxX = q; }
+    const X0 = Math.max(b.ox, Math.floor(c.X(minX - 24))), X1 = Math.min(b.x1, Math.ceil(c.X(maxX + 24)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-mh - 6))), Y1 = Math.min(b.y1, Math.ceil(c.Y(0)));
+
+    // 1. Damp wet-limestone waterline tide rim strictly over each sea-stack rock footprint (ly = -13..0, 0 P.ink!)
+    const tideH = 12;
+    for (const [sx0, sx1] of p.spans) {
+      const sw = Math.max(8, sx1 - sx0);
+      const cx = (sx0 + sx1) * 0.5;
+      const hw = sw * 0.5;
+      const tx0 = Math.max(X0, Math.floor(c.X(sx0))), tx1 = Math.min(X1, Math.ceil(c.X(sx1)));
+      const ty0 = Math.max(Y0, Math.floor(c.Y(-tideH - 2))), ty1 = Y1;
+      for (let y = ty0; y < ty1; y++) {
+        const ly = c.ly(y + 0.5);
+        if (ly > 0 || ly < -tideH) continue;
+        const up = -ly;
+        const upFrac = up / tideH;
+        for (let x = tx0; x < tx1; x++) {
+          const lx = c.lx(x + 0.5);
+          if (lx < sx0 || lx > sx1) continue;
+          const u = Math.abs(lx - cx) / Math.max(1, hw);
+          const edgeEnv = clamp(1 - Math.pow(u, 3.2), 0, 1);
+          const waveTop = 0.72 + 0.34 * vnoise1(lx / 9.0, c.seed + 11);
+          const localFrac = upFrac / waveTop;
+          if (localFrac >= 1.0) continue;
+          const dampCov = Math.pow(1 - localFrac, 1.3) * edgeEnv;
+          const rn = vnoise(lx / 5.5, ly / 4.0, c.seed + 17);
+          // Delicate broken sky-jade meniscus & dark capillary water contact right on the bottom 2px (ly = -2..0)
+          if (up <= 1.8) {
+            const menWave = Math.sin(ang + lx * 0.14 + hash1(Math.floor(lx / 10), c.seed + 23) * 2.5);
+            if (up <= 0.95 && menWave > 0.12 && rn > 0.38) {
+              b.set(x, y, menWave > 0.68 && rn > 0.56 ? P.cloud[1]! : P.jade[0]!);
+              continue;
+            }
+            if (edgeEnv > 0.25 && bayer4(x, y) < 0.72) {
+              b.set(x, y, P.karst[7]!);
+              continue;
+            }
+          }
+          if (bayer4(x, y) < Math.min(0.68, dampCov * (0.62 + 0.58 * rn))) {
+            const col = localFrac > 0.52 && rn > 0.68
+              ? P.pine[3]!
+              : localFrac < 0.38 ? P.karst[7]! : P.karst[6]!;
+            b.set(x, y, col);
+          }
+        }
+      }
+    }
+
+    // 2. Soft feathered low lake-surface mist skirt curling organically around sea-stack shoulders (strictly ly <= 0!)
+    for (let y = Y0; y < Y1; y++) {
+      const ly = c.ly(y + 0.5);
+      if (ly > -0.5 || ly < -mh) continue;
+      const up = -ly;
+      const ny = up / mh;
+      const yEnv = Math.pow(Math.max(0, 1 - ny), 1.45) * clamp(up / 2.4, 0.35, 1.0);
+      if (yEnv < 0.08) continue;
+      for (let x = X0; x < X1; x++) {
+        const lx = c.lx(x + 0.5);
+        // Strongest softly hugging the outer flanks & bays around each sea-stack foot
+        let xEnv = 0;
+        for (const [sx0, sx1] of p.spans) {
+          const cx = (sx0 + sx1) * 0.5;
+          const spanHw = (sx1 - sx0) * 0.5 + 22;
+          const u = Math.abs(lx - cx) / Math.max(12, spanHw);
+          if (u < 1.0) {
+            const e = Math.pow(1 - u * u, 1.25);
+            if (e > xEnv) xEnv = e;
+          }
+        }
+        if (xEnv < 0.08) continue;
+        const nA = fbm((lx - pfA * 14) / 18, (ly + pfA * 8) / 8.5, c.seed + 31, 2);
+        const nB = fbm((lx - pfB * 14) / 18, (ly + pfB * 8) / 8.5, c.seed + 31, 2);
+        const billow = wA * nA + (1 - wA) * nB;
+        const dens = yEnv * xEnv * Math.max(0, billow * 1.28 - 0.36);
+        if (dens <= 0.04) continue;
+        // Delicate translucent ordered Bayer feathering (peaking ~44% opacity -> never solid white chalk ovals!)
+        if (bayer4(x, y) >= Math.min(0.46, dens * 0.94)) continue;
+        b.set(x, y, dens > 0.32 ? P.cloud[1]! : dens > 0.18 ? P.cloud[2]! : P.jade[0]!);
+      }
+    }
+  },
+});

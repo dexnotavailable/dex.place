@@ -630,6 +630,7 @@ export class Court {
       if (set.has(this)) continue;
       set.add(this);
       p.clip.hit = true;
+      const inRecovery = this.ai.phase === "walk" && this.ai.t <= 26 && this.ai.seq > 0;
       this.damage(h, p.facing);
       // FX v2's impact slash where it connects (else the stand-in burst)
       // (a dive's comes down onto the floor its blade struck, at the blade: ZHit fxX / fxY)
@@ -648,6 +649,22 @@ export class Court {
         this.host.vfx.spawn("flash.gold", { x: fx + p.facing * 8, y: fy - 4, facing: p.facing, scale: 0.95 });
         this.host.vfx.spawn("embers.gold", { x: fx + p.facing * 14, y: fy - 10, facing: p.facing });
         this.host.vfx.spawn("streak.markRed", { x: fx + p.facing * 12, y: fy, facing: p.facing, scale: 0.88 });
+      }
+      if (inRecovery) {
+        // Crisp jade-gold counter-strike sparks accent during the Imperial Lion's post-attack recovery window (reducedMotion-safe)
+        const reduced = !!this.host.feel.reducedMotion;
+        this.host.vfx.spawn("sparks.hit", {
+          x: fx + p.facing * 12, y: fy - 4, facing: p.facing,
+          scale: reduced ? 0.85 : 1.18, colour: "#8ef0d0", edge: "#f5cf66",
+        });
+        if (!reduced) {
+          this.host.vfx.spawn("ring.halo", {
+            x: fx, y: fy, facing: p.facing, layer: "front",
+            core: "#ffffff", colour: "#a2f5dc", edge: "#f5cf66",
+            params: { flat: 1, r0: 6, r1: 38, thickness: 2.5, glow: 2, duration: 12 },
+          });
+        }
+        this.host.feel.sound("tink", 0.45);
       }
       if (!this.host.feel.reducedMotion) {
         this.hitNudge = { dx: p.facing * (sigHit ? 2.5 : 1.5), t: 4 };

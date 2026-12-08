@@ -1052,6 +1052,39 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.14,
     seed: 7919 * 9494,
   });
+  // Round 47 S24 — Western Pass distant sea-stack water-horizon mist integration (24..72 H, complements @water's
+  // sea-stack wet tide rims & mist skirts without touching Kagami's glassy foreground lake or Hoài Phố; explicit seeds 9495+!)
+  b.mist({ x0: 18 * H, x1: 72 * H, y: LAKE_Y, half: 1.5 * H, rate: PLANES.mid.rate, after: "mid", density: 0.46 });
+  b.sprite({
+    id: "air-mist-westpass-horizon",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: -220 / rf,
+    y: LAKE_Y - 14 / rf,
+    p: { w: 220, h: 42, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.4, ax: 3, px: 13.8, ph: 1.1 },
+    reflect: false,
+    under: true,
+    fade: 0.44,
+    seed: 7919 * 9495,
+  });
+  b.sprite({
+    id: "air-mist-seastack-horizon",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 48 / rf,
+    y: LAKE_Y - 12 / rf,
+    p: { w: 210, h: 42, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.2, ax: 3, px: 13.6, ph: 2.2 },
+    reflect: false,
+    under: true,
+    fade: 0.44,
+    seed: 7919 * 9496,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

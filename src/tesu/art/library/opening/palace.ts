@@ -1957,3 +1957,102 @@ export const wingGlow = definePainter<WingGlowP>("op.wingglow", {
     }
   },
 });
+
+export interface EaveBellP {
+  /** Optional animation phase offset (0..1) and wind drift direction (-1 west, +1 east). */
+  phase?: number;
+  dir?: -1 | 1;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame sculpted antique-bronze imperial corner eave wind-bell (*fūrin*) with a fluttering
+ * gold-bordered vermilion silk *tanzaku* calligraphy slip (Round 47 P27).
+ * Bolted 0px flush onto Foxiang Ge's 6 upturned 1F/2F/3F jade eave tips (`36x50` compact sprite!).
+ */
+export const eaveBell = definePainter<EaveBellP>("op.eavebell", {
+  bounds() {
+    return [-16, -2, 16, 46];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const dir = p.dir ?? 1;
+    const swing = Math.sin(ph) * 1.9 + Math.sin(ph * 2 + 0.7) * 0.35;
+    const glint = 0.5 + 0.5 * Math.cos(ph - 0.5);
+
+    // 1. Forged bronze corner hook ring bolted 0px flush into eave soffit & braided silk cord (`y = -1..8`)
+    fill(c, -4, -1, 5, 9, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      if (ly < 1.8) return Math.abs(lx) < 2.6 ? (Math.abs(lx) < 1.1 ? P.gold[1]! : P.umber[5]!) : 0;
+      const frac = clamp((ly - 1.8) / 6.2, 0, 1);
+      const cx = swing * frac * 0.75;
+      return Math.abs(lx - cx) <= 0.85 ? (Math.floor(ly / 2) % 2 === 0 ? P.gold[2]! : P.umber[5]!) : 0;
+    });
+
+    // 2. Sculpted flared antique-bronze imperial wind-bell (*fūrin*) body & clapper bead (`y = 7.5..21.5`)
+    const bx = swing * 0.85;
+    fill(c, bx - 8, 7.5, bx + 8, 22.5, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dx = lx - bx;
+      // Gilded lotus suspension loop crown (7.5..10.2)
+      if (ly >= 7.5 && ly < 10.2) {
+        const hw = 1.6 + ((ly - 7.5) / 2.7) * 1.5;
+        if (Math.abs(dx) > hw) return 0;
+        if (Math.abs(dx) > hw - 0.9) return P.umber[5]!;
+        return dx < 0.3 ? P.gold[0]! : P.bronze[2]!;
+      }
+      // Curved flaring bronze bell skirt (10.2..19.4)
+      if (ly >= 10.2 && ly <= 19.4) {
+        const bt = (ly - 10.2) / 9.2;
+        const hw = 2.6 + Math.pow(bt, 1.35) * 4.0;
+        if (Math.abs(dx) > hw) return 0;
+        // Crisp dark outline & flared lower bronze lip
+        if (Math.abs(dx) > hw - 1.05 || ly > 18.4) return P.umber[5]!;
+        // Subtle sunlit metallic bronze highlight shifting with bell swing
+        const sunPos = -hw * 0.32 + swing * 0.28;
+        if (Math.abs(dx - sunPos) < 1.35 && bt > 0.14 && bt < 0.82) {
+          return glint > 0.52 ? P.paper[0]! : P.gold[0]!;
+        }
+        // Decorative cast antique-bronze waist band
+        if (Math.abs(bt - 0.62) < 0.10) return dx < 0.4 ? P.gold[1]! : P.bronze[3]!;
+        const shade = clamp(0.24 + (dx / Math.max(1, hw)) * 0.34 + bt * 0.16, 0.08, 0.88);
+        return tone(P.bronze, shade, x, y, 0.18);
+      }
+      // Bronze clapper bead & lower silk cord emerging from recessed bell mouth (19.4..22.0)
+      if (ly > 19.4 && ly <= 22.0) {
+        const cx = bx + swing * 0.25;
+        const d = Math.hypot((lx - cx) / 1.9, (ly - 20.6) / 1.4);
+        if (d > 1) return 0;
+        return d < 0.55 ? P.gold[0]! : P.umber[5]!;
+      }
+      return 0;
+    });
+
+    // 3. Fluttering gold-bordered vermilion silk *tanzaku* wind-bell calligraphy tag (`y = 22..41`)
+    const tagY0 = 22.0;
+    const tagLen = 18.5;
+    fill(c, bx - 10, tagY0, bx + 11, tagY0 + tagLen + 3, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dy = ly - tagY0;
+      if (dy < 0 || dy > tagLen) return 0;
+      const vt = dy / tagLen;
+      // Lively alpine wind flutter & slight curling twist along the silk slip
+      const wave = swing * (0.28 + vt * 0.85) + dir * (vt * vt * 3.8) + Math.sin(ph - vt * 4.4) * (2.6 * vt);
+      const tx = bx + wave;
+      const dx = lx - tx;
+      // Slender crimson tie thread connecting clapper to tag top
+      if (vt < 0.14) return Math.abs(dx) <= 0.75 ? P.red[3]! : 0;
+      const twist = 0.72 + 0.28 * Math.abs(Math.cos(ph * 0.5 - vt * 2.2));
+      const hw = 2.6 * twist;
+      // Swallowtail V-notch at bottom hem of the silk slip
+      if (vt > 0.88 && Math.abs(dx) < (vt - 0.88) * 14 * twist) return 0;
+      if (Math.abs(dx) > hw) return 0;
+      if (Math.abs(dx) > hw - 0.75 || vt < 0.19) return P.gold[1]!; // delicate gilded brocade edge
+      // Tiny abstract gilded ink strokes down the center of the vermilion slip
+      if (vt > 0.30 && vt < 0.78 && Math.abs(dx) < 0.75 && Math.floor(vt * 14) % 2 === 0) return P.gold[0]!;
+      const lit = clamp(0.24 + (dx / Math.max(1, hw)) * 0.24 + Math.sin(ph - vt * 4.4) * 0.14, 0.10, 0.86);
+      return tone(P.red, clamp(lit + 0.10, 0.16, 0.90), x, y, 0.18);
+    });
+  },
+});
