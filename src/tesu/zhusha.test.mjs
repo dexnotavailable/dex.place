@@ -1427,5 +1427,45 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
     assert.ok(eVfx.some((v) => v.id === "dust.kick" && v.colour === "#8ba0ad"), `E ofuda release emits surface-matched wet-slate recoil kick-off dust (reduced=${reduced})`);
     assert.ok(!eVfx.some((v) => v.id === "ring.small"), "E ofuda release never emits ring.small");
   }
+
+  // 20. Round 49 G30: Zhusha calm outdoor daylight idle blade micro-glint (~4.5s, reducedMotion-safe, zero indoors/bout/modal leak) + game.ts scratch trims
+  for (const reduced of [false, true]) {
+    const idVfx = [];
+    const zId = new Zhusha(
+      { ...host(), vfx: { spawn: (id, o) => { idVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } },
+      [150 * H, 57.2 * H],
+    );
+    zId.body.grounded = true;
+    zId.body.vx = 0;
+    // Suppressed indoors / bout / modal (outdoorDaylight = false)
+    for (let t = 0; t < 280; t++) assert.equal(zId.tickIdleBladeGlint(false), false, "Idle blade glint never fires indoors, in bout, or in modal");
+    assert.equal(idVfx.length, 0, "Zero VFX while outdoorDaylight is false");
+    // Calm outdoor daylight idle fires cleanly at tick 270 (~4.5s) unless reducedMotion is true
+    let firedAt = -1;
+    for (let t = 1; t <= 270; t++) {
+      if (zId.tickIdleBladeGlint(true)) { firedAt = t; break; }
+    }
+    if (reduced) {
+      assert.equal(firedAt, -1, "reducedMotion suppresses idle blade micro-glint cleanly");
+      assert.equal(idVfx.length, 0, "reducedMotion emits zero idle blade micro-glint VFX");
+    } else {
+      assert.equal(firedAt, 270, "Outdoor daylight idle blade micro-glint fires at tick 270 (~4.5s)");
+      assert.ok(idVfx.some((v) => v.id === "flash.gold" && v.colour === "#d8fff4" && v.edge === "#f5df96"), "Idle blade glint spawns sunlit jade-ivory flash.gold");
+      assert.ok(idVfx.some((v) => v.id === "sparks.hit" && v.colour === "#e4fff7" && v.params?.count === 2), "Idle blade glint spawns 2 subtle sunlit glint sparks");
+      assert.ok(!idVfx.some((v) => v.id === "ring.small"), "Idle blade glint never emits ring.small");
+      // Moving resets timer cleanly
+      idVfx.length = 0;
+      for (let t = 0; t < 260; t++) assert.equal(zId.tickIdleBladeGlint(true), false);
+      zId.body.vx = 2.0;
+      assert.equal(zId.tickIdleBladeGlint(true), false, "Running resets idle glint counter");
+      zId.body.vx = 0;
+      for (let t = 0; t < 20; t++) assert.equal(zId.tickIdleBladeGlint(true), false, "Counter stays cleanly reset after movement");
+    }
+  }
+  assert.ok(
+    gameSrc.includes("tickIdleBladeGlint(") && gameSrc.includes("!this.court.busy") && gameSrc.includes("!this.panelOpen")
+    && gameSrc.includes("b.y < 178 * H") && gameSrc.includes("planeLooks") && gameSrc.includes("whisperQueryBuf"),
+    "TesuGame wires outdoor daylight tickIdleBladeGlint with bout/modal/indoor gates and hot-loop scratch reuse",
+  );
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

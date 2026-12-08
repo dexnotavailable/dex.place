@@ -274,8 +274,8 @@ export interface ShimmerP {
   /** Span in level-1 plane px (centered on anchor [0, 0]). */
   w: number;
   h: number;
-  /** "rays" (sun-shaft motes), "wisps" (swept cirrus-silk), "halo" (solar radiance), or "collar" (floating sky-island mist wrap). */
-  kind: "rays" | "wisps" | "halo" | "collar";
+  /** "rays" (sun-shaft motes), "wisps" (swept cirrus-silk), "halo" (solar radiance), "collar" (floating sky-island mist wrap), or "seaveil" (billowing low alpine valley mist-sea bank). */
+  kind: "rays" | "wisps" | "halo" | "collar" | "seaveil";
   /** 8-frame breathing / drifting cycle (0..7). */
   frame?: number;
 }
@@ -448,6 +448,89 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
             b.set(x, y, col);
             break;
           }
+        }
+      }
+      return;
+    }
+
+    if (p.kind === "seaveil") {
+      // Round 49 S26: Makoto Shinkai / Ghibli billowing alpine valley mist-sea bank.
+      // Sculpts organic overlapping sunlit cumulus-mist pillows drifting gently eastward across 8 periodic
+      // frames, with solid crisp pixel-art cloud puffs and a delicate 1-2px Bayer-4 mist fringe (zero flat
+      // ruler bars, zero noisy checkerboard skirts, zero ink!) wrapping distant valley horizons & the Giant
+      // Walker's wading hooves in layered alpine atmosphere.
+      const cosP = Math.cos(phase);
+      const sinP = Math.sin(phase);
+      const cMistBright = P.cloud[1]!;
+      // 7 organically staggered rounded cloud-mist puffs spanning the bank (asymmetric, sunlit upper-left)
+      const puffs: readonly [number, number, number, number, number][] = [
+        // [cxFrac, cyFrac, rxFrac, ryFrac, phOff]
+        [-0.58,  0.14, 0.30, 0.46, 0.0],
+        [-0.30, -0.08, 0.34, 0.66, 1.1],
+        [-0.04, -0.14, 0.36, 0.74, 2.2],
+        [ 0.22, -0.02, 0.34, 0.64, 3.3],
+        [ 0.48,  0.10, 0.30, 0.50, 4.4],
+        [-0.14,  0.16, 0.48, 0.48, 1.7],
+        [ 0.16,  0.20, 0.44, 0.44, 3.9],
+      ];
+      for (let y = Ya; y < Yb; y++) {
+        const ly = c.ly(y + 0.5);
+        for (let x = Xa; x < Xb; x++) {
+          const lx = c.lx(x + 0.5);
+          const nxAll = lx / hw;
+          if (nxAll <= -1 || nxAll >= 1) continue;
+          // Evaluate union of rounded organic cloud-mist domes (periodic eastward breeze breath)
+          let best = 0;
+          let topLight = 0;
+          let lowerShade = 0;
+          for (let pi = 0; pi < puffs.length; pi++) {
+            const [cxF, cyF, rxF, ryF, phOff] = puffs[pi]!;
+            const driftX = Math.sin(phase + phOff) * 3.2;
+            const driftY = Math.cos(phase + phOff) * 0.9;
+            const cx = cxF * hw + driftX;
+            const cy = cyF * hh + driftY;
+            const rx = rxF * hw;
+            const ry = ryF * hh;
+            const dx = (lx - cx) / rx;
+            const dy = (ly - cy) / ry;
+            const d2 = dx * dx + dy * dy;
+            if (d2 >= 1.35) continue;
+            // Subtle organic fbm rim sculpting (keeps billowing pixel-art puff silhouettes!)
+            const edgeNoise = (fbm1(lx * 0.055 - cosP * 0.42 + pi * 2.7, c.seed + 601 + pi * 17, 2) - 0.5) * 0.34;
+            const val = 1.0 - Math.sqrt(d2) + edgeNoise;
+            if (val > best) {
+              best = val;
+              // Upper-left sun direction (dx < 0, dy < 0) illuminates crest; lower foot cools into horizon air
+              topLight = clamp(-dy * 0.85 - dx * 0.28, -1, 1);
+              lowerShade = clamp(dy, 0, 1);
+            }
+          }
+          if (best <= 0.04) continue;
+          // Soft horizontal end-taper & gentle lower mist dissolution into pale horizon air
+          const endTaper = clamp(Math.min((nxAll + 1) * 2.8, (1 - nxAll) * 2.8), 0, 1);
+          const footFade = ly > hh * 0.30 ? clamp(1 - (ly - hh * 0.30) / (hh * 0.68), 0, 1) : 1;
+          const breath = 0.92 + 0.08 * Math.sin(phase + nxAll * 2.4 + sinP * 0.5);
+          const dens = best * endTaper * footFade * breath;
+          if (dens <= 0.06) continue;
+          // Crisp pixel-art sunlit top crests + delicate Bayer-4 mist feathering along lower foot & trailing flanks
+          const ditherBand = ly < 0 ? 0.20 : 0.34;
+          if (dens < ditherBand && bayer4(x, y) > dens / ditherBand) continue;
+
+          // 5-tone Shinkai valley cloud-mist lighting: sunlit cream-peach upper-left domes, ivory crests,
+          // pale mist body, and cool blue-air feathered lower skirt dissolving seamlessly into horizon mist
+          let col: number;
+          if (topLight > 0.44 && dens > 0.32) {
+            col = topLight > 0.62 && dens > 0.44 ? cCream : cPeach;
+          } else if (topLight > 0.14 && dens > 0.34) {
+            col = cWhite;
+          } else if (lowerShade < 0.28 && dens > 0.26) {
+            col = cMistBright;
+          } else if (lowerShade < 0.56 && dens > 0.18) {
+            col = cMist;
+          } else {
+            col = cAir;
+          }
+          b.set(x, y, col);
         }
       }
       return;

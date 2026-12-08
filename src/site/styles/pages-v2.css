@@ -281,6 +281,8 @@
   .piece__top { margin: 12px 0; }
   .piece__full { margin-top: 10px; }
   .piece__pager { margin-top: var(--s-5); }
+  .piece__keys { display: none; }
+  .btools .btn { min-height: 44px; }
 }
 
 /* ------------------------------------------------------------------ the stubs' own pages (opens later) */

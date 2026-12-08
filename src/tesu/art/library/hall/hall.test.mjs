@@ -912,4 +912,34 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("op.keepglow1f", {}, 0, 4, 2500);
   checkAnimDiff("hall.sconce", { side: -1, phase: 0.16 }, 0, 4, 40);
   checkAnimDiff("hall.gatetassels", { rad: 154, cy: 156 }, 0, 4, 60);
+
+  // Round 49 P29: Prize Court Gatehouse corner eave antique-bronze wind-bells (fūrin) + carved lintel crest &
+  // bronze door-knocker sunlit sheen inside `court.gatehouselanterns`, AND Yuemen Moon-Bridge carved bronze
+  // crescent-moon frieze medallion specular sheen inside `yuemen.domeglow` (ZERO extra sprites/draw calls!)
+  checkAnimDiff("court.gatehouselanterns", { w: 172, h: 298 }, 0, 4, 300);
+  const ghBellBuf = new IdxBuf(420, 460);
+  painter("court.gatehouselanterns").paint(ctxFor(ghBellBuf, 1, 120, 430, 7919), { w: 172, h: 298, frame: 2 });
+  let westBellPx = 0, eastBellPx = 0, lintelGlintPx = 0;
+  for (let ly = -395; ly <= -340; ly++) {
+    for (let lx = -98; lx <= -65; lx++) if (ghBellBuf.get(120 + lx, 430 + ly) !== 0) westBellPx++;
+    for (let lx = 235; lx <= 268; lx++) if (ghBellBuf.get(120 + lx, 430 + ly) !== 0) eastBellPx++;
+  }
+  for (let ly = -345; ly <= -320; ly++) {
+    for (let lx = 48; lx <= 124; lx++) if (ghBellBuf.get(120 + lx, 430 + ly) !== 0) lintelGlintPx++;
+  }
+  assert.ok(westBellPx >= 80 && eastBellPx >= 80, `Gatehouse upturned roof corners render both eave wind-bells (W=${westBellPx}, E=${eastBellPx} px)`);
+  assert.ok(lintelGlintPx >= 12, `Gatehouse carved lintel plum-blossom crest & cloud scrolls render specular shimmer (${lintelGlintPx} px)`);
+
+  const ymF0 = new IdxBuf(840, 140), ymF4 = new IdxBuf(840, 140);
+  painter("yuemen.domeglow").paint(ctxFor(ymF0, 1, 420, 2400 - 55, 7919), { r: 2400, frame: 0 });
+  painter("yuemen.domeglow").paint(ctxFor(ymF4, 1, 420, 2400 - 55, 7919), { r: 2400, frame: 4 });
+  let ymMedPx = 0, ymMedDiff = 0;
+  for (let y = 0; y < 140; y++) {
+    for (let x = 0; x < 840; x++) {
+      const a = ymF0.get(x, y), b = ymF4.get(x, y);
+      if (a !== 0 || b !== 0) ymMedPx++;
+      if (a !== b) ymMedDiff++;
+    }
+  }
+  assert.ok(ymMedPx >= 120 && ymMedDiff >= 120, `Yuemen Moon-Bridge frieze medallions render animated antique-gold glint (px=${ymMedPx}, diff=${ymMedDiff})`);
 });

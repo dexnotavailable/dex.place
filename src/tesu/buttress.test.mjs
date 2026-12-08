@@ -2141,3 +2141,62 @@ test("Round 48 W27: Great Massif mid-shelf waterfall mist puffs & Kumoji Viaduct
     assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.reflect === false, `W27 ${id} registered cleanly`);
   }
 });
+
+test("Round 49 W28: The Peak wind-swaying summit pines & eastern terrace/root mossy karst corbels", () => {
+  const world = buildWorld();
+
+  // 1. Both Peak summit pines are live 8f @ 4fps peakpine sprites registered BEFORE master-tie (0 ghost op.pine doubles!)
+  const tieIdx = world.sprites.findIndex((s) => s.id === "master-tie");
+  assert.ok(tieIdx >= 0, "W28 master-tie sprite present");
+  const staticPeakPines = world.pieces.filter((p) => p.kind === "op.pine" && p.x >= 366 * 96 && p.x <= 378 * 96 && p.y <= 36 * 96);
+  assert.equal(staticPeakPines.length, 0, `W28 zero static op.pine ghost doubles remain on The Peak (got ${staticPeakPines.length})`);
+
+  for (const id of ["peak-pine-center", "peak-pine-east"]) {
+    const idx = world.sprites.findIndex((s) => s.id === id);
+    assert.ok(idx >= 0 && idx < tieIdx, `W28 ${id} registered BEFORE master-tie so Master Tie stands in front (idx=${idx}, tieIdx=${tieIdx})`);
+    const sp = world.sprites[idx];
+    assert.ok(sp.plane === "play" && sp.kind === "peakpine" && sp.frames === 8 && sp.fps === 4 && sp.reflect === false, `W28 ${id} configured cleanly`);
+    const sb = painter("peakpine").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(sb[2] - sb[0]) + 4, Math.ceil(sb[3] - sb[1]) + 4, Math.floor(sb[0]) - 2, Math.floor(sb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("peakpine").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("peakpine").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let canopyDiff = 0, rootDiff = 0, inkPx = 0;
+    for (let y = 0; y < f0.h; y++) {
+      const ly = f0.oy + y + 0.5;
+      for (let x = 0; x < f0.w; x++) {
+        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
+        if (v0 === P.ink || v2 === P.ink) inkPx++;
+        if (v0 !== v2) {
+          if (ly >= -8) rootDiff++;
+          else canopyDiff++;
+        }
+      }
+    }
+    assert.equal(inkPx, 0, `W28 ${id} paints 0 P.ink (got ${inkPx})`);
+    assert.equal(rootDiff, 0, `W28 ${id} roots stay 100% locked onto karst rock (rootDiff=${rootDiff}px)`);
+    assert.ok(canopyDiff >= 400, `W28 ${id} upper boughs & needle pads sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
+  }
+
+  // 2. All 3 Peak eastern-terrace & pine-root cliffcorbel pieces paint dry chiseled mossy karst rock (0 P.ink, 0 waterline P.jade)
+  const peakCorbels = world.pieces.filter((p) => p.kind === "cliffcorbel" && p.x >= 370 * 96 && p.x <= 378 * 96 && p.y <= 36 * 96);
+  assert.equal(peakCorbels.length, 3, `W28 3 Peak mossy karst corbels placed (got ${peakCorbels.length})`);
+  assert.ok(peakCorbels.some((p) => p.p?.solid === true && p.z === 0), "W28 eastern terrace lip corbel uses crisp solid overhang behind deck");
+  const jadeSet = new Set(P.jade);
+  for (const pc of peakCorbels) {
+    const pb = painter("cliffcorbel").bounds(pc.p);
+    const buf = new IdxBuf(Math.ceil(pb[2] - pb[0]) + 4, Math.ceil(pb[3] - pb[1]) + 4, Math.floor(pb[0]) - 2, Math.floor(pb[1]) - 2);
+    painter("cliffcorbel").paint(ctxFor(buf, 1, 0, 0, pc.seed), pc.p);
+    let inkPx = 0, jadePx = 0;
+    for (let i = 0; i < buf.px.length; i++) {
+      if (buf.px[i] === P.ink) inkPx++;
+      if (jadeSet.has(buf.px[i])) jadePx++;
+    }
+    assert.equal(inkPx, 0, "W28 Peak cliffcorbel paints 0 P.ink");
+    assert.equal(jadePx, 0, "W28 Peak cliffcorbel paints 0 waterline P.jade");
+  }
+
+  // 3. Peak eastern cliff overhang vines drape cleanly on play plane
+  const pv = world.sprites.find((s) => s.id === "peak-east-cliff-vines");
+  assert.ok(pv && pv.plane === "play" && pv.kind === "swayvine" && pv.frames === 6 && pv.reflect === false, "W28 peak-east-cliff-vines registered cleanly");
+});

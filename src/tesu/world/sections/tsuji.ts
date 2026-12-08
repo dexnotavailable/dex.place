@@ -156,13 +156,21 @@ function chainStair(b: WorldBuilder): void {
   b.piece("front", "rail", 0, 0, { pts: [h(366.3), PEAK_Y + 2, h(366.7), PEAK_Y + 2], h: 46, every: 30 }, { z: 1 });
   b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 140, h: 174, summit: true, live: true }, { z: 1 });
   b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { w: 140, h: 174, summit: true }, frames: 8, fps: 6, reflect: false });
+  // Round 49 W28: Chiseled mossy karst rock corbels grounding The Peak's eastern stone terrace lip (z: 0 behind deck -> 0px floating corner!)
+  // & both summit pine root flares (z: 2 clasping cliff brow directly under trunks; explicit seeds -> 0 downstream reseed!)
+  b.piece("play", "cliffcorbel", h(376.16), PEAK_Y + 30, { w: 108, h: 34, solid: true }, { z: 0, seed: 7919 * 6280 });
+  b.piece("play", "cliffcorbel", h(371.40), PEAK_Y + 28, { w: 108, h: 28 }, { z: 2, seed: 7919 * 6281 });
+  b.piece("play", "cliffcorbel", h(375.55), PEAK_Y + 28, { w: 112, h: 28 }, { z: 2, seed: 7919 * 6282 });
+  b.sprite({ id: "peak-east-cliff-vines", plane: "play", kind: "swayvine", x: h(376.05), y: PEAK_Y + 24, p: { w: 78, h: 46, count: 3, phase: 1.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6283 });
+  // Round 49 W28: Live wind-swaying Huangshan summit pines (8f @ 4fps, registered BEFORE master-tie so Master Tie stands
+  // cleanly in front of the central pine's swaying boughs; replaces static op.pine pieces -> 0 ghost doubles!)
+  b.sprite({ id: "peak-pine-center", plane: "play", kind: "peakpine", x: h(371.4), y: PEAK_Y + 10, p: { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32, sway: 1.0, phase: 0.2 }, frames: 8, fps: 4, reflect: false, seed: 711 });
+  b.sprite({ id: "peak-pine-east", plane: "play", kind: "peakpine", x: h(375.5), y: PEAK_Y + 12, p: { h: 214, dir: 1, arm: [148, 0.56], bend: 1.05, armsFrom: 0.36, roots: 58, grip: 38, sway: 1.15, phase: 1.85 }, frames: 8, fps: 4, reflect: false, seed: 719 });
   // Master Tie welcoming climbers on The Peak's open Needle stone crown beside the bench, cleanly clear of banner & pines (Round 29 P9)
   b.sprite({ id: "master-tie", plane: "play", kind: "seo", x: h(372.3), y: PEAK_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7520 });
-  // summit sanctuary dressing across the Needle crown: stone lantern pillar, gnarled Huangshan cliff pines rooted into mossy crag mounds & wayside bench
+  // summit sanctuary dressing across the Needle crown: stone lantern pillar & wayside bench
   b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0 });
-  b.piece("play", "op.pine", h(371.4), PEAK_Y + 10, { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32 }, { z: 0, seed: 711 });
   b.piece("play", "op.bench", h(373.0), PEAK_Y, { w: 74 }, { z: 1 });
-  b.piece("play", "op.pine", h(375.5), PEAK_Y + 12, { h: 214, dir: 1, arm: [148, 0.56], bend: 1.05, armsFrom: 0.36, roots: 58, grip: 38 }, { z: 0, seed: 719 });
   b.usable({ id: "peak-shrine", x0: h(366.6), y0: PEAK_Y - h(1.4), x1: h(368.0), y1: PEAK_Y, label: "the summit shrine", action: { kind: "say", text: "The summit shrine on the needle: a bell rope, a bowl of coins, the whole land below. Beside it the Kite Line's post, its line strung down to the East Pavilion." } });
   b.spawn({ id: "the-peak", x: h(367.6), y: PEAK_Y, facing: 1 });
   b.place({ id: "the-peak", name: "The Peak", x0: h(366), x1: h(378), y0: h(25), y1: h(36), title: "place", spawn: "the-peak" });

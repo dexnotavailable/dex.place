@@ -633,6 +633,8 @@ export class Zhusha {
   private carried: Carried | null = null;
   private stopT = 99;
   private jumpT = 0;
+  /** Calm outdoor daylight idle counter (ticks) driving a subtle sunlit blade micro-glint every ~4.5 s (270 ticks). */
+  private idleGlintT = 0;
   /** Ticks since she started falling (jump_arc's fall drawings). */
   fallT = 0;
   private wasRunning = false;
@@ -830,6 +832,40 @@ export class Zhusha {
     const lean = this.pose.lean.v;
     const h = BODY_H * this.pose.sy.v;
     return [lean * h, -h - 0.03 * BODY_H + this.pose.oy.v];
+  }
+
+  /**
+   * Subtle sunlit jade-ivory micro-glint off Zhusha's resting cyan-jade sword blade every ~4.5 s (270 ticks)
+   * while standing calmly idle outdoors in daylight (not inside Hall of Works, not in a bout, not in a modal;
+   * reducedMotion-safe, 0.0 ms idle hot-loop cost).
+   */
+  tickIdleBladeGlint(outdoorDaylight: boolean): boolean {
+    const b = this.body;
+    if (
+      !outdoorDaylight
+      || this.host.feel.reducedMotion
+      || this.state !== "free"
+      || !b.grounded
+      || Math.abs(b.vx) >= 0.08
+      || this.anim.hidden
+    ) {
+      this.idleGlintT = 0;
+      return false;
+    }
+    if (++this.idleGlintT < 270) return false;
+    this.idleGlintT = 0;
+    const gx = b.x + this.facing * 0.18 * BODY_H;
+    const gy = b.y - 0.48 * BODY_H;
+    this.host.vfx.spawn("flash.gold", {
+      x: gx, y: gy, facing: this.facing, scale: 0.42,
+      core: "#ffffff", colour: "#d8fff4", edge: "#f5df96",
+    });
+    this.host.vfx.spawn("sparks.hit", {
+      x: gx, y: gy, facing: this.facing, scale: 0.34,
+      colour: "#e4fff7", edge: "#f5df96",
+      params: { count: 2, speedMin: 0.45, speedMax: 1.15, spread: 110, angle: -85, gravity: 0.04, lifeMin: 9, lifeMax: 15 },
+    });
+    return true;
   }
 
   // --- taking hits ------------------------------------------------------------

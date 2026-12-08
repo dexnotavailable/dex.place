@@ -755,7 +755,7 @@ export function piecePage(content: SiteContent, index: number): string {
     `<span class="btn__ic">${icon("arrow", 3)}</span></a>` +
     `</nav>` +
     // the keys the page answers to (motion/keys.ts), for a visitor with a keyboard
-    `<p class="piece__keys"><kbd>←</kbd><kbd>→</kbd><span>the pieces before and after</span><kbd>Esc</kbd><span>back to the gallery</span></p>` +
+    `<p class="piece__keys"><kbd>←</kbd><kbd>→</kbd><span>the pieces before and after</span><kbd>Home</kbd><kbd>End</kbd><span>first and last</span><kbd>Esc</kbd><span>back to the gallery</span></p>` +
     `</div></div>`
   );
 }

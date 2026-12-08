@@ -989,9 +989,9 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     id: "air-wisps-gate-w",
     plane: "far",
     kind: "sky.shimmer",
-    x: 460 / rf,
-    y: LAKE_Y - 132 / rf,
-    p: { w: 162, h: 40, kind: "wisps" },
+    x: 340 / rf,
+    y: LAKE_Y - 136 / rf,
+    p: { w: 146, h: 40, kind: "wisps" },
     frames: 8,
     fps: 4,
     bob: { ay: 2, py: 8.6, ax: 3, px: 12.4, ph: 2.0 },
@@ -1116,6 +1116,72 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     under: false,
     fade: 0,
     seed: 7919 * 9498,
+  });
+  // Round 49 S26 — Giant Walker / Kagami-Gate Road-Ink Palace alpine valley mist-sea & layered back-sky depth
+  // 1. Sculpted billowing "seaveil" valley mist-sea banks on plane "far" (`under: false`, strictly <= up 36 < knee 74)
+  //    softly enveloping the wading Giant Walker's exposed hind & forward hooves behind mid-plane karst massifs
+  //    (zero body overlap D05, zero flat horizontal cutoff, explicit seeds 9499..9502 -> 0 reseeding!)
+  b.sprite({
+    id: "air-mist-walker-w",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 505 / rf,
+    y: LAKE_Y - 14 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.6, ax: 3, px: 14.2, ph: 0.5 },
+    reflect: false,
+    under: false,
+    fade: 0.34,
+    seed: 7919 * 9499,
+  });
+  b.sprite({
+    id: "air-mist-walker-e",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 715 / rf,
+    y: LAKE_Y - 16 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 10.2, ax: 3, px: 14.8, ph: 2.1 },
+    reflect: false,
+    under: false,
+    fade: 0.36,
+    seed: 7919 * 9500,
+  });
+  // 2. High-altitude alpine cirrus-silk & warm cloud-shoulder radiance on plane "sky" (`under: true`, strictly BEHIND
+  //    the Giant Walker & far karst across Kagami, Gate Road & Ink Palace; 0px TESU title overlap, 0 top-edge clips!)
+  b.sprite({
+    id: "air-wisps-walker-back",
+    plane: "sky",
+    kind: "sky.shimmer",
+    x: -30 / rs,
+    y: LAKE_Y - 152 / rs,
+    p: { w: 174, h: 42, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.8, ax: 3, px: 12.6, ph: 1.2 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9501,
+  });
+  b.sprite({
+    id: "air-halo-walker-back",
+    plane: "sky",
+    kind: "sky.shimmer",
+    x: 230 / rs,
+    y: LAKE_Y - 148 / rs,
+    p: { w: 196, h: 52, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 9.0, ax: 2, px: 13.0, ph: 2.4 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9502,
   });
 }
 

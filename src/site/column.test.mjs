@@ -947,6 +947,14 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(tocSrc, /const mobileLinks = Array\.from\(document\.querySelectorAll<HTMLAnchorElement>\('\.jump--toc \.toc-list a\[href\^="#"\]'\)\);/);
   assert.match(tocSrc, /mobileLinks\[i\]\?\.setAttribute\("aria-current", "location"\);/);
   assert.match(docsCss, /\.jump__panel \.toc-list a\[aria-current\] \{\s*background: var\(--yellow-t\);\s*box-shadow: inset 3px 0 0 var\(--gold\);\s*color: var\(--ink\);\s*font-weight: 700;\s*\}/);
+  // Round 49 guards: ST28 Donate live VietQR slider change aria-live announcement, Gallery piece-page Home/End
+  // keyboard legend, and 844x390 landscape >=44px Gallery & Blog RSS touch-target parity
+  const donateSrc = readFileSync(new URL("./motion/donate.ts", import.meta.url), "utf8");
+  const galRenderSrc = readFileSync(new URL("./render/gallery.ts", import.meta.url), "utf8");
+  assert.match(donateSrc, /range\.addEventListener\("change", \(\) => \{\s*replay\(code, "is-swap"\);\s*say\(amount > 0 \?/);
+  assert.match(galRenderSrc, /<kbd>Home<\/kbd><kbd>End<\/kbd><span>first and last<\/span>/);
+  assert.match(galCss, /@media \(max-height: 520px\) \{\s*\.page--piece \.piece__top \.btn, \.page--piece \.piece__full \.btn \{ min-height: 44px;/);
+  assert.match(pagesV2Css, /@media \(max-height: 520px\) \{[\s\S]*?\.piece__keys \{ display: none; \}\s*\.btools \.btn \{ min-height: 44px; \}/);
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

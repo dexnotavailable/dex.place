@@ -96,7 +96,10 @@ export function initDonate(reduced: MediaQueryList): void {
   range.value = "0";
 
   range.addEventListener("input", () => set(amountAt(range.valueAsNumber), "slider"));
-  range.addEventListener("change", () => replay(code, "is-swap"));
+  range.addEventListener("change", () => {
+    replay(code, "is-swap");
+    say(amount > 0 ? `QR code updated: ${formatVnd(amount)} prefilled.` : "QR code reset: no amount.");
+  });
 
   // The untouched slider sits on 100,000 and shows "Any amount". Pressing the
   // thumb there fires no input event, so a tap chooses that stop; so does the

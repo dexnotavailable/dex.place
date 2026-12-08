@@ -1399,6 +1399,8 @@ export interface CliffCorbelP {
   w: number;
   /** Peak vertical rise above anchor y = 0, px. */
   h?: number;
+  /** Crisp shadowed karst underside silhouette instead of Bayer stipple (for corbels projecting over open sky). */
+  solid?: boolean;
 }
 
 export const cliffcorbel = definePainter<CliffCorbelP>("cliffcorbel", {
@@ -1451,10 +1453,15 @@ export const cliffcorbel = definePainter<CliffCorbelP>("cliffcorbel", {
         const dTop = ly - topY;
         const dBot = botDrop - ly;
         // Feather bottom undercut root seamlessly into cliff rock via Bayer & dipping strata noise
-        if (dBot < 14) {
+        // (when p.solid is true, keep a crisp shadowed karst crag overhang against open sky — 0 stray dots!)
+        if (!p.solid && dBot < 14) {
           const fade = dBot / 14;
           const fn = vnoise(lx / 5.5, ly / 5.5, c.seed + 23);
           if (bayer4(x, y) >= fade * (0.55 + 0.65 * fn)) continue;
+        }
+        if (p.solid && dBot < 3.5) {
+          b.set(x, y, P.karst[8]!);
+          continue;
         }
         // Clinging alpine moss cap along the upper terraced crag shoulders
         if (dTop < mossD) {

@@ -326,6 +326,13 @@ export class TesuGame {
   private lastRiding: boolean | null = null;
   private lastInTransit: boolean | null = null;
   private whisperShown = false;
+  /** Cached once per realTick() so simTick/updateWhisper/syncWhisperOverlay never re-query DOM classList 3x/frame. */
+  private panelOpen = false;
+  private nearAnchorBuf = { x: 0, y: 0 };
+  private whisperQueryBuf: { x: number; y: number; vx: number; boutBusy: boolean; suppressed: boolean; nearUsable: { x: number; y: number } | null } = {
+    x: 0, y: 0, vx: 0, boutBusy: false, suppressed: false, nearUsable: null,
+  };
+  private planeLooks = new Map<PlaneId, PlaneLook>();
   /** (loop r002) A plane's visible sprites drawn before its plate (`under`) and after it, refilled per draw (reused, no allocation). */
   private spUnder: SpriteDef[] = [];
   private spOver: SpriteDef[] = [];
@@ -1039,6 +1046,7 @@ export class TesuGame {
   realTick(): void {
     this.tick++;
     this.time += 1 / 60;
+    this.panelOpen = typeof document !== "undefined" && document.documentElement.classList.contains("panel-open");
     this.opening.tick();
     this.warmStream();
     this.warmFall();
@@ -1193,6 +1201,9 @@ export class TesuGame {
       return;
     }
     this.player.update(this.inputProxy, this.collision as unknown as MoveWorld);
+    this.player.tickIdleBladeGlint(
+      !this.court.busy && !this.opening.active && !this.holding && !this.cut && !this.tug && !this.panelOpen && b.y < 178 * H,
+    );
     this.court.tick();
     this.props.takeHits(this.player);
     this.player.afterHits();
@@ -2401,7 +2412,20 @@ export class TesuGame {
   private look(id: PlaneId, a: AtmosDef): PlaneLook {
     const sp = PLANES[id];
     // (round 5) a place may keep its own haze on a plane (Kagami's mid plane keeps its darks)
-    return { haze: hexRgb(a.haze), fade: a.fades?.[id] ?? sp.fade, ink: INK_RGB, inkAmt: sp.ink, grade: a.grade ?? DEFAULT_GRADE };
+    let out = this.planeLooks.get(id);
+    const haze = hexRgb(a.haze);
+    const fade = a.fades?.[id] ?? sp.fade;
+    const grade = a.grade ?? DEFAULT_GRADE;
+    if (!out) {
+      out = { haze, fade, ink: INK_RGB, inkAmt: sp.ink, grade };
+      this.planeLooks.set(id, out);
+    } else {
+      out.haze = haze;
+      out.fade = fade;
+      out.inkAmt = sp.ink;
+      out.grade = grade;
+    }
+    return out;
   }
 
   /**
@@ -2814,25 +2838,27 @@ export class TesuGame {
 
   /** Updates smooth fade-in/out for the single closest canon NPC's box-free floating lore whisper. */
   private updateWhisper(): void {
-    const panelOpen = typeof document !== "undefined" && document.documentElement.classList.contains("panel-open");
-    const suppressed = panelOpen || !!this.rides.active || this.opening.active || this.holding || !!this.cut || !!this.tug || this.fade > 0.1;
+    const suppressed = this.panelOpen || !!this.rides.active || this.opening.active || this.holding || !!this.cut || !!this.tug || this.fade > 0.1;
     if (suppressed || this.court.busy) {
       this.whisper = null;
       return;
     }
     const b = this.player.body;
-    const nearUsable = this.near ? (() => {
-      const [px, py] = promptAnchor(this.near!, H);
-      return { x: px, y: py };
-    })() : null;
-    const pick = this.npcs.activeWhisper(this.time, {
-      x: b.x,
-      y: b.y,
-      vx: b.vx,
-      boutBusy: this.court.busy,
-      suppressed: false,
-      nearUsable,
-    });
+    let nearUsable: { x: number; y: number } | null = null;
+    if (this.near) {
+      const [px, py] = promptAnchor(this.near, H);
+      this.nearAnchorBuf.x = px;
+      this.nearAnchorBuf.y = py;
+      nearUsable = this.nearAnchorBuf;
+    }
+    const q = this.whisperQueryBuf;
+    q.x = b.x;
+    q.y = b.y;
+    q.vx = b.vx;
+    q.boutBusy = false;
+    q.suppressed = false;
+    q.nearUsable = nearUsable;
+    const pick = this.npcs.activeWhisper(this.time, q);
     const instant = this.feel.reducedMotion;
     if (pick) {
       if (this.whisper && this.whisper.id === pick.id) {
@@ -2853,8 +2879,7 @@ export class TesuGame {
   private syncWhisperOverlay(cam: CamState): void {
     if (!this.onWhisper) return;
     const w = this.whisper;
-    const hide = !w || w.alpha <= 0.02 || this.court.busy || !!this.rides.active || this.opening.active || this.holding || !!this.cut
-      || (typeof document !== "undefined" && document.documentElement.classList.contains("panel-open"));
+    const hide = !w || w.alpha <= 0.02 || this.court.busy || !!this.rides.active || this.opening.active || this.holding || !!this.cut || this.panelOpen;
     if (hide) {
       if (this.whisperShown) {
         this.whisperShown = false;

@@ -306,14 +306,15 @@ export interface GatehouseLanternsP {
 }
 
 /**
- * Live 8-frame Prize Court Gatehouse imperial eave lanterns & breathing ajar-door Hall light (Round 33 P13):
- * twin sculpted crimson-and-bronze lanterns suspended physically from the projecting dark-lacquer lintel beam
- * flanking the crimson columns, gently swaying in the morning breeze with breathing amber candle cores &
- * fluttering crimson silk tassels, plus subtle warm interior glow pulsing along the ajar center door seam!
+ * Live 8-frame Prize Court Gatehouse atmosphere (Round 33 P13 + Round 49 P29):
+ * - Twin sculpted crimson-and-bronze eave lanterns swaying from projecting lintel beam ends with breathing amber cores & crimson silk tassels
+ * - Subtle breathing golden Hall-of-Works glow pulsing along the ajar center door seam
+ * - Twin delicate swaying antique-bronze corner eave wind-bells (fūrin) with fluttering gold-bordered vermilion silk tanzaku slips bolted 0px flush onto BOTH upturned emerald-jade roof corner horns (Round 49 P29)
+ * - Subtle gliding antique-gold specular shimmer sweeping across the carved lintel plum-blossom crest, flanking cloud scrolls & sculpted taotie lion-head bronze door-knockers (100% pixel-exact 1:1 lock, 0 ghost doubles!)
  */
 export const gatehouseLanterns = definePainter<GatehouseLanternsP>("court.gatehouselanterns", {
   bounds(p) {
-    return [-0.14 * p.w - 18, -p.h - 0.30 * H, 1.14 * p.w + 18, -8];
+    return [-0.45 * p.w - 22, -p.h - 0.96 * H, 1.45 * p.w + 22, -8];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
@@ -380,6 +381,130 @@ export const gatehouseLanterns = definePainter<GatehouseLanternsP>("court.gateho
       const toneV = clamp(0.18 + (li / 2.4) * 0.42 + (1 - v) * 0.28 - doorPulse * 0.22, 0.02, 0.92);
       return tn(M.glow, toneV, X, Y, 0.30);
     });
+
+    // 3. Twin delicate swaying antique-bronze corner eave wind-bells (fūrin) + fluttering gold-bordered
+    //    vermilion silk tanzaku slips bolted 0px flush onto BOTH upturned emerald-jade roof corner horns (Round 49 P29)
+    {
+      const rh = 0.75 * H;
+      const eave = -D - 0.64 * H;
+      const span = 0.95 * W;
+      const hornOut = Math.min(11, rh * 0.24) - 4.5;
+      const adx = span + hornOut;
+      const axN = Math.min(1.12, adx / Math.max(1, span));
+      const tipLift = rh * 0.25 * Math.pow(Math.max(0, axN - 0.54) / 0.46, 2.2);
+      const hookY = eave - tipLift + 0.5;
+
+      for (const side of [-1, 1] as const) {
+        const hx = dcx + side * adx;
+        const bPh = ph + (side < 0 ? 0.4 : 1.85);
+        const bellSway = Math.sin(bPh) * 1.9 + 0.45;
+        const slipFlutter = Math.sin(bPh - 0.65) * 2.4 + Math.cos(bPh * 2) * 0.6;
+        const bellTop = hookY + 5;
+        const bellBot = bellTop + 8;
+        const bcx = hx + bellSway * 0.65;
+
+        // Forged antique-bronze eye bolt seated 0px flush into upturned eave soffit + fine hanging wire
+        rect(c, Math.min(hx, bcx) - 2, hookY - 2, Math.max(hx, bcx) + 2, bellTop + 1, (_X, _Y, lx, ly) => {
+          if (ly <= hookY + 1.2) {
+            const ed = Math.hypot(lx - hx, ly - hookY);
+            if (ed < 1.8) return ed < 1.0 ? P.gold[0]! : P.umber[5]!;
+            return 0;
+          }
+          const t = clamp((ly - hookY) / 5, 0, 1);
+          const wx = hx + (bcx - hx) * t;
+          return Math.abs(lx - wx) < 0.85 ? P.umber[5]! : 0;
+        });
+
+        // Flared sculpted antique-bronze lotus wind-bell dome + sunlit swinging specular glint + clapper bead
+        rect(c, bcx - 5.5, bellTop - 1, bcx + 5.5, bellBot + 3, (X, Y, lx, ly) => {
+          const v = (ly - bellTop) / (bellBot - bellTop);
+          if (v < 0) return Math.abs(lx - bcx) < 1.3 ? P.umber[5]! : 0;
+          if (v <= 1.0) {
+            const halfW = 1.6 + Math.pow(v, 0.72) * 2.4 + (v > 0.75 ? (v - 0.75) * 3.0 : 0);
+            const dx = lx - (bcx + bellSway * 0.22 * v);
+            const ad = Math.abs(dx);
+            if (ad > halfW + 0.7) return 0;
+            if (ad > halfW - 0.55 || v > 0.88) return P.umber[5]!;
+            // Crisp sunlit left specular ridge that shifts softly as the bell swings
+            const specX = -halfW * 0.42 + bellSway * 0.14;
+            if (Math.abs(dx - specX) < 0.95 && v > 0.14 && v < 0.82) return P.gold[0]!;
+            const u = dx / Math.max(1, halfW);
+            const shade = clamp(0.24 + (u + 0.35) * 0.46 + (v > 0.65 ? 0.14 : 0), 0.10, 0.86);
+            return tn(M.bronze, shade, X, Y, 0.12);
+          }
+          // Tiny hanging bronze clapper bead & silk cord right below hollow bell mouth (0px air gap into tanzaku!)
+          const cy = bellBot + 1.3;
+          const cxBead = bcx + bellSway * 0.45;
+          const cd = Math.hypot(lx - cxBead, ly - cy);
+          if (cd < 1.35) return cd < 0.75 ? P.gold[0]! : P.umber[5]!;
+          if (ly >= bellBot && Math.abs(lx - cxBead) < 0.75) return P.umber[5]!;
+          return 0;
+        });
+
+        // Fluttering narrow vertical gold-bordered vermilion silk tanzaku slip catching the morning breeze
+        const slipTop = bellBot + 2.0;
+        const slipH = 12.5;
+        rect(c, bcx - 7, slipTop, bcx + 9, slipTop + slipH + 1, (X, Y, lx, ly) => {
+          const vv = clamp((ly - slipTop) / slipH, 0, 1);
+          const sx = bcx + bellSway * 0.45 + (1.1 + slipFlutter * 0.75) * Math.pow(vv, 1.25);
+          const dx = lx - sx;
+          // Swallowtail V-notch at the very bottom of the silk slip
+          if (vv > 0.84 && Math.abs(dx) < (vv - 0.84) * 9.0) return 0;
+          if (Math.abs(dx) > 1.85) return 0;
+          if (vv < 0.10 || Math.abs(dx) > 1.25) return P.gold[0]!;
+          return tn(VERM_DAY, clamp(0.28 + (dx > 0 ? 0.28 : 0) + vv * 0.18, 0.16, 0.82), X, Y, 0.12);
+        });
+      }
+    }
+
+    // 4. Subtle gliding antique-gold specular shimmer sweeping 1:1 across the Gatehouse's carved lintel
+    //    plum-blossom crest & flanking golden cloud scrolls (0px bleed onto dark-lacquer plaque!)
+    {
+      const pcx = Math.round(0.5 * W);
+      const pcy = Math.round(-D - 0.37 * H);
+      const r = Math.max(5, Math.round(0.20 * H * 0.74 / 2 - 1));
+      const tail = Math.max(4, 0.22 * W - r - 12);
+      const sweepX = 0.24 * W + ((f + 0.5) / 8) * (0.52 * W);
+      const glintCol = (X: number, Y: number, lx: number, ly: number): number => {
+        const dist = Math.abs((lx - sweepX) + (ly - pcy) * 0.55);
+        if (dist > 8.5) return 0;
+        if (dist < 2.6) return P.paper[0]!;
+        if (dist < 5.4) return P.gold[0]!;
+        return bayer4(X, Y) < 0.5 ? P.gold[0]! : 0;
+      };
+      const none = (): number => 0;
+      plumCrest(c, pcx, pcy, r, glintCol, none, glintCol);
+      cloudScroll(c, Math.round(0.28 * W + 8), pcy - 1, 3, 1, tail, glintCol);
+      cloudScroll(c, Math.round(0.72 * W - 8), pcy - 1, 3, -1, tail, glintCol);
+    }
+
+    // 5. Subtle sunlit bronze specular catchlight on BOTH sculpted taotie lion-head door-knockers (0 ghost doubles!)
+    {
+      const d0 = 0.21 * W, d1 = 0.79 * W, leafW = (d1 - d0) / 2;
+      const ry = D * 0.49;
+      for (const sideS of [-1, 1] as const) {
+        const rx = dcx + sideS * leafW * 0.26;
+        const kWave = 0.5 + 0.5 * Math.sin(ph - (sideS < 0 ? 0.35 : 1.15));
+        if (kWave < 0.42) continue;
+        const ky = ry - D;
+        rect(c, rx - 10, ky - 11, rx + 10, ky + 10, (X, Y, lx, ly) => {
+          const y = ly + D;
+          // Sunlit upper-left boss specular catchlight (strictly inside static taotie medallion)
+          const bossD = Math.hypot(lx - (rx - 2), y - (ry - 6));
+          if (bossD < 2.15) {
+            if (bossD < 1.25 && kWave > 0.76) return P.paper[0]!;
+            return P.gold[0]!;
+          }
+          // Upper-left sunlit bronze ring rim catchlight (strictly inside static ring body rd in [7.0..8.8])
+          const rd = Math.hypot(lx - rx, y - ry);
+          if (rd > 7.05 && rd < 8.75 && y > ry - 0.8 && y < ry + 6.5 && lx < rx - 1.5) {
+            if (kWave > 0.80 && Math.abs(y - (ry + 2.2)) < 2.2) return P.paper[0]!;
+            return bayer4(X, Y) < (kWave - 0.35) * 1.4 ? P.gold[0]! : 0;
+          }
+          return 0;
+        });
+      }
+    }
   },
 });
 

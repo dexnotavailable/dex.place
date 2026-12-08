@@ -4,8 +4,9 @@
 
 import { definePainter, type PaintCtx } from "../painter.ts";
 import { P } from "../palette.ts";
-import { clamp, fbm, fbm1, hash, hash1, tone, vnoise, vnoise1 } from "../raster.ts";
+import { clamp, fbm, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } from "../raster.ts";
 import { faceCached, prepFace } from "../library/opening/face.ts";
+import { needlePad } from "../library/opening/flora.ts";
 
 function rect(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, col: number | ((x: number, y: number) => number)): void {
   const X0 = Math.round(c.X(x0)), X1 = Math.round(c.X(x1)), Y0 = Math.round(c.Y(y0)), Y1 = Math.round(c.Y(y1));
@@ -1704,6 +1705,372 @@ export const kite = definePainter<Record<string, never>>("kite", {
     for (let i = 0; i < 5; i++) {
       const tx = 16 + i * 12, ty = cy + hh + 12 + i * 12;
       rect(c, tx - 5, ty - 2, tx + 5, ty + 3, (px) => (Math.abs(c.lx(px + 0.5) - tx) < 1.5 ? P.gold[1]! : i % 2 ? P.red[2]! : P.red[3]!));
+    }
+  },
+});
+
+// --- The Peak wind-sculpted summit cliff pine (Round 49 W28) -----------------------------------
+// Reuses op.pine's exact Huangshan bark palette, gnarled knotted limb taper, dead splintered stubs,
+// mossy clawing roots & exported needlePad() tufts, while breathing gently in an 8-frame high-altitude
+// alpine breeze (roots 100% locked solid onto mossy karst crags; upper trunk, cantilevered boughs &
+// needle pads flex organically with progressive tip phase lag; 0 P.ink, 0 rubbery stretch!).
+
+export interface PeakPineP {
+  /** Height of the tree, px; anchor at the root flare on the mossy karst crag. */
+  h: number;
+  /** Lean: -1 left, 1 right (default 1). */
+  dir?: number;
+  /** Long cantilevered cliff-edge bough: [length px, share of trunk height]. */
+  arm?: [number, number];
+  /** Trunk lean multiplier (default 1). */
+  bend?: number;
+  /** Share of trunk height where upper boughs begin. */
+  armsFrom?: number;
+  /** Root spread along rock, px. */
+  roots?: number;
+  /** Root downward claw depth into karst cracks, px. */
+  grip?: number;
+  /** Breeze sway multiplier (default 1). */
+  sway?: number;
+  /** Breeze phase offset in radians (default 0). */
+  phase?: number;
+  /** 0..7 seamless 8-frame alpine wind sway cycle. */
+  frame?: number;
+}
+
+const PEAK_BARK = [P.earth[3]!, P.timber[4]!, P.timber[5]!, P.umber[3]!, P.timber[6]!];
+
+function ppSmooth01(a: number, b: number, v: number): number {
+  const t = clamp((v - a) / Math.max(1e-6, b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function ppAlong(pts: [number, number][], t: number): [number, number] {
+  const f = clamp(t, 0, 1) * (pts.length - 1);
+  const i = Math.min(pts.length - 2, Math.floor(f));
+  const k = f - i;
+  const [ax, ay] = pts[i]!, [bx, by] = pts[i + 1]!;
+  return [ax + (bx - ax) * k, ay + (by - ay) * k];
+}
+
+function ppLimb(
+  c: PaintCtx, pts: [number, number][], w0: number, w1: number, seed: number,
+  root = false, taper = 1.4, knots: number[] = [],
+): void {
+  const b = c.buf, d = c.d;
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const [ax, ay] = pts[k]!, [bx, by] = pts[k + 1]!;
+    const len = Math.hypot(bx - ax, by - ay);
+    const steps = Math.max(2, Math.ceil(len * d * 1.4));
+    const nx = -(by - ay) / Math.max(1e-6, len), ny = (bx - ax) / Math.max(1e-6, len);
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const u = (k + t) / (pts.length - 1);
+      let w = Math.max(1 / d, w0 + (w1 - w0) * Math.pow(u, taper));
+      for (const kn of knots) w *= 1 + 0.42 * Math.exp(-Math.pow((u - kn) * 26, 2));
+      const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
+      for (let o = -w / 2; o <= w / 2; o += 0.5 / d) {
+        const q = o / Math.max(0.5, w / 2);
+        const up = ny < 0 ? -q : q;
+        let i = up > 0.45 ? 0 : up > -0.2 ? 1 : up > -0.7 ? 2 : 3;
+        if (d >= 0.5 && w * d > 3 && hash(Math.round((px + nx * o) * d / 2), Math.round((py + ny * o) * d / 3), seed) < 0.14) {
+          i = Math.min(4, i + 1);
+        }
+        if (root) {
+          if (up > 0.2 && vnoise((px + nx * o) / 2.5, (py + ny * o) / 2, seed + 7) > 0.58) {
+            b.set(Math.round(c.X(px + nx * o)), Math.round(c.Y(py + ny * o)), P.moss[up > 0.6 ? 3 : 5]!);
+            continue;
+          }
+          i = Math.min(4, i + 1);
+        }
+        b.set(Math.round(c.X(px + nx * o)), Math.round(c.Y(py + ny * o)), PEAK_BARK[i]!);
+      }
+    }
+  }
+}
+
+function ppDeadStub(c: PaintCtx, x: number, y: number, ang: number, len: number, w: number, seed: number): void {
+  const b = c.buf, d = c.d;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  for (let s = 0; s < len; s += 0.5 / d) {
+    const ww = w * (1 - 0.45 * s / len);
+    for (let o = -ww / 2; o <= ww / 2; o += 0.5 / d) {
+      if (s > len - 2.2 && hash(Math.round(o * 3), Math.round(s * 2), seed) < 0.45) continue;
+      const q = o / Math.max(0.5, ww / 2);
+      b.set(Math.round(c.X(x + ca * s - sa * o)), Math.round(c.Y(y + sa * s + ca * o)), q < -0.2 ? P.earth[1]! : q < 0.4 ? P.earth[3]! : P.umber[1]!);
+    }
+  }
+}
+
+export const peakpine = definePainter<PeakPineP>("peakpine", {
+  bounds(p) {
+    const dir = p.dir ?? 1;
+    const reach = p.arm ? p.arm[0] + p.h * 0.26 : 0;
+    const grip = p.grip ?? p.h * 0.18;
+    const fwd = p.h * 1.18 + reach + 24;
+    const back = p.h * 0.65 + 20;
+    return [
+      dir >= 0 ? -back : -fwd,
+      -p.h * 1.18 - (reach ? p.h * 0.12 : 0),
+      dir >= 0 ? fwd : back,
+      Math.max(p.h * 0.16 + 10, grip + 16),
+    ];
+  },
+  paint(c, p) {
+    const b = c.buf, d = c.d, seed = c.seed;
+    const H = p.h, dir = p.dir ?? 1;
+    const bend = p.bend ?? 1;
+    const great = !!p.arm;
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    const ang0 = (f / 8) * Math.PI * 2 + (p.phase ?? 0);
+    const amp = p.sway ?? 1;
+    // Calm alpine breeze with gentle harmonic gust (0px displacement at trunk roots!)
+    const gust = (phaseLag: number): number =>
+      (Math.sin(ang0 - phaseLag) + 0.22 * Math.sin(2 * (ang0 - phaseLag) + 0.65)) * amp;
+    const r = rng(seed);
+
+    // 1. Trunk centerline: rock-solid roots (u <= 0.25), subtle firm wind-flex in upper trunk
+    const pts: [number, number][] = [];
+    if (great) {
+      for (let k = 0; k <= 16; k++) {
+        const u = k / 16;
+        const flex = Math.pow(ppSmooth01(0.22, 1.0, u), 1.65);
+        const wdx = dir * gust(u * 0.45) * 2.4 * flex;
+        const wdy = gust(u * 0.45 + 0.35) * 0.65 * flex;
+        pts.push([
+          dir * H * bend * (0.35 * Math.sin(u * 2.2) + 0.12 * u) + (vnoise1(u * 5, seed) - 0.5) * H * 0.08 + wdx,
+          -H * 0.72 * u + wdy,
+        ]);
+      }
+    } else {
+      let x = 0;
+      pts.push([0, 0]);
+      for (let k = 1; k <= 16; k++) {
+        const u = k / 16;
+        const th = (0.08 + 0.86 * ppSmooth01(0.14, 0.86, u)) * bend;
+        x += dir * Math.tan(th) * (H * 0.72 / 16);
+        const flex = Math.pow(ppSmooth01(0.22, 1.0, u), 1.65);
+        const wdx = dir * gust(u * 0.42) * 2.8 * flex;
+        const wdy = gust(u * 0.42 + 0.3) * 0.6 * flex;
+        pts.push([x + (vnoise1(u * 5, seed) - 0.5) * H * 0.06 * u + wdx, -H * 0.72 * u + wdy]);
+      }
+    }
+    const tw = (u: number): number => Math.max(1.5 / d, H * (great ? 0.072 : 0.085) * (1 - u * 0.7));
+    const at = (u: number): [number, number] => ppAlong(pts, u);
+    const spread = p.roots ?? H * 0.18, grip = p.grip ?? H * 0.16;
+    const w0 = tw(0);
+
+    // 2. Gnarled trunk painted row-by-row with sun-lit timber bark plates & mossy root collar
+    {
+      const Y0 = Math.round(c.Y(-H * 0.72 - 4)), Y1 = Math.round(c.Y(5));
+      for (let y = Math.max(Y0, b.oy); y < Math.min(Y1, b.y1); y++) {
+        const ly = c.ly(y + 0.5);
+        const u = clamp(-ly / (H * 0.72), 0, 1);
+        const [mx] = at(u);
+        let half = tw(u) / 2 * (1 + 0.1 * (vnoise1(ly / 9, seed + 7) - 0.5));
+        if (u < 0.09) half *= 1 + ((0.09 - u) / 0.09) * 0.82;
+        const X0 = Math.round(c.X(mx - half)), X1 = Math.round(c.X(mx + half));
+        for (let x = Math.max(X0, b.ox); x < Math.min(X1, b.x1); x++) {
+          const q = ((x + 0.5 - X0) / Math.max(1, X1 - X0)) * 2 - 1;
+          let i = q < -0.55 ? 0 : q < 0.15 ? 1 : q < 0.65 ? 2 : 3;
+          if (ly > 0.5 + 3.5 * vnoise1(c.lx(x + 0.5) / 3.2, seed + 11)) continue;
+          if (d >= 0.5) {
+            const pl = vnoise(c.lx(x + 0.5) / 2.2, ly / 7, seed + 8);
+            if (pl > 0.66) i = Math.min(4, i + 1);
+            else if (pl < 0.2 && q < 0.4) { b.set(x, y, P.timber[q < -0.3 ? 2 : 3]!); continue; }
+          }
+          if (X1 - x === 1) i = 4;
+          if (u < 0.14 && q < -0.05 && vnoise(c.lx(x) / 2.2, ly / 2.5, seed + 9) > 0.54) {
+            b.set(x, y, P.moss[q < -0.5 ? 3 : 5]!);
+            continue;
+          }
+          b.set(x, y, PEAK_BARK[i]!);
+        }
+      }
+    }
+
+    // 3. Rock-locked gnarled roots gripping directly over our mossy karst cliffcorbel shoulders (0px wobble!)
+    {
+      const nr = 5;
+      for (let i = 0; i < nr; i++) {
+        const side = i % 2 ? -1 : 1;
+        const sx = side * w0 * (0.16 + 0.28 * r());
+        const len = spread * (0.48 + 0.56 * r());
+        const deep = grip * (0.52 + 0.50 * r());
+        const rp: [number, number][] = [];
+        const claw = i < 3;
+        for (let k = 0; k <= 8; k++) {
+          const t = k / 8;
+          const x = sx + side * len * (1 - Math.pow(1 - t, 1.45)) * (claw ? 1 : 0.62 + 0.26 * hash1(i, seed + 4));
+          const arch = -Math.sin(t * Math.PI) * w0 * (0.07 + 0.08 * hash1(i, seed + 5));
+          const y = -w0 * 0.06 + arch + (claw ? deep * 0.72 * Math.pow(t, 2.3) : t * 2.4) + (vnoise1(t * 4 + i, seed + 3) - 0.5) * 1.2;
+          rp.push([x, y]);
+        }
+        const rw = w0 * (0.38 + 0.14 * r());
+        if (spread > 0) {
+          ppLimb(c, rp, rw, claw ? 1.8 : 2.8, seed + 40 + i, true);
+          const [ex, ey] = rp[rp.length - 1]!;
+          for (let k = 0; k < 5; k += 0.5 / d) {
+            b.set(Math.round(c.X(ex + side * k * 0.25)), Math.round(c.Y(ey + k * 0.65)), P.karst[8]!);
+          }
+        }
+      }
+      // Moss & alpine loam tucked into the root flare right atop the karst rock shoulder
+      if (spread > 0) {
+        const mw = w0 * 1.65;
+        for (let x = Math.round(c.X(-mw)); x < Math.round(c.X(mw)); x++) {
+          const lx = c.lx(x + 0.5), u = lx / mw;
+          const top = -w0 * 0.34 * Math.pow(Math.max(0, 1 - u * u), 1.4) - 1.8 * vnoise1(lx / 2.2, seed + 5);
+          for (let y = Math.round(c.Y(top)); y < Math.round(c.Y(4 + 2.5 * (1 - u * u))); y++) {
+            const ly = c.ly(y + 0.5);
+            const v = (ly - top) / 6;
+            if (v < 0.56 && vnoise(lx / 2.2, ly / 2.0, seed + 6) > 0.38) {
+              b.set(x, y, tone(P.moss, clamp(0.32 + v * 0.65 + (u > 0 ? 0.16 : 0), 0, 1), x, y, 0.32));
+              continue;
+            }
+            b.set(x, y, tone(P.earth, clamp(0.58 + v * 0.32, 0, 1), x, y, 0.32));
+          }
+        }
+      }
+    }
+
+    // 4. Swaying upper boughs & cantilevered eastern cliff-edge arm carrying live needlePad() masses
+    interface PPMass { x: number; y: number; r: number; s: number; dark: number; stem: [number, number]; bounce: number; under: boolean }
+    const masses: PPMass[] = [];
+    const sizeK = [0.55, 1.35, 0.8, 1.6, 0.6, 1.1, 0.9, 1.45, 0.5, 1.2];
+    let si = Math.floor(r() * sizeK.length);
+    const nextSize = (): number => sizeK[(si++) % sizeK.length]! * (0.9 + 0.2 * r());
+    const ps = great ? 0.42 : 1;
+    const arms = great ? 3 + Math.floor(r() * 2) : 4 + Math.floor(r() * 2);
+    const from = p.armsFrom ?? (great ? 0.38 : 0.66);
+
+    for (let i = 0; i < arms; i++) {
+      const u = from + (1 - from) * (i / Math.max(1, arms - 1));
+      const [ax, ay] = at(u);
+      const side = i === arms - 1 || (!great && u < 0.8) ? dir : i % 2 ? -dir : dir;
+      const len = H * (0.25 + 0.3 * r()) * (1 - 0.45 * u) * (side === dir ? 1.25 : 0.8) * (great ? 0.45 : 1);
+      const rise = len * (0.08 + 0.16 * r());
+      const kink = 0.35 + 0.3 * r();
+      const midR = r();
+      // Progressive alpine wind flex along each upper bough (mid-kink moves ~40%, outer tip ~100%)
+      const gTip = gust(u * 0.65 + i * 0.42);
+      const gLift = gust(u * 0.65 + i * 0.42 + 0.55);
+      const tipDx = dir * gTip * (2.6 + len * 0.032);
+      const tipDy = gLift * (1.2 + len * 0.020);
+      const ap: [number, number][] = [
+        [ax, ay],
+        [ax + side * len * kink + tipDx * 0.38, ay - rise * (0.2 + 0.5 * midR) + tipDy * 0.35],
+        [ax + side * len + tipDx, ay - rise + tipDy],
+      ];
+      ppLimb(c, ap, Math.max(1.6, tw(u) * 0.5), 1.3, seed + 60 + i, false, 0.9, [0.45]);
+      const [ex, ey] = ap[2]!;
+      const pr = H * 0.13 * ps * nextSize();
+      const padFlutterX = dir * gust(u * 0.8 + i * 0.55 + 0.3) * 1.1;
+      const padFlutterY = gust(u * 0.8 + i * 0.55 + 1.1) * 0.7;
+      masses.push({
+        x: ex + side * pr * 0.3 + padFlutterX,
+        y: ey - pr * 0.35 + padFlutterY,
+        r: pr, s: seed + 200 + i * 17, dark: great ? 0.12 : 0,
+        stem: [ex - side * pr * 0.35, ey + 0.5], bounce: great ? 0.5 : 0.25, under: false,
+      });
+      if (len > H * 0.16 * (great ? 0.5 : 1)) {
+        const [mx2, my2] = ppAlong(ap, 0.55);
+        const pr2 = H * 0.09 * ps * nextSize();
+        masses.push({
+          x: mx2 + side * pr2 * 0.2 + padFlutterX * 0.55,
+          y: my2 - pr2 * 0.5 - 1 + padFlutterY * 0.55,
+          r: pr2, s: seed + 260 + i * 17, dark: great ? 0.12 : 0,
+          stem: [mx2, my2], bounce: great ? 0.5 : 0.25, under: false,
+        });
+      }
+    }
+
+    // 5. Iconic long cantilevered cliff-edge arm overhanging the abyss (progressive gust wave!)
+    if (p.arm) {
+      const [len, au] = p.arm;
+      const [ax, ay] = at(au);
+      const ap: [number, number][] = [[ax, ay]];
+      let x = ax, y = ay;
+      const segs = 7;
+      for (let k = 1; k <= segs; k++) {
+        const t = k / segs;
+        const slope = -0.16 + 0.4 * t * t + (t > 0.3 && t < 0.45 ? 0.2 : 0)
+          + (k % 2 ? 1 : -1) * (0.11 + 0.13 * hash1(k, seed + 15))
+          + (hash1(k, seed + 13) - 0.5) * 0.1;
+        const dx = (len / segs) * (0.8 + 0.4 * hash1(k, seed + 14));
+        x += dir * dx;
+        y += dx * slope;
+        const bendW = Math.pow(t, 1.45);
+        const armGx = dir * gust(0.35 + t * 1.15) * 3.8 * bendW;
+        const armGy = gust(0.85 + t * 1.15) * 3.2 * bendW;
+        ap.push([x + armGx, y + armGy]);
+      }
+      for (const t of [0.22 + 0.1 * r(), 0.52 + 0.1 * r()]) {
+        const [sx, sy] = ppAlong(ap, t);
+        ppDeadStub(c, sx, sy - 1, -Math.PI / 2 + dir * (0.25 + 0.4 * r()), 8 + r() * 9, 2.6, seed + 70 + Math.round(t * 100));
+      }
+      {
+        const [sx, sy] = ppAlong(ap, 0.12 + 0.05 * hash1(1, seed + 78));
+        ppDeadStub(c, sx, sy + 1, Math.PI / 2 - dir * (0.5 + 0.3 * hash1(2, seed + 78)), 10 + hash1(3, seed + 78) * 6, 4.4, seed + 77);
+      }
+      {
+        const [fx, fy] = ppAlong(ap, 0.5 + 0.06 * r());
+        const fl = len * (0.2 + 0.06 * r());
+        const fgx = dir * gust(1.05) * 2.2, fgy = gust(1.55) * 1.8;
+        const fp: [number, number][] = [
+          [fx, fy],
+          [fx + dir * fl * 0.45 + fgx * 0.4, fy - fl * 0.32 + fgy * 0.4],
+          [fx + dir * fl + fgx, fy - fl * 0.42 + fgy],
+        ];
+        ppLimb(c, fp, tw(au) * 0.42, 1.6, seed + 85, false, 0.9, [0.5]);
+        const [qx, qy] = fp[2]!;
+        const pr = H * 0.13 * ps * nextSize();
+        masses.push({ x: qx + dir * pr * 0.3, y: qy - pr * 0.4, r: pr, s: seed + 350, dark: 0.12, stem: [qx, qy + 0.5], bounce: 0.8, under: false });
+        const [mx, my] = ppAlong(fp, 0.5);
+        const pr2 = H * 0.09 * ps * nextSize();
+        masses.push({ x: mx - dir * pr2 * 0.2, y: my - pr2 * 0.55, r: pr2, s: seed + 360, dark: 0.12, stem: [mx, my], bounce: 0.8, under: false });
+      }
+      const shoots: [number, boolean, number][] = [
+        [0.18, false, 0.9], [0.33, false, 1], [0.46, true, 0.8], [0.6, false, 1.05],
+        [0.7, true, 1.15], [0.79, false, 1.2], [0.86, true, 1.35], [0.95, false, 1],
+      ];
+      const unders: PPMass[] = [];
+      shoots.forEach(([t0, down, big], k) => {
+        const [sx, sy] = ppAlong(ap, t0 + (r() - 0.5) * 0.04);
+        const sl = H * (down ? 0.03 + 0.045 * t0 : 0.025 + 0.03 * r());
+        const ang = (down ? 0.45 + 0.3 * r() : -(0.5 + 0.7 * r())) + gust(0.6 + t0 * 1.2 + k * 0.3) * 0.09;
+        const tx = sx + dir * Math.cos(ang) * sl, ty = sy + Math.sin(ang) * sl;
+        ppLimb(c, [[sx, sy], [(sx + tx) / 2 + dir * 1, (sy + ty) / 2 - (down ? 0 : 1.5)], [tx, ty]], Math.max(1.6, 3.2 * (1 - t0 * 0.5)), 1.2, seed + 90 + k, false, 0.8);
+        {
+          const fx = (sx + tx) / 2 + dir * 1, fy = (sy + ty) / 2 - (down ? 0 : 1.5);
+          const fa = ang + (k % 2 ? 0.55 : -0.5);
+          ppLimb(c, [[fx, fy], [fx + dir * Math.cos(fa) * sl * 0.55, fy + Math.sin(fa) * sl * 0.55]], 1.3, 1, seed + 120 + k, false, 0.8);
+        }
+        const pr = H * (down ? 0.085 : 0.1 + 0.04 * t0) * ps * nextSize() * big;
+        (down ? unders : masses).push({
+          x: tx + dir * pr * 0.25, y: ty - pr * (down ? 0.05 : 0.4),
+          r: pr, s: seed + 300 + k * 23, dark: down ? 0.22 : 0.12,
+          stem: [tx, ty + 0.5], bounce: 1, under: down,
+        });
+      });
+      for (const m of unders) needlePad(c, m.x, m.y, m.r * 2.7, m.r * 0.85, m.s, m.dark, { stem: m.stem, bounce: m.bounce });
+      ppLimb(c, ap, tw(au) * 1.25, 2.6, seed + 80, false, 0.95, [0.18, 0.41, 0.66]);
+      const [tx, ty] = ap[segs]!;
+      const prT = H * 0.14 * ps * nextSize();
+      masses.push({ x: tx + dir * prT * 0.5, y: ty - prT * 0.45, r: prT, s: seed + 400, dark: 0.12, stem: [tx, ty], bounce: 1, under: false });
+    }
+
+    const [tx, ty] = pts[16]!;
+    const prTop = H * 0.15 * ps * nextSize();
+    const topGx = dir * gust(0.75) * 1.4, topGy = gust(1.25) * 0.8;
+    masses.push({
+      x: tx + dir * prTop * 0.2 + topGx, y: ty - prTop * 0.3 + topGy,
+      r: prTop, s: seed + 500, dark: great ? 0.12 : 0, stem: [tx, ty + 1], bounce: 0.3, under: false,
+    });
+    masses.sort((a, q) => q.y - a.y);
+    for (const m of masses) {
+      const wk = 2.6 + hash1(m.s, seed + 22) * 0.9;
+      needlePad(c, m.x, m.y, m.r * wk, m.r * (0.82 + 0.25 * hash1(m.s, seed + 23)), m.s, m.dark, { stem: m.stem, bounce: m.bounce });
     }
   },
 });

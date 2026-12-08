@@ -4312,12 +4312,13 @@ export interface YuemenDomeGlowP {
 }
 
 /**
- * Live 8-frame flickering warm amber candlelight inside the 3 lit subterranean tea-house lattice
- * windows recessed into `yuemen.dome`'s vaulted stone tunnel alcoves (Round 31 P11).
+ * Live 8-frame Yuemen Moon-Bridge vaulted stone arch atmosphere (Round 31 P11 + Round 49 P29):
+ * - Flickering warm amber candlelight inside the 3 lit subterranean tea-house lattice windows & subtle gallery hearth-spill in the 2 grilled vaults
+ * - Graceful sunlit antique-gold specular sheen gliding west-to-east across the 6 carved bronze lunar-crescent frieze medallions along the upper arch (strictly locked 1:1 to `yuemen.dome`'s polar bezel & crescent geometry, ZERO extra sprites!)
  */
 export const yuemenDomeGlow = definePainter<YuemenDomeGlowP>("yuemen.domeglow", {
   bounds(p) {
-    const topMid = -p.r + 170;
+    const topMid = -p.r + 68;
     const botSide = -Math.sqrt(Math.max(0, p.r * p.r - 760 * 760)) + 340;
     return [-810, topMid, 810, botSide];
   },
@@ -4380,6 +4381,51 @@ export const yuemenDomeGlow = definePainter<YuemenDomeGlowP>("yuemen.domeglow", 
         const k = floorF * cxF * (pulse - 0.24) * 0.72;
         if (bayer4(x, y) >= k) return 0;
         return floorF > 0.65 && cxF > 0.45 && pulse > 0.72 ? P.ember[3]! : P.umber[3]!;
+      });
+    }
+
+    // Sunlit antique-gold specular glint gliding west-to-east across the 6 carved bronze crescent-moon
+    // frieze medallions along the upper Moon-Bridge arch (strictly 1:1 locked to `yuemen.dome` geometry!)
+    const per = 240;
+    const rMid = rOut - 96;
+    for (let k = -3; k <= 2; k++) {
+      const mPhase = ph - (k + 0.5) * 0.72;
+      const wave = Math.cos(mPhase);
+      if (wave < 0.30) continue;
+      const sweepPos = Math.sin(mPhase) * 16;
+      const theta = ((k + 0.5) * per) / rOut;
+      const mcx = rMid * Math.sin(theta);
+      const mcy = -rMid * Math.cos(theta);
+      fill(c, mcx - 22, mcy - 22, mcx + 22, mcy + 22, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const rad = Math.hypot(lx, ly);
+        const depth = rOut - rad;
+        if (depth <= 66 || depth >= 126) return 0;
+        const fv = (depth - 66) / 60;
+        const ang = Math.atan2(lx, -ly);
+        const arcS = ang * rOut;
+        const inP = ((arcS % per) + per) % per;
+        const mDx = inP - per * 0.5;
+        const mDy = (fv - 0.5) * 60;
+        const mR = Math.hypot(mDx, mDy);
+        if (mR >= 17.0) return 0;
+        const sd = Math.abs((mDx * 0.85 + mDy * 0.55) - sweepPos);
+        if (sd > 6.8) return 0;
+        // Circular antique-bronze outer bezel glint (weighted toward sunlit upper-left bevel)
+        if (mR > 13.7 && mR < 17.0) {
+          if (mDx + mDy > 11) return 0;
+          if (sd < 2.4 && wave > 0.70 && mDx + mDy < 4) return P.paper[0]!;
+          if (sd < 4.2 && wave > 0.45) return P.gold[0]!;
+          return bayer4(x, y) < (1 - sd / 6.8) * wave ? P.gold[0]! : 0;
+        }
+        // Carved golden crescent-moon emblem glint (preserves dark recessed lacquer disc 100% untouched!)
+        const cres = Math.hypot(mDx - 3.5, mDy + 1.5);
+        if (mR < 10.4 && cres > 7.9) {
+          if (sd < 2.6 && wave > 0.65) return P.paper[0]!;
+          if (sd < 4.6) return P.gold[0]!;
+          return bayer4(x, y) < (1 - sd / 6.8) * wave ? P.gold[0]! : 0;
+        }
+        return 0;
       });
     }
   },

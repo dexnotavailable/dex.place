@@ -327,6 +327,7 @@ dialog.viewer :focus-visible,
   .piece__frame { box-shadow: 0 6px 20px rgb(31 23 41 / 0.10); }
 }
 @media (max-height: 520px) {
+  .page--piece .piece__top .btn, .page--piece .piece__full .btn { min-height: 44px; padding: 0 16px; }
   .piece__frame { padding: 8px; }
   .piece__img, .piece--l .piece__img { min-height: 0; max-height: calc(100svh - 208px); }
   .film { gap: 8px; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
