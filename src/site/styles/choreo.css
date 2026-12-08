@@ -13,7 +13,7 @@
 .hdr__progress { position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--sec-tone, var(--scarlet)); transform: scaleX(0); transform-origin: 0% 50%; pointer-events: none; will-change: transform; }
 .nav__ind { box-shadow: var(--off-s) var(--off-s) 0 var(--sec-tone, var(--shadow)); transition: translate 180ms var(--ease-out), width 180ms var(--ease-out), opacity 120ms linear; }
 /* Prevent CSS hover transitions from fighting GSAP scroll choreography or repainting header links mid-fling. */
-[data-moving] .sh__more, [data-moving] .ftr__kofi, [data-moving] .hdr, [data-moving] .nav__ind, [data-moving] .nav__link, [data-moving] .nav__link .px { transition: none !important; }
+[data-moving] .sh__more, [data-moving] .ftr__kofi, [data-moving] .hdr, [data-moving] .nav__ind, [data-moving] .nav__link, [data-moving] .nav__ic { transition: none !important; }
 
 /* alive at rest (4.1; site loop v2 round 1: the breath was there but never showed): the shades lift on the wind, twice
    as far as before (translate only: the script's transform and opacity on them are left alone; the paper itself never
@@ -143,9 +143,9 @@ html.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
     animation: key-shine 4.8s ease-in-out 1.2s infinite;
     pointer-events: none;
   }
-  .is-off .band__strip-paper::before, .is-off .btn--dl::after, .is-off .dlink__go .px { animation-play-state: paused; }
+  .is-off .band__strip-paper::before, .is-off .btn--dl::after, .is-off .dlink__ic { animation-play-state: paused; }
   [data-moving] .band__strip-paper::before { animation-play-state: paused !important; }
-  [data-moving] .band .btn--dl::after, [data-moving] .band .dlink__go .px { animation-play-state: paused !important; }
+  [data-moving] .band .btn--dl::after, [data-moving] .band .dlink__ic { animation-play-state: paused !important; }
   /* phones: the tab's numeral breathes too (site loop v3 round 2: phones had little life of their own at rest) */
   @media (max-width: 699px) {
     .band__spine::before { animation: num-breathe 6.4s ease-in-out calc(var(--band-i, 0) * -1.1s) infinite alternate; }
@@ -253,7 +253,7 @@ html.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
    donate on a phone 1.3%): the footer's links nudge their icons in turn, down the list; the Ko-fi key gets the key light
    (phones too); the Ko-fi well's dot grid drifts a pixel at a time and the cup gives a little hop now and then */
 @media (prefers-reduced-motion: no-preference) {
-  .sheet--home .ftr__nav li .px { animation: row-nudge 4.8s steps(1, end) calc(var(--li-i, 0) * 0.3s) infinite; }
+  .sheet--home .ftr__ic { animation: row-nudge 4.8s steps(1, end) calc(var(--li-i, 0) * 0.3s) infinite; }
   .sheet--home .ftr__nav li:nth-child(2) { --li-i: 1; }
   .sheet--home .ftr__nav li:nth-child(3) { --li-i: 2; }
   .sheet--home .ftr__nav li:nth-child(4) { --li-i: 3; }
@@ -282,7 +282,7 @@ html.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
   .band .kofi__cup { animation: file-float 6.4s steps(1, end) 0.8s infinite; }
   .band .kofi:hover .kofi__cup { animation: none; }
   .is-off .kofi__cta::after, .is-off .kofi__stage::before, .is-off .kofi__cup,
-  [data-moving] .sheet--home .ftr__nav li .px, [data-moving] .band .kofi__cta::after, [data-moving] .band .kofi__stage::before,
+  [data-moving] .sheet--home .ftr__ic, [data-moving] .band .kofi__cta::after, [data-moving] .band .kofi__stage::before,
   [data-moving] .band .kofi__cup { animation-play-state: paused; }
 }
 
@@ -303,7 +303,7 @@ html.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
 /* the docs paper breathes (the critic: 0 pixels changed at rest on its half): a wave runs down the rows' arrows every
    six seconds, group after group, each arrow stepping out and back in whole pixels */
 @media (prefers-reduced-motion: no-preference) {
-  .band .dlink__go .px { animation: row-wave 6s steps(1, end) calc(var(--dg, 0) * 0.6s + var(--dr, 0) * 0.12s) infinite; }
+  .band .dlink__ic { animation: row-wave 6s steps(1, end) calc(var(--dg, 0) * 0.6s + var(--dr, 0) * 0.12s) infinite; }
   .band .dgroup:nth-child(2) { --dg: 1; }
   .band .dgroup:nth-child(3) { --dg: 2; }
   .band .dgroup:nth-child(4) { --dg: 3; }

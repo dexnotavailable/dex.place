@@ -86,4 +86,12 @@ export function kagamiIslets(b: WorldBuilder): void {
     p: { kind: "crag", w: 110, h: 62, dir: 1, part: "pine", phase: 0.45 },
     frames: 8, fps: 4, reflect: true, seed: 7919 * 3102,
   });
+  // Round 52 W31: Warm breathing amber firebox flame locked 0px onto Kagami's reedbed stone lantern
+  // (reflect: true shimmers live in Kagami Lake under the Giant Walker; explicit 7919*3100 seed -> 0 reseed!)
+  b.sprite({
+    id: "islet-reedbed-flame", plane: "back", kind: "op.islet",
+    x: 3560 / r3, y: LAKE_Y,
+    p: { kind: "reedbed", w: 170, h: 9, part: "flame", phase: 0.35 },
+    frames: 8, fps: 5, reflect: true, seed: 7919 * 3100,
+  });
 }

@@ -174,6 +174,9 @@ export interface PlaneLook {
   showAt?: [number, number, number];
 }
 
+const ZERO_OFF: [number, number] = [0, 0];
+const DEFAULT_SHOW_AT: [number, number, number] = [0, 0, 1];
+
 export class PlaneRenderer {
   readonly gl: WebGL2RenderingContext;
   readonly tiles: WebGLTexture;
@@ -266,7 +269,7 @@ export class PlaneRenderer {
       this.lays[i * 4 + 2] = q.down ?? -1;
       this.lays[i * 4 + 3] = q.diag ?? -1;
       const k = q.k ?? (q.x1 - q.x0) / TILE;
-      const off = q.off ?? [0, 0];
+      const off = q.off ?? ZERO_OFF;
       this.arts[i * 4] = q.ax ?? (q.x0 - off[0]) / k;
       this.arts[i * 4 + 1] = q.ay ?? (q.y0 - off[1]) / k;
       this.arts[i * 4 + 2] = k;
@@ -285,7 +288,7 @@ export class PlaneRenderer {
     gl.uniform1f(u.uInkAmt!, look.inkAmt);
     gl.uniform4fv(u.uGrade!, look.grade);
     gl.uniform1f(u.uShow!, look.show ?? 1);
-    if (u.uShowAt) gl.uniform3fv(u.uShowAt, look.showAt ?? [0, 0, 1]);
+    if (u.uShowAt) gl.uniform3fv(u.uShowAt, look.showAt ?? DEFAULT_SHOW_AT);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tiles);
     gl.uniform1i(u.uTiles!, 0);

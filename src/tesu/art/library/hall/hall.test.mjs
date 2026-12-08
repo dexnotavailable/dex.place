@@ -1018,3 +1018,42 @@ test("Round 51 P31: Living stone lantern pillar flames across Prize Court, Tsuji
     assert.equal(centerPostLeak, 0, `court.lanternflame (s=${cfg.s}) leaks 0px onto center stone mullion (got ${centerPostLeak})`);
   }
 });
+
+test("Round 52 P32: Zero floating Tsuji bamboo flume struts & live sunlit flume water-flow shimmer", () => {
+  const w = buildWorld();
+  const flumePc = w.pieces.find((p) => p.kind === "yuemen.flume");
+  assert.ok(flumePc, "yuemen.flume piece placed");
+  // Verify the open-air pocket west of Tsuji's descending flume vertex v[1] (380.4H, 76.2H) has ZERO floating strut/socket pixels!
+  const flBuf = new IdxBuf(420, 440);
+  const wx0 = Math.round(378.6 * 96), wy0 = Math.round(74.4 * 96);
+  painter("yuemen.flume").paint(ctxFor(flBuf, 1, -wx0, -wy0, 7919), flumePc.p);
+  let floatingStrutPx = 0;
+  // Former rogue strut & rock socket sat around (379.55..380.18H, 76.42..77.05H) — strictly clear of the chute itself!
+  for (let wy = Math.round(76.42 * 96); wy <= Math.round(77.05 * 96); wy++) {
+    for (let wx = Math.round(379.45 * 96); wx <= Math.round(380.12 * 96); wx++) {
+      if (flBuf.get(wx - wx0, wy - wy0) !== 0) floatingStrutPx++;
+    }
+  }
+  assert.equal(floatingStrutPx, 0, `yuemen.flume has 0 floating strut/rock-socket pixels in open air under Tsuji's arch (got ${floatingStrutPx})`);
+
+  // Verify 1:1 parity between lantern bracket mounts and live yuemen-flume-lan-* sprites (zero orphan empty brackets!)
+  const flumeLans = w.sprites.filter((s) => s.kind === "yuemen.flumelantern");
+  assert.equal(flumeLans.length, 30, `all 30 flume lantern brackets carry live yuemen.flumelantern sprites (got ${flumeLans.length})`);
+
+  // Verify live yuemen.flumeflow sunlit water-ripple sprite placed cleanly & visibly animates down the chute
+  const flowSp = w.sprites.find((s) => s.id === "yuemen-flume-flow" && s.kind === "yuemen.flumeflow");
+  assert.ok(flowSp && (flowSp.frames ?? 1) >= 8 && (flowSp.fps ?? 0) >= 8 && flowSp.reflect === false, `yuemen-flume-flow live (${flowSp?.frames}f @ ${flowSp?.fps}fps)`);
+  const f0 = new IdxBuf(320, 420), f4 = new IdxBuf(320, 420);
+  painter("yuemen.flumeflow").paint(ctxFor(f0, 1, 20, 20, 7919 * 7980), { ...flowSp.p, frame: 0 });
+  painter("yuemen.flumeflow").paint(ctxFor(f4, 1, 20, 20, 7919 * 7980), { ...flowSp.p, frame: 4 });
+  let flowPx = 0, flowDiff = 0;
+  for (let y = 0; y < 420; y++) {
+    for (let x = 0; x < 320; x++) {
+      const a = f0.get(x, y), b = f4.get(x, y);
+      if (a !== 0) flowPx++;
+      if (a !== b) flowDiff++;
+    }
+  }
+  assert.ok(flowPx >= 450, `yuemen.flumeflow renders crisp sunlit ripple streaks along upper chute (${flowPx} px)`);
+  assert.ok(flowDiff >= 450, `yuemen.flumeflow visibly glides downstream between f0 and f4 (${flowDiff} diff px)`);
+});

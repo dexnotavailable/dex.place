@@ -1677,35 +1677,103 @@ export const ring = definePainter<RingP>("ring", {
 
 // --- a kite for the Kite Line ------------------------------------------------------------------
 
-/** A ceremonial silk mountain kite w/ bowed bamboo spars, vermilion & ivory gilt panels, bridle cords & fluttering ribbon tail. */
-export const kite = definePainter<Record<string, never>>("kite", {
+export interface KiteP {
+  /** 0..7 seamless 8-frame high-altitude summit gale hover & ribbon-tail flutter cycle. */
+  frame?: number;
+}
+
+/** A ceremonial silk mountain kite w/ bowed bamboo spars, vermilion & ivory gilt panels, flexing wingtips, taut bridle cords & billowing double crimson-gold silk tail streamers (0 P.ink). */
+export const kite = definePainter<KiteP>("kite", {
   bounds() {
-    return [-70, -220, 74, 4];
+    return [-78, -230, 102, 8];
   },
-  paint(c) {
-    const cy = -150, hw = 56, hh = 66;
-    rect(c, -hw - 2, cy - hh - 2, hw + 2, cy + hh + 2, (x, y) => {
-      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5) - cy;
+  paint(c, p) {
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    const ang = (f / 8) * Math.PI * 2;
+    const bobX = Math.sin(ang) * 2.2;
+    const bobY = Math.cos(ang) * 3.0;
+    const flutter = Math.sin(ang + 0.55);
+    const cy = -150 + bobY, cx0 = bobX, hw = 56, hh = 66;
+
+    // 1. Ceremonial diamond kite body with flexing bowed wingtip membranes & shimmering sun medallion
+    rect(c, cx0 - hw - 4, cy - hh - 6, cx0 + hw + 4, cy + hh + 6, (x, y) => {
+      const lx = c.lx(x + 0.5) - cx0;
+      const u = lx / hw;
+      // Progressive alpine-gale flex near wingtips (0px at central bamboo spine, subtle billow at tips!)
+      const tipFlex = flutter * 3.2 * u * u + Math.sin(ang - Math.abs(u) * 1.4) * 1.1 * Math.abs(u);
+      const ly = c.ly(y + 0.5) - cy - tipFlex;
       const k = Math.abs(lx) / hw + Math.abs(ly) / hh;
       if (k > 1) return 0;
       if (k > 0.94) return P.lacquer[4]!;
-      if (k > 0.86) return P.gold[2]!;
+      if (k > 0.86) return (Math.sin(ang + lx * 0.08 - ly * 0.06) > 0.55 ? P.gold[0]! : P.gold[2]!);
       // Bowed bamboo cross-spar & central spine
-      const bowY = -10 + (lx * lx) / (hw * hw) * 12;
+      const bowY = -10 + u * u * 12;
       if (Math.abs(lx) < 2.1 || Math.abs(ly - bowY) < 2.0) return lx < 0 ? P.timber[3]! : P.timber[5]!;
-      // Central gilded sun medallion
+      // Central gilded sun medallion w/ breathing summit-sun sheen
       const md = Math.hypot(lx, ly + 8);
-      if (md < 12) return md < 7 ? P.gold[0]! : P.gold[2]!;
-      if (lx < 0) return ly < bowY ? P.red[2]! : P.red[3]!;
-      return ly < bowY ? P.paper[0]! : P.paper[2]!;
+      if (md < 12) {
+        const sunSweep = (lx - Math.sin(ang) * 3.5) + (ly + 8);
+        if (md < 6.5) return sunSweep < 1.5 ? P.gold[0]! : P.gold[1]!;
+        return sunSweep < -1.0 ? P.gold[1]! : P.gold[2]!;
+      }
+      // Subtle silk membrane wind-ripple shading across vermilion & ivory panels
+      const ripple = Math.sin(ang * 1.0 - Math.abs(u) * 3.2 + ly * 0.05) > 0.45;
+      if (lx < 0) return ly < bowY ? (ripple ? P.red[1]! : P.red[2]!) : (ripple ? P.red[2]! : P.red[3]!);
+      return ly < bowY ? (ripple ? P.paper[0]! : P.paper[1]!) : (ripple ? P.paper[1]! : P.paper[2]!);
     });
-    c.buf.line(c.X(0), c.Y(0), c.X(-22), c.Y(cy - 6), P.umber[4]!);
-    c.buf.line(c.X(0), c.Y(0), c.X(22), c.Y(cy - 6), P.umber[4]!);
-    c.buf.line(c.X(0), c.Y(cy + hh), c.X(68), c.Y(cy + hh + 68), P.umber[4]!);
-    for (let i = 0; i < 5; i++) {
-      const tx = 16 + i * 12, ty = cy + hh + 12 + i * 12;
-      rect(c, tx - 5, ty - 2, tx + 5, ty + 3, (px) => (Math.abs(c.lx(px + 0.5) - tx) < 1.5 ? P.gold[1]! : i % 2 ? P.red[2]! : P.red[3]!));
+
+    // 2. Taut converging hemp bridle cords locked 0px solid to tether anchor (0, 0) on the Kite Line
+    c.buf.line(c.X(0), c.Y(0), c.X(cx0 - 22), c.Y(cy - 6 + flutter * 0.5), P.umber[4]!);
+    c.buf.line(c.X(0), c.Y(0), c.X(cx0 + 22), c.Y(cy - 6 + flutter * 0.5), P.umber[4]!);
+    // Wingtip fluttering vermilion-gold corner tassels
+    for (const side of [-1, 1]) {
+      const wx = cx0 + side * hw;
+      const wy = cy + flutter * 3.2 + Math.sin(ang - 1.4) * 1.1;
+      for (let k = 0; k < 4; k++) {
+        const t = (k + 1) / 4;
+        const tx = wx + side * (2 + k * 2.6) + Math.sin(ang - t * 2.4 + side) * 2.0;
+        const ty = wy + k * 3.2 + Math.cos(ang - t * 2.0) * 1.4;
+        rect(c, tx - 1.5, ty - 1.5, tx + 1.5, ty + 1.5, () => (k === 0 ? P.gold[1]! : k % 2 ? P.red[2]! : P.red[3]!));
+      }
     }
+
+    // 3. Flowing double crimson-and-gold silk tail streamers rippling in a traveling alpine wind wave!
+    const tailBaseX = cx0, tailBaseY = cy + hh;
+    const drawTail = (lenX: number, lenY: number, phaseOff: number, amp: number, bows: number, main: boolean): void => {
+      const segs = 14;
+      let px0 = tailBaseX, py0 = tailBaseY;
+      for (let s = 1; s <= segs; s++) {
+        const t = s / segs;
+        const env = Math.pow(t, 0.85);
+        const wave = Math.sin(ang - t * 4.4 + phaseOff) * amp * env;
+        const lift = Math.cos(ang - t * 3.8 + phaseOff) * (amp * 0.42) * env;
+        const px1 = tailBaseX + lenX * t + wave * 0.45;
+        const py1 = tailBaseY + lenY * t + wave + lift;
+        c.buf.line(c.X(px0), c.Y(py0), c.X(px1), c.Y(py1), main ? P.umber[4]! : P.gold[2]!);
+        if (main) c.buf.line(c.X(px0), c.Y(py0 + 1), c.X(px1), c.Y(py1 + 1), P.red[3]!);
+        px0 = px1; py0 = py1;
+      }
+      for (let i = 0; i < bows; i++) {
+        const t = (i + 1) / (bows + 0.5);
+        const env = Math.pow(t, 0.85);
+        const wave = Math.sin(ang - t * 4.4 + phaseOff) * amp * env;
+        const lift = Math.cos(ang - t * 3.8 + phaseOff) * (amp * 0.42) * env;
+        const bx = tailBaseX + lenX * t + wave * 0.45;
+        const by = tailBaseY + lenY * t + wave + lift;
+        const bw = main ? 5.2 : 3.6;
+        const bh = main ? 2.6 : 2.0;
+        const tilt = Math.cos(ang - t * 4.4 + phaseOff) * 1.4;
+        rect(c, bx - bw, by - bh - 1, bx + bw, by + bh + 1, (rx, ry) => {
+          const lx = c.lx(rx + 0.5) - bx;
+          const ly = c.ly(ry + 0.5) - by - (lx / bw) * tilt;
+          if (Math.abs(ly) > bh) return 0;
+          if (Math.abs(lx) < 1.5) return P.gold[0]!;
+          return (i + (main ? 0 : 1)) % 2 ? P.red[2]! : P.red[3]!;
+        });
+      }
+    };
+    drawTail(74, 72, 0.0, 9.5, 5, true);
+    drawTail(70, 44, 1.55, 8.5, 3, false);
   },
 });
 

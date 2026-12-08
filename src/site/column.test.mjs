@@ -1120,6 +1120,22 @@ test("Round 51 ST30: html[data-moving] selectors never trigger Blink WholeSubtre
   }
   assert.deepEqual(bad, [], `broad [data-moving] selectors would trigger full-document style recalc: ${bad.join("; ")}`);
   const choreoCss = readFileSync(new URL("./styles/choreo.css", import.meta.url), "utf8");
-  assert.match(choreoCss, /\[data-moving\] \.band \.dlink__go \.px \{ animation-play-state: paused !important; \}/);
+  assert.match(choreoCss, /\[data-moving\] \.band \.dlink__ic \{ animation-play-state: paused !important; \}/);
   assert.match(choreoCss, /\[data-moving\] \.sheet--home \.ftr__mark > \.mark-px \{ animation-play-state: paused; \}/);
+});
+
+test("Round 52 ST31: [data-moving] avoids generic .px fan-out and quiet.ts avoids synchronous scrollY layout flushes", () => {
+  const stylesDir = new URL("./styles/", import.meta.url);
+  const cssFiles = readdirSync(stylesDir).filter((f) => f.endsWith(".css"));
+  const broadPx = [];
+  for (const f of cssFiles) {
+    const raw = readFileSync(new URL(f, stylesDir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of raw.matchAll(/\[data-moving\][^{},;]+/g)) {
+      const sel = m[0].trim();
+      if (/\.px(?![-\w])/.test(sel)) broadPx.push(`${f}: ${sel}`);
+    }
+  }
+  assert.deepEqual(broadPx, [], `generic .px rightmost selectors under [data-moving] invalidate all ~98 icons: ${broadPx.join("; ")}`);
+  const quietSrc = readFileSync(new URL("./motion/quiet.ts", import.meta.url), "utf8");
+  assert.match(quietSrc, /if \(knownY !== undefined\) lastTrackedY = knownY;\s*else if \(typeof requestAnimationFrame !== "function" && typeof window !== "undefined"\) lastTrackedY = window\.scrollY;/);
 });

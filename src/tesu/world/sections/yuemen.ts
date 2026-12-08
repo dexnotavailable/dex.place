@@ -110,6 +110,16 @@ export function yuemen(b: WorldBuilder): void {
   });
   const flEndX = FLUME_PTS[FLUME_PTS.length - 2]!, flEndY = FLUME_PTS[FLUME_PTS.length - 1]!;
   b.sprite({ id: "yuemen-flume-splash", plane: "play", kind: "yuemen.flumesplash", x: flEndX, y: flEndY, p: { rx: RING_CX - flEndX, ry: RING_CY - flEndY, r: RING_R }, frames: 8, fps: 8, reflect: false, seed: 7919 * 7870 });
+  // Live 8-frame sunlit mountain-spring water-flow shimmer gliding down Tsuji's visible upper flume mouth & drop chute (Round 52 P32)
+  const fl0x = FLUME_PTS[0]!, fl0y = FLUME_PTS[1]!;
+  const flUpperPts = [
+    0, 0,
+    FLUME_PTS[2]! - fl0x, FLUME_PTS[3]! - fl0y,
+    FLUME_PTS[4]! - fl0x, FLUME_PTS[5]! - fl0y,
+    Math.round(FLUME_PTS[4]! + (FLUME_PTS[6]! - FLUME_PTS[4]!) * 0.08) - fl0x,
+    Math.round(FLUME_PTS[5]! + (FLUME_PTS[7]! - FLUME_PTS[5]!) * 0.08) - fl0y,
+  ];
+  b.sprite({ id: "yuemen-flume-flow", plane: "play", kind: "yuemen.flumeflow", x: fl0x, y: fl0y, p: { pts: flUpperPts }, frames: 8, fps: 8, reflect: false, seed: 7919 * 7980 });
   b.ride({
     id: "flume", pts: FLUME_PTS, secs: 40, cars: [], hang: 0, oneWay: true, slide: { min: 2.2, gain: 7 }, splash: true,
     top: { x: RING_CX, y: ringTop(h(361)), anchor: 0.72, secs: 4 },

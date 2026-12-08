@@ -1025,11 +1025,22 @@ export interface FogDraw {
   mirrored: boolean;
 }
 
+const ZERO2: [number, number] = [0, 0];
+const ZERO4: [number, number, number, number] = [0, 0, 0, 0];
+const ONE3: [number, number, number] = [1, 1, 1];
+const FULL_SPAN: [number, number] = [-1e6, 1e6];
+
 export class Atmos {
   private sky: ShaderProgram;
   private mist: ShaderProgram;
   private water: ShaderProgram;
   private fog: ShaderProgram;
+  /** Reused uniform scratch arrays (zero per-frame Float32Array / tuple GC churn across sky, mist, fog & water). */
+  private mistArr = new Float32Array(16);
+  private poolArr = new Float32Array(64);
+  private veilA = new Float32Array(32);
+  private veilB = new Float32Array(32);
+  private holdArr = new Float32Array(12);
 
   constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
     this.sky = beginCompile(gl, FULL_VS, SKY_FS, "tesu-sky");
@@ -1051,35 +1062,59 @@ export class Atmos {
     gl.uniform3fv(u.uSun!, sun);
     gl.uniform1f(u.uMirror!, mirrored ? 1 : 0);
     gl.uniform4f(u.uGlow!, glow ? glow.radius : 0, glow ? glow.strength : 0, glow ? (glow.plain ? 2 : 1) : 0, glow ? glow.cell : 1);
-    gl.uniform3fv(u.uGlowCol!, glow ? glow.colour : [1, 1, 1]);
+    gl.uniform3fv(u.uGlowCol!, glow ? glow.colour : ONE3);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.enable(gl.BLEND);
   }
 
-  drawMist(w: number, h: number, bands: MistBand[], colour: number[], time: number, camX: number, span: [number, number] = [-1e6, 1e6]): void {
-    if (!bands.length) return;
+  drawMist(w: number, h: number, bands: MistBand[], colour: number[], time: number, camX: number, span: [number, number] = FULL_SPAN): void {
+    const count = Math.min(4, bands.length);
+    if (!count) return;
+    const sx0 = Math.max(0, Math.floor(span[0]) - 2);
+    const sx1 = Math.min(w, Math.ceil(span[1]) + 2);
+    if (sx1 <= sx0) return;
+    let sy0 = h, sy1 = 0;
+    const arr = this.mistArr;
+    for (let i = 0; i < count; i++) {
+      const b = bands[i]!;
+      const half = Math.max(1, b.half);
+      const o = i * 4;
+      arr[o] = b.row;
+      arr[o + 1] = half;
+      arr[o + 2] = b.density;
+      arr[o + 3] = b.drift;
+      const reach = half * 2.8 + 4;
+      if (b.row - reach < sy0) sy0 = b.row - reach;
+      if (b.row + reach > sy1) sy1 = b.row + reach;
+    }
+    const yTop = Math.max(0, Math.floor(sy0));
+    const yBot = Math.min(h, Math.ceil(sy1));
+    if (yBot <= yTop) return;
     const gl = this.gl;
     gl.useProgram(this.mist.use()!);
     const u = this.mist.u;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(u.uRes!, w, h);
-    const arr = new Float32Array(16);
-    bands.slice(0, 4).forEach((b, i) => arr.set([b.row, Math.max(1, b.half), b.density, b.drift], i * 4));
     gl.uniform4fv(u.uBands!, arr);
-    gl.uniform1i(u.uCount!, Math.min(4, bands.length));
+    gl.uniform1i(u.uCount!, count);
     gl.uniform3fv(u.uColour!, colour);
     gl.uniform1f(u.uTime!, time % 4096);
     gl.uniform1f(u.uCamX!, camX % 100000);
     gl.uniform2fv(u.uSpan!, span);
     gl.bindVertexArray(this.vao);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(sx0, h - yBot, sx1 - sx0, yBot - yTop);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
   }
 
   /** A bank of fog at a plane's waterline (premultiplied over what is drawn). */
   drawFog(w: number, h: number, d: FogDraw): void {
     if (d.density <= 0) return;
+    const mirTop = d.mirrored ? Math.max(0, Math.floor(d.wl) - 2) : 0;
+    if (d.mirrored && mirTop >= h) return;
     const gl = this.gl;
     gl.useProgram(this.fog.use()!);
     const u = this.fog.u;
@@ -1092,25 +1127,55 @@ export class Atmos {
     gl.uniform3f(u.uXf!, d.g, d.offX, drift);
     gl.uniform4f(u.uFog!, d.density, d.height, d.apron, d.roll);
     gl.uniform3f(u.uFog2!, d.size, d.cell, d.foot ?? 0);
-    const pools = (d.pools ?? []).slice(0, 16);
-    const arr = new Float32Array(64);
-    pools.forEach((q, i) => arr.set([q[0], q[1], q[2], 0], i * 4));
+    const pools = d.pools;
+    const nPools = pools ? Math.min(16, pools.length) : 0;
+    const arr = this.poolArr;
+    for (let i = 0; i < nPools; i++) {
+      const q = pools![i]!;
+      const o = i * 4;
+      arr[o] = q[0];
+      arr[o + 1] = q[1];
+      arr[o + 2] = q[2];
+      arr[o + 3] = 0;
+    }
     gl.uniform4fv(u.uPools!, arr);
-    gl.uniform1i(u.uNPools!, pools.length);
+    gl.uniform1i(u.uNPools!, nPools);
     gl.uniform1f(u.uCover!, d.cover ?? 1);
-    const veils = (d.veils ?? []).slice(0, 8);
-    const va = new Float32Array(32), vb = new Float32Array(32);
-    veils.forEach((v, i) => { va.set([v[0] ?? 0, v[1] ?? 1, v[2] ?? 0, v[3] ?? 1], i * 4); vb.set([v[4] ?? 0.5, v[5] ?? 0.5, v[6] ?? 0.3, v[7] ?? 0], i * 4); });
+    const veils = d.veils;
+    const nVeils = veils ? Math.min(8, veils.length) : 0;
+    const va = this.veilA, vb = this.veilB;
+    for (let i = 0; i < nVeils; i++) {
+      const v = veils![i]!;
+      const o = i * 4;
+      va[o] = v[0] ?? 0;
+      va[o + 1] = v[1] ?? 1;
+      va[o + 2] = v[2] ?? 0;
+      va[o + 3] = v[3] ?? 1;
+      vb[o] = v[4] ?? 0.5;
+      vb[o + 1] = v[5] ?? 0.5;
+      vb[o + 2] = v[6] ?? 0.3;
+      vb[o + 3] = v[7] ?? 0;
+    }
     if (u.uVeilA) gl.uniform4fv(u.uVeilA, va);
     if (u.uVeilB) gl.uniform4fv(u.uVeilB, vb);
-    if (u.uNVeils) gl.uniform1i(u.uNVeils, veils.length);
+    if (u.uNVeils) gl.uniform1i(u.uNVeils, nVeils);
     gl.uniform3fv(u.uColour!, d.colour);
     gl.uniform1f(u.uMirror!, d.mirrored ? 1 : 0);
     gl.bindVertexArray(this.vao);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (d.mirrored && mirTop > 0) {
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(0, 0, w, h - mirTop);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.disable(gl.SCISSOR_TEST);
+    } else {
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
   }
 
   drawWater(w: number, h: number, refl: WebGLTexture, d: WaterDraw): void {
+    const yTop = Math.max(0, Math.floor(d.rows[0]) - 1);
+    const yBot = Math.min(h, Math.ceil(d.rows[1]) + 1);
+    if (yBot <= yTop) return;
     const gl = this.gl;
     gl.useProgram(this.water.use()!);
     const u = this.water.u;
@@ -1136,23 +1201,38 @@ export class Atmos {
     gl.uniform3fv(u.uShallow!, d.shallow);
     gl.uniform3fv(u.uHaze!, d.haze);
     gl.uniform3fv(u.uGlint!, d.glint);
-    gl.uniform3fv(u.uMirrorTint!, d.mirror ?? [1, 1, 1]);
+    gl.uniform3fv(u.uMirrorTint!, d.mirror ?? ONE3);
     gl.uniform1f(u.uStill!, d.still);
     if (u.uCell) gl.uniform1f(u.uCell, d.cell ?? 1);
-    if (u.uNear) gl.uniform4fv(u.uNear, d.near ?? [0, 0, 0, 0]);
+    if (u.uNear) gl.uniform4fv(u.uNear, d.near ?? ZERO4);
     if (u.uHold) {
-      const hold = new Float32Array(12);
-      (d.hold ?? []).slice(0, 3).forEach((v, i) => hold.set(v, i * 4));
+      const hold = this.holdArr;
+      hold.fill(0);
+      const src = d.hold;
+      if (src) {
+        const n = Math.min(3, src.length);
+        for (let i = 0; i < n; i++) {
+          const v = src[i]!;
+          const o = i * 4;
+          hold[o] = v[0];
+          hold[o + 1] = v[1];
+          hold[o + 2] = v[2];
+          hold[o + 3] = v[3];
+        }
+      }
       gl.uniform4fv(u.uHold, hold);
     }
-    if (u.uShore) gl.uniform4fv(u.uShore, d.shore ?? [0, 0, 0, 0]);
-    if (u.uFeet) gl.uniform2fv(u.uFeet, d.feet ?? [0, 0]);
-    if (u.uLip) gl.uniform4fv(u.uLip, d.lip ?? [0, 0, 0, 0]);
-    if (u.uSunW) gl.uniform4fv(u.uSunW, d.sun ?? [0, 0, 0, 0]);
-    if (u.uLook) gl.uniform4fv(u.uLook, d.look ?? [0, 0, 0, 0]);
-    if (u.uEdge) gl.uniform4fv(u.uEdge, d.edge ?? [0, 0, 0, 0]);
+    if (u.uShore) gl.uniform4fv(u.uShore, d.shore ?? ZERO4);
+    if (u.uFeet) gl.uniform2fv(u.uFeet, d.feet ?? ZERO2);
+    if (u.uLip) gl.uniform4fv(u.uLip, d.lip ?? ZERO4);
+    if (u.uSunW) gl.uniform4fv(u.uSunW, d.sun ?? ZERO4);
+    if (u.uLook) gl.uniform4fv(u.uLook, d.look ?? ZERO4);
+    if (u.uEdge) gl.uniform4fv(u.uEdge, d.edge ?? ZERO4);
     gl.bindVertexArray(this.vao);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, h - yBot, w, yBot - yTop);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
     gl.enable(gl.BLEND);
   }
 }

@@ -149,7 +149,10 @@ function scheduleScrollClear(): void {
 function markScrolling(knownY?: number): void {
   const now = performance.now();
   lastScrollAt = now;
-  lastTrackedY = knownY !== undefined ? knownY : (typeof window !== "undefined" ? window.scrollY : 0);
+  // Avoid synchronous window.scrollY layout flushes inside passive scroll/wheel/touchmove handlers after
+  // section-tone header writes; tickQuiet() reads window.scrollY cleanly at the start of the next rAF.
+  if (knownY !== undefined) lastTrackedY = knownY;
+  else if (typeof requestAnimationFrame !== "function" && typeof window !== "undefined") lastTrackedY = window.scrollY;
   quietFrames = 0;
   quietSince = -Infinity;
   if (typeof requestAnimationFrame === "function" && !quietRaf) {

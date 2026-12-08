@@ -3245,3 +3245,114 @@ test("Round 51 S28: Pillar Hop, Tsuji & East Pavilion high-altitude sunlit therm
     }
   }
 });
+
+test("Round 52 S29: Tsuji viaduct arch gorge mist & Yuemen Moon-Gate atmospheric depth (0px western/harbour bleed, 0 top-edge clips)", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const r52Ids = [
+    "air-mist-tsuji-arch-w",
+    "air-mist-tsuji-arch-e",
+    "air-mist-yuemen-dome-w",
+    "air-mist-yuemen-dome-e",
+    "air-wisps-yuemen-dome",
+  ];
+  const r52 = r52Ids.map((id) => {
+    const s = byId(id);
+    assert.ok(s, `missing Round 52 S29 sprite ${id}`);
+    assert.equal(s.plane, "far");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.equal(s.fps, 4);
+    assert.ok((s.fade ?? 0) >= 0.32, `${id} atmospheric fade >= 0.32`);
+    assert.ok(s.seed >= 7919 * 9509, `${id} uses fresh explicit seed >= 9509`);
+    return s;
+  });
+  const [archW, archE, domeW, domeE, domeWisp] = r52;
+  for (const s of [archW, archE, domeW, domeE]) assert.equal(s.p.kind, "seaveil");
+  assert.equal(domeWisp.p.kind, "wisps");
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const airRect = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const ay = s.bob?.ay ?? 0;
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const allVistas = [
+    ["west-pass", "catch", 24, 58.54],
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", 126.3, 59.3],
+    ["ink-palace", "hall-door", 148, 57.25],
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop", "court-gate", 224, 62],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoai-pho", "hoai-pho", null, null],
+    ["ep-bridge", "east-pavilion", 446, 71.78],
+    ["ep-1f", "east-pavilion", 458, 71.4],
+    ["ep-2f", "east-pavilion", 458, 67.0],
+    ["ep-3f", "east-pavilion", 458, 62.6],
+    ["ep-summit", "east-pavilion", 460, 58.2],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. Tsuji viaduct arch chasm mist pillows frame the lower open arch abyss cleanly below the deck
+    const tsujiSp = world.spawns.find((z) => z.id === "tsuji");
+    const tsujiSt = snapCam(tsujiSp.x, tsujiSp.y, W, Hf);
+    for (const s of [archW, archE]) {
+      const [x0, y0, x1, y1] = airRect(tsujiSt, s);
+      assert.ok(x1 > 0 && x0 < W && y0 >= Hf * 0.70 && y1 < Hf,
+        `${W}x${Hf} Tsuji ${s.id} open arch framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+
+    // 2. Yuemen Moon-Gate dome mist & wisps lift cleanly behind Moon-Gate dome & strictly below YUEMEN title (y >= 27.5% H)
+    const yuSp = world.spawns.find((z) => z.id === "yuemen");
+    const yuSt = snapCam(yuSp.x, yuSp.y, W, Hf);
+    for (const s of r52) {
+      const [x0, y0, x1, y1] = airRect(yuSt, s);
+      assert.ok(x1 > 0 && x0 < W && y0 >= Hf * 0.35 && y1 < Hf * 0.65,
+        `${W}x${Hf} Yuemen ${s.id} dome framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+
+    // 3. Strict 0.0px bleed into Kagami, Gate Road, Ink Palace, Prize Court & Hoài Phố
+    for (const spId of ["catch", "gate-road", "hall-door", "court-gate", "hoai-pho"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of r52) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+
+    // 4. All-12-Realm + 5-EP zero top-edge clip lock (y0 >= 10px incl. +-ay bob)
+    for (const [label, spId, xH, yH] of allVistas) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      for (const s of allAir) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+        }
+      }
+    }
+  }
+});

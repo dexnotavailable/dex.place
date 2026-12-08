@@ -12,7 +12,7 @@ import type { Camera as LabCamera } from "../lab/engine/camera.ts";
 import type { Lighting, Renderer as LabRenderer } from "../lab/engine/renderer.ts";
 import { Vfx } from "../lab/engine/vfx.ts";
 import { Feel } from "../lab/game/feel.ts";
-import { ART_PX, dismountFlourish, FEEL, launchFlourish, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
+import { ART_PX, dismountFlourish, FEEL, launchFlourish, rideMotionFx, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
 import { Fx } from "./fx/fx.ts";
 import { ZhushaDraw } from "./zhusha/draw.ts";
 import { NpcDraw } from "./cast/npcs.ts";
@@ -1175,6 +1175,9 @@ export class TesuGame {
         } else if (active.def.slide) {
           this.player.ridePose(this.rides.slope() > 0.32 ? "ride_flume_steep" : "ride_flume");
         }
+        rideMotionFx(active.def.id, { x: b.x, y: b.y, facing: this.player.facing as 1 | -1 }, this.vfx, this.tick, {
+          reducedMotion: this.feel.reducedMotion,
+        });
       }
       this.court.tick();
       this.player.afterHits();

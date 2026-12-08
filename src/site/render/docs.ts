@@ -56,7 +56,7 @@ function docLink(e: Entry, i: number, sums = true): string {
     (sums && e.summary ? `<span class="dlink__sum">${esc(e.summary)}</span>` : "") +
     `</span>` +
     (e.placeholder ? placeholderTag() : "") +
-    `<span class="dlink__go" aria-hidden="true">${icon("arrow", 2)}</span>` +
+    `<span class="dlink__go" aria-hidden="true">${icon("arrow", 2, "dlink__ic")}</span>` +
     `</a></li>`
   );
 }

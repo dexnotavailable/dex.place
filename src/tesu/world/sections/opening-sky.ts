@@ -1278,6 +1278,85 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.34,
     seed: 7919 * 9508,
   });
+  // Round 52 S29 — Tsuji Viaduct Arch Gorge Mist & Yuemen Moon-Gate Dome Atmospheric Depth
+  // Soft sunlit high-gorge seaveil pillows & drifting silk wisps on plane "far" (`under: true`, explicit seeds
+  // 7919 * 9509..9513 -> 0 reseed): cradle the dizzying open abyss beneath Tsuji's Zhaozhou viaduct arches and
+  // lift gently behind Yuemen's stone Moon-Gate dome strictly below the YUEMEN title (0px Kagami/Hoài Phố bleed!)
+  b.sprite({
+    id: "air-mist-tsuji-arch-w",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2640 / rf,
+    y: LAKE_Y - -350 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.8, ax: 3, px: 14.4, ph: 0.7 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9509,
+  });
+  b.sprite({
+    id: "air-mist-tsuji-arch-e",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3280 / rf,
+    y: LAKE_Y - -350 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 10.2, ax: 3, px: 14.8, ph: 2.3 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9510,
+  });
+  b.sprite({
+    id: "air-mist-yuemen-dome-w",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2340 / rf,
+    y: LAKE_Y - -320 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.6, ax: 3, px: 14.0, ph: 1.5 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9511,
+  });
+  b.sprite({
+    id: "air-mist-yuemen-dome-e",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3020 / rf,
+    y: LAKE_Y - -315 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 10.0, ax: 3, px: 14.6, ph: 3.1 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9512,
+  });
+  b.sprite({
+    id: "air-wisps-yuemen-dome",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2740 / rf,
+    y: LAKE_Y - -288 / rf,
+    p: { w: 176, h: 42, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.8, ax: 3, px: 12.6, ph: 1.1 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9513,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

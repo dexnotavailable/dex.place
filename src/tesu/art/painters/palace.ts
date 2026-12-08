@@ -1431,12 +1431,11 @@ export const yuemenFlume = definePainter<YuemenFlumeP>("yuemen.flume", {
           : [vx + ((nxP - vx) / Math.max(1, ln)) * Math.min(44, ln * 0.45), vy + ((nyP - vy) / Math.max(1, ln)) * Math.min(44, ln * 0.45) + 14];
         drawBeam(vx, sockY - 6, bxT, byT, 3.4, true);
         drawRockSocket(vx, sockY);
-      } else if (i === 2 || i === 4) {
-        // Tsuji viaduct mouth drop ([380.4, 76.2] & [381.2, 78.4]): anchor diagonal corbel struts back into viaduct pier
-        const anchorX = vx - 72, anchorY = vy + 54;
-        drawBeam(vx, vy + 14, anchorX, anchorY, 3.8, true);
-        drawRockSocket(anchorX, anchorY);
       }
+      // Note (Round 52 P32): Do NOT emit unanchored corbel struts on vertices where neither a
+      // rock pillar face nor a masonry pier exists (e.g. v[1] 380.4H hangs over Tsuji's open
+      // Song Zhaozhou arch; the chute above it already embeds flush into Tsuji's stone viaduct
+      // spandrel and v[2] 381.2H anchors solidly east into the 386H monolith!).
     }
 
     // 0d. Hairpin stacked timber turn-crib stanchions tying upper & lower arms at East (412 H) & West (341 H) switchbacks
@@ -1929,6 +1928,77 @@ export const yuemenFlumeSplash = definePainter<YuemenFlumeSplashP>("yuemen.flume
       const X = Math.round(c.X(px)), Y = Math.round(c.Y(py));
       c.buf.set(X, Y, prog < 0.55 ? P.cloud[0]! : P.jade[0]!);
       if (prog < 0.45 && i % 2 === 0) c.buf.set(X + 1, Y, P.cloud[1]!);
+    }
+  },
+});
+
+export interface YuemenFlumeFlowP {
+  /** Local polyline [x0, y0, x1, y1, ...] relative to the flume mouth anchor (`FLUME_PTS[0..1]`). */
+  pts: number[];
+  frame?: number;
+}
+
+/**
+ * Live 8-frame sunlit mountain-spring water-flow shimmer gliding seamlessly down the upper Tsuji
+ * bamboo flume mouth & steep drop chute (`yuemen.flumeflow`, Round 52 P32):
+ * strictly locked 1:1 inside `yuemen.flume`'s wet jade trough bed (`|d| <= 1.85 px`, 0px timber bleed!)
+ * with racing sunlit whitewater foam streaks, sparkling jade-turquoise highlights & bubbling mouth intake.
+ */
+export const yuemenFlumeFlow = definePainter<YuemenFlumeFlowP>("yuemen.flumeflow", {
+  bounds(p) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < p.pts.length; i += 2) {
+      x0 = Math.min(x0, p.pts[i]!); x1 = Math.max(x1, p.pts[i]!);
+      y0 = Math.min(y0, p.pts[i + 1]!); y1 = Math.max(y1, p.pts[i + 1]!);
+    }
+    return [x0 - 8, y0 - 8, x1 + 8, y1 + 8];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const t0 = f / 8;
+    const ph = t0 * Math.PI * 2;
+    const pts = p.pts;
+    let accum = 0;
+    for (let i = 2; i < pts.length; i += 2) {
+      const ax = pts[i - 2]!, ay = pts[i - 1]!, bx = pts[i]!, by = pts[i + 1]!;
+      const dx = bx - ax, dy = by - ay;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) continue;
+      const tx = dx / len, ty = dy / len;
+      let nx = -ty, ny = tx;
+      if (ny < 0) { nx = -nx; ny = -ny; }
+      const pad = 6;
+      const bx0 = Math.min(ax, bx) - pad, bx1 = Math.max(ax, bx) + pad;
+      const by0 = Math.min(ay, by) - pad, by1 = Math.max(ay, by) + pad;
+      fill(c, bx0, by0, bx1, by1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const s = (lx - ax) * tx + (ly - ay) * ty;
+        if (s < 0 || s > len) return 0;
+        const d = (lx - ax) * nx + (ly - ay) * ny;
+        // Strictly inside wet jade water channel (d in [-1.85 .. +1.85]), preserving cedar cheek & lip 0px clean!
+        if (d < -1.85 || d > 1.85) return 0;
+        const dist = accum + s;
+        // Seamless downstream-scrolling wave (32px wavelength advances 1 full wavelength per 8-frame loop!)
+        const flow = dist - t0 * 32;
+        const cyc = ((flow % 32) + 32) % 32;
+        const laneWave = Math.sin(flow * 0.1963495 + d * 1.15);
+        // Bubbling sunlit intake crest right at the Tsuji mouth lip (first 16px)
+        if (dist >= 1 && dist < 16) {
+          const intake = Math.sin(dist * 0.72 - ph * 2.0 + d * 1.4);
+          if (intake > 0.36 && Math.abs(d) < 1.35) return P.paper[0]!;
+          if (intake > -0.10) return P.jade[0]!;
+        }
+        // Crisp racing whitewater foam streaks gliding down the center of the water trough
+        if (Math.abs(d) < 1.15 && ((cyc > 2 && cyc < 11) || (cyc > 18 && cyc < 24))) {
+          if (Math.abs(d) < 0.65 && (cyc < 9 || (cyc > 19 && cyc < 23))) return P.paper[0]!;
+          return P.cloud[0]!;
+        }
+        // Sparkling sunlit turquoise-jade current highlights along the channel flanks
+        if (laneWave > 0.38) return d < 0.5 ? P.jade[0]! : P.jade[1]!;
+        if (laneWave < -0.52) return P.jade[3]!;
+        return 0;
+      });
+      accum += len;
     }
   },
 });

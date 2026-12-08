@@ -299,6 +299,46 @@ export function launchFlourish(
 }
 
 /**
+ * Subtle ride-motion atmosphere while soaring on the Kite Line (delicate pale wind-stream flecks)
+ * or descending the Yuemen Bamboo Flume (crisp jade-white water-spray droplets).
+ * Strictly reducedMotion-safe and 0.0 ms cost when not riding.
+ */
+export function rideMotionFx(
+  rideId: string,
+  pos: { x: number; y: number; facing: 1 | -1 },
+  vfx: { spawn(id: string, o: SpawnOptions): void },
+  tick: number,
+  opts: { reducedMotion?: boolean } = {},
+): boolean {
+  if (opts.reducedMotion) return false;
+  if (rideId === "kite-line") {
+    if (tick % 10 !== 0) return false;
+    vfx.spawn("feathers", {
+      x: pos.x + pos.facing * 24, y: pos.y - 0.52 * BODY_H, facing: -pos.facing,
+      colour: "#eef9fc", edge: "#a8d9e6",
+      params: {
+        count: 2, areaW: 36, areaH: 26, speedMin: 1.4, speedMax: 2.8,
+        spread: 32, angle: pos.facing > 0 ? 174 : 6, gravity: 0.004, lifeMin: 16, lifeMax: 26,
+      },
+    });
+    return true;
+  }
+  if (rideId === "flume") {
+    if (tick % 7 !== 0) return false;
+    vfx.spawn("sparks.hit", {
+      x: pos.x - pos.facing * 8, y: pos.y - 6, facing: -pos.facing,
+      scale: 0.48, colour: "#d4fbf8", edge: "#6ac8c4",
+      params: {
+        count: 2, speedMin: 1.1, speedMax: 2.4, spread: 70,
+        angle: pos.facing > 0 ? -135 : -45, gravity: 0.14, lifeMin: 9, lifeMax: 15,
+      },
+    });
+    return true;
+  }
+  return false;
+}
+
+/**
  * Ceremonial mountain temple bell ring VFX (Tsuji Crossroads & The Peak shrines): emits expanding antique-gold
  * harmonic soundwave rings, a warm golden bell gleam, and gentle drifting gold-blossom petals centered dead-on
  * the hanging bronze bonsho bell (reducedMotion-safe, zero FPS spike).

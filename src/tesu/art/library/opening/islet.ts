@@ -32,11 +32,11 @@ export interface IsletP {
   on?: ("pine" | "tree" | "lantern" | "torii" | "posts" | "reeds")[];
   /** Offset of the thing on top along the rock, -1..1 (default 0). */
   at?: number;
-  /** Optional split for kind="crag": "rock" bakes the static crag + ferns/reeds/pads, "pine" paints the live swaying pine only, "full" (default) paints both. */
-  part?: "full" | "rock" | "pine";
-  /** 0..7 seamless 8-frame lake-breeze sway cycle (used when kind="crag", part="pine"). */
+  /** Optional split: for kind="crag", "rock"/"pine"/"full"; for kind="reedbed", "flame" paints the live breathing stone-lantern candle only. */
+  part?: "full" | "rock" | "pine" | "flame";
+  /** 0..7 seamless 8-frame lake-breeze / lantern-flame cycle. */
   frame?: number;
-  /** Breeze phase offset in radians. */
+  /** Phase offset in radians. */
   phase?: number;
 }
 
@@ -180,6 +180,11 @@ function kasagiEnd(c: PaintCtx, x: number, y: number, pw: number): void {
 export const islet = definePainter<IsletP>("op.islet", {
   bounds(p) {
     if (p.kind) {
+      if (p.kind === "reedbed" && p.part === "flame") {
+        const lx = p.w * 0.12;
+        const kh = Math.max(5, p.h);
+        return [Math.floor(lx - 14), -kh - 36, Math.ceil(lx + 14), -kh + 2];
+      }
       if (p.kind === "crag" && p.part === "pine") {
         const dir = p.dir ?? 1;
         const reachFwd = p.w * 0.48 + p.h * 0.90 + 24;
@@ -654,9 +659,52 @@ function paintIslet(c: PaintCtx, p: IsletP): void {
   } else if (p.kind === "reedbed") {
     // a reed bed round a little mossy knoll and a small stone lantern
     const kh = Math.max(5, h);
+    const lx0 = w * 0.12;
+    const ly0 = -Math.max(0, islandTop(w * 0.04, w * 0.42, kh, seed + 1, 0)) + 1.5;
+    if (p.part === "flame") {
+      // Round 52 W31: Compact warm breathing amber-gold stone-lantern firebox flame (0px offset, 0 P.ink, reflects live in Kagami Lake!)
+      const H = 30;
+      const f = ((p.frame ?? 0) % 8 + 8) % 8;
+      const ang = (f / 8) * Math.PI * 2 + (p.phase ?? 0);
+      const pulse = 0.5 + 0.5 * Math.sin(ang);
+      const flicker = 0.5 + 0.5 * Math.sin(ang * 2 + 0.7);
+      const sway = Math.sin(ang + 0.4) * 0.45;
+      const wx0 = Math.round(c.X(lx0 - H * 0.05)), wx1 = Math.round(c.X(lx0 + H * 0.05));
+      const wy0 = Math.round(c.Y(ly0 - H * 0.76)), wy1 = Math.round(c.Y(ly0 - H * 0.66));
+      const fcx = (wx0 + wx1 - 1) * 0.5 + sway;
+      const fcy = wy1 - 1.0 - pulse * 0.35;
+      // 1. Breathing warm firebox aperture (ivory-gold heart -> amber rim)
+      for (let yy = wy0; yy < wy1; yy++) {
+        for (let xx = wx0; xx < wx1; xx++) {
+          const dist = Math.hypot((xx - fcx) * 0.9, (yy - fcy) * 0.85);
+          const col = dist < 0.75 + pulse * 0.25
+            ? (pulse > 0.45 ? P.ember[0]! : P.gold[0]!)
+            : dist < 1.55 + flicker * 0.35
+              ? (flicker > 0.5 ? P.ember[1]! : P.ember[2]!)
+              : P.ember[3]!;
+          c.buf.set(xx, yy, col);
+        }
+      }
+      // 2. Delicate warm amber catchlight along the carved stone firebox sill directly below the window
+      const sillY = wy1;
+      for (let dx = -2; dx <= 2; dx++) {
+        const sx = Math.round(c.X(lx0)) + dx;
+        if (Math.abs(dx) <= 1) {
+          c.buf.set(sx, sillY, pulse > 0.4 ? P.ember[2]! : P.ember[3]!);
+        } else if (pulse > 0.55) {
+          c.buf.set(sx, sillY, P.ember[3]!);
+        }
+      }
+      // 3. Subtle 1px warm mist spark breathing on alternate peak frames just outside the carved window lintel
+      if (pulse > 0.5) {
+        c.buf.set(wx0 - 1, wy1 - 1, P.ember[3]!);
+        c.buf.set(wx1, wy1 - 1, P.ember[3]!);
+      }
+      return;
+    }
     paintIsland(c, w * 0.08, w * 0.42, kh, seed + 1, 0, 1.4);
     reedPatch(c, -w * 0.22, w * 0.55, 34, 46, seed + 2);
-    lantern(c, w * 0.12, -Math.max(0, islandTop(w * 0.04, w * 0.42, kh, seed + 1, 0)) + 1.5, 30);
+    lantern(c, lx0, ly0, 30);
     reedPatch(c, w * 0.32, w * 0.4, 30, 30, seed + 3);
     pads(c, 0, w * 0.5, 14, seed + 30);
   } else if (p.kind === "crag") {

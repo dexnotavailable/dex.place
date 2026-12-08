@@ -128,7 +128,7 @@ function navLink(item: NavItem, current: PageId, variant: "bar" | "menu"): strin
       `${tile(item.icon, item.tone, "m")}<span>${esc(item.label)}</span>${icon("arrow", 3, "menu__arrow")}</a></li>`
     );
   }
-  return `<li><a class="nav__link" href="${href}"${aria} data-spy="${item.id}" data-tone="${item.tone}">${icon(item.icon, 2)}<span>${esc(item.label)}</span></a></li>`;
+  return `<li><a class="nav__link" href="${href}"${aria} data-spy="${item.id}" data-tone="${item.tone}">${icon(item.icon, 2, "nav__ic")}<span>${esc(item.label)}</span></a></li>`;
 }
 
 /** Which nav section a page belongs to. */
@@ -171,7 +171,7 @@ export function header(current: PageId): string {
 export function footer(current: PageId): string {
   const onHome = current === "home";
   const links = NAV.map(
-    (item) => `<li><a href="${navHref(item, onHome)}">${icon(item.icon, 2)}<span>${esc(item.label)}</span></a></li>`,
+    (item) => `<li><a href="${navHref(item, onHome)}">${icon(item.icon, 2, "ftr__ic")}<span>${esc(item.label)}</span></a></li>`,
   ).join("");
   return (
     `<footer class="ftr">` +
@@ -181,7 +181,7 @@ export function footer(current: PageId): string {
     `<div class="ftr__in wrap">` +
     `<a class="ftr__mark" href="${onHome ? "#site" : "/"}">${pixelMark(2)}<span class="sr">dex, home</span></a>` +
     `<nav class="ftr__nav" aria-label="Footer"><ul>${links}` +
-    `<li><a href="${onHome ? "#world" : "/#world"}">${icon("up", 2)}<span>World</span></a></li></ul></nav>` +
+    `<li><a href="${onHome ? "#world" : "/#world"}">${icon("up", 2, "ftr__ic")}<span>World</span></a></li></ul></nav>` +
     `<div class="ftr__side">` +
     `<a class="ftr__kofi pop" href="${KOFI_URL}" rel="noopener">${icon("heart", 2)}<span>Ko-fi</span>${icon("external", 2)}</a>` +
     `<span class="ftr__sleepy" aria-hidden="true">${icon("sleepy", 3)}</span>` +

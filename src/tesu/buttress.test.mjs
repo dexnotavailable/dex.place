@@ -2333,3 +2333,49 @@ test("Round 51 W30: Mirrored Kagami Crag Islet Pine & Gate Road Cliffside Pines 
     assert.ok(canopyDiff >= 3000, `W30 ${id} canopy boughs sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
   }
 });
+
+test("Round 52 W31: Animated East Pavilion 4F Imperial Kite & Kagami Reedbed Islet Lantern Flame (0 P.ink)", () => {
+  const world = buildWorld();
+
+  // 1. East Pavilion 4F Imperial Kite: live 8f @ 6fps hover, wingtip flex & double silk tail streamers (0 P.ink)
+  const kt = world.sprites.find((s) => s.id === "kite");
+  assert.ok(kt && kt.plane === "play" && kt.kind === "kite" && kt.frames === 8 && kt.fps === 6 && kt.reflect === false, "W31 kite sprite configured cleanly (8f @ 6fps)");
+  {
+    const bb = painter("kite").bounds(kt.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("kite").paint(ctxFor(f0, 1, 0, 0, kt.seed), { ...kt.p, frame: 0 });
+    painter("kite").paint(ctxFor(f2, 1, 0, 0, kt.seed), { ...kt.p, frame: 2 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f2.px[i]) diff++;
+      if (f0.px[i] === P.ink || f2.px[i] === P.ink) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W31 kite paints 0 P.ink (got ${inkPx})`);
+    assert.ok(diff >= 3500, `W31 kite hover, wingtip flex & double silk tails animate crisply f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Kagami Reedbed Stone Lantern: warm breathing amber firebox flame locked 0px to reedbed islet & mirrored in Kagami Lake
+  const rb = world.pieces.find((p) => p.kind === "op.islet" && p.p?.kind === "reedbed");
+  assert.ok(rb && rb.plane === "back" && rb.seed === 7919 * 3100, "W31 reedbed islet piece present with exact seed");
+  const fl = world.sprites.find((s) => s.id === "islet-reedbed-flame");
+  assert.ok(fl && fl.plane === "back" && fl.kind === "op.islet" && fl.p?.kind === "reedbed" && fl.p?.part === "flame" && fl.frames === 8 && fl.fps === 5 && fl.reflect === true && fl.seed === 7919 * 3100, "W31 islet-reedbed-flame configured cleanly with live Kagami Lake reflection");
+  assert.equal(fl.x, rb.x, "W31 islet-reedbed-flame x locked 0px to reedbed islet");
+  assert.equal(fl.y, rb.y, "W31 islet-reedbed-flame y locked 0px to reedbed islet");
+  {
+    const bb = painter("op.islet").bounds(fl.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f4 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("op.islet").paint(ctxFor(f0, 1, 0, 0, fl.seed), { ...fl.p, frame: 0 });
+    painter("op.islet").paint(ctxFor(f4, 1, 0, 0, fl.seed), { ...fl.p, frame: 4 });
+    let diff = 0, inkPx = 0, litPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] || f4.px[i]) litPx++;
+      if (f0.px[i] !== f4.px[i]) diff++;
+      if (f0.px[i] === P.ink || f4.px[i] === P.ink) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W31 islet-reedbed-flame paints 0 P.ink (got ${inkPx})`);
+    assert.ok(litPx >= 10 && litPx <= 40, `W31 islet-reedbed-flame stays compact inside miniature firebox (litPx=${litPx})`);
+    assert.ok(diff >= 6, `W31 islet-reedbed-flame breathes warmly f0->f4 (diff=${diff}px)`);
+  }
+});

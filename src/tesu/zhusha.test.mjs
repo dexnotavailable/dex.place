@@ -1614,3 +1614,43 @@ test("Round 51 G32: SpriteRenderer sub-8ms hot-loop trims lock reflection vertic
   assert.ok(spSrc.includes("else if (ay + by0 * g >= mirror + 8 || ay + by1 * g <= 2 * mirror - cam.H - my)"), "SpriteRenderer vertically culls off-screen painted sprites before frame lookup in reflection pass");
   assert.ok(spSrc.includes("SpriteRenderer.bootBounds.set(def.id, b)"), "boundsOf back-populates SpriteRenderer.bootBounds for planeSprites() frustum culling");
 });
+
+test("Round 52 G33: Kite Line wind-stream flecks & Bamboo Flume water-spray droplets ride FX (reducedMotion-safe, FEEL.ult locked false)", async () => {
+  const { rideMotionFx } = await import("./zhusha/controller.ts");
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+
+  // 1) Kite Line aerial soar: pale wind-stream flecks every 10 ticks, suppressed under reducedMotion
+  const kVfx = [];
+  let kFired = 0;
+  for (let t = 1; t <= 20; t++) {
+    if (rideMotionFx("kite-line", { x: 420 * H, y: 64 * H, facing: -1 }, { spawn: (id, o) => { kVfx.push({ id, ...o }); } }, t, { reducedMotion: false })) kFired++;
+  }
+  assert.equal(kFired, 2, "Kite Line emits wind-stream flecks on 10-tick cadence");
+  assert.ok(kVfx.every((v) => v.id === "feathers" && v.colour === "#eef9fc" && v.params?.count === 2), "Kite Line flecks are delicate 2-count pale wind streams");
+  const kRmVfx = [];
+  for (let t = 1; t <= 20; t++) {
+    assert.equal(rideMotionFx("kite-line", { x: 420 * H, y: 64 * H, facing: -1 }, { spawn: (id, o) => { kRmVfx.push({ id, ...o }); } }, t, { reducedMotion: true }), false);
+  }
+  assert.equal(kRmVfx.length, 0, "reducedMotion suppresses Kite Line wind flecks cleanly");
+
+  // 2) Bamboo Flume descent: crisp jade-white water-spray droplets every 7 ticks, suppressed under reducedMotion
+  const fVfx = [];
+  let fFired = 0;
+  for (let t = 1; t <= 21; t++) {
+    if (rideMotionFx("flume", { x: 365 * H, y: 88 * H, facing: -1 }, { spawn: (id, o) => { fVfx.push({ id, ...o }); } }, t, { reducedMotion: false })) fFired++;
+  }
+  assert.equal(fFired, 3, "Bamboo Flume emits water-spray droplets on 7-tick cadence");
+  assert.ok(fVfx.every((v) => v.id === "sparks.hit" && v.colour === "#d4fbf8" && v.params?.count === 2), "Bamboo Flume spray emits crisp 2-count jade-white water droplets");
+  assert.equal(rideMotionFx("flume", { x: 365 * H, y: 88 * H, facing: -1 }, { spawn() {} }, 7, { reducedMotion: true }), false, "reducedMotion suppresses Flume water spray");
+  assert.equal(rideMotionFx("silk-line", { x: 200 * H, y: 120 * H, facing: 1 }, { spawn() {} }, 10, { reducedMotion: false }), false, "Non-kite/flume rides emit zero extra rideMotionFx");
+  assert.ok(gameSrc.includes("rideMotionFx(active.def.id"), "TesuGame wires rideMotionFx strictly inside active ride simTick");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 52 G33: Atmos & PlaneRenderer GPU scissor culling and zero-alloc uniform buffers protect sub-8ms live p95", () => {
+  const atmosSrc = readFileSync(join(import.meta.dirname, "render/atmos.ts"), "utf8");
+  const planesSrc = readFileSync(join(import.meta.dirname, "render/planes.ts"), "utf8");
+  assert.ok(atmosSrc.includes("private mistArr = new Float32Array(16)") && atmosSrc.includes("private poolArr = new Float32Array(64)") && atmosSrc.includes("private holdArr = new Float32Array(12)"), "Atmos reuses uniform Float32Arrays instead of per-call heap allocations");
+  assert.ok(atmosSrc.includes("gl.enable(gl.SCISSOR_TEST);") && atmosSrc.includes("gl.scissor(0, h - yBot, w, yBot - yTop);") && atmosSrc.includes("gl.scissor(sx0, h - yBot, sx1 - sx0, yBot - yTop);"), "Atmos scissors drawWater, drawMist, and mirrored drawFog strictly to active screen bands");
+  assert.ok(planesSrc.includes("const ZERO_OFF:") && planesSrc.includes("const DEFAULT_SHOW_AT:"), "PlaneRenderer eliminates per-quad/per-plane tuple allocations");
+});

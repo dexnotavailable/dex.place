@@ -235,7 +235,7 @@ function eastward(b: WorldBuilder): void {
     const t = i / 24, u = 1 - t;
     kp.push(u * u * u * K[0]! + 3 * u * u * t * K[2]! + 3 * u * t * t * K[4]! + t * t * t * K[6]!, u * u * u * K[1]! + 3 * u * u * t * K[3]! + 3 * u * t * t * K[5]! + t * t * t * K[7]!);
   }
-  b.sprite({ id: "kite", plane: "play", kind: "kite", x: kp[0]!, y: kp[1]!, p: {}, frames: 1 });
+  b.sprite({ id: "kite", plane: "play", kind: "kite", x: kp[0]!, y: kp[1]!, p: {}, frames: 8, fps: 6, reflect: false });
   b.ride({ id: "kite-line", pts: kp, secs: 22, cars: ["kite"], hang: kh, oneWay: true, top: { x: h(372), y: PEAK_Y, anchor: 0.42, secs: 4 } });
   b.track({ id: "kite-line", x0: h(362), x1: h(464), y0: h(14), y1: h(62), when: "ride:kite-line", keys: [
     { x: h(362), zoom: 0.62, anchor: 0.5, horizon: 0.42, lead: -0.06 },
