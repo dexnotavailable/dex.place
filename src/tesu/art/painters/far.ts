@@ -623,6 +623,15 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
                 : flow > 0.58 ? P.cloud[1]!
                 : flow > 0.46 ? P.cloud[2]!
                 : flow > 0.34 ? P.jade[1]! : P.jade[2]!;
+              // (Dex 12-09: "some are hard and not animated") foam dashes running down the strands: the ribbons are
+              // long vertical streaks, which look the same moved down, so the crossfade alone read as a flicker. Each
+              // 1.5 px column along the fall's own line has its own phase and length; 8 px a frame, a 32 px loop
+              const ck = Math.floor(rx / 1.5) + 4096;
+              if (hash1(ck, f.fseed + 91) >= 0.3) {
+                const len = 2 + Math.floor(hash1(ck, f.fseed + 92) * 4);
+                const t = (((dropY - fIdx * 8 + hash1(ck, f.fseed + 93) * 32) % 32) + 32) % 32;
+                if (t < len) col = col === P.cloud[0] ? P.jade[0]! : col === P.cloud[1] || col === P.cloud[2] ? P.cloud[0]! : P.cloud[1]!;
+              }
             }
             b.set(x, y, col);
           }
