@@ -1863,38 +1863,76 @@ function ppAlong(pts: [number, number][], t: number): [number, number] {
   return [ax + (bx - ax) * k, ay + (by - ay) * k];
 }
 
+// (Dex 12-09, the pines' limbs read as lumber: "parts like these") a limb is a curve through its points (Catmull-Rom:
+// it bends where they kink instead of breaking at an angle like boards butted together), lit on its upper side like
+// the trunk (it was lit underneath, which reads as a plank seen from below), its tone bands wandering along it and
+// its bark broken into short plates along its own length (not blocks on the world's grid), tapering to a point at the
+// tip (not a square cut), and, given `inside` (how far into the trunk a point lies: 0 at its bark's edge, 1 at its
+// centre), growing out of the trunk on a flared base instead of lying across it: the limb's bark runs over the trunk's
+// lit rim to a ragged line part way in, where the trunk's own bark takes over (no straight seam either way).
 function ppLimb(
   c: PaintCtx, pts: [number, number][], w0: number, w1: number, seed: number,
-  root = false, taper = 1.4, knots: number[] = [],
+  root = false, taper = 1.4, knots: number[] = [], inside?: (x: number, y: number) => number,
 ): void {
   const b = c.buf, d = c.d;
-  for (let k = 0; k + 1 < pts.length; k++) {
-    const [ax, ay] = pts[k]!, [bx, by] = pts[k + 1]!;
-    const len = Math.hypot(bx - ax, by - ay);
-    const steps = Math.max(2, Math.ceil(len * d * 1.4));
-    const nx = -(by - ay) / Math.max(1e-6, len), ny = (bx - ax) / Math.max(1e-6, len);
-    for (let s = 0; s <= steps; s++) {
-      const t = s / steps;
-      const u = (k + t) / (pts.length - 1);
-      let w = Math.max(1 / d, w0 + (w1 - w0) * Math.pow(u, taper));
-      for (const kn of knots) w *= 1 + 0.42 * Math.exp(-Math.pow((u - kn) * 26, 2));
-      const px = ax + (bx - ax) * t, py = ay + (by - ay) * t;
-      for (let o = -w / 2; o <= w / 2; o += 0.5 / d) {
-        const q = o / Math.max(0.5, w / 2);
-        const up = ny < 0 ? -q : q;
-        let i = up > 0.45 ? 0 : up > -0.2 ? 1 : up > -0.7 ? 2 : 3;
-        if (d >= 0.5 && w * d > 3 && hash(Math.round((px + nx * o) * d / 2), Math.round((py + ny * o) * d / 3), seed) < 0.14) {
-          i = Math.min(4, i + 1);
-        }
-        if (root) {
-          if (up > 0.2 && vnoise((px + nx * o) / 2.5, (py + ny * o) / 2, seed + 7) > 0.58) {
-            b.set(Math.round(c.X(px + nx * o)), Math.round(c.Y(py + ny * o)), P.moss[up > 0.6 ? 3 : 5]!);
-            continue;
-          }
-          i = Math.min(4, i + 1);
-        }
-        b.set(Math.round(c.X(px + nx * o)), Math.round(c.Y(py + ny * o)), PEAK_BARK[i]!);
+  const n = pts.length;
+  if (n < 2) return;
+  const pt = (i: number): [number, number] => pts[Math.max(0, Math.min(n - 1, i))]!;
+  const samples: { x: number; y: number; nx: number; ny: number; s: number; u: number }[] = [];
+  let L = 0;
+  for (let k = 0; k + 1 < n; k++) {
+    const [x0, y0] = pt(k - 1), [x1, y1] = pt(k), [x2, y2] = pt(k + 1), [x3, y3] = pt(k + 2);
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(2, Math.ceil(len * d * 2));
+    for (let st = k === 0 ? 0 : 1; st <= steps; st++) {
+      const t = st / steps, t2 = t * t, t3 = t2 * t;
+      const x = 0.5 * (2 * x1 + (x2 - x0) * t + (2 * x0 - 5 * x1 + 4 * x2 - x3) * t2 + (3 * x1 - x0 - 3 * x2 + x3) * t3);
+      const y = 0.5 * (2 * y1 + (y2 - y0) * t + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2 + (3 * y1 - y0 - 3 * y2 + y3) * t3);
+      let dx = 0.5 * ((x2 - x0) + 2 * (2 * x0 - 5 * x1 + 4 * x2 - x3) * t + 3 * (3 * x1 - x0 - 3 * x2 + x3) * t2);
+      let dy = 0.5 * ((y2 - y0) + 2 * (2 * y0 - 5 * y1 + 4 * y2 - y3) * t + 3 * (3 * y1 - y0 - 3 * y2 + y3) * t2);
+      const dl = Math.hypot(dx, dy);
+      if (dl < 1e-6) { dx = x2 - x1; dy = y2 - y1; }
+      const m = Math.max(1e-6, Math.hypot(dx, dy));
+      const prev = samples[samples.length - 1];
+      if (prev) L += Math.hypot(x - prev.x, y - prev.y);
+      samples.push({ x, y, nx: -dy / m, ny: dx / m, s: L, u: (k + t) / (n - 1) });
+    }
+  }
+  // where the limb's centre leaves the trunk: its base flares out from there
+  let s0 = 0;
+  if (inside) for (const q of samples) { if (inside(q.x, q.y) <= 0) { s0 = q.s; break; } }
+  const merge = (X: number, Y: number): number => 0.22 + 0.3 * vnoise(X / 2.2, Y / 3, seed + 5);
+  const tipLen = Math.min(L * 0.3, Math.max(4, w1 * 2.6));
+  for (const q of samples) {
+    const { x: px, y: py, nx, ny, s, u } = q;
+    let w = Math.max(1 / d, w0 + (w1 - w0) * Math.pow(u, taper));
+    for (const kn of knots) w *= 1 + 0.42 * Math.exp(-Math.pow((u - kn) * 26, 2));
+    if (inside) w *= 1 + 0.45 * Math.exp(-Math.max(0, s - s0) / Math.max(1, w0 * 0.5));
+    if (!root) w = Math.max(1 / d, w * (0.2 + 0.8 * ppSmooth01(0, tipLen, L - s)));
+    const wob = (vnoise1(s / 6, seed + 3) - 0.5) * 0.36;
+    for (let o = -w / 2; o <= w / 2; o += 0.5 / d) {
+      const X = px + nx * o, Y = py + ny * o;
+      if (inside && inside(X, Y) > merge(X, Y)) continue;
+      const qq = o / Math.max(0.5, w / 2);
+      // the normal points up the screen when ny < 0: that side is the limb's top, lit like the trunk's sunward side
+      const up = ny < 0 ? qq : -qq;
+      const uw = up + wob;
+      let i = uw > 0.5 ? 0 : uw > -0.1 ? 1 : uw > -0.6 ? 2 : 3;
+      if (w * d > 2.5 && up < -0.84) i = 4;
+      if (root && up > 0.2 && vnoise(X / 2.5, Y / 2, seed + 7) > 0.58) {
+        b.set(Math.round(c.X(X)), Math.round(c.Y(Y)), P.moss[up > 0.6 ? 3 : 5]!);
+        continue;
       }
+      if (d >= 0.5 && w * d > 3) {
+        const pl = vnoise(s / 3.2, o / 1.5, seed + 8);
+        if (pl > 0.68) i = Math.min(4, i + 1);
+        else if (pl < 0.17 && up > -0.3 && i < 4) {
+          b.set(Math.round(c.X(X)), Math.round(c.Y(Y)), P.timber[up > 0.4 ? 2 : 3]!);
+          continue;
+        }
+      }
+      if (root) i = Math.min(4, i + 1);
+      b.set(Math.round(c.X(X)), Math.round(c.Y(Y)), PEAK_BARK[i]!);
     }
   }
 }
@@ -1981,6 +2019,16 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
     const at = (u: number): [number, number] => ppAlong(pts, u);
     const spread = p.roots ?? H * 0.18, grip = p.grip ?? H * 0.16;
     const w0 = tw(0);
+    // the trunk's half-width at a height (its bark's wobble; it narrows into the crown instead of ending as a post), and
+    // how deep a point lies inside it, for the limbs that grow out of it (ppLimb)
+    const halfAt = (ly: number, u: number): number =>
+      tw(u) / 2 * (1 + 0.1 * (vnoise1(ly / 9, seed + 7) - 0.5)) * (1 - 0.5 * ppSmooth01(0.82, 1, u));
+    const inTrunk = (x: number, y: number): number => {
+      if (y < -H * 0.72 - 4 || y > 4) return -1;
+      const u = clamp(-y / (H * 0.72), 0, 1);
+      const half = Math.max(0.5, halfAt(y, u));
+      return 1 - Math.abs(x - at(u)[0]) / half;
+    };
 
     // 2. Gnarled trunk painted row-by-row with sun-lit timber bark plates & mossy root collar
     {
@@ -1991,7 +2039,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         const ly = c.ly(y + 0.5);
         const u = clamp(-ly / (H * 0.72), 0, 1);
         const [mx] = at(u);
-        let half = tw(u) / 2 * (1 + 0.1 * (vnoise1(ly / 9, seed + 7) - 0.5));
+        let half = halfAt(ly, u);
         if (u < 0.09) half *= 1 + ((0.09 - u) / 0.09) * 0.82;
         const X0 = Math.round(c.X(mx - half)), X1 = Math.round(c.X(mx + half));
         for (let x = Math.max(X0, b.ox); x < Math.min(X1, b.x1); x++) {
@@ -2086,15 +2134,22 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         [ax + side * len * kink + tipDx * 0.38, ay - rise * (0.2 + 0.5 * midR) + tipDy * 0.35],
         [ax + side * len + tipDx, ay - rise + tipDy],
       ];
+      // (Dex 12-09) a bough just under or over the great arm, on its side, ran alongside it like a second plank: left
+      // out (its pads' draws kept, so the rest of the tree is unchanged)
+      if (great && side === dir && Math.abs(u - p.arm![1]) < 0.1) {
+        nextSize();
+        if (len > H * 0.16 * 0.5) nextSize();
+        continue;
+      }
       // (Dex 12-09: "branches cut a little abruptly") boughs taper into the pad they carry instead of thinning to a hair
-      ppLimb(c, ap, Math.max(2.2, tw(u) * 0.46), 2.2, seed + 60 + i, false, 0.9, [0.45]);
+      ppLimb(c, ap, Math.max(2.2, tw(u) * 0.46), 2.2, seed + 60 + i, false, 0.9, [0.45], inTrunk);
       const [ex, ey] = ap[2]!;
       const pr = H * 0.13 * ps * nextSize();
       const padFlutterX = dir * gust(u * 0.8 + i * 0.55 + 0.3) * 1.1;
       const padFlutterY = gust(u * 0.8 + i * 0.55 + 1.1) * 0.7;
       masses.push({
-        x: ex + side * pr * 0.3 + padFlutterX,
-        y: ey - pr * 0.35 + padFlutterY,
+        x: ex + side * pr * 0.22 + padFlutterX,
+        y: ey - pr * 0.2 + padFlutterY,
         r: pr, s: seed + 200 + i * 17, dark: great ? 0.12 : 0,
         stem: [ex - side * pr * 0.35, ey + 0.5], bounce: great ? 0.5 : 0.25, under: false,
       });
@@ -2157,7 +2212,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         ppLimb(c, fp, tw(au) * 0.42, 1.6, seed + 85, false, 0.9, [0.5]);
         const [qx, qy] = fp[2]!;
         const pr = H * 0.13 * ps * nextSize();
-        masses.push({ x: qx + dir * pr * 0.3, y: qy - pr * 0.4, r: pr, s: seed + 350, dark: 0.12, stem: [qx, qy + 0.5], bounce: 0.8, under: false });
+        masses.push({ x: qx + dir * pr * 0.22, y: qy - pr * 0.22, r: pr, s: seed + 350, dark: 0.12, stem: [qx, qy + 0.5], bounce: 0.8, under: false });
         const [mx, my] = ppAlong(fp, 0.5);
         const pr2 = H * 0.09 * ps * nextSize();
         masses.push({ x: mx - dir * pr2 * 0.2, y: my - pr2 * 0.55, r: pr2, s: seed + 360, dark: 0.12, stem: [mx, my], bounce: 0.8, under: false });
@@ -2187,10 +2242,10 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
       });
       for (const m of unders) needlePad(c, m.x, m.y, m.r * 2.7, m.r * 0.85, m.s, m.dark, { stem: m.stem, bounce: m.bounce });
       // (the trunk's new girth carries into the arm: no more of it than the trunk has there, and a tip that ends in its pad)
-      ppLimb(c, ap, tw(au) * 1.02, 4.2, seed + 80, false, 0.95, [0.18, 0.41, 0.66]);
+      ppLimb(c, ap, tw(au) * 1.02, 4.2, seed + 80, false, 0.95, [0.18, 0.41, 0.66], inTrunk);
       const [tx, ty] = ap[segs]!;
       const prT = H * 0.14 * ps * nextSize();
-      masses.push({ x: tx + dir * prT * 0.5, y: ty - prT * 0.45, r: prT, s: seed + 400, dark: 0.12, stem: [tx, ty], bounce: 1, under: false });
+      masses.push({ x: tx + dir * prT * 0.3, y: ty - prT * 0.22, r: prT, s: seed + 400, dark: 0.12, stem: [tx, ty], bounce: 1, under: false });
     }
 
     const [tx, ty] = pts[16]!;
