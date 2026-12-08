@@ -157,8 +157,8 @@ export interface MoveWorld {
   slopeAt?(x: number, y: number): number;
   /** Active walkable surface beneath her (stone, wood, tile, grass, earth, water) for tactile footstep dust. */
   readonly lastSurface?: string;
-  /** Currently occupied walk segment (used to grant forgiving coyote/jump-buffer feel on narrow Pillar Hop spires). */
-  readonly standingOn?: { name?: string } | null;
+  /** Currently occupied walk segment (used to grant forgiving coyote/jump-buffer feel on narrow Pillar Hop spires & stair climb micro-dust). */
+  readonly standingOn?: { name?: string; stair?: boolean } | null;
   /** (qdust 10-21 r2) A wall or a cliff face stopping an effect rolling along a floor from x0 to x1 (collide.ts). */
   fxBlocked?(x0: number, x1: number, floor: number, dir: number): boolean;
 }
@@ -1278,7 +1278,8 @@ export class Zhusha {
     } else if (b.grounded && ax !== 0 && Math.abs(b.vx) > V * 0.72) {
       // Tactile surface-matched sprint footstep dust puffs + wet-slate spray pearls / boardwalk warm timber motes
       const onSlope = Math.abs(this.slope) > 0.14;
-      const cadence = onSlope ? 8 : 11;
+      const onStair = !!world.standingOn?.stair;
+      const cadence = onSlope || onStair ? 8 : 11;
       if (this.tick % cadence === 0) {
         this.host.vfx.spawn("dust.kick", { x: b.x - ax * 8, y: b.y, facing: -ax, scale: onSlope ? 0.62 : 0.48, colour: dustCol });
         if (!this.host.feel.reducedMotion) {
@@ -1294,8 +1295,21 @@ export class Zhusha {
               colour: "#d9a96c", edge: "#8f6236",
               params: { count: 2, areaW: 10, areaH: 4, speedMin: 0.3, speedMax: 0.85, spread: 60, angle: -145, gravity: 0.012, lifeMin: 14, lifeMax: 22 },
             });
+          } else if (onStair && ax * this.slope < -0.05) {
+            this.host.vfx.spawn("dust.kick", {
+              x: b.x - ax * 4, y: b.y, facing: -ax, scale: 0.42, colour: dustCol,
+              params: { count: 2, speedMin: 0.4, speedMax: 1.0, spread: 45, angle: ax > 0 ? -150 : -30, lifeMin: 8, lifeMax: 14 },
+            });
           }
         }
+      }
+    } else if (!this.host.feel.reducedMotion && b.grounded && ax !== 0 && !!world.standingOn?.stair && Math.abs(b.vx) > V * 0.32 && ax * this.slope < -0.05) {
+      // Subtle surface-matched tread micro-dust while climbing stone or timber stairs (reducedMotion-safe, 0.0 ms idle cost)
+      if (this.tick % 9 === 0) {
+        this.host.vfx.spawn("dust.kick", {
+          x: b.x - ax * 5, y: b.y, facing: -ax, scale: 0.44, colour: dustCol,
+          params: { count: 2, speedMin: 0.4, speedMax: 1.0, spread: 45, angle: ax > 0 ? -150 : -30, lifeMin: 8, lifeMax: 14 },
+        });
       }
     }
     // jump (responsive +2 tick jump-buffer on steep diagonal slopes & narrow Pillar Hop spires alongside coyote-time)

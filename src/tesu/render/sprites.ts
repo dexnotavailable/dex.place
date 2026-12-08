@@ -599,6 +599,8 @@ export class SpriteRenderer {
     let snapPlane = false;
     let baseLevel = 1;
     let lastTex: WebGLTexture | null = null;
+    let lastFlip = -1, lastReveal = -1, lastFade = look.fade, lastWhite = -1, lastCell = -1, lastSolid = 0;
+    let lastOx = -1, lastOy = -1, lastW = -1, lastH = -1, lastFoot0 = -1, lastFoot1 = -1;
     for (let i = 0; i < defs.length; i++) {
       const def = defs[i]!;
       if (def.hidden) continue;
@@ -629,19 +631,41 @@ export class SpriteRenderer {
         gl.bindTexture(gl.TEXTURE_2D, fr.tex);
         lastTex = fr.tex;
       }
-      gl.uniform2f(u.uSize!, fr.w, fr.h);
-      if (u.uOrigin) gl.uniform2f(u.uOrigin, fr.ox ?? 0, fr.oy ?? 0);
-      gl.uniform1f(u.uFlip!, pos.flip ? 1 : 0);
-      gl.uniform1f(u.uReveal!, def.reveal ?? 1);
+      if (fr.w !== lastW || fr.h !== lastH) {
+        gl.uniform2f(u.uSize!, fr.w, fr.h);
+        lastW = fr.w; lastH = fr.h;
+      }
+      if (u.uOrigin) {
+        const ox = fr.ox ?? 0, oy = fr.oy ?? 0;
+        if (ox !== lastOx || oy !== lastOy) {
+          gl.uniform2f(u.uOrigin, ox, oy);
+          lastOx = ox; lastOy = oy;
+        }
+      }
+      const flipV = pos.flip ? 1 : 0;
+      if (flipV !== lastFlip) { gl.uniform1f(u.uFlip!, flipV); lastFlip = flipV; }
+      const revV = def.reveal ?? 1;
+      if (revV !== lastReveal) { gl.uniform1f(u.uReveal!, revV); lastReveal = revV; }
       // (a giant set deep in the distance takes its own haze; everything else its plane's)
-      gl.uniform1f(u.uFade!, def.fade ?? look.fade);
-      gl.uniform1f(u.uWhite!, def.white ?? 0);
+      const fadeV = def.fade ?? look.fade;
+      if (fadeV !== lastFade) { gl.uniform1f(u.uFade!, fadeV); lastFade = fadeV; }
+      const whiteV = def.white ?? 0;
+      if (whiteV !== lastWhite) { gl.uniform1f(u.uWhite!, whiteV); lastWhite = whiteV; }
       const rx0 = Math.round(x0), ry0 = Math.round(y0), rx1 = rx0 + Math.round(fr.w * k), ry1 = ry0 + Math.round(fr.h * k);
       gl.uniform4f(u.uRect!, rx0, ry0, rx1, ry1);
       if (u.uRectF) gl.uniform4f(u.uRectF, rx0, ry0, rx1, ry1);
-      if (u.uCell) gl.uniform1f(u.uCell, snap ? 2 : 1);
-      if (u.uFoot) gl.uniform2f(u.uFoot, def.fadeFoot?.[0] ?? 0, def.fadeFoot?.[1] ?? 0);
-      if (u.uSolid) gl.uniform1f(u.uSolid, def.solid ? 1 : 0);
+      if (u.uCell) {
+        const cellV = snap ? 2 : 1;
+        if (cellV !== lastCell) { gl.uniform1f(u.uCell, cellV); lastCell = cellV; }
+      }
+      if (u.uFoot) {
+        const f0 = def.fadeFoot?.[0] ?? 0, f1 = def.fadeFoot?.[1] ?? 0;
+        if (f0 !== lastFoot0 || f1 !== lastFoot1) { gl.uniform2f(u.uFoot, f0, f1); lastFoot0 = f0; lastFoot1 = f1; }
+      }
+      if (u.uSolid) {
+        const solidV = def.solid ? 1 : 0;
+        if (solidV !== lastSolid) { gl.uniform1f(u.uSolid, solidV); lastSolid = solidV; }
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
     if (dry) return;

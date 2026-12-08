@@ -1057,3 +1057,61 @@ test("Round 52 P32: Zero floating Tsuji bamboo flume struts & live sunlit flume 
   assert.ok(flowPx >= 450, `yuemen.flumeflow renders crisp sunlit ripple streaks along upper chute (${flowPx} px)`);
   assert.ok(flowDiff >= 450, `yuemen.flumeflow visibly glides downstream between f0 and f4 (${flowDiff} diff px)`);
 });
+
+test("Round 53 P33: Yuemen lower aqueduct whitewater chute flow & central Moon-Gate arch hearthlight", () => {
+  const w = buildWorld();
+  const flLow = w.sprites.find((s) => s.id === "yuemen-flume-flow-lower" && s.kind === "yuemen.flumeflow");
+  const flChute = w.sprites.find((s) => s.id === "yuemen-flume-flow-chute" && s.kind === "yuemen.flumeflow");
+  assert.ok(flLow && (flLow.frames ?? 1) >= 8 && (flLow.fps ?? 0) >= 8 && flLow.reflect === false, `yuemen-flume-flow-lower live (${flLow?.frames}f @ ${flLow?.fps}fps)`);
+  assert.ok(flChute && (flChute.frames ?? 1) >= 8 && (flChute.fps ?? 0) >= 8 && flChute.reflect === false, `yuemen-flume-flow-chute live (${flChute?.frames}f @ ${flChute?.fps}fps)`);
+
+  // Verify lower chute visibly glides whitewater ripples & leaks 0px onto outer cedar rail (|d| > 2.2px)
+  const cf0 = new IdxBuf(440, 360), cf4 = new IdxBuf(440, 360);
+  painter("yuemen.flumeflow").paint(ctxFor(cf0, 1, 20, 20, 7919 * 7982), { ...flChute.p, frame: 0 });
+  painter("yuemen.flumeflow").paint(ctxFor(cf4, 1, 20, 20, 7919 * 7982), { ...flChute.p, frame: 4 });
+  let chutePx = 0, chuteDiff = 0, railBleed = 0;
+  const pts = flChute.p.pts;
+  const seg0Dx = pts[2] - pts[0], seg0Dy = pts[3] - pts[1], seg0Len = Math.hypot(seg0Dx, seg0Dy);
+  const s0Tx = seg0Dx / seg0Len, s0Ty = seg0Dy / seg0Len;
+  let s0Nx = -s0Ty, s0Ny = s0Tx;
+  if (s0Ny < 0) { s0Nx = -s0Nx; s0Ny = -s0Ny; }
+  for (let y = 0; y < 360; y++) {
+    for (let x = 0; x < 440; x++) {
+      const a = cf0.get(x, y), b = cf4.get(x, y);
+      if (a !== 0) chutePx++;
+      if (a !== b) chuteDiff++;
+    }
+  }
+  // Probe along mid-span of chute segment 0 at d = +5px (outer cedar plank) and d = -5px (back cheek wall)
+  for (let s = 30; s < seg0Len - 30; s += 4) {
+    for (const dOff of [-5, 5]) {
+      const px = Math.round(20 + pts[0] + s0Tx * s + s0Nx * dOff);
+      const py = Math.round(20 + pts[1] + s0Ty * s + s0Ny * dOff);
+      if (cf0.get(px, py) !== 0 || cf4.get(px, py) !== 0) railBleed++;
+    }
+  }
+  assert.ok(chutePx >= 500, `yuemen-flume-flow-chute renders dense sunlit ripples (${chutePx} px)`);
+  assert.ok(chuteDiff >= 500, `yuemen-flume-flow-chute visibly glides downstream (${chuteDiff} diff px)`);
+  assert.equal(railBleed, 0, `yuemen-flume-flow-chute leaks 0px onto cedar timber rails (got ${railBleed})`);
+
+  // Verify central Moon-Gate arch alcove (`nx=0, ni=3`) breathes warmly inside `yuemen.domeglow` with 0px voussoir bleed
+  const dg0 = new IdxBuf(160, 160), dg4 = new IdxBuf(160, 160);
+  // Central niche center at lx = 0, ly = -2400 + 222 + 43.2 = -2134.8
+  painter("yuemen.domeglow").paint(ctxFor(dg0, 1, 80, 2135 + 80, 7919), { r: 2400, frame: 0 });
+  painter("yuemen.domeglow").paint(ctxFor(dg4, 1, 80, 2135 + 80, 7919), { r: 2400, frame: 4 });
+  let archLit = 0, archDiff = 0, voussoirBleed = 0;
+  for (let y = 0; y < 160; y++) {
+    for (let x = 0; x < 160; x++) {
+      const a = dg0.get(x, y), b = dg4.get(x, y);
+      if (a !== 0) archLit++;
+      if (a !== b) archDiff++;
+      // Outer carved stone voussoir ring sits at archR in [52.5 .. 63] around (80, 80 - 11.5)
+      const dx = x - 80, dy = y - 80;
+      const archR = dy < -11.5 ? Math.hypot(dx, dy + 11.5) : Math.abs(dx);
+      if (archR >= 52.5 && archR <= 62 && dy < 50 && (a !== 0 || b !== 0)) voussoirBleed++;
+    }
+  }
+  assert.ok(archLit >= 900, `central Moon-Gate arch hearthlight fills lattice & inner reveal richly (${archLit} px)`);
+  assert.ok(archDiff >= 450, `central Moon-Gate arch hearthlight visibly breathes between f0 and f4 (${archDiff} diff px)`);
+  assert.equal(voussoirBleed, 0, `central Moon-Gate arch hearthlight leaks 0px onto outer stone voussoirs (got ${voussoirBleed})`);
+});

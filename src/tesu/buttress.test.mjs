@@ -1005,7 +1005,7 @@ test("Round 25 W3 + W4: Shiraito ramp rock-toe taper, live world animations (Shi
     ["shiraito-wheel", "millwheel", 8, 8],
     ["shiraito-mill-lantern-w", "swaylantern", 8, 6],
     ["shiraito-inn-lantern-e", "swaylantern", 8, 6],
-    ["shiraito-pine-breeze-c", "breezepine", 6, 6],
+    ["shiraito-pine-mid", "peakpine", 8, 4],
     ["kumoji-bullwheel", "bullwheel", 8, 8],
     ["kumoji-hoist-pulley", "bullwheel", 8, 6],
     ["kumoji-gantry-lantern", "swaylantern", 8, 6],
@@ -2377,5 +2377,78 @@ test("Round 52 W31: Animated East Pavilion 4F Imperial Kite & Kagami Reedbed Isl
     assert.equal(inkPx, 0, `W31 islet-reedbed-flame paints 0 P.ink (got ${inkPx})`);
     assert.ok(litPx >= 10 && litPx <= 40, `W31 islet-reedbed-flame stays compact inside miniature firebox (litPx=${litPx})`);
     assert.ok(diff >= 6, `W31 islet-reedbed-flame breathes warmly f0->f4 (diff=${diff}px)`);
+  }
+});
+
+test("Round 53 W32: 100% living play-plane pines (0 static op.pine left), Shiraito stone lantern flames & East Pavilion crown pines", () => {
+  const world = buildWorld();
+
+  // 1. ZERO remaining static play-plane op.pine pieces across the ENTIRE world!
+  const staticPlayOpPines = world.pieces.filter((p) => p.plane === "play" && p.kind === "op.pine");
+  assert.equal(staticPlayOpPines.length, 0, `W32 zero static play-plane op.pine pieces remain across all 12 realms (got ${staticPlayOpPines.length})`);
+
+  // 2. All 4 Shiraito pines are live 8f @ 4fps peakpine sprites with under:true (strictly behind cottages/lanterns/bench/NPCs, 0 P.ink, 0 breezepine ghosts!)
+  const oldBreeze = world.sprites.filter((s) => s.id.startsWith("shiraito-pine-breeze-"));
+  assert.equal(oldBreeze.length, 0, `W32 old static-overlay shiraito-pine-breeze-* sprites removed (got ${oldBreeze.length})`);
+  for (const id of ["shiraito-pine-w", "shiraito-pine-mid", "shiraito-pine-e", "shiraito-pine-ramp"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "peakpine" && sp.frames === 8 && sp.fps === 4 && sp.reflect === false && sp.under === true, `W32 ${id} configured cleanly with under:true`);
+    const bb = painter("peakpine").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("peakpine").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("peakpine").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let canopyDiff = 0, rootDiff = 0, inkPx = 0;
+    for (let y = 0; y < f0.h; y++) {
+      const ly = f0.oy + y + 0.5;
+      for (let x = 0; x < f0.w; x++) {
+        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
+        if (v0 === P.ink || v2 === P.ink) inkPx++;
+        if (v0 !== v2) {
+          if (ly >= -8) rootDiff++;
+          else canopyDiff++;
+        }
+      }
+    }
+    assert.equal(inkPx, 0, `W32 ${id} paints 0 P.ink (got ${inkPx})`);
+    assert.equal(rootDiff, 0, `W32 ${id} trunk roots stay 0px locked (rootDiff=${rootDiff})`);
+    assert.ok(canopyDiff >= 1800, `W32 ${id} sways smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
+  }
+
+  // 3. Shiraito's 2 village stone lanterns carry live breathing court.lanternflame sprites (100% living stone lanterns!)
+  for (const id of ["shiraito-lantern-flame-w", "shiraito-lantern-flame-e"]) {
+    const fl = world.sprites.find((s) => s.id === id);
+    assert.ok(fl && fl.plane === "play" && fl.kind === "court.lanternflame" && fl.p?.h === 118 && fl.p?.s === 0.68 && fl.frames === 8 && fl.fps === 5 && fl.reflect === false, `W32 ${id} configured cleanly`);
+    const bb = painter("court.lanternflame").bounds(fl.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("court.lanternflame").paint(ctxFor(f0, 1, 0, 0, fl.seed), { ...fl.p, frame: 0 });
+    painter("court.lanternflame").paint(ctxFor(f2, 1, 0, 0, fl.seed), { ...fl.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 40, `W32 ${id} firebox flame breathes crisply f0->f2 (diff=${diff}px)`);
+  }
+
+  // 4. East Pavilion rock-crown monolith uses noCrownPines:true + live 8f @ 4fps crownPinesOnly sprite (0 ghost doubles, 0 P.ink!)
+  const epCrownRock = world.pieces.find((p) => p.plane === "play" && p.kind === "pillar" && p.p?.crown === true && p.p?.noCrownPines === true);
+  assert.ok(epCrownRock, "W32 East Pavilion rock peak omits static crown pines (noCrownPines:true)");
+  const epPines = world.sprites.find((s) => s.id === "east-pav-crown-pines");
+  assert.ok(epPines && epPines.plane === "play" && epPines.kind === "pillar" && epPines.p?.crownPinesOnly === true && epPines.frames === 8 && epPines.fps === 4 && epPines.reflect === false && epPines.seed === epCrownRock.seed, "W32 east-pav-crown-pines locked to East Pavilion monolith seed");
+  assert.equal(epPines.x, epCrownRock.x, "W32 east-pav-crown-pines x locked 0px to monolith");
+  assert.equal(epPines.y, epCrownRock.y, "W32 east-pav-crown-pines y locked 0px to monolith");
+  {
+    const bb = painter("pillar").bounds(epPines.p);
+    assert.ok(bb[3] <= 60, `W32 east-pav-crown-pines uses compact crown-only bounds (y1=${bb[3]})`);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("pillar").paint(ctxFor(f0, 1, 0, 0, epPines.seed), { ...epPines.p, frame: 0 });
+    painter("pillar").paint(ctxFor(f2, 1, 0, 0, epPines.seed), { ...epPines.p, frame: 2 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f2.px[i]) diff++;
+      if (f0.px[i] === P.ink || f2.px[i] === P.ink) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W32 east-pav-crown-pines paints 0 P.ink (got ${inkPx})`);
+    assert.ok(diff >= 800, `W32 east-pav-crown-pines summit pines sway smoothly f0->f2 (diff=${diff}px)`);
   }
 });

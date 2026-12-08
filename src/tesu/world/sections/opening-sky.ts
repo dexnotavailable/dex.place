@@ -1357,6 +1357,73 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9513,
   });
+  // Round 53 S30 — Shiraito Gorge Mist-Updraft Shimmer & Hoài Phố Twilight East-Bay Glow
+  // 1. Cool-ivory waterfall mist-glint motes drifting gently upward in Shiraito Gorge above Shiraito Falls
+  //    (plane "play", under: true -> draws IN FRONT of back-plane limestone waterfall curtains and STRICTLY BEHIND
+  //    Shiraito cottages, waterwheel, lanterns, pines & Zhusha; 0px overlap with Kagami or Mizuha's wet grotto!)
+  const SHIRAITO_Y = 127.51 * H;
+  b.sprite({
+    id: "air-updraft-shiraito-w",
+    plane: "play",
+    kind: "sky.shimmer",
+    x: 89.4 * H,
+    y: SHIRAITO_Y - 3.6 * H,
+    p: { w: 280, h: 124, kind: "rays", tone: "cool" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 8.2, ax: 2, px: 11.4, ph: 0.9 },
+    reflect: false,
+    under: true,
+    fade: 0.22,
+    seed: 7919 * 9514,
+  });
+  b.sprite({
+    id: "air-updraft-shiraito-e",
+    plane: "play",
+    kind: "sky.shimmer",
+    x: 96.4 * H,
+    y: SHIRAITO_Y - 4.2 * H,
+    p: { w: 280, h: 124, kind: "rays", tone: "cool" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 8.6, ax: 2, px: 11.8, ph: 2.3 },
+    reflect: false,
+    under: true,
+    fade: 0.22,
+    seed: 7919 * 9515,
+  });
+  // 2. Warm golden-amber twilight horizon shimmer & radiance over Hoài Phố's east bay & East Quay
+  //    (plane "far", under: true, HARBOUR_Y = 197.2 H, "-hoaipho" ids -> strictly 0.0px upper-world bleed!)
+  b.sprite({
+    id: "air-glow-east-hoaipho",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1660 / rf,
+    y: HARBOUR_Y - 148 / rf,
+    p: { w: 176, h: 58, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.6, ax: 1, px: 10.4, ph: 1.4 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9516,
+  });
+  b.sprite({
+    id: "air-halo-east-hoaipho",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1720 / rf,
+    y: HARBOUR_Y - 118 / rf,
+    p: { w: 192, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 2.7 },
+    reflect: false,
+    under: true,
+    fade: 0.40,
+    seed: 7919 * 9517,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

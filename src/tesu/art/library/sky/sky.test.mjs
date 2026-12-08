@@ -37,6 +37,7 @@ const CASES = [
   ["sky.flock", { variant: "swallow", n: 5, w: 126, h: 40, size: 6, dir: -1, frame: 5 }],
   ["sky.petals", { w: 168, h: 62, n: 10, palette: "mixed", dir: 1, frame: 3 }],
   ["sky.shimmer", { w: 148, h: 66, kind: "rays", frame: 2 }],
+  ["sky.shimmer", { w: 220, h: 96, kind: "rays", tone: "cool", frame: 3 }],
   ["sky.shimmer", { w: 154, h: 42, kind: "wisps", frame: 4 }],
   ["sky.shimmer", { w: 220, h: 38, kind: "seaveil", frame: 3 }],
   ["sky.isleglow", { variant: "bell", frame: 2 }],
@@ -3352,6 +3353,111 @@ test("Round 52 S29: Tsuji viaduct arch gorge mist & Yuemen Moon-Gate atmospheric
         if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
           assert.ok(y0 >= 10, `${W}x${Hf} ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
         }
+      }
+    }
+  }
+});
+
+test("Round 53 S30: Shiraito Gorge cool-ivory waterfall mist-updraft shimmer & Hoài Phố east-bay twilight glow (0 bleed, 0 top-edge clips)", async () => {
+  // 1. sky.shimmer kind:"rays" tone:"cool": strictly 8f periodic, cool mist-ivory palette (0 warm gold, 0 ink), live diff
+  const baseP = { w: 280, h: 124, kind: "rays", tone: "cool", frame: 0 };
+  const [bx0, by0, bx1, by1] = painter("sky.shimmer").bounds(baseP);
+  const w = Math.ceil(bx1) - Math.floor(bx0) + 4, h = Math.ceil(by1) - Math.floor(by0) + 4;
+  const f0 = paintBox("sky.shimmer", baseP, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  const f4 = paintBox("sky.shimmer", { ...baseP, frame: 4 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  const f8 = paintBox("sky.shimmer", { ...baseP, frame: 8 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+  const coolAllowed = new Set([P.cloud[0], P.cloud[1], P.cloud[2], P.range[0]]);
+  let painted = 0, diff = 0;
+  for (let i = 0; i < f0.px.length; i++) {
+    assert.equal(f0.px[i], f8.px[i], "cool rays must be strictly 8-frame periodic");
+    if (f0.px[i] !== f4.px[i]) diff++;
+    if (f0.px[i]) {
+      painted++;
+      assert.ok(coolAllowed.has(f0.px[i]), `cool rays painted non-cool palette index ${f0.px[i]}`);
+    }
+  }
+  assert.ok(painted >= 40 && diff >= 45, `cool rays painted=${painted}, diff=${diff}`);
+
+  // 2. World wiring & strict vertical/realm isolation
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const shW = byId("air-updraft-shiraito-w");
+  const shE = byId("air-updraft-shiraito-e");
+  const hpGlowE = byId("air-glow-east-hoaipho");
+  const hpHaloE = byId("air-halo-east-hoaipho");
+  assert.ok(shW && shE && hpGlowE && hpHaloE, "all 4 Round 53 S30 sprites exist");
+
+  for (const s of [shW, shE]) {
+    assert.equal(s.plane, "play");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.equal(s.p.tone, "cool");
+    assert.ok(s.seed >= 7919 * 9514);
+  }
+  for (const s of [hpGlowE, hpHaloE]) {
+    assert.equal(s.plane, "far");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.ok(s.id.endsWith("-hoaipho"), `${s.id} ends with -hoaipho`);
+    assert.ok(s.seed >= 7919 * 9516);
+  }
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const airRect = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const ay = s.bob?.ay ?? 0;
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // Shiraito mist-updraft sprites framed cleanly above Shiraito Village shelf & cottages (0px Kagami/Hoài Phố bleed)
+    const shSp = world.spawns.find((z) => z.id === "shiraito");
+    const shSt = snapCam(shSp.x, shSp.y, W, Hf);
+    for (const s of [shW, shE]) {
+      const [x0, y0, x1, y1] = airRect(shSt, s);
+      assert.ok(x1 > 0 && x0 < W && y0 >= 150 && y1 < Hf * 0.55,
+        `${W}x${Hf} Shiraito ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+    for (const spId of ["catch", "gate-road", "hall-door", "hoai-pho", "yuemen", "tsuji"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of [shW, shE]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+
+    // Hoài Phố east-bay twilight glow & halo framed cleanly at 140..172 H (0px upper-world & Shiraito bleed)
+    for (const xH of [140, 156, 172]) {
+      const st = snapCam(xH * H, 197.2 * H, W, Hf);
+      for (const s of [hpGlowE, hpHaloE]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 100 && y1 < Hf * 0.45,
+          `${W}x${Hf} Hoài Phố ${xH}H ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+    for (const spId of ["catch", "gate-road", "hall-door", "shiraito", "kumoji", "tsuji", "yuemen", "the-peak", "east-pavilion"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of [hpGlowE, hpHaloE]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
       }
     }
   }

@@ -293,16 +293,14 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "rampwetrib", 0, 0, { pts: rampTop, bot: rampBotAsc }, { z: -0.6, seed: 7919 * 610 });
   b.sprite({ id: "shiraito-ramp-vines-w", plane: "play", kind: "swayvine", x: h(100.05), y: yOn(DIAG, h(100.05)) + h(2.45), p: { w: 52, h: 48, count: 3, phase: 0.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 611 });
   b.sprite({ id: "shiraito-ramp-vines-e", plane: "play", kind: "swayvine", x: h(104.95), y: yOn(DIAG, h(104.95)) + h(1.95), p: { w: 48, h: 44, count: 3, phase: 3.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 612 });
-  // Sanctuary village shelf dressing: Huangshan mountain cliff pines, glowing jade-capped stone
-  // lanterns, mossy boulder curbs, wayside cedar bench, water-mill barrel/crate & glazed stoneware jars
-  // (explicit seeds keep downstream sections 100% bit-identical; 88.8 H spawn & 92.4..94.0 H inn stay clear!)
-  b.piece("play", "op.pine", h(84.78), footY + 4, { h: 172, dir: -1, bend: 0.58, armsFrom: 0.46, roots: 36, grip: 22 }, { z: 0, seed: 7919 * 541 });
-  b.piece("play", "op.pine", h(91.15), footY + 4, { h: 186, dir: -1, arm: [122, 0.58], bend: 0.62, armsFrom: 0.42, roots: 40, grip: 26 }, { z: 0, seed: 7919 * 543 });
-  b.piece("play", "op.pine", h(96.6), footY + 4, { h: 168, dir: -1, bend: 0.82, armsFrom: 0.40, roots: 38, grip: 24 }, { z: 0, seed: 7919 * 545 });
-  // Upper-right ramp cliff pine tucked solidly BEHIND the wide stepped karst spur (z: -1.5, cradled in
-  // mossy boulder pocket z: -1.2 so 0px of root overhangs the steep ramp edge!)
-  // (ramp cascade spray plumes now paint natively inside shiraito-back-falls-e via sprayLine — zero Bayer polka-dots!)
-  b.piece("play", "op.pine", h(103.05), yOn(DIAG, h(103.05)) + 26, { h: 138, dir: -1, bend: 0.82, armsFrom: 0.34, roots: 14, grip: 12 }, { z: -1.5, seed: 7919 * 547 });
+  // Round 53 W32: Shiraito's 4 village & ramp cliff pines animated via live 8f @ 4fps `peakpine` sprites with
+  // `under: true` so they render strictly BEHIND all play-plane cottages, stone lanterns, bench, drying rack,
+  // boulders & ramp cliff rock while swaying organically in front of the `back`-plane waterfall chasm
+  // (0px overlap over cottages/lanterns/NPCs, 0 ghost doubles, 0 P.ink, exact seeds 7919 * 541..547 -> 0 reseed!)
+  b.sprite({ id: "shiraito-pine-w",    plane: "play", kind: "peakpine", x: h(84.78), y: footY + 4, p: { h: 172, dir: -1, bend: 0.58, armsFrom: 0.46, roots: 36, grip: 22, sway: 0.95, phase: 0.3 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 541 });
+  b.sprite({ id: "shiraito-pine-mid",  plane: "play", kind: "peakpine", x: h(91.15), y: footY + 4, p: { h: 186, dir: -1, arm: [122, 0.58], bend: 0.62, armsFrom: 0.42, roots: 40, grip: 26, sway: 1.0, phase: 2.0 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 543 });
+  b.sprite({ id: "shiraito-pine-e",    plane: "play", kind: "peakpine", x: h(96.6),  y: footY + 4, p: { h: 168, dir: -1, bend: 0.82, armsFrom: 0.40, roots: 38, grip: 24, sway: 0.95, phase: 3.8 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 545 });
+  b.sprite({ id: "shiraito-pine-ramp", plane: "play", kind: "peakpine", x: h(103.05), y: yOn(DIAG, h(103.05)) + 26, p: { h: 138, dir: -1, bend: 0.82, armsFrom: 0.34, roots: 14, grip: 12, sway: 0.9, phase: 5.1 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 547 });
   b.piece("play", "op.heap", h(102.95), yOn(DIAG, h(102.95)) + 34, { w: 86, plan: [[0.08, 0.56, 34, 0.24], [0.46, 0.94, 24, 0.30]] }, { z: -1.2, seed: 7919 * 567 });
   b.piece("play", "court.lanternpillar", h(84.18), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 549 });
   b.piece("play", "court.lanternpillar", h(95.45), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 551 });
@@ -328,13 +326,13 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
   // Round 25 W4: Live swaying cottage eave lanterns (exact anchor parity w/ tsuji.house variants 5 & 6),
   // gently flexing alpine pine foliage tufts, and @gameplay #490 Phase 2 NPC `kite-master` (all explicit seeds -> 0 downstream reseed!)
+  // Round 53 W32: Live breathing amber firebox flames locked 1:1 onto Shiraito's two village stone lanterns (100% living stone lanterns!)
+  b.sprite({ id: "shiraito-lantern-flame-w", plane: "play", kind: "court.lanternflame", x: h(84.18), y: footY, p: { h: 118, s: 0.68, phase: 0.18 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 615 });
+  b.sprite({ id: "shiraito-lantern-flame-e", plane: "play", kind: "court.lanternflame", x: h(95.45), y: footY, p: { h: 118, s: 0.68, phase: 0.64 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 616 });
   b.sprite({ id: "shiraito-mill-lantern-w", plane: "play", kind: "swaylantern", x: h(85.85) - 108, y: footY - 137, p: { style: "cottage", phase: 0.0 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 581 });
   b.sprite({ id: "shiraito-mill-lantern-e", plane: "play", kind: "swaylantern", x: h(85.85) + 108, y: footY - 137, p: { style: "cottage", phase: 1.5 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 582 });
   b.sprite({ id: "shiraito-inn-lantern-w",  plane: "play", kind: "swaylantern", x: h(93.15) - 109, y: footY - 132, p: { style: "cottage", phase: 2.6 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 583 });
   b.sprite({ id: "shiraito-inn-lantern-e",  plane: "play", kind: "swaylantern", x: h(93.15) + 109, y: footY - 132, p: { style: "cottage", phase: 4.1 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 584 });
-  b.sprite({ id: "shiraito-pine-breeze-w",  plane: "play", kind: "breezepine",     x: h(84.22), y: footY - 122, p: { w: 68, h: 28, dir: -1, phase: 0.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 585 });
-  b.sprite({ id: "shiraito-pine-breeze-c",  plane: "play", kind: "breezepine",     x: h(90.35), y: footY - 126, p: { w: 78, h: 30, dir: -1, phase: 2.0 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 586 });
-  b.sprite({ id: "shiraito-pine-breeze-e",  plane: "play", kind: "breezepine",     x: h(96.05), y: footY - 116, p: { w: 68, h: 28, dir: -1, phase: 3.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 587 });
   // Round 26 W5 / Round 33 W12: live foaming waterfall lip crest boil + brisk westward millrace whitewater foam & splash pearls
   b.sprite({ id: "shiraito-waterfall-crest",plane: "play", kind: "waterfallcrest", x: VILLAGE_X0 - h(0.82), y: footY + 6, p: { w: 66 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 588 });
   b.sprite({ id: "shiraito-millrace-flow",  plane: "play", kind: "millraceflow",   x: VILLAGE_X0 - h(0.82), y: footY,     p: { wheelX: h(1.42), w: 66 }, frames: 6, fps: 10, reflect: false, seed: 7919 * 597 });

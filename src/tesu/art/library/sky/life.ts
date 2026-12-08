@@ -276,6 +276,8 @@ export interface ShimmerP {
   h: number;
   /** "rays" (sun-shaft motes), "wisps" (swept cirrus-silk), "halo" (solar radiance), "collar" (floating sky-island mist wrap), or "seaveil" (billowing low alpine valley mist-sea bank). */
   kind: "rays" | "wisps" | "halo" | "collar" | "seaveil";
+  /** Optional colour mood for "rays": "warm" (sunlit gold/peach, default) or "cool" (canyon waterfall mist-ivory). */
+  tone?: "warm" | "cool";
   /** 8-frame breathing / drifting cycle (0..7). */
   frame?: number;
 }
@@ -304,31 +306,39 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
     const cAir = P.range[0]!;
 
     if (p.kind === "rays") {
-      // Ethereal Makoto Shinkai morning sun-shaft air shimmer: drifting golden, peach & ivory light
-      // motes sparkling softly along 3 diagonal morning sun currents (zero scratch lines, zero halftone dot bands!)
+      // Ethereal Makoto Shinkai morning sun-shaft air shimmer (warm gold/peach default) or cool-ivory
+      // canyon waterfall mist-glint updraft (`tone: "cool"`, zero scratch lines, zero halftone dot bands!)
+      const isCool = p.tone === "cool";
+      const cMistBright = P.cloud[1]!;
       const moteCount = 34;
       for (let mi = 0; mi < moteCount; mi++) {
         const stream = mi % 3;
         const streamX = (stream - 1) * (p.w * 0.28);
         const u = (((f / SKY_LIFE_FRAMES) + hash1(mi, c.seed + 263)) % 1);
         const jitterX = (hash1(mi, c.seed + 269) - 0.5) * 34;
-        const my = -hh * 0.80 + u * (p.h * 1.52);
-        const mx = streamX + jitterX + (my + hh) * 0.36 + Math.sin(u * Math.PI * 2 + mi * 1.3) * 5.2;
+        // Cool waterfall mist-glint motes drift gently upward; sunlit rays drift diagonally down-east
+        const my = isCool ? hh * 0.76 - u * (p.h * 1.48) : -hh * 0.80 + u * (p.h * 1.52);
+        const mx = isCool
+          ? streamX + jitterX + Math.sin(u * Math.PI * 2 + mi * 1.3) * 6.4
+          : streamX + jitterX + (my + hh) * 0.36 + Math.sin(u * Math.PI * 2 + mi * 1.3) * 5.2;
         if (mx < -hw + 2 || mx > hw - 2 || my < -hh + 2 || my > hh - 2) continue;
         const twinkle = Math.sin(phase + mi * 1.25);
         if (twinkle < -0.35) continue;
         const warm = mi % 3 !== 2;
-        const coreCol = twinkle > 0.28 ? (warm ? cGold : cCream) : (warm ? cCream : cWhite);
+        const coreCol = isCool
+          ? (twinkle > 0.28 ? cWhite : warm ? cMistBright : cAir)
+          : (twinkle > 0.28 ? (warm ? cGold : cCream) : (warm ? cCream : cWhite));
+        const rimCol = isCool ? (warm ? cMistBright : cMist) : (warm ? cPeach : cCream);
         pxPlot(c, mx, my, coreCol);
         if (twinkle > 0.48) {
-          // Soft 5-pixel sunlit diamond sparkle at peak shimmer
-          pxPlot(c, mx - 1, my, warm ? cPeach : cCream);
-          pxPlot(c, mx + 1, my, warm ? cPeach : cCream);
-          pxPlot(c, mx, my - 1, cCream);
-          pxPlot(c, mx, my + 1, warm ? cPeach : cWhite);
+          // Soft 5-pixel sunlit / mist-glint diamond sparkle at peak shimmer
+          pxPlot(c, mx - 1, my, rimCol);
+          pxPlot(c, mx + 1, my, rimCol);
+          pxPlot(c, mx, my - 1, isCool ? cWhite : cCream);
+          pxPlot(c, mx, my + 1, isCool ? cMist : (warm ? cPeach : cWhite));
         } else if (twinkle > -0.02) {
-          // Delicate 2px sunlit drift glint
-          pxPlot(c, mx + 1, my + 0.6, warm ? cPeach : cCream);
+          // Delicate 2px drift glint
+          pxPlot(c, mx + 1, my + (isCool ? -0.6 : 0.6), rimCol);
         }
       }
       return;

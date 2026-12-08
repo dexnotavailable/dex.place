@@ -32,6 +32,14 @@ export interface PillarP {
   spur?: boolean;
   /** Sculpt exposed rock shoulders outside the central ±62px masonry pier footing into stepped mossy karst slopes (no flat tabletop under open Zhaozhou arches). */
   shoulder?: boolean | "east";
+  /** Omit static summit pines on crown:true so an animated crownPinesOnly sprite can sway cleanly (0 ghost doubles!). */
+  noCrownPines?: boolean;
+  /** Paint ONLY the animated 8-frame alpine-swaying summit pines atop a crown:true karst peak (compact crown-only bounds!). */
+  crownPinesOnly?: boolean;
+  /** 0..7 seamless 8-frame alpine wind sway cycle for crownPinesOnly. */
+  frame?: number;
+  /** Breeze phase offset in radians for crownPinesOnly. */
+  phase?: number;
 }
 
 /**
@@ -44,6 +52,9 @@ export const pillar = definePainter<PillarP>("pillar", {
   bounds(p) {
     const padX = p.w >= 260 ? Math.max(48, Math.ceil(p.w * 0.28)) : Math.max(28, Math.ceil(p.w * 0.48));
     const padTop = p.crown ? Math.max(78, Math.round(Math.min(200, p.w * 0.88))) : 8;
+    if (p.crownPinesOnly) {
+      return [-p.w * 0.5 - padX, -padTop, p.w * 0.5 + padX, 56];
+    }
     return [-p.w * 0.5 - padX, -padTop, p.w * 0.5 + padX, p.h + 4];
   },
   paint(c, p) {
@@ -165,10 +176,12 @@ export const pillar = definePainter<PillarP>("pillar", {
     const padX = monumental ? Math.max(48, Math.ceil(p.w * 0.28)) : Math.max(28, Math.ceil(p.w * 0.48));
     const padTop = crown ? Math.max(78, Math.round(Math.min(200, p.w * 0.88))) : 8;
     const X0 = Math.max(b.ox, Math.floor(c.X(-hw - padX))), X1 = Math.min(b.x1, Math.ceil(c.X(hw + padX)));
-    const Y0 = Math.max(b.oy, Math.floor(c.Y(-padTop))), Y1 = Math.min(b.y1, Math.ceil(c.Y(p.h + 2)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-padTop))), Y1 = Math.min(b.y1, Math.ceil(c.Y(p.crownPinesOnly ? 56 : p.h + 2)));
     if (X0 >= X1 || Y0 >= Y1) return;
 
     const pHaze = clamp(p.haze ?? 0, 0, 1);
+    // 1. Paint sculpted karst monolith body, moss cap, ledges, cascade, and mist-softened foot (skipped when crownPinesOnly!)
+    if (!p.crownPinesOnly) {
     const faceOpts = {
       col: monumental ? 28 : Math.max(10, Math.round(p.w * 0.16)),
       bed: monumental ? 56 : Math.max(32, Math.round(p.w * 0.44)),
@@ -606,6 +619,7 @@ export const pillar = definePainter<PillarP>("pillar", {
         }
       }
     }
+    }
 
     // 2. Painterly windswept Zhangjiajie cliff flora crowning forest monoliths:
     //    varied clinging alpine juniper mounds + 1-2 gnarled asymmetric wind-bent mountain pines
@@ -642,16 +656,23 @@ export const pillar = definePainter<PillarP>("pillar", {
       }
     };
     // 2a. Clinging alpine juniper cushions & mossy crag scrub tucked irregularly along summit crevices
-    const nScrub = p.w >= 120 ? 4 : p.w >= 64 ? 3 : 2;
-    for (let i = 0; i < nScrub; i++) {
-      const sf = -0.74 + (1.48 * (i + 0.25 + 0.5 * hash1(51 + i, seed))) / nScrub;
-      const sx = sf * hw;
-      const sy = topAt(sx) + 2;
-      const srx = clamp((6 + 11 * hash1(55 + i, seed)) * clamp(p.w / 95, 0.55, 1.35), 4.5, hw * 0.44);
-      const sry = Math.max(2.6, srx * (0.36 + 0.22 * hash1(59 + i, seed)));
-      paintTuft(sx, sy - sry * 0.35, srx, sry, 140 + i * 17);
+    if (!p.crownPinesOnly) {
+      const nScrub = p.w >= 120 ? 4 : p.w >= 64 ? 3 : 2;
+      for (let i = 0; i < nScrub; i++) {
+        const sf = -0.74 + (1.48 * (i + 0.25 + 0.5 * hash1(51 + i, seed))) / nScrub;
+        const sx = sf * hw;
+        const sy = topAt(sx) + 2;
+        const srx = clamp((6 + 11 * hash1(55 + i, seed)) * clamp(p.w / 95, 0.55, 1.35), 4.5, hw * 0.44);
+        const sry = Math.max(2.6, srx * (0.36 + 0.22 * hash1(59 + i, seed)));
+        paintTuft(sx, sy - sry * 0.35, srx, sry, 140 + i * 17);
+      }
     }
+    if (p.noCrownPines) return;
     // 2b. 1-2 gnarled wind-bent Zhangjiajie cliff pines leaning organically from asymmetric crag perches
+    //     (when crownPinesOnly is true, gently sways in an 8f @ 4fps alpine summit breeze w/ 0px root shift!)
+    const swayOn = !!p.crownPinesOnly;
+    const angP = swayOn ? ((((p.frame ?? 0) % 8) + 8) % 8) / 8 * Math.PI * 2 + (p.phase ?? 0) : 0;
+    const gustP = (lag: number): number => (swayOn ? Math.sin(angP - lag) + 0.22 * Math.sin(2 * (angP - lag) + 0.65) : 0);
     const nTrees = p.w >= 120 ? 2 : 1;
     const windDir = hash1(60, seed) < 0.5 ? -1 : 1;
     for (let i = 0; i < nTrees; i++) {
@@ -668,12 +689,17 @@ export const pillar = definePainter<PillarP>("pillar", {
       );
       const leanDir = i === 0 ? windDir : (anchorU < 0 ? -1 : 1);
       const lean = leanDir * th * (0.42 + 0.48 * hash1(81 + i, seed));
-      // Twisted S-curve bonsai/cliff-pine trunk rising out of the rock cleft
+      // Twisted S-curve bonsai/cliff-pine trunk rising out of the rock cleft (0px displacement at u <= 0.22!)
       const steps = Math.max(7, Math.ceil(th * 0.8));
-      const trunkPt = (u: number): [number, number] => [
-        tx0 + lean * Math.pow(u, 1.25) + Math.sin(u * Math.PI * 1.65 + i * 2.1) * (2.2 + th * 0.06),
-        baseY - th * Math.pow(u, 0.92),
-      ];
+      const trunkPt = (u: number): [number, number] => {
+        const flex = swayOn ? Math.pow(smooth((u - 0.22) / 0.78), 1.55) : 0;
+        const wdx = leanDir * gustP(i * 0.9 + u * 0.45) * 2.8 * flex;
+        const wdy = gustP(i * 0.9 + u * 0.45 + 0.4) * 0.75 * flex;
+        return [
+          tx0 + lean * Math.pow(u, 1.25) + Math.sin(u * Math.PI * 1.65 + i * 2.1) * (2.2 + th * 0.06) + wdx,
+          baseY - th * Math.pow(u, 0.92) + wdy,
+        ];
+      };
       for (let s = 0; s <= steps; s++) {
         const u = s / steps;
         const [px, py] = trunkPt(u);
@@ -699,13 +725,15 @@ export const pillar = definePainter<PillarP>("pillar", {
       boughs.forEach(([bu, reachK, wScale, hRatio], k) => {
         const [bx0, by0] = trunkPt(bu);
         const reach = reachK * Math.min(hw * 0.58, th * 0.72);
-        const pcx = bx0 + reach;
-        const pcy = by0 - (k === boughs.length - 1 ? 2.5 : -1.2 * Math.abs(reachK));
+        const bGx = swayOn ? leanDir * gustP(i * 0.9 + bu * 0.65 + k * 0.4) * (2.2 + Math.abs(reach) * 0.055) : 0;
+        const bGy = swayOn ? gustP(i * 0.9 + bu * 0.65 + k * 0.4 + 0.5) * (1.1 + Math.abs(reach) * 0.03) : 0;
+        const pcx = bx0 + reach + bGx;
+        const pcy = by0 - (k === boughs.length - 1 ? 2.5 : -1.2 * Math.abs(reachK)) + bGy;
         // Visible woody branch limb reaching from trunk to cantilevered bough
         const bSteps = Math.max(3, Math.ceil(Math.abs(reach) * 0.55));
         for (let s = 0; s <= bSteps; s++) {
           const u = s / bSteps;
-          const lx = bx0 + reach * u;
+          const lx = bx0 + (pcx - bx0) * u;
           const ly = by0 + (pcy - by0) * u + Math.sin(u * Math.PI) * 1.4;
           b.set(Math.floor(c.X(lx)), Math.floor(c.Y(ly)), pHaze >= 0.42 ? P.range[5]! : P.timber[5]!);
         }

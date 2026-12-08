@@ -194,7 +194,9 @@ function eastward(b: WorldBuilder): void {
   // leads on too: up the east side, back west, up east to the top gallery and the kite station)
   const floors = [PAV_Y, h(67.0), h(62.6), h(58.2)];
   const crown = h(54.4);
-  b.piece("play", "pillar", (PAV_X0 + PAV_X1) / 2, crown, { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true }, { z: -2 });
+  // Round 53 W32: Keep East Pavilion's karst peak & moss scrub static while its 2 windswept summit pines above 4F sway live (8f @ 4fps, 0 ghost doubles, same seed!)
+  const epPillar = b.piece("play", "pillar", (PAV_X0 + PAV_X1) / 2, crown, { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, noCrownPines: true }, { z: -2 });
+  b.sprite({ id: "east-pav-crown-pines", plane: "play", kind: "pillar", x: (PAV_X0 + PAV_X1) / 2, y: crown, p: { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, crownPinesOnly: true, phase: 0.7 }, frames: 8, fps: 4, reflect: false, seed: epPillar.seed });
   b.walk([PAV_X0, PAV_Y, PAV_X1, PAV_Y], { surface: "wood", depth: h(1), name: "pavilion-1" });
   b.wall({ x: PAV_X1 + h(0.05), y0: crown - h(2), y1: PAV_Y + h(1), reason: "rail", from: "left" });
   floors.forEach((y, i) => {

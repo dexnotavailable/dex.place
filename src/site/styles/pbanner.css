@@ -314,7 +314,6 @@
     }
   }
   .pban__in.is-off :is(.pban__back, .pban__hfloat, .pban__shine, .btn__ic, .rig__p) { animation-play-state: paused; }
-  [data-moving] .pban__in :is(.pban__back, .pban__shine) { animation-play-state: paused; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pban__plate, .pban__lift, .pban__hero, .pban__link::after, .pban__b::before, .pban__acts .pban__main { transition: none; }

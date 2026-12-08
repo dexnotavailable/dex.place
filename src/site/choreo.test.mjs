@@ -146,9 +146,9 @@ test("choreo CSS: breathing adds to the transform (never replaces it, never touc
   // the shades' breath is translate only (the script slides them on the transform and fades them on opacity)
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\n  \.band__shade, \.band__strip-shade \{ animation: band-lift/);
   assert.match(css, /@keyframes band-lift \{ from \{ translate: [^;]+; \} to \{ translate: [^;]+; \} \}/);
-  // v2 round 1: the idle loops rest while the page moves
-  assert.match(css, /\[data-moving\] \.band__shade, \[data-moving\] \.band__strip-shade \{ animation-play-state: paused !important; \}/);
-  assert.match(css, /\.is-off \.band__shade/);
+  // Round 53 ST32: idle loops rest off-screen via .is-off; zero [data-moving] CSS selectors so html[data-moving] triggers 0 style recalcs on scroll start/stop
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /\[data-moving\]/);
+  assert.match(css, /\.is-off \.band__shade, \.is-off \.band__strip-shade/);
   assert.doesNotMatch(css, /(opacity: 0[;\s}]|visibility: hidden|display: none)/, "the CSS never hides anything");
   assert.match(src("./styles/site.css"), /@import "\.\/choreo\.css";/);
   assert.match(src("./render/layout.ts"), /<i class="hdr__progress" aria-hidden="true"><\/i>/);

@@ -338,7 +338,6 @@ html:not(.js) .amt { display: none; }
     pointer-events: none;
   }
   .is-off .qr__code::after { animation-play-state: paused; }
-  [data-moving] .band--donate .qr__code::after { animation: none; }
 }
 @keyframes qr-flush { 0%, 72% { opacity: 0; } 78% { opacity: 0.9; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

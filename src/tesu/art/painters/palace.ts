@@ -1933,16 +1933,20 @@ export const yuemenFlumeSplash = definePainter<YuemenFlumeSplashP>("yuemen.flume
 });
 
 export interface YuemenFlumeFlowP {
-  /** Local polyline [x0, y0, x1, y1, ...] relative to the flume mouth anchor (`FLUME_PTS[0..1]`). */
+  /** Local polyline [x0, y0, x1, y1, ...] relative to the sprite's anchor point. */
   pts: number[];
+  /** Paint the bubbling intake crest right at the Tsuji mouth lip (true on upper mouth, false on mid/lower runs). */
+  intake?: boolean;
+  /** Optional px trim at the final segment end so the lower splash chute joins `yuemen-flume-splash` 0px flush. */
+  trimEnd?: number;
   frame?: number;
 }
 
 /**
- * Live 8-frame sunlit mountain-spring water-flow shimmer gliding seamlessly down the upper Tsuji
- * bamboo flume mouth & steep drop chute (`yuemen.flumeflow`, Round 52 P32):
+ * Live 8-frame sunlit mountain-spring water-flow shimmer gliding seamlessly down Tsuji's upper
+ * bamboo flume mouth & Yuemen's lower overhead aqueduct + final splash chute (`yuemen.flumeflow`, Round 52-53):
  * strictly locked 1:1 inside `yuemen.flume`'s wet jade trough bed (`|d| <= 1.85 px`, 0px timber bleed!)
- * with racing sunlit whitewater foam streaks, sparkling jade-turquoise highlights & bubbling mouth intake.
+ * with racing sunlit whitewater foam streaks & sparkling jade-turquoise current highlights.
  */
 export const yuemenFlumeFlow = definePainter<YuemenFlumeFlowP>("yuemen.flumeflow", {
   bounds(p) {
@@ -1958,12 +1962,16 @@ export const yuemenFlumeFlow = definePainter<YuemenFlumeFlowP>("yuemen.flumeflow
     const t0 = f / 8;
     const ph = t0 * Math.PI * 2;
     const pts = p.pts;
+    const showIntake = p.intake ?? true;
+    const trimEnd = p.trimEnd ?? 0;
     let accum = 0;
     for (let i = 2; i < pts.length; i += 2) {
       const ax = pts[i - 2]!, ay = pts[i - 1]!, bx = pts[i]!, by = pts[i + 1]!;
       const dx = bx - ax, dy = by - ay;
       const len = Math.hypot(dx, dy);
       if (len < 1) continue;
+      const isLast = i === pts.length - 2;
+      const maxS = isLast ? Math.max(0, len - trimEnd) : len;
       const tx = dx / len, ty = dy / len;
       let nx = -ty, ny = tx;
       if (ny < 0) { nx = -nx; ny = -ny; }
@@ -1973,7 +1981,7 @@ export const yuemenFlumeFlow = definePainter<YuemenFlumeFlowP>("yuemen.flumeflow
       fill(c, bx0, by0, bx1, by1, (x, y) => {
         const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
         const s = (lx - ax) * tx + (ly - ay) * ty;
-        if (s < 0 || s > len) return 0;
+        if (s < 0 || s > maxS) return 0;
         const d = (lx - ax) * nx + (ly - ay) * ny;
         // Strictly inside wet jade water channel (d in [-1.85 .. +1.85]), preserving cedar cheek & lip 0px clean!
         if (d < -1.85 || d > 1.85) return 0;
@@ -1982,8 +1990,8 @@ export const yuemenFlumeFlow = definePainter<YuemenFlumeFlowP>("yuemen.flumeflow
         const flow = dist - t0 * 32;
         const cyc = ((flow % 32) + 32) % 32;
         const laneWave = Math.sin(flow * 0.1963495 + d * 1.15);
-        // Bubbling sunlit intake crest right at the Tsuji mouth lip (first 16px)
-        if (dist >= 1 && dist < 16) {
+        // Bubbling sunlit intake crest right at the Tsuji mouth lip (first 16px when `intake` is active)
+        if (showIntake && dist >= 1 && dist < 16) {
           const intake = Math.sin(dist * 0.72 - ph * 2.0 + d * 1.4);
           if (intake > 0.36 && Math.abs(d) < 1.35) return P.paper[0]!;
           if (intake > -0.10) return P.jade[0]!;
@@ -4423,10 +4431,63 @@ export const yuemenDomeGlow = definePainter<YuemenDomeGlowP>("yuemen.domeglow", 
         if (wx > 0.90 || wy < 0.08 || wy > 0.92) return 0;
         const gx = (((lx + 400) % 9) + 9) % 9, gy = (((ly + 400) % 9) + 9) % 9;
         if (gx < 1.6 || gy < 1.6) return 0;
-        const glow = clamp(0.20 - pulse * 0.14 + Math.hypot((dx / winX - sway) * 0.65, (wy - 0.55) * 0.9) * 0.72, 0.04, 0.88);
+        const isCenter = ni === 3;
+        const hearthY = isCenter ? 0.46 - pulse * 0.05 : 0.55;
+        const dist = Math.hypot((dx / winX - sway) * (isCenter ? 0.62 : 0.65), (wy - hearthY) * (isCenter ? 0.84 : 0.90));
+        const glow = clamp((isCenter ? 0.18 : 0.20) - pulse * (isCenter ? 0.15 : 0.14) + dist * 0.72, 0.03, 0.88);
+        if (isCenter && dist < 0.14 + pulse * 0.11) return pulse > 0.56 ? P.paper[0]! : P.gold[0]!;
+        if (isCenter && dist < 0.25 + pulse * 0.13) return P.gold[0]!;
         if (glow < 0.10 && pulse > 0.60) return P.paper[0]!;
         return tone(P.ember, glow, x, y, 0.22);
       });
+
+      // Round 53 P33: Subtle warm hearthlight catch inside the grand central Moon-Gate arch alcove (`ni === 3`)
+      // warming the inner stone jamb edge, carved timber lintel lip, limestone sill & 3 rising golden motes — strictly
+      // inside `archR < rw - 1.2` with ZERO floating dot-grids and `0px` outer voussoir bleed!
+      if (ni === 3) {
+        fill(c, nx - rw + 2, cy + springY - rw + 2, nx + rw - 1, cy + rh * 0.48, (x, y) => {
+          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+          const dx = lx - nx, dy = ly - cy;
+          const archR = dy < springY ? Math.hypot(dx, dy - springY) : Math.abs(dx);
+          if (archR >= rw - 1.2 || dy >= rh * 0.472) return 0;
+          const inWinBox = Math.abs(dx) < winX + 1.0 && dy > wy0 - 0.8 && dy < wy1 + 1.0;
+          if (inWinBox) return 0;
+          // 1. Subtle warm hearth bounce along the inner edge of the recessed east stone jamb (`dx in [rw - 6.6 .. rw - 2.6]`)
+          if (dx > rw - 6.6 && dx < rw - 2.4 && dy > wy0 - 4 && dy < rh * 0.42) {
+            const vF = clamp(1 - Math.abs(dy - (wy0 + wy1) * 0.48) / (rh * 0.42), 0, 1);
+            const hF = clamp(1 - (dx - (rw - 6.6)) / 4.2, 0, 1);
+            const k = vF * hF * (0.38 + pulse * 0.52);
+            if (k > 0.54) return P.earth[2]!;
+            if (k > 0.30 && ((x + y) & 1) === 0) return P.umber[2]!;
+            return 0;
+          }
+          // 2. Crisp 2px warm candlelight catch on the upper carved timber window-lintel bevel (`0` floating air stipple!)
+          if (Math.abs(dx) < winX * 0.82 && dy <= wy0 - 0.8 && dy >= wy0 - 2.4) {
+            const cF = clamp(1 - Math.abs(dx) / (winX * 0.85), 0, 1) * (0.35 + pulse * 0.55);
+            if (cF > 0.58) return P.gold[1]!;
+            if (cF > 0.32) return P.ember[3]!;
+            return 0;
+          }
+          // 3. Continuous warm hearth reflection across the recessed limestone sill top surface (`dy in [rh * 0.44 .. rh * 0.468]`)
+          if (dy >= rh * 0.44 && Math.abs(dx) < winX * 0.88) {
+            const cF = clamp(1 - Math.abs(dx) / (winX * 0.90), 0, 1) * (0.42 + pulse * 0.55);
+            if (cF > 0.72) return P.gold[0]!;
+            if (cF > 0.48) return P.gold[1]!;
+            if (cF > 0.28) return P.earth[2]!;
+            return 0;
+          }
+          return 0;
+        });
+        // Three delicate rising warm golden hearth motes drifting inside the dark upper vaulted arch above the shoji window
+        for (let m = 0; m < 3; m++) {
+          const mt0 = ((f / 8) + m * 0.33) % 1;
+          const mx = nx + (m - 1) * 14 + Math.sin(nPh + m * 2.1 + mt0 * 4.0) * 3.5;
+          const my = cy + wy0 - 5 - mt0 * 22;
+          const mArchR = Math.hypot(mx - nx, my - (cy + springY));
+          if (mArchR >= rw - 5 || (mt0 > 0.86 && ((f + m) & 1) === 0)) continue;
+          c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), mt0 < 0.45 ? P.gold[0]! : P.ember[1]!);
+        }
+      }
     }
 
     // Subtle dim distant gallery hearth-spill along the lower stone floor of the 2 upper-flank grilled vaults (-420, +420)

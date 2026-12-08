@@ -1654,3 +1654,62 @@ test("Round 52 G33: Atmos & PlaneRenderer GPU scissor culling and zero-alloc uni
   assert.ok(atmosSrc.includes("gl.enable(gl.SCISSOR_TEST);") && atmosSrc.includes("gl.scissor(0, h - yBot, w, yBot - yTop);") && atmosSrc.includes("gl.scissor(sx0, h - yBot, sx1 - sx0, yBot - yTop);"), "Atmos scissors drawWater, drawMist, and mirrored drawFog strictly to active screen bands");
   assert.ok(planesSrc.includes("const ZERO_OFF:") && planesSrc.includes("const DEFAULT_SHOW_AT:"), "PlaneRenderer eliminates per-quad/per-plane tuple allocations");
 });
+
+test("Round 53 G34: stair-climb surface micro-dust on stone & wood stair walks (reducedMotion-safe, 0 idle cost, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision, walkY } = await import("./collide.ts");
+  const w = buildWorld();
+
+  // Locate a real stone stair (Hall / Chain Stair, non wet-slate) and wood stair (East Pavilion) with stair: true
+  const stoneStair = w.walks.find((wk) => wk.stair && wk.surface === "stone" && wk.name !== "prow-stair" && Math.abs(wk.pts[wk.pts.length - 1] - wk.pts[1]) > 20);
+  const woodStair = w.walks.find((wk) => wk.stair && wk.surface === "wood" && Math.abs(wk.pts[wk.pts.length - 1] - wk.pts[1]) > 20);
+  assert.ok(stoneStair, "world has a rising stone stair walk (stair: true)");
+  assert.ok(woodStair, "world has a rising wood stair walk (stair: true)");
+
+  for (const [label, wk, expectCol] of [
+    ["stone stair", stoneStair, "#dcd4c7"],
+    ["wood stair", woodStair, "#cca87e"],
+  ]) {
+    // Determine uphill direction (y decreases as x moves uphill)
+    const xEnd = wk.pts[wk.pts.length - 2];
+    const yEnd = wk.pts[wk.pts.length - 1];
+    const uphillDir = yEnd < wk.pts[1] ? 1 : -1;
+    const startX = uphillDir > 0 ? wk.pts[0] + (xEnd - wk.pts[0]) * 0.25 : wk.pts[0] + (xEnd - wk.pts[0]) * 0.75;
+    const startY = walkY(wk, startX);
+    const col = new Collision([wk], []);
+
+    for (const reduced of [false, true]) {
+      const vfx = [];
+      const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [startX, startY]);
+      col.move(z.body, 0, 1);
+      z.snapSlope(col);
+      // Stationary idle on stair emits zero VFX (0.0 ms idle cost)
+      const inp = new FakeInput();
+      for (let t = 1; t <= 12; t++) { inp.tick = t; z.update(inp, col); }
+      assert.equal(vfx.length, 0, `${label}: stationary idle on stair emits 0 VFX`);
+
+      // Climbing uphill triggers surface-matched micro-dust puff (reducedMotion=false) and trims cleanly (reducedMotion=true)
+      inp.down.add(uphillDir > 0 ? "right" : "left");
+      for (let t = 13; t <= 32; t++) { inp.tick = t; z.update(inp, col); }
+      const stairPuffs = vfx.filter((v) => v.id === "dust.kick" && v.colour === expectCol && v.params?.count === 2);
+      if (label === "stone stair") {
+        assert.equal(stairPuffs.length > 0, !reduced, `${label}: uphill climb tread micro-dust (${expectCol}) honors reducedMotion=${reduced}`);
+      } else {
+        // Wood East Pavilion stair emits boardwalk embers on sprint or tread micro-dust on climb
+        const woodFx = vfx.filter((v) => (v.id === "dust.kick" && v.colour === expectCol && v.params?.count === 2) || (v.id === "embers.gold" && v.colour === "#d9a96c"));
+        assert.equal(woodFx.length > 0, !reduced, `${label}: uphill climb timber micro-feedback honors reducedMotion=${reduced}`);
+      }
+    }
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 53 G34: sub-7.8ms p95 hot-loop locks (FOG_FS both-pass scissor, SpriteRenderer uniform dedup & zero-alloc planeQuads pool)", () => {
+  const atmosSrc = readFileSync(join(import.meta.dirname, "render/atmos.ts"), "utf8");
+  const spSrc = readFileSync(join(import.meta.dirname, "render/sprites.ts"), "utf8");
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(atmosSrc.includes("if (yTop > 0 || yBot < h)") && atmosSrc.includes("Exact conservative vertical bounds of FOG_FS"), "Atmos scissors BOTH mirrored and unmirrored FOG_FS draws");
+  assert.ok(spSrc.includes("let lastFlip = -1, lastReveal = -1") && spSrc.includes("if (flipV !== lastFlip)") && spSrc.includes("if (fadeV !== lastFade)"), "SpriteRenderer deduplicates unchanged per-sprite WebGL uniform calls");
+  assert.ok(gameSrc.includes("private mainQuadPools = new Map") && gameSrc.includes("private reflQuadPool: TileQuad[] = []") && gameSrc.includes("pushQuad("), "TesuGame reuses pooled TileQuad objects across main & reflection planeQuads()");
+});

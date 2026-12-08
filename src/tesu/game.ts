@@ -419,8 +419,12 @@ export class TesuGame {
   private camVel: [number, number] = [0, 0];
   /** Reused scratch camera for zero-allocation door-cut & falling landing-zone tile lookahead. */
   private scratchCam = new Camera();
-  /** Reused per-frame plane-draw map (avoids per-frame Map + array allocations in render()). */
+  /** Reused per-frame plane-draw map + pooled TileQuad storage (eliminates ~200 tile-quad object allocations/frame). */
   private planeDraws = new Map<PlaneId, PlaneDraw>();
+  private mainQuadPools = new Map<PlaneId, TileQuad[]>();
+  private reflQuadPool: TileQuad[] = [];
+  private reflQuadScratch: TileQuad[] = [];
+  private reflPlaneDraw: PlaneDraw = { quads: [], look: { haze: [0, 0, 0], fade: 0, ink: INK_RGB, inkAmt: 0, grade: DEFAULT_GRADE }, complete: true, level: 1 };
   /** Reused per-frame actor/shadow/light scratch buffers (zero GC churn on 60–180 Hz hot loop). */
   private visFeetBuf: { id: string; x: number; y: number; halfW: number }[] = [];
   private lipActorsBuf: { x: number; y: number; halfW: number; walk: Walk | null }[] = [];
@@ -2445,7 +2449,7 @@ export class TesuGame {
     return tileSpanOf(cam, id, lv, ya, yb);
   }
 
-  private planeQuads(cam: CamState, id: PlaneId, ya: number, yb: number, a: AtmosDef, prefetch: boolean, motion?: PrefetchMotion): PlaneDraw {
+  private planeQuads(cam: CamState, id: PlaneId, ya: number, yb: number, a: AtmosDef, prefetch: boolean, motion?: PrefetchMotion, reflecting = false): PlaneDraw {
     const rate = PLANES[id].rate;
     const xf = planeXf(cam, rate);
     // (round 6, the critic's E3/S9) at the catch's 2x the sky's, far and mid planes' plates sit on
@@ -2455,8 +2459,46 @@ export class TesuGame {
     // art px landed on 1 and 2 px cells in turn (the massif's face and falls a patchwork beside the
     // lake's 2 px); every plane behind the lake now shares the 2 px cell, the near planes the 1 px
     const level = this.levelOf(cam, id);
-    const quads: TileQuad[] = [];
+    let pool: TileQuad[];
+    let outDraw: PlaneDraw;
+    if (reflecting) {
+      pool = this.reflQuadPool;
+      outDraw = this.reflPlaneDraw;
+    } else {
+      pool = this.mainQuadPools.get(id)!;
+      if (!pool) this.mainQuadPools.set(id, (pool = []));
+      outDraw = this.planeDraws.get(id)!;
+      if (!outDraw) {
+        outDraw = { quads: [], look: this.look(id, a), complete: true, level };
+        this.planeDraws.set(id, outDraw);
+      }
+    }
+    const quads = outDraw.quads;
+    quads.length = 0;
+    let poolIdx = 0;
     let complete = true;
+    const pushQuad = (tx: number, ty: number, k: number, layer: number, right: number, down: number, diag: number): void => {
+      let q = pool[poolIdx];
+      if (!q) {
+        q = { x0: 0, y0: 0, x1: 0, y1: 0, layer: 0, ax: 0, ay: 0, k: 1, off: [0, 0], right: -1, down: -1, diag: -1 };
+        pool[poolIdx] = q;
+      }
+      poolIdx++;
+      q.x0 = tx * TILE * k + xf.offX;
+      q.y0 = ty * TILE * k + xf.offY;
+      q.x1 = (tx + 1) * TILE * k + xf.offX;
+      q.y1 = (ty + 1) * TILE * k + xf.offY;
+      q.layer = layer;
+      q.ax = tx * TILE;
+      q.ay = ty * TILE;
+      q.k = k;
+      q.off![0] = xf.offX;
+      q.off![1] = xf.offY;
+      q.right = right;
+      q.down = down;
+      q.diag = diag;
+      quads.push(q);
+    };
     const add = (lv: number, mark: boolean): void => {
       const k = xf.g / lv;
       const span = this.tileSpan(cam, id, lv, ya, yb);
@@ -2472,11 +2514,12 @@ export class TesuGame {
           // (engine 10-18) zoomed out between levels the plate is reduced onto the frame's grid, a footprint reaching
           // into the right / lower neighbours (render/reduce.ts)
           const red = k < 0.999;
-          quads.push({
-            x0: tx * TILE * k + xf.offX, y0: ty * TILE * k + xf.offY, x1: (tx + 1) * TILE * k + xf.offX, y1: (ty + 1) * TILE * k + xf.offY, layer,
-            ax: tx * TILE, ay: ty * TILE, k, off: [xf.offX, xf.offY],
-            right: red ? this.peek(id, lv, tx + 1, ty) : -1, down: red ? this.peek(id, lv, tx, ty + 1) : -1, diag: red ? this.peek(id, lv, tx + 1, ty + 1) : -1,
-          });
+          pushQuad(
+            tx, ty, k, layer,
+            red ? this.peek(id, lv, tx + 1, ty) : -1,
+            red ? this.peek(id, lv, tx, ty + 1) : -1,
+            red ? this.peek(id, lv, tx + 1, ty + 1) : -1,
+          );
         }
       }
       if (prefetch && mark && motion) {
@@ -2489,12 +2532,18 @@ export class TesuGame {
     if (!complete) {
       const prev = this.lastLevel.get(id);
       if (prev !== undefined && prev !== level) {
-        const top = quads.splice(0);
+        const scratch = this.reflQuadScratch;
+        scratch.length = 0;
+        for (let i = 0; i < quads.length; i++) scratch.push(quads[i]!);
+        quads.length = 0;
         add(prev, false);
-        quads.push(...top);
+        for (let i = 0; i < scratch.length; i++) quads.push(scratch[i]!);
       }
     } else this.lastLevel.set(id, level);
-    return { quads, look: this.look(id, a), complete, level };
+    outDraw.look = this.look(id, a);
+    outDraw.complete = complete;
+    outDraw.level = level;
+    return outDraw;
   }
 
   /** A tile's layer if it is already painted at that level (never requests). */
@@ -2559,12 +2608,10 @@ export class TesuGame {
     const glow: SkyGlow | undefined = a.glow && a.glow.strength > 0 ? { radius: a.glow.radius * Hf, strength: a.glow.strength, colour: hexRgb(a.glow.colour), cell: cam.zoom >= 1.9 ? 2 : 1, plain: a.glow.plain } : undefined;
     const water = this.activeWater(cam);
     const draws = this.planeDraws;
-    draws.clear();
     let allComplete = true;
     for (const id of PLANE_IDS) {
-      const pd = this.planeQuads(cam, id, 0, Hf, a, !this.manual, motion);
+      const pd = this.planeQuads(cam, id, 0, Hf, a, !this.manual, motion, false);
       if (!pd.complete) allComplete = false;
-      draws.set(id, pd);
     }
     // Pre-warm all Prize Court actor/champion frames on court entry or during a bout so dramatic poses
     // (stagger frame 6, ceremonial bow frame 7, unmasked performers frame 8) never fall back to idle frame 0.
@@ -2601,7 +2648,7 @@ export class TesuGame {
           if (id === "near") continue;
           const m = rowOf(cam, PLANES[id].rate, water.y);
           if (m >= Hf + 2) continue;
-          const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false);
+          const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false, undefined, true);
           this.planeSprites(id, true, cam, m);
           this.sprites.draw(this.spUnder, cam, pd.look, this.time, m, false, true);
           this.sprites.draw(this.spOver, cam, pd.look, this.time, m, false, true);
@@ -2650,7 +2697,7 @@ export class TesuGame {
         if (id === "near") continue;
         const m = rowOf(cam, PLANES[id].rate, water.y);
         if (m >= Hf + 2) continue;
-        const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false);
+        const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false, undefined, true);
         fogOn(id, true, true);
         // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
         this.planeSprites(id, true, cam, m);

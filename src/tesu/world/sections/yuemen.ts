@@ -119,7 +119,15 @@ export function yuemen(b: WorldBuilder): void {
     Math.round(FLUME_PTS[4]! + (FLUME_PTS[6]! - FLUME_PTS[4]!) * 0.08) - fl0x,
     Math.round(FLUME_PTS[5]! + (FLUME_PTS[7]! - FLUME_PTS[5]!) * 0.08) - fl0y,
   ];
-  b.sprite({ id: "yuemen-flume-flow", plane: "play", kind: "yuemen.flumeflow", x: fl0x, y: fl0y, p: { pts: flUpperPts }, frames: 8, fps: 8, reflect: false, seed: 7919 * 7980 });
+  b.sprite({ id: "yuemen-flume-flow", plane: "play", kind: "yuemen.flumeflow", x: fl0x, y: fl0y, p: { pts: flUpperPts, intake: true }, frames: 8, fps: 8, reflect: false, seed: 7919 * 7980 });
+  // Round 53 P33: Live 8-frame whitewater & sunlit turquoise shimmer gliding along Yuemen's lower overhead aqueduct
+  // (`341.6..357 H`) and final diagonal splash chute (`357..361 H` pouring 0px flush into `yuemen-flume-splash`!)
+  const flLowX = FLUME_PTS[FLUME_PTS.length - 10]!, flLowY = FLUME_PTS[FLUME_PTS.length - 9]!;
+  const flLowerPts = FLUME_PTS.slice(-10, -4).map((v, idx) => (idx % 2 === 0 ? v - flLowX : v - flLowY));
+  b.sprite({ id: "yuemen-flume-flow-lower", plane: "play", kind: "yuemen.flumeflow", x: flLowX, y: flLowY, p: { pts: flLowerPts, intake: false }, frames: 8, fps: 8, reflect: false, seed: 7919 * 7981 });
+  const flChX = FLUME_PTS[FLUME_PTS.length - 6]!, flChY = FLUME_PTS[FLUME_PTS.length - 5]!;
+  const flChutePts = FLUME_PTS.slice(-6).map((v, idx) => (idx % 2 === 0 ? v - flChX : v - flChY));
+  b.sprite({ id: "yuemen-flume-flow-chute", plane: "play", kind: "yuemen.flumeflow", x: flChX, y: flChY, p: { pts: flChutePts, intake: false, trimEnd: 4 }, frames: 8, fps: 8, reflect: false, seed: 7919 * 7982 });
   b.ride({
     id: "flume", pts: FLUME_PTS, secs: 40, cars: [], hang: 0, oneWay: true, slide: { min: 2.2, gain: 7 }, splash: true,
     top: { x: RING_CX, y: ringTop(h(361)), anchor: 0.72, secs: 4 },

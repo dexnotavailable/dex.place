@@ -1113,8 +1113,32 @@ export class Atmos {
   /** A bank of fog at a plane's waterline (premultiplied over what is drawn). */
   drawFog(w: number, h: number, d: FogDraw): void {
     if (d.density <= 0) return;
-    const mirTop = d.mirrored ? Math.max(0, Math.floor(d.wl) - 2) : 0;
-    if (d.mirrored && mirTop >= h) return;
+    // Exact conservative vertical bounds of FOG_FS (bank + apron + floating veils) for GPU scissor culling
+    let maxUp = d.height > 0 ? d.height * (1 + 1.05 * d.roll) * 1.25 : 0;
+    let maxDown = d.height > 0 && d.apron > 0 ? d.apron * 1.55 : 0;
+    const veils = d.veils;
+    const nVeils = veils ? Math.min(8, veils.length) : 0;
+    const va = this.veilA, vb = this.veilB;
+    for (let i = 0; i < nVeils; i++) {
+      const v = veils![i]!;
+      const o = i * 4;
+      const vx = v[0] ?? 0, hw = Math.max(1, v[1] ?? 1), vh = v[2] ?? 0, th = Math.max(1, v[3] ?? 1), sl = v[7] ?? 0;
+      va[o] = vx;
+      va[o + 1] = hw;
+      va[o + 2] = vh;
+      va[o + 3] = th;
+      vb[o] = v[4] ?? 0.5;
+      vb[o + 1] = v[5] ?? 0.5;
+      vb[o + 2] = v[6] ?? 0.3;
+      vb[o + 3] = sl;
+      const spanV = Math.abs(sl) * 1.2 * hw + 4.0 * th;
+      if (vh + spanV > maxUp) maxUp = vh + spanV;
+      if (-(vh - spanV) > maxDown) maxDown = -(vh - spanV);
+    }
+    const pad = d.cell + 4;
+    const yTop = d.mirrored ? Math.max(0, Math.floor(d.wl) - 2) : Math.max(0, Math.floor(d.wl - maxUp * d.g - pad));
+    const yBot = d.mirrored ? Math.min(h, Math.ceil(d.wl + maxUp * d.g + pad)) : Math.min(h, Math.ceil(d.wl + maxDown * d.g + pad));
+    if (yBot <= yTop) return;
     const gl = this.gl;
     gl.useProgram(this.fog.use()!);
     const u = this.fog.u;
@@ -1141,30 +1165,15 @@ export class Atmos {
     gl.uniform4fv(u.uPools!, arr);
     gl.uniform1i(u.uNPools!, nPools);
     gl.uniform1f(u.uCover!, d.cover ?? 1);
-    const veils = d.veils;
-    const nVeils = veils ? Math.min(8, veils.length) : 0;
-    const va = this.veilA, vb = this.veilB;
-    for (let i = 0; i < nVeils; i++) {
-      const v = veils![i]!;
-      const o = i * 4;
-      va[o] = v[0] ?? 0;
-      va[o + 1] = v[1] ?? 1;
-      va[o + 2] = v[2] ?? 0;
-      va[o + 3] = v[3] ?? 1;
-      vb[o] = v[4] ?? 0.5;
-      vb[o + 1] = v[5] ?? 0.5;
-      vb[o + 2] = v[6] ?? 0.3;
-      vb[o + 3] = v[7] ?? 0;
-    }
     if (u.uVeilA) gl.uniform4fv(u.uVeilA, va);
     if (u.uVeilB) gl.uniform4fv(u.uVeilB, vb);
     if (u.uNVeils) gl.uniform1i(u.uNVeils, nVeils);
     gl.uniform3fv(u.uColour!, d.colour);
     gl.uniform1f(u.uMirror!, d.mirrored ? 1 : 0);
     gl.bindVertexArray(this.vao);
-    if (d.mirrored && mirTop > 0) {
+    if (yTop > 0 || yBot < h) {
       gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(0, 0, w, h - mirTop);
+      gl.scissor(0, h - yBot, w, yBot - yTop);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.disable(gl.SCISSOR_TEST);
     } else {
