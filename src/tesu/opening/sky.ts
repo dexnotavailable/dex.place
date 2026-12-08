@@ -39,7 +39,7 @@ import { FULL_VS } from "../../lab/engine/shaders.ts";
 import type { Target } from "../../world/render/renderer.ts";
 import { H } from "../config.ts";
 import { BEATS } from "./beats.ts";
-import { keysAt, monotone, paperScreenAt, type Way } from "./timeline.ts";
+import { HANDOFF_T, keysAt, monotone, paperScreenAt, type Way } from "./timeline.ts";
 import type { PlaneId } from "../world/types.ts";
 import { planeXf, rowOf, type CamState } from "../render/view.ts";
 
@@ -456,7 +456,9 @@ export function fallAir(T: number, W: number, Hf: number, way: Way, reduced: boo
   return {
     veils, gust: gustAt(T),
     ribbons: fallRibbons(T, W, Hf, paper, zoom, veils), leaves: fallLeaves(T, W, Hf, paper, zoom), streaks: fallStreaks(T, W, Hf, paper),
-    paper, sun: sunAt, shafts, shaftTime: T, pocket: smooth(16.4, 17.0, T),
+    // (Dex 12-09: "a soft shade around it which gives away when the cut happens") the pocket went with the world's paper
+    // at the hand-off, so the sky round the paper jumped lighter on the cut: it lets go before the drawing takes over
+    paper, sun: sunAt, shafts, shaftTime: T, pocket: smooth(16.4, 17.0, T) * (1 - smooth(HANDOFF_T - 1.1, HANDOFF_T - 0.25, T)),
   };
 }
 

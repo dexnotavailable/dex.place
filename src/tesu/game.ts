@@ -61,6 +61,8 @@ const CHARM_REACH = 7 * H;
 const WARP_T = 10;
 const PERCH_T = 50;
 const CHARM_REARM = 120;
+/** The falling paper's cadence: ticks each pose holds (the catch clip's f000/f001 hold 8: 7.5 fps). */
+const PAPER_HOLD = 8;
 /** Flags for this visit only (a bout on, a ride under way): never saved. */
 const TRANSIENT = { has: (f: string): boolean => TRANSIENT_FLAGS.has(f) || f.startsWith("ride:") };
 const CLEAR_BLACK: [number, number, number, number] = [0, 0, 0, 1];
@@ -696,6 +698,8 @@ export class TesuGame {
   /** The ofuda (the loader lane's PaperOfuda, her sprite's paper): falling in the opening, then on her hat (the white box's). */
   readonly paper = new WorldPaper(ART_PX);
   private paperPose: PaperPose | null = null;
+  /** The falling paper's pose as drawn now (held on the clip's cadence, shownPaper). */
+  private paperHeld: { beat: number; pose: PaperPose; mid: [number, number] } | null = null;
   private paperX = 0;
   /** Her drawings are in (the opening set waits for them; they load before the world starts). */
   closeReady = true;
@@ -1426,11 +1430,13 @@ export class TesuGame {
       }
       // the last of it: steered onto the clip's paper in the hand-off drawing, so the drawing takes it over in place
       const band = BEATS.her.clip.band, steerFrom = HANDOFF_T - BEATS.ofuda.steer;
-      // (on it a tick before the drawing takes over: that tick shows exactly the drawing's paper, drawn by us)
-      const u = T <= steerFrom ? 0 : Math.min(1, (T - steerFrom) / (HANDOFF_T - 1 / 60 - steerFrom)) ** 2;
+      // (on it a tick before the drawing takes over: that tick shows exactly the drawing's paper, drawn by us; drawn on
+      // the clip's cadence (shownPaper), on it by the last held pose's first tick, so that whole hold is the drawing's paper)
+      const onAt = HANDOFF_T - (this.feel.reducedMotion ? 1 : PAPER_HOLD + 0.5) / 60;
+      const u = T <= steerFrom ? 0 : Math.min(1, (T - steerFrom) / (onAt - steerFrom)) ** 2;
       const nodes = band.map((n) => [b.x + n[0] * ART_PX * f, b.y + n[1] * ART_PX] as [number, number]);
       // and over its last 0.3 s it takes on the clip paper's grain (texel by texel), so the drawing's busier paper follows
-      const grain = clamp01((T - (HANDOFF_T - 0.3)) / (0.3 - 1 / 60));
+      const grain = clamp01((T - (HANDOFF_T - 0.3)) / (onAt - (HANDOFF_T - 0.3)));
       // and before the steer it turns to lie the clip paper's way
       const turn = smooth((T - (HANDOFF_T - BEATS.ofuda.turn)) / (BEATS.ofuda.turn - BEATS.ofuda.steer / 2));
       this.paperPose = this.paper.fall(wxo + (hx - wxo) * k, wyo + (hy - wyo) * k, paperAirAt(T, o.way), 1 / 60, { nodes, u, grain, turn });
@@ -1512,7 +1518,7 @@ export class TesuGame {
    * the call over every plane (near the lens, and over the black slab); the play plane's own call skips it then.
    */
   private drawOfuda(cam: CamState, behind: boolean, top = false): void {
-    const p = this.paperPose;
+    const p = this.shownPaper();
     if (!p || behind || this.fade >= 1) return;
     if (!top && this.paperLens() > 0) return;
     const r = this.r, xf = planeXfInto(cam, 1, this.xfPassBuf), o = this.opening;
@@ -1528,7 +1534,42 @@ export class TesuGame {
       if (w > 0) lens = { h: BEATS.ofuda.lens.h * cam.H, w };
     }
     r.setTransform();
-    WorldPaper.draw(p, (x, y) => [x * xf.s + xf.offX, y * xf.s + xf.offY], glint, this.feel.reducedMotion, (x, y, c, s) => r.rect(x, y, s, s, c, 1, 1, true), lens);
+    // (Dex 12-09: "a soft shade around it which gives away when the cut happens") over its last moments the paper
+    // drops its lit/shaded sides to the clip's flat paper colours, so the drawing takes over the same flat paper
+    const flat = o.active && o.T < HANDOFF_T ? clamp01((o.T - (HANDOFF_T - 0.7)) / 0.5) : 0;
+    WorldPaper.draw(p, (x, y) => [x * xf.s + xf.offX, y * xf.s + xf.offY], glint, this.feel.reducedMotion, (x, y, c, s) => r.rect(x, y, s, s, c, 1, 1, true), lens, flat);
+  }
+
+  /**
+   * (Dex 12-09: "have it be lower fps? cuz like when it transitions to the cutscene talisman its lower fps there") the
+   * falling paper is drawn on the catch clip's own cadence: its pose held for PAPER_HOLD ticks at a time, on beats
+   * that land on the hand-off drawing (HANDOFF_T), so its last world drawing and the clip's first change on the same
+   * beat. While the camera rides with it (the lens) its place keeps following smoothly (only its flutter steps: no
+   * judder against the frame); off the lens it steps whole, like a drawing.
+   */
+  private shownPaper(): PaperPose | null {
+    const p = this.paperPose, o = this.opening;
+    if (!p || !o.active || o.T >= HANDOFF_T || this.paper.mode !== "fall" || this.feel.reducedMotion) { this.paperHeld = null; return p; }
+    const beat = Math.floor((HANDOFF_T - o.T) * 60 / PAPER_HOLD - 1e-6);
+    const mid = (q: PaperPose): [number, number] => [(q.pts[0]![0] + q.pts[11]![0]) / 2, (q.pts[0]![1] + q.pts[11]![1]) / 2];
+    if (!this.paperHeld || this.paperHeld.beat !== beat || this.paperHeld.pose.tex !== p.tex) {
+      // through the steer it also slims to the clip paper's own thickness (its drawing has it 2 art px across, the
+      // measured band's edges 3.2 apart), so the last world pose and the drawing's paper are the same strip
+      const steer = BEATS.ofuda.steer, k = 1 - 0.36 * smooth((o.T - (HANDOFF_T - steer)) / (steer - PAPER_HOLD / 60));
+      const pts = p.pts.map((q) => [q[0], q[1], q[2]] as [number, number, number]);
+      if (k < 1) {
+        for (let r = 0; r + 1 < pts.length; r += 2) {
+          const a = pts[r]!, b = pts[r + 1]!, cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+          a[0] = cx + (a[0] - cx) * k; a[1] = cy + (a[1] - cy) * k;
+          b[0] = cx + (b[0] - cx) * k; b[1] = cy + (b[1] - cy) * k;
+        }
+      }
+      this.paperHeld = { beat, pose: { pts, tex: p.tex }, mid: mid(p) };
+    }
+    const h = this.paperHeld, w = this.paperLens(), now = mid(p);
+    const dx = (now[0] - h.mid[0]) * w, dy = (now[1] - h.mid[1]) * w;
+    if (dx === 0 && dy === 0) return h.pose;
+    return { pts: h.pose.pts.map((q) => [q[0] + dx, q[1] + dy, q[2]] as [number, number, number]), tex: h.pose.tex };
   }
 
   private tickCourt(): void {

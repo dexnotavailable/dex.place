@@ -756,7 +756,9 @@ export function initColumn(reduced: MediaQueryList): void {
         nextStaticKey = `${orgX},${orgY},${Math.round(pos.x * dpr)},${Math.round(pos.y * dpr)},${k},${kL},${landed ? 1 : 0},${inSlot ? 1 : 0},${failed ? 1 : 0}`;
         shouldDraw = nextStaticKey !== staticDrawKey;
       } else {
-        const minGap = parked ? 33 : 16;
+        // (Dex 12-09) the talisman flutters on the catch clip's cadence (7.5 fps: the drawings the world hands it to);
+        // the loader's ink ring before it stays smooth. A move of its tie still redraws at once.
+        const minGap = landed ? 1000 / 7.5 : parked ? 33 : 16;
         shouldDraw = !drawn || paperFresh || movedCanvas || jumped || stalled || now - lastDrawAt >= minGap;
       }
       if (shouldDraw) {

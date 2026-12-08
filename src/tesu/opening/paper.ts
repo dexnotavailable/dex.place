@@ -311,6 +311,8 @@ const KMIN = 0.42;
  * whole 3 x 3 runs of cells on it).
  */
 export const GRID_H = 60;
+/** The lit/shaded sides' strength for the draw under way (1: lit by how it faces the light; 0: flat, its own colours). */
+let SHIFT_K = 1;
 /** (the lens) The close look comes in over lens.w from NEAR_FROM to NEAR_FROM + NEAR_OVER (and goes out the same way). */
 const NEAR_FROM = 0.45, NEAR_OVER = 0.4;
 /** (the afterimage) Copies kept behind it: the ring of its last frame-space middles is this long. */
@@ -647,7 +649,9 @@ export class WorldPaper {
    * frame pixels from (x, y). glint: 0..1 through a glint (null: none). lens: near the camera, drawn `h` frame px long
    * (its length tie to tip) at w = 1, from its own size at w = 0 (between, the geometric mean's way: an even zoom).
    */
-  static draw(pose: PaperPose, toFrame: (x: number, y: number) => [number, number], glint: number | null, reduced: boolean, put: (x: number, y: number, c: RGB, size: number) => void, lens?: { h: number; w: number }): void {
+  static draw(pose: PaperPose, toFrame: (x: number, y: number) => [number, number], glint: number | null, reduced: boolean, put: (x: number, y: number, c: RGB, size: number) => void, lens?: { h: number; w: number }, flat = 0): void {
+    // flat 0..1: its lit and shaded sides go to the texture's own colours (the clip's paper is flat; Dex 12-09)
+    SHIFT_K = 1 - Math.max(0, Math.min(1, flat));
     const F = pose.pts.map((q) => { const f = toFrame(q[0], q[1]); return [f[0], f[1], q[2]] as [number, number, number]; });
     // how many frame px an art px is here (small: a few frame px, its shaded side darkened so it reads as paper)
     const len0 = Math.hypot(F[10]![0] + F[11]![0] - F[0]![0] - F[1]![0], F[10]![1] + F[11]![1] - F[0]![1] - F[1]![1]) / 2;
@@ -664,7 +668,12 @@ export class WorldPaper {
     // frame pixel, so it moves a frame px at a time and its pixels stay square and upright), B from its length on the
     // fine grid (GRID_H cells, whatever its texels: B steps by whole frame px with the zoom, never with the look); off
     // the lens frame px by frame px like her drawing beside it
-    const K = (len0 * g) / T.h, B = lensOn ? Math.max(1, Math.floor((len0 * g) / GRID_H + 1e-6)) : 1;
+    // (Dex 12-09: the paper read finer than the clip's paper it turns into) off the lens it is drawn on her drawing's
+    // own grid: a cell per art px (len0 / T.h frame px: her art px at this zoom), as the clip's paper is; leaving the
+    // lens it comes onto that grid as the lens lets go (never finer than her pixels once it is beside her)
+    const Bart = Math.max(1, Math.round(len0 / T.h));
+    const Blens = lensOn ? Math.max(1, Math.floor((len0 * g) / GRID_H + 1e-6)) : 1;
+    const K = (len0 * g) / T.h, B = lensOn ? Math.max(Blens, Math.round(Bart * (1 - Math.min(1, effLens!.w)))) : Bart;
     // (loop r003) up close: the whole paper dissolves (texel by texel, the fixed order) into STRIP_NEAR as the lens takes
     // it and back before it leaves; under any other dissolve (the turn from the loader's crop, the clip's grain), so it
     // comes in with the turn rather than all at once after it. Past halfway the sun's rim light comes in the same way.
@@ -835,7 +844,7 @@ function quadShift(F: [number, number, number][], a: number, b: number, d: numbe
   const nl = Math.hypot(nx, ny, nz) || 1;
   nx /= nl; ny /= nl; nz /= nl;
   const lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2] - LIGHT[2];
-  return Math.max(-4, Math.min(1, Math.round(lit * 7)));
+  return Math.round(Math.max(-4, Math.min(1, Math.round(lit * 7))) * SHIFT_K);
 }
 
 /**
@@ -858,7 +867,7 @@ function tri(F: [number, number, number][], i: number, j: number, k: number, ti:
     nx /= nl; ny /= nl; nz /= nl;
     if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
     const lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2] - LIGHT[2];
-    shift = Math.max(-4, Math.min(1, Math.round(lit * 7)));
+    shift = Math.round(Math.max(-4, Math.min(1, Math.round(lit * 7))) * SHIFT_K);
   }
   const tex = front ? T.front : T.back;
   const minX = Math.floor(Math.min(ax, bx, cx)), maxX = Math.ceil(Math.max(ax, bx, cx));
