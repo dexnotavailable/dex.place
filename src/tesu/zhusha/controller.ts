@@ -194,6 +194,19 @@ export function surfaceDustColour(surface = "stone", microZone: "wet-slate" | "b
 }
 
 /**
+ * True when (x, y) lies outdoors in a forested alpine realm (Western Pass, Kagami, Gate Road, Ink Palace,
+ * Prize Court, Tsuji Crossroads, East Pavilion, The Peak) — strictly false inside Hall of Works (y >= INTERIOR_Y),
+ * Shiraito chasm/cavern, or Hoài Phố lowlands (y >= 178 H).
+ */
+export function isForestedAlpineZone(x: number, y: number, walkName = ""): boolean {
+  if (y >= 178 * H) return false;
+  if (walkName.includes("hall") || walkName.includes("shiraito")) return false;
+  if (y < 82 * H && x <= 212 * H) return true;
+  if (y < 92 * H && x >= 362 * H) return true;
+  return false;
+}
+
+/**
  * Surface-matched step-off dust & bespoke arrival flourish across all 4 Tesu rides
  * (Kagami Waterwheel Lift, Silk Line, Yuemen Flume, East Pavilion Kite Line; reducedMotion-safe, zero FPS spike).
  */
@@ -1421,6 +1434,17 @@ export class Zhusha {
         facing: this.facing, rotation: deg, scale: [1.05, 0.78], delay: 1,
         core: "#fffbe0", colour: "#f7cd62", edge: "#c78624",
       });
+      if (isForestedAlpineZone(b.x, b.y, this.world?.standingOn?.name ?? "")) {
+        // Delicate wind-swept emerald-pine leaf/needle flutter trailing Zhusha's dash outdoors in forested alpine realms
+        this.host.vfx.spawn("feathers", {
+          x: b.x - this.facing * 12, y: b.y - 0.44 * BODY_H, facing: -this.facing,
+          colour: "#4f8a58", edge: "#2a5234",
+          params: {
+            count: 3, areaW: 26, areaH: 18, speedMin: 0.9, speedMax: 2.3,
+            spread: 75, angle: this.facing > 0 ? 162 : 18, gravity: 0.022, lifeMin: 26, lifeMax: 44,
+          },
+        });
+      }
     }
     if (b.grounded) {
       const dustCol = surfaceDustColour(this.world?.lastSurface ?? "stone", surfaceMicroZone(this.world));

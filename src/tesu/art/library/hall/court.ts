@@ -1724,6 +1724,86 @@ export const lanternPillar = definePainter<LPillarP>("court.lanternpillar", {
   },
 });
 
+export interface LanternFlameP {
+  /** Matches `court.lanternpillar` shaft height `h` & scale `s`; anchor at stone pillar foot. */
+  h: number;
+  s?: number;
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame breathing amber candle flame & interior warmth strictly locked 1:1 to `court.lanternpillar`'s
+ * carved stone firebox (`hibukuro`) window panes (Round 51 P31):
+ * - Pulsing warm oiled-paper & dancing ivory-gold candle heart preserving every stone corner post, center mullion,
+ *   horizontal transom, and wooden lattice muntin 100% untouched (0 ghost doubles, 0 muddy wash!)
+ * - Subtle breathing golden-amber candlelight catchlight along the carved lotus-platform stone sill lip
+ * - Three tiny warm rising embers drifting softly inside the illuminated paper panes
+ */
+export const lanternFlame = definePainter<LanternFlameP>("court.lanternflame", {
+  bounds(p) {
+    const k = p.s ?? 1;
+    const hy1 = -p.h, hy0 = hy1 - 0.48 * H * k, hw = 0.25 * H * k;
+    const platH = Math.round(10 * k);
+    return [-hw - 2, hy0 - 2, hw + 2, hy1 - platH + 4];
+  },
+  paint(c, p) {
+    const k = p.s ?? 1;
+    const hy1 = -p.h, hy0 = hy1 - 0.48 * H * k, hw = 0.25 * H * k;
+    const platH = Math.round(10 * k);
+    const boxBot = hy1 - platH;
+    const boxH = Math.max(1, boxBot - hy0);
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const flick = clamp(0.5 + 0.36 * Math.sin(ph) + 0.16 * Math.cos(ph * 2 + 0.9), 0, 1);
+    const flameU = 0.5 + Math.sin(ph + 0.45) * 0.055;
+    const flameV = 0.57 - flick * 0.075;
+
+    const isFrame = (u: number, v: number): boolean => {
+      if (u < 0.16 || u > 0.84) return true;
+      if (Math.abs(u - 0.5) < 0.055) return true;
+      if (v < 0.11 || v > 0.89 || Math.abs(v - 0.50) < 0.055) return true;
+      const paneU = u < 0.5 ? (u - 0.16) / 0.285 : (u - 0.555) / 0.285;
+      return Math.abs(paneU - 0.5) < 0.07;
+    };
+
+    // 1. Breathing warm oiled-paper & dancing ivory-amber candle heart inside the 4 carved firebox panes
+    rect(c, -hw, hy0, hw, boxBot + 1, (X, Y, lx, ly) => {
+      const u = (lx + hw) / Math.max(1, 2 * hw);
+      const v = (ly - hy0) / boxH;
+      if (isFrame(u, v)) return 0;
+      const core = Math.hypot((u - flameU) * 1.48, (v - flameV) * 1.38);
+      if (core < 0.23 + flick * 0.11) return P.paper[0]!;
+      const toneV = clamp(0.05 + core * (0.78 - flick * 0.20), 0.02, 0.88);
+      return tn(M.glow, toneV, X, Y, 0.22);
+    });
+
+    // 2. Subtle breathing warm candlelight catchlight along the carved stone sill lip directly below the panes
+    rect(c, -hw * 0.72, boxBot - 1.2, hw * 0.72, boxBot + 2.2, (X, Y, lx, ly) => {
+      const u = (lx + hw) / Math.max(1, 2 * hw);
+      if (u < 0.16 || u > 0.84 || Math.abs(u - 0.5) < 0.055) return 0;
+      const dy = ly - boxBot;
+      const falloff = clamp(1 - Math.abs(u - 0.5) * 2.1, 0, 1) * clamp(1 - Math.abs(dy - 0.4) / 1.9, 0, 1);
+      const str = falloff * (0.42 + flick * 0.56);
+      if (str < 0.24) return 0;
+      if (str > 0.74) return P.gold[0]!;
+      return bayer4(X, Y) < str ? (dy < 0.6 ? P.gold[1]! : P.ember[2]!) : 0;
+    });
+
+    // 3. Three delicate rising warm golden motes drifting softly inside the illuminated firebox window
+    for (let i = 0; i < 3; i++) {
+      const t = ((f / 8) + (p.phase ?? 0) + i * 0.33) % 1;
+      const u = clamp(0.5 + (i - 1) * 0.19 + Math.sin(ph + i * 2.1 + t * 3.8) * 0.045, 0.19, 0.81);
+      const v = clamp(0.84 - t * 0.66, 0.14, 0.86);
+      if (isFrame(u, v)) continue;
+      if (t > 0.88 && ((f + i) & 1) === 0) continue;
+      const lx = -hw + u * 2 * hw;
+      const ly = hy0 + v * boxH;
+      c.buf.set(Math.round(c.X(lx)), Math.round(c.Y(ly)), t < 0.35 ? P.paper[0]! : P.gold[0]!);
+    }
+  },
+});
+
 // ---------------------------------------------------------------------------
 // The newel posts at the Prow Stair's mouth: square stone posts with a small lantern each
 // ---------------------------------------------------------------------------

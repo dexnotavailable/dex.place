@@ -981,3 +981,40 @@ test("Milestone Round 50 P30: Complete 12-bell Ink Palace imperial skyline & Hal
   assert.ok(upperMotePx >= 20 && upperMotePx <= 220, `hall-skylight-motes paints crisp airy golden specks w/ zero muddy wash (${upperMotePx} px)`);
   assert.ok(skyDiff >= 45, `hall-skylight-motes visibly animates diagonally down the shaft (${skyDiff} diff px)`);
 });
+
+test("Round 51 P31: Living stone lantern pillar flames across Prize Court, Tsuji Crossroads & The Peak", () => {
+  const w = buildWorld();
+  const flames = w.sprites.filter((s) => s.kind === "court.lanternflame");
+  assert.ok(flames.length >= 3, `at least 3 court.lanternflame sprites placed across Court/Tsuji/Peak (got ${flames.length})`);
+  for (const id of ["court-lantern-flame-0", "tsuji-lantern-flame", "peak-lantern-flame"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "court.lanternflame");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5 && sp.reflect === false, `living stone lantern flame ${id} placed (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  // Verify pixel-exact animation diff & 0px mullion bleed across all 3 scales (Prize Court s=1, Tsuji s=0.88, Peak s=0.82)
+  for (const cfg of [
+    { h: 211, s: 1.0, phase: 0 },
+    { h: 168, s: 0.88, phase: 0.24 },
+    { h: 148, s: 0.82, phase: 0.68 },
+  ]) {
+    const f0 = new IdxBuf(80, 300), f4 = new IdxBuf(80, 300);
+    painter("court.lanternflame").paint(ctxFor(f0, 1, 40, 280, 7919), { ...cfg, frame: 0 });
+    painter("court.lanternflame").paint(ctxFor(f4, 1, 40, 280, 7919), { ...cfg, frame: 4 });
+    let litPx = 0, diffPx = 0, centerPostLeak = 0;
+    const hy0 = Math.round(-cfg.h - 0.48 * 96 * cfg.s);
+    const boxBot = Math.round(-cfg.h - Math.round(10 * cfg.s));
+    for (let y = 0; y < 300; y++) {
+      for (let x = 0; x < 80; x++) {
+        const a = f0.get(x, y), b = f4.get(x, y);
+        if (a !== 0) litPx++;
+        if (a !== b) diffPx++;
+      }
+    }
+    // Verify center stone mullion column (lx = 0 -> x = 40) stays 100% unpainted (0px bleed!)
+    for (let ly = hy0 + 2; ly < boxBot - 1; ly++) {
+      if (f0.get(40, 280 + ly) !== 0 || f4.get(40, 280 + ly) !== 0) centerPostLeak++;
+    }
+    assert.ok(litPx >= 260, `court.lanternflame (s=${cfg.s}) fills firebox panes richly (${litPx} px)`);
+    assert.ok(diffPx >= 120, `court.lanternflame (s=${cfg.s}) visibly breathes between f0 and f4 (${diffPx} diff px)`);
+    assert.equal(centerPostLeak, 0, `court.lanternflame (s=${cfg.s}) leaks 0px onto center stone mullion (got ${centerPostLeak})`);
+  }
+});

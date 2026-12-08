@@ -20,8 +20,9 @@ export function kagamiIslets(b: WorldBuilder): void {
   // in front of the Walker's reflection; the postcard's left edge)
   bg(b, "back", 4420, "op.islet", { kind: "piles", w: 150, h: 12 }, LAKE_Y, 1, 7919 * 3101);
   // a jagged rock with a twisted pine leaning out over the water (play-walker's right, play-catch's
-  // left, cut by the catch's left edge)
-  bg(b, "back", 5330, "op.islet", { kind: "crag", w: 110, h: 62, dir: 1 }, LAKE_Y, 2, 7919 * 3102);
+  // left, cut by the catch's left edge; Round 51 W30: rock baked static on back plane + live 8f @ 4fps
+  // swaying crag-pine sprite mirrored cleanly in Kagami Lake, 0 ghost doubles, same 7919*3102 seed!)
+  bg(b, "back", 5330, "op.islet", { kind: "crag", w: 110, h: 62, dir: 1, part: "rock" }, LAKE_Y, 2, 7919 * 3102);
   // the small torii in the shallows (round 2: from back x 6230 to 5700): every frame keeps it at
   // least 60 px clear of her and of the lift's top station (catch x ~557-643, pullback ~378-443,
   // jetty-6s ~162-222, play-catch ~600-660, play-east ~244-304); anywhere from 5760 to 6450 puts
@@ -77,4 +78,12 @@ export function kagamiIslets(b: WorldBuilder): void {
       frames: 8, fps: 5, reflect: true, seed: 7919 * sk,
     });
   }
+  // Round 51 W30: Live 8f @ 4fps lake-breeze swaying crag pine rooted 0px solid onto the crag islet's lit crown shoulder
+  // (exact 5330/r3, LAKE_Y, 7919*3102 parity with part:"rock", reflect:true mirrors cleanly in Kagami Lake!)
+  b.sprite({
+    id: "islet-crag-pine", plane: "back", kind: "op.islet",
+    x: 5330 / r3, y: LAKE_Y,
+    p: { kind: "crag", w: 110, h: 62, dir: 1, part: "pine", phase: 0.45 },
+    frames: 8, fps: 4, reflect: true, seed: 7919 * 3102,
+  });
 }

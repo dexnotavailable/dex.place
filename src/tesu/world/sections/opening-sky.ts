@@ -1200,6 +1200,84 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.20,
     seed: 7919 * 9503,
   });
+  // Round 51 S28 — Pillar Hop, Tsuji Crossroads & East Pavilion High-Altitude Sunlit Depth Polish
+  // All 5 sprites sit on plane "far" (`under: true`, explicit seeds 9504..9508 -> 0 reseed, 0px Yuemen/Kagami/Hoài Phố
+  // bleed, 0 top-edge clips across all 18 vistas incl. all 5 East Pavilion tower elevations at 1600x900 & 2560x1440@2x!)
+  b.sprite({
+    id: "air-updraft-pillarhop",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1805 / rf,
+    y: LAKE_Y - 58 / rf,
+    p: { w: 164, h: 62, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.6, ax: 1, px: 10.6, ph: 0.8 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9504,
+  });
+  b.sprite({
+    id: "air-mist-pillarhop-abyss",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1785 / rf,
+    y: LAKE_Y - -24 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.8, ax: 3, px: 14.4, ph: 1.4 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9505,
+  });
+  b.sprite({
+    id: "air-glow-tsuji",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2980 / rf,
+    y: LAKE_Y - 196 / rf,
+    p: { w: 168, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.8, ph: 1.9 },
+    reflect: false,
+    under: true,
+    fade: 0.26,
+    seed: 7919 * 9506,
+  });
+  b.sprite({
+    id: "air-updraft-eastpav",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3600 / rf,
+    y: LAKE_Y - 178 / rf,
+    p: { w: 164, h: 60, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.5, ax: 1, px: 10.4, ph: 2.3 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9507,
+  });
+  b.sprite({
+    id: "air-wisps-eastpav-e",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3940 / rf,
+    y: LAKE_Y - 214 / rf,
+    p: { w: 164, h: 40, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.8, ax: 3, px: 12.6, ph: 0.6 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9508,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

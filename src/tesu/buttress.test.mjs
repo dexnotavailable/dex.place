@@ -2267,3 +2267,69 @@ test("Round 50 W29: Kagami Lift-Tower Great Pine & Prize Court East Launch Pine 
     assert.ok(canopyDiff >= 8000, `W29 court-east-launch-pine boughs & tufted crowns sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
   }
 });
+
+test("Round 51 W30: Mirrored Kagami Crag Islet Pine & Gate Road Cliffside Pines live alpine sway (0 ghost doubles, 0 P.ink)", () => {
+  const world = buildWorld();
+
+  // 1. Kagami Crag Islet: static part:"rock" baked on back plane (7919*3102) + live 8f @ 4fps mirrored part:"pine" sprite
+  const cragRock = world.pieces.find((p) => p.kind === "op.islet" && p.p?.kind === "crag");
+  assert.ok(cragRock && cragRock.plane === "back" && cragRock.p?.part === "rock" && cragRock.seed === 7919 * 3102, "W30 Kagami crag islet rock baked static with part:rock & exact seed");
+  const cragPine = world.sprites.find((s) => s.id === "islet-crag-pine");
+  assert.ok(cragPine && cragPine.plane === "back" && cragPine.kind === "op.islet" && cragPine.p?.kind === "crag" && cragPine.p?.part === "pine" && cragPine.frames === 8 && cragPine.fps === 4 && cragPine.reflect === true && cragPine.seed === 7919 * 3102, "W30 islet-crag-pine configured cleanly with live Kagami Lake reflection");
+  assert.equal(cragPine.x, cragRock.x, "W30 islet-crag-pine x locked 0px to crag rock");
+  assert.equal(cragPine.y, cragRock.y, "W30 islet-crag-pine y locked 0px to crag rock");
+  {
+    const bb = painter("op.islet").bounds(cragPine.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("op.islet").paint(ctxFor(f0, 1, 0, 0, cragPine.seed), { ...cragPine.p, frame: 0 });
+    painter("op.islet").paint(ctxFor(f2, 1, 0, 0, cragPine.seed), { ...cragPine.p, frame: 2 });
+    let canopyDiff = 0, rootDiff = 0, inkPx = 0;
+    for (let y = 0; y < f0.h; y++) {
+      const ly = f0.oy + y + 0.5;
+      for (let x = 0; x < f0.w; x++) {
+        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
+        if (v0 === P.ink || v2 === P.ink) inkPx++;
+        if (v0 !== v2) {
+          if (ly >= -58) rootDiff++;
+          else canopyDiff++;
+        }
+      }
+    }
+    assert.equal(inkPx, 0, `W30 islet-crag-pine paints 0 P.ink (got ${inkPx})`);
+    assert.equal(rootDiff, 0, `W30 islet-crag-pine crown roots stay 0px locked on rock (rootDiff=${rootDiff})`);
+    assert.ok(canopyDiff >= 800, `W30 islet-crag-pine boughs & needle pads sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
+  }
+
+  // 2. Both Gate Road cliffside pines live 8f @ 4fps peakpine sprites registered BEFORE gate-garland-0 (0 static op.pine ghost doubles!)
+  const staticGatePines = world.pieces.filter((p) => p.kind === "op.pine" && p.x >= 110 * 96 && p.x <= 132 * 96);
+  assert.equal(staticGatePines.length, 0, `W30 zero static op.pine ghost doubles remain on Gate Road (got ${staticGatePines.length})`);
+  const garlandIdx = world.sprites.findIndex((s) => s.id === "gate-garland-0");
+  assert.ok(garlandIdx >= 0, "W30 gate-garland-0 present");
+  for (const id of ["gate-pine-west", "gate-pine-terrace"]) {
+    const idx = world.sprites.findIndex((s) => s.id === id);
+    assert.ok(idx >= 0 && idx < garlandIdx, `W30 ${id} registered BEFORE gate-garland-0 (${idx} < ${garlandIdx})`);
+    const sp = world.sprites[idx];
+    assert.ok(sp.plane === "play" && sp.kind === "peakpine" && sp.frames === 8 && sp.fps === 4 && sp.reflect === false, `W30 ${id} configured cleanly`);
+    const bb = painter("peakpine").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("peakpine").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("peakpine").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let canopyDiff = 0, rootDiff = 0, inkPx = 0;
+    for (let y = 0; y < f0.h; y++) {
+      const ly = f0.oy + y + 0.5;
+      for (let x = 0; x < f0.w; x++) {
+        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
+        if (v0 === P.ink || v2 === P.ink) inkPx++;
+        if (v0 !== v2) {
+          if (ly >= -8) rootDiff++;
+          else canopyDiff++;
+        }
+      }
+    }
+    assert.equal(inkPx, 0, `W30 ${id} paints 0 P.ink (got ${inkPx})`);
+    assert.equal(rootDiff, 0, `W30 ${id} trunk roots stay 0px locked (rootDiff=${rootDiff})`);
+    assert.ok(canopyDiff >= 3000, `W30 ${id} canopy boughs sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
+  }
+});

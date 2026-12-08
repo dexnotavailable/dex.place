@@ -3146,3 +3146,102 @@ test("Milestone Round 50 S27: Grand All-12-Realm + 5-EP + Opening Plunge Sky Har
     }
   }
 });
+
+test("Round 51 S28: Pillar Hop, Tsuji & East Pavilion high-altitude sunlit thermal depth (0px Yuemen/Kagami/Hoài Phố bleed, 0 top-edge clips)", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const r51Ids = [
+    "air-updraft-pillarhop",
+    "air-mist-pillarhop-abyss",
+    "air-glow-tsuji",
+    "air-updraft-eastpav",
+    "air-wisps-eastpav-e",
+  ];
+  const r51 = r51Ids.map((id) => {
+    const s = byId(id);
+    assert.ok(s, `missing Round 51 S28 sprite ${id}`);
+    assert.equal(s.plane, "far");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.ok(s.seed >= 7919 * 9504, `${id} uses fresh explicit seed >= 9504`);
+    return s;
+  });
+  const [phUp, phMist, tsujiGlow, epUp, epWispE] = r51;
+  assert.ok((phMist.fade ?? 0) >= 0.32 && phMist.p.kind === "seaveil", "air-mist-pillarhop-abyss uses translucent seaveil");
+  assert.ok((epWispE.fade ?? 0) >= 0.32 && epWispE.p.kind === "wisps", "air-wisps-eastpav-e uses translucent wisps");
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const airRect = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const ay = s.bob?.ay ?? 0;
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const epFloors = [
+    ["ep-bridge", 446, 71.78],
+    ["ep-1f",     458, 71.4],
+    ["ep-2f",     458, 67.0],
+    ["ep-3f",     458, 62.6],
+    ["ep-summit", 460, 58.2],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. Pillar Hop updraft & canyon seaveil framed cleanly across Pillar Hop (206..224 H)
+    for (const [xH, yH] of [[206, 58], [224, 62]]) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      for (const s of [phUp, phMist]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 200 && y1 < Hf * 0.72,
+          `${W}x${Hf} Pillar Hop ${xH}H ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+    // 2. Tsuji high-altitude glow framed cleanly on Tsuji Crossroads
+    const tsujiSp = world.spawns.find((z) => z.id === "tsuji");
+    const tsujiSt = snapCam(tsujiSp.x, tsujiSp.y, W, Hf);
+    const [tx0, ty0, tx1, ty1] = airRect(tsujiSt, tsujiGlow);
+    assert.ok(tx1 > 0 && tx0 < W && ty0 >= 60 && ty1 < Hf * 0.40,
+      `${W}x${Hf} Tsuji air-glow-tsuji framing: x=[${tx0.toFixed(0)},${tx1.toFixed(0)}] y=[${ty0.toFixed(0)},${ty1.toFixed(0)}]`);
+
+    // 3. East Pavilion updraft & eastern silk wisp framed across ALL 5 East Pavilion elevations (0 .controls-m / top clips)
+    for (const [lbl, xH, yH] of epFloors) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      for (const s of [epUp, epWispE]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 80 && y1 < Hf * 0.65,
+          `${W}x${Hf} ${lbl} ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+      for (const s of allAir) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} ${lbl} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+        }
+      }
+    }
+
+    // 4. Strict 0.0px bleed into Kagami, Yuemen & Hoài Phố across ALL 5 Round 51 sprites!
+    for (const spId of ["catch", "yuemen", "hoai-pho"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of r51) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+  }
+});

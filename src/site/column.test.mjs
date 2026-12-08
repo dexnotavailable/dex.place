@@ -1104,3 +1104,22 @@ test("Milestone Round 50 ST29: all 50 rendered HTML routes carry valid canonical
     assert.doesNotMatch(`${head}\n${body}`, /(?:D:\\|C:\\Users\\|\/@fs\/)/i, `${r.path}: zero local machine paths`);
   }
 });
+
+test("Round 51 ST30: html[data-moving] selectors never trigger Blink WholeSubtreeInvalidation (zero wildcards or broad tag-only targets)", () => {
+  const stylesDir = new URL("./styles/", import.meta.url);
+  const cssFiles = readdirSync(stylesDir).filter((f) => f.endsWith(".css"));
+  const bad = [];
+  for (const f of cssFiles) {
+    const raw = readFileSync(new URL(f, stylesDir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of raw.matchAll(/\[data-moving\][^{},;]+/g)) {
+      const sel = m[0].trim();
+      if (/\*/.test(sel) || />\s*svg\b/i.test(sel)) {
+        bad.push(`${f}: ${sel}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [], `broad [data-moving] selectors would trigger full-document style recalc: ${bad.join("; ")}`);
+  const choreoCss = readFileSync(new URL("./styles/choreo.css", import.meta.url), "utf8");
+  assert.match(choreoCss, /\[data-moving\] \.band \.dlink__go \.px \{ animation-play-state: paused !important; \}/);
+  assert.match(choreoCss, /\[data-moving\] \.sheet--home \.ftr__mark > \.mark-px \{ animation-play-state: paused; \}/);
+});

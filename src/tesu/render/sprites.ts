@@ -169,15 +169,24 @@ interface Stream {
   pending: Set<number>;
   /** Packed sheet textures (sheet index -> WebGLTexture), kept GPU-resident with zero eviction. */
   sheets: Map<number, WebGLTexture>;
+  /** Cached per-frame descriptors for packed sheets (avoids allocating a Frame object on every sprite every frame). */
+  sheetFrames: Map<number, Frame>;
   sheetsPending: Set<number>;
   failed: boolean;
 }
 
 /** Decoded frames kept on the GPU per non-sheet set (the rest stay as small files in the browser cache). */
 const STREAM_KEEP = 64;
+const DEFAULT_SHOW_AT: [number, number, number] = [0, 0, 1];
+const ZERO_BOB: readonly [number, number] = [0, 0];
 
 export class SpriteRenderer {
   private streams = new Map<string, Stream>();
+  /** Cached descending-level copies of `def.p.sets` (eliminates per-frame `.slice().sort()` allocations). */
+  private sortedSets = new WeakMap<object, FrameSet[]>();
+  /** Reused scratch buffers for zero-allocation per-sprite position & frame resolution inside `draw()`. */
+  private posBuf = { x: 0, y: 0, frame: 0, flip: false };
+  private frameResBuf = { fr: null as unknown as Frame, level: 1, pos: { x: 0, y: 0, frame: 0, flip: false }, snap: false };
   private useTick = 0;
 
   /**
@@ -186,8 +195,13 @@ export class SpriteRenderer {
    * GPU-resident at full frame rate with zero eviction or decode stalls.
    */
   private streamed(def: SpriteDef, f: number, g: number, cell = 1): { fr: Frame; level: number } | null {
-    const sets = ((def.p.sets as FrameSet[] | undefined) ?? []).slice().sort((a, b) => b.level - a.level);
-    if (!sets.length) return null;
+    const rawSets = def.p.sets as FrameSet[] | undefined;
+    if (!rawSets?.length) return null;
+    let sets = this.sortedSets.get(rawSets);
+    if (!sets) {
+      sets = rawSets.slice().sort((a, b) => b.level - a.level);
+      this.sortedSets.set(rawSets, sets);
+    }
     let set = sets[0]!;
     if (def.p.native) {
       // (r019b, the fall's hand-pixelled clouds) the set whose art px is nearest one frame cell (g / cell), so a
@@ -197,7 +211,7 @@ export class SpriteRenderer {
     } else for (const s of sets) if (s.level >= g - 1e-3) set = s;
     let st = this.streams.get(set.base);
     if (!st) {
-      st = { man: null, manLoading: false, tex: new Map(), pending: new Set(), sheets: new Map(), sheetsPending: new Set(), failed: false };
+      st = { man: null, manLoading: false, tex: new Map(), pending: new Set(), sheets: new Map(), sheetFrames: new Map(), sheetsPending: new Set(), failed: false };
       this.streams.set(set.base, st);
     }
     const s = st;
@@ -247,12 +261,16 @@ export class SpriteRenderer {
       // Warm all sheets in cyclic order so once loaded there is NEVER a hitch across loop boundaries
       for (let k = 1; k < sh.files.length; k++) loadSheet((wantSi + k) % sh.files.length);
       const makeFrame = (fi: number): Frame | null => {
+        const cached = s.sheetFrames.get(fi);
+        if (cached) return cached;
         const si = Math.floor(fi / perSheet);
         const tex = s.sheets.get(si);
         if (!tex) return null;
         const local = fi - si * perSheet;
         const col = local % sh.cols, row = Math.floor(local / sh.cols);
-        return { tex, w: s.man!.w, h: s.man!.h, ox: col * s.man!.w, oy: row * s.man!.h, ax: s.man!.ax, ay: s.man!.ay };
+        const fr: Frame = { tex, w: s.man!.w, h: s.man!.h, ox: col * s.man!.w, oy: row * s.man!.h, ax: s.man!.ax, ay: s.man!.ay };
+        s.sheetFrames.set(fi, fr);
+        return fr;
       };
       let fr = makeFrame(want);
       if (!fr) {
@@ -403,6 +421,7 @@ export class SpriteRenderer {
     // its painter here (the props', or all of them once loaded), else the boot's bounds, else no culling
     const b = hasPainter(def.kind) ? painter(def.kind).bounds({ ...def.p, frame: 0 }) : SpriteRenderer.bootBounds.get(def.id) ?? [-1e6, -1e6, 1e6, 1e6];
     this.bounds.set(def, { p: def.p, b });
+    if (b[0] > -1e5 && !SpriteRenderer.bootBounds.has(def.id)) SpriteRenderer.bootBounds.set(def.id, b);
     return b;
   }
 
@@ -509,11 +528,21 @@ export class SpriteRenderer {
   static driftScale = 1;
 
   static position(def: SpriteDef, time: number): { x: number; y: number; frame: number; flip: boolean } {
+    const out = { x: 0, y: 0, frame: 0, flip: false };
+    SpriteRenderer.positionInto(def, time, out);
+    return out;
+  }
+
+  private static positionInto(def: SpriteDef, time: number, out: { x: number; y: number; frame: number; flip: boolean }): void {
     if (def.frame !== undefined) {
-      if (!def.bob) return { x: def.x, y: def.y, frame: def.frame, flip: !!def.flip };
+      if (!def.bob) {
+        out.x = def.x; out.y = def.y; out.frame = def.frame; out.flip = !!def.flip;
+        return;
+      }
       // (r025c) a sky isle floats: whole sky px, the same for its root and top
       const [dx, dy] = bobOffset(def.bob, time, PLANES[def.plane].rate, SpriteRenderer.driftScale);
-      return { x: def.x + dx, y: def.y + dy, frame: def.frame, flip: !!def.flip };
+      out.x = def.x + dx; out.y = def.y + dy; out.frame = def.frame; out.flip = !!def.flip;
+      return;
     }
     // a rendered cycle moves only when its frame changes, so its planted feet stay planted
     if (def.stepMove && def.fps) time = Math.floor(time * def.fps) / def.fps;
@@ -525,8 +554,10 @@ export class SpriteRenderer {
       const span = Math.max(1, b - a);
       const v = (def.drift * SpriteRenderer.driftScale) / Math.max(1e-3, PLANES[def.plane].rate);
       x = a + ((((def.x - a + time * v) % span) + span) % span);
-      const frame = SpriteRenderer.driftScale < 1 ? 0 : Math.floor(time * (def.fps ?? 0)) % Math.max(1, def.frames ?? 1);
-      return { x, y: def.y, frame, flip };
+      out.x = x; out.y = def.y;
+      out.frame = SpriteRenderer.driftScale < 1 ? 0 : Math.floor(time * (def.fps ?? 0)) % Math.max(1, def.frames ?? 1);
+      out.flip = flip;
+      return;
     }
     if (def.path) {
       const [a, b] = def.path;
@@ -540,13 +571,16 @@ export class SpriteRenderer {
       }
       if ((def.speed ?? 0) < 0) flip = !flip;
     }
-    const [bx, by] = def.bob ? bobOffset(def.bob, time, PLANES[def.plane].rate, SpriteRenderer.driftScale) : [0, 0];
+    const [bx, by] = def.bob ? bobOffset(def.bob, time, PLANES[def.plane].rate, SpriteRenderer.driftScale) : ZERO_BOB;
     if (def.kind === "kite") {
-      const frame = SpriteRenderer.driftScale < 1 ? 0 : Math.floor(time * IMPERIAL_KITE_FPS) % IMPERIAL_KITE_FRAMES;
-      return { x: def.x + bx, y: def.y + by, frame, flip: !!def.flip };
+      out.x = def.x + bx; out.y = def.y + by;
+      out.frame = SpriteRenderer.driftScale < 1 ? 0 : Math.floor(time * IMPERIAL_KITE_FPS) % IMPERIAL_KITE_FRAMES;
+      out.flip = !!def.flip;
+      return;
     }
-    const frame = Math.floor(time * (def.fps ?? 0)) % Math.max(1, def.frames ?? 1);
-    return { x: x + bx, y: def.y + by, frame, flip };
+    out.x = x + bx; out.y = def.y + by;
+    out.frame = Math.floor(time * (def.fps ?? 0)) % Math.max(1, def.frames ?? 1);
+    out.flip = flip;
   }
 
   /** Draws the sprites of one plane (mirrored about `mirror` for the reflection target). */
@@ -559,11 +593,23 @@ export class SpriteRenderer {
     const gl = this.gl;
     if (!dry) this.bindFor(cam, look, mirror);
     const u = this.prog.u;
-    for (const def of defs) {
+    let lastPlane: SpriteDef["plane"] | null = null;
+    let rate = 1;
+    let xf = planeXf(cam, 1);
+    let snapPlane = false;
+    let baseLevel = 1;
+    let lastTex: WebGLTexture | null = null;
+    for (let i = 0; i < defs.length; i++) {
+      const def = defs[i]!;
       if (def.hidden) continue;
-      const rate = PLANES[def.plane].rate;
-      const xf = planeXf(cam, rate);
-      const got = this.frameFor(def, cam, xf, time, mirror, force);
+      if (def.plane !== lastPlane) {
+        lastPlane = def.plane;
+        rate = PLANES[def.plane].rate;
+        xf = planeXf(cam, rate);
+        snapPlane = cam.zoom >= 1.9 && (def.plane === "sky" || def.plane === "far" || def.plane === "mid" || def.plane === "back");
+        baseLevel = levelFor(planeLevels(rate), xf.g);
+      }
+      const got = this.frameFor(def, cam, rate, xf, snapPlane, baseLevel, time, mirror, force);
       if (!got || dry) continue;
       const { fr, level, pos, snap } = got;
       const k = xf.g / level;
@@ -573,10 +619,16 @@ export class SpriteRenderer {
       const ax = (def.bob ? def.x : pos.x) * rate * xf.g + xf.offX + bx, ay = (def.bob ? def.y : pos.y) * rate * xf.g + xf.offY + by;
       const x0 = ax - (pos.flip ? fr.w - fr.ax : fr.ax) * k, y0 = ay - fr.ay * k;
       const x1 = x0 + fr.w * k, y1 = y0 + fr.h * k;
-      if (x1 < 0 || x0 > cam.W || (mirror === null && (y1 < 0 || y0 > cam.H))) continue;
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, fr.tex);
-      gl.uniform1i(u.uTex!, 0);
+      if (x1 < 0 || x0 > cam.W) continue;
+      if (mirror === null) {
+        if (y1 < 0 || y0 > cam.H) continue;
+      } else if (y0 >= mirror || 2 * mirror - y1 >= cam.H) {
+        continue;
+      }
+      if (fr.tex !== lastTex) {
+        gl.bindTexture(gl.TEXTURE_2D, fr.tex);
+        lastTex = fr.tex;
+      }
       gl.uniform2f(u.uSize!, fr.w, fr.h);
       if (u.uOrigin) gl.uniform2f(u.uOrigin, fr.ox ?? 0, fr.oy ?? 0);
       gl.uniform1f(u.uFlip!, pos.flip ? 1 : 0);
@@ -602,6 +654,8 @@ export class SpriteRenderer {
     gl.useProgram(this.prog.use()!);
     const u = this.prog.u;
     gl.disable(gl.BLEND);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(u.uTex!, 0);
     gl.uniform2f(u.uRes!, cam.W, cam.H);
     gl.uniform1f(u.uMirror!, mirror ?? -1);
     gl.uniform3fv(u.uHaze!, look.haze);
@@ -611,20 +665,29 @@ export class SpriteRenderer {
     gl.uniform3fv(u.uInk!, look.ink);
     gl.uniform1f(u.uInkAmt!, look.inkAmt);
     gl.uniform1f(u.uShow!, look.show ?? 1);
-    if (u.uShowAt) gl.uniform3fv(u.uShowAt, look.showAt ?? [0, 0, 1]);
+    if (u.uShowAt) gl.uniform3fv(u.uShowAt, look.showAt ?? DEFAULT_SHOW_AT);
     gl.bindVertexArray(this.vao);
   }
 
   /** The frame a sprite shows now (asked for, painted or fetched as needed), or null (counted as waiting). */
-  private frameFor(def: SpriteDef, cam: CamState, xf: ReturnType<typeof planeXf>, time: number, mirror: number | null, force: boolean): { fr: Frame; level: number; pos: ReturnType<typeof SpriteRenderer.position>; snap: boolean } | null {
-    const rate = PLANES[def.plane].rate;
+  private frameFor(
+    def: SpriteDef,
+    cam: CamState,
+    rate: number,
+    xf: ReturnType<typeof planeXf>,
+    snap: boolean,
+    baseLevel: number,
+    time: number,
+    mirror: number | null,
+    force: boolean,
+  ): { fr: Frame; level: number; pos: { x: number; y: number; frame: number; flip: boolean }; snap: boolean } | null {
     {
       // (round 5; round 6: and the mid plane's, like its plates) at the catch's 2x the sky's and the far plane's sprites sit on the frame's 2 px
       // art cells like everything near (painted ones are painted at half the density for it)
       // (round 7, density: and the back plane's, as its plates)
-      const snap = cam.zoom >= 1.9 && (def.plane === "sky" || def.plane === "far" || def.plane === "mid" || def.plane === "back");
-      let level = levelFor(planeLevels(rate), xf.g) / (snap && def.kind !== "frames" && def.kind !== "image" ? 2 : 1);
-      const pos = SpriteRenderer.position(def, time);
+      let level = baseLevel / (snap && def.kind !== "frames" && def.kind !== "image" ? 2 : 1);
+      const pos = this.posBuf;
+      SpriteRenderer.positionInto(def, time, pos);
       let fr: Frame | null;
       if (def.kind === "frames") {
         // nothing is fetched or decoded for a giant out of the frame (its reach in level-1 px)
@@ -649,7 +712,11 @@ export class SpriteRenderer {
         const sx0 = pos.flip ? ax - bx1 * g : ax + bx0 * g, sx1 = pos.flip ? ax - bx0 * g : ax + bx1 * g;
         const mx = cam.W * 0.25, my = cam.H * 0.25;
         if (sx1 < -mx || sx0 > cam.W + mx) return null;
-        if (mirror === null && (ay + by1 * g < -my || ay + by0 * g > cam.H + my)) return null;
+        if (mirror === null) {
+          if (ay + by1 * g < -my || ay + by0 * g > cam.H + my) return null;
+        } else if (ay + by0 * g >= mirror + 8 || ay + by1 * g <= 2 * mirror - cam.H - my) {
+          return null;
+        }
         fr = this.frame(def, pos.frame, level, force);
         if (!fr) {
           if (force || !this.async) fr = this.frame(def, 0, level, true);
@@ -663,7 +730,12 @@ export class SpriteRenderer {
         }
       }
       if (!fr) return null;
-      return { fr, level, pos, snap };
+      const out = this.frameResBuf;
+      out.fr = fr;
+      out.level = level;
+      out.pos = pos;
+      out.snap = snap;
+      return out;
     }
   }
 }

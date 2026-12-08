@@ -451,7 +451,13 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // (round 3, W1-2) the ring runs over the stair's mouth now: no newel stands in it (its posts mark its ends), and the
   // east lantern pillar gave way to the breakable lantern post at the ring's east end (sections/court.ts)
   const inRing = (x: number): boolean => !!o.ring && x > o.ring[0] - h(0.6) && x < o.ring[1] + h(1.2);
-  for (const x of [MID - h(1.7), WELL1 + h(0.9)]) if (!inRing(x)) b.piece("play", "court.lanternpillar", x, Y, { h: h(2.2) }, { z: 2 });
+  let lpIdx = 0;
+  for (const x of [MID - h(1.7), WELL1 + h(0.9)]) if (!inRing(x)) {
+    b.piece("play", "court.lanternpillar", x, Y, { h: h(2.2), lit: true }, { z: 2 });
+    // Round 51 P31: Living breathing amber candle flame & sill catchlight locked 1:1 inside stone firebox
+    b.sprite({ id: `court-lantern-flame-${lpIdx}`, plane: "play", kind: "court.lanternflame", x, y: Y, p: { h: h(2.2), phase: (lpIdx * 0.43) % 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7970 + lpIdx) });
+    lpIdx++;
+  }
   for (const x of [WELL0 - h(0.25), WELL1 + h(0.25)]) if (!inRing(x)) b.piece("play", "court.newel", x, Y, { h: h(0.95) }, { z: 3 });
   // (round 8: place both foreground ring corner lantern newels on "front" z: 2.5 so both Zhusha & the Lion fight cleanly INSIDE the 3D ring!)
   if (o.ring) for (const x of [o.ring[0] - h(0.16), o.ring[1] + h(0.16)]) b.piece("front", "court.newel", x, Y + h(0.13), { h: h(0.6) }, { z: 2.5, reflect: false });

@@ -89,6 +89,8 @@ export function tsuji(b: WorldBuilder): void {
   b.sprite({ id: "abbot-gen", plane: "play", kind: "seo", x: h(388.95), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7506 });
   // grounded wayside street props (stone lantern, bench, tea barrels, jars & crates — clear of Zhusha spawn at 390 H!)
   b.piece("play", "court.lanternpillar", h(384.9), TSUJI_Y, { h: 168, lit: true, s: 0.88 }, { z: 1 });
+  // Round 51 P31: Live breathing amber candle flame locked 1:1 inside Tsuji Crossroads wayside stone lantern firebox
+  b.sprite({ id: "tsuji-lantern-flame", plane: "play", kind: "court.lanternflame", x: h(384.9), y: TSUJI_Y, p: { h: 168, s: 0.88, phase: 0.24 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7974 });
   b.piece("play", "op.barrel", h(383.35), TSUJI_Y, { h: 36, ladle: true }, { z: 1 });
   b.piece("play", "crate", h(395.3), TSUJI_Y, { w: 36, h: 32 }, { z: 1 });
   b.piece("play", "jar", h(395.8), TSUJI_Y, { h: 28, glaze: "celadon" }, { z: 1 });
@@ -170,6 +172,8 @@ function chainStair(b: WorldBuilder): void {
   b.sprite({ id: "master-tie", plane: "play", kind: "seo", x: h(372.3), y: PEAK_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7520 });
   // summit sanctuary dressing across the Needle crown: stone lantern pillar & wayside bench
   b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0 });
+  // Round 51 P31: Live breathing amber candle flame locked 1:1 inside The Peak summit stone lantern firebox
+  b.sprite({ id: "peak-lantern-flame", plane: "play", kind: "court.lanternflame", x: h(369.5), y: PEAK_Y, p: { h: 148, s: 0.82, phase: 0.68 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7975 });
   b.piece("play", "op.bench", h(373.0), PEAK_Y, { w: 74 }, { z: 1 });
   b.usable({ id: "peak-shrine", x0: h(366.6), y0: PEAK_Y - h(1.4), x1: h(368.0), y1: PEAK_Y, label: "the summit shrine", action: { kind: "say", text: "The summit shrine on the needle: a bell rope, a bowl of coins, the whole land below. Beside it the Kite Line's post, its line strung down to the East Pavilion." } });
   b.spawn({ id: "the-peak", x: h(367.6), y: PEAK_Y, facing: 1 });

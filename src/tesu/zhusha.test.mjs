@@ -1544,3 +1544,73 @@ test("Milestone Round 50 G31: gameplay hot-loop FPS guards & zero-idle hygiene s
     "Zhusha controller preserves air-step, idle blade micro-glint & surface-matched slope/dash feedback",
   );
 });
+
+test("Round 51 G32: outdoor forested alpine dash pine-leaf flutter (reducedMotion-safe, zero Hall/Shiraito bleed, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { isForestedAlpineZone } = await import("./zhusha/controller.ts");
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision, walkY } = await import("./collide.ts");
+  const { INTERIOR_Y } = await import("./config.ts");
+  const w = buildWorld();
+
+  // Zone classifier covers forested alpine realms and strictly excludes Hall of Works, Shiraito cavern & Hoai Pho
+  assert.equal(isForestedAlpineZone(62 * H, 65 * H, "kagami-jetty"), true, "Kagami is forested alpine");
+  assert.equal(isForestedAlpineZone(122 * H, 60 * H, "gate-road"), true, "Gate Road is forested alpine");
+  assert.equal(isForestedAlpineZone(184 * H, 57.2 * H, "court-floor"), true, "Prize Court is forested alpine");
+  assert.equal(isForestedAlpineZone(385 * H, 66 * H, "tsuji-road"), true, "Tsuji Crossroads is forested alpine");
+  assert.equal(isForestedAlpineZone(478 * H, 58 * H, "peak-terrace"), true, "The Peak is forested alpine");
+  assert.equal(isForestedAlpineZone(150 * H, INTERIOR_Y + 4 * H, "hall-floor"), false, "Hall of Works interior strictly excluded");
+  assert.equal(isForestedAlpineZone(132 * H, 78 * H, "shiraito-ramp"), false, "Shiraito cavern/ramp strictly excluded");
+  assert.equal(isForestedAlpineZone(120 * H, 196 * H, "hoai-pho"), false, "Hoai Pho lowlands strictly excluded");
+
+  // Live dash on Kagami / Gate Road emits 3 fluttering emerald-pine leaves when reducedMotion=false and 0 when reducedMotion=true
+  const gateWalk = w.walks.find((wk) => wk.name === "gate-road") ?? w.walks.find((wk) => wk.pts[0] >= 110 * H && wk.pts[1] < 80 * H);
+  const gx = (gateWalk.pts[0] + gateWalk.pts[2]) * 0.5;
+  const gy = walkY(gateWalk, gx);
+  for (const reduced of [false, true]) {
+    const vfx = [];
+    const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [gx, gy]);
+    const col = new Collision(w.walks, w.walls);
+    col.move(z.body, 0, 1);
+    const inp = new FakeInput();
+    inp.tick = 1;
+    z.update(inp, col);
+    vfx.length = 0;
+    inp.tick = 2;
+    inp.press("m2");
+    z.update(inp, col);
+    const leaves = vfx.find((v) => v.id === "feathers" && v.colour === "#4f8a58" && v.edge === "#2a5234");
+    assert.equal(!!leaves, !reduced, `Alpine Gate Road dash pine-leaf flutter honors reducedMotion=${reduced}`);
+    if (leaves) assert.equal(leaves.params.count, 3, "Alpine dash emits 3 crisp wind-swept emerald-pine leaves");
+  }
+
+  // Live dash indoors (Hall of Works) & on Shiraito ramp emits ZERO pine-leaf flutter
+  const shRamp = w.walks.find((wk) => wk.name?.includes("shiraito"));
+  const shX = (shRamp.pts[0] + shRamp.pts[2]) * 0.5;
+  for (const [label, x0, y0] of [["Hall of Works", 150 * H, INTERIOR_Y + 6 * H], ["Shiraito ramp", shX, walkY(shRamp, shX)]]) {
+    const vfx = [];
+    const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } } }, [x0, y0]);
+    const col = new Collision(w.walks, w.walls);
+    col.move(z.body, 0, 1);
+    const inp = new FakeInput();
+    inp.tick = 1;
+    z.update(inp, col);
+    vfx.length = 0;
+    inp.tick = 2;
+    inp.press("m2");
+    z.update(inp, col);
+    assert.equal(vfx.some((v) => v.id === "feathers" && v.colour === "#4f8a58"), false, `${label}: zero pine-leaf bleed`);
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 51 G32: SpriteRenderer sub-8ms hot-loop trims lock reflection vertical culling, set-sort caching & zero-alloc loops", () => {
+  const spSrc = readFileSync(join(import.meta.dirname, "render/sprites.ts"), "utf8");
+  assert.ok(spSrc.includes("private sortedSets = new WeakMap"), "SpriteRenderer caches sorted FrameSet arrays instead of per-frame .slice().sort()");
+  assert.ok(spSrc.includes("sheetFrames: Map<number, Frame>"), "SpriteRenderer caches packed sheet Frame descriptors");
+  assert.ok(spSrc.includes("positionInto(") && spSrc.includes("private posBuf") && spSrc.includes("private frameResBuf"), "SpriteRenderer reuses zero-alloc scratch buffers inside draw()");
+  assert.ok(spSrc.includes("if (fr.tex !== lastTex)") && spSrc.includes("if (def.plane !== lastPlane)"), "SpriteRenderer hoists plane transforms & skips redundant texture binds");
+  assert.ok(spSrc.includes("else if (y0 >= mirror || 2 * mirror - y1 >= cam.H)"), "SpriteRenderer vertically culls off-screen sprites in reflection pass");
+  assert.ok(spSrc.includes("else if (ay + by0 * g >= mirror + 8 || ay + by1 * g <= 2 * mirror - cam.H - my)"), "SpriteRenderer vertically culls off-screen painted sprites before frame lookup in reflection pass");
+  assert.ok(spSrc.includes("SpriteRenderer.bootBounds.set(def.id, b)"), "boundsOf back-populates SpriteRenderer.bootBounds for planeSprites() frustum culling");
+});

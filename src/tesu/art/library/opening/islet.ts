@@ -32,6 +32,12 @@ export interface IsletP {
   on?: ("pine" | "tree" | "lantern" | "torii" | "posts" | "reeds")[];
   /** Offset of the thing on top along the rock, -1..1 (default 0). */
   at?: number;
+  /** Optional split for kind="crag": "rock" bakes the static crag + ferns/reeds/pads, "pine" paints the live swaying pine only, "full" (default) paints both. */
+  part?: "full" | "rock" | "pine";
+  /** 0..7 seamless 8-frame lake-breeze sway cycle (used when kind="crag", part="pine"). */
+  frame?: number;
+  /** Breeze phase offset in radians. */
+  phase?: number;
 }
 
 /** Height of the rock's top above the water at local x (0 outside). */
@@ -174,6 +180,17 @@ function kasagiEnd(c: PaintCtx, x: number, y: number, pw: number): void {
 export const islet = definePainter<IsletP>("op.islet", {
   bounds(p) {
     if (p.kind) {
+      if (p.kind === "crag" && p.part === "pine") {
+        const dir = p.dir ?? 1;
+        const reachFwd = p.w * 0.48 + p.h * 0.90 + 24;
+        const reachBack = p.w * 0.36 + p.h * 0.34 + 16;
+        return [
+          dir >= 0 ? -reachBack : -reachFwd,
+          -p.h * 2.25 - 20,
+          dir >= 0 ? reachFwd : reachBack,
+          -Math.floor(p.h * 0.65),
+        ];
+      }
       const reach = p.kind === "crag" ? 170 : p.kind === "torii" ? 90 : 80;
       const tall = p.kind === "crag" ? p.h * 2.5 + 110 : p.kind === "torii" ? Math.max(56, p.h * 4) + 30 : p.kind === "piles" ? 120 : Math.max(p.h, 60) + 70;
       return [-p.w / 2 - reach, -tall, p.w / 2 + reach, 6];
@@ -354,17 +371,27 @@ function along(pts: [number, number][], t: number): [number, number] {
  * of them reaching out toward dir), each carrying a needle mass on its own twig, the masses of
  * very different sizes with sky between them.
  */
-function islandPine(c: PaintCtx, x: number, y: number, H: number, dir: number, seed: number): void {
+function islandPine(c: PaintCtx, x: number, y: number, H: number, dir: number, seed: number, frame?: number, phase = 0): void {
   const r = rng(seed);
+  const animated = frame !== undefined;
+  const ang0 = animated ? (((frame % 8) + 8) % 8) / 8 * Math.PI * 2 + phase : 0;
+  const gust = (lag: number): number => (animated ? Math.sin(ang0 - lag) + 0.22 * Math.sin(2 * (ang0 - lag) + 0.65) : 0);
+  const smooth = (a0: number, b0: number, v: number): number => {
+    const t = clamp((v - a0) / Math.max(1e-6, b0 - a0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
   const pts: [number, number][] = [];
   const a = 0.5 + 0.2 * r(), bulge = 0.2 + 0.08 * r();
   for (let k = 0; k <= 14; k++) {
     const u = k / 14;
-    pts.push([x + dir * H * (a * Math.sin(u * 1.6) - bulge * Math.sin(u * Math.PI * 1.5)) + (vnoise1(u * 4, seed) - 0.5) * H * 0.06, y - H * (0.3 * u + 0.45 * u * u)]);
+    const flex = animated ? Math.pow(smooth(0.24, 1.0, u), 1.6) : 0;
+    const wdx = dir * gust(u * 0.45) * 2.1 * flex;
+    const wdy = gust(u * 0.45 + 0.4) * 0.55 * flex;
+    pts.push([x + dir * H * (a * Math.sin(u * 1.6) - bulge * Math.sin(u * Math.PI * 1.5)) + (vnoise1(u * 4, seed) - 0.5) * H * 0.06 + wdx, y - H * (0.3 * u + 0.45 * u * u) + wdy]);
   }
   const tw = (u: number): number => Math.max(1.4, H * 0.1 * (1 - u * 0.74) * (u < 0.1 ? 1 + ((0.1 - u) / 0.1) * 0.7 : 1));
   const barkCol = (_u: number, sd: number): number => BARK[sd < -0.45 ? 0 : sd < -0.05 ? 1 : sd < 0.45 ? 2 : sd < 0.8 ? 3 : 4]!;
-  // roots gripping the rock, down over its shoulders into the cracks
+  // roots gripping the rock, down over its shoulders into the cracks (0px sway!)
   for (let i = 0; i < 3; i++) {
     const side = i === 1 ? -dir : dir * (i === 0 ? 1 : -0.4);
     const L = 4 + 5 * r();
@@ -381,7 +408,13 @@ function islandPine(c: PaintCtx, x: number, y: number, H: number, dir: number, s
     const side = i === nb - 1 ? dir : r() < 0.68 ? dir : -dir;
     const len = H * (0.16 + 0.22 * r()) * (1 - 0.3 * u) * (side === dir ? 1.25 : 0.8);
     const k1 = len * (0.4 + 0.2 * r());
-    const lp: [number, number][] = [[bx, by], [bx + side * k1, by - len * (0.06 + 0.12 * r())], [bx + side * len, by - len * (0.1 + 0.16 * r())]];
+    const tipDx = animated ? dir * gust(0.35 + u * 0.8 + i * 0.35) * (2.1 + len * 0.05) : 0;
+    const tipDy = animated ? gust(0.85 + u * 0.8 + i * 0.35) * (0.95 + len * 0.025) : 0;
+    const lp: [number, number][] = [
+      [bx, by],
+      [bx + side * k1 + tipDx * 0.4, by - len * (0.06 + 0.12 * r()) + tipDy * 0.38],
+      [bx + side * len + tipDx, by - len * (0.1 + 0.16 * r()) + tipDy],
+    ];
     // (a limb reaching left has its lit side on the other hand of the stroke)
     stroke(c, lp, (q) => Math.max(1, tw(u) * 0.5 * (1 - q * 0.6)), (q, sd) => barkCol(q, side > 0 ? sd : -sd));
     const [ex, ey] = lp[2]!;
@@ -392,9 +425,18 @@ function islandPine(c: PaintCtx, x: number, y: number, H: number, dir: number, s
   stroke(c, pts, (u) => tw(u), barkCol);
   const [tx, ty] = pts[14]!;
   const prT = H * 0.15 * sizes[(si++) % sizes.length]!;
-  masses.push([tx + dir * prT * 0.2, ty - prT * 0.3, prT, tx, ty + 1]);
+  const topDx = animated ? dir * gust(0.8) * 1.4 : 0;
+  const topDy = animated ? gust(1.3) * 0.65 : 0;
+  masses.push([tx + dir * prT * 0.2 + topDx, ty - prT * 0.3 + topDy, prT, tx, ty + 1]);
   masses.sort((p, q) => q[1] - p[1]);
   masses.forEach(([mx, my, pr, sx, sy], i) => needlePad(c, mx, my, pr * (2.5 + 0.8 * hash1(i, seed + 5)), pr * (0.8 + 0.2 * hash1(i, seed + 6)), seed + 100 + i * 37, 0, { stem: [sx, sy], bounce: 0.6 }));
+}
+
+/** Deterministic main crag lobe geometry (shared between crag rock and split animated pine!). */
+function cragMainLobe(w: number, h: number, dir: number, seed: number): Lobe {
+  const r = rng(seed);
+  const lean = -dir;
+  return { x: -dir * w * 0.02, bw: w * (0.22 + 0.03 * r()), ht: h, lean: lean * (0.26 + 0.1 * r()), s: seed + 11 };
 }
 
 /** One lobe of a limestone crag: its foot's middle, half width there, height, lean (px of x per px up), seed. */
@@ -621,6 +663,13 @@ function paintIslet(c: PaintCtx, p: IsletP): void {
     // a leaning limestone crag of fused lobes, ferns in its clefts, a twisted pine growing out of
     // its crown and leaning out over the water, reeds at its feet
     const dir = p.dir ?? 1;
+    const part = p.part ?? "full";
+    if (part === "pine") {
+      const L = cragMainLobe(w, h, dir, seed + 1);
+      const top = L.ht * 0.9;
+      islandPine(c, L.x + L.lean * top + dir * L.bw * 0.15, -top + 1.5, h * 1.0 + 16, dir, seed + 60, p.frame ?? 0, p.phase ?? 0);
+      return;
+    }
     reedPatch(c, -dir * w * 0.46, w * 0.3, 20, 16, seed + 3);
     const L = crag(c, w, h, dir, seed + 1);
     const r = rng(seed + 40);
@@ -629,9 +678,11 @@ function paintIslet(c: PaintCtx, p: IsletP): void {
       const fx = L.x + L.lean * up + (r() - 0.3) * L.bw * 0.8;
       fern(c, fx, -up, 6 + r() * 7, (r() < 0.5 ? -1 : 1) * (0.4 + 0.5 * r()), seed + 50 + i);
     }
-    // the pine roots in the crown's lit shoulder
-    const top = L.ht * 0.9;
-    islandPine(c, L.x + L.lean * top + dir * L.bw * 0.15, -top + 1.5, h * 1.0 + 16, dir, seed + 60);
+    if (part !== "rock") {
+      // the pine roots in the crown's lit shoulder
+      const top = L.ht * 0.9;
+      islandPine(c, L.x + L.lean * top + dir * L.bw * 0.15, -top + 1.5, h * 1.0 + 16, dir, seed + 60);
+    }
     // Reeds & shoreline sedges tucking organically into the crag's coves & front waterline (no flat horizontal base!)
     reedPatch(c, dir * w * 0.40, w * 0.22, 16, 12, seed + 5);
     reedPatch(c, -dir * w * 0.14, w * 0.24, 11, 9, seed + 7);
