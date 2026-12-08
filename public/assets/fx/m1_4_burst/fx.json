@@ -1,0 +1,61 @@
+{
+ "id": "m1_4_burst",
+ "stage": "pixel",
+ "px": 1,
+ "pivot": [
+  150,
+  74
+ ],
+ "layer": "back",
+ "attach": "world",
+ "reflect": true,
+ "loop": false,
+ "with": [],
+ "frames": [
+  {
+   "file": "f000.png",
+   "ticks": 2
+  },
+  {
+   "file": "f001.png",
+   "ticks": 2
+  },
+  {
+   "file": "f002.png",
+   "ticks": 2
+  },
+  {
+   "file": "f003.png",
+   "ticks": 3
+  },
+  {
+   "file": "f004.png",
+   "ticks": 3
+  },
+  {
+   "file": "f005.png",
+   "ticks": 3
+  },
+  {
+   "file": "f006.png",
+   "ticks": 4,
+   "opacity": 0.9
+  },
+  {
+   "file": "f007.png",
+   "ticks": 4,
+   "opacity": 0.75
+  },
+  {
+   "file": "f008.png",
+   "ticks": 5,
+   "opacity": 0.55
+  },
+  {
+   "file": "f009.png",
+   "ticks": 6,
+   "opacity": 0.4
+  }
+ ],
+ "notes": "m1_4's finisher (Dex 12-09: radial, flat on the floor, not an arc and not a circle): spikes radiating across the ground plane from where the blade bites, seen side-on as a wide shallow ellipse; Only its far half is drawn: the near half would sit behind the floor's front edge, as her feet do (feel.json draw). Built by tools/fx-burst/m1_4_radial.py."
+}

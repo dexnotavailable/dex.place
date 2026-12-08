@@ -205,7 +205,12 @@ test("dive effects (Dex 10-21: effects know where the ground is): the landing du
       assert.ok(ticks.some((k) => k.hits > 0), `${tag} ${name}: it hit`);
       // the lab's procedural chips, specks and crack lines are gone from the dive; nothing else is put on the floor ahead
       for (const id of ["debris.stone", "dust.land", "cracks"]) assert.equal(log.filter((l) => l.id === id).length, 0, `${tag} ${name}: spawned ${id}`);
-      for (const p of played) assert.ok(p.id.startsWith("land_dust"), `${tag} ${name}: played ${p.id}`);
+      // (Dex 12-09) the finisher's radial burst lies on the floor where the blade bites: once, behind her, only the normal
+      // form (the form's own drawing carries its floor glow), only with a floor under the blade
+      for (const p of played) assert.ok(p.id.startsWith("land_dust") || (!ult && p.id === "m1_4_burst"), `${tag} ${name}: played ${p.id}`);
+      const bursts = played.filter((p) => p.id === "m1_4_burst");
+      assert.ok(bursts.length <= 1 && bursts.every((p) => p.layer === "back"), `${tag} ${name}: ${JSON.stringify(bursts)}`);
+      if (!ult && name === "flat") assert.equal(bursts.length, 1, `${tag} flat: the burst on the floor`);
     }
     // the landing dust (off the normal form's hop) under her soles, behind her; the form never left the floor
     const { played } = await run({ ult });

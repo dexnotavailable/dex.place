@@ -2306,6 +2306,14 @@ export class Zhusha {
         // only grounded). (Dex 10-21: "make sure these effects actually react and know where the ground is") the lab's
         // procedural chips and specks are gone: they littered the floor at a fixed reach ahead, over drops, into walls,
         // buried in or floating off slopes; a sim'd dust roll from the blade read as a dark boulder rolling off
+        // (Dex 12-09: the tall crescent read as an upward arc while she thrusts down) the blade's bite now bursts
+        // radially across the floor: m1_4_burst (its far half, behind her; the near half in front is its part), flat on
+        // the ground, a wide shallow ellipse seen side-on. Only on a floor under the blade.
+        if (i === 0 && !ult && this.body.grounded && m.id === "m1_4") {
+          const cx = this.diveContactX();
+          const gy = this.floorAt(cx, b.y, 0.4, 0.4);
+          if (gy !== null && gy !== undefined) this.playFx("m1_4_burst", { x: cx, y: gy, facing: f, layer: "back" });
+        }
         this.cue("slam", 0.9, m.id, "boom", h.weight, i);
         break;
       case "shock":
