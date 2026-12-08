@@ -84,11 +84,8 @@ export function eyeY(c: CamState): number {
   return c.cy - ((c.anchor - c.horizon) * c.H) / c.zoom;
 }
 
-/**
- * The transform of a plane with scroll rate r. Plane art px (level 1) are r * 3D px, so a
- * 3D point (x, y) is art px (r x, r y) and lands on (r x * g + offX, r y * g + offY).
- */
-export function planeXf(c: CamState, rate: number): PlaneXf {
+/** Zero-allocation plane transform write into `out` (hot render loop helper). */
+export function planeXfInto(c: CamState, rate: number, out: PlaneXf): PlaneXf {
   const s = planeScale(rate, c.zoom);
   const eye = eyeY(c);
   const hz = c.horizon * c.H;
@@ -102,9 +99,20 @@ export function planeXf(c: CamState, rate: number): PlaneXf {
     offX = fx + (c.W / 2 - c.cx * s1 - fx) * c.zoom;
     offY = fy + (hz - e1 * s1 - fy) * c.zoom;
   }
-  const g = s / rate;
+  out.s = s;
+  out.g = s / rate;
   // whole-pixel offsets so slow planes never shimmer (exact at whole scales)
-  return { s, g, offX: Math.round(offX), offY: Math.round(offY) };
+  out.offX = Math.round(offX);
+  out.offY = Math.round(offY);
+  return out;
+}
+
+/**
+ * The transform of a plane with scroll rate r. Plane art px (level 1) are r * 3D px, so a
+ * 3D point (x, y) is art px (r x, r y) and lands on (r x * g + offX, r y * g + offY).
+ */
+export function planeXf(c: CamState, rate: number): PlaneXf {
+  return planeXfInto(c, rate, { s: 0, g: 0, offX: 0, offY: 0 });
 }
 
 /** Frame point of a 3D point on a plane. */

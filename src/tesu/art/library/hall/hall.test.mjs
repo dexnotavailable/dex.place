@@ -1198,3 +1198,36 @@ test("Round 55 P35: Living distant Hoài Phố lagoon shophouses + Tsuji & East 
     assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5 && sp.reflect === false, `alpine bronze eave wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
   }
 });
+
+test("Round 56 P36: 100% living Hoài Phố distant lagoon village (10/10 reflected houses) & Splash Pool step meniscus", () => {
+  const w = buildWorld();
+  // 1. All 10 distant back-plane lagoon houses (`hp-bg-house-0..9`) paired 1:1 with reflected live overlays (`fade: 0.28`)
+  const bgHouses = w.sprites.filter((s) => /^hp-bg-house-\d+$/.test(s.id));
+  const bgLives = w.sprites.filter((s) => s.plane === "back" && (s.kind === "hp.bgshoplife" || s.kind === "hp.bgstiltlife"));
+  assert.equal(bgHouses.length, 10, `Hoài Phố distant lagoon village has 10 back-plane houses (got ${bgHouses.length})`);
+  assert.equal(bgLives.length, 10, `ALL 10/10 distant lagoon houses carry live reflected overlays (got ${bgLives.length})`);
+  for (const id of ["hp-bg-stilt-life-2", "hp-bg-stilt-life-4", "hp-bg-stilt-life-6", "hp-bg-stilt-life-7", "hp-bg-stilt-life-8"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "hp.bgstiltlife");
+    assert.ok(sp && sp.plane === "back" && sp.reflect === true && sp.fade === 0.28 && (sp.frames ?? 1) >= 8, `distant lagoon stilt house ${id} live & reflected (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  // Verify both `kind: "a"` and `kind: "b"` visibly breathe with 0px roof bleed!
+  for (const [kind, bw, bh, ax, ay, roofY] of [["a", 207, 206, 104, 198, 44], ["b", 328, 243, 164, 235, 76]]) {
+    const f0 = new IdxBuf(bw, bh), f4 = new IdxBuf(bw, bh);
+    painter("hp.bgstiltlife").paint(ctxFor(f0, 1, ax, ay, 7919), { kind, phase: 0.11, frame: 0 });
+    painter("hp.bgstiltlife").paint(ctxFor(f4, 1, ax, ay, 7919), { kind, phase: 0.11, frame: 4 });
+    let px = 0, diff = 0, roofLeak = 0;
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const a = f0.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px++;
+      if (a !== b) diff++;
+      if (y < roofY && (a !== 0 || b !== 0)) roofLeak++;
+    }
+    assert.ok(px >= 75 && diff >= 100, `hp.bgstiltlife kind="${kind}" breathes warmly (px=${px}, diff=${diff})`);
+    assert.equal(roofLeak, 0, `hp.bgstiltlife kind="${kind}" leaks 0px onto upper tiled roof (got ${roofLeak})`);
+  }
+  // 2. Both Splash Pool 5-step stone staircases carry translucent sky.lapfoam waterline meniscus collars
+  for (const id of ["hp-pool-steps-lap-w", "hp-pool-steps-lap-e"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "sky.lapfoam" && s.plane === "front");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5 && sp.reflect === false, `Splash Pool step waterline collar ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+});

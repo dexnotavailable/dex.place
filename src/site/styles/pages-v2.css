@@ -548,3 +548,54 @@
   .kofi__cup { width: 54px; height: 44px; margin-top: 8px; }
   .kofi__cta { grid-column: 1 / -1; width: 100%; }
 }
+
+/* ------------------------------------------------------------------ Windows High Contrast (forced-colors: active)
+   Box-shadows and subtle surface fills are stripped in forced-colors themes; restore crisp ButtonText / CanvasText /
+   Highlight boundaries, slider geometry, focus rings, NSFW veil opacity, and keep VietQR black-on-white scannable. */
+@media (forced-colors: active) {
+  .hdr { border-bottom: 1px solid CanvasText; }
+  .ftr { border-top: 1px solid CanvasText; }
+  .card, .pban__b, .pcard__b, .dlf, .kofi, .qr, .bfeat, .dstart, .callout, .jump__panel, .bmore__list,
+  .ykfact, .yktier, .ykpack, .ykgo, .stub, .stubpage, .commissions, .fact, .get, .menu, .art__link, .film__link {
+    border: 1px solid CanvasText;
+  }
+  .btn, .pop, .pick, .ftr__kofi, .jetty__go, .gs-continue, .hdr__menu, .menu__close, .skip {
+    border: 2px solid ButtonText;
+    forced-color-adjust: auto;
+  }
+  .btn:hover, .pop:hover, .pick:hover, .ftr__kofi:hover, .jetty__go:hover, .gs-continue:hover,
+  .hdr__menu:hover, .menu__close:hover {
+    border-color: Highlight;
+  }
+  .pick[aria-pressed="true"], .pick.is-on {
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+  .nav__link, .dlink, .dside__link, .toc-list a, .brow__link, .bmore__link, .apager__link {
+    border: 1px solid transparent;
+  }
+  .nav__link:hover, .nav__link[aria-current], .dlink:hover, .dside__link:hover, .dside__link[aria-current],
+  .toc-list a:hover, .toc-list a[aria-current], .brow__link:hover, .bmore__link:hover, .apager__link:hover {
+    border-color: Highlight;
+  }
+  .nav__ind, .dtoc__ind, .hdr__progress, .readbar {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  .amt__range::-webkit-slider-runnable-track { background: Canvas; border: 1px solid ButtonText; }
+  .amt__range::-webkit-slider-thumb { background: Highlight; border: 2px solid ButtonText; forced-color-adjust: none; }
+  .amt__range::-moz-range-track { background: Canvas; border: 1px solid ButtonText; }
+  .amt__range::-moz-range-thumb { background: Highlight; border: 2px solid ButtonText; forced-color-adjust: none; }
+  /* Preserve crisp black-on-white VietQR modules & 4-module quiet zone so QR scanners always work in dark HC themes. */
+  .qr__code, .qr__code svg { forced-color-adjust: none; background: #fff; color: #000; border: 2px solid CanvasText; }
+  .viewer { background: Canvas; color: CanvasText; border: 2px solid CanvasText; }
+  .viewer .btn, .viewer__count { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; }
+  .nsfw__veil { background: Canvas; color: CanvasText; border: 2px solid CanvasText; }
+  :focus-visible, .btn:focus-visible, .pop:focus-visible, .nav__link:focus-visible, .dlink:focus-visible,
+  .viewer :focus-visible, .viewer .btn:focus-visible, .pban__link:focus-visible, .pcard__link:focus-visible,
+  .art__link:focus-visible, .amt__picks .pick:focus-visible, .amt__range:focus-visible::-webkit-slider-thumb {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+}

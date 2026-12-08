@@ -1842,3 +1842,75 @@ test("Round 55 G36: WebGL2 uniform slice uploads & one-time sampler binds stay l
   );
   assert.ok(planesSrc.includes("private samplersBound = false") && planesSrc.includes("if (!this.samplersBound)"), "PlaneRenderer binds uTiles/uPal sampler uniforms once per context");
 });
+
+test("Round 56 G37: Warm cedar-plank dust puffs (#d8b489/#a87e52) fire across wood walks on sprint turns, dashes & heavy landings (reducedMotion-safe, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision, walkY } = await import("./collide.ts");
+  const w = buildWorld();
+  // Verify warm cedar wood walks across Kagami Jetty, Hoai Pho Boardwalk, East Pavilion & Hall galleries
+  const woodWalks = w.walks.filter((wk) => wk.surface === "wood");
+  assert.ok(woodWalks.length >= 6, `World has wood walks across decks/bridges/galleries (found ${woodWalks.length})`);
+  const jettyWalk = woodWalks.find((wk) => (wk.name ?? "").includes("jetty")) ?? woodWalks[0];
+  const midX = (jettyWalk.pts[0] + jettyWalk.pts[jettyWalk.pts.length - 2]) * 0.5;
+  const deckY = walkY(jettyWalk, midX);
+  const col = new Collision([jettyWalk], []);
+
+  for (const reduced of [false, true]) {
+    // 1) Sprint turn on wood deck
+    const turnVfx = [];
+    const zTurn = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { turnVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [midX, deckY]);
+    col.move(zTurn.body, 0, 1);
+    zTurn.body.vx = zTurn.runSpeed;
+    const inpT = new FakeInput();
+    inpT.tick = 1;
+    inpT.down.add("left");
+    zTurn.update(inpT, col);
+    assert.ok(turnVfx.some((v) => v.id === "dust.kick" && v.colour === "#d8b489" && v.edge === "#a87e52"), `Wood sprint turn (reduced=${reduced}) emits warm cedar dust (#d8b489/#a87e52)`);
+    assert.equal(turnVfx.some((v) => v.id === "embers.gold" && v.colour === "#d8b489"), !reduced, `Wood turn cedar motes respect reducedMotion=${reduced}`);
+
+    // 2) Grounded dash on wood deck
+    const dashVfx = [];
+    const zDash = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { dashVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [midX, deckY]);
+    col.move(zDash.body, 0, 1);
+    const inpD = new FakeInput();
+    inpD.tick = 1;
+    zDash.update(inpD, col);
+    dashVfx.length = 0;
+    inpD.tick = 2;
+    inpD.press("m2");
+    zDash.update(inpD, col);
+    assert.ok(dashVfx.some((v) => v.id === "dust.kick" && v.colour === "#d8b489" && v.edge === "#a87e52"), `Wood dash (reduced=${reduced}) emits warm cedar dust (#d8b489/#a87e52)`);
+    assert.equal(dashVfx.some((v) => v.id === "embers.gold" && v.colour === "#d8b489"), !reduced, `Wood dash cedar motes respect reducedMotion=${reduced}`);
+
+    // 3) Heavy landing on wood deck (vy = 22 => hs >= heavyFrom)
+    const landVfx = [];
+    const zLand = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { landVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [midX, deckY - 8]);
+    zLand.body.grounded = false;
+    zLand.body.vy = 22;
+    const inpL = new FakeInput();
+    for (let t = 1; t <= 3 && !zLand.body.grounded; t++) {
+      inpL.tick = t;
+      zLand.update(inpL, col);
+    }
+    assert.equal(zLand.body.grounded, true, "Heavy landing touches down onto wood deck");
+    const cedarKicks = landVfx.filter((v) => v.id === "dust.kick" && v.colour === "#d8b489" && v.edge === "#a87e52");
+    assert.equal(cedarKicks.length, reduced ? 1 : 2, `Wood heavy landing (reduced=${reduced}) emits ${reduced ? 1 : 2} warm cedar puff(s)`);
+    assert.equal(landVfx.some((v) => v.id === "embers.gold" && v.colour === "#d8b489"), !reduced, `Wood heavy landing cedar motes respect reducedMotion=${reduced}`);
+    assert.equal(landVfx.some((v) => v.id === "ring.small" || v.colour === "#dcd4c7" || v.colour === "#d8fcf8"), false, "Wood heavy landing uses distinct cedar palette (zero ring.small, stone, or water bleed)");
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 56 G37: Zero-alloc planeXfInto, Motes hoisting, ActorLayer GPU scissor culling & one-time sampler binds stay locked", () => {
+  const viewSrc = readFileSync(join(import.meta.dirname, "render/view.ts"), "utf8");
+  const motesSrc = readFileSync(join(import.meta.dirname, "render/motes.ts"), "utf8");
+  const actorsSrc = readFileSync(join(import.meta.dirname, "render/actors.ts"), "utf8");
+  const reduceSrc = readFileSync(join(import.meta.dirname, "render/reduce.ts"), "utf8");
+  const spritesSrc = readFileSync(join(import.meta.dirname, "render/sprites.ts"), "utf8");
+  assert.ok(viewSrc.includes("export function planeXfInto("), "view.ts exports zero-alloc planeXfInto");
+  assert.ok(motesSrc.includes("planeXfInto(cam, rate, this.xfBuf)") && motesSrc.includes("invCut ="), "Motes reuses xfBuf and hoists per-depth constants");
+  assert.ok(actorsSrc.includes("const CLEAR_RGBA") && actorsSrc.includes("private samplerBound = false") && actorsSrc.includes("private layersOut"), "ScreenActors eliminates per-frame array/object allocs and binds uTex once");
+  assert.ok(reduceSrc.includes("gl.enable(gl.SCISSOR_TEST)") && reduceSrc.includes("private samplerBound = false") && reduceSrc.includes("planeXfInto("), "ActorLayer enables GPU SCISSOR_TEST culling, reuses buffers & binds uTex once");
+  assert.ok(spritesSrc.includes("planeXfInto(cam, 1, this.xfBuf)") && spritesSrc.includes("private samplerBound = false"), "SpriteRenderer uses zero-alloc planeXfInto & binds uTex once");
+});

@@ -1553,6 +1553,70 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9525,
   });
+  // Round 56 S33 — Western Pass Highland Ridge Sunlit Depth (0..44 H)
+  // Delicate sunlit highland air-glint motes, morning ridge radiance & soft billowing seaveil mist pillows softening
+  // the far-west alpine massif skyline behind Zhusha's starting stretch (`plane: "far"`, `under: true`, explicit seeds
+  // 7919 * 9526..9529 -> 0 reseed, strictly 0.0px bleed into Kagami, Shiraito, Hoài Phố, Gate Road or eastern realms!)
+  b.sprite({
+    id: "air-glint-westpass-w",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: -490 / rf,
+    y: LAKE_Y - 178 / rf,
+    p: { w: 164, h: 58, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 0.6 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9526,
+  });
+  b.sprite({
+    id: "air-glint-westpass-e",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: -240 / rf,
+    y: LAKE_Y - 134 / rf,
+    p: { w: 164, h: 58, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 8.2, ax: 1, px: 11.0, ph: 1.9 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9527,
+  });
+  b.sprite({
+    id: "air-mist-westridge-w",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: -540 / rf,
+    y: LAKE_Y - 46 / rf,
+    p: { w: 220, h: 38, kind: "seaveil" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.8, ax: 3, px: 14.4, ph: 1.2 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9528,
+  });
+  b.sprite({
+    id: "air-halo-westpass",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: -370 / rf,
+    y: LAKE_Y - 118 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.2, ax: 2, px: 12.6, ph: 2.5 },
+    reflect: false,
+    under: true,
+    fade: 0.38,
+    seed: 7919 * 9529,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

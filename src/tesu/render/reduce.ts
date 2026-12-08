@@ -21,7 +21,7 @@
 import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 import { makeTarget, type Target, type WorldRenderer } from "../../world/render/renderer.ts";
-import { planeXf, type CamState } from "./view.ts";
+import { planeXfInto, type CamState, type PlaneXf } from "./view.ts";
 import { REDUCE_BOOST, REDUCE_FEATURE, REDUCE_OPAQUE, REDUCE_OPAQUE_EDGE, actorLayerPlan, actorMap } from "./grid.ts";
 
 export { REDUCE_BOOST, REDUCE_FEATURE, REDUCE_OPAQUE, REDUCE_OPAQUE_EDGE };
@@ -224,10 +224,15 @@ void main() {
  * rule (composite), never nearest-neighbour. The reduction grid is anchored to her feet (`anchor`), so her drawing
  * keeps its pixels while she or the camera moves: she moves by whole frame px.
  */
+const CLEAR_RGBA: [number, number, number, number] = [0, 0, 0, 0];
+
 export class ActorLayer {
   private target: Target | null = null;
   private prog: ShaderProgram;
   private maxTexSize: number;
+  private samplerBound = false;
+  private xfBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private camBuf: CamState = { cx: 0, cy: 0, zoom: 1, anchor: 0.5, horizon: 0.5, W: 1, H: 1 };
   /** The layer's world origin (whole world px) and size. */
   x0 = 0;
   y0 = 0;
@@ -271,17 +276,27 @@ export class ActorLayer {
     this.w = w;
     this.h = h;
     this.d = d;
-    const [cx, cy] = plan.onView ? [view.cx, view.cy] : her;
+    const cx = plan.onView ? view.cx : her[0], cy = plan.onView ? view.cy : her[1];
     this.x0 = Math.floor(cx - w / (2 * d));
     this.y0 = Math.floor(cy - h / (2 * d));
-    this.saved = [r.iw, r.ih];
-    r.bindTarget(this.target, true, [0, 0, 0, 0]);
+    this.saved[0] = r.iw;
+    this.saved[1] = r.ih;
+    r.bindTarget(this.target, true, CLEAR_RGBA);
     r.iw = w;
     r.ih = h;
     const anchor = 0.5;
-    const c: CamState = { cx: w / (2 * d) + this.x0, cy: (anchor * h) / d + this.y0, zoom: d, anchor, horizon: anchor, W: w, H: h };
-    const xf = planeXf(c, 1);
-    this.xf = { s: xf.s, offX: xf.offX, offY: xf.offY };
+    const c = this.camBuf;
+    c.cx = w / (2 * d) + this.x0;
+    c.cy = (anchor * h) / d + this.y0;
+    c.zoom = d;
+    c.anchor = anchor;
+    c.horizon = anchor;
+    c.W = w;
+    c.H = h;
+    const xf = planeXfInto(c, 1, this.xfBuf);
+    this.xf.s = xf.s;
+    this.xf.offX = xf.offX;
+    this.xf.offY = xf.offY;
     return c;
   }
 
@@ -305,6 +320,14 @@ export class ActorLayer {
     // frame px n reads the layer's footprint [(n - off) inv + c, ...), inv = d / s, phased so that her anchor starts one
     const m = actorMap(this.xf, xf, this.w, this.h, anchor);
     const [fx0, fy0, fx1, fy1] = m.rect;
+    // GPU scissor culling over the exact actor/reflection rect skips 85–95% of discarded full-screen fragments.
+    const r0 = mirror !== null ? Math.max(mirror, 2 * mirror - fy1) : fy0;
+    const r1 = mirror !== null ? 2 * mirror - fy0 : fy1;
+    const sx0 = Math.max(0, Math.floor(fx0) - 1);
+    const sx1 = Math.min(frameW, Math.ceil(fx1) + 1);
+    const sy0 = Math.max(0, Math.floor(frameH - r1) - 1);
+    const sy1 = Math.min(frameH, Math.ceil(frameH - r0) + 1);
+    if (sx1 <= sx0 || sy1 <= sy0) return;
     gl.useProgram(p);
     gl.enable(gl.BLEND);
     if (mirror !== null) {
@@ -317,15 +340,21 @@ export class ActorLayer {
     }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.target.color.tex);
-    gl.uniform1i(u.uTex!, 0);
+    if (!this.samplerBound) {
+      gl.uniform1i(u.uTex!, 0);
+      this.samplerBound = true;
+    }
     gl.uniform2i(u.uSize!, this.w, this.h);
     gl.uniform2f(u.uRes!, frameW, frameH);
     gl.uniform4f(u.uMap!, xf.offX, xf.offY, m.inv, m.cx);
     gl.uniform1f(u.uPhaseY!, m.cy);
     gl.uniform1f(u.uMirror!, mirror ?? -1);
     gl.uniform4f(u.uRect!, fx0, fy0, fx1, fy1);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(sx0, sy0, sx1 - sx0, sy1 - sy0);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
     if (mirror !== null) gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 }

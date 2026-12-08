@@ -161,6 +161,9 @@ export function gateRoad(b: WorldBuilder): void {
   b.sprite({ id: "gate-life-ryobu", plane: "front", kind: "op.gatelife", x: GATE_XS[0]!, y: yOn(ROAD, GATE_XS[0]!) + 2, p: { kind: "torii", span: h(2.6), h: h(2.9), legs: true, key: GATE_XS[0]!, phase: 0.05 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7840 });
   gateAt(GATE_XS[1]!, { kind: "paifang", span: h(2.8), h: h(3.1) });
   b.sprite({ id: "gate-life-paifang", plane: "front", kind: "op.gatelife", x: GATE_XS[1]!, y: yOn(ROAD, GATE_XS[1]!) + 2, p: { kind: "paifang", span: h(2.8), h: h(3.1), key: GATE_XS[1]!, phase: 0.38 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7841 });
+  // Round 56 W35: Antique-bronze eave wind-bells bolted 0px flush onto Gate Road Scarlet Paifang upper central emerald-jade horns (twin lower lanterns at ±31px / dy=-227..-199 100% clear!)
+  b.sprite({ id: "gate-paifang-bell-w", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! - 69, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6135 });
+  b.sprite({ id: "gate-paifang-bell-e", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! + 68, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.64, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6136 });
   // Round 51 W30: Animate both iconic Gate Road cliffside pines (west cove pine @ 111.6 H & terrace gorge pine @ 130.02 H)
   // via live 8f @ 4fps peakpine sprites registered BEFORE gate-garland sprites so glowing lantern garlands draw cleanly in front!
   b.sprite({ id: "gate-pine-west", plane: "play", kind: "peakpine", x: h(111.6), y: yOn(ROAD, h(111.6)) + 10, p: { h: 230, dir: -1, roots: 30, grip: 22, sway: 0.95, phase: 1.1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 6128 });
@@ -255,6 +258,9 @@ export function gateRoad(b: WorldBuilder): void {
   b.sprite({ id: "gate-span1-crown-vines", plane: "play", kind: "swayvine", x: h(114.2), y: h(62.25), p: { w: 66, h: 36, count: 3, phase: 2.0 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6132 });
   b.sprite({ id: "gate-span2-spandrel-vines-w", plane: "play", kind: "swayvine", x: h(123.35), y: h(62.20), p: { w: 68, h: 42, count: 3, phase: 0.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6133 });
   b.sprite({ id: "gate-span2-spandrel-vines-e", plane: "play", kind: "swayvine", x: h(132.25), y: h(62.05), p: { w: 68, h: 40, count: 3, phase: 3.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6134 });
+  // Round 56 W35: swaying alpine hanging vines draping cleanly beneath Gate Road Span 3's curved stone arch soffit approaching the Watchtower (0px road/Watchtower obstruction!)
+  b.sprite({ id: "gate-span3-vines-w", plane: "play", kind: "swayvine", x: h(140.05), y: h(59.46), p: { w: 66, h: 46, count: 3, phase: 0.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6137 });
+  b.sprite({ id: "gate-span3-vines-e", plane: "play", kind: "swayvine", x: h(142.55), y: h(59.72), p: { w: 66, h: 46, count: 3, phase: 2.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6138 });
 
   b.spawn({ id: "gate-road", x: GATE_XS[0]! - h(1.5), y: yOn(ROAD, GATE_XS[0]! - h(1.5)), facing: 1 });
   b.spawn({ id: "terrace", x: (TERRACE_X0 + TERRACE_X1) / 2, y: h(59.3), facing: 1 });

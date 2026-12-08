@@ -2546,3 +2546,54 @@ test("Round 55 W34: Kumoji Station upper-roof bronze wind-bells, Kagami East-Cov
     assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.fps === 6 && sp.reflect === false, `W34 ${id} registered cleanly`);
   }
 });
+
+test("Round 56 W35: Gate Road Paifang & Kagami Lift-Tower bronze wind-bells + Gate Road Span 3 arch vines", () => {
+  const world = buildWorld();
+
+  // 1. Gate Road Scarlet Paifang upper central jade horn wind-bells (front plane, 8f @ 5fps, reflect: false, explicit seeds 7919*6135..6136)
+  for (const [id, expectedSeed] of [["gate-paifang-bell-w", 7919 * 6135], ["gate-paifang-bell-e", 7919 * 6136]]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "front" && sp.kind === "op.eavebell" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === expectedSeed, `W35 ${id} registered cleanly`);
+    const bb = painter("op.eavebell").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("op.eavebell").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("op.eavebell").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 30, `W35 ${id} wind-bell animates smoothly f0->f2 (diff=${diff}px)`);
+  }
+  // Confirm Paifang twin bells sit strictly clear of gate-life-paifang lower side lanterns
+  const pfLife = world.sprites.find((s) => s.id === "gate-life-paifang");
+  const pfBellW = world.sprites.find((s) => s.id === "gate-paifang-bell-w");
+  const pfBellE = world.sprites.find((s) => s.id === "gate-paifang-bell-e");
+  assert.ok(pfLife && pfBellW && pfBellE && pfBellW.x < pfLife.x - 60 && pfBellE.x > pfLife.x + 60, "W35 Paifang bells clear of lower side lanterns");
+
+  // 2. Kagami Lift-Tower roof eave wind-bells (play plane, 8f @ 5fps, reflect: false, explicit fresh(45..46) seeds)
+  for (const [id, expectedSeed] of [["lift-station-bell-w", 7919 * (2060 + 45)], ["lift-station-bell-e", 7919 * (2060 + 46)]]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "op.eavebell" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === expectedSeed, `W35 ${id} registered cleanly`);
+  }
+  // Confirm west lift bell stays well clear of lift-top-lantern-glow
+  const liftGlow = world.sprites.find((s) => s.id === "lift-top-lantern-glow");
+  const liftBellW = world.sprites.find((s) => s.id === "lift-station-bell-w");
+  assert.ok(liftGlow && liftBellW && Math.abs(liftBellW.x - liftGlow.x) >= 40, "W35 lift-station-bell-w clear of lift-top-lantern-glow");
+
+  // 3. Gate Road Span 3 curved stone arch hanging vine clusters (6f @ 6fps, reflect: false, 0 P.ink, explicit seeds 7919*6137..6138)
+  for (const [id, expectedSeed] of [["gate-span3-vines-w", 7919 * 6137], ["gate-span3-vines-e", 7919 * 6138]]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed, `W35 ${id} registered cleanly`);
+    const bb = painter("swayvine").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("swayvine").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("swayvine").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f2.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f2.px[i] === P.ink[0]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W35 ${id} paints 0 P.ink (got ${inkPx})`);
+    assert.ok(diff >= 20, `W35 ${id} sways smoothly f0->f2 (diff=${diff}px)`);
+  }
+});

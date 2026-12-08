@@ -4770,6 +4770,127 @@ export const hpBgShopLife = definePainter<{ phase?: number; frame?: number }>("h
   },
 });
 
+export const hpBgStiltLife = definePainter<{ kind?: "a" | "b"; phase?: number; frame?: number }>("hp.bgstiltlife", {
+  bounds(p) {
+    return p.kind === "b" ? [-156, -158, 152, -92] : [-92, -152, 72, -90];
+  },
+  paint(c, p) {
+    // Round 56 P36: Delicate miniature twilight candlelight breath & lantern shimmer strictly locked 1:1 onto
+    // Hoài Phố's final 5 distant `back`-plane lagoon stilt houses (`hoaipho-bg-stilt-a` & `hoaipho-bg-stilt-b`,
+    // `fade: 0.28, reflect: true`, `0` ghost doubles, `0px` roof/wall bleed!)
+    const f = (p.frame ?? 0) % 8;
+    const t0 = (f / 8) + (p.phase ?? 0);
+    const ph = t0 * Math.PI * 2;
+
+    if (p.kind === "b") {
+      // `hoaipho-bg-stilt-b` (`328x243, ax=164, ay=235`): miniature Mirror-Polisher's waterfront pavilion
+      // 1. Six miniature silk lanterns pulsing warm candle cores in-place (0 ghost doubles!)
+      const lanterns: readonly [number, number, number, number, boolean, number][] = [
+        [-148, -148, 2.8, 5.0, true,  0.08], // outer west high gold cylinder
+        [-135, -136, 2.6, 4.8, true,  0.46], // outer west low gold cylinder
+        [ -50, -135, 3.8, 3.6, false, 0.22], // inner left crimson globe
+        [  48, -135, 3.8, 3.6, true,  0.64], // inner right gold globe
+        [ 107, -134, 3.4, 4.4, false, 0.34], // right crimson teardrop
+        [ 144, -149, 2.8, 5.0, true,  0.80], // outer east high gold cylinder
+      ];
+      for (const [cx, cy, rx, ry, isGold, lOff] of lanterns) {
+        const flick = 0.5 + 0.40 * Math.sin(ph + lOff * Math.PI * 2) + 0.14 * Math.cos(ph * 2 + lOff * 9);
+        fill(c, cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1, (x, y) => {
+          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+          const d = Math.hypot((lx - cx) / rx, (ly - cy) / ry);
+          if (d > 1.0) return 0;
+          if (d < 0.38 + flick * 0.18) return flick > 0.56 ? P.paper[0]! : P.gold[0]!;
+          const k = (1 - d) * (0.44 + flick * 0.44);
+          if (bayer4(x, y) >= k) return 0;
+          return isGold ? P.gold[0]! : P.ember[0]!;
+        });
+      }
+      // 2. Six tiny dancing workbench candle flames (left shelf trio, center mirror pair, right pillar)
+      const candles: readonly [number, number, number][] = [
+        [-79, -123, 0.10], [-72, -124, 0.42], [-66, -124, 0.74],
+        [-15, -111, 0.26], [ 14, -108, 0.60], [ 41, -106, 0.88],
+      ];
+      for (const [cx, cy, cOff] of candles) {
+        const cf = 0.5 + 0.5 * Math.sin(ph + cOff * Math.PI * 2);
+        const X = Math.round(c.X(cx)), Y = Math.round(c.Y(cy));
+        c.buf.set(X, Y, cf > 0.48 ? P.paper[0]! : P.gold[0]!);
+        if (cf > 0.42) c.buf.set(X, Y - 1, cf > 0.76 ? P.gold[0]! : P.ember[0]!);
+      }
+      // 3. Subtle gliding antique-bronze mirror specular sheen across the two round workshop mirrors
+      for (const [mx, my, mr, mOff] of [[-1, -116, 8.2, 0.0], [27, -113, 6.4, 0.45]] as const) {
+        const mPh = ph + mOff * Math.PI * 2;
+        const wave = Math.cos(mPh);
+        if (wave < 0.25) continue;
+        const sweep = Math.sin(mPh) * mr * 1.1;
+        fill(c, mx - mr, my - mr, mx + mr, my + mr, (x, y) => {
+          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+          const dx = lx - mx, dy = ly - my;
+          if (Math.hypot(dx, dy) > mr - 1.2) return 0;
+          const sd = Math.abs((dx * 0.8 + dy * 0.6) - sweep);
+          if (sd > 2.4) return 0;
+          if (sd < 1.1 && wave > 0.62) return P.paper[0]!;
+          return bayer4(x, y) < (1 - sd / 2.4) * wave ? P.gold[0]! : 0;
+        });
+      }
+      return;
+    }
+
+    // `hoaipho-bg-stilt-a` (`207x206, ax=104, ay=198`): miniature waterfront stilt residence
+    // 1. All 10 miniature carved amber lattice windows (3 on 2F clerestory + 7 on 1F)
+    const windows: readonly [number, number, number, number, number, number, number][] = [
+      [-44, -146, -32, -138, 6, 6, 0.08], // 2F clerestory left
+      [-28, -146, -17, -138, 6, 6, 0.42], // 2F clerestory mid
+      [-13, -146,  -2, -138, 6, 6, 0.76], // 2F clerestory right
+      [-65, -114, -58,  -94, 5, 7, 0.18], // 1F west leaf 1
+      [-54, -114, -47,  -94, 5, 7, 0.54], // 1F west leaf 2
+      [ -7, -114,  -1,  -94, 5, 7, 0.30], // 1F center leaf 1
+      [  4, -114,  11,  -94, 5, 7, 0.68], // 1F center leaf 2
+      [ 43, -118,  49, -101, 5, 7, 0.14], // 1F east gable leaf 1
+      [ 52, -118,  57, -101, 5, 7, 0.50], // 1F east gable leaf 2
+      [ 60, -118,  66, -101, 5, 7, 0.84], // 1F east gable leaf 3
+    ];
+    for (const [x0, y0, x1, y1, pxStep, pyStep, wOff] of windows) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + wOff * Math.PI * 2);
+      if (pulse < 0.26) continue;
+      fill(c, x0, y0, x1, y1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        // Keep foreground 1F crimson eave lantern (10, -110) crisp in front of `1F center leaf 2`
+        if (Math.hypot((lx - 10) / 4.4, (ly + 110) / 5.4) < 1) return 0;
+        const u = (lx - x0) / Math.max(1, x1 - x0);
+        const v = (ly - y0) / Math.max(1, y1 - y0);
+        if (u < 0.08 || u > 0.92 || v < 0.08 || v > 0.92) return 0;
+        const gx = (((lx - x0) % pxStep) + pxStep) % pxStep;
+        const gy = (((ly - y0) % pyStep) + pyStep) % pyStep;
+        if (gx < 1.5 || gy < 1.5) return 0;
+        const center = 1 - Math.hypot((u - 0.5) * 1.4, (v - 0.52) * 1.25);
+        const k = clamp(center, 0, 1) * (pulse - 0.22) * 0.50;
+        if (bayer4(x, y) >= k) return 0;
+        return center > 0.48 && pulse > 0.66 ? P.gold[0]! : P.ember[0]!;
+      });
+    }
+
+    // 2. Four miniature baked crimson silk eave lanterns pulsing warm cores in-place (0 ghost doubles!)
+    const lanterns: readonly [number, number, number, number, number][] = [
+      [-85, -144, 2.8, 3.2, 0.12], // 2F west crimson lantern
+      [ 18, -142, 3.0, 3.4, 0.56], // 2F center crimson lantern
+      [-86, -110, 2.8, 3.4, 0.34], // 1F west crimson lantern
+      [ 10, -110, 3.0, 3.4, 0.78], // 1F center crimson lantern
+    ];
+    for (const [cx, cy, rx, ry, lOff] of lanterns) {
+      const flick = 0.5 + 0.40 * Math.sin(ph + lOff * Math.PI * 2) + 0.14 * Math.cos(ph * 2 + lOff * 9);
+      fill(c, cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const d = Math.hypot((lx - cx) / rx, (ly - cy) / ry);
+        if (d > 1.0) return 0;
+        if (d < 0.38 + flick * 0.18) return flick > 0.56 ? P.paper[0]! : P.gold[0]!;
+        const k = (1 - d) * (0.44 + flick * 0.46);
+        if (bayer4(x, y) >= k) return 0;
+        return d < 0.66 ? P.gold[0]! : P.ember[0]!;
+      });
+    }
+  },
+});
+
 export interface KumojiStationLifeP {
   /** Station width & height matching Kumoji's `tsuji.house` (`variant: 4`), px; anchor at bottom center. */
   w: number;

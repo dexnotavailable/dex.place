@@ -1155,19 +1155,17 @@ export class Zhusha {
       this.pose.sx.v = 1.14;
       if (surf === "water") {
         this.spawnWaterWade(this.body.x, this.body.y, way, this.fallSpeed >= 9 ? "plunge" : "landHeavy");
+      } else if (surf === "wood") {
+        if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) {
+          s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: "#d8b489", edge: "#a87e52" });
+        }
+        this.spawnWoodCedarPuff(this.body.x, this.body.y, way, "landHeavy", velScale);
       } else {
         if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: dustCol });
         // Velocity-scaled, surface-matched twin heel puffs so high drops & Pillar Hop spire leaps feel weighty
         if (!s.feel.reducedMotion) {
           s.vfx.spawn("dust.kick", { x: this.body.x - 6, y: this.body.y, facing: -1, scale: velScale, colour: dustCol });
           s.vfx.spawn("dust.kick", { x: this.body.x + 6, y: this.body.y, facing: 1, scale: velScale, colour: dustCol });
-          if (microZone === "boardwalk") {
-            s.vfx.spawn("embers.gold", {
-              x: this.body.x, y: this.body.y - 2, facing: way,
-              colour: "#d9a96c", edge: "#8f6236",
-              params: { count: 4, areaW: 16, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 140, angle: -90, gravity: 0.015, lifeMin: 16, lifeMax: 26 },
-            });
-          }
         }
       }
       this.cue("land", 1, "land", "land", "medium");
@@ -1193,6 +1191,45 @@ export class Zhusha {
       this.cue("land", 0.5, "land", "land", "light");
     }
     this.fallSpeed = 0;
+  }
+
+  /**
+   * Subtle warm cedar-plank dust puffs (`#d8b489`/`#a87e52`, distinct from cool stone `#dcd4c7` &
+   * splash-pool turquoise `#d8fcf8`) across every `surface === "wood"` walk (Kagami Jetty, Hoài Phố
+   * Boardwalk, East Pavilion decks & bridges, Hall galleries) on sprint turns, dashes, and heavy landings
+   * (reducedMotion-safe, zero ring.small, 0.0 ms idle cost).
+   */
+  private spawnWoodCedarPuff(x: number, y: number, dir: 1 | -1, tier: "turn" | "dash" | "landHeavy", scale = 1): void {
+    const reduced = !!this.host.feel.reducedMotion;
+    const colour = "#d8b489", edge = "#a87e52";
+    if (tier === "landHeavy") {
+      if (reduced) {
+        this.host.vfx.spawn("dust.kick", { x, y, facing: dir, scale: 0.64, colour, edge });
+        return;
+      }
+      this.host.vfx.spawn("dust.kick", { x: x - 6, y, facing: -1, scale, colour, edge });
+      this.host.vfx.spawn("dust.kick", { x: x + 6, y, facing: 1, scale, colour, edge });
+      this.host.vfx.spawn("embers.gold", {
+        x, y: y - 2, facing: dir, colour, edge,
+        params: { count: 4, areaW: 16, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 140, angle: -90, gravity: 0.015, lifeMin: 16, lifeMax: 26 },
+      });
+      return;
+    }
+    const isDash = tier === "dash";
+    this.host.vfx.spawn("dust.kick", {
+      x: isDash ? x - dir * 6 : x, y, facing: -dir,
+      scale: reduced ? (isDash ? 0.62 : 0.56) : (isDash ? 0.90 : 0.80),
+      colour, edge,
+    });
+    if (reduced) return;
+    this.host.vfx.spawn("embers.gold", {
+      x: isDash ? x - dir * 5 : x, y: y - 2, facing: -dir, colour, edge,
+      params: {
+        count: 3, areaW: 12, areaH: 4,
+        speedMin: isDash ? 0.45 : 0.35, speedMax: isDash ? 1.2 : 1.0,
+        spread: isDash ? 70 : 85, angle: dir > 0 ? -145 : -35, gravity: 0.014, lifeMin: 14, lifeMax: 24,
+      },
+    });
   }
 
   /**
@@ -1332,27 +1369,21 @@ export class Zhusha {
     if (turnKick) {
       if (surf === "water") {
         this.spawnWaterWade(b.x, b.y, ax as 1 | -1, "turn");
+      } else if (surf === "wood") {
+        this.spawnWoodCedarPuff(b.x, b.y, ax as 1 | -1, "turn");
       } else {
         this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax, scale: 0.82, colour: dustCol });
-        if (!this.host.feel.reducedMotion) {
-          if (microZone === "wet-slate") {
-            this.host.vfx.spawn("ring.dust", {
-              x: b.x, y: b.y - 1, facing: -ax,
-              core: "#e8fbff", colour: "#9de4ee", edge: "#5a9eb2",
-              params: { r0: 2, r1: 14, thickness: 2, flat: 0.24, glow: 0, duration: 11 },
-            });
-            this.host.vfx.spawn("sparks.hit", {
-              x: b.x, y: b.y - 4, facing: -ax, scale: 0.42,
-              colour: "#9de4ee", edge: "#5a9eb2",
-              params: { count: 3, speedMin: 1.0, speedMax: 2.4, spread: 70, angle: -135, gravity: 0.14, lifeMin: 7, lifeMax: 12 },
-            });
-          } else if (microZone === "boardwalk") {
-            this.host.vfx.spawn("embers.gold", {
-              x: b.x, y: b.y - 2, facing: -ax,
-              colour: "#d9a96c", edge: "#8f6236",
-              params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 80, angle: -135, gravity: 0.015, lifeMin: 14, lifeMax: 24 },
-            });
-          }
+        if (!this.host.feel.reducedMotion && microZone === "wet-slate") {
+          this.host.vfx.spawn("ring.dust", {
+            x: b.x, y: b.y - 1, facing: -ax,
+            core: "#e8fbff", colour: "#9de4ee", edge: "#5a9eb2",
+            params: { r0: 2, r1: 14, thickness: 2, flat: 0.24, glow: 0, duration: 11 },
+          });
+          this.host.vfx.spawn("sparks.hit", {
+            x: b.x, y: b.y - 4, facing: -ax, scale: 0.42,
+            colour: "#9de4ee", edge: "#5a9eb2",
+            params: { count: 3, speedMin: 1.0, speedMax: 2.4, spread: 70, angle: -135, gravity: 0.14, lifeMin: 7, lifeMax: 12 },
+          });
         }
       }
     } else if (b.grounded && ax !== 0 && Math.abs(b.vx) > V * 0.72) {
@@ -1588,6 +1619,8 @@ export class Zhusha {
       const surf = this.world?.lastSurface ?? "stone";
       if (surf === "water") {
         this.spawnWaterWade(b.x, b.y, this.facing, "dash");
+      } else if (surf === "wood") {
+        this.spawnWoodCedarPuff(b.x, b.y, this.facing, "dash");
       } else {
         const dustCol = surfaceDustColour(surf, surfaceMicroZone(this.world));
         this.host.vfx.spawn("dust.kick", {
@@ -1680,6 +1713,8 @@ export class Zhusha {
         const surf = world.lastSurface ?? "stone";
         if (surf === "water") {
           this.spawnWaterWade(b.x, b.y, this.dashDir, "stride");
+        } else if (surf === "wood") {
+          this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -this.dashDir, colour: "#d8b489", edge: "#a87e52" });
         } else {
           const dustCol = surfaceDustColour(surf, surfaceMicroZone(world));
           this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -this.dashDir, colour: dustCol });
@@ -1691,7 +1726,14 @@ export class Zhusha {
           this.cue("skid", 0.7, "dash", "move", "light");
           this.playFx("dust_roll_l", { x: b.x, y: this.soleY, facing: this.dashDir });
         }
-        if (i % D.skidDustEvery === 0) this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: this.dashDir });
+        if (i % D.skidDustEvery === 0) {
+          const surf = world.lastSurface ?? "stone";
+          if (surf === "wood") {
+            this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: this.dashDir, colour: "#d8b489", edge: "#a87e52" });
+          } else {
+            this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: this.dashDir });
+          }
+        }
       }
       // on the ground she stays on it (slopes)
       b.vy = 2;

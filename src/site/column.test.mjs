@@ -1200,3 +1200,18 @@ test("Round 55 ST34: background tabs pause all animation/timer loops via visibil
   const baseCss = readFileSync(new URL("./styles/base.css", import.meta.url), "utf8");
   assert.match(baseCss, /#site:focus:not\(:focus-visible\), #main:focus:not\(:focus-visible\) \{ outline: none; box-shadow: none; \}/);
 });
+
+test("Round 56 ST35: Windows High Contrast (@media (forced-colors: active)) defines system-color borders, focus rings, slider track/thumb, Lightbox controls, and scannable VietQR", () => {
+  const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+  const idx = pagesV2.indexOf("@media (forced-colors: active)");
+  assert.ok(idx > 0, "pages-v2.css defines @media (forced-colors: active)");
+  const hc = pagesV2.slice(idx);
+  assert.match(hc, /\.btn, \.pop, \.pick,[^}]*border: 2px solid ButtonText;/);
+  assert.match(hc, /\.card, \.pban__b, \.pcard__b,[^}]*border: 1px solid CanvasText;/);
+  assert.match(hc, /\.nav__link:hover, \.nav__link\[aria-current\], \.dlink:hover[^}]*border-color: Highlight;/);
+  assert.match(hc, /\.amt__range::-webkit-slider-thumb \{ background: Highlight; border: 2px solid ButtonText;/);
+  assert.match(hc, /\.qr__code, \.qr__code svg \{ forced-color-adjust: none; background: #fff; color: #000;/);
+  assert.match(hc, /\.viewer \.btn, \.viewer__count \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; \}/);
+  assert.match(hc, /:focus-visible,[\s\S]*?outline: 3px solid Highlight;/);
+  assert.doesNotMatch(hc, /animation:|\[data-moving\]/, "forced-colors block adds 0 animations and 0 [data-moving] selectors");
+});

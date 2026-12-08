@@ -12,7 +12,7 @@ import { IMPERIAL_KITE_BOUNDS, IMPERIAL_KITE_FPS, IMPERIAL_KITE_FRAMES, paintImp
 import type { SpritePixels } from "./sprite-paint.ts";
 import { SHOW_GLSL, type PlaneLook } from "./planes.ts";
 import { REDUCE_CONST_GLSL, REDUCE_RGBA_GLSL } from "./reduce.ts";
-import { levelFor, planeLevels, planeXf, type CamState } from "./view.ts";
+import { levelFor, planeLevels, planeXf, planeXfInto, type CamState, type PlaneXf } from "./view.ts";
 
 const VS = /* glsl */ `#version 300 es
 precision highp float;
@@ -182,6 +182,8 @@ const ZERO_BOB: readonly [number, number] = [0, 0];
 
 export class SpriteRenderer {
   private streams = new Map<string, Stream>();
+  private xfBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private samplerBound = false;
   /** Cached descending-level copies of `def.p.sets` (eliminates per-frame `.slice().sort()` allocations). */
   private sortedSets = new WeakMap<object, FrameSet[]>();
   /** Reused scratch buffers for zero-allocation per-sprite position & frame resolution inside `draw()`. */
@@ -595,7 +597,7 @@ export class SpriteRenderer {
     const u = this.prog.u;
     let lastPlane: SpriteDef["plane"] | null = null;
     let rate = 1;
-    let xf = planeXf(cam, 1);
+    const xf = planeXfInto(cam, 1, this.xfBuf);
     let snapPlane = false;
     let baseLevel = 1;
     let lastTex: WebGLTexture | null = null;
@@ -607,7 +609,7 @@ export class SpriteRenderer {
       if (def.plane !== lastPlane) {
         lastPlane = def.plane;
         rate = PLANES[def.plane].rate;
-        xf = planeXf(cam, rate);
+        planeXfInto(cam, rate, xf);
         snapPlane = cam.zoom >= 1.9 && (def.plane === "sky" || def.plane === "far" || def.plane === "mid" || def.plane === "back");
         baseLevel = levelFor(planeLevels(rate), xf.g);
       }
@@ -679,7 +681,10 @@ export class SpriteRenderer {
     const u = this.prog.u;
     gl.disable(gl.BLEND);
     gl.activeTexture(gl.TEXTURE0);
-    gl.uniform1i(u.uTex!, 0);
+    if (!this.samplerBound) {
+      gl.uniform1i(u.uTex!, 0);
+      this.samplerBound = true;
+    }
     gl.uniform2f(u.uRes!, cam.W, cam.H);
     gl.uniform1f(u.uMirror!, mirror ?? -1);
     gl.uniform3fv(u.uHaze!, look.haze);

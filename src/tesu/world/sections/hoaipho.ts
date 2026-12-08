@@ -341,6 +341,9 @@ export function hoaipho(b: WorldBuilder): void {
   b.sprite({ id: "hp-quay-lap-corner", plane: "front", kind: "sky.lapfoam", x: h(100.18), y: HARBOUR_Y, p: { w: 56, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(376) });
   b.sprite({ id: "hp-bridge-lap-w",    plane: "front", kind: "sky.lapfoam", x: h(156.00), y: HARBOUR_Y, p: { w: 62, amp: 2.0 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(377) });
   b.sprite({ id: "hp-bridge-lap-e",    plane: "front", kind: "sky.lapfoam", x: h(162.00), y: HARBOUR_Y, p: { w: 62, amp: 2.0 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(378) });
+  // Round 56 P36: Translucent sky-jade waterline meniscus collars hugging where both carved 5-step stone pool staircases enter the splash pool!
+  b.sprite({ id: "hp-pool-steps-lap-w", plane: "front", kind: "sky.lapfoam", x: h(189.1) + 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(530) });
+  b.sprite({ id: "hp-pool-steps-lap-e", plane: "front", kind: "sky.lapfoam", x: h(199.1) - 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(531) });
   // Round 44 W23: Wet stone tide darkening & translucent sky-jade waterline meniscus along Hoài Phố's West Shore stone quay (74..98 H)
   const westQuayLaps: [number, number, number][] = [
     [75.4, 180, 0.3],
@@ -444,11 +447,12 @@ export function hoaipho(b: WorldBuilder): void {
     [h(195.8), "hoaipho-bg-shophouse", false],
   ];
   let bgShopIdx = 0;
+  let bgStiltIdx = 0;
   backVillage.forEach(([x, part, flip], i) => {
     // Cool atmospheric aerial recession (fade: 0.28) separates far-shore lagoon stilt houses behind
     // crisp high-contrast foreground quay buildings, lanterns & anime locals (Round 29 Directive 3)
     hpArt(b, `hp-bg-house-${i}`, "back", part, x, HARBOUR_Y, { reach: 420, flip, reflect: true, fade: 0.28, seed: nextSeed() });
-    // Round 55 P35: Living miniature candlelight window breath & lantern shimmer on all 5 distant lagoon shophouses!
+    // Round 55-56 (P35-P36): 100% living distant lagoon village — every distant shophouse & stilt house breathes softly in the twilight lagoon!
     if (part === "hoaipho-bg-shophouse") {
       b.sprite({
         id: `hp-bg-shop-life-${i}`, plane: "back", kind: "hp.bgshoplife",
@@ -456,6 +460,13 @@ export function hoaipho(b: WorldBuilder): void {
         frames: 8, fps: 4, flip, fade: 0.28, reflect: true, seed: hpSeed(520 + bgShopIdx),
       });
       bgShopIdx++;
+    } else if (part === "hoaipho-bg-stilt-a" || part === "hoaipho-bg-stilt-b") {
+      b.sprite({
+        id: `hp-bg-stilt-life-${i}`, plane: "back", kind: "hp.bgstiltlife",
+        x, y: HARBOUR_Y, p: { kind: part === "hoaipho-bg-stilt-b" ? "b" : "a", phase: (bgStiltIdx * 0.21 + 0.11) % 1 },
+        frames: 8, fps: 4, flip, fade: 0.28, reflect: true, seed: hpSeed(525 + bgStiltIdx),
+      });
+      bgStiltIdx++;
     }
     // Round 44 W23: Subtle damp stilt darkening & broken translucent sky-jade meniscus hugging each recessed lagoon stilt base
     const stiltW = part.includes("shophouse") ? 186 : 164;

@@ -3682,3 +3682,128 @@ test("Round 55 S32: Gate Road Span 1/2 sunlit canyon updraft & valley mist depth
     }
   }
 });
+
+test("Round 56 S33: Western Pass highland ridge sunlit depth (0..44 H) & All-19-Vista Harmony Lock (0 bleed, 0 clips, 0 horizon gaps)", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const wpW = byId("air-glint-westpass-w");
+  const wpE = byId("air-glint-westpass-e");
+  const wpMist = byId("air-mist-westridge-w");
+  const wpHalo = byId("air-halo-westpass");
+  const r56 = [wpW, wpE, wpMist, wpHalo];
+  assert.ok(r56.every(Boolean), "all 4 Round 56 S33 Western Pass highland sprites exist");
+
+  for (const s of r56) {
+    assert.equal(s.plane, "far");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.ok(s.seed >= 7919 * 9526);
+  }
+  assert.equal(wpMist.p.kind, "seaveil");
+  assert.ok((wpMist.fade ?? 0) >= 0.32);
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const all19 = [
+    ["wp-0H", "western-pass", 0, 58.54],
+    ["wp-12H", "western-pass", null, null],
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", null, null],
+    ["gate-terrace", "terrace", null, null],
+    ["ink-palace", "hall-door", 148, 57.25],
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop", "court-gate", 224, 62],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoai-pho-w", "lift-low", null, null],
+    ["hoai-pho-e", "hoai-pho", null, null],
+    ["ep-bridge", "east-pavilion", 446, 71.78],
+    ["ep-1f", "east-pavilion", 458, 71.4],
+    ["ep-2f", "east-pavilion", 458, 67.0],
+    ["ep-3f", "east-pavilion", 458, 62.6],
+    ["ep-summit", "east-pavilion", 460, 58.2],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. All 4 sprites cleanly framed across Western Pass 0..12 H
+    for (const [xH, yH] of [[0, 58.54], [12, 58.54]]) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      for (const s of r56) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 150 && y1 < Hf * 0.62,
+          `${W}x${Hf} WP ${xH}H ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+    // 2. Strict 0.0px bleed into Kagami, Gate Road, Ink Palace, Shiraito, Hoài Phố & all eastern realms
+    for (const spId of ["catch", "gate-road", "hall-door", "shiraito", "lift-low", "hoai-pho", "kumoji", "tsuji", "yuemen", "the-peak", "east-pavilion"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of r56) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+    // 3. All-20-vista harmony lock: 0 uncovered horizon columns & 0 top-edge clipped air-* sprites
+    for (const [label, spId, xH, yH] of all19) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      const hzY = label.startsWith("hoai-pho") ? 197.2 * H : LAKE_Y;
+      const fy = rowOf(st, PLANES.far.rate, hzY);
+      if (fy >= 0 && fy <= Hf) {
+        const cov = new Uint8Array(W);
+        for (const s of skyParts) {
+          const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+          if (sy0 <= fy + 4 && sy1 >= fy - 4) {
+            for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+          }
+        }
+        let uncov = 0;
+        for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+        assert.equal(uncov, 0, `${W}x${Hf} R56 ${label}: ${uncov}/${W} uncovered horizon cols`);
+      }
+      for (const s of allAir) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} R56 ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+        }
+      }
+    }
+  }
+});

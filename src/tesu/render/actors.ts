@@ -41,6 +41,8 @@ export interface ActorLayers {
   k: number;
 }
 
+const CLEAR_RGBA: [number, number, number, number] = [0, 0, 0, 0];
+
 export class ScreenActors {
   private layer: Target | null = null;
   private scratch: Target | null = null;
@@ -50,6 +52,8 @@ export class ScreenActors {
   private w = 0;
   private h = 0;
   private on = false;
+  private samplerBound = false;
+  private layersOut: ActorLayers | null = null;
 
   private gl: WebGL2RenderingContext;
   private vao: WebGLVertexArrayObject;
@@ -80,14 +84,14 @@ export class ScreenActors {
     this.layer = this.ensure(this.layer, w * k, h * k);
     this.scratch = this.ensure(this.scratch, w, h);
     this.front = this.ensure(this.front, w, h);
-    r.bindTarget(this.layer, true, [0, 0, 0, 0]);
+    r.bindTarget(this.layer, true, CLEAR_RGBA);
     this.on = true;
   }
 
   /** A world-grid step (effects, the talisman): drawn at frame res, then nearest x k over the layer. */
   world(r: WorldRenderer, draw: () => void): void {
     if (!this.layer || !this.scratch) return;
-    r.bindTarget(this.scratch, true, [0, 0, 0, 0]);
+    r.bindTarget(this.scratch, true, CLEAR_RGBA);
     draw();
     r.flush();
     r.bindTarget(this.layer, false);
@@ -98,7 +102,10 @@ export class ScreenActors {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.scratch.color.tex);
-    gl.uniform1i(u.uTex!, 0);
+    if (!this.samplerBound) {
+      gl.uniform1i(u.uTex!, 0);
+      this.samplerBound = true;
+    }
     gl.uniform1f(u.uK!, this.k);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -111,15 +118,15 @@ export class ScreenActors {
   art(r: WorldRenderer, draw: () => void): void {
     if (!this.layer) return;
     r.bindTarget(this.layer, false);
-    const saved: [number, number] = [r.iw, r.ih];
+    const sw = r.iw, sh = r.ih;
     r.iw = this.w * this.k;
     r.ih = this.h * this.k;
     try {
       draw();
       r.flush();
     } finally {
-      r.iw = saved[0];
-      r.ih = saved[1];
+      r.iw = sw;
+      r.ih = sh;
     }
   }
 
@@ -135,13 +142,19 @@ export class ScreenActors {
 
   /** Ends the actors: the front target is bound (cleared clear) for the rest of the frame pass. */
   end(r: WorldRenderer): void {
-    if (this.front) r.bindTarget(this.front, true, [0, 0, 0, 0]);
+    if (this.front) r.bindTarget(this.front, true, CLEAR_RGBA);
   }
 
   /** The layers for the presenter if the actors had them this frame (once per frame). */
   take(): ActorLayers | null {
     if (!this.on || !this.layer || !this.front) return null;
     this.on = false;
-    return { actor: this.layer, front: this.front, k: this.k };
+    if (!this.layersOut) this.layersOut = { actor: this.layer, front: this.front, k: this.k };
+    else {
+      this.layersOut.actor = this.layer;
+      this.layersOut.front = this.front;
+      this.layersOut.k = this.k;
+    }
+    return this.layersOut;
   }
 }

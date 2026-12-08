@@ -89,6 +89,9 @@ export function kagamiJetty(b: WorldBuilder): void {
   // (Round 29 G10) Breathing warm candlelight shimmer & swaying crimson-gold silk tassel dead-center on
   // Kagami's lift gantry paper lantern (ST.lx = -63, top + 6 + 18 = -131), reflected gently in Kagami Lake
   b.sprite({ id: "lift-top-lantern-glow", plane: "play", kind: "op.lanternflicker", x: LIFT_X - 63, y: DECK_Y - 131, p: { rx: 8, ry: 11, tassel: 9 }, frames: 8, fps: 5, reflect: true, seed: fresh(91) });
+  // Round 56 W35: Antique-bronze eave wind-bells bolted 0px flush onto Kagami Lift-Tower upturned slate roof eaves (keeping lift-top-lantern-glow at dx=-63 100% clear!)
+  b.sprite({ id: "lift-station-bell-w", plane: "play", kind: "op.eavebell", x: LIFT_X - 108, y: DECK_Y - 184, p: { phase: 0.12, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: fresh(45) });
+  b.sprite({ id: "lift-station-bell-e", plane: "play", kind: "op.eavebell", x: LIFT_X + 39, y: DECK_Y - 184, p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: fresh(46) });
   // (on the front plane: drawn after the near water, as the shallows' own reflections are)
   b.sprite({ id: "lift-top-station-refl", plane: "front", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "refl" }, frames: 1, reflect: false, seed: fresh(4) });
 
