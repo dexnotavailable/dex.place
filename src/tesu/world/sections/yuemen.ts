@@ -81,6 +81,14 @@ export function yuemen(b: WorldBuilder): void {
     const sy = ringTop(x);
     b.piece("play", "yuemen.stall", x, sy, { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, noLanterns: true }, { z: 0 });
     b.sprite({ id: `yuemen-shoji-${si}`, plane: "play", kind: "yuemen.shojiglow", x, y: sy, p: { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, phase: (si * 0.31) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7710 + si) });
+    // Round 63 P43: Twin antique-bronze wind-bells bolted 0px flush onto each Yuemen stall's upturned outer roof horns (explicit seeds 7919 * 8030..8037 -> 0 reseed!)
+    const hw = w / 2;
+    const floorY = Math.min(-4, Math.min(ringTop(x - hw) - sy, ringTop(x + hw) - sy) + 4);
+    const eaveY = floorY - Math.round(hh * 0.66);
+    const bellY = Math.round(sy + eaveY - 11);
+    const bellDx = Math.round(hw + 25);
+    b.sprite({ id: `yuemen-stall-bell-${si}-w`, plane: "play", kind: "op.eavebell", x: x - bellDx, y: bellY, p: { phase: (0.11 + si * 0.23) % 1, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (8030 + si * 2) });
+    b.sprite({ id: `yuemen-stall-bell-${si}-e`, plane: "play", kind: "op.eavebell", x: x + bellDx, y: bellY, p: { phase: (0.57 + si * 0.23) % 1, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (8031 + si * 2) });
   }
   b.sprite({ id: "yuemen-dome-glow", plane: "play", kind: "yuemen.domeglow", x: RING_CX, y: RING_CY, p: { r: RING_R }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7718 });
   // live swaying timber lantern poles & tauter festive cables spanning west and east of the flume splash (361 H),

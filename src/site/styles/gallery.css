@@ -337,5 +337,24 @@ dialog.viewer :focus-visible,
 /* Reduced motion: no flight, no staggered pop-in, no tile/filmstrip transitions. */
 @media (prefers-reduced-motion: reduce) {
   .viewer *, .viewer *::before, .viewer *::after { transition-delay: 0s !important; }
+  .viewer__bg, .viewer__hi, .viewer__count, .viewer__full, .viewer__close, .viewer__nav { transition: none !important; }
   .art__link, .art__open, .film__link { transition: none; }
+}
+
+@media (forced-colors: active) {
+  .viewer__bg { background: Canvas; }
+  .viewer__frame { border: 2px solid CanvasText; box-shadow: none; }
+  .viewer .btn, .viewer__count {
+    border: 2px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .viewer .btn:hover { border-color: Highlight; }
+  .viewer .btn:focus-visible,
+  dialog.viewer :focus-visible,
+  .viewer :focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+    box-shadow: none;
+  }
 }

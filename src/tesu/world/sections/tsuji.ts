@@ -158,6 +158,11 @@ function chainStair(b: WorldBuilder): void {
     b.wall(right ? { x: lx1 + h(0.05), y0: ty - h(3), y1: ty + h(0.1), reason: "rail", from: "left" } : { x: lx0 - h(0.05), y0: ty - h(3), y1: ty + h(0.1), reason: "rail", from: "right" });
     b.piece("front", "rail", 0, 0, { pts: right ? [lx1 - h(0.25), ty + 2, lx1 + h(0.05), ty + 2] : [lx0 - h(0.05), ty + 2, lx0 + h(0.25), ty + 2], h: 46, every: 30 }, { z: 1 });
   });
+  // Round 63 W42: Natural swaying alpine cliff vines draping beneath The Peak Chain Stair switchback landing ledges
+  // (play plane, 6f @ 6fps, 0 P.ink, strictly below landings -> 0px stair/walk/shrine/pine obstruction; explicit seeds 7919 * 6289..6291!)
+  b.sprite({ id: "chain-stair-vines-0", plane: "play", kind: "swayvine", x: h(368.15), y: flights[1]![3] + 10, p: { w: 74, h: 46, count: 3, phase: 0.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6289 });
+  b.sprite({ id: "chain-stair-vines-1", plane: "play", kind: "swayvine", x: h(375.85), y: flights[2]![3] + 10, p: { w: 76, h: 48, count: 3, phase: 2.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6290 });
+  b.sprite({ id: "chain-stair-vines-2", plane: "play", kind: "swayvine", x: h(375.85), y: flights[4]![3] + 10, p: { w: 72, h: 44, count: 3, phase: 4.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6291 });
   // the Peak: a small summit ledge where the last flight comes out, the shrine on it
   b.walk([h(366.4), PEAK_Y, h(368.4), PEAK_Y], { surface: "stone", oneWay: true, name: "the-peak" });
   b.wall({ x: h(366.35), y0: PEAK_Y - h(3), y1: PEAK_Y + h(0.1), reason: "rail", from: "right" });

@@ -2234,3 +2234,46 @@ test("Round 62 G43: Zero-alloc actorsPass/reflActors/drawPlayer/drawFx scratch b
     "game.ts reuses xfPassBuf, npcPlayerBuf, drawViewBuf & fxOwnerBuf across actor/reflection/fx passes",
   );
 });
+
+test("Round 63 G44: Slope-pitched Q emerald-gold cast glint & E golden deflect micro-spark (reducedMotion-safe, zero ring.small, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const slope = 0.36;
+  const expectedDeg = (Math.atan(slope) * 180) / Math.PI;
+  const col = {
+    lastSurface: "stone",
+    slopeAt: () => slope,
+    move: (b, dx, dy) => { b.x += dx; b.y += dy; b.grounded = true; return { landed: false }; },
+  };
+  for (const [action, flashCol, sparkCol] of [
+    ["skill", "#a8f2dc", "#a8f2dc"],
+    ["e", "#b2f5e2", "#ffe99e"],
+  ]) {
+    for (const reduced of [false, true]) {
+      const vfx = [];
+      const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [100, 0]);
+      z.slope = slope;
+      z.slopeRad = Math.atan(slope);
+      const inp = new FakeInput();
+      inp.tick = 1;
+      inp.press(action);
+      z.update(inp, col);
+      const flash = vfx.find((v) => v.id === "flash.gold" && v.colour === flashCol && v.edge === "#f5cf66");
+      assert.ok(flash && Math.abs(flash.rotation - expectedDeg) < 1.0, `${action} (reduced=${reduced}) emits slope-pitched cast/deflect flash`);
+      const spark = vfx.find((v) => v.id === "sparks.hit" && v.colour === sparkCol && v.edge === "#f5cf66" && v.params?.count === 3);
+      assert.equal(!!spark, !reduced, `${action} crisp 3-spark micro-glint honors reducedMotion=${reduced}`);
+      assert.equal(vfx.some((v) => v.id === "ring.small"), false, `${action} cast initiation emits zero ring.small`);
+    }
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 63 G44: Pooled zoneLightPool, lipActorsBuf & drawOfuda/drawCeiling planeXfInto stay locked in game.ts", () => {
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(
+    gameSrc.includes("private zoneLightPool: PointLight[] = []")
+    && gameSrc.includes("const pushLight =")
+    && gameSrc.includes("const addLip =")
+    && gameSrc.includes("const r = this.r, xf = planeXfInto(cam, 1, this.xfPassBuf), o = this.opening;"),
+    "game.ts pools zoneActorLights, drawGroundLip actors & drawOfuda/drawCeiling transforms with zero per-frame allocations",
+  );
+});

@@ -162,6 +162,13 @@ export function kagamiRock(b: WorldBuilder): void {
     p: { w: 112, amp: 2.0, cycle: 8 },
     frames: 8, fps: 5, reflect: false, seed: 7919 * 3048,
   });
+  // Round 63 W42: delicate translucent waterline meniscus softly hugging Kagami's submerged west-shore limestone steps (0 chalk ovals, explicit seed 7919 * 3059 -> 0 reseed!)
+  b.sprite({
+    id: "kagami-west-shore-lap", plane: "front", kind: "sky.lapfoam",
+    x: h(43.45), y: LAKE_Y + 1,
+    p: { w: 108, amp: 1.9, cycle: 8 },
+    frames: 8, fps: 5, reflect: false, seed: 7919 * 3059,
+  });
   // (Round 1 + Round 2, Dex bug_01) terraced mossy waterfall boulders & hanging roots on the back plane
   // tucked neatly on the west flank of Shiraito's first cascade veil — frames the foaming waterfall
   // cascade behind the east pine and stone rope posts without overlapping the cascade's upper lip

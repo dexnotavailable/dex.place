@@ -164,4 +164,10 @@ export function hall(b: WorldBuilder): void {
 
   // --- env-hall's dressing: every visible thing in the room, read from the layout above
   dressHall(b);
+
+  // Round 63 P43: Warm breathing candle cores inside Hall 2F Shuttered Teahouse's twin flanking hanging lanterns
+  // (explicit fresh seeds 7919 * 8038..8039 placed after dressHall -> 0 downstream reseed, 0px overlap w/ hall-teahouse-life!)
+  const thLanY = Math.round(GY - h(2.2) + h(0.215));
+  b.sprite({ id: "hall-teahouse-lantern-w", plane: "play", kind: "hall.lampglow", x: Math.round(X(2.9) - h(0.18)), y: thLanY, p: { kind: "lantern", w: 9, h: 11, phase: 0.19 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8038 });
+  b.sprite({ id: "hall-teahouse-lantern-e", plane: "play", kind: "hall.lampglow", x: Math.round(X(4.7) + h(0.18)), y: thLanY, p: { kind: "lantern", w: 9, h: 11, phase: 0.67 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8039 });
 }

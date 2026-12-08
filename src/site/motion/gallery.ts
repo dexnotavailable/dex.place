@@ -144,6 +144,8 @@ function initField(collage: HTMLElement, pieces: readonly Piece[], reduced: Medi
   };
 
   const tick = (t: number) => {
+    raf = 0;
+    if (document.hidden) { last = 0; return; }
     const dt = last ? Math.min(64, t - last) : 16.7;
     last = t;
     const k = 1 - Math.pow(1 - 0.17, dt / 16.7);
@@ -160,11 +162,12 @@ function initField(collage: HTMLElement, pieces: readonly Piece[], reduced: Medi
       }
       write(i);
     });
-    raf = moving ? requestAnimationFrame(tick) : 0;
+    if (moving && !document.hidden) raf = requestAnimationFrame(tick);
     if (!raf) last = 0;
   };
 
   const kick = () => {
+    if (document.hidden) return;
     aim();
     if (!raf) raf = requestAnimationFrame(tick);
   };
@@ -215,15 +218,25 @@ function initField(collage: HTMLElement, pieces: readonly Piece[], reduced: Medi
     if (i !== hovered) { hovered = i; kick(); }
   }, { passive: true });
 
+  const stopField = () => {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    last = 0;
+    inside = false;
+    hovered = -1;
+    now.forEach((c) => { c.s = 1; c.x = 0; c.y = 0; });
+    goal.forEach((c) => { c.s = 1; c.x = 0; c.y = 0; });
+    pieces.forEach((_, i) => write(i));
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopField();
+  });
+  window.addEventListener("pagehide", stopField);
+
   return {
     scaleOf: (i) => now[i]!.s,
     rest: () => {
       paused = true;
-      inside = false;
-      hovered = -1;
-      now.forEach((c) => { c.s = 1; c.x = 0; c.y = 0; });
-      goal.forEach((c) => { c.s = 1; c.x = 0; c.y = 0; });
-      pieces.forEach((_, i) => write(i));
+      stopField();
       requestAnimationFrame(() => { paused = false; });
     },
     quiet: () => { muted = true; },

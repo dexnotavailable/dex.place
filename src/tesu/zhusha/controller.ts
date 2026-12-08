@@ -1893,15 +1893,20 @@ export class Zhusha {
       const deg = (this.facing * pitchRad * 180) / Math.PI;
       const sx = b.x + this.facing * Math.cos(pitchRad) * 0.28 * BODY_H;
       const sy = b.y - 0.56 * BODY_H + this.facing * Math.sin(pitchRad) * 0.28 * BODY_H;
-      // Crisp slope-pitched jade-gold seal gleam & surface-matched stance kick-off puff on Q wind-up (reducedMotion-safe)
+      // Crisp slope-pitched emerald-gold cast glint & surface-matched stance kick-off puff on Q wind-up (reducedMotion-safe)
       this.host.vfx.spawn("flash.gold", {
-        x: sx, y: sy, facing: this.facing, scale: reduced ? 0.78 : 1.02,
+        x: sx, y: sy, facing: this.facing, rotation: deg, scale: reduced ? 0.78 : 1.02,
         core: "#ffffff", colour: "#a8f2dc", edge: "#f5cf66",
       });
       if (!reduced) {
         this.host.vfx.spawn("streak.mark", {
           x: sx, y: sy, facing: this.facing, rotation: deg, scale: 0.92,
           core: "#ffffff", colour: "#a8f2dc", edge: "#f5cf66",
+        });
+        this.host.vfx.spawn("sparks.hit", {
+          x: sx, y: sy, facing: this.facing, rotation: deg, scale: 0.52,
+          colour: "#a8f2dc", edge: "#f5cf66",
+          params: { count: 3, speedMin: 1.0, speedMax: 2.4, spread: 85, angle: this.facing > 0 ? -18 + deg : 198 + deg, lifeMin: 8, lifeMax: 15 },
         });
       }
       if (b.grounded) {
@@ -1919,15 +1924,20 @@ export class Zhusha {
       const deg = (this.facing * pitchRad * 180) / Math.PI;
       const sx = b.x + this.facing * Math.cos(pitchRad) * 0.30 * BODY_H;
       const sy = b.y - 0.60 * BODY_H + this.facing * Math.sin(pitchRad) * 0.30 * BODY_H;
-      // Crisp slope-pitched jade-gold ofuda seal gleam & surface-matched stance brace dust on E wind-up (reducedMotion-safe)
+      // Crisp slope-pitched golden deflect/seal gleam & surface-matched stance brace dust on E wind-up (reducedMotion-safe)
       this.host.vfx.spawn("flash.gold", {
-        x: sx, y: sy, facing: this.facing, scale: reduced ? 0.72 : 0.90,
+        x: sx, y: sy, facing: this.facing, rotation: deg, scale: reduced ? 0.72 : 0.90,
         core: "#ffffff", colour: "#b2f5e2", edge: "#f5cf66",
       });
       if (!reduced) {
         this.host.vfx.spawn("streak.mark", {
           x: sx, y: sy, facing: this.facing, rotation: deg, scale: 0.82,
           core: "#ffffff", colour: "#b2f5e2", edge: "#f5cf66",
+        });
+        this.host.vfx.spawn("sparks.hit", {
+          x: sx, y: sy, facing: this.facing, rotation: deg, scale: 0.48,
+          colour: "#ffe99e", edge: "#f5cf66",
+          params: { count: 3, speedMin: 1.1, speedMax: 2.5, spread: 75, angle: this.facing > 0 ? -12 + deg : 192 + deg, lifeMin: 8, lifeMax: 14 },
         });
       }
       if (b.grounded) {

@@ -2939,3 +2939,56 @@ test("Round 62 W41: Kagami shoreline reed ripples & Kumoji Pier-307 / 336 / Pill
     assert.ok(diff >= 20, `W41 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
   }
 });
+
+test("Round 63 W42: The Peak Chain Stair cliff moss vines & Kagami west shore steps waterline meniscus", () => {
+  const world = buildWorld();
+
+  // 1. The Peak Chain Stair 3 swaying cliff vine clusters (play plane, 6f @ 6fps, 0 P.ink, explicit seeds 7919*6289..6291)
+  for (const [id, expectedSeed] of [
+    ["chain-stair-vines-0", 7919 * 6289],
+    ["chain-stair-vines-1", 7919 * 6290],
+    ["chain-stair-vines-2", 7919 * 6291],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.kind === "swayvine" &&
+      sp.frames === 6 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed,
+      `W42 ${id} registered cleanly`,
+    );
+    assert.ok(sp.x >= h(367.6) && sp.x <= h(376.4), `W42 ${id} anchored on Peak Needle cliff face`);
+    const pt = painter("swayvine");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f3 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f3, 1, 0, 0, sp.seed), { ...sp.p, frame: 3 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f3.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f3.px[i] === P.ink[0] || f3.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W42 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 20, `W42 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
+  }
+
+  // 2. Kagami West Shore limestone steps waterline meniscus (front plane, sky.lapfoam, 8f @ 5fps, 0 P.ink, explicit seed 7919*3059)
+  const lap = world.sprites.find((s) => s.id === "kagami-west-shore-lap");
+  assert.ok(
+    lap && lap.plane === "front" && lap.kind === "sky.lapfoam" &&
+    lap.frames === 8 && lap.fps === 5 && lap.reflect === false && lap.seed === 7919 * 3059,
+    "W42 kagami-west-shore-lap registered cleanly",
+  );
+  const ptL = painter("sky.lapfoam");
+  const bbL = ptL.bounds(lap.p);
+  const l0 = new IdxBuf(Math.ceil(bbL[2] - bbL[0]) + 4, Math.ceil(bbL[3] - bbL[1]) + 4, Math.floor(bbL[0]) - 2, Math.floor(bbL[1]) - 2);
+  const l2 = new IdxBuf(l0.w, l0.h, l0.ox, l0.oy);
+  ptL.paint(ctxFor(l0, 1, 0, 0, lap.seed), { ...lap.p, frame: 0 });
+  ptL.paint(ctxFor(l2, 1, 0, 0, lap.seed), { ...lap.p, frame: 2 });
+  let lDiff = 0, lInk = 0;
+  for (let i = 0; i < l0.px.length; i++) {
+    if (l0.px[i] !== l2.px[i]) lDiff++;
+    if (l0.px[i] === P.ink[0] || l0.px[i] === P.ink[1] || l2.px[i] === P.ink[0] || l2.px[i] === P.ink[1]) lInk++;
+  }
+  assert.equal(lInk, 0, `W42 kagami-west-shore-lap paints 0 P.ink`);
+  assert.ok(lDiff >= 20, `W42 kagami-west-shore-lap shimmers smoothly f0->f2 (diff=${lDiff}px)`);
+});

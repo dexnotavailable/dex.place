@@ -432,6 +432,7 @@ export class TesuGame {
   private visFeetBuf: { id: string; x: number; y: number; halfW: number }[] = [];
   private lipActorsBuf: { x: number; y: number; halfW: number; walk: Walk | null }[] = [];
   private actLightsBuf: PointLight[] = [];
+  private zoneLightPool: PointLight[] = [];
   /** Reused per-frame transform, water, mist & presenter buffers (zero GC churn on 60–180 Hz hot loop). */
   private xfPlayBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
   private xfScratch: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
@@ -1451,7 +1452,7 @@ export class TesuGame {
   private drawCeiling(cam: CamState): void {
     const o = this.opening;
     if (!(this.holding || (o.active && o.T < 4))) return;
-    const xf = planeXf(cam, 1);
+    const xf = planeXfInto(cam, 1, this.xfPassBuf);
     const row = Math.ceil(ceilingRow(this.player.body.y, xf.s, xf.offY));
     if (row <= 0) return;
     const r = this.r;
@@ -1485,7 +1486,7 @@ export class TesuGame {
     const p = this.paperPose;
     if (!p || behind || this.fade >= 1) return;
     if (!top && this.paperLens() > 0) return;
-    const r = this.r, xf = planeXf(cam, 1), o = this.opening;
+    const r = this.r, xf = planeXfInto(cam, 1, this.xfPassBuf), o = this.opening;
     let glint: number | null = null;
     let lens: { h: number; w: number } | undefined;
     if (o.active && o.T < HANDOFF_T) {
@@ -2274,18 +2275,26 @@ export class TesuGame {
   private drawGroundLip(r: WorldRenderer, _cam: CamState, s: number, focus: [number, number]): void {
     const pb = this.player.body;
     const actors = this.lipActorsBuf;
-    actors.length = 0;
+    let nActors = 0;
+    const addLip = (x: number, y: number, halfW: number, walk: Walk | null): void => {
+      let slot = actors[nActors];
+      if (!slot) { slot = { x, y, halfW, walk }; actors.push(slot); }
+      else { slot.x = x; slot.y = y; slot.halfW = halfW; slot.walk = walk; }
+      nActors++;
+    };
     if (pb.grounded && this.player.ink < 1 && !this.player.anim.hidden && this.fade < 1) {
-      actors.push({ x: pb.x, y: pb.y, halfW: 13, walk: this.collision.standingOn });
+      addLip(pb.x, pb.y, 13, this.collision.standingOn);
     }
-    for (const f of this.visFeetBuf) {
+    for (let i = 0; i < this.visFeetBuf.length; i++) {
+      const f = this.visFeetBuf[i]!;
       const g = this.collision.groundBelow(f.x, f.y - 24);
-      if (g && Math.abs(g.y - f.y) <= 24) actors.push({ x: f.x, y: f.y, halfW: f.halfW, walk: g.walk });
+      if (g && Math.abs(g.y - f.y) <= 24) addLip(f.x, f.y, f.halfW, g.walk);
     }
-    if (!actors.length) return;
+    if (!nActors) return;
     r.setTransform(s, focus);
     const indoors = pb.y >= INTERIOR_Y;
-    for (const a of actors) {
+    for (let ai = 0; ai < nActors; ai++) {
+      const a = actors[ai]!;
       const w = a.walk;
       if (!w) continue;
       const cols = indoors && w.surface === "wood" ? HALL_WOOD_LIP : LIP_COLOURS[w.surface];
@@ -2332,25 +2341,34 @@ export class TesuGame {
     const out = this.actLightsBuf;
     out.length = 0;
     for (let i = 0; i < base.length; i++) out.push(base[i]!);
+    const pool = this.zoneLightPool;
+    let pi = 0;
+    const pushLight = (x: number, y: number, height: number, radius: number, colour: [number, number, number], intensity: number): void => {
+      let l = pool[pi];
+      if (!l) { l = { x, y, height, radius, colour, intensity }; pool.push(l); }
+      else { l.x = x; l.y = y; l.height = height; l.radius = radius; l.colour = colour; l.intensity = intensity; }
+      pi++;
+      out.push(l);
+    };
     const t = this.time;
     const pulse = (i: number): number => 0.94 + 0.06 * Math.sin(t * 3.8 + i * 1.73);
     if (b.y >= INTERIOR_Y) {
       const fy = 292 * H, gy = fy - 7.2 * H, x0 = 130 * H;
       for (let i = 0; i < HALL_GROUND_LIGHTS.length; i++) {
         const [ox, up, rad, inten] = HALL_GROUND_LIGHTS[i]!;
-        out.push({ x: x0 + ox * H, y: fy - up * H, height: 48, radius: rad, colour: LIGHT_HALL_WARM, intensity: inten * pulse(i) });
+        pushLight(x0 + ox * H, fy - up * H, 48, rad, LIGHT_HALL_WARM, inten * pulse(i));
       }
       // Open Moon Gate outdoor daylight spill at X(17.85)
-      out.push({ x: x0 + 17.85 * H, y: fy - 1.9 * H, height: 64, radius: 290, colour: LIGHT_HALL_SKY, intensity: 1.05 });
+      pushLight(x0 + 17.85 * H, fy - 1.9 * H, 64, 290, LIGHT_HALL_SKY, 1.05);
       // Long Gallery upstairs lamps
       for (let i = 0; i < 4; i++) {
-        out.push({ x: x0 + (5.8 + i * 5.2) * H, y: gy - 2.3 * H, height: 46, radius: 230, colour: LIGHT_HALL_WARM, intensity: 0.92 * pulse(i + 12) });
+        pushLight(x0 + (5.8 + i * 5.2) * H, gy - 2.3 * H, 46, 230, LIGHT_HALL_WARM, 0.92 * pulse(i + 12));
       }
     } else if (b.x >= 168 * H && b.x <= 187 * H && b.y >= 58 * H && b.y <= 76 * H) {
       // Prow Stair vaulted tunnel hanging red-amber lanterns
       for (let i = 0; i < PROW_ARCH_LIGHTS.length; i++) {
         const [ax, ay] = PROW_ARCH_LIGHTS[i]!;
-        out.push({ x: ax * H, y: ay * H, height: 34, radius: 190, colour: LIGHT_PROW_AMBER, intensity: 1.08 * pulse(i + 20) });
+        pushLight(ax * H, ay * H, 34, 190, LIGHT_PROW_AMBER, 1.08 * pulse(i + 20));
       }
     } else if (b.y >= 186 * H) {
       // Hoài Phố street lantern standards along the harbour quay & stilt boardwalk
@@ -2358,7 +2376,7 @@ export class TesuGame {
       for (let i = 0; i < HP_LANTERN_X.length; i++) {
         const px = HP_LANTERN_X[i]!;
         if (Math.abs(px * H - b.x) > 7 * H) continue;
-        out.push({ x: px * H, y: quayY - 1.35 * H, height: 38, radius: 175, colour: LIGHT_HP_CRIMSON, intensity: 0.68 * pulse(i + 30) });
+        pushLight(px * H, quayY - 1.35 * H, 38, 175, LIGHT_HP_CRIMSON, 0.68 * pulse(i + 30));
       }
     } else if (b.x >= 332 * H && b.x <= 372 * H && b.y >= 94 * H && b.y <= 116 * H) {
       // Yuemen night-market lantern poles cast warm golden rim-light onto Black Lotus, Hayate, Hinoe & Zhusha
@@ -2366,11 +2384,11 @@ export class TesuGame {
         const px = YUEMEN_POLE_LIGHTS[i]!;
         const dx = (px - 355) * H;
         const ry = 125 * H - Math.sqrt(Math.max(0, 25 * H * 25 * H - dx * dx));
-        out.push({ x: px * H, y: ry - 1.55 * H, height: 42, radius: 220, colour: LIGHT_YUEMEN_GOLD, intensity: 0.78 * pulse(i + 50) });
+        pushLight(px * H, ry - 1.55 * H, 42, 220, LIGHT_YUEMEN_GOLD, 0.78 * pulse(i + 50));
       }
     } else if (b.x >= 96 * H && b.x <= 114 * H && b.y < 76 * H) {
       // Kagami east jetty waterwheel lift lantern casts warm amber rim-light onto npc-m5 & Zhusha
-      out.push({ x: 107.4 * H - 63, y: 62 * H - 131, height: 38, radius: 220, colour: LIGHT_LIFT_AMBER, intensity: 0.82 * pulse(41) });
+      pushLight(107.4 * H - 63, 62 * H - 131, 38, 220, LIGHT_LIFT_AMBER, 0.82 * pulse(41));
     }
     return out;
   }

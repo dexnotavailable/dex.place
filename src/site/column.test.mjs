@@ -1452,3 +1452,22 @@ test("Round 62 ST41: all <pre> & scrollable .table regions are keyboard-focusabl
   const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
   assert.match(pagesV2, /\.prose \.code pre:focus-visible, \.prose \.table:focus-visible \{/);
 });
+
+test("Round 63 ST42: Gallery Lightbox Home/End shortcuts, initField visibilitychange/pagehide 0% idle teardown, reduced-motion instant transitions, and forced-colors controls", () => {
+  const galTs = readFileSync(new URL("./motion/gallery.ts", import.meta.url), "utf8");
+  assert.match(galTs, /else if \(e\.key === "Home"\) \{ e\.preventDefault\(\); if \(open && !closing && index !== 0\) show\(0, -1\); \}/);
+  assert.match(galTs, /else if \(e\.key === "End"\) \{ e\.preventDefault\(\); if \(open && !closing && index !== n - 1\) show\(n - 1, 1\); \}/);
+  assert.match(galTs, /if \(document\.hidden\) \{ last = 0; return; \}/);
+  assert.match(galTs, /document\.addEventListener\("visibilitychange", \(\) => \{\s*if \(document\.hidden\) stopField\(\);\s*\}\);/);
+  assert.match(galTs, /window\.addEventListener\("pagehide", stopField\);/);
+  assert.match(galTs, /if \(!motion\(\)\) \{ finishClose\(\); return; \}/);
+
+  const galCss = readFileSync(new URL("./styles/gallery.css", import.meta.url), "utf8");
+  assert.match(galCss, /\.viewer__bg, \.viewer__hi, \.viewer__count, \.viewer__full, \.viewer__close, \.viewer__nav \{ transition: none !important; \}/);
+  const hcIdx = galCss.indexOf("@media (forced-colors: active)");
+  assert.ok(hcIdx > 0, "gallery.css defines @media (forced-colors: active)");
+  const hc = galCss.slice(hcIdx);
+  assert.match(hc, /\.viewer \.btn, \.viewer__count \{\s*border: 2px solid ButtonText;\s*background: ButtonFace;\s*color: ButtonText;/);
+  assert.match(hc, /outline: 3px solid Highlight;/);
+  assert.doesNotMatch(hc, /animation:|\[data-moving\]/);
+});

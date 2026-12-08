@@ -1568,3 +1568,45 @@ test("Round 62 P42: Complete 4-tier East Pavilion bronze wind-bells (1F-4F, 8 be
     assert.ok(tierYs[i] > tierYs[i + 1] + 300, `East Pavilion ${i + 1}F bell hangs cleanly below ${i + 2}F bell (${tierYs[i]} vs ${tierYs[i + 1]})`);
   }
 });
+
+test("Round 63 P43: Yuemen 4-stall outer horn wind-bells (8 bells, 0px flush) & Hall 2F Teahouse twin glowing lanterns", () => {
+  const w = buildWorld();
+
+  // 1. All 8 Yuemen market stall bronze wind-bells (`yuemen-stall-bell-{0..3}-{w,e}`, seeds 7919 * 8030..8037)
+  const stalls = w.pieces.filter((p) => p.kind === "yuemen.stall");
+  assert.equal(stalls.length, 4, `Yuemen has 4 market stalls (got ${stalls.length})`);
+  const stallBells = w.sprites.filter((s) => /^yuemen-stall-bell-[0-3]-[we]$/.test(s.id) && s.kind === "op.eavebell");
+  assert.equal(stallBells.length, 8, `ALL 4 Yuemen stalls carry twin outer-horn bronze wind-bells (got ${stallBells.length})`);
+  const poleXs = [
+    ...w.sprites.find((s) => s.id === "yuemen-string-w").p.poles.map((dx) => RING_CX + dx),
+    ...w.sprites.find((s) => s.id === "yuemen-string-e").p.poles.map((dx) => RING_CX + dx),
+  ];
+  for (let si = 0; si < 4; si++) {
+    const st = stalls[si];
+    const bw = w.sprites.find((s) => s.id === `yuemen-stall-bell-${si}-w`);
+    const be = w.sprites.find((s) => s.id === `yuemen-stall-bell-${si}-e`);
+    assert.ok(bw && bw.plane === "play" && bw.frames === 8 && bw.fps === 5 && bw.reflect === false && bw.seed === 7919 * (8030 + si * 2), `yuemen-stall-bell-${si}-w live`);
+    assert.ok(be && be.plane === "play" && be.frames === 8 && be.fps === 5 && be.reflect === false && be.seed === 7919 * (8031 + si * 2), `yuemen-stall-bell-${si}-e live`);
+    assert.equal(st.x - bw.x, be.x - st.x, `Yuemen stall ${si} bells symmetric around stall center`);
+    assert.equal(bw.y, be.y, `Yuemen stall ${si} bells level on outer roof horns`);
+    // Verify 0px flush roof-horn pixel contact (`roofYs` hits `ly=-1`) & >= 35px clearance from every lantern pole!
+    for (const sp of [bw, be]) {
+      const minPoleDist = Math.min(...poleXs.map((px) => Math.abs(sp.x - px)));
+      assert.ok(minPoleDist >= 35, `${sp.id} clears all Yuemen lantern poles by >= 35px (got ${minPoleDist.toFixed(1)}px)`);
+      const buf = new IdxBuf(16, 16);
+      painter("yuemen.stall").paint(ctxFor(buf, 1, st.x - (sp.x - 8), st.y - (sp.y - 8), 7919), st.p);
+      const hitRoof = buf.get(8, 7) !== 0 || buf.get(8, 8) !== 0;
+      assert.ok(hitRoof, `${sp.id} eye-bolt seats 0px flush into stall upturned eave horn`);
+    }
+  }
+
+  // 2. Hall 2F Shuttered Teahouse twin flanking hanging paper lanterns (`hall-teahouse-lantern-{w,e}`, seeds 7919 * 8038..8039)
+  const thPiece = w.pieces.find((p) => p.kind === "hall.teahouse");
+  const thLife = w.sprites.find((s) => s.id === "hall-teahouse-life");
+  const thW = w.sprites.find((s) => s.id === "hall-teahouse-lantern-w" && s.kind === "hall.lampglow");
+  const thE = w.sprites.find((s) => s.id === "hall-teahouse-lantern-e" && s.kind === "hall.lampglow");
+  assert.ok(thPiece && thLife && thW && thE, "Teahouse piece, shutter life, and both flanking lantern glows exist");
+  assert.ok(thW.plane === "play" && thW.frames === 8 && thW.fps === 5 && thW.reflect === false && thW.seed === 7919 * 8038, "hall-teahouse-lantern-w live");
+  assert.ok(thE.plane === "play" && thE.frames === 8 && thE.fps === 5 && thE.reflect === false && thE.seed === 7919 * 8039, "hall-teahouse-lantern-e live");
+  assert.ok(thW.x < thPiece.x - 10 && thE.x > thPiece.x + thPiece.p.w + 10, `Teahouse lantern glows flank cleanly outside shutter bay (W=${thW.x}, bay=[${thPiece.x}..${thPiece.x + thPiece.p.w}], E=${thE.x})`);
+});
