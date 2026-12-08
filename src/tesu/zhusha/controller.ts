@@ -1367,11 +1367,34 @@ export class Zhusha {
     this.lastAction = "dash";
     this.anim = { role: "dash", t: 0, hitAt: null, hidden: false, flame: 0 };
     this.dashSkid = false;
-    this.host.vfx.spawn("dash.speed", { x: this.body.x, y: this.body.y, facing: this.facing });
-    this.host.vfx.spawn("sparks.hit", { x: this.body.x - this.facing * 12, y: this.body.y - 0.35 * BODY_H, facing: -this.facing, scale: 0.72 });
-    if (!this.body.grounded) {
+    const b = this.body;
+    const reduced = !!this.host.feel.reducedMotion;
+    const pitchRad = b.grounded ? this.slopeRad : 0;
+    const deg = (this.facing * pitchRad * 180) / Math.PI;
+    this.host.vfx.spawn("dash.speed", { x: b.x, y: b.y, facing: this.facing });
+    this.host.vfx.spawn("sparks.hit", { x: b.x - this.facing * 12, y: b.y - 0.35 * BODY_H, facing: -this.facing, scale: 0.72 });
+    // Slope-pitched crimson-gold silk wind-streaks trailing Zhusha's dash burst (reducedMotion-safe, 0 ms idle cost)
+    this.host.vfx.spawn("streak.markRed", {
+      x: b.x - this.facing * 10, y: b.y - 0.56 * BODY_H - this.facing * Math.sin(pitchRad) * 10,
+      facing: this.facing, rotation: deg, scale: reduced ? [0.75, 0.8] : [1.22, 0.92],
+      core: "#fff5d6", colour: "#e6394e", edge: "#9a1224",
+    });
+    if (!reduced) {
+      this.host.vfx.spawn("streak.mark", {
+        x: b.x - this.facing * 16, y: b.y - 0.30 * BODY_H - this.facing * Math.sin(pitchRad) * 16,
+        facing: this.facing, rotation: deg, scale: [1.05, 0.78], delay: 1,
+        core: "#fffbe0", colour: "#f7cd62", edge: "#c78624",
+      });
+    }
+    if (b.grounded) {
+      const dustCol = surfaceDustColour(this.world?.lastSurface ?? "stone", surfaceMicroZone(this.world));
+      this.host.vfx.spawn("dust.kick", {
+        x: b.x - this.facing * 6, y: b.y, facing: -this.facing,
+        scale: reduced ? 0.65 : 0.92, colour: dustCol,
+      });
+    } else {
       // Crisp aerodynamic air-dash wind-ring burst behind Zhusha
-      this.host.vfx.spawn("ring.small", { x: this.body.x - this.facing * 10, y: this.body.y - 0.45 * BODY_H, facing: this.facing, params: { r1: 30, thickness: 3, glow: 0, duration: 12 } });
+      this.host.vfx.spawn("ring.small", { x: b.x - this.facing * 10, y: b.y - 0.45 * BODY_H, facing: this.facing, params: { r1: 30, thickness: 3, glow: 0, duration: 12 } });
     }
     this.ghost(9);
     this.cue("dash", 1, "dash", "move", "light");
@@ -1450,7 +1473,10 @@ export class Zhusha {
     if (b.grounded) {
       // the burst: dust off the driving foot; the skid: her heels bite as the speed bleeds off (Dex 10-14), only past the
       // peak (qdust 10-21: the ramp-up's first tick is slow too, and the skid's dust played at her start)
-      if (i === D.rampTicks) this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -this.dashDir });
+      if (i === D.rampTicks) {
+        const dustCol = surfaceDustColour(world.lastSurface ?? "stone", surfaceMicroZone(world));
+        this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -this.dashDir, colour: dustCol });
+      }
       if (i > this.dashProfile.indexOf(peak) && this.dashProfile[i]! < D.skidFrom * peak) {
         if (!this.dashSkid) {
           this.dashSkid = true;

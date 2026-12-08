@@ -1267,5 +1267,37 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
     assert.ok(dashVfx.some((v) => v.id === "ring.halo" && v.colour === "#dcf8ef"), `Air-dash-cancel double-jump emits jade-white air-step ring (reduced=${reduced})`);
     assert.ok(!dashVfx.some((v) => v.id === "ring.small"), "Air-dash-cancel double-jump never emits ring.small");
   }
+
+  // 17. Round 46 G27: Slope-pitched crimson-gold dash silk wind-streaks, surface-matched kick-off dust & game.ts hot-loop trims
+  for (const reduced of [false, true]) {
+    const dVfx = [];
+    const zDash = new Zhusha(
+      { ...host(), vfx: { spawn: (id, o) => { dVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } },
+      [132 * H, walkY(shRamp, 132 * H)],
+    );
+    const colD = new Collision(w.walks, w.walls);
+    colD.move(zDash.body, 0, 1);
+    zDash.snapSlope(colD);
+    zDash.facing = 1;
+    const inpD = new FakeInput();
+    inpD.tick = 1;
+    zDash.update(inpD, colD); // populate world surface (wet-slate on Shiraito ramp)
+    dVfx.length = 0;
+    inpD.tick = 2;
+    inpD.press("m2");
+    zDash.update(inpD, colD);
+    const redSilk = dVfx.find((v) => v.id === "streak.markRed" && v.colour === "#e6394e");
+    const goldSilk = dVfx.find((v) => v.id === "streak.mark" && v.colour === "#f7cd62");
+    const kickDust = dVfx.find((v) => v.id === "dust.kick" && v.colour === "#8ba0ad");
+    assert.ok(redSilk && Math.abs(redSilk.rotation) > 8, `Slope dash emits slope-pitched crimson silk wind-streak (reduced=${reduced})`);
+    assert.equal(!!goldSilk, !reduced, "Secondary trailing gold silk wind-streak honors reducedMotion");
+    if (goldSilk) assert.ok(Math.abs(goldSilk.rotation) > 8, "Trailing gold silk wind-streak matches ground slope pitch");
+    assert.ok(kickDust, `Grounded Shiraito ramp dash emits wet-slate surface-matched kick-off dust (reduced=${reduced})`);
+  }
+  assert.ok(
+    gameSrc.includes("HEX_RGB_CACHE") && gameSrc.includes("reflSpritesByPlane") && gameSrc.includes("mistsByPlane")
+    && gameSrc.includes("lastRiding") && gameSrc.includes("if (this.spUnder.length) this.sprites.draw"),
+    "TesuGame locks Round 46 G27 hot-loop trims (hexRgb cache, reflection/mist pre-bucketing, dirty-checked HUD & empty-draw skips)",
+  );
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

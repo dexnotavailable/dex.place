@@ -113,6 +113,16 @@
     margin: -12px -4px;
   }
 }
+@media (max-height: 520px) {
+  .dh__crumbs a {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 4px;
+    margin: -12px -4px;
+  }
+}
 @media (max-width: 560px) {
   .dh__kicker { flex-wrap: wrap; row-gap: 8px; }
   .dh__rule { display: none; }

@@ -219,4 +219,9 @@ function kagamiShallows(b: WorldBuilder): void {
   b.sprite({ id: "kagami-scree-lap",      plane: "front", kind: "sky.lapfoam", x: h(109.75), y: LAKE_Y + 26, p: { w: 96,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3430 });
   b.sprite({ id: "kagami-west-ledge-lap", plane: "front", kind: "sky.lapfoam", x: h(45.2),   y: LAKE_Y + 4,  p: { w: 92,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3431 });
   b.sprite({ id: "kagami-catch-spit-lap", plane: "front", kind: "sky.lapfoam", x: h(103.9),  y: LAKE_Y + 95, p: { w: 72,  amp: 2.0, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3432 });
+  // Round 46 W25: Western Pass far-west shore wet-limestone tide darkening, shoreline lap-foam meniscus & swaying marsh reeds
+  b.sprite({ id: "wpass-shore-wet",       plane: "front", kind: "lagoonwetbase", x: h(42.2), y: LAKE_Y + 2, p: { w: 176, kind: "quay", phase: 0.9 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 3433 });
+  b.sprite({ id: "wpass-shallows-lap-w",  plane: "front", kind: "sky.lapfoam",   x: h(40.8), y: LAKE_Y + 4, p: { w: 88,  amp: 2.0, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3434 });
+  b.sprite({ id: "wpass-jetty-west-lap",  plane: "front", kind: "sky.lapfoam",   x: h(51.4), y: LAKE_Y + 1, p: { w: 72,  amp: 2.0, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3435 });
+  b.sprite({ id: "wpass-shore-reeds-far", plane: "front", kind: "op.reeds",      x: h(41.6), y: LAKE_Y + 4, p: { w: 54, h: 42, density: 2.6, ox: Math.round(h(41.6)), ground: [0, 0, 0, 0, 0, 0, 0], loop: 8, refl: 0.30 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3436 });
 }

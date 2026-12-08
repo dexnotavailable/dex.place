@@ -236,7 +236,18 @@ interface PlaneDraw {
   level: number;
 }
 
-const hexRgb = (h: string): [number, number, number] => rgb(h);
+const HEX_RGB_CACHE = new Map<string, [number, number, number]>();
+const hexRgb = (h: string): [number, number, number] => {
+  let c = HEX_RGB_CACHE.get(h);
+  if (!c) {
+    if (HEX_RGB_CACHE.size >= 256) HEX_RGB_CACHE.clear();
+    c = rgb(h);
+    HEX_RGB_CACHE.set(h, c);
+  }
+  return c;
+};
+const INK_RGB: [number, number, number] = hexRgb("#1b1922");
+const DEFAULT_GRADE: [number, number, number, number] = [1, 1, 1, 0];
 
 export interface TesuOpts {
   start: string;
@@ -305,27 +316,45 @@ export class TesuGame {
   onWhisper: ((w: { id: string; text: string; sx: number; sy: number; alpha: number } | null) => void) | null = null;
   private whisper: { id: string; text: string; x: number; y: number; alpha: number } | null = null;
   private spriteById = new Map<string, SpriteDef>();
-  /** Non-NPC world sprites pre-bucketed once by PlaneId so planeSprites() never rescans the whole world 13x/frame. */
+  /** Non-NPC world sprites pre-bucketed once by PlaneId (plus reflection subset & cached boot bounds) to cut per-frame hot-loop overhead. */
   private spritesByPlane = new Map<PlaneId, SpriteDef[]>();
+  private reflSpritesByPlane = new Map<PlaneId, SpriteDef[]>();
+  private spriteBoundsByPlane = new Map<PlaneId, (readonly [number, number, number, number] | undefined)[]>();
+  private reflBoundsByPlane = new Map<PlaneId, (readonly [number, number, number, number] | undefined)[]>();
+  private mistsByPlane = new Map<PlaneId, WorldDef["mists"]>();
+  private mistBandBuf: [MistBand] = [{ row: 0, half: 0, density: 0, drift: 0 }];
+  private lastRiding: boolean | null = null;
+  private lastInTransit: boolean | null = null;
+  private whisperShown = false;
   /** (loop r002) A plane's visible sprites drawn before its plate (`under`) and after it, refilled per draw (reused, no allocation). */
   private spUnder: SpriteDef[] = [];
   private spOver: SpriteDef[] = [];
   /**
-   * (loop r002 + R40 G21) Fills spUnder / spOver with a plane's viewport-culled world sprites (not the cast's),
-   * split by `under`. When `cam` is given, off-screen sprites (and below-waterline reflections) are skipped before
-   * SpriteRenderer's per-sprite transform/frame lookup without clipping any visible pixel.
+   * (loop r002 + R40 G21 + R46 G27) Fills spUnder / spOver with a plane's viewport-culled world sprites (not the cast's),
+   * split by `under`. Uses pre-filtered reflection buckets and lazily cached SpriteRenderer.bootBounds to avoid per-frame
+   * string-keyed Map lookups across hundreds of animated world sprites.
    */
   private planeSprites(id: PlaneId, reflecting: boolean, cam?: CamState, mirror: number | null = null): void {
     const under = this.spUnder, over = this.spOver;
     under.length = 0;
     over.length = 0;
-    const list = this.spritesByPlane.get(id);
+    const list = (reflecting ? this.reflSpritesByPlane : this.spritesByPlane).get(id);
     if (!list?.length) return;
+    const boundsList = (reflecting ? this.reflBoundsByPlane : this.spriteBoundsByPlane).get(id)!;
     const rate = PLANES[id].rate;
     const xf = cam ? planeXf(cam, rate) : null;
-    for (const sp of list) {
-      if (sp.hidden || (reflecting && sp.reflect === false)) continue;
-      if (cam && xf && !spriteInFrustum(sp, rate, xf, cam.W, cam.H, mirror, SpriteRenderer.bootBounds.get(sp.id))) continue;
+    const bootBounds = SpriteRenderer.bootBounds;
+    for (let i = 0; i < list.length; i++) {
+      const sp = list[i]!;
+      if (sp.hidden) continue;
+      if (cam && xf) {
+        let b = boundsList[i];
+        if (b === undefined) {
+          b = bootBounds.get(sp.id);
+          if (b !== undefined) boundsList[i] = b;
+        }
+        if (!spriteInFrustum(sp, rate, xf, cam.W, cam.H, mirror, b)) continue;
+      }
       (sp.under ? under : over).push(sp);
     }
   }
@@ -494,10 +523,24 @@ export class TesuGame {
     this.vfx.groundAt = (x, y) => this.collision.groundAt(x, y);
     this.save = loadSave();
     for (const f of this.save.flags) if (!TRANSIENT.has(f)) this.flags.add(f);
-    for (const id of PLANE_IDS) this.spritesByPlane.set(id, []);
+    for (const id of PLANE_IDS) {
+      this.spritesByPlane.set(id, []);
+      this.reflSpritesByPlane.set(id, []);
+      this.spriteBoundsByPlane.set(id, []);
+      this.reflBoundsByPlane.set(id, []);
+      this.mistsByPlane.set(id, []);
+    }
+    for (const m of this.world.mists) this.mistsByPlane.get(m.after)?.push(m);
     for (const s of this.world.sprites) {
       this.spriteById.set(s.id, s);
-      if (!this.npcs.has(s)) this.spritesByPlane.get(s.plane)!.push(s);
+      if (!this.npcs.has(s)) {
+        this.spritesByPlane.get(s.plane)!.push(s);
+        this.spriteBoundsByPlane.get(s.plane)!.push(undefined);
+        if (s.reflect !== false) {
+          this.reflSpritesByPlane.get(s.plane)!.push(s);
+          this.reflBoundsByPlane.get(s.plane)!.push(undefined);
+        }
+      }
     }
     this.gatedSprites = this.world.sprites.filter((s) => s.when || s.unless);
     this.court = new Court({
@@ -526,7 +569,14 @@ export class TesuGame {
       addSprite: (s) => {
         this.world.sprites.push(s);
         this.spriteById.set(s.id, s);
-        if (!this.npcs.has(s)) this.spritesByPlane.get(s.plane)?.push(s);
+        if (!this.npcs.has(s)) {
+          this.spritesByPlane.get(s.plane)?.push(s);
+          this.spriteBoundsByPlane.get(s.plane)?.push(undefined);
+          if (s.reflect !== false) {
+            this.reflSpritesByPlane.get(s.plane)?.push(s);
+            this.reflBoundsByPlane.get(s.plane)?.push(undefined);
+          }
+        }
       },
       removeSprite: (id) => {
         const i = this.world.sprites.findIndex((s) => s.id === id);
@@ -536,7 +586,18 @@ export class TesuGame {
           const pl = this.spritesByPlane.get(sp.plane);
           if (pl) {
             const j = pl.indexOf(sp);
-            if (j >= 0) pl.splice(j, 1);
+            if (j >= 0) {
+              pl.splice(j, 1);
+              this.spriteBoundsByPlane.get(sp.plane)?.splice(j, 1);
+            }
+          }
+          const rl = this.reflSpritesByPlane.get(sp.plane);
+          if (rl) {
+            const k = rl.indexOf(sp);
+            if (k >= 0) {
+              rl.splice(k, 1);
+              this.reflBoundsByPlane.get(sp.plane)?.splice(k, 1);
+            }
           }
         }
         this.spriteById.delete(id);
@@ -624,9 +685,18 @@ export class TesuGame {
 
   private syncRidingHud(): void {
     if (typeof document === "undefined") return;
+    const riding = !!this.rides.active;
+    const inTransit = !!(this.rides.active || this.cloudDrop || this.cut || this.tug);
+    if (riding === this.lastRiding && inTransit === this.lastInTransit) return;
     const root = document.documentElement;
-    root.classList.toggle("riding", !!this.rides.active);
-    root.classList.toggle("in-transit", !!(this.rides.active || this.cloudDrop || this.cut || this.tug));
+    if (riding !== this.lastRiding) {
+      root.classList.toggle("riding", riding);
+      this.lastRiding = riding;
+    }
+    if (inTransit !== this.lastInTransit) {
+      root.classList.toggle("in-transit", inTransit);
+      this.lastInTransit = inTransit;
+    }
   }
 
   spawnAt(s: Spawn, keepCut = false): void {
@@ -653,6 +723,7 @@ export class TesuGame {
     this.lastSafe = [b.x, b.y];
     this.vista = null;
     this.whisper = null;
+    this.whisperShown = false;
     this.onWhisper?.(null);
     if (!this.opening.active) this.titles.clear();
     else this.titles.clearPlace();
@@ -2330,7 +2401,7 @@ export class TesuGame {
   private look(id: PlaneId, a: AtmosDef): PlaneLook {
     const sp = PLANES[id];
     // (round 5) a place may keep its own haze on a plane (Kagami's mid plane keeps its darks)
-    return { haze: hexRgb(a.haze), fade: a.fades?.[id] ?? sp.fade, ink: hexRgb("#1b1922"), inkAmt: sp.ink, grade: a.grade ?? [1, 1, 1, 0] };
+    return { haze: hexRgb(a.haze), fade: a.fades?.[id] ?? sp.fade, ink: INK_RGB, inkAmt: sp.ink, grade: a.grade ?? DEFAULT_GRADE };
   }
 
   /**
@@ -2425,9 +2496,18 @@ export class TesuGame {
     const cam = this.camera.state();
     if (this.prevCam) {
       const dx = cam.cx - this.prevCam[0], dy = cam.cy - this.prevCam[1];
-      this.camVel = Math.hypot(dx, dy) > 4 * H ? [0, 0] : [dx, dy];
+      if (Math.hypot(dx, dy) > 4 * H) {
+        this.camVel[0] = 0;
+        this.camVel[1] = 0;
+      } else {
+        this.camVel[0] = dx;
+        this.camVel[1] = dy;
+      }
+      this.prevCam[0] = cam.cx;
+      this.prevCam[1] = cam.cy;
+    } else {
+      this.prevCam = [cam.cx, cam.cy];
     }
-    this.prevCam = [cam.cx, cam.cy];
     const pb = this.player.body;
     const motion = prefetchMotion(this.rides.direction(), pb.vx, pb.vy, pb.grounded, this.cloudDrop, this.cloudSpeed, this.camVel[0], this.camVel[1]);
     const uploadCap = tileUploadCap(this.loading, !!this.cut, !!this.rides.active, motion.fastMove);
@@ -2547,9 +2627,9 @@ export class TesuGame {
         fogOn(id, true, true);
         // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
         this.planeSprites(id, true, cam, m);
-        this.sprites.draw(this.spUnder, cam, pd.look, this.time, m, this.manual);
-        this.planes.draw(pd.quads, pd.look, W, Hf, m);
-        this.sprites.draw(this.spOver, cam, pd.look, this.time, m, this.manual);
+        if (this.spUnder.length) this.sprites.draw(this.spUnder, cam, pd.look, this.time, m, this.manual);
+        if (pd.quads.length) this.planes.draw(pd.quads, pd.look, W, Hf, m);
+        if (this.spOver.length) this.sprites.draw(this.spOver, cam, pd.look, this.time, m, this.manual);
         fogOn(id, true);
         if (id === "play" && this.reduceActors(planeXf(cam, 1).s, cam.zoom)) {
           // (engine 10-18) zoomed out (lane C 10-19: or her art px under one world px): the reflection is the actors'
@@ -2595,11 +2675,16 @@ export class TesuGame {
         lip: a.water?.lip, sun: a.water?.sun && a.sun ? [sunPx[0], sunPx[1], a.water.sun[0], a.water.sun[1]] : undefined, look: a.water?.look, edge: a.water?.edge,
       });
     };
+    const mistRgb = hexRgb(a.mistColour);
     const mist = (rate: number, strength: number, drift: number): void => {
       if (!water || a.mist <= 0) return;
       const row = rowOf(cam, rate, water.y);
-      const band: MistBand = { row: row - 4 * Math.max(Math.min(1, z), 0.3), half: 26 * Math.max(0.45, planeXf(cam, rate).g), density: a.mist * strength, drift };
-      this.atmos.drawMist(W, Hf, [band], hexRgb(a.mistColour), this.time, cam.cx * rate);
+      const band = this.mistBandBuf[0];
+      band.row = row - 4 * Math.max(Math.min(1, z), 0.3);
+      band.half = 26 * Math.max(0.45, planeXf(cam, rate).g);
+      band.density = a.mist * strength;
+      band.drift = drift;
+      this.atmos.drawMist(W, Hf, this.mistBandBuf, mistRgb, this.time, cam.cx * rate);
     };
     // the lake is a flat plane: each band of its rows sits between two planes' waterlines,
     // so it is drawn in slices, each in front of the planes behind it
@@ -2661,9 +2746,9 @@ export class TesuGame {
       fogOn(id, false, true);
       // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
       this.planeSprites(id, false, cam, null);
-      this.sprites.draw(this.spUnder, cam, look, this.time, null, this.manual);
-      this.planes.draw(d.quads, look, W, Hf);
-      this.sprites.draw(this.spOver, cam, look, this.time, null, this.manual);
+      if (this.spUnder.length) this.sprites.draw(this.spUnder, cam, look, this.time, null, this.manual);
+      if (d.quads.length) this.planes.draw(d.quads, look, W, Hf);
+      if (this.spOver.length) this.sprites.draw(this.spOver, cam, look, this.time, null, this.manual);
       // Animated 1:1 white-jade rushing water ribbon seated flush inside Yuemen's cedar flume trough (behind Zhusha)
       if (id === "play" && this.flumePts && cam.cx > 315 * H) {
         r.begin(camX, camY, DAY, lights);
@@ -2672,14 +2757,22 @@ export class TesuGame {
         r.flush();
         r.setTransform();
       }
-      // banks of mist lying in valleys at this depth
-      for (const m of this.world.mists) {
-        if (m.after !== id) continue;
-        const xf = planeXf(cam, m.rate);
-        const fx0 = m.x0 * m.rate * xf.g + xf.offX, fx1 = m.x1 * m.rate * xf.g + xf.offX;
-        if (fx1 < 0 || fx0 > W) continue;
-        const row = m.y * m.rate * xf.g + xf.offY;
-        this.atmos.drawMist(W, Hf, [{ row, half: m.half * m.rate * xf.g, density: m.density, drift: this.feel.reducedMotion ? 1.25 : 5 }], hexRgb(a.mistColour), this.time, cam.cx * m.rate, [fx0, fx1]);
+      // banks of mist lying in valleys at this depth (pre-bucketed once by plane)
+      const planeMists = this.mistsByPlane.get(id);
+      if (planeMists?.length) {
+        const band = this.mistBandBuf[0];
+        const drift = this.feel.reducedMotion ? 1.25 : 5;
+        for (let i = 0; i < planeMists.length; i++) {
+          const m = planeMists[i]!;
+          const xf = planeXf(cam, m.rate);
+          const fx0 = m.x0 * m.rate * xf.g + xf.offX, fx1 = m.x1 * m.rate * xf.g + xf.offX;
+          if (fx1 < 0 || fx0 > W) continue;
+          band.row = m.y * m.rate * xf.g + xf.offY;
+          band.half = m.half * m.rate * xf.g;
+          band.density = m.density;
+          band.drift = drift;
+          this.atmos.drawMist(W, Hf, this.mistBandBuf, mistRgb, this.time, cam.cx * m.rate, [fx0, fx1]);
+        }
       }
       // a big title written into the landscape after its plane (nearer planes pass in front)
       this.titles.draw(W, Hf, id);
@@ -2759,10 +2852,14 @@ export class TesuGame {
   /** Projects active NPC whisper to CSS viewport coordinates for main.ts's box-free #stage overlay. */
   private syncWhisperOverlay(cam: CamState): void {
     if (!this.onWhisper) return;
-    const panelOpen = typeof document !== "undefined" && document.documentElement.classList.contains("panel-open");
     const w = this.whisper;
-    if (!w || w.alpha <= 0.02 || panelOpen || this.court.busy || this.rides.active || this.opening.active || this.holding || this.cut) {
-      this.onWhisper(null);
+    const hide = !w || w.alpha <= 0.02 || this.court.busy || !!this.rides.active || this.opening.active || this.holding || !!this.cut
+      || (typeof document !== "undefined" && document.documentElement.classList.contains("panel-open"));
+    if (hide) {
+      if (this.whisperShown) {
+        this.whisperShown = false;
+        this.onWhisper(null);
+      }
       return;
     }
     const xf = planeXf(cam, 1);
@@ -2770,6 +2867,7 @@ export class TesuGame {
     const dpr = typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1;
     const sx = (pr.x + (w.x * xf.s + xf.offX) * pr.scale) / dpr;
     const sy = (pr.y + (w.y * xf.s + xf.offY) * pr.scale) / dpr;
+    this.whisperShown = true;
     this.onWhisper({ id: w.id, text: w.text, sx, sy, alpha: w.alpha });
   }
 

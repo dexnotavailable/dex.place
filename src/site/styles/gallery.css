@@ -329,6 +329,8 @@ dialog.viewer :focus-visible,
 @media (max-height: 520px) {
   .piece__frame { padding: 8px; }
   .piece__img, .piece--l .piece__img { min-height: 0; max-height: calc(100svh - 208px); }
+  .film { gap: 8px; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+  .film__link { display: inline-flex; justify-content: center; min-width: 44px; height: 54px; background: var(--panel-2); }
 }
 
 /* Reduced motion: no flight, no staggered pop-in, no tile/filmstrip transitions. */

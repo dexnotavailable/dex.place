@@ -646,3 +646,14 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
 /* the donation heads: the address never breaks at its hyphen ("ko-" / "fi.com"), the tile steps down a size */
 .dhead { gap: 14px; }
 .dhead__line { overflow-wrap: normal; word-break: normal; hyphens: none; }
+
+/* Print hygiene: white paper ground, strip interactive/ambient screen chrome, expand docs prose full-width,
+   and avoid awkward mid-block page splits (NSFW print-blur failsafe lives in styles/docs.css). */
+@media print {
+  html, body { background: #fff; color: var(--ink); }
+  .skip, .gs, .world, .hdr, .menu, .readbar, .jetty, .band__world, .band__fore,
+  .ftr, .dside, .dtoc, .jumps, .apager, .code__copy, .hanko, .piece__pager { display: none !important; }
+  .doc, .doc--toc { grid-template-columns: minmax(0, 1fr); }
+  .doc__main .prose { max-width: none; }
+  .callout, .prose .code, .prose figure, .ykfact, .yktier, .ykpack, .ykgo { break-inside: avoid; }
+}

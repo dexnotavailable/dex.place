@@ -914,6 +914,18 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(ykCss, /\.ykh__kicker \.dh__crumbs a:hover \{ color: var\(--yk-red-deep\); text-decoration-color: var\(--yk-red-deep\); \}/);
   assert.match(ykCss, /\.page--yuki ::selection,\s*\.dlf\[data-yuki\] ::selection,\s*\.pban\[data-pcard="yuki"\] ::selection \{ background: var\(--yk-red\); color: #fff; \}/);
   assert.match(v2Css, /\.hdr\[data-stuck\] \{ border-bottom-color: color-mix\(in srgb, var\(--ink\) 18%, transparent\); box-shadow: 0 4px 16px rgb\(31 23 41 \/ 0\.08\); \}/);
+  // Round 46 guards: ST25 OpenGraph og:description & twitter:card, RSS 2.0 atom:link self + lastBuildDate,
+  // clean paper-ready @media print hygiene, and landscape phone (max-height: 520px) >=44px touch targets
+  const layoutSrc = readFileSync(new URL("./render/layout.ts", import.meta.url), "utf8");
+  const routesSrc = readFileSync(new URL("./render/routes.ts", import.meta.url), "utf8");
+  assert.match(layoutSrc, /<meta property="og:description" content="\$\{esc\(meta\.description\)\}" \/>/);
+  assert.match(layoutSrc, /<meta name="twitter:card" content="summary" \/>/);
+  assert.match(routesSrc, /xmlns:atom="http:\/\/www\.w3\.org\/2005\/Atom"/);
+  assert.match(routesSrc, /<atom:link href="\$\{ORIGIN\}\/blog\/feed\.xml" rel="self" type="application\/rss\+xml" \/>/);
+  assert.match(routesSrc, /<lastBuildDate>/);
+  assert.match(v2Css, /@media print \{[\s\S]*?html, body \{ background: #fff; color: var\(--ink\); \}[\s\S]*?\.dside, \.dtoc, \.jumps, \.apager, \.code__copy/);
+  assert.match(galCss, /@media \(max-height: 520px\) \{[\s\S]*?\.film__link \{ display: inline-flex; justify-content: center; min-width: 44px; height: 54px;/);
+  assert.match(pagesV2Css, /@media \(max-height: 520px\) \{[\s\S]*?\.dh__crumbs a \{[^}]*min-width: 44px;[^}]*min-height: 44px;/);
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

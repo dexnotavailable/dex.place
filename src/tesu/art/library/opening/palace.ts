@@ -1785,25 +1785,32 @@ export const keepGlow = definePainter<KeepGlowP>("op.keepglow", {
 });
 
 export interface WingGlowP {
+  /** Skip 1F central 4-leaf door bay on `palace-wing-w` so the open swinging `op.doors` entrance stays 100% untouched (Round 46 P26). */
+  noCenterDoor?: boolean;
+  /** Optional animation phase offset (0..1) so west & east wings breathe out of sync. */
+  phase?: number;
   frame?: number;
 }
 
 /**
- * Live 8-frame subtle warm interior temple-candlelight behind Ink Palace East Hall's carved
- * 1F lattice doors/side bays and 2F balcony lattice windows (pixel-locked 1:1 to unflipped
- * `public/tesu/art/palace-wing/00.webp` at anchor `ax=559, ay=605`, mirrored automatically via
- * `flip: true` on `palace-wing-e-lattice-glow`, Round 45 P25).
- * Preserves every carved dark-oxblood lattice muntin, transom bar & crimson column!
+ * Live 8-frame subtle warm interior temple-candlelight & swaying Covered Cloister palace lanterns
+ * for Ink Palace's symmetric West & East Wings (pixel-locked 1:1 to `palace-wing/00.webp` and
+ * `palace-wing-west/00.webp` at anchor `ax=559, ay=605`, Round 45 P25 + Round 46 P26).
+ * - Preserves every carved dark-oxblood lattice muntin, transom bar & crimson column!
+ * - `noCenterDoor: true` leaves `palace-wing-w`'s 1F central swinging `op.doors` entrance 100% clear!
+ * - Suspends 2 delicate swaying crimson-and-gold imperial cloister lanterns cleanly beneath the open
+ *   connecting cloister beam architraves (`x = 92, 255, y = -182`, 56+ px above Zhusha's head!).
  */
 export const wingGlow = definePainter<WingGlowP>("op.wingglow", {
   bounds() {
-    return [-464, -384, -36, -94];
+    return [-464, -384, 276, -94];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
-    const ph = (f / 8) * Math.PI * 2;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const skipCenter = p.noCenterDoor ?? false;
 
-    // 1. 1F Ground-Story Carved Latticework (2 west side panels, 4 grand central door leaves, 2 east side panels)
+    // 1. 1F Ground-Story Carved Latticework (2 west side panels, optional 4 grand central door leaves, 2 east side panels)
     const bays1F: readonly [number, number, number, number, number, boolean][] = [
       // [x0, x1, y0, y1, phaseOff, isCenterDoor]
       [-454, -419, -176, -105, 0.35, false],
@@ -1816,6 +1823,7 @@ export const wingGlow = definePainter<WingGlowP>("op.wingglow", {
       [ -81,  -46, -176, -105, 2.85, false],
     ];
     for (const [x0, x1, y0, y1, off, isCenter] of bays1F) {
+      if (skipCenter && isCenter) continue;
       const pulse = 0.5 + 0.5 * Math.sin(ph + off) + 0.14 * Math.cos(ph * 2 - off * 0.7);
       const cx = (x0 + x1) * 0.5;
       const hw = (x1 - x0) * 0.5;
@@ -1871,6 +1879,80 @@ export const wingGlow = definePainter<WingGlowP>("op.wingglow", {
         if (warm > 0.54) return P.ember[2]!;
         if (warm > 0.34) return P.ember[3]!;
         return P.ember[4]!;
+      });
+    }
+
+    // 3. Delicate swaying crimson-and-gold imperial palace lanterns tucked cleanly beneath the open Covered
+    //    Cloister beam architraves (`x = 92, 255, y = -182`; tassel tip at `-146`, 56+ px above Zhusha's head
+    //    while preserving the wide open sunlit cumulus view through the cloister bays! Round 46 P26)
+    const cloisterBays: readonly [number, number][] = [
+      [92, 0.18],
+      [255, 0.64],
+    ];
+    for (const [ax, cOff] of cloisterBays) {
+      const lph = ph + cOff * Math.PI * 2;
+      const swing = Math.sin(lph) * 2.1 + Math.sin(lph * 2 + 0.6) * 0.35;
+      const flick = clamp(0.5 + 0.5 * Math.sin(lph + 0.5) + 0.15 * Math.cos(lph * 2), 0, 1);
+      const ay = -171;
+      const cordLen = 6;
+      const cx = ax + swing;
+      const topY = ay + cordLen;
+
+      // Forged bronze ceiling hook plate & swinging suspension cord (`y = -182..-175`)
+      fill(c, ax - 4, ay - 1, ax + 5, topY + 2, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        if (ly < ay + 1.8) return Math.abs(lx - ax) < 3.0 ? (Math.abs(lx - ax) < 1.2 ? P.gold[1]! : P.umber[5]!) : 0;
+        const frac = clamp((ly - (ay + 1.8)) / (cordLen - 1.5), 0, 1);
+        return Math.abs(lx - (ax + swing * frac * 0.85)) <= 0.85 ? P.umber[5]! : 0;
+      });
+
+      // Sculpted hexagonal imperial palace lantern: gilded lotus cap + warm crimson-amber ribbed body + brass foot (`topY..topY+21`)
+      fill(c, cx - 9, topY - 1, cx + 9, topY + 22, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = lx - cx, dy = ly - topY;
+        // Flared dark-lacquer & antique-gold hexagonal roof cap (0..4.2)
+        if (dy >= 0 && dy < 4.2) {
+          const hw = 2.2 + (dy / 4.2) * 5.6;
+          if (Math.abs(dx) > hw) return 0;
+          if (Math.abs(dx) > hw - 1.1 || dy > 3.2) return P.umber[5]!;
+          return dx < 0.4 ? P.gold[1]! : P.bronze[2]!;
+        }
+        // Tapered ribbed crimson-and-gold glowing lantern body (4.2..17.2)
+        if (dy >= 4.2 && dy <= 17.2) {
+          const bt = (dy - 4.2) / 13.0;
+          const hw = 6.2 - Math.abs(bt - 0.46) * 1.6;
+          if (Math.abs(dx) > hw) return 0;
+          if (Math.abs(dx) > hw - 1.15) return P.umber[5]!;
+          // Carved bronze corner struts
+          if (Math.abs(Math.abs(dx) - hw * 0.46) < 0.72) return P.bronze[3]!;
+          const core = Math.hypot(dx / Math.max(1, hw * 0.85), (bt - 0.50) * 1.65);
+          const lit = clamp(0.10 + core * 0.58 - flick * 0.16, 0.04, 0.88);
+          if (core < 0.34 && flick > 0.46) return P.paper[0]!;
+          if (core < 0.62) return tone(P.ember, clamp(lit * 0.78, 0.06, 0.62), x, y, 0.18);
+          return tone(P.red, clamp(lit + 0.08, 0.18, 0.90), x, y, 0.20);
+        }
+        // Stepped antique-brass foot & pendant ring (17.2..20.5)
+        if (dy > 17.2 && dy <= 20.5) {
+          const hw = 5.2 * (1 - ((dy - 17.2) / 3.3) * 0.52);
+          if (Math.abs(dx) > hw) return 0;
+          if (Math.abs(dx) > hw - 1.05 || dy > 19.5) return P.umber[5]!;
+          return dx < 0.3 ? P.gold[1]! : P.bronze[2]!;
+        }
+        return 0;
+      });
+
+      // Gold collar bead & gently fluttering crimson silk tassel (`topY+20.5..topY+30`, ends at `-146`)
+      const tasY0 = topY + 20.5;
+      fill(c, cx - 5, tasY0, cx + 5, tasY0 + 10.5, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dy = ly - tasY0;
+        if (dy < 0 || dy > 9.5) return 0;
+        const vt = dy / 9.5;
+        const tx = cx + swing * 0.20 + vt * (swing * 0.75 + Math.sin(lph - dy * 0.32) * 1.35);
+        const dx = lx - tx;
+        if (dy < 1.5) return Math.abs(dx) < 1.4 ? P.gold[0]! : 0;
+        if (Math.abs(dx) > (dy < 6.8 ? 1.3 : 0.75)) return 0;
+        return dx < 0 ? P.red[1]! : P.red[3]!;
       });
     }
   },

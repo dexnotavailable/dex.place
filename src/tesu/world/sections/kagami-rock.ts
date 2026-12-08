@@ -57,6 +57,19 @@ export function kagamiRock(b: WorldBuilder): void {
   b.piece("play", "op.shore", h(39), LAKE_Y, { w: h(8.2), end: h(6.9), walk: [...wl(h(31), h(60.9)), ...wl(h(36), h(61.6)), ...wl(h(40), h(62.1)), ...wl(h(44.1), h(62.25)), ...wl(h(46), h(62.6))] }, { z: 1, seed: 7919 * 3010 });
   // past the water's west end, the far shore (P3): the massif's wooded foot shelving into the lake
   bg(b, "back", 1300, "op.headland", { w: 1100, h: 300 }, LAKE_Y, 1, 7919 * 3011);
+  // Round 46 W25: Delicate translucent sky-jade waterline meniscus & capillary trough hugging Western Pass's
+  // far-west wooded headland shelf (back plane, 0 chalk-white blobs, explicit seeds -> 0 downstream reseed!)
+  const r3W = PLANES.back.rate;
+  b.sprite({ id: "wpass-headland-wet-w", plane: "back", kind: "lagoonwetbase", x: 1640 / r3W, y: LAKE_Y + 1 / r3W, p: { w: 220, kind: "stilt", phase: 0.4 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 3040 });
+  b.sprite({ id: "wpass-headland-wet-e", plane: "back", kind: "lagoonwetbase", x: 2120 / r3W, y: LAKE_Y + 1 / r3W, p: { w: 220, kind: "stilt", phase: 2.3 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 3041 });
+  // Round 46 W25: Chiseled mossy karst cliff corbels (`cliffcorbel`, 0 P.ink, 0 waterline cyan) & swaying
+  // alpine cliff vines enriching Western Pass's cliff face (24..39 H, strictly below walk ridge -> 0 boot clip!)
+  b.sprite({ id: "wpass-cliff-corbel-w", plane: "play", kind: "cliffcorbel", x: h(25.2), y: h(61.85), p: { w: 138, h: 42 }, frames: 1, fps: 1, reflect: false, seed: 7919 * 3042 });
+  b.sprite({ id: "wpass-cliff-corbel-m", plane: "play", kind: "cliffcorbel", x: h(31.6), y: h(62.85), p: { w: 146, h: 44 }, frames: 1, fps: 1, reflect: false, seed: 7919 * 3043 });
+  b.sprite({ id: "wpass-cliff-corbel-e", plane: "play", kind: "cliffcorbel", x: h(37.4), y: h(63.45), p: { w: 132, h: 40 }, frames: 1, fps: 1, reflect: false, seed: 7919 * 3044 });
+  b.sprite({ id: "wpass-cliff-vines-w",  plane: "play", kind: "swayvine",    x: h(24.6), y: h(61.55), p: { w: 78, h: 46, count: 3, phase: 0.6 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3045 });
+  b.sprite({ id: "wpass-cliff-vines-m",  plane: "play", kind: "swayvine",    x: h(31.2), y: h(62.55), p: { w: 84, h: 48, count: 4, phase: 2.2 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3046 });
+  b.sprite({ id: "wpass-cliff-vines-e",  plane: "play", kind: "swayvine",    x: h(37.0), y: h(63.15), p: { w: 74, h: 42, count: 3, phase: 4.0 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 3047 });
   // where the lake runs out against the east lip (front plane, in front of the near water): fallen
   // blocks heaped in the shallows, spreading toward the camera, so the water's end never shows
   // as a ruled edge in front of the rock (pullback, jetty-6s, play-catch, play-east); P5's east

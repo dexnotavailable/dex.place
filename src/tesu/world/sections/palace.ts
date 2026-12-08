@@ -157,9 +157,12 @@ export function palace(b: WorldBuilder): void {
   // 3. Flanking two-story jade-roofed pavilions & open-pillared crimson corridors (1118x606 at native
   //    level 1.0, bottom marble step seated flush at FLOOR_Y so Zhusha stands squarely on the terrace)
   artSprite(b, "palace-wing-w", "/tesu/art/palace-wing-west/", h(150.1), FLOOR_Y, 1.0, 820, false);
+  // 3a-i. Symmetric warm breathing hearthlight behind West Hall's 1F side bays & 2F balconies (noCenterDoor: true keeps
+  //       the swinging `op.doors` entrance 100% untouched!) + 2 swaying West Covered Cloister lanterns (Round 46 P26)
+  b.sprite({ id: "palace-wing-w-lattice-glow", plane: "play", kind: "op.wingglow", x: h(150.1), y: FLOOR_Y, p: { noCenterDoor: true, phase: 0.38 }, frames: 8, fps: 4, flip: false, reflect: false, seed: 7919 * 7941 });
   artSprite(b, "palace-wing-e", "/tesu/art/palace-wing/", h(170.2), FLOOR_Y, 1.0, 820, true);
-  // 3a-ii. Subtle warm breathing interior temple-candlelight behind East Hall's carved 1F doors & 2F balcony lattices (Round 45 P25)
-  b.sprite({ id: "palace-wing-e-lattice-glow", plane: "play", kind: "op.wingglow", x: h(170.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, flip: true, reflect: false, seed: 7919 * 7940 });
+  // 3a-ii. Subtle warm breathing interior temple-candlelight behind East Hall's carved 1F doors & 2F balcony lattices + 2 swaying East Cloister lanterns (Round 45 P25 + Round 46 P26)
+  b.sprite({ id: "palace-wing-e-lattice-glow", plane: "play", kind: "op.wingglow", x: h(170.2), y: FLOOR_Y, p: { phase: 0.0 }, frames: 8, fps: 4, flip: true, reflect: false, seed: 7919 * 7940 });
 
   // 3b. Native 1.0 Ink-Palace-matched West Watchtower standing flush on Gate Road (doorway threshold
   //     at ay=738, mossy karst crags draping organically into the cliff below the road)

@@ -93,8 +93,10 @@ export function head(meta: PageMeta): string {
     `<link rel="canonical" href="${esc(url)}" />`,
     `<meta property="og:type" content="website" />`,
     `<meta property="og:title" content="${esc(title)}" />`,
+    `<meta property="og:description" content="${esc(meta.description)}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
     `<meta property="og:site_name" content="dex" />`,
+    `<meta name="twitter:card" content="summary" />`,
     meta.noindex || meta.nsfw
       ? `<meta name="robots" content="${[meta.noindex && "noindex", meta.nsfw && "noimageindex"].filter(Boolean).join(", ")}" />`
       : "",

@@ -858,4 +858,24 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("op.wingglow", {}, 0, 4, 2000);
   checkAnimDiff("hp.stationlife", { phase: 0.18 }, 0, 4, 450);
   checkAnimDiff("hp.liftcagelife", { phase: 0.44 }, 0, 4, 150);
+
+  // Round 46 P26: Symmetric Ink Palace West Hall hearthlight (`palace-wing-w-lattice-glow` w/ `noCenterDoor: true`
+  // leaving swinging `op.doors` 100% untouched!) + 4 swaying Covered Cloister gallery lanterns across both wings!
+  const wingGlowW = w.sprites.find((s) => s.id === "palace-wing-w-lattice-glow" && s.kind === "op.wingglow");
+  assert.ok(wingGlowW && (wingGlowW.frames ?? 1) >= 8 && (wingGlowW.fps ?? 0) >= 4 && wingGlowW.flip === false, `Ink Palace West Hall lattice glow live & unflipped (${wingGlowW?.frames}f @ ${wingGlowW?.fps}fps)`);
+  assert.equal(wingGlowW?.p.noCenterDoor, true, "palace-wing-w-lattice-glow sets noCenterDoor:true so swinging op.doors cavity stays 100% clear");
+  checkAnimDiff("op.wingglow", { noCenterDoor: true, phase: 0.38 }, 0, 4, 2000);
+  // Verify noCenterDoor:true paints ZERO pixels inside the 1F center doorway cavity (`lx in [-324..-168], ly in [-180..-100]`)
+  // while painting live swaying cloister lanterns at Bays 1 & 2 (`lx in [75..275], ly in [-184..-142]`)!
+  const wDoorBuf = new IdxBuf(800, 420);
+  painter("op.wingglow").paint(ctxFor(wDoorBuf, 1, 480, 400, 7919), { noCenterDoor: true, phase: 0.38, frame: 2 });
+  let centerDoorLeak = 0, cloisterLanPx = 0;
+  for (let ly = -180; ly <= -100; ly++) {
+    for (let lx = -324; lx <= -168; lx++) if (wDoorBuf.get(480 + lx, 400 + ly) !== 0) centerDoorLeak++;
+  }
+  for (let ly = -173; ly <= -130; ly++) {
+    for (let lx = 75; lx <= 275; lx++) if (wDoorBuf.get(480 + lx, 400 + ly) !== 0) cloisterLanPx++;
+  }
+  assert.equal(centerDoorLeak, 0, `noCenterDoor:true leaks 0px into West Hall swinging doorway cavity (got ${centerDoorLeak})`);
+  assert.ok(cloisterLanPx >= 320, `Covered Cloister bays 1 & 2 render both sculpted imperial lanterns (${cloisterLanPx} px)`);
 });

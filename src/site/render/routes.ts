@@ -149,10 +149,12 @@ export function blogFeed(content: SiteContent): string {
       "</item>",
     ].join("");
   });
+  const lastBuild = posts[0]?.date ? `<lastBuildDate>${new Date(`${posts[0].date}T00:00:00Z`).toUTCString()}</lastBuildDate>` : "";
   const xml =
     `<?xml version="1.0" encoding="utf-8"?>\n` +
-    `<rss version="2.0"><channel><title>dex blog</title><link>${ORIGIN}/blog/</link>` +
-    `<description>Posts from Dex.</description><language>en</language>${items.join("")}</channel></rss>\n`;
+    `<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel><title>dex blog</title><link>${ORIGIN}/blog/</link>` +
+    `<atom:link href="${ORIGIN}/blog/feed.xml" rel="self" type="application/rss+xml" />` +
+    `<description>Posts from Dex.</description><language>en</language>${lastBuild}${items.join("")}</channel></rss>\n`;
   // Tripwire: if the feed ever carries bodies, an NSFW file URL must not get in.
   const leaks = findNsfwLeaks(xml, posts.flatMap((p) => p.nsfwImages), false);
   if (leaks.length) throw new Error(`blog feed would carry NSFW images: ${leaks.join(", ")}`);

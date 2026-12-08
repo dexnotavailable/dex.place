@@ -175,7 +175,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // Overlapping saddles (including `sky-horizon-bridge-w` behind Walker's west flank and `sky-horizon-bridge-c` across
   // the east-of-Walker saddle) cover `uHz` completely at every zoom so zero straight horizontal sky-to-mist shelf shows
   // (Round 29 S6: whisper-smooth fade gradient max adj delta <= 0.03 across Kagami <-> Gate Road <-> Palace <-> Court <-> East!)
-  skyPart("sky-horizon-far-w", "sky-horizon-east", -1360, -38, { drift: 0.58, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
+  skyPart("sky-horizon-far-w", "sky-horizon-east", -1160, -38, { drift: 0.58, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
   skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 0.62, fade: 0.10, fadeFoot: [0.46, 0.98], reach: 1050 });
   skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 0.56, fade: 0.13, fadeFoot: [0.48, 0.99], reach: 1050 });
   skyPart("sky-horizon-c1", "sky-horizon-east", 110, -38, { drift: 0.60, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
@@ -999,6 +999,58 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     under: true,
     fade: 0.38,
     seed: 7919 * 9491,
+  });
+  // Round 46 S23 — Western Pass infinite far-west horizon & zenith cirrus balance (12..58 H & Widest TESU,
+  // cleanly west of Kagami's 20% morning sun core & lifted TESU title; explicit seeds 9492..9494 -> 0 reseed!)
+  b.sprite({
+    id: "sky-mid-far-west",
+    plane: "sky",
+    kind: "frames",
+    x: -1180 / rs,
+    y: LAKE_Y - 54 / rs,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-cumulus-east/" }], reach: 950 },
+    frames: 1,
+    fps: 1,
+    path: wrap,
+    drift: 0.78,
+    reflect: false,
+    under: true,
+    fade: 0.05,
+    fadeFoot: [0.30, 0.72],
+    seed: 7919 * 9492,
+  });
+  b.sprite({
+    id: "sky-cirrus-west-hi",
+    plane: "sky",
+    kind: "frames",
+    x: -1020 / rs,
+    y: LAKE_Y - 296 / rs,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-cirrus-east/" }], reach: 700 },
+    frames: 1,
+    fps: 1,
+    path: wrap,
+    drift: 0.44,
+    reflect: false,
+    under: true,
+    fade: 0.08,
+    seed: 7919 * 9493,
+  });
+  b.sprite({
+    id: "air-cranes-westpass",
+    plane: "far",
+    kind: "sky.flock",
+    x: -410 / rf,
+    y: LAKE_Y - 254 / rf,
+    p: { variant: "crane", n: 3, w: 112, h: 34, size: 7, dir: 1 },
+    frames: 8,
+    fps: 6,
+    path: [-560 / rf, -220 / rf],
+    speed: 102,
+    bob: { ay: 3, py: 6.8, ax: 0, px: 1, ph: 1.4 },
+    reflect: false,
+    under: false,
+    fade: 0.14,
+    seed: 7919 * 9494,
   });
 }
 

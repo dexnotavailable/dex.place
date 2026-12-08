@@ -2011,3 +2011,44 @@ test("Round 45 W24: Gate Road Span 1 arch soffit moss/cove mist & P3 Pillar Hop/
   assert.equal(brightLimePx, 0, `W24 recessed P3 spire crowns paint 0 bright-lime P.moss[2..3] slabs (got ${brightLimePx})`);
   assert.ok(pinePx >= 1500, `W24 recessed P3 spires paint rich misty alpine pine-slate crowns & tendrils (got ${pinePx}px)`);
 });
+
+test("Round 46 W25: Western Pass chiseled cliff corbels, swaying vines & far-west shore wet-limestone meniscus", () => {
+  const world = buildWorld();
+
+  // 1. Western Pass far-west wooded headland waterline meniscus (back plane, 0 P.ink, 0 chalk blobs)
+  for (const id of ["wpass-headland-wet-w", "wpass-headland-wet-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.kind === "lagoonwetbase" && sp.p?.kind === "stilt" && sp.frames === 8 && sp.reflect === false, `W25 ${id} registered cleanly`);
+  }
+
+  // 2. Western Pass chiseled mossy karst cliff corbels & swaying alpine vines (strictly below walk ridge, 0 P.ink, 0 waterline cyan)
+  for (const id of ["wpass-cliff-corbel-w", "wpass-cliff-corbel-m", "wpass-cliff-corbel-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "cliffcorbel" && sp.x >= h(24) && sp.x <= h(39) && sp.y >= h(61.5) && sp.reflect === false, `W25 ${id} registered cleanly below Western Pass ridge`);
+    const cb = painter("cliffcorbel").bounds(sp.p);
+    const cBuf = new IdxBuf(Math.ceil(cb[2] - cb[0]) + 4, Math.ceil(cb[3] - cb[1]) + 4, Math.floor(cb[0]) - 2, Math.floor(cb[1]) - 2);
+    painter("cliffcorbel").paint(ctxFor(cBuf, 1, 0, 0, sp.seed), sp.p);
+    const jadeSet = new Set(P.jade);
+    let cInk = 0, cJade = 0;
+    for (let i = 0; i < cBuf.px.length; i++) {
+      if (cBuf.px[i] === P.ink) cInk++;
+      if (jadeSet.has(cBuf.px[i])) cJade++;
+    }
+    assert.equal(cInk, 0, `W25 ${id} paints 0 P.ink (got ${cInk})`);
+    assert.equal(cJade, 0, `W25 ${id} dry cliff corbel paints 0 waterline P.jade pixels (got ${cJade})`);
+  }
+  for (const id of ["wpass-cliff-vines-w", "wpass-cliff-vines-m", "wpass-cliff-vines-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.reflect === false, `W25 ${id} registered cleanly`);
+  }
+
+  // 3. Western Pass far-west shore wet-limestone tide darkening, lap-foam meniscus & swaying marsh reeds
+  const sw = world.sprites.find((s) => s.id === "wpass-shore-wet");
+  assert.ok(sw && sw.plane === "front" && sw.kind === "lagoonwetbase" && sw.p?.kind === "quay" && sw.frames === 8 && sw.reflect === false, "W25 wpass-shore-wet registered cleanly");
+  for (const id of ["wpass-shallows-lap-w", "wpass-jetty-west-lap"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "front" && sp.kind === "sky.lapfoam" && sp.frames === 8 && sp.reflect === false, `W25 ${id} registered cleanly`);
+  }
+  const wr = world.sprites.find((s) => s.id === "wpass-shore-reeds-far");
+  assert.ok(wr && wr.plane === "front" && wr.kind === "op.reeds" && wr.frames === 8 && wr.reflect === false, "W25 wpass-shore-reeds-far registered cleanly");
+});

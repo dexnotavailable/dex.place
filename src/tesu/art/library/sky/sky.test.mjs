@@ -2593,3 +2593,121 @@ test("Round 45 S22: Western Pass / Kagami morning-sun clearance & Gate Road / In
     }
   }
 });
+
+test("Round 46 S23: Western Pass infinite far-west horizon (12..58 H) & Opening Widest TESU sky harmony at 1600+2560", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const hzFarW = byId("sky-horizon-far-w");
+  const hzW1 = byId("sky-horizon-w1");
+  const midFarW = byId("sky-mid-far-west");
+  const cirWestHi = byId("sky-cirrus-west-hi");
+  const wpCranes = byId("air-cranes-westpass");
+  assert.ok(hzFarW && hzW1 && midFarW && cirWestHi && wpCranes, "all Round 46 S23 far-west sprites exist");
+  assert.equal(midFarW.plane, "sky");
+  assert.equal(midFarW.under, true);
+  assert.ok((midFarW.fade ?? 1) <= 0.06, "sky-mid-far-west sunlit contrast <= 0.06");
+  assert.equal(cirWestHi.plane, "sky");
+  assert.equal(cirWestHi.under, true);
+  assert.ok((cirWestHi.fade ?? 1) <= 0.08, "sky-cirrus-west-hi zenith brilliance <= 0.08");
+  assert.equal(wpCranes.frames, 8);
+  assert.equal(wpCranes.reflect, false);
+
+  // 1. Generous >= 200px sky-plane overlap between sky-horizon-far-w and sky-horizon-w1 (zero drift seam!)
+  const rs = PLANES.sky.rate;
+  const mFarW = getMan(hzFarW.p.sets[0].base), mW1 = getMan(hzW1.p.sets[0].base);
+  const farWRight = hzFarW.x * rs + (mFarW.w - mFarW.ax);
+  const w1Left = hzW1.x * rs - mW1.ax;
+  assert.ok(farWRight - w1Left >= 200, `sky-horizon-far-w <-> w1 overlap (${(farWRight - w1Left).toFixed(0)}px) must be >= 200px`);
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+  const wpPts = [
+    ["wp-12H", 12.0, 58.54],
+    ["wp-24H", 24.0, 58.54],
+    ["wp-38H", 38.0, 59.5],
+    ["wp-52H", 52.0, 61.0],
+    ["wp-58H", 58.0, 61.5],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 2. Western Pass full 12..58 H sweep: 0 uncovered farPlainY cols & 0 top-edge sliced air-* sprites
+    for (const [label, xH, yH] of wpPts) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      const fy = rowOf(st, PLANES.far.rate, LAKE_Y);
+      const cov = new Uint8Array(W);
+      for (const s of skyParts) {
+        const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+        if (sy0 <= fy + 4 && sy1 >= fy - 4) {
+          for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+        }
+      }
+      let uncov = 0;
+      for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+      assert.equal(uncov, 0, `${W}x${Hf} ${label}: ${uncov}/${W} uncovered farPlainY cols`);
+      for (const s of allAir) {
+        const [ax0, ay0, ax1, ay1] = rectOf(st, s);
+        if (ax1 > 0 && ax0 < W && ay1 > 0 && ay0 < Hf) {
+          assert.ok(ay0 >= 10, `${W}x${Hf} ${label} ${s.id} clipped top edge (y0=${ay0.toFixed(1)})`);
+        }
+      }
+    }
+    // 3. air-cranes-westpass framed cleanly on Western Pass 12..24 H, 0px Kagami catch & Hoài Phố bleed
+    const wp12 = snapCam(12 * H, 58.54 * H, W, Hf);
+    const [cx0, cy0, cx1, cy1] = rectOf(wp12, wpCranes);
+    assert.ok(cx1 > 0 && cx0 < W && cy0 >= 100 && cy1 < Hf * 0.45, `${W}x${Hf} wp-12H air-cranes-westpass framing`);
+    for (const spId of ["catch", "hoai-pho"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      const [x0, y0, x1, y1] = rectOf(st, wpCranes);
+      assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} air-cranes-westpass bled into ${spId}`);
+    }
+    // 4. Widest TESU Title Frame: 0 uncovered farPlainY cols & sky-cirrus-west-hi strictly west of morning sun core
+    const widest = { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W, H: Hf };
+    const fyW = rowOf(widest, PLANES.far.rate, LAKE_Y);
+    const covW = new Uint8Array(W);
+    for (const s of skyParts) {
+      const [sx0, sy0, sx1, sy1] = rectOf(widest, s);
+      if (sy0 <= fyW + 4 && sy1 >= fyW - 4) {
+        for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) covW[x] = 1;
+      }
+    }
+    let uncovW = 0;
+    for (let x = 0; x < W; x++) if (!covW[x]) uncovW++;
+    assert.equal(uncovW, 0, `${W}x${Hf} Widest TESU: ${uncovW}/${W} uncovered farPlainY cols`);
+    const [, , cirX1] = rectOf(widest, cirWestHi);
+    assert.ok(cirX1 < W * 0.12, `${W}x${Hf} sky-cirrus-west-hi right edge (${cirX1.toFixed(0)}) stays cleanly west of morning sun core`);
+  }
+});
