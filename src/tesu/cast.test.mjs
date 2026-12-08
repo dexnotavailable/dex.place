@@ -376,7 +376,7 @@ test("Round 40 G21: plane-indexed viewport & reflection frustum culling preserve
 
   // Round 42 G23: Pre-computed spirit backdrop cache, pre-filtered auraDefs & zero-alloc hot-loop buffers in game.ts
   assert.ok(npcsSrc.includes("private readonly backdropCache = new Map") && npcsSrc.includes("private readonly auraDefs"), "NpcDraw caches static spirit backdrop bands & pre-filters auraDefs");
-  assert.ok(gameSrc.includes("private visFeetBuf") && gameSrc.includes("private lipActorsBuf") && gameSrc.includes("private actLightsBuf") && gameSrc.includes("SHADOW_TIERS"), "TesuGame reuses shadow/lip/light scratch buffers for lean FPS");
+  assert.ok(gameSrc.includes("private visFeetBuf") && gameSrc.includes("private actLightsBuf") && gameSrc.includes("SHADOW_TIERS"), "TesuGame reuses shadow/lip/light scratch buffers for lean FPS");
 });
 
 test("Milestone Round 50 G31: cross-realm sprite & reflection frustum culling keeps Prize Court, Peak & Hall lean under sub-8ms FPS budget", async () => {

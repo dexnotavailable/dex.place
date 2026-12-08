@@ -23,7 +23,7 @@ import { ScreenActors } from "./render/actors.ts";
 import { screenCamInto } from "./render/grid.ts";
 import { rgb } from "./art/palette.ts";
 import { Camera, framingAt } from "./camera.ts";
-import { Collision, walkY } from "./collide.ts";
+import { Collision } from "./collide.ts";
 import { Court, type Prize } from "./court.ts";
 import { Props } from "./props.ts";
 import { alightOffset, promptAnchor, Rides } from "./ride.ts";
@@ -51,7 +51,7 @@ import { planePriority, prefetchMotion, prefetchRequests, tileUploadCap, type Pr
 import { eyeY, planeLevels, planeXf, planeXfInto, rowOf, type CamState, type PlaneXf } from "./render/view.ts";
 import { currentWorld } from "./world/current.ts";
 import { isReload, loadSave, resumePlace, writeSave, type TesuSave } from "./save.ts";
-import { PLANES, PLANE_IDS, type CharmDef, type Atmos as AtmosDef, type PlaneId, type SpriteDef, type Spawn, type Surface, type Usable, type Walk, type Water, type WorldDef } from "./world/types.ts";
+import { PLANES, PLANE_IDS, type CharmDef, type Atmos as AtmosDef, type PlaneId, type SpriteDef, type Spawn, type Usable, type Water, type WorldDef } from "./world/types.ts";
 
 /** Flags that live only for this visit (never saved): a bout in progress. */
 const TRANSIENT_FLAGS = new Set(["bout"]);
@@ -189,20 +189,12 @@ function mixLighting(a: Lighting, b: Lighting, t: number): Lighting {
 }
 
 /** Surface-matched 2px foreground ground-lip bevel colours [topEdge, subFace] for z-behind-by-1 foot tucking. */
-const LIP_COLOURS: Record<Surface, [[number, number, number], [number, number, number]]> = {
-  wood:  [rgb("#8c7050"), rgb("#543f2d")],
-  stone: [rgb("#c4bbb0"), rgb("#827b71")],
-  tile:  [rgb("#5d847c"), rgb("#36524e")],
-  grass: [rgb("#738259"), rgb("#4f5b3f")],
-  earth: [rgb("#806e58"), rgb("#564839")],
-  water: [rgb("#b6e2df"), rgb("#7ab5b3")],
-};
-const HALL_WOOD_LIP: [[number, number, number], [number, number, number]] = [rgb("#5c4432"), rgb("#36261b")];
-const SHADOW_INK: [number, number, number] = [0.06, 0.05, 0.09];
+// (Dex 12-09) the contact shadow as a little pixel oval, row by row: [row below the feet, half-width as a share of the
+// radius, alpha]; nested rows build a darker core and tapered ends (it was three stacked rectangles, a slab)
 const SHADOW_TIERS: readonly [number, number, number][] = [
-  [1.0, 2.5, 0.14],
-  [0.74, 2.0, 0.24],
-  [0.48, 1.5, 0.34],
+  [-1, 0.68, 0.2],
+  [0, 1.0, 0.16], [0, 0.74, 0.2], [0, 0.44, 0.24],
+  [1, 0.82, 0.12], [1, 0.48, 0.16],
 ];
 const HP_LANTERN_X: readonly number[] = [81.6, 93.8, 98.9, 107.1, 113.5, 119.6, 124.2, 132.8, 140.0, 146.6, 153.8, 164.2, 172.4, 178.9, 188.3];
 const HP_CARGO_X: readonly number[] = [92.9, 106.2, 120.6, 133.4, 173.4, 187.2, 202.9];
@@ -432,7 +424,9 @@ export class TesuGame {
   private reflPlaneDraw: PlaneDraw = { quads: [], look: { haze: [0, 0, 0], fade: 0, ink: INK_RGB, inkAmt: 0, grade: DEFAULT_GRADE }, complete: true, level: 1 };
   /** Reused per-frame actor/shadow/light scratch buffers (zero GC churn on 60–180 Hz hot loop). */
   private visFeetBuf: { id: string; x: number; y: number; halfW: number }[] = [];
-  private lipActorsBuf: { x: number; y: number; halfW: number; walk: Walk | null }[] = [];
+  /** The contact shadows' rows this frame, for the renderer's true multiply (pooled: [x, y, w, h, mul]). */
+  private shadeBuf: [number, number, number, number, number][] = [];
+  private shadeN = 0;
   private actLightsBuf: PointLight[] = [];
   private zoneLightPool: PointLight[] = [];
   /** Reused per-frame transform, water, mist & presenter buffers (zero GC churn on 60–180 Hz hot loop). */
@@ -2304,7 +2298,6 @@ export class TesuGame {
       // with her on whichever grid she is drawn, so every character's pixels match hers)
       if (split) this.drawFx(c, focus, "back");
       r.setTransform(s, focus);
-      this.drawActorShadows(r, c);
       this.npcs.drawAuras(r, c, this.time, "back", this.feel.reducedMotion);
       const np = this.npcPlayerBuf;
       np.x = this.player.body.x; np.y = this.player.body.y; np.boutBusy = this.court.busy; np.reducedMotion = this.feel.reducedMotion;
@@ -2316,7 +2309,6 @@ export class TesuGame {
       if (s !== 1) r.setTransform(s, focus);
       else r.setTransform();
       this.drawPlayer(c, focus, null);
-      this.drawGroundLip(r, c, s, focus);
       if (split) this.drawFx(c, focus, "front");
     } else {
       this.drawOfuda(c, false);
@@ -2387,26 +2379,36 @@ export class TesuGame {
     return ActorLayer.wants(zoom) || s * ART_PX < 1 - 1e-6;
   }
 
+  /**
+   * One row of a contact shadow, queued for the renderer's true multiply (renderer.shade): r.rect's opacity is a
+   * dither, which drew the shadows as dotted black dashes (Dex 12-09, the figurine bases).
+   */
+  private shadeRow(x: number, y: number, w: number, a: number): void {
+    let slot = this.shadeBuf[this.shadeN];
+    if (!slot) { slot = [0, 0, 0, 0, 1]; this.shadeBuf.push(slot); }
+    slot[0] = x; slot[1] = y; slot[2] = w; slot[3] = 1; slot[4] = 1 - a;
+    this.shadeN++;
+  }
+
   /** Draws one grounded ambient-occlusion shadow ellipse (hoisted out of drawActorShadows to eliminate per-frame closure alloc). */
-  private drawShadowEllipse(r: WorldRenderer, cx: number, cy: number, rx: number, slope: number, strength: number): void {
+  private drawShadowEllipse(cx: number, cy: number, rx: number, slope: number, strength: number): void {
     if (strength <= 0.03 || rx < 4) return;
     for (let ti = 0; ti < SHADOW_TIERS.length; ti++) {
       const tier = SHADOW_TIERS[ti]!;
-      const f = tier[0], hPx = tier[1], baseA = tier[2];
-      const a = baseA * strength;
-      const hw = Math.max(2, Math.round(rx * f));
+      const dy = tier[0], f = tier[1], a = tier[2] * strength;
+      const hw = Math.max(1, Math.round(rx * f));
+      const y = Math.round(cy) + dy;
       if (Math.abs(slope) > 0.05) {
-        // Segmented slope-following shadow strip so shadows hug Gate Road, Shiraito & Yuemen ramps
+        // Segmented slope-following rows so shadows hug Gate Road, Shiraito & Yuemen ramps
         const segs = 4;
-        const sw = Math.max(2, Math.ceil((hw * 2) / segs));
+        const sw = Math.max(1, Math.ceil((hw * 2) / segs));
         for (let i = 0; i < segs; i++) {
           const sx = Math.round(cx - hw + i * sw);
-          const dx = sx + sw * 0.5 - cx;
-          const sy = Math.round(cy + dx * slope - hPx * 0.45);
-          r.rect(sx, sy, sw, Math.max(1, Math.round(hPx)), SHADOW_INK, 1, a);
+          const ddx = sx + sw * 0.5 - cx;
+          this.shadeRow(sx, Math.round(y + ddx * slope), sw, a);
         }
       } else {
-        r.rect(Math.round(cx - hw), Math.round(cy - hPx * 0.45), hw * 2, Math.max(1, Math.round(hPx)), SHADOW_INK, 1, a);
+        this.shadeRow(Math.round(cx - hw), y, hw * 2, a);
       }
     }
   }
@@ -2414,34 +2416,38 @@ export class TesuGame {
   /**
    * Grounded ambient-occlusion contact shadows beneath Zhusha, every cast NPC, and Hoài Phố quay
    * props/overhangs (Round 29 Directive 3: physical shading depth preventing flat sticker cut-outs).
+ 
+   * (Dex 12-09) There is no ground lip any more: a 2 px strip in the surface's stock colours, drawn over the soles
+   * a few px above where the painted ground begins, it read as a figurine base under everyone ("feet over the ground").
    */
   private drawActorShadows(r: WorldRenderer, cam: CamState): void {
+    this.shadeN = 0;
     // 1. Hoài Phố layered quay contact occlusion shadows beneath lantern posts, cargo & shophouse overhangs (viewport-culled)
     if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) {
       const qy = 196 * H;
       const halfW = (cam.W / Math.max(0.25, cam.zoom)) * 0.65 + 200;
       for (let i = 0; i < HP_LANTERN_X.length; i++) {
         const lx = HP_LANTERN_X[i]!;
-        if (Math.abs(lx * H - cam.cx) <= halfW) this.drawShadowEllipse(r, lx * H, qy + 1, 20, 0, 0.72);
+        if (Math.abs(lx * H - cam.cx) <= halfW) this.drawShadowEllipse(lx * H, qy + 1, 20, 0, 0.72);
       }
       for (let i = 0; i < HP_CARGO_X.length; i++) {
         const cxH = HP_CARGO_X[i]!;
-        if (Math.abs(cxH * H - cam.cx) <= halfW) this.drawShadowEllipse(r, cxH * H, qy + 1, 30, 0, 0.78);
+        if (Math.abs(cxH * H - cam.cx) <= halfW) this.drawShadowEllipse(cxH * H, qy + 1, 30, 0, 0.78);
       }
       for (let i = 0; i < HP_SHOP_X.length; i++) {
         const shX = HP_SHOP_X[i]!;
-        if (Math.abs(shX * H - cam.cx) <= halfW) r.rect(Math.round(shX * H - 115), Math.round(qy - 1), 230, 3, SHADOW_INK, 1, 0.16);
+        if (Math.abs(shX * H - cam.cx) <= halfW) for (let k = 0; k < 3; k++) this.shadeRow(Math.round(shX * H - 115), Math.round(qy - 1) + k, 230, 0.16);
       }
     }
 
-    // 2. Grounded contact occlusion shadows under visible cast NPCs (cached into visFeetBuf for drawGroundLip reuse!)
+    // 2. Grounded contact occlusion shadows under visible cast NPCs (into the pooled visFeetBuf)
     const feet = this.npcs.groundedFeet(this.time, cam, this.visFeetBuf);
     for (let i = 0; i < feet.length; i++) {
       const f = feet[i]!;
       const slope = this.collision.slopeAt(f.x, f.y);
       const paleCliff = f.id === "kite-master" || f.id === "kite-master-pav";
       const strength = paleCliff ? 1.28 : 1;
-      this.drawShadowEllipse(r, f.x, f.y + 1, Math.max(14, Math.round(f.halfW * (paleCliff ? 1.32 : 1.18))), slope, strength);
+      this.drawShadowEllipse(f.x, f.y + 1, Math.max(14, Math.round(f.halfW * (paleCliff ? 1.32 : 1.18))), slope, strength);
     }
 
     // 3. Zhusha's contact shadow (softly fades & shrinks with altitude when jumping/airborne!)
@@ -2453,55 +2459,12 @@ export class TesuGame {
         const k = Math.max(0, 1 - alt / (1.8 * H));
         if (k > 0.05) {
           const slope = this.collision.slopeAt(b.x, gy);
-          this.drawShadowEllipse(r, b.x, gy + 1, Math.round(18 * (0.62 + 0.38 * k)), slope, k);
+          this.drawShadowEllipse(b.x, gy + 1, Math.round(18 * (0.62 + 0.38 * k)), slope, k);
         }
       }
     }
     r.flush();
-  }
-
-  /**
-   * Foreground ground-lip bevel overdraw (z behind-by-1): covers the bottom 1-2px of grounded boots along
-   * the exact walk polyline (flat decks, ramps, and stairs) so soles tuck behind planks/kerbs seamlessly.
-   */
-  private drawGroundLip(r: WorldRenderer, _cam: CamState, s: number, focus: [number, number]): void {
-    const pb = this.player.body;
-    const actors = this.lipActorsBuf;
-    let nActors = 0;
-    const addLip = (x: number, y: number, halfW: number, walk: Walk | null): void => {
-      let slot = actors[nActors];
-      if (!slot) { slot = { x, y, halfW, walk }; actors.push(slot); }
-      else { slot.x = x; slot.y = y; slot.halfW = halfW; slot.walk = walk; }
-      nActors++;
-    };
-    if (pb.grounded && this.player.ink < 1 && !this.player.anim.hidden && this.fade < 1) {
-      addLip(pb.x, pb.y, 13, this.collision.standingOn);
-    }
-    for (let i = 0; i < this.visFeetBuf.length; i++) {
-      const f = this.visFeetBuf[i]!;
-      const g = this.collision.groundBelow(f.x, f.y - 24);
-      if (g && Math.abs(g.y - f.y) <= 24) addLip(f.x, f.y, f.halfW, g.walk);
-    }
-    if (!nActors) return;
-    r.setTransform(s, focus);
-    const indoors = pb.y >= INTERIOR_Y;
-    for (let ai = 0; ai < nActors; ai++) {
-      const a = actors[ai]!;
-      const w = a.walk;
-      if (!w) continue;
-      const cols = indoors && w.surface === "wood" ? HALL_WOOD_LIP : LIP_COLOURS[w.surface];
-      const xStart = Math.round(a.x - a.halfW);
-      const xEnd = Math.round(a.x + a.halfW);
-      for (let x = xStart; x < xEnd; x += 2) {
-        const wy = walkY(w, x + 1);
-        if (wy === null || Math.abs(wy - a.y) > 28) continue;
-        const edgeDist = Math.min(x - xStart, xEnd - (x + 2));
-        const op = edgeDist < 2 ? 0.65 : 1;
-        const ry = Math.round(wy);
-        r.rect(x, ry - 1, 2, 1, cols[0], 1, op);
-        if (w.surface !== "water") r.rect(x, ry, 2, 1, cols[1], 1, op * 0.9);
-      }
-    }
+    if (this.shadeN) r.shade(this.shadeBuf, this.shadeN);
   }
 
   /** Dynamic zone-aware actor lighting (Hall candlelight, Prow Stair cavern, Shiraito mist, Hoài Phố lanterns, daylight). */
@@ -2602,6 +2565,12 @@ export class TesuGame {
     const camX = (focus[0] * (1 - xf.s) - xf.offX) / xf.s;
     const camY = (focus[1] * (1 - xf.s) - xf.offY) / xf.s;
     const k = r.presenter.rect.scale;
+    // (Dex 12-09) the contact shadows first, multiplied straight into the world frame under where everyone will stand:
+    // on a 2x screen, or zoomed out, the actors are drawn on a layer of their own, where a multiply has nothing under it
+    r.begin(camX, camY, actLight, actLights);
+    r.setTransform(xf.s, focus);
+    this.drawActorShadows(r, cam);
+    r.setTransform();
     const all = (c: CamState): void => {
       this.actorLayerFocusBuf[0] = c.W / 2;
       this.actorLayerFocusBuf[1] = c.anchor * c.H;

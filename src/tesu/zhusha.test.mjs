@@ -2267,15 +2267,15 @@ test("Round 63 G44: Slope-pitched Q emerald-gold cast glint & E golden deflect m
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
 
-test("Round 63 G44: Pooled zoneLightPool, lipActorsBuf & drawOfuda/drawCeiling planeXfInto stay locked in game.ts", () => {
+test("Round 63 G44: Pooled zoneLightPool & drawOfuda/drawCeiling planeXfInto stay locked in game.ts", () => {
   const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
   assert.ok(
     gameSrc.includes("private zoneLightPool: PointLight[] = []")
     && gameSrc.includes("const pushLight =")
-    && gameSrc.includes("const addLip =")
     && gameSrc.includes("const r = this.r, xf = planeXfInto(cam, 1, this.xfPassBuf), o = this.opening;"),
-    "game.ts pools zoneActorLights, drawGroundLip actors & drawOfuda/drawCeiling transforms with zero per-frame allocations",
+    "game.ts pools zoneActorLights & drawOfuda/drawCeiling transforms with zero per-frame allocations",
   );
+  assert.ok(!gameSrc.includes("drawGroundLip"), "no ground lip: its stock-colour strip over the soles read as a figurine base (Dex 12-09)");
 });
 
 test("Round 64 G45: Aerial slash & plunge wind-blade jade-silver micro-glint (#e2fff8/#8fd4cf, reducedMotion-safe, zero ring.small, FEEL.ult locked false)", async () => {

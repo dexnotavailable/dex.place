@@ -393,10 +393,11 @@ export class WorldRenderer {
 
   /**
    * Multiply a world-space rect by `mul` (a true darken, not dithered): contact shadows. Each
-   * rect is one scissored full-frame draw, so keep them few and whole-pixel.
+   * rect is one scissored full-frame draw, so keep them few and whole-pixel. Rects go through the
+   * current setTransform (the zoomed actor passes), like sprites and rects do; at z 1 it is a no-op.
    */
-  shade(rects: [number, number, number, number, number][]): void {
-    if (!rects.length) return;
+  shade(rects: readonly [number, number, number, number, number][], n = rects.length): void {
+    if (!n) return;
     this.flush();
     const gl = this.gl;
     gl.useProgram(this.dimProg.use()!);
@@ -404,9 +405,14 @@ export class WorldRenderer {
     gl.bindVertexArray(this.emptyVao);
     gl.blendFunc(gl.DST_COLOR, gl.ZERO);
     gl.enable(gl.SCISSOR_TEST);
-    for (const [x, y, w, h, m] of rects) {
-      const sx = Math.round(x) - this.camX, sy = Math.round(y) - this.camY;
-      const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(this.iw, sx + Math.round(w)), y1 = Math.min(this.ih, sy + Math.round(h));
+    const z = this.xf.z;
+    for (let i = 0; i < n; i++) {
+      const [x, y, w, h, m] = rects[i]!;
+      const rw = Math.max(1, Math.round(w * z)), rh = Math.max(1, Math.round(h * z));
+      const sx = this.sx(Math.round(x) - this.camX);
+      let sy = this.sy(Math.round(y) - this.camY);
+      if (this.xf.mirror !== null) sy -= rh;
+      const x0 = Math.max(0, sx), y0 = Math.max(0, sy), x1 = Math.min(this.iw, sx + rw), y1 = Math.min(this.ih, sy + rh);
       if (x1 <= x0 || y1 <= y0) continue;
       gl.scissor(x0, this.ih - y1, x1 - x0, y1 - y0);
       gl.uniform3f(uMul, m, m, m);
