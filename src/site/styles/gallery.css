@@ -331,7 +331,8 @@ dialog.viewer :focus-visible,
   .piece__img, .piece--l .piece__img { min-height: 0; max-height: calc(100svh - 208px); }
 }
 
-/* Reduced motion: no flight, no staggered pop-in. */
+/* Reduced motion: no flight, no staggered pop-in, no tile/filmstrip transitions. */
 @media (prefers-reduced-motion: reduce) {
   .viewer *, .viewer *::before, .viewer *::after { transition-delay: 0s !important; }
+  .art__link, .art__open, .film__link { transition: none; }
 }

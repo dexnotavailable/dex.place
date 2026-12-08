@@ -215,6 +215,9 @@ export function hoaipho(b: WorldBuilder): void {
 
   // --- iconic curved-roof Chùa Cầu covered bridge centerpiece (155.1..162.9 H, stone piers plunging cleanly into HARBOUR_Y)
   hpArt(b, "hp-covered-bridge", "play", "hoaipho-bridge", h(159.0), QUAY_Y, { reach: 800, flip: false, reflect: true, seed: nextSeed() });
+  // Round 43 P23: Living covered-bridge corridor lantern breath, central sanctuary shrine glow + swaying golden
+  // sanctuary lantern & twin outer upturned-eave red silk Hội An lanterns (reflected cleanly in the still lagoon!)
+  b.sprite({ id: "hp-covered-bridge-life", plane: "play", kind: "hp.bridgelife", x: h(159.0), y: QUAY_Y, p: { phase: 0.18 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(460) });
 
   // --- carved timber Hội An lantern standards & celadon lotus planters along quay, street, bridge & pool approach
   const lanternPosts: [number, boolean][] = [

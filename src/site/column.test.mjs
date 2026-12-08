@@ -897,6 +897,11 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(pbanCss, /\.pban \.btn--ink \{ --btn-bg: rgb\(255 255 255 \/ 0\.14\);/);
   assert.match(landingCss, /\.fact p \{ font-size: 1rem; line-height: 1\.6; \}/);
   assert.match(landingCss, /\.get--none \{ background: var\(--panel-2\); border: 0; box-shadow: none; \}/);
+  // Round 43 guards: ST22 dark-glass NSFW hide hover contrast, compact 844x390 landscape Way-4 jetty framing,
+  // and full Gallery tile/filmstrip reduced-motion transition guard
+  assert.match(docsCss, /\.nsfw \.nsfw__hide:hover \{ --btn-bg: rgb\(14 11 20 \/ 0\.94\); --btn-fg: #fff; --px-a: var\(--yellow\); \}/);
+  assert.match(colCss, /@media \(max-height: 520px\) and \(min-width: 680px\) \{[\s\S]*?\.jetty__paper \{ width: min\(calc\(100% - 32px\), 336px\);/);
+  assert.match(galCss, /\.art__link, \.art__open, \.film__link \{ transition: none; \}/);
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

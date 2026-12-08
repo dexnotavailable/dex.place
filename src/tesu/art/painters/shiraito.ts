@@ -585,6 +585,79 @@ export const caverndrip = definePainter<CavernDripP>("caverndrip", {
   },
 });
 
+// --- Shiraito's 37-degree climbing ramp wet-limestone karst ribs & clinging alpine moss ----------
+
+export interface RampWetRibP {
+  /** Ramp surface polyline [x0, y0, ...], world px (absolute, x increasing). */
+  pts: number[];
+  /** Undercut stepped crag depth polyline [x0, botY0, ...], world px (x increasing). */
+  bot: number[];
+}
+
+/**
+ * Cool wet-limestone moisture ribs, fractured dark-slate crevices & clinging alpine moss cushions
+ * enriching Shiraito's steep 37-degree climbing ramp (unified P.karst[5..8] + P.moss[3..6]/P.pine[2..3],
+ * strictly 0 P.ink, strictly bounded inside the ramp's rock silhouette for 0px sky overhang).
+ */
+export const rampwetrib = definePainter<RampWetRibP>("rampwetrib", {
+  bounds(p) {
+    return boxOf([...p.pts, ...p.bot], [8, 8, 8, 12]);
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const x0 = p.pts[0]!, x1 = p.pts[p.pts.length - 2]!;
+    const span = Math.max(1, x1 - x0);
+    const X0 = Math.max(b.ox, Math.floor(c.X(x0)));
+    const X1 = Math.min(b.x1, Math.ceil(c.X(x1)));
+    for (let X = X0; X < X1; X++) {
+      const lx = c.lx(X + 0.5);
+      if (lx < x0 || lx > x1) continue;
+      const u = (lx - x0) / span;
+      // Soft feather at both west (village) & east (boardwalk toe) ends so zero straight vertical edge appears
+      const endEnv = clamp(Math.min(u / 0.08, (1 - u) / 0.10), 0, 1);
+      if (endEnv <= 0.02) continue;
+      const topY = yAt(p.pts, lx) + 12;
+      const botY = yAt(p.bot, lx) - 5;
+      const hSpan = botY - topY;
+      if (hSpan < 14) continue;
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(topY)));
+      const Y1 = Math.min(b.y1, Math.ceil(c.Y(botY)));
+      const ribFreq = vnoise1(lx / 26, c.seed + 13);
+      for (let Y = Y0; Y < Y1; Y++) {
+        const ly = c.ly(Y + 0.5);
+        if (ly < topY || ly > botY) continue;
+        const v = (ly - topY) / hSpan; // 0 (upper lip) .. 1 (lower crag tooth)
+        const vEnv = clamp(Math.min(v / 0.14, (1 - v) / 0.12), 0, 1);
+        const mask = endEnv * vEnv;
+        if (mask <= 0.04) continue;
+        // 1. Clinging alpine moss cushions & short mossy tendrils tucked onto upper-mid wet limestone ledges
+        const mossPatch = fbm(lx / 18, (ly - lx * 0.42) / 11, c.seed + 29, 2);
+        const mossFine = vnoise(lx / 4.2, ly / 4.0, c.seed + 31);
+        const ledgeBand = v > 0.08 && v < 0.62 ? (1 - Math.abs(v - 0.30) / 0.34) : 0;
+        if (ledgeBand > 0.15 && mossPatch * 0.72 + mossFine * 0.38 > 0.76 - ledgeBand * 0.16 && mask > 0.25) {
+          const litMoss = mossFine > 0.66 && v < 0.36;
+          const col = litMoss ? P.moss[3]! : mossPatch > 0.66 ? P.moss[4]! : mossFine < 0.34 ? P.pine[3]! : P.moss[5]!;
+          b.set(X, Y, col);
+          continue;
+        }
+        // 2. Sculpted cool wet-limestone moisture ribs & dipping karst fracture crevices (P.karst[4..8], 0 P.ink!)
+        const ribN = fbm((lx - ly * 0.22) / 15, (ly + lx * 0.34) / 22, c.seed + 17, 2);
+        const crackN = vnoise(lx / 5.5, (ly + lx * 0.38) / 7.5, c.seed + 23);
+        const wetWeight = clamp((ribFreq * 0.45 + ribN * 0.72 - 0.46) * 2.1, 0, 1) * mask * (0.45 + 0.55 * v);
+        if (wetWeight <= 0.18) continue;
+        if (wetWeight < 0.38 && bayer4(X, Y) >= (wetWeight - 0.18) / 0.20) continue;
+        // Delicate wet-slate specular catchlight on sunlit upper-left rib crests
+        if (crackN > 0.84 && v < 0.52 && ((X + Y) & 1) === 0) {
+          b.set(X, Y, P.karst[4]!);
+          continue;
+        }
+        const kt = clamp(0.60 + v * 0.24 + (crackN < 0.28 ? 0.14 : 0) + (0.5 - ribN) * 0.22, 0.52, 0.96);
+        b.set(X, Y, tone(P.karst, kt, X, Y, 0.18));
+      }
+    }
+  },
+});
+
 // --- Shiraito's upper stepped stone cliff path (149..170 H -> Prow Stair portal) ----------------
 
 export interface CliffPathP {

@@ -596,6 +596,9 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
   --btn-fg: #fff;
   --px-a: #fff;
 }
+@media (hover: hover) {
+  .nsfw .nsfw__hide:hover { --btn-bg: rgb(14 11 20 / 0.94); --btn-fg: #fff; --px-a: var(--yellow); }
+}
 .nsfw .nsfw__show:focus-visible,
 .nsfw .nsfw__hide:focus-visible {
   outline: 3px solid var(--yellow);

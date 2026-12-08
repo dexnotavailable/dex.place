@@ -686,7 +686,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // Round 37 S14 — The Peak Summit Sanctuary & Hoài Phố Harbour Horizon Atmospheric Craft (appended last -> 0 reseed!):
   // 1. The Peak high-altitude alpine cirrus-silk wisp (west flank) & golden-hour summit horizon halo (strictly above
   //    Kumoji/Tsuji/Yuemen/East Pavilion -> 0px bleed into lower realms at 1600x900 & 2560x1440!).
-  airSprite("air-wisps-peak-w", "far", "sky.shimmer", 2340, LAKE_Y, 452, { w: 162, h: 40, kind: "wisps" }, {
+  airSprite("air-wisps-peak-w", "far", "sky.shimmer", 2450, LAKE_Y, 472, { w: 162, h: 40, kind: "wisps" }, {
     fps: 4, fade: 0.34, bob: { ay: 2, py: 8.4, ax: 3, px: 12.2, ph: 0.8 },
   });
   airSprite("air-halo-peak-summit", "far", "sky.shimmer", 2470, LAKE_Y, 454, { w: 186, h: 46, kind: "halo" }, {
@@ -830,6 +830,88 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     under: true,
     fade: 0.36,
     seed: 7919 * 9479,
+  });
+  // Round 43 S20 — Hoài Phố West Shore & Chùa Cầu harbour sky completion (72..112 H) + Prize Court Arena horizon saddle
+  // (all explicit seeds 9480+ -> 0 existing seed shifts; Hoài Phố air-* ids end with "-hoaipho" for strict vertical isolation!)
+  b.sprite({
+    id: "sky-hoaipho-ci-w0",
+    plane: "far",
+    kind: "frames",
+    x: -40 / rf,
+    y: HARBOUR_Y - 184 / rf,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-cirrus-east/" }], reach: 660 },
+    frames: 1,
+    fps: 1,
+    frame: 0,
+    reflect: false,
+    under: false,
+    fade: 0.06,
+    seed: 7919 * 9480,
+  });
+  b.sprite({
+    id: "sky-hoaipho-cu-w0",
+    plane: "far",
+    kind: "frames",
+    x: -260 / rf,
+    y: HARBOUR_Y - 14 / rf,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-cumulus-west/" }], reach: 900 },
+    frames: 1,
+    fps: 1,
+    frame: 0,
+    reflect: false,
+    under: false,
+    fade: 0.03,
+    fadeFoot: [0.62, 1.0],
+    seed: 7919 * 9481,
+  });
+  b.sprite({
+    id: "air-swallows-w-hoaipho",
+    plane: "far",
+    kind: "sky.flock",
+    x: 260 / rf,
+    y: HARBOUR_Y - 224 / rf,
+    p: { variant: "swallow", n: 4, w: 122, h: 36, size: 6, dir: 1 },
+    frames: 8,
+    fps: 7,
+    path: [80 / rf, 460 / rf],
+    speed: 142,
+    bob: { ay: 4, py: 5.1, ax: 0, px: 1, ph: 1.6 },
+    reflect: false,
+    under: false,
+    fade: 0.10,
+    seed: 7919 * 9482,
+  });
+  b.sprite({
+    id: "air-halo-w-hoaipho",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 280 / rf,
+    y: HARBOUR_Y - 166 / rf,
+    p: { w: 180, h: 42, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.2, ax: 2, px: 12.6, ph: 0.8 },
+    reflect: false,
+    under: true,
+    fade: 0.42,
+    seed: 7919 * 9483,
+  });
+  // Prize Court Arena & Prow sunlit cumulus saddle bridging sky-yuemen-crest-w00 (1530) <-> w0 (2080), strictly east of Kagami!
+  b.sprite({
+    id: "sky-court-arena-bk",
+    plane: "far",
+    kind: "frames",
+    x: 1930 / rf,
+    y: LAKE_Y - -30 / rf,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-hoaipho-bank/" }], reach: 820 },
+    frames: 1,
+    fps: 1,
+    frame: 0,
+    reflect: false,
+    under: false,
+    fade: 0.28,
+    fadeFoot: [0.48, 0.96],
+    seed: 7919 * 9484,
   });
 }
 

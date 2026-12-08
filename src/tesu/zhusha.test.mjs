@@ -1119,5 +1119,47 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   launchFlourish("kite-line", { x: 460 * H, y: 58.2 * H, facing: -1 }, { spawn: (id, o) => { kRmVfx.push({ id, ...o }); } }, { reducedMotion: true });
   assert.ok(kRmVfx.find((v) => v.id === "feathers").params.count < kPetals.params.count, "Kite-Line launch trims petal count cleanly under reducedMotion");
   assert.ok(gameSrc.includes('launchFlourish("kite-line"'), "TesuGame triggers launchFlourish on East Pavilion Kite-Line launch");
+
+  // 14. Round 43 G24: Prize Court opening gong harmonic wave & Imperial Lion <55% Enrage fiery crimson-gold telegraph halos (reducedMotion-safe)
+  const { GONG_X } = await import("./world/sections/court-marks.ts");
+  for (const reduced of [false, true]) {
+    const gVfx = [];
+    const gSounds = [];
+    const gSprites = new Map([
+      ["champion", { id: "champion", plane: "play", kind: "lion", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+      ["install-bar", { id: "install-bar", plane: "play", kind: "installbar", x: 184 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+      ["glint", { id: "glint", plane: "front", kind: "glint", x: 184 * H, y: 55.8 * H, p: {}, frames: 4, frame: 0, hidden: true }],
+      ["champion-hp", { id: "champion-hp", plane: "front", kind: "hpbar", x: 184 * H, y: 55.0 * H, p: {}, frames: 21, frame: 20, hidden: true }],
+      ["bao", { id: "bao", plane: "play", kind: "bao", x: 179 * H, y: 57.2 * H, p: {}, frames: 5, frame: 0 }],
+      ["stands", { id: "stands", plane: "back", kind: "stands", x: 183 * H, y: 57.2 * H, p: {}, frames: 4, frame: 0 }],
+      ["gong", { id: "gong", plane: "play", kind: "gong", x: GONG_X, y: 57.2 * H, p: {}, frames: 12, frame: 0 }],
+    ]);
+    const pG = new Zhusha(host(), [181 * H, 57.2 * H]);
+    const cG = new Court({
+      player: pG,
+      vfx: { spawn: (id, o) => { gVfx.push({ id, ...o }); } },
+      feel: { freeze() {}, slowmo() {}, sound(id) { gSounds.push(id); }, reducedMotion: reduced },
+      camera: { shake() {} },
+      sprite: (id) => gSprites.get(id),
+      setFlag() {}, freeze() {}, cue() {}, celebrate() {},
+    });
+    cG.summon(prize);
+    for (let i = 0; i < 16; i++) cG.tick();
+    const gongRings = gVfx.filter((v) => v.id === "ring.halo" && v.x === GONG_X && v.params?.flat === 1);
+    assert.equal(gongRings.length, reduced ? 1 : 2, `Opening gong emits ${reduced ? 1 : 2} circular antique-gold harmonic wave(s) centered on GONG_X`);
+    assert.ok(gVfx.some((v) => v.id === "flash.gold" && v.x === GONG_X), "Opening gong emits warm antique-gold gleam on GONG_X");
+    assert.ok(gSounds.includes("gong") && gSounds.includes("tink"), "Opening gong layers approved tink bell shimmer over gong");
+    // Advance into fight and push Lion below 55% HP to verify fiery crimson-gold Enrage telegraph halos
+    for (let i = 0; i < 180 && cG.state !== "fight"; i++) cG.tick();
+    gVfx.length = 0;
+    const boxE = cG.foes()[0];
+    pG.facing = 1;
+    pG.hitboxes = () => [{ box: boxE, hb: { damage: 64, group: "enrage-test#1", hitstop: 2, knockback: [2, 0], heavy: true } }];
+    cG.tick();
+    assert.equal(cG.state_().enraged, true, "Lion crosses <55% HP into Enrage");
+    assert.ok(gVfx.some((v) => v.id === "ring.redOut" && v.params?.flat === 1), "Enrage emits fiery crimson-gold circular shockwave halo");
+    assert.equal(gVfx.some((v) => v.id === "ring.halo" && v.params?.flat === 1 && v.delay === 7), !reduced, "Enrage secondary concentric halo honors reducedMotion");
+    assert.ok(gVfx.some((v) => v.id === "flash.red") && gVfx.some((v) => v.id === "sparks.red"), "Enrage emits crimson crest flash & fiery spark burst");
+  }
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

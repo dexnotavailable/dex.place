@@ -930,3 +930,134 @@ export const hpShophouseLife = definePainter<HpBuildingLifeP>("hp.shophouselife"
     }
   },
 });
+
+/**
+ * Live 8-frame waterfront atmosphere for `hoaipho-bridge` (Chùa Cầu Japanese Covered Bridge, Round 43 P23):
+ * - Rhythmic breathing candlelight strictly inside all 6 existing covered-corridor crimson silk lanterns
+ *   (zero displacement -> zero ghost doubles!) + warm lantern light breathing subtly on the curved bridge deck.
+ * - Live central sanctuary shrine glow along the carved timber ceiling beam + 1 sculpted swaying imperial
+ *   gold-and-amber sanctuary lantern suspended cleanly at center bay (`x = 0, y = -133`, open timber bay!).
+ * - Two sculpted swaying outer under-eave red silk Hội An lanterns (`x = ±332, y = -124`) framing both upturned
+ *   jade-tiled gable tips with fluttering crimson silk tassels (reflected cleanly in the still lagoon!).
+ */
+export const hpBridgeLife = definePainter<HpBuildingLifeP>("hp.bridgelife", {
+  bounds() {
+    return [-352, -144, 352, 6];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const t0 = (f / 8) + (p.phase ?? 0);
+    const ph = t0 * Math.PI * 2;
+    const sanctPulse = 0.5 + 0.5 * Math.sin(ph + 0.35);
+
+    // 1. Rhythmic warm candle-core breathing strictly inside all 6 existing corridor silk lanterns (zero doubles!)
+    const corridorLanterns: readonly [number, number, number][] = [
+      [-240, -89, 0.04],
+      [-141, -108, 0.36],
+      [ -56, -117, 0.68],
+      [  57, -117, 0.18],
+      [ 141, -108, 0.52],
+      [ 240, -89, 0.84],
+    ];
+    for (const [lx0, ly0, lOff] of corridorLanterns) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + lOff * Math.PI * 2);
+      if (pulse < 0.24) continue;
+      const rx = 8.4, ry = 6.8;
+      rect(c, lx0 - rx, ly0 - ry, lx0 + rx, ly0 + ry, (x, y) => {
+        const dx = (c.lx(x + 0.5) - lx0) / rx, dy = (c.ly(y + 0.5) - ly0) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0.72) return 0;
+        // Preserve delicate vertical silk lantern ribs so the original pixel art reads cleanly
+        if (Math.abs(Math.abs(dx) - 0.44) < 0.10) return 0;
+        const k = (1 - d2 / 0.72) * (pulse - 0.20) * 0.78;
+        if (bayer4(x, y) >= k) return 0;
+        if (d2 < 0.24 && pulse > 0.60) return P.paper[0]!;
+        return d2 < 0.48 && pulse > 0.44 ? P.gold[0]! : P.ember[0]!;
+      });
+    }
+
+    // 2. Carved gilded sanctuary transom plaque tucked flush along the center timber beam underside (`y = -135..-126`)
+    //    with a smooth gliding golden specular glint (zero floating Bayer polka-dots in open air!)
+    rect(c, -24, -135, 24, -126, (x, _y, u, v) => {
+      if (u < 0.04 || u > 0.96 || v < 0.12 || v > 0.88) return P.umber[5]!;
+      if (u < 0.10 || u > 0.90 || v < 0.24 || v > 0.76) return v < 0.5 ? P.gold[1]! : P.bronze[2]!;
+      const lx = c.lx(x + 0.5);
+      const glint = Math.abs(lx - Math.sin(ph) * 16);
+      if (glint < 3.2 && sanctPulse > 0.40) return glint < 1.3 ? P.paper[0]! : P.gold[0]!;
+      // subtle carved gold calligraphy strokes on deep crimson lacquer panel
+      const gx = Math.floor((u - 0.15) * 12), gy = Math.floor((v - 0.25) * 4);
+      if (gx >= 1 && gx <= 8 && gy === 1 && ((gx % 2 === 1) || gx === 4)) return sanctPulse > 0.52 ? P.gold[0]! : P.gold[1]!;
+      return P.red[4]!;
+    });
+    // Subtle warm sunlit timber catch breathing along the top wood floor board directly beneath the sanctuary lantern
+    const deckW = 28 + sanctPulse * 18;
+    rect(c, -deckW, -10.5, deckW, -7.5, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const du = Math.abs(lx) / Math.max(1, deckW);
+      if (du > 1 || ly < -10.2 || ly > -7.8) return 0;
+      const lit = clamp(0.18 + du * 0.42 + (1 - sanctPulse) * 0.14, 0.12, 0.72);
+      return tone(P.timber, lit, x, y, 0.16);
+    });
+
+    // 3. Three sculpted swaying Hội An silk lanterns in verified 100% open bays (ZERO ghost doubles!):
+    //    - Center sanctuary imperial gold lantern (`x = 0, y = -126`, hanging directly beneath the gilded transom plaque!)
+    //    - West & East outer upturned jade-eave red silk lanterns (`x = ±332, y = -124`, over open sky!)
+    const liveLanterns: readonly [number, number, number, number, boolean, number][] = [
+      // [anchorX, anchorY, rx, ry, isGold, phaseOff]
+      [   0, -126, 7.2, 8.8, true,  0.25],
+      [-332, -124, 6.4, 8.0, false, 0.00],
+      [ 332, -124, 6.4, 8.0, false, 0.54],
+    ];
+    for (const [ax, ay, rx, ry, isGold, lOff] of liveLanterns) {
+      const lph = ph + lOff * Math.PI * 2;
+      const swing = Math.sin(lph) * (isGold ? 1.8 : 2.5) + Math.sin(lph * 2 + 0.8) * 0.45;
+      const flick = clamp(0.5 + 0.5 * Math.sin(lph + 0.5) + 0.15 * Math.cos(lph * 2), 0, 1);
+      const cordLen = isGold ? 6.5 : 7.5;
+      const cx = ax + swing;
+      const cy = ay + cordLen + ry;
+      // Swinging dark iron bracket cord
+      rect(c, Math.min(ax, cx) - 2, ay, Math.max(ax, cx) + 2, ay + cordLen + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const frac = clamp((ly - ay) / cordLen, 0, 1);
+        return Math.abs(lx - (ax + swing * frac * 0.85)) <= 0.75 ? P.ink[0]! : 0;
+      });
+      // Sculpted ribbed Hội An silk lantern body with dark lacquer/bronze caps & breathing candle core
+      rect(c, cx - rx - 2, cy - ry - 1, cx + rx + 2, cy + ry + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = (lx - cx) / rx, dy = (ly - cy) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 1) return 0;
+        if (Math.abs(dy) > 0.76) return Math.abs(dx) < 0.56 ? (isGold ? P.bronze[2]! : P.lacquer[2]!) : P.umber[5]!;
+        if (d2 > 0.81) return P.umber[5]!;
+        const rib = Math.abs(Math.abs(dx / Math.max(0.25, Math.sqrt(Math.max(0.01, 1 - dy * dy)))) - 0.44) < 0.09 ? 0.16 : 0;
+        const core = Math.hypot(dx + 0.08, dy * 0.88);
+        const lit = clamp(0.12 + core * 0.56 - flick * 0.18 + rib, 0.04, 0.88);
+        if (isGold) {
+          if (core < 0.36 && flick > 0.46) return P.paper[0]!;
+          if (core < 0.62) return tone(P.ember, clamp(lit * 0.68, 0.04, 0.52), x, y, 0.18);
+          return tone(P.gold, clamp(lit * 0.90, 0.06, 0.82), x, y, 0.20);
+        }
+        if (core < 0.32 && flick > 0.48) return P.ember[0]!;
+        if (core < 0.58) return tone(P.ember, clamp(lit * 0.82, 0.06, 0.64), x, y, 0.20);
+        return tone(P.red, lit, x, y, 0.22);
+      });
+      // Gilded collar bead & trailing fluttering crimson silk tassel
+      const tasY0 = cy + ry;
+      rect(c, cx - 6, tasY0, cx + 6, tasY0 + 13, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dy = ly - tasY0;
+        if (dy < 0 || dy > 11.8) return 0;
+        if (dy < 1.5) {
+          const dx = lx - (cx + swing * 0.16);
+          return Math.abs(dx) <= 1.6 ? (Math.abs(dx) < 0.65 ? P.gold[0]! : P.gold[2]!) : 0;
+        }
+        const frac = dy / 11.8;
+        const tx = cx + swing * 0.16 + frac * (swing * 0.72 + Math.sin(lph - dy * 0.25) * 1.5);
+        const dx = lx - tx;
+        const halfW = dy < 3.0 ? 0.85 : dy < 8.5 ? 1.45 : 0.8;
+        if (Math.abs(dx) > halfW) return 0;
+        return dx < -0.3 ? P.red[1]! : dx < 0.45 ? (dy < 4.5 ? P.red[0]! : P.red[2]!) : P.red[3]!;
+      });
+    }
+  },
+});

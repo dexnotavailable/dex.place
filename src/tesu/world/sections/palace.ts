@@ -117,6 +117,16 @@ export function palace(b: WorldBuilder): void {
   // 1b. Slope-matched mossy ashlar-to-karst west terrace transition bridging palace-terrace-w's left
   //     edge (144.5 H) seamlessly into Gate Road's dark karst cliff rock & bamboo grove footing
   artSprite(b, "palace-terrace-seam", "/art/parts/palace-terrace-seam/", h(144.80), FLOOR_Y + 2, 1.0, 420, false);
+  // 1b-ii. Round 43 W22: Weathered mossy karst boulder embankment & draping cliff vines softening the lower
+  //        masonry-to-cliff join beneath Ink Palace's west forecourt plinth (strictly below FLOOR_Y -> 0 boot/Tomoe clip!)
+  b.sprite({
+    id: "palace-forecourt-cliff-heap", plane: "play", kind: "op.heap",
+    x: h(145.35), y: FLOOR_Y + h(2.15),
+    p: { w: 152, plan: [[0.06, 0.52, 44, 0.26], [0.42, 0.88, 34, 0.34], [0.68, 0.98, 22, 0.38]] },
+    frames: 1, fps: 1, reflect: false, seed: 7919 * 615,
+  });
+  b.sprite({ id: "palace-forecourt-vines-w", plane: "play", kind: "swayvine", x: h(144.85), y: FLOOR_Y + h(1.85), p: { w: 84, h: 48, count: 4, phase: 0.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 616 });
+  b.sprite({ id: "palace-forecourt-vines-e", plane: "play", kind: "swayvine", x: h(146.95), y: FLOOR_Y + h(2.10), p: { w: 90, h: 46, count: 4, phase: 2.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 617 });
 
   // 1c. Grounded forecourt bamboo grove rising from palace-terrace-seam's mossy flagstone ledge,
   //     swaying gently in the mountain breeze beside Tomoe (Round 26 P6: 8-frame sinusoidal sway!)

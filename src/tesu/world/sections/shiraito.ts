@@ -283,6 +283,16 @@ export function shiraito(b: WorldBuilder): void {
     rock: "karst", cap: "moss", flat: false, shade: 0.06, vines: true,
     flags: [VILLAGE_X0 + h(1.3), FOOT_X - h(0.3)],
   }, { z: -1 });
+  // Round 43 W22: Cool wet-limestone moisture ribs, clinging alpine moss cushions & swaying crag-tooth vines
+  // enriching Shiraito's steep 37-degree climbing ramp (FOOT_X..109.6 H; explicit seeds -> 0 downstream reseed!)
+  const rampBotAsc: number[] = [FOOT_X, footY + h(3.5)];
+  for (let i = rampTeeth.length - 1; i >= 0; i--) {
+    const [rx, dH] = rampTeeth[i]!;
+    rampBotAsc.push(h(rx), yOn(DIAG, h(rx)) + h(dH));
+  }
+  b.piece("play", "rampwetrib", 0, 0, { pts: rampTop, bot: rampBotAsc }, { z: -0.6, seed: 7919 * 610 });
+  b.sprite({ id: "shiraito-ramp-vines-w", plane: "play", kind: "swayvine", x: h(100.05), y: yOn(DIAG, h(100.05)) + h(2.45), p: { w: 52, h: 48, count: 3, phase: 0.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 611 });
+  b.sprite({ id: "shiraito-ramp-vines-e", plane: "play", kind: "swayvine", x: h(104.95), y: yOn(DIAG, h(104.95)) + h(1.95), p: { w: 48, h: 44, count: 3, phase: 3.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 612 });
   // Sanctuary village shelf dressing: Huangshan mountain cliff pines, glowing jade-capped stone
   // lanterns, mossy boulder curbs, wayside cedar bench, water-mill barrel/crate & glazed stoneware jars
   // (explicit seeds keep downstream sections 100% bit-identical; 88.8 H spawn & 92.4..94.0 H inn stay clear!)
@@ -302,7 +312,7 @@ export function shiraito(b: WorldBuilder): void {
   // the water mill & old mountain inn: curved glazed-jade mountain sanctuary cottages (variants 5 & 6,
   // Round 24 P2: monumental architecture scale >= 2.0 H; Round 25 W4: noLanterns:true synced w/ @palace #492
   // so live swaying eave-lantern sprites swing ghost-free in the chasm breeze!)
-  b.piece("play", "tsuji.house", h(85.85), footY, { w: 208, h: 206, variant: 5, noLanterns: true }, { z: 2 });
+  b.piece("play", "tsuji.house", h(85.85), footY, { w: 208, h: 206, variant: 5, noLanterns: true, noNoren: true }, { z: 2 });
   b.piece("play", "op.barrel", h(87.15), footY, { h: 34, ladle: true }, { z: 2, seed: 7919 * 555 });
   b.piece("play", "crate", h(87.55), footY, { w: 34, h: 30 }, { z: 2, seed: 7919 * 557 });
   b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8 });
@@ -310,7 +320,10 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "millrace", VILLAGE_X0 - h(0.82), footY, { wheelX: h(1.42), w: 66 }, { z: 0.5, seed: 7919 * 569 });
   // Round 25 W4: Live fluttering golden rice & dried mountain-trout drying rack (1:1 auto-seed slot swap -> 0 downstream reseed!)
   b.sprite({ id: "shiraito-rack", plane: "play", kind: "rack", x: h(88.75), y: footY, p: { w: 184 }, frames: 6, fps: 6, reflect: false });
-  b.piece("play", "tsuji.house", h(93.15), footY, { w: 210, h: 198, variant: 6, noLanterns: true }, { z: 2 });
+  b.piece("play", "tsuji.house", h(93.15), footY, { w: 210, h: 198, variant: 6, noLanterns: true, noNoren: true }, { z: 2 });
+  // Round 43 P23/W22 peer-sync w/ @palace #675: live breeze-rippling split doorway noren & warm shoji hearthlight
+  b.sprite({ id: "shiraito-mill-life", plane: "play", kind: "shiraito.stalllife", x: h(85.85), y: footY, p: { w: 208, h: 206, variant: 5, phase: 0.12 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7920 });
+  b.sprite({ id: "shiraito-inn-life",  plane: "play", kind: "shiraito.stalllife", x: h(93.15), y: footY, p: { w: 210, h: 198, variant: 6, phase: 0.56 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7921 });
   b.piece("play", "jar", h(94.68), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
   b.piece("play", "jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
   // Round 25 W4: Live swaying cottage eave lanterns (exact anchor parity w/ tsuji.house variants 5 & 6),

@@ -799,4 +799,29 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("hall.lampglow", deskLamp.p, 0, 4, 80);
   checkAnimDiff("hall.brazierglow", backBrazier.p, 0, 4, 100);
   checkAnimDiff("hall.brazierglow", nearBrazier.p, 0, 4, 250);
+
+  // Round 43 P23: Hoài Phố Chùa Cầu covered-bridge living lamps (`hp.bridgelife`, reflected, zero ghost doubles!) +
+  // Shiraito Village roadside cottage living breeze-rippling noren & shoji hearthlight (`shiraito.stalllife`, paired
+  // with `noNoren: true` on `tsuji.house` variants 5 & 6)!
+  const bridgeLife = w.sprites.find((s) => s.id === "hp-covered-bridge-life" && s.kind === "hp.bridgelife");
+  assert.ok(bridgeLife && (bridgeLife.frames ?? 1) >= 8 && (bridgeLife.fps ?? 0) >= 5 && bridgeLife.reflect === true, `Hoài Phố Chùa Cầu bridge life animated & reflected (${bridgeLife?.frames}f @ ${bridgeLife?.fps}fps)`);
+  for (const id of ["shiraito-mill-life", "shiraito-inn-life"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "shiraito.stalllife");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Shiraito cottage living overlay ${id} animated (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  const shiraitoCottages = w.pieces.filter((p) => p.kind === "tsuji.house" && (p.p.variant === 5 || p.p.variant === 6));
+  assert.equal(shiraitoCottages.length, 2, `both Shiraito cottages placed (got ${shiraitoCottages.length})`);
+  for (const sc of shiraitoCottages) assert.equal(sc.p.noNoren, true, `Shiraito cottage variant ${sc.p.variant} sets noNoren:true so shiraito.stalllife has zero doubles`);
+  checkAnimDiff("hp.bridgelife", { phase: 0.18 }, 0, 4, 800);
+  checkAnimDiff("shiraito.stalllife", { w: 208, h: 206, variant: 5, phase: 0.12 }, 0, 4, 800);
+  checkAnimDiff("shiraito.stalllife", { w: 210, h: 198, variant: 6, phase: 0.56 }, 0, 4, 800);
+  // Verify tsuji.house variants 5 & 6 cleanly honor noNoren:true (zero static doorway noren ghosts!)
+  for (const [v, ww, hh] of [[5, 208, 206], [6, 210, 198]]) {
+    const shWith = new IdxBuf(220, 220), shNo = new IdxBuf(220, 220);
+    painter("tsuji.house").paint(ctxFor(shWith, 1, 110, 210, 7919), { w: ww, h: hh, variant: v, noLanterns: true });
+    painter("tsuji.house").paint(ctxFor(shNo, 1, 110, 210, 7919), { w: ww, h: hh, variant: v, noLanterns: true, noNoren: true });
+    let sDiff = 0;
+    for (let y = 0; y < 220; y++) for (let x = 0; x < 220; x++) if (shWith.get(x, y) !== shNo.get(x, y)) sDiff++;
+    assert.ok(sDiff >= 800, `tsuji.house variant ${v} suppresses static doorway noren under noNoren:true (${sDiff} px)`);
+  }
 });

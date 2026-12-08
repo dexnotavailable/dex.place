@@ -149,6 +149,11 @@ html.op-cine .world__cue { visibility: hidden; }
 }
 .jetty__go:active { transform: translateY(1px) scale(0.98); box-shadow: none; transition-duration: var(--d-press); }
 .jetty__go:focus-visible { outline: 3px solid var(--azure); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+@media (max-height: 520px) and (min-width: 680px) {
+  .jetty { min-height: calc(100svh - var(--hdr-h)); }
+  .jetty__paper { width: min(calc(100% - 32px), 336px); margin: 16px 24px; padding: 18px 22px; gap: 10px; }
+  .jetty__ask { font-size: 1.125rem; }
+}
 @media (max-width: 700px), (max-width: 1099px) and (orientation: portrait) {
   /* dock the card cleanly in the lower water zone below the jetty so the Great Walker, sky palaces, and Zhusha stay
      100% unobstructed and the CTA sits in natural thumb reach */

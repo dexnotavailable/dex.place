@@ -4857,3 +4857,121 @@ export const pavSummitWindsock = definePainter<PavSummitWindsockP>("pav.summitwi
     drawSummitLantern(armSide * 16.5, armY + 1, lSwing, true);
   },
 });
+
+export interface ShiraitoStallLifeP {
+  /** Building width & height matching Shiraito's `tsuji.house` (`variant: 5` mill or `6` old inn), px; anchor at bottom center. */
+  w: number;
+  h: number;
+  variant: 5 | 6;
+  /** Optional animation phase offset (0..1). */
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame atmosphere for BOTH Shiraito Village roadside cottages (`tsuji.house` variants 5 & 6, Round 43 P23):
+ * - Breeze-rippling split dyed mountain doorway noren curtains (emerald-jade on the west water-mill, deep vermilion
+ *   on the east old inn) with split ivory mountain-crest ring swaying organically in the chasm waterfall breeze
+ *   (paired with `noNoren: true` on `tsuji.house` -> ZERO ghost doubles!).
+ * - Warm breathing interior shoji lattice hearthlight strictly inside the fine 8.5x8 cedar window panes (preserving
+ *   every wooden muntin pixel-exact!) + gentle breathing hearth glow inside the water-mill's open doorway!
+ */
+export const shiraitoStallLife = definePainter<ShiraitoStallLifeP>("shiraito.stalllife", {
+  bounds(p) {
+    const hw = p.w / 2;
+    const porchH = 18;
+    const roofH = Math.round(p.h * 0.31);
+    const bodyH = p.h - roofH - porchH;
+    const eaveY = -porchH - bodyH;
+    return [-hw - 8, eaveY - 4, hw + 8, -porchH + 4];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const isMill = p.variant === 5;
+    const hw = p.w / 2;
+    const porchH = 18;
+    const roofH = Math.round(p.h * 0.31);
+    const bodyH = p.h - roofH - porchH;
+    const eaveY = -porchH - bodyH;
+    const breath = 0.5 + 0.5 * Math.sin(ph + 0.4) + 0.14 * Math.cos(ph * 2 - 0.5);
+
+    // 1. Warm breathing interior hearthlight strictly inside the fine 8.5x8 shoji lattice window panes
+    const winX0 = isMill ? hw * 0.22 : -hw + 14;
+    const winX1 = isMill ? hw - 14 : -hw * 0.22;
+    const wy0 = eaveY + bodyH * 0.22;
+    const wy1 = eaveY + bodyH * 0.62;
+    fill(c, winX0, wy0, winX1, wy1, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const vv = (ly - eaveY) / bodyH;
+      if (lx < winX0 + 2 || lx > winX1 - 2 || vv < 0.245 || vv > 0.595) return 0;
+      const gx = (((lx - winX0) % 8.5) + 8.5) % 8.5;
+      const gy = (((ly - eaveY) % 8) + 8) % 8;
+      if (gx < 1.5 || gy < 1.5) return 0;
+      const cx = (winX0 + winX1) * 0.5 + Math.sin(ph) * 2.2;
+      const core = Math.hypot((lx - cx) / Math.max(8, (winX1 - winX0) * 0.58), (vv - (0.46 - breath * 0.03)) * 2.05);
+      const lit = clamp(0.10 + core * (0.64 - breath * 0.18), 0.04, 0.90);
+      if (core < 0.26 + breath * 0.12) return breath > 0.58 ? P.paper[0]! : P.gold[0]!;
+      return tone(P.ember, lit, x, y, 0.22);
+    });
+
+    // 2. Gentle breathing amber hearth radiance behind the west water-mill's open doorway (below the noren)
+    const doorX = isMill ? -hw * 0.36 : hw * 0.34;
+    const doorHW = Math.max(22, Math.round(p.w * 0.125));
+    if (isMill) {
+      fill(c, doorX - doorHW + 2, eaveY + bodyH * 0.38, doorX + doorHW - 2, -porchH - 2, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const du = (lx - (doorX - doorHW)) / (doorHW * 2);
+        const vv = (ly - eaveY) / bodyH;
+        if (du < 0.08 || du > 0.92 || vv > 0.98) return 0;
+        const rGlow = Math.hypot((du - (0.5 + Math.sin(ph) * 0.04)) * 1.45, (vv - (0.62 - breath * 0.03)) * 1.85);
+        if (rGlow > 0.72) return 0;
+        const lit = clamp(0.12 + rGlow * (0.58 - breath * 0.16), 0.06, 0.86);
+        return tone(P.ember, lit, x, y, 0.22);
+      });
+    }
+
+    // 3. Breeze-rippling split dyed mountain doorway noren curtains (paired w/ `noNoren: true` on `tsuji.house`!)
+    //    Swings gently in the chasm waterfall draft with curved parting slit, hanging cedar rod & split ivory crest ring.
+    const ny0 = eaveY + bodyH * 0.155;
+    const ny1 = eaveY + bodyH * 0.455;
+    const nH = Math.max(24, ny1 - ny0);
+    const nRamp = isMill ? P.jade : P.red;
+    // Wooden noren hanging pole across top of doorway
+    fill(c, doorX - doorHW + 1, ny0 - 2.2, doorX + doorHW - 1, ny0 + 1.2, (_x, y) => {
+      const ly = c.ly(y + 0.5);
+      return ly < ny0 - 0.6 ? P.timber[2]! : P.umber[5]!;
+    });
+    // Two independently fluttering silk panels (left = -1, right = +1)
+    for (const side of [-1, 1] as const) {
+      const pPh = ph + (side < 0 ? 0 : 0.65);
+      const px0 = side < 0 ? doorX - doorHW + 2.5 : doorX + 1.0;
+      const px1 = side < 0 ? doorX - 1.0 : doorX + doorHW - 2.5;
+      const pW = Math.max(8, px1 - px0);
+      fill(c, px0 - 7, ny0, px1 + 7, ny1 + 6, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const vt = (ly - ny0) / nH;
+        if (vt < 0 || vt > 1.08) return 0;
+        // Chasm waterfall breeze blows subtly eastward (+1) with rhythmic billow & parted center slit
+        const wind = (1.6 + Math.sin(pPh) * 2.8 + Math.sin(pPh * 2 - vt * 3.8) * 1.1) * vt * vt;
+        const part = side * (0.6 + Math.max(0, Math.sin(pPh + 0.3)) * 1.6) * Math.max(0, vt - 0.16);
+        const hemLift = (1 - Math.abs(Math.sin(pPh) * 0.12)) - Math.sin(pPh - side * 0.5) * 0.045;
+        if (vt > hemLift) return 0;
+        const ux = (lx - (px0 + wind + part)) / pW;
+        if (ux < 0 || ux > 1) return 0;
+        // Crisp dark outline & top rod tie-loops
+        if (ux < 0.08 || ux > 0.92 || vt > hemLift - 0.07) return P.umber[5]!;
+        if (vt < 0.08) return ux > 0.18 && ux < 0.82 && Math.floor(ux * 6) % 2 === 0 ? P.umber[5]! : 0;
+        // Split ivory mountain-ring crest centered across the two panels
+        const fullU = side < 0 ? ux * 0.48 : 0.52 + ux * 0.48;
+        const crest = Math.hypot((fullU - 0.5) * (doorHW * 2), (vt - 0.52) * nH);
+        if (Math.abs(crest - 6.2) < 1.35) return P.paper[1]!;
+        // Sculpted cloth fold highlight/shadow riding the live breeze wave
+        const fold = Math.sin(vt * 4.5 - pPh) * 0.14;
+        const baseShade = isMill ? 0.40 : 0.48;
+        const lit = clamp(baseShade + fullU * 0.22 + (vt < 0.22 ? 0.14 : 0) + fold, 0.20, 0.92);
+        return tone(nRamp, lit, x, y, 0.20);
+      });
+    }
+  },
+});

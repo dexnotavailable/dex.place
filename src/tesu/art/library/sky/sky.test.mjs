@@ -2287,3 +2287,111 @@ test("Round 42 S19: Opening Plunge continuous 3-plane mid-dive towers (m>=1 acro
     }
   }
 });
+
+test("Round 43 S20: Hoài Phố West Shore / Chùa Cầu harbour sky (72..112 H) & Prize Court Arena horizon balance (162..204 H)", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const hpCiW0 = byId("sky-hoaipho-ci-w0");
+  const hpCuW0 = byId("sky-hoaipho-cu-w0");
+  const hpSwW = byId("air-swallows-w-hoaipho");
+  const hpHaloW = byId("air-halo-w-hoaipho");
+  const courtBk = byId("sky-court-arena-bk");
+  assert.ok(hpCiW0 && hpCuW0 && hpSwW && hpHaloW && courtBk, "all 5 Round 43 S20 sky sprites exist");
+  assert.equal(hpSwW.frames, 8);
+  assert.equal(hpHaloW.frames, 8);
+  assert.equal(hpHaloW.under, true);
+  assert.ok((courtBk.fade ?? 1) <= 0.28 && courtBk.fadeFoot?.[1] >= 0.96, "sky-court-arena-bk softly feathered");
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. Hoài Phố West Shore & Chùa Cầu (72..106 H): left sky framed by swallows & halo + 0 uncovered HARBOUR_Y cols + 0 top-edge air clips
+    for (const xH of [72, 82, 96, 106]) {
+      const st = snapCam(xH * H, 196 * H, W, Hf);
+      const hy = rowOf(st, PLANES.far.rate, 197.2 * H);
+      const cov = new Uint8Array(W);
+      for (const s of skyParts) {
+        const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+        if (sy0 <= hy + 4 && sy1 >= hy - 4) {
+          for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+        }
+      }
+      let uncov = 0;
+      for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+      assert.equal(uncov, 0, `${W}x${Hf} Hoài Phố ${xH}H: ${uncov}/${W} uncovered HARBOUR_Y cols`);
+      for (const s of [hpSwW, hpHaloW]) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 > 0 && x0 < W * 0.65 && y0 >= 40 && y1 < Hf * 0.45,
+          `${W}x${Hf} Hoài Phố ${xH}H ${s.id} left-harbour framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+      for (const s of allAir) {
+        const [ax0, ay0, ax1, ay1] = rectOf(st, s);
+        if (ax1 > 0 && ax0 < W && ay1 > 0 && ay0 < Hf) {
+          assert.ok(ay0 >= 10, `${W}x${Hf} Hoài Phố ${xH}H ${s.id} clipped top edge (y0=${ay0.toFixed(1)})`);
+        }
+      }
+    }
+    // 0.0px upper-world bleed for new Hoài Phố sprites
+    for (const spId of ["catch", "kumoji", "tsuji"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of [hpCiW0, hpCuW0, hpSwW, hpHaloW]) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+
+    // 2. Prize Court Arena (174..204 H): sky-court-arena-bk frames horizon cleanly + 0px Kagami/Hoài Phố bleed + 0 top-edge air clips
+    for (const xH of [174, 182, 192, 204]) {
+      const st = snapCam(xH * H, 57.2 * H, W, Hf);
+      const [bx0, by0, bx1, by1] = rectOf(st, courtBk);
+      assert.ok(bx1 > 0 && bx0 < W && by1 > 0 && by0 < Hf, `${W}x${Hf} Prize Court ${xH}H sky-court-arena-bk visible`);
+      for (const s of allAir) {
+        const [ax0, ay0, ax1, ay1] = rectOf(st, s);
+        if (ax1 > 0 && ax0 < W && ay1 > 0 && ay0 < Hf) {
+          assert.ok(ay0 >= 10, `${W}x${Hf} Prize Court ${xH}H ${s.id} clipped top edge (y0=${ay0.toFixed(1)})`);
+        }
+      }
+    }
+    for (const spId of ["catch", "hoai-pho"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      const [bx0, by0, bx1, by1] = rectOf(st, courtBk);
+      assert.ok(bx1 <= 0 || bx0 >= W || by1 <= 0 || by0 >= Hf, `${W}x${Hf} sky-court-arena-bk bled into ${spId}`);
+    }
+  }
+});

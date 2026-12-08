@@ -1845,3 +1845,55 @@ test("Round 42 W21: Prow Stair cavern living water drips & wet karst seep + Hoai
   for (let i = 0; i < lf0.px.length; i++) if (lf0.px[i] !== lf2.px[i]) lDiff++;
   assert.ok(lDiff >= 24, `W21 Hoai Pho piling meniscus must animate crisply f0->f2 (diff=${lDiff}px)`);
 });
+
+test("Round 43 W22: Shiraito 37-deg ramp wet-moss rockwork, Ink Palace forecourt join & Kagami Lift-Tower waterfall mist", () => {
+  const world = buildWorld();
+
+  // 1. Shiraito 37-deg climbing ramp wet-limestone ribs & clinging alpine moss (0 P.ink, rich P.karst & P.moss)
+  const rib = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "rampwetrib");
+  assert.ok(rib, "Shiraito 37-deg ramp rampwetrib piece exists");
+  const pts = rib.p.pts;
+  const rBuf = new IdxBuf(1180, 1480, Math.round(pts[0]), Math.round(Math.min(pts[1], pts[pts.length - 1])));
+  painter("rampwetrib").paint(ctxFor(rBuf, 1, rib.x, rib.y, rib.seed), rib.p);
+  const wetKarst = new Set([P.karst[4], P.karst[5], P.karst[6], P.karst[7], P.karst[8]]);
+  const mossSet = new Set([P.moss[3], P.moss[4], P.moss[5], P.pine[3]]);
+  let karstPx = 0, mossPx = 0, inkPx = 0;
+  for (let i = 0; i < rBuf.px.length; i++) {
+    const v = rBuf.px[i];
+    if (wetKarst.has(v)) karstPx++;
+    if (mossSet.has(v)) mossPx++;
+    if (v === P.ink) inkPx++;
+  }
+  assert.equal(inkPx, 0, `Shiraito 37-deg ramp wet ribs must paint 0 P.ink pixels (got ${inkPx})`);
+  assert.ok(karstPx >= 6000, `Shiraito 37-deg ramp must paint rich cool wet-limestone moisture ribs (got ${karstPx}px)`);
+  assert.ok(mossPx >= 1800, `Shiraito 37-deg ramp must paint clinging alpine moss cushions (got ${mossPx}px)`);
+  for (const id of ["shiraito-ramp-vines-w", "shiraito-ramp-vines-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.reflect === false, `W22 ${id} registered cleanly`);
+  }
+
+  // 2. Ink Palace west forecourt masonry-to-cliff join boulders & swaying cliff vines (strictly below FLOOR_Y)
+  const fHeap = world.sprites.find((s) => s.id === "palace-forecourt-cliff-heap");
+  assert.ok(fHeap && fHeap.plane === "play" && fHeap.kind === "op.heap" && fHeap.y > h(58.5) && fHeap.reflect === false, "Ink Palace west forecourt cliff-join mossy boulders registered cleanly below FLOOR_Y");
+  for (const id of ["palace-forecourt-vines-w", "palace-forecourt-vines-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.reflect === false, `W22 ${id} registered cleanly`);
+  }
+
+  // 3. Kagami lower Lift-Tower waterfall mist & downward cascade spray animate cleanly & reflect into Kagami Lake
+  for (const [id, kind, minDiff] of [
+    ["kagami-lift-falls-mist", "sky.fallsmist", 120],
+    ["kagami-lift-falls-spray", "cascadespray", 80],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.kind === kind && sp.frames === 6 && sp.reflect === true, `W22 ${id} registered cleanly`);
+    const b = painter(kind).bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter(kind).paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter(kind).paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= minDiff, `W22 ${id} must animate crisply f0->f2 (diff=${diff}px)`);
+  }
+});

@@ -341,10 +341,34 @@ export class Court {
       if (u >= 1) this.stepFrom = null;
     }
     if (this.t === 14) {
-      // the strike: the gong booms, the court shakes a little, the arena theme swells in
+      // the strike: the gong booms, expanding antique-gold harmonic wave radiates from the bronze gong, arena theme swells in
+      const reduced = !!this.host.feel.reducedMotion;
+      const gx = GONG_X, gy = this.y - 1.45 * H;
       this.host.camera.shake(4, 16);
-      this.host.vfx.spawn("ring.wide", { x: GONG_X, y: this.y - 1.45 * H, facing: 1 });
+      this.host.vfx.spawn("flash.gold", {
+        x: gx, y: gy, facing: 1, scale: reduced ? 1.0 : 1.25,
+        core: "#fff9e0", colour: "#f5d272", edge: "#c28d2e",
+        light: { colour: "#ffe090", radius: 220, intensity: 1.15, duration: 28, height: 20 },
+      });
+      this.host.vfx.spawn("ring.halo", {
+        x: gx, y: gy, facing: 1, layer: "front",
+        core: "#fff6d4", colour: "#f2c868", edge: "#b88228",
+        params: { flat: 1, r0: 14, r1: reduced ? 110 : 168, thickness: 4, glow: 2, duration: reduced ? 24 : 40 },
+      });
+      if (!reduced) {
+        this.host.vfx.spawn("ring.halo", {
+          x: gx, y: gy, facing: 1, layer: "front", delay: 9,
+          core: "#fff0be", colour: "#dfb14c", edge: "#9c6d22",
+          params: { flat: 1, r0: 18, r1: 215, thickness: 2.5, glow: 1, duration: 42 },
+        });
+      }
+      this.host.vfx.spawn("embers.gold", {
+        x: gx, y: gy, facing: 1,
+        params: { count: reduced ? 4 : 10, areaW: 48, areaH: 36, speedMin: 0.4, speedMax: reduced ? 0.9 : 1.5 },
+      });
+      this.host.vfx.spawn("ring.wide", { x: gx, y: gy, facing: 1 });
       this.host.feel.sound("gong");
+      this.host.feel.sound("tink", 0.52);
       this.host.cue("music:arena");
       this.struck = 0;
       this.host.sprite("gong").frame = gongFrame(0);
@@ -618,11 +642,36 @@ export class Court {
       this.clampX();
     }
     if (!this.enraged && this.hp > floor && this.hp < this.def.hp * 0.55) {
-      // Festival Enrage beat: roaring embers, hyped spectators, snappier cadence
+      // Festival Enrage beat (<55% HP): fiery crimson-gold concentric shockwave halos, ember/spark burst & snappier cadence
       this.enraged = true;
+      const reduced = !!this.host.feel.reducedMotion;
       const c = this.center();
-      this.host.vfx.spawn("embers.gold", { x: c[0], y: c[1], facing: 1 });
-      this.host.vfx.spawn("ring.wide", { x: c[0], y: this.y - 8, facing: 1, params: { flat: 0.12 } });
+      this.host.vfx.spawn("flash.red", { x: c[0], y: c[1], facing: 1, scale: reduced ? 1.0 : 1.45 });
+      this.host.vfx.spawn("ring.redOut", {
+        x: c[0], y: c[1], facing: 1,
+        core: "#fff4d2", colour: "#ff485c", edge: "#d99228",
+        params: { flat: 1, r0: 16, r1: reduced ? 96 : 148, thickness: 5, glow: 3, duration: reduced ? 18 : 28 },
+      });
+      if (!reduced) {
+        this.host.vfx.spawn("ring.halo", {
+          x: c[0], y: c[1], facing: 1, layer: "front", delay: 7,
+          core: "#fff6d4", colour: "#f5b842", edge: "#b81d34",
+          params: { flat: 1, r0: 20, r1: 196, thickness: 3.5, glow: 2, duration: 32 },
+        });
+      }
+      this.host.vfx.spawn("ring.wide", {
+        x: c[0], y: this.y - 8, facing: 1,
+        colour: "#ff725c", edge: "#d99228",
+        params: { flat: 0.12 },
+      });
+      this.host.vfx.spawn("embers.gold", {
+        x: c[0], y: c[1], facing: 1,
+        params: { count: reduced ? 8 : 20, areaW: 110, areaH: 52, speedMin: 0.8, speedMax: reduced ? 1.4 : 2.6 },
+      });
+      this.host.vfx.spawn("sparks.red", {
+        x: c[0], y: c[1], facing: 1,
+        params: { count: reduced ? 5 : 14, spread: 240, speedMin: 2.2, speedMax: 5.8 },
+      });
       this.host.camera.shake(4, 14);
       this.cheer = Math.max(this.cheer, 120);
     }

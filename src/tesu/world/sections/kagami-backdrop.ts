@@ -491,6 +491,18 @@ export function kagamiBackdrop(b: WorldBuilder): void {
     x: 6618 / PLANES.back.rate, y: LAKE_Y, p: { w: 118, h: 58 },
     frames: 6, fps: 8, reflect: true, seed: seed1(352),
   });
+  // Round 43 W22: Soft rising waterfall-foot mist & downward cascade spray tucked cleanly behind Kagami's
+  // timber Lift Tower & east pine (bridging the west flank of the east waterfall splash seamlessly into LAKE_Y!)
+  b.sprite({
+    id: "kagami-lift-falls-mist", plane: "back", kind: "sky.fallsmist",
+    x: 6538 / PLANES.back.rate, y: LAKE_Y, p: { w: 96, h: 46 },
+    frames: 6, fps: 7, reflect: true, seed: seed1(353),
+  });
+  b.sprite({
+    id: "kagami-lift-falls-spray", plane: "back", kind: "cascadespray",
+    x: 6565 / PLANES.back.rate, y: LAKE_Y - 58 / PLANES.back.rate, p: { w: 42, h: 96, phase: 1.4, haze: true },
+    frames: 6, fps: 8, reflect: true, seed: seed1(354),
+  });
 }
 
 /**
