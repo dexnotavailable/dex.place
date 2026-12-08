@@ -1,10 +1,10 @@
 # Live status (generated)
 
-Written by `ops/pc-sync.mjs` on the PC at 2026-12-08T04:48:46.404Z (08/12/2026, 11:48:46 Bangkok).
+Written by `ops/pc-sync.mjs` on the PC at 2026-12-08T05:58:45.484Z (08/12/2026, 12:58:45 Bangkok).
 Read `HANDOFF.md` first; this file is the moving part.
 
 - main: `d5d21c83` "Handoff: HANDOFF.md and an automatic pc-sync branch"
-- live on dex.place: `b5e3859`
+- live on dex.place: `066436a`
 - uncommitted on the PC (all included in this pc-sync snapshot): 226 paths
 
 ## Workflow lanes in the last 72 hours (newest first)
