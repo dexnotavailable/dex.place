@@ -66,6 +66,16 @@ export interface KarstP {
   /** Which of `forms` carry a fall (indexes; default: chosen by `falls`). */
   fallOn?: number[];
   /**
+   * (Dex 12-09: "some are hard and not animated") The veil falls are left out of the plate (their pixels cleared) for
+   * their flow layer: a flowOnly sprite with the same params and seed, drawn under the plate, paints them there with
+   * foam running down them. The mist banks in front of their feet stay in the plate, in front.
+   */
+  fallCut?: boolean;
+  /** Paint ONLY the veil falls, frame `frame` of VEIL_FRAMES, within box [x0, y0, x1, y1] (local px). */
+  flowOnly?: boolean;
+  box?: [number, number, number, number];
+  frame?: number;
+  /**
    * Where its foot lies on the lake, [x0, x1] of the band (the lake's extent at this plane's
    * waterline): there the mist's foot takes the water's tone. Default: nowhere.
    */
@@ -906,8 +916,33 @@ function veilLedges(f: Form, L: Lobe): number[] {
   return out;
 }
 
-function paintVeil(c: PaintCtx, f: Form, L: Lobe, y: number, a: number, fallX: number, veil: number): void {
+/** The veils' flow layer loop: VEIL_FRAMES frames, its foam dashes running VEIL_PERIOD px down per loop. */
+export const VEIL_FRAMES = 8;
+const VEIL_PERIOD = 24;
+
+/**
+ * `flow`: null paints the still veil; "cut" clears its pixels instead (the plate, for its flow layer); a number (px)
+ * paints it with foam dashes that far along their loop running down its strands (the flow layer).
+ */
+function paintVeil(c: PaintCtx, f: Form, L: Lobe, y: number, a: number, fallX: number, veil: number, flow: number | "cut" | null = null): void {
   const b = c.buf, d = c.d;
+  const put = (x: number, col: number, strand = false): void => {
+    if (flow === "cut") {
+      const ix = Math.floor(x) - b.ox, iy = y - b.oy;
+      if (ix >= 0 && iy >= 0 && ix < b.w && iy < b.h) b.px[iy * b.w + ix] = 0;
+      return;
+    }
+    if (strand && flow !== null) {
+      // 1 px columns along the veil's own line, each its own phase and dash length; a dash lightens its strand
+      const ck = Math.floor(c.lx(x + 0.5) - cx) + 4096;
+      if (hash1(ck, f.seed + 171) >= 0.25) {
+        const len = 2 + Math.floor(hash1(ck, f.seed + 172) * 3);
+        const t = (((a + flow + hash1(ck, f.seed + 173) * VEIL_PERIOD) % VEIL_PERIOD) + VEIL_PERIOD) % VEIL_PERIOD;
+        if (t < len) col = col === C[0] ? P.jade[0]! : col === C[1] ? C[0]! : col === C[2] ? C[0]! : col === C[3] ? C[1]! : C[0]!;
+      }
+    }
+    b.set(x, y, col);
+  };
   const a0 = L.h * 0.82;
   const ledges = veilLedges(f, L);
   // which drop this row is in, how far it has fallen in it, where it has stepped out to
@@ -961,7 +996,7 @@ function paintVeil(c: PaintCtx, f: Form, L: Lobe, y: number, a: number, fallX: n
       // Soft rounded mist puff fanning gently from the ledge impact (zero straight horizontal dotted lines!)
       const k = (Math.abs(u) - 1) / Math.max(0.1, reach - 1);
       const puff = fbm(lx / 4.2, a / 4.8, f.seed + 66, 2) * nearLedge * (1 - k);
-      if (puff > 0.34) b.set(x, y, puff > 0.52 ? C[1]! : C[2]!);
+      if (puff > 0.34) put(x, puff > 0.52 ? C[1]! : C[2]!);
       continue;
     }
     // Softly feathered wet rock cleft recession hugging the cascade's flanks (organic fbm contours —
@@ -970,7 +1005,7 @@ function paintVeil(c: PaintCtx, f: Form, L: Lobe, y: number, a: number, fallX: n
       const k = (Math.abs(u) - 1.0) / 0.38;
       const cleftN = fbm(lx / 4.8, a / 13, f.seed + 77, 2);
       if (cleftN > 0.46 + k * 0.42) {
-        b.set(x, y, cleftN > 0.72 && k < 0.45 ? P.karst[6]! : P.range[5]!);
+        put(x, cleftN > 0.72 && k < 0.45 ? P.karst[6]! : P.range[5]!);
       }
       continue;
     }
@@ -983,24 +1018,24 @@ function paintVeil(c: PaintCtx, f: Form, L: Lobe, y: number, a: number, fallX: n
     if (keepA < (bloom > 0 ? 0.32 + 0.24 * bloom : 0.30)) continue;
     // Outer feathered mist-aqua halo along the cascade silhouette
     if (keepA < 0.48 && nearLedge < 0.45) {
-      b.set(x, y, u > 0.25 ? P.jade[1]! : C[2]!);
+      put(x, u > 0.25 ? P.jade[1]! : C[2]!);
       continue;
     }
     // the spill over the lip: its top rows lit, the water bulging forward over the edge
-    if (s === 0 && a0 - a < 1.6 / Math.max(0.5, d) + 0.8 * vnoise1(lx / 2, f.seed + 70)) { b.set(x, y, Math.abs(u) < 0.8 ? P.paper[0]! : C[1]!); continue; }
+    if (s === 0 && a0 - a < 1.6 / Math.max(0.5, d) + 0.8 * vnoise1(lx / 2, f.seed + 70)) { put(x, Math.abs(u) < 0.8 ? P.paper[0]! : C[1]!); continue; }
     if (nearLedge > 0.45) {
       // Soft curved billowing foam cushion breaking over the rock shelf (never a sharp horizontal bar!)
       const foamB = fbm(lx / 4.0, a / 4.5, f.seed + 67, 2);
-      b.set(x, y, (Math.abs(u) < 0.65 && foamB > 0.44) ? C[0]! : foamB > 0.32 ? C[1]! : C[2]!);
+      put(x, (Math.abs(u) < 0.65 && foamB > 0.44) ? C[0]! : foamB > 0.32 ? C[1]! : C[2]!);
       continue;
     }
     // strands: silky braided ribbons of sunlit foam over cool jade-cyan water; softly shaded east flank
     const strand = vnoise1(u * 2.6 + a / 90, f.seed + 65) + 0.25 * (vnoise(lx / 1.8, a / 8, f.seed + 66) - 0.5);
-    if (u > 0.54 && strand < 0.48 && bloom < 0.35) { b.set(x, y, strand < 0.34 ? P.jade[1]! : P.jade[0]!); continue; }
+    if (u > 0.54 && strand < 0.48 && bloom < 0.35) { put(x, strand < 0.34 ? P.jade[1]! : P.jade[0]!, true); continue; }
     let i = strand > 0.64 ? 0 : strand > 0.42 ? 1 : 2;
     if (u > 0.52) i = Math.min(3, i + 1);
     if (bloom > 0.4) i = Math.max(0, i - 1);
-    b.set(x, y, C[i]!);
+    put(x, C[i]!, true);
   }
 }
 
@@ -1193,8 +1228,27 @@ export function mistBank(c: PaintCtx, x0: number, x1: number, by: number, mh: nu
   }
 }
 
+/** A form's veil fall, row by row (see paintVeil for `flow`). */
+function veilRows(c: PaintCtx, f: Form, veil: number, flow: number | "cut" | null): void {
+  const L = f.lobes[0]!;
+  const fallX = f.cx + L.dx - L.hw * (0.2 + 0.45 * hash1(2, L.seed));
+  const top = f.by - L.h;
+  for (let y = Math.max(c.buf.oy, Math.floor(c.Y(top + L.h * 0.18)) - 1); y < Math.min(c.buf.y1, Math.ceil(c.Y(f.by))); y++) {
+    const a = f.by - c.ly(y + 0.5);
+    if (a < 0 || a >= L.h * 0.82) continue;
+    paintVeil(c, f, L, y, a, fallX, veil, flow);
+  }
+}
+
+/** The forms of a karst piece that carry a veil fall (for its flow layer; `seed` is the piece's). */
+export function karstVeils(p: KarstP, seed: number): { cx: number; by: number; h: number; hw: number }[] {
+  if ((p.veil ?? 1) <= 1) return [];
+  return formsOf(p, seed).filter((f) => f.fall && f.row === 0).map((f) => ({ cx: f.cx, by: f.by, h: f.h, hw: f.hw }));
+}
+
 export const karst = definePainter<KarstP>("op.karst", {
   bounds(p) {
+    if (p.flowOnly && p.box) return p.box;
     const rows = rowsOf(p);
     let x0 = -p.h * 0.8, x1 = p.w + p.h * 0.8, top = -p.h - (rows - 1) * p.h * 0.18;
     for (const [x, w, hh] of p.forms ?? []) {
@@ -1207,6 +1261,7 @@ export const karst = definePainter<KarstP>("op.karst", {
   paint(c, p) {
     const forms = formsOf(p, c.seed);
     const rows = rowsOf(p);
+    const flow = p.flowOnly ? (((p.frame ?? 0) % VEIL_FRAMES) * VEIL_PERIOD) / VEIL_FRAMES : p.fallCut ? "cut" as const : null;
     const mh = p.mist ?? p.h * 0.2;
     let x0 = -p.h * 0.6, x1 = p.w + p.h * 0.6;
     for (const [x, w] of p.forms ?? []) { x0 = Math.min(x0, x - w * 1.2); x1 = Math.max(x1, x + w * 1.2); }
@@ -1218,21 +1273,20 @@ export const karst = definePainter<KarstP>("op.karst", {
       const row = forms.filter((f) => f.row === k);
       for (const f of row) {
         if (ghost > 0 && f.h < p.h * (0.45 + 0.5 * ghost)) continue;
+        if (p.flowOnly) {
+          if (f.fall && (p.veil ?? 1) > 1 && c.d >= 0.25) veilRows(c, f, p.veil ?? 1, flow);
+          continue;
+        }
         f.lobes.forEach((L, i) => paintLobe(c, f, L, Kg, p.green ?? 0.8, i === 0, p.veil ?? 1, p.look !== "far" ? p.wet : undefined));
         if (p.wet && p.look !== "far" && (p.green ?? 0.8) > 0 && c.d >= 0.25) footScrub(c, f, Kg, p.wet);
         // (a veil goes over the whole form: the lobes in front of the summit do not cut it)
         if (f.fall && (p.veil ?? 1) > 1 && c.d >= 0.25) {
           const L = f.lobes[0]!;
-          const fallX = f.cx + L.dx - L.hw * (0.2 + 0.45 * hash1(2, L.seed));
-          const top = f.by - L.h;
-          paintNotch(c, f, L, Kg, fallX, p.veil ?? 1);
-          for (let y = Math.max(c.buf.oy, Math.floor(c.Y(top + L.h * 0.18)) - 1); y < Math.min(c.buf.y1, Math.ceil(c.Y(f.by))); y++) {
-            const a = f.by - c.ly(y + 0.5);
-            if (a < 0 || a >= L.h * 0.82) continue;
-            paintVeil(c, f, L, y, a, fallX, p.veil ?? 1);
-          }
+          paintNotch(c, f, L, Kg, f.cx + L.dx - L.hw * (0.2 + 0.45 * hash1(2, L.seed)), p.veil ?? 1);
+          veilRows(c, f, p.veil ?? 1, flow);
         }
       }
+      if (p.flowOnly) continue;
       const feet: MistFoot[] = row.map((f) => ({ x: f.cx, hw: f.hw, h: f.h }));
       // (the back rows' mist runs down to the front row's base: rows of karst rise out of one
       // body of white, never stacked bands with sky between them)

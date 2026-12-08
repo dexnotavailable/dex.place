@@ -3,7 +3,7 @@
 // file and kagami.ts hold what they share and stay fixed while they work.
 
 import type { WorldBuilder } from "../build.ts";
-import { PLANES, type PlaneId } from "../types.ts";
+import { PLANES, type Piece, type PlaneId } from "../types.ts";
 import { LAKE_Y } from "./common.ts";
 
 /** A drifting sprite on a background plane, placed by plane px (x, and dy above the lake line), wrapping over plane px. */
@@ -13,8 +13,8 @@ export function drifting(b: WorldBuilder, id: string, plane: PlaneId, kind: stri
 }
 
 /** A background piece placed by its plane px (x) and standing on 3D y (the lake by default). */
-export function bg(b: WorldBuilder, plane: PlaneId, planeX: number, kind: string, p: Record<string, unknown>, y3 = LAKE_Y, z = 0, seed?: number): void {
-  b.piece(plane, kind, planeX / PLANES[plane].rate, y3, p, { z, seed });
+export function bg(b: WorldBuilder, plane: PlaneId, planeX: number, kind: string, p: Record<string, unknown>, y3 = LAKE_Y, z = 0, seed?: number): Piece {
+  return b.piece(plane, kind, planeX / PLANES[plane].rate, y3, p, { z, seed });
 }
 
 /**

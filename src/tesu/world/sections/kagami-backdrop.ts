@@ -10,6 +10,13 @@ import { LAKE_Y } from "./common.ts";
 import { PLANES, type FogLayer } from "../types.ts";
 import { WALKER, bg, drifting, seedAt, seedNow } from "./kagami-place.ts";
 import { wadeSprites } from "../../art/library/opening/wade.ts";
+import { VEIL_FRAMES } from "../../art/library/opening/karst.ts";
+
+/**
+ * Where the veil falls of the two massifs by the opening (P2 at mid x 1880 and 3230) run, [x0, y0, x1, y1] in each
+ * piece's local px: their flow layers' boxes (checked against the painted veils in falls.test.mjs).
+ */
+export const MASSIF_VEIL_BOX: Record<number, [number, number, number, number]> = { 1880: [-114, -203, -54, 4], 3230: [-282, -277, -49, 4] };
 
 /** An explicit seed for a piece or sprite this file adds (painter p1's range: n from 1000). */
 const seed1 = (n: number): number => 7919 * (1000 + n);
@@ -440,7 +447,15 @@ export function kagamiBackdrop(b: WorldBuilder): void {
 
   // P2 (falls on the great faces are veils with a spray bloom where they reach the mist)
   const FALLS: Record<number, number[]> = { 1880: [0], 3230: [0, 1] };
-  P2.forEach(([x, forms], i) => bg(b, "mid", x, "op.karst", { w: 0, h: 380, rows: 1, look: "near", forms, mist: 12, green: 0.85, falls: 0.6, veil: 4, wet: local(MID_WET, x), ...(FALLS[x] ? { fallOn: FALLS[x] } : {}) }, LAKE_Y, i));
+  // (Dex 12-09: "some are hard and not animated") the two massifs' veil falls by the opening run: the plate leaves them
+  // out and their flow layer, drawn under the mid plate on the massif's own seed, paints them with foam running down
+  // (the mist banks over their feet stay in the plate, in front; explicit seeds: nothing downstream reseeds)
+  P2.forEach(([x, forms], i) => {
+    const box = MASSIF_VEIL_BOX[x];
+    const pc = bg(b, "mid", x, "op.karst", { w: 0, h: 380, rows: 1, look: "near", forms, mist: 12, green: 0.85, falls: 0.6, veil: 4, wet: local(MID_WET, x), ...(FALLS[x] ? { fallOn: FALLS[x] } : {}), ...(box ? { fallCut: true } : {}) }, LAKE_Y, i);
+    // (pc: a stub builder in the sky tests places no pieces)
+    if (box && pc) b.sprite({ id: `kagami-massif-veil-${x}`, plane: "mid", under: true, kind: "op.karst", x: pc.x, y: pc.y, p: { ...pc.p, fallCut: false, flowOnly: true, box }, frames: VEIL_FRAMES, fps: 12, reflect: true, seed: pc.seed });
+  });
   bg(b, "mid", 3500, "op.karst", { w: 2200, h: 300, rows: 2, look: "mid", mist: 40, green: 0.8, wet: local(MID_WET, 3500) }, LAKE_Y, -1);
   const midWrap: [number, number] = [-400, 5400];
   // egrets crossing in front of the great massif's crown, and far specks of birds over the far

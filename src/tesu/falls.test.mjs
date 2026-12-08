@@ -55,3 +55,38 @@ test("East Pavilion fall: the flow layer covers every pixel the plate leaves out
     assert.ok(dashed > holes * 0.03 && dashed < holes * 0.2, `foam dashes on ${((dashed / holes) * 100).toFixed(1)}% of the water`);
   }
 });
+
+test("Kagami massif veils: their flow layers cover every pixel the mid plate leaves out, at the plate's levels", async () => {
+  const { MASSIF_VEIL_BOX } = await import("./world/sections/kagami-backdrop.ts");
+  const { VEIL_FRAMES } = await import("./art/library/opening/karst.ts");
+  const pt = painter("op.karst");
+  for (const planeX of Object.keys(MASSIF_VEIL_BOX)) {
+    const sp = world.sprites.find((s) => s.id === `kagami-massif-veil-${planeX}`);
+    assert.ok(sp, `flow layer for the massif at mid x ${planeX}`);
+    const pc = world.pieces.find((q) => q.kind === "op.karst" && q.plane === "mid" && q.seed === sp.seed);
+    assert.ok(pc && pc.p.fallCut === true, "its massif leaves the veils out");
+    assert.ok(sp.under === true && sp.reflect === true && sp.frames === VEIL_FRAMES && sp.x === pc.x && sp.y === pc.y, "under the plate, mirrored with it, where it stands");
+    const { fallCut, ...still } = pc.p;
+    for (const level of [1, 2]) {
+      const [x0, y0, x1, y1] = pt.bounds(still);
+      const ox = Math.floor(x0 * level), oy = Math.floor(y0 * level), wd = Math.ceil(x1 * level) - ox, ht = Math.ceil(y1 * level) - oy;
+      const paint = (p) => { const b = new IdxBuf(wd, ht, ox, oy, level); pt.paint(ctxFor(b, level, 0, 0, pc.seed), p); return b.px; };
+      const full = paint(still), cut = paint(pc.p);
+      for (const f of [0, 5]) {
+        const fl = paint({ ...sp.p, frame: f });
+        let holes = 0, uncovered = 0, dashed = 0, loose = 0;
+        for (let i = 0; i < full.length; i++) {
+          if (cut[i] === full[i]) { if (fl[i] && !full[i]) loose++; continue; }
+          assert.equal(cut[i], 0, "the cut only clears the veils");
+          holes++;
+          if (!fl[i]) uncovered++;
+          else if (fl[i] !== full[i]) dashed++;
+        }
+        assert.ok(holes > 1000, `the veils are left out (${holes} px)`);
+        assert.equal(uncovered, 0, `no hole in the veils (level ${level})`);
+        assert.equal(loose, 0, "the flow layer paints nothing the plate does not cover or leave out for it");
+        assert.ok(dashed > holes * 0.03, `foam dashes on ${((dashed / holes) * 100).toFixed(1)}% of the veils`);
+      }
+    }
+  }
+});
