@@ -11,6 +11,9 @@ export interface PieceOpts {
   minLevel?: number;
 }
 
+
+/** Sprites that lie on the water's skin (sky.ripple rings, sky.lapfoam): drawn under their plane's plate. */
+const WATER_SKIN: ReadonlySet<string> = new Set(["sky.ripple", "sky.lapfoam"]);
 export class WorldBuilder {
   readonly def: WorldDef;
   private nextWalk = 1;
@@ -34,6 +37,10 @@ export class WorldBuilder {
   sprite(d: Omit<SpriteDef, "seed"> & { seed?: number }): SpriteDef {
     if (this.def.sprites.some((s) => s.id === d.id)) throw new Error(`sprite ${d.id} defined twice`);
     const s: SpriteDef = { ...d, seed: d.seed ?? this.nextSeed++ * 7919 };
+    // (Dex 12-09: "rocks with water waves rendering over them") rings and lap foam on the water's skin go under their
+    // plane's plate: the rock or islet they lap at hides them where it stands in front, and the water slice drawn after
+    // the plane covers what lies below its waterline; drawn over the plate, only the half lying on the rock was left
+    if (s.under === undefined && WATER_SKIN.has(s.kind)) s.under = true;
     this.def.sprites.push(s);
     return s;
   }
