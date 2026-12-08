@@ -534,6 +534,23 @@ export function kagamiBackdrop(b: WorldBuilder): void {
     x: 1228 / rm, y: LAKE_Y, p: { w: 48, h: 24 },
     frames: 6, fps: 7, reflect: true, seed: seed1(359),
   });
+  // Round 48 W27: Soft mirrored 4x4 Bayer cliff-ledge cascade mist puffs where Kagami's Great Massif waterfalls
+  // strike & split across their upper/mid mossy rock shelves (3125/-203, 3142/-137 & west pillar 2966/-118; 0 P.ink!)
+  b.sprite({
+    id: "kagami-massif-shelf-mist-top", plane: "mid", kind: "cascadespray",
+    x: 3125 / rm, y: LAKE_Y - 203 / rm, p: { w: 56, h: 28, phase: 0.4, haze: true, deckMist: true },
+    frames: 6, fps: 6, reflect: true, seed: seed1(360),
+  });
+  b.sprite({
+    id: "kagami-massif-shelf-mist-main", plane: "mid", kind: "cascadespray",
+    x: 3142 / rm, y: LAKE_Y - 137 / rm, p: { w: 74, h: 36, phase: 2.2, haze: true, deckMist: true },
+    frames: 6, fps: 6, reflect: true, seed: seed1(361),
+  });
+  b.sprite({
+    id: "kagami-massif-shelf-mist-w", plane: "mid", kind: "cascadespray",
+    x: 2966 / rm, y: LAKE_Y - 118 / rm, p: { w: 38, h: 22, phase: 4.1, haze: true, deckMist: true },
+    frames: 6, fps: 6, reflect: true, seed: seed1(362),
+  });
 }
 
 /**

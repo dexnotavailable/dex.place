@@ -1558,11 +1558,55 @@ export class Zhusha {
     }
     if (id === "skill_q") {
       this.skillCd = def.cooldown ?? 0;
-      this.host.vfx.spawn("flash.gold", { x: b.x + this.facing * 0.28 * BODY_H, y: b.y - 0.56 * BODY_H, facing: this.facing, scale: 0.95 });
+      const reduced = !!this.host.feel.reducedMotion;
+      const pitchRad = b.grounded ? this.slopeRad : 0;
+      const deg = (this.facing * pitchRad * 180) / Math.PI;
+      const sx = b.x + this.facing * Math.cos(pitchRad) * 0.28 * BODY_H;
+      const sy = b.y - 0.56 * BODY_H + this.facing * Math.sin(pitchRad) * 0.28 * BODY_H;
+      // Crisp slope-pitched jade-gold seal gleam & surface-matched stance kick-off puff on Q wind-up (reducedMotion-safe)
+      this.host.vfx.spawn("flash.gold", {
+        x: sx, y: sy, facing: this.facing, scale: reduced ? 0.78 : 1.02,
+        core: "#ffffff", colour: "#a8f2dc", edge: "#f5cf66",
+      });
+      if (!reduced) {
+        this.host.vfx.spawn("streak.mark", {
+          x: sx, y: sy, facing: this.facing, rotation: deg, scale: 0.92,
+          core: "#ffffff", colour: "#a8f2dc", edge: "#f5cf66",
+        });
+      }
+      if (b.grounded) {
+        const dustCol = surfaceDustColour(this.world?.lastSurface ?? "stone", surfaceMicroZone(this.world));
+        this.host.vfx.spawn("dust.kick", {
+          x: b.x - this.facing * 6, y: b.y, facing: -this.facing,
+          scale: reduced ? 0.62 : 0.88, colour: dustCol,
+        });
+      }
     }
     if (id === "e_tap") {
       this.eCd = def.cooldown ?? 0;
-      this.host.vfx.spawn("flash.gold", { x: b.x + this.facing * 0.30 * BODY_H, y: b.y - 0.60 * BODY_H, facing: this.facing, scale: 0.85 });
+      const reduced = !!this.host.feel.reducedMotion;
+      const pitchRad = b.grounded ? this.slopeRad : 0;
+      const deg = (this.facing * pitchRad * 180) / Math.PI;
+      const sx = b.x + this.facing * Math.cos(pitchRad) * 0.30 * BODY_H;
+      const sy = b.y - 0.60 * BODY_H + this.facing * Math.sin(pitchRad) * 0.30 * BODY_H;
+      // Crisp slope-pitched jade-gold ofuda seal gleam & surface-matched stance brace dust on E wind-up (reducedMotion-safe)
+      this.host.vfx.spawn("flash.gold", {
+        x: sx, y: sy, facing: this.facing, scale: reduced ? 0.72 : 0.90,
+        core: "#ffffff", colour: "#b2f5e2", edge: "#f5cf66",
+      });
+      if (!reduced) {
+        this.host.vfx.spawn("streak.mark", {
+          x: sx, y: sy, facing: this.facing, rotation: deg, scale: 0.82,
+          core: "#ffffff", colour: "#b2f5e2", edge: "#f5cf66",
+        });
+      }
+      if (b.grounded) {
+        const dustCol = surfaceDustColour(this.world?.lastSurface ?? "stone", surfaceMicroZone(this.world));
+        this.host.vfx.spawn("dust.kick", {
+          x: b.x - this.facing * 5, y: b.y, facing: -this.facing,
+          scale: reduced ? 0.56 : 0.76, colour: dustCol,
+        });
+      }
     }
     this.anim = { role: id, t: 0, hitAt: def.hits[0]?.at ?? null, clipHitAt: def.clipHitAt, hidden: false, flame: 0, wind: def.wind };
     // a dive started in the air shows its air drawings from the first frame (never the planted lunge, in mid-air)
@@ -1860,13 +1904,16 @@ export class Zhusha {
         // FX v2: the muzzle blast (pivot = her soles at the cast), then the bolt flies (Worker B 10-21): e_bolt draws
         // it along her palm's line (82 art px up); tickBolt bursts e_hit where it strikes a foe or ends its reach
         const sl = Math.abs(this.slope) > 0.02 ? this.slope : 0;
+        const pitchRad = b.grounded ? this.slopeRad : 0;
+        const deg = (f * pitchRad * 180) / Math.PI;
+        const reduced = !!s.feel.reducedMotion;
         const real = this.playFx("e_muzzle", { x: b.x, y: this.soleY, facing: f, slope: sl });
         if (real) {
           this.bolt?.fx?.stop();
           const reach = r ? (r[0] + r[2]) * H : len;
           const by0 = this.soleY - 82 * ART_PX;
           this.bolt = { x0: b.x, y: by0, dir: f, slope: sl, t: 0, len: reach, fx: this.playFxHandle("e_bolt", { x: b.x, y: this.soleY, facing: f, slope: sl }) };
-          if (!s.feel.reducedMotion) {
+          if (!reduced) {
             s.vfx.spawn("embers.gold", { x: b.x + f * 0.42 * BODY_H, y: by0, facing: f, params: { count: 6, areaW: 14, areaH: 10 } });
             s.vfx.spawn("sparks.hit", { x: b.x + f * 0.48 * BODY_H, y: by0, facing: f, scale: 0.68, colour: "#9fe4ff", edge: "#f5d25c" });
           }
@@ -1874,7 +1921,22 @@ export class Zhusha {
           s.vfx.spawn("streak.thrust", { x: b.x + f * ((r?.[0] ?? 0.3) * H + len / 2), y: b.y - 0.6 * BODY_H, facing: f, scale: [len / 168, 1.6], colour: "#8fdcff", edge: "#2a6fb8" });
           s.vfx.spawn("burst.hit", at(0.7, 0.6));
           s.vfx.spawn("sparks.hit", at(0.8, 0.6));
-          s.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -f });
+        }
+        // Slope-pitched jade-gold release seal & surface-matched recoil kick-off dust on E ofuda discharge (zero ring.small)
+        if (!reduced) {
+          s.vfx.spawn("streak.mark", {
+            x: b.x + f * Math.cos(pitchRad) * 0.42 * BODY_H,
+            y: b.y - 0.58 * BODY_H + f * Math.sin(pitchRad) * 0.42 * BODY_H,
+            facing: f, rotation: deg, scale: 0.94,
+            core: "#ffffff", colour: "#9ef0d6", edge: "#f5cf66",
+          });
+        }
+        if (b.grounded) {
+          const dustCol = surfaceDustColour(this.world?.lastSurface ?? "stone", surfaceMicroZone(this.world));
+          s.vfx.spawn("dust.kick", {
+            x: b.x - f * 4, y: b.y, facing: -f,
+            scale: reduced ? 0.58 : 0.82, colour: dustCol,
+          });
         }
         s.feel.freeze(E.hold);
         if (E.flash > 0) s.feel.impactFrame("invert", E.flash);

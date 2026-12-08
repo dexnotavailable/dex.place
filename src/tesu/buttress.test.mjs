@@ -2088,3 +2088,56 @@ test("Round 47 W26: Western Pass / Kagami distant sea-stack wet-limestone tide r
     assert.ok(sp && sp.plane === "mid" && sp.kind === "sky.fallsmist" && sp.frames === 6 && sp.reflect === true, `W26 ${id} registered cleanly`);
   }
 });
+
+test("Round 48 W27: Great Massif mid-shelf waterfall mist puffs & Kumoji Viaduct pier-to-rock mossy corbels", () => {
+  const world = buildWorld();
+
+  // 1. All 3 Kagami Great Massif cliff-ledge waterfall mist puffs use silky mirrored deckMist+haze (0 P.ink)
+  for (const id of ["kagami-massif-shelf-mist-top", "kagami-massif-shelf-mist-main", "kagami-massif-shelf-mist-w"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "mid" && sp.kind === "cascadespray" && sp.p?.deckMist === true && sp.p?.haze === true && sp.frames === 6 && sp.reflect === true,
+      `W27 ${id} registered cleanly`,
+    );
+    const sb = painter("cascadespray").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(sb[2] - sb[0]) + 4, Math.ceil(sb[3] - sb[1]) + 4, Math.floor(sb[0]) - 2, Math.floor(sb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("cascadespray").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("cascadespray").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f2.px[i]) diff++;
+      if (f0.px[i] === P.ink || f2.px[i] === P.ink) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W27 ${id} paints 0 P.ink (got ${inkPx})`);
+    assert.ok(diff >= 30, `W27 ${id} cliff-ledge mist puff animates smoothly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. All 4 Kumoji Viaduct pier-to-monolith footing corbels paint dry chiseled mossy limestone (0 P.ink, 0 waterline P.jade)
+  const karstSet = new Set(P.karst);
+  const jadeSet = new Set(P.jade);
+  for (const id of ["kumoji-pier-corbel-279", "kumoji-pier-corbel-293", "kumoji-pier-corbel-307", "kumoji-pier-corbel-321"]) {
+    const pc = world.sprites.find((p) => p.id === id);
+    assert.ok(pc && pc.plane === "play" && pc.kind === "cliffcorbel" && pc.frames === 1 && pc.reflect === false, `W27 ${id} registered cleanly`);
+    const pb = painter("cliffcorbel").bounds(pc.p);
+    const buf = new IdxBuf(Math.ceil(pb[2] - pb[0]) + 4, Math.ceil(pb[3] - pb[1]) + 4, Math.floor(pb[0]) - 2, Math.floor(pb[1]) - 2);
+    painter("cliffcorbel").paint(ctxFor(buf, 1, 0, 0, pc.seed), pc.p);
+    let inkPx = 0, jadePx = 0, karstPx = 0;
+    for (let i = 0; i < buf.px.length; i++) {
+      const v = buf.px[i];
+      if (!v) continue;
+      if (v === P.ink) inkPx++;
+      if (jadeSet.has(v)) jadePx++;
+      if (karstSet.has(v)) karstPx++;
+    }
+    assert.equal(inkPx, 0, `W27 ${id} paints 0 P.ink (got ${inkPx})`);
+    assert.equal(jadePx, 0, `W27 ${id} paints 0 waterline P.jade on dry cliff footing (got ${jadePx})`);
+    assert.ok(karstPx >= 900, `W27 ${id} paints rich chiseled limestone strata (got ${karstPx}px)`);
+  }
+
+  // 3. All 3 Kumoji Viaduct pier footing vines drape cleanly on play plane
+  for (const id of ["kumoji-pier-vines-279", "kumoji-pier-vines-293", "kumoji-pier-vines-321"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.reflect === false, `W27 ${id} registered cleanly`);
+  }
+});

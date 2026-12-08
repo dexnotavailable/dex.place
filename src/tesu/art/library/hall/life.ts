@@ -144,6 +144,18 @@ export const gateTassels = definePainter<GateTasselsP>("hall.gatetassels", {
         c.buf.set(X, Y + 1, P.gold[1]!);
       }
     }
+
+    // 3. Subtle breathing jade-and-gold catchlight shimmer on Moon Gate's twin overhead canopy bracket sets (Round 48 P28)
+    for (const [bi, sx] of ([-1, 1] as const).entries()) {
+      const bp = 0.5 + 0.5 * Math.sin(ph + bi * Math.PI + 0.4);
+      if (bp < 0.45) continue;
+      const bx = sx * (pw + 0.04 * H);
+      const by = py0 - 5;
+      const X = Math.round(c.X(bx)), Y = Math.round(c.Y(by));
+      c.buf.set(X, Y, bp > 0.78 ? P.gold[0]! : P.jade[1]!);
+      c.buf.set(X - sx, Y, P.gold[1]!);
+      if (bp > 0.72) c.buf.set(X, Y - 1, P.paper[0]!);
+    }
   },
 });
 

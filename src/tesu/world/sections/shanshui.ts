@@ -113,6 +113,22 @@ export function shanshui(b: WorldBuilder): void {
     const top = yAt(h(xH)) + h(2.50);
     b.piece("play", "pillar", h(xH), top, { w: h(wH), h: h(226) - top, spur: true }, { z: -2, seed: 7919 * sk });
   });
+  // Round 48 W27: Chiseled mossy limestone corbel footing lips (`cliffcorbel`, 0 P.ink, 0 waterline cyan) & draping
+  // cliff vines softening Kumoji Viaduct's 4 main pier-to-monolith footing joins (279..321 H; explicit seeds -> 0 reseed!)
+  ([[279, 154, 34, 6272], [293, 162, 36, 6273], [307, 148, 32, 6274], [321, 152, 34, 6275]] as const).forEach(([xH, w, hh, sk]) => {
+    b.sprite({
+      id: `kumoji-pier-corbel-${xH}`, plane: "play", kind: "cliffcorbel",
+      x: h(xH), y: yAt(h(xH)) + h(2.74), p: { w, h: hh },
+      frames: 1, fps: 1, reflect: false, seed: 7919 * sk,
+    });
+  });
+  ([[279, 76, 44, 0.8, 6276], [293, 82, 46, 2.7, 6277], [321, 74, 42, 4.5, 6278]] as const).forEach(([xH, w, hh, phase, sk]) => {
+    b.sprite({
+      id: `kumoji-pier-vines-${xH}`, plane: "play", kind: "swayvine",
+      x: h(xH), y: yAt(h(xH)) + h(2.62), p: { w, h: hh, count: 3, phase },
+      frames: 6, fps: 6, reflect: false, seed: 7919 * sk,
+    });
+  });
   // the station's edge: a rail where the cars come in from the open air (gone once the
   // Kumo-bashi is down: the bridge carries on from it); the road runs right up to it, so she
   // stops with her feet on the platform

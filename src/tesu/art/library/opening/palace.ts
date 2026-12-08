@@ -1784,6 +1784,64 @@ export const keepGlow = definePainter<KeepGlowP>("op.keepglow", {
   },
 });
 
+/**
+ * Live 8-frame subtle warm interior temple-candlelight behind Foxiang Ge's ground-floor 1F carved
+ * sanctuary doors and flanking 1F lattice bays (pixel-locked 1:1 to `public/tesu/art/palace-keep/00.webp`
+ * at anchor `ax=570, ay=1254`, compact `560x124` sprite keeping 1F/2F empty gap out of VRAM, Round 48 P28).
+ * Preserves every 5px carved oxblood lattice rib, horizontal transom, crimson column & marble balustrade!
+ */
+export const keepGlow1F = definePainter<KeepGlowP>("op.keepglow1f", {
+  bounds() {
+    return [-280, -282, 280, -158];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+
+    // 12 carved 1F lattice leaves: 4 outer bays, 4 inner bays, and 4 grand central sanctuary doors
+    const bays1F: readonly [number, number, number, number, number, boolean][] = [
+      // [x0, x1, y0, y1, phaseOff, isCenterDoor]
+      [-276, -257, -270, -168, 0.45, false],
+      [-247, -228, -270, -168, 1.25, false],
+      [-192, -172, -274, -164, 2.05, false],
+      [-162, -142, -274, -164, 0.85, false],
+      [ -93,  -54, -278, -162, 0.00, true],
+      [ -45,   -6, -278, -162, 0.90, true],
+      [   4,   43, -278, -162, 1.75, true],
+      [  52,   91, -278, -162, 2.60, true],
+      [ 140,  160, -274, -164, 1.45, false],
+      [ 170,  190, -274, -164, 2.30, false],
+      [ 226,  245, -270, -168, 3.05, false],
+      [ 255,  274, -270, -168, 0.65, false],
+    ];
+    for (const [x0, x1, y0, y1, off, isCenter] of bays1F) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + off) + 0.14 * Math.cos(ph * 2 - off * 0.7);
+      const cx = (x0 + x1) * 0.5;
+      const hw = (x1 - x0) * 0.5;
+      const span = y1 - y0;
+      fill(c, x0, y0, x1 + 1, y1 + 1, (x, y) => {
+        const lx = Math.floor(c.lx(x + 0.5)), ly = Math.floor(c.ly(y + 0.5));
+        // Preserve outer door stile borders & horizontal mid-rail transoms in palace-keep/00.webp
+        if (lx <= x0 + 1 || lx >= x1 - 1 || ly <= y0 + 1 || ly >= y1 - 1) return 0;
+        if (ly >= -220 && ly <= -215) return 0;
+        // Preserve crisp 5px carved oxblood lattice fretwork ribs matching 2F/3F & East/West Halls
+        const mx = (((lx - x0) % 5) + 5) % 5;
+        const my = (((ly - y0) % 5) + 5) % 5;
+        if (mx === 0 || my === 0) return 0;
+        const v = clamp((ly - y0) / span, 0, 1);
+        const edge = 1 - (Math.abs(lx - cx) / Math.max(1, hw)) * 0.34;
+        const centerBoost = isCenter ? 0.08 : -0.05;
+        const warm = clamp((0.18 + v * 0.44 + centerBoost) * edge + (pulse - 0.5) * 0.22, 0, 1);
+        if (v < 0.22 && bayer4(x, y) > warm * 1.45) return 0;
+        if (warm > 0.76) return P.ember[1]!;
+        if (warm > 0.54) return P.ember[2]!;
+        if (warm > 0.34) return P.ember[3]!;
+        return P.ember[4]!;
+      });
+    }
+  },
+});
+
 export interface WingGlowP {
   /** Skip 1F central 4-leaf door bay on `palace-wing-w` so the open swinging `op.doors` entrance stays 100% untouched (Round 46 P26). */
   noCenterDoor?: boolean;

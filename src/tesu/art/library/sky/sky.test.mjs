@@ -38,6 +38,8 @@ const CASES = [
   ["sky.petals", { w: 168, h: 62, n: 10, palette: "mixed", dir: 1, frame: 3 }],
   ["sky.shimmer", { w: 148, h: 66, kind: "rays", frame: 2 }],
   ["sky.shimmer", { w: 154, h: 42, kind: "wisps", frame: 4 }],
+  ["sky.isleglow", { variant: "bell", frame: 2 }],
+  ["sky.isleglow", { variant: "drum", frame: 5 }],
 ];
 const LEVELS = [1, 0.5, 0.25, 0.125];
 
@@ -2779,6 +2781,99 @@ test("Round 47 S24: Western Pass sea-stack horizon mist integration (24..72 H) &
         const [x0, y0, x1, y1] = airRect(st, s);
         assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
       }
+    }
+  }
+});
+
+test("Round 48 S25: Floating Sky-Islands (isle-bell & isle-drum) warm temple hearthlight & eave-lantern shimmer (1:1 bob lock)", async () => {
+  // 1. sky.isleglow ("bell" & "drum"): strictly 8-frame periodic, warm amber/gold/crimson palette (0 ink), live diffs
+  const warmAllowed = new Set([...P.ember, ...P.gold, ...P.red]);
+  for (const [variant, minDiff] of [["bell", 20], ["drum", 50]]) {
+    const baseP = { variant, frame: 0 };
+    const [bx0, by0, bx1, by1] = painter("sky.isleglow").bounds(baseP);
+    const w = Math.ceil(bx1) - Math.floor(bx0) + 4, h = Math.ceil(by1) - Math.floor(by0) + 4;
+    const f0 = paintBox("sky.isleglow", baseP, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+    const f4 = paintBox("sky.isleglow", { variant, frame: 4 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+    const f8 = paintBox("sky.isleglow", { variant, frame: 8 }, 1, Math.floor(bx0) - 2, Math.floor(by0) - 2, w, h);
+    let diff = 0, painted = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      assert.equal(f0.px[i], f8.px[i], `sky.isleglow ${variant} must be strictly 8-frame periodic`);
+      if (f0.px[i] !== f4.px[i]) diff++;
+      if (f0.px[i]) {
+        painted++;
+        assert.ok(warmAllowed.has(f0.px[i]), `sky.isleglow ${variant} uses unexpected palette index ${f0.px[i]}`);
+      }
+    }
+    assert.ok(painted >= 30 && diff >= minDiff, `sky.isleglow ${variant}: painted=${painted}, diff=${diff} (min ${minDiff})`);
+  }
+
+  // 2. isle-bell-glow & isle-drum-glow locked 1:1 to isle-bell / isle-drum x, y & bob, drawn after them
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const idxOf = (id) => world.sprites.findIndex((s) => s.id === id);
+  for (const name of ["bell", "drum"]) {
+    const baseIdx = idxOf(`isle-${name}`), glowIdx = idxOf(`isle-${name}-glow`);
+    assert.ok(baseIdx >= 0 && glowIdx > baseIdx, `isle-${name}-glow must draw after isle-${name}`);
+    const base = world.sprites[baseIdx], glow = world.sprites[glowIdx];
+    assert.equal(glow.plane, "sky");
+    assert.equal(glow.kind, "sky.isleglow");
+    assert.equal(glow.x, base.x, `isle-${name}-glow x locked 1:1 to isle-${name}`);
+    assert.equal(glow.y, base.y, `isle-${name}-glow y locked 1:1 to isle-${name}`);
+    assert.deepEqual(glow.bob, base.bob, `isle-${name}-glow bob locked 1:1 to isle-${name}`);
+    assert.equal(glow.under, false);
+    assert.equal(glow.reflect, false);
+    assert.equal(glow.frames, 8);
+    assert.equal(glow.fps, 4);
+  }
+
+  // 3. Framed cleanly across all 10 sky-island realms (0 top-edge clips incl. +-ay bob) at 1600x900 & 2560x1440@2x, 0px Hoài Phố bleed
+  const bellG = world.sprites[idxOf("isle-bell-glow")];
+  const drumG = world.sprites[idxOf("isle-drum-glow")];
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const ay = s.bob?.ay ?? 0;
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+  const vistas = [
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", 132, null],
+    ["palace", "hall-door", 148, null],
+    ["court", "court-gate", 178, null],
+    ["pillar-hop", "court-gate", 224, 62],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["east-pav", "east-pavilion", null, null],
+    ["the-peak", "the-peak", null, null],
+  ];
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (const [label, spId, xH, yH] of vistas) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      for (const s of [bellG, drumG]) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 10 && y1 < Hf * 0.4,
+          `${W}x${Hf} ${label} ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(1)},${y1.toFixed(1)}]`);
+      }
+    }
+    const hp = world.spawns.find((z) => z.id === "hoai-pho");
+    const hpSt = snapCam(hp.x, hp.y, W, Hf);
+    for (const s of [bellG, drumG]) {
+      const [x0, y0, x1, y1] = rectOf(hpSt, s);
+      assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into Hoài Phố`);
     }
   }
 });

@@ -1370,5 +1370,62 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
     assert.ok(!rVfx.some((v) => v.id === "ring.small"), "Recovery counter-strike never emits ring.small");
     assert.ok(rSounds.includes("tink"), "Recovery counter-strike chimes approved tink cue");
   }
+
+  // 19. Round 48 G29: Zhusha Q wind-up & E ofuda release slope-pitched jade-gold seal gleam + surface-matched stance kick-off dust (reducedMotion-safe, zero ring.small)
+  for (const reduced of [false, true]) {
+    // Q wind-up on steep wet-slate Shiraito ramp
+    const qVfx = [];
+    const zQ = new Zhusha(
+      { ...host(), vfx: { spawn: (id, o) => { qVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } },
+      [132 * H, walkY(shRamp, 132 * H)],
+    );
+    const colQE = new Collision(w.walks, w.walls);
+    colQE.move(zQ.body, 0, 1);
+    zQ.snapSlope(colQE);
+    zQ.facing = 1;
+    const inpQ = new FakeInput();
+    inpQ.tick = 1;
+    zQ.update(inpQ, colQE);
+    qVfx.length = 0;
+    inpQ.tick = 2;
+    inpQ.press("skill");
+    zQ.update(inpQ, colQE);
+    assert.ok(qVfx.some((v) => v.id === "flash.gold" && v.colour === "#a8f2dc" && v.edge === "#f5cf66"), `Q wind-up emits jade-gold seal gleam (reduced=${reduced})`);
+    const qStreak = qVfx.find((v) => v.id === "streak.mark" && v.colour === "#a8f2dc");
+    assert.equal(!!qStreak, !reduced, "Q wind-up slope-pitched seal streak honors reducedMotion");
+    if (qStreak) assert.ok(Math.abs(qStreak.rotation) > 8, "Q wind-up seal streak pitches cleanly along slopeRad");
+    assert.ok(qVfx.some((v) => v.id === "dust.kick" && v.colour === "#8ba0ad"), `Q wind-up emits surface-matched wet-slate stance kick-off dust (reduced=${reduced})`);
+    assert.ok(!qVfx.some((v) => v.id === "ring.small"), "Q wind-up never emits ring.small");
+
+    // E ofuda wind-up & release discharge on steep wet-slate Shiraito ramp
+    const eVfx = [];
+    const zE = new Zhusha(
+      { ...host(), vfx: { spawn: (id, o) => { eVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } },
+      [132 * H, walkY(shRamp, 132 * H)],
+    );
+    colQE.move(zE.body, 0, 1);
+    zE.snapSlope(colQE);
+    zE.facing = 1;
+    const inpE = new FakeInput();
+    inpE.tick = 1;
+    zE.update(inpE, colQE);
+    eVfx.length = 0;
+    inpE.tick = 2;
+    inpE.press("e");
+    zE.update(inpE, colQE);
+    assert.ok(eVfx.some((v) => v.id === "flash.gold" && v.colour === "#b2f5e2" && v.edge === "#f5cf66"), `E wind-up emits jade-gold ofuda seal gleam (reduced=${reduced})`);
+    assert.ok(eVfx.some((v) => v.id === "dust.kick" && v.colour === "#8ba0ad"), `E wind-up emits surface-matched wet-slate stance brace dust (reduced=${reduced})`);
+    // Advance through E ofuda release tick (case "rail")
+    eVfx.length = 0;
+    for (let k = 0; k < 20; k++) {
+      inpE.tick++;
+      zE.update(inpE, colQE);
+    }
+    const eRelStreak = eVfx.find((v) => v.id === "streak.mark" && v.colour === "#9ef0d6");
+    assert.equal(!!eRelStreak, !reduced, "E ofuda release slope-pitched jade-gold seal streak honors reducedMotion");
+    if (eRelStreak) assert.ok(Math.abs(eRelStreak.rotation) > 8, "E ofuda release seal streak pitches cleanly along slopeRad");
+    assert.ok(eVfx.some((v) => v.id === "dust.kick" && v.colour === "#8ba0ad"), `E ofuda release emits surface-matched wet-slate recoil kick-off dust (reduced=${reduced})`);
+    assert.ok(!eVfx.some((v) => v.id === "ring.small"), "E ofuda release never emits ring.small");
+  }
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

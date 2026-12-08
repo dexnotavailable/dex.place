@@ -938,6 +938,15 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.equal(shotBuf.includes("EXIF"), false, "tesu-shot.webp must not carry EXIF");
   assert.equal(shotBuf.includes("XMP "), false, "tesu-shot.webp must not carry XMP");
   assert.equal(shotBuf.includes("ICCP"), false, "tesu-shot.webp must not carry ICCP");
+  // Round 48 guards: ST27 Gallery Lightbox & piece-page Home/End keyboard navigation, plus mobile Docs TOC
+  // active-section tracking (aria-current="location" + golden bar parity + inset focus ring)
+  const keysSrc = readFileSync(new URL("./motion/keys.ts", import.meta.url), "utf8");
+  assert.match(galSrc, /else if \(e\.key === "Home"\)[\s\S]*?show\(0, -1\)/);
+  assert.match(galSrc, /else if \(e\.key === "End"\)[\s\S]*?show\(n - 1, 1\)/);
+  assert.match(keysSrc, /if \(\(e\.key === "Home" \|\| e\.key === "End"\) && document\.querySelector\("\.page--piece"\)\)/);
+  assert.match(tocSrc, /const mobileLinks = Array\.from\(document\.querySelectorAll<HTMLAnchorElement>\('\.jump--toc \.toc-list a\[href\^="#"\]'\)\);/);
+  assert.match(tocSrc, /mobileLinks\[i\]\?\.setAttribute\("aria-current", "location"\);/);
+  assert.match(docsCss, /\.jump__panel \.toc-list a\[aria-current\] \{\s*background: var\(--yellow-t\);\s*box-shadow: inset 3px 0 0 var\(--gold\);\s*color: var\(--ink\);\s*font-weight: 700;\s*\}/);
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

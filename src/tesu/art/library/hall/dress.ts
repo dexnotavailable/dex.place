@@ -118,6 +118,10 @@ export function dressHall(b: WorldBuilder): void {
   // the gate in the middle now)
   const fd = sv("hall-front-doors");
   b.piece("play", "hall.endwall", X(0.4), FY, { side: -1, wall: fd.x1 - X(0.4) + h(0.55), doorAt: fd.x0 - X(0.4), doorW: fd.x1 - fd.x0, doorH: FY - fd.y0, top: FY - GY + h(0.2), out: h(16), day: 0.8, at: at(X(0.4), FY) }, { z: 1 });
+  // Round 48 P28: Twin forged-bronze & oiled-paper breathing entrance wall sconces flanking the Hall 1F front doors!
+  const scY = FY - Math.round((FY - fd.y0) * 0.72);
+  b.sprite({ id: "hall-entrance-sconce-w", plane: "play", kind: "hall.sconce", x: fd.x0 - 15, y: scY, p: { side: -1, phase: 0.16 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7952 });
+  b.sprite({ id: "hall-entrance-sconce-e", plane: "play", kind: "hall.sconce", x: fd.x1 + 15, y: scY, p: { side: 1, phase: 0.62 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7953 });
   b.piece("play", "hall.endwall", X(33.6), FY, { side: 1, wall: h(2.4), doorAt: 0, doorW: 0, doorH: 0, top: h(9.6), out: h(16), day: 0, at: at(X(33.6), FY) }, { z: 1 });
 
   // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)

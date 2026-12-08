@@ -900,4 +900,16 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   for (let ly = 0; ly <= 4; ly++) for (let lx = -62; lx <= 62; lx++) if (plBuf.get(100 + lx, 150 + ly) !== 0) bottomLipPx++;
   assert.equal(canvasLeak, 0, `hall.piclamp paints 0px inside artwork canvas (got ${canvasLeak})`);
   assert.ok(bottomLipPx >= 10, `hall.piclamp paints gliding gilded bottom-lip catchlight (${bottomLipPx} px)`);
+
+  // Round 48 P28: Foxiang Ge ground-floor 1F sanctuary hearthlight (`palace-keep-1f-glow`, `op.keepglow1f`, 8f @ 4fps) +
+  // Hall 1F entrance doorway wall sconces (`hall-entrance-sconce-{w,e}`, `hall.sconce`, 8f @ 5fps) & Moon Gate bracket glints!
+  const keep1f = w.sprites.find((s) => s.id === "palace-keep-1f-glow" && s.kind === "op.keepglow1f");
+  assert.ok(keep1f && (keep1f.frames ?? 1) >= 8 && (keep1f.fps ?? 0) >= 4, `Foxiang Ge 1F sanctuary glow live (${keep1f?.frames}f @ ${keep1f?.fps}fps)`);
+  for (const id of ["hall-entrance-sconce-w", "hall-entrance-sconce-e"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "hall.sconce");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Hall 1F entrance sconce ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  checkAnimDiff("op.keepglow1f", {}, 0, 4, 2500);
+  checkAnimDiff("hall.sconce", { side: -1, phase: 0.16 }, 0, 4, 40);
+  checkAnimDiff("hall.gatetassels", { rad: 154, cy: 156 }, 0, 4, 60);
 });

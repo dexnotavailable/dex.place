@@ -22,6 +22,7 @@ function spy(reduced: MediaQueryList): void {
   const ind = toc?.querySelector<HTMLElement>(".dtoc__ind");
   if (!toc || !ind) return;
   const links = Array.from(toc.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
+  const mobileLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.jump--toc .toc-list a[href^="#"]'));
   const targets = links
     .map((a) => document.getElementById(decodeURIComponent(a.hash.slice(1))))
     .filter((el): el is HTMLElement => el !== null);
@@ -64,6 +65,8 @@ function spy(reduced: MediaQueryList): void {
     const prev = current;
     links[prev]?.removeAttribute("aria-current");
     links[i]?.setAttribute("aria-current", "location");
+    mobileLinks[prev]?.removeAttribute("aria-current");
+    mobileLinks[i]?.setAttribute("aria-current", "location");
     current = i;
     if (jump || prev < 0 || reduced.matches || Math.abs(i - prev) > 1) snapTo(i);
     else place(i);

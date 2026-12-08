@@ -23,6 +23,15 @@ export function initKeys(): void {
       window.location.assign(document.documentElement.dataset.embed === "world" ? "/gallery/?embed=world" : "/gallery/");
       return;
     }
+    if ((e.key === "Home" || e.key === "End") && document.querySelector(".page--piece")) {
+      const strip = document.querySelectorAll<HTMLAnchorElement>(".film__link");
+      const dest = e.key === "Home" ? strip[0] : strip[strip.length - 1];
+      if (dest && !dest.classList.contains("is-here")) {
+        e.preventDefault();
+        dest.click();
+      }
+      return;
+    }
     const link = Array.from(targets).find((a) => a.dataset.key === e.key);
     if (link) {
       e.preventDefault();

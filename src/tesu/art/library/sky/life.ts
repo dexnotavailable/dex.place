@@ -515,3 +515,116 @@ export const shimmer = definePainter<ShimmerP>("sky.shimmer", {
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// 4. sky.isleglow — Floating Sky-Island (Bell & Drum) warm temple hearthlight & eave-lantern glints
+// ---------------------------------------------------------------------------
+export interface IsleGlowP {
+  /** Which floating sky palace ("bell" or "drum"), anchored 1:1 to isle-bell / isle-drum (0px seam). */
+  variant: "bell" | "drum";
+  /** 8-frame breathing / swaying cycle (0..7). */
+  frame?: number;
+}
+
+export const isleGlow = definePainter<IsleGlowP>("sky.isleglow", {
+  bounds(p) {
+    return p.variant === "bell" ? [-24, -58, 24, -15] : [-34, -75, 34, -22];
+  },
+  paint(c, p) {
+    const f = (((p.frame ?? 0) % SKY_LIFE_FRAMES) + SKY_LIFE_FRAMES) % SKY_LIFE_FRAMES;
+    const phase = (f / SKY_LIFE_FRAMES) * Math.PI * 2;
+    const cHot = P.ember[0]!;     // #fff4d6 luminous warm candlelight peak
+    const cWarm = P.ember[1]!;    // #ffe0a3 bright sanctuary amber
+    const cAmber = P.ember[2]!;   // #f8bd6c mid temple amber
+    const cDeep = P.ember[3]!;    // #e08c46 deep hearth amber
+    const cGold0 = P.gold[0]!;    // #fff7c6 bright sunlit gold glint
+    const cGold1 = P.gold[1]!;    // #ffe27c antique gold
+    const cRed1 = P.red[1]!;      // #ff7a55 warm crimson-orange lantern glow
+    const cRed3 = P.red[3]!;      // #ca3220 crimson lacquer eave-lantern cap
+
+    const plotCell = (lx: number, ly: number, col: number): void => {
+      const xa = Math.max(c.buf.ox, Math.floor(c.X(lx)));
+      const xb = Math.min(c.buf.x1, Math.ceil(c.X(lx + 1)));
+      const ya = Math.max(c.buf.oy, Math.floor(c.Y(ly)));
+      const yb = Math.min(c.buf.y1, Math.ceil(c.Y(ly + 1)));
+      for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) c.buf.set(x, y, col);
+    };
+
+    const paintBay = (x0: number, x1: number, y0: number, y1: number, phOff: number): void => {
+      const br = 0.5 + 0.5 * Math.sin(phase + phOff);
+      // Only paint interior amber cells on the warmer half-cycles so windows gently breathe over baked pixels
+      const core = br > 0.72 ? cHot : br > 0.44 ? cWarm : cAmber;
+      const rim = br > 0.62 ? cWarm : br > 0.30 ? cAmber : cDeep;
+      const midY = Math.floor((y0 + y1) / 2);
+      for (let ly = y0; ly <= y1; ly++) {
+        for (let lx = x0; lx <= x1; lx++) {
+          const isCenter = ly === midY || (ly === midY + 1 && x1 - x0 >= 1);
+          if (br < 0.22 && !isCenter) continue;
+          plotCell(lx, ly, isCenter ? core : rim);
+        }
+      }
+    };
+
+    const paintEaveLantern = (ex: number, ey: number, phOff: number): void => {
+      const sway = Math.sin(phase + phOff);
+      const dx = sway > 0.42 ? 1 : sway < -0.42 ? -1 : 0;
+      const pulse = 0.5 + 0.5 * Math.sin(phase * 2 + phOff);
+      plotCell(ex, ey, cRed3);
+      plotCell(ex + dx, ey + 1, pulse > 0.55 ? cGold0 : cWarm);
+      plotCell(ex + dx, ey + 2, pulse > 0.45 ? cRed1 : cRed3);
+    };
+
+    if (p.variant === "bell") {
+      // 1F sanctuary amber lattice bays (preserving vertical dark timber mullions at lx = -3, 0, +3 pixel-exact!)
+      paintBay(-5, -4, -22, -20, 0.0);
+      paintBay(-2, -1, -22, -20, 0.75);
+      paintBay(1, 2, -22, -20, 1.5);
+      paintBay(4, 5, -22, -20, 2.25);
+      paintBay(9, 10, -21, -20, 3.0);
+      // 2F open belfry hanging bronze bell sunlit metallic catchlight
+      const bellGlint = Math.sin(phase + 0.4);
+      if (bellGlint > -0.15) {
+        plotCell(0, -37, bellGlint > 0.45 ? cGold0 : cGold1);
+        if (bellGlint > 0.35) plotCell(0, -36, cGold1);
+      }
+      // Golden spire finial sunlit micro-glint
+      if (f === 2 || f === 3) {
+        plotCell(0, -55, f === 3 ? cGold0 : cGold1);
+        if (f === 3) plotCell(-1, -55, cWarm);
+      }
+      // 4 delicate swaying upturned-eave micro-lanterns (2F & 1F jade roof eave tips)
+      paintEaveLantern(-17, -43, 0.2);
+      paintEaveLantern(17, -43, 1.8);
+      paintEaveLantern(-21, -28, 3.4);
+      paintEaveLantern(21, -28, 5.0);
+    } else {
+      // Drum Palace 1F sanctuary lattice bays (preserving mullions at lx = -15, -9, -5, -1, +4, +8, +14 pixel-exact!)
+      paintBay(-17, -16, -30, -27, 0.3);
+      paintBay(-14, -13, -30, -27, 1.0);
+      paintBay(-8, -7, -30, -27, 1.7);
+      paintBay(-4, -3, -30, -27, 2.4);
+      paintBay(1, 2, -30, -27, 3.1);
+      paintBay(5, 6, -30, -27, 3.8);
+      paintBay(12, 13, -30, -27, 4.5);
+      paintBay(15, 16, -30, -27, 5.2);
+      // 2F flanking sanctuary lattice windows
+      paintBay(-16, -15, -51, -48, 0.9);
+      paintBay(13, 14, -51, -48, 3.6);
+      // 2F central imperial crimson drum gilded tack-rim catchlights
+      const drumW = Math.sin(phase + 1.1);
+      const drumE = Math.sin(phase + 4.2);
+      if (drumW > 0.0) plotCell(-6, -50, drumW > 0.55 ? cGold0 : cGold1);
+      if (drumE > 0.0) plotCell(5, -50, drumE > 0.55 ? cGold0 : cGold1);
+      // Golden spire finial sunlit micro-glint (staggered out of phase with Bell Palace!)
+      if (f === 5 || f === 6) {
+        plotCell(0, -72, f === 6 ? cGold0 : cGold1);
+        if (f === 6) plotCell(-1, -72, cWarm);
+      }
+      // 4 delicate swaying upturned-eave micro-lanterns (2F & 1F jade roof eave horns)
+      paintEaveLantern(-31, -60, 0.6);
+      paintEaveLantern(30, -60, 2.3);
+      paintEaveLantern(-32, -38, 3.9);
+      paintEaveLantern(31, -38, 5.4);
+    }
+  },
+});

@@ -153,6 +153,8 @@ export function palace(b: WorldBuilder): void {
   artSprite(b, "palace-keep", "/tesu/art/palace-keep/", h(160.2), FLOOR_Y, 1.0, 900, false);
   // 2b. Subtle warm breathing interior temple-candlelight behind Foxiang Ge's carved 2F & 3F lattice windows (Round 33 P13)
   b.sprite({ id: "palace-keep-lattice-glow", plane: "play", kind: "op.keepglow", x: h(160.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7770 });
+  // 2b-ii. Ground-floor 1F sanctuary doors & flanking 1F lattice hearthlight (compact 1F band, Round 48 P28)
+  b.sprite({ id: "palace-keep-1f-glow", plane: "play", kind: "op.keepglow1f", x: h(160.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7951 });
   // 2c. Six delicate swaying antique-bronze corner eave wind-bells (*fūrin*) bolted 0px flush onto Foxiang Ge's upturned
   //     1F, 2F & 3F jade roof eaves with fluttering vermilion silk *tanzaku* slips (compact 32x48 sprites, Round 47 P27)
   const keepBells: readonly [string, number, number, number, -1 | 1, number][] = [

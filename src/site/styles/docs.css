@@ -376,6 +376,16 @@
   min-height: 44px;
   padding: 8px 12px;
 }
+.jump__panel .toc-list a[aria-current] {
+  background: var(--yellow-t);
+  box-shadow: inset 3px 0 0 var(--gold);
+  color: var(--ink);
+  font-weight: 700;
+}
+.jump__panel .dside__link:focus-visible, .jump__panel .toc-list a:focus-visible {
+  outline: 2px solid var(--azure);
+  outline-offset: -2px;
+}
 @media (prefers-reduced-motion: no-preference) {
   .jump[open] .jump__panel { animation: rv-fade 140ms linear, jump-in 280ms var(--ease-spring); }
 }

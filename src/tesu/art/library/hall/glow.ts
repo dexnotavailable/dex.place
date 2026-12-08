@@ -670,3 +670,78 @@ export const brazierGlow = definePainter<BrazierGlowP>("hall.brazierglow", {
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// Hall 1F entrance wall sconces (Round 48 P28): forged antique-bronze wall bracket
+// & breathing warm oiled-paper sconce lantern flanking the crimson front doors!
+// ---------------------------------------------------------------------------
+export interface SconceP {
+  /** Side relative to doorway (-1 left jamb arm pointing left, +1 right jamb arm pointing right). */
+  side?: -1 | 1;
+  phase?: number;
+  frame?: number;
+}
+
+export const sconce = definePainter<SconceP>("hall.sconce", {
+  bounds() {
+    return [-16, -24, 16, 22];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const side = p.side ?? 1;
+    const flick = clamp(0.5 + 0.5 * Math.sin(ph) + 0.16 * Math.cos(ph * 2 + 0.8), 0, 1);
+
+    // 1. Forged antique-bronze wall backplate & curved scroll bracket arm (`x = 0 -> side * 5`)
+    const plateX = -side * 5;
+    rect(c, plateX - 2.5, -14, plateX + 2.5, 10, (_X, _Y, lx, ly) => {
+      if (Math.abs(lx - plateX) > 2.1 || ly < -13.5 || ly > 9.5) return 0;
+      if (Math.abs(lx - plateX) > 1.3 || ly < -12 || ly > 8) return P.umber[5]!;
+      return ly < -2 ? P.bronze[2]! : P.bronze[3]!;
+    });
+    // Horizontal iron/bronze scroll arm supporting lantern cap
+    rect(c, Math.min(plateX, 1), -12.5, Math.max(plateX, 1), -9.5, (_X, _Y, _lx, ly) => (ly < -11.2 ? P.gold[1]! : P.umber[5]!));
+
+    // 2. Sculpted hexagonal oiled-paper sconce lantern with breathing warm candle core (zero exterior dot spray!)
+    rect(c, -7.5, -11.5, 7.5, 12.5, (X, Y, lx, ly) => {
+      // Flared bronze pagoda cap (-11..-7)
+      if (ly >= -11.0 && ly < -7.0) {
+        const hw = 1.8 + ((ly + 11.0) / 4.0) * 5.0;
+        if (Math.abs(lx) > hw) return 0;
+        if (Math.abs(lx) > hw - 1.05 || ly > -7.9) return P.umber[5]!;
+        return lx < 0.3 ? P.gold[1]! : P.bronze[2]!;
+      }
+      // Oiled-paper lantern panes (-7..7)
+      if (ly >= -7.0 && ly <= 7.0) {
+        const bt = (ly + 7.0) / 14.0;
+        const hw = 5.4 - Math.abs(bt - 0.45) * 1.1;
+        if (Math.abs(lx) > hw) return 0;
+        if (Math.abs(lx) > hw - 1.05) return P.umber[5]!;
+        if (Math.abs(Math.abs(lx) - hw * 0.44) < 0.65) return P.bronze[3]!;
+        const core = Math.hypot((lx - Math.sin(ph) * 0.35) / Math.max(1, hw * 0.85), (bt - (0.52 - flick * 0.04)) * 1.5);
+        if (core < 0.36 + flick * 0.14) return P.paper[0]!;
+        return tn(SCREEN, clamp(0.04 + core * (0.72 - flick * 0.20), 0, 0.90), X, Y, 0.24);
+      }
+      // Tapered bronze finial base (7..11)
+      if (ly > 7.0 && ly <= 11.0) {
+        const hw = 4.6 * (1 - ((ly - 7.0) / 4.0) * 0.65);
+        if (Math.abs(lx) > hw) return 0;
+        if (Math.abs(lx) > hw - 1.0 || ly > 10.1) return P.umber[5]!;
+        return lx < 0.3 ? P.gold[1]! : P.bronze[2]!;
+      }
+      return 0;
+    });
+
+    // 3. Tiny crimson silk pendant tassel & single warm rising dust mote above cap
+    const sway = Math.sin(ph) * 1.1;
+    rect(c, -3, 11, 3, 18.5, (_X, _Y, lx, ly) => {
+      const dy = ly - 11.0;
+      if (dy < 0 || dy > 7.0) return 0;
+      const dx = lx - sway * (dy / 7.0);
+      if (dy < 1.3) return Math.abs(dx) < 1.2 ? P.gold[0]! : 0;
+      return Math.abs(dx) < 1.05 ? (dx < 0 ? P.red[1]! : P.red[3]!) : 0;
+    });
+    const mt0 = (f / 8 + (p.phase ?? 0)) % 1;
+    c.buf.set(Math.round(c.X(Math.sin(ph) * 2.0)), Math.round(c.Y(-13 - mt0 * 7)), mt0 < 0.5 ? P.ember[0]! : P.gold[1]!);
+  },
+});

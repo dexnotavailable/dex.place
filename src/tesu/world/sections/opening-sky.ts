@@ -1085,6 +1085,38 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.44,
     seed: 7919 * 9496,
   });
+  // Round 48 S25 — Floating Sky-Islands (Bell & Drum) living warm sanctuary hearthlight & swaying eave-lantern glints
+  // Locked 1:1 to isle-bell (560, 296, BELL) & isle-drum (740, 282, DRUM) coordinates and bob (explicit seeds 9497..9498!)
+  b.sprite({
+    id: "isle-bell-glow",
+    plane: "sky",
+    kind: "sky.isleglow",
+    x: 560 / rs,
+    y: LAKE_Y - 296 / rs,
+    p: { variant: "bell" },
+    frames: 8,
+    fps: 4,
+    bob: BELL,
+    reflect: false,
+    under: false,
+    fade: 0,
+    seed: 7919 * 9497,
+  });
+  b.sprite({
+    id: "isle-drum-glow",
+    plane: "sky",
+    kind: "sky.isleglow",
+    x: 740 / rs,
+    y: LAKE_Y - 282 / rs,
+    p: { variant: "drum" },
+    frames: 8,
+    fps: 4,
+    bob: DRUM,
+    reflect: false,
+    under: false,
+    fade: 0,
+    seed: 7919 * 9498,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {
