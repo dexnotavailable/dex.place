@@ -1153,38 +1153,79 @@ export class Zhusha {
       this.shake(L.heavyShake + 0.1);
       this.pose.sy.v = 0.84;
       this.pose.sx.v = 1.14;
-      if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: dustCol });
-      // Velocity-scaled, surface-matched twin heel puffs so high drops & Pillar Hop spire leaps feel weighty
-      if (!s.feel.reducedMotion) {
-        s.vfx.spawn("dust.kick", { x: this.body.x - 6, y: this.body.y, facing: -1, scale: velScale, colour: dustCol });
-        s.vfx.spawn("dust.kick", { x: this.body.x + 6, y: this.body.y, facing: 1, scale: velScale, colour: dustCol });
-        if (microZone === "boardwalk") {
-          s.vfx.spawn("embers.gold", {
-            x: this.body.x, y: this.body.y - 2, facing: way,
-            colour: "#d9a96c", edge: "#8f6236",
-            params: { count: 4, areaW: 16, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 140, angle: -90, gravity: 0.015, lifeMin: 16, lifeMax: 26 },
-          });
+      if (surf === "water") {
+        this.spawnWaterWade(this.body.x, this.body.y, way, "landHeavy");
+      } else {
+        if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: dustCol });
+        // Velocity-scaled, surface-matched twin heel puffs so high drops & Pillar Hop spire leaps feel weighty
+        if (!s.feel.reducedMotion) {
+          s.vfx.spawn("dust.kick", { x: this.body.x - 6, y: this.body.y, facing: -1, scale: velScale, colour: dustCol });
+          s.vfx.spawn("dust.kick", { x: this.body.x + 6, y: this.body.y, facing: 1, scale: velScale, colour: dustCol });
+          if (microZone === "boardwalk") {
+            s.vfx.spawn("embers.gold", {
+              x: this.body.x, y: this.body.y - 2, facing: way,
+              colour: "#d9a96c", edge: "#8f6236",
+              params: { count: 4, areaW: 16, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 140, angle: -90, gravity: 0.015, lifeMin: 16, lifeMax: 26 },
+            });
+          }
         }
       }
       this.cue("land", 1, "land", "land", "medium");
     } else if (hs >= L.squashFrom) {
       this.pose.sy.v = 0.92;
       this.pose.sx.v = 1.06;
-      if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6, colour: dustCol });
-      if ((onSlope || onSpire || microZone === "boardwalk") && !s.feel.reducedMotion) {
-        s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: -way, scale: Math.min(0.95, velScale * 0.85), colour: dustCol });
-        if (onSpire) s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: way, scale: Math.min(0.85, velScale * 0.72), colour: dustCol });
-        if (microZone === "boardwalk") {
-          s.vfx.spawn("embers.gold", {
-            x: this.body.x, y: this.body.y - 2, facing: way,
-            colour: "#d9a96c", edge: "#8f6236",
-            params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.3, speedMax: 0.9, spread: 120, angle: -90, gravity: 0.014, lifeMin: 14, lifeMax: 22 },
-          });
+      if (surf === "water") {
+        this.spawnWaterWade(this.body.x, this.body.y, way, "land");
+      } else {
+        if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6, colour: dustCol });
+        if ((onSlope || onSpire || microZone === "boardwalk") && !s.feel.reducedMotion) {
+          s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: -way, scale: Math.min(0.95, velScale * 0.85), colour: dustCol });
+          if (onSpire) s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: way, scale: Math.min(0.85, velScale * 0.72), colour: dustCol });
+          if (microZone === "boardwalk") {
+            s.vfx.spawn("embers.gold", {
+              x: this.body.x, y: this.body.y - 2, facing: way,
+              colour: "#d9a96c", edge: "#8f6236",
+              params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.3, speedMax: 0.9, spread: 120, angle: -90, gravity: 0.014, lifeMin: 14, lifeMax: 22 },
+            });
+          }
         }
       }
       this.cue("land", 0.5, "land", "land", "light");
     }
     this.fallSpeed = 0;
+  }
+
+  /**
+   * Dedicated turquoise water-wade splash droplets & concentric surface ripples on `surface === "water"`
+   * (Hoài Phố's sunken stone splash pool) instead of dry dust (reducedMotion-safe, 0.0 ms cost outside water).
+   */
+  private spawnWaterWade(x: number, y: number, dir: 1 | -1, tier: "stride" | "turn" | "dash" | "land" | "landHeavy"): void {
+    const reduced = !!this.host.feel.reducedMotion;
+    const isLand = tier === "land" || tier === "landHeavy";
+    const r1 = tier === "landHeavy" ? (reduced ? 22 : 34)
+      : tier === "dash" ? (reduced ? 16 : 24)
+      : tier === "land" ? (reduced ? 16 : 22)
+      : tier === "turn" ? (reduced ? 12 : 18) : 14;
+    if (!reduced || tier !== "stride") {
+      this.host.vfx.spawn("ring.dust", {
+        x, y: y - 1, facing: dir,
+        core: "#ffffff", colour: "#d8fcf8", edge: "#6cc8cc",
+        params: { r0: 2, r1, thickness: tier === "landHeavy" ? 2.6 : 2, flat: 0.22, glow: 0, duration: isLand ? 16 : 12 },
+      });
+    }
+    if (reduced) return;
+    const count = tier === "landHeavy" ? 7 : tier === "dash" ? 5 : tier === "turn" || tier === "land" ? 4 : 3;
+    const angle = isLand ? -90 : (dir > 0 ? -135 : -45);
+    const spread = isLand ? 140 : tier === "dash" ? 80 : 65;
+    this.host.vfx.spawn("sparks.hit", {
+      x: isLand ? x : x - dir * 5, y: y - 3, facing: -dir,
+      scale: tier === "landHeavy" ? 0.68 : tier === "dash" ? 0.58 : 0.46,
+      colour: "#d8fcf8", edge: "#6cc8cc",
+      params: {
+        count, speedMin: isLand ? 1.2 : 0.9, speedMax: tier === "landHeavy" ? 3.2 : 2.3,
+        spread, angle, gravity: 0.16, lifeMin: 8, lifeMax: 15,
+      },
+    });
   }
 
   /**
@@ -1250,56 +1291,65 @@ export class Zhusha {
     if (b.vx < target) b.vx = Math.min(target, b.vx + rate);
     else if (b.vx > target) b.vx = Math.max(target, b.vx - rate);
     if (ax !== 0) this.facing = ax as 1 | -1;
+    const surf = world.lastSurface ?? "stone";
     const microZone = surfaceMicroZone(world);
-    const dustCol = microZone === "wet-slate" ? "#8ba0ad" : (SURFACE_DUST[world.lastSurface ?? "stone"] ?? SURFACE_DUST.stone);
+    const dustCol = microZone === "wet-slate" ? "#8ba0ad" : (SURFACE_DUST[surf] ?? SURFACE_DUST.stone);
     const turnKick = turning && b.grounded && (Math.abs(prevVx) > V * 0.72 || (Math.abs(b.vx) > V * 0.52 && this.tick % 3 === 0));
     if (turnKick) {
-      this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax, scale: 0.82, colour: dustCol });
-      if (!this.host.feel.reducedMotion) {
-        if (microZone === "wet-slate") {
-          this.host.vfx.spawn("ring.dust", {
-            x: b.x, y: b.y - 1, facing: -ax,
-            core: "#e8fbff", colour: "#9de4ee", edge: "#5a9eb2",
-            params: { r0: 2, r1: 14, thickness: 2, flat: 0.24, glow: 0, duration: 11 },
-          });
-          this.host.vfx.spawn("sparks.hit", {
-            x: b.x, y: b.y - 4, facing: -ax, scale: 0.42,
-            colour: "#9de4ee", edge: "#5a9eb2",
-            params: { count: 3, speedMin: 1.0, speedMax: 2.4, spread: 70, angle: -135, gravity: 0.14, lifeMin: 7, lifeMax: 12 },
-          });
-        } else if (microZone === "boardwalk") {
-          this.host.vfx.spawn("embers.gold", {
-            x: b.x, y: b.y - 2, facing: -ax,
-            colour: "#d9a96c", edge: "#8f6236",
-            params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 80, angle: -135, gravity: 0.015, lifeMin: 14, lifeMax: 24 },
-          });
-        }
-      }
-    } else if (b.grounded && ax !== 0 && Math.abs(b.vx) > V * 0.72) {
-      // Tactile surface-matched sprint footstep dust puffs + wet-slate spray pearls / boardwalk warm timber motes
-      const onSlope = Math.abs(this.slope) > 0.14;
-      const onStair = !!world.standingOn?.stair;
-      const cadence = onSlope || onStair ? 8 : 11;
-      if (this.tick % cadence === 0) {
-        this.host.vfx.spawn("dust.kick", { x: b.x - ax * 8, y: b.y, facing: -ax, scale: onSlope ? 0.62 : 0.48, colour: dustCol });
+      if (surf === "water") {
+        this.spawnWaterWade(b.x, b.y, ax as 1 | -1, "turn");
+      } else {
+        this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -ax, scale: 0.82, colour: dustCol });
         if (!this.host.feel.reducedMotion) {
           if (microZone === "wet-slate") {
+            this.host.vfx.spawn("ring.dust", {
+              x: b.x, y: b.y - 1, facing: -ax,
+              core: "#e8fbff", colour: "#9de4ee", edge: "#5a9eb2",
+              params: { r0: 2, r1: 14, thickness: 2, flat: 0.24, glow: 0, duration: 11 },
+            });
             this.host.vfx.spawn("sparks.hit", {
-              x: b.x - ax * 7, y: b.y - 3, facing: -ax, scale: 0.36,
-              colour: "#b8f2fa", edge: "#62a6ba",
-              params: { count: 2, speedMin: 0.8, speedMax: 1.9, spread: 55, angle: -140, gravity: 0.13, lifeMin: 6, lifeMax: 11 },
+              x: b.x, y: b.y - 4, facing: -ax, scale: 0.42,
+              colour: "#9de4ee", edge: "#5a9eb2",
+              params: { count: 3, speedMin: 1.0, speedMax: 2.4, spread: 70, angle: -135, gravity: 0.14, lifeMin: 7, lifeMax: 12 },
             });
           } else if (microZone === "boardwalk") {
             this.host.vfx.spawn("embers.gold", {
-              x: b.x - ax * 7, y: b.y - 2, facing: -ax,
+              x: b.x, y: b.y - 2, facing: -ax,
               colour: "#d9a96c", edge: "#8f6236",
-              params: { count: 2, areaW: 10, areaH: 4, speedMin: 0.3, speedMax: 0.85, spread: 60, angle: -145, gravity: 0.012, lifeMin: 14, lifeMax: 22 },
+              params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 80, angle: -135, gravity: 0.015, lifeMin: 14, lifeMax: 24 },
             });
-          } else if (onStair && ax * this.slope < -0.05) {
-            this.host.vfx.spawn("dust.kick", {
-              x: b.x - ax * 4, y: b.y, facing: -ax, scale: 0.42, colour: dustCol,
-              params: { count: 2, speedMin: 0.4, speedMax: 1.0, spread: 45, angle: ax > 0 ? -150 : -30, lifeMin: 8, lifeMax: 14 },
-            });
+          }
+        }
+      }
+    } else if (b.grounded && ax !== 0 && Math.abs(b.vx) > V * 0.72) {
+      // Tactile surface-matched sprint footstep dust puffs + turquoise water-wade spray / wet-slate pearls / boardwalk motes
+      const onSlope = Math.abs(this.slope) > 0.14;
+      const onStair = !!world.standingOn?.stair;
+      const cadence = surf === "water" ? 9 : (onSlope || onStair ? 8 : 11);
+      if (this.tick % cadence === 0) {
+        if (surf === "water") {
+          this.spawnWaterWade(b.x, b.y, ax as 1 | -1, "stride");
+        } else {
+          this.host.vfx.spawn("dust.kick", { x: b.x - ax * 8, y: b.y, facing: -ax, scale: onSlope ? 0.62 : 0.48, colour: dustCol });
+          if (!this.host.feel.reducedMotion) {
+            if (microZone === "wet-slate") {
+              this.host.vfx.spawn("sparks.hit", {
+                x: b.x - ax * 7, y: b.y - 3, facing: -ax, scale: 0.36,
+                colour: "#b8f2fa", edge: "#62a6ba",
+                params: { count: 2, speedMin: 0.8, speedMax: 1.9, spread: 55, angle: -140, gravity: 0.13, lifeMin: 6, lifeMax: 11 },
+              });
+            } else if (microZone === "boardwalk") {
+              this.host.vfx.spawn("embers.gold", {
+                x: b.x - ax * 7, y: b.y - 2, facing: -ax,
+                colour: "#d9a96c", edge: "#8f6236",
+                params: { count: 2, areaW: 10, areaH: 4, speedMin: 0.3, speedMax: 0.85, spread: 60, angle: -145, gravity: 0.012, lifeMin: 14, lifeMax: 22 },
+              });
+            } else if (onStair && ax * this.slope < -0.05) {
+              this.host.vfx.spawn("dust.kick", {
+                x: b.x - ax * 4, y: b.y, facing: -ax, scale: 0.42, colour: dustCol,
+                params: { count: 2, speedMin: 0.4, speedMax: 1.0, spread: 45, angle: ax > 0 ? -150 : -30, lifeMin: 8, lifeMax: 14 },
+              });
+            }
           }
         }
       }
@@ -1501,11 +1551,16 @@ export class Zhusha {
       }
     }
     if (b.grounded) {
-      const dustCol = surfaceDustColour(this.world?.lastSurface ?? "stone", surfaceMicroZone(this.world));
-      this.host.vfx.spawn("dust.kick", {
-        x: b.x - this.facing * 6, y: b.y, facing: -this.facing,
-        scale: reduced ? 0.65 : 0.92, colour: dustCol,
-      });
+      const surf = this.world?.lastSurface ?? "stone";
+      if (surf === "water") {
+        this.spawnWaterWade(b.x, b.y, this.facing, "dash");
+      } else {
+        const dustCol = surfaceDustColour(surf, surfaceMicroZone(this.world));
+        this.host.vfx.spawn("dust.kick", {
+          x: b.x - this.facing * 6, y: b.y, facing: -this.facing,
+          scale: reduced ? 0.65 : 0.92, colour: dustCol,
+        });
+      }
     } else {
       // Crisp aerodynamic air-dash wind-ring burst behind Zhusha
       this.host.vfx.spawn("ring.small", { x: b.x - this.facing * 10, y: b.y - 0.45 * BODY_H, facing: this.facing, params: { r1: 30, thickness: 3, glow: 0, duration: 12 } });
@@ -1588,8 +1643,13 @@ export class Zhusha {
       // the burst: dust off the driving foot; the skid: her heels bite as the speed bleeds off (Dex 10-14), only past the
       // peak (qdust 10-21: the ramp-up's first tick is slow too, and the skid's dust played at her start)
       if (i === D.rampTicks) {
-        const dustCol = surfaceDustColour(world.lastSurface ?? "stone", surfaceMicroZone(world));
-        this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -this.dashDir, colour: dustCol });
+        const surf = world.lastSurface ?? "stone";
+        if (surf === "water") {
+          this.spawnWaterWade(b.x, b.y, this.dashDir, "stride");
+        } else {
+          const dustCol = surfaceDustColour(surf, surfaceMicroZone(world));
+          this.host.vfx.spawn("dust.kick", { x: b.x, y: b.y, facing: -this.dashDir, colour: dustCol });
+        }
       }
       if (i > this.dashProfile.indexOf(peak) && this.dashProfile[i]! < D.skidFrom * peak) {
         if (!this.dashSkid) {

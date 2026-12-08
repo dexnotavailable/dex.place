@@ -1115,3 +1115,57 @@ test("Round 53 P33: Yuemen lower aqueduct whitewater chute flow & central Moon-G
   assert.ok(archDiff >= 450, `central Moon-Gate arch hearthlight visibly breathes between f0 and f4 (${archDiff} diff px)`);
   assert.equal(voussoirBleed, 0, `central Moon-Gate arch hearthlight leaks 0px onto outer stone voussoirs (got ${voussoirBleed})`);
 });
+
+test("Round 54 P34: 100% living Hoài Phố waterfront stilt-a houses, Yuemen all-3-arch hearth & upper aqueduct flow", () => {
+  const w = buildWorld();
+  // 1. All 6 hoaipho-stilt-a waterfront houses have live reflected hp.stiltalife overlays
+  const stiltLives = w.sprites.filter((s) => s.kind === "hp.stiltalife");
+  assert.equal(stiltLives.length, 6, `all 6 Hoài Phố hoaipho-stilt-a houses have live hp.stiltalife (got ${stiltLives.length})`);
+  for (const sp of stiltLives) {
+    assert.ok((sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5 && sp.reflect === true, `Hoài Phố stilt-a life ${sp.id} animated & reflected (${sp.frames}f @ ${sp.fps}fps)`);
+  }
+  const sf0 = new IdxBuf(440, 180), sf4 = new IdxBuf(440, 180);
+  painter("hp.stiltalife").paint(ctxFor(sf0, 1, 215, 200, 7919), { phase: 0.08, frame: 0 });
+  painter("hp.stiltalife").paint(ctxFor(sf4, 1, 215, 200, 7919), { phase: 0.08, frame: 4 });
+  let stiltPx = 0, stiltDiff = 0;
+  for (let y = 0; y < 180; y++) for (let x = 0; x < 440; x++) {
+    const a = sf0.get(x, y), b = sf4.get(x, y);
+    if (a !== 0) stiltPx++;
+    if (a !== b) stiltDiff++;
+  }
+  assert.ok(stiltPx >= 450 && stiltDiff >= 650, `hp.stiltalife breathes warmly & sways East Gable lantern (px=${stiltPx}, diff=${stiltDiff})`);
+
+  // 2. Yuemen upper overhead aqueduct flow above `YUEMEN` banner (`yuemen-flume-flow-upper`, 8f @ 8fps)
+  const flUp = w.sprites.find((s) => s.id === "yuemen-flume-flow-upper" && s.kind === "yuemen.flumeflow");
+  assert.ok(flUp && (flUp.frames ?? 1) >= 8 && (flUp.fps ?? 0) >= 8 && flUp.reflect === false, `yuemen-flume-flow-upper live (${flUp?.frames}f @ ${flUp?.fps}fps)`);
+  const uf0 = new IdxBuf(2400, 220), uf4 = new IdxBuf(2400, 220);
+  painter("yuemen.flumeflow").paint(ctxFor(uf0, 1, 2320, 20, 7919 * 7983), { ...flUp.p, frame: 0 });
+  painter("yuemen.flumeflow").paint(ctxFor(uf4, 1, 2320, 20, 7919 * 7983), { ...flUp.p, frame: 4 });
+  let upPx = 0, upDiff = 0;
+  for (let y = 0; y < 220; y++) for (let x = 0; x < 2400; x++) {
+    const a = uf0.get(x, y), b = uf4.get(x, y);
+    if (a !== 0) upPx++;
+    if (a !== b) upDiff++;
+  }
+  assert.ok(upPx >= 2400 && upDiff >= 2400, `yuemen-flume-flow-upper streams sunlit ripples above YUEMEN (px=${upPx}, diff=${upDiff})`);
+
+  // 3. Both flanking lower Moon-Gate arch windows (`nx = -760` & `+760`, `ni = 1, 5`) breathe warmly w/ 0px voussoir bleed!
+  for (const nx of [-760, 760]) {
+    const topY = -Math.sqrt(2400 * 2400 - nx * nx);
+    const cy = Math.round(topY + 222 + 84 * 0.45);
+    const fl0 = new IdxBuf(140, 140), fl4 = new IdxBuf(140, 140);
+    painter("yuemen.domeglow").paint(ctxFor(fl0, 1, 70 - nx, 70 - cy, 7919), { r: 2400, frame: 0 });
+    painter("yuemen.domeglow").paint(ctxFor(fl4, 1, 70 - nx, 70 - cy, 7919), { r: 2400, frame: 4 });
+    let fLit = 0, fDiff = 0, fBleed = 0;
+    for (let y = 0; y < 140; y++) for (let x = 0; x < 140; x++) {
+      const a = fl0.get(x, y), b = fl4.get(x, y);
+      if (a !== 0) fLit++;
+      if (a !== b) fDiff++;
+      const dx = x - 70, dy = y - 70;
+      const archR = dy < -10.1 ? Math.hypot(dx, dy + 10.1) : Math.abs(dx);
+      if (archR >= 44.5 && archR <= 54 && dy < 44 && (a !== 0 || b !== 0)) fBleed++;
+    }
+    assert.ok(fLit >= 600 && fDiff >= 300, `Yuemen flanking Moon-Gate arch (nx=${nx}) breathes richly (px=${fLit}, diff=${fDiff})`);
+    assert.equal(fBleed, 0, `Yuemen flanking Moon-Gate arch (nx=${nx}) leaks 0px onto outer stone voussoirs (got ${fBleed})`);
+  }
+});

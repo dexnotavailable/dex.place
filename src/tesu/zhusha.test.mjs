@@ -1713,3 +1713,68 @@ test("Round 53 G34: sub-7.8ms p95 hot-loop locks (FOG_FS both-pass scissor, Spri
   assert.ok(spSrc.includes("let lastFlip = -1, lastReveal = -1") && spSrc.includes("if (flipV !== lastFlip)") && spSrc.includes("if (fadeV !== lastFade)"), "SpriteRenderer deduplicates unchanged per-sprite WebGL uniform calls");
   assert.ok(gameSrc.includes("private mainQuadPools = new Map") && gameSrc.includes("private reflQuadPool: TileQuad[] = []") && gameSrc.includes("pushQuad("), "TesuGame reuses pooled TileQuad objects across main & reflection planeQuads()");
 });
+
+test("Round 54 G35: Hoai Pho splash-pool water-wade turquoise droplets on land, sprint, turn & dash (reducedMotion-safe, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { buildWorld } = await import("./world/index.ts");
+  const { Collision, walkY } = await import("./collide.ts");
+  const w = buildWorld();
+
+  const poolWalk = w.walks.find((wk) => wk.surface === "water");
+  assert.ok(poolWalk, "Hoai Pho sunken splash pool walk (surface === 'water') exists");
+  const poolMidX = (poolWalk.pts[0] + poolWalk.pts[poolWalk.pts.length - 2]) * 0.5;
+  const poolY = walkY(poolWalk, poolMidX);
+
+  for (const reduced of [false, true]) {
+    // 1) Heavy landing into splash pool emits turquoise droplets + concentric ripple, ZERO dry dust
+    const landVfx = [];
+    const col = new Collision([poolWalk], []);
+    const zL = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { landVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [poolMidX, poolY - 14]);
+    zL.body.grounded = false;
+    zL.body.vy = 16;
+    const inpL = new FakeInput();
+    inpL.tick = 1;
+    zL.update(inpL, col);
+    assert.ok(landVfx.some((v) => v.id === "ring.dust" && v.colour === "#d8fcf8" && v.edge === "#6cc8cc"), `Splash-pool landing emits turquoise ripple ring (reduced=${reduced})`);
+    assert.equal(landVfx.some((v) => v.id === "sparks.hit" && v.colour === "#d8fcf8" && v.edge === "#6cc8cc"), !reduced, "Splash-pool landing droplets honor reducedMotion");
+    assert.equal(landVfx.some((v) => v.id === "dust.land" || v.id === "dust.kick"), false, "Splash-pool landing emits 0 dry dust");
+
+    // 2) Sprint stride, turn skid, and dash in splash pool emit turquoise water spray instead of dry dust
+    const moveVfx = [];
+    const zM = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { moveVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [poolMidX - 2 * H, poolY]);
+    col.move(zM.body, 0, 1);
+    const inpM = new FakeInput();
+    inpM.down.add("right");
+    for (let t = 1; t <= 22; t++) { inpM.tick = t; zM.update(inpM, col); }
+    assert.equal(moveVfx.some((v) => v.id === "dust.kick"), false, "Water-wade sprint emits 0 dry dust");
+    assert.equal(moveVfx.some((v) => v.id === "sparks.hit" && v.colour === "#d8fcf8"), !reduced, "Water-wade sprint droplets honor reducedMotion");
+
+    // Turn skid in splash pool
+    moveVfx.length = 0;
+    inpM.down.delete("right");
+    inpM.down.add("left");
+    inpM.tick = 23;
+    zM.update(inpM, col);
+    assert.ok(moveVfx.some((v) => v.id === "ring.dust" && v.colour === "#d8fcf8"), `Water-wade turn skid emits turquoise ripple (reduced=${reduced})`);
+    assert.equal(moveVfx.some((v) => v.id === "dust.kick"), false, "Water-wade turn skid emits 0 dry dust");
+
+    // Grounded dash in splash pool
+    moveVfx.length = 0;
+    inpM.tick = 24;
+    inpM.press("m2");
+    zM.update(inpM, col);
+    assert.ok(moveVfx.some((v) => v.id === "ring.dust" && v.colour === "#d8fcf8"), `Water-wade dash emits turquoise wake ripple (reduced=${reduced})`);
+    assert.equal(moveVfx.some((v) => v.id === "sparks.hit" && v.colour === "#d8fcf8" && v.edge === "#6cc8cc"), !reduced, "Water-wade dash droplets honor reducedMotion");
+    assert.equal(moveVfx.some((v) => v.id === "dust.kick"), false, "Water-wade dash emits 0 dry dust");
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 54 G35: render hot-loop memoization & hoist locks (planeLevels cache, Motes rate map & single-shot waterBase)", () => {
+  const viewSrc = readFileSync(join(import.meta.dirname, "render/view.ts"), "utf8");
+  const motesSrc = readFileSync(join(import.meta.dirname, "render/motes.ts"), "utf8");
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(viewSrc.includes("const LEVELS_BY_RATE = new Map"), "render/view.ts memoizes planeLevels(rate) for default ZOOMS");
+  assert.ok(motesSrc.includes("private layerByRate = new Map") && motesSrc.includes("this.layerByRate.get(rate)"), "render/motes.ts uses O(1) layerByRate lookup instead of .find() closure");
+  assert.ok(gameSrc.includes("const waterBase = water ?") && gameSrc.includes("hold: waterHolds(cam, water)"), "TesuGame hoists waterBase & waterHolds() once per frame instead of 4x per slice");
+});

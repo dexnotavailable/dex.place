@@ -652,7 +652,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(sky, /if \(loaded\.cove && !stacked\)/);
   assert.match(sky, /const cutRow = Math\.max\(0, Math\.min\(art\.img\.height - 1, horizon - artTop\)\);/);
   assert.match(sky, /ctx\.fillRect\(sx - 2, horizon, sw \+ 4, 1\);/);
-  assert.match(world, /window\.scrollY < maxY \* 0\.72/);
+  assert.match(world, /window\.scrollY < docMaxY \* 0\.72/);
   assert.match(world, /const breathMs = covered \|\| deep \? 6500 : 2500;/);
   assert.match(col, /!isScrolling\(650\) && \(!lastScrollAt \|\| now - lastScrollAt >= 650\)/);
   const enterSrc = readFileSync(new URL("./motion/enter.ts", import.meta.url), "utf8");
@@ -878,7 +878,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(pagesV2Css, /\.prose \.code pre, \.prose \.table \{ touch-action: pan-x pan-y;/);
   assert.match(bandsCss, /@media \(max-width: 560px\) \{[\s\S]*?\.ftr__chips \{ gap: 6px; \}\s*\.ftr__chip \{ gap: 6px; padding: 4px 10px 4px 6px; \}/);
   assert.match(ykCss, /\.ykgo \.btn:focus-visible \{ outline: 3px solid var\(--gold\);/);
-  assert.match(ykCss, /@media \(max-width: 699px\) \{\s*\.ykfoot a \{ min-height: 44px; \}/);
+  assert.match(ykCss, /@media \(max-width: 699px\), \(max-height: 520px\) \{\s*\.ykfoot a \{ min-height: 44px; \}/);
   // Round 40 guard: ST19 retired docs mobile header stacking (prevents dexClient <-> [RETIRED] collision at 390px)
   assert.match(docsCss, /@media \(max-width: 560px\) \{[\s\S]*?\.dgroup--retired \.dgroup__head \{ grid-template-columns: auto minmax\(0, 1fr\);/);
   assert.match(pagesV2Css, /@container docspage \(max-width: 560px\) \{[\s\S]*?\.dgroup--retired \.dgroup__head \{ grid-template-columns: auto minmax\(0, 1fr\);/);
@@ -1151,4 +1151,24 @@ test("Round 53 ST32: zero [data-moving] CSS selectors across all site stylesheet
     }
   }
   assert.deepEqual(found, [], `[data-moving] CSS selectors force Blink UpdateLayoutTree on scroll start/stop: ${found.join("; ")}`);
+});
+
+test("Round 54 ST33: world.ts & toc.ts perform 0 synchronous layout reads per scroll frame and portrait/landscape touch targets stay >=44px", () => {
+  const worldSrc = readFileSync(new URL("./motion/world.ts", import.meta.url), "utf8");
+  const updateBody = worldSrc.slice(worldSrc.indexOf("const update = (): void =>"), worldSrc.indexOf("const kick = (): void =>"));
+  const eagerBody = worldSrc.slice(worldSrc.indexOf("const maybeEagerStart = (): void =>"), worldSrc.indexOf("const update = (): void =>"));
+  assert.doesNotMatch(updateBody, /offsetHeight|offsetTop|scrollHeight|getBoundingClientRect/, "world.ts update() must read cached metrics only");
+  assert.doesNotMatch(eagerBody, /offsetHeight|offsetTop|scrollHeight|getBoundingClientRect/, "world.ts maybeEagerStart() must read cached docMaxY only");
+  assert.match(worldSrc, /const measureWorld = \(\): void =>/);
+  assert.match(worldSrc, /sizeObs\?\.disconnect\(\)/);
+
+  const tocSrc = readFileSync(new URL("./motion/toc.ts", import.meta.url), "utf8");
+  const tocUpdate = tocSrc.slice(tocSrc.indexOf("const update = (forceSnap = false)"), tocSrc.indexOf("const schedule = (): void =>"));
+  assert.doesNotMatch(tocUpdate, /getBoundingClientRect|scrollHeight/, "toc.ts update() must read cached targetTops/docScrollH only");
+  assert.match(tocSrc, /const measureTargets = \(\): void =>/);
+
+  const compCss = readFileSync(new URL("./styles/components.css", import.meta.url), "utf8");
+  assert.match(compCss, /@media \(max-width: 699px\), \(max-height: 520px\) \{\s*\.sh__more \{ min-height: 44px; \}/);
+  const ykCss = readFileSync(new URL("./styles/yuki.css", import.meta.url), "utf8");
+  assert.match(ykCss, /@media \(max-width: 699px\), \(max-height: 520px\) \{\s*\.ykfoot a \{ min-height: 44px; \}\s*\.dlf__guide \.link, \.ykh__file \.link \{[^}]*min-height: 44px;/);
 });

@@ -128,6 +128,18 @@ export function yuemen(b: WorldBuilder): void {
   const flChX = FLUME_PTS[FLUME_PTS.length - 6]!, flChY = FLUME_PTS[FLUME_PTS.length - 5]!;
   const flChutePts = FLUME_PTS.slice(-6).map((v, idx) => (idx % 2 === 0 ? v - flChX : v - flChY));
   b.sprite({ id: "yuemen-flume-flow-chute", plane: "play", kind: "yuemen.flumeflow", x: flChX, y: flChY, p: { pts: flChutePts, intake: false, trimEnd: 4 }, frames: 8, fps: 8, reflect: false, seed: 7919 * 7982 });
+  // Round 54 P34: Live 8-frame sunlit turquoise-jade whitewater shimmer along Yuemen's upper overhead aqueduct span
+  // right above the `YUEMEN` banner (`366.5..343.2 H`), completing 100% of every visible aqueduct run in Tsuji & Yuemen!
+  const flUpAx = Math.round(FLUME_PTS[24]! + (FLUME_PTS[26]! - FLUME_PTS[24]!) * 0.194);
+  const flUpAy = Math.round(FLUME_PTS[25]! + (FLUME_PTS[27]! - FLUME_PTS[25]!) * 0.194);
+  const flUpBx = FLUME_PTS[26]!, flUpBy = FLUME_PTS[27]!;
+  const flUpCx = Math.round(FLUME_PTS[26]! + (FLUME_PTS[28]! - FLUME_PTS[26]!) * 0.94);
+  const flUpCy = Math.round(FLUME_PTS[27]! + (FLUME_PTS[29]! - FLUME_PTS[27]!) * 0.94);
+  b.sprite({
+    id: "yuemen-flume-flow-upper", plane: "play", kind: "yuemen.flumeflow", x: flUpAx, y: flUpAy,
+    p: { pts: [0, 0, flUpBx - flUpAx, flUpBy - flUpAy, flUpCx - flUpAx, flUpCy - flUpAy], intake: false },
+    frames: 8, fps: 8, reflect: false, seed: 7919 * 7983,
+  });
   b.ride({
     id: "flume", pts: FLUME_PTS, secs: 40, cars: [], hang: 0, oneWay: true, slide: { min: 2.2, gain: 7 }, splash: true,
     top: { x: RING_CX, y: ringTop(h(361)), anchor: 0.72, secs: 4 },

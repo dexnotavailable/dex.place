@@ -234,6 +234,9 @@ html:not(.js) [data-copy] { display: none; }
   box-shadow: none;
   padding: 0 8px;
 }
+@media (max-width: 699px), (max-height: 520px) {
+  .sh__more { min-height: 44px; }
+}
 .sh__more .px { color: var(--tone); }
 
 /* Sub-heads inside a section (Install, Blog): tile, label, real count. */

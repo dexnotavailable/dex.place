@@ -117,6 +117,31 @@ export function initWorld(_reduced: MediaQueryList): void {
   let eagerTriggered = false;
   let eagerQueued = false;
   const root = document.documentElement;
+  // Cache layout metrics outside the scroll rAF loop so update() & maybeEagerStart() trigger 0 synchronous reflows mid-scroll.
+  let worldH = world.offsetHeight || window.innerHeight;
+  let anchorTop = anchor?.offsetTop ?? 0;
+  let docMaxY = Math.max(0, root.scrollHeight - window.innerHeight);
+  const measureWorld = (): void => {
+    worldH = world.offsetHeight || window.innerHeight;
+    anchorTop = anchor?.offsetTop ?? 0;
+    docMaxY = Math.max(0, root.scrollHeight - window.innerHeight);
+  };
+  let sizeObs: ResizeObserver | null = null;
+  if (typeof ResizeObserver === "function") {
+    let roT = 0;
+    const scheduleMeasure = (): void => {
+      clearTimeout(roT);
+      roT = window.setTimeout(() => {
+        if (destroyed) return;
+        if (root.hasAttribute("data-moving") || isScrolling(260)) void whenScrollIdle(260).then(measureWorld);
+        else measureWorld();
+      }, 150);
+    };
+    sizeObs = new ResizeObserver(scheduleMeasure);
+    sizeObs.observe(world);
+    if (document.body) sizeObs.observe(document.body);
+  }
+  void document.fonts?.ready?.then(measureWorld);
   const isWarm = (h: WorldHandle | null): boolean => {
     if (!h) return false;
     if (h.progress && h.progress() >= 1) return true;
@@ -155,8 +180,7 @@ export function initWorld(_reduced: MediaQueryList): void {
   };
   const maybeEagerStart = (): void => {
     if (destroyed || held || eagerTriggered) return;
-    const maxY = Math.max(0, root.scrollHeight - window.innerHeight);
-    if (maxY <= 0 || window.scrollY < maxY * 0.72) return;
+    if (docMaxY <= 0 || window.scrollY < docMaxY * 0.72) return;
     if (root.hasAttribute("data-moving") || isScrolling(650)) {
       if (!eagerQueued) {
         eagerQueued = true;
@@ -174,8 +198,8 @@ export function initWorld(_reduced: MediaQueryList): void {
     raf = 0;
     // Never treat a modal dialog's body-lock (scrollY = 0) as scrolling back up into the World.
     if (document.querySelector("dialog[open]")) return;
-    const height = world.offsetHeight || window.innerHeight;
-    const top = anchor?.offsetTop ?? 0;
+    const height = worldH || window.innerHeight;
+    const top = anchorTop;
     const p = Math.min(1, Math.max(0, (window.scrollY - top) / height));
     const nowBelow = window.scrollY + window.innerHeight <= top + 1;
     if (nowBelow !== below) {
@@ -246,7 +270,7 @@ export function initWorld(_reduced: MediaQueryList): void {
     }
     syncWarm();
   });
-  window.addEventListener("resize", kick);
+  window.addEventListener("resize", () => { measureWorld(); kick(); }, { passive: true });
   const moveObs = typeof MutationObserver === "function"
     ? new MutationObserver(() => {
       if (!root.hasAttribute("data-moving")) maybeEagerStart();
@@ -365,7 +389,7 @@ export function initWorld(_reduced: MediaQueryList): void {
     if (world.hasAttribute("data-world-at")) {
       const near = (): void => {
         if (document.querySelector("dialog[open]")) return;
-        const h = world.offsetHeight || window.innerHeight;
+        const h = worldH || window.innerHeight;
         if (window.scrollY < h * 0.85) { window.removeEventListener("scroll", near); start(); }
       };
       window.addEventListener("scroll", near, { passive: true });
@@ -382,7 +406,7 @@ export function initWorld(_reduced: MediaQueryList): void {
   window.addEventListener("pagehide", (event) => {
     clearTimeout(warmTimer);
     if (event.persisted) handle?.pause();
-    else { destroyed = true; moveObs?.disconnect(); handle?.destroy(); }
+    else { destroyed = true; moveObs?.disconnect(); sizeObs?.disconnect(); handle?.destroy(); }
   });
   window.addEventListener("pageshow", (event) => {
     if (event.persisted) { syncWarm(); kick(); }

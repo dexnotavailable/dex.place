@@ -1424,6 +1424,71 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.40,
     seed: 7919 * 9517,
   });
+  // Round 54 S31 — Hoài Phố West Shore Twilight Glow & Kumoji Ropeway Station Alpine Sun-Glint
+  // 1. Warm golden-amber twilight horizon glow balancing Hoài Phố's West Shore Watermill & Chùa Cầu bridge
+  //    (plane "far", under: true, HARBOUR_Y = 197.2 H, "-hoaipho" ids -> 0.0px upper-world bleed, explicit seeds 9518..9519!)
+  b.sprite({
+    id: "air-glow-west-hoaipho",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 190 / rf,
+    y: HARBOUR_Y - 64 / rf,
+    p: { w: 176, h: 58, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 0.7 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9518,
+  });
+  b.sprite({
+    id: "air-halo-westshore-hoaipho",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 70 / rf,
+    y: HARBOUR_Y - 34 / rf,
+    p: { w: 192, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.2, ax: 2, px: 12.8, ph: 1.9 },
+    reflect: false,
+    under: true,
+    fade: 0.40,
+    seed: 7919 * 9519,
+  });
+  // 2. High-altitude morning air-glint motes & sunlit cloud-shoulder radiance over Kumoji Ropeway Station & Kumoji Road
+  //    (plane "far", under: true, strictly above Yuemen & east of Kagami/Ink Palace -> 0px bleed, explicit seeds 9520..9521!)
+  b.sprite({
+    id: "air-glint-kumoji-st",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2040 / rf,
+    y: LAKE_Y - 192 / rf,
+    p: { w: 170, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.6, ax: 1, px: 10.4, ph: 1.2 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9520,
+  });
+  b.sprite({
+    id: "air-halo-kumoji-st",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2240 / rf,
+    y: LAKE_Y - 188 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.4, ph: 2.5 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9521,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

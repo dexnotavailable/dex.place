@@ -43,14 +43,23 @@ export function planeArtScale(rate: number, z: number): number {
   return planeScale(rate, z) / rate;
 }
 
+/** Cached planeLevels(rate) for default ZOOMS (eliminates per-plane array/sort allocations in SpriteRenderer.draw). */
+const LEVELS_BY_RATE = new Map<number, number[]>();
+
 /** The densities a plane's art exists at, one per authored camera zoom (descending). */
 export function planeLevels(rate: number, zooms: readonly number[] = ZOOMS): number[] {
+  if (zooms === ZOOMS) {
+    const cached = LEVELS_BY_RATE.get(rate);
+    if (cached) return cached;
+  }
   const out: number[] = [];
   for (const z of zooms) {
     const g = Math.round(planeArtScale(rate, z) * 4096) / 4096;
     if (!out.some((v) => Math.abs(v - g) < 1e-4)) out.push(g);
   }
-  return out.sort((a, b) => b - a);
+  out.sort((a, b) => b - a);
+  if (zooms === ZOOMS) LEVELS_BY_RATE.set(rate, out);
+  return out;
 }
 
 /** Smallest level at or above g (the next level up), or the highest when g is beyond them all. */

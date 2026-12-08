@@ -4432,61 +4432,61 @@ export const yuemenDomeGlow = definePainter<YuemenDomeGlowP>("yuemen.domeglow", 
         const gx = (((lx + 400) % 9) + 9) % 9, gy = (((ly + 400) % 9) + 9) % 9;
         if (gx < 1.6 || gy < 1.6) return 0;
         const isCenter = ni === 3;
-        const hearthY = isCenter ? 0.46 - pulse * 0.05 : 0.55;
-        const dist = Math.hypot((dx / winX - sway) * (isCenter ? 0.62 : 0.65), (wy - hearthY) * (isCenter ? 0.84 : 0.90));
-        const glow = clamp((isCenter ? 0.18 : 0.20) - pulse * (isCenter ? 0.15 : 0.14) + dist * 0.72, 0.03, 0.88);
-        if (isCenter && dist < 0.14 + pulse * 0.11) return pulse > 0.56 ? P.paper[0]! : P.gold[0]!;
-        if (isCenter && dist < 0.25 + pulse * 0.13) return P.gold[0]!;
+        const hearthY = 0.46 - pulse * 0.05;
+        const dist = Math.hypot((dx / winX - sway) * (isCenter ? 0.62 : 0.66), (wy - hearthY) * 0.84);
+        const glow = clamp((isCenter ? 0.18 : 0.20) - pulse * 0.15 + dist * 0.72, 0.03, 0.88);
+        if (dist < (isCenter ? 0.14 : 0.12) + pulse * 0.11) return pulse > 0.56 ? P.paper[0]! : P.gold[0]!;
+        if (dist < (isCenter ? 0.25 : 0.22) + pulse * 0.13) return P.gold[0]!;
         if (glow < 0.10 && pulse > 0.60) return P.paper[0]!;
         return tone(P.ember, glow, x, y, 0.22);
       });
 
-      // Round 53 P33: Subtle warm hearthlight catch inside the grand central Moon-Gate arch alcove (`ni === 3`)
-      // warming the inner stone jamb edge, carved timber lintel lip, limestone sill & 3 rising golden motes — strictly
-      // inside `archR < rw - 1.2` with ZERO floating dot-grids and `0px` outer voussoir bleed!
-      if (ni === 3) {
-        fill(c, nx - rw + 2, cy + springY - rw + 2, nx + rw - 1, cy + rh * 0.48, (x, y) => {
-          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-          const dx = lx - nx, dy = ly - cy;
-          const archR = dy < springY ? Math.hypot(dx, dy - springY) : Math.abs(dx);
-          if (archR >= rw - 1.2 || dy >= rh * 0.472) return 0;
-          const inWinBox = Math.abs(dx) < winX + 1.0 && dy > wy0 - 0.8 && dy < wy1 + 1.0;
-          if (inWinBox) return 0;
-          // 1. Subtle warm hearth bounce along the inner edge of the recessed east stone jamb (`dx in [rw - 6.6 .. rw - 2.6]`)
-          if (dx > rw - 6.6 && dx < rw - 2.4 && dy > wy0 - 4 && dy < rh * 0.42) {
-            const vF = clamp(1 - Math.abs(dy - (wy0 + wy1) * 0.48) / (rh * 0.42), 0, 1);
-            const hF = clamp(1 - (dx - (rw - 6.6)) / 4.2, 0, 1);
-            const k = vF * hF * (0.38 + pulse * 0.52);
-            if (k > 0.54) return P.earth[2]!;
-            if (k > 0.30 && ((x + y) & 1) === 0) return P.umber[2]!;
-            return 0;
-          }
-          // 2. Crisp 2px warm candlelight catch on the upper carved timber window-lintel bevel (`0` floating air stipple!)
-          if (Math.abs(dx) < winX * 0.82 && dy <= wy0 - 0.8 && dy >= wy0 - 2.4) {
-            const cF = clamp(1 - Math.abs(dx) / (winX * 0.85), 0, 1) * (0.35 + pulse * 0.55);
-            if (cF > 0.58) return P.gold[1]!;
-            if (cF > 0.32) return P.ember[3]!;
-            return 0;
-          }
-          // 3. Continuous warm hearth reflection across the recessed limestone sill top surface (`dy in [rh * 0.44 .. rh * 0.468]`)
-          if (dy >= rh * 0.44 && Math.abs(dx) < winX * 0.88) {
-            const cF = clamp(1 - Math.abs(dx) / (winX * 0.90), 0, 1) * (0.42 + pulse * 0.55);
-            if (cF > 0.72) return P.gold[0]!;
-            if (cF > 0.48) return P.gold[1]!;
-            if (cF > 0.28) return P.earth[2]!;
-            return 0;
-          }
+      // Round 53-54 (P33-P34): Subtle warm hearthlight catch inside ALL 3 lit Moon-Gate arch alcoves (`ni = 1, 3, 5`)
+      // warming each inner east stone jamb edge, carved timber lintel lip, limestone sill & rising golden motes — strictly
+      // inside `archR < rw - 1.2` with ZERO floating dot-grids and `0px` outer stone voussoir bleed!
+      fill(c, nx - rw + 2, cy + springY - rw + 2, nx + rw - 1, cy + rh * 0.48, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = lx - nx, dy = ly - cy;
+        const archR = dy < springY ? Math.hypot(dx, dy - springY) : Math.abs(dx);
+        if (archR >= rw - 1.2 || dy >= rh * 0.472) return 0;
+        const inWinBox = Math.abs(dx) < winX + 1.0 && dy > wy0 - 0.8 && dy < wy1 + 1.0;
+        if (inWinBox) return 0;
+        // 1. Subtle warm hearth bounce along the inner edge of the recessed east stone jamb (`dx in [rw - 6.6 .. rw - 2.4]`)
+        if (dx > rw - 6.6 && dx < rw - 2.4 && dy > wy0 - 4 && dy < rh * 0.42) {
+          const vF = clamp(1 - Math.abs(dy - (wy0 + wy1) * 0.48) / (rh * 0.42), 0, 1);
+          const hF = clamp(1 - (dx - (rw - 6.6)) / 4.2, 0, 1);
+          const k = vF * hF * (0.38 + pulse * 0.52);
+          if (k > 0.54) return P.earth[2]!;
+          if (k > 0.30 && ((x + y) & 1) === 0) return P.umber[2]!;
           return 0;
-        });
-        // Three delicate rising warm golden hearth motes drifting inside the dark upper vaulted arch above the shoji window
-        for (let m = 0; m < 3; m++) {
-          const mt0 = ((f / 8) + m * 0.33) % 1;
-          const mx = nx + (m - 1) * 14 + Math.sin(nPh + m * 2.1 + mt0 * 4.0) * 3.5;
-          const my = cy + wy0 - 5 - mt0 * 22;
-          const mArchR = Math.hypot(mx - nx, my - (cy + springY));
-          if (mArchR >= rw - 5 || (mt0 > 0.86 && ((f + m) & 1) === 0)) continue;
-          c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), mt0 < 0.45 ? P.gold[0]! : P.ember[1]!);
         }
+        // 2. Crisp 2px warm candlelight catch on the upper carved timber window-lintel bevel (`0` floating air stipple!)
+        if (Math.abs(dx) < winX * 0.82 && dy <= wy0 - 0.8 && dy >= wy0 - 2.4) {
+          const cF = clamp(1 - Math.abs(dx) / (winX * 0.85), 0, 1) * (0.35 + pulse * 0.55);
+          if (cF > 0.58) return P.gold[1]!;
+          if (cF > 0.32) return P.ember[3]!;
+          return 0;
+        }
+        // 3. Continuous warm hearth reflection across the recessed limestone sill top surface (`dy in [rh * 0.44 .. rh * 0.468]`)
+        if (dy >= rh * 0.44 && Math.abs(dx) < winX * 0.88) {
+          const cF = clamp(1 - Math.abs(dx) / (winX * 0.90), 0, 1) * (0.42 + pulse * 0.55);
+          if (cF > 0.72) return P.gold[0]!;
+          if (cF > 0.48) return P.gold[1]!;
+          if (cF > 0.28) return P.earth[2]!;
+          return 0;
+        }
+        return 0;
+      });
+      // Delicate rising warm golden hearth motes drifting inside the dark upper vaulted arch above each lit shoji window
+      const moteN = ni === 3 ? 3 : 2;
+      for (let m = 0; m < moteN; m++) {
+        const mt0 = ((f / 8) + m / moteN + ni * 0.17) % 1;
+        const spread = ni === 3 ? 14 : 10;
+        const mx = nx + (m - (moteN - 1) * 0.5) * spread + Math.sin(nPh + m * 2.1 + mt0 * 4.0) * 3.0;
+        const my = cy + wy0 - 5 - mt0 * (ni === 3 ? 22 : 16);
+        const mArchR = Math.hypot(mx - nx, my - (cy + springY));
+        if (mArchR >= rw - 5 || (mt0 > 0.86 && ((f + m) & 1) === 0)) continue;
+        c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), mt0 < 0.45 ? P.gold[0]! : P.ember[1]!);
       }
     }
 
@@ -4557,6 +4557,123 @@ export const yuemenDomeGlow = definePainter<YuemenDomeGlowP>("yuemen.domeglow", 
           return bayer4(x, y) < (1 - sd / 6.8) * wave ? P.gold[0]! : 0;
         }
         return 0;
+      });
+    }
+  },
+});
+
+export const hpStiltALife = definePainter<{ phase?: number; frame?: number }>("hp.stiltalife", {
+  bounds() {
+    return [-206, -193, 212, -46];
+  },
+  paint(c, p) {
+    // Round 54 P34: Live 8-frame twilight warmth for Hoài Phố's 6 `hoaipho-stilt-a` waterfront stilt houses (`reflect: true`):
+    // - Breathing golden-amber candlelight strictly inside all 10 carved lattice window leaves (0px wood-mullion bleed!)
+    // - Warm in-place candle-core pulse inside all 4 baked crimson silk eave lanterns (0 displacement -> 0 ghost doubles!)
+    // - Sculpted swaying Hội An crimson-and-gold silk lantern bolted 0px flush onto the open East Gable upturned roof horn (194, -189)
+    const f = (p.frame ?? 0) % 8;
+    const t0 = (f / 8) + (p.phase ?? 0);
+    const ph = t0 * Math.PI * 2;
+
+    // 1. All 10 carved amber lattice window leaves measured pixel-exact from `hoaipho-stilt-a/00.webp`
+    const windows: readonly [number, number, number, number, number, number, number][] = [
+      // [x0, y0, x1, y1, pitchX, pitchY, phaseOff]
+      [ -98, -178,  -73, -162, 10, 8, 0.08], // 2F clerestory left
+      [ -61, -178,  -38, -162, 10, 8, 0.42], // 2F clerestory mid
+      [ -27, -178,   -4, -162, 10, 8, 0.74], // 2F clerestory right
+      [-143, -103, -130,  -56,  8, 12, 0.18], // 1F west leaf 1
+      [-120, -103, -107,  -56,  8, 12, 0.56], // 1F west leaf 2
+      [ -15, -103,   -2,  -56,  8, 12, 0.30], // 1F center-east leaf 1
+      [  10, -103,   23,  -56,  8, 12, 0.68], // 1F center-east leaf 2
+      [  99, -112,  108,  -73,  9, 12, 0.14], // 1F east gable leaf 1
+      [ 118, -112,  127,  -73,  9, 12, 0.50], // 1F east gable leaf 2
+      [ 137, -112,  146,  -73,  9, 12, 0.84], // 1F east gable leaf 3
+    ];
+    for (const [x0, y0, x1, y1, pxStep, pyStep, wOff] of windows) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + wOff * Math.PI * 2);
+      if (pulse < 0.26) continue;
+      fill(c, x0, y0, x1, y1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        // Keep foreground 1F crimson lantern (`20.5, -94.5`) & its dark silk rim 100% crisp in front of `1F_C2`!
+        if (Math.hypot((lx - 20.5) / 9.5, (ly + 94.5) / 12.5) < 1) return 0;
+        const u = (lx - x0) / Math.max(1, x1 - x0);
+        const v = (ly - y0) / Math.max(1, y1 - y0);
+        if (u < 0.08 || u > 0.92 || v < 0.06 || v > 0.94) return 0;
+        // Preserve carved inner wooden muntin bars cleanly (0px wood-frame bleed!)
+        const gx = (((lx - x0) % pxStep) + pxStep) % pxStep;
+        const gy = (((ly - y0) % pyStep) + pyStep) % pyStep;
+        if (gx < 2.1 || gy < 2.0) return 0;
+        const center = 1 - Math.hypot((u - 0.5) * 1.4, (v - 0.52) * 1.25);
+        const k = clamp(center, 0, 1) * (pulse - 0.22) * 0.48;
+        if (bayer4(x, y) >= k) return 0;
+        return center > 0.50 && pulse > 0.66 ? P.gold[0]! : P.ember[0]!;
+      });
+    }
+
+    // 2. Rhythmic warm candle-core breathing strictly inside all 4 baked crimson eave lanterns (0 ghost doubles!)
+    const staticLanterns: readonly [number, number, number, number, number][] = [
+      [-189.0, -171.0, 4.2, 5.2, 0.10], // 2F west eave crimson lantern
+      [  42.0, -169.0, 4.6, 5.4, 0.52], // 2F center eave crimson lantern
+      [-192.0,  -96.0, 4.2, 5.4, 0.34], // 1F west eave crimson lantern
+      [  20.5,  -94.5, 4.4, 5.6, 0.78], // 1F center eave crimson lantern
+    ];
+    for (const [cx, cy, rx, ry, lOff] of staticLanterns) {
+      const flick = 0.5 + 0.40 * Math.sin(ph + lOff * Math.PI * 2) + 0.14 * Math.cos(ph * 2 + lOff * 9);
+      const jitterX = Math.sin(ph + lOff * 6) * 0.45;
+      fill(c, cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const d = Math.hypot((lx - (cx + jitterX)) / rx, (ly - cy) / ry);
+        if (d > 1.0) return 0;
+        if (d < 0.34 + flick * 0.18) return flick > 0.56 ? P.paper[0]! : P.gold[0]!;
+        const k = (1 - d) * (0.48 + flick * 0.46);
+        if (bayer4(x, y) >= k) return 0;
+        return d < 0.66 ? P.gold[0]! : P.ember[0]!;
+      });
+    }
+
+    // 3. Sculpted swaying Hội An crimson-and-gold silk lantern bolted 0px flush under the open East Gable upturned roof horn (194, -189)
+    {
+      const ax = 194, ay = -189;
+      const lph = ph + 1.25;
+      const swing = Math.sin(lph) * 2.1 + Math.sin(lph * 2 + 0.6) * 0.35;
+      const flick = 0.5 + 0.40 * Math.sin(lph * 2 + 0.4) + 0.12 * Math.cos(lph);
+      const bx = ax + swing * 0.75;
+      const topY = ay + 6;
+      const botY = topY + 18;
+      // Forged eye-bolt seated 0px flush into jade horn soffit + hanging silk cord
+      fill(c, ax - 3, ay - 1, ax + 4, topY + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        if (ly < ay + 1.6) return Math.abs(lx - ax) < 2.2 ? (Math.abs(lx - ax) < 1.0 ? P.gold[1]! : P.umber[5]!) : 0;
+        const frac = clamp((ly - ay) / 6, 0, 1);
+        return Math.abs(lx - (ax + (bx - ax) * frac)) < 0.85 ? P.umber[5]! : 0;
+      });
+      // Ribbed crimson-lacquer & glowing amber lantern belly + bronze crown/base collars
+      fill(c, bx - 9, topY - 1, bx + 9, botY + 2, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = lx - bx;
+        if (ly < topY + 2.2) return Math.abs(dx) < 3.6 ? (Math.abs(dx) > 2.6 ? P.umber[5]! : P.bronze[2]!) : 0;
+        if (ly > botY - 2.0) return Math.abs(dx) < 3.2 ? (Math.abs(dx) > 2.2 ? P.umber[5]! : P.bronze[2]!) : 0;
+        const u = dx / 7.2, v = ((ly - (topY + 2.2)) / Math.max(1, botY - topY - 4.2)) * 2 - 1;
+        const d2 = u * u + v * v;
+        if (d2 > 1) return 0;
+        if (d2 > 0.78) return P.umber[5]!;
+        if (Math.abs(Math.abs(u) - 0.44) < 0.10) return P.umber[4]!;
+        const core = Math.hypot((u + 0.08) * 1.1, v);
+        if (core < 0.34 + flick * 0.14) return flick > 0.55 ? P.paper[0]! : P.gold[0]!;
+        if (core < 0.62) return tone(P.ember, clamp(core * 0.9 - flick * 0.12, 0.06, 0.72), x, y, 0.20);
+        return tone(P.red, clamp(0.32 + (u + 0.2) * 0.32 + Math.abs(v) * 0.20, 0.18, 0.92), x, y, 0.20);
+      });
+      // Fluttering gold-collared crimson silk tassel
+      fill(c, bx - 6, botY + 1, bx + 6, botY + 12, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dy = ly - (botY + 1);
+        if (dy < 0 || dy > 10) return 0;
+        const vt = dy / 10;
+        const tx = bx + swing * 0.25 + vt * (swing * 0.85 + Math.sin(lph - dy * 0.3) * 1.4);
+        const dx = lx - tx;
+        if (dy < 1.6) return Math.abs(dx) < 1.5 ? P.gold[0]! : 0;
+        if (Math.abs(dx) > (dy < 7 ? 1.35 : 0.85)) return 0;
+        return dx < 0 ? P.red[1]! : P.red[3]!;
       });
     }
   },

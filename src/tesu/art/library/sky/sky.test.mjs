@@ -3462,3 +3462,117 @@ test("Round 53 S30: Shiraito Gorge cool-ivory waterfall mist-updraft shimmer & H
     }
   }
 });
+
+test("Round 54 S31: Hoài Phố West Shore twilight glow & Kumoji Ropeway Station alpine sun-glint (0 bleed, 0 top-edge clips)", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const hpGlowW = byId("air-glow-west-hoaipho");
+  const hpHaloW = byId("air-halo-westshore-hoaipho");
+  const kmGlint = byId("air-glint-kumoji-st");
+  const kmHalo = byId("air-halo-kumoji-st");
+  assert.ok(hpGlowW && hpHaloW && kmGlint && kmHalo, "all 4 Round 54 S31 sprites exist");
+
+  for (const s of [hpGlowW, hpHaloW, kmGlint, kmHalo]) {
+    assert.equal(s.plane, "far");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.ok(s.seed >= 7919 * 9518);
+  }
+  assert.ok(hpGlowW.id.endsWith("-hoaipho") && hpHaloW.id.endsWith("-hoaipho"));
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const airRect = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const ay = s.bob?.ay ?? 0;
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const all18 = [
+    ["west-pass", "catch", 24, 58.54],
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", 126.3, 59.3],
+    ["ink-palace", "hall-door", 148, 57.25],
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop", "court-gate", 224, 62],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoai-pho-w", "lift-low", null, null],
+    ["hoai-pho-e", "hoai-pho", null, null],
+    ["ep-bridge", "east-pavilion", 446, 71.78],
+    ["ep-1f", "east-pavilion", 458, 71.4],
+    ["ep-2f", "east-pavilion", 458, 67.0],
+    ["ep-3f", "east-pavilion", 458, 62.6],
+    ["ep-summit", "east-pavilion", 460, 58.2],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. Hoài Phố West Shore twilight glow & halo framed cleanly across lift-low (76H) & Chùa Cầu (86..96H)
+    for (const xH of [76.1, 86, 96]) {
+      const st = snapCam(xH * H, 196.0 * H, W, Hf);
+      for (const s of [hpGlowW, hpHaloW]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 180 && y1 < Hf * 0.50,
+          `${W}x${Hf} Hoài Phố West ${xH}H ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+    // Zero bleed into all upper-world realms
+    for (const spId of ["catch", "gate-road", "hall-door", "court-gate", "kumoji", "tsuji", "yuemen", "the-peak", "east-pavilion"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of [hpGlowW, hpHaloW]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+
+    // 2. Kumoji Station alpine sun-glint & halo framed cleanly on Kumoji Station & Kumoji Road (0px Kagami/Yuemen/Hoài Phố bleed)
+    for (const spId of ["silk-line-top", "kumoji"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of [kmGlint, kmHalo]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 50 && y1 < Hf * 0.30,
+          `${W}x${Hf} ${spId} ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+    for (const spId of ["catch", "gate-road", "hall-door", "yuemen", "hoai-pho", "shiraito"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of [kmGlint, kmHalo]) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+
+    // 3. All 18 vistas zero top-edge clip lock (y0 >= 10px incl. +-ay bob)
+    for (const [label, spId, xH, yH] of all18) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      for (const s of allAir) {
+        const [x0, y0, x1, y1] = airRect(st, s);
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+        }
+      }
+    }
+  }
+});

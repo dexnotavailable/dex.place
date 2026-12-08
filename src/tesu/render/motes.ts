@@ -28,6 +28,7 @@ const BOX_W = 2400, BOX_H = 1300;
 
 export class Motes {
   private layers: { rate: number; motes: Mote[] }[];
+  private layerByRate = new Map<number, { rate: number; motes: Mote[] }>();
   kind: MoteKind;
   constructor(kind: MoteKind, rates: number[] = [0.6, 1, 1.3]) {
     this.kind = kind;
@@ -40,6 +41,7 @@ export class Motes {
       rate,
       motes: Array.from({ length: kind.count }, () => ({ x: rnd() * BOX_W, y: rnd() * BOX_H, ph: rnd() * 6.28, c: Math.floor(rnd() * 8) })),
     }));
+    for (const l of this.layers) this.layerByRate.set(l.rate, l);
   }
 
   update(dt: number): void {
@@ -55,7 +57,7 @@ export class Motes {
 
   /** Draws the depth with this rate (screen-space quads through the sprite renderer's rect path). */
   draw(r: WorldRenderer, cam: CamState, rate: number): void {
-    const l = this.layers.find((q) => q.rate === rate);
+    const l = this.layerByRate.get(rate);
     if (!l) return;
     const xf = planeXf(cam, rate);
     // the box is centred on the camera in plane px

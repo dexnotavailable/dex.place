@@ -31,6 +31,15 @@ function spy(reduced: MediaQueryList): void {
   let current = -1;
   let raf = 0;
   let lastY = window.scrollY;
+  // Cache heading document tops & scrollHeight outside the scroll rAF loop so update() triggers 0 layout reflows per scroll frame.
+  let targetTops: number[] = [];
+  let docScrollH = 0;
+  const measureTargets = (): void => {
+    const sy = window.scrollY;
+    targetTops = targets.map((el) => el.getBoundingClientRect().top + sy);
+    docScrollH = document.documentElement.scrollHeight;
+  };
+  measureTargets();
   const place = (i: number): void => {
     const a = links[i];
     if (!a || a.offsetParent === null) return;
@@ -52,12 +61,14 @@ function spy(reduced: MediaQueryList): void {
     lastY = window.scrollY;
     // The section being read is the last heading that has reached the top
     // third of the viewport; at the very bottom it is the last one.
-    const line = Math.min(innerHeight * 0.33, 220);
+    const sy = window.scrollY;
+    const line = sy + Math.min(innerHeight * 0.33, 220);
     let i = 0;
-    targets.forEach((el, n) => {
-      if (el.getBoundingClientRect().top <= line) i = n;
-    });
-    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = targets.length - 1;
+    for (let n = 0; n < targetTops.length; n += 1) {
+      const top = targetTops[n];
+      if (top !== undefined && top <= line) i = n;
+    }
+    if (innerHeight + sy >= docScrollH - 4) i = targets.length - 1;
     if (i === current) {
       if (forceSnap) snapTo(i);
       return;
@@ -96,13 +107,21 @@ function spy(reduced: MediaQueryList): void {
     }
   });
   addEventListener("resize", () => {
+    measureTargets();
     snapTo(current);
     schedule();
   });
   if (typeof ResizeObserver === "function") {
     new ResizeObserver(() => snapTo(current)).observe(toc);
+    if (document.body) {
+      let roT = 0;
+      new ResizeObserver(() => {
+        clearTimeout(roT);
+        roT = window.setTimeout(measureTargets, 150);
+      }).observe(document.body);
+    }
   }
-  void document.fonts?.ready.then(() => snapTo(current));
+  void document.fonts?.ready.then(() => { measureTargets(); snapTo(current); });
 }
 
 function anchors(): void {

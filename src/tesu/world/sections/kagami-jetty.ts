@@ -146,6 +146,10 @@ export function kagamiJetty(b: WorldBuilder): void {
   b.piece("back", "op.stub", 5560 / back, LAKE_Y, { piles: [[0, 30, 3.6, -2], [-14, 16, 3, 1], [12, 8, 2.4, 0]], lilies: 4, spread: 22 }, { z: 0, seed: seed() });
   // and one in the shallows just off the jetty by the fisher's corner, in reeds and lily pads
   b.piece("front", "op.stub", h(95.55), LAKE_Y, { piles: [[0, 48, 8, 3], [-27, 21, 5.5, -2], [22, 11, 4.5, 1]], lilies: 9, spread: 58, sedge: [84, 30], shade: 0.18 }, { z: 0, seed: seed() });
+  // Round 54 W33: delicate concentric lake ripples hugging all 3 weathered broken jetty-stub clusters (explicit fresh() seeds -> 0 reseed!)
+  b.sprite({ id: "stub-back-west-ripple", plane: "back", kind: "sky.ripple", x: 4484 / back, y: LAKE_Y + 1 / back, p: { rx: 24, rings: 2, flat: 0.14, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: fresh(40) });
+  b.sprite({ id: "stub-back-east-ripple", plane: "back", kind: "sky.ripple", x: 5560 / back, y: LAKE_Y + 1 / back, p: { rx: 32, rings: 3, flat: 0.14, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: fresh(41) });
+  b.sprite({ id: "stub-front-shallows-ripple", plane: "front", kind: "sky.ripple", x: h(95.55), y: LAKE_Y + 1, p: { rx: 46, rings: 3 }, frames: 8, fps: 6, reflect: false, seed: fresh(42) });
   b.sprite({ id: "shallows-reeds-0", plane: "front", kind: "op.reeds", x: h(95.16), y: LAKE_Y + 1, p: { w: 34, h: 42, density: 3.4, ox: 9140 }, frames: 4, fps: 6, seed: seed() });
   b.sprite({ id: "shallows-reeds-1", plane: "front", kind: "op.reeds", x: h(95.62), y: LAKE_Y + 1, p: { w: 26, h: 26, density: 3, ox: 9180 }, frames: 4, fps: 6, seed: seed() });
 

@@ -2736,19 +2736,34 @@ export class TesuGame {
       this.veils.skyShot(r.main);
     }
     const eye = eyeY(cam);
-    const waterDraw = (rows: [number, number]): void => {
-      if (!water) return;
-      this.atmos.drawWater(W, Hf, this.refl.color.tex, {
-        hz, eye, wy: water.y, z, cx: cam.cx, lens: 1, focus,
-        ext: [water.x0, water.x1, water.fx0 ?? water.x0, water.fx1 ?? water.x1],
-        depth: [water.near, water.far], rows, time: this.time,
-        deep: hexRgb(a.water?.deep ?? "#1f5a60"), body: hexRgb(a.water?.body ?? "#3f8f8a"), shallow: hexRgb(a.water?.shallow ?? "#bfe0dc"),
-        haze: hexRgb(a.haze), glint: hexRgb(a.water?.glint ?? "#fffbe8"), still: water.kind === "lake" ? 1 : 0.4, mirror: a.water?.mirror ?? [1, 1, 1],
-        cell: a.water?.near && cam.zoom >= 1.9 ? 2 : 1, near: a.water?.near, hold: waterHolds(cam, water), shore: water.shore, feet: water.shore ? [wl("back"), 0] : undefined,
-        // (kagami9 r1) the lake's near shore, the sun on the water, its look
-        lip: a.water?.lip, sun: a.water?.sun && a.sun ? [sunPx[0], sunPx[1], a.water.sun[0], a.water.sun[1]] : undefined, look: a.water?.look, edge: a.water?.edge,
-      });
-    };
+    // the lake is a flat plane: each band of its rows sits between two planes' waterlines,
+    // so it is drawn in slices, each in front of the planes behind it
+    const wl = (id: PlaneId): number => (water ? rowOf(cam, PLANES[id].rate, water.y) : Hf);
+    const waterRows: [number, number] = [0, 0];
+    const waterBase = water ? {
+      hz, eye, wy: water.y, z, cx: cam.cx, lens: 1, focus,
+      ext: [water.x0, water.x1, water.fx0 ?? water.x0, water.fx1 ?? water.x1] as [number, number, number, number],
+      depth: [water.near, water.far] as [number, number],
+      rows: waterRows,
+      time: this.time,
+      deep: hexRgb(a.water?.deep ?? "#1f5a60"),
+      body: hexRgb(a.water?.body ?? "#3f8f8a"),
+      shallow: hexRgb(a.water?.shallow ?? "#bfe0dc"),
+      haze: hexRgb(a.haze),
+      glint: hexRgb(a.water?.glint ?? "#fffbe8"),
+      still: water.kind === "lake" ? 1 : 0.4,
+      mirror: a.water?.mirror,
+      cell: a.water?.near && cam.zoom >= 1.9 ? 2 : 1,
+      near: a.water?.near,
+      hold: waterHolds(cam, water),
+      shore: water.shore,
+      feet: water.shore ? ([wl("back"), 0] as [number, number]) : undefined,
+      // (kagami9 r1) the lake's near shore, the sun on the water, its look
+      lip: a.water?.lip,
+      sun: a.water?.sun && a.sun ? ([sunPx[0], sunPx[1], a.water.sun[0], a.water.sun[1]] as [number, number, number, number]) : undefined,
+      look: a.water?.look,
+      edge: a.water?.edge,
+    } : null;
     const mistRgb = hexRgb(a.mistColour);
     const mist = (rate: number, strength: number, drift: number): void => {
       if (!water || a.mist <= 0) return;
@@ -2760,13 +2775,14 @@ export class TesuGame {
       band.drift = drift;
       this.atmos.drawMist(W, Hf, this.mistBandBuf, mistRgb, this.time, cam.cx * rate);
     };
-    // the lake is a flat plane: each band of its rows sits between two planes' waterlines,
-    // so it is drawn in slices, each in front of the planes behind it
-    const wl = (id: PlaneId): number => (water ? rowOf(cam, PLANES[id].rate, water.y) : Hf);
     let waterFrom = 0;
     const waterTo = (row: number): void => {
       const to = Math.min(Hf, Math.ceil(row));
-      if (water && to > waterFrom) waterDraw([Math.max(0, Math.floor(waterFrom)), to]);
+      if (waterBase && to > waterFrom) {
+        waterRows[0] = Math.max(0, Math.floor(waterFrom));
+        waterRows[1] = to;
+        this.atmos.drawWater(W, Hf, this.refl.color.tex, waterBase);
+      }
       waterFrom = Math.max(waterFrom, to);
     };
     for (const id of PLANE_IDS) {
