@@ -127,8 +127,11 @@ export function unproject(c: CamState, rate: number, fx: number, fy: number): [n
   return [(fx - t.offX) / (rate * t.g), (fy - t.offY) / (rate * t.g)];
 }
 
+/** Shared scratch buffer for zero-allocation `rowOf()` lookups on the hot render loop. */
+const ROW_XF: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+
 /** Frame row of a level surface at world y seen on a plane (the plane's waterline). */
 export function rowOf(c: CamState, rate: number, y: number): number {
-  const t = planeXf(c, rate);
+  const t = planeXfInto(c, rate, ROW_XF);
   return y * rate * t.g + t.offY;
 }

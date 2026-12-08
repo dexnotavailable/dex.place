@@ -53,6 +53,24 @@ export function yuemen(b: WorldBuilder): void {
   // daytime timber stalls seated level atop curved-ring-hugging stone terraces, grounded timber lantern
   // poles with sagging lantern cables (zero floating stilts or floating mid-air lanterns!), and crates/jars
   b.piece("play", "yuemen.kerb", RING_CX, RING_CY, { x0: YUEMEN_X0 - h(1.0) - RING_CX, x1: YUEMEN_X1 + h(0.4) - RING_CX, r: RING_R }, { z: -1 });
+  // Milestone Round 60 W39: Windswept mossy-stone alpine grass tufts sprouting from weathered mortar joints
+  // along Yuemen's curved stone moon-gate ring coping (under: true cleanly behind Hinoe, Hayate, Black Lotus
+  // & market stalls; exact ringTop(x) + local tangent slope; explicit seeds 7919 * 6330..6332 -> 0 reseed!)
+  const yuemenMeadows: [number, number, number, number, number, number][] = [
+    [347.40, 66, 16, 16, 2, 0.5],
+    [353.10, 72, 17, 18, 2, 2.6],
+    [359.65, 66, 16, 16, 2, 4.8],
+  ];
+  yuemenMeadows.forEach(([xH, w, hh, blades, flowers, phase], i) => {
+    const mx = h(xH);
+    const my = ringTop(mx);
+    const slope = (ringTop(mx + 24) - ringTop(mx - 24)) / 48;
+    b.sprite({
+      id: `yuemen-meadow-${i}`, plane: "play", under: true, kind: "alpinegrass",
+      x: mx, y: my, p: { w, h: hh, blades, slope, flowers, phase },
+      frames: 8, fps: 5, reflect: false, seed: 7919 * (6330 + i),
+    });
+  });
   const stalls: [number, number, number, number][] = [
     [h(344.5), 220, 192, 0],
     [h(349.8), 240, 204, 1],

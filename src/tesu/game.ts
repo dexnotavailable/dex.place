@@ -47,7 +47,7 @@ import { FallSky, fallSkyOf } from "./opening/fall-sky.ts";
 import { Titles } from "./title.ts";
 import { PlaneRenderer, type PlaneLook, type TileQuad } from "./render/planes.ts";
 import { planePriority, prefetchMotion, prefetchRequests, tileUploadCap, type PrefetchMotion } from "./render/prefetch.ts";
-import { eyeY, planeLevels, planeXf, rowOf, type CamState } from "./render/view.ts";
+import { eyeY, planeLevels, planeXf, planeXfInto, rowOf, type CamState, type PlaneXf } from "./render/view.ts";
 import { currentWorld } from "./world/current.ts";
 import { isReload, loadSave, resumePlace, writeSave, type TesuSave } from "./save.ts";
 import { PLANES, PLANE_IDS, type CharmDef, type Atmos as AtmosDef, type PlaneId, type SpriteDef, type Spawn, type Surface, type Usable, type Walk, type Water, type WorldDef } from "./world/types.ts";
@@ -62,6 +62,7 @@ const PERCH_T = 50;
 const CHARM_REARM = 120;
 /** Flags for this visit only (a bout on, a ride under way): never saved. */
 const TRANSIENT = { has: (f: string): boolean => TRANSIENT_FLAGS.has(f) || f.startsWith("ride:") };
+const CLEAR_BLACK: [number, number, number, number] = [0, 0, 0, 1];
 
 const DAY: Lighting = {
   ambient: [0.68, 0.70, 0.75],
@@ -429,6 +430,17 @@ export class TesuGame {
   private visFeetBuf: { id: string; x: number; y: number; halfW: number }[] = [];
   private lipActorsBuf: { x: number; y: number; halfW: number; walk: Walk | null }[] = [];
   private actLightsBuf: PointLight[] = [];
+  /** Reused per-frame transform, water, mist & presenter buffers (zero GC churn on 60–180 Hz hot loop). */
+  private xfPlayBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private xfScratch: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private focusBuf: [number, number] = [0, 0];
+  private mistSpanBuf: [number, number] = [0, 0];
+  private presentFadeBuf: [number, number, number, number] = [0.106, 0.098, 0.133, 0];
+  private waterRowsBuf: [number, number] = [0, 0];
+  private waterExtBuf: [number, number, number, number] = [0, 0, 0, 0];
+  private waterDepthBuf: [number, number] = [0, 0];
+  private waterFeetBuf: [number, number] = [0, 0];
+  private waterSunBuf: [number, number, number, number] = [0, 0, 0, 0];
   /** Cached Yuemen Flume polyline for 1:1 pixel-art rushing water ribbon & wake rendering. */
   private flumePts: readonly number[] | null = null;
   /** Instantaneous rider velocity `[vx, vy]` (world px/tick) during active rides for spray wake alignment. */
@@ -2662,8 +2674,10 @@ export class TesuGame {
       return;
     }
     const z = cam.zoom;
-    const xfPlay = planeXf(cam, 1);
-    const focus: [number, number] = [W / 2, cam.anchor * Hf];
+    const xfPlay = planeXfInto(cam, 1, this.xfPlayBuf);
+    const focus = this.focusBuf;
+    focus[0] = W / 2;
+    focus[1] = cam.anchor * Hf;
     // the sprite renderer maps x to ((x - camX) - fx) * s + fx: match the play plane exactly
     const s4 = xfPlay.s;
     const camX = (focus[0] * (1 - s4) - xfPlay.offX) / s4, camY = (focus[1] * (1 - s4) - xfPlay.offY) / s4;
@@ -2678,7 +2692,7 @@ export class TesuGame {
       if (!water || !a.fog) return;
       for (const f of a.fog) {
         if (f.plane !== id || f.density <= 0 || (f.behind ?? false) !== behind) continue;
-        const rate = PLANES[id].rate, xf = planeXf(cam, rate);
+        const rate = PLANES[id].rate, xf = planeXfInto(cam, rate, this.xfScratch);
         this.atmos.drawFog(W, Hf, {
           wl: rowOf(cam, rate, water.y), g: xf.g, offX: xf.offX, drift: -this.time * (f.drift ?? 1.5) * (this.feel.reducedMotion ? 0.25 : 1),
           density: f.density, height: f.height, apron: f.apron ?? f.height * 0.5, roll: f.roll ?? 0.6, size: f.size ?? 260, foot: f.foot ?? 0, pools: f.pools, cover: f.cover, veils: f.veils,
@@ -2691,7 +2705,7 @@ export class TesuGame {
     let wlPlay = Hf;
     if (water) {
       wlPlay = rowOf(cam, 1, water.y);
-      r.bindTarget(this.refl, true, [0, 0, 0, 1]);
+      r.bindTarget(this.refl, true, CLEAR_BLACK);
       this.atmos.drawSky(W, Hf, hz, sky[0]!, sky[1]!, sky[2]!, sunPx, true, glow);
       for (const id of PLANE_IDS) {
         if (id === "near") continue;
@@ -2705,7 +2719,7 @@ export class TesuGame {
         if (pd.quads.length) this.planes.draw(pd.quads, pd.look, W, Hf, m);
         if (this.spOver.length) this.sprites.draw(this.spOver, cam, pd.look, this.time, m, this.manual);
         fogOn(id, true);
-        if (id === "play" && this.reduceActors(planeXf(cam, 1).s, cam.zoom)) {
+        if (id === "play" && this.reduceActors(s4, cam.zoom)) {
           // (engine 10-18) zoomed out (lane C 10-19: or her art px under one world px): the reflection is the actors'
           // reduced drawing, mirrored
           this.reducedActors(cam, this.refl, this.zoneActorLights(lights), wlPlay, (c) => this.reflActors(c, [c.W / 2, c.anchor * c.H], null), this.actorLighting());
@@ -2723,7 +2737,7 @@ export class TesuGame {
     }
 
     // --- the frame
-    r.bindTarget(r.main, true, [0, 0, 0, 1]);
+    r.bindTarget(r.main, true, CLEAR_BLACK);
     // (the opening's fall) high in the sky the eye-level row lies below the frame: the sky keeps its gradient over
     // the frame (deep above, paler toward the haze below), never one flat fill
     this.atmos.drawSky(W, Hf, Math.min(hz, Hf * 1.04), sky[0]!, sky[1]!, sky[2]!, sunPx, false, glow);
@@ -2739,12 +2753,28 @@ export class TesuGame {
     // the lake is a flat plane: each band of its rows sits between two planes' waterlines,
     // so it is drawn in slices, each in front of the planes behind it
     const wl = (id: PlaneId): number => (water ? rowOf(cam, PLANES[id].rate, water.y) : Hf);
-    const waterRows: [number, number] = [0, 0];
+    const waterRows = this.waterRowsBuf;
+    waterRows[0] = 0; waterRows[1] = 0;
+    let feet: [number, number] | undefined;
+    let sun: [number, number, number, number] | undefined;
+    if (water) {
+      this.waterExtBuf[0] = water.x0; this.waterExtBuf[1] = water.x1;
+      this.waterExtBuf[2] = water.fx0 ?? water.x0; this.waterExtBuf[3] = water.fx1 ?? water.x1;
+      this.waterDepthBuf[0] = water.near; this.waterDepthBuf[1] = water.far;
+      if (water.shore) {
+        this.waterFeetBuf[0] = wl("back");
+        this.waterFeetBuf[1] = 0;
+        feet = this.waterFeetBuf;
+      }
+      if (a.water?.sun && a.sun) {
+        this.waterSunBuf[0] = sunPx[0]; this.waterSunBuf[1] = sunPx[1];
+        this.waterSunBuf[2] = a.water.sun[0]; this.waterSunBuf[3] = a.water.sun[1];
+        sun = this.waterSunBuf;
+      }
+    }
     const waterBase = water ? {
       hz, eye, wy: water.y, z, cx: cam.cx, lens: 1, focus,
-      ext: [water.x0, water.x1, water.fx0 ?? water.x0, water.fx1 ?? water.x1] as [number, number, number, number],
-      depth: [water.near, water.far] as [number, number],
-      rows: waterRows,
+      ext: this.waterExtBuf, depth: this.waterDepthBuf, rows: waterRows,
       time: this.time,
       deep: hexRgb(a.water?.deep ?? "#1f5a60"),
       body: hexRgb(a.water?.body ?? "#3f8f8a"),
@@ -2757,10 +2787,10 @@ export class TesuGame {
       near: a.water?.near,
       hold: waterHolds(cam, water),
       shore: water.shore,
-      feet: water.shore ? ([wl("back"), 0] as [number, number]) : undefined,
+      feet,
       // (kagami9 r1) the lake's near shore, the sun on the water, its look
       lip: a.water?.lip,
-      sun: a.water?.sun && a.sun ? ([sunPx[0], sunPx[1], a.water.sun[0], a.water.sun[1]] as [number, number, number, number]) : undefined,
+      sun,
       look: a.water?.look,
       edge: a.water?.edge,
     } : null;
@@ -2770,7 +2800,7 @@ export class TesuGame {
       const row = rowOf(cam, rate, water.y);
       const band = this.mistBandBuf[0];
       band.row = row - 4 * Math.max(Math.min(1, z), 0.3);
-      band.half = 26 * Math.max(0.45, planeXf(cam, rate).g);
+      band.half = 26 * Math.max(0.45, planeXfInto(cam, rate, this.xfScratch).g);
       band.density = a.mist * strength;
       band.drift = drift;
       this.atmos.drawMist(W, Hf, this.mistBandBuf, mistRgb, this.time, cam.cx * rate);
@@ -2831,7 +2861,7 @@ export class TesuGame {
       // pull-back's dark near corner stands in the frame there). (round 7) By clumps of its own art
       // cells anchored to the plane, the frame's foot first (render/planes.ts SHOW_GLSL), not the
       // round-6 ordered dither that read as a checker mesh half-way.
-      const nearXf = id === "near" && z > 1.45 ? planeXf(cam, PLANES.near.rate) : null;
+      const nearXf = id === "near" && z > 1.45 ? planeXfInto(cam, PLANES.near.rate, this.xfScratch) : null;
       const look = nearXf ? { ...d.look, show: (1.6 - z) / 0.15, showAt: [nearXf.offX, nearXf.offY, nearXf.g] as [number, number, number] } : d.look;
       fogOn(id, false, true);
       // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
@@ -2851,17 +2881,20 @@ export class TesuGame {
       const planeMists = this.mistsByPlane.get(id);
       if (planeMists?.length) {
         const band = this.mistBandBuf[0];
+        const span = this.mistSpanBuf;
         const drift = this.feel.reducedMotion ? 1.25 : 5;
         for (let i = 0; i < planeMists.length; i++) {
           const m = planeMists[i]!;
-          const xf = planeXf(cam, m.rate);
+          const xf = planeXfInto(cam, m.rate, this.xfScratch);
           const fx0 = m.x0 * m.rate * xf.g + xf.offX, fx1 = m.x1 * m.rate * xf.g + xf.offX;
           if (fx1 < 0 || fx0 > W) continue;
           band.row = m.y * m.rate * xf.g + xf.offY;
           band.half = m.half * m.rate * xf.g;
           band.density = m.density;
           band.drift = drift;
-          this.atmos.drawMist(W, Hf, this.mistBandBuf, mistRgb, this.time, cam.cx * m.rate, [fx0, fx1]);
+          span[0] = fx0;
+          span[1] = fx1;
+          this.atmos.drawMist(W, Hf, this.mistBandBuf, mistRgb, this.time, cam.cx * m.rate, span);
         }
       }
       // a big title written into the landscape after its plane (nearer planes pass in front)
@@ -2890,12 +2923,13 @@ export class TesuGame {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     void b;
+    this.presentFadeBuf[3] = this.loading && this.tick < 2 ? 1 : Math.max(this.fade, this.cutFade * 0.85, this.fadeCut);
     r.present({
       impact: this.feel.impact,
       zoom: 1 + this.camera.punch,
       view: 1,
-      focus: [W / 2, cam.anchor * Hf],
-      fade: [0.106, 0.098, 0.133, this.loading && this.tick < 2 ? 1 : Math.max(this.fade, this.cutFade * 0.85, this.fadeCut)],
+      focus,
+      fade: this.presentFadeBuf,
       bars: this.player.r.bars,
       overlay: false,
       layers: this.screen.take(),

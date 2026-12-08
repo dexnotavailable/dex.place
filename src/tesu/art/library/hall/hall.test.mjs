@@ -1437,3 +1437,51 @@ test("Round 59 P39: Prize Court Gong/Board bronze wind-bells, 9/9 illuminated Ha
     assert.equal(barBleed, 0, `court.prowcavernlife preserves vertical iron window bars 100% crisp (got ${barBleed})`);
   }
 });
+
+test("Grand Milestone Round 60 P40: Bao's 2-tier Gong Tower crown wind-bells & Hall 1F Moon-Gate crossed-swords plaque sheen", () => {
+  const w = buildWorld();
+  const H = 96;
+
+  // 1. Bao's Gong Tower carries all 4 bronze wind-bells across BOTH mid & top crown emerald-jade roof tiers (0px flush!)
+  for (const [id, seed] of [
+    ["court-gong-bell-top-w", 7919 * 8007],
+    ["court-gong-bell-top-e", 7919 * 8008],
+  ]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && sp.plane === "play" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === seed, `Gong Tower top crown wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps, seed=${sp?.seed})`);
+  }
+  const gongBells = w.sprites.filter((s) => s.id.startsWith("court-gong-bell-") && s.kind === "op.eavebell");
+  assert.equal(gongBells.length, 4, `Bao's 2-tier Gong Tower carries all 4 jade-horn bronze wind-bells (got ${gongBells.length})`);
+  const topW = w.sprites.find((s) => s.id === "court-gong-bell-top-w");
+  const midW = w.sprites.find((s) => s.id === "court-gong-bell-mid-w");
+  assert.ok(topW && midW && topW.y < midW.y - 100, `top crown bells hang well above mid tier bells (topY=${topW?.y}, midY=${midW?.y})`);
+
+  // 2. Hall 1F Grand Moon-Gate crossed-swords lintel plaque sheen (`hall-moonplaque-life`, 8f @ 4fps, seed 7919 * 8009)
+  const mpSp = w.sprites.find((s) => s.id === "hall-moonplaque-life" && s.kind === "hall.moonplaquelife");
+  const gtTassels = w.sprites.find((s) => s.id === "hall-gate-scroll-tassels" && s.kind === "hall.gatetassels");
+  assert.ok(mpSp && mpSp.plane === "play" && mpSp.frames === 8 && mpSp.fps === 4 && mpSp.reflect === false && mpSp.seed === 7919 * 8009, `hall-moonplaque-life live (${mpSp?.frames}f @ ${mpSp?.fps}fps)`);
+  assert.ok(gtTassels, "hall-gate-scroll-tassels exists");
+  {
+    const [mb0, mb1, mb2, mb3] = painter("hall.moonplaquelife").bounds(mpSp.p);
+    // Verify strictly clear of sunlit Prize Court moon-gate opening (`ringTop = -cy - rad - 0.16*H`) & scroll tassels (`|x| > R+RING+0.36*H`)
+    const ringTop = -mpSp.p.cy - mpSp.p.rad - 0.16 * H;
+    assert.ok(mb3 <= ringTop - 4, `hall.moonplaquelife sits strictly above Moon-Gate stone ring (mb3=${mb3.toFixed(1)}, ringTop=${ringTop.toFixed(1)})`);
+    assert.ok(Math.abs(mb0) < mpSp.p.rad && Math.abs(mb2) < mpSp.p.rad, `hall.moonplaquelife stays >100px clear of flanking scroll tassels (span=[${mb0.toFixed(1)}, ${mb2.toFixed(1)}])`);
+
+    const bw = 180, bh = 60, ox = 90, oy = -Math.floor(mb1) + 10;
+    const f1 = new IdxBuf(bw, bh), f4 = new IdxBuf(bw, bh);
+    painter("hall.moonplaquelife").paint(ctxFor(f1, 1, ox, oy, mpSp.seed), { ...mpSp.p, frame: 1 });
+    painter("hall.moonplaquelife").paint(ctxFor(f4, 1, ox, oy, mpSp.seed), { ...mpSp.p, frame: 4 });
+    let px1 = 0, px4 = 0, diff = 0, outsidePlaque = 0;
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const a = f1.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px1++;
+      if (b !== 0) px4++;
+      if (a !== b) diff++;
+      const lx = x - ox, ly = y - oy;
+      if ((a !== 0 || b !== 0) && (lx < mb0 - 0.5 || lx > mb2 + 0.5 || ly < mb1 - 0.5 || ly > mb3 + 0.5)) outsidePlaque++;
+    }
+    assert.ok(px1 >= 120 && px4 >= 220 && diff >= 350, `hall.moonplaquelife sweeps antique-gold sheen cleanly across blades, scrolls & border (px1=${px1}, px4=${px4}, diff=${diff})`);
+    assert.equal(outsidePlaque, 0, `hall.moonplaquelife leaks 0px outside lintel plaque frame (got ${outsidePlaque})`);
+  }
+});

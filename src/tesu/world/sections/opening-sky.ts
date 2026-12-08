@@ -1763,6 +1763,56 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.34,
     seed: 7919 * 9538,
   });
+  // Grand Milestone Round 60 S37 — Kagami Mirror-Lake Sunlit Upper-Lake Horizon Air-Glint & Morning Cloud Radiance (55..95 H)
+  // Delicate sunlit upper-lake air-glint motes & soft morning cloud-shoulder radiance crowning Kagami's open glassy lake sky
+  // (`plane: "far"`, `under: true`, explicit seeds 7919 * 9539..9541 -> 0 reseed; strictly west of Giant Walker far x < 394,
+  // strictly below Bell & Drum Sky-Islands, strictly clear of morning sun core & lifted TESU title, 0.0px bleed into Shiraito,
+  // Hoài Phố, Prize Court, Pillar Hop, Kumoji, Tsuji, Yuemen, The Peak, or East Pavilion at 1600x900 & 2560x1440@2x!)
+  b.sprite({
+    id: "air-glint-kagami-horizon",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 165 / rf,
+    y: LAKE_Y - 82 / rf,
+    p: { w: 164, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 0.8 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9539,
+  });
+  b.sprite({
+    id: "air-halo-kagami-horizon",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 245 / rf,
+    y: LAKE_Y - 108 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 1.9 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9540,
+  });
+  b.sprite({
+    id: "air-glint-kagami-crest",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 295 / rf,
+    y: LAKE_Y - 178 / rf,
+    p: { w: 156, h: 54, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 8.2, ax: 1, px: 11.0, ph: 2.4 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9541,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

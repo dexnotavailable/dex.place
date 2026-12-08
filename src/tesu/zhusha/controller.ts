@@ -1157,25 +1157,28 @@ export class Zhusha {
     const dustCol = microZone === "wet-slate" ? "#8ba0ad" : (SURFACE_DUST[surf] ?? SURFACE_DUST.stone);
     const onSpire = walkName.startsWith("hop-");
     const onSlope = Math.abs(this.slope) > 0.12;
+    const slopeTilt = Math.abs(this.slopeRad) > 0.08 ? this.slopeRad : 0;
+    const slopeDeg = slopeTilt !== 0 ? (slopeTilt * 180) / Math.PI : 0;
+    const tx = Math.cos(slopeTilt) * 6, ty = Math.sin(slopeTilt) * 6;
     const velScale = Math.min(1.18, 0.56 + (hs / 24) * 0.52);
     if (hs >= L.heavyFrom) {
       this.shake(L.heavyShake + 0.1);
       this.pose.sy.v = 0.84;
       this.pose.sx.v = 1.14;
       if (surf === "water") {
-        this.spawnWaterWade(this.body.x, this.body.y, way, this.fallSpeed >= 9 ? "plunge" : "landHeavy");
+        this.spawnWaterWade(this.body.x, this.body.y, way, this.fallSpeed >= 9 ? "plunge" : "landHeavy", slopeTilt);
       } else if (surf === "wood") {
         if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) {
-          s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: "#d8b489", edge: "#a87e52" });
+          s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, rotation: slopeDeg, colour: "#d8b489", edge: "#a87e52" });
         }
-        this.spawnWoodCedarPuff(this.body.x, this.body.y, way, "landHeavy", velScale);
+        this.spawnWoodCedarPuff(this.body.x, this.body.y, way, "landHeavy", velScale, slopeTilt);
       } else {
-        if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, colour: dustCol });
-        // Velocity-scaled, surface-matched twin heel puffs so high drops & Pillar Hop spire leaps feel weighty
+        if (!this.playFx("land_dust", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, rotation: slopeDeg, colour: dustCol });
+        // Velocity-scaled, slope-aligned, surface-matched twin heel puffs so high drops & steep ramps feel weighty
         if (!s.feel.reducedMotion) {
-          s.vfx.spawn("dust.kick", { x: this.body.x - 6, y: this.body.y, facing: -1, scale: velScale, colour: dustCol });
-          s.vfx.spawn("dust.kick", { x: this.body.x + 6, y: this.body.y, facing: 1, scale: velScale, colour: dustCol });
-          if (surf === "grass") this.spawnGrassFlick(this.body.x, this.body.y, way, "landHeavy");
+          s.vfx.spawn("dust.kick", { x: this.body.x - tx, y: this.body.y - ty, facing: -1, rotation: slopeDeg, scale: velScale, colour: dustCol });
+          s.vfx.spawn("dust.kick", { x: this.body.x + tx, y: this.body.y + ty, facing: 1, rotation: slopeDeg, scale: velScale, colour: dustCol });
+          if (surf === "grass") this.spawnGrassFlick(this.body.x, this.body.y, way, "landHeavy", slopeTilt);
         }
       }
       this.cue("land", 1, "land", "land", "medium");
@@ -1183,17 +1186,17 @@ export class Zhusha {
       this.pose.sy.v = 0.92;
       this.pose.sx.v = 1.06;
       if (surf === "water") {
-        this.spawnWaterWade(this.body.x, this.body.y, way, this.fallSpeed >= 9 ? "plunge" : "land");
+        this.spawnWaterWade(this.body.x, this.body.y, way, this.fallSpeed >= 9 ? "plunge" : "land", slopeTilt);
       } else {
-        if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6, colour: dustCol });
+        if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, rotation: slopeDeg, scale: 0.6, colour: dustCol });
         if ((onSlope || onSpire || microZone === "boardwalk") && !s.feel.reducedMotion) {
-          s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: -way, scale: Math.min(0.95, velScale * 0.85), colour: dustCol });
-          if (onSpire) s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: way, scale: Math.min(0.85, velScale * 0.72), colour: dustCol });
+          s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: -way, rotation: slopeDeg, scale: Math.min(0.95, velScale * 0.85), colour: dustCol });
+          if (onSpire) s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: way, rotation: slopeDeg, scale: Math.min(0.85, velScale * 0.72), colour: dustCol });
           if (microZone === "boardwalk") {
             s.vfx.spawn("embers.gold", {
               x: this.body.x, y: this.body.y - 2, facing: way,
               colour: "#d9a96c", edge: "#8f6236",
-              params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.3, speedMax: 0.9, spread: 120, angle: -90, gravity: 0.014, lifeMin: 14, lifeMax: 22 },
+              params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.3, speedMax: 0.9, spread: 120, angle: -90 + slopeDeg, gravity: 0.014, lifeMin: 14, lifeMax: 22 },
             });
           }
         }
@@ -1209,16 +1212,17 @@ export class Zhusha {
    * heavy landings — completing 4/4 distinct tactile surface FX (`grass`, `stone`, `wood`, `water`;
    * reducedMotion-safe, zero ring.small, 0.0 ms cost outside grass).
    */
-  private spawnGrassFlick(x: number, y: number, dir: 1 | -1, tier: "turn" | "dash" | "landHeavy"): void {
+  private spawnGrassFlick(x: number, y: number, dir: 1 | -1, tier: "turn" | "dash" | "landHeavy", slopeRad = 0): void {
     if (this.host.feel.reducedMotion) return;
     const isLand = tier === "landHeavy";
+    const slopeDeg = Math.abs(slopeRad) > 0.08 ? (slopeRad * 180) / Math.PI : 0;
     this.host.vfx.spawn("feathers", {
-      x: isLand ? x : x - dir * 6, y: y - 3, facing: -dir,
+      x: isLand ? x : x - dir * 6, y: y - 3, facing: -dir, rotation: slopeDeg,
       colour: "#6ea854", edge: "#3f7337",
       params: {
         count: 2, areaW: isLand ? 20 : 14, areaH: 6,
         speedMin: isLand ? 1.0 : 0.85, speedMax: isLand ? 2.4 : 2.1,
-        spread: isLand ? 120 : 65, angle: isLand ? -90 : (dir > 0 ? -140 : -40),
+        spread: isLand ? 120 : 65, angle: isLand ? -90 + slopeDeg : (dir > 0 ? -140 : -40),
         gravity: 0.045, drag: 0.96, lifeMin: 18, lifeMax: 30, sizeMin: 2, sizeMax: 3,
       },
     });
@@ -1230,19 +1234,21 @@ export class Zhusha {
    * Boardwalk, East Pavilion decks & bridges, Hall galleries) on sprint turns, dashes, and heavy landings
    * (reducedMotion-safe, zero ring.small, 0.0 ms idle cost).
    */
-  private spawnWoodCedarPuff(x: number, y: number, dir: 1 | -1, tier: "turn" | "dash" | "landHeavy", scale = 1): void {
+  private spawnWoodCedarPuff(x: number, y: number, dir: 1 | -1, tier: "turn" | "dash" | "landHeavy", scale = 1, slopeRad = 0): void {
     const reduced = !!this.host.feel.reducedMotion;
     const colour = "#d8b489", edge = "#a87e52";
+    const slopeDeg = Math.abs(slopeRad) > 0.08 ? (slopeRad * 180) / Math.PI : 0;
     if (tier === "landHeavy") {
       if (reduced) {
-        this.host.vfx.spawn("dust.kick", { x, y, facing: dir, scale: 0.64, colour, edge });
+        this.host.vfx.spawn("dust.kick", { x, y, facing: dir, rotation: slopeDeg, scale: 0.64, colour, edge });
         return;
       }
-      this.host.vfx.spawn("dust.kick", { x: x - 6, y, facing: -1, scale, colour, edge });
-      this.host.vfx.spawn("dust.kick", { x: x + 6, y, facing: 1, scale, colour, edge });
+      const tx = Math.cos(slopeRad) * 6, ty = Math.sin(slopeRad) * 6;
+      this.host.vfx.spawn("dust.kick", { x: x - tx, y: y - ty, facing: -1, rotation: slopeDeg, scale, colour, edge });
+      this.host.vfx.spawn("dust.kick", { x: x + tx, y: y + ty, facing: 1, rotation: slopeDeg, scale, colour, edge });
       this.host.vfx.spawn("embers.gold", {
         x, y: y - 2, facing: dir, colour, edge,
-        params: { count: 4, areaW: 16, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 140, angle: -90, gravity: 0.015, lifeMin: 16, lifeMax: 26 },
+        params: { count: 4, areaW: 16, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 140, angle: -90 + slopeDeg, gravity: 0.015, lifeMin: 16, lifeMax: 26 },
       });
       return;
     }
@@ -1268,12 +1274,13 @@ export class Zhusha {
    * surface ripples on `surface === "water"` (Hoài Phố's sunken stone splash pool) instead of dry dust
    * (reducedMotion-safe, 0.0 ms cost outside water, zero ring.small).
    */
-  private spawnWaterWade(x: number, y: number, dir: 1 | -1, tier: "stride" | "turn" | "dash" | "land" | "landHeavy" | "plunge"): void {
+  private spawnWaterWade(x: number, y: number, dir: 1 | -1, tier: "stride" | "turn" | "dash" | "land" | "landHeavy" | "plunge", slopeRad = 0): void {
     const reduced = !!this.host.feel.reducedMotion;
+    const slopeDeg = Math.abs(slopeRad) > 0.08 ? (slopeRad * 180) / Math.PI : 0;
     if (tier === "plunge") {
       // Celebratory turquoise-white Prow-Leap plunge plume + dual staggered concentric ripples
       this.host.vfx.spawn("ring.dust", {
-        x, y: y - 1, facing: dir,
+        x, y: y - 1, facing: dir, rotation: slopeDeg,
         core: "#ffffff", colour: "#d8fcf8", edge: "#6cc8cc",
         params: { r0: 3, r1: reduced ? 28 : 42, thickness: 2.8, flat: 0.22, glow: 0, duration: reduced ? 16 : 20 },
       });
@@ -1285,7 +1292,7 @@ export class Zhusha {
         return;
       }
       this.host.vfx.spawn("ring.dust", {
-        x, y: y - 1, facing: dir, delay: 6,
+        x, y: y - 1, facing: dir, delay: 6, rotation: slopeDeg,
         core: "#ffffff", colour: "#d8fcf8", edge: "#6cc8cc",
         params: { r0: 5, r1: 54, thickness: 2.0, flat: 0.22, glow: 0, duration: 22 },
       });
@@ -1293,13 +1300,13 @@ export class Zhusha {
       this.host.vfx.spawn("sparks.hit", {
         x, y: y - 4, facing: 1, scale: 0.92,
         colour: "#eefefc", edge: "#5ac2c8",
-        params: { count: 11, speedMin: 2.2, speedMax: 5.4, spread: 75, angle: -90, gravity: 0.17, lifeMin: 12, lifeMax: 22 },
+        params: { count: 11, speedMin: 2.2, speedMax: 5.4, spread: 75, angle: -90 + slopeDeg, gravity: 0.17, lifeMin: 12, lifeMax: 22 },
       });
       // Wide turquoise splash crown fanning outward across the pool surface
       this.host.vfx.spawn("sparks.hit", {
         x, y: y - 3, facing: -dir, scale: 0.72,
         colour: "#d8fcf8", edge: "#6cc8cc",
-        params: { count: 7, speedMin: 1.4, speedMax: 3.4, spread: 145, angle: -90, gravity: 0.16, lifeMin: 10, lifeMax: 18 },
+        params: { count: 7, speedMin: 1.4, speedMax: 3.4, spread: 145, angle: -90 + slopeDeg, gravity: 0.16, lifeMin: 10, lifeMax: 18 },
       });
       return;
     }
@@ -1310,14 +1317,14 @@ export class Zhusha {
       : tier === "turn" ? (reduced ? 12 : 18) : 14;
     if (!reduced || tier !== "stride") {
       this.host.vfx.spawn("ring.dust", {
-        x, y: y - 1, facing: dir,
+        x, y: y - 1, facing: dir, rotation: isLand ? slopeDeg : 0,
         core: "#ffffff", colour: "#d8fcf8", edge: "#6cc8cc",
         params: { r0: 2, r1, thickness: tier === "landHeavy" ? 2.6 : 2, flat: 0.22, glow: 0, duration: isLand ? 16 : 12 },
       });
     }
     if (reduced) return;
     const count = tier === "landHeavy" ? 7 : tier === "dash" ? 5 : tier === "turn" || tier === "land" ? 4 : 3;
-    const angle = isLand ? -90 : (dir > 0 ? -135 : -45);
+    const angle = isLand ? -90 + slopeDeg : (dir > 0 ? -135 : -45);
     const spread = isLand ? 140 : tier === "dash" ? 80 : 65;
     this.host.vfx.spawn("sparks.hit", {
       x: isLand ? x : x - dir * 5, y: y - 3, facing: -dir,

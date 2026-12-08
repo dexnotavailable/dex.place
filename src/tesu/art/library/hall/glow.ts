@@ -10,7 +10,7 @@
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { M, SCREEN, clamp, hash, keep, lathe, poly, rect, tn, vnoise, type Ramp } from "./kit.ts";
-import { cashCoin, cloudScroll } from "./signs.ts";
+import { cashCoin, cloudScroll, crossedBlades } from "./signs.ts";
 
 // ---------------------------------------------------------------------------
 // Hanging lanterns
@@ -1340,6 +1340,62 @@ export const offeringLife = definePainter<OfferingLifeP>("hall.offeringlife", {
       const dCore = Math.hypot((u - 0.5) * 1.15, (v - (0.54 - flick * 0.05)) * 1.15);
       if (dCore < 0.24 + flick * 0.14) return P.paper[0]!;
       return tn(SCREEN, clamp(0.05 + dCore * (0.84 - flick * 0.24), 0, 0.92), X, Y, 0.28);
+    });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Hall 1F Grand Moon-Gate Crossed-Swords Plaque sheen (Grand Milestone Round 60 P40):
+// soft sweeping antique-gold metallic glint locked 1:1 via `crossedBlades` & `cloudScroll`
+// + 2px outer gilt plaque border (0px crimson lacquer interior bleed, 0px gate opening bleed,
+// 0px overlap with `hall-gate-scroll-tassels`!).
+// ---------------------------------------------------------------------------
+export interface MoonPlaqueLifeP {
+  /** Matches `hall.gate` `rad` & `cy` (px); anchor at `(gateX, FY)`. */
+  rad: number;
+  cy: number;
+  frame?: number;
+}
+
+export const moonPlaqueLife = definePainter<MoonPlaqueLifeP>("hall.moonplaquelife", {
+  bounds(p) {
+    const H = 96;
+    const py1 = -p.cy - p.rad - 0.16 * H - 5;
+    const py0 = py1 - 0.4 * H;
+    const pw = 0.8 * H;
+    return [-pw, py0, pw, py1];
+  },
+  paint(c, p) {
+    const H = 96;
+    const f = (p.frame ?? 0) % 8;
+    const tt = f / 8;
+    const py1 = -p.cy - p.rad - 0.16 * H - 5;
+    const py0 = py1 - 0.4 * H;
+    const pw = 0.8 * H;
+    const pcy = (py0 + py1) / 2;
+    const pr = Math.min(15, (py1 - py0) / 2 - 3);
+    // Smooth west-to-east diagonal specular glint sweeping cleanly across plaque width
+    const sweepX = -pw - 22 + tt * (2 * pw + 44);
+
+    const glint = (X: number, Y: number, lx: number, ly: number): number => {
+      const d = Math.abs((lx - sweepX) + (ly - pcy) * 0.55);
+      if (d < 5.0) return P.paper[0]!;
+      if (d < 12.5) return P.gold[0]!;
+      if (d < 18.5 && ((X + Y) & 1) === 0) return P.gold[1]!;
+      return 0;
+    };
+    const none = (): number => 0;
+
+    // 1. Pixel-exact 1:1 crossed blades, crossguards, ring & flanking cloud scrolls (0px vermilion bleed!)
+    crossedBlades(c, 0, pcy, pr, glint, none, none);
+    cloudScroll(c, -pw + 20, pcy, 6, 1, pw - 26 - pr, glint);
+    cloudScroll(c, pw - 20, pcy, 6, -1, pw - 26 - pr, glint);
+
+    // 2. Outer 2px gilded plaque frame border catching the exact same sweeping morning-daylight sheen
+    rect(c, -pw, py0, pw, py1, (X, Y, lx, ly) => {
+      const e = Math.min(pw - Math.abs(lx), ly - py0, py1 - ly);
+      if (e >= 2.0) return 0;
+      return glint(X, Y, lx, ly);
     });
   },
 });

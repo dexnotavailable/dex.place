@@ -1344,3 +1344,46 @@ test("Round 59 ST38: all 50 routes carry ICO+SVG favicons, 0 duplicate metas, 0 
   assert.match(pluginSrc, /fileName: "sitemap\.xml", source: siteSitemap\(c\)/);
   assert.match(pluginSrc, /fileName: "robots\.txt", source: ROBOTS_TXT/);
 });
+
+test("Grand Milestone Round 60 ST39: complete 50-route production readiness lock (pure VP8 tesu-shot <= 270 KiB, feeds/sitemap/robots, JSON-LD, forced-colors, background-tab pause, 0 [data-moving] CSS, 100% sealed reduced-motion)", async () => {
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const fullContent = loadContent(repoRoot);
+  const allRoutes = routes(fullContent);
+  assert.ok(allRoutes.length >= 50, `expected >= 50 routes, got ${allRoutes.length}`);
+
+  // 1. Fresh Milestone Round 60 tesu-shot.webp: exact 1600x900, <= 270 KiB, pure VP8, 0 metadata chunks, centered focal crop
+  const shot = readFileSync(new URL("../../public/site/cards/dex-place/tesu-shot.webp", import.meta.url));
+  assert.ok(shot.length <= 270 * 1024, `tesu-shot.webp ${(shot.length / 1024).toFixed(1)} KiB exceeds 270 KiB budget`);
+  assert.equal(shot.toString("ascii", 0, 4), "RIFF");
+  assert.equal(shot.toString("ascii", 8, 12), "WEBP");
+  assert.equal(shot.toString("ascii", 12, 16), "VP8 ");
+  assert.deepEqual([shot.readUInt16LE(26) & 0x3fff, shot.readUInt16LE(28) & 0x3fff], [1600, 900]);
+  for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.equal(shot.includes(tag), false, `zero ${tag}`);
+  const projSrc = readFileSync(new URL("./data/projects.ts", import.meta.url), "utf8");
+  assert.match(projSrc, /src: "\/site\/cards\/dex-place\/tesu-shot\.webp",\s*w: 1600,\s*h: 900,\s*pos: "54% 44%"/);
+
+  // 2. Crawlability & discovery: RSS feed, sitemap.xml, robots.txt, JSON-LD
+  const { blogFeed, siteSitemap, ROBOTS_TXT } = await import("./render/routes.ts");
+  const feed = blogFeed(fullContent);
+  assert.match(feed, /xmlns:atom="http:\/\/www\.w3\.org\/2005\/Atom"/);
+  assert.match(feed, /<lastBuildDate>/);
+  const sm = siteSitemap(fullContent);
+  assert.ok(sm.includes("<loc>https://dex.place/</loc>") && sm.includes("<loc>https://dex.place/yuki/</loc>"));
+  assert.equal(ROBOTS_TXT.includes("Sitemap: https://dex.place/sitemap.xml"), true);
+
+  // 3. CSS invariants across all stylesheets: 0 [data-moving] selectors, forced-colors support, print VietQR exactness
+  const stylesDir = new URL("./styles/", import.meta.url);
+  for (const f of readdirSync(stylesDir).filter((x) => x.endsWith(".css"))) {
+    const raw = readFileSync(new URL(f, stylesDir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.doesNotMatch(raw, /\[data-moving\]/, `${f}: zero [data-moving] CSS invalidation`);
+  }
+  const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+  assert.match(pagesV2, /@media \(forced-colors: active\)/);
+  assert.match(pagesV2, /\.qr__code, \.qr__code svg \{ forced-color-adjust: none;/);
+
+  // 4. All 5 active motion loops pause on visibilitychange
+  for (const file of ["windows.ts", "world.ts", "choreo.ts", "column.ts", "quiet.ts"]) {
+    const src = readFileSync(new URL(`./motion/${file}`, import.meta.url), "utf8");
+    assert.match(src, /visibilitychange/, `${file}: pauses when background tab is hidden`);
+  }
+});

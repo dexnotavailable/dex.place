@@ -2773,3 +2773,55 @@ test("Round 59 W38: Swaying alpine meadow grass across Shiraito terrace, The Pea
     assert.ok(diff >= 50, `W38 ${id} sways clearly f0->f4 (diff=${diff}px)`);
   }
 });
+
+test("Milestone Round 60 W39: 100% Highland Alpine Meadow coverage across Ink Palace, Yuemen & all 7 outdoor mountain realms", () => {
+  const world = buildWorld();
+  const yRingTop = (x) => {
+    const cx = h(355), cy = h(125), r = h(25);
+    const dx = Math.max(-r, Math.min(r, x - cx));
+    return cy - Math.sqrt(r * r - dx * dx);
+  };
+
+  // 1. Ink Palace mossy forecourt ledges (3 tufts, under:true, explicit seeds 7919*624..626)
+  for (let i = 0; i < 3; i++) {
+    const id = `palace-meadow-${i}`;
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.under === true && sp.kind === "alpinegrass" &&
+      sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === 7919 * (624 + i),
+      `W39 ${id} registered cleanly (under:true, 8f@5fps, explicit seed)`,
+    );
+    assert.ok(sp.x >= h(140.5) && sp.x <= h(145.2), `W39 ${id} positioned on Ink Palace forecourt approach`);
+    const pt = painter("alpinegrass");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f4 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f4, 1, 0, 0, sp.seed), { ...sp.p, frame: 4 });
+    let diff = 0, inkPx = 0;
+    for (let j = 0; j < f0.px.length; j++) {
+      if (f0.px[j] !== f4.px[j]) diff++;
+      if (f0.px[j] === P.ink[0] || f0.px[j] === P.ink[1] || f4.px[j] === P.ink[0] || f4.px[j] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W39 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 50, `W39 ${id} sways clearly f0->f4 (diff=${diff}px)`);
+  }
+
+  // 2. Yuemen stone moon-gate ring coping (3 tufts, under:true, exact ringTop(x), explicit seeds 7919*6330..6332)
+  for (let i = 0; i < 3; i++) {
+    const id = `yuemen-meadow-${i}`;
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.under === true && sp.kind === "alpinegrass" &&
+      sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === 7919 * (6330 + i),
+      `W39 ${id} registered cleanly (under:true, 8f@5fps, explicit seed)`,
+    );
+    assert.ok(Math.abs(sp.y - yRingTop(sp.x)) <= 1.5, `W39 ${id} grounded flush on Yuemen ringTop(x)`);
+    assert.ok(typeof sp.p.slope === "number" && Math.abs(sp.p.slope) <= 0.6, `W39 ${id} carries ring tangent slope`);
+  }
+
+  // 3. Global Milestone Round 60 Lock: 100% highland alpine meadow coverage across all 7 outdoor mountain realms (27 tufts!)
+  const allMeadows = world.sprites.filter((s) => s.kind === "alpinegrass");
+  assert.equal(allMeadows.length, 27, `W39 all 27 alpinegrass tufts registered across all 7 outdoor mountain realms (got ${allMeadows.length})`);
+  assert.ok(allMeadows.every((s) => s.plane === "play" && s.under === true && s.reflect === false), "W39 every alpinegrass tuft is play/under:true/reflect:false");
+});

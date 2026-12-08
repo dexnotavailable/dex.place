@@ -4185,3 +4185,187 @@ test("Round 59 S36: Chain Stair ascent & The Peak Needle high-altitude sunlit ci
     }
   }
 });
+
+test("Grand Milestone Round 60 S37: Kagami Mirror-Lake sunlit horizon crown (55..95 H, 0 Walker/title/isle clash) & All-20-Vista Sky Crown Audit + 56/56 VP8L lock", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  // 1. Verify all 3 Grand Milestone Round 60 S37 Kagami sprites exist with strict properties & explicit fresh seeds >= 7919 * 9539
+  const kgGlintHz = byId("air-glint-kagami-horizon");
+  const kgHaloHz = byId("air-halo-kagami-horizon");
+  const kgGlintCr = byId("air-glint-kagami-crest");
+  const r60 = [kgGlintHz, kgHaloHz, kgGlintCr];
+  assert.ok(r60.every(Boolean), "all 3 Grand Milestone Round 60 S37 Kagami Mirror-Lake sprites exist");
+  const rf = PLANES.far.rate;
+  const rs = PLANES.sky.rate;
+  for (const s of r60) {
+    assert.equal(s.plane, "far");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.ok(s.fps >= 4 && s.fps <= 8);
+    assert.ok(s.seed >= 7919 * 9539, `${s.id} must use explicit fresh seed >= 7919 * 9539`);
+    // Strictly west of Giant Walker's t=0 hind edge (far x = 394; Walker only strides east!)
+    const [, , sbx1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    const farRight = s.x * rf + sbx1;
+    assert.ok(farRight < 394, `${s.id} far right edge (${farRight.toFixed(1)}) must stay strictly west of Giant Walker (394)`);
+  }
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const all20 = [
+    ["wp-0H", "western-pass", 0, 58.54],
+    ["wp-12H", "western-pass", null, null],
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", null, null],
+    ["gate-terrace", "terrace", null, null],
+    ["ink-palace", "hall-door", 148, 57.25],
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop", "pillar-hop", null, null],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoai-pho-w", "lift-low", null, null],
+    ["hoai-pho-e", "hoai-pho", null, null],
+    ["ep-bridge", "east-pavilion", 446, 71.78],
+    ["ep-1f", "east-pavilion", 458, 71.4],
+    ["ep-2f", "east-pavilion", 458, 67.0],
+    ["ep-3f", "east-pavilion", 458, 62.6],
+    ["ep-summit", "east-pavilion", 460, 58.2],
+  ];
+  const zeroBleedRealms = [
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop", "pillar-hop", null, null],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["shiraito", "shiraito", null, null],
+    ["hoai-pho-w", "lift-low", null, null],
+    ["hoai-pho-e", "hoai-pho", null, null],
+    ["ep-bridge", "east-pavilion", 446, 71.78],
+    ["ep-1f", "east-pavilion", 458, 71.4],
+    ["ep-2f", "east-pavilion", 458, 67.0],
+    ["ep-3f", "east-pavilion", 458, 62.6],
+    ["ep-summit", "east-pavilion", 460, 58.2],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 2. Clean framing across Kagami Mirror-Lake (55..95 H) strictly below Bell & Drum Sky-Islands
+    for (const xH of [55, 70, 84, 95]) {
+      const st = snapCam(xH * H, 62.0 * H, W, Hf);
+      const xfs = planeXf(st, rs);
+      const islesBotY = (LAKE_Y - 210 / rs) * rs * xfs.g + xfs.offY;
+      for (const s of r60) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= islesBotY + 10 && y1 < Hf * 0.50,
+          `${W}x${Hf} kagami-${xH}H ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}] isles<=${islesBotY.toFixed(0)}`);
+      }
+    }
+
+    // 3. Widest TESU: 0px overlap with lifted crimson TESU title (x=27.5..63.5%, y=17.1..33.3%) & clear of morning sun core
+    const widest = { cx: 103.5 * H, cy: 62 * H, zoom: 0.16, anchor: 0.69, horizon: 0.57, W, H: Hf };
+    const tX0 = W * 0.275, tX1 = W * 0.635, tY0 = Hf * 0.171, tY1 = Hf * 0.333;
+    for (const s of r60) {
+      const [x0, y0, x1, y1] = rectOf(widest, s);
+      const ovTitle = !(x1 < tX0 || x0 > tX1 || y1 < tY0 || y0 > tY1);
+      assert.equal(ovTitle, false, `${W}x${Hf} widest ${s.id} overlapped lifted TESU title: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      assert.ok(y0 >= Hf * 0.40, `${W}x${Hf} widest ${s.id} must stay well below morning sun core & lifted title (y0=${y0.toFixed(1)})`);
+    }
+
+    // 4. Strict 0.0px bleed into Shiraito, Hoài Phố, Prize Court, Pillar Hop, Kumoji, Tsuji, Yuemen, The Peak & East Pavilion!
+    for (const [label, spId, xH, yH] of zeroBleedRealms) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      for (const s of r60) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${label}`);
+      }
+    }
+
+    // 5. All-20-Vista Sky Crown Audit: 0 uncovered horizon columns & 0 top-edge clipped air-* sprites across wp-0H..ep-summit
+    for (const [label, spId, xH, yH] of all20) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      const hzY = label.startsWith("hoai-pho") ? 197.2 * H : LAKE_Y;
+      const fy = rowOf(st, PLANES.far.rate, hzY);
+      if (fy >= 0 && fy <= Hf) {
+        const cov = new Uint8Array(W);
+        for (const s of skyParts) {
+          const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+          if (sy0 <= fy + 4 && sy1 >= fy - 4) {
+            for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+          }
+        }
+        let uncov = 0;
+        for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+        assert.equal(uncov, 0, `${W}x${Hf} R60 Crown Audit ${label}: ${uncov}/${W} uncovered horizon cols`);
+      }
+      for (const s of allAir) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} R60 Crown Audit ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+        }
+      }
+    }
+  }
+
+  // 6. Recursive 56/56 pure lossless zero-EXIF VP8L WebP audit across public/art/parts/sky-*
+  const partsDir = join(partsRoot, "art", "parts");
+  let webpCount = 0;
+  const walkWebp = (dir) => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name);
+      if (ent.isDirectory()) walkWebp(full);
+      else if (ent.name.endsWith(".webp")) {
+        webpCount++;
+        const buf = readFileSync(full);
+        assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${full} RIFF header`);
+        assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${full} WEBP header`);
+        assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `${full} must be pure lossless VP8L`);
+        for (const bad of ["EXIF", "XMP ", "ICCP"]) {
+          assert.equal(buf.includes(Buffer.from(bad, "ascii")), false, `${full} must not contain ${bad} metadata`);
+        }
+      }
+    }
+  };
+  for (const dir of readdirSync(partsDir).filter((d) => d.startsWith("sky-"))) {
+    walkWebp(join(partsDir, dir));
+  }
+  assert.equal(webpCount, 56, `expected 56 pure lossless zero-EXIF sky-* WebP assets (got ${webpCount})`);
+});

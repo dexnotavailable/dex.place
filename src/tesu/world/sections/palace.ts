@@ -147,6 +147,24 @@ export function palace(b: WorldBuilder): void {
   // 1c. Grounded forecourt bamboo grove rising from palace-terrace-seam's mossy flagstone ledge,
   //     swaying gently in the mountain breeze beside Tomoe (Round 26 P6: 8-frame sinusoidal sway!)
   b.sprite({ id: "forecourt-bamboo", plane: "play", kind: "op.bamboo", x: h(143.75), y: yOn(ROAD_PTS(), h(144.1)) + 2, p: { w: 68, h: 420, frames: 8 }, frames: 8, fps: 5 });
+  // 1d. Milestone Round 60 W39: Swaying alpine meadow grass & wildflowers nestled along Ink Palace's mossy
+  //     forecourt ledges flanking the Watchtower bastion & bamboo grove (under: true strictly behind
+  //     Watchtower, bamboo, terrace masonry, Tomoe & doors; explicit seeds 7919 * 624..626 -> 0 reseed!)
+  const palaceMeadows: [number, number | null, number, number, number, number, number][] = [
+    [141.15, null,    64, 17, 16, 2, 0.6],
+    [143.18, null,    68, 18, 18, 2, 2.5],
+    [144.30, FLOOR_Y, 64, 17, 16, 2, 4.4],
+  ];
+  palaceMeadows.forEach(([xH, fixedY, w, hh, blades, flowers, phase], i) => {
+    const mx = h(xH);
+    const my = fixedY ?? yOn(ROAD_PTS(), mx);
+    const slope = fixedY !== null ? 0 : (yOn(ROAD_PTS(), mx + 24) - yOn(ROAD_PTS(), mx - 24)) / 48;
+    b.sprite({
+      id: `palace-meadow-${i}`, plane: "play", under: true, kind: "alpinegrass",
+      x: mx, y: my, p: { w, h: hh, blades, slope, flowers, phase },
+      frames: 8, fps: 5, reflect: false, seed: 7919 * (624 + i),
+    });
+  });
 
   // 2. Soaring 4-tier octagonal Foxiang Ge central pagoda keep (1140x1256 at native level 1.0,
   //    seated flush on the marble terrace deck at FLOOR_Y)

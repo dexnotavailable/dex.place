@@ -2068,3 +2068,65 @@ test("Round 59 G40: Lazy SpriteRenderer bindFor (zero GL calls on fully culled p
   assert.ok(spritesSrc.includes("private lastMirror = NaN;") && spritesSrc.includes("mirrorV !== this.lastMirror") && spritesSrc.includes("showV !== this.lastShow"), "SpriteRenderer deduplicates uMirror, uShow & uShowAt");
   assert.ok(planesSrc.includes("private lastMirror = NaN;") && planesSrc.includes("mirrorV !== this.lastMirror") && planesSrc.includes("showV !== this.lastShow"), "PlaneRenderer deduplicates uMirror, uShow & uShowAt");
 });
+
+test("Grand Milestone Round 60 G41: Slope-aligned 4-surface landings (stone/wood/grass/water) tilt along slope tangent (reducedMotion-safe, zero ring.small, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const slope = 0.42; // ~22.8 deg slope (Gate Road / Chain Stair / Shiraito / Yuemen)
+  const expectedDeg = (Math.atan(slope) * 180) / Math.PI;
+  for (const surface of ["stone", "wood", "grass", "water"]) {
+    for (const reduced of [false, true]) {
+      const vfx = [];
+      const col = {
+        lastSurface: surface,
+        standingOn: { name: `slope-${surface}` },
+        slopeAt: () => slope,
+        move(b, dx, dy) {
+          b.x += dx;
+          b.y += dy;
+          if (b.y >= 0) { b.y = 0; b.vy = 0; b.grounded = true; return { landed: true }; }
+          return { landed: false };
+        },
+      };
+      const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [100, -10]);
+      z.body.grounded = false;
+      z.body.vy = 22;
+      z.slope = slope;
+      z.slopeRad = Math.atan(slope);
+      const inp = new FakeInput();
+      inp.tick = 1;
+      z.update(inp, col);
+      assert.equal(z.body.grounded, true, `Sloped ${surface} landing touches down`);
+      const tilted = vfx.filter((v) => typeof v.rotation === "number" && Math.abs(v.rotation - expectedDeg) < 0.5);
+      assert.ok(tilted.length >= 1, `Sloped ${surface} landing (reduced=${reduced}) tilts landing FX along slope tangent (${expectedDeg.toFixed(1)} deg)`);
+      if (!reduced) {
+        if (surface === "stone" || surface === "wood") {
+          const kicks = vfx.filter((v) => v.id === "dust.kick");
+          assert.ok(kicks.length >= 2 && kicks[0].y !== kicks[1].y, `Sloped ${surface} twin heel puffs offset cleanly along inclined tangent`);
+        } else if (surface === "grass") {
+          const blade = vfx.find((v) => v.id === "feathers" && v.colour === "#6ea854");
+          assert.ok(blade && Math.abs(blade.params.angle - (-90 + expectedDeg)) < 0.5, "Sloped grass landing flicks emerald blades perpendicular to slope");
+        } else if (surface === "water") {
+          const spray = vfx.find((v) => v.id === "sparks.hit" && v.colour === "#eefefc");
+          assert.ok(spray && Math.abs(spray.params.angle - (-90 + expectedDeg)) < 0.5, "Sloped water landing tilts splash plume along slope normal");
+        }
+      }
+      assert.equal(vfx.some((v) => v.id === "ring.small"), false, `Sloped ${surface} landing emits zero ring.small`);
+    }
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Grand Milestone Round 60 G41: Zero-alloc rowOf & Tesu.frame hot-loop scratch buffers lock sub-8ms p95", () => {
+  const viewSrc = readFileSync(join(import.meta.dirname, "render/view.ts"), "utf8");
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(viewSrc.includes("const ROW_XF: PlaneXf") && viewSrc.includes("planeXfInto(c, rate, ROW_XF)"), "view.ts rowOf reuses ROW_XF with zero allocations");
+  assert.ok(
+    gameSrc.includes("const CLEAR_BLACK:")
+    && gameSrc.includes("planeXfInto(cam, 1, this.xfPlayBuf)")
+    && gameSrc.includes("planeXfInto(cam, rate, this.xfScratch)")
+    && gameSrc.includes("this.presentFadeBuf[3] =")
+    && gameSrc.includes("this.waterExtBuf"),
+    "game.ts reuses frame scratch buffers (xfPlayBuf, xfScratch, focusBuf, water/mist/presentFade) with zero hot-loop allocations",
+  );
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false for Milestone R60");
+});

@@ -127,6 +127,8 @@ export function dressHall(b: WorldBuilder): void {
   // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)
   b.piece("play", "hall.gate", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1 });
   b.sprite({ id: "hall-gate-scroll-tassels", plane: "play", kind: "hall.gatetassels", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7785 });
+  // Grand Milestone Round 60 P40: Subtle sweeping antique-gold metallic sheen across the Moon-Gate crossed-swords lintel plaque
+  b.sprite({ id: "hall-moonplaque-life", plane: "play", kind: "hall.moonplaquelife", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8009 });
   // (hall loop round 1) the bay's wall sinks into the cool dusk round the lit opening (hall-light.ts)
   b.piece("play", "hall.bayshade", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1.5, reflect: false });
 
@@ -471,6 +473,13 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     const gtHookY = Math.round(Y + gtEave - gtRh * 0.25 * Math.pow(Math.max(0, gtAxN - 0.54) / 0.46, 2.2) + 0.5);
     b.sprite({ id: "court-gong-bell-mid-w", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX - gtAdx), y: gtHookY, p: { phase: 0.26, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8001 });
     b.sprite({ id: "court-gong-bell-mid-e", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX + gtAdx), y: gtHookY, p: { phase: 0.74, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8002 });
+    // Grand Milestone Round 60 P40: Complete Bao's 2-tier Gong Tower silhouette with twin top crown jade-horn wind-bells (0px flush!)
+    const gtTopSpan = h(1.05) * 0.62 + 0.6 * H, gtTopRh = 0.52 * H, gtTopEave = -h(6.3) + 0.06 * H;
+    const gtTopAdx = gtTopSpan + Math.min(11, gtTopRh * 0.24) - 4.5;
+    const gtTopAxN = Math.min(1.12, gtTopAdx / gtTopSpan);
+    const gtTopHookY = Math.round(Y + gtTopEave - gtTopRh * 0.25 * Math.pow(Math.max(0, gtTopAxN - 0.54) / 0.46, 2.2) + 0.5);
+    b.sprite({ id: "court-gong-bell-top-w", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX - gtTopAdx), y: gtTopHookY, p: { phase: 0.42, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8007 });
+    b.sprite({ id: "court-gong-bell-top-e", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX + gtTopAdx), y: gtTopHookY, p: { phase: 0.88, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8008 });
   }
 
   // --- lantern pillars behind the ring, newels at the stair's mouth, two near pillars that
