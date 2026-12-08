@@ -428,3 +428,72 @@ export function castAuraParticles(id: string, cx: number, footY: number, time: n
   }
   return out;
 }
+
+export interface FrustumSprite {
+  x: number;
+  y: number;
+  flip?: boolean;
+  hidden?: boolean;
+  reflect?: boolean;
+  kind: string;
+  path?: readonly [number, number];
+  drift?: number;
+  bob?: { ax?: number; ay?: number };
+  p: Record<string, unknown>;
+}
+
+/**
+ * Conservative screen-space AABB frustum check for world sprites (both main pass and mirrored water reflection pass).
+ * Skips off-screen static/animated sprites before per-sprite transform/frame evaluation without clipping a single
+ * visible pixel or pre-warmed margin (`0.30` frame safety band; patrolling/drifting sprites always pass).
+ */
+export function spriteInFrustum(
+  sp: FrustumSprite,
+  rate: number,
+  xf: { g: number; offX: number; offY: number },
+  camW: number,
+  camH: number,
+  mirror: number | null,
+  bounds?: readonly [number, number, number, number] | null,
+): boolean {
+  if (sp.hidden) return false;
+  if (mirror !== null && sp.reflect === false) return false;
+  if (sp.path || sp.drift) return true;
+  let bx0: number, by0: number, bx1: number, by1: number;
+  if (bounds) {
+    [bx0, by0, bx1, by1] = bounds;
+  } else if (sp.kind === "frames") {
+    const reach = Number(sp.p.reach ?? 700);
+    bx0 = -reach;
+    by0 = -reach * 1.4;
+    bx1 = reach;
+    by1 = reach * 0.6;
+  } else if (sp.kind === "image") {
+    const pw = Number(sp.p.w ?? 200);
+    const ph = Number(sp.p.h ?? 200);
+    bx0 = -pw;
+    by0 = -ph;
+    bx1 = pw;
+    by1 = ph;
+  } else {
+    return true;
+  }
+  const g = xf.g;
+  const ax = sp.x * rate * g + xf.offX;
+  const ay = sp.y * rate * g + xf.offY;
+  const bobX = (Math.abs(sp.bob?.ax ?? 0) + 12) * g;
+  const bobY = (Math.abs(sp.bob?.ay ?? 0) + 12) * g;
+  const sx0 = (sp.flip ? ax - bx1 * g : ax + bx0 * g) - bobX;
+  const sx1 = (sp.flip ? ax - bx0 * g : ax + bx1 * g) + bobX;
+  const mx = camW * 0.3;
+  if (sx1 < -mx || sx0 > camW + mx) return false;
+  const sy0 = ay + by0 * g - bobY;
+  const sy1 = ay + by1 * g + bobY;
+  const my = camH * 0.3;
+  if (mirror === null) {
+    return sy1 >= -my && sy0 <= camH + my;
+  }
+  // Reflection pass renders strictly into [mirror, camH] mirrored about y = mirror:
+  // unmirrored [sy0, sy1] reflects to [2*mirror - sy1, 2*mirror - sy0]
+  return sy0 <= mirror + 8 && sy1 >= 2 * mirror - camH - my;
+}

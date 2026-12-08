@@ -120,8 +120,10 @@ export function shanshui(b: WorldBuilder): void {
   // Ground both vermilion-capped safety rail posts solidly onto Kumoji's stone coping (261.86..262.08 H >= xPadL -10px)
   b.sprite({ id: "kumoji-west-rail", plane: "front", kind: "rail", x: 0, y: 0, p: { pts: [h(261.86), KUMOJI_Y + 2, h(262.08), KUMOJI_Y + 2], h: 50, every: 21 }, frames: 1, unless: BRIDGE_FLAG });
   // Ornate curved double-eave glazed-jade Kumoji Sky-Cableway Station Pavilion (variant 4, Round 24 P2:
-  // monumental 284x244 scale centered at 266.0 H over anchor monolith; Round 25 W4: noLanterns:true synced w/ @palace #492)
-  b.piece("play", "tsuji.house", h(266.0), yAt(h(266.0)), { w: 284, h: 244, variant: 4, noLanterns: true }, { z: 0 });
+  // monumental 284x244 scale centered at 266.0 H over anchor monolith; Round 25 W4 / Round 40 P20 sync #646:
+  // noLanterns:true + noNoren:true so live swaying eave lanterns & kumoji.stationlife animate ghost-free!)
+  b.piece("play", "tsuji.house", h(266.0), yAt(h(266.0)), { w: 284, h: 244, variant: 4, noLanterns: true, noNoren: true }, { z: 0 });
+  b.sprite({ id: "kumoji-station-life", plane: "play", kind: "kumoji.stationlife", x: h(266.0), y: yAt(h(266.0)), p: { w: 284, h: 244 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7880 });
   // Round 25 W4: Live spinning Silk Line overhead bullwheel, rotating lower Kumo-bashi fairlead pulley,
   // swaying gantry & station lanterns, wind-whipped cable talisman tags, and @gameplay #490 NPC `ropeway-keeper`
   // (all explicit seeds -> ZERO downstream reseed across Tsuji/Yuemen!)
@@ -306,6 +308,10 @@ export function shanshui(b: WorldBuilder): void {
   }
   gorgeVeil("shanshui-mist-b13", "back", "water-gorge-veil-b", 432, 84.0, { drift: 3.1, fade: 0.28, fadeFoot: [0.44, 0.76], under: true, path: [406, 464] });
   gorgeVeil("shanshui-mist-b14", "back", "water-gorge-veil-a", 466, 81.5, { drift: 3.4, fade: 0.26, fadeFoot: [0.44, 0.76], under: true, path: [436, 486] });
+  // Round 40 W19: drifting near-chasm mist silk cradling East Pavilion's lone cliffside tower foundation + mossy Kumoji arch vines
+  gorgeVeil("shanshui-mist-p3", "play", "water-gorge-veil-c", 456, 82.5, { drift: 3.8, fade: 0.30, fadeFoot: [0.46, 0.78], under: true, path: [440, 476] });
+  b.sprite({ id: "kumoji-viaduct-vines-w", plane: "play", kind: "swayvine", x: h(279.0), y: yAt(h(279.0)) + h(2.45), p: { w: 86, h: 46, count: 3, phase: 0.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6266 });
+  b.sprite({ id: "kumoji-viaduct-vines-e", plane: "play", kind: "swayvine", x: h(293.0), y: yAt(h(293.0)) + h(2.45), p: { w: 88, h: 48, count: 3, phase: 2.8 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6267 });
   // below Kumoji and the forest is the sea of mist: a fall into it is tugged back
   // (under Tsuji the ring of Yuemen stands in it: its own void starts below the ring's top, sections/yuemen.ts)
   b.void({ x0: h(206), x1: h(326), y: KUMOJI_Y + h(8), y1: h(240) });

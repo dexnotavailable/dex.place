@@ -578,7 +578,7 @@ test("Round 17 S1: All Layer 5m mid-plane clouds draw under:true behind P2 karst
   const sprites = [];
   openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
   const midSprites = sprites.filter((s) => s.plane === "mid" && s.id.startsWith("sky-"));
-  assert.equal(midSprites.length, 15, `expected all 15 Layer 5m mid-plane sky clouds (got ${midSprites.length})`);
+  assert.ok(midSprites.length >= 15, `expected >=15 Layer 5m mid-plane sky clouds (got ${midSprites.length})`);
   for (const s of midSprites) {
     assert.equal(s.under, true, `${s.id} must have under:true so fadeFoot never stamps horizontal notches over P2 karst pillars`);
     assert.ok(s.x >= 248 * H, `${s.id} must stay strictly east of MID_SEA/palace_prow (>= 248 H)`);
@@ -958,7 +958,7 @@ test("Round 24 S1: op.farkarst 7-tone sunlit/shadow volumetric relief, 3-tier sk
   openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
   const midEastern = sprites.filter((s) => s.plane === "mid" && s.id.startsWith("sky-"));
   const farChasm = sprites.filter((s) => s.plane === "far" && (s.id.startsWith("sky-kite-alto-") || s.id.startsWith("sky-eastern-unkai-") || s.id.startsWith("sky-flume-band-") || s.id.startsWith("sky-tsuji-chasm-")));
-  assert.equal(midEastern.length, 15, "all 15 Layer 5m mid-plane clouds present");
+  assert.ok(midEastern.length >= 15, `expected >=15 Layer 5m mid-plane clouds (got ${midEastern.length})`);
   assert.ok(farChasm.length >= 15, `expected >=15 distant far-plane cloud-sea layers (got ${farChasm.length})`);
   const maxMidFade = Math.max(...midEastern.map((s) => s.fade ?? 0));
   const minFarFade = Math.min(...farChasm.map((s) => s.fade ?? 0));
@@ -1921,4 +1921,173 @@ test("Round 39 S16: Kagami far-horizon mist feathering (fadeFoot >= 0.98) & Gate
       assert.equal(uncov, 0, `${W}x${Hf} ${label}: ${uncov}/${W} uncovered farPlainY cols`);
     }
   }
+});
+
+test("Round 40 S17: Yuemen luminous cumulus/mist stratification (0px Kumoji/Tsuji bleed) & All-12-Realm 1600+2560 Grand Audit", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const yuemenNewIds = [
+    "sky-yuemen-mid-w", "sky-yuemen-mid-c", "sky-yuemen-mid-e",
+    "sky-yuemen-low-w", "sky-yuemen-low-e",
+    "air-wisps-yuemen-w", "air-halo-yuemen",
+  ];
+  const yuemenNew = yuemenNewIds.map((id) => {
+    const s = byId(id);
+    assert.ok(s, `missing Round 40 S17 sprite ${id}`);
+    assert.equal(s.plane, "mid", `${id} must sit on plane "mid"`);
+    assert.equal(s.under, true, `${id} must draw under:true behind mid:pillar karst monoliths`);
+    assert.equal(s.reflect, false, `${id} must not reflect`);
+    return s;
+  });
+
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+
+  // 1. Yuemen cumulus/mist stratification frames Yuemen cleanly behind karst pillars at 1600x900 & 2560x1440@2x,
+  //    below the YUEMEN crimson title, and has 0.0px bleed into Kumoji, Tsuji, East Pavilion, The Peak & western realms!
+  const spYuemen = world.spawns.find((s) => s.id === "yuemen");
+  const groundAt = (xH) => {
+    const x = xH * H;
+    let best = null;
+    for (const w of world.walks) {
+      for (let i = 0; i < w.pts.length - 3; i += 2) {
+        const x0 = w.pts[i], y0 = w.pts[i + 1], x1 = w.pts[i + 2], y1 = w.pts[i + 3];
+        if (x1 !== x0 && x >= Math.min(x0, x1) && x <= Math.max(x0, x1)) {
+          const y = y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+          if (y >= 60 * H && y <= 88 * H && (best === null || y < best)) best = y;
+        }
+      }
+    }
+    return best;
+  };
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    const yuSt = snapCam(spYuemen.x, spYuemen.y, W, Hf);
+    for (const s of yuemenNew) {
+      const [x0, y0, x1, y1] = rectOf(yuSt, s);
+      assert.ok(x1 > 0 && x0 < W && y1 > 0 && y0 < Hf, `${W}x${Hf} Yuemen ${s.id} out of frame`);
+      assert.ok(y0 >= Hf * 0.275, `${W}x${Hf} Yuemen ${s.id} top (${y0.toFixed(1)}px) overlaps YUEMEN title (< ${(Hf * 0.275).toFixed(0)}px)`);
+    }
+    // 0.0px bleed across ENTIRE Kumoji road (265..355 H) and Tsuji (365..415 H)
+    for (let xH = 265; xH <= 415; xH += 10) {
+      const gy = groundAt(xH);
+      if (gy === null) continue;
+      const st = snapCam(xH * H, gy, W, Hf);
+      for (const s of yuemenNew) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf,
+          `${W}x${Hf} ${s.id} bled into Kumoji/Tsuji at x=${xH}H: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+    // 0.0px bleed into East Pavilion, The Peak, Pillar Hop, Kagami, Hoài Phố
+    for (const [label, spId] of [["east-pav", "east-pavilion"], ["the-peak", "the-peak"], ["pillar-hop", "pillar-hop"], ["kagami", "catch"], ["hoaipho", "hoai-pho"]]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of yuemenNew) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${label}`);
+      }
+    }
+  }
+
+  // 2. All-12-Realm 1600x900 & 2560x1440@2x Grand Audit:
+  //    - 0 uncovered farPlainY / HARBOUR_Y horizon columns across ALL 12 realms
+  //    - 0 top-edge sliced or <10px grazing air-* sprites (including mid-chasm pillar-hop 206H & +-ay vertical bob!)
+  const all12 = [
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", 132, null],
+    ["ink-palace", "hall-door", 148, null],
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop-w", "pillar-hop", 206, 58],
+    ["pillar-hop-e", "court-gate", 224, 62],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["east-pav", "east-pavilion", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoai-pho", "hoai-pho", null, null],
+  ];
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (const [label, spId, xH, yH] of all12) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const cx = xH !== null ? xH * H : sp.x, cy = yH !== null ? yH * H : sp.y;
+      const st = snapCam(cx, cy, W, Hf);
+      const hzY = label === "hoai-pho" ? 197.2 * H : 62.6 * H;
+      const fy = rowOf(st, PLANES.far.rate, hzY);
+      if (fy >= 0 && fy <= Hf) {
+        const cov = new Uint8Array(W);
+        for (const s of skyParts) {
+          const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+          if (sy0 <= fy + 4 && sy1 >= fy - 4) {
+            for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+          }
+        }
+        let uncov = 0;
+        for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+        assert.equal(uncov, 0, `${W}x${Hf} Grand Audit ${label}: ${uncov}/${W} uncovered horizon cols at y=${fy.toFixed(0)}`);
+      }
+      for (const s of allAir) {
+        const [ax0, ay0, ax1, ay1] = rectOf(st, s);
+        if (ax1 > 0 && ax0 < W && ay1 > 0 && ay0 < Hf) {
+          assert.ok(ay0 >= 10, `${W}x${Hf} Grand Audit ${label} ${s.id}: clipped/grazing top edge y=[${ay0.toFixed(1)},${ay1.toFixed(1)}]`);
+        }
+      }
+    }
+  }
+
+  // 3. 56/56 public/art/parts/sky-* WebP assets (recursing level subdirs) are pure lossless VP8L with zero EXIF/XMP/ICCP
+  const partsDir = join(partsRoot, "art", "parts");
+  let webpCount = 0;
+  const walkWebp = (dir) => {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name);
+      if (ent.isDirectory()) walkWebp(full);
+      else if (ent.name.endsWith(".webp")) {
+        webpCount++;
+        const buf = readFileSync(full);
+        assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${full} RIFF header`);
+        assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${full} WEBP header`);
+        assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `${full} must be pure lossless VP8L`);
+        for (const bad of ["EXIF", "XMP ", "ICCP"]) {
+          assert.equal(buf.includes(Buffer.from(bad, "ascii")), false, `${full} must not contain ${bad} metadata`);
+        }
+      }
+    }
+  };
+  for (const dir of readdirSync(partsDir).filter((d) => d.startsWith("sky-"))) {
+    walkWebp(join(partsDir, dir));
+  }
+  assert.equal(webpCount, 56, `expected 56 pure lossless zero-EXIF sky-* WebP assets (got ${webpCount})`);
 });

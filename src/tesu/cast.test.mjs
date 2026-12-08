@@ -298,3 +298,57 @@ test("Round 32 G13: box-free floating canon NPC lore whispers & Kite/Flume ride 
   const mizuhaTint = npcZoneTint(88.25 * H, 134 * H, 0, H, "kite-master");
   assert.ok(mizuhaTint && mizuhaTint[0] < 0.5, "Mizuha uses cool-slate contrast tint over bright Shiraito limestone");
 });
+
+test("Round 40 G21: plane-indexed viewport & reflection frustum culling preserves all visible sprites while skipping off-screen realms", async () => {
+  const { spriteInFrustum } = await import("./cast/boxes.ts");
+  const { planeXf, rowOf } = await import("./render/view.ts");
+  const { PLANES } = await import("./world/types.ts");
+  const w = buildWorld();
+
+  // Camera centered at Kagami catch (x ~ 76 H, y ~ 62 H, zoom = 1, 1536x864)
+  const kagamiCam = { cx: 76 * H, cy: 62 * H, zoom: 1, anchor: 0.68, horizon: 0.28, W: 1536, H: 864 };
+  const playXf = planeXf(kagamiCam, PLANES.play.rate);
+  const kagamiMirror = rowOf(kagamiCam, PLANES.play.rate, 63.4 * H);
+
+  // 1) Visible Kagami jetty/play sprite stays inside frustum in both main & reflection passes
+  const kagamiSp = w.sprites.find((s) => s.plane === "play" && s.x >= 70 * H && s.x <= 84 * H && s.y <= 66 * H && s.reflect !== false && !s.path);
+  assert.ok(kagamiSp, "found a Kagami play-plane reflecting sprite");
+  assert.equal(spriteInFrustum(kagamiSp, 1, playXf, kagamiCam.W, kagamiCam.H, null, [-100, -160, 100, 40]), true, "visible Kagami sprite passes main frustum");
+  assert.equal(spriteInFrustum(kagamiSp, 1, playXf, kagamiCam.W, kagamiCam.H, kagamiMirror, [-100, -160, 100, 40]), true, "visible Kagami sprite passes reflection frustum");
+
+  // 2) Hoai Pho reflecting sprites (196 H, directly below Kagami in X) are culled in BOTH Kagami main & Kagami reflection passes!
+  const hpReflect = w.sprites.filter((s) => s.id.startsWith("hp-") && s.plane === "play" && s.reflect !== false && s.kind === "frames");
+  assert.ok(hpReflect.length >= 15, `Hoai Pho has >= 15 reflecting frames sprites (got ${hpReflect.length})`);
+  const leakedMain = hpReflect.filter((s) => spriteInFrustum(s, 1, playXf, kagamiCam.W, kagamiCam.H, null));
+  const leakedRefl = hpReflect.filter((s) => spriteInFrustum(s, 1, playXf, kagamiCam.W, kagamiCam.H, kagamiMirror));
+  assert.equal(leakedMain.length, 0, "0 Hoai Pho sprites leak into Kagami main pass");
+  assert.equal(leakedRefl.length, 0, "0 Hoai Pho sprites leak into Kagami reflection pass");
+
+  // 3) Conversely, at Hoai Pho (x ~ 125 H, y ~ 196 H), Hoai Pho shops pass while Kagami sprites (62 H) are culled from Hoai Pho's reflection pass!
+  const hpCam = { cx: 125 * H, cy: 196 * H, zoom: 1, anchor: 0.72, horizon: 0.34, W: 1536, H: 864 };
+  const hpXf = planeXf(hpCam, PLANES.play.rate);
+  const hpMirror = rowOf(hpCam, PLANES.play.rate, 197.2 * H);
+  const maiShop = w.sprites.find((s) => s.id === "hp-mai-shop");
+  assert.ok(maiShop, "hp-mai-shop exists");
+  assert.equal(spriteInFrustum(maiShop, 1, hpXf, hpCam.W, hpCam.H, null), true, "hp-mai-shop passes Hoai Pho main frustum");
+  assert.equal(spriteInFrustum(maiShop, 1, hpXf, hpCam.W, hpCam.H, hpMirror), true, "hp-mai-shop passes Hoai Pho reflection frustum");
+  assert.equal(spriteInFrustum(kagamiSp, 1, hpXf, hpCam.W, hpCam.H, hpMirror, [-100, -160, 100, 40]), false, "Kagami sprite culled from Hoai Pho reflection pass");
+
+  // 4) Far-away Yuemen flume lanterns (340..366 H) are 100% culled at Kagami when boot bounds are known
+  const yuemenLanterns = w.sprites.filter((s) => s.kind === "yuemen.flumelantern");
+  assert.ok(yuemenLanterns.length >= 20, `Yuemen has >= 20 flume lanterns (got ${yuemenLanterns.length})`);
+  const leakedYuemen = yuemenLanterns.filter((s) => spriteInFrustum(s, 1, playXf, kagamiCam.W, kagamiCam.H, null, [-20, -49, 20, 0]));
+  assert.equal(leakedYuemen.length, 0, "0 distant Yuemen flume lanterns leak into Kagami pass");
+
+  // 5) Patrolling/drifting sprites (e.g. Great Walker, wrapping sky clouds) are NEVER culled prematurely
+  const walker = w.sprites.find((s) => s.path && s.plane === "far");
+  assert.ok(walker, "patrolling Walker sprite exists");
+  assert.equal(spriteInFrustum(walker, PLANES.far.rate, planeXf(kagamiCam, PLANES.far.rate), kagamiCam.W, kagamiCam.H, null), true, "patrolling Walker always passes");
+
+  // 6) Verify game.ts & cast/npcs.ts wire plane-bucketed viewport culling & interior water short-circuit
+  const gameSrc = readFileSync(new URL("./game.ts", import.meta.url), "utf8");
+  const npcsSrc = readFileSync(new URL("./cast/npcs.ts", import.meta.url), "utf8");
+  assert.ok(gameSrc.includes("private spritesByPlane = new Map") && gameSrc.includes("spriteInFrustum("), "TesuGame pre-buckets sprites by plane & applies spriteInFrustum culling");
+  assert.ok(gameSrc.includes("if (cam.cy >= INTERIOR_Y) return null;"), "TesuGame skips off-screen water reflection FBO indoors");
+  assert.ok(gameSrc.includes("this.npcs.groundedFeet(this.time, cam)") && npcsSrc.includes("Math.abs(def.x - cam.cx) > halfW"), "NPC draw, shadows & ground-lip overdraw are viewport-culled");
+});

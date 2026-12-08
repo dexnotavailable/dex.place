@@ -79,6 +79,12 @@
   .dlink .tag--ph { order: 3; }
   .dlink__go { margin-left: auto; }
 }
+@media (max-width: 560px) {
+  /* Retired groups carry a [RETIRED] pill + page count: stack under the title so long names like dexClient never collide on 390px phones */
+  .dgroup--retired .dgroup__head { grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; }
+  .dgroup--retired .dgroup__head .tile { grid-row: span 2; align-self: center; }
+  .dgroup--retired .dgroup__count { grid-column: 2; }
+}
 
 /* ---------------------------------------------------- part bars (home) */
 .blogpart { position: relative; margin-top: var(--s-8); padding-top: var(--s-6); border-top: 1px solid var(--line); }

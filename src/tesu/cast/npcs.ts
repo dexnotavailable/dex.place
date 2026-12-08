@@ -102,6 +102,7 @@ export class NpcDraw {
     const candidates: WhisperCandidate[] = [];
     for (const { def, e } of this.defs) {
       if (def.hidden || def.plane !== "play") continue;
+      if (!def.path && (Math.abs(def.x - player.x) > 4 * H || Math.abs(def.y - player.y) > 3 * H)) continue;
       const pos = SpriteRenderer.position(def, time);
       candidates.push({
         id: def.id,
@@ -126,10 +127,22 @@ export class NpcDraw {
    * Draws the NPCs on the play plane's transform for this pass (`view`, as game.ts set it); `reflection`:
    * the lake's mirrored pass (only those that reflect).
    */
-  draw(r: WorldRenderer, view: PlayView, time: number, reflection = false, player?: NpcPlayerHint): void {
+  draw(
+    r: WorldRenderer,
+    view: PlayView,
+    time: number,
+    reflection = false,
+    player?: NpcPlayerHint,
+    cam?: { cx: number; cy: number; W: number; H: number; zoom: number },
+  ): void {
+    const z = cam ? Math.max(0.2, cam.zoom) : 1;
+    const halfW = cam ? (cam.W / z) * 0.68 + 220 : Infinity;
+    const halfH = cam ? (cam.H / z) * (reflection ? 1.45 : 0.72) + 320 : Infinity;
     for (const { def, e } of this.defs) {
       if (def.hidden || def.plane !== "play" || (reflection && def.reflect === false)) continue;
+      if (cam && !def.path && (Math.abs(def.x - cam.cx) > halfW || Math.abs(def.y - cam.cy) > halfH)) continue;
       const pos = SpriteRenderer.position(def, time);
+      if (cam && (Math.abs(pos.x - cam.cx) > halfW || Math.abs(pos.y - cam.cy) > halfH)) continue;
       const baseFacing: 1 | -1 = pos.flip ? -1 : 1;
       const react = player
         ? npcProximityPose(def.id, pos.x, pos.y + (e.anchorOffsetY ?? 0), baseFacing, player.x, player.y, time, {
@@ -237,12 +250,20 @@ export class NpcDraw {
     if (drew) r.flush();
   }
 
-  /** Grounded cast NPC sole positions for foreground ground-lip overdraw (skips desk-clipped Hanko). */
-  groundedFeet(time: number): { id: string; x: number; y: number; halfW: number }[] {
+  /** Grounded cast NPC sole positions for contact shadows & foreground ground-lip overdraw (viewport-culled when `cam` is given). */
+  groundedFeet(
+    time: number,
+    cam?: { cx: number; cy: number; W: number; H: number; zoom: number },
+  ): { id: string; x: number; y: number; halfW: number }[] {
     const out: { id: string; x: number; y: number; halfW: number }[] = [];
+    const z = cam ? Math.max(0.2, cam.zoom) : 1;
+    const halfW = cam ? (cam.W / z) * 0.65 + 180 : Infinity;
+    const halfH = cam ? (cam.H / z) * 0.68 + 240 : Infinity;
     for (const { def, e } of this.defs) {
       if (def.hidden || def.plane !== "play" || e.clipAtY) continue;
+      if (cam && !def.path && (Math.abs(def.x - cam.cx) > halfW || Math.abs(def.y - cam.cy) > halfH)) continue;
       const pos = SpriteRenderer.position(def, time);
+      if (cam && (Math.abs(pos.x - cam.cx) > halfW || Math.abs(pos.y - cam.cy) > halfH)) continue;
       out.push({ id: def.id, x: pos.x, y: pos.y + (e.anchorOffsetY ?? 0), halfW: Math.round(e.w * BODY_H * 0.55 * (e.scale ?? 1)) });
     }
     return out;

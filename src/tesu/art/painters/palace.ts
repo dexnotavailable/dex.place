@@ -988,7 +988,68 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
               c.buf.set(x, y, tone(P.ember, glow, x, y, 0.22));
               break;
             }
-            // deeply recessed vaulted arch shadow pocket (darker upper vault header & recessed west reveal, Round 30 P10)
+            // Unlit flanking arch vaults (Round 40 P20): stepped 3D inner limestone archivolt reveal,
+            // recessed wrought-iron portcullis grillwork & dimly-lit stone tunnel interior (subtle, never competing w/ lit shoji!)
+            if (!n.lit) {
+              // 1. Stepped inner stone barrel-vault reveal ring (archR in [n.rw - 6.8 .. n.rw])
+              if (archR >= n.rw - 6.8) {
+                const revIn = (n.rw - archR) / 6.8;
+                const angN = dy < springY ? Math.atan2(dx, -(dy - springY)) : (dx > 0 ? 1.57 : -1.57);
+                const ribJoint = dy < springY ? Math.abs(((angN * 5) % 1 + 1) % 1) < 0.09 : Math.abs(((dy % 13) + 13) % 13) < 1.3;
+                if (ribJoint || revIn > 0.84) { c.buf.set(x, y, P.karst[8]!); break; }
+                const revLit = (dx > 0 ? -0.10 : 0.14) + revIn * 0.24 + (dy < springY ? 0.12 : 0);
+                c.buf.set(x, y, tone(COOL_STONE, clamp(0.56 + revLit + macroSun, 0.28, 0.96), x, y, 0.20));
+                break;
+              }
+              // 2. Stepped recessed limestone inner sill & faint warm ambient rim glint (dy in [0.37..0.44])
+              if (dy > n.rh * 0.37) {
+                const sillT = (dy - n.rh * 0.37) / Math.max(1, n.rh * 0.07);
+                if (sillT < 0.22) {
+                  c.buf.set(x, y, Math.abs(dx) < n.rw * 0.42 ? P.earth[3]! : P.karst[6]!);
+                  break;
+                }
+                c.buf.set(x, y, tone(P.karst, clamp(0.68 + sillT * 0.22, 0.50, 0.94), x, y, 0.20));
+                break;
+              }
+              // 3. Recessed weathered wrought-iron arched grillwork (vertical bars, arched lunette ring & cross-ties w/ bronze rivets)
+              const innerR = n.rw - 7.0;
+              const onLunette = dy < springY && Math.abs(archR - (innerR - 4.5)) < 1.25;
+              const onTieA = Math.abs(dy - (springY + 1.5)) < 1.35;
+              const onTieB = Math.abs(dy - n.rh * 0.20) < 1.25;
+              const barPhase = (((dx + innerR * 2 + 5.5) % 11) + 11) % 11;
+              const onVBar = barPhase < 1.85 && archR < innerR - 0.8;
+              if (onVBar || onTieA || onTieB || onLunette) {
+                if (onVBar && (onTieA || onTieB)) { c.buf.set(x, y, P.bronze[3]!); break; }
+                c.buf.set(x, y, barPhase < 0.85 || onLunette ? P.lacquer[3]! : P.lacquer[4]!);
+                break;
+              }
+              // 4. Receding 3D shadowed stone barrel-vault corridor behind the grillwork (nested arched vault -> deep gallery, ZERO circular blobs!)
+              const innerArchR = dy < springY + 4 ? Math.hypot(dx, dy - (springY + 4)) : Math.abs(dx);
+              const stoneCourse = (((dy + 200) % 10) + 10) % 10 < 1.1;
+              const deepArch = innerArchR < innerR - 8.5;
+              if (!deepArch) {
+                // Mid-depth recessed stone barrel-vault cheek & soffit courses stepping inward behind the reveal
+                const sideLit = dx > 0 ? -0.06 : 0.10;
+                const crownDark = dy < springY ? 0.14 : 0;
+                const sh = clamp(0.68 + sideLit + crownDark + (stoneCourse ? 0.14 : 0), 0.56, 0.96);
+                c.buf.set(x, y, tone(P.karst, sh, x, y, 0.20));
+                break;
+              }
+              // Deep inner arched stone passage: darkest under upper vault crown, subtle cool-to-warm ambient spill along lower flagstone floor
+              const vProg = clamp((dy - (springY - innerR * 0.4)) / Math.max(1, n.rh * 0.37 - (springY - innerR * 0.4)), 0, 1);
+              if (dy > n.rh * 0.25 && !stoneCourse) {
+                const floorGlow = clamp((dy - n.rh * 0.25) / Math.max(1, n.rh * 0.12), 0, 1);
+                const centerF = clamp(1 - Math.abs(dx) / Math.max(1, innerR - 8), 0, 1);
+                if (floorGlow * centerF > 0.34) {
+                  c.buf.set(x, y, tone(P.umber, clamp(0.84 - floorGlow * centerF * 0.22, 0.56, 0.92), x, y, 0.22));
+                  break;
+                }
+              }
+              const deepShade = clamp(0.18 + (1 - vProg) * 0.52 + (dx < 0 ? 0.12 : 0), 0.14, 0.94);
+              c.buf.set(x, y, tone(P.ink, deepShade, x, y, 0.22));
+              break;
+            }
+            // deeply recessed vaulted arch shadow pocket for lit alcoves (darker upper vault header & recessed west reveal)
             const headDark = dy < springY ? 0.26 : 0;
             const westPocket = dx < -n.rw * 0.45 ? 0.18 : 0;
             const vaultDepth = clamp(0.36 + (n.rw - archR) / n.rw * 0.34 + headDark + westPocket, 0.18, 0.96);
@@ -2810,7 +2871,7 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
         if (Math.abs(lx) < hw * 0.28 && vv > 0.14) {
           const du = (lx + hw * 0.28) / (hw * 0.56);
           if (du < 0.05 || du > 0.95 || vv < 0.16) return P.umber[5]!;
-          if (vv < 0.44) {
+          if (!p.noNoren && vv < 0.44) {
             const slit = Math.abs(du - 0.5) < 0.035 && vv > 0.21;
             if (!slit) {
               if (vv > 0.40) return P.gold[2]!;
@@ -4296,5 +4357,136 @@ export const yuemenDomeGlow = definePainter<YuemenDomeGlowP>("yuemen.domeglow", 
         return tone(P.ember, glow, x, y, 0.22);
       });
     }
+
+    // Subtle dim distant gallery hearth-spill along the lower stone floor of the 2 upper-flank grilled vaults (-420, +420)
+    // (strictly subdued & masked behind the iron grillwork bars so it NEVER competes w/ the 3 bright shoji windows!)
+    for (const { nx, ni } of [{ nx: -420, ni: 2 }, { nx: 420, ni: 4 }]) {
+      const topY = -Math.sqrt(Math.max(0, rOut * rOut - nx * nx));
+      const drop = 190 + (ni % 2) * 32;
+      const rw = 38, rh = 74;
+      const cy = topY + drop + rh * 0.45;
+      const innerR = rw - 7.0;
+      const nPh = ph + ni * 1.45;
+      const pulse = 0.5 + 0.5 * Math.sin(nPh);
+      if (pulse < 0.30) continue;
+      fill(c, nx - (innerR - 8), cy + rh * 0.18, nx + (innerR - 8), cy + rh * 0.37, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = lx - nx, dy = ly - cy;
+        // Preserve dark wrought-iron grillwork bars & tie-bar pixel-exact!
+        const barPhase = (((dx + innerR * 2 + 5.5) % 11) + 11) % 11;
+        if (barPhase < 1.9 || Math.abs(dy - rh * 0.20) < 1.35) return 0;
+        const floorF = clamp((dy - rh * 0.18) / Math.max(1, rh * 0.19), 0, 1);
+        const cxF = clamp(1 - Math.abs(dx) / Math.max(1, innerR - 8), 0, 1);
+        const k = floorF * cxF * (pulse - 0.24) * 0.72;
+        if (bayer4(x, y) >= k) return 0;
+        return floorF > 0.65 && cxF > 0.45 && pulse > 0.72 ? P.ember[3]! : P.umber[3]!;
+      });
+    }
+  },
+});
+
+export interface KumojiStationLifeP {
+  /** Station width & height matching Kumoji's `tsuji.house` (`variant: 4`), px; anchor at bottom center. */
+  w: number;
+  h: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame atmosphere for Kumoji Sky-Cableway Station Pavilion (`tsuji.house` `variant: 4`, Round 40 P20):
+ * - Warm breathing amber candlelight inside the elevated 2F clerestory gallery transoms & both 1F ticket/observation shoji windows
+ * - Live alpine-breeze rippling center split oxblood-and-gold station noren with golden cable-wheel crest (paired w/ `noNoren: true` -> ZERO doubles!)
+ * - Subtle warm sunlight glint across the gilded Kumoji Station calligraphy plaque
+ */
+export const kumojiStationLife = definePainter<KumojiStationLifeP>("kumoji.stationlife", {
+  bounds(p) {
+    const hw = p.w / 2;
+    const stepH = 16;
+    const mainRoofH = Math.round(p.h * 0.27);
+    const bodyH = p.h - mainRoofH - stepH;
+    const eaveY = -stepH - bodyH;
+    const neckY0 = eaveY - mainRoofH + 4 - 24;
+    return [-hw + 8, neckY0, hw - 8, -stepH - 4];
+  },
+  paint(c, p) {
+    const hw = p.w / 2;
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const pulse = 0.5 + 0.5 * Math.sin(ph) + 0.16 * Math.cos(ph * 2 + 0.9);
+    const sway = Math.sin(ph) * 0.08;
+    const stepH = 16;
+    const mainRoofH = Math.round(p.h * 0.27);
+    const bodyH = p.h - mainRoofH - stepH;
+    const eaveY = -stepH - bodyH;
+
+    // 1. Elevated 2F clerestory gallery transoms warm breathing glow (preserving dark vertical mullions pixel-exact!)
+    const neckY1 = eaveY - mainRoofH + 4, neckY0 = neckY1 - 24, neckHW = hw * 0.52;
+    fill(c, -neckHW + 6, neckY0 + 3, neckHW - 6, neckY1 - 3, (x, y, u, vv) => {
+      const lx = c.lx(x + 0.5);
+      const gx = (((lx + 200) % 10) + 10) % 10;
+      if (gx < 1.85) return 0;
+      const lit = clamp(0.18 - pulse * 0.13 + Math.abs(u - (0.5 + sway)) * 0.58 + vv * 0.16, 0.04, 0.86);
+      if (lit < 0.11 && pulse > 0.60) return P.paper[0]!;
+      return tone(P.ember, lit, x, y, 0.22);
+    });
+
+    // 2. Flanking 1F ticket & observation fine-lattice shoji windows + center dispatch archway & live rippling split noren!
+    const yTop = eaveY + 12, yBot = -stepH;
+    const bH = yBot - yTop;
+    fill(c, -hw + 12, yTop, hw - 12, yBot, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const vv = (ly - yTop) / Math.max(1, bH);
+      // 2a. Flanking fine-grid 1F observation shoji windows (preserving cedar 8x8 mullions & diamond fretwork!)
+      if (Math.abs(lx) > hw * 0.40 && Math.abs(lx) < hw - 13 && vv > 0.18 && vv < 0.60) {
+        const we = Math.min(vv - 0.18, 0.60 - vv);
+        if (we < 0.030) return 0;
+        const gx = (((lx + 300) % 9) + 9) % 9;
+        const gy = (((ly - eaveY) % 8.5) + 8.5) % 8.5;
+        if (gx < 1.55 || gy < 1.55) return 0;
+        if (vv < 0.29 && Math.abs(((lx % 12) + 12) % 12 - 6) + Math.abs((vv - 0.235) * bodyH) < 3.65) return 0;
+        const sidePh = lx < 0 ? ph : ph + 1.9;
+        const wPulse = 0.5 + 0.5 * Math.sin(sidePh);
+        const wSway = Math.sin(sidePh) * 0.07;
+        const glow = clamp(0.16 - wPulse * 0.11 + Math.hypot((Math.abs(lx) - hw * (0.68 + wSway)) / (hw * 0.34), (vv - 0.46) * 2.2) * 0.54, 0.04, 0.88);
+        if (glow < 0.11 && wPulse > 0.62) return P.paper[0]!;
+        return tone(P.ember, glow, x, y, 0.22);
+      }
+      // 2b. Central cableway dispatch archway: live breeze-rippling split crimson-gold noren & warm breathing hearth!
+      if (Math.abs(lx) < hw * 0.28 && vv > 0.16 && vv < 0.72) {
+        const du = (lx + hw * 0.28) / (hw * 0.56);
+        if (du < 0.055 || du > 0.945) return 0;
+        const flap = clamp((vv - 0.16) / 0.28, 0, 1);
+        const flap2 = flap * flap;
+        const panelWave = Math.sin(ph - du * 4.4 - flap * 1.4) * 0.032 * flap2;
+        const hemV = 0.44 + panelWave - 0.014 * flap2 * Math.abs(Math.sin(ph));
+        if (vv < hemV) {
+          const slitHalf = 0.034 + 0.022 * flap2 * (0.5 + 0.5 * Math.sin(ph + 0.7));
+          const uShift = du - Math.sin(ph - flap * 1.2) * 0.026 * flap2;
+          const slit = Math.abs(uShift - 0.5) < slitHalf && vv > 0.21;
+          if (!slit) {
+            if (vv > hemV - 0.042) return P.gold[2]!;
+            const crest = Math.hypot((uShift - 0.5) * hw * 0.56, (vv - 0.30) * bodyH);
+            if (Math.abs(crest - 7.5) < 1.4 && Math.abs(uShift - 0.5) > slitHalf + 0.008) return P.gold[1]!;
+            const fold = Math.sin(ph - uShift * 7.5 + flap * 2.2) * 0.09 * flap;
+            return tone(P.red, clamp(0.46 + uShift * 0.24 + (vv < 0.20 ? 0.18 : 0) + fold, 0.24, 0.92), x, y, 0.20);
+          }
+        }
+        // Warm breathing lantern-lit interior reception hearth visible beneath & through the parting noren!
+        const rGlow = Math.hypot((du - (0.5 + sway)) * 1.45, (vv - 0.52) * 2.1);
+        const lit = clamp(0.18 - pulse * 0.12 + rGlow * 0.52, 0.04, 0.84);
+        if (lit < 0.11 && pulse > 0.58) return P.paper[0]!;
+        return tone(P.ember, lit, x, y, 0.14);
+      }
+      return 0;
+    });
+
+    // 3. Subtle moving golden glint along the Kumoji Station gilded plaque rim
+    const glintX = -26 + ((f / 8) * 52);
+    fill(c, glintX - 4, eaveY + 8, glintX + 4, eaveY + 10, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      if (lx < -27 || lx > 27 || ly > eaveY + 9.4) return 0;
+      const d = Math.abs(lx - glintX);
+      return d < 1.6 ? P.paper[0]! : d < 3.4 ? P.gold[0]! : 0;
+    });
   },
 });

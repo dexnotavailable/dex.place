@@ -3,7 +3,9 @@
 // the page structure on every column page.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { loadContent } from "./build/content.ts";
 import { INTRO_TIMING, penEase, planMark } from "../intro/intro.ts";
 import { bottomView, cornerView, driftPoint, topView, trail, trailPoint } from "./motion/flow.ts";
 import { scatterCell, scatterSvg } from "./motion/scatter.ts";
@@ -877,4 +879,81 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(bandsCss, /@media \(max-width: 560px\) \{[\s\S]*?\.ftr__chips \{ gap: 6px; \}\s*\.ftr__chip \{ gap: 6px; padding: 4px 10px 4px 6px; \}/);
   assert.match(ykCss, /\.ykgo \.btn:focus-visible \{ outline: 3px solid var\(--gold\);/);
   assert.match(ykCss, /@media \(max-width: 699px\) \{\s*\.ykfoot a \{ min-height: 44px; \}/);
+  // Round 40 guard: ST19 retired docs mobile header stacking (prevents dexClient <-> [RETIRED] collision at 390px)
+  assert.match(docsCss, /@media \(max-width: 560px\) \{[\s\S]*?\.dgroup--retired \.dgroup__head \{ grid-template-columns: auto minmax\(0, 1fr\);/);
+  assert.match(pagesV2Css, /@container docspage \(max-width: 560px\) \{[\s\S]*?\.dgroup--retired \.dgroup__head \{ grid-template-columns: auto minmax\(0, 1fr\);/);
+});
+
+test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const viteCfg = readFileSync(new URL("../../vite.config.ts", import.meta.url), "utf8");
+  assert.ok(existsSync(new URL("../../world/index.html", import.meta.url)), "world/index.html entry exists for /world/");
+  assert.match(viteCfg, /world:\s*page\("\.\/world\/index\.html"\)/, "vite.config.ts registers /world/ entry");
+
+  const fullContent = loadContent(repoRoot);
+  const allRoutes = routes(fullContent);
+  assert.ok(allRoutes.length >= 40, `expected full site route table, got ${allRoutes.length}`);
+
+  const routeSet = new Set();
+  const pageIds = new Map();
+  const links = [];
+
+  for (const r of allRoutes) {
+    const rendered = r.render();
+    const html = `${rendered.head}\n${rendered.body}`;
+    routeSet.add(r.path);
+    const ids = new Set();
+    for (const m of html.matchAll(/\bid="([^"]+)"/g)) ids.add(m[1]);
+    pageIds.set(r.path, ids);
+    for (const m of html.matchAll(/\bhref="([^"]+)"/g)) {
+      const href = m[1];
+      if (/^(?:https?:|mailto:)/i.test(href)) continue;
+      links.push({ from: r.path, href });
+    }
+  }
+
+  // Known Vite MPA entries, generated feeds, and live-proxied Cloudflare Worker routes on dex.place
+  const staticEntries = new Set([
+    "/world/",
+    "/tesu/",
+    "/lab/",
+    "/scenes/",
+    "/props/",
+    "/blog/feed.xml",
+    "/piano1/",
+    "/favicon.ico",
+  ]);
+  const liveProxyPaths = new Set([
+    "/yuki/app/",
+    "/api/legal/terms",
+    "/api/legal/privacy",
+  ]);
+
+  const brokenRoutes = [];
+  const brokenAnchors = [];
+  let sawWorldLink = false;
+
+  for (const { from, href } of links) {
+    if (href.startsWith("#")) {
+      const frag = decodeURIComponent(href.slice(1));
+      if (frag && !pageIds.get(from)?.has(frag)) brokenAnchors.push(`${from} -> ${href}`);
+      continue;
+    }
+    const u = new URL(href, "https://dex.place");
+    const p = u.pathname;
+    if (from === "/docs/world/" && p === "/world/") sawWorldLink = true;
+    const frag = u.hash ? decodeURIComponent(u.hash.slice(1)) : "";
+
+    const isSiteRoute = routeSet.has(p);
+    const isKnown = isSiteRoute || staticEntries.has(p) || liveProxyPaths.has(p) || existsSync(new URL(`../../public/${p.replace(/^\//, "")}`, import.meta.url));
+    if (!isKnown) {
+      brokenRoutes.push(`${from} -> ${href}`);
+    } else if (isSiteRoute && frag && !pageIds.get(p)?.has(frag)) {
+      brokenAnchors.push(`${from} -> ${href}`);
+    }
+  }
+
+  assert.ok(sawWorldLink, "/docs/world/ links cleanly to /world/");
+  assert.deepEqual(brokenRoutes, [], `broken internal routes: ${brokenRoutes.join(", ")}`);
+  assert.deepEqual(brokenAnchors, [], `broken #anchor targets: ${brokenAnchors.join(", ")}`);
 });

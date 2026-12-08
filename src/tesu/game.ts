@@ -16,6 +16,7 @@ import { ART_PX, dismountFlourish, FEEL, ringTempleBell, Zhusha, type MoveWorld 
 import { Fx } from "./fx/fx.ts";
 import { ZhushaDraw } from "./zhusha/draw.ts";
 import { NpcDraw } from "./cast/npcs.ts";
+import { spriteInFrustum } from "./cast/boxes.ts";
 import { makeTarget, type PointLight, type Target, type WorldRenderer } from "../world/render/renderer.ts";
 import { ActorLayer } from "./render/reduce.ts";
 import { ScreenActors, screenCam } from "./render/actors.ts";
@@ -282,19 +283,27 @@ export class TesuGame {
   onWhisper: ((w: { id: string; text: string; sx: number; sy: number; alpha: number } | null) => void) | null = null;
   private whisper: { id: string; text: string; x: number; y: number; alpha: number } | null = null;
   private spriteById = new Map<string, SpriteDef>();
-  /** (loop r002) A plane's sprites drawn before its plate (`under`) and after it, refilled per draw (reused, no allocation). */
+  /** Non-NPC world sprites pre-bucketed once by PlaneId so planeSprites() never rescans the whole world 13x/frame. */
+  private spritesByPlane = new Map<PlaneId, SpriteDef[]>();
+  /** (loop r002) A plane's visible sprites drawn before its plate (`under`) and after it, refilled per draw (reused, no allocation). */
   private spUnder: SpriteDef[] = [];
   private spOver: SpriteDef[] = [];
   /**
-   * (loop r002) Fills spUnder / spOver with a plane's world sprites (not the cast's), split by `under`;
-   * `reflecting`: only those that show in still water. The arrays are reused: draw them before the next call.
+   * (loop r002 + R40 G21) Fills spUnder / spOver with a plane's viewport-culled world sprites (not the cast's),
+   * split by `under`. When `cam` is given, off-screen sprites (and below-waterline reflections) are skipped before
+   * SpriteRenderer's per-sprite transform/frame lookup without clipping any visible pixel.
    */
-  private planeSprites(id: PlaneId, reflecting: boolean): void {
+  private planeSprites(id: PlaneId, reflecting: boolean, cam?: CamState, mirror: number | null = null): void {
     const under = this.spUnder, over = this.spOver;
     under.length = 0;
     over.length = 0;
-    for (const sp of this.world.sprites) {
-      if (sp.plane !== id || (reflecting && sp.reflect === false) || this.npcs.has(sp)) continue;
+    const list = this.spritesByPlane.get(id);
+    if (!list?.length) return;
+    const rate = PLANES[id].rate;
+    const xf = cam ? planeXf(cam, rate) : null;
+    for (const sp of list) {
+      if (sp.hidden || (reflecting && sp.reflect === false)) continue;
+      if (cam && xf && !spriteInFrustum(sp, rate, xf, cam.W, cam.H, mirror, SpriteRenderer.bootBounds.get(sp.id))) continue;
       (sp.under ? under : over).push(sp);
     }
   }
@@ -459,7 +468,11 @@ export class TesuGame {
     this.vfx.groundAt = (x, y) => this.collision.groundAt(x, y);
     this.save = loadSave();
     for (const f of this.save.flags) if (!TRANSIENT.has(f)) this.flags.add(f);
-    for (const s of this.world.sprites) this.spriteById.set(s.id, s);
+    for (const id of PLANE_IDS) this.spritesByPlane.set(id, []);
+    for (const s of this.world.sprites) {
+      this.spriteById.set(s.id, s);
+      if (!this.npcs.has(s)) this.spritesByPlane.get(s.plane)!.push(s);
+    }
     this.gatedSprites = this.world.sprites.filter((s) => s.when || s.unless);
     this.court = new Court({
       player: this.player, vfx: this.vfx, feel: this.feel, camera: this.camera,
@@ -484,10 +497,22 @@ export class TesuGame {
     this.props = new Props({
       player: this.player, vfx: this.vfx, feel: this.feel, camera: this.camera,
       ground: (x, y) => this.collision.groundBelow(x, y)?.y ?? null,
-      addSprite: (s) => { this.world.sprites.push(s); this.spriteById.set(s.id, s); },
+      addSprite: (s) => {
+        this.world.sprites.push(s);
+        this.spriteById.set(s.id, s);
+        if (!this.npcs.has(s)) this.spritesByPlane.get(s.plane)?.push(s);
+      },
       removeSprite: (id) => {
         const i = this.world.sprites.findIndex((s) => s.id === id);
-        if (i >= 0) this.world.sprites.splice(i, 1);
+        if (i >= 0) {
+          const sp = this.world.sprites[i]!;
+          this.world.sprites.splice(i, 1);
+          const pl = this.spritesByPlane.get(sp.plane);
+          if (pl) {
+            const j = pl.indexOf(sp);
+            if (j >= 0) pl.splice(j, 1);
+          }
+        }
         this.spriteById.delete(id);
       },
       setFlag: (f, on) => this.setFlag(f, on),
@@ -1953,13 +1978,13 @@ export class TesuGame {
       this.drawActorShadows(r, c);
       this.npcs.drawAuras(r, c, this.time, "back", this.feel.reducedMotion);
       const npcPlayer = { x: this.player.body.x, y: this.player.body.y, boutBusy: this.court.busy, reducedMotion: this.feel.reducedMotion };
-      this.npcs.draw(r, { s, focus, mirror: null }, this.time, false, npcPlayer);
+      this.npcs.draw(r, { s, focus, mirror: null }, this.time, false, npcPlayer, c);
       r.setTransform(s, focus);
       this.npcs.drawAuras(r, c, this.time, "front", this.feel.reducedMotion);
       if (s !== 1) r.setTransform(s, focus);
       else r.setTransform();
       this.drawPlayer(c, focus, null);
-      this.drawGroundLip(r, s, focus);
+      this.drawGroundLip(r, c, s, focus);
       if (split) this.drawFx(c, focus, "front");
     } else {
       this.drawOfuda(c, false);
@@ -2001,7 +2026,7 @@ export class TesuGame {
     this.drawFx(c, focus, "back", mirror);
     this.r.setTransform(s, focus, mirror);
     const npcPlayer = { x: this.player.body.x, y: this.player.body.y, boutBusy: this.court.busy, reducedMotion: this.feel.reducedMotion };
-    this.npcs.draw(this.r, { s, focus, mirror }, this.time, reflection, npcPlayer);
+    this.npcs.draw(this.r, { s, focus, mirror }, this.time, reflection, npcPlayer, c);
     this.r.setTransform(s, focus, mirror);
     this.drawPlayer(c, focus, mirror);
     this.drawFx(c, focus, "front", mirror);
@@ -2048,23 +2073,24 @@ export class TesuGame {
       }
     };
 
-    // 1. Hoài Phố layered quay contact occlusion shadows beneath lantern posts, cargo & shophouse overhangs
+    // 1. Hoài Phố layered quay contact occlusion shadows beneath lantern posts, cargo & shophouse overhangs (viewport-culled)
     if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) {
       const qy = 196 * H;
+      const halfW = (cam.W / Math.max(0.25, cam.zoom)) * 0.65 + 200;
       for (const lx of [81.6, 93.8, 98.9, 107.1, 113.5, 119.6, 124.2, 132.8, 140.0, 146.6, 153.8, 164.2, 172.4, 178.9, 188.3]) {
-        ellipse(lx * H, qy + 1, 20, 0, 0.72);
+        if (Math.abs(lx * H - cam.cx) <= halfW) ellipse(lx * H, qy + 1, 20, 0, 0.72);
       }
       for (const cxH of [92.9, 106.2, 120.6, 133.4, 173.4, 187.2, 202.9]) {
-        ellipse(cxH * H, qy + 1, 30, 0, 0.78);
+        if (Math.abs(cxH * H - cam.cx) <= halfW) ellipse(cxH * H, qy + 1, 30, 0, 0.78);
       }
       for (const shX of [85.0, 91.0, 116.5, 128.5, 143.2, 168.5, 181.2]) {
-        r.rect(Math.round(shX * H - 115), Math.round(qy - 1), 230, 3, ink, 1, 0.16);
+        if (Math.abs(shX * H - cam.cx) <= halfW) r.rect(Math.round(shX * H - 115), Math.round(qy - 1), 230, 3, ink, 1, 0.16);
       }
     }
 
-    // 2. Grounded contact occlusion shadows under every cast NPC (scaled cleanly to canon body width;
+    // 2. Grounded contact occlusion shadows under visible cast NPCs (scaled cleanly to canon body width;
     // slightly richer foot anchor under pale spirit Mizuha so she grounds crisply on Shiraito stone)
-    for (const f of this.npcs.groundedFeet(this.time)) {
+    for (const f of this.npcs.groundedFeet(this.time, cam)) {
       const slope = this.collision.slopeAt(f.x, f.y);
       const strength = f.id === "kite-master" ? 1.28 : 1;
       ellipse(f.x, f.y + 1, Math.max(14, Math.round(f.halfW * (f.id === "kite-master" ? 1.32 : 1.18))), slope, strength);
@@ -2090,13 +2116,13 @@ export class TesuGame {
    * Foreground ground-lip bevel overdraw (z behind-by-1): covers the bottom 1-2px of grounded boots along
    * the exact walk polyline (flat decks, ramps, and stairs) so soles tuck behind planks/kerbs seamlessly.
    */
-  private drawGroundLip(r: WorldRenderer, s: number, focus: [number, number]): void {
+  private drawGroundLip(r: WorldRenderer, cam: CamState, s: number, focus: [number, number]): void {
     const pb = this.player.body;
     const actors: { x: number; y: number; halfW: number; walk: Walk | null }[] = [];
     if (pb.grounded && this.player.ink < 1 && !this.player.anim.hidden && this.fade < 1) {
       actors.push({ x: pb.x, y: pb.y, halfW: 13, walk: this.collision.standingOn });
     }
-    for (const f of this.npcs.groundedFeet(this.time)) {
+    for (const f of this.npcs.groundedFeet(this.time, cam)) {
       const g = this.collision.groundBelow(f.x, f.y - 24);
       if (g && Math.abs(g.y - f.y) <= 24) actors.push({ x: f.x, y: f.y, halfW: f.halfW, walk: g.walk });
     }
@@ -2360,6 +2386,7 @@ export class TesuGame {
   }
 
   private activeWater(cam: CamState): Water | null {
+    if (cam.cy >= INTERIOR_Y) return null;
     // the water nearest the camera: its near extent in x, and its height (Kagami's lake and
     // Hoài Phố's harbour lie one above the other)
     let best: Water | null = null, d = Infinity;
@@ -2449,13 +2476,13 @@ export class TesuGame {
           const m = rowOf(cam, PLANES[id].rate, water.y);
           if (m >= Hf + 2) continue;
           const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false);
-          this.planeSprites(id, true);
+          this.planeSprites(id, true, cam, m);
           this.sprites.draw(this.spUnder, cam, pd.look, this.time, m, false, true);
           this.sprites.draw(this.spOver, cam, pd.look, this.time, m, false, true);
         }
       }
       for (const id of PLANE_IDS) {
-        this.planeSprites(id, false);
+        this.planeSprites(id, false, cam, null);
         this.sprites.draw(this.spUnder, cam, draws.get(id)!.look, this.time, null, false, true);
         this.sprites.draw(this.spOver, cam, draws.get(id)!.look, this.time, null, false, true);
       }
@@ -2500,7 +2527,7 @@ export class TesuGame {
         const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false);
         fogOn(id, true, true);
         // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
-        this.planeSprites(id, true);
+        this.planeSprites(id, true, cam, m);
         this.sprites.draw(this.spUnder, cam, pd.look, this.time, m, this.manual);
         this.planes.draw(pd.quads, pd.look, W, Hf, m);
         this.sprites.draw(this.spOver, cam, pd.look, this.time, m, this.manual);
@@ -2614,7 +2641,7 @@ export class TesuGame {
       const look = nearXf ? { ...d.look, show: (1.6 - z) / 0.15, showAt: [nearXf.offX, nearXf.offY, nearXf.g] as [number, number, number] } : d.look;
       fogOn(id, false, true);
       // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
-      this.planeSprites(id, false);
+      this.planeSprites(id, false, cam, null);
       this.sprites.draw(this.spUnder, cam, look, this.time, null, this.manual);
       this.planes.draw(d.quads, look, W, Hf);
       this.sprites.draw(this.spOver, cam, look, this.time, null, this.manual);

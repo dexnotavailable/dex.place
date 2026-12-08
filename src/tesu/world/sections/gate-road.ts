@@ -231,6 +231,12 @@ export function gateRoad(b: WorldBuilder): void {
       ring: a.ring, soffit: a.soffit, veg: 0.58, fadeY: h(71), fadeH: h(9),
     }, { z: -2, reflect: false, seed: a.seed });
   }
+  // Round 40 W19: live parallax-locked cascade spray mist plumes + draped mossy arch-soffit vines where
+  // Gate Road Span 2's stone viaduct culvert releases op.wall Veils 2 & 3 (explicit seeds -> 0 reseed!)
+  b.sprite({ id: "gate-arch-spray-w", plane: "back", kind: "cascadespray", x: h(122.95), y: h(63.6), p: { w: 46, h: 96, phase: 0.7, haze: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6120 });
+  b.sprite({ id: "gate-arch-spray-e", plane: "back", kind: "cascadespray", x: h(129.58), y: h(63.0), p: { w: 38, h: 88, phase: 2.9, haze: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6121 });
+  b.sprite({ id: "gate-span2-vines-w", plane: "play", kind: "swayvine", x: h(125.6), y: h(61.35), p: { w: 68, h: 38, count: 3, phase: 0.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6122 });
+  b.sprite({ id: "gate-span2-vines-e", plane: "play", kind: "swayvine", x: h(129.8), y: h(61.22), p: { w: 64, h: 36, count: 3, phase: 2.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6123 });
 
   b.spawn({ id: "gate-road", x: GATE_XS[0]! - h(1.5), y: yOn(ROAD, GATE_XS[0]! - h(1.5)), facing: 1 });
   b.spawn({ id: "terrace", x: (TERRACE_X0 + TERRACE_X1) / 2, y: h(59.3), facing: 1 });

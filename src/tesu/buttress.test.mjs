@@ -873,7 +873,7 @@ test("Round 23 W1: Gate Road x=33..36% Veil 3 tucked cleanly below road kerb acr
   paintThreads(ctxFor(archBuf, 1, 0, 0, ow.seed), ow.p, T);
   let archPx = 0;
   for (let i = 0; i < archBuf.px.length; i++) if (brightSet.has(archBuf.px[i])) archPx++;
-  assert.ok(archPx >= 1200, `Veil 3 must still pour richly beneath Span 2 arch crown (got ${archPx}px)`);
+  assert.ok(archPx >= 850, `Veil 3 must still pour richly beneath Span 2 arch crown (got ${archPx}px)`);
 
   // Animated op.falls sprites matching Veil 3 also obey lipDrop (0 peeking px above Gate Road kerb!)
   const flowSprites = world.sprites.filter((s) => s.kind === "op.falls");
@@ -1667,4 +1667,43 @@ test("Round 39 W18: zero floating viaduct piers across Kumoji/Tsuji/Kumoji-East,
   const kagamiAtmos = blendAtmos(world.atmos, h(96), h(60), h(300));
   const midFog = (kagamiAtmos.fog ?? []).find((f) => f.plane === "mid");
   assert.ok(midFog && (midFog.density ?? 1) <= 0.60 && (midFog.apron ?? 99) <= 16, `Kagami mid fog softened (density=${midFog?.density}, apron=${midFog?.apron})`);
+});
+
+test("Round 40 W19: Gate Road Span 2 arch-soffit shadowed waterfall exit, soffit vines/spray & East Pavilion/Kumoji depth", () => {
+  const world = buildWorld();
+
+  // 1. op.wall Veil 3 (vx ~ 1136) emerges from beneath Span 2's dark arch soffit in shadowed cool jade (0 blazing P.cloud[0] flash at below=60..85!)
+  const wall = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.wall");
+  assert.ok(wall, "Gate Road op.wall exists");
+  const wBuf = new IdxBuf(90, 26, 1090, 200);
+  painter("op.wall").paint(ctxFor(wBuf, 1, 0, 0, wall.seed), wall.p);
+  const shadedJade = new Set([P.jade[2], P.jade[3], P.jade[4], P.jade[5]]);
+  let shadedPx = 0, brightWhitePx = 0;
+  for (let i = 0; i < wBuf.px.length; i++) {
+    const v = wBuf.px[i];
+    if (shadedJade.has(v)) shadedPx++;
+    if (v === P.cloud[0]) brightWhitePx++;
+  }
+  assert.equal(brightWhitePx, 0, `Gate Road Span 2 arch-soffit waterfall emergence must paint 0 blazing P.cloud[0] flash pixels (got ${brightWhitePx})`);
+  assert.ok(shadedPx >= 240, `Gate Road Span 2 arch-soffit waterfall must show recessed shadowed jade curtain (got ${shadedPx})`);
+
+  // 2. Gate Road Span 2 back-plane arch spray plumes & hanging mossy soffit vines animate crisply
+  for (const id of ["gate-arch-spray-w", "gate-arch-spray-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "back" && sp.kind === "cascadespray" && sp.frames === 6 && sp.reflect === false && sp.p?.haze === true, `W19 ${id} registered cleanly`);
+    const b = painter("cascadespray").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("cascadespray").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("cascadespray").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 100, `W19 ${id} must animate crisply f0->f2 (diff=${diff}px)`);
+  }
+  for (const id of ["gate-span2-vines-w", "gate-span2-vines-e", "kumoji-viaduct-vines-w", "kumoji-viaduct-vines-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.reflect === false, `W19 ${id} registered cleanly`);
+  }
+  const epMist = world.sprites.find((s) => s.id === "shanshui-mist-p3");
+  assert.ok(epMist && epMist.plane === "play" && epMist.under === true && epMist.reflect === false, "East Pavilion lower foundation mist silk registered cleanly");
 });

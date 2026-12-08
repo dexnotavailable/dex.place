@@ -736,4 +736,31 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("op.gatelife", gateLives[2].p, 2, 6, 80);
   checkAnimDiff("yuemen.flumelantern", { crimson: true }, 2, 6, 250);
   checkAnimDiff("yuemen.flumesplash", flumeSp.p, 0, 4, 60);
+
+  // Round 40 P20: Yuemen Moon-Bridge 3D vaulted flanking arches (stepped limestone reveal + wrought-iron grillwork
+  // w/ bronze rivets + dim recessed corridor spill) + Kumoji Sky-Cableway Station Pavilion living atmosphere (`kumoji.stationlife`
+  // w/ `noNoren: true` zero-double support on `tsuji.house` variant 4)!
+  const domeArchBuf = new IdxBuf(120, 120);
+  painter("yuemen.dome").paint(ctxFor(domeArchBuf, 1, 60 + 420, 62 + 2145, 7919), { r: 2400, w: 576, x0: -480, x1: -360 });
+  let domeIron = 0, domeBronze = 0, domeVaultStone = 0;
+  for (let y = 30; y < 95; y++) {
+    for (let x = 28; x < 92; x++) {
+      const v = domeArchBuf.get(x, y);
+      if (v === P.lacquer[3] || v === P.lacquer[4]) domeIron++;
+      else if (v === P.bronze[3]) domeBronze++;
+      else if (v === P.karst[6] || v === P.karst[7] || v === P.karst[8]) domeVaultStone++;
+    }
+  }
+  assert.ok(domeIron >= 180, `Yuemen flanking arch vault renders wrought-iron grillwork (${domeIron} px)`);
+  assert.ok(domeBronze >= 8, `Yuemen flanking arch grillwork has antique-bronze rivets (${domeBronze} px)`);
+  assert.ok(domeVaultStone >= 600, `Yuemen flanking arch has stepped 3D limestone reveal & barrel-vault courses (${domeVaultStone} px)`);
+  checkAnimDiff("yuemen.domeglow", { r: 2400 }, 0, 4, 500);
+  checkAnimDiff("kumoji.stationlife", { w: 284, h: 244 }, 2, 6, 2000);
+  // Verify tsuji.house variant 4 cleanly honors noNoren:true (zero static red noren pixels in center archway!)
+  const ksWith = new IdxBuf(100, 80), ksNo = new IdxBuf(100, 80);
+  painter("tsuji.house").paint(ctxFor(ksWith, 1, 50, 210, 7919), { w: 284, h: 244, variant: 4, noLanterns: true });
+  painter("tsuji.house").paint(ctxFor(ksNo, 1, 50, 210, 7919), { w: 284, h: 244, variant: 4, noLanterns: true, noNoren: true });
+  let norenDiff = 0;
+  for (let y = 0; y < 80; y++) for (let x = 0; x < 100; x++) if (ksWith.get(x, y) !== ksNo.get(x, y)) norenDiff++;
+  assert.ok(norenDiff >= 800, `tsuji.house variant 4 suppresses static crimson noren under noNoren:true (${norenDiff} px)`);
 });

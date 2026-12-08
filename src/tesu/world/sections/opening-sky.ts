@@ -681,7 +681,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // Round 37 S14 — The Peak Summit Sanctuary & Hoài Phố Harbour Horizon Atmospheric Craft (appended last -> 0 reseed!):
   // 1. The Peak high-altitude alpine cirrus-silk wisp (west flank) & golden-hour summit horizon halo (strictly above
   //    Kumoji/Tsuji/Yuemen/East Pavilion -> 0px bleed into lower realms at 1600x900 & 2560x1440!).
-  airSprite("air-wisps-peak-w", "far", "sky.shimmer", 2290, LAKE_Y, 434, { w: 162, h: 40, kind: "wisps" }, {
+  airSprite("air-wisps-peak-w", "far", "sky.shimmer", 2450, LAKE_Y, 448, { w: 162, h: 40, kind: "wisps" }, {
     fps: 4, fade: 0.34, bob: { ay: 2, py: 8.4, ax: 3, px: 12.2, ph: 0.8 },
   });
   airSprite("air-halo-peak-summit", "far", "sky.shimmer", 2740, LAKE_Y, 428, { w: 186, h: 46, kind: "halo" }, {
@@ -698,6 +698,66 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // Round 39 S16 — Kagami western far-horizon silk mist feathering (strictly above Hoài Phố, 0 reseed!)
   airSprite("air-mist-kagami-west", "far", "sky.shimmer", 210, LAKE_Y, 18, { w: 210, h: 42, kind: "wisps" }, {
     fps: 4, fade: 0.42, under: true, bob: { ay: 1, py: 9.4, ax: 3, px: 13.8, ph: 0.6 },
+  });
+  // Round 40 S17 — Yuemen luminous distant cumulus/mist stratification behind the tall mid:pillar karst monoliths
+  // (plane "mid", under: true -> draws BEHIND all 9 karst pillars & inherits Yuemen's authentic after:"mid" valley mist!
+  // Mathematically isolated to Yuemen: top edges strictly below Kumoji 265..362H & Tsuji 364..415H yBot -> 0.0px bleed
+  // into Kumoji, Tsuji, East Pavilion, The Peak, or any western realm at 1600x900 & 2560x1440@2x; explicit seeds 9466+!)
+  const yuemenMid = (id: string, part: string, xH: number, yH: number, fade: number, reach: number, seedN: number): void => {
+    b.sprite({
+      id,
+      plane: "mid",
+      kind: "frames",
+      x: xH * H,
+      y: yH * H,
+      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach },
+      frames: 1,
+      fps: 1,
+      frame: 0,
+      reflect: false,
+      under: true,
+      fade,
+      fadeFoot: [0.46, 0.96],
+      seed: 7919 * seedN,
+    });
+  };
+  // Upper-mid sunlit cumulus ridge across Yuemen's pale karst corridor (y ~ 275..525px @ 1600x900 / 213..462px @ 1280x720)
+  yuemenMid("sky-yuemen-mid-w", "sky-yuemen-crest", 335.5, 102.3, 0.03, 780, 9466);
+  yuemenMid("sky-yuemen-mid-c", "sky-hoaipho-bank", 356.0, 102.2, 0.03, 820, 9467);
+  yuemenMid("sky-yuemen-mid-e", "sky-yuemen-crest", 378.5, 100.8, 0.03, 780, 9468);
+  // Lower-horizon sunlit Unkai billows tucked smoothly behind lower aqueduct, market roofs & Moon Bridge crest
+  yuemenMid("sky-yuemen-low-w", "sky-unkai-crest",  342.0, 107.6, 0.04, 820, 9469);
+  yuemenMid("sky-yuemen-low-e", "sky-unkai-swirl",  370.0, 107.8, 0.04, 820, 9470);
+  // Subtle living silk mist wisp & distant golden-hour horizon scatter behind Yuemen's karst pillars (strictly isolated!)
+  b.sprite({
+    id: "air-wisps-yuemen-w",
+    plane: "mid",
+    kind: "sky.shimmer",
+    x: 339 * H,
+    y: 97.0 * H,
+    p: { w: 192, h: 42, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.8, ax: 3, px: 12.6, ph: 0.9 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9471,
+  });
+  b.sprite({
+    id: "air-halo-yuemen",
+    plane: "mid",
+    kind: "sky.shimmer",
+    x: 364 * H,
+    y: 97.8 * H,
+    p: { w: 204, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.8, ph: 1.7 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9472,
   });
 }
 

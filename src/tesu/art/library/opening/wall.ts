@@ -198,6 +198,7 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
     if (!b.touches(Math.floor(c.X(Math.min(t.x, cxv) - reach)), Math.floor(c.Y(top)), Math.ceil(c.X(Math.max(t.x, cxv) + reach)), Math.ceil(c.Y(end)))) continue;
     const ledges = t.veil !== undefined ? ledgesOf(t, end - top) : [];
     const landStop = land < Infinity ? land + 6 : Infinity;
+    const archVault = !wide && cxv > 180 && cxv < 1260;
     const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, top + flowH, landStop))));
     // Smooth curved entry tucked beneath the overhanging moss lip (zero spiky jagged comb teeth)
     const startBelow = t.veil !== undefined ? 2.5 + 4.5 * uVeil * uVeil + 1.4 * hash1(3, t.seed) : 1;
@@ -258,8 +259,15 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
         const foamCrest = wave > 0.56 || (wave > 0.22 && hash(cellI, Math.floor(lx * 0.85), t.seed) < 0.24);
         const midCrest = wave > 0.08 || mistN > 0.58;
         // Layered painterly cascade palette: crisp sunlit foam crests over translucent turquoise-jade streams & shaded cleft flanks
+        // (Round 40 W19: organic noise-feathered stone-arch culvert shadow across Span 2 viaduct veils — zero horizontal step!)
+        const vJit = archVault ? (mistN - 0.5) * 26 + uVeil * uVeil * 14 : 0;
+        const vaultSh = archVault && below < 138 ? clamp(1 - Math.max(0, below - 46 + vJit) / 68, 0, 1) : 0;
         let col: number;
-        if (tailMix > 0.35) {
+        if (vaultSh > 0.42 + (bayer4(x, y) - 0.5) * 0.24) {
+          col = foamCrest ? J[2]! : midCrest ? J[3]! : (uVeil > 0.20 ? J[5]! : J[4]!);
+        } else if (vaultSh > 0.14 + (bayer4(x, y) - 0.5) * 0.22) {
+          col = foamCrest ? C[2]! : midCrest ? J[1]! : J[3]!;
+        } else if (tailMix > 0.35) {
           col = (density > 0.54 && foamCrest) ? C[1]! : C[2]!;
         } else if (ledgeFoam > 0.28 || nearLand > 0.45) {
           col = (foamCrest && Math.abs(u) < 0.72) ? C[0]! : midCrest ? C[1]! : J[0]!;
@@ -302,6 +310,7 @@ function paintVeilBody(c: PaintCtx, t: Thread, top: number, end: number, ledges:
   const lead = { ...t, x: vx };
   if (!b.touches(Math.floor(c.X(vx - vw * 3.5)), Math.floor(c.Y(top)), Math.ceil(c.X(vx + vw * 3.5)), Math.ceil(c.Y(end)))) return;
   const stopEnd = stop < Infinity ? stop + 10 : Infinity;
+  const archVault = c.d > 0.36 && vx > 180 && vx < 1260;
   const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, stopEnd))));
   for (let y = Y0; y < Y1; y++) {
     const ly = c.ly(y + 0.5);
@@ -356,6 +365,17 @@ function paintVeilBody(c: PaintCtx, t: Thread, top: number, end: number, ledges:
       const tailFade = c.d <= 0.36 ? Math.pow(clamp(1 - Math.max(0, k - 0.46) / 0.52, 0, 1), 1.35) * (0.68 + 0.55 * billow) : 1;
       const cov = (baseCov + 0.48 * sheet) * side * stopFade * tailFade * (0.76 + 0.24 * billow);
       if (cov < 0.36) continue;
+      // Round 40 W19: organic noise-feathered stone-arch culvert shadow cast across Span 2 waterfall emergence (zero horizontal line!)
+      const vJit = archVault ? (flow - 0.5) * 26 + (billow - 0.5) * 14 + u * u * 14 : 0;
+      const vaultSh = archVault && below < 138 ? clamp(1 - Math.max(0, below - 46 + vJit) / 68, 0, 1) : 0;
+      if (vaultSh > 0.42 + (bayer4(x, y) - 0.5) * 0.24) {
+        b.set(x, y, flow > 0.64 && braid > 0.50 ? J[2]! : flow > 0.42 ? J[3]! : su > 0.20 ? J[5]! : J[4]!);
+        continue;
+      }
+      if (vaultSh > 0.14 + (bayer4(x, y) - 0.5) * 0.22) {
+        b.set(x, y, flow > 0.68 && braid > 0.55 ? C[2]! : flow > 0.46 ? J[1]! : flow > 0.28 ? J[2]! : J[3]!);
+        continue;
+      }
       // Outer soft misty wisp contour
       if (cov < 0.48) {
         b.set(x, y, (bloom > 0.25 || nearStop > 0.25 || ledgeSplash > 0.22) ? C[2]! : (su > 0.12 ? J[2]! : J[1]!));

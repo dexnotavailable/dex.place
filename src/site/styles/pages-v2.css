@@ -504,6 +504,9 @@
   .dgroup__head { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: 14px; border-right: 0; border-bottom: var(--bw-1) solid var(--line); }
   .dgroup__head .tile { grid-row: auto; }
   .dgroup__title { align-self: center; }
+  .dgroup--retired .dgroup__head { grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; }
+  .dgroup--retired .dgroup__head .tile { grid-row: span 2; align-self: center; }
+  .dgroup--retired .dgroup__count { grid-column: 2; }
   .dstart { align-items: flex-start; padding: 16px; gap: 14px; }
   .dstart__title { font-size: 1rem; line-height: 1.5; }
   .dstart__go { display: none; }
