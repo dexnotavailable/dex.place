@@ -907,6 +907,13 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(docsCss, /@media \(prefers-reduced-motion: no-preference\) \{\s*@supports \(animation-timeline: scroll\(\)\) \{\s*\.readbar \{/);
   assert.match(v2Css, /\.sheet--column \.hdr__in \{ max-width: calc\(var\(--col\) \+ var\(--win-gap\) \+ 1080px\); \}/);
   assert.match(v2Css, /\.sheet--page:has\(\.page--post\) \.hdr__in \{ max-width: 1400px; \}/);
+  // Round 45 guards: ST24 dark-banner & YUKI breadcrumb hover contrast, cohesive YUKI crimson ::selection,
+  // .pcard .btn--ink dark-glass parity, and crisp static .hdr[data-stuck] scroll separation
+  assert.match(pbanCss, /\.pbans--head \.dh__crumbs a:hover \{ color: var\(--gold\); text-decoration-color: var\(--gold\); \}/);
+  assert.match(pcardCss, /\.pcard \.btn--ink \{ --btn-bg: rgb\(255 255 255 \/ 0\.14\); --btn-fg: #fff; --px-a: var\(--gold\); \}/);
+  assert.match(ykCss, /\.ykh__kicker \.dh__crumbs a:hover \{ color: var\(--yk-red-deep\); text-decoration-color: var\(--yk-red-deep\); \}/);
+  assert.match(ykCss, /\.page--yuki ::selection,\s*\.dlf\[data-yuki\] ::selection,\s*\.pban\[data-pcard="yuki"\] ::selection \{ background: var\(--yk-red\); color: #fff; \}/);
+  assert.match(v2Css, /\.hdr\[data-stuck\] \{ border-bottom-color: color-mix\(in srgb, var\(--ink\) 18%, transparent\); box-shadow: 0 4px 16px rgb\(31 23 41 \/ 0\.08\); \}/);
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

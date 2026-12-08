@@ -258,6 +258,7 @@
 .pbans--head .pban__top { font: inherit; letter-spacing: 0; }
 .pbans--head .dh__kicker { width: 100%; color: #fff; }
 .pbans--head .dh__crumbs a { color: #fff; text-decoration-color: rgb(255 255 255 / 0.5); }
+.pbans--head .dh__crumbs a:hover { color: var(--gold); text-decoration-color: var(--gold); }
 .pbans--head .dh__rule { background: rgb(255 255 255 / 0.3); }
 .pbans--head .counter, .pbans--head .counter b { color: rgb(255 255 255 / 0.85); }
 .pbans--head .pban__chips .chip { border: 0; background: rgb(255 255 255 / 0.14); color: #fff; }

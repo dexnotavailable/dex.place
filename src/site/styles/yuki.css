@@ -314,6 +314,9 @@
 .dgroup--retired .dgroup__head .tile { filter: grayscale(0.6); }
 
 /* ================================================================== /yuki/ (yukiai.app typography & palette) */
+.page--yuki ::selection,
+.dlf[data-yuki] ::selection,
+.pban[data-pcard="yuki"] ::selection { background: var(--yk-red); color: #fff; }
 .page--yuki { padding-bottom: var(--s-8); font-family: var(--yk-body); color: var(--yk-ink); }
 .page--yuki .wrap { display: grid; gap: clamp(56px, 8vw, 96px); }
 
@@ -363,6 +366,7 @@
 .ykh__tile-ic { display: block; width: 28px; height: 28px; flex: none; border: 0; background: #fff; }
 .ykh__kicker .dh__slash { color: var(--yk-red); }
 .ykh__kicker .dh__crumbs a { color: var(--yk-ink); text-decoration-color: rgb(17 17 20 / 0.4); }
+.ykh__kicker .dh__crumbs a:hover { color: var(--yk-red-deep); text-decoration-color: var(--yk-red-deep); }
 .ykh__kicker .dh__rule { background: #d6d3cb; }
 .ykh__kicker .dh__aside { color: var(--yk-ink-2); font-family: var(--yk-mono); }
 .ykh__title { margin: 8px 0 4px; line-height: 0; color: var(--yk-ink); }

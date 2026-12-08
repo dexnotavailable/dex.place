@@ -795,7 +795,8 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   inpJ.tick = 5;
   inpJ.press("jump");
   zJump.update(inpJ, colJ);
-  assert.ok(jumpVfx.some((v) => v.id === "jump.double") && jumpVfx.some((v) => v.id === "ring.small"), "Air jump emits jump.double + crisp aerodynamic ring.small burst");
+  assert.ok(jumpVfx.some((v) => v.id === "jump.double") && jumpVfx.some((v) => v.id === "ring.halo" && v.colour === "#dcf8ef"), "Air jump emits jump.double + crisp jade-white circular air-step ring.halo");
+  assert.ok(!jumpVfx.some((v) => v.id === "ring.small"), "Air jump never pollutes ring.small windup checks");
 
   // 7. Round 35 G16: Alpine & Chasm ambient motes, 3-hit combo pitch step, & Pillar Hop spire edge-coyote feel
   assert.ok(gameSrc.includes("alpineMotes") && gameSrc.includes("this.alpineMotes.draw("), "TesuGame renders sunlit cherry-blossom & gold alpineMotes across Tsuji/Peak");
@@ -1209,6 +1210,62 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
     for (let i = 0; i < 10; i++) cG.tick();
     assert.equal(gVfx.length, 0, "Settled stagger loop emits zero idle VFX");
     assert.equal(gSprites.get("champion").x, xAfterSkid, "Settled stagger holds position cleanly");
+  }
+
+  // 16. Round 45 G26: Zhusha mid-air double-jump jade-white circular air-step ring + 2 silk-ember motes (reducedMotion-safe, zero ring.small)
+  for (const reduced of [false, true]) {
+    const djVfx = [];
+    const zDj = new Zhusha(
+      { ...host(), vfx: { spawn: (id, o) => { djVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } },
+      [120 * H, hpWalk.pts[1]],
+    );
+    const colDj = new Collision(w.walks, w.walls);
+    colDj.move(zDj.body, 0, 1);
+    const inpDj = new FakeInput();
+    inpDj.tick = 1;
+    zDj.update(inpDj, colDj);
+    inpDj.tick = 2;
+    inpDj.press("jump");
+    zDj.update(inpDj, colDj);
+    djVfx.length = 0;
+    inpDj.tick = 6;
+    inpDj.press("jump");
+    zDj.update(inpDj, colDj);
+    const airRing = djVfx.find((v) => v.id === "ring.halo" && v.colour === "#dcf8ef" && v.edge === "#6cc7b3" && v.layer === "front");
+    assert.ok(airRing, `Mid-air double-jump emits jade-white air-step ring.halo beneath boots (reduced=${reduced})`);
+    assert.equal(airRing.params.r1, reduced ? 18 : 28, "Air-step ring expands crisply and scales down under reducedMotion");
+    assert.ok(!djVfx.some((v) => v.id === "ring.small"), "Mid-air double-jump never emits ring.small");
+    const silkMotes = djVfx.find((v) => v.id === "embers.gold" && v.colour === "#e4fbf4" && v.params?.count === 2);
+    assert.equal(!!silkMotes, !reduced, "Mid-air double-jump emits 2 tiny silk-ember motes when reducedMotion is false and trims them when true");
+
+    // Idle mid-air coasting emits 0 VFX (0.0 ms idle cost)
+    djVfx.length = 0;
+    for (let k = 0; k < 5; k++) { inpDj.tick++; zDj.update(inpDj, colDj); }
+    assert.equal(djVfx.length, 0, "Idle mid-air ticks after double-jump emit zero VFX");
+
+    // Air-dash-cancel double-jump also emits the jade-white air-step ring without ring.small
+    const dashVfx = [];
+    const zDd = new Zhusha(
+      { ...host(), vfx: { spawn: (id, o) => { dashVfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } },
+      [120 * H, hpWalk.pts[1]],
+    );
+    colDj.move(zDd.body, 0, 1);
+    const inpDd = new FakeInput();
+    inpDd.tick = 1;
+    zDd.update(inpDd, colDj);
+    inpDd.tick = 2;
+    inpDd.press("jump");
+    zDd.update(inpDd, colDj);
+    inpDd.tick = 4;
+    inpDd.press("m2");
+    zDd.update(inpDd, colDj);
+    for (let k = 0; k < 3; k++) { inpDd.tick++; zDd.update(inpDd, colDj); }
+    dashVfx.length = 0;
+    inpDd.tick++;
+    inpDd.press("jump");
+    zDd.update(inpDd, colDj);
+    assert.ok(dashVfx.some((v) => v.id === "ring.halo" && v.colour === "#dcf8ef"), `Air-dash-cancel double-jump emits jade-white air-step ring (reduced=${reduced})`);
+    assert.ok(!dashVfx.some((v) => v.id === "ring.small"), "Air-dash-cancel double-jump never emits ring.small");
   }
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

@@ -158,6 +158,8 @@ export function palace(b: WorldBuilder): void {
   //    level 1.0, bottom marble step seated flush at FLOOR_Y so Zhusha stands squarely on the terrace)
   artSprite(b, "palace-wing-w", "/tesu/art/palace-wing-west/", h(150.1), FLOOR_Y, 1.0, 820, false);
   artSprite(b, "palace-wing-e", "/tesu/art/palace-wing/", h(170.2), FLOOR_Y, 1.0, 820, true);
+  // 3a-ii. Subtle warm breathing interior temple-candlelight behind East Hall's carved 1F doors & 2F balcony lattices (Round 45 P25)
+  b.sprite({ id: "palace-wing-e-lattice-glow", plane: "play", kind: "op.wingglow", x: h(170.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, flip: true, reflect: false, seed: 7919 * 7940 });
 
   // 3b. Native 1.0 Ink-Palace-matched West Watchtower standing flush on Gate Road (doorway threshold
   //     at ay=738, mossy karst crags draping organically into the cliff below the road)

@@ -237,6 +237,12 @@ export function gateRoad(b: WorldBuilder): void {
   b.sprite({ id: "gate-arch-spray-e", plane: "back", kind: "cascadespray", x: h(129.58), y: h(63.0), p: { w: 38, h: 88, phase: 2.9, haze: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6121 });
   b.sprite({ id: "gate-span2-vines-w", plane: "play", kind: "swayvine", x: h(125.6), y: h(61.35), p: { w: 68, h: 38, count: 3, phase: 0.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6122 });
   b.sprite({ id: "gate-span2-vines-e", plane: "play", kind: "swayvine", x: h(129.8), y: h(61.22), p: { w: 64, h: 36, count: 3, phase: 2.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6123 });
+  // Round 45 W24: Gate Road western masonry climb (Span 1 arch, 110.2..118.2 H) hanging arch-soffit moss vines,
+  // chiseled karst abutment corbel rockwork & gentle rising Kagami East Cove mist (explicit seeds -> 0 reseed!)
+  b.sprite({ id: "gate-span1-vines-w", plane: "play", kind: "swayvine", x: h(112.65), y: h(62.58), p: { w: 62, h: 38, count: 3, phase: 1.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6124 });
+  b.sprite({ id: "gate-span1-vines-e", plane: "play", kind: "swayvine", x: h(115.75), y: h(62.58), p: { w: 62, h: 40, count: 3, phase: 3.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6125 });
+  b.sprite({ id: "gate-span1-cove-mist", plane: "back", kind: "cascadespray", x: h(113.8), y: h(64.4), p: { w: 62, h: 96, phase: 1.8, haze: true, deckMist: true }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6126 });
+  b.sprite({ id: "gate-span1-corbel-w", plane: "play", kind: "cliffcorbel", x: h(109.75), y: h(63.55), p: { w: 112, h: 36 }, frames: 1, fps: 1, reflect: false, seed: 7919 * 6127 });
 
   b.spawn({ id: "gate-road", x: GATE_XS[0]! - h(1.5), y: yOn(ROAD, GATE_XS[0]! - h(1.5)), facing: 1 });
   b.spawn({ id: "terrace", x: (TERRACE_X0 + TERRACE_X1) / 2, y: h(59.3), facing: 1 });

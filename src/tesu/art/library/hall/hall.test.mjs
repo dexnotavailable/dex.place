@@ -843,4 +843,19 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   let yukiBannerDiff = 0;
   for (let y = 0; y < 120; y++) for (let x = 0; x < 200; x++) if (pbWith.get(x, y) !== pbNo.get(x, y)) yukiBannerDiff++;
   assert.ok(yukiBannerDiff >= 5000, `court.board suppresses static YUKI tapestry cloth under noLanterns:true (${yukiBannerDiff} px)`);
+
+  // Round 45 P25: Ink Palace East Hall warm lattice hearthlight (`op.wingglow`, `flip: true` matching `palace-wing-e`) +
+  // Hoài Phố West Shore Watermill Station (`hp.stationlife`, wired on BOTH lift & silk stations) & vertical Lift Cabin
+  // (`hp.liftcagelife`, `reflect: true`, zero ghost doubles)!
+  const wingGlow = w.sprites.find((s) => s.id === "palace-wing-e-lattice-glow" && s.kind === "op.wingglow");
+  assert.ok(wingGlow && (wingGlow.frames ?? 1) >= 8 && (wingGlow.fps ?? 0) >= 4 && wingGlow.flip === true, `Ink Palace East Hall lattice glow live & flipped (${wingGlow?.frames}f @ ${wingGlow?.fps}fps)`);
+  for (const id of ["hp-lift-station-life", "hp-silk-station-life"]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "hp.stationlife");
+    assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5 && sp.reflect === true, `Hoài Phố station living overlay ${id} animated & reflected (${sp?.frames}f @ ${sp?.fps}fps)`);
+  }
+  const cageLife = w.sprites.find((s) => s.id === "hp-lift-cage-life" && s.kind === "hp.liftcagelife");
+  assert.ok(cageLife && (cageLife.frames ?? 1) >= 8 && (cageLife.fps ?? 0) >= 5 && cageLife.reflect === true, `Hoài Phố lift cabin living glow animated & reflected (${cageLife?.frames}f @ ${cageLife?.fps}fps)`);
+  checkAnimDiff("op.wingglow", {}, 0, 4, 2000);
+  checkAnimDiff("hp.stationlife", { phase: 0.18 }, 0, 4, 450);
+  checkAnimDiff("hp.liftcagelife", { phase: 0.44 }, 0, 4, 150);
 });

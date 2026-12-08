@@ -148,8 +148,11 @@
 @media (hover: hover) {
   .pcard__acts .pcard__docs:hover { --btn-bg: rgb(255 255 255 / 0.24); }
 }
-/* the world's ink key on the ink foot: a white edge so it reads as a key */
-.pcard .btn--ink { --btn-edge: #fff; }
+/* Elevated dark-glass surface for .btn--ink inside dark project cards (parity with .pban .btn--ink) */
+.pcard .btn--ink { --btn-bg: rgb(255 255 255 / 0.14); --btn-fg: #fff; --px-a: var(--gold); }
+@media (hover: hover) {
+  .pcard .btn--ink:hover { --btn-bg: rgb(255 255 255 / 0.24); }
+}
 
 /* the soft contact shadow under the card (a radial gradient, not a box-shadow): no height of its own in the li */
 .pcard__ground { position: relative; height: 0; pointer-events: none; }

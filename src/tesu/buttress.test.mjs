@@ -1970,3 +1970,44 @@ test("Round 44 W23: Hoai Pho West Shore quay & back-lagoon stilt waterline depth
     assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.x >= h(156) && sp.x <= h(166) && sp.reflect === false, `W23 ${id} registered cleanly`);
   }
 });
+
+test("Round 45 W24: Gate Road Span 1 arch soffit moss/cove mist & P3 Pillar Hop/Kumoji misty spire crown recession", () => {
+  const world = buildWorld();
+
+  // 1. Gate Road Span 1 western climb arch soffit vines, abutment cliff corbel & rising Kagami East Cove mist
+  for (const id of ["gate-span1-vines-w", "gate-span1-vines-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.reflect === false, `W24 ${id} registered cleanly`);
+  }
+  const corbel = world.sprites.find((s) => s.id === "gate-span1-corbel-w");
+  assert.ok(corbel && corbel.plane === "play" && corbel.kind === "cliffcorbel" && corbel.x <= h(110.2) && corbel.reflect === false, "W24 gate-span1-corbel-w anchored cleanly on west cliff abutment clear of open arch");
+  const mist = world.sprites.find((s) => s.id === "gate-span1-cove-mist");
+  assert.ok(mist && mist.plane === "back" && mist.kind === "cascadespray" && mist.p?.deckMist === true && mist.p?.haze === true && mist.frames === 6 && mist.reflect === false, "W24 gate-span1-cove-mist registered cleanly");
+  const mb = painter("cascadespray").bounds(mist.p);
+  const mf0 = new IdxBuf(Math.ceil(mb[2] - mb[0]) + 4, Math.ceil(mb[3] - mb[1]) + 4, Math.floor(mb[0]) - 2, Math.floor(mb[1]) - 2);
+  const mf2 = new IdxBuf(mf0.w, mf0.h, mf0.ox, mf0.oy);
+  painter("cascadespray").paint(ctxFor(mf0, 1, 0, 0, mist.seed), { ...mist.p, frame: 0 });
+  painter("cascadespray").paint(ctxFor(mf2, 1, 0, 0, mist.seed), { ...mist.p, frame: 2 });
+  let mDiff = 0;
+  for (let i = 0; i < mf0.px.length; i++) if (mf0.px[i] !== mf2.px[i]) mDiff++;
+  assert.ok(mDiff >= 100, `W24 gate-span1-cove-mist animates crisply f0->f2 (diff=${mDiff}px)`);
+
+  // 2. Recessed P3 back-plane Pillar Hop & Kumoji spires (haze = 0.28) use cool alpine pine-slate crowns (0 bright lime P.moss[2..3], 0 P.ink)
+  const p3Spires = world.pieces.filter((pc) => pc.plane === "back" && pc.kind === "pillar" && pc.p?.crown === true && pc.x >= h(230) && pc.x <= h(252));
+  assert.ok(p3Spires.length >= 3, `Pillar Hop has >=3 recessed P3 spires (got ${p3Spires.length})`);
+  const pineSet = new Set([P.pine[0], P.pine[1], P.pine[2], P.pine[3], P.moss[5]]);
+  let pinePx = 0, brightLimePx = 0, inkPx = 0;
+  for (const sp of p3Spires.slice(0, 3)) {
+    const sBuf = new IdxBuf(220, 140, -110, -48);
+    painter("pillar").paint(ctxFor(sBuf, 1, 0, 0, sp.seed), sp.p);
+    for (let i = 0; i < sBuf.px.length; i++) {
+      const v = sBuf.px[i];
+      if (pineSet.has(v)) pinePx++;
+      if (v === P.moss[2] || v === P.moss[3]) brightLimePx++;
+      if (v === P.ink) inkPx++;
+    }
+  }
+  assert.equal(inkPx, 0, `W24 recessed P3 spire crowns paint 0 P.ink (got ${inkPx})`);
+  assert.equal(brightLimePx, 0, `W24 recessed P3 spire crowns paint 0 bright-lime P.moss[2..3] slabs (got ${brightLimePx})`);
+  assert.ok(pinePx >= 1500, `W24 recessed P3 spires paint rich misty alpine pine-slate crowns & tendrils (got ${pinePx}px)`);
+});

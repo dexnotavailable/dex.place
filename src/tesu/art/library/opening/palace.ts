@@ -1783,3 +1783,95 @@ export const keepGlow = definePainter<KeepGlowP>("op.keepglow", {
     }
   },
 });
+
+export interface WingGlowP {
+  frame?: number;
+}
+
+/**
+ * Live 8-frame subtle warm interior temple-candlelight behind Ink Palace East Hall's carved
+ * 1F lattice doors/side bays and 2F balcony lattice windows (pixel-locked 1:1 to unflipped
+ * `public/tesu/art/palace-wing/00.webp` at anchor `ax=559, ay=605`, mirrored automatically via
+ * `flip: true` on `palace-wing-e-lattice-glow`, Round 45 P25).
+ * Preserves every carved dark-oxblood lattice muntin, transom bar & crimson column!
+ */
+export const wingGlow = definePainter<WingGlowP>("op.wingglow", {
+  bounds() {
+    return [-464, -384, -36, -94];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+
+    // 1. 1F Ground-Story Carved Latticework (2 west side panels, 4 grand central door leaves, 2 east side panels)
+    const bays1F: readonly [number, number, number, number, number, boolean][] = [
+      // [x0, x1, y0, y1, phaseOff, isCenterDoor]
+      [-454, -419, -176, -105, 0.35, false],
+      [-409, -374, -176, -105, 1.10, false],
+      [-324, -292, -180, -100, 0.00, true],
+      [-283, -251, -180, -100, 0.85, true],
+      [-241, -209, -180, -100, 1.65, true],
+      [-200, -168, -180, -100, 2.45, true],
+      [-126,  -91, -176, -105, 1.95, false],
+      [ -81,  -46, -176, -105, 2.85, false],
+    ];
+    for (const [x0, x1, y0, y1, off, isCenter] of bays1F) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + off) + 0.14 * Math.cos(ph * 2 - off * 0.7);
+      const cx = (x0 + x1) * 0.5;
+      const hw = (x1 - x0) * 0.5;
+      const span = y1 - y0;
+      fill(c, x0, y0, x1 + 1, y1 + 1, (x, y) => {
+        const lx = Math.floor(c.lx(x + 0.5)), ly = Math.floor(c.ly(y + 0.5));
+        // Preserve outer door stile borders & horizontal mid-rail transoms in palace-wing/00.webp
+        if (lx <= x0 + 1 || lx >= x1 - 1 || ly <= y0 + 1 || ly >= y1 - 1) return 0;
+        if ((ly >= -155 && ly <= -151) || (ly >= -127 && ly <= -123)) return 0;
+        // Preserve crisp 5px carved oxblood lattice fretwork ribs
+        const mx = (((lx - x0) % 5) + 5) % 5;
+        const my = (((ly - y0) % 5) + 5) % 5;
+        if (mx === 0 || my === 0) return 0;
+        const v = clamp((ly - y0) / span, 0, 1);
+        const edge = 1 - (Math.abs(lx - cx) / Math.max(1, hw)) * 0.34;
+        const centerBoost = isCenter ? 0.06 : -0.04;
+        const warm = clamp((0.16 + v * 0.44 + centerBoost) * edge + (pulse - 0.5) * 0.22, 0, 1);
+        if (v < 0.24 && bayer4(x, y) > warm * 1.45) return 0;
+        if (warm > 0.76) return P.ember[1]!;
+        if (warm > 0.54) return P.ember[2]!;
+        if (warm > 0.34) return P.ember[3]!;
+        return P.ember[4]!;
+      });
+    }
+
+    // 2. 2F Upper Balcony Carved Lattice Transoms (flanking windows + 4 central gallery leaves above balustrade)
+    const bays2F: readonly [number, number, number, number, number, boolean][] = [
+      [-415, -374, -374, -329, 1.40, false],
+      [-324, -292, -377, -327, 0.55, true],
+      [-283, -251, -377, -327, 1.35, true],
+      [-241, -209, -377, -327, 2.15, true],
+      [-200, -168, -377, -327, 2.95, true],
+      [-125,  -84, -374, -329, 0.20, false],
+    ];
+    for (const [x0, x1, y0, y1, off, isCenter] of bays2F) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + off) + 0.14 * Math.cos(ph * 2 + off * 0.6);
+      const cx = (x0 + x1) * 0.5;
+      const hw = (x1 - x0) * 0.5;
+      const span = y1 - y0;
+      fill(c, x0, y0, x1 + 1, y1 + 1, (x, y) => {
+        const lx = Math.floor(c.lx(x + 0.5)), ly = Math.floor(c.ly(y + 0.5));
+        if (lx <= x0 + 1 || lx >= x1 - 1 || ly <= y0 + 1 || ly >= y1 - 1) return 0;
+        if (ly >= -355 && ly <= -351) return 0;
+        const mx = (((lx - x0) % 5) + 5) % 5;
+        const my = (((ly - y0) % 5) + 5) % 5;
+        if (mx === 0 || my === 0) return 0;
+        const v = clamp((ly - y0) / span, 0, 1);
+        const edge = 1 - (Math.abs(lx - cx) / Math.max(1, hw)) * 0.32;
+        const centerBoost = isCenter ? 0.05 : -0.04;
+        const warm = clamp((0.18 + v * 0.42 + centerBoost) * edge + (pulse - 0.5) * 0.22, 0, 1);
+        if (v < 0.24 && bayer4(x, y) > warm * 1.45) return 0;
+        if (warm > 0.76) return P.ember[1]!;
+        if (warm > 0.54) return P.ember[2]!;
+        if (warm > 0.34) return P.ember[3]!;
+        return P.ember[4]!;
+      });
+    }
+  },
+});

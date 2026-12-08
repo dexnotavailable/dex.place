@@ -329,7 +329,7 @@ body { background: #000; color: var(--fg); }
 
 /* ------------------------------------------------------------------ the header on paper (Round 24 ST2: box-free minimal floating chrome) */
 .hdr { background: #fff; border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
-.hdr[data-stuck] { border-bottom-color: color-mix(in srgb, var(--ink) 16%, transparent); }
+.hdr[data-stuck] { border-bottom-color: color-mix(in srgb, var(--ink) 18%, transparent); box-shadow: 0 4px 16px rgb(31 23 41 / 0.08); }
 .hdr__mark { background: transparent; border: 0; box-shadow: none; color: var(--ink); padding: 0 4px; }
 @media (hover: hover) {
   .hdr__mark:hover { color: var(--scarlet); transform: translateY(-1px); box-shadow: none; }

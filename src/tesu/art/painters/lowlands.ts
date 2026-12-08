@@ -1061,3 +1061,214 @@ export const hpBridgeLife = definePainter<HpBuildingLifeP>("hp.bridgelife", {
     }
   },
 });
+
+/**
+ * Live 8-frame waterfront atmosphere for `hoaipho-station` (Hoài Phố West Shore Watermill Lift Station
+ * & East Quay Silk Line Terminal Station, Round 45 P25):
+ * - Warm breathing amber-gold candlelight strictly inside all 5 carved 2F shoji lattice windows (preserving
+ *   every wooden window mullion pixel-exact -> zero ghost doubles!).
+ * - Rhythmic candle-core breathing strictly inside all 5 existing exterior red silk Hội An lanterns.
+ * - Gentle breathing amber workshop hearth glow inside the 1F open mill doorway recess.
+ * - One sculpted swaying crimson-and-gold Hội An silk eave lantern suspended cleanly from the open 2F west
+ *   upturned eave tip (`x = -144, y = -222`, over open sky -> zero doubles!), reflected cleanly in the lagoon!
+ */
+export const hpStationLife = definePainter<HpBuildingLifeP>("hp.stationlife", {
+  bounds() {
+    return [-184, -228, 156, -34];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const t0 = (f / 8) + (p.phase ?? 0);
+    const ph = t0 * Math.PI * 2;
+
+    // 1. Five 2F carved shoji lattice windows breathing warm amber-gold interior candlelight
+    const windows: readonly [number, number, number, number, number][] = [
+      [-99, -197, -87, -173, 0.08],
+      [-31, -197, -19, -173, 0.42],
+      [  9, -197,  21, -174, 0.74],
+      [ 28, -197,  40, -174, 0.22],
+      [102, -197, 113, -174, 0.60],
+    ];
+    for (const [x0, y0, x1, y1, wOff] of windows) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + wOff * Math.PI * 2);
+      if (pulse < 0.24) continue;
+      rect(c, x0, y0, x1, y1, (x, y, u, v) => {
+        // Keep outer carved cedar window border & central inner mullion bars crisp
+        if (u < 0.14 || u > 0.86 || v < 0.10 || v > 0.90) return 0;
+        if (Math.abs(u - 0.5) < 0.08 && (v < 0.25 || v > 0.75)) return 0;
+        const center = 1 - Math.hypot((u - 0.5) * 1.45, (v - 0.5) * 1.25);
+        const k = clamp(center, 0, 1) * (pulse - 0.20) * 0.56;
+        if (bayer4(x, y) >= k) return 0;
+        return center > 0.52 && pulse > 0.62 ? P.paper[0]! : P.gold[0]!;
+      });
+    }
+
+    // 2. Sculpted warm glowing interior workshop hanging lantern tucked cleanly inside the 1F open doorway
+    //    (zero floating dot-grid over dark shadow!)
+    {
+      const lph = ph + 1.15;
+      const sway = Math.sin(lph) * 1.4;
+      const flick = clamp(0.5 + 0.5 * Math.sin(lph + 0.4) + 0.14 * Math.cos(lph * 2), 0, 1);
+      const ax = -59, ay = -93, rx = 4.6, ry = 5.6;
+      const cx = ax + sway, cy = ay + 5 + ry;
+      rect(c, Math.min(ax, cx) - 1, ay, Math.max(ax, cx) + 1, ay + 6, (x, y) => {
+        const frac = clamp((c.ly(y + 0.5) - ay) / 5, 0, 1);
+        return Math.abs(c.lx(x + 0.5) - (ax + sway * frac)) <= 0.7 ? P.ink[0]! : 0;
+      });
+      rect(c, cx - rx - 1, cy - ry - 1, cx + rx + 1, cy + ry + 1, (x, y) => {
+        const dx = (c.lx(x + 0.5) - cx) / rx, dy = (c.ly(y + 0.5) - cy) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 1) return 0;
+        if (Math.abs(dy) > 0.74) return P.umber[5]!;
+        if (d2 > 0.78) return P.umber[5]!;
+        const core = Math.hypot(dx, dy * 0.9);
+        if (core < 0.38 && flick > 0.44) return P.paper[0]!;
+        return tone(P.ember, clamp(0.08 + core * 0.62 - flick * 0.16, 0.04, 0.78), x, y, 0.18);
+      });
+      // Warm breathing lantern catch along the inner wooden workbench edge below (`y = -51..-48`)
+      const benchW = 7 + flick * 4;
+      rect(c, -59 - benchW, -51, -59 + benchW, -48.5, (x, y) => {
+        const du = Math.abs(c.lx(x + 0.5) + 59) / Math.max(1, benchW);
+        return du < 1 ? tone(P.timber, clamp(0.18 + du * 0.42, 0.12, 0.68), x, y, 0.16) : 0;
+      });
+    }
+
+    // 3. Rhythmic warm candle-core breathing strictly inside all 5 existing exterior red silk lanterns (zero doubles!)
+    const staticLanterns: readonly [number, number, number, number, number][] = [
+      [-125, -199, 6.2, 6.0, 0.10],
+      [   6, -199, 6.2, 6.0, 0.58],
+      [ 142, -199, 5.6, 6.0, 0.84],
+      [-173,  -98, 4.8, 7.2, 0.34],
+      [ -32,  -98, 4.8, 7.2, 0.72],
+    ];
+    for (const [lx0, ly0, rx, ry, lOff] of staticLanterns) {
+      const pulse = 0.5 + 0.5 * Math.sin(ph + lOff * Math.PI * 2);
+      if (pulse < 0.24) continue;
+      rect(c, lx0 - rx, ly0 - ry, lx0 + rx, ly0 + ry, (x, y) => {
+        const dx = (c.lx(x + 0.5) - lx0) / rx, dy = (c.ly(y + 0.5) - ly0) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 0.72) return 0;
+        if (Math.abs(Math.abs(dx) - 0.44) < 0.10) return 0;
+        const k = (1 - d2 / 0.72) * (pulse - 0.20) * 0.76;
+        if (bayer4(x, y) >= k) return 0;
+        return d2 < 0.26 && pulse > 0.62 ? P.paper[0]! : P.gold[0]!;
+      });
+    }
+
+    // 4. One sculpted swaying red-and-gold Hội An silk eave lantern under the open 2F west upturned eave tip (-144, -222)
+    {
+      const ax = -144, ay = -222, rx = 5.8, ry = 7.4;
+      const swing = Math.sin(ph) * 2.2 + Math.sin(ph * 2 + 0.7) * 0.4;
+      const flick = clamp(0.5 + 0.5 * Math.sin(ph + 0.5) + 0.14 * Math.cos(ph * 2), 0, 1);
+      const cordLen = 6;
+      const cx = ax + swing;
+      const cy = ay + cordLen + ry;
+      rect(c, Math.min(ax, cx) - 2, ay, Math.max(ax, cx) + 2, ay + cordLen + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const frac = clamp((ly - ay) / cordLen, 0, 1);
+        return Math.abs(lx - (ax + swing * frac * 0.85)) <= 0.72 ? P.ink[0]! : 0;
+      });
+      rect(c, cx - rx - 2, cy - ry - 1, cx + rx + 2, cy + ry + 1, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = (lx - cx) / rx, dy = (ly - cy) / ry;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > 1) return 0;
+        if (Math.abs(dy) > 0.76) return Math.abs(dx) < 0.54 ? P.lacquer[2]! : P.umber[5]!;
+        if (d2 > 0.80) return P.umber[5]!;
+        const rib = Math.abs(Math.abs(dx / Math.max(0.25, Math.sqrt(Math.max(0.01, 1 - dy * dy)))) - 0.44) < 0.09 ? 0.16 : 0;
+        const core = Math.hypot(dx + 0.08, dy * 0.88);
+        const lit = clamp(0.12 + core * 0.56 - flick * 0.16 + rib, 0.04, 0.88);
+        if (core < 0.32 && flick > 0.48) return P.ember[0]!;
+        if (core < 0.58) return tone(P.ember, clamp(lit * 0.82, 0.06, 0.64), x, y, 0.20);
+        return tone(P.red, lit, x, y, 0.22);
+      });
+      const tasY0 = cy + ry;
+      rect(c, cx - 5, tasY0, cx + 5, tasY0 + 11, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dy = ly - tasY0;
+        if (dy < 0 || dy > 10.5) return 0;
+        if (dy < 1.4) return Math.abs(lx - (cx + swing * 0.16)) <= 1.5 ? P.gold[0]! : 0;
+        const frac = dy / 10.5;
+        const tx = cx + swing * 0.16 + frac * (swing * 0.70 + Math.sin(ph - dy * 0.28) * 1.3);
+        const dx = lx - tx;
+        if (Math.abs(dx) > (dy < 7.5 ? 1.35 : 0.75)) return 0;
+        return dx < 0 ? P.red[1]! : P.red[3]!;
+      });
+    }
+  },
+});
+
+/**
+ * Live 8-frame warm interior cabin lantern glow & fluttering corner eave mini-tassels for
+ * `hoaipho-lift-cage` (Hoài Phố West Shore vertical Lift Cabin, Round 45 P25; `reflect: true`!).
+ */
+export const hpLiftCageLife = definePainter<HpBuildingLifeP>("hp.liftcagelife", {
+  bounds() {
+    return [-64, -92, 64, -46];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const t0 = (f / 8) + (p.phase ?? 0);
+    const ph = t0 * Math.PI * 2;
+    const pulse = 0.5 + 0.5 * Math.sin(ph) + 0.14 * Math.cos(ph * 2 + 0.6);
+
+    // 1. Smooth painterly warm oiled-paper lantern glow strictly inside the central arched lift-cabin window
+    //    (preserves the wooden arch border & both upper red corner lanterns pixel-exact — zero dot-grid screen!)
+    rect(c, -12, -82, 12, -52, (x, y, u, v) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      // Preserve both upper red corner mini-lanterns inside the arch corners (`±11, -80`)
+      if (Math.hypot((Math.abs(lx) - 11) / 4.8, (ly + 80) / 5.4) < 1) return 0;
+      const swayX = Math.sin(ph) * 0.06;
+      const d = Math.hypot((u - (0.5 + swayX)) * 1.45, (v - (0.52 - pulse * 0.04)) * 1.32);
+      if (d > 0.96) return 0;
+      const lit = clamp(0.10 + d * (0.64 - pulse * 0.18), 0.04, 0.86);
+      if (d < 0.24 + pulse * 0.10) return pulse > 0.64 ? P.paper[0]! : P.ember[0]!;
+      return tone(P.ember, lit, x, y, 0.20);
+    });
+
+    // 2. Two carved flanking vertical cabin side-lantern windows (-33..-28 & +28..+33, y = -70..-60)
+    for (const [si, sx] of ([-30.5, 30.5] as const).entries()) {
+      const sp = 0.5 + 0.5 * Math.sin(ph + si * 1.5 + 0.4);
+      if (sp < 0.28) continue;
+      rect(c, sx - 2.6, -70, sx + 2.6, -60, (x, y, u, v) => {
+        const d = Math.hypot((u - 0.5) * 1.7, (v - 0.5) * 1.5);
+        if (d > 1) return 0;
+        if (bayer4(x, y) >= (1 - d) * (sp - 0.20) * 0.78) return 0;
+        return d < 0.45 && sp > 0.62 ? P.paper[0]! : P.gold[0]!;
+      });
+    }
+
+    // 3. Four glowing red-and-gold mini cabin lanterns + twin gently fluttering exterior corner eave tassels
+    const miniLanterns: readonly [number, number, number, number, boolean][] = [
+      [-11, -80, 3.2, 3.6, false],
+      [ 11, -80, 3.2, 3.6, false],
+      [-56, -82, 3.6, 4.2, true],
+      [ 56, -82, 3.6, 4.2, true],
+    ];
+    miniLanterns.forEach(([lx0, ly0, rx, ry, hasTassel], i) => {
+      const lp = 0.5 + 0.5 * Math.sin(ph + i * 1.4);
+      if (lp > 0.26) {
+        rect(c, lx0 - rx, ly0 - ry, lx0 + rx, ly0 + ry, (x, y) => {
+          const dx = (c.lx(x + 0.5) - lx0) / rx, dy = (c.ly(y + 0.5) - ly0) / ry;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 0.72) return 0;
+          if (bayer4(x, y) >= (1 - d2 / 0.72) * (lp - 0.22) * 0.80) return 0;
+          return d2 < 0.30 && lp > 0.62 ? P.paper[0]! : P.gold[0]!;
+        });
+      }
+      if (hasTassel) {
+        const sway = Math.sin(ph + i * 1.2) * 1.6;
+        const ty0 = ly0 + ry + 0.5;
+        rect(c, lx0 - 4, ty0, lx0 + 4, ty0 + 8.5, (x, y) => {
+          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+          const dy = ly - ty0;
+          if (dy < 0 || dy > 7.5) return 0;
+          const vv = dy / 7.5;
+          const dx = lx - (lx0 + sway * vv);
+          if (dy < 1.3) return Math.abs(dx) < 1.2 ? P.gold[0]! : 0;
+          return Math.abs(dx) < 1.05 ? (dx < 0 ? P.red[1]! : P.red[3]!) : 0;
+        });
+      }
+    });
+  },
+});

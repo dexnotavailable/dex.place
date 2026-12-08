@@ -2481,3 +2481,115 @@ test("Round 44 S21: Pillar Hop lower-abyss Unkai continuity (226..251 H, 0px Kum
     }
   }
 });
+
+test("Round 45 S22: Western Pass / Kagami morning-sun clearance & Gate Road / Ink Palace 1600+2560 atmospheric cloud harmony", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const wpSw = byId("air-swallows-westpass");
+  const wpWisp = byId("air-wisps-westpass");
+  const gateW = byId("air-wisps-gate-w");
+  assert.ok(wpSw && wpWisp && gateW, "all 3 Round 45 S22 sky-life sprites exist");
+  for (const s of [wpSw, wpWisp, gateW]) {
+    assert.equal(s.plane, "far");
+    assert.equal(s.frames, 8);
+    assert.equal(s.reflect, false);
+  }
+  assert.equal(wpWisp.under, true);
+  assert.equal(gateW.under, true);
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+  const corridor = [
+    ["west-pass-24H", 24.0, 58.54],
+    ["kagami-w-70H",  70.0, 62.0],
+    ["kagami-100H",  100.0, 62.0],
+    ["gate-114H",    114.0, 61.19],
+    ["gate-126H",    126.3, 59.30],
+    ["gate-138H",    138.0, 58.0],
+    ["palace-146H",  146.0, 57.25],
+    ["palace-156H",  156.0, 57.25],
+    ["palace-168H",  168.0, 57.25],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. Western Pass & Kagami West live framing + strict clearance west of Kagami's 20% morning sun core!
+    const wpSt = snapCam(24 * H, 58.54 * H, W, Hf);
+    for (const s of [wpSw, wpWisp]) {
+      const [x0, y0, x1, y1] = rectOf(wpSt, s);
+      assert.ok(x1 > 0 && x0 < W && y0 >= 80 && y1 < Hf * 0.5, `${W}x${Hf} West Pass ${s.id} framing`);
+    }
+    const kagSt = snapCam(100 * H, 62 * H, W, Hf);
+    const xfK = planeXf(kagSt, PLANES.far.rate);
+    const [, , swBx1] = painter(wpSw.kind).bounds({ ...wpSw.p, frame: 0 });
+    const swRightmost = wpSw.path[1] * PLANES.far.rate * xfK.g + xfK.offX + swBx1 * xfK.g;
+    assert.ok(swRightmost < W * 0.14, `${W}x${Hf} air-swallows-westpass rightmost patrol (${swRightmost.toFixed(0)}px) must stay well west of 20% morning sun`);
+
+    // 2. air-wisps-gate-w cleanly framed in Gate Road western climb (114..126 H) & 0px Hoài Phố/Yuemen bleed
+    const grSt = snapCam(114 * H, 61.19 * H, W, Hf);
+    const [gx0, gy0, gx1, gy1] = rectOf(grSt, gateW);
+    assert.ok(gx1 > 0 && gx0 < W && gy0 >= 200 && gy1 < Hf * 0.55, `${W}x${Hf} Gate Road 114H air-wisps-gate-w framing`);
+    for (const spId of ["hoai-pho", "yuemen"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of [wpSw, wpWisp, gateW]) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+
+    // 3. Full Western Pass -> Kagami -> Gate Road -> Ink Palace sweep: 0 uncovered farPlainY cols & 0 top-edge air clips
+    for (const [label, xH, yH] of corridor) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      const fy = rowOf(st, PLANES.far.rate, LAKE_Y);
+      const cov = new Uint8Array(W);
+      for (const s of skyParts) {
+        const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+        if (sy0 <= fy + 4 && sy1 >= fy - 4) {
+          for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+        }
+      }
+      let uncov = 0;
+      for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+      assert.equal(uncov, 0, `${W}x${Hf} ${label}: ${uncov}/${W} uncovered farPlainY cols`);
+      for (const s of allAir) {
+        const [ax0, ay0, ax1, ay1] = rectOf(st, s);
+        if (ax1 > 0 && ax0 < W && ay1 > 0 && ay0 < Hf) {
+          assert.ok(ay0 >= 10, `${W}x${Hf} ${label} ${s.id} clipped top edge (y0=${ay0.toFixed(1)})`);
+        }
+      }
+    }
+  }
+});

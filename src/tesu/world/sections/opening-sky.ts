@@ -951,6 +951,55 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9488,
   });
+  // Round 45 S22 — Western Pass / Kagami West living sky (cleanly west of Kagami's 20% morning sun core!)
+  // & Gate Road western climb atmospheric silk wisp (explicit seeds 9489..9491 -> 0 existing seed shifts!)
+  b.sprite({
+    id: "air-swallows-westpass",
+    plane: "far",
+    kind: "sky.flock",
+    x: -120 / rf,
+    y: LAKE_Y - 228 / rf,
+    p: { variant: "swallow", n: 4, w: 120, h: 36, size: 6, dir: 1 },
+    frames: 8,
+    fps: 7,
+    path: [-260 / rf, 20 / rf],
+    speed: 138,
+    bob: { ay: 4, py: 5.2, ax: 0, px: 1, ph: 0.9 },
+    reflect: false,
+    under: false,
+    fade: 0.12,
+    seed: 7919 * 9489,
+  });
+  b.sprite({
+    id: "air-wisps-westpass",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: -240 / rf,
+    y: LAKE_Y - 186 / rf,
+    p: { w: 164, h: 40, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.8, ax: 3, px: 12.6, ph: 1.5 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9490,
+  });
+  b.sprite({
+    id: "air-wisps-gate-w",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 460 / rf,
+    y: LAKE_Y - 132 / rf,
+    p: { w: 162, h: 40, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.6, ax: 3, px: 12.4, ph: 2.0 },
+    reflect: false,
+    under: true,
+    fade: 0.38,
+    seed: 7919 * 9491,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

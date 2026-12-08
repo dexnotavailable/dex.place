@@ -165,6 +165,8 @@ export function hoaipho(b: WorldBuilder): void {
   // West Shore solid stone quay buildings (75..100 H): Waterwheel Lift Station + Merchant Shophouses (ground-seated,
   // zero wooden stilts hanging over solid stone quay walls!)
   hpArt(b, "hp-lift-station", "play", "hoaipho-station",   h(78.2),  QUAY_Y, { reach: 440, flip: true,  reflect: true, frames: 6, fps: 8, seed: nextSeed() });
+  // Round 45 P25: Living 2F shoji candlelight, exterior lanterns & swaying eave lantern on West Shore Watermill Station!
+  b.sprite({ id: "hp-lift-station-life", plane: "play", kind: "hp.stationlife", x: h(78.2), y: QUAY_Y, p: { phase: 0.18 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(490) });
   hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
   b.sprite({ id: "hp-west-shop-2-life", plane: "play", kind: "hp.shophouselife", x: h(85.0), y: QUAY_Y, p: { phase: 0.14 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(360) });
   hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
@@ -190,6 +192,7 @@ export function hoaipho(b: WorldBuilder): void {
 
   // East Quay Silk Line terminal station (199.29..203.41 H — flush on east-quay, clear of both pool steps & silk-car at 204.1 H)
   hpArt(b, "hp-silk-station", "play", "hoaipho-station",   h(201.35), QUAY_Y, { reach: 440, flip: false, reflect: true, frames: 6, fps: 8, seed: nextSeed() });
+  b.sprite({ id: "hp-silk-station-life", plane: "play", kind: "hp.stationlife", x: h(201.35), y: QUAY_Y, p: { phase: 0.62 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(491) });
 
   // --- sunlit op.jetty boardwalk plank faces (drawn over building plinths/veranda edges; +4px strip overlap
   // prevents 1px sub-pixel seams at fractional zoom; reflected so the lagoon mirror bridges pilings 0px flush)
@@ -265,6 +268,8 @@ export function hoaipho(b: WorldBuilder): void {
   // --- 1:1 native pixel-art cliff-lift passenger cage parked at LIFT_LOW_X (draws over liftcable's bottom anchor,
   // driven by hp-lift-station's waterwheel right beside it — no redundant primitive stick millwheel!)
   hpArt(b, "hp-lift-cage", "play", "hoaipho-lift-cage", LIFT_LOW_X, QUAY_Y, { reach: 180, flip: false, reflect: true, seed: nextSeed() });
+  // Round 45 P25: Warm breathing cabin lantern window & fluttering exterior corner mini-tassels on vertical Lift Cabin!
+  b.sprite({ id: "hp-lift-cage-life", plane: "play", kind: "hp.liftcagelife", x: LIFT_LOW_X, y: QUAY_Y, p: { phase: 0.44 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(492) });
 
   // --- 1:1 native Hội An wharf cargo clusters (timber crates, glazed celadon/terracotta jars, silk basket & hemp rope)
   // and subtle weathered rope coils, replacing flat procedural basket/jar stand-ins beside the lotus planters

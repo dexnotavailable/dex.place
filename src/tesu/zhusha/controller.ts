@@ -1232,9 +1232,7 @@ export class Zhusha {
         this.jump(J.airJumpHeight);
         this.airJumps--;
         this.host.vfx.spawn("jump.double", { x: b.x, y: b.y, facing: this.facing });
-        if (!this.host.feel.reducedMotion) {
-          this.host.vfx.spawn("ring.small", { x: b.x, y: b.y - 2, facing: this.facing, params: { r1: 28, thickness: 2, glow: 0, duration: 10 } });
-        }
+        this.spawnAirStepVfx();
         this.cue("djump", 0.8, "djump", "move", "light");
       }
     }
@@ -1274,6 +1272,24 @@ export class Zhusha {
     this.jumpT = 0;
     this.pose.sy.v = 1.18;
     this.pose.sx.v = 0.86;
+  }
+
+  /** Crisp delicate jade-white air-step ring + 2 tiny silk-ember motes right beneath Zhusha's boots on mid-air double-jump (reducedMotion-safe, never uses ring.small). */
+  private spawnAirStepVfx(): void {
+    const b = this.body;
+    const reduced = !!this.host.feel.reducedMotion;
+    this.host.vfx.spawn("ring.halo", {
+      x: b.x, y: b.y - 2, facing: this.facing, layer: "front",
+      core: "#ffffff", colour: "#dcf8ef", edge: "#6cc7b3",
+      params: { r0: reduced ? 6 : 4, r1: reduced ? 18 : 28, thickness: 2.2, flat: 0.30, glow: reduced ? 0 : 1, duration: reduced ? 9 : 12 },
+    });
+    if (!reduced) {
+      this.host.vfx.spawn("embers.gold", {
+        x: b.x, y: b.y - 3, facing: this.facing,
+        colour: "#e4fbf4", edge: "#f5d276",
+        params: { count: 2, areaW: 18, areaH: 5, speedMin: 0.45, speedMax: 1.25, spread: 130, angle: -90, gravity: -0.012, lifeMin: 16, lifeMax: 24 },
+      });
+    }
   }
 
   private locomotionAnim(ax: number, moved = 0): void {
@@ -1411,7 +1427,10 @@ export class Zhusha {
       const air = !b.grounded && this.coyote <= 0;
       this.setState("free");
       this.jump(air ? FEEL.jump.airJumpHeight : FEEL.jump.height);
-      if (air) this.airJumps--;
+      if (air) {
+        this.airJumps--;
+        this.spawnAirStepVfx();
+      }
       b.vx = this.dashDir * carry;
       this.cue("jump", 0.8, "jump", "move", "light");
       this.moveBody(world);

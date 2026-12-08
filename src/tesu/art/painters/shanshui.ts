@@ -298,8 +298,14 @@ export const pillar = definePainter<PillarP>("pillar", {
           const onShoulder = !!shoulderOpt && (shoulderOpt === "east" ? lx > 130 : Math.abs(lx) > 62);
           if (crown || onShoulder) {
             const capBase = crown ? (5 + Math.min(11, hw * 0.16)) : 5.5;
-            const capH = capBase * (0.55 + 0.75 * vnoise1(lx / 11, seed + 29)) + (vnoise1(lx / 3.5, seed + 31) > 0.68 ? 3.2 : 0);
-            if (depth < capH) {
+            // Round 45 W24: On recessed P3 back-plane spires (pHaze 0.20..0.41), break boxy flat moss caps with
+            // exposed jagged summit crag gaps, organic hanging moss tendrils & cool atmospheric alpine pine-slate tones!
+            const p3Spire = crown && pHaze >= 0.20 && pHaze < 0.42;
+            const tendrilV = p3Spire ? vnoise1(lx / 3.8, seed + 32) : 0;
+            const tendrilDrop = tendrilV > 0.64 ? (tendrilV - 0.64) * 34 : 0;
+            const capH = capBase * (0.55 + 0.75 * vnoise1(lx / 11, seed + 29)) + (vnoise1(lx / 3.5, seed + 31) > 0.68 ? 3.2 : 0) + tendrilDrop;
+            const cragBreak = p3Spire && depth > 3.2 && vnoise1(lx / 13, seed + 30) > 0.72 && tendrilDrop <= 0;
+            if (depth < capH && !cragBreak) {
               const mu = depth / Math.max(1, capH);
               const mn = vnoise(lx / 4.2, ly / 3.8, seed + 33);
               if (pHaze >= 0.42) {
@@ -309,9 +315,17 @@ export const pillar = definePainter<PillarP>("pillar", {
                 pxBuf[rowOff + x] = mt > 0.66 ? P.range[5]! : mt > 0.42 ? P.range[4]! : mt > 0.22 ? P.range[3]! : P.range[2]!;
                 continue;
               }
+              if (p3Spire) {
+                // Cool misty alpine pine-slate recession on recessed back-plane Pillar Hop & Kumoji spires
+                if (depth > capH - 1.3) { pxBuf[rowOff + x] = P.pine[3]!; continue; }
+                const mt = mu * 0.52 + u * 0.36 + (0.5 - mn) * 0.26;
+                if (depth < 1.8 && u < 0.55 && mn > 0.48) { pxBuf[rowOff + x] = P.pine[0]!; continue; }
+                pxBuf[rowOff + x] = mt > 0.68 ? P.pine[3]! : mt > 0.46 ? P.pine[2]! : mt > 0.26 ? P.pine[1]! : P.moss[5]!;
+                continue;
+              }
               if (depth > capH - 1.3) { pxBuf[rowOff + x] = P.pine[3]!; continue; }
               if (depth < 1.6 && u < 0.62) {
-                pxBuf[rowOff + x] = pHaze >= 0.20 ? (mn > 0.45 ? P.moss[3]! : P.moss[4]!) : (mn > 0.42 ? P.moss[2]! : P.moss[3]!);
+                pxBuf[rowOff + x] = mn > 0.42 ? P.moss[2]! : P.moss[3]!;
                 continue;
               }
               const mt = mu * 0.55 + u * 0.36 + (0.5 - mn) * 0.25;
