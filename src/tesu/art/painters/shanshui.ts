@@ -1899,19 +1899,6 @@ function ppLimb(
   }
 }
 
-function ppDeadStub(c: PaintCtx, x: number, y: number, ang: number, len: number, w: number, seed: number): void {
-  const b = c.buf, d = c.d;
-  const ca = Math.cos(ang), sa = Math.sin(ang);
-  for (let s = 0; s < len; s += 0.5 / d) {
-    const ww = w * (1 - 0.45 * s / len);
-    for (let o = -ww / 2; o <= ww / 2; o += 0.5 / d) {
-      if (s > len - 2.2 && hash(Math.round(o * 3), Math.round(s * 2), seed) < 0.45) continue;
-      const q = o / Math.max(0.5, ww / 2);
-      b.set(Math.round(c.X(x + ca * s - sa * o)), Math.round(c.Y(y + sa * s + ca * o)), q < -0.2 ? P.earth[1]! : q < 0.4 ? P.earth[3]! : P.umber[1]!);
-    }
-  }
-}
-
 export const peakpine = definePainter<PeakPineP>("peakpine", {
   bounds(p) {
     const dir = p.dir ?? 1;
@@ -1988,7 +1975,9 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         pts.push([x + (vnoise1(u * 5, seed) - 0.5) * H * 0.06 * u + wdx, -H * 0.72 * u + wdy]);
       }
     }
-    const tw = (u: number): number => Math.max(1.5 / d, H * (great ? 0.072 : 0.085) * (1 - u * 0.7));
+    // (Dex 12-09: "its skinny as fuck") a trunk with the girth of an old cliff pine: half as thick again, and it keeps
+    // more of it up to the crown (was 0.072 / 0.085 of the height at the root, losing 70% of it by the top)
+    const tw = (u: number): number => Math.max(1.5 / d, H * (great ? 0.112 : 0.118) * (1 - u * 0.6));
     const at = (u: number): [number, number] => ppAlong(pts, u);
     const spread = p.roots ?? H * 0.18, grip = p.grip ?? H * 0.16;
     const w0 = tw(0);
@@ -2097,7 +2086,8 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         [ax + side * len * kink + tipDx * 0.38, ay - rise * (0.2 + 0.5 * midR) + tipDy * 0.35],
         [ax + side * len + tipDx, ay - rise + tipDy],
       ];
-      ppLimb(c, ap, Math.max(1.6, tw(u) * 0.5), 1.3, seed + 60 + i, false, 0.9, [0.45]);
+      // (Dex 12-09: "branches cut a little abruptly") boughs taper into the pad they carry instead of thinning to a hair
+      ppLimb(c, ap, Math.max(2.2, tw(u) * 0.46), 2.2, seed + 60 + i, false, 0.9, [0.45]);
       const [ex, ey] = ap[2]!;
       const pr = H * 0.13 * ps * nextSize();
       const padFlutterX = dir * gust(u * 0.8 + i * 0.55 + 0.3) * 1.1;
@@ -2140,13 +2130,20 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         const armGy = gust(0.85 + t * 1.15) * 3.2 * bendW;
         ap.push([x + armGx, y + armGy]);
       }
+      // (Dex 12-09: "branches cut a little abruptly") the arm's splintered dead stubs read as branches sawn off: each is
+      // a living twig now, tapering to a small tuft of needles (the same draws from the seed, so nothing else moves)
+      const twig = (sx: number, sy: number, ang: number, tl: number, w: number, tuft: number, k: number, under: boolean): void => {
+        const ex = sx + Math.cos(ang) * tl, ey = sy + Math.sin(ang) * tl;
+        ppLimb(c, [[sx, sy], [(sx + ex) / 2 + dir * 1.2, (sy + ey) / 2], [ex, ey]], w, 1.8, seed + 70 + k, false, 0.85);
+        masses.push({ x: ex + dir * tuft * 0.2, y: ey - tuft * (under ? 0.05 : 0.35), r: tuft, s: seed + 380 + k * 13, dark: under ? 0.22 : 0.12, stem: [ex, ey], bounce: 0.9, under });
+      };
       for (const t of [0.22 + 0.1 * r(), 0.52 + 0.1 * r()]) {
         const [sx, sy] = ppAlong(ap, t);
-        ppDeadStub(c, sx, sy - 1, -Math.PI / 2 + dir * (0.25 + 0.4 * r()), 8 + r() * 9, 2.6, seed + 70 + Math.round(t * 100));
+        twig(sx, sy - 1, -Math.PI / 2 + dir * (0.25 + 0.4 * r()), 10 + r() * 10, 3.4, H * 0.045 * ps, Math.round(t * 100), false);
       }
       {
         const [sx, sy] = ppAlong(ap, 0.12 + 0.05 * hash1(1, seed + 78));
-        ppDeadStub(c, sx, sy + 1, Math.PI / 2 - dir * (0.5 + 0.3 * hash1(2, seed + 78)), 10 + hash1(3, seed + 78) * 6, 4.4, seed + 77);
+        twig(sx, sy + 1, Math.PI / 2 - dir * (0.5 + 0.3 * hash1(2, seed + 78)), 10 + hash1(3, seed + 78) * 6, 4.2, H * 0.04 * ps, 7, true);
       }
       {
         const [fx, fy] = ppAlong(ap, 0.5 + 0.06 * r());
@@ -2175,7 +2172,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         const sl = H * (down ? 0.03 + 0.045 * t0 : 0.025 + 0.03 * r());
         const ang = (down ? 0.45 + 0.3 * r() : -(0.5 + 0.7 * r())) + gust(0.6 + t0 * 1.2 + k * 0.3) * 0.09;
         const tx = sx + dir * Math.cos(ang) * sl, ty = sy + Math.sin(ang) * sl;
-        ppLimb(c, [[sx, sy], [(sx + tx) / 2 + dir * 1, (sy + ty) / 2 - (down ? 0 : 1.5)], [tx, ty]], Math.max(1.6, 3.2 * (1 - t0 * 0.5)), 1.2, seed + 90 + k, false, 0.8);
+        ppLimb(c, [[sx, sy], [(sx + tx) / 2 + dir * 1, (sy + ty) / 2 - (down ? 0 : 1.5)], [tx, ty]], Math.max(2.4, 4.6 * (1 - t0 * 0.45)), 1.8, seed + 90 + k, false, 0.8);
         {
           const fx = (sx + tx) / 2 + dir * 1, fy = (sy + ty) / 2 - (down ? 0 : 1.5);
           const fa = ang + (k % 2 ? 0.55 : -0.5);
@@ -2189,7 +2186,8 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         });
       });
       for (const m of unders) needlePad(c, m.x, m.y, m.r * 2.7, m.r * 0.85, m.s, m.dark, { stem: m.stem, bounce: m.bounce });
-      ppLimb(c, ap, tw(au) * 1.25, 2.6, seed + 80, false, 0.95, [0.18, 0.41, 0.66]);
+      // (the trunk's new girth carries into the arm: no more of it than the trunk has there, and a tip that ends in its pad)
+      ppLimb(c, ap, tw(au) * 1.02, 4.2, seed + 80, false, 0.95, [0.18, 0.41, 0.66]);
       const [tx, ty] = ap[segs]!;
       const prT = H * 0.14 * ps * nextSize();
       masses.push({ x: tx + dir * prT * 0.5, y: ty - prT * 0.45, r: prT, s: seed + 400, dark: 0.12, stem: [tx, ty], bounce: 1, under: false });

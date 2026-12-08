@@ -336,13 +336,16 @@ export function kagamiBackdrop(b: WorldBuilder): void {
       ...(extra ?? {}),
     });
   };
-  isle("isle-bell-root", "skyisle-root-bell", 560, 300, false, seed1(340), BELL, { fade: 0.16, fadeFoot: [0.42, 0.52] });
+  // (Dex 12-09: "mismatched 2 rock layers") the roots' top rows carry the mound's mossy rubble on from the top (traced,
+  // tools/art-seam/isle_seam.py), so a root takes no haze of its own up there (the sky's, as the top does): only its foot
+  // thickens into the haze
+  isle("isle-bell-root", "skyisle-root-bell", 560, 300, false, seed1(340), BELL, { fade: 0, fadeFoot: [0.42, 0.52] });
   isle("isle-bell", "skyisle-bell-top", 560, 300 - ISLE_OV, false, undefined, BELL);
   // (r010: Drum 30 higher than the painted isle's slab, so in the pull-back its deeper root floats
   // clear of the great massif's crown instead of hanging behind its trees; R23 S1/G2: shifted -90
   // sky-px 830->740 in lockstep with opening-sky.ts sky-isle-veil-drum 834->744 so Drum Sky Palace
   // clears BOTH the right border and .controls-m speaker pill cleanly on 2560x1440@2x & 1366x768!)
-  isle("isle-drum-root", "skyisle-root-drum", 740, 286, true, seed1(341), DRUM, { fade: 0.16, fadeFoot: [0.42, 0.52] });
+  isle("isle-drum-root", "skyisle-root-drum", 740, 286, true, seed1(341), DRUM, { fade: 0, fadeFoot: [0.42, 0.52] });
   isle("isle-drum", "skyisle-drum-top", 740, 286 - ISLE_OV, false, undefined, DRUM);
 
   // every background plane has ground below its line, so the land never shows a gap; past the
