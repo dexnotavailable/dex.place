@@ -450,6 +450,10 @@ export class TesuGame {
   private actorLayerFocusBuf: [number, number] = [0, 0];
   private actorScaledXfBuf = { s: 1, offX: 0, offY: 0 };
   private screenCamBuf: CamState = { cx: 0, cy: 0, zoom: 1, anchor: 0.5, horizon: 0.5, W: 1, H: 1 };
+  private xfPassBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private npcPlayerBuf = { x: 0, y: 0, boutBusy: false, reducedMotion: false };
+  private drawViewBuf: { s: number; focus: [number, number]; mirror: number | null } = { s: 1, focus: [0, 0], mirror: null };
+  private fxOwnerBuf = { x: 0, y: 0, facing: 1 as 1 | -1 };
   /** Cached Yuemen Flume polyline for 1:1 pixel-art rushing water ribbon & wake rendering. */
   private flumePts: readonly number[] | null = null;
   /** Instantaneous rider velocity `[vx, vy]` (world px/tick) during active rides for spray wake alignment. */
@@ -2092,7 +2096,11 @@ export class TesuGame {
    */
   private drawPlayer(cam: CamState, focus: [number, number], mirror: number | null): void {
     if (this.fade >= 1) return;
-    this.zdraw.draw(this.r, this.player, { s: planeXf(cam, 1).s, focus, mirror });
+    const v = this.drawViewBuf;
+    v.s = planeXfInto(cam, 1, this.xfPassBuf).s;
+    v.focus = focus;
+    v.mirror = mirror;
+    this.zdraw.draw(this.r, this.player, v);
   }
 
   /**
@@ -2102,7 +2110,7 @@ export class TesuGame {
    * buffer, see drawActors): planeXf(c, 1) is the play plane's transform there. The renderer's begin() is done.
    */
   private actorsPass(step: "back" | "art" | "front", c: CamState, focus: [number, number], split = false): void {
-    const r = this.r, s = planeXf(c, 1).s;
+    const r = this.r, s = planeXfInto(c, 1, this.xfPassBuf).s;
     // (lane C 10-19) `split`: the screen-res layer's passes, where the sprite effects go with her drawing (her art px
     // at screen res, EFFECTS-CONTRACT.md) instead of with the world-grid back / front steps
     if (step === "back") {
@@ -2118,8 +2126,11 @@ export class TesuGame {
       r.setTransform(s, focus);
       this.drawActorShadows(r, c);
       this.npcs.drawAuras(r, c, this.time, "back", this.feel.reducedMotion);
-      const npcPlayer = { x: this.player.body.x, y: this.player.body.y, boutBusy: this.court.busy, reducedMotion: this.feel.reducedMotion };
-      this.npcs.draw(r, { s, focus, mirror: null }, this.time, false, npcPlayer, c);
+      const np = this.npcPlayerBuf;
+      np.x = this.player.body.x; np.y = this.player.body.y; np.boutBusy = this.court.busy; np.reducedMotion = this.feel.reducedMotion;
+      const v = this.drawViewBuf;
+      v.s = s; v.focus = focus; v.mirror = null;
+      this.npcs.draw(r, v, this.time, false, np, c);
       r.setTransform(s, focus);
       this.npcs.drawAuras(r, c, this.time, "front", this.feel.reducedMotion);
       if (s !== 1) r.setTransform(s, focus);
@@ -2147,7 +2158,7 @@ export class TesuGame {
   /** (lane C 10-19) The sprite effects of a layer on the play plane's transform of `c` (her art px, her pivot snap). */
   private drawFx(c: CamState, focus: [number, number], layer: "back" | "front", mirror: number | null = null): void {
     if (!this.fx.clock.live.length) return;
-    const b = this.player.body, s = planeXf(c, 1).s;
+    const b = this.player.body, s = planeXfInto(c, 1, this.xfPassBuf).s;
     this.r.setTransform(s, focus, mirror);
     // (zhusha lead 10-20 / qdust 10-21) ground effects dip into the ground with her and stop at its front edge / walls
     const col = this.collision;
@@ -2157,17 +2168,24 @@ export class TesuGame {
       fine: FEEL.draw.groundDrapeFine, at: (x: number, y: number) => col.groundBelow(x, y)?.y ?? null,
       blocked: col.fxBlocked.bind(col), H,
     };
-    this.fx.draw(this.r, { s, focus, mirror }, layer, ART_PX, { x: b.x, y: b.y, facing: this.player.facing }, mirror !== null, ground);
+    const v = this.drawViewBuf;
+    v.s = s; v.focus = focus; v.mirror = mirror;
+    const ow = this.fxOwnerBuf;
+    ow.x = b.x; ow.y = b.y; ow.facing = this.player.facing;
+    this.fx.draw(this.r, v, layer, ART_PX, ow, mirror !== null, ground);
     this.r.flush();
   }
 
   /** (engine 10-18) The actors in the lake's reflection target (world res): her drawing (worker 6: the NPCs). */
   private reflActors(c: CamState, focus: [number, number], mirror: number | null, reflection = true): void {
-    const s = planeXf(c, 1).s;
+    const s = planeXfInto(c, 1, this.xfPassBuf).s;
     this.drawFx(c, focus, "back", mirror);
     this.r.setTransform(s, focus, mirror);
-    const npcPlayer = { x: this.player.body.x, y: this.player.body.y, boutBusy: this.court.busy, reducedMotion: this.feel.reducedMotion };
-    this.npcs.draw(this.r, { s, focus, mirror }, this.time, reflection, npcPlayer, c);
+    const np = this.npcPlayerBuf;
+    np.x = this.player.body.x; np.y = this.player.body.y; np.boutBusy = this.court.busy; np.reducedMotion = this.feel.reducedMotion;
+    const v = this.drawViewBuf;
+    v.s = s; v.focus = focus; v.mirror = mirror;
+    this.npcs.draw(this.r, v, this.time, reflection, np, c);
     this.r.setTransform(s, focus, mirror);
     this.drawPlayer(c, focus, mirror);
     this.drawFx(c, focus, "front", mirror);

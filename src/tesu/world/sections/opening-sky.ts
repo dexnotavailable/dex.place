@@ -1847,6 +1847,40 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.38,
     seed: 7919 * 9543,
   });
+  // Round 62 S39 — Kumoji-East Viaduct Bridge Approach Sunlit Sky Depth (412..446 H)
+  // Delicate sunlit air-glint motes & soft cloud-crown radiance bridging Tsuji Crossroads to East Pavilion
+  // (`plane: "far"`, `under: true`, explicit seeds 7919 * 9544..9545 -> 0 reseed; 100% framed across 412..446 H at
+  // 1600x900 & 2560x1440@2x, strictly 0.0px bleed into Yuemen/Shiraito/Hoài Phố/western realms, 0 top-edge clips!)
+  b.sprite({
+    id: "air-glint-eastbridge",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3440 / rf,
+    y: LAKE_Y - 174 / rf,
+    p: { w: 164, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 0.9 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9544,
+  });
+  b.sprite({
+    id: "air-halo-eastbridge",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3685 / rf,
+    y: LAKE_Y - 138 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 2.1 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9545,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

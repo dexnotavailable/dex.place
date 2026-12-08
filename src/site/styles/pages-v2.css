@@ -556,7 +556,8 @@
   .hdr { border-bottom: 1px solid CanvasText; }
   .ftr { border-top: 1px solid CanvasText; }
   .card, .pban__b, .pcard__b, .dlf, .kofi, .qr, .bfeat, .dstart, .callout, .jump__panel, .bmore__list,
-  .ykfact, .yktier, .ykpack, .ykgo, .stub, .stubpage, .commissions, .fact, .get, .menu, .art__link, .film__link {
+  .ykfact, .yktier, .ykpack, .ykgo, .stub, .stubpage, .commissions, .fact, .get, .menu, .art__link, .film__link,
+  .prose .code, .prose .table {
     border: 1px solid CanvasText;
   }
   .btn, .pop, .pick, .ftr__kofi, .jetty__go, .gs-continue, .hdr__menu, .menu__close, .skip {
@@ -594,7 +595,8 @@
   .nsfw__veil { background: Canvas; color: CanvasText; border: 2px solid CanvasText; }
   :focus-visible, .btn:focus-visible, .pop:focus-visible, .nav__link:focus-visible, .dlink:focus-visible,
   .viewer :focus-visible, .viewer .btn:focus-visible, .pban__link:focus-visible, .pcard__link:focus-visible,
-  .art__link:focus-visible, .amt__picks .pick:focus-visible, .amt__range:focus-visible::-webkit-slider-thumb {
+  .art__link:focus-visible, .amt__picks .pick:focus-visible, .amt__range:focus-visible::-webkit-slider-thumb,
+  .prose .code pre:focus-visible, .prose .table:focus-visible {
     outline: 3px solid Highlight;
     outline-offset: 2px;
   }

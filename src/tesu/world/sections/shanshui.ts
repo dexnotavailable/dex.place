@@ -129,6 +129,9 @@ export function shanshui(b: WorldBuilder): void {
       frames: 6, fps: 6, reflect: false, seed: 7919 * sk,
     });
   });
+  // Round 62 W41: Complete Kumoji Viaduct's 4-pier vine parity (307 H) + eastern viaduct haunch (336 H; explicit seeds 7919 * 6322..6323 -> 0 reseed!)
+  b.sprite({ id: "kumoji-pier-vines-307", plane: "play", kind: "swayvine", x: h(307), y: yAt(h(307)) + h(2.62), p: { w: 76, h: 44, count: 3, phase: 1.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6322 });
+  b.sprite({ id: "kumoji-pier-vines-336", plane: "play", kind: "swayvine", x: h(336), y: yAt(h(336)) + h(2.58), p: { w: 72, h: 42, count: 3, phase: 3.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6323 });
   // Round 54 W33: Ground Kumoji Ropeway Station's anchor monolith footing (266.0 H) onto a chiseled mossy karst
   // corbel lip + swaying alpine cliff vines along the station ledge & central viaduct rock spur (explicit seeds -> 0 reseed!)
   b.sprite({
@@ -455,6 +458,8 @@ function pillarHop(b: WorldBuilder): void {
       });
     }
   });
+  // Round 62 W41: Delicate hanging cliff vine cluster on Pillar Hop's westernmost massif shoulder (0px walk obstruction, explicit seed 7919 * 6324 -> 0 reseed!)
+  b.sprite({ id: "hop-west-shoulder-vines", plane: "play", kind: "swayvine", x: h(205.65), y: h(64.4) + 42, p: { w: 74, h: 44, count: 3, phase: 2.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6324 });
   // the charms on lines strung from pillar top to pillar top (from the plank's end, to Kumoji's edge)
   const tops = HOP_CHARMS.map(([x, feet]) => [h(x), h(feet) - CHARM_PERCH - h(0.4)] as const);
   HOP_CHARMS.forEach(([x, feet], i) => {

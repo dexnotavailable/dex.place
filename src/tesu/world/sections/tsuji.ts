@@ -219,11 +219,14 @@ function eastward(b: WorldBuilder): void {
     const cw = PAV_X1 - PAV_X0 + h(0.8);
     b.piece("play", "canopy", PAV_X0 - h(0.4), y, { w: cw, h: ch, jade: true, lanterns: false, banners: false, deck: true, pillarSpan: [h(1.1), h(7.7)] }, { z: 3 });
     b.sprite({ id: `east-pav-life-${i}`, plane: "play", kind: "tsuji.canopy.life", x: PAV_X0 - h(0.4), y, p: { w: cw, h: ch, yOff: 18, noBanners: i < floors.length - 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7620 + i) });
-    // Round 55 P35: Twin antique-bronze eave wind-bells bolted 0px flush onto East Pavilion 4F Kite Summit outer jade horns!
-    if (i === floors.length - 1) {
-      b.sprite({ id: "east-pav-4f-bell-w", plane: "play", kind: "op.eavebell", x: PAV_X0 - h(0.4) - 27, y: y - ch - 12, p: { phase: 0.28, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7992 });
-      b.sprite({ id: "east-pav-4f-bell-e", plane: "play", kind: "op.eavebell", x: PAV_X0 - h(0.4) + cw + 27, y: y - ch - 12, p: { phase: 0.78, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7993 });
-    }
+    // Round 55 P35 + Round 62 P42: Complete 4-tier antique-bronze eave wind-bells bolted 0px flush onto all 1F–4F East Pavilion outer jade horns!
+    const tier = i + 1;
+    const bellSeedW = i === floors.length - 1 ? 7919 * 7992 : 7919 * (8015 + i * 2);
+    const bellSeedE = i === floors.length - 1 ? 7919 * 7993 : 7919 * (8016 + i * 2);
+    const phaseW = i === floors.length - 1 ? 0.28 : (0.12 + i * 0.23) % 1;
+    const phaseE = i === floors.length - 1 ? 0.78 : (0.58 + i * 0.23) % 1;
+    b.sprite({ id: `east-pav-${tier}f-bell-w`, plane: "play", kind: "op.eavebell", x: PAV_X0 - h(0.4) - 27, y: y - ch - 12, p: { phase: phaseW, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: bellSeedW });
+    b.sprite({ id: `east-pav-${tier}f-bell-e`, plane: "play", kind: "op.eavebell", x: PAV_X0 - h(0.4) + cw + 27, y: y - ch - 12, p: { phase: phaseE, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: bellSeedE });
   });
   // Armored mountain sentinel + canon hooded Kite Master resting on East Pavilion's lower cedar deck (Round 28/29 sync #536)
   b.sprite({ id: "kite-master-pav", plane: "play", kind: "seo", x: h(456.2), y: PAV_Y, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7523 });

@@ -2879,3 +2879,63 @@ test("Round 61 W40: Hoai Pho quiet quay-corner reeds & Shiraito waterwheel tailr
   assert.equal(mInk, 0, `W40 shiraito-wheel-mist paints 0 P.ink (got ${mInk})`);
   assert.ok(mDiff >= 15, `W40 shiraito-wheel-mist animates smoothly f0->f3 (diff=${mDiff}px)`);
 });
+
+test("Round 62 W41: Kagami shoreline reed ripples & Kumoji Pier-307 / 336 / Pillar-Hop western cliff vines", () => {
+  const world = buildWorld();
+
+  // 1. Kagami shoreline reed concentric ripples (front plane, 8f @ 6fps, reflect: false, explicit fresh(47..48), 0 P.ink)
+  for (const [id, expectedSeed] of [
+    ["jetty-reeds-west-ripple", 7919 * (2060 + 47)],
+    ["jetty-reeds-east-ripple", 7919 * (2060 + 48)],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "front" && sp.kind === "sky.ripple" &&
+      sp.frames === 8 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed,
+      `W41 ${id} registered cleanly`,
+    );
+    const pt = painter("sky.ripple");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f4 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f4, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f4.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f4.px[i] === P.ink[0] || f4.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W41 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 12, `W41 ${id} ripples smoothly f0->f2 (diff=${diff}px)`);
+  }
+
+  // 2. Kumoji 4-pier vine parity (279/293/307/321) + 336 H & Pillar Hop western shoulder cliff vines (0 P.ink, explicit seeds 7919*6322..6324)
+  for (const xH of [279, 293, 307, 321]) {
+    assert.ok(world.sprites.find((s) => s.id === `kumoji-pier-vines-${xH}`), `W41 kumoji-pier-vines-${xH} present (4/4 pier parity)`);
+  }
+  for (const [id, expectedSeed] of [
+    ["kumoji-pier-vines-307", 7919 * 6322],
+    ["kumoji-pier-vines-336", 7919 * 6323],
+    ["hop-west-shoulder-vines", 7919 * 6324],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.kind === "swayvine" &&
+      sp.frames === 6 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed,
+      `W41 ${id} registered cleanly`,
+    );
+    const pt = painter("swayvine");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f3 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f3, 1, 0, 0, sp.seed), { ...sp.p, frame: 3 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f3.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f3.px[i] === P.ink[0] || f3.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W41 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 20, `W41 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
+  }
+});

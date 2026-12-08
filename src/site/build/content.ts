@@ -83,6 +83,12 @@ export const readingMinutes = (words: number): number => Math.max(1, Math.round(
 export function renderMarkdown(body: string): { html: string; headings: Heading[] } {
   const headings: Heading[] = [];
   const used = new Map<string, number>();
+  const regionSeen = new Map<string, number>();
+  const uniqueRegion = (base: string): string => {
+    const n = (regionSeen.get(base) ?? 0) + 1;
+    regionSeen.set(base, n);
+    return n === 1 ? base : `${base} ${n}`;
+  };
   const md = new Marked({ gfm: true });
   md.use({
     renderer: {
@@ -118,7 +124,7 @@ export function renderMarkdown(body: string): { html: string; headings: Heading[
         // box needs a role and a name to be announced, and a <pre> may only
         // carry aria-label with a role. So it is a named region, like the
         // scrolling tables (below).
-        const name = title || (label ? `${label} code` : "Code");
+        const name = uniqueRegion(title || (label ? `${label} code` : "Code"));
         return (
           `<figure class="code"${lang ? ` data-lang="${esc(lang.toLowerCase())}"` : ""}>${bar}` +
           `<pre tabindex="0" role="region" aria-label="${esc(name)}"><code>${highlight(text, lang)}</code></pre></figure>\n`
@@ -157,8 +163,8 @@ export function renderMarkdown(body: string): { html: string; headings: Heading[
   });
   const html = md
     .parse(body, { async: false })
-    // Wide tables scroll in their own focusable region instead of the page.
-    .replaceAll("<table>", `<div class="table" role="region" tabindex="0" aria-label="Table"><table>`)
+    // Wide tables scroll in their own uniquely named focusable region instead of the page.
+    .replace(/<table>/g, () => `<div class="table" role="region" tabindex="0" aria-label="${uniqueRegion("Table")}"><table>`)
     .replaceAll("</table>", "</table></div>");
   return { html: wrapNsfwImages(html), headings };
 }

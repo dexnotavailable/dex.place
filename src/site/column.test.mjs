@@ -1412,3 +1412,43 @@ test("Round 61 ST40: every remote @font-face uses font-display: swap (zero FOIT)
   assert.match(donateMotion, /e\.key === "Escape" \|\| e\.key === "Backspace" \|\| e\.key === "Delete"/);
   assert.match(donateMotion, /say\(`QR code updated: \$\{formatVnd\(first\)\} prefilled\.`\);/);
 });
+
+test("Round 62 ST41: all <pre> & scrollable .table regions are keyboard-focusable with unique landmark labels across all 50 routes and crisp inset :focus-visible rings", () => {
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const allRoutes = routes(loadContent(repoRoot));
+  let totalPre = 0;
+
+  for (const r of allRoutes) {
+    const { body } = r.render();
+    for (const m of body.matchAll(/<pre\b[^>]*>/g)) {
+      totalPre += 1;
+      assert.match(m[0], /\btabindex="0"/, `${r.path}: <pre> is keyboard-focusable`);
+      assert.match(m[0], /\brole="region"/, `${r.path}: <pre> has role="region"`);
+      assert.match(m[0], /\baria-label="[^"]+"/, `${r.path}: <pre> has aria-label`);
+    }
+    for (const tag of ["nav", "aside"]) {
+      const els = [...body.matchAll(new RegExp(`<${tag}\\b[^>]*>`, "g"))].map((x) => x[0]);
+      if (els.length > 1) {
+        const labels = new Set();
+        for (const el of els) {
+          const lbl = el.match(/aria-label="([^"]+)"/)?.[1] || el.match(/aria-labelledby="([^"]+)"/)?.[1] || "";
+          assert.ok(lbl, `${r.path}: <${tag}> must be labeled`);
+          assert.equal(labels.has(lbl), false, `${r.path}: duplicate <${tag}> label "${lbl}"`);
+          labels.add(lbl);
+        }
+      }
+    }
+    const regionLabels = new Set();
+    for (const m of body.matchAll(/role="region"[^>]*aria-label="([^"]+)"|aria-label="([^"]+)"[^>]*role="region"/g)) {
+      const lbl = m[1] || m[2];
+      assert.equal(regionLabels.has(lbl), false, `${r.path}: duplicate role="region" label "${lbl}"`);
+      regionLabels.add(lbl);
+    }
+  }
+  assert.ok(totalPre >= 1, "verified at least one rendered <pre> code region");
+
+  const docsCss = readFileSync(new URL("./styles/docs.css", import.meta.url), "utf8");
+  assert.match(docsCss, /\.prose \.code pre:focus-visible,\s*\.prose \.table:focus-visible \{ outline: 3px solid var\(--azure\); outline-offset: -3px; box-shadow: none; \}/);
+  const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+  assert.match(pagesV2, /\.prose \.code pre:focus-visible, \.prose \.table:focus-visible \{/);
+});

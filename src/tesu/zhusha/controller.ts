@@ -1973,11 +1973,25 @@ export class Zhusha {
       if (t === h.at && !m.fxDone.has(i)) {
         m.fxDone.add(i);
         this.swingFx(h, m, i);
-        // Crisp cadence spark accents on m1_1..m1_3 swings for lively slash-chain feedback
+        // Crisp cadence spark accents on m1_1..m1_3 swings + jade-gold trailing crescent spark on m1_3 finisher
         if (m.id === "m1_1" || m.id === "m1_2" || m.id === "m1_3") {
           const reachX = b.x + m.dir * (m.id === "m1_3" ? 0.85 : 0.55) * BODY_H;
           const reachY = b.y - 0.52 * BODY_H + m.dir * 0.55 * BODY_H * this.slope;
           this.host.vfx.spawn("sparks.hit", { x: reachX, y: reachY, facing: m.dir, scale: m.id === "m1_3" ? 1.05 : 0.72 });
+          if (m.id === "m1_3") {
+            const reduced = !!this.host.feel.reducedMotion;
+            const slopeDeg = b.grounded && Math.abs(this.slopeRad) > 0.02 ? (m.dir * this.slopeRad * 180) / Math.PI : 0;
+            this.host.vfx.spawn("flash.gold", {
+              x: reachX, y: reachY, facing: m.dir, rotation: slopeDeg, scale: reduced ? 0.56 : 0.78,
+              core: "#ffffff", colour: "#e8fff6", edge: "#f7d46c",
+            });
+            if (!reduced) {
+              this.host.vfx.spawn("streak.mark", {
+                x: reachX, y: reachY, facing: m.dir, rotation: slopeDeg, scale: [0.96, 0.72],
+                core: "#ffffff", colour: "#e8fff6", edge: "#8cd6c4",
+              });
+            }
+          }
         }
       }
     });

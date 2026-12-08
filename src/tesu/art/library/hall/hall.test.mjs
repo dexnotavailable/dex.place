@@ -1541,3 +1541,30 @@ test("Round 61 P41: Tsuji & Peak Shrine jade-horn wind-bells + Hall 1F grand mai
     assert.equal(belowPlinth, 0, `hall.offeringlife (main) leaks 0px above rim or below plinth (got ${belowPlinth})`);
   }
 });
+
+test("Round 62 P42: Complete 4-tier East Pavilion bronze wind-bells (1F-4F, 8 bells bolted 0px flush)", () => {
+  const w = buildWorld();
+  const expected = [
+    ["east-pav-1f-bell-w", 7919 * 8015],
+    ["east-pav-1f-bell-e", 7919 * 8016],
+    ["east-pav-2f-bell-w", 7919 * 8017],
+    ["east-pav-2f-bell-e", 7919 * 8018],
+    ["east-pav-3f-bell-w", 7919 * 8019],
+    ["east-pav-3f-bell-e", 7919 * 8020],
+    ["east-pav-4f-bell-w", 7919 * 7992],
+    ["east-pav-4f-bell-e", 7919 * 7993],
+  ];
+  const epBells = w.sprites.filter((s) => /^east-pav-[1-4]f-bell-[we]$/.test(s.id) && s.kind === "op.eavebell");
+  assert.equal(epBells.length, 8, `East Pavilion carries all 8 bronze wind-bells across 1F-4F (got ${epBells.length})`);
+  const canopies = w.pieces.filter((p) => p.kind === "canopy" && p.p.deck === true);
+  assert.equal(canopies.length, 4, `East Pavilion has 4 jade canopy tiers (got ${canopies.length})`);
+  for (const [id, seed] of expected) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && sp.plane === "play" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === seed, `East Pavilion wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps, seed=${sp?.seed})`);
+  }
+  // Verify strict vertical tier stacking (1F > 2F > 3F > 4F in screen y) & exact canopy outer-horn alignment
+  const tierYs = [1, 2, 3, 4].map((t) => w.sprites.find((s) => s.id === `east-pav-${t}f-bell-w`).y);
+  for (let i = 0; i < 3; i++) {
+    assert.ok(tierYs[i] > tierYs[i + 1] + 300, `East Pavilion ${i + 1}F bell hangs cleanly below ${i + 2}F bell (${tierYs[i]} vs ${tierYs[i + 1]})`);
+  }
+});

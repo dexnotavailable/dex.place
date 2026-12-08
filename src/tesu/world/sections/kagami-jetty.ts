@@ -140,6 +140,9 @@ export function kagamiJetty(b: WorldBuilder): void {
   // reeds where the jetty's ends meet the shore
   b.sprite({ id: "jetty-reeds-west", plane: "play", kind: "op.reeds", x: JETTY_X0 + 44, y: LAKE_Y + 1, p: { w: 46, h: 30, density: 3.6, ox: 44 }, frames: 4, fps: 6, seed: seed() });
   b.sprite({ id: "jetty-reeds-east", plane: "play", kind: "op.reeds", x: JETTY_X1 - 150, y: LAKE_Y + 1, p: { w: 40, h: 36, density: 3.2, ox: 6090 }, frames: 4, fps: 6, seed: seed() });
+  // Round 62 W41: Delicate concentric lake ripples hugging Kagami's west & east shoreline reed beds (explicit fresh(47..48) -> 0 reseed!)
+  b.sprite({ id: "jetty-reeds-west-ripple", plane: "front", kind: "sky.ripple", x: JETTY_X0 + 44, y: LAKE_Y + 1, p: { rx: 28, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(47) });
+  b.sprite({ id: "jetty-reeds-east-ripple", plane: "front", kind: "sky.ripple", x: JETTY_X1 - 150, y: LAKE_Y + 1, p: { rx: 26, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(48) });
 
   // broken stubs of an older jetty standing alone further out in the lake (P3)
   const back = PLANES.back.rate;

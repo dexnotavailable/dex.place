@@ -2190,3 +2190,47 @@ test("Round 61 G42: Zero-alloc screenCamInto & drawActors/reducedActors scratch 
     "game.ts drawActors/reducedActors reuse scratch buffers with zero per-frame allocations",
   );
 });
+
+test("Round 62 G43: 3rd-hit m1_3 finisher emits slope-pitched jade-gold blade-tip crescent spark (#e8fff6/#f7d46c, reducedMotion-safe, zero ring.small, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const slope = 0.35;
+  const expectedDeg = (Math.atan(slope) * 180) / Math.PI;
+  const col = {
+    lastSurface: "stone",
+    slopeAt: () => slope,
+    move: (b, dx, dy) => { b.x += dx; b.y += dy; b.grounded = true; return { landed: false }; },
+  };
+  for (const reduced of [false, true]) {
+    const vfx = [];
+    const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [100, 0]);
+    z.slope = slope;
+    z.slopeRad = Math.atan(slope);
+    const inp = new FakeInput();
+    // Chain m1_1 -> m1_2 -> m1_3
+    let tick = 1;
+    inp.tick = tick; inp.press("m1"); z.update(inp, col);
+    for (let i = 0; i < 40 && z.lastAction !== "m1_2"; i++) { tick++; inp.tick = tick; inp.press("m1"); z.update(inp, col); }
+    assert.equal(z.lastAction, "m1_2", "Chained cleanly into m1_2");
+    for (let i = 0; i < 40 && z.lastAction !== "m1_3"; i++) { tick++; inp.tick = tick; inp.press("m1"); z.update(inp, col); }
+    assert.equal(z.lastAction, "m1_3", "Chained cleanly into m1_3");
+    vfx.length = 0;
+    for (let i = 0; i < 25; i++) { tick++; inp.tick = tick; z.update(inp, col); }
+    const flash = vfx.find((v) => v.id === "flash.gold" && v.colour === "#e8fff6" && v.edge === "#f7d46c");
+    assert.ok(flash && Math.abs(flash.rotation - expectedDeg) < 1.0, `m1_3 (reduced=${reduced}) emits slope-pitched jade-gold crescent flash`);
+    const streak = vfx.find((v) => v.id === "streak.mark" && v.colour === "#e8fff6" && v.edge === "#8cd6c4");
+    assert.equal(!!streak, !reduced, `m1_3 trailing crescent streak honors reducedMotion=${reduced}`);
+    assert.equal(vfx.some((v) => v.id === "ring.small"), false, "m1_3 finisher emits zero ring.small");
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 62 G43: Zero-alloc actorsPass/reflActors/drawPlayer/drawFx scratch buffers stay locked in game.ts", () => {
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(
+    gameSrc.includes("private xfPassBuf: PlaneXf")
+    && gameSrc.includes("private npcPlayerBuf =")
+    && gameSrc.includes("private drawViewBuf:")
+    && gameSrc.includes("private fxOwnerBuf ="),
+    "game.ts reuses xfPassBuf, npcPlayerBuf, drawViewBuf & fxOwnerBuf across actor/reflection/fx passes",
+  );
+});
