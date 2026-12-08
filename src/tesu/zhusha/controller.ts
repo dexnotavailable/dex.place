@@ -1536,6 +1536,28 @@ export class Zhusha {
     }
   }
 
+  /**
+   * Crisp restrained metallic blade-sheathe glint at Zhusha's hilt when combat recovery finishes
+   * cleanly back to grounded idle after an `m1` combo or `Q`/`E` cast (reducedMotion-safe, zero
+   * ring.small, 0.0 ms idle cost, FEEL.ult locked false).
+   */
+  private spawnBladeSheatheGlint(): void {
+    const b = this.body;
+    const reduced = !!this.host.feel.reducedMotion;
+    const gx = b.x - this.facing * 0.14 * BODY_H;
+    const gy = b.y - 0.50 * BODY_H;
+    this.host.vfx.spawn("flash.gold", {
+      x: gx, y: gy, facing: this.facing, scale: reduced ? 0.34 : 0.48,
+      core: "#ffffff", colour: "#fff6d4", edge: "#d8b468",
+    });
+    if (!reduced) {
+      this.host.vfx.spawn("streak.mark", {
+        x: gx, y: gy, facing: this.facing, scale: [0.46, 0.34],
+        core: "#ffffff", colour: "#fff6d4", edge: "#9edfd0",
+      });
+    }
+  }
+
   private locomotionAnim(ax: number, moved = 0): void {
     const b = this.body, a = this.anim;
     let role: string;
@@ -1559,11 +1581,15 @@ export class Zhusha {
       }
     }
     if (role !== a.role) {
+      const prevRole = a.role;
       a.role = role;
       a.t = role === "jump" && b.grounded ? -1 : 0;
       a.hitAt = null;
       a.clipHitAt = undefined;
       a.dist = 0;
+      if (role === "idle" && b.grounded && (prevRole.startsWith("m1_") || prevRole === "skill_q" || prevRole === "e_tap" || RETURNS.has(prevRole))) {
+        this.spawnBladeSheatheGlint();
+      }
     }
     a.t++;
     a.dist = (a.dist ?? 0) + moved;

@@ -1977,3 +1977,47 @@ test("Round 57 G38: Interleaved PlaneRenderer instance buffer & uRes/uHold GL mi
   assert.ok(atmosSrc.includes("private lastWaterW = -1") && atmosSrc.includes("private holdNonZero = true"), "Atmos deduplicates uRes and skips redundant zero uHold uploads");
   assert.ok(spritesSrc.includes("cam.W !== this.lastResW || cam.H !== this.lastResH"), "SpriteRenderer deduplicates uRes across planes");
 });
+
+test("Round 58 G39: Blade-sheathe metallic glint (#fff6d4) fires once on combat recovery to grounded idle (reducedMotion-safe, 0 idle cost, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const col = { move: (b, dx, dy) => { b.x += dx; b.y += dy; b.grounded = true; return { landed: false }; }, lastSurface: "stone" };
+  for (const moveAction of ["m1", "skill", "e"]) {
+    for (const reduced of [false, true]) {
+      const vfx = [];
+      const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [100, 0]);
+      const inp = new FakeInput();
+      inp.tick = 1;
+      inp.press(moveAction);
+      z.update(inp, col);
+      // Let the move play out cleanly back to grounded idle
+      vfx.length = 0;
+      let settledTick = -1;
+      for (let t = 2; t <= 120; t++) {
+        inp.tick = t;
+        z.update(inp, col);
+        if (z.state === "free" && z.anim.role === "idle") { settledTick = t; break; }
+      }
+      assert.ok(settledTick > 1, `${moveAction} recovers cleanly to grounded idle`);
+      const glints = vfx.filter((v) => v.id === "flash.gold" && v.colour === "#fff6d4" && v.edge === "#d8b468");
+      assert.equal(glints.length, 1, `${moveAction} (reduced=${reduced}) emits exactly 1 restrained hilt blade-sheathe flash`);
+      assert.equal(vfx.some((v) => v.id === "streak.mark" && v.colour === "#fff6d4" && v.edge === "#9edfd0"), !reduced, `${moveAction} sheathe streak honors reducedMotion=${reduced}`);
+      assert.equal(vfx.some((v) => v.id === "ring.small" && v.colour === "#fff6d4"), false, "Blade-sheathe glint emits zero ring.small");
+      // Staying idle emits 0 further sheathe glints (0.0 ms idle cost)
+      vfx.length = 0;
+      for (let t = settledTick + 1; t <= settledTick + 15; t++) { inp.tick = t; z.update(inp, col); }
+      assert.equal(vfx.filter((v) => v.colour === "#fff6d4").length, 0, "Sustained idle emits zero repeat blade-sheathe glints");
+    }
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 58 G39: Zero-alloc actorMapInto, ActorLayer/ScreenActors GL uniform dedup & Motes update hoist stay locked", () => {
+  const gridSrc = readFileSync(join(import.meta.dirname, "render/grid.ts"), "utf8");
+  const reduceSrc = readFileSync(join(import.meta.dirname, "render/reduce.ts"), "utf8");
+  const actorsSrc = readFileSync(join(import.meta.dirname, "render/actors.ts"), "utf8");
+  const motesSrc = readFileSync(join(import.meta.dirname, "render/motes.ts"), "utf8");
+  assert.ok(gridSrc.includes("export function actorMapInto("), "grid.ts exports zero-alloc actorMapInto");
+  assert.ok(reduceSrc.includes("actorMapInto(this.xf, xf, this.w, this.h, anchor, this.mapBuf)") && reduceSrc.includes("private lastFrameW = -1"), "ActorLayer reuses mapBuf & deduplicates uSize/uRes");
+  assert.ok(actorsSrc.includes("private lastK = -1") && actorsSrc.includes("this.k !== this.lastK"), "ScreenActors deduplicates uK uniform uploads");
+  assert.ok(motesSrc.includes("const dx0 = k.drift[0], dy0 = k.drift[1]"), "Motes.update hoists drift/sway constants and uses indexed loops");
+});

@@ -2651,3 +2651,74 @@ test("Round 57 W36: Living Western Pass alpine meadow grass & wildflowers (7 sta
     assert.ok(flowerPx >= 3, `W36 ${sp.id} carries delicate mountain wildflower accents (flowerPx=${flowerPx})`);
   }
 });
+
+test("Round 58 W37: Swaying alpine meadow grass along Kagami West Shore & Gate Road cliff verge", () => {
+  const world = buildWorld();
+  const top = [
+    h(0), h(59.2), h(5), h(59.0), h(9), h(58.6), h(14), h(58.5), h(19), h(59.0), h(25), h(59.9),
+    h(31), h(60.9), h(36), h(61.6), h(40), h(62.1), h(43.6), h(62.25),
+  ];
+  const yOnLine = (pts, x) => {
+    for (let i = 0; i + 2 < pts.length; i += 2) {
+      const x0 = pts[i], y0 = pts[i + 1], x1 = pts[i + 2], y1 = pts[i + 3];
+      if (x >= x0 && x <= x1) return y0 + ((x - x0) / (x1 - x0)) * (y1 - y0);
+    }
+    return pts[1];
+  };
+  const jettyWalk = world.walks.find((w) => w.name === "jetty");
+  const roadWalkA = world.walks.find((w) => w.name === "gate-road");
+  const roadWalkC = world.walks.find((w) => w.name === "gate-tunnel");
+  assert.ok(jettyWalk && roadWalkA && roadWalkC, "jetty and Gate Road walks exist");
+  const jettyX0 = jettyWalk.pts[0];
+
+  // 1. Kagami West Shore descent (2 tufts, 38.6..42.4 H, under:true, explicit seeds 7919*3057..3058, clear of jetty)
+  for (let i = 0; i < 2; i++) {
+    const id = `wpass-shore-meadow-${i}`;
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.under === true && sp.kind === "alpinegrass" &&
+      sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === 7919 * (3057 + i),
+      `W37 ${id} registered cleanly`,
+    );
+    assert.ok(sp.x >= h(38.6) && sp.x <= h(42.4), `W37 ${id} in Kagami west shore descent 38.6..42.4 H`);
+    assert.ok(sp.x < jettyX0 - h(1.5), `W37 ${id} strictly clear of Kagami jetty`);
+    assert.ok(Math.abs(sp.y - yOnLine(top, sp.x)) <= 1.5, `W37 ${id} grounded flush on shore spline`);
+  }
+
+  // 2. Gate Road climbing cliff verge (5 tufts, 111..138 H, under:true, explicit seeds 7919*6139..6143, clear of chasm/terrace/gates)
+  const leap0 = h(129.2 - 0.6), leap1 = h(129.2 + 0.6);
+  const terrace0 = h(123.5), terrace1 = h(129.1);
+  const gateXs = [h(115), h(119), h(130.4), h(135.2), h(140)];
+  for (let i = 0; i < 5; i++) {
+    const id = `gate-road-meadow-${i}`;
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.under === true && sp.kind === "alpinegrass" &&
+      sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === 7919 * (6139 + i),
+      `W37 ${id} registered cleanly`,
+    );
+    assert.ok(sp.x >= h(111) && sp.x <= h(138), `W37 ${id} in Gate Road cliff verge 111..138 H`);
+    assert.ok(sp.x < leap0 - h(1.5) || sp.x > leap1 + h(1.5), `W37 ${id} strictly clear of Pilgrims' Leap chasm`);
+    assert.ok(sp.x < terrace0 - h(1.0) || sp.x > terrace1 + h(1.0), `W37 ${id} strictly clear of viewing terrace masonry`);
+    for (const gx of gateXs) {
+      assert.ok(Math.abs(sp.x - gx) >= h(1.5), `W37 ${id} strictly clear of scarlet gate at ${(gx / h(1)).toFixed(1)} H`);
+    }
+    const roadPts = sp.x < leap0 ? roadWalkA.pts : roadWalkC.pts;
+    assert.ok(Math.abs(sp.y - yOnLine(roadPts, sp.x)) <= 1.5, `W37 ${id} grounded flush on Gate Road spline`);
+
+    // Verify 0 P.ink & live breeze sway on painted frames
+    const pt = painter("alpinegrass");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f4 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f4, 1, 0, 0, sp.seed), { ...sp.p, frame: 4 });
+    let diff = 0, inkPx = 0;
+    for (let j = 0; j < f0.px.length; j++) {
+      if (f0.px[j] !== f4.px[j]) diff++;
+      if (f0.px[j] === P.ink[0] || f0.px[j] === P.ink[1] || f4.px[j] === P.ink[0] || f4.px[j] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W37 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 50, `W37 ${id} sways clearly f0->f4 (diff=${diff}px)`);
+  }
+});

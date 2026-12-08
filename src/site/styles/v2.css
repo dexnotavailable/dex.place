@@ -655,5 +655,8 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
   .ftr, .dside, .dtoc, .jumps, .apager, .code__copy, .hanko, .piece__pager { display: none !important; }
   .doc, .doc--toc { grid-template-columns: minmax(0, 1fr); }
   .doc__main .prose { max-width: none; }
+  .band__shade, .band__strip-shade, .ftr__shade, .pban__plate, .pcard__plate { display: none !important; }
+  .card, .dlf, .kofi, .qr, .ykfact, .yktier, .ykpack, .callout { box-shadow: none; border: 1px solid #d4cdd9; }
+  .qr__code, .qr__code svg { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .callout, .prose .code, .prose figure, .ykfact, .yktier, .ykpack, .ykgo { break-inside: avoid; }
 }

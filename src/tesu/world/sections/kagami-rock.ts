@@ -92,6 +92,22 @@ export function kagamiRock(b: WorldBuilder): void {
       frames: 8, fps: 5, reflect: false, seed: 7919 * (3050 + i),
     });
   });
+  // Round 58 W37: Carry swaying alpine meadow grass cleanly onto Kagami's west shore descent (38.6..42.4 H,
+  // strictly clear of Kagami jetty at 44 H & op.shore step drop; explicit seeds 7919 * 3057..3058 -> 0 reseed!)
+  const wpassShoreMeadows: [number, number, number, number, number, number][] = [
+    [39.4, 72, 17, 18, 2, 1.4],
+    [41.9, 64, 15, 16, 1, 3.9],
+  ];
+  wpassShoreMeadows.forEach(([xH, w, hh, blades, flowers, phase], i) => {
+    const mx = h(xH);
+    const my = yOn(top, mx);
+    const slope = (yOn(top, mx + 24) - yOn(top, mx - 24)) / 48;
+    b.sprite({
+      id: `wpass-shore-meadow-${i}`, plane: "play", under: true, kind: "alpinegrass",
+      x: mx, y: my, p: { w, h: hh, blades, slope, flowers, phase },
+      frames: 8, fps: 5, reflect: false, seed: 7919 * (3057 + i),
+    });
+  });
   // where the lake runs out against the east lip (front plane, in front of the near water): fallen
   // blocks heaped in the shallows, spreading toward the camera, so the water's end never shows
   // as a ruled edge in front of the rock (pullback, jetty-6s, play-catch, play-east); P5's east

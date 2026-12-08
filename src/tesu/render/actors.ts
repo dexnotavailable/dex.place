@@ -53,6 +53,7 @@ export class ScreenActors {
   private h = 0;
   private on = false;
   private samplerBound = false;
+  private lastK = -1;
   private layersOut: ActorLayers | null = null;
 
   private gl: WebGL2RenderingContext;
@@ -106,7 +107,10 @@ export class ScreenActors {
       gl.uniform1i(u.uTex!, 0);
       this.samplerBound = true;
     }
-    gl.uniform1f(u.uK!, this.k);
+    if (this.k !== this.lastK) {
+      gl.uniform1f(u.uK!, this.k);
+      this.lastK = this.k;
+    }
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }

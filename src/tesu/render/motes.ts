@@ -49,11 +49,16 @@ export class Motes {
 
   update(dt: number): void {
     const k = this.kind;
-    for (const l of this.layers) {
-      for (const m of l.motes) {
-        m.ph += dt * (0.6 + (m.c % 3) * 0.2);
-        m.x += (k.drift[0] + Math.sin(m.ph) * k.sway) * dt;
-        m.y += (k.drift[1] + Math.cos(m.ph * 0.7) * k.sway * 0.5) * dt;
+    const dx0 = k.drift[0], dy0 = k.drift[1], sway = k.sway, swayHalf = sway * 0.5;
+    const layers = this.layers;
+    for (let li = 0; li < layers.length; li++) {
+      const motes = layers[li]!.motes;
+      for (let i = 0; i < motes.length; i++) {
+        const m = motes[i]!;
+        const ph = m.ph + dt * (0.6 + (m.c % 3) * 0.2);
+        m.ph = ph;
+        m.x += (dx0 + Math.sin(ph) * sway) * dt;
+        m.y += (dy0 + Math.cos(ph * 0.7) * swayHalf) * dt;
       }
     }
   }

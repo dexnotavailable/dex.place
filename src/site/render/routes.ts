@@ -9,7 +9,7 @@ import { galleryArrival, galleryOrder, galleryPage, piecePage } from "./gallery.
 import { landing, projectPage, projectsIndex, retiredProjectPage } from "./landing.ts";
 import { projectHref, projects } from "../data/projects.ts";
 import { RETIRED } from "../data/downloads.ts";
-import { YUKI_LINE } from "../data/yuki.ts";
+import { YUKI_LINE, YUKI_SITE_URL } from "../data/yuki.ts";
 import { yukiPage } from "./yuki.ts";
 import { blogIndex, docsIndex, entryPage, retiredDocPage } from "./docs.ts";
 import { docGroup, RETIRED_DOCS } from "../data/docs.ts";
@@ -30,6 +30,44 @@ export interface Route {
 
 const page = (meta: PageMeta, main: () => string): (() => Rendered) => () => shell({ meta, main: main() });
 
+/** Safe inline JSON-LD script block (escapes `<` so no value can ever terminate `</script>`). */
+function jsonLd(data: Record<string, unknown>): string {
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`;
+}
+
+const HOME_LD = jsonLd({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${ORIGIN}/#website`,
+      name: "dex",
+      url: `${ORIGIN}/`,
+      description: "Dex's projects: downloads, docs, illustrations and donations.",
+      inLanguage: "en",
+      author: { "@id": `${ORIGIN}/#person` },
+    },
+    {
+      "@type": "Person",
+      "@id": `${ORIGIN}/#person`,
+      name: "Dex",
+      url: `${ORIGIN}/`,
+    },
+  ],
+});
+
+const YUKI_LD = jsonLd({
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "YUKI",
+  applicationCategory: "ProductivityApplication",
+  operatingSystem: "Windows, Web, Android",
+  url: YUKI_SITE_URL,
+  mainEntityOfPage: `${ORIGIN}/yuki/`,
+  description: YUKI_LINE,
+  author: { "@type": "Person", name: "Dex", url: `${ORIGIN}/` },
+});
+
 function fileFor(path: string): string {
   return path === "/" ? "index.html" : `${path.replace(/^\//, "")}index.html`;
 }
@@ -37,7 +75,13 @@ function fileFor(path: string): string {
 export function routes(content: SiteContent): Route[] {
   const list: { meta: PageMeta; main: () => string }[] = [
     {
-      meta: { path: "/", title: null, page: "home", description: "Dex's projects: downloads, docs, illustrations and donations.", headEnd: galleryArrival(content) },
+      meta: {
+        path: "/",
+        title: null,
+        page: "home",
+        description: "Dex's projects: downloads, docs, illustrations and donations.",
+        headEnd: `${HOME_LD}\n    ${galleryArrival(content)}`,
+      },
       main: () => landing(content),
     },
     {
@@ -56,7 +100,13 @@ export function routes(content: SiteContent): Route[] {
     })),
     // YUKI's page (Dex 10-26: dex.place/yuki, under Downloads)
     {
-      meta: { path: "/yuki/", title: "YUKI", page: "downloads", description: `YUKI: ${YUKI_LINE} Download, credit packs, screenshots, install guide and PC setup.` },
+      meta: {
+        path: "/yuki/",
+        title: "YUKI",
+        page: "downloads",
+        description: `YUKI: ${YUKI_LINE} Download, credit packs, screenshots, install guide and PC setup.`,
+        headEnd: YUKI_LD,
+      },
       main: () => yukiPage(),
     },
     {

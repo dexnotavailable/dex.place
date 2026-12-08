@@ -261,6 +261,26 @@ export function gateRoad(b: WorldBuilder): void {
   // Round 56 W35: swaying alpine hanging vines draping cleanly beneath Gate Road Span 3's curved stone arch soffit approaching the Watchtower (0px road/Watchtower obstruction!)
   b.sprite({ id: "gate-span3-vines-w", plane: "play", kind: "swayvine", x: h(140.05), y: h(59.46), p: { w: 66, h: 46, count: 3, phase: 0.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6137 });
   b.sprite({ id: "gate-span3-vines-e", plane: "play", kind: "swayvine", x: h(142.55), y: h(59.72), p: { w: 66, h: 46, count: 3, phase: 2.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6138 });
+  // Round 58 W37: Swaying alpine meadow grass along Gate Road's green climbing cliff verge (5 organic
+  // staggered tufts between gates, strictly clear of Pilgrims' Leap chasm, viewing terrace masonry &
+  // scarlet gate posts; plane: "play", under: true behind Zhusha & op.rail, explicit seeds 7919 * 6139..6143!)
+  const gateRoadMeadows: [number, number, number, number, number, number][] = [
+    [113.0, 68, 17, 17, 2, 0.4],
+    [117.0, 74, 18, 19, 2, 1.7],
+    [121.6, 78, 18, 20, 3, 3.1],
+    [132.8, 76, 17, 19, 2, 4.5],
+    [137.6, 72, 17, 18, 2, 5.7],
+  ];
+  gateRoadMeadows.forEach(([xH, w, hh, blades, flowers, phase], i) => {
+    const mx = h(xH);
+    const my = yOn(ROAD, mx);
+    const slope = (yOn(ROAD, mx + 24) - yOn(ROAD, mx - 24)) / 48;
+    b.sprite({
+      id: `gate-road-meadow-${i}`, plane: "play", under: true, kind: "alpinegrass",
+      x: mx, y: my, p: { w, h: hh, blades, slope, flowers, phase },
+      frames: 8, fps: 5, reflect: false, seed: 7919 * (6139 + i),
+    });
+  });
 
   b.spawn({ id: "gate-road", x: GATE_XS[0]! - h(1.5), y: yOn(ROAD, GATE_XS[0]! - h(1.5)), facing: 1 });
   b.spawn({ id: "terrace", x: (TERRACE_X0 + TERRACE_X1) / 2, y: h(59.3), facing: 1 });

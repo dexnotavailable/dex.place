@@ -1256,3 +1256,42 @@ test("Round 57 ST36: all 50 rendered routes pass semantic landmarks, single h1, 
     }
   }
 });
+
+test("Round 58 ST37: strictly public JSON-LD on / and /yuki/, route-matched theme-color across all 50 routes, and print readability", () => {
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const allRoutes = routes(loadContent(repoRoot));
+  const byPath = new Map(allRoutes.map((r) => [r.path, r.render()]));
+
+  const parseLd = (html, label) => {
+    const m = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    assert.ok(m, `${label}: has application/ld+json`);
+    const raw = m[1];
+    assert.doesNotMatch(raw, /@[^\s"]+\.[a-z]{2,}|D:\\|C:\\Users\\|ollama|llama|qwen|openai|anthropic|nsfw/i, `${label}: zero private/email/banned strings in JSON-LD`);
+    return JSON.parse(raw);
+  };
+
+  const homeLd = parseLd(byPath.get("/").head, "/");
+  assert.equal(homeLd["@context"], "https://schema.org");
+  assert.ok(Array.isArray(homeLd["@graph"]));
+  const ws = homeLd["@graph"].find((n) => n["@type"] === "WebSite");
+  const person = homeLd["@graph"].find((n) => n["@type"] === "Person");
+  assert.equal(ws?.url, "https://dex.place/");
+  assert.equal(person?.name, "Dex");
+  assert.equal(person?.url, "https://dex.place/");
+
+  const yukiLd = parseLd(byPath.get("/yuki/").head, "/yuki/");
+  assert.equal(yukiLd["@context"], "https://schema.org");
+  assert.equal(yukiLd["@type"], "SoftwareApplication");
+  assert.equal(yukiLd.name, "YUKI");
+  assert.equal(yukiLd.url, "https://yukiai.app");
+  assert.equal(yukiLd.mainEntityOfPage, "https://dex.place/yuki/");
+
+  for (const r of allRoutes) {
+    const { head } = byPath.get(r.path);
+    const want = COLUMN_PAGES.includes(r.path) ? "#000000" : "#ffffff";
+    assert.match(head, new RegExp(`<meta name="theme-color" content="${want}" />`), `${r.path}: theme-color ${want}`);
+  }
+
+  const v2Css = readFileSync(new URL("./styles/v2.css", import.meta.url), "utf8");
+  assert.match(v2Css, /@media print \{[\s\S]*?print-color-adjust: exact;/);
+});

@@ -129,7 +129,22 @@ export function actorLayerPlan(W: number, H: number, zoom: number, artD: number,
  * phased so that her anchor (her feet, world px) starts a footprint: her drawing keeps its pixels while she or the
  * camera moves. `rect`: the destination px [x0, y0, x1, y1) the layer covers (w x h layer px).
  */
-export function actorMap(lay: { s: number; offX: number; offY: number }, dst: { s: number; offX: number; offY: number }, w: number, h: number, anchor: [number, number]): { inv: number; cx: number; cy: number; rect: [number, number, number, number] } {
+export interface ActorMapOut {
+  inv: number;
+  cx: number;
+  cy: number;
+  rect: [number, number, number, number];
+}
+
+/** Zero-allocation `actorMap` write into `out` (eliminates per-composite object + tuple GC churn). */
+export function actorMapInto(
+  lay: { s: number; offX: number; offY: number },
+  dst: { s: number; offX: number; offY: number },
+  w: number,
+  h: number,
+  anchor: [number, number],
+  out: ActorMapOut,
+): ActorMapOut {
   const inv = lay.s / dst.s;
   const ax = Math.round(anchor[0]), ay = Math.round(anchor[1]);
   // her anchor's layer px (where the renderer puts a whole world px drawn at the layer's transform) and the first
@@ -137,12 +152,20 @@ export function actorMap(lay: { s: number; offX: number; offY: number }, dst: { 
   const lx = Math.round(ax * lay.s + lay.offX), ly = Math.round(ay * lay.s + lay.offY);
   const nx = Math.ceil(ax * dst.s + dst.offX - 1e-6), ny = Math.ceil(ay * dst.s + dst.offY - 1e-6);
   const cx = lx - (nx - dst.offX) * inv, cy = ly - (ny - dst.offY) * inv;
+  out.inv = inv;
+  out.cx = cx;
+  out.cy = cy;
   // layer px L = (n - off) * inv + c  <->  n = (L - c) / inv + off
-  const rect: [number, number, number, number] = [
-    Math.floor(-cx / inv + dst.offX), Math.floor(-cy / inv + dst.offY),
-    Math.ceil((w - cx) / inv + dst.offX), Math.ceil((h - cy) / inv + dst.offY),
-  ];
-  return { inv, cx, cy, rect };
+  const r = out.rect;
+  r[0] = Math.floor(-cx / inv + dst.offX);
+  r[1] = Math.floor(-cy / inv + dst.offY);
+  r[2] = Math.ceil((w - cx) / inv + dst.offX);
+  r[3] = Math.ceil((h - cy) / inv + dst.offY);
+  return out;
+}
+
+export function actorMap(lay: { s: number; offX: number; offY: number }, dst: { s: number; offX: number; offY: number }, w: number, h: number, anchor: [number, number]): ActorMapOut {
+  return actorMapInto(lay, dst, w, h, anchor, { inv: 1, cx: 0, cy: 0, rect: [0, 0, 0, 0] });
 }
 
 /**

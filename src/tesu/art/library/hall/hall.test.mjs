@@ -1302,3 +1302,81 @@ test("Round 57 P37: 100% living Hall of Works fixtures (1F Notice Wall flutter, 
     assert.equal(noticeLeak, 0, `hall.teahouselife overlaps 0px of pasted 休 paper notice (got ${noticeLeak})`);
   }
 });
+
+test("Round 58 P38: Hall of Works East Wing micro-life (1F Map Stand glint, 1F Crane Desk wing breath & 2F Small Offering Box brass+lantern)", () => {
+  const w = buildWorld();
+  const H = 96;
+
+  // 1. 1F World Map Stand (`hall-map-life`, 8f @ 4fps, seed 7919 * 7998, 0px outer frame bleed!)
+  const mapSp = w.sprites.find((s) => s.id === "hall-map-life" && s.kind === "hall.maplife");
+  assert.ok(mapSp && mapSp.plane === "play" && mapSp.frames === 8 && mapSp.fps === 4 && mapSp.reflect === false && mapSp.seed === 7919 * 7998, `hall-map-life live (${mapSp?.frames}f @ ${mapSp?.fps}fps)`);
+  {
+    const W = mapSp.p.w;
+    const f0 = new IdxBuf(W + 40, 150), f4 = new IdxBuf(W + 40, 150);
+    painter("hall.maplife").paint(ctxFor(f0, 1, 20, 140, mapSp.seed), { ...mapSp.p, frame: 0 });
+    painter("hall.maplife").paint(ctxFor(f4, 1, 20, 140, mapSp.seed), { ...mapSp.p, frame: 4 });
+    let px = 0, diff = 0, outerFrameBleed = 0;
+    const by0 = -1.17 * H, by1 = -0.32 * H;
+    for (let y = 0; y < 150; y++) for (let x = 0; x < W + 40; x++) {
+      const a = f0.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px++;
+      if (a !== b) diff++;
+      const lx = x - 20, ly = y - 140;
+      // Below the crest knobs (`ly > by0 + 2`), stay strictly inside the inner gold brocade fillet (`lx in [5..W-5], ly in [by0+5..by1-5]`)
+      if ((a !== 0 || b !== 0) && ly > by0 + 2 && (lx < 5 || lx > W - 5 || ly > by1 - 5)) outerFrameBleed++;
+    }
+    assert.ok(px >= 45 && diff >= 90, `hall.maplife sweeps antique-gold sheen across knobs, fillet, compass & pins (px=${px}, diff=${diff})`);
+    assert.equal(outerFrameBleed, 0, `hall.maplife leaks 0px onto outer wood map frame (got ${outerFrameBleed})`);
+  }
+
+  // 2. 1F Crane Desk (`hall-crane-life`, 8f @ 4fps, seed 7919 * 7999, liveCrane: true -> 0 ghost doubles & 0px overlap w/ hall-lamp-crane-glow!)
+  const cranePiece = w.pieces.find((p) => p.kind === "hall.cranedesk");
+  const craneSp = w.sprites.find((s) => s.id === "hall-crane-life" && s.kind === "hall.cranelife");
+  const lampSp = w.sprites.find((s) => s.id === "hall-lamp-crane-glow");
+  assert.ok(cranePiece?.p.liveCrane === true, "hall.cranedesk sets liveCrane: true so static crane 1 never creates ghost doubles");
+  assert.ok(craneSp && craneSp.plane === "play" && craneSp.frames === 8 && craneSp.fps === 4 && craneSp.reflect === false && craneSp.seed === 7919 * 7999, `hall-crane-life live (${craneSp?.frames}f @ ${craneSp?.fps}fps)`);
+  assert.ok(lampSp, "hall-lamp-crane-glow exists");
+  {
+    const W = craneSp.p.w, Ht = craneSp.p.h;
+    const [cx0, , cx1] = painter("hall.cranelife").bounds(craneSp.p);
+    const [lx0] = painter("hall.lampglow").bounds(lampSp.p);
+    const lampWorldLeft = lampSp.x + lx0;
+    const craneWorldRight = craneSp.x + cx1;
+    assert.ok(craneWorldRight < lampWorldLeft, `hall-crane-life right edge (${craneWorldRight.toFixed(1)}) stays cleanly west of hall-lamp-crane-glow (${lampWorldLeft.toFixed(1)})`);
+    assert.ok(cx0 >= 0, `hall-crane-life stays strictly on desk top (cx0=${cx0.toFixed(1)})`);
+    const f0 = new IdxBuf(W + 20, Ht + 40), f4 = new IdxBuf(W + 20, Ht + 40);
+    painter("hall.cranelife").paint(ctxFor(f0, 1, 10, Ht + 30, craneSp.seed), { ...craneSp.p, frame: 0 });
+    painter("hall.cranelife").paint(ctxFor(f4, 1, 10, Ht + 30, craneSp.seed), { ...craneSp.p, frame: 4 });
+    let px = 0, diff = 0;
+    for (let y = 0; y < Ht + 40; y++) for (let x = 0; x < W + 20; x++) {
+      const a = f0.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px++;
+      if (a !== b) diff++;
+    }
+    assert.ok(px >= 75 && diff >= 40, `hall.cranelife breathes paper crane wings & catches inkstone/drawer gleam (px=${px}, diff=${diff})`);
+  }
+
+  // 3. 2F Small Offering Box (`hall-offering-2f-life`, 8f @ 4fps, seed 7919 * 8000, 0px exterior bleed & crisp dark coin slot!)
+  const offSp = w.sprites.find((s) => s.id === "hall-offering-2f-life" && s.kind === "hall.offeringlife");
+  assert.ok(offSp && offSp.plane === "play" && offSp.frames === 8 && offSp.fps === 4 && offSp.reflect === false && offSp.seed === 7919 * 8000, `hall-offering-2f-life live (${offSp?.frames}f @ ${offSp?.fps}fps)`);
+  {
+    const W = offSp.p.w, Hb = offSp.p.h, ped = offSp.p.ped ?? 0;
+    const base = -ped, b0 = base - Hb + 0.1 * H;
+    const slW = Math.min(22, W * 0.46), slY = b0 + 5;
+    const f0 = new IdxBuf(W + 20, 150), f4 = new IdxBuf(W + 20, 150);
+    painter("hall.offeringlife").paint(ctxFor(f0, 1, 10, 140, offSp.seed), { ...offSp.p, frame: 0 });
+    painter("hall.offeringlife").paint(ctxFor(f4, 1, 10, 140, offSp.seed), { ...offSp.p, frame: 4 });
+    let px = 0, diff = 0, slotBleed = 0, exteriorBleed = 0;
+    for (let y = 0; y < 150; y++) for (let x = 0; x < W + 20; x++) {
+      const a = f0.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px++;
+      if (a !== b) diff++;
+      const lx = x - 10, ly = y - 140;
+      if ((a !== 0 || b !== 0) && (lx < 0 || lx > W || ly > base + 5)) exteriorBleed++;
+      if ((a !== 0 || b !== 0) && lx >= W / 2 - slW / 2 && lx <= W / 2 + slW / 2 && ly >= slY && ly <= slY + 3) slotBleed++;
+    }
+    assert.ok(px >= 60 && diff >= 180, `hall.offeringlife glints brass coin-slot, fittings, collar & lid lantern (px=${px}, diff=${diff})`);
+    assert.equal(slotBleed, 0, `hall.offeringlife leaves black coin slot 100% crisp (got ${slotBleed})`);
+    assert.equal(exteriorBleed, 0, `hall.offeringlife leaks 0px outside box width/collar (got ${exteriorBleed})`);
+  }
+});

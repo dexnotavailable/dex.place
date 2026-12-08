@@ -21,6 +21,8 @@ export interface FurnP {
   at?: At;
   /** Skip static outer hanging cedar ema tags on `hall.reqboard` so live `hall.reqboardlife` animates them with zero doubles (Round 35 P15). */
   noTags?: boolean;
+  /** Skip static hero folded crane (index 1) on `hall.cranedesk` so live `hall.cranelife` breathes its wings with zero ghost doubles (Round 58 P38). */
+  liveCrane?: boolean;
 }
 
 /** Light side for a piece (where its light comes from, -1 left .. 1 right). */
@@ -444,7 +446,10 @@ export const craneDesk = definePainter<FurnP>("hall.cranedesk", {
       });
     }
     const cranes: [number, number, boolean][] = [[0.11, 0, true], [0.25, 0, false], [0.60, 0, false]];
-    cranes.forEach(([u, , red], i) => crane(c, lf, side, W * u, top - 2, 1 + (i === 1 ? 0.15 : 0), red, i === 2));
+    cranes.forEach(([u, , red], i) => {
+      if (p.liveCrane && i === 1) return;
+      crane(c, lf, side, W * u, top - 2, 1 + (i === 1 ? 0.15 : 0), red, i === 2);
+    });
   },
 });
 

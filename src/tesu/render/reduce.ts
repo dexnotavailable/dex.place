@@ -22,7 +22,7 @@ import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 import { makeTarget, type Target, type WorldRenderer } from "../../world/render/renderer.ts";
 import { planeXfInto, type CamState, type PlaneXf } from "./view.ts";
-import { REDUCE_BOOST, REDUCE_FEATURE, REDUCE_OPAQUE, REDUCE_OPAQUE_EDGE, actorLayerPlan, actorMap } from "./grid.ts";
+import { REDUCE_BOOST, REDUCE_FEATURE, REDUCE_OPAQUE, REDUCE_OPAQUE_EDGE, actorLayerPlan, actorMapInto, type ActorMapOut } from "./grid.ts";
 
 export { REDUCE_BOOST, REDUCE_FEATURE, REDUCE_OPAQUE, REDUCE_OPAQUE_EDGE };
 
@@ -231,6 +231,11 @@ export class ActorLayer {
   private prog: ShaderProgram;
   private maxTexSize: number;
   private samplerBound = false;
+  private lastSizeW = -1;
+  private lastSizeH = -1;
+  private lastFrameW = -1;
+  private lastFrameH = -1;
+  private mapBuf: ActorMapOut = { inv: 1, cx: 0, cy: 0, rect: [0, 0, 0, 0] };
   private xfBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
   private camBuf: CamState = { cx: 0, cy: 0, zoom: 1, anchor: 0.5, horizon: 0.5, W: 1, H: 1 };
   /** The layer's world origin (whole world px) and size. */
@@ -318,8 +323,8 @@ export class ActorLayer {
     const p = this.prog.use()!;
     const u = this.prog.u;
     // frame px n reads the layer's footprint [(n - off) inv + c, ...), inv = d / s, phased so that her anchor starts one
-    const m = actorMap(this.xf, xf, this.w, this.h, anchor);
-    const [fx0, fy0, fx1, fy1] = m.rect;
+    const m = actorMapInto(this.xf, xf, this.w, this.h, anchor, this.mapBuf);
+    const fx0 = m.rect[0], fy0 = m.rect[1], fx1 = m.rect[2], fy1 = m.rect[3];
     // GPU scissor culling over the exact actor/reflection rect skips 85–95% of discarded full-screen fragments.
     const r0 = mirror !== null ? Math.max(mirror, 2 * mirror - fy1) : fy0;
     const r1 = mirror !== null ? 2 * mirror - fy0 : fy1;
@@ -344,8 +349,16 @@ export class ActorLayer {
       gl.uniform1i(u.uTex!, 0);
       this.samplerBound = true;
     }
-    gl.uniform2i(u.uSize!, this.w, this.h);
-    gl.uniform2f(u.uRes!, frameW, frameH);
+    if (this.w !== this.lastSizeW || this.h !== this.lastSizeH) {
+      gl.uniform2i(u.uSize!, this.w, this.h);
+      this.lastSizeW = this.w;
+      this.lastSizeH = this.h;
+    }
+    if (frameW !== this.lastFrameW || frameH !== this.lastFrameH) {
+      gl.uniform2f(u.uRes!, frameW, frameH);
+      this.lastFrameW = frameW;
+      this.lastFrameH = frameH;
+    }
     gl.uniform4f(u.uMap!, xf.offX, xf.offY, m.inv, m.cx);
     gl.uniform1f(u.uPhaseY!, m.cy);
     gl.uniform1f(u.uMirror!, mirror ?? -1);

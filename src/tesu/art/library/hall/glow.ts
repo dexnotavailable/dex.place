@@ -1071,3 +1071,275 @@ export const teahouseLife = definePainter<TeahouseLifeP>("hall.teahouselife", {
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// Hall 1F World Map Stand gilded glint (Round 58 P38): soft sweeping antique-gold
+// specular sheen across the TESU map's brass scroll-bar knobs, inner brocade gold
+// fillet, gilded compass rose & gold-leaf landmark pins (0px outer frame bleed!).
+// ---------------------------------------------------------------------------
+export interface MapLifeP {
+  w: number;
+  frame?: number;
+}
+
+export const mapLife = definePainter<MapLifeP>("hall.maplife", {
+  bounds(p) {
+    const H = 96;
+    return [-11, -1.17 * H - 10, p.w + 11, -0.32 * H];
+  },
+  paint(c, p) {
+    const H = 96;
+    const W = p.w;
+    const f = (p.frame ?? 0) % 8;
+    const tt = f / 8;
+    const by0 = -1.17 * H, by1 = -0.32 * H;
+    const mx0 = 7, mx1 = W - 7, my0 = by0 + 6, my1 = by1 - 6;
+    const mw = mx1 - mx0, mh = my1 - my0;
+    const U = (u: number): number => mx0 + u * mw;
+    const V = (v: number): number => my0 + v * mh;
+
+    // Smooth diagonal antique-gold specular wave sweeping west-to-east across the map
+    const sweepX = -22 + tt * (W + 44);
+    const glint = (X: number, Y: number, lx: number, ly: number, sx = sweepX, span = 14): number => {
+      const d = Math.abs((lx - sx) + (ly - (by0 + by1) * 0.5) * 0.35);
+      if (d < span * 0.28) return P.paper[0]!;
+      if (d < span * 0.68) return P.gold[0]!;
+      if (d < span && ((X + Y) & 1) === 0) return P.gold[1]!;
+      return 0;
+    };
+
+    // 1. Turned brass scroll-bar end knobs (`kx = -7` & `W + 7`, `ly in [by0-9 .. by0+2]`, `r = 3.6`)
+    for (const [ki, kx] of ([-7, W + 7] as const).entries()) {
+      const kPh = 0.5 + 0.5 * Math.cos(((tt + ki * 0.5) % 1) * Math.PI * 2);
+      if (kPh < 0.48) continue;
+      rect(c, kx - 3.0, by0 - 8.2, kx + 2.4, by0 + 1.2, (X, Y, lx, ly) => {
+        if (Math.abs(lx - kx) > 2.8) return 0;
+        const d = Math.hypot((lx - (kx - 0.8)) / 2.2, (ly - (by0 - 4.0)) / 3.8);
+        if (d > 1) return 0;
+        if (d < 0.45 && kPh > 0.78) return P.paper[0]!;
+        return d < 0.78 ? P.gold[0]! : (((X + Y) & 1) === 0 ? P.gold[1]! : 0);
+      });
+    }
+
+    // 2. Crisp inner gold brocade fillet (`e in (5.2..6.4)` strictly inside `[0, by0, W, by1]` -> 0px outer wood bleed!)
+    rect(c, 5.2, by0 + 5.2, W - 5.2, by1 - 5.2, (X, Y, lx, ly) => {
+      const e = Math.min(lx, W - lx, ly - by0, by1 - ly);
+      if (e <= 5.2 || e >= 6.4) return 0;
+      return glint(X, Y, lx, ly, sweepX, 18);
+    });
+
+    // 3. Antique brass compass rose (`U(0.92), V(0.85), cr = 6.5`) — warm hub & cardinal tip twinkle (preserves cinnabar N needle!)
+    {
+      const cx = U(0.92), cyy = V(0.85), cr = 6.5;
+      const cPulse = 0.5 + 0.5 * Math.sin((tt + 0.15) * Math.PI * 2);
+      rect(c, cx - cr, cyy - cr, cx + cr, cyy + cr, (X, Y, lx, ly) => {
+        const dx = lx - cx, dy = ly - cyy;
+        const a = Math.atan2(dy, dx), d = Math.hypot(dx, dy) / cr;
+        if (d > 0.96) return 0;
+        const star = d < 0.28 + 0.72 * Math.pow(Math.abs(Math.cos(a * 2)), 6);
+        if (!star) return 0;
+        // Preserve cinnabar red north pointer (`dy < 0 && Math.abs(dx) < 1.3`)
+        if (dy < -1.1 && Math.abs(dx) < 1.3) return 0;
+        if (d < 0.26) return cPulse > 0.55 ? P.paper[0]! : P.gold[0]!;
+        if (cPulse > 0.62 && d > 0.52 && d < 0.88) return ((X + Y + f) & 1) === 0 ? P.gold[0]! : 0;
+        return 0;
+      });
+    }
+
+    // 4. Gold-leaf landmark pins & Ink Palace diamond seal (preserving its crimson heart!) catching the sweep cleanly
+    {
+      // Ink Palace diamond imperial seal: glint ONLY its outer gold bevel (`man in (3.0..4.2]`) & 1.3px gold heart (`man < 1.35`)
+      const hx = U(0.51) + 1, hy = V(0.33) - 15;
+      const sealPh = 0.5 + 0.5 * Math.cos(((tt - 0.18 + 1) % 1) * Math.PI * 2);
+      if (sealPh >= 0.55) {
+        rect(c, hx - 4.2, hy - 4.2, hx + 4.2, hy + 4.2, (_X, _Y, lx, ly) => {
+          const man = Math.abs(lx - hx) + Math.abs(ly - hy);
+          if (man > 4.2) return 0;
+          if (man < 1.35) return sealPh > 0.80 ? P.paper[0]! : P.gold[0]!;
+          if (man > 3.05 && lx <= hx + 1 && ly <= hy + 1) return sealPh > 0.84 ? P.paper[0]! : P.gold[0]!;
+          return 0;
+        });
+      }
+    }
+    const pins: readonly [number, number, number][] = [
+      [U(0.25), V(0.58), 1.6],          // Kagami Jetty pin
+      [U(0.605), V(0.37), 2.4],         // Prize Court golden prow
+      [U(0.66), V(0.78), 1.6],          // Hoài Phố Lake pin
+      [U(0.86), V(0.095), 1.6],         // The Peak golden needle summit pin
+    ];
+    for (let i = 0; i < pins.length; i++) {
+      const [px, py, pr] = pins[i]!;
+      const pPhase = 0.5 + 0.5 * Math.cos(((tt - i * 0.22 + 1) % 1) * Math.PI * 2);
+      if (pPhase < 0.58) continue;
+      rect(c, px - pr, py - pr, px + pr, py + pr, (_X, _Y, lx, ly) => {
+        const d = Math.hypot(lx - px, ly - py);
+        if (d > pr) return 0;
+        if (d < pr * 0.45 && pPhase > 0.82) return P.paper[0]!;
+        return d < pr * 0.75 ? P.gold[0]! : 0;
+      });
+    }
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Hall 1F Crane Desk living micro-craft (Round 58 P38): delicate paper-wing
+// breath on the folded ivory hero crane (`liveCrane: true` -> 0 ghost doubles!)
+// + warm lantern catchlight on the dark inkstone pool & brass drawer pull
+// (strictly west of `W * 0.56` -> 0px overlap with `hall-lamp-crane-glow`!).
+// ---------------------------------------------------------------------------
+export interface CraneLifeP {
+  w: number;
+  h: number;
+  frame?: number;
+}
+
+export const craneLife = definePainter<CraneLifeP>("hall.cranelife", {
+  bounds(p) {
+    return [p.w * 0.12, -p.h - 24, p.w * 0.56, -p.h + 18];
+  },
+  paint(c, p) {
+    const W = p.w, Ht = p.h;
+    const top = -Ht;
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const breath = Math.cos(ph); // +1 (f0 lifted) .. -1 (f4 settled) gentle indoor draft wing breath
+
+    // 1. Living hero folded ivory paper crane at `x = W * 0.25, y = top - 2, s = 1.15` (exact hall.cranedesk slot 1!)
+    {
+      const cx = W * 0.25, cy = top - 2, s = 1.15;
+      const liftBack = breath * 1.45;
+      const liftFront = breath * 1.15;
+      const pts = [
+        cx - 9 * s, cy - 6 * s + breath * 0.35,        // tail tip
+        cx - 3 * s, cy - 2 * s,
+        cx - 5 * s, cy - 13 * s - liftBack,            // back wing tip (gently breathing!)
+        cx + 0 * s, cy - 3 * s,
+        cx + 4 * s, cy - 11 * s - liftFront,           // front wing tip
+        cx + 3 * s, cy - 2 * s,
+        cx + 10 * s, cy - 9 * s - breath * 0.45,       // neck & beak
+        cx + 8 * s, cy - 1 * s,
+        cx - 2 * s, cy,
+      ];
+      poly(c, pts, (X, Y, lx, ly) => {
+        const fold = Math.abs(lx - cx) < 1 || (ly < cy - 4 * s && Math.abs(lx - cx - 2 * s) < 1);
+        const v = clamp((cy - ly) / (14 * s), 0, 1);
+        // Subtle warm candlelight sheen along raised paper wing ridge
+        const lit = clamp(0.68 + v * 0.30 + breath * 0.08 - (fold ? 0.22 : 0), 0.15, 1.0);
+        if (v > 0.78 && breath > 0.35 && !fold) return P.paper[0]!;
+        return tn(M.paper, clamp(1.0 - lit * 0.92, 0, 1), X, Y, 0.08);
+      });
+    }
+
+    // 2. Subtle warm table-lamp catchlight on the carved lacquer inkstone wet-ink pool (`W * 0.35..0.45`) & brushpot rim (`W * 0.48`)
+    const poolPulse = 0.5 + 0.5 * Math.cos(ph + 0.6);
+    if (poolPulse > 0.35) {
+      const ix0 = W * 0.365, ix1 = W * 0.435;
+      const glintX = ix0 + (ix1 - ix0) * (0.25 + 0.5 * (0.5 + 0.5 * Math.sin(ph)));
+      rect(c, ix0, top - 4.4, ix1, top - 2.6, (_X, _Y, lx, ly) => {
+        if (ly > top - 3.2) return 0;
+        const d = Math.abs(lx - glintX);
+        if (d < 1.2 && poolPulse > 0.72) return P.gold[0]!;
+        return d < 2.6 ? P.gold[2]! : 0;
+      });
+      // Tiny rim catchlight on the lacquer brush pot facing the scholar's table lamp
+      const bx = W * 0.48;
+      rect(c, bx + 0.6, top - 12.8, bx + 2.8, top - 10.6, (_X, _Y, lx, ly) => {
+        if (ly > top - 11.4 || lx < bx + 1.0) return 0;
+        return poolPulse > 0.74 ? P.gold[0]! : P.gold[2]!;
+      });
+    }
+
+    // 3. Restrained antique-gold catchlight on the center brass desk drawer pull (`W/2 - 3 .. W/2 + 3, top + 13 .. top + 15`)
+    const pullPulse = 0.5 + 0.5 * Math.sin(ph + 1.9);
+    if (pullPulse > 0.45) {
+      const px0 = W / 2 - 2.6, px1 = W / 2 + 2.6;
+      const gx = W / 2 + Math.cos(ph) * 1.6;
+      rect(c, px0, top + 13.0, px1, top + 14.8, (_X, _Y, lx, ly) => {
+        if (ly > top + 14.2) return 0;
+        const d = Math.abs(lx - gx);
+        if (d < 1.1 && pullPulse > 0.80) return P.paper[0]!;
+        return d < 2.2 ? P.gold[0]! : 0;
+      });
+    }
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Hall 2F Small Offering Box brass & lantern shimmer (Round 58 P38): gentle
+// sweeping antique-gold glint across the brass coin-slot escutcheon, 4 brass
+// corner fittings, gold waist band & pedestal collar + warm breathing candle
+// heart inside the tiny tabletop lid lantern (0px exterior bleed!).
+// ---------------------------------------------------------------------------
+export interface OfferingLifeP {
+  w: number;
+  h: number;
+  ped?: number;
+  frame?: number;
+}
+
+export const offeringLife = definePainter<OfferingLifeP>("hall.offeringlife", {
+  bounds(p) {
+    const H = 96;
+    const base = -(p.ped ?? 0);
+    return [-1, base - p.h - 0.20 * H, p.w + 1, base + 5];
+  },
+  paint(c, p) {
+    const H = 96;
+    const W = p.w, Hb = p.h, ped = p.ped ?? 0;
+    const base = -ped;
+    const footH = 5, lidH = 0.1 * H;
+    const b0 = base - Hb + lidH, b1 = base - footH;
+    const f = (p.frame ?? 0) % 8;
+    const tt = f / 8;
+    const ph = tt * Math.PI * 2;
+    const sweepX = -10 + tt * (W + 20);
+
+    const brassGlint = (X: number, Y: number, lx: number, ly: number, span = 11): number => {
+      const d = Math.abs((lx - sweepX) + (ly - (b0 + b1) * 0.5) * 0.45);
+      if (d < span * 0.30) return P.paper[0]!;
+      if (d < span * 0.68) return P.gold[0]!;
+      if (d < span && ((X + Y) & 1) === 0) return P.gold[1]!;
+      return 0;
+    };
+
+    // 1. Brass coin-slot escutcheon (`slW = min(22, W*0.46), slY = b0 + 5`) — preserves dark black slot `P.ink[0]`!
+    const slW = Math.min(22, W * 0.46), slY = b0 + 5;
+    const ex0 = W / 2 - slW / 2 - 5, ex1 = W / 2 + slW / 2 + 5;
+    const ey0 = slY - 4, ey1 = slY + 7;
+    rect(c, ex0, ey0, ex1, ey1, (X, Y, lx, ly) => {
+      // Never paint over the black coin slot opening (`slY .. slY + 3`, with 0.6px pixel-center guard!)
+      if (lx >= W / 2 - slW / 2 - 0.6 && lx <= W / 2 + slW / 2 + 0.6 && ly >= slY - 0.6 && ly <= slY + 3.6) return 0;
+      const u = (lx - ex0) / (ex1 - ex0), v = (ly - ey0) / (ey1 - ey0);
+      const rr = Math.hypot(Math.max(0, Math.abs(u - 0.5) - 0.4) * (ex1 - ex0), Math.max(0, Math.abs(v - 0.5) - 0.2) * (ey1 - ey0));
+      if (rr > 2.8) return 0;
+      return brassGlint(X, Y, lx, ly, 12);
+    });
+
+    // 2. Four 6px brass corner fittings + gold waist band (`v ~ 0.84`) + pedestal gold collar (`base..base+5`)
+    rect(c, 0, b0, W, b1, (X, Y, lx, ly) => {
+      const v = (ly - b0) / (b1 - b0);
+      const inCorner =
+        ((lx < 6 || lx > W - 6) && (ly < b0 + 6 || ly > b1 - 6)) &&
+        (Math.min(lx, W - lx) < 2.4 || Math.min(ly - b0, b1 - ly) < 2.4);
+      const inBand = Math.abs(v - 0.84) < 0.045;
+      if (!inCorner && !inBand) return 0;
+      return brassGlint(X, Y, lx, ly, 11);
+    });
+    if (ped > 0) {
+      rect(c, W * 0.1 + 0.5, base + 0.5, W * 0.9 - 0.5, base + 4.5, (X, Y, lx, ly) => brassGlint(X, Y, lx, ly, 10));
+    }
+
+    // 3. Warm breathing candle core strictly inside the tiny tabletop lid lantern's oiled-paper pane (right end of lid)
+    const qy1 = base - Hb;
+    const lx0 = W - 12, lx1 = W - 2, l0 = qy1 - 0.19 * H, l1 = qy1 - 2;
+    const flick = clamp(0.5 + 0.5 * Math.cos(ph) + 0.14 * Math.sin(ph * 2 + 0.7), 0, 1);
+    rect(c, lx0, l0, lx1, l1, (X, Y, lx, ly) => {
+      const u = (lx - lx0) / (lx1 - lx0), v = (ly - l0) / (l1 - l0);
+      // Stay strictly inside the inner oiled-paper pane (preserves dark lacquer frame 100% intact!)
+      if (v < 0.16 || v > 0.82 || u < 0.18 || u > 0.82) return 0;
+      const dCore = Math.hypot((u - 0.5) * 1.15, (v - (0.54 - flick * 0.05)) * 1.15);
+      if (dCore < 0.24 + flick * 0.14) return P.paper[0]!;
+      return tn(SCREEN, clamp(0.05 + dCore * (0.84 - flick * 0.24), 0, 0.92), X, Y, 0.28);
+    });
+  },
+});

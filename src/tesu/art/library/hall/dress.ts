@@ -201,6 +201,7 @@ export function dressHall(b: WorldBuilder): void {
   }
   const mp = sv("map-pillar");
   b.piece("play", "hall.map", mp.x0, FY, { w: mp.x1 - mp.x0, at: at(mp.x0, FY) }, { z: 5 });
+  b.sprite({ id: "hall-map-life", plane: "play", kind: "hall.maplife", x: mp.x0, y: FY, p: { w: mp.x1 - mp.x0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7998 });
   // the reading nook: the docs shelf (no taller than 2 H), the standing lamp, the bench and the table
   const ds = sv("docs-shelf");
   b.piece("play", "hall.shelf", ds.x0, FY, { w: h(1.75), h: h(1.9), at: at(ds.x0, FY) }, { z: 3 });
@@ -212,7 +213,8 @@ export function dressHall(b: WorldBuilder): void {
   b.piece("play", "hall.nook", nookX, FY, { bench: [0, h(0.64)], table: [h(0.89), h(1.34)], at: at(nookX, FY) }, { z: 4 });
   const cd = sv("crane-desk");
   const cdW = cd.x1 - cd.x0, cdH = Math.round(0.6 * H);
-  b.piece("play", "hall.cranedesk", cd.x0, FY, { w: cdW, h: cdH, at: at(cd.x0, FY) }, { z: 5 });
+  b.piece("play", "hall.cranedesk", cd.x0, FY, { w: cdW, h: cdH, liveCrane: true, at: at(cd.x0, FY) }, { z: 5 });
+  b.sprite({ id: "hall-crane-life", plane: "play", kind: "hall.cranelife", x: cd.x0, y: FY, p: { w: cdW, h: cdH }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7999 });
   b.sprite({ id: "hall-lamp-crane-glow", plane: "play", kind: "hall.lampglow", x: Math.round(cd.x0 + cdW * 0.77), y: FY - cdH, p: { kind: "table", phase: 0.62 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7661 });
   // the art: on the display screens upstairs, on the stair's spandrel in the nook
   const arts = b.def.sprites.filter((s) => s.id.startsWith("art-") && s.kind === "image");
@@ -244,6 +246,7 @@ export function dressHall(b: WorldBuilder): void {
   const ob2 = sv("offering-box-small");
   const b2x = ob2.x0 + h(0.1);
   b.piece("play", "hall.donation", b2x, GY, { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H), at: at(b2x, GY) }, { z: 5 });
+  b.sprite({ id: "hall-offering-2f-life", plane: "play", kind: "hall.offeringlife", x: b2x, y: GY, p: { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8000 });
   const rq = sv("request-board");
   b.piece("play", "hall.reqboard", rq.x0, GY, { w: rq.x1 - rq.x0, h: GY - rq.y0, at: at(rq.x0, GY), noTags: true }, { z: 4 });
   b.sprite({ id: "hall-reqboard-life", plane: "play", kind: "hall.reqboardlife", x: rq.x0, y: GY, p: { w: rq.x1 - rq.x0, h: GY - rq.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7786 });

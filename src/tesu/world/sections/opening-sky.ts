@@ -1666,6 +1666,55 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9532,
   });
+  // Round 58 S35 — Prize Court Gong-Tower Horizon Sunlit Radiance (177..193 H)
+  // Delicate sunlit air-glint motes, warm horizon radiance & drifting cirrus-silk wisps framing Prize Court's
+  // open Gong Tower skyline (`plane: "far"`, `under: true`, explicit seeds 7919 * 9533..9535 -> 0 reseed; strictly
+  // below Bell/Drum Sky-Islands, 0.0px bleed into Kagami, Gate Road, Shiraito, Hoài Phố, Tsuji, Yuemen or Peak!)
+  b.sprite({
+    id: "air-glint-court-gong",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1765 / rf,
+    y: LAKE_Y - 196 / rf,
+    p: { w: 164, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 1.1 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9533,
+  });
+  b.sprite({
+    id: "air-halo-court-gong",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1795 / rf,
+    y: LAKE_Y - 134 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.2, ax: 2, px: 12.8, ph: 2.3 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9534,
+  });
+  b.sprite({
+    id: "air-wisps-court-gong",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1810 / rf,
+    y: LAKE_Y - 96 / rf,
+    p: { w: 164, h: 40, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.6, ax: 3, px: 12.2, ph: 0.7 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9535,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {
