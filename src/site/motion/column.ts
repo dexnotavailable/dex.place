@@ -84,15 +84,21 @@ export function initColumn(reduced: MediaQueryList): void {
   const slot = hdr?.querySelector<HTMLElement>("[data-ofuda-slot]") ?? null;
   // the game screen is sticky (its own offsetTop follows the scroll): measure from the empty anchor above it
   const anchor = document.querySelector<HTMLElement>(".world-top");
+  const root = document.documentElement;
+  const home = sheet.dataset.page === "home";
   let gsH = gs.offsetHeight || innerHeight;
   let anchorTop = anchor?.offsetTop ?? 0;
   let docClientW = document.documentElement.clientWidth || innerWidth;
   let slotMetrics: { left: number; width: number; height: number; restTop: number; stuckTop: number } | null = null;
   let hdrBottom = 0;
   const syncMetrics = (): void => {
+    const prevGsH = gsH;
     gsH = gs.offsetHeight || innerHeight;
     anchorTop = anchor?.offsetTop ?? 0;
     docClientW = document.documentElement.clientWidth || innerWidth;
+    if (!home && prevGsH > 0 && gsH > prevGsH && Math.abs(window.scrollY - prevGsH) <= 2) {
+      window.scrollTo({ top: gsH, behavior: "instant" });
+    }
     hdrBottom = 0;
     if (slot) {
       const sy = window.scrollY;
@@ -115,8 +121,6 @@ export function initColumn(reduced: MediaQueryList): void {
     }).observe(gs);
   }
   const coverOf = (): number => Math.max(0, Math.min(1, (window.scrollY - anchorTop) / (gsH || innerHeight)));
-  const root = document.documentElement;
-  const home = sheet.dataset.page === "home";
   const t0 = performance.now();
 
   // --- the overlay the loader and the ofuda are drawn on, and the corner ofuda's button

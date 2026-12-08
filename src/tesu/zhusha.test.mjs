@@ -646,7 +646,7 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
 
   // 1. Hoai Pho live animations: bobbing sampans, 4-frame swaying lantern posts & 4 SFW locals
   const w = buildWorld();
-  const sampans = w.sprites.filter((s) => s.id.startsWith("hp-sampan-") && !s.id.includes("ripple"));
+  const sampans = w.sprites.filter((s) => /^hp-sampan-\d+$/.test(s.id));
   assert.equal(sampans.length, 4, "4 Hoai Pho moored sampans");
   for (const s of sampans) assert.ok(s.bob && s.bob.ay > 0 && s.bob.py > 0, `${s.id} gently bobs on lagoon ripples`);
   const lanterns = w.sprites.filter((s) => s.id.startsWith("hp-lantern-"));
@@ -1106,5 +1106,18 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   zPav.update(inpPav, colPav);
   assert.ok(pavVfx.some((v) => v.id === "dust.kick" && v.colour === "#cca87e"), "East Pavilion bridge landing emits warm timber dust (#cca87e)");
   assert.ok(pavVfx.some((v) => v.id === "embers.gold" && v.colour === "#d9a96c"), "East Pavilion bridge landing emits subtle warm cedar motes");
+
+  // 13. Round 42 G23: Kite-Line summit launch wind-gust petals & warm golden trail burst (reducedMotion-safe)
+  const { launchFlourish } = await import("./zhusha/controller.ts");
+  const kVfx = [];
+  launchFlourish("kite-line", { x: 460 * H, y: 58.2 * H, facing: -1 }, { spawn: (id, o) => { kVfx.push({ id, ...o }); } }, { reducedMotion: false });
+  assert.ok(kVfx.some((v) => v.id === "flash.gold") && kVfx.some((v) => v.id === "ring.small"), "Kite-Line summit launch emits golden gleam & alpine wind-gust ring");
+  const kPetals = kVfx.find((v) => v.id === "feathers");
+  const kEmbers = kVfx.find((v) => v.id === "embers.gold");
+  assert.ok(kPetals && kPetals.params.count >= 10 && kEmbers && kEmbers.params.count >= 8, "Kite-Line launch emits celebratory blossom petals & golden trail burst");
+  const kRmVfx = [];
+  launchFlourish("kite-line", { x: 460 * H, y: 58.2 * H, facing: -1 }, { spawn: (id, o) => { kRmVfx.push({ id, ...o }); } }, { reducedMotion: true });
+  assert.ok(kRmVfx.find((v) => v.id === "feathers").params.count < kPetals.params.count, "Kite-Line launch trims petal count cleanly under reducedMotion");
+  assert.ok(gameSrc.includes('launchFlourish("kite-line"'), "TesuGame triggers launchFlourish on East Pavilion Kite-Line launch");
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

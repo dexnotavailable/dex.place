@@ -350,7 +350,7 @@ test("Round 40 G21: plane-indexed viewport & reflection frustum culling preserve
   const npcsSrc = readFileSync(new URL("./cast/npcs.ts", import.meta.url), "utf8");
   assert.ok(gameSrc.includes("private spritesByPlane = new Map") && gameSrc.includes("spriteInFrustum("), "TesuGame pre-buckets sprites by plane & applies spriteInFrustum culling");
   assert.ok(gameSrc.includes("if (cam.cy >= INTERIOR_Y) return null;"), "TesuGame skips off-screen water reflection FBO indoors");
-  assert.ok(gameSrc.includes("this.npcs.groundedFeet(this.time, cam)") && npcsSrc.includes("Math.abs(def.x - cam.cx) > halfW"), "NPC draw, shadows & ground-lip overdraw are viewport-culled");
+  assert.ok(gameSrc.includes("this.npcs.groundedFeet(this.time, cam, this.visFeetBuf)") && npcsSrc.includes("Math.abs(def.x - cam.cx) > halfW"), "NPC draw, shadows & ground-lip overdraw are viewport-culled");
 
   // Round 41 G22: East Pavilion 1F pale figure (`kite-master-pav`) tapered cool-slate backdrop separation & grounded contact shadow
   assert.ok(SPIRIT_BACKDROPS["kite-master-pav"], "East Pavilion pale figure kite-master-pav registered in SPIRIT_BACKDROPS");
@@ -360,4 +360,8 @@ test("Round 40 G21: plane-indexed viewport & reflection frustum culling preserve
   const pavTint = npcZoneTint(456.2 * H, 71.4 * H, 0, H, "kite-master-pav");
   assert.ok(pavTint && pavTint[0] < 0.5, "kite-master-pav uses cool-slate contrast tint over bright East Pavilion limestone");
   assert.ok(gameSrc.includes('f.id === "kite-master-pav"'), "drawActorShadows grants stronger grounded contact shadow to East Pavilion pale figure");
+
+  // Round 42 G23: Pre-computed spirit backdrop cache, pre-filtered auraDefs & zero-alloc hot-loop buffers in game.ts
+  assert.ok(npcsSrc.includes("private readonly backdropCache = new Map") && npcsSrc.includes("private readonly auraDefs"), "NpcDraw caches static spirit backdrop bands & pre-filters auraDefs");
+  assert.ok(gameSrc.includes("private visFeetBuf") && gameSrc.includes("private lipActorsBuf") && gameSrc.includes("private actLightsBuf") && gameSrc.includes("SHADOW_TIERS"), "TesuGame reuses shadow/lip/light scratch buffers for lean FPS");
 });

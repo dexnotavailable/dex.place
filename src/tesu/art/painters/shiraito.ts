@@ -143,6 +143,20 @@ export interface GalleryP {
   head?: number;
 }
 
+/** Exact cavern ceiling y and dressed-stone step tread y along Prow Stair (shared by `stairgallery` & `caverndrip` for 0px alignment!). */
+export function prowStairHeights(pts: readonly number[], head: number, lx: number): { ceilY: number; stepY: number } {
+  const x0 = pts[0]!, y0 = pts[1]!;
+  const x1 = pts[pts.length - 2]!, y1 = pts[pts.length - 1]!;
+  const slope = (y1 - y0) / Math.max(1, x1 - x0);
+  const rlx = lx - x1;
+  const lineY = y1 + rlx * slope;
+  const stepY = y1 + (Math.floor(rlx / 15) + 0.5) * 15 * slope;
+  const rough = (fbm(rlx * 0.03, 3.1, 17, 3) - 0.5) * 48 + Math.abs(Math.sin(rlx * 0.045)) * 11.52;
+  const pU = clamp((lx - x0) / 26, 0, 1);
+  const portalCurve = (1 - pU) * (1 - pU) * 14;
+  return { ceilY: lineY - head + rough + portalCurve, stepY };
+}
+
 /**
  * The Prow Stair cut down the palace cliff (GDK A.4: a sheltered stair with the whole valley
  * open beside it): rough-hewn cavern ceiling, warm lantern-lit charcoal-sepia rock recess,
@@ -226,12 +240,26 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
           b.set(X, Y, mtR(STONE_RAMP, 0.829, X, Y, 0.1, 1));
           continue;
         }
-        // Stepped dressed-stone treads with worn sunlit noses & dark risers (matches court.stairrun lines 128-136 exact!)
+        // Stepped dressed-stone treads with worn sunlit noses, dark risers & subtle damp cavern seep sheen
         if (ly > ty) {
           const nose = ly - ty < 2.2;
           const riser = kStep > RUN - 2.2;
           const worn = nose && kStep > 4 && kStep < 10 && fbm(rlx * 0.4, 1.7, 23, 1) > 0.6 ? -0.12 : 0;
           const grainS = (fbm(rlx * 0.2, rly * 0.2, 29, 2) - 0.5) * 0.14;
+          // Round 42 W21: subtle cool wet-limestone dampness under the cavern seep bays (fades to 0 at 176 H join!)
+          const seepJoin = clamp((-rlx - 20) / 36, 0, 1);
+          const seepCol = vnoise1(lx / 24, 631);
+          if (seepJoin > 0.1 && seepCol > 0.64 && ly - ty < 4.5 && !riser) {
+            const wetK = (seepCol - 0.64) * 2.6 * seepJoin;
+            if (nose && wetK > 0.35 && bayer4(X, Y) < 0.38) {
+              b.set(X, Y, P.karst[3]!);
+              continue;
+            }
+            if (!nose && wetK > 0.30) {
+              b.set(X, Y, tone(P.karst, clamp(0.68 + (ly - ty) * 0.04, 0.56, 0.90), X, Y, 0.18));
+              continue;
+            }
+          }
           b.set(X, Y, mtR(STONE_RAMP, nose ? 0.94 + worn : riser ? 0.36 : 0.52 - (ly - ty) * 0.025 + grainS, X, Y, 0.1, 1));
           continue;
         }
@@ -290,6 +318,32 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
         const blockTone = (hash(bCol, course, 53) - 0.5) * 0.18;
         const n = fbm(rlx * 0.06, rly * 0.06, 13, 3);
         const relief = seam ? 0.36 : clamp(0.56 + (n - 0.5) * 0.42 + blockTone + ledgeLip, 0.28, 0.96);
+        // Round 42 W21: Natural cool wet-limestone karst seep streaks & damp ceiling crevices inside the cavern
+        // (unified P.karst[5..8] + subtle P.pine[3] ceiling crevice moss, 0 P.ink, 0 cyan paint stripes, fading smoothly to 0 before 176 H join!)
+        const seepJoin = clamp((-rlx - 18) / 36, 0, 1);
+        if (seepJoin > 0.02) {
+          // Subtle hanging damp moss wisps tucked into the deepest upper cavern ceiling crevices
+          if (dCeil < 10 && vnoise(lx / 4.8, ly / 4.2, 641) > 0.68 && vnoise1(lx / 14, 643) > 0.52) {
+            b.set(X, Y, dCeil < 4.5 ? P.moss[6]! : P.pine[3]!);
+            continue;
+          }
+          const seepWarp = (vnoise(lx / 20, ly / 24, 635) - 0.5) * 14;
+          const seepBand = vnoise1((lx + seepWarp) / 22, 631);
+          const streakN = vnoise((lx + seepWarp * 0.4) / 3.8, ly / 22, 637);
+          const wetRun = clamp((seepBand - 0.54) * 2.3, 0, 1) * (0.42 + 0.58 * streakN) * seepJoin * (1 - 0.28 * v);
+          if (wetRun > 0.30) {
+            const kTone = clamp(0.94 - glow * relief * 0.34 + (seam ? 0.08 : 0) - (streakN > 0.78 && dCeil > 12 ? 0.09 : 0), 0.64, 0.96);
+            // Tiny cool wet-slate specular mineral glint along active seep fissures (strictly P.karst, 0 teal streaks!)
+            if (streakN > 0.84 && wetRun > 0.50 && ((X + Y) & 1) === 0 && bayer4(X, Y) < 0.36) {
+              b.set(X, Y, glow > 0.52 ? P.karst[4]! : P.karst[5]!);
+              continue;
+            }
+            if (wetRun > 0.44 || bayer4(X, Y) < (wetRun - 0.30) / 0.14) {
+              b.set(X, Y, tone(P.karst, kTone, X, Y, 0.18));
+              continue;
+            }
+          }
+        }
         b.set(X, Y, mtR(STONE_RAMP, glow * relief, X, Y, 0.46, 1));
       }
     }
@@ -422,6 +476,111 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
       });
       // Hanging crimson silk tassel
       fill(c, lx - 1, cy + 31, lx + 1, cy + 36, (X, Y) => tnR(P.red, 0.72, X, Y, 0));
+    }
+  },
+});
+
+// --- Prow Stair live cavern water drips & glistening wet-limestone seep shimmer ----------------
+
+export interface CavernDripP {
+  /** Exact vertical drop from cavern ceiling rock tip (y = 0) to dressed-stone stair tread (y = drop), px. */
+  drop: number;
+  /** Phase offset in [0, 1) so adjacent vault bays drip naturally out of sync. */
+  phase?: number;
+  /** 0..7 seamless 8-frame swelling bead -> falling teardrop -> stone tread micro-splash cycle. */
+  frame?: number;
+}
+
+/**
+ * Live dripping underground cavern water droplets & glistening wet-limestone wall shimmer for Prow Stair
+ * (unified P.karst/P.jade/P.cloud highlights, 0 P.ink): a water bead swells beneath a tiny limestone drip tip,
+ * accelerates downward onto the exact stone tread, and bursts into a delicate wet-step micro-splash & ripple!
+ */
+export const caverndrip = definePainter<CavernDripP>("caverndrip", {
+  bounds(p) {
+    const drop = Math.max(24, p.drop);
+    return [-18, -6, 18, drop + 10];
+  },
+  paint(c, p) {
+    if (c.d < 0.45) return; // stay hidden in widest TESU panorama matching stairgallery's minLevel: 0.45
+    const b = c.buf;
+    const drop = Math.max(24, p.drop);
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    const ph = p.phase ?? 0;
+    const u = ((f / 8) + ph) % 1;
+    const ang = (f / 8 + ph) * Math.PI * 2;
+
+    // 1. Subtle small damp karst stalactite drip nub at ceiling tip (0, -3..+3) — unified P.karst, 0 P.ink
+    for (let dy = -3; dy <= 3; dy++) {
+      const hw = dy < 0 ? 3 : dy < 2 ? 2 : 1;
+      for (let dx = -hw; dx <= hw; dx++) {
+        const col = dx < 0 ? P.karst[6]! : dy >= 2 ? P.karst[5]! : P.karst[7]!;
+        b.set(Math.round(c.X(dx)), Math.round(c.Y(dy)), col);
+      }
+    }
+
+    // 2. Subtle glistening wet-limestone seep film glints trickling softly down the recessed cavern wall behind
+    const glints = Math.max(3, Math.floor(drop / 28));
+    for (let k = 0; k < glints; k++) {
+      const gx = (hash1(k * 7 + 3, c.seed + 19) - 0.5) * 14;
+      const gPh = ((f / 8) + ph + k * 0.27) % 1;
+      const gy = 8 + gPh * (drop - 16);
+      const pulse = Math.sin(ang + k * 2.1);
+      if (pulse < 0.15) continue;
+      const sx = Math.round(c.X(gx)), sy = Math.round(c.Y(gy));
+      b.set(sx, sy, pulse > 0.72 ? P.jade[0]! : P.jade[2]!);
+      if (pulse > 0.55) b.set(sx, sy - 1, P.karst[4]!);
+    }
+
+    // 3. Swelling bead -> accelerating teardrop -> crisp wet-tread micro-splash & shimmer ring
+    if (u < 0.28) {
+      // Phase A: swelling water bead clinging to limestone drip tip (grows 1..3 px before detaching)
+      const k = u / 0.28;
+      const by = Math.round(c.Y(3 + k * 2.2));
+      const bx = Math.round(c.X(0));
+      b.set(bx, by, k > 0.55 ? P.cloud[0]! : P.jade[0]!);
+      b.set(bx, by - 1, P.jade[1]!);
+      if (k > 0.45) {
+        b.set(bx - 1, by, P.jade[2]!);
+        b.set(bx + 1, by, P.ember[1]!); // subtle warm lantern reflection on water bead
+        b.set(bx, by + 1, P.cloud[1]!);
+      }
+    } else if (u < 0.76) {
+      // Phase B: gravity-accelerated falling water teardrop with slender glistening motion tail
+      const fallU = (u - 0.28) / 0.48;
+      const yPos = 5 + fallU * fallU * (drop - 6);
+      const tailLen = 2 + Math.round(fallU * 4);
+      const bx = Math.round(c.X(0));
+      const by = Math.round(c.Y(yPos));
+      b.set(bx, by, P.cloud[0]!);
+      b.set(bx, by - 1, P.cloud[1]!);
+      for (let t = 2; t <= tailLen; t++) {
+        if (yPos - t < 4) break;
+        b.set(bx, by - t, t <= 3 ? P.jade[0]! : P.jade[2]!);
+      }
+    } else {
+      // Phase C: delicate micro-splash crown & expanding wet-stone sheen ring right on the stair tread (y = drop)
+      const spU = (u - 0.76) / 0.24; // 0..1
+      const sy = Math.round(c.Y(drop));
+      const rad = 2 + Math.round(spU * 9);
+      // Expanding wet-tread horizontal sheen ripple (flattened perspective ellipse on stone step)
+      for (let dx = -rad; dx <= rad; dx++) {
+        const edge = Math.abs(dx) / Math.max(1, rad);
+        if (edge < 0.55 && spU > 0.35) continue;
+        if (edge > 0.75 || ((dx + f) & 1) === 0) {
+          const col = spU < 0.45 && edge > 0.7 ? P.cloud[1]! : spU < 0.7 ? P.jade[0]! : P.jade[2]!;
+          b.set(Math.round(c.X(dx)), sy + (edge > 0.85 ? 0 : 1), col);
+        }
+      }
+      // 3 crisp parabolic splash micro-droplets arcing 2..7 px up off the wet stone step
+      if (spU < 0.78) {
+        const arc = Math.sin((spU / 0.78) * Math.PI);
+        for (const [dir, reach, lift] of [[-1, 6.5, 5.5], [1, 7.0, 6.0], [0.25, 2.5, 7.5]] as const) {
+          const dx = dir * (1.2 + spU * reach);
+          const dy = drop - 1 - arc * lift;
+          b.set(Math.round(c.X(dx)), Math.round(c.Y(dy)), spU < 0.38 ? P.cloud[0]! : P.jade[0]!);
+        }
+      }
     }
   },
 });

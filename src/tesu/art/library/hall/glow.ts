@@ -409,8 +409,8 @@ export const picLamp = definePainter<PicLampP>("hall.piclamp", {
 // specular shimmer & rising ember motes for the Reading Nook standing floor lamp & Crane Desk lamp!
 // ---------------------------------------------------------------------------
 export interface LampGlowP {
-  kind: "stand" | "table" | "lantern";
-  /** For "stand": matches hall.lamp { w, h }; for "table": anchor is (lampX, deskTop); for "lantern": { w: rx, h: ry } centered on lantern. */
+  kind: "stand" | "table" | "lantern" | "desk";
+  /** For "stand": matches hall.lamp { w, h }; for "table"/"desk": anchor is (lampX, deskTop); for "lantern": { w: rx, h: ry } centered on lantern. */
   w?: number;
   h?: number;
   phase?: number;
@@ -426,6 +426,9 @@ export const lampGlow = definePainter<LampGlowP>("hall.lampglow", {
     if (p.kind === "lantern") {
       const rx = p.w ?? 8, ry = p.h ?? 9;
       return [-rx - 4, -ry - 6, rx + 4, ry + 6];
+    }
+    if (p.kind === "desk") {
+      return [-16, -54, 16, 4];
     }
     return [-20, -40, 20, 4];
   },
@@ -481,6 +484,35 @@ export const lampGlow = definePainter<LampGlowP>("hall.lampglow", {
       return;
     }
 
+    if (p.kind === "desk") {
+      // Hanko's 1F reception desk lamp (Round 42 P22): warm breathing candlelight strictly inside both oiled-paper
+      // panels (preserving the dark lacquer frame & center wooden muntin pixel-exact!) + warm desk surface catch.
+      const sh0 = -0.38 * 96, sh1 = -7;
+      rect(c, -8, sh0, 8, sh1, (X, Y, lx, ly) => {
+        const u = (lx + 8) / 16, v = (ly - sh0) / (sh1 - sh0);
+        if (u < 0.11 || u > 0.89 || v < 0.11 || v > 0.89 || Math.abs(u - 0.5) < 0.065) return 0;
+        const dCore = Math.hypot((u - (0.5 + sway * 1.3)) * 1.05, (v - (0.53 - flick * 0.05)) * 1.15);
+        if (dCore < 0.24 + flick * 0.10) return P.paper[0]!;
+        return tn(SCREEN, clamp(0.03 + dCore * (0.76 - flick * 0.22), 0, 0.94), X, Y, 0.28);
+      });
+      // Soft golden candlelight catch breathing on the counter directly under the lamp base
+      const matW = 9 + flick * 4.5;
+      rect(c, -matW, -1.8, matW, 0.2, (X, Y, lx) => {
+        const u = Math.abs(lx) / Math.max(1, matW);
+        if (u > 1) return 0;
+        if (u < 0.42) return flick > 0.52 ? P.paper[0]! : P.gold[0]!;
+        return ((X + Y) & 1) === 0 ? P.gold[1]! : 0;
+      });
+      // Two delicate warm golden dust motes drifting softly upward above the lacquer lamp cap
+      for (let i = 0; i < 2; i++) {
+        const t = ((f / 8) + i * 0.5) % 1;
+        const mx = Math.sin(ph + i * 2.5 + t * 3.6) * (2.5 + t * 3.2);
+        const my = sh0 - 2.5 - t * 12;
+        c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), t < 0.45 ? P.ember[0]! : P.gold[1]!);
+      }
+      return;
+    }
+
     // "table": Crane Desk scholar's hexagonal bronze-and-oiled-paper table lamp (anchor at lampX, deskTop)
     rect(c, -6.2, -21.5, 6.2, -6.2, (X, Y, lx, ly) => {
       const u = lx / 5.6;
@@ -506,6 +538,102 @@ export const lampGlow = definePainter<LampGlowP>("hall.lampglow", {
       const mx = Math.sin(ph + i * 2.7 + t * 3.8) * (3 + t * 4);
       const my = -23.5 - t * 14;
       c.buf.set(Math.round(c.X(mx)), Math.round(c.Y(my)), t < 0.45 ? P.ember[0]! : P.gold[1]!);
+    }
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Hall 1F glowing bronze braziers (Round 42 P22): live pulsing charcoal ember beds,
+// warm bronze-lip reflections & smoothly rising glowing ember sparks for both the
+// back-floor tripod brazier and foreground near-plane tripod brazier!
+// ---------------------------------------------------------------------------
+const BRAZIER_COALS: Ramp = [P.ember[1]!, P.ember[3]!, P.red[1]!, P.red[2]!, P.red[3]!, P.red[5]!];
+
+export interface BrazierGlowP {
+  kind: "back" | "near";
+  /** Back brazier unit scale `U` (plane px per H). */
+  u?: number;
+  /** Near brazier rim height above anchor `top` (px) and matching coal contour `seed`. */
+  top?: number;
+  seed?: number;
+  phase?: number;
+  frame?: number;
+}
+
+export const brazierGlow = definePainter<BrazierGlowP>("hall.brazierglow", {
+  bounds(p) {
+    if (p.kind === "near") {
+      const T = -(p.top ?? 172);
+      return [-52, T - 74, 52, T + 14];
+    }
+    const U = p.u ?? 80;
+    return [-0.46 * U, -1.55 * U, 0.46 * U, -0.68 * U];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const breath = 0.5 + 0.5 * Math.sin(ph) + 0.18 * Math.cos(ph * 2 + 0.9);
+    const seed = p.seed ?? 39;
+
+    if (p.kind === "near") {
+      const H = 96;
+      const T = -(p.top ?? 172), R = 0.5 * H, lipY = T + 6;
+      // 1. Live pulsing charcoal coals heaped over the exact near-plane brazier crown (rich fiery crimson-orange coals + select golden hot hearts)
+      rect(c, -R + 4, T - 10, R - 4, lipY, (X, Y, lx, ly) => {
+        const crown = lipY - (1 - (lx / (R - 4)) ** 2) * 10 + (vnoise(lx * 0.3, 1, seed) - 0.5) * 4;
+        if (ly < crown) return 0;
+        const n = vnoise(lx * 0.24, ly * 0.36, seed + 3);
+        const wave = 0.5 + 0.5 * Math.sin(ph + lx * 0.15 + n * 4.5);
+        // keep dark charred clinkers crisp between glowing coals
+        if (n > 0.64 && wave < 0.70) return 0;
+        const heat = clamp(0.34 + (ly - crown) / 13 + (n - 0.5) * 0.42 - wave * 0.30 - breath * 0.12, 0.04, 1);
+        if (heat < 0.14 && wave > 0.78 && ly - crown < 4.0) return P.ember[0]!;
+        return tn(BRAZIER_COALS, heat, X, Y, 0.35);
+      });
+      // 2. Subtle warm ember pulse catching the bronze rolled bowl lip directly beneath the coals
+      rect(c, -R + 6, lipY, R - 6, lipY + 2.6, (X, Y, lx) => {
+        const u = Math.abs(lx) / (R - 6);
+        if (u > 0.92) return 0;
+        const glow = (1 - u * u) * (0.45 + breath * 0.55);
+        if (glow < 0.38) return 0;
+        return ((X + Y + f) & 1) === 0 ? (glow > 0.78 ? P.ember[2]! : P.red[1]!) : 0;
+      });
+      // 3. Six smoothly rising glowing ember sparks drifting upward into `hall-smoke-near-brazier`
+      for (let i = 0; i < 6; i++) {
+        const t = ((f / 8) + hash(i, 3, seed)) % 1;
+        const baseX = (hash(i, 1, seed) - 0.5) * R * 1.15;
+        const sx = baseX + Math.sin(ph + i * 1.9 + t * 4.8) * (3.5 + t * 5.5);
+        const sy = T - 10 - t * 54;
+        if (t > 0.88 && ((f + i) & 1) === 0) continue;
+        const col = t < 0.28 ? P.ember[0]! : t < 0.62 ? P.ember[2]! : P.red[1]!;
+        const px = Math.round(c.X(sx)), py = Math.round(c.Y(sy));
+        c.buf.set(px, py, col);
+        if (t < 0.34) c.buf.set(px, py + 1, P.red[1]!);
+      }
+      return;
+    }
+
+    // "back": back-floor bronze tripod brazier at `(X(26.0), FY)` (`hall.clutter` `kind: "brazier"`)
+    const U = p.u ?? 80;
+    // 1. Live pulsing fiery crimson-orange charcoal ember bed sitting directly atop the bronze tripod rim
+    rect(c, -0.40 * U, -0.85 * U, 0.40 * U, -0.73 * U, (X, Y, lx, ly) => {
+      const u = lx / (0.40 * U);
+      const crown = -0.74 * U - (1 - u * u) * (0.095 * U);
+      if (ly < crown) return 0;
+      const n = vnoise(lx * 0.28, ly * 0.42, 71);
+      const pulse = 0.5 + 0.5 * Math.sin(ph + lx * 0.20 + n * 4.2);
+      if (n > 0.64 && pulse < 0.66) return 0;
+      const heat = clamp(0.32 + ((ly - crown) / (0.10 * U)) * 0.46 + (n - 0.5) * 0.36 - pulse * 0.30 - breath * 0.12, 0.04, 1);
+      if (heat < 0.14 && pulse > 0.76) return P.ember[0]!;
+      return tn(BRAZIER_COALS, heat, X, Y, 0.32);
+    });
+    // 2. Five tiny warm ember sparks rising gently from the back-floor brazier into `hall-smoke-brazier`
+    for (let i = 0; i < 5; i++) {
+      const t = ((f / 8) + i * 0.2 + hash(i, 4, 73) * 0.15) % 1;
+      const sx = (hash(i, 1, 73) - 0.5) * 0.58 * U + Math.sin(ph + i * 2.1 + t * 4.5) * (2.5 + t * 4.5);
+      const sy = -0.84 * U - t * 0.56 * U;
+      if (t > 0.86 && ((f + i) & 1) === 0) continue;
+      c.buf.set(Math.round(c.X(sx)), Math.round(c.Y(sy)), t < 0.34 ? P.ember[0]! : t < 0.68 ? P.ember[2]! : P.red[1]!);
     }
   },
 });

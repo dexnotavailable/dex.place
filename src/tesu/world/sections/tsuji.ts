@@ -212,6 +212,9 @@ function eastward(b: WorldBuilder): void {
   b.wall({ x: PAV_X0 - h(0.05), y0: floors[2]! - h(3), y1: floors[2]! + h(0.1), reason: "rail", from: "right" });
   // --- the Kite Line: a big kite on its line from the kite station up over the land to the
   // Peak, one way, about 22 s; it waits at the station again after
+  // Ceremonial 4F Kite Summit launch windsock mast (open west prow) & glowing deck wind-beacon post (Round 42 P22)
+  b.sprite({ id: "east-pav-summit-windsock", plane: "play", kind: "pav.summitwindsock", x: h(455.02), y: floors[3]!, p: { variant: "mast", dir: -1, phase: 0.12 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7910 });
+  b.sprite({ id: "east-pav-summit-beacon", plane: "play", kind: "pav.summitwindsock", x: h(458.55), y: floors[3]!, p: { variant: "beacon", dir: -1, phase: 0.54 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7911 });
   b.usable({ id: "kite-station", x0: PAV_X1 - h(2.6), y0: floors[3]! - h(1.6), x1: PAV_X1 - h(0.4), y1: floors[3]!, label: "fly the Kite Line", action: { kind: "ride", ride: "kite-line", dir: 1 } });
   const kh = h(1.1);
   const kp: number[] = [];

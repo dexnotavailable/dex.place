@@ -12,7 +12,7 @@ import type { Camera as LabCamera } from "../lab/engine/camera.ts";
 import type { Lighting, Renderer as LabRenderer } from "../lab/engine/renderer.ts";
 import { Vfx } from "../lab/engine/vfx.ts";
 import { Feel } from "../lab/game/feel.ts";
-import { ART_PX, dismountFlourish, FEEL, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
+import { ART_PX, dismountFlourish, FEEL, launchFlourish, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
 import { Fx } from "./fx/fx.ts";
 import { ZhushaDraw } from "./zhusha/draw.ts";
 import { NpcDraw } from "./cast/npcs.ts";
@@ -193,6 +193,28 @@ const LIP_COLOURS: Record<Surface, [[number, number, number], [number, number, n
   water: [rgb("#b6e2df"), rgb("#7ab5b3")],
 };
 const HALL_WOOD_LIP: [[number, number, number], [number, number, number]] = [rgb("#5c4432"), rgb("#36261b")];
+const SHADOW_INK: [number, number, number] = [0.06, 0.05, 0.09];
+const SHADOW_TIERS: readonly [number, number, number][] = [
+  [1.0, 2.5, 0.14],
+  [0.74, 2.0, 0.24],
+  [0.48, 1.5, 0.34],
+];
+const HP_LANTERN_X: readonly number[] = [81.6, 93.8, 98.9, 107.1, 113.5, 119.6, 124.2, 132.8, 140.0, 146.6, 153.8, 164.2, 172.4, 178.9, 188.3];
+const HP_CARGO_X: readonly number[] = [92.9, 106.2, 120.6, 133.4, 173.4, 187.2, 202.9];
+const HP_SHOP_X: readonly number[] = [85.0, 91.0, 116.5, 128.5, 143.2, 168.5, 181.2];
+const HALL_GROUND_LIGHTS: readonly [number, number, number, number][] = [
+  [2.2, 2.3, 210, 0.85], [6.0, 2.2, 210, 0.88], [9.8, 2.3, 220, 0.92],
+  [12.4, 2.0, 230, 1.05], [15.2, 2.0, 230, 1.05],
+  [21.6, 2.2, 210, 0.90], [26.8, 2.0, 230, 1.02], [30.8, 2.1, 210, 0.88],
+];
+const PROW_ARCH_LIGHTS: readonly [number, number][] = [[182.6, 61.2], [179.4, 63.3], [176.2, 65.4], [173.0, 67.5]];
+const YUEMEN_POLE_LIGHTS: readonly number[] = [342.4, 347.2, 352.6, 357.4, 361.9, 366.0];
+const LIGHT_HALL_WARM: [number, number, number] = [1.0, 0.76, 0.40];
+const LIGHT_HALL_SKY: [number, number, number] = [0.86, 0.94, 1.0];
+const LIGHT_PROW_AMBER: [number, number, number] = [1.0, 0.62, 0.28];
+const LIGHT_HP_CRIMSON: [number, number, number] = [1.0, 0.68, 0.34];
+const LIGHT_YUEMEN_GOLD: [number, number, number] = [1.0, 0.74, 0.36];
+const LIGHT_LIFT_AMBER: [number, number, number] = [1.0, 0.76, 0.38];
 
 /** A plate tile of the opening set: first and last T the opening's camera has it on screen; rank: what for (game.ts warmPlan). */
 interface WarmTile {
@@ -363,6 +385,10 @@ export class TesuGame {
   private scratchCam = new Camera();
   /** Reused per-frame plane-draw map (avoids per-frame Map + array allocations in render()). */
   private planeDraws = new Map<PlaneId, PlaneDraw>();
+  /** Reused per-frame actor/shadow/light scratch buffers (zero GC churn on 60–180 Hz hot loop). */
+  private visFeetBuf: { id: string; x: number; y: number; halfW: number }[] = [];
+  private lipActorsBuf: { x: number; y: number; halfW: number; walk: Walk | null }[] = [];
+  private actLightsBuf: PointLight[] = [];
   /** Cached Yuemen Flume polyline for 1:1 pixel-art rushing water ribbon & wake rendering. */
   private flumePts: readonly number[] | null = null;
   /** Instantaneous rider velocity `[vx, vy]` (world px/tick) during active rides for spray wake alignment. */
@@ -1732,8 +1758,13 @@ export class TesuGame {
       this.player.facing = Math.abs(dvx) > 1 ? (dvx > 0 ? 1 : -1) : u.action.dir;
       const rideId = u.action.ride;
       const rDef = this.world.rides.find((rd) => rd.id === rideId);
-      if (rideId === "kite-line") this.player.ridePose("ride_kite");
-      else if (rDef?.slide) this.player.ridePose(this.rides.slope() > 0.32 ? "ride_flume_steep" : "ride_flume");
+      if (rideId === "kite-line") {
+        this.player.ridePose("ride_kite");
+        launchFlourish("kite-line", { x: b.x, y: b.y, facing: this.player.facing as 1 | -1 }, this.vfx, {
+          reducedMotion: this.feel.reducedMotion,
+        });
+        this.feel.sound("tink", 0.55);
+      } else if (rDef?.slide) this.player.ridePose(this.rides.slope() > 0.32 ? "ride_flume_steep" : "ride_flume");
       this.frozen = Math.max(this.frozen, 2);
       this.syncRidingHud();
       this.feel.sound("lift-start", 1);
@@ -2047,15 +2078,10 @@ export class TesuGame {
    * props/overhangs (Round 29 Directive 3: physical shading depth preventing flat sticker cut-outs).
    */
   private drawActorShadows(r: WorldRenderer, cam: CamState): void {
-    const ink: [number, number, number] = [0.06, 0.05, 0.09];
     const ellipse = (cx: number, cy: number, rx: number, slope: number, strength: number): void => {
       if (strength <= 0.03 || rx < 4) return;
-      const tiers: [number, number, number][] = [
-        [1.0, 2.5, 0.14 * strength],
-        [0.74, 2.0, 0.24 * strength],
-        [0.48, 1.5, 0.34 * strength],
-      ];
-      for (const [f, hPx, a] of tiers) {
+      for (const [f, hPx, baseA] of SHADOW_TIERS) {
+        const a = baseA * strength;
         const hw = Math.max(2, Math.round(rx * f));
         if (Math.abs(slope) > 0.05) {
           // Segmented slope-following shadow strip so shadows hug Gate Road, Shiraito & Yuemen ramps
@@ -2065,10 +2091,10 @@ export class TesuGame {
             const sx = Math.round(cx - hw + i * sw);
             const dx = sx + sw * 0.5 - cx;
             const sy = Math.round(cy + dx * slope - hPx * 0.45);
-            r.rect(sx, sy, sw, Math.max(1, Math.round(hPx)), ink, 1, a);
+            r.rect(sx, sy, sw, Math.max(1, Math.round(hPx)), SHADOW_INK, 1, a);
           }
         } else {
-          r.rect(Math.round(cx - hw), Math.round(cy - hPx * 0.45), hw * 2, Math.max(1, Math.round(hPx)), ink, 1, a);
+          r.rect(Math.round(cx - hw), Math.round(cy - hPx * 0.45), hw * 2, Math.max(1, Math.round(hPx)), SHADOW_INK, 1, a);
         }
       }
     };
@@ -2077,20 +2103,20 @@ export class TesuGame {
     if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) {
       const qy = 196 * H;
       const halfW = (cam.W / Math.max(0.25, cam.zoom)) * 0.65 + 200;
-      for (const lx of [81.6, 93.8, 98.9, 107.1, 113.5, 119.6, 124.2, 132.8, 140.0, 146.6, 153.8, 164.2, 172.4, 178.9, 188.3]) {
+      for (const lx of HP_LANTERN_X) {
         if (Math.abs(lx * H - cam.cx) <= halfW) ellipse(lx * H, qy + 1, 20, 0, 0.72);
       }
-      for (const cxH of [92.9, 106.2, 120.6, 133.4, 173.4, 187.2, 202.9]) {
+      for (const cxH of HP_CARGO_X) {
         if (Math.abs(cxH * H - cam.cx) <= halfW) ellipse(cxH * H, qy + 1, 30, 0, 0.78);
       }
-      for (const shX of [85.0, 91.0, 116.5, 128.5, 143.2, 168.5, 181.2]) {
-        if (Math.abs(shX * H - cam.cx) <= halfW) r.rect(Math.round(shX * H - 115), Math.round(qy - 1), 230, 3, ink, 1, 0.16);
+      for (const shX of HP_SHOP_X) {
+        if (Math.abs(shX * H - cam.cx) <= halfW) r.rect(Math.round(shX * H - 115), Math.round(qy - 1), 230, 3, SHADOW_INK, 1, 0.16);
       }
     }
 
-    // 2. Grounded contact occlusion shadows under visible cast NPCs (scaled cleanly to canon body width;
-    // slightly richer foot anchor under pale cliffside figures Mizuha & East Pavilion Kite Master)
-    for (const f of this.npcs.groundedFeet(this.time, cam)) {
+    // 2. Grounded contact occlusion shadows under visible cast NPCs (cached into visFeetBuf for drawGroundLip reuse!)
+    const feet = this.npcs.groundedFeet(this.time, cam, this.visFeetBuf);
+    for (const f of feet) {
       const slope = this.collision.slopeAt(f.x, f.y);
       const paleCliff = f.id === "kite-master" || f.id === "kite-master-pav";
       const strength = paleCliff ? 1.28 : 1;
@@ -2117,13 +2143,14 @@ export class TesuGame {
    * Foreground ground-lip bevel overdraw (z behind-by-1): covers the bottom 1-2px of grounded boots along
    * the exact walk polyline (flat decks, ramps, and stairs) so soles tuck behind planks/kerbs seamlessly.
    */
-  private drawGroundLip(r: WorldRenderer, cam: CamState, s: number, focus: [number, number]): void {
+  private drawGroundLip(r: WorldRenderer, _cam: CamState, s: number, focus: [number, number]): void {
     const pb = this.player.body;
-    const actors: { x: number; y: number; halfW: number; walk: Walk | null }[] = [];
+    const actors = this.lipActorsBuf;
+    actors.length = 0;
     if (pb.grounded && this.player.ink < 1 && !this.player.anim.hidden && this.fade < 1) {
       actors.push({ x: pb.x, y: pb.y, halfW: 13, walk: this.collision.standingOn });
     }
-    for (const f of this.npcs.groundedFeet(this.time, cam)) {
+    for (const f of this.visFeetBuf) {
       const g = this.collision.groundBelow(f.x, f.y - 24);
       if (g && Math.abs(g.y - f.y) <= 24) actors.push({ x: f.x, y: f.y, halfW: f.halfW, walk: g.walk });
     }
@@ -2174,57 +2201,48 @@ export class TesuGame {
   /** Local environmental point lights (Hall lanterns & Moon Gate sky spill, Prow Stair arches, Hoài Phố lantern posts). */
   private zoneActorLights(base: readonly PointLight[]): PointLight[] {
     const b = this.player.body;
-    const out: PointLight[] = [...base];
+    const out = this.actLightsBuf;
+    out.length = 0;
+    for (let i = 0; i < base.length; i++) out.push(base[i]!);
     const t = this.time;
     const pulse = (i: number): number => 0.94 + 0.06 * Math.sin(t * 3.8 + i * 1.73);
     if (b.y >= INTERIOR_Y) {
       const fy = 292 * H, gy = fy - 7.2 * H, x0 = 130 * H;
-      const warm: [number, number, number] = [1.0, 0.76, 0.40];
-      // Hanging hall lanterns & service lamps (Notice Wall, Sponsors, Offering, Hanko's Desk, Map, Nook/Seo, Crane Desk)
-      const hallGround: [number, number, number, number][] = [
-        [2.2, 2.3, 210, 0.85], [6.0, 2.2, 210, 0.88], [9.8, 2.3, 220, 0.92],
-        [12.4, 2.0, 230, 1.05], [15.2, 2.0, 230, 1.05],
-        [21.6, 2.2, 210, 0.90], [26.8, 2.0, 230, 1.02], [30.8, 2.1, 210, 0.88],
-      ];
-      hallGround.forEach(([ox, up, rad, inten], i) => {
-        out.push({ x: x0 + ox * H, y: fy - up * H, height: 48, radius: rad, colour: warm, intensity: inten * pulse(i) });
-      });
+      for (let i = 0; i < HALL_GROUND_LIGHTS.length; i++) {
+        const [ox, up, rad, inten] = HALL_GROUND_LIGHTS[i]!;
+        out.push({ x: x0 + ox * H, y: fy - up * H, height: 48, radius: rad, colour: LIGHT_HALL_WARM, intensity: inten * pulse(i) });
+      }
       // Open Moon Gate outdoor daylight spill at X(17.85)
-      out.push({ x: x0 + 17.85 * H, y: fy - 1.9 * H, height: 64, radius: 290, colour: [0.86, 0.94, 1.0], intensity: 1.05 });
+      out.push({ x: x0 + 17.85 * H, y: fy - 1.9 * H, height: 64, radius: 290, colour: LIGHT_HALL_SKY, intensity: 1.05 });
       // Long Gallery upstairs lamps
       for (let i = 0; i < 4; i++) {
-        out.push({ x: x0 + (5.8 + i * 5.2) * H, y: gy - 2.3 * H, height: 46, radius: 230, colour: warm, intensity: 0.92 * pulse(i + 12) });
+        out.push({ x: x0 + (5.8 + i * 5.2) * H, y: gy - 2.3 * H, height: 46, radius: 230, colour: LIGHT_HALL_WARM, intensity: 0.92 * pulse(i + 12) });
       }
     } else if (b.x >= 168 * H && b.x <= 187 * H && b.y >= 58 * H && b.y <= 76 * H) {
       // Prow Stair vaulted tunnel hanging red-amber lanterns
-      const amber: [number, number, number] = [1.0, 0.62, 0.28];
-      const arches: [number, number][] = [
-        [182.6, 61.2], [179.4, 63.3], [176.2, 65.4], [173.0, 67.5],
-      ];
-      arches.forEach(([ax, ay], i) => {
-        out.push({ x: ax * H, y: ay * H, height: 34, radius: 190, colour: amber, intensity: 1.08 * pulse(i + 20) });
-      });
+      for (let i = 0; i < PROW_ARCH_LIGHTS.length; i++) {
+        const [ax, ay] = PROW_ARCH_LIGHTS[i]!;
+        out.push({ x: ax * H, y: ay * H, height: 34, radius: 190, colour: LIGHT_PROW_AMBER, intensity: 1.08 * pulse(i + 20) });
+      }
     } else if (b.y >= 186 * H) {
       // Hoài Phố street lantern standards along the harbour quay & stilt boardwalk
       const quayY = 196 * H;
-      const crimsonGlow: [number, number, number] = [1.0, 0.68, 0.34];
-      const posts = [81.6, 93.8, 98.9, 107.1, 113.5, 119.6, 124.2, 132.8, 140.0, 146.6, 153.8, 164.2, 172.4, 178.9, 188.3];
-      posts.forEach((px, i) => {
-        if (Math.abs(px * H - b.x) > 7 * H) return;
-        out.push({ x: px * H, y: quayY - 1.35 * H, height: 38, radius: 175, colour: crimsonGlow, intensity: 0.68 * pulse(i + 30) });
-      });
+      for (let i = 0; i < HP_LANTERN_X.length; i++) {
+        const px = HP_LANTERN_X[i]!;
+        if (Math.abs(px * H - b.x) > 7 * H) continue;
+        out.push({ x: px * H, y: quayY - 1.35 * H, height: 38, radius: 175, colour: LIGHT_HP_CRIMSON, intensity: 0.68 * pulse(i + 30) });
+      }
     } else if (b.x >= 332 * H && b.x <= 372 * H && b.y >= 94 * H && b.y <= 116 * H) {
       // Yuemen night-market lantern poles cast warm golden rim-light onto Black Lotus, Hayate, Hinoe & Zhusha
-      const lanternGold: [number, number, number] = [1.0, 0.74, 0.36];
-      const poles = [342.4, 347.2, 352.6, 357.4, 361.9, 366.0];
-      poles.forEach((px, i) => {
+      for (let i = 0; i < YUEMEN_POLE_LIGHTS.length; i++) {
+        const px = YUEMEN_POLE_LIGHTS[i]!;
         const dx = (px - 355) * H;
         const ry = 125 * H - Math.sqrt(Math.max(0, 25 * H * 25 * H - dx * dx));
-        out.push({ x: px * H, y: ry - 1.55 * H, height: 42, radius: 220, colour: lanternGold, intensity: 0.78 * pulse(i + 50) });
-      });
+        out.push({ x: px * H, y: ry - 1.55 * H, height: 42, radius: 220, colour: LIGHT_YUEMEN_GOLD, intensity: 0.78 * pulse(i + 50) });
+      }
     } else if (b.x >= 96 * H && b.x <= 114 * H && b.y < 76 * H) {
       // Kagami east jetty waterwheel lift lantern casts warm amber rim-light onto npc-m5 & Zhusha
-      out.push({ x: 107.4 * H - 63, y: 62 * H - 131, height: 38, radius: 220, colour: [1.0, 0.76, 0.38], intensity: 0.82 * pulse(41) });
+      out.push({ x: 107.4 * H - 63, y: 62 * H - 131, height: 38, radius: 220, colour: LIGHT_LIFT_AMBER, intensity: 0.82 * pulse(41) });
     }
     return out;
   }

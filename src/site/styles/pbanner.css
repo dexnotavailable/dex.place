@@ -284,6 +284,11 @@
 .pban__link:focus-visible,
 .pban .btn:focus-visible,
 .pban .dh__crumbs a:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; box-shadow: 0 0 0 2px rgb(14 11 20); }
+/* Elevated dark-glass surface for .btn--ink ("World") inside the dark banner so it reads unmistakably as a button */
+.pban .btn--ink { --btn-bg: rgb(255 255 255 / 0.14); --btn-fg: #fff; --px-a: var(--gold); }
+@media (hover: hover) {
+  .pban .btn--ink:hover { --btn-bg: rgb(255 255 255 / 0.24); }
+}
 .pban__acts .pban__main { transition: translate 400ms var(--ease-out); }
 
 /* the name's characters for the entrance, each in the name's mask; the link keeps its words for screen readers */

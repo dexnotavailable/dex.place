@@ -89,7 +89,7 @@
   border: 0;
   box-shadow: 0 3px 14px rgb(31 23 41 / 0.06);
 }
-.fact p { font-size: 1.0625rem; line-height: 1.5; }
+.fact p { font-size: 1rem; line-height: 1.6; }
 
 .get {
   display: grid;
@@ -101,7 +101,7 @@
   box-shadow: 0 4px 18px rgb(31 23 41 / 0.07);
 }
 .get .proj__h2 { margin-bottom: 4px; }
-.get--none { background: var(--bg-2); border: var(--bw) dashed var(--line-2); box-shadow: none; }
+.get--none { background: var(--panel-2); border: 0; box-shadow: none; }
 .pspec { display: flex; flex-wrap: wrap; gap: 8px; }
 .pspec > div { display: flex; border: 0; }
 .pspec dt { display: flex; align-items: center; padding: 0 9px; background: var(--fg); color: var(--on-accent); font: 400 var(--fs-12) / 1 var(--f-label); letter-spacing: 0.06em; text-transform: uppercase; }

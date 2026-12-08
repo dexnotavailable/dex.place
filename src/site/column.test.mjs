@@ -142,7 +142,7 @@ test("every column page has the game screen on top and the jetty at the bottom; 
     assert.match(body, /role="status">loading the world</, path);
     assert.ok(body.indexOf("data-jetty") > body.indexOf('class="ftr"'), `${path}: the jetty is the bottom of the page`);
     assert.doesNotMatch(body, /data-sky/, `${path}: no sky behind the page (it is white, with windows)`);
-    if (path !== "/") assert.match(body, /scrollTo\(0,w\.offsetHeight\)/, `${path} lands on its section`);
+    if (path !== "/") assert.match(body, /scrollTo\(\{top:w\.offsetHeight,behavior:"instant"\}\)/, `${path} lands on its section`);
   }
   const doc = shell({ meta: meta("docs", "/docs/some-doc/"), main: "<p>x</p>" }).body;
   assert.doesNotMatch(doc, /data-world-mount|data-jetty/);
@@ -888,6 +888,15 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(galCss, /@media \(max-height: 520px\) \{[\s\S]*?\.piece__img, \.piece--l \.piece__img \{ min-height: 0; max-height: calc\(100svh - 208px\); \}/);
   assert.match(ykCss, /\.dlf__guide \.link, \.ykh__file \.link \{ display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;/);
   assert.match(pagesV2Css, /\.dh__date \.dblock__d \{ font-size: 2rem; \}/);
+  // Round 42 guards: ST21 zero 16px/80px subpage top-edge black bar (#site/#main scroll-margin-top, instant snap,
+  // resize sync in column.ts), frosted dark-glass .pban .btn--ink, whole-pixel 1rem .fact p, borderless .get--none
+  assert.match(baseCss, /#site \{ scroll-margin-top: calc\(-1 \* \(var\(--hdr-h\) \+ 16px\)\); \}/);
+  assert.match(baseCss, /#main \{ scroll-margin-top: -16px; \}/);
+  assert.match(docsCss, /html:has\(\.prose\) #site \{ scroll-margin-top: 0; \}\s*html:has\(\.prose\) #main \{ scroll-margin-top: var\(--hdr-h\); \}/);
+  assert.match(col, /if \(!home && prevGsH > 0 && gsH > prevGsH && Math\.abs\(window\.scrollY - prevGsH\) <= 2\)/);
+  assert.match(pbanCss, /\.pban \.btn--ink \{ --btn-bg: rgb\(255 255 255 \/ 0\.14\);/);
+  assert.match(landingCss, /\.fact p \{ font-size: 1rem; line-height: 1\.6; \}/);
+  assert.match(landingCss, /\.get--none \{ background: var\(--panel-2\); border: 0; box-shadow: none; \}/);
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

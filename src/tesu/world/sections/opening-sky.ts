@@ -116,6 +116,11 @@ export const FALL_CLOUDS: readonly FallCloud[] = [
   // --- under the deck (10-12 s): sunlit cumulus billows rushing past the frame's foot
   { id: "fall-bank-deck-e", plane: "back", T: 10.617, fx: 0.87, fy: 1.49, cloud: "px-heap", low: true },
   { id: "fall-bank-deck-m", plane: "back", T: 10.617, fx: 0.5, fy: 1.09, cloud: "px-puff-l", low: true },
+  // --- Round 42 S19 mid-dive flanking mid-plane cumulus towers & pre-deck rushing puff (appended last -> 0 reseed!)
+  // Closes the T=5.6..7.8s mid-plane parallax gap (continuous far+mid+back 3-plane depth, paper column 0.40..0.62 clear!)
+  { id: "fall-tower-mid-w", plane: "mid", T: 4.4, fx: 0.04, fy: 0.96, cloud: "px-tower-m" },
+  { id: "fall-tower-mid-e", plane: "mid", T: 7.4, fx: 0.98, fy: 0.96, cloud: "px-tower-s" },
+  { id: "fall-puff-deck-e", plane: "back", T: 9.2, fx: 0.96, fy: 0.72, cloud: "px-puff-m" },
 ];
 
 /**
@@ -809,6 +814,22 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     under: true,
     fade: 0.34,
     seed: 7919 * 9477,
+  });
+  // Round 42 S19 — Ink Palace East & Prize Court Prow drifting distant silk wisp (strictly east of Kagami, 0 reseed!)
+  b.sprite({
+    id: "air-wisps-court-e",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1760 / rf,
+    y: LAKE_Y - 176 / rf,
+    p: { w: 162, h: 40, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.6, ax: 3, px: 12.0, ph: 1.4 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9479,
   });
 }
 

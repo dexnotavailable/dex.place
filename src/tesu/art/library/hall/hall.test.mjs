@@ -778,4 +778,25 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   checkAnimDiff("bridgeflags", epFlags.p, 0, 4, 800);
   checkAnimDiff("pav.stairlantern", { crimson: false }, 2, 6, 180);
   checkAnimDiff("pav.stairlantern", { crimson: true }, 2, 6, 180);
+
+  // Round 42 P22: East Pavilion 4F Kite Summit ceremonial billowing windsock mast & glowing deck wind-beacon
+  // (`pav.summitwindsock`) + Hall of Works 1F warm reception desk lamp (`hall.lampglow` `kind: "desk"`) &
+  // both glowing charcoal bronze braziers (`hall.brazierglow` back + near w/ `noSparks: true` zero doubles)!
+  const summitSock = w.sprites.find((s) => s.id === "east-pav-summit-windsock" && s.kind === "pav.summitwindsock");
+  const summitBeacon = w.sprites.find((s) => s.id === "east-pav-summit-beacon" && s.kind === "pav.summitwindsock");
+  assert.ok(summitSock && (summitSock.frames ?? 1) >= 8 && (summitSock.fps ?? 0) >= 6, `East Pavilion 4F summit windsock live (${summitSock?.frames}f @ ${summitSock?.fps}fps)`);
+  assert.ok(summitBeacon && (summitBeacon.frames ?? 1) >= 8 && (summitBeacon.fps ?? 0) >= 6, `East Pavilion 4F summit beacon live (${summitBeacon?.frames}f @ ${summitBeacon?.fps}fps)`);
+  const deskLamp = w.sprites.find((s) => s.id === "hall-lamp-desk-glow" && s.kind === "hall.lampglow");
+  const backBrazier = w.sprites.find((s) => s.id === "hall-brazier-back-glow" && s.kind === "hall.brazierglow" && s.plane === "back");
+  const nearBrazier = w.sprites.find((s) => s.id === "hall-brazier-near-glow" && s.kind === "hall.brazierglow" && s.plane === "near");
+  assert.ok(deskLamp && (deskLamp.frames ?? 1) >= 8 && (deskLamp.fps ?? 0) >= 5, `Hanko 1F desk lamp live (${deskLamp?.frames}f @ ${deskLamp?.fps}fps)`);
+  assert.ok(backBrazier && (backBrazier.frames ?? 1) >= 8 && (backBrazier.fps ?? 0) >= 6, `Hall 1F back brazier live (${backBrazier?.frames}f @ ${backBrazier?.fps}fps)`);
+  assert.ok(nearBrazier && (nearBrazier.frames ?? 1) >= 8 && (nearBrazier.fps ?? 0) >= 6, `Hall 1F near brazier live (${nearBrazier?.frames}f @ ${nearBrazier?.fps}fps)`);
+  const nearBrazierPc = w.pieces.find((p) => p.kind === "hall.nearfoot" && p.p.kind === "brazier");
+  assert.equal(nearBrazierPc?.p.noSparks, true, "hall.nearfoot brazier sets noSparks:true so live hall.brazierglow has zero frozen static sparks");
+  checkAnimDiff("pav.summitwindsock", summitSock.p, 0, 4, 1200);
+  checkAnimDiff("pav.summitwindsock", summitBeacon.p, 0, 4, 300);
+  checkAnimDiff("hall.lampglow", deskLamp.p, 0, 4, 80);
+  checkAnimDiff("hall.brazierglow", backBrazier.p, 0, 4, 100);
+  checkAnimDiff("hall.brazierglow", nearBrazier.p, 0, 4, 250);
 });

@@ -31,6 +31,11 @@ html {
    scroll-padding above counts the header's own spot as "hidden" and the
    page jumps up to reveal it. */
 .hdr, .hdr * { scroll-margin-top: calc(-1 * (var(--hdr-h) + 16px)); }
+/* #site opens at the sticky header's own top edge and #main sits directly below the 64px header:
+   counteract html's 80px scroll-padding-top so #site, #main, and main.scrollIntoView() land flush at hdrTop=0
+   instead of undershooting 16px or 80px into the black .world cover above the sticky navbar. */
+#site { scroll-margin-top: calc(-1 * (var(--hdr-h) + 16px)); }
+#main { scroll-margin-top: -16px; }
 
 body {
   margin: 0;

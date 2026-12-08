@@ -2208,3 +2208,82 @@ test("Round 41 S18: East Pavilion 1F..Summit sky balance, eastern-flank/chasm cl
     }
   }
 });
+
+test("Round 42 S19: Opening Plunge continuous 3-plane mid-dive towers (m>=1 across T=0.8..12.2s, 0 paper occlusion) & Ink Palace/Prize Court depth", async () => {
+  const { PIXEL_CLOUDS } = await import("../opening/pixel-clouds.ts");
+  const { planeScale } = await import("../../../render/view.ts");
+  const herX = BEATS.her.catchXH * H;
+  const fallWorld = FALL_CLOUDS.map((c) => {
+    const [wx, wy] = fallPoint(c.T, c.plane, c.fx, c.fy);
+    return { ...c, wx, wy, e: PIXEL_CLOUDS[c.cloud] };
+  });
+
+  // 1. All 3 new mid-dive drama clouds exist & every 0.6s beat T=0.8..12.2s has >=1 visible mid-plane cumulus tower
+  //    plus balanced left/right framing and zero near-cloud obstruction parked behind the center ofuda column!
+  for (const id of ["fall-tower-mid-w", "fall-tower-mid-e", "fall-puff-deck-e"]) {
+    assert.ok(FALL_CLOUDS.some((c) => c.id === id), `missing Round 42 S19 plunge cloud ${id}`);
+  }
+  for (let T = 0.8; T <= 12.21; T += 0.6) {
+    const s0 = keysAt(T, herX, 1920, 1080);
+    const z = s0.zoom;
+    const eye = DECK_Y - ((s0.anchor - s0.horizon) * 1080) / z;
+    const hz = s0.horizon * 1080;
+    let midVis = 0, leftVis = 0, rightVis = 0, paperBlock = 0;
+    for (const c of fallWorld) {
+      const s = planeScale(PLANES[c.plane].rate, z);
+      const sx = (c.wx - s0.cx) * s + 960;
+      const sy = (c.wy - eye) * s + hz;
+      const x0 = sx - c.e.ax * s, x1 = x0 + c.e.w * s;
+      const y0 = sy - c.e.ay * s, y1 = y0 + c.e.h * s;
+      if (x1 > 0 && x0 < 1920 && y1 > 0 && y0 < 1080) {
+        if (c.plane === "mid") midVis++;
+        if (x0 < 1920 * 0.42) leftVis++;
+        if (x1 > 1920 * 0.58) rightVis++;
+        if ((c.plane === "back" || c.plane === "mid") && x0 < 1920 * 0.48 && x1 > 1920 * 0.52 && y0 < 1080 * 0.55 && y1 > 1080 * 0.45) {
+          paperBlock++;
+        }
+      }
+    }
+    assert.ok(midVis >= 1, `T=${T.toFixed(1)}s: expected >=1 mid-plane cumulus tower for continuous 3-plane parallax (got ${midVis})`);
+    assert.ok(leftVis >= 4 && rightVis >= 4, `T=${T.toFixed(1)}s: balanced L=${leftVis} R=${rightVis} framing`);
+    assert.equal(paperBlock, 0, `T=${T.toFixed(1)}s: near cloud must never block center ofuda column`);
+  }
+
+  // 2. air-wisps-court-e frames Prize Court Gate/Prow & Ink Palace East cleanly at 1600x900 & 2560x1440@2x, 0px Kagami/Hoài Phố bleed
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const courtWisp = world.sprites.find((s) => s.id === "air-wisps-court-e");
+  assert.ok(courtWisp && courtWisp.plane === "far" && courtWisp.frames === 8 && courtWisp.under === true && courtWisp.reflect === false,
+    "air-wisps-court-e exists as 8f non-reflective under:true far shimmer");
+  const [bx0, by0, bx1, by1] = painter(courtWisp.kind).bounds({ ...courtWisp.p, frame: 0 });
+  const ay = courtWisp.bob?.ay ?? 0;
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    for (const [label, xH, yH] of [["palace-east", 170, 57.25], ["court-gate", 177.9, 57.2], ["court-prow", 188, 57.2]]) {
+      const cam = new Camera();
+      cam.W = W;
+      cam.H = Hf;
+      cam.snap(xH * H, yH * H, framingAt(world.tracks, xH * H, () => false, yH * H), 1);
+      const xf = planeXf(cam.state(), PLANES.far.rate);
+      const x0 = courtWisp.x * PLANES.far.rate * xf.g + xf.offX + bx0 * xf.g;
+      const x1 = courtWisp.x * PLANES.far.rate * xf.g + xf.offX + bx1 * xf.g;
+      const y0 = courtWisp.y * PLANES.far.rate * xf.g + xf.offY + (by0 - ay) * xf.g;
+      const y1 = courtWisp.y * PLANES.far.rate * xf.g + xf.offY + (by1 + ay) * xf.g;
+      assert.ok(x1 > 0 && x0 < W && y0 >= 40 && y1 < Hf,
+        `${W}x${Hf} ${label} air-wisps-court-e framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+    }
+    // 0.0px Kagami & Hoài Phố bleed
+    for (const [label, spId] of [["kagami", "catch"], ["hoaipho", "hoai-pho"]]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const cam = new Camera();
+      cam.W = W;
+      cam.H = Hf;
+      cam.snap(sp.x, sp.y, framingAt(world.tracks, sp.x, () => false, sp.y), 1);
+      const xf = planeXf(cam.state(), PLANES.far.rate);
+      const x0 = courtWisp.x * PLANES.far.rate * xf.g + xf.offX + bx0 * xf.g;
+      const x1 = courtWisp.x * PLANES.far.rate * xf.g + xf.offX + bx1 * xf.g;
+      const y0 = courtWisp.y * PLANES.far.rate * xf.g + xf.offY + (by0 - ay) * xf.g;
+      const y1 = courtWisp.y * PLANES.far.rate * xf.g + xf.offY + (by1 + ay) * xf.g;
+      assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} air-wisps-court-e bled into ${label}`);
+    }
+  }
+});

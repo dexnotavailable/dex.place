@@ -245,6 +245,47 @@ export function dismountFlourish(
 }
 
 /**
+ * Celebratory alpine summit wind-gust & warm golden trail burst when Zhusha steps off East Pavilion 4F
+ * onto the Kite Line (reducedMotion-safe, zero FPS spike).
+ */
+export function launchFlourish(
+  rideId: "kite-line" | "silk-line" | "flume",
+  pos: { x: number; y: number; facing: 1 | -1 },
+  vfx: { spawn(id: string, o: SpawnOptions): void },
+  opts: { reducedMotion?: boolean } = {},
+): void {
+  if (rideId !== "kite-line") return;
+  const reduced = !!opts.reducedMotion;
+  vfx.spawn("flash.gold", {
+    x: pos.x, y: pos.y - 44, facing: pos.facing, scale: reduced ? 0.85 : 1.05,
+    core: "#fff9e4", colour: "#f6d470", edge: "#6ac8d8",
+  });
+  vfx.spawn("ring.small", {
+    x: pos.x, y: pos.y - 34, facing: pos.facing,
+    core: "#fff9e4", colour: "#f6d470", edge: "#6ac8d8",
+    params: { flat: 0.32, r0: 8, r1: reduced ? 52 : 84, thickness: 3, glow: 2, duration: reduced ? 16 : 24 },
+  });
+  vfx.spawn("feathers", {
+    x: pos.x, y: pos.y - 38, facing: pos.facing,
+    params: {
+      count: reduced ? 4 : 11, areaW: 54, areaH: 24,
+      speedMin: 0.9, speedMax: reduced ? 1.5 : 2.6,
+      spread: 120, angle: -135, gravity: 0.016, drag: 0.96,
+      lifeMin: 44, lifeMax: 78, sizeMin: 2, sizeMax: 3,
+    },
+  });
+  vfx.spawn("embers.gold", {
+    x: pos.x, y: pos.y - 32, facing: pos.facing,
+    params: {
+      count: reduced ? 4 : 10, areaW: 36, areaH: 22,
+      speedMin: 0.7, speedMax: reduced ? 1.2 : 2.1,
+      spread: 140, angle: -130, gravity: -0.012, drag: 0.96,
+      lifeMin: 30, lifeMax: 54,
+    },
+  });
+}
+
+/**
  * Ceremonial mountain temple bell ring VFX (Tsuji Crossroads & The Peak shrines): emits expanding antique-gold
  * harmonic soundwave rings, a warm golden bell gleam, and gentle drifting gold-blossom petals centered dead-on
  * the hanging bronze bonsho bell (reducedMotion-safe, zero FPS spike).

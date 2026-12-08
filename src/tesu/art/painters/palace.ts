@@ -4582,3 +4582,278 @@ export const pavStairLantern = definePainter<PavStairLanternP>("pav.stairlantern
     });
   },
 });
+
+export interface PavSummitWindsockP {
+  /** "mast": tall ceremonial kite-launch windsock & wind-gauge mast; "beacon": deck-side brass launch lantern-post w/ twin ribbons. */
+  variant?: "mast" | "beacon";
+  /** Horizontal wind direction (-1 streams westward toward The Peak; +1 streams eastward). */
+  dir?: -1 | 1;
+  /** Optional animation phase offset (0..1). */
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame East Pavilion 4F Kite Summit Launch Deck focal animation (Round 42 P22):
+ * - "mast": weathered carved-stone & bronze base seated flush on the 4F timber deck, lacquered vermilion &
+ *   antique-bronze summit wind-mast crowned with a gilded finial, a briskly billowing crimson-and-gold ringed
+ *   silk kite-launch windsock catching the alpine gale, twin fluttering wind-gauge ribbons, and a warm glowing
+ *   hexagonal brass summit lantern on an opposite bracket arm.
+ * - "beacon": carved dark-lacquer & antique-bronze summit deck launch post with a warm breathing hexagonal
+ *   beacon lantern + twin briskly whipping crimson-and-gold wind-teller streamers flanking the 4F arrival prow.
+ */
+export const pavSummitWindsock = definePainter<PavSummitWindsockP>("pav.summitwindsock", {
+  bounds(p) {
+    if (p.variant === "beacon") return [-56, -112, 34, 6];
+    return [-96, -162, 42, 6];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const dir = p.dir ?? -1;
+    const isBeacon = p.variant === "beacon";
+    const flick = clamp(0.5 + 0.5 * Math.sin(ph + 0.5) + 0.16 * Math.cos(ph * 2 - 0.6), 0, 1);
+
+    // Helper: crisp hexagonal brass-and-oiled-paper summit beacon lantern (zero exterior dot spray!)
+    const drawSummitLantern = (ax: number, ay: number, swing: number, crimson: boolean): void => {
+      // short suspension chain
+      fill(c, ax - 4, ay - 1, ax + 4, ay + 8, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const ct = clamp((ly - ay) / 7, 0, 1);
+        const dx = Math.abs(lx - (ax + swing * ct * 0.7));
+        if (dx > 1.15) return 0;
+        return Math.floor(ly / 2) % 2 === 0 && dx < 0.65 ? P.gold[1]! : P.ink[0]!;
+      });
+      const cx = ax + swing;
+      const topY = ay + 6.5;
+      fill(c, cx - 9, topY - 1, cx + 9, topY + 23, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dx = lx - cx, dy = ly - topY;
+        // flared antique-brass pagoda cap (0..4.5)
+        if (dy >= 0 && dy < 4.5) {
+          const hw = 2.0 + (dy / 4.5) * 5.6;
+          if (Math.abs(dx) > hw) return 0;
+          if (Math.abs(dx) > hw - 1.1 || dy > 3.5) return P.umber[5]!;
+          return dx < 0.4 ? P.gold[1]! : P.bronze[2]!;
+        }
+        // hexagonal oiled-paper glowing lantern body (4.5..17.0)
+        if (dy >= 4.5 && dy <= 17.0) {
+          const bt = (dy - 4.5) / 12.5;
+          const hw = 6.0 - Math.abs(bt - 0.45) * 1.6;
+          if (Math.abs(dx) > hw) return 0;
+          if (Math.abs(dx) > hw - 1.15) return P.umber[5]!;
+          if (Math.abs(Math.abs(dx) - hw * 0.44) < 0.72) return P.bronze[3]!;
+          const core = Math.hypot(dx / Math.max(1, hw * 0.85), (bt - 0.50) * 1.7);
+          const lit = clamp(0.10 + core * 0.56 - flick * 0.16, 0.04, 0.88);
+          if (crimson) {
+            if (core < 0.34 && flick > 0.46) return P.ember[0]!;
+            if (core < 0.62) return tone(P.ember, clamp(lit * 0.82, 0.06, 0.65), x, y, 0.20);
+            return tone(P.red, clamp(lit + 0.10, 0.20, 0.90), x, y, 0.20);
+          }
+          if (core < 0.40 && flick > 0.42) return P.paper[0]!;
+          if (core < 0.68) return tone(P.ember, clamp(lit * 0.68, 0.04, 0.52), x, y, 0.18);
+          return tone(P.gold, clamp(lit * 0.86, 0.08, 0.78), x, y, 0.20);
+        }
+        // tapered brass foot (17.0..20.5)
+        if (dy > 17.0 && dy <= 20.5) {
+          const hw = 5.2 * (1 - ((dy - 17.0) / 3.5) * 0.55);
+          if (Math.abs(dx) > hw) return 0;
+          if (Math.abs(dx) > hw - 1.05 || dy > 19.5) return P.umber[5]!;
+          return dx < 0.3 ? P.gold[1]! : P.bronze[2]!;
+        }
+        return 0;
+      });
+      // small fluttering crimson tassel under brass base
+      fill(c, cx - 5, topY + 20, cx + 5, topY + 30, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dy = ly - (topY + 20.2);
+        if (dy < 0 || dy > 8.5) return 0;
+        const vt = dy / 8.5;
+        const tx = cx + swing * 0.2 + vt * (swing * 0.8 + dir * 2.2 + Math.sin(ph - dy * 0.35) * 1.3);
+        const dx = lx - tx;
+        if (dy < 1.4) return Math.abs(dx) < 1.3 ? P.gold[0]! : 0;
+        if (Math.abs(dx) > (dy < 6 ? 1.25 : 0.72)) return 0;
+        return dx < 0 ? P.red[1]! : P.red[3]!;
+      });
+    };
+
+    // 1. Carved limestone & forged-bronze deck plinth seated 0px flush on the 4F timber deck (y = -13..2)
+    const plinthW = isBeacon ? 10 : 12;
+    fill(c, -plinthW - 1, -13, plinthW + 1, 2.5, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const vt = clamp((ly + 13) / 15, 0, 1);
+      const hw = vt < 0.25 ? plinthW * 0.62 : vt < 0.72 ? plinthW * 0.82 : plinthW;
+      if (Math.abs(lx) > hw) return 0;
+      if (Math.abs(lx) > hw - 1.2 || ly > 1.2 || ly < -12.0) return P.umber[5]!;
+      if (vt < 0.26) return lx < 0 ? P.gold[1]! : P.bronze[2]!;
+      const lit = clamp(0.32 + (lx / plinthW) * 0.24 + vt * 0.22, 0.14, 0.88);
+      return tone(P.stone, lit, x, y, 0.18);
+    });
+
+    const mastTop = isBeacon ? -92 : -148;
+    const mastHW = isBeacon ? 2.6 : 3.2;
+
+    // 2. Lacquered vermilion & antique-bronze summit wind-mast with bronze collar rings & gilded finial
+    fill(c, -mastHW - 3, mastTop - 12, mastHW + 3, -11.5, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      // Gilded pagoda spire & wind-ball finial above mastTop
+      if (ly < mastTop) {
+        const ft = (mastTop - ly) / 11;
+        const fhw = ft < 0.32 ? 4.2 * Math.sin((ft / 0.32) * Math.PI * 0.85 + 0.25) : Math.max(0.75, 2.4 * (1 - (ft - 0.32) / 0.68));
+        if (Math.abs(lx) > fhw) return 0;
+        if (Math.abs(lx) > fhw - 0.95 && ft < 0.65) return P.umber[5]!;
+        return lx < 0.3 ? P.gold[0]! : P.bronze[2]!;
+      }
+      const mt = clamp((ly - mastTop) / (-12 - mastTop), 0, 1);
+      const hw = mastHW * (0.82 + mt * 0.24);
+      const isCollar = mt < 0.05 || Math.abs(mt - 0.26) < 0.028 || Math.abs(mt - 0.58) < 0.028 || mt > 0.94;
+      const cw = isCollar ? hw + 1.0 : hw;
+      if (Math.abs(lx) > cw) return 0;
+      if (Math.abs(lx) > cw - 1.05) return P.umber[5]!;
+      if (isCollar) return lx < 0.2 ? P.gold[1]! : P.bronze[2]!;
+      return tone(P.red, clamp(0.28 + (lx / hw) * 0.28 + mt * 0.16, 0.16, 0.90), x, y, 0.18);
+    });
+
+    if (isBeacon) {
+      // Compact carved curved bronze lantern arm + warm summit beacon lantern on the wind-sheltered side
+      const armSide = -dir;
+      const armY = mastTop + 10;
+      fill(c, Math.min(0, armSide * 19), armY - 4, Math.max(0, armSide * 19), armY + 6, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const u = clamp(lx / (armSide * 17), 0, 1);
+        if (lx * armSide < 0 || u > 1.05) return 0;
+        const barY = armY - Math.sin(u * Math.PI) * 2.2;
+        if (Math.abs(ly - barY) < 1.8) return ly < barY ? P.gold[1]! : P.umber[5]!;
+        // curved scroll strut underneath
+        const braceY = armY + 6.5 * (1 - u);
+        if (u < 0.62 && Math.abs(ly - braceY) < 1.25) return P.bronze[3]!;
+        return 0;
+      });
+      const bSwing = dir * 1.4 + Math.sin(ph) * 2.0;
+      drawSummitLantern(armSide * 15.5, armY + 1, bSwing, false);
+
+      // Twin briskly whipping crimson-and-gold wind-teller silk ribbons tied below the gilded finial
+      const ribbons: readonly [number, number, number, "red" | "gold"][] = [
+        [mastTop + 6, 40, 0.0, "red"],
+        [mastTop + 15, 31, 1.85, "gold"],
+      ];
+      for (const [ry, rLen, rPh, colKind] of ribbons) {
+        const x0 = Math.min(0, dir * (rLen + 8)), x1 = Math.max(0, dir * (rLen + 8));
+        fill(c, x0, ry - 11, x1, ry + 14, (x, y) => {
+          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+          const dist = lx * dir;
+          if (dist < 2.2 || dist > rLen) return 0;
+          const u = (dist - 2.2) / (rLen - 2.2);
+          const wave = Math.sin(u * 5.2 - ph + rPh) * (2.2 + u * 3.8) + u * u * 3.2;
+          const dy = ly - (ry + wave);
+          const hw = 2.6 * (1 - u * 0.48);
+          if (Math.abs(dy) > hw) return 0;
+          // swallowtail notch at ribbon tip
+          if (u > 0.84 && Math.abs(dy) < (u - 0.84) * 10) return 0;
+          if (Math.abs(dy) > hw - 0.85) return P.umber[5]!;
+          const lit = clamp(0.24 + (dy / hw) * 0.24 + Math.cos(u * 5.2 - ph + rPh) * 0.16, 0.10, 0.88);
+          return colKind === "red"
+            ? tone(P.red, clamp(lit + 0.10, 0.16, 0.90), x, y, 0.18)
+            : tone(P.gold, clamp(lit, 0.08, 0.84), x, y, 0.18);
+        });
+      }
+      return;
+    }
+
+    // 3. "mast": Horizontal forged-bronze swivel bracket + briskly billowing ringed crimson-and-gold silk windsock!
+    const sockY = mastTop + 20;
+    const sockLen = 78;
+    const swX = dir * 8.5;
+    // Swivel hoop & tie lines connecting mast to windsock mouth
+    fill(c, Math.min(0, dir * 13), sockY - 12, Math.max(0, dir * 13), sockY + 12, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dist = lx * dir;
+      if (dist < 1.5 || dist > 10.5) return 0;
+      const u = (dist - 1.5) / 9.0;
+      if (Math.abs(ly - (sockY - u * 8.5)) < 1.1 || Math.abs(ly - (sockY + u * 8.5)) < 1.1) return P.gold[2]!;
+      // bronze mouth ring at dist ~ 9.5
+      if (Math.abs(dist - 9.5) < 1.5 && Math.abs(ly - sockY) <= 9.6) return Math.abs(ly - sockY) > 7.8 ? P.umber[5]! : P.gold[1]!;
+      return 0;
+    });
+
+    // Ringed crimson-gold-ivory silk koi/kite-launch windsock catching the brisk mountain gale
+    const sx0 = Math.min(swX, swX + dir * (sockLen + 10));
+    const sx1 = Math.max(swX, swX + dir * (sockLen + 10));
+    fill(c, sx0, sockY - 22, sx1, sockY + 26, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dist = (lx - swX) * dir;
+      if (dist < 0 || dist > sockLen) return 0;
+      const u = dist / sockLen;
+      // lively travelling alpine wind wave along the sleeve + slight gravity sag
+      const wave = Math.sin(u * 5.6 - ph) * (1.8 + u * 5.8) + Math.sin(u * 10.0 - ph * 2) * (u * 1.1) + u * u * 4.5;
+      const cy = sockY + wave;
+      const dy = ly - cy;
+      // tapered open sleeve silhouette flaring gently into twin split tail streamers at u > 0.78
+      const baseHW = 9.2 * (1 - u * 0.54) + Math.sin(u * 12 - ph) * 0.55;
+      if (u > 0.78) {
+        const tu = (u - 0.78) / 0.22;
+        const gap = tu * 3.0;
+        const tailWave = Math.sin(tu * 4.2 - ph) * 1.4;
+        const topDist = Math.abs(dy + (gap + 1.5) - tailWave);
+        const botDist = Math.abs(dy - (gap + 1.5) + tailWave);
+        const tHW = 2.0 * (1 - tu * 0.55);
+        if (topDist > tHW && botDist > tHW) return 0;
+        if (topDist > tHW - 0.75 && botDist > tHW - 0.75) return P.umber[5]!;
+        return topDist <= tHW ? tone(P.gold, 0.22 + tu * 0.28, x, y, 0.18) : tone(P.red, 0.34 + tu * 0.26, x, y, 0.18);
+      }
+      if (Math.abs(dy) > baseHW) return 0;
+      // crisp dark umber outline & bronze mouth trim
+      if (Math.abs(dy) > baseHW - 1.25 || dist < 1.8) return P.umber[5]!;
+      const normY = dy / Math.max(1, baseHW); // -1 sunlit top .. +1 shadowed underside
+      const ripple = Math.cos(u * 5.6 - ph) * 0.16;
+      const lit = clamp(0.32 + normY * 0.30 + ripple, 0.08, 0.90);
+      // alternating imperial silk bands: crimson body -> gilded band -> ivory-paper stripe -> deep vermilion -> gold cuff
+      const band = Math.floor(u * 5.2);
+      if (Math.abs((u * 5.2) % 1) < 0.07) return P.gold[0]!; // stitched gold ring seam!
+      if (band === 1 || band === 3) return tone(P.gold, clamp(lit * 0.88, 0.08, 0.84), x, y, 0.18);
+      if (band === 2) return tone(P.paper, clamp(lit * 0.76 + 0.06, 0.10, 0.82), x, y, 0.18);
+      return tone(P.red, clamp(lit + 0.12, 0.16, 0.92), x, y, 0.18);
+    });
+
+    // 4. Lower bronze wind-gauge yardarm with twin briskly fluttering jade & gold silk ribbons (y = mastTop + 44)
+    const yardY = mastTop + 46;
+    const gaugeRibbons: readonly [number, number, number, "jade" | "gold"][] = [
+      [yardY, 44, 1.2, "jade"],
+      [yardY + 9, 34, 3.1, "gold"],
+    ];
+    for (const [ry, rLen, rPh, colKind] of gaugeRibbons) {
+      const rx0 = Math.min(0, dir * (rLen + 8)), rx1 = Math.max(0, dir * (rLen + 8));
+      fill(c, rx0, ry - 11, rx1, ry + 14, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const dist = lx * dir;
+        if (dist < 2.5 || dist > rLen) return 0;
+        const u = (dist - 2.5) / (rLen - 2.5);
+        const wave = Math.sin(u * 5.8 - ph + rPh) * (1.8 + u * 4.2) + u * u * 3.8;
+        const dy = ly - (ry + wave);
+        const hw = 2.2 * (1 - u * 0.45);
+        if (Math.abs(dy) > hw) return 0;
+        if (Math.abs(dy) > hw - 0.75) return P.umber[5]!;
+        const lit = clamp(0.28 + (dy / hw) * 0.24 + Math.cos(u * 5.8 - ph + rPh) * 0.14, 0.10, 0.88);
+        return colKind === "jade"
+          ? tone(P.jade, clamp(lit, 0.12, 0.86), x, y, 0.18)
+          : tone(P.gold, clamp(lit, 0.08, 0.84), x, y, 0.18);
+      });
+    }
+
+    // 5. Opposite wrought-iron bracket arm carrying a warm glowing brass-and-crimson summit launch lantern!
+    const armSide = -dir;
+    const armY = mastTop + 34;
+    fill(c, Math.min(0, armSide * 20), armY - 4, Math.max(0, armSide * 20), armY + 7, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const u = clamp(lx / (armSide * 18), 0, 1);
+      if (lx * armSide < 0 || u > 1.05) return 0;
+      const barY = armY - Math.sin(u * Math.PI) * 2.2;
+      if (Math.abs(ly - barY) < 1.8) return ly < barY ? P.gold[1]! : P.umber[5]!;
+      const braceY = armY + 7.2 * (1 - u);
+      if (u < 0.62 && Math.abs(ly - braceY) < 1.25) return P.bronze[3]!;
+      return 0;
+    });
+    const lSwing = dir * 1.6 + Math.sin(ph + 0.7) * 2.2;
+    drawSummitLantern(armSide * 16.5, armY + 1, lSwing, true);
+  },
+});

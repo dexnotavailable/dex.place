@@ -1774,3 +1774,74 @@ test("Round 41 W20: East Pavilion 1F Kite Master wet-limestone niche, 1F-3F wate
     assert.ok(charmRed >= 12, `W20 ${id}:front must paint crimson bottom silk luck charm (charmRed=${charmRed}px)`);
   }
 });
+
+test("Round 42 W21: Prow Stair cavern living water drips & wet karst seep + Hoai Pho piling/sampan waterline meniscus", () => {
+  const world = buildWorld();
+
+  // 1. Prow Stair's 5 live cavern water drips animate cleanly across swelling/falling/splash cycle with 0 P.ink
+  const drips = world.sprites.filter((s) => s.id.startsWith("prow-stair-drip-"));
+  assert.equal(drips.length, 5, `Prow Stair registers 5 vaulted-bay cavern drips (got ${drips.length})`);
+  for (const sp of drips) {
+    assert.ok(sp.plane === "play" && sp.kind === "caverndrip" && sp.frames === 8 && sp.fps === 8 && sp.reflect === false, `W21 ${sp.id} registered cleanly`);
+    const b = painter("caverndrip").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    painter("caverndrip").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    let maxDiff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] === P.ink) inkPx++;
+    for (let fr = 1; fr < 8; fr++) {
+      const fn = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+      painter("caverndrip").paint(ctxFor(fn, 1, 0, 0, sp.seed), { ...sp.p, frame: fr });
+      let diff = 0;
+      for (let i = 0; i < f0.px.length; i++) {
+        if (f0.px[i] !== fn.px[i]) diff++;
+        if (fn.px[i] === P.ink) inkPx++;
+      }
+      if (diff > maxDiff) maxDiff = diff;
+    }
+    assert.equal(inkPx, 0, `W21 ${sp.id} must paint 0 P.ink pixels (got ${inkPx})`);
+    assert.ok(maxDiff >= 14, `W21 ${sp.id} must animate crisply across full drip-to-splash cycle (maxDiff=${maxDiff}px)`);
+  }
+
+  // 2. Prow Stair cavern back wall shows subtle cool wet-limestone karst seep veins (unified P.karst, 0 teal P.jade[4] stripes)
+  const gal = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "stairgallery");
+  assert.ok(gal, "Prow Stair stairgallery exists");
+  const pts = gal.p.pts;
+  const gBuf = new IdxBuf(540, 420, Math.round(pts[0] + 10), Math.round(Math.min(pts[1], pts[3]) - 125));
+  painter("stairgallery").paint(ctxFor(gBuf, 1, gal.x, gal.y, gal.seed), gal.p);
+  const karstSeep = new Set([P.karst[4], P.karst[5], P.karst[6], P.karst[7], P.karst[8]]);
+  let karstPx = 0, tealPx = 0;
+  for (let i = 0; i < gBuf.px.length; i++) {
+    const v = gBuf.px[i];
+    if (karstSeep.has(v)) karstPx++;
+    if (v === P.jade[4]) tealPx++;
+  }
+  assert.equal(tealPx, 0, `Prow Stair cavern seep must paint 0 teal P.jade[4] stripes (got ${tealPx})`);
+  assert.ok(karstPx >= 900, `Prow Stair cavern back wall must show cool wet-limestone karst seep depth (got ${karstPx}px)`);
+
+  // 3. Hoai Pho moored sampans, stone bridge/quay footings & timber pier pilings carry delicate sky.lapfoam waterline meniscus
+  for (let i = 0; i < 4; i++) {
+    const sp = world.sprites.find((s) => s.id === `hp-sampan-lap-${i}`);
+    assert.ok(sp && sp.plane === "front" && sp.kind === "sky.lapfoam" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false, `W21 hp-sampan-lap-${i} registered cleanly`);
+  }
+  for (const id of ["hp-quay-lap-corner", "hp-bridge-lap-w", "hp-bridge-lap-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "front" && sp.kind === "sky.lapfoam" && sp.frames === 8 && sp.reflect === false, `W21 ${id} registered cleanly`);
+  }
+  const pileLaps = world.sprites.filter((s) => s.id.startsWith("hp-pile-lap-"));
+  assert.ok(pileLaps.length >= 40, `Hoai Pho registers waterline meniscus collars across front pier pilings (got ${pileLaps.length})`);
+  for (const sp of pileLaps) {
+    assert.ok(sp.plane === "front" && sp.kind === "sky.lapfoam" && sp.frames === 8 && sp.reflect === false, `W21 ${sp.id} valid`);
+    assert.ok(!(sp.x > h(156.2) && sp.x < h(161.8)), `W21 ${sp.id} stays clear of Chua Cau open water arches (x=${(sp.x / 96).toFixed(2)}H)`);
+    assert.ok(!(sp.x > h(189.2) && sp.x < h(199.0)), `W21 ${sp.id} stays clear of splash pool landing zone (x=${(sp.x / 96).toFixed(2)}H)`);
+  }
+  // Verify sky.lapfoam animates cleanly on sample piling collar
+  const sampleLap = pileLaps[0];
+  const lb = painter("sky.lapfoam").bounds(sampleLap.p);
+  const lf0 = new IdxBuf(Math.ceil(lb[2] - lb[0]) + 4, Math.ceil(lb[3] - lb[1]) + 4, Math.floor(lb[0]) - 2, Math.floor(lb[1]) - 2);
+  const lf2 = new IdxBuf(lf0.w, lf0.h, lf0.ox, lf0.oy);
+  painter("sky.lapfoam").paint(ctxFor(lf0, 1, 0, 0, sampleLap.seed), { ...sampleLap.p, frame: 0 });
+  painter("sky.lapfoam").paint(ctxFor(lf2, 1, 0, 0, sampleLap.seed), { ...sampleLap.p, frame: 2 });
+  let lDiff = 0;
+  for (let i = 0; i < lf0.px.length; i++) if (lf0.px[i] !== lf2.px[i]) lDiff++;
+  assert.ok(lDiff >= 24, `W21 Hoai Pho piling meniscus must animate crisply f0->f2 (diff=${lDiff}px)`);
+});

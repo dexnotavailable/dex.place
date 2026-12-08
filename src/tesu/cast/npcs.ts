@@ -60,6 +60,10 @@ export async function loadCast(r: WorldRenderer): Promise<Map<string, Slot>> {
 
 export class NpcDraw {
   private readonly defs: { def: SpriteDef; e: CastEntry }[];
+  /** Subset of defs that carry a signature ambient aura or spirit backdrop (avoids scanning all 28 NPCs twice/frame). */
+  private readonly auraDefs: { def: SpriteDef; e: CastEntry; hasAura: boolean; hasBackdrop: boolean }[];
+  /** Pre-computed tapered backdrop bands per static NPC id (zero per-frame array/object allocation). */
+  private readonly backdropCache = new Map<string, readonly BackdropBand[]>();
   private readonly ids: Set<string>;
   private readonly art: Map<string, Slot>;
   /** When each NPC's current slot started (a one-shot clip plays from there). */
@@ -79,6 +83,14 @@ export class NpcDraw {
         return Object.values(e.roles ?? {}).some((slot) => this.art.has(`${e.who}/${slot}`));
       })
       .map((def) => ({ def, e: CAST.npcs[def.id]! }));
+    this.auraDefs = this.defs
+      .map(({ def, e }) => ({ def, e, hasAura: !!CAST_AURAS[def.id], hasBackdrop: !!SPIRIT_BACKDROPS[def.id] }))
+      .filter((d) => d.hasAura || d.hasBackdrop);
+    for (const { def, e, hasBackdrop } of this.auraDefs) {
+      if (hasBackdrop && !def.path && !def.bob) {
+        this.backdropCache.set(def.id, spiritBackdropBands(def.id, def.x, def.y + (e.anchorOffsetY ?? 0)));
+      }
+    }
     this.ids = new Set(this.defs.map((d) => d.def.id));
   }
 
@@ -220,26 +232,29 @@ export class NpcDraw {
     layer: "back" | "front",
     reducedMotion = false,
   ): void {
+    if (!this.auraDefs.length) return;
     const z = Math.max(0.25, cam.zoom);
     const halfW = cam.W / z * 0.62 + 120;
     const halfH = cam.H / z * 0.62 + 220;
     let drew = false;
-    for (const { def, e } of this.defs) {
+    for (const { def, e, hasAura, hasBackdrop } of this.auraDefs) {
       if (def.hidden || def.plane !== "play") continue;
-      const hasAura = !!CAST_AURAS[def.id];
-      const hasBackdrop = layer === "back" && !!SPIRIT_BACKDROPS[def.id];
-      if (!hasAura && !hasBackdrop) continue;
-      const pos = SpriteRenderer.position(def, time);
-      const footY = pos.y + (e.anchorOffsetY ?? 0);
-      if (Math.abs(pos.x - cam.cx) > halfW || Math.abs(footY - cam.cy) > halfH) continue;
-      if (hasBackdrop) {
-        for (const b of spiritBackdropBands(def.id, pos.x, footY)) {
+      const wantBackdrop = layer === "back" && hasBackdrop;
+      if (!hasAura && !wantBackdrop) continue;
+      if (!def.path && (Math.abs(def.x - cam.cx) > halfW || Math.abs(def.y - cam.cy) > halfH)) continue;
+      const posX = def.path || def.bob ? SpriteRenderer.position(def, time).x : def.x;
+      const posY = def.path || def.bob ? SpriteRenderer.position(def, time).y : def.y;
+      const footY = posY + (e.anchorOffsetY ?? 0);
+      if (Math.abs(posX - cam.cx) > halfW || Math.abs(footY - cam.cy) > halfH) continue;
+      if (wantBackdrop) {
+        const bands = this.backdropCache.get(def.id) ?? spiritBackdropBands(def.id, posX, footY);
+        for (const b of bands) {
           r.rect(b.x, b.y, b.w, b.h, b.color, 1, b.alpha);
           drew = true;
         }
       }
       if (hasAura) {
-        const pts = castAuraParticles(def.id, pos.x, footY, time, reducedMotion);
+        const pts = castAuraParticles(def.id, posX, footY, time, reducedMotion);
         for (const p of pts) {
           if (p.layer !== layer) continue;
           r.rect(p.x, p.y, p.w, p.h, p.color, 1, p.alpha);
@@ -250,21 +265,23 @@ export class NpcDraw {
     if (drew) r.flush();
   }
 
-  /** Grounded cast NPC sole positions for contact shadows & foreground ground-lip overdraw (viewport-culled when `cam` is given). */
+  /** Grounded cast NPC sole positions for contact shadows & foreground ground-lip overdraw (viewport-culled, optional target array reuse). */
   groundedFeet(
     time: number,
     cam?: { cx: number; cy: number; W: number; H: number; zoom: number },
+    out: { id: string; x: number; y: number; halfW: number }[] = [],
   ): { id: string; x: number; y: number; halfW: number }[] {
-    const out: { id: string; x: number; y: number; halfW: number }[] = [];
+    out.length = 0;
     const z = cam ? Math.max(0.2, cam.zoom) : 1;
     const halfW = cam ? (cam.W / z) * 0.65 + 180 : Infinity;
     const halfH = cam ? (cam.H / z) * 0.68 + 240 : Infinity;
     for (const { def, e } of this.defs) {
       if (def.hidden || def.plane !== "play" || e.clipAtY) continue;
       if (cam && !def.path && (Math.abs(def.x - cam.cx) > halfW || Math.abs(def.y - cam.cy) > halfH)) continue;
-      const pos = SpriteRenderer.position(def, time);
-      if (cam && (Math.abs(pos.x - cam.cx) > halfW || Math.abs(pos.y - cam.cy) > halfH)) continue;
-      out.push({ id: def.id, x: pos.x, y: pos.y + (e.anchorOffsetY ?? 0), halfW: Math.round(e.w * BODY_H * 0.55 * (e.scale ?? 1)) });
+      const x = def.path || def.bob ? SpriteRenderer.position(def, time).x : def.x;
+      const y = def.path || def.bob ? SpriteRenderer.position(def, time).y : def.y;
+      if (cam && (Math.abs(x - cam.cx) > halfW || Math.abs(y - cam.cy) > halfH)) continue;
+      out.push({ id: def.id, x, y: y + (e.anchorOffsetY ?? 0), halfW: Math.round(e.w * BODY_H * 0.55 * (e.scale ?? 1)) });
     }
     return out;
   }

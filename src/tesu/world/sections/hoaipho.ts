@@ -147,6 +147,7 @@ export function hoaipho(b: WorldBuilder): void {
   const eastJet = b.piece("play", "op.jetty", h(199.1), QUAY_Y, { ...eastJp, part: "plate" }, { z: 2, seed: nextSeed() });
   const westPlan = jettyPlan(westJp, westJet.seed);
   const midEastPlan = jettyPlan(midEastJp, midEastJet.seed);
+  const eastPlan = jettyPlan(eastJp, eastJet.seed);
 
   // --- 1:1 native weathered sandstone/granite West Shore quay wall (pilaster-aligned 141px seamless bays + corner
   // return at 100 H) & carved 5-step stone pool staircases (exact 0px fit to pool-steps-west/east)
@@ -303,6 +304,8 @@ export function hoaipho(b: WorldBuilder): void {
       b.piece("front", "op.rope", bowX, bowY, { dx: postX - bowX, dy: QUAY_Y - 16 - bowY, sag: 0.14 }, { z: 2, seed: nextSeed() });
     }
     b.sprite({ id: `hp-sampan-ripple-${i}`, plane: "front", kind: "sky.ripple", x: sx, y: HARBOUR_Y + 3, p: { rx: 32, rings: 3 }, frames: 8, fps: 7, reflect: false, seed: nextSeed() });
+    // Round 42 W21: Delicate translucent sky-jade waterline meniscus hugging each moored sampan hull (explicit seeds!)
+    b.sprite({ id: `hp-sampan-lap-${i}`, plane: "front", kind: "sky.lapfoam", x: sx, y: HARBOUR_Y + 1, p: { w: 156, amp: 2.0 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(370 + i) });
   });
 
   // gentle lantern-glinted ripple rings around select pier pilings (clear of Chùa Cầu's stone piers)
@@ -317,6 +320,27 @@ export function hoaipho(b: WorldBuilder): void {
   };
   addPileRipples(h(100), westPlan, "hp-pile-ripple-w", 240, westW - 80);
   addPileRipples(bridgeEastX, midEastPlan, "hp-pile-ripple-e", 80, midEastW - 40);
+
+  // Round 42 W21: Delicate translucent sky-jade waterline meniscus collars (`sky.lapfoam`, 0 chalk-white blobs!)
+  // hugging Hoài Phố's front timber pier pilings, West Shore stone quay corner & Chùa Cầu bridge abutments
+  // (explicit hpSeed(376+) -> zero seed shift anywhere in Hoài Phố or downstream sections!)
+  b.sprite({ id: "hp-quay-lap-corner", plane: "front", kind: "sky.lapfoam", x: h(100.18), y: HARBOUR_Y, p: { w: 56, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(376) });
+  b.sprite({ id: "hp-bridge-lap-w",    plane: "front", kind: "sky.lapfoam", x: h(156.00), y: HARBOUR_Y, p: { w: 62, amp: 2.0 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(377) });
+  b.sprite({ id: "hp-bridge-lap-e",    plane: "front", kind: "sky.lapfoam", x: h(162.00), y: HARBOUR_Y, p: { w: 62, amp: 2.0 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(378) });
+  let pileLapSeed = 380;
+  const addPileLapFoam = (baseX: number, plan: ReturnType<typeof jettyPlan>, prefix: string, minLocalX: number, maxLocalX: number): void => {
+    plan.piles.forEach((q, i) => {
+      if (q.back || q.foot < water + 18 || q.x < minLocalX || q.x > maxLocalX) return;
+      const rx = baseX + q.x + q.lean * ((q.foot - water) / Math.max(1, q.foot - q.top));
+      b.sprite({
+        id: `${prefix}-${i}`, plane: "front", kind: "sky.lapfoam", x: rx, y: HARBOUR_Y,
+        p: { w: Math.round(q.hw * 2 + 18), amp: 1.8 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(pileLapSeed++),
+      });
+    });
+  };
+  addPileLapFoam(h(100), westPlan, "hp-pile-lap-w", 72, westW - 56);
+  addPileLapFoam(bridgeEastX, midEastPlan, "hp-pile-lap-e", 56, midEastW - 40);
+  addPileLapFoam(h(199.1), eastPlan, "hp-pile-lap-q", 32, eastW - 32);
 
   // --- @water's floating lotus & lily pads across quiet foreground bays (strictly in open lagoon water > 100 H,
   // never on the West Shore stone quay, and keeping the 189.1..199.1 H splash-pool landing zone 100% open)

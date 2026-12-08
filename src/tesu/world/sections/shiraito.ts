@@ -12,6 +12,7 @@
 // (flat value masses, simple silhouettes) for the place's owner (art/painters/shiraito.ts).
 
 import { h } from "../../config.ts";
+import { prowStairHeights } from "../../art/painters/shiraito.ts";
 import type { WorldBuilder } from "../build.ts";
 import { yOn } from "./common.ts";
 import { STAIRWELL_X0, STAIRWELL_X1 } from "./court.ts";
@@ -35,7 +36,27 @@ export function shiraito(b: WorldBuilder): void {
   // (the stand-in recess stops at 176 H: from there env-hall's court masonry carries it; minLevel
   // keeps the stair cutaway out of the widest TESU composition while remaining crisp at play zoom)
   const galleryEnd = h(176);
-  b.piece("play", "stairgallery", 0, 0, { pts: [PATH_TOP_X, topY, galleryEnd, topY + ((FLOOR_Y - topY) * (galleryEnd - PATH_TOP_X)) / (STAIRWELL_X1 - PATH_TOP_X)], head: 112 }, { z: 2, minLevel: 0.45 });
+  const galleryPts = [PATH_TOP_X, topY, galleryEnd, topY + ((FLOOR_Y - topY) * (galleryEnd - PATH_TOP_X)) / (STAIRWELL_X1 - PATH_TOP_X)];
+  b.piece("play", "stairgallery", 0, 0, { pts: galleryPts, head: 112 }, { z: 2, minLevel: 0.45 });
+  // (Round 42 W21) Live dripping underground cavern water droplets & glistening wet-limestone seep shimmer
+  // spaced cleanly inside Prow Stair's 5 vaulted rock bays between hanging lanterns & timber ribs
+  // (0px ceiling-to-tread drift via prowStairHeights; explicit seeds 7919 * 604..608 -> 0 downstream reseed!)
+  for (const [i, xH, phase] of [
+    [0, 170.12, 0.12],
+    [1, 170.95, 0.54],
+    [2, 172.10, 0.28],
+    [3, 173.25, 0.76],
+    [4, 174.40, 0.41],
+  ] as const) {
+    const lx = h(xH);
+    const { ceilY, stepY } = prowStairHeights(galleryPts, 112, lx);
+    b.sprite({
+      id: `prow-stair-drip-${i}`, plane: "play", kind: "caverndrip",
+      x: lx, y: ceilY,
+      p: { drop: Math.max(36, Math.round(stepY - ceilY)), phase },
+      frames: 8, fps: 8, reflect: false, seed: 7919 * (604 + i),
+    });
+  }
   // (Round 20 W1c) Irregular fractured karst cliff rib spanning directly over the 176 H palace-to-prow
   // op.rock strata join (strictly below court.foundation at FLOOR_Y+2.6 H, z=-0.5 behind the stair tunnel,
   // explicit seed 7919*573 -> 0 downstream reseed) so zero vertical strata seam shows above or below the tunnel!

@@ -1499,6 +1499,8 @@ export interface NearFootP {
   seed: number;
   /** (round 3) The light on its rim: the room's lamps (warm, the default) or the gate's day (cool). */
   rim?: "warm" | "cool";
+  /** Skip static rising sparks on "brazier" when live `hall.brazierglow` owns them (zero ghost doubles, Round 42 P22). */
+  noSparks?: boolean;
 }
 
 /** The near foot's dark: warm near-black, a rim of lamplight on top edges. */
@@ -1595,9 +1597,11 @@ export const nearFoot = definePainter<NearFootP>("hall.nearfoot", {
         const hot = n < 0.36 && ly - crown < 5;
         return tn(COALS, clamp(hot ? 0.08 : 0.3 + (ly - crown) / 16 + (n - 0.5) * 0.3, 0, 1), X, Y, 0.4);
       });
-      for (let i = 0; i < 6; i++) {
-        const sx = (hash(i, 1, p.seed) - 0.5) * R * 1.2, sy = T - 16 - hash(i, 2, p.seed) * 0.5 * H;
-        rect(c, sx, sy, sx + 1, sy + 1, (X, Y) => tn(COALS, i < 2 ? 0.0 : 0.3, X, Y, 0));
+      if (!p.noSparks) {
+        for (let i = 0; i < 6; i++) {
+          const sx = (hash(i, 1, p.seed) - 0.5) * R * 1.2, sy = T - 16 - hash(i, 2, p.seed) * 0.5 * H;
+          rect(c, sx, sy, sx + 1, sy + 1, (X, Y) => tn(COALS, i < 2 ? 0.0 : 0.3, X, Y, 0));
+        }
       }
     } else if (p.kind === "stanchion") {
       // (round 4, W2-m: two turned posts and a velvet rope read as a modern bank's queue line) a stone lantern seen

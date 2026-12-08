@@ -182,6 +182,8 @@ export function dressHall(b: WorldBuilder): void {
   const hanko = b.def.sprites.find((s) => s.id === "hanko");
   const deskTop = hanko ? FY - hanko.y + 4 : Math.round(0.57 * H);
   b.piece("play", "hall.desk", hk.x0, FY, { w: hk.x1 - hk.x0, top: deskTop, who: (hanko?.x ?? (hk.x0 + hk.x1) / 2) - hk.x0, board: true, at: at(hk.x0, FY) }, { z: 5 });
+  // Live warm breathing candlelight inside Hanko's 1F reception desk lamp (Round 42 P22)
+  b.sprite({ id: "hall-lamp-desk-glow", plane: "play", kind: "hall.lampglow", x: hk.x0 + 12, y: FY - deskTop, p: { kind: "desk", phase: 0.28 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7900 });
   // (round 4, W1-a) the register's signboard over the counter, on cords from the gallery's soffit, centred on her spot
   {
     const sw = Math.round(1.75 * H), sx = Math.round((hanko?.x ?? (hk.x0 + hk.x1) / 2) - sw / 2);
@@ -269,7 +271,12 @@ export function dressHall(b: WorldBuilder): void {
   foot.forEach(([o, kind, w, top], i) => {
     // (round 3, W2-6) the two nearest the gate take its cool day on their rims; the rest the lamps' warmth
     const rim = Math.abs(o - GATE_O) < 2.6 && kind !== "brazier" ? "cool" : "warm";
-    b.piece("near", "hall.nearfoot", X(o), FOOT_Y, { kind, w: Math.round(h(w) * rN), top, seed: 11 + i * 7, rim }, { z: 3, minLevel: 0.9, reflect: false });
+    const seed = 11 + i * 7;
+    b.piece("near", "hall.nearfoot", X(o), FOOT_Y, { kind, w: Math.round(h(w) * rN), top, seed, rim, noSparks: kind === "brazier" }, { z: 3, minLevel: 0.9, reflect: false });
+    if (kind === "brazier") {
+      // Live pulsing charcoal coals & rising glowing ember sparks over the foreground near-plane brazier (Round 42 P22)
+      b.sprite({ id: "hall-brazier-near-glow", plane: "near", kind: "hall.brazierglow", x: X(o), y: FOOT_Y, p: { kind: "near", top, seed, phase: 0.42 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7902 });
+    }
   });
 
   // --- the back floor's clutter (P3), low, among which the hall's crowd stands
@@ -277,6 +284,8 @@ export function dressHall(b: WorldBuilder): void {
   // pavilion's ridge in the donation frame and on the chest in the reception frame
   const clutterAt: [number, string][] = [[-6.2, "bench"], [-1.2, "jars"], [3.1, "plant"], [7.4, "teatable"], [14.6, "bench"], [19.2, "jars"], [22.1, "crates"], [26.0, "brazier"], [29.6, "bench"], [33.2, "plant"], [37.4, "jars"], [41.2, "teatable"]];
   for (const [o, kind] of clutterAt) b.piece("back", "hall.clutter", X(o), FY, { kind, u: U, at: at(X(o), FY, r3) }, { z: 2 });
+  // Live pulsing charcoal embers & rising warm sparks atop the back-floor bronze tripod brazier (Round 42 P22)
+  b.sprite({ id: "hall-brazier-back-glow", plane: "back", kind: "hall.brazierglow", x: X(26.0), y: FY, p: { kind: "back", u: U, phase: 0.15 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7901 });
 
   // --- the roof over the room: the tie beam the lanterns hang from, coffers falling into the dark up to
   // the frame's top in the entrance shot, the skylight
