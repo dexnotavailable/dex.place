@@ -107,6 +107,10 @@ export function tsuji(b: WorldBuilder): void {
   // Sky Well lift headhouse (iron winch pulley & chain inside gable bay, centered cleanly in Bay 8)
   b.piece("play", "tsuji.house", h(405.0), TSUJI_Y, { w: 236, h: 232, variant: 3 }, { z: 0 });
   b.sprite({ id: "tsuji-shoji-4", plane: "play", kind: "tsuji.shojiglow", x: h(405.0), y: TSUJI_Y, p: { w: 236, h: 232, variant: 3, phase: 0.58 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7704 });
+  // Round 65 P45: Twin bronze eave wind-bells bolted 0px flush onto Tsuji Sky Well Lift Headhouse outer roof horns
+  // (explicit fresh seeds 7919 * 8054..8055 -> 0 reseed; strictly clear of gallery columns, canopy roof, winch & NPCs!)
+  b.sprite({ id: "tsuji-headhouse-bell-w", plane: "play", kind: "op.eavebell", x: h(405.0) - 138, y: TSUJI_Y - 176, p: { phase: 0.22, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8054 });
+  b.sprite({ id: "tsuji-headhouse-bell-e", plane: "play", kind: "op.eavebell", x: h(405.0) + 138, y: TSUJI_Y - 176, p: { phase: 0.70, dir: 1 },  frames: 8, fps: 5, reflect: false, seed: 7919 * 8055 });
   b.usable({ id: "skywell-lift-top", x0: h(404.0), y0: TSUJI_Y - h(2.0), x1: h(406.0), y1: TSUJI_Y, label: "the Sky Well lift", action: { kind: "say", text: "The Sky Well lift's cage is down at the bottom of the well, chained. It opens from the floor." } });
   b.spawn({ id: "tsuji", x: h(390), y: TSUJI_Y, facing: 1 });
   b.place({ id: "tsuji", name: "Tsuji", x0: KUMOJI_X1 + h(2), x1: TSUJI_X1, y0: h(66), y1: h(90), title: "place", spawn: "tsuji" });

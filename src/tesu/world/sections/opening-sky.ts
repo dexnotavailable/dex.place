@@ -1950,6 +1950,41 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9549,
   });
+  // Round 65 S42 — Kumoji Mid-Viaduct Central Cloud-Sea Sunlit Radiance (288..328 H)
+  // Delicate sunlit air-glint motes & soft cloud-sea radiance illuminating the sweeping open sky directly above
+  // Kumoji's central stone viaduct arches (`plane: "far"`, `under: true`, explicit seeds 7919 * 9550..9551 -> 0 reseed;
+  // 100% framed inside [0..W] across 288..328 H at 1600x900 & 2560x1440@2x, strictly 0.0px bleed into Prize Court,
+  // Pillar Hop, Yuemen, Shiraito, Hoài Phố, western realms & East Pavilion, 0 top-edge clips across all 20 vistas!)
+  b.sprite({
+    id: "air-glint-kumoji-mid",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2410 / rf,
+    y: LAKE_Y - 196 / rf,
+    p: { w: 164, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 1.0 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9550,
+  });
+  b.sprite({
+    id: "air-halo-kumoji-mid",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2515 / rf,
+    y: LAKE_Y - 148 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 2.2 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9551,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

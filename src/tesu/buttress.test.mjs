@@ -3050,3 +3050,64 @@ test("Round 64 W43: Gate Road Span 1-2 karst pillar cliff vines & Hoai Pho Chua 
     assert.ok(diff >= 20, `W43 ${id} shimmers smoothly f0->f2 (diff=${diff}px)`);
   }
 });
+
+test("Round 65 W44: Pillar Hop 5/5 spire flank vines, Kumoji Station eastern cliff vines & Kagami mid-lake piling ripples", () => {
+  const world = buildWorld();
+
+  // 1. Pillar Hop 5/5 spire flank vine parity + Kumoji Station eastern cliff overhang vines (play, 6f @ 6fps, 0 P.ink, explicit seeds 7919*6335..6337)
+  for (let i = 1; i <= 5; i++) {
+    assert.ok(world.sprites.find((s) => s.id === `hop-pillar-flank-vines-${i}`), `W44 hop-pillar-flank-vines-${i} present (5/5 parity)`);
+  }
+  for (const [id, expectedSeed] of [
+    ["hop-pillar-flank-vines-2", 7919 * 6335],
+    ["hop-pillar-flank-vines-4", 7919 * 6336],
+    ["kumoji-station-cliff-vines-e", 7919 * 6337],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.kind === "swayvine" &&
+      sp.frames === 6 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed,
+      `W44 ${id} registered cleanly`,
+    );
+    const pt = painter("swayvine");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f3 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f3, 1, 0, 0, sp.seed), { ...sp.p, frame: 3 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f3.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f3.px[i] === P.ink[0] || f3.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W44 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 20, `W44 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
+  }
+
+  // 2. Kagami mid-lake wooden jetty piling ripples (front, sky.ripple, 8f @ 6fps, 0 P.ink, explicit fresh(49..50))
+  for (const [id, expectedSeed] of [
+    ["jetty-mid-piling-ripple-w", 7919 * (2060 + 49)],
+    ["jetty-mid-piling-ripple-e", 7919 * (2060 + 50)],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "front" && sp.kind === "sky.ripple" &&
+      sp.frames === 8 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed,
+      `W44 ${id} registered cleanly`,
+    );
+    assert.ok(sp.x >= h(58) && sp.x <= h(83), `W44 ${id} positioned on mid-lake wooden jetty piling`);
+    const pt = painter("sky.ripple");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f2.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f2.px[i] === P.ink[0] || f2.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W44 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 10, `W44 ${id} ripples smoothly f0->f2 (diff=${diff}px)`);
+  }
+});

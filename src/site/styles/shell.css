@@ -367,3 +367,25 @@
 }
 @keyframes vt-out { to { opacity: 0; } }
 @keyframes vt-in { from { opacity: 0; translate: 0 12px; } }
+
+/* ------------------------------------------- Windows High Contrast (shell) */
+@media (forced-colors: active) {
+  .hdr { background: Canvas; color: CanvasText; border-bottom: 1px solid CanvasText; }
+  .hdr__mark { color: CanvasText; }
+  .nav__link[aria-current] {
+    border: 2px solid Highlight;
+    color: Highlight;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+  .nav__ind { background: Highlight; forced-color-adjust: none; }
+  .hdr__menu { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; }
+  .menu:popover-open { background: Canvas; color: CanvasText; border: 2px solid CanvasText; }
+  .menu__link[aria-current] { border: 2px solid Highlight; color: Highlight; }
+  .hdr__mark:focus-visible,
+  .nav__link:focus-visible,
+  .hdr__menu:focus-visible,
+  .menu__link:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; box-shadow: none; }
+  .ftr { border-top: 1px solid CanvasText; }
+}

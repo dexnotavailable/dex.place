@@ -1675,3 +1675,67 @@ test("Round 64 P44: Complete 16-bell Ink Palace skyline (Watchtower top + West/E
     }
   }
 });
+
+test("Round 65 P45: Shiraito Water Mill & Mountain Inn (4 bells) + Tsuji Sky Well Lift Headhouse (2 bells) 0px-flush roof wind-bells", () => {
+  const w = buildWorld();
+  const mill = w.pieces.find((p) => p.kind === "tsuji.house" && p.p.variant === 5);
+  const inn  = w.pieces.find((p) => p.kind === "tsuji.house" && p.p.variant === 6);
+  const head = w.pieces.find((p) => p.kind === "tsuji.house" && p.p.variant === 3);
+  assert.ok(mill && inn && head, "Shiraito Water Mill, Mountain Inn & Tsuji Sky Well Headhouse exist");
+
+  const specs = [
+    ["shiraito-mill-bell-w", mill, -129, -154, -1, 8050],
+    ["shiraito-mill-bell-e", mill,  129, -154,  1, 8051],
+    ["shiraito-inn-bell-w",  inn,  -130, -149, -1, 8052],
+    ["shiraito-inn-bell-e",  inn,   130, -149,  1, 8053],
+    ["tsuji-headhouse-bell-w", head, -138, -176, -1, 8054],
+    ["tsuji-headhouse-bell-e", head,  138, -176,  1, 8055],
+  ];
+  for (const [id, pc, dx, dy, dir, sk] of specs) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && sp.plane === "play" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === 7919 * sk && sp.p.dir === dir, `R65 eave wind-bell ${id} live`);
+    assert.equal(Math.round(sp.x - pc.x), dx, `${id} exact outer-horn dx=${dx}`);
+    assert.equal(Math.round(sp.y - pc.y), dy, `${id} exact outer-horn dy=${dy}`);
+    // Verify 0px flush roof-horn pixel contact at eye-bolt & 0px overlap against lower house walls/lanterns
+    const buf = new IdxBuf(40, 56);
+    painter("tsuji.house").paint(ctxFor(buf, 1, 20 - dx, 4 - dy, pc.seed), pc.p);
+    assert.ok(buf.get(20, 4) !== 0 || buf.get(20, 3) !== 0, `${id} eye-bolt seats 0px flush into roof horn`);
+    const bellBuf = new IdxBuf(40, 56);
+    painter("op.eavebell").paint(ctxFor(bellBuf, 1, 20, 4, sp.seed), { ...sp.p, frame: 2 });
+    let lowerOverlap = 0;
+    for (let y = 10; y < 56; y++) {
+      for (let x = 0; x < 40; x++) {
+        if (bellBuf.get(x, y) !== 0 && buf.get(x, y) !== 0) lowerOverlap++;
+      }
+    }
+    assert.equal(lowerOverlap, 0, `${id} clears lower cottage/headhouse walls & corner lanterns with 0px overlap (got ${lowerOverlap})`);
+  }
+
+  // Verify clearance from Shiraito lower swaying lanterns, waterwheel, drying rack & Tsuji gallery columns/bells
+  for (const [bId, lId] of [
+    ["shiraito-mill-bell-w", "shiraito-mill-lantern-w"],
+    ["shiraito-mill-bell-e", "shiraito-mill-lantern-e"],
+    ["shiraito-inn-bell-w",  "shiraito-inn-lantern-w"],
+    ["shiraito-inn-bell-e",  "shiraito-inn-lantern-e"],
+  ]) {
+    const bSp = w.sprites.find((s) => s.id === bId);
+    const lSp = w.sprites.find((s) => s.id === lId);
+    assert.ok(Math.abs(bSp.x - lSp.x) >= 20, `${bId} clears ${lId} horizontally by >= 20px`);
+  }
+  const wheel = w.sprites.find((s) => s.id === "shiraito-wheel");
+  const rack = w.sprites.find((s) => s.id === "shiraito-rack");
+  const millW = w.sprites.find((s) => s.id === "shiraito-mill-bell-w");
+  const millE = w.sprites.find((s) => s.id === "shiraito-mill-bell-e");
+  assert.ok(millW.x - (wheel.x + wheel.p.r) >= 50, "shiraito-mill-bell-w clears waterwheel by >= 50px");
+  assert.ok((rack.x - rack.p.w / 2) - millE.x >= 50, "shiraito-mill-bell-e clears drying rack by >= 50px");
+
+  const tsujiCanopy = w.pieces.find((p) => p.kind === "canopy" && p.x === 380 * 96);
+  const headW = w.sprites.find((s) => s.id === "tsuji-headhouse-bell-w");
+  const headE = w.sprites.find((s) => s.id === "tsuji-headhouse-bell-e");
+  const galBellE = w.sprites.find((s) => s.id === "tsuji-gallery-bell-e");
+  for (const cOff of tsujiCanopy.p.cols) {
+    const cx = tsujiCanopy.x + cOff;
+    assert.ok(Math.abs(headW.x - cx) >= 30 && Math.abs(headE.x - cx) >= 30, `Tsuji headhouse bells clear gallery column @ ${cx}`);
+  }
+  assert.ok(Math.hypot(headE.x - galBellE.x, headE.y - galBellE.y) >= 150, "tsuji-headhouse-bell-e clears tsuji-gallery-bell-e");
+});

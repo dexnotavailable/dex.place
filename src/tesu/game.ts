@@ -12,7 +12,7 @@ import type { Camera as LabCamera } from "../lab/engine/camera.ts";
 import type { Lighting, Renderer as LabRenderer } from "../lab/engine/renderer.ts";
 import { Vfx } from "../lab/engine/vfx.ts";
 import { Feel } from "../lab/game/feel.ts";
-import { ART_PX, dismountFlourish, FEEL, launchFlourish, rideMotionFx, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
+import { ART_PX, dismountFlourish, FEEL, launchFlourish, lionImpactFlourish, rideMotionFx, ringTempleBell, Zhusha, type MoveWorld } from "./zhusha/controller.ts";
 import { Fx } from "./fx/fx.ts";
 import { ZhushaDraw } from "./zhusha/draw.ts";
 import { NpcDraw } from "./cast/npcs.ts";
@@ -352,7 +352,7 @@ export class TesuGame {
     if (!list?.length) return;
     const boundsList = (reflecting ? this.reflBoundsByPlane : this.spriteBoundsByPlane).get(id)!;
     const rate = PLANES[id].rate;
-    const xf = cam ? planeXf(cam, rate) : null;
+    const xf = cam ? planeXfInto(cam, rate, this.xfSpritesBuf) : null;
     const bootBounds = SpriteRenderer.bootBounds;
     for (let i = 0; i < list.length; i++) {
       const sp = list[i]!;
@@ -453,6 +453,8 @@ export class TesuGame {
   private screenCamBuf: CamState = { cx: 0, cy: 0, zoom: 1, anchor: 0.5, horizon: 0.5, W: 1, H: 1 };
   private xfPassBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
   private xfQuadsBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private xfSpritesBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private prevCourtState = "idle";
   private npcPlayerBuf = { x: 0, y: 0, boutBusy: false, reducedMotion: false };
   private drawViewBuf: { s: number; focus: [number, number]; mirror: number | null } = { s: 1, focus: [0, 0], mirror: null };
   private fxOwnerBuf = { x: 0, y: 0, facing: 1 as 1 | -1 };
@@ -585,8 +587,21 @@ export class TesuGame {
       }
     }
     this.gatedSprites = this.world.sprites.filter((s) => s.when || s.unless);
+    const feelRef = this.feel;
+    const courtFeel = {
+      get reducedMotion(): boolean { return feelRef.reducedMotion; },
+      sound: (id: string, volume?: number): void => {
+        feelRef.sound(id, volume);
+        if (id === "lion-land" && this.court.busy) {
+          const ch = this.spriteById.get("champion");
+          if (ch) lionImpactFlourish("slam", { x: ch.x, y: ch.y, facing: ch.flip ? 1 : -1 }, this.vfx, { reducedMotion: feelRef.reducedMotion });
+        }
+      },
+      freeze: (ticks: number): void => feelRef.freeze(ticks),
+      impactFrame: (kind: "invert" | "mono", ticks: number): void => feelRef.impactFrame(kind, ticks),
+    };
     this.court = new Court({
-      player: this.player, vfx: this.vfx, feel: this.feel, camera: this.camera,
+      player: this.player, vfx: this.vfx, feel: courtFeel, camera: this.camera,
       sprite: (id) => {
         const s = this.spriteById.get(id);
         if (!s) throw new Error(`no sprite ${id}`);
@@ -1214,7 +1229,7 @@ export class TesuGame {
           reducedMotion: this.feel.reducedMotion,
         });
       }
-      this.court.tick();
+      this.tickCourt();
       this.player.afterHits();
       this.props.tick();
       this.vfx.update();
@@ -1228,7 +1243,7 @@ export class TesuGame {
     // a paper charm: Q with one in reach ahead warps her to it, and she hangs from it a moment
     if (this.tryCharm() || this.warp || this.perch) {
       this.charmTick(b);
-      this.court.tick();
+      this.tickCourt();
       this.props.takeHits(this.player);
       this.player.afterHits();
       this.props.tick();
@@ -1242,7 +1257,7 @@ export class TesuGame {
     this.player.tickIdleBladeGlint(
       !this.court.busy && !this.opening.active && !this.holding && !this.cut && !this.tug && !this.panelOpen && b.y < 178 * H,
     );
-    this.court.tick();
+    this.tickCourt();
     this.props.takeHits(this.player);
     this.player.afterHits();
     this.props.tick();
@@ -1507,10 +1522,21 @@ export class TesuGame {
     WorldPaper.draw(p, (x, y) => [x * xf.s + xf.offX, y * xf.s + xf.offY], glint, this.feel.reducedMotion, (x, y, c, s) => r.rect(x, y, s, s, c, 1, 1, true), lens);
   }
 
+  private tickCourt(): void {
+    const prev = this.prevCourtState;
+    this.court.tick();
+    const cur = this.court.state;
+    if (prev !== "stagger" && cur === "stagger") {
+      const ch = this.spriteById.get("champion");
+      if (ch) lionImpactFlourish("stagger", { x: ch.x, y: ch.y, facing: ch.flip ? 1 : -1 }, this.vfx, { reducedMotion: this.feel.reducedMotion });
+    }
+    this.prevCourtState = cur;
+  }
+
   /** After the hand-back, no input for a while: a small paper tag "->" beside her (gone on the first input). */
   private drawHint(cam: CamState): void {
     if (!this.opening.hint) return;
-    const xf = planeXf(cam, 1), b = this.player.body;
+    const xf = planeXfInto(cam, 1, this.xfPassBuf), b = this.player.body;
     const fx = Math.round(b.x * xf.s + xf.offX + 0.5 * H * Math.min(1, xf.s) + 8);
     const bob = this.feel.reducedMotion ? 0 : Math.round(Math.sin(this.time * 4) * 1.5);
     const fy = Math.round((b.y - 0.62 * H) * xf.s + xf.offY + bob);
@@ -2995,7 +3021,7 @@ export class TesuGame {
     // (fall loop r1) the pass reads the frame under it (the paper's point keeps a hole of sky round it; the sun lights it)
     if (this.opening.active && this.opening.T < BEATS.her.walkFrom) {
       r.flush();
-      const pp = this.paperPose, pxf = planeXf(cam, 1);
+      const pp = this.paperPose, pxf = planeXfInto(cam, 1, this.xfPassBuf);
       const paper: [number, number] | null = pp ? [((pp.pts[0]![0] + pp.pts[11]![0]) / 2) * pxf.s + pxf.offX, ((pp.pts[0]![1] + pp.pts[11]![1]) / 2) * pxf.s + pxf.offY] : null;
       this.veils.draw(r.main, W, Hf, fallAir(this.opening.T, W, Hf, this.opening.way, this.feel.reducedMotion, paper, sunPx));
     }
@@ -3071,7 +3097,7 @@ export class TesuGame {
       }
       return;
     }
-    const xf = planeXf(cam, 1);
+    const xf = planeXfInto(cam, 1, this.xfPassBuf);
     const pr = this.r.presenter.rect;
     const dpr = typeof window !== "undefined" ? (window.devicePixelRatio || 1) : 1;
     const sx = (pr.x + (w.x * xf.s + xf.offX) * pr.scale) / dpr;
@@ -3084,7 +3110,7 @@ export class TesuGame {
   private drawPrompt(cam: CamState): void {
     const u = this.near;
     if (!u || this.cut) return;
-    const xf = planeXf(cam, 1);
+    const xf = planeXfInto(cam, 1, this.xfPassBuf);
     const [px, py] = promptAnchor(u, H);
     const fx = Math.round(px * xf.s + xf.offX);
     const bob = this.feel.reducedMotion ? 0 : Math.round(Math.sin(this.time * 4) * 1.5);

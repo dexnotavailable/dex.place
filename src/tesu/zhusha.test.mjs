@@ -2316,3 +2316,37 @@ test("Round 64 G45: Zero-alloc planeQuads xfQuadsBuf, hoisted drawShadowEllipse 
     "game.ts eliminates per-frame planeQuads PlaneXf, drawActorShadows closure/obj & drawFx ground allocations",
   );
 });
+
+test("Round 65 G46: Imperial Lion Boss heavy slam bronze-amber ember-dust & stagger flourish (reducedMotion-safe, zero ring.small, FEEL.ult locked false)", async () => {
+  const { lionImpactFlourish } = await import("./zhusha/controller.ts");
+  for (const reduced of [false, true]) {
+    // 1) Heavy ground slam
+    const slamVfx = [];
+    lionImpactFlourish("slam", { x: 185 * H, y: 50 * H, facing: -1 }, { spawn: (id, o) => { slamVfx.push({ id, ...o }); } }, { reducedMotion: reduced });
+    const slamDust = slamVfx.filter((v) => v.id === "dust.kick" && v.colour === "#d8a862" && v.edge === "#9e682c");
+    assert.equal(slamDust.length, reduced ? 1 : 2, `Lion slam (reduced=${reduced}) emits ${reduced ? 1 : 2} bronze-amber ground-slam dust puff(s)`);
+    assert.equal(slamVfx.some((v) => v.id === "embers.gold" && v.colour === "#f0b356" && v.edge === "#b26824"), !reduced, `Lion slam embers honor reducedMotion=${reduced}`);
+    assert.equal(slamVfx.some((v) => v.id === "ring.small"), false, "Lion slam emits zero ring.small");
+
+    // 2) Stagger break
+    const stagVfx = [];
+    lionImpactFlourish("stagger", { x: 185 * H, y: 50 * H, facing: -1 }, { spawn: (id, o) => { stagVfx.push({ id, ...o }); } }, { reducedMotion: reduced });
+    assert.ok(stagVfx.some((v) => v.id === "flash.gold" && v.colour === "#fff3cc" && v.edge === "#e8a848"), `Lion stagger (reduced=${reduced}) emits antique-gold crest flash`);
+    assert.ok(stagVfx.some((v) => v.id === "dust.kick" && v.colour === "#d8a862"), `Lion stagger (reduced=${reduced}) emits bronze-amber recoil dust`);
+    assert.equal(stagVfx.some((v) => v.id === "sparks.hit" && v.colour === "#f0b356" && v.edge === "#b26824"), !reduced, `Lion stagger sparks honor reducedMotion=${reduced}`);
+    assert.equal(stagVfx.some((v) => v.id === "ring.small"), false, "Lion stagger emits zero ring.small");
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 65 G46: Zero-alloc planeSprites xfSpritesBuf & drawHint/syncWhisperOverlay/drawPrompt planeXfInto stay locked in game.ts", () => {
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(
+    gameSrc.includes("private xfSpritesBuf: PlaneXf")
+    && gameSrc.includes("planeXfInto(cam, rate, this.xfSpritesBuf)")
+    && gameSrc.includes("private tickCourt(): void")
+    && gameSrc.includes('lionImpactFlourish("slam"')
+    && gameSrc.includes('lionImpactFlourish("stagger"'),
+    "game.ts eliminates per-frame planeSprites/HUD PlaneXf allocations and wires Lion slam/stagger flourish cleanly",
+  );
+});

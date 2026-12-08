@@ -404,6 +404,44 @@ export function ringTempleBell(
   return { x: bx, y: by };
 }
 
+/**
+ * Warm bronze-amber ground-slam dust/ember sparks & antique-gold stagger burst for the Imperial Lion
+ * Boss in Prize Court (reducedMotion-safe, zero ring.small, 0.0 ms idle cost outside Prize Court).
+ */
+export function lionImpactFlourish(
+  kind: "slam" | "stagger",
+  pos: { x: number; y: number; facing: 1 | -1 },
+  vfx: { spawn(id: string, o: SpawnOptions): void },
+  opts: { reducedMotion?: boolean } = {},
+): void {
+  const reduced = !!opts.reducedMotion;
+  if (kind === "slam") {
+    vfx.spawn("dust.kick", { x: pos.x - 10, y: pos.y, facing: -1, scale: reduced ? 0.68 : 1.02, colour: "#d8a862", edge: "#9e682c" });
+    if (!reduced) {
+      vfx.spawn("dust.kick", { x: pos.x + 10, y: pos.y, facing: 1, scale: 1.02, colour: "#d8a862", edge: "#9e682c" });
+      vfx.spawn("embers.gold", {
+        x: pos.x, y: pos.y - 6, facing: pos.facing,
+        colour: "#f0b356", edge: "#b26824",
+        params: { count: 6, areaW: 48, areaH: 10, speedMin: 0.9, speedMax: 2.6, spread: 140, angle: -90, gravity: 0.06, lifeMin: 16, lifeMax: 28 },
+      });
+    }
+    return;
+  }
+  // Stagger break: warm antique-gold crest flash + bronze-amber recoil sparks
+  vfx.spawn("flash.gold", {
+    x: pos.x + pos.facing * 18, y: pos.y - 0.85 * H, facing: pos.facing,
+    scale: reduced ? 0.82 : 1.18, core: "#ffffff", colour: "#fff3cc", edge: "#e8a848",
+  });
+  vfx.spawn("dust.kick", { x: pos.x, y: pos.y, facing: -pos.facing, scale: reduced ? 0.66 : 0.96, colour: "#d8a862", edge: "#9e682c" });
+  if (!reduced) {
+    vfx.spawn("sparks.hit", {
+      x: pos.x + pos.facing * 14, y: pos.y - 0.72 * H, facing: -pos.facing,
+      scale: 0.86, colour: "#f0b356", edge: "#b26824",
+      params: { count: 7, speedMin: 1.4, speedMax: 3.6, spread: 115, angle: -90, gravity: 0.14, lifeMin: 12, lifeMax: 22 },
+    });
+  }
+}
+
 /** Effects, feel and camera, as game.ts wires them. */
 export interface ZhushaHost {
   vfx: { spawn(id: string, o: SpawnOptions): void };

@@ -348,6 +348,12 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-mill-lantern-e", plane: "play", kind: "swaylantern", x: h(85.85) + 108, y: footY - 137, p: { style: "cottage", phase: 1.5 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 582 });
   b.sprite({ id: "shiraito-inn-lantern-w",  plane: "play", kind: "swaylantern", x: h(93.15) - 109, y: footY - 132, p: { style: "cottage", phase: 2.6 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 583 });
   b.sprite({ id: "shiraito-inn-lantern-e",  plane: "play", kind: "swaylantern", x: h(93.15) + 109, y: footY - 132, p: { style: "cottage", phase: 4.1 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 584 });
+  // Round 65 P45: Antique-bronze eave wind-bells bolted 0px flush onto Shiraito Water Mill & Mountain Inn outer roof horns
+  // (explicit fresh seeds 7919 * 8050..8053 -> 0 reseed; >= 21px clear of lower cottage lanterns, waterwheel & drying rack!)
+  b.sprite({ id: "shiraito-mill-bell-w", plane: "play", kind: "op.eavebell", x: h(85.85) - 129, y: footY - 154, p: { phase: 0.12, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8050 });
+  b.sprite({ id: "shiraito-mill-bell-e", plane: "play", kind: "op.eavebell", x: h(85.85) + 129, y: footY - 154, p: { phase: 0.60, dir: 1 },  frames: 8, fps: 5, reflect: false, seed: 7919 * 8051 });
+  b.sprite({ id: "shiraito-inn-bell-w",  plane: "play", kind: "op.eavebell", x: h(93.15) - 130, y: footY - 149, p: { phase: 0.28, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8052 });
+  b.sprite({ id: "shiraito-inn-bell-e",  plane: "play", kind: "op.eavebell", x: h(93.15) + 130, y: footY - 149, p: { phase: 0.76, dir: 1 },  frames: 8, fps: 5, reflect: false, seed: 7919 * 8053 });
   // Round 26 W5 / Round 33 W12: live foaming waterfall lip crest boil + brisk westward millrace whitewater foam & splash pearls
   b.sprite({ id: "shiraito-waterfall-crest",plane: "play", kind: "waterfallcrest", x: VILLAGE_X0 - h(0.82), y: footY + 6, p: { w: 66 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 588 });
   b.sprite({ id: "shiraito-millrace-flow",  plane: "play", kind: "millraceflow",   x: VILLAGE_X0 - h(0.82), y: footY,     p: { wheelX: h(1.42), w: 66 }, frames: 6, fps: 10, reflect: false, seed: 7919 * 597 });

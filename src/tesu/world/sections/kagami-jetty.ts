@@ -143,6 +143,17 @@ export function kagamiJetty(b: WorldBuilder): void {
   // Round 62 W41: Delicate concentric lake ripples hugging Kagami's west & east shoreline reed beds (explicit fresh(47..48) -> 0 reseed!)
   b.sprite({ id: "jetty-reeds-west-ripple", plane: "front", kind: "sky.ripple", x: JETTY_X0 + 44, y: LAKE_Y + 1, p: { rx: 28, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(47) });
   b.sprite({ id: "jetty-reeds-east-ripple", plane: "front", kind: "sky.ripple", x: JETTY_X1 - 150, y: LAKE_Y + 1, p: { rx: 26, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(48) });
+  // Round 65 W44: Delicate concentric waterline ripples locked 0px dead-center onto Kagami's mid-lake wooden jetty pilings (explicit fresh(49..50) -> 0 reseed!)
+  ([["jetty-mid-piling-ripple-w", h(62.0), 49], ["jetty-mid-piling-ripple-e", h(79.0), 50]] as const).forEach(([id, targetX, fk]) => {
+    let bestX = targetX, bestD = Infinity;
+    for (const q of plan.piles) {
+      if (q.back || q.foot < water + 18) continue;
+      const px = JETTY_X0 + q.x + q.lean * ((q.foot - water) / Math.max(1, q.foot - q.top));
+      const dist = Math.abs(px - targetX);
+      if (dist < bestD) { bestD = dist; bestX = px; }
+    }
+    b.sprite({ id, plane: "front", kind: "sky.ripple", x: bestX, y: LAKE_Y + 1, p: { rx: 22, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(fk) });
+  });
 
   // broken stubs of an older jetty standing alone further out in the lake (P3)
   const back = PLANES.back.rate;

@@ -1491,3 +1491,24 @@ test("Round 64 ST43: copy.ts idempotent live region, clipboard fallback & pagehi
   assert.match(hc, /\.code__copy \.btn\[data-copy\]:focus-visible \{ outline: 3px solid Highlight;/);
   assert.doesNotMatch(hc, /animation:|\[data-moving\]/);
 });
+
+test("Round 65 ST44: shell.css forced-colors header/nav/menu support and nav.ts visibilitychange/pagehide lifecycle cleanup", () => {
+  const shellCss = readFileSync(new URL("./styles/shell.css", import.meta.url), "utf8");
+  const hcIdx = shellCss.indexOf("@media (forced-colors: active)");
+  assert.ok(hcIdx > 0, "shell.css defines @media (forced-colors: active)");
+  const hc = shellCss.slice(hcIdx);
+  assert.match(hc, /\.hdr \{ background: Canvas; color: CanvasText; border-bottom: 1px solid CanvasText; \}/);
+  assert.match(hc, /\.hdr__mark \{ color: CanvasText; \}/);
+  assert.match(hc, /\.nav__link\[aria-current\] \{[\s\S]*?border: 2px solid Highlight;/);
+  assert.match(hc, /\.hdr__menu \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; \}/);
+  assert.match(hc, /\.menu:popover-open \{ background: Canvas; color: CanvasText; border: 2px solid CanvasText; \}/);
+  assert.match(hc, /\.nav__link:focus-visible,[\s\S]*?outline: 3px solid Highlight;/);
+  assert.doesNotMatch(hc, /animation:|\[data-moving\]/);
+
+  const navTs = readFileSync(new URL("./motion/nav.ts", import.meta.url), "utf8");
+  assert.match(navTs, /document\.addEventListener\("visibilitychange", \(\) => \{\s*if \(document\.hidden\) cancelPending\(\);/);
+  assert.match(navTs, /window\.addEventListener\("pagehide", \(event\) => \{\s*cancelPending\(\);\s*if \(!event\.persisted\) ro\?\.disconnect\(\);/);
+  assert.match(navTs, /document\.addEventListener\("visibilitychange", \(\) => \{\s*if \(document\.hidden\) cancelStuck\(\);/);
+  assert.match(navTs, /window\.addEventListener\("pagehide", cancelStuck\);/);
+  assert.match(navTs, /window\.addEventListener\("pagehide", unlock\);/);
+});

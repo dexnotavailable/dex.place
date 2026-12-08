@@ -142,6 +142,8 @@ export function shanshui(b: WorldBuilder): void {
   b.sprite({ id: "kumoji-station-vines-w", plane: "play", kind: "swayvine", x: h(265.15), y: yAt(h(265.15)) + h(2.62), p: { w: 72, h: 46, count: 3, phase: 0.6 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6292 });
   b.sprite({ id: "kumoji-station-vines-e", plane: "play", kind: "swayvine", x: h(266.95), y: yAt(h(266.95)) + h(2.62), p: { w: 76, h: 48, count: 3, phase: 2.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6293 });
   b.sprite({ id: "kumoji-spur-vines-e",    plane: "play", kind: "swayvine", x: h(271.23), y: yAt(h(271.23)) + h(2.62), p: { w: 68, h: 42, count: 3, phase: 4.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6294 });
+  // Round 65 W44: Swaying alpine cliff vines draping beneath Kumoji Station's eastern rocky spur overhang (268.90 H, 0 P.ink, explicit seed 7919 * 6337 -> 0 reseed!)
+  b.sprite({ id: "kumoji-station-cliff-vines-e", plane: "play", kind: "swayvine", x: h(268.90), y: yAt(h(268.90)) + h(2.60), p: { w: 74, h: 44, count: 3, phase: 5.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6337 });
   // the station's edge: a rail where the cars come in from the open air (gone once the
   // Kumo-bashi is down: the bridge carries on from it); the road runs right up to it, so she
   // stops with her feet on the platform
@@ -460,6 +462,9 @@ function pillarHop(b: WorldBuilder): void {
   });
   // Round 62 W41: Delicate hanging cliff vine cluster on Pillar Hop's westernmost massif shoulder (0px walk obstruction, explicit seed 7919 * 6324 -> 0 reseed!)
   b.sprite({ id: "hop-west-shoulder-vines", plane: "play", kind: "swayvine", x: h(205.65), y: h(64.4) + 42, p: { w: 74, h: 44, count: 3, phase: 2.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6324 });
+  // Round 65 W44: Complete Pillar Hop 5/5 spire flank vine parity on central/eastern spires 2 & 4 (strictly below walk top -> 0px jump/bollard obstruction, explicit seeds 7919 * 6335..6336!)
+  b.sprite({ id: "hop-pillar-flank-vines-2", plane: "play", kind: "swayvine", x: h(216.3), y: h(68.0) + 60, p: { w: 92, h: 46, count: 3, phase: 1.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6335 });
+  b.sprite({ id: "hop-pillar-flank-vines-4", plane: "play", kind: "swayvine", x: h(236.3), y: h(74.5) + 60, p: { w: 92, h: 46, count: 3, phase: 3.6 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6336 });
   // the charms on lines strung from pillar top to pillar top (from the plank's end, to Kumoji's edge)
   const tops = HOP_CHARMS.map(([x, feet]) => [h(x), h(feet) - CHARM_PERCH - h(0.4)] as const);
   HOP_CHARMS.forEach(([x, feet], i) => {

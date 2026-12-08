@@ -105,11 +105,13 @@ export function initNav(): void {
     docMaxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   };
   measureSections();
+  let ro: ResizeObserver | null = null;
+  let roT = 0;
   if (typeof ResizeObserver === "function") {
-    let roT = 0;
     const scheduleMeasure = (): void => {
       clearTimeout(roT);
       roT = window.setTimeout(() => {
+        if (document.hidden) return;
         if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
           void whenScrollIdle(260).then(measureSections);
         } else {
@@ -117,10 +119,12 @@ export function initNav(): void {
         }
       }, 150);
     };
-    new ResizeObserver(scheduleMeasure).observe(document.body);
+    ro = new ResizeObserver(scheduleMeasure);
+    ro.observe(document.body);
   }
   const update = (): void => {
     raf = 0;
+    if (document.hidden) return;
     // Cached section tops: zero getBoundingClientRect() or scrollHeight reflows per scroll frame!
     const sy = window.scrollY;
     const cut = sy + Math.min(window.innerHeight * 0.34, 300);
@@ -137,8 +141,24 @@ export function initNav(): void {
     if (!moving) place(current);
   };
   const kick = (): void => {
-    if (!raf) raf = requestAnimationFrame(update);
+    if (!raf && !document.hidden) raf = requestAnimationFrame(update);
   };
+  let stopGlide: (() => void) | null = null;
+  const cancelPending = (): void => {
+    if (clearTransRaf) { cancelAnimationFrame(clearTransRaf); clearTransRaf = 0; ind.style.transition = ""; }
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    clearTimeout(roT);
+    roT = 0;
+    stopGlide?.();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) cancelPending();
+    else { measureSections(); update(); }
+  });
+  window.addEventListener("pagehide", (event) => {
+    cancelPending();
+    if (!event.persisted) ro?.disconnect();
+  });
   window.addEventListener("scroll", kick, { passive: true });
   window.addEventListener("resize", () => { measureSections(); kick(); });
   // Crisp 180ms cubic-out same-page section hash glide on the home column: replaces Chromium's slow ~700ms native
@@ -153,6 +173,7 @@ export function initNav(): void {
       cancelAnimationFrame(glideRaf);
       glideRaf = 0;
     };
+    stopGlide = cancelGlide;
     for (const ev of ["wheel", "touchstart", "pointerdown", "keydown"] as const) {
       window.addEventListener(ev, cancelGlide, { passive: true });
     }
@@ -224,6 +245,7 @@ export function initStuck(): void {
   let lastMark = false;
   const update = (): void => {
     raf = 0;
+    if (document.hidden) return;
     const sy = window.scrollY;
     const stuck = sy > restTop + 8;
     if (stuck !== lastStuck) { lastStuck = stuck; hdr.toggleAttribute("data-stuck", stuck); }
@@ -233,8 +255,16 @@ export function initStuck(): void {
     }
   };
   const kick = (): void => {
-    if (!raf) raf = requestAnimationFrame(update);
+    if (!raf && !document.hidden) raf = requestAnimationFrame(update);
   };
+  const cancelStuck = (): void => {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) cancelStuck();
+    else update();
+  });
+  window.addEventListener("pagehide", cancelStuck);
   window.addEventListener("scroll", kick, { passive: true });
   window.addEventListener("resize", () => { measure(); kick(); });
   update();
@@ -353,4 +383,5 @@ export function initMenu(): void {
   matchMedia("(max-width: 1099px)").addEventListener("change", (e) => {
     if (!e.matches && menu.matches(":popover-open")) menu.hidePopover();
   });
+  window.addEventListener("pagehide", unlock);
 }
