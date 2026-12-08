@@ -2277,3 +2277,42 @@ test("Round 63 G44: Pooled zoneLightPool, lipActorsBuf & drawOfuda/drawCeiling p
     "game.ts pools zoneActorLights, drawGroundLip actors & drawOfuda/drawCeiling transforms with zero per-frame allocations",
   );
 });
+
+test("Round 64 G45: Aerial slash & plunge wind-blade jade-silver micro-glint (#e2fff8/#8fd4cf, reducedMotion-safe, zero ring.small, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const airCol = { move: (b, dx, dy) => { b.x += dx; b.y += dy; b.grounded = false; return { landed: false }; }, lastSurface: "stone" };
+  const groundCol = { move: (b, dx, dy) => { b.x += dx; b.y += dy; b.grounded = true; return { landed: false }; }, lastSurface: "stone" };
+  for (const reduced of [false, true]) {
+    // 1) Aerial m1_1 slash emits crisp jade-silver wind-blade flash (+ directional streak when !reduced)
+    const vfx = [];
+    const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, [100, -120]);
+    z.body.grounded = false;
+    const inp = new FakeInput();
+    inp.tick = 1;
+    inp.press("m1");
+    z.update(inp, airCol);
+    for (let t = 2; t <= 20; t++) { inp.tick = t; z.update(inp, airCol); }
+    assert.ok(vfx.some((v) => v.id === "flash.gold" && v.colour === "#e2fff8" && v.edge === "#8fd4cf"), `Aerial slash (reduced=${reduced}) emits jade-silver wind-blade flash`);
+    assert.equal(vfx.some((v) => v.id === "streak.mark" && v.colour === "#e2fff8" && v.edge === "#8fd4cf"), !reduced, `Aerial slash wind-blade streak honors reducedMotion=${reduced}`);
+    assert.equal(vfx.some((v) => v.id === "ring.small"), false, "Aerial slash emits zero ring.small");
+  }
+  // 2) Grounded m1_1 does NOT emit the aerial wind-blade glint (0 ms cost on ground)
+  const gVfx = [];
+  const zG = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { gVfx.push({ id, ...o }); } } }, [100, 0]);
+  const inpG = new FakeInput();
+  inpG.tick = 1; inpG.press("m1"); zG.update(inpG, groundCol);
+  for (let t = 2; t <= 20; t++) { inpG.tick = t; zG.update(inpG, groundCol); }
+  assert.equal(gVfx.some((v) => v.colour === "#e2fff8" && v.edge === "#8fd4cf"), false, "Grounded slash does not fire aerial wind-blade glint");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 64 G45: Zero-alloc planeQuads xfQuadsBuf, hoisted drawShadowEllipse & cached fxGroundBuf stay locked in game.ts", () => {
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(
+    gameSrc.includes("private xfQuadsBuf: PlaneXf")
+    && gameSrc.includes("planeXfInto(cam, rate, this.xfQuadsBuf)")
+    && gameSrc.includes("private drawShadowEllipse(")
+    && gameSrc.includes("private fxGroundBuf:"),
+    "game.ts eliminates per-frame planeQuads PlaneXf, drawActorShadows closure/obj & drawFx ground allocations",
+  );
+});

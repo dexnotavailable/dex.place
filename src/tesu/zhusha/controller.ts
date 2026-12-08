@@ -1959,6 +1959,25 @@ export class Zhusha {
     this.cue(id === "skill_q" ? "charge" : "swing", 0.7, id, "windup", def.hits[0]?.weight ?? "light");
   }
 
+  /**
+   * Crisp directional jade-silver wind-blade micro-glint (`#e2fff8`/`#8fd4cf`) on Zhusha's aerial
+   * attacks & downward plunge initiation (reducedMotion-safe, zero ring.small, 0.0 ms idle/ground cost).
+   */
+  private spawnAerialWindBlade(x: number, y: number, dir: 1 | -1, plunge = false): void {
+    const reduced = !!this.host.feel.reducedMotion;
+    const rot = plunge ? 90 : (dir > 0 ? -12 : 12);
+    this.host.vfx.spawn("flash.gold", {
+      x, y, facing: dir, rotation: rot, scale: reduced ? 0.50 : (plunge ? 0.80 : 0.72),
+      core: "#ffffff", colour: "#e2fff8", edge: "#8fd4cf",
+    });
+    if (!reduced) {
+      this.host.vfx.spawn("streak.mark", {
+        x, y, facing: dir, rotation: rot, scale: plunge ? [1.04, 0.62] : [0.92, 0.56],
+        core: "#ffffff", colour: "#e2fff8", edge: "#8fd4cf",
+      });
+    }
+  }
+
   private tickMove(input: Input, world: MoveWorld): void {
     const m = this.move!, def = m.def, b = this.body, B = FEEL.buffer;
     this.world = world;
@@ -1983,11 +2002,12 @@ export class Zhusha {
       if (t === h.at && !m.fxDone.has(i)) {
         m.fxDone.add(i);
         this.swingFx(h, m, i);
-        // Crisp cadence spark accents on m1_1..m1_3 swings + jade-gold trailing crescent spark on m1_3 finisher
+        // Crisp cadence spark accents on m1_1..m1_3 swings + jade-gold trailing crescent spark on m1_3 finisher + aerial wind-blade glint
         if (m.id === "m1_1" || m.id === "m1_2" || m.id === "m1_3") {
           const reachX = b.x + m.dir * (m.id === "m1_3" ? 0.85 : 0.55) * BODY_H;
           const reachY = b.y - 0.52 * BODY_H + m.dir * 0.55 * BODY_H * this.slope;
           this.host.vfx.spawn("sparks.hit", { x: reachX, y: reachY, facing: m.dir, scale: m.id === "m1_3" ? 1.05 : 0.72 });
+          if (!b.grounded) this.spawnAerialWindBlade(reachX, reachY, m.dir, false);
           if (m.id === "m1_3") {
             const reduced = !!this.host.feel.reducedMotion;
             const slopeDeg = b.grounded && Math.abs(this.slopeRad) > 0.02 ? (m.dir * this.slopeRad * 180) / Math.PI : 0;
@@ -2130,7 +2150,10 @@ export class Zhusha {
       b.vy = -hopSpeed((def.hop ?? 0) * H, D.plungeAt - D.hopAt, g);
       b.grounded = false;
     }
-    if (!b.grounded && t >= D.plungeAt) b.vy = Math.max(b.vy, pt(def.plunge ?? 0));
+    if (!b.grounded && t >= D.plungeAt) {
+      if (t === D.plungeAt) this.spawnAerialWindBlade(b.x + this.facing * 0.32 * BODY_H, b.y - 0.45 * BODY_H, this.facing, true);
+      b.vy = Math.max(b.vy, pt(def.plunge ?? 0));
+    }
     else this.gravityStep(input, def.airGravity ?? 1);
   }
 

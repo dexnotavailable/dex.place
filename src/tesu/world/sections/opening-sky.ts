@@ -1915,6 +1915,41 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9547,
   });
+  // Round 64 S41 — Western Pass Central Upper-Sky Sunlit Crest & Ridge Radiance (0..38 H)
+  // Delicate sunlit upper-sky air-glint motes & soft morning cloud-ridge radiance bridging Western Pass's far-west
+  // highland skyline into Kagami's misty sea-stack valley (Shiraito's backdrop is an opaque back-plane cliff wall, so
+  // Western Pass 0..38 H is the clearest open far-plane sky gap; explicit seeds 7919 * 9548..9549 -> 0 reseed,
+  // 100% framed inside [0..W] across 0..38 H at 1600x900 & 2560x1440@2x, strictly 0.0px bleed into Kagami & all other realms!)
+  b.sprite({
+    id: "air-glint-westpass-crest",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: -135 / rf,
+    y: LAKE_Y - 192 / rf,
+    p: { w: 164, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 1.1 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9548,
+  });
+  b.sprite({
+    id: "air-halo-westpass-ridge",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: -145 / rf,
+    y: LAKE_Y - 88 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 2.3 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9549,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

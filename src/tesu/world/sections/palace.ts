@@ -203,9 +203,10 @@ export function palace(b: WorldBuilder): void {
   // 3c. Subtle warm breathing interior hearthlight behind Watchtower's carved upper & middle lattice windows (Round 32 P12)
   b.sprite({ id: "watchtower-lattice-glow", plane: "play", kind: "op.watchtowerglow", x: lx, y: ly + 2, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7750 });
 
-  // 3d. Six staggered antique-bronze imperial corner eave wind-bells (*fūrin*) bolted 0px flush onto the
-  //     upturned emerald-jade 2F roof horns of West Hall, East Hall & Watchtower's mid pagoda roof (Milestone Round 50 P30),
-  //     completing the unified 12-bell Ink Palace skyline alongside Foxiang Ge (`0` ghost doubles!)
+  // 3d. Ten staggered antique-bronze imperial corner eave wind-bells (*fūrin*) bolted 0px flush onto the
+  //     upturned emerald-jade 2F & outer 1F roof horns of West Hall, East Hall & Watchtower's mid + top crown
+  //     pagoda roofs (Milestone Round 50 P30 + Round 64 P44), completing the unified 16-bell Ink Palace skyline
+  //     alongside Foxiang Ge (`0` ghost doubles, strictly clear of banners, red roof lanterns & cloister glows!)
   const wingAndTowerBells: readonly [string, number, number, number, -1 | 1, number][] = [
     ["palace-wing-w-bell-2f-w", h(150.1) - 542, FLOOR_Y - 455, 0.14, -1, 7960],
     ["palace-wing-w-bell-2f-e", h(150.1) + 46,  FLOOR_Y - 455, 0.62,  1, 7961],
@@ -213,6 +214,11 @@ export function palace(b: WorldBuilder): void {
     ["palace-wing-e-bell-2f-e", h(170.2) + 542, FLOOR_Y - 455, 0.82,  1, 7963],
     ["palace-watchtower-bell-mid-w", lx - 96, (ly + 2) - 439, 0.22, -1, 7964],
     ["palace-watchtower-bell-mid-e", lx + 95, (ly + 2) - 439, 0.70,  1, 7965],
+    // Round 64 P44: Watchtower top crown upturned jade horns + West/East Hall 1F outer jade eaves (`12 -> 16` bells)
+    ["palace-watchtower-bell-top-w", lx - 103, (ly + 2) - 594, 0.08, -1, 8040],
+    ["palace-watchtower-bell-top-e", lx + 102, (ly + 2) - 594, 0.56,  1, 8041],
+    ["palace-wing-w-bell-1f-w", h(150.1) - 554, FLOOR_Y - 240, 0.36, -1, 8042],
+    ["palace-wing-e-bell-1f-e", h(170.2) + 554, FLOOR_Y - 240, 0.84,  1, 8043],
   ];
   for (const [id, bx, by, phase, dir, sk] of wingAndTowerBells) {
     b.sprite({ id, plane: "play", kind: "op.eavebell", x: bx, y: by, p: { phase, dir }, frames: 8, fps: 5, reflect: false, seed: 7919 * sk });

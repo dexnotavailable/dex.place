@@ -2992,3 +2992,61 @@ test("Round 63 W42: The Peak Chain Stair cliff moss vines & Kagami west shore st
   assert.equal(lInk, 0, `W42 kagami-west-shore-lap paints 0 P.ink`);
   assert.ok(lDiff >= 20, `W42 kagami-west-shore-lap shimmers smoothly f0->f2 (diff=${lDiff}px)`);
 });
+
+test("Round 64 W43: Gate Road Span 1-2 karst pillar cliff vines & Hoai Pho Chua Cau / West Quay waterline meniscuses", () => {
+  const world = buildWorld();
+
+  // 1. Gate Road Span 1 & Span 2 karst monolith pillar cliff vines (play plane, 6f @ 6fps, 0 P.ink, explicit seeds 7919*6144..6146)
+  for (const [id, expectedSeed] of [
+    ["gate-pillar1-vines-w", 7919 * 6144],
+    ["gate-pillar1-vines-e", 7919 * 6145],
+    ["gate-pillar2-vines",   7919 * 6146],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.kind === "swayvine" &&
+      sp.frames === 6 && sp.fps === 6 && sp.reflect === false && sp.seed === expectedSeed,
+      `W43 ${id} registered cleanly`,
+    );
+    assert.ok(sp.y >= h(61.5), `W43 ${id} strictly below Gate Road walk deck`);
+    const pt = painter("swayvine");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f3 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f3, 1, 0, 0, sp.seed), { ...sp.p, frame: 3 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f3.px[i]) diff++;
+      if (f0.px[i] === P.ink[0] || f0.px[i] === P.ink[1] || f3.px[i] === P.ink[0] || f3.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W43 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 20, `W43 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
+  }
+
+  // 2. Hoai Pho Chua Cau central pier & West Quay waterline meniscuses (front plane, sky.lapfoam, 8f @ 5fps, 0 P.ink, explicit hpSeed(535..536))
+  for (const [id, expectedSeed] of [
+    ["hp-bridge-lap-center", 7919 * (7100 + 535)],
+    ["hp-west-quay-lap",     7919 * (7100 + 536)],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "front" && sp.kind === "sky.lapfoam" &&
+      sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === expectedSeed,
+      `W43 ${id} registered cleanly`,
+    );
+    const pt = painter("sky.lapfoam");
+    const bb = pt.bounds(sp.p);
+    const l0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const l2 = new IdxBuf(l0.w, l0.h, l0.ox, l0.oy);
+    pt.paint(ctxFor(l0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(l2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0, inkPx = 0;
+    for (let i = 0; i < l0.px.length; i++) {
+      if (l0.px[i] !== l2.px[i]) diff++;
+      if (l0.px[i] === P.ink[0] || l0.px[i] === P.ink[1] || l2.px[i] === P.ink[0] || l2.px[i] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W43 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 20, `W43 ${id} shimmers smoothly f0->f2 (diff=${diff}px)`);
+  }
+});

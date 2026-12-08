@@ -11,10 +11,12 @@
 //
 // Interiors live in the world's band below the land (config INTERIOR_Y).
 
-import { h } from "../../config.ts";
+import { H, h } from "../../config.ts";
 import type { WorldBuilder } from "../build.ts";
 import { GALLERY_PIECES } from "./hall-art.ts";
 import { dressHall } from "../../art/library/hall/dress.ts";
+import { hash } from "../../art/library/hall/kit.ts";
+import { UP } from "../../art/library/hall/upper.ts";
 
 export const HALL_X0 = h(130);
 export const HALL_W = h(34);
@@ -170,4 +172,36 @@ export function hall(b: WorldBuilder): void {
   const thLanY = Math.round(GY - h(2.2) + h(0.215));
   b.sprite({ id: "hall-teahouse-lantern-w", plane: "play", kind: "hall.lampglow", x: Math.round(X(2.9) - h(0.18)), y: thLanY, p: { kind: "lantern", w: 9, h: 11, phase: 0.19 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8038 });
   b.sprite({ id: "hall-teahouse-lantern-e", plane: "play", kind: "hall.lampglow", x: Math.round(X(4.7) + h(0.18)), y: thLanY, p: { kind: "lantern", w: 9, h: 11, phase: 0.67 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8039 });
+
+  // Round 64 P44: Warm breathing candlelight inside 2 static Hall 2F upper-gallery bracket-arm hanging lanterns
+  // (`hall.backwall` / `upper.ts` cols 4 & 7 visible squarely above the Long Gallery; explicit seeds 7919 * 8044..8045 -> 0 reseed!)
+  const bw = b.def.pieces.find((pc) => pc.kind === "hall.backwall");
+  if (bw) {
+    const bwU = Number(bw.p.u), r3 = bwU / H;
+    const bwBays = bw.p.bays as { x0: number; x1: number; seed: number }[];
+    const lanY = Math.round(bw.y + (-UP.lintel + 0.54) * bwU / r3);
+    let col = 0;
+    const upperBeams: [string, number, number, number][] = [];
+    bwBays.forEach((bay, i) => {
+      const cols = i === bwBays.length - 1 ? [bay.x0, bay.x1] : [bay.x0];
+      for (const cx of cols) {
+        const colScale = 0.98 + 0.14 * hash(bay.seed + col, 61);
+        const sSeed = bay.seed + 1 + col * 5;
+        const cIdx = col++;
+        if (cIdx === 4 || cIdx === 7) {
+          const lxh = cx + (hash(sSeed, 81) < 0.5 ? -1 : 1) * (0.6 * colScale - 0.1) * bwU;
+          const isW = cIdx === 4;
+          upperBeams.push([
+            isW ? "hall-upper-beam-lantern-w" : "hall-upper-beam-lantern-e",
+            Math.round(bw.x + lxh / r3),
+            isW ? 0.31 : 0.79,
+            isW ? 8044 : 8045,
+          ]);
+        }
+      }
+    });
+    for (const [id, lx, phase, sk] of upperBeams) {
+      b.sprite({ id, plane: "back", kind: "hall.lampglow", x: lx, y: lanY, p: { kind: "lantern", w: 7, h: 7, phase }, frames: 8, fps: 5, reflect: false, seed: 7919 * sk });
+    }
+  }
 }

@@ -1471,3 +1471,23 @@ test("Round 63 ST42: Gallery Lightbox Home/End shortcuts, initField visibilitych
   assert.match(hc, /outline: 3px solid Highlight;/);
   assert.doesNotMatch(hc, /animation:|\[data-moving\]/);
 });
+
+test("Round 64 ST43: copy.ts idempotent live region, clipboard fallback & pagehide cleanup + docs.css copy button focus/forced-colors/reduced-motion", () => {
+  const copyTs = readFileSync(new URL("./motion/copy.ts", import.meta.url), "utf8");
+  assert.match(copyTs, /if \(wired \|\| !document\.querySelector\("\[data-copy\]"\)\) return;/);
+  assert.match(copyTs, /\[data-copy-live\]/);
+  assert.match(copyTs, /if \(!clip \|\| typeof clip\.writeText !== "function"\)/);
+  assert.match(copyTs, /window\.addEventListener\("pagehide", clearAll\);/);
+  assert.match(copyTs, /activeTimers\.clear\(\);/);
+
+  const docsCss = readFileSync(new URL("./styles/docs.css", import.meta.url), "utf8");
+  assert.match(docsCss, /\.code__copy \.btn:focus-visible \{ outline: 3px solid var\(--azure\); outline-offset: 2px; box-shadow: none; \}/);
+  assert.match(docsCss, /@media \(prefers-reduced-motion: reduce\) \{\s*\.code__copy \.btn, \.prose \.anchor \{ transition: none; \}\s*\}/);
+  const hcIdx = docsCss.indexOf("@media (forced-colors: active)");
+  assert.ok(hcIdx > 0, "docs.css defines @media (forced-colors: active)");
+  const hc = docsCss.slice(hcIdx);
+  assert.match(hc, /\.code__copy \.btn\[data-copy\] \{ background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; \}/);
+  assert.match(hc, /\.code__copy \.btn\[data-copy\]\.is-done \{ background: Highlight; color: HighlightText; border-color: Highlight; \}/);
+  assert.match(hc, /\.code__copy \.btn\[data-copy\]:focus-visible \{ outline: 3px solid Highlight;/);
+  assert.doesNotMatch(hc, /animation:|\[data-moving\]/);
+});

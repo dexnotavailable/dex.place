@@ -956,7 +956,7 @@ test("Milestone Round 50 P30: Complete 12-bell Ink Palace imperial skyline & Hal
     assert.ok(sp && (sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `Ink Palace R50 eave wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps)`);
   }
   const allPalaceBells = w.sprites.filter((s) => s.kind === "op.eavebell" && s.id.startsWith("palace-"));
-  assert.equal(allPalaceBells.length, 12, `Ink Palace unified imperial skyline has all 12 live eave wind-bells (got ${allPalaceBells.length})`);
+  assert.ok(allPalaceBells.length >= 12, `Ink Palace unified imperial skyline has >= 12 live eave wind-bells (got ${allPalaceBells.length})`);
   const skyMotes = w.sprites.find((s) => s.id === "hall-skylight-motes" && s.kind === "hall.dust");
   assert.ok(skyMotes && skyMotes.p.skylight === true && (skyMotes.frames ?? 1) >= 8 && (skyMotes.fps ?? 0) >= 4, `Hall grand skylight golden dust shaft sprite live (${skyMotes?.frames}f @ ${skyMotes?.fps}fps)`);
   // Verify full-height skylight shaft animates cleanly between frames 0 & 4 and leaks 0px onto 2F gallery fascia
@@ -1609,4 +1609,69 @@ test("Round 63 P43: Yuemen 4-stall outer horn wind-bells (8 bells, 0px flush) & 
   assert.ok(thW.plane === "play" && thW.frames === 8 && thW.fps === 5 && thW.reflect === false && thW.seed === 7919 * 8038, "hall-teahouse-lantern-w live");
   assert.ok(thE.plane === "play" && thE.frames === 8 && thE.fps === 5 && thE.reflect === false && thE.seed === 7919 * 8039, "hall-teahouse-lantern-e live");
   assert.ok(thW.x < thPiece.x - 10 && thE.x > thPiece.x + thPiece.p.w + 10, `Teahouse lantern glows flank cleanly outside shutter bay (W=${thW.x}, bay=[${thPiece.x}..${thPiece.x + thPiece.p.w}], E=${thE.x})`);
+});
+
+test("Round 64 P44: Complete 16-bell Ink Palace skyline (Watchtower top + West/East Hall 1F eaves) & Hall 2F upper-beam lantern warmth", () => {
+  const w = buildWorld();
+
+  // 1. Complete 16-bell Ink Palace imperial skyline (`palace-*-bell-*` count 12 -> 16, seeds 7919 * 8040..8043)
+  const r64BellSpecs = [
+    ["palace-watchtower-bell-top-w", 8040, -1],
+    ["palace-watchtower-bell-top-e", 8041,  1],
+    ["palace-wing-w-bell-1f-w",      8042, -1],
+    ["palace-wing-e-bell-1f-e",      8043,  1],
+  ];
+  for (const [id, sk, dir] of r64BellSpecs) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && sp.plane === "play" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === 7919 * sk && sp.p.dir === dir, `Ink Palace R64 eave wind-bell ${id} live`);
+  }
+  const allPalaceBells = w.sprites.filter((s) => s.kind === "op.eavebell" && s.id.startsWith("palace-"));
+  assert.equal(allPalaceBells.length, 16, `Ink Palace unified imperial skyline now carries all 16 live eave wind-bells (got ${allPalaceBells.length})`);
+
+  // Verify Watchtower top crown bells hang 155px above mid bells & >= 50px clear of hall-banners, and 1F wing bells sit symmetrically below 2F wing bells
+  const wt = w.sprites.find((s) => s.id === "palace-watchtower");
+  const wtTopW = w.sprites.find((s) => s.id === "palace-watchtower-bell-top-w");
+  const wtTopE = w.sprites.find((s) => s.id === "palace-watchtower-bell-top-e");
+  const wtMidW = w.sprites.find((s) => s.id === "palace-watchtower-bell-mid-w");
+  const banners = w.sprites.find((s) => s.id === "hall-banners");
+  assert.equal(wtTopW.y, wtTopE.y, "Watchtower top crown bells level");
+  assert.equal(wt.y - wtTopW.y, 594, "Watchtower top bells seated 0px flush on top crown upturned jade horns (dy=-594)");
+  assert.ok(wtTopW.y <= wtMidW.y - 150 && wtTopE.y <= banners.y - 50, `Watchtower top bells strictly clear mid bells & hall-banners (topY=${wtTopW.y}, bannerY=${banners.y})`);
+
+  const wingW = w.sprites.find((s) => s.id === "palace-wing-w");
+  const wingE = w.sprites.find((s) => s.id === "palace-wing-e");
+  const wing1fW = w.sprites.find((s) => s.id === "palace-wing-w-bell-1f-w");
+  const wing1fE = w.sprites.find((s) => s.id === "palace-wing-e-bell-1f-e");
+  const wing2fW = w.sprites.find((s) => s.id === "palace-wing-w-bell-2f-w");
+  assert.equal(wing1fW.y, wing1fE.y, "West & East Hall 1F outer eave bells level");
+  assert.equal(wingW.x - wing1fW.x, wing1fE.x - wingE.x, "West & East Hall 1F outer eave bells symmetric around wing anchors");
+  assert.equal(wingW.y - wing1fW.y, 240, "West & East Hall 1F outer eave bells seated 0px flush on 1F jade horns (dy=-240)");
+  assert.ok(wing1fW.y > wing2fW.y + 200, "1F outer wing bells hang cleanly below 2F outer wing bells");
+
+  // 2. Hall 2F upper-gallery bracket-arm hanging lanterns (`hall-upper-beam-lantern-{w,e}`, seeds 7919 * 8044..8045)
+  const bw = w.pieces.find((p) => p.kind === "hall.backwall");
+  const ubW = w.sprites.find((s) => s.id === "hall-upper-beam-lantern-w" && s.kind === "hall.lampglow");
+  const ubE = w.sprites.find((s) => s.id === "hall-upper-beam-lantern-e" && s.kind === "hall.lampglow");
+  assert.ok(bw && ubW && ubE, "hall.backwall and both Hall 2F upper-beam lantern glows exist");
+  assert.ok(ubW.plane === "back" && ubW.frames === 8 && ubW.fps === 5 && ubW.reflect === false && ubW.seed === 7919 * 8044, "hall-upper-beam-lantern-w live");
+  assert.ok(ubE.plane === "back" && ubE.frames === 8 && ubE.fps === 5 && ubE.reflect === false && ubE.seed === 7919 * 8045, "hall-upper-beam-lantern-e live");
+  assert.equal(ubW.y, ubE.y, "Both Hall 2F upper-beam lantern glows aligned on the exact upper lintel lantern line");
+  // Verify pixel-locked hit inside the static backwall paper lantern & non-zero animated glow diff between frames 0 & 4
+  const r3 = bw.p.u / 96;
+  for (const sp of [ubW, ubE]) {
+    const lx = (sp.x - bw.x) * r3, ly = (sp.y - bw.y) * r3;
+    const baseBuf = new IdxBuf(24, 24);
+    painter("hall.backwall").paint(ctxFor(baseBuf, 1, Math.round(12 - lx), Math.round(12 - ly), 12345), bw.p);
+    assert.notEqual(baseBuf.get(12, 12), 0, `${sp.id} locks 1:1 onto static upper-beam paper lantern center`);
+    const f0 = new IdxBuf(24, 24), f4 = new IdxBuf(24, 24);
+    painter("hall.lampglow").paint(ctxFor(f0, 1, 12, 12, sp.seed), { ...sp.p, frame: 0 });
+    painter("hall.lampglow").paint(ctxFor(f4, 1, 12, 12, sp.seed), { ...sp.p, frame: 4 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f4.px[i]) diff++;
+    assert.ok(diff >= 8, `${sp.id} visibly breathes between frames 0 & 4 (${diff} diff px)`);
+    // Strictly clear of all 3F back-plane lanterns (`hall-lantern-back-3f-*`) and 2F art piclamps
+    for (const other of w.sprites.filter((o) => o.id.startsWith("hall-lantern-back-3f-") || o.id.startsWith("hall-piclamp-"))) {
+      assert.ok(Math.hypot(sp.x - other.x, sp.y - other.y) >= 80, `${sp.id} clears ${other.id} with 0px overlap`);
+    }
+  }
 });

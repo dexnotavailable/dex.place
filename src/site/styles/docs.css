@@ -692,6 +692,7 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 .code__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-14); color: var(--fg-2); }
 .code__copy { margin-left: auto; }
 .code__copy .btn { --btn-bg: transparent; --pop-off: 2px; width: 38px; min-height: 38px; touch-action: manipulation; }
+.code__copy .btn:focus-visible { outline: 3px solid var(--azure); outline-offset: 2px; box-shadow: none; }
 .code__copy .btn[data-copy].is-done { --btn-bg: var(--mint); --btn-fg: var(--on-accent); --px-a: var(--on-accent); }
 @media (hover: hover) {
   .code__copy .btn:hover { --btn-bg: color-mix(in srgb, var(--ink, #1f1729) 7%, transparent); box-shadow: none; }
@@ -729,3 +730,16 @@ html:not(.js):not(.ready) .nsfw__nojs { display: block; }
 .t-v { color: var(--cyan); }
 .t-f { color: #b9c3ff; }
 .t-p { color: #7c8190; user-select: none; -webkit-user-select: none; }
+
+@media (max-height: 520px) {
+  .code__copy .btn { width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .code__copy .btn, .prose .anchor { transition: none; }
+}
+@media (forced-colors: active) {
+  .code__copy .btn[data-copy] { background: ButtonFace; color: ButtonText; border: 2px solid ButtonText; }
+  .code__copy .btn[data-copy]:hover { border-color: Highlight; }
+  .code__copy .btn[data-copy].is-done { background: Highlight; color: HighlightText; border-color: Highlight; }
+  .code__copy .btn[data-copy]:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; box-shadow: none; }
+}

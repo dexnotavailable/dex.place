@@ -344,6 +344,9 @@ export function hoaipho(b: WorldBuilder): void {
   // Round 56 P36: Translucent sky-jade waterline meniscus collars hugging where both carved 5-step stone pool staircases enter the splash pool!
   b.sprite({ id: "hp-pool-steps-lap-w", plane: "front", kind: "sky.lapfoam", x: h(189.1) + 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(530) });
   b.sprite({ id: "hp-pool-steps-lap-e", plane: "front", kind: "sky.lapfoam", x: h(199.1) - 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(531) });
+  // Round 64 W43: Delicate translucent waterline meniscuses hugging Chùa Cầu's central lagoon stone piers (159 H) & Hoài Phố's west shore stone quay foot (84.2 H; 0 chalk ovals, explicit hpSeed(535..536) -> 0 reseed!)
+  b.sprite({ id: "hp-bridge-lap-center", plane: "front", kind: "sky.lapfoam", x: h(159.0), y: HARBOUR_Y + 1, p: { w: 124, amp: 1.9, cycle: 8 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(535) });
+  b.sprite({ id: "hp-west-quay-lap",     plane: "front", kind: "sky.lapfoam", x: h(84.2),  y: HARBOUR_Y + 1, p: { w: 136, amp: 1.8, cycle: 8 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(536) });
   // Round 61 W40: Swaying shoreline reeds hugging Hoài Phố's quiet mossy quay waterline corners
   // (100.4 H west quay corner, 188.4 H west of pool steps, 202.8 H east quay corner; splash pool 189.1..199.1 H 100% clear!)
   const quayReeds: [number, number, number, number, number][] = [

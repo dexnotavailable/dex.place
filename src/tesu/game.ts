@@ -452,9 +452,14 @@ export class TesuGame {
   private actorScaledXfBuf = { s: 1, offX: 0, offY: 0 };
   private screenCamBuf: CamState = { cx: 0, cy: 0, zoom: 1, anchor: 0.5, horizon: 0.5, W: 1, H: 1 };
   private xfPassBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
+  private xfQuadsBuf: PlaneXf = { s: 1, g: 1, offX: 0, offY: 0 };
   private npcPlayerBuf = { x: 0, y: 0, boutBusy: false, reducedMotion: false };
   private drawViewBuf: { s: number; focus: [number, number]; mirror: number | null } = { s: 1, focus: [0, 0], mirror: null };
   private fxOwnerBuf = { x: 0, y: 0, facing: 1 as 1 | -1 };
+  private fxGroundBuf: {
+    dip: number; ids: string[]; follow: string[]; drape: string[]; erode: string[]; erodeSpan: number; erodeH: number;
+    fine: string[]; at: (x: number, y: number) => number | null; blocked: (x0: number, x1: number, floor: number, dir: number) => boolean; H: number;
+  } | null = null;
   /** Cached Yuemen Flume polyline for 1:1 pixel-art rushing water ribbon & wake rendering. */
   private flumePts: readonly number[] | null = null;
   /** Instantaneous rider velocity `[vx, vy]` (world px/tick) during active rides for spray wake alignment. */
@@ -2162,13 +2167,19 @@ export class TesuGame {
     const b = this.player.body, s = planeXfInto(c, 1, this.xfPassBuf).s;
     this.r.setTransform(s, focus, mirror);
     // (zhusha lead 10-20 / qdust 10-21) ground effects dip into the ground with her and stop at its front edge / walls
-    const col = this.collision;
-    const ground = {
-      dip: this.zdraw.dip, ids: FEEL.draw.groundFx, follow: FEEL.draw.groundFollow, drape: FEEL.draw.groundDrape,
-      erode: FEEL.draw.groundErode, erodeSpan: FEEL.draw.groundErodeSpan * H, erodeH: FEEL.draw.groundErodeH * H,
-      fine: FEEL.draw.groundDrapeFine, at: (x: number, y: number) => col.groundBelow(x, y)?.y ?? null,
-      blocked: col.fxBlocked.bind(col), H,
-    };
+    let ground = this.fxGroundBuf;
+    if (!ground) {
+      const col = this.collision;
+      ground = {
+        dip: this.zdraw.dip, ids: FEEL.draw.groundFx, follow: FEEL.draw.groundFollow, drape: FEEL.draw.groundDrape,
+        erode: FEEL.draw.groundErode, erodeSpan: FEEL.draw.groundErodeSpan * H, erodeH: FEEL.draw.groundErodeH * H,
+        fine: FEEL.draw.groundDrapeFine, at: (x: number, y: number) => col.groundBelow(x, y)?.y ?? null,
+        blocked: col.fxBlocked.bind(col), H,
+      };
+      this.fxGroundBuf = ground;
+    } else {
+      ground.dip = this.zdraw.dip;
+    }
     const v = this.drawViewBuf;
     v.s = s; v.focus = focus; v.mirror = mirror;
     const ow = this.fxOwnerBuf;
@@ -2202,66 +2213,73 @@ export class TesuGame {
     return ActorLayer.wants(zoom) || s * ART_PX < 1 - 1e-6;
   }
 
+  /** Draws one grounded ambient-occlusion shadow ellipse (hoisted out of drawActorShadows to eliminate per-frame closure alloc). */
+  private drawShadowEllipse(r: WorldRenderer, cx: number, cy: number, rx: number, slope: number, strength: number): void {
+    if (strength <= 0.03 || rx < 4) return;
+    for (let ti = 0; ti < SHADOW_TIERS.length; ti++) {
+      const tier = SHADOW_TIERS[ti]!;
+      const f = tier[0], hPx = tier[1], baseA = tier[2];
+      const a = baseA * strength;
+      const hw = Math.max(2, Math.round(rx * f));
+      if (Math.abs(slope) > 0.05) {
+        // Segmented slope-following shadow strip so shadows hug Gate Road, Shiraito & Yuemen ramps
+        const segs = 4;
+        const sw = Math.max(2, Math.ceil((hw * 2) / segs));
+        for (let i = 0; i < segs; i++) {
+          const sx = Math.round(cx - hw + i * sw);
+          const dx = sx + sw * 0.5 - cx;
+          const sy = Math.round(cy + dx * slope - hPx * 0.45);
+          r.rect(sx, sy, sw, Math.max(1, Math.round(hPx)), SHADOW_INK, 1, a);
+        }
+      } else {
+        r.rect(Math.round(cx - hw), Math.round(cy - hPx * 0.45), hw * 2, Math.max(1, Math.round(hPx)), SHADOW_INK, 1, a);
+      }
+    }
+  }
+
   /**
    * Grounded ambient-occlusion contact shadows beneath Zhusha, every cast NPC, and Hoài Phố quay
    * props/overhangs (Round 29 Directive 3: physical shading depth preventing flat sticker cut-outs).
    */
   private drawActorShadows(r: WorldRenderer, cam: CamState): void {
-    const ellipse = (cx: number, cy: number, rx: number, slope: number, strength: number): void => {
-      if (strength <= 0.03 || rx < 4) return;
-      for (const [f, hPx, baseA] of SHADOW_TIERS) {
-        const a = baseA * strength;
-        const hw = Math.max(2, Math.round(rx * f));
-        if (Math.abs(slope) > 0.05) {
-          // Segmented slope-following shadow strip so shadows hug Gate Road, Shiraito & Yuemen ramps
-          const segs = 4;
-          const sw = Math.max(2, Math.ceil((hw * 2) / segs));
-          for (let i = 0; i < segs; i++) {
-            const sx = Math.round(cx - hw + i * sw);
-            const dx = sx + sw * 0.5 - cx;
-            const sy = Math.round(cy + dx * slope - hPx * 0.45);
-            r.rect(sx, sy, sw, Math.max(1, Math.round(hPx)), SHADOW_INK, 1, a);
-          }
-        } else {
-          r.rect(Math.round(cx - hw), Math.round(cy - hPx * 0.45), hw * 2, Math.max(1, Math.round(hPx)), SHADOW_INK, 1, a);
-        }
-      }
-    };
-
     // 1. Hoài Phố layered quay contact occlusion shadows beneath lantern posts, cargo & shophouse overhangs (viewport-culled)
     if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y) {
       const qy = 196 * H;
       const halfW = (cam.W / Math.max(0.25, cam.zoom)) * 0.65 + 200;
-      for (const lx of HP_LANTERN_X) {
-        if (Math.abs(lx * H - cam.cx) <= halfW) ellipse(lx * H, qy + 1, 20, 0, 0.72);
+      for (let i = 0; i < HP_LANTERN_X.length; i++) {
+        const lx = HP_LANTERN_X[i]!;
+        if (Math.abs(lx * H - cam.cx) <= halfW) this.drawShadowEllipse(r, lx * H, qy + 1, 20, 0, 0.72);
       }
-      for (const cxH of HP_CARGO_X) {
-        if (Math.abs(cxH * H - cam.cx) <= halfW) ellipse(cxH * H, qy + 1, 30, 0, 0.78);
+      for (let i = 0; i < HP_CARGO_X.length; i++) {
+        const cxH = HP_CARGO_X[i]!;
+        if (Math.abs(cxH * H - cam.cx) <= halfW) this.drawShadowEllipse(r, cxH * H, qy + 1, 30, 0, 0.78);
       }
-      for (const shX of HP_SHOP_X) {
+      for (let i = 0; i < HP_SHOP_X.length; i++) {
+        const shX = HP_SHOP_X[i]!;
         if (Math.abs(shX * H - cam.cx) <= halfW) r.rect(Math.round(shX * H - 115), Math.round(qy - 1), 230, 3, SHADOW_INK, 1, 0.16);
       }
     }
 
     // 2. Grounded contact occlusion shadows under visible cast NPCs (cached into visFeetBuf for drawGroundLip reuse!)
     const feet = this.npcs.groundedFeet(this.time, cam, this.visFeetBuf);
-    for (const f of feet) {
+    for (let i = 0; i < feet.length; i++) {
+      const f = feet[i]!;
       const slope = this.collision.slopeAt(f.x, f.y);
       const paleCliff = f.id === "kite-master" || f.id === "kite-master-pav";
       const strength = paleCliff ? 1.28 : 1;
-      ellipse(f.x, f.y + 1, Math.max(14, Math.round(f.halfW * (paleCliff ? 1.32 : 1.18))), slope, strength);
+      this.drawShadowEllipse(r, f.x, f.y + 1, Math.max(14, Math.round(f.halfW * (paleCliff ? 1.32 : 1.18))), slope, strength);
     }
 
     // 3. Zhusha's contact shadow (softly fades & shrinks with altitude when jumping/airborne!)
     if (!this.rides.active && !this.player.anim.hidden) {
       const b = this.player.body;
-      const g = b.grounded ? { y: b.y } : this.collision.groundBelow(b.x, b.y - 6);
-      if (g) {
-        const alt = Math.max(0, g.y - b.y);
+      const gy = b.grounded ? b.y : this.collision.groundBelow(b.x, b.y - 6)?.y;
+      if (gy !== undefined) {
+        const alt = Math.max(0, gy - b.y);
         const k = Math.max(0, 1 - alt / (1.8 * H));
         if (k > 0.05) {
-          const slope = this.collision.slopeAt(b.x, g.y);
-          ellipse(b.x, g.y + 1, Math.round(18 * (0.62 + 0.38 * k)), slope, k);
+          const slope = this.collision.slopeAt(b.x, gy);
+          this.drawShadowEllipse(r, b.x, gy + 1, Math.round(18 * (0.62 + 0.38 * k)), slope, k);
         }
       }
     }
@@ -2529,7 +2547,7 @@ export class TesuGame {
 
   private planeQuads(cam: CamState, id: PlaneId, ya: number, yb: number, a: AtmosDef, prefetch: boolean, motion?: PrefetchMotion, reflecting = false): PlaneDraw {
     const rate = PLANES[id].rate;
-    const xf = planeXf(cam, rate);
+    const xf = planeXfInto(cam, rate, this.xfQuadsBuf);
     // (round 6, the critic's E3/S9) at the catch's 2x the sky's, far and mid planes' plates sit on
     // the frame's 2 px art cells like everything near (painted at half the density for it), as
     // their sprites already do (render/sprites.ts)
