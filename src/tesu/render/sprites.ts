@@ -186,6 +186,11 @@ export class SpriteRenderer {
   private samplerBound = false;
   private lastResW = -1;
   private lastResH = -1;
+  private lastMirror = NaN;
+  private lastShow = NaN;
+  private lastShowAt0 = NaN;
+  private lastShowAt1 = NaN;
+  private lastShowAt2 = NaN;
   /** Cached descending-level copies of `def.p.sets` (eliminates per-frame `.slice().sort()` allocations). */
   private sortedSets = new WeakMap<object, FrameSet[]>();
   /** Reused scratch buffers for zero-allocation per-sprite position & frame resolution inside `draw()`. */
@@ -595,7 +600,7 @@ export class SpriteRenderer {
   draw(defs: readonly SpriteDef[], cam: CamState, look: PlaneLook, time: number, mirror: number | null, force = false, dry = false): void {
     if (!defs.length) return;
     const gl = this.gl;
-    if (!dry) this.bindFor(cam, look, mirror);
+    let bound = false;
     const u = this.prog.u;
     let lastPlane: SpriteDef["plane"] | null = null;
     let rate = 1;
@@ -630,6 +635,10 @@ export class SpriteRenderer {
         if (y1 < 0 || y0 > cam.H) continue;
       } else if (y0 >= mirror || 2 * mirror - y1 >= cam.H) {
         continue;
+      }
+      if (!bound) {
+        this.bindFor(cam, look, mirror);
+        bound = true;
       }
       if (fr.tex !== lastTex) {
         gl.bindTexture(gl.TEXTURE_2D, fr.tex);
@@ -672,7 +681,7 @@ export class SpriteRenderer {
       }
       gl.drawArrays(gl.TRIANGLES, 0, 6);
     }
-    if (dry) return;
+    if (!bound) return;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
@@ -692,15 +701,31 @@ export class SpriteRenderer {
       this.lastResW = cam.W;
       this.lastResH = cam.H;
     }
-    gl.uniform1f(u.uMirror!, mirror ?? -1);
+    const mirrorV = mirror ?? -1;
+    if (mirrorV !== this.lastMirror) {
+      gl.uniform1f(u.uMirror!, mirrorV);
+      this.lastMirror = mirrorV;
+    }
     gl.uniform3fv(u.uHaze!, look.haze);
     if (u.uGrade) gl.uniform4fv(u.uGrade, look.grade);
     gl.uniform1f(u.uFade!, look.fade);
     if (u.uSolid) gl.uniform1f(u.uSolid, 0);
     gl.uniform3fv(u.uInk!, look.ink);
     gl.uniform1f(u.uInkAmt!, look.inkAmt);
-    gl.uniform1f(u.uShow!, look.show ?? 1);
-    if (u.uShowAt) gl.uniform3fv(u.uShowAt, look.showAt ?? DEFAULT_SHOW_AT);
+    const showV = look.show ?? 1;
+    if (showV !== this.lastShow) {
+      gl.uniform1f(u.uShow!, showV);
+      this.lastShow = showV;
+    }
+    if (u.uShowAt) {
+      const sa = look.showAt ?? DEFAULT_SHOW_AT;
+      if (sa[0] !== this.lastShowAt0 || sa[1] !== this.lastShowAt1 || sa[2] !== this.lastShowAt2) {
+        gl.uniform3fv(u.uShowAt, sa);
+        this.lastShowAt0 = sa[0];
+        this.lastShowAt1 = sa[1];
+        this.lastShowAt2 = sa[2];
+      }
+    }
     gl.bindVertexArray(this.vao);
   }
 

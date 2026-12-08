@@ -1715,6 +1715,54 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.36,
     seed: 7919 * 9535,
   });
+  // Round 59 S36 — Chain Stair Ascent & The Peak Needle High-Altitude Sunlit Cirrus Radiance
+  // Strictly isolated to the upper Chain Stair & Peak summit corridor (`far x = 2505..2568`, strictly east of
+  // Prize Court/Pillar Hop and strictly west of East Pavilion 1F..Summit `fxL >= 2672`; explicit seeds 9536..9538!)
+  b.sprite({
+    id: "air-glint-chainstair",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2505 / rf,
+    y: LAKE_Y - 456 / rf,
+    p: { w: 164, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 0.9 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9536,
+  });
+  b.sprite({
+    id: "air-halo-chainstair",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2545 / rf,
+    y: LAKE_Y - 446 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 2.1 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9537,
+  });
+  b.sprite({
+    id: "air-wisps-peak-mid",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2568 / rf,
+    y: LAKE_Y - 436 / rf,
+    p: { w: 164, h: 40, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.6, ax: 3, px: 12.2, ph: 1.4 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9538,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

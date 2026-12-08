@@ -102,6 +102,7 @@ export function head(meta: PageMeta): string {
       : "",
     meta.nsfw ? `<meta name="rating" content="adult" />` : "",
     `<meta name="theme-color" content="${COLUMN_PAGES.includes(meta.path) ? "#000000" : "#ffffff"}" />`,
+    `<link rel="icon" href="/favicon.ico" sizes="any" />`,
     `<link rel="icon" href="/favicon.svg" type="image/svg+xml" />`,
     `<link rel="alternate" type="application/rss+xml" title="dex blog" href="/blog/feed.xml" />`,
     `<link rel="preload" href="/fonts/tesu-display/TesuDisplay.woff" as="font" type="font/woff" crossorigin />`,

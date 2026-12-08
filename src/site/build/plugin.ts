@@ -12,7 +12,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
-import { blogFeed, nsfwLeaks, routes, type Route } from "../render/routes.ts";
+import { blogFeed, nsfwLeaks, ROBOTS_TXT, routes, siteSitemap, type Route } from "../render/routes.ts";
 import type { Rendered } from "../render/types.ts";
 import { loadContent } from "./content.ts";
 
@@ -102,6 +102,16 @@ export function sitePages(): Plugin {
             res.end(blogFeed(content()));
             return;
           }
+          if (p === "/sitemap.xml") {
+            res.setHeader("Content-Type", "application/xml; charset=utf-8");
+            res.end(siteSitemap(content()));
+            return;
+          }
+          if (p === "/robots.txt") {
+            res.setHeader("Content-Type", "text/plain; charset=utf-8");
+            res.end(ROBOTS_TXT);
+            return;
+          }
           const list = all();
           const route = list.find((r) => r.path === p);
           if (!route) {
@@ -156,6 +166,8 @@ export function sitePages(): Plugin {
         this.emitFile({ type: "asset", fileName: route.file, source: stylesheetsFirst(fill(source, route.render(), preload)) });
       }
       this.emitFile({ type: "asset", fileName: "blog/feed.xml", source: blogFeed(c) });
+      this.emitFile({ type: "asset", fileName: "sitemap.xml", source: siteSitemap(c) });
+      this.emitFile({ type: "asset", fileName: "robots.txt", source: ROBOTS_TXT });
       delete bundle[TEMPLATE];
     },
   };

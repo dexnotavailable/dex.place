@@ -301,6 +301,21 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-pine-mid",  plane: "play", kind: "peakpine", x: h(91.15), y: footY + 4, p: { h: 186, dir: -1, arm: [122, 0.58], bend: 0.62, armsFrom: 0.42, roots: 40, grip: 26, sway: 1.0, phase: 2.0 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 543 });
   b.sprite({ id: "shiraito-pine-e",    plane: "play", kind: "peakpine", x: h(96.6),  y: footY + 4, p: { h: 168, dir: -1, bend: 0.82, armsFrom: 0.40, roots: 38, grip: 24, sway: 0.95, phase: 3.8 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 545 });
   b.sprite({ id: "shiraito-pine-ramp", plane: "play", kind: "peakpine", x: h(103.05), y: yOn(DIAG, h(103.05)) + 26, p: { h: 138, dir: -1, bend: 0.82, armsFrom: 0.34, roots: 14, grip: 12, sway: 0.9, phase: 5.1 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 547 });
+  // Round 59 W38: Swaying alpine meadow grass & wildflowers along Shiraito's mossy green sanctuary ledge
+  // (3 organic staggered tufts, plane: "play", under: true strictly behind cottages, drying rack, stone
+  // lanterns, bench & NPCs; explicit seeds 7919 * 617..619 -> 0 downstream reseed!)
+  const shiraitoMeadows: [number, number, number, number, number, number][] = [
+    [83.35, 66, 17, 17, 2, 0.4],
+    [90.35, 84, 19, 21, 3, 2.3],
+    [96.30, 76, 18, 19, 2, 4.4],
+  ];
+  shiraitoMeadows.forEach(([xH, w, hh, blades, flowers, phase], i) => {
+    b.sprite({
+      id: `shiraito-meadow-${i}`, plane: "play", under: true, kind: "alpinegrass",
+      x: h(xH), y: footY, p: { w, h: hh, blades, slope: 0, flowers, phase },
+      frames: 8, fps: 5, reflect: false, seed: 7919 * (617 + i),
+    });
+  });
   b.piece("play", "op.heap", h(102.95), yOn(DIAG, h(102.95)) + 34, { w: 86, plan: [[0.08, 0.56, 34, 0.24], [0.46, 0.94, 24, 0.30]] }, { z: -1.2, seed: 7919 * 567 });
   b.piece("play", "court.lanternpillar", h(84.18), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 549 });
   b.piece("play", "court.lanternpillar", h(95.45), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 551 });

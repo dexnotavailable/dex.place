@@ -171,6 +171,9 @@ function chainStair(b: WorldBuilder): void {
   // cleanly in front of the central pine's swaying boughs; replaces static op.pine pieces -> 0 ghost doubles!)
   b.sprite({ id: "peak-pine-center", plane: "play", kind: "peakpine", x: h(371.4), y: PEAK_Y + 10, p: { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32, sway: 1.0, phase: 0.2 }, frames: 8, fps: 4, reflect: false, seed: 711 });
   b.sprite({ id: "peak-pine-east", plane: "play", kind: "peakpine", x: h(375.5), y: PEAK_Y + 12, p: { h: 214, dir: 1, arm: [148, 0.56], bend: 1.05, armsFrom: 0.36, roots: 58, grip: 38, sway: 1.15, phase: 1.85 }, frames: 8, fps: 4, reflect: false, seed: 719 });
+  // Round 59 W38: Windswept alpine meadow grass & wildflowers along The Peak's open summit terrace (under: true behind Master Tie, bench & lantern; explicit seeds 7919 * 6285..6286 -> 0 reseed!)
+  b.sprite({ id: "peak-meadow-0", plane: "play", under: true, kind: "alpinegrass", x: h(370.5), y: PEAK_Y, p: { w: 76, h: 18, blades: 19, slope: 0, flowers: 2, phase: 0.8 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6285 });
+  b.sprite({ id: "peak-meadow-1", plane: "play", under: true, kind: "alpinegrass", x: h(374.2), y: PEAK_Y, p: { w: 74, h: 18, blades: 19, slope: 0, flowers: 2, phase: 3.3 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6286 });
   // Master Tie welcoming climbers on The Peak's open Needle stone crown beside the bench, cleanly clear of banner & pines (Round 29 P9)
   b.sprite({ id: "master-tie", plane: "play", kind: "seo", x: h(372.3), y: PEAK_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7520 });
   // summit sanctuary dressing across the Needle crown: stone lantern pillar & wayside bench
@@ -200,6 +203,9 @@ function eastward(b: WorldBuilder): void {
   // Round 53 W32: Keep East Pavilion's karst peak & moss scrub static while its 2 windswept summit pines above 4F sway live (8f @ 4fps, 0 ghost doubles, same seed!)
   const epPillar = b.piece("play", "pillar", (PAV_X0 + PAV_X1) / 2, crown, { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, noCrownPines: true }, { z: -2 });
   b.sprite({ id: "east-pav-crown-pines", plane: "play", kind: "pillar", x: (PAV_X0 + PAV_X1) / 2, y: crown, p: { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, crownPinesOnly: true, phase: 0.7 }, frames: 8, fps: 4, reflect: false, seed: epPillar.seed });
+  // Round 59 W38: Windswept alpine meadow grass atop East Pavilion's grassy monolith cap flanking its swaying summit pines (under: true -> roots tuck 0px flush behind crown dome; explicit seeds 7919 * 6287..6288!)
+  b.sprite({ id: "east-pav-crown-meadow-0", plane: "play", under: true, kind: "alpinegrass", x: (PAV_X0 + PAV_X1) / 2 - 168, y: crown - 22, p: { w: 72, h: 19, blades: 18, slope: -0.20, flowers: 2, phase: 1.1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6287 });
+  b.sprite({ id: "east-pav-crown-meadow-1", plane: "play", under: true, kind: "alpinegrass", x: (PAV_X0 + PAV_X1) / 2 + 42, y: crown - 35, p: { w: 74, h: 19, blades: 19, slope: -0.04, flowers: 2, phase: 3.9 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6288 });
   b.walk([PAV_X0, PAV_Y, PAV_X1, PAV_Y], { surface: "wood", depth: h(1), name: "pavilion-1" });
   b.wall({ x: PAV_X1 + h(0.05), y0: crown - h(2), y1: PAV_Y + h(1), reason: "rail", from: "left" });
   floors.forEach((y, i) => {

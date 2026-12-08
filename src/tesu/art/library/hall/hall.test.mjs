@@ -499,7 +499,7 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   // Round 27 P7: Hall 2F 4th hanging lantern + 8 live museum picture lamps, East Pavilion 4-tier live
   // swaying lanterns/banners, and Gate Road 2 live swaying torii lantern garlands (all zero-double!)
   const picLamps = w.sprites.filter((s) => s.kind === "hall.piclamp");
-  assert.equal(picLamps.length, 8, `all 8 upstairs Gallery artworks have live hall.piclamp shimmer (got ${picLamps.length})`);
+  assert.equal(picLamps.length, 9, `all 9 Hall artworks (8 upstairs + downstairs art-07) have live hall.piclamp shimmer (got ${picLamps.length})`);
   const hallLanterns = w.sprites.filter((s) => s.id.startsWith("hall-lantern-") && !s.id.includes("back"));
   assert.ok(hallLanterns.length >= 8, `Hall has >= 8 foreground hanging lanterns incl. 4th 2F lantern (got ${hallLanterns.length})`);
   const eastPavLife = w.sprites.filter((s) => s.id.startsWith("east-pav-life-"));
@@ -1378,5 +1378,62 @@ test("Round 58 P38: Hall of Works East Wing micro-life (1F Map Stand glint, 1F C
     assert.ok(px >= 60 && diff >= 180, `hall.offeringlife glints brass coin-slot, fittings, collar & lid lantern (px=${px}, diff=${diff})`);
     assert.equal(slotBleed, 0, `hall.offeringlife leaves black coin slot 100% crisp (got ${slotBleed})`);
     assert.equal(exteriorBleed, 0, `hall.offeringlife leaks 0px outside box width/collar (got ${exteriorBleed})`);
+  }
+});
+
+test("Round 59 P39: Prize Court Gong/Board bronze wind-bells, 9/9 illuminated Hall artworks & Prow-Stair cavern hearthlight", () => {
+  const w = buildWorld();
+  const H = 96;
+
+  // 1. All 4 Prize Court jade-horn bronze wind-bells bolted 0px flush onto Gong Tower mid & YUKI Prize Board horns
+  for (const [id, seed] of [
+    ["court-gong-bell-mid-w", 7919 * 8001],
+    ["court-gong-bell-mid-e", 7919 * 8002],
+    ["court-board-bell-w", 7919 * 8003],
+    ["court-board-bell-e", 7919 * 8004],
+  ]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && sp.plane === "play" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === seed, `Prize Court wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps, seed=${sp?.seed})`);
+  }
+  // Verify Prize Board wind-bells stay >= 25px clear horizontally of the Prize Board hanging red lanterns
+  const pbPiece = w.pieces.find((p) => p.kind === "court.board");
+  const pbBellW = w.sprites.find((s) => s.id === "court-board-bell-w");
+  const pbBellE = w.sprites.find((s) => s.id === "court-board-bell-e");
+  assert.ok(pbPiece && pbBellW && pbBellE, "Prize Board and both bells exist");
+  const pbLanternW = pbPiece.x - 1.32 * H + 2, pbLanternE = pbPiece.x + 1.32 * H - 2;
+  assert.ok(pbLanternW - pbBellW.x >= 25 && pbBellE.x - pbLanternE >= 25, `Prize Board wind-bells clear hanging red lanterns cleanly (W=${(pbLanternW - pbBellW.x).toFixed(1)}px, E=${(pbBellE.x - pbLanternE).toFixed(1)}px)`);
+
+  // 2. 9/9 Hall of Works artworks illuminated — including downstairs Reading Nook `art-07` (`hall-piclamp-07`, seed 7919 * 8005)
+  const arts = w.sprites.filter((s) => s.id.startsWith("art-") && s.kind === "image");
+  const picLamps = w.sprites.filter((s) => s.id.startsWith("hall-piclamp-") && s.kind === "hall.piclamp");
+  assert.equal(arts.length, 9, `Hall has 9 artworks (got ${arts.length})`);
+  assert.equal(picLamps.length, 9, `ALL 9/9 Hall artworks carry live hall.piclamp lighting (got ${picLamps.length})`);
+  const pic07 = w.sprites.find((s) => s.id === "hall-piclamp-07" && s.kind === "hall.piclamp");
+  const art07 = w.sprites.find((s) => s.id === "art-07");
+  assert.ok(pic07 && art07 && pic07.x === art07.x && pic07.y === art07.y && pic07.seed === 7919 * 8005, `hall-piclamp-07 anchored 1:1 on downstairs art-07 (seed=${pic07?.seed})`);
+
+  // 3. Prize Court sunken Prow-Stair barred cavern window hearthlight (`court-prow-cavern-life`, 8f @ 5fps, 0px masonry/bar bleed!)
+  const cavSp = w.sprites.find((s) => s.id === "court-prow-cavern-life" && s.kind === "court.prowcavernlife");
+  assert.ok(cavSp && cavSp.plane === "play" && cavSp.frames === 8 && cavSp.fps === 5 && cavSp.reflect === false && cavSp.seed === 7919 * 8006, `court-prow-cavern-life live (${cavSp?.frames}f @ ${cavSp?.fps}fps)`);
+  {
+    const [bx0, by0, bx1, by1] = painter("court.prowcavernlife").bounds(cavSp.p);
+    const bw = Math.ceil(bx1 - bx0) + 16, bh = Math.ceil(by1 - by0) + 16;
+    const ox = -Math.floor(bx0) + 8, oy = -Math.floor(by0) + 8;
+    const f0 = new IdxBuf(bw, bh), f4 = new IdxBuf(bw, bh);
+    painter("court.prowcavernlife").paint(ctxFor(f0, 1, ox, oy, cavSp.seed), { ...cavSp.p, frame: 0 });
+    painter("court.prowcavernlife").paint(ctxFor(f4, 1, ox, oy, cavSp.seed), { ...cavSp.p, frame: 4 });
+    const wx = (bx0 + bx1) / 2, wy = (by0 + by1 - 1) / 2, WW = 0.15 * H, WH = 0.19 * H;
+    let px = 0, diff = 0, masonryBleed = 0, barBleed = 0;
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const a = f0.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px++;
+      if (a !== b) diff++;
+      const lx = x - ox, ly = y - oy;
+      if ((a !== 0 || b !== 0) && (Math.abs(lx - wx) >= WW || ly <= wy - WH || ly >= wy + WH + 2)) masonryBleed++;
+      if ((a !== 0 || b !== 0) && Math.abs(ly - wy) < WH - 0.5 && Math.abs(((lx - wx + 100) % 6) - 3) < 0.8) barBleed++;
+    }
+    assert.ok(px >= 500 && diff >= 300, `court.prowcavernlife breathes warm amber hearthlight behind iron bars (px=${px}, diff=${diff})`);
+    assert.equal(masonryBleed, 0, `court.prowcavernlife leaks 0px onto outer stone reveal/masonry (got ${masonryBleed})`);
+    assert.equal(barBleed, 0, `court.prowcavernlife preserves vertical iron window bars 100% crisp (got ${barBleed})`);
   }
 });

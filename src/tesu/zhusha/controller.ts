@@ -194,6 +194,15 @@ export function surfaceDustColour(surface = "stone", microZone: "wet-slate" | "b
 }
 
 /**
+ * True when (x, y) lies in a high-altitude open-sky realm (Kumoji, Pillar Hop, Tsuji Crossroads,
+ * The Peak, East Pavilion: `x >= 198 H` and `y < 95 H`), strictly false indoors (Hall of Works)
+ * or in lowlands (Hoài Phố, Shiraito chasm, western realms).
+ */
+export function isHighAltitudeOpenSky(x: number, y: number): boolean {
+  return x >= 198 * H && y < 95 * H;
+}
+
+/**
  * True when (x, y) lies outdoors in a forested alpine realm (Western Pass, Kagami, Gate Road, Ink Palace,
  * Prize Court, Tsuji Crossroads, East Pavilion, The Peak) — strictly false inside Hall of Works (y >= INTERIOR_Y),
  * Shiraito chasm/cavern, or Hoài Phố lowlands (y >= 178 H).
@@ -1533,6 +1542,17 @@ export class Zhusha {
         colour: "#e4fbf4", edge: "#f5d276",
         params: { count: 2, areaW: 18, areaH: 5, speedMin: 0.45, speedMax: 1.25, spread: 130, angle: -90, gravity: -0.012, lifeMin: 16, lifeMax: 24 },
       });
+      if (isHighAltitudeOpenSky(b.x, b.y)) {
+        // High-altitude open-sky pale-jade wind-wisp streaks gliding off Zhusha's air-step ring (The Peak, Pillar Hop, Kumoji, Tsuji, East Pavilion)
+        this.host.vfx.spawn("feathers", {
+          x: b.x, y: b.y - 4, facing: -this.facing,
+          colour: "#d8f6ec", edge: "#8cd6c4",
+          params: {
+            count: 2, areaW: 26, areaH: 8, speedMin: 1.1, speedMax: 2.4,
+            spread: 50, angle: this.facing > 0 ? 168 : 12, gravity: 0.008, drag: 0.96, lifeMin: 20, lifeMax: 32, sizeMin: 2, sizeMax: 3,
+          },
+        });
+      }
     }
   }
 

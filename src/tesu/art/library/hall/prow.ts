@@ -317,6 +317,77 @@ export const stairLantern = definePainter<StairLanternP>("court.stairlantern", {
   },
 });
 
+export interface ProwCavernLifeP {
+  /** Matches `court.stairrun` geometry; anchor at `(sx0, sy0)`. */
+  x1: number;
+  y1: number;
+  head: number;
+  masonry: number;
+  found: number;
+  frame?: number;
+}
+
+/** Exact barred cavern window rect inside `court.stairrun`'s solid masonry landing bay. */
+function prowCavernWindow(p: ProwCavernLifeP): { wx: number; wy: number; ww: number; wh: number } {
+  const slope = p.y1 / p.x1;
+  const m0 = p.masonry, m1 = p.masonry + p.found;
+  const landAt = ((m0 + m1) / 2) / slope;
+  let b0 = 0, b1 = 1.5 * H;
+  for (let x = 0, i = 0; x < p.x1; i++) {
+    const landing = x <= landAt && x + 1.2 * H > landAt;
+    const w = landing ? 1.5 * H : (0.85 + 0.6 * ((Math.sin(i * 2.3 + 0.7) + 1) / 2)) * H;
+    if (landing) { b0 = x; b1 = x + w; break; }
+    x += w;
+  }
+  const wx = (b0 + b1) / 2;
+  const wy = wx * slope - p.head * 0.55;
+  return { wx, wy, ww: 0.15 * H, wh: 0.19 * H };
+}
+
+/**
+ * Live 8-frame Prize Court sunken Prow-Stair cavern hearthlight (Round 59 P39):
+ * subtle warm amber candlelight breathing strictly behind the vertical iron bars of the
+ * recessed landing window (`0px` stone reveal/masonry bleed, `0` ghost doubles) plus a soft
+ * golden hearth catchlight on the upper stone sill lip!
+ */
+export const prowCavernLife = definePainter<ProwCavernLifeP>("court.prowcavernlife", {
+  bounds(p) {
+    const { wx, wy, ww, wh } = prowCavernWindow(p);
+    return [wx - ww - 2, wy - wh - 2, wx + ww + 2, wy + wh + 3];
+  },
+  paint(c, p) {
+    const { wx, wy, ww, wh } = prowCavernWindow(p);
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const breath = clamp(0.5 + 0.42 * Math.cos(ph) + 0.12 * Math.sin(ph * 2 + 0.7), 0, 1);
+    const swayX = Math.sin(ph + 0.5) * 2.2;
+
+    // 1. Breathing warm amber lantern hearth strictly inside the barred window pane (iron bars untouched!)
+    rect(c, wx - ww + 0.5, wy - wh + 0.5, wx + ww - 0.5, wy + wh - 0.5, (X, Y, lx, ly) => {
+      const ex = Math.abs(lx - wx), ey = ly - wy;
+      if (ex >= ww - 0.5 || Math.abs(ey) >= wh - 0.5) return 0;
+      // Preserve every dark vertical iron bar pixel-exact (exact court.stairrun bar pitch `6px` + 0.15px guard!)
+      if (Math.abs(((lx - wx + 100) % 6) - 3) < 1.15) return 0;
+      const v = clamp((ey + wh) / (2 * wh), 0, 1); // 0 top .. 1 sill
+      const dFlame = Math.hypot((lx - (wx + swayX)) / (ww * 0.95), (v - (0.74 - breath * 0.08)) * 1.35);
+      // Warm cozy amber candle hearth (soft golden-ember core, never a stark white bulb!)
+      if (dFlame < 0.22 + breath * 0.10) return P.ember[0]!;
+      const toneV = clamp(0.16 + dFlame * (0.70 - breath * 0.22) + (1 - v) * 0.20, 0.12, 0.92);
+      return tn(M.glow, toneV, X, Y, 0.28);
+    });
+
+    // 2. Subtle warm amber hearth catchlight along the carved stone sill's inner top lip (`ey in [wh..wh+1.5]`)
+    rect(c, wx - ww + 1.0, wy + wh, wx + ww - 1.0, wy + wh + 1.6, (X, Y, lx) => {
+      const u = Math.abs(lx - wx) / Math.max(1, ww - 1);
+      if (u > 0.92) return 0;
+      const str = (1 - u * u) * (0.45 + breath * 0.52);
+      if (str < 0.26) return 0;
+      if (str > 0.78) return P.gold[0]!;
+      return bayer4(X, Y) < str ? P.gold[1]! : 0;
+    });
+  },
+});
+
 // ---------------------------------------------------------------------------
 // (round 3, W1-9) What stands in front of the Prow Stair's run (front plane: she passes behind them), so its long
 // diagonal never runs more than ~3 H unbroken: a masonry buttress where the run climbs through the foundation and a

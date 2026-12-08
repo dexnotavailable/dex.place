@@ -25,6 +25,8 @@ export interface Route {
   readonly path: string;
   /** File name in dist/. */
   readonly file: string;
+  /** True when the route carries `<meta name="robots" content="noindex">` (omitted from sitemap.xml). */
+  readonly noindex?: boolean;
   render(): Rendered;
 }
 
@@ -151,10 +153,16 @@ export function routes(content: SiteContent): Route[] {
       main: () => stubPage(id),
     })),
   ];
-  const out: Route[] = list.map(({ meta, main }) => ({ path: meta.path, file: fileFor(meta.path), render: page(meta, main) }));
+  const out: Route[] = list.map(({ meta, main }) => ({
+    path: meta.path,
+    file: fileFor(meta.path),
+    ...(meta.noindex ? { noindex: true } : {}),
+    render: page(meta, main),
+  }));
   out.push({
     path: "/404.html",
     file: "404.html",
+    noindex: true,
     render: page({ path: "/404.html", title: "Not found", page: "notfound", description: "This page does not exist.", noindex: true }, notFoundPage),
   });
   return out;
@@ -210,6 +218,23 @@ export function blogFeed(content: SiteContent): string {
   if (leaks.length) throw new Error(`blog feed would carry NSFW images: ${leaks.join(", ")}`);
   return xml;
 }
+
+/** XML sitemap listing every indexable route on dex.place (excludes noindex/placeholder/retired/404 routes). */
+export function siteSitemap(content: SiteContent): string {
+  const urls = routes(content)
+    .filter((r) => !r.noindex && r.path !== "/404.html")
+    .map((r) => `  <url><loc>${esc(`${ORIGIN}${r.path}`)}</loc></url>`);
+  urls.push(`  <url><loc>${ORIGIN}/world/</loc></url>`);
+  return (
+    `<?xml version="1.0" encoding="utf-8"?>\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    `${urls.join("\n")}\n` +
+    `</urlset>\n`
+  );
+}
+
+/** Public crawler policy pointing to sitemap.xml. */
+export const ROBOTS_TXT = `User-agent: *\nAllow: /\nSitemap: ${ORIGIN}/sitemap.xml\n`;
 
 /**
  * Where an NSFW image file shows up that it must not: any route other than the

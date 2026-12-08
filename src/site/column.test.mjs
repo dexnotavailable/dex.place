@@ -1295,3 +1295,52 @@ test("Round 58 ST37: strictly public JSON-LD on / and /yuki/, route-matched them
   const v2Css = readFileSync(new URL("./styles/v2.css", import.meta.url), "utf8");
   assert.match(v2Css, /@media print \{[\s\S]*?print-color-adjust: exact;/);
 });
+
+test("Round 59 ST38: all 50 routes carry ICO+SVG favicons, 0 duplicate metas, 0 broken asset refs, and build emits clean robots.txt & noindex-free sitemap.xml", async () => {
+  const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+  const fullContent = loadContent(repoRoot);
+  const allRoutes = routes(fullContent);
+  const { siteSitemap, ROBOTS_TXT } = await import("./render/routes.ts");
+
+  for (const r of allRoutes) {
+    const { head, body } = r.render();
+    assert.ok(head.includes('<link rel="icon" href="/favicon.ico" sizes="any" />'), `${r.path}: ICO favicon`);
+    assert.ok(head.includes('<link rel="icon" href="/favicon.svg" type="image/svg+xml" />'), `${r.path}: SVG favicon`);
+
+    const seenMeta = new Set();
+    for (const m of head.matchAll(/<meta\s+(?:name|property)="([^"]+)"/g)) {
+      assert.equal(seenMeta.has(m[1]), false, `${r.path}: duplicate meta ${m[1]}`);
+      seenMeta.add(m[1]);
+    }
+
+    const full = `${head}\n${body}`;
+    for (const m of full.matchAll(/(?:src|href|data-src)="(\/(?:site|gallery|fonts|favicon)[^"?#]*)"/g)) {
+      const p = m[1];
+      if (/^\/gallery\/(?:0\d\/)?$/.test(p)) continue;
+      assert.ok(existsSync(new URL(`../../public${p}`, import.meta.url)), `${r.path}: missing asset ${p}`);
+    }
+    for (const m of full.matchAll(/(?:srcset|data-srcset)="([^"]+)"/g)) {
+      for (const part of m[1].split(",")) {
+        const u = part.trim().split(/\s+/)[0];
+        if (u && u.startsWith("/")) {
+          assert.ok(existsSync(new URL(`../../public${u}`, import.meta.url)), `${r.path}: missing srcset asset ${u}`);
+        }
+      }
+    }
+  }
+
+  const sm = siteSitemap(fullContent);
+  assert.match(sm, /^<\?xml version="1\.0" encoding="utf-8"\?>/);
+  assert.ok(sm.includes("<loc>https://dex.place/</loc>"));
+  assert.ok(sm.includes("<loc>https://dex.place/yuki/</loc>"));
+  assert.ok(sm.includes("<loc>https://dex.place/world/</loc>"));
+  assert.equal(sm.includes("/404.html"), false, "sitemap excludes 404.html");
+  for (const r of allRoutes.filter((x) => x.noindex)) {
+    assert.equal(sm.includes(`<loc>https://dex.place${r.path}</loc>`), false, `sitemap excludes noindex ${r.path}`);
+  }
+  assert.match(ROBOTS_TXT, /^User-agent: \*\nAllow: \/\nSitemap: https:\/\/dex\.place\/sitemap\.xml\n$/);
+
+  const pluginSrc = readFileSync(new URL("./build/plugin.ts", import.meta.url), "utf8");
+  assert.match(pluginSrc, /fileName: "sitemap\.xml", source: siteSitemap\(c\)/);
+  assert.match(pluginSrc, /fileName: "robots\.txt", source: ROBOTS_TXT/);
+});

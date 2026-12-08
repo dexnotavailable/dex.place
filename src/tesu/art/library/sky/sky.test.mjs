@@ -4062,3 +4062,126 @@ test("Round 58 S35: Prize Court Gong-Tower horizon sunlit radiance & All-20-Vist
     }
   }
 });
+
+test("Round 59 S36: Chain Stair ascent & The Peak Needle high-altitude sunlit cirrus radiance (0 bleed, 0 clips across all 20 vistas)", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const csGlint = byId("air-glint-chainstair");
+  const csHalo = byId("air-halo-chainstair");
+  const pkMid = byId("air-wisps-peak-mid");
+  const r59 = [csGlint, csHalo, pkMid];
+  assert.ok(r59.every(Boolean), "all 3 Round 59 S36 Chain Stair & Peak sprites exist");
+  for (const s of r59) {
+    assert.equal(s.plane, "far");
+    assert.equal(s.under, true);
+    assert.equal(s.reflect, false);
+    assert.equal(s.frames, 8);
+    assert.ok(s.seed >= 7919 * 9536);
+  }
+  assert.ok((pkMid.fade ?? 0) >= 0.32);
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [sbx0, sby0, sbx1, sby1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + sbx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + sbx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (sby1 + ay) * xf.g,
+    ];
+  };
+
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const all20 = [
+    ["wp-0H", "western-pass", 0, 58.54],
+    ["wp-12H", "western-pass", null, null],
+    ["kagami", "catch", null, null],
+    ["gate-road", "gate-road", null, null],
+    ["gate-terrace", "terrace", null, null],
+    ["ink-palace", "hall-door", 148, 57.25],
+    ["prize-court", "court-gate", 178, null],
+    ["pillar-hop", "pillar-hop", null, null],
+    ["kumoji-st", "silk-line-top", null, null],
+    ["kumoji", "kumoji", null, null],
+    ["tsuji", "tsuji", null, null],
+    ["yuemen", "yuemen", null, null],
+    ["the-peak", "the-peak", null, null],
+    ["hoai-pho-w", "lift-low", null, null],
+    ["hoai-pho-e", "hoai-pho", null, null],
+    ["ep-bridge", "east-pavilion", 446, 71.78],
+    ["ep-1f", "east-pavilion", 458, 71.4],
+    ["ep-2f", "east-pavilion", 458, 67.0],
+    ["ep-3f", "east-pavilion", 458, 62.6],
+    ["ep-summit", "east-pavilion", 460, 58.2],
+  ];
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. Cleanly framed across upper Chain Stair (369H, 39H) & The Peak summit (0px THE PEAK title / Sky-Isle overlap)
+    for (const [lbl, xH, yH] of [["chain-hi", 369, 39.0], ["the-peak", 367.6, 31.6]]) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      for (const s of r59) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 30 && y1 < Hf * 0.45,
+          `${W}x${Hf} ${lbl} ${s.id} framing: x=[${x0.toFixed(0)},${x1.toFixed(0)}] y=[${y0.toFixed(0)},${y1.toFixed(0)}]`);
+      }
+    }
+    // 2. Strict 0.0px bleed into ALL lower/western/eastern realms & all 5 East Pavilion elevations!
+    for (const [label, spId, xH, yH] of all20) {
+      if (label === "the-peak") continue;
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      for (const s of r59) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${label}`);
+      }
+    }
+    // 3. All-20-Vista harmony lock: 0 uncovered horizon columns & 0 top-edge clipped air-* sprites
+    for (const [label, spId, xH, yH] of all20) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(xH !== null ? xH * H : sp.x, yH !== null ? yH * H : sp.y, W, Hf);
+      const hzY = label.startsWith("hoai-pho") ? 197.2 * H : LAKE_Y;
+      const fy = rowOf(st, PLANES.far.rate, hzY);
+      if (fy >= 0 && fy <= Hf) {
+        const cov = new Uint8Array(W);
+        for (const s of skyParts) {
+          const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+          if (sy0 <= fy + 4 && sy1 >= fy - 4) {
+            for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+          }
+        }
+        let uncov = 0;
+        for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+        assert.equal(uncov, 0, `${W}x${Hf} R59 ${label}: ${uncov}/${W} uncovered horizon cols`);
+      }
+      for (const s of allAir) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        if (x1 > 0 && x0 < W && y1 > 0 && y0 < Hf) {
+          assert.ok(y0 >= 10, `${W}x${Hf} R59 ${label} ${s.id} clipped top edge (y0=${y0.toFixed(1)})`);
+        }
+      }
+    }
+  }
+});

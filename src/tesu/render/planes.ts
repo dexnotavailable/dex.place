@@ -190,6 +190,11 @@ export class PlaneRenderer {
   private samplersBound = false;
   private lastW = -1;
   private lastH = -1;
+  private lastMirror = NaN;
+  private lastShow = NaN;
+  private lastShowAt0 = NaN;
+  private lastShowAt1 = NaN;
+  private lastShowAt2 = NaN;
   drawCalls = 0;
 
   constructor(gl: WebGL2RenderingContext, layers: number) {
@@ -273,14 +278,30 @@ export class PlaneRenderer {
       this.lastW = w;
       this.lastH = h;
     }
-    gl.uniform1f(u.uMirror!, mirror ?? -1);
+    const mirrorV = mirror ?? -1;
+    if (mirrorV !== this.lastMirror) {
+      gl.uniform1f(u.uMirror!, mirrorV);
+      this.lastMirror = mirrorV;
+    }
     gl.uniform3fv(u.uHaze!, look.haze);
     gl.uniform1f(u.uFade!, look.fade);
     gl.uniform3fv(u.uInk!, look.ink);
     gl.uniform1f(u.uInkAmt!, look.inkAmt);
     gl.uniform4fv(u.uGrade!, look.grade);
-    gl.uniform1f(u.uShow!, look.show ?? 1);
-    if (u.uShowAt) gl.uniform3fv(u.uShowAt, look.showAt ?? DEFAULT_SHOW_AT);
+    const showV = look.show ?? 1;
+    if (showV !== this.lastShow) {
+      gl.uniform1f(u.uShow!, showV);
+      this.lastShow = showV;
+    }
+    if (u.uShowAt) {
+      const sa = look.showAt ?? DEFAULT_SHOW_AT;
+      if (sa[0] !== this.lastShowAt0 || sa[1] !== this.lastShowAt1 || sa[2] !== this.lastShowAt2) {
+        gl.uniform3fv(u.uShowAt, sa);
+        this.lastShowAt0 = sa[0];
+        this.lastShowAt1 = sa[1];
+        this.lastShowAt2 = sa[2];
+      }
+    }
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tiles);
     gl.activeTexture(gl.TEXTURE1);

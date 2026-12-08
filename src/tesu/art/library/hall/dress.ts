@@ -226,6 +226,9 @@ export function dressHall(b: WorldBuilder): void {
     b.piece("play", "hall.frame", s.x, s.y, { w, h: hh, mount: "wall", floor: 0, at: at(s.x, s.y) }, { z: 4 });
     if (s.y < FY - h(4)) {
       b.sprite({ id: `hall-piclamp-${s.id.slice(4)}`, plane: "play", kind: "hall.piclamp", x: s.x, y: s.y, p: { w, h: hh, phase: (ai * 0.29) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7600 + ai) });
+    } else {
+      // Round 59 P39: 9/9 illuminated Hall artworks — Reading Nook downstairs `art-07` above Seo's bench (explicit seed -> 0 reseed!)
+      b.sprite({ id: `hall-piclamp-${s.id.slice(4)}`, plane: "play", kind: "hall.piclamp", x: s.x, y: s.y, p: { w, h: hh, phase: 0.71 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8005 });
     }
   }
   // the screens: one per group of the upstairs hang (a group: frames less than 1 H apart)
@@ -442,6 +445,15 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const pbX = (pb.x0 + pb.x1) / 2;
   b.piece("play", "court.board", pbX, Y, { plaques: ["yuki"], noLanterns: true }, { z: 4 });
   b.sprite({ id: "court-board-lanterns", plane: "play", kind: "court.boardlanterns", x: pbX, y: Y, p: {}, frames: 8, fps: 5, reflect: false });
+  // Round 59 P39: Twin bronze wind-bells bolted 0px flush onto Prize Board jade roof horns (31px clear of red eave lanterns!)
+  {
+    const pbSpan = 1.57 * H, pbRh = 0.42 * H, pbEave = -2.60 * H;
+    const pbAdx = pbSpan + Math.min(11, pbRh * 0.24) - 4.5;
+    const pbAxN = Math.min(1.12, pbAdx / pbSpan);
+    const pbHookY = Math.round(Y + pbEave - pbRh * 0.25 * Math.pow(Math.max(0, pbAxN - 0.54) / 0.46, 2.2) + 0.5);
+    b.sprite({ id: "court-board-bell-w", plane: "play", kind: "op.eavebell", x: Math.round(pbX - pbAdx), y: pbHookY, p: { phase: 0.14, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8003 });
+    b.sprite({ id: "court-board-bell-e", plane: "play", kind: "op.eavebell", x: Math.round(pbX + pbAdx), y: pbHookY, p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8004 });
+  }
 
   // --- Bao's gong tower and the gong (a sprite the bout drives: gongFrame in index.ts)
   const gongY = h(1.45), gr = Math.round(0.72 * H);
@@ -451,6 +463,15 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   b.sprite({ id: "gong", plane: "play", kind: "court.gong", x: o.gongX, y: beamUnder, p: { r: gr, cord: (Y - gongY - gr) - beamUnder }, frames: 12, frame: 0, reflect: false });
   // Placed after `gong` (explicit seed -> 0 seed shift!) so sunlit bronze sheen & cord shimmer layer cleanly over the gong
   b.sprite({ id: "court-gong-life", plane: "play", kind: "court.gonglife", x: o.gongX, y: Y, p: { half: h(1.05), gongY, h: h(6.3), storey: 1.55 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7670 });
+  // Round 59 P39: Twin bronze wind-bells bolted 0px flush onto Bao's Gong Tower mid upturned jade roof horns
+  {
+    const gtSpan = h(1.05) * 0.62 + 0.55 * H, gtRh = 0.55 * H, gtEave = -4.75 * H;
+    const gtAdx = gtSpan + Math.min(11, gtRh * 0.24) - 4.5;
+    const gtAxN = Math.min(1.12, gtAdx / gtSpan);
+    const gtHookY = Math.round(Y + gtEave - gtRh * 0.25 * Math.pow(Math.max(0, gtAxN - 0.54) / 0.46, 2.2) + 0.5);
+    b.sprite({ id: "court-gong-bell-mid-w", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX - gtAdx), y: gtHookY, p: { phase: 0.26, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8001 });
+    b.sprite({ id: "court-gong-bell-mid-e", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX + gtAdx), y: gtHookY, p: { phase: 0.74, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8002 });
+  }
 
   // --- lantern pillars behind the ring, newels at the stair's mouth, two near pillars that
   // stand at the frame's edges in a bout (P5, play zoom only)
@@ -503,6 +524,8 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     const sx0 = h(176), sy0 = ay + ((by - ay) * (sx0 - ax)) / (bx - ax);
     const rx1 = bx - sx0, ry1 = by - sy0, head = 112, masonry = Y - sy0;
     b.piece("play", "court.stairrun", sx0, sy0, { x1: rx1, y1: ry1, head, masonry, found: h(2.7), grate: [WELL0 - sx0 - h(0.1), WELL1 - sx0 + h(0.1)], noLanterns: true }, { z: 2 });
+    // Round 59 P39: Live warm breathing amber hearthlight behind the sunken Prow-Stair barred cavern window (0px masonry bleed!)
+    b.sprite({ id: "court-prow-cavern-life", plane: "play", kind: "court.prowcavernlife", x: sx0, y: sy0, p: { x1: rx1, y1: ry1, head, masonry, found: h(2.7) }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8006 });
     // Live 8-frame swaying & flickering Prow Stair cavern arch lanterns (zero ghost doubles, synced to exact ceiling hooks!) (Round 32 P12)
     for (let lx = 70 + 0.57 * H, li = 0; lx < rx1 - 40; lx += 2 * 1.15 * H) {
       const cy = (lx * ry1) / rx1 - head + 4;

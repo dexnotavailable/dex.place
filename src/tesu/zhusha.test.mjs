@@ -2021,3 +2021,50 @@ test("Round 58 G39: Zero-alloc actorMapInto, ActorLayer/ScreenActors GL uniform 
   assert.ok(actorsSrc.includes("private lastK = -1") && actorsSrc.includes("this.k !== this.lastK"), "ScreenActors deduplicates uK uniform uploads");
   assert.ok(motesSrc.includes("const dx0 = k.drift[0], dy0 = k.drift[1]"), "Motes.update hoists drift/sway constants and uses indexed loops");
 });
+
+test("Round 59 G40: High-altitude open-sky double-jump emits pale-jade wind-wisp streaks (#d8f6ec/#8cd6c4, reducedMotion-safe, 0 indoor/lowland bleed, FEEL.ult locked false)", async () => {
+  const Zhusha = await loadZ();
+  const { isHighAltitudeOpenSky } = await import("./zhusha/controller.ts");
+  assert.equal(isHighAltitudeOpenSky(372 * H, 40 * H), true, "The Peak summit classifies as high-altitude open sky");
+  assert.equal(isHighAltitudeOpenSky(260 * H, 62 * H), true, "Pillar Hop / Kumoji classifies as high-altitude open sky");
+  assert.equal(isHighAltitudeOpenSky(460 * H, 58 * H), true, "East Pavilion classifies as high-altitude open sky");
+  assert.equal(isHighAltitudeOpenSky(210 * H, 190 * H), false, "Hall of Works interior (y>=178 H) is excluded");
+  assert.equal(isHighAltitudeOpenSky(190 * H, 185 * H), false, "Hoai Pho lowlands are excluded");
+  assert.equal(isHighAltitudeOpenSky(80 * H, 65 * H), false, "Western Kagami is excluded");
+
+  const airCol = { move: (b, dx, dy) => { b.x += dx; b.y += dy; b.grounded = false; return { landed: false }; }, lastSurface: "stone" };
+  for (const [label, pos, expectWisp] of [
+    ["The Peak open sky", [372 * H, 40 * H], true],
+    ["Hall interior", [210 * H, 190 * H], false],
+  ]) {
+    for (const reduced of [false, true]) {
+      const vfx = [];
+      const z = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } }, feel: { ...host().feel, reducedMotion: reduced } }, pos);
+      const inp = new FakeInput();
+      // Tick 1: grounded initial jump (seeds airJumps = FEEL.jump.airJumps & lifts off)
+      const groundCol = { move: (b, dx, dy) => { b.x += dx; b.y += dy; return { landed: false }; }, lastSurface: "stone" };
+      inp.tick = 1;
+      z.update(inp, { ...groundCol, move: (b, dx, dy) => { b.x += dx; b.y += dy; b.grounded = true; return { landed: false }; } });
+      inp.tick = 2;
+      inp.press("jump");
+      z.update(inp, airCol);
+      // Tick 3: mid-air double-jump triggers air-step ring + high-altitude jade wind-wisps
+      vfx.length = 0;
+      inp.tick = 3;
+      inp.press("jump");
+      z.update(inp, airCol);
+      const wisps = vfx.filter((v) => v.id === "feathers" && v.colour === "#d8f6ec" && v.edge === "#8cd6c4" && v.params?.count === 2);
+      assert.equal(wisps.length, expectWisp && !reduced ? 1 : 0, `${label} (reduced=${reduced}) pale-jade wind-wisp count matches`);
+      assert.equal(vfx.some((v) => v.id === "ring.small"), false, "High-altitude double-jump emits zero ring.small");
+    }
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 59 G40: Lazy SpriteRenderer bindFor (zero GL calls on fully culled planes) & uMirror/uShow/uShowAt GL dedup stay locked", () => {
+  const spritesSrc = readFileSync(join(import.meta.dirname, "render/sprites.ts"), "utf8");
+  const planesSrc = readFileSync(join(import.meta.dirname, "render/planes.ts"), "utf8");
+  assert.ok(spritesSrc.includes("let bound = false;") && spritesSrc.includes("if (!bound) {\n        this.bindFor(cam, look, mirror);") && spritesSrc.includes("if (!bound) return;"), "SpriteRenderer defers bindFor until first visible sprite passes frustum culling");
+  assert.ok(spritesSrc.includes("private lastMirror = NaN;") && spritesSrc.includes("mirrorV !== this.lastMirror") && spritesSrc.includes("showV !== this.lastShow"), "SpriteRenderer deduplicates uMirror, uShow & uShowAt");
+  assert.ok(planesSrc.includes("private lastMirror = NaN;") && planesSrc.includes("mirrorV !== this.lastMirror") && planesSrc.includes("showV !== this.lastShow"), "PlaneRenderer deduplicates uMirror, uShow & uShowAt");
+});

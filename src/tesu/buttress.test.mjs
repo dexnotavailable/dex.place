@@ -2722,3 +2722,54 @@ test("Round 58 W37: Swaying alpine meadow grass along Kagami West Shore & Gate R
     assert.ok(diff >= 50, `W37 ${id} sways clearly f0->f4 (diff=${diff}px)`);
   }
 });
+
+test("Round 59 W38: Swaying alpine meadow grass across Shiraito terrace, The Peak summit & East Pavilion crown", () => {
+  const world = buildWorld();
+  const shiraitoWalk = world.walks.find((w) => w.name === "shiraito-village");
+  const peakWalk = world.walks.find((w) => w.name === "the-peak");
+  const epPillar = world.pieces.find((p) => p.kind === "pillar" && p.p.crown && p.p.noCrownPines);
+  assert.ok(shiraitoWalk && peakWalk && epPillar, "Shiraito, Peak & East Pavilion crown exist");
+  const footY = shiraitoWalk.pts[1];
+  const peakY = peakWalk.pts[1];
+
+  // 1. Shiraito Falls Sanctuary Terrace (3 tufts, under:true, explicit seeds 7919*617..619)
+  const expected = [
+    ["shiraito-meadow-0", 7919 * 617, footY],
+    ["shiraito-meadow-1", 7919 * 618, footY],
+    ["shiraito-meadow-2", 7919 * 619, footY],
+    ["peak-meadow-0", 7919 * 6285, peakY],
+    ["peak-meadow-1", 7919 * 6286, peakY],
+    ["east-pav-crown-meadow-0", 7919 * 6287, null],
+    ["east-pav-crown-meadow-1", 7919 * 6288, null],
+  ];
+
+  for (const [id, seed, expectedY] of expected) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "play" && sp.under === true && sp.kind === "alpinegrass" &&
+      sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === seed,
+      `W38 ${id} registered cleanly (under:true, 8f@5fps, explicit seed)`,
+    );
+    if (expectedY !== null) {
+      assert.ok(Math.abs(sp.y - expectedY) <= 1.5, `W38 ${id} grounded flush on terrace (dy=${Math.abs(sp.y - expectedY).toFixed(2)})`);
+    } else {
+      assert.ok(
+        Math.abs(sp.x - epPillar.x) <= epPillar.p.w * 0.45 && sp.y <= epPillar.y && sp.y >= epPillar.y - 50,
+        `W38 ${id} seated cleanly atop East Pavilion crown dome`,
+      );
+    }
+    const pt = painter("alpinegrass");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f4 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f4, 1, 0, 0, sp.seed), { ...sp.p, frame: 4 });
+    let diff = 0, inkPx = 0;
+    for (let j = 0; j < f0.px.length; j++) {
+      if (f0.px[j] !== f4.px[j]) diff++;
+      if (f0.px[j] === P.ink[0] || f0.px[j] === P.ink[1] || f4.px[j] === P.ink[0] || f4.px[j] === P.ink[1]) inkPx++;
+    }
+    assert.equal(inkPx, 0, `W38 ${id} paints 0 P.ink`);
+    assert.ok(diff >= 50, `W38 ${id} sways clearly f0->f4 (diff=${diff}px)`);
+  }
+});
