@@ -40,6 +40,291 @@ export interface PillarP {
   frame?: number;
   /** Breeze phase offset in radians for crownPinesOnly. */
   phase?: number;
+  /**
+   * Depths [ly0, ly1) over which the waterfall is left out of the plate for its flow layer (a flowOnly sprite with the
+   * same params and seed, drawn under the plate), which paints it there, moving.
+   */
+  fallCut?: [number, number];
+  /** Paint ONLY the waterfall across fallCut, frame `frame` of FALL_FRAMES (its foam running down), within [fx0, fx1]. */
+  flowOnly?: boolean;
+  fx0?: number;
+  fx1?: number;
+}
+
+function wfHash(x: number, y: number, sd: number): number {
+  let hh = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(sd | 0, 0x9e3779b1);
+  hh = Math.imul(hh ^ (hh >>> 15), 0x85ebca6b);
+  hh = Math.imul(hh ^ (hh >>> 13), 0xc2b2ae35);
+  hh ^= hh >>> 16;
+  return (hh >>> 0) / 4294967296;
+}
+function wfVnoise1(x: number, sd: number): number {
+  const xi = Math.floor(x), f = x - xi, sf = f * f * (3 - 2 * f);
+  const a = wfHash(xi, 0x5bd1e995, sd), b0 = wfHash(xi + 1, 0x5bd1e995, sd);
+  return a + (b0 - a) * sf;
+}
+/** The waterfall's two-octave noise at one pixel: the same values the pillar's scanline cache (wfRowFbm2) gives. */
+function wfFbm2(lx: number, invX: number, yv: number, sd0: number, sd1: number): number {
+  const y0i = Math.floor(yv), g0 = yv - y0i, fy0 = g0 * g0 * (3 - 2 * g0);
+  const yv1 = yv * 2.03, y1i = Math.floor(yv1), g1 = yv1 - y1i, fy1 = g1 * g1 * (3 - 2 * g1);
+  const x0 = lx * invX, xi0 = Math.floor(x0), f0 = x0 - xi0, sf0 = f0 * f0 * (3 - 2 * f0);
+  const a = wfHash(xi0, y0i, sd0), c0 = wfHash(xi0, y0i + 1, sd0);
+  const b0 = wfHash(xi0 + 1, y0i, sd0), d0 = wfHash(xi0 + 1, y0i + 1, sd0);
+  const v0a = a + (c0 - a) * fy0, v0b = b0 + (d0 - b0) * fy0;
+  const x1 = x0 * 2.03, xi1 = Math.floor(x1), f1 = x1 - xi1, sf1 = f1 * f1 * (3 - 2 * f1);
+  const a1 = wfHash(xi1, y1i, sd1), c1 = wfHash(xi1, y1i + 1, sd1);
+  const b1 = wfHash(xi1 + 1, y1i, sd1), d1 = wfHash(xi1 + 1, y1i + 1, sd1);
+  const v1a = a1 + (c1 - a1) * fy1, v1b = b1 + (d1 - b1) * fy1;
+  return ((v0a + (v0b - v0a) * sf0) * 0.5 + (v1a + (v1b - v1a) * sf1) * 0.25) / 0.75;
+}
+
+/**
+ * A pillar's shape, shared by its paint and its waterfall's flow layer: the flanks at each depth, the crown's
+ * silhouette, and where its waterfall runs (whether it has one, its line across the face, its width and length).
+ */
+function pillarShape(p: PillarP, seed: number) {
+  const hw = Math.max(6, p.w / 2);
+  const crown = !!p.crown;
+  const spur = !!p.spur;
+  const shoulderOpt = p.shoulder;
+  const monumental = p.w >= 260;
+  const block = monumental ? clamp(p.w * 0.22, 92, 165) : Math.max(46, p.w * 1.15);
+  const leanAmp = monumental ? Math.min(12, hw * 0.03) * (hash1(3, seed) - 0.5) * 2 : Math.min(hw * 0.22, 16) * (hash1(3, seed) - 0.5) * 2;
+  const smooth = (t: number): number => {
+    const q = clamp(t, 0, 1);
+    return q * q * (3 - 2 * q);
+  };
+  // Continuous stepped karst flank profile: eroded ledges, jutting cliff shoulders & organic
+  // crags. Monumental architectural spires (Peak Needle / East Pavilion, w >= 260) keep inward
+  // indent <= 22px (0px at top ly < 16) so walkways & cliff struts stay 100% buried in solid rock
+  // while jutting outward in dramatic stepped mossy karst outcrops!
+  const flanksAt = (ly: number): [number, number] => {
+    const v = clamp(ly / Math.max(1, p.h), 0, 1);
+    if (monumental) {
+      const topLock = crown ? smooth(ly / 28) : smooth((ly - 14) / 36);
+      const stepM = (side: number): number => {
+        const yS = ly + side * block * 0.41;
+        const k = Math.floor(yS / block);
+        const f = (yS - k * block) / block;
+        const a0 = hash(k, side + 1, seed);
+        const a1 = hash(k + 1, side + 1, seed);
+        const tr = smooth((f - 0.78) / 0.22);
+        const shelf = a0 + (a1 - a0) * tr; // 0..1
+        // Outward-biased jutting limestone strata shoulders (-16px .. +68px) + multi-octave crags
+        const crag = (fbm1(ly / 54 + side * 5.7, seed + 13, 3) - 0.42) * 34
+          + (vnoise1(ly / 19 + side * 11.3, seed + 15) - 0.5) * 14;
+        const delta = clamp(((shelf - 0.22) * 76 + crag) * topLock, -20, Math.min(78, hw * 0.21));
+        return hw + delta;
+      };
+      return [-stepM(0), stepM(1)];
+    }
+    if (spur) {
+      // Flared Zhangjiajie karst spur catching a viaduct arch pier: starts tucked cleanly inside ±46px
+      // at the arch sill (0px peeking into open vaulted arches!) and flares rapidly across ly=4..34
+      // into rugged mossy karst shoulders clasping BOTH battered plinths & 3D recessed inner vault walls!
+      const flare = smooth((ly - 4) / 30);
+      const topHW = Math.min(46, hw * 0.56);
+      const center = leanAmp * 0.65 * Math.sin(v * Math.PI * 1.1) * flare;
+      const stepS = (side: number): number => {
+        const yS = ly + side * block * 0.37;
+        const k = Math.floor(yS / block);
+        const f = (yS - k * block) / block;
+        const a0 = (hash(k, side + 1, seed) - 0.36) * 0.28;
+        const a1 = (hash(k + 1, side + 1, seed) - 0.36) * 0.28;
+        const tr = smooth((f - 0.80) / 0.20);
+        const shelf = a0 + (a1 - a0) * tr;
+        const crag = (vnoise1(ly / 15 + side * 7.3, seed + 13) - 0.5) * Math.min(9, hw * 0.16) * flare;
+        const bodyHW = hw * (1.02 + 0.14 * v + shelf) + crag;
+        return topHW + (bodyHW - topHW) * flare;
+      };
+      return [center - stepS(0), center + stepS(1)];
+    }
+    const center = leanAmp * Math.sin(v * Math.PI * 1.15) + (fbm1(ly / Math.max(90, p.w * 2.2), seed + 7, 2) - 0.5) * Math.min(18, hw * 0.28);
+    const stepAt = (side: number): number => {
+      const yS = ly + side * block * 0.37;
+      const k = Math.floor(yS / block);
+      const f = (yS - k * block) / block;
+      const a0 = (hash(k, side + 1, seed) - 0.48) * 0.34;
+      const a1 = (hash(k + 1, side + 1, seed) - 0.48) * 0.34;
+      // Steep rocky transition across the last 18% of each stratum block (chipped ledges, not square steps)
+      const tr = smooth((f - 0.82) / 0.18);
+      const shelf = a0 + (a1 - a0) * tr;
+      // Subtle crown taper & lower buttress flare
+      const taper = crown ? (0.86 + 0.14 * smooth(ly / Math.max(24, hw * 1.4))) * (1 + 0.12 * v * v) : (1 + 0.08 * v);
+      const crag = (vnoise1(ly / 15 + side * 7.3, seed + 13) - 0.5) * Math.min(7, hw * 0.16);
+      return hw * taper * (1 + shelf) + crag;
+    };
+    return [center - stepAt(0), center + stepAt(1)];
+  };
+  // Sculpted asymmetric Zhangjiajie karst summit crag when crown=true (jagged off-center limestone
+  // peak + offset stepped rock shoulder + sloped flank drop-offs — zero flat horizontal tabletop!);
+  // flush cut bearing top when crown=false. Hoisted once per column into topYCol[] (0 inner-loop cost!).
+  const peakOff = (hash1(5, seed) - 0.5) * 0.72;
+  const shOff = peakOff > 0 ? -0.46 - 0.24 * hash1(6, seed) : 0.46 + 0.24 * hash1(6, seed);
+  const peakAmp = Math.min(44, hw * 0.64);
+  const shAmp = Math.min(24, hw * 0.36);
+  const topAt = (lx: number): number => {
+    if (shoulderOpt) {
+      // Organic stepped mossy limestone cliff shoulders sloping down outside the masonry pier seat
+      // ("east" starts at lx > 130 so 266.0 H keeps solid rock airtight beneath both the station abutment
+      // AND the recessed 3D barrel-vault inner pier wall at 267.09..267.24 H!)
+      const shStart = shoulderOpt === "east" ? 130 : 62;
+      const onSide = shoulderOpt === "east" ? lx > shStart : Math.abs(lx) > shStart;
+      if (!onSide) return 0;
+      const ax = Math.abs(lx);
+      const uo = clamp((ax - shStart) / Math.max(36, hw - shStart), 0, 1);
+      const slope = Math.pow(uo, 1.2) * Math.min(36, hw * 0.14);
+      const step = Math.floor(uo * 3.2) * 3.5;
+      const crag = (fbm1(lx / 22, seed + 19, 3) - 0.35) * 14 * smooth(uo / 0.25)
+        + (vnoise1(lx / 6.5, seed + 23) - 0.5) * 4.5 * smooth(uo / 0.2);
+      return Math.max(0, slope + step + crag);
+    }
+    if (!crown) return 0;
+    const u = clamp(lx / Math.max(1, hw * 1.15), -1.1, 1.1);
+    const edgeDrop = Math.pow(Math.abs(u), 1.65) * Math.min(44, hw * 0.54);
+    const spire = Math.exp(-(((u - peakOff) / 0.40) ** 2)) * peakAmp;
+    const shoulder = Math.exp(-(((u - shOff) / 0.34) ** 2)) * shAmp;
+    const crag = (fbm1(lx / Math.max(9, hw * 0.38), seed + 19, 3) - 0.5) * Math.min(24, hw * 0.36)
+      + (vnoise1(lx / 5.5, seed + 23) - 0.5) * 5.0;
+    return edgeDrop - spire - shoulder + crag;
+  };
+  // Waterfall cascades: flow continuously from mossy crown down into the lower sea of mist
+  // (never quitting mid-cliff on dry bare rock during Silk Line climbs!)
+  const hasFall = crown && p.w >= 54 && hash1(9, seed + 41) < 0.48;
+  const fallU = monumental
+    ? (hash1(10, seed + 41) < 0.5 ? -0.34 : 0.36) + (hash1(12, seed + 41) - 0.5) * 0.12
+    : (hash1(10, seed + 41) - 0.5) * 0.65;
+  const fallW = monumental ? clamp(p.w * 0.055, 22, 36) : clamp(p.w * 0.055, 2.4, 5.4);
+  const fallLen = p.h * 1.04;
+  return { hw, crown, spur, shoulderOpt, monumental, block, leanAmp, smooth, flanksAt, peakOff, shOff, peakAmp, shAmp, topAt, hasFall, fallU, fallW, fallLen };
+}
+
+/** The waterfall flow layer's loop: FALL_FRAMES frames, its foam dashes running FALL_PERIOD px down per loop. */
+export const FALL_FRAMES = 8;
+const FALL_PERIOD_BROAD = 48;
+const FALL_PERIOD_THREAD = 32;
+
+type PillarShape = ReturnType<typeof pillarShape>;
+
+/**
+ * One pixel of a pillar's waterfall as the plate paints it (0 where there is no water): the same strands, ribbon,
+ * mist and colours, reckoned per pixel instead of through the paint's scanline caches. `flow` (px) runs foam dashes
+ * down the water's own colours; 0 is the still waterfall.
+ */
+function fallPixel(S: PillarShape, seed: number, ph: number, haze: number, lx: number, ly: number, flow: number | null): number {
+  const { hasFall, flanksAt, topAt, crown, shoulderOpt, monumental, fallU, fallW, fallLen, smooth } = S;
+  if (!hasFall || ly < 0) return 0;
+  const [fl, fr] = flanksAt(Math.max(0, ly));
+  if (lx < fl || lx > fr) return 0;
+  const depth = ly - (crown || shoulderOpt ? topAt(lx) : 0);
+  if (depth <= 4 || depth >= fallLen) return 0;
+  const span = Math.max(2, fr - fl);
+  const lowerBloom = smooth((ly / Math.max(1, ph) - 0.74) / 0.24);
+  const fcx = (fl + fr) * 0.5 + fallU * span * 0.46 + Math.sin(depth / 58 + seed) * (monumental ? 5.0 : 2.2) + (wfVnoise1(depth / 46, seed + 43) - 0.5) * (monumental ? 8.0 : 3.5);
+  const fx = lx - fcx;
+  // foam dashes: 2 px (1 px on a thread) columns along the water's own line, each its own phase and dash length
+  // (0 none, 1 its body, 2 its leading pixel, a shade stronger)
+  const dash = (): number => {
+    if (flow === null) return 0;
+    const per = monumental ? FALL_PERIOD_BROAD : FALL_PERIOD_THREAD;
+    const ck = Math.floor(fx / (monumental ? 2 : 1)) + 4096;
+    if (hash1(ck, seed + 73) < 0.2) return 0;
+    const len = (monumental ? 3 : 2) + Math.floor(hash1(ck, seed + 72) * (monumental ? 6 : 4));
+    const t = (((depth - flow + hash1(ck, seed + 71) * per) % per) + per) % per;
+    return t < len - 1 ? 1 : t < len ? 2 : 0;
+  };
+  const lit = (col: number): number => {
+    const k = dash();
+    if (!k) return col;
+    if (col === P.cloud[0] || col === P.cloud[1]) return k === 2 ? P.jade[1]! : P.jade[0]!;
+    if (col === P.cloud[3]) return P.cloud[1]!;
+    if (col === P.jade[2]) return P.jade[0]!;
+    return P.cloud[0]!;
+  };
+  if (monumental) {
+    const tierCycle = ((depth + 140) % 360) / 360;
+    const nearTier = Math.exp(-Math.pow((tierCycle - 0.5) / 0.11, 2));
+    const fhw = fallW * (0.85 + 0.42 * smooth(depth / fallLen) + 0.35 * nearTier + 0.85 * lowerBloom);
+    const fu = Math.abs(fx) / Math.max(4, fhw);
+    if (fu >= 1.45) return 0;
+    let stVal = 0;
+    if (fu < 1.25) {
+      const ampS = 3 + 4 * nearTier, baseS = fhw / 3.4, d28 = depth / 28;
+      for (let s = 0; s < 4; s++) {
+        const scx = (-0.58 + (1.16 * s) / 3) * fhw + Math.sin(depth / (40 + s * 9) + seed + s * 2.3) * ampS;
+        const shw = Math.max(2.6, baseS * (0.8 + 0.45 * wfVnoise1(d28 + s * 3, seed + 44)));
+        const du = Math.abs(fx - scx) / shw;
+        if (du < 1.15) stVal = Math.max(stVal, Math.pow(Math.max(0, 1 - du / 1.15), 0.72));
+      }
+    }
+    const fn = wfFbm2(lx, 1 / 3.6, ly / 24, seed + 45, seed + 146);
+    const spray = wfFbm2(lx, 1 / 9.0, ly / 11, seed + 46, seed + 147);
+    const tierMist = Math.max(nearTier, lowerBloom * 1.05) * Math.max(0, 1 - fu / 1.42) * (0.54 + 0.66 * spray);
+    const cov = Math.max(stVal * (0.55 + 0.48 * fn) * (1 - lowerBloom * 0.40), tierMist);
+    if (cov <= 0.36) return 0;
+    if (tierMist > stVal * 0.72 && (nearTier > 0.24 || lowerBloom > 0.20)) return cov > 0.66 && haze < 0.22 ? P.cloud[0]! : cov > 0.50 ? P.cloud[1]! : P.cloud[2]!;
+    if (cov < 0.48) return fx > 0 ? P.jade[2]! : P.cloud[2]!;
+    if (haze >= 0.22) return lit(fn > 0.56 ? P.cloud[1]! : fn > 0.36 ? P.cloud[2]! : P.jade[0]!);
+    return lit(fn > 0.62 ? P.cloud[0]! : fn > 0.42 ? P.cloud[1]! : P.jade[0]!);
+  }
+  const tierCycle = ((depth + 110) % 280) / 280;
+  const nearTier = Math.exp(-Math.pow((tierCycle - 0.5) / 0.10, 2));
+  const fhw = fallW * (0.82 + 0.38 * smooth(depth / fallLen) + 0.62 * nearTier + 1.55 * lowerBloom) * (0.86 + 0.28 * vnoise1(depth / 18, seed + 44));
+  const fu = Math.abs(fx) / Math.max(1.0, fhw);
+  if (fu >= 1.42) return 0;
+  const fn = wfFbm2(lx, 1 / 2.6, ly / 18, seed + 45, seed + 146);
+  const spray = wfFbm2(lx, 1 / 7.5, ly / 9.5, seed + 46, seed + 147);
+  const puff = Math.max(nearTier * (0.82 + haze * 0.25), lowerBloom * 1.10) * Math.max(0, 1 - fu / 1.38) * (0.52 + 0.68 * spray);
+  const ribbon = fu < 1.0 ? (0.64 + 0.36 * fn) * (1 - fu * fu * 0.80) * (1 - lowerBloom * 0.42) : 0;
+  const cov = Math.max(ribbon, puff);
+  if (cov <= 0.38) return 0;
+  if (puff > ribbon * 0.74 && (nearTier > 0.24 || lowerBloom > 0.18)) {
+    return haze >= 0.22 ? (cov > 0.58 ? P.cloud[2]! : P.cloud[3]!) : (cov > 0.66 ? P.cloud[0]! : cov > 0.50 ? P.cloud[1]! : P.cloud[2]!);
+  }
+  if (haze >= 0.45) return cov < 0.54 ? P.cloud[3]! : lit(fn > 0.54 ? P.cloud[2]! : P.jade[1]!);
+  if (haze >= 0.20) return cov < 0.52 ? P.cloud[3]! : lit(fn > 0.58 ? P.cloud[1]! : fn > 0.38 ? P.cloud[2]! : P.jade[1]!);
+  return cov < 0.50 ? (fx > 0 ? P.jade[2]! : P.cloud[2]!) : lit(fn > 0.60 ? P.cloud[0]! : fn > 0.42 ? P.cloud[1]! : P.jade[0]!);
+}
+
+/** The waterfall across fallCut, frame `frame`: its flow layer, drawn under the plate that leaves it out there. */
+function paintFallFlow(c: PaintCtx, p: PillarP, S: PillarShape): void {
+  const b = c.buf;
+  const [ly0, ly1] = p.fallCut ?? [0, 0];
+  const per = S.monumental ? FALL_PERIOD_BROAD : FALL_PERIOD_THREAD;
+  const flow = (((p.frame ?? 0) % FALL_FRAMES) * per) / FALL_FRAMES;
+  const haze = clamp(p.haze ?? 0, 0, 1);
+  const X0 = Math.max(b.ox, Math.floor(c.X(p.fx0 ?? -p.w * 0.5))), X1 = Math.min(b.x1, Math.ceil(c.X(p.fx1 ?? p.w * 0.5)));
+  const Y0 = Math.max(b.oy, Math.floor(c.Y(ly0))), Y1 = Math.min(b.y1, Math.ceil(c.Y(ly1)));
+  for (let y = Y0; y < Y1; y++) {
+    const ly = c.ly(y + 0.5);
+    if (ly < ly0 || ly >= ly1) continue;
+    for (let x = X0; x < X1; x++) {
+      const col = fallPixel(S, c.seed, p.h, haze, c.lx(x + 0.5), ly, flow);
+      if (col) b.set(x, y, col);
+    }
+  }
+}
+
+/**
+ * The span [fx0, fx1] (local px) a pillar's waterfall covers across depths [ly0, ly1), for its flow layer's bounds;
+ * null when the pillar has no waterfall there. `seed` is the pillar piece's.
+ */
+export function pillarFallSpan(p: PillarP, seed: number, ly0: number, ly1: number): [number, number] | null {
+  const S = pillarShape(p, seed);
+  if (!S.hasFall) return null;
+  const haze = clamp(p.haze ?? 0, 0, 1);
+  const reach = S.monumental ? S.fallW * 3.6 + 40 : S.fallW * 4.6 + 12;
+  let x0 = Infinity, x1 = -Infinity;
+  for (let ly = Math.max(0, ly0); ly < ly1; ly += 1) {
+    const [fl, fr] = S.flanksAt(ly);
+    const cx = (fl + fr) * 0.5 + S.fallU * Math.max(2, fr - fl) * 0.46;
+    for (let lx = Math.floor(Math.max(fl, cx - reach)); lx <= Math.ceil(Math.min(fr, cx + reach)); lx++) {
+      if (!fallPixel(S, seed, p.h, haze, lx + 0.5, ly + 0.5, null)) continue;
+      if (lx < x0) x0 = lx;
+      if (lx + 1 > x1) x1 = lx + 1;
+    }
+  }
+  return x0 < x1 ? [x0 - 2, x1 + 2] : null;
 }
 
 /**
@@ -55,123 +340,14 @@ export const pillar = definePainter<PillarP>("pillar", {
     if (p.crownPinesOnly) {
       return [-p.w * 0.5 - padX, -padTop, p.w * 0.5 + padX, 56];
     }
+    if (p.flowOnly) return [p.fx0 ?? -p.w * 0.5, p.fallCut?.[0] ?? 0, p.fx1 ?? p.w * 0.5, p.fallCut?.[1] ?? p.h];
     return [-p.w * 0.5 - padX, -padTop, p.w * 0.5 + padX, p.h + 4];
   },
   paint(c, p) {
     const b = c.buf, d = c.d, seed = c.seed;
-    const hw = Math.max(6, p.w / 2);
-    const crown = !!p.crown;
-    const spur = !!p.spur;
-    const shoulderOpt = p.shoulder;
-    const monumental = p.w >= 260;
-    const block = monumental ? clamp(p.w * 0.22, 92, 165) : Math.max(46, p.w * 1.15);
-    const leanAmp = monumental ? Math.min(12, hw * 0.03) * (hash1(3, seed) - 0.5) * 2 : Math.min(hw * 0.22, 16) * (hash1(3, seed) - 0.5) * 2;
-    const smooth = (t: number): number => {
-      const q = clamp(t, 0, 1);
-      return q * q * (3 - 2 * q);
-    };
-    // Continuous stepped karst flank profile: eroded ledges, jutting cliff shoulders & organic
-    // crags. Monumental architectural spires (Peak Needle / East Pavilion, w >= 260) keep inward
-    // indent <= 22px (0px at top ly < 16) so walkways & cliff struts stay 100% buried in solid rock
-    // while jutting outward in dramatic stepped mossy karst outcrops!
-    const flanksAt = (ly: number): [number, number] => {
-      const v = clamp(ly / Math.max(1, p.h), 0, 1);
-      if (monumental) {
-        const topLock = crown ? smooth(ly / 28) : smooth((ly - 14) / 36);
-        const stepM = (side: number): number => {
-          const yS = ly + side * block * 0.41;
-          const k = Math.floor(yS / block);
-          const f = (yS - k * block) / block;
-          const a0 = hash(k, side + 1, seed);
-          const a1 = hash(k + 1, side + 1, seed);
-          const tr = smooth((f - 0.78) / 0.22);
-          const shelf = a0 + (a1 - a0) * tr; // 0..1
-          // Outward-biased jutting limestone strata shoulders (-16px .. +68px) + multi-octave crags
-          const crag = (fbm1(ly / 54 + side * 5.7, seed + 13, 3) - 0.42) * 34
-            + (vnoise1(ly / 19 + side * 11.3, seed + 15) - 0.5) * 14;
-          const delta = clamp(((shelf - 0.22) * 76 + crag) * topLock, -20, Math.min(78, hw * 0.21));
-          return hw + delta;
-        };
-        return [-stepM(0), stepM(1)];
-      }
-      if (spur) {
-        // Flared Zhangjiajie karst spur catching a viaduct arch pier: starts tucked cleanly inside ±46px
-        // at the arch sill (0px peeking into open vaulted arches!) and flares rapidly across ly=4..34
-        // into rugged mossy karst shoulders clasping BOTH battered plinths & 3D recessed inner vault walls!
-        const flare = smooth((ly - 4) / 30);
-        const topHW = Math.min(46, hw * 0.56);
-        const center = leanAmp * 0.65 * Math.sin(v * Math.PI * 1.1) * flare;
-        const stepS = (side: number): number => {
-          const yS = ly + side * block * 0.37;
-          const k = Math.floor(yS / block);
-          const f = (yS - k * block) / block;
-          const a0 = (hash(k, side + 1, seed) - 0.36) * 0.28;
-          const a1 = (hash(k + 1, side + 1, seed) - 0.36) * 0.28;
-          const tr = smooth((f - 0.80) / 0.20);
-          const shelf = a0 + (a1 - a0) * tr;
-          const crag = (vnoise1(ly / 15 + side * 7.3, seed + 13) - 0.5) * Math.min(9, hw * 0.16) * flare;
-          const bodyHW = hw * (1.02 + 0.14 * v + shelf) + crag;
-          return topHW + (bodyHW - topHW) * flare;
-        };
-        return [center - stepS(0), center + stepS(1)];
-      }
-      const center = leanAmp * Math.sin(v * Math.PI * 1.15) + (fbm1(ly / Math.max(90, p.w * 2.2), seed + 7, 2) - 0.5) * Math.min(18, hw * 0.28);
-      const stepAt = (side: number): number => {
-        const yS = ly + side * block * 0.37;
-        const k = Math.floor(yS / block);
-        const f = (yS - k * block) / block;
-        const a0 = (hash(k, side + 1, seed) - 0.48) * 0.34;
-        const a1 = (hash(k + 1, side + 1, seed) - 0.48) * 0.34;
-        // Steep rocky transition across the last 18% of each stratum block (chipped ledges, not square steps)
-        const tr = smooth((f - 0.82) / 0.18);
-        const shelf = a0 + (a1 - a0) * tr;
-        // Subtle crown taper & lower buttress flare
-        const taper = crown ? (0.86 + 0.14 * smooth(ly / Math.max(24, hw * 1.4))) * (1 + 0.12 * v * v) : (1 + 0.08 * v);
-        const crag = (vnoise1(ly / 15 + side * 7.3, seed + 13) - 0.5) * Math.min(7, hw * 0.16);
-        return hw * taper * (1 + shelf) + crag;
-      };
-      return [center - stepAt(0), center + stepAt(1)];
-    };
-    // Sculpted asymmetric Zhangjiajie karst summit crag when crown=true (jagged off-center limestone
-    // peak + offset stepped rock shoulder + sloped flank drop-offs — zero flat horizontal tabletop!);
-    // flush cut bearing top when crown=false. Hoisted once per column into topYCol[] (0 inner-loop cost!).
-    const peakOff = (hash1(5, seed) - 0.5) * 0.72;
-    const shOff = peakOff > 0 ? -0.46 - 0.24 * hash1(6, seed) : 0.46 + 0.24 * hash1(6, seed);
-    const peakAmp = Math.min(44, hw * 0.64);
-    const shAmp = Math.min(24, hw * 0.36);
-    const topAt = (lx: number): number => {
-      if (shoulderOpt) {
-        // Organic stepped mossy limestone cliff shoulders sloping down outside the masonry pier seat
-        // ("east" starts at lx > 130 so 266.0 H keeps solid rock airtight beneath both the station abutment
-        // AND the recessed 3D barrel-vault inner pier wall at 267.09..267.24 H!)
-        const shStart = shoulderOpt === "east" ? 130 : 62;
-        const onSide = shoulderOpt === "east" ? lx > shStart : Math.abs(lx) > shStart;
-        if (!onSide) return 0;
-        const ax = Math.abs(lx);
-        const uo = clamp((ax - shStart) / Math.max(36, hw - shStart), 0, 1);
-        const slope = Math.pow(uo, 1.2) * Math.min(36, hw * 0.14);
-        const step = Math.floor(uo * 3.2) * 3.5;
-        const crag = (fbm1(lx / 22, seed + 19, 3) - 0.35) * 14 * smooth(uo / 0.25)
-          + (vnoise1(lx / 6.5, seed + 23) - 0.5) * 4.5 * smooth(uo / 0.2);
-        return Math.max(0, slope + step + crag);
-      }
-      if (!crown) return 0;
-      const u = clamp(lx / Math.max(1, hw * 1.15), -1.1, 1.1);
-      const edgeDrop = Math.pow(Math.abs(u), 1.65) * Math.min(44, hw * 0.54);
-      const spire = Math.exp(-(((u - peakOff) / 0.40) ** 2)) * peakAmp;
-      const shoulder = Math.exp(-(((u - shOff) / 0.34) ** 2)) * shAmp;
-      const crag = (fbm1(lx / Math.max(9, hw * 0.38), seed + 19, 3) - 0.5) * Math.min(24, hw * 0.36)
-        + (vnoise1(lx / 5.5, seed + 23) - 0.5) * 5.0;
-      return edgeDrop - spire - shoulder + crag;
-    };
-    // Waterfall cascades: flow continuously from mossy crown down into the lower sea of mist
-    // (never quitting mid-cliff on dry bare rock during Silk Line climbs!)
-    const hasFall = crown && p.w >= 54 && hash1(9, seed + 41) < 0.48;
-    const fallU = monumental
-      ? (hash1(10, seed + 41) < 0.5 ? -0.34 : 0.36) + (hash1(12, seed + 41) - 0.5) * 0.12
-      : (hash1(10, seed + 41) - 0.5) * 0.65;
-    const fallW = monumental ? clamp(p.w * 0.055, 22, 36) : clamp(p.w * 0.055, 2.4, 5.4);
-    const fallLen = p.h * 1.04;
+    const S = pillarShape(p, seed);
+    if (p.flowOnly) { paintFallFlow(c, p, S); return; }
+    const { hw, crown, spur, shoulderOpt, monumental, smooth, flanksAt, peakOff, shOff, topAt, hasFall, fallU, fallW, fallLen } = S;
 
     const padX = monumental ? Math.max(48, Math.ceil(p.w * 0.28)) : Math.max(28, Math.ceil(p.w * 0.48));
     const padTop = crown ? Math.max(78, Math.round(Math.min(200, p.w * 0.88))) : 8;
@@ -228,18 +404,6 @@ export const pillar = definePainter<PillarP>("pillar", {
       15.5 / 16, 7.5 / 16, 13.5 / 16, 5.5 / 16,
     ];
     // Local 2D fbm scanline cache for monumental waterfall (fn + spray: eliminates 16 cross-module hashes/px!)
-    const wfHash = (x: number, y: number, sd: number): number => {
-      let hh = Math.imul(x | 0, 0x27d4eb2d) ^ Math.imul(y | 0, 0x165667b1) ^ Math.imul(sd | 0, 0x9e3779b1);
-      hh = Math.imul(hh ^ (hh >>> 15), 0x85ebca6b);
-      hh = Math.imul(hh ^ (hh >>> 13), 0xc2b2ae35);
-      hh ^= hh >>> 16;
-      return (hh >>> 0) / 4294967296;
-    };
-    const wfVnoise1 = (x: number, sd: number): number => {
-      const xi = Math.floor(x), f = x - xi, sf = f * f * (3 - 2 * f);
-      const a = wfHash(xi, 0x5bd1e995, sd), b0 = wfHash(xi + 1, 0x5bd1e995, sd);
-      return a + (b0 - a) * sf;
-    };
     const wfRowFbm2 = (
       lx: number, invX: number, y0i: number, fy0: number, y1i: number, fy1: number, sd0: number, sd1: number,
       st: { x0i: number; v0a: number; v0b: number; x1i: number; v1a: number; v1b: number },
@@ -284,6 +448,8 @@ export const pillar = definePainter<PillarP>("pillar", {
       if (xStart >= xEnd) continue;
       const rowOff = (y - bufOy) * bufW - bufOx;
       const nearTop = ly < 64;
+      // the waterfall's flow layer paints it across fallCut (under the plate), so the plate leaves it out there
+      const fallOut = !!p.fallCut && ly >= p.fallCut[0] && ly < p.fallCut[1];
       // Fast horizontal reject bound for waterfall column on this scanline (exact cascade math inside!)
       const midFlFr = (fl + fr) * 0.5;
       const fallApproxCx = midFlFr + fallU * span * 0.46;
@@ -442,7 +608,7 @@ export const pillar = definePainter<PillarP>("pillar", {
                 else if (cov < 0.48) col = rx > 0 ? P.jade[2]! : P.cloud[2]!;
                 else if (fallHaze >= 0.22) col = fn > 0.56 ? P.cloud[1]! : fn > 0.36 ? P.cloud[2]! : P.jade[0]!;
                 else col = fn > 0.62 ? P.cloud[0]! : fn > 0.42 ? P.cloud[1]! : P.jade[0]!;
-                pxBuf[rowOff + x] = col;
+                if (!fallOut) pxBuf[rowOff + x] = col;
                 continue;
               }
             }
@@ -471,7 +637,7 @@ export const pillar = definePainter<PillarP>("pillar", {
                 } else {
                   col = cov < 0.50 ? (lx > fcx ? P.jade[2]! : P.cloud[2]!) : fn > 0.60 ? P.cloud[0]! : fn > 0.42 ? P.cloud[1]! : P.jade[0]!;
                 }
-                pxBuf[rowOff + x] = col;
+                if (!fallOut) pxBuf[rowOff + x] = col;
                 continue;
               }
             }

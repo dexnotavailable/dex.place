@@ -14,7 +14,11 @@
 
 import { h } from "../../config.ts";
 import type { WorldBuilder } from "../build.ts";
+import { FALL_FRAMES } from "../../art/painters/shanshui.ts";
 import { KUMOJI_X1, TSUJI_Y } from "./shanshui.ts";
+
+/** Where the East Pavilion pillar's waterfall runs across its flow layer's depths (local px; see the pillar below). */
+export const EP_FALL_SPAN: [number, number] = [26, 186];
 import { ringTop } from "./yuemen.ts";
 
 /**
@@ -234,7 +238,17 @@ function eastward(b: WorldBuilder): void {
   const floors = [PAV_Y, h(67.0), h(62.6), h(58.2)];
   const crown = h(54.4);
   // Round 53 W32: Keep East Pavilion's karst peak & moss scrub static while its 2 windswept summit pines above 4F sway live (8f @ 4fps, 0 ghost doubles, same seed!)
-  const epPillar = b.piece("play", "pillar", (PAV_X0 + PAV_X1) / 2, crown, { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, noCrownPines: true }, { z: -2 });
+  // (Dex 12-09: "some are hard and not animated") the pillar's waterfall runs: down to the cloud sea (EP_FALL_CUT) the plate
+  // leaves it out and its flow layer, drawn under the plate, paints the same water with foam dashes running down it; the
+  // galleries and stairs in front of it stay in front. EP_FALL_SPAN is where the water runs across that cut (checked
+  // against pillarFallSpan in falls.test.mjs; worked out at build time it would cost a third of a second)
+  const epFallCut: [number, number] = [0, h(80) - crown];
+  const epPillar = b.piece("play", "pillar", (PAV_X0 + PAV_X1) / 2, crown, { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, noCrownPines: true, fallCut: epFallCut }, { z: -2 });
+  b.sprite({
+    id: "east-pav-fall-flow", plane: "play", under: true, kind: "pillar", x: (PAV_X0 + PAV_X1) / 2, y: crown,
+    p: { ...epPillar.p, flowOnly: true, fx0: EP_FALL_SPAN[0], fx1: EP_FALL_SPAN[1] },
+    frames: FALL_FRAMES, fps: 12, reflect: false, seed: epPillar.seed,
+  });
   b.sprite({ id: "east-pav-crown-pines", plane: "play", kind: "pillar", x: (PAV_X0 + PAV_X1) / 2, y: crown, p: { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, crownPinesOnly: true, phase: 0.7 }, frames: 8, fps: 4, reflect: false, seed: epPillar.seed });
   // Round 59 W38: Windswept alpine meadow grass atop East Pavilion's grassy monolith cap flanking its swaying summit pines (under: true -> roots tuck 0px flush behind crown dome; explicit seeds 7919 * 6287..6288!)
   b.sprite({ id: "east-pav-crown-meadow-0", plane: "play", under: true, kind: "alpinegrass", x: (PAV_X0 + PAV_X1) / 2 - 168, y: crown - 22, p: { w: 72, h: 19, blades: 18, slope: -0.20, flowers: 2, phase: 1.1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6287 });
