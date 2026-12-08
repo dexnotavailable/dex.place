@@ -357,6 +357,8 @@ export function shiraito(b: WorldBuilder): void {
   // Round 36 W15 + Round 37 W16: lively whitewater churn spray at Shiraito's waterwheel chute + soft misty haze veil right below the western cliff lip
   b.sprite({ id: "shiraito-wheel-churn",    plane: "play", kind: "plungeplume",    x: VILLAGE_X0 + h(0.18), y: footY - 8,      p: { w: 72,  h: 46, mode: "mid" },   frames: 6, fps: 10, reflect: false, seed: 7919 * 605 });
   b.sprite({ id: "shiraito-lip-mist",       plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(0.82),p: { w: 112, h: 72, mode: "mid" },   frames: 6, fps: 8,  reflect: false, seed: 7919 * 606 });
+  // Round 61 W40: Delicate cliff-lip spray mist collar softening where Shiraito's wooden millwheel tailrace spills over the western cliff edge (0 P.ink, 0px cottage/rack/Mizuha overlap!)
+  b.sprite({ id: "shiraito-wheel-mist",     plane: "play", kind: "cascadespray",   x: VILLAGE_X0 - h(0.32), y: footY + 14,     p: { w: 58,  h: 68, phase: 1.6, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 620 });
   b.sprite({ id: "shiraito-bluff-vines-w",  plane: "play", kind: "swayvine",       x: h(86.2),  y: footY + h(4.35), p: { w: 120, h: 64, count: 4, phase: 0.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 589 });
   b.sprite({ id: "shiraito-bluff-vines-e",  plane: "play", kind: "swayvine",       x: h(91.8),  y: footY + h(3.95), p: { w: 130, h: 58, count: 4, phase: 2.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 590 });
   // Round 30 W9: kite-master (canon waterfall shrine maiden mizuha) shifted cleanly off the 91.45 H white waterfall

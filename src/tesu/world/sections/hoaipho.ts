@@ -344,6 +344,21 @@ export function hoaipho(b: WorldBuilder): void {
   // Round 56 P36: Translucent sky-jade waterline meniscus collars hugging where both carved 5-step stone pool staircases enter the splash pool!
   b.sprite({ id: "hp-pool-steps-lap-w", plane: "front", kind: "sky.lapfoam", x: h(189.1) + 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(530) });
   b.sprite({ id: "hp-pool-steps-lap-e", plane: "front", kind: "sky.lapfoam", x: h(199.1) - 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(531) });
+  // Round 61 W40: Swaying shoreline reeds hugging Hoài Phố's quiet mossy quay waterline corners
+  // (100.4 H west quay corner, 188.4 H west of pool steps, 202.8 H east quay corner; splash pool 189.1..199.1 H 100% clear!)
+  const quayReeds: [number, number, number, number, number][] = [
+    [100.4, 42, 34, 3.2, 9640],
+    [188.4, 38, 32, 3.0, 18086],
+    [202.8, 44, 36, 3.2, 19468],
+  ];
+  quayReeds.forEach(([xH, w, hh, density, ox], i) => {
+    b.sprite({
+      id: `hp-quay-reeds-${i}`, plane: "front", kind: "op.reeds",
+      x: h(xH), y: HARBOUR_Y + 1,
+      p: { w, h: hh, density, ox, loop: 8, refl: 0.25 },
+      frames: 8, fps: 5, reflect: false, seed: hpSeed(532 + i),
+    });
+  });
   // Round 44 W23: Wet stone tide darkening & translucent sky-jade waterline meniscus along Hoài Phố's West Shore stone quay (74..98 H)
   const westQuayLaps: [number, number, number][] = [
     [75.4, 180, 0.3],

@@ -1387,3 +1387,28 @@ test("Grand Milestone Round 60 ST39: complete 50-route production readiness lock
     assert.match(src, /visibilitychange/, `${file}: pauses when background tab is hidden`);
   }
 });
+
+test("Round 61 ST40: every remote @font-face uses font-display: swap (zero FOIT) and /donate/ slider exposes full ARIA valuemin/valuemax/valuenow/valuetext + keyboard reset", () => {
+  const stylesDir = new URL("./styles/", import.meta.url);
+  for (const f of readdirSync(stylesDir).filter((x) => x.endsWith(".css"))) {
+    const raw = readFileSync(new URL(f, stylesDir), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const m of raw.matchAll(/@font-face\s*\{([^}]+)\}/g)) {
+      const block = m[1];
+      if (/url\(/.test(block)) {
+        assert.match(block, /font-display:\s*swap\b/, `${f}: remote @font-face must declare font-display: swap`);
+        assert.doesNotMatch(block, /font-display:\s*block\b/, `${f}: zero FOIT font-display: block`);
+      }
+    }
+  }
+
+  const donateRender = readFileSync(new URL("./render/donate.ts", import.meta.url), "utf8");
+  assert.match(donateRender, /aria-valuemin="0" aria-valuemax="\$\{last\}" aria-valuenow="0"/);
+  assert.match(donateRender, /aria-labelledby="amt-label" aria-valuetext="No amount set" aria-describedby="amt-hint"/);
+  assert.match(donateRender, /role="group" aria-label="Quick amounts"/);
+  assert.match(donateRender, /aria-pressed="true"/);
+
+  const donateMotion = readFileSync(new URL("./motion/donate.ts", import.meta.url), "utf8");
+  assert.match(donateMotion, /range!\.setAttribute\("aria-valuenow", idx\);/);
+  assert.match(donateMotion, /e\.key === "Escape" \|\| e\.key === "Backspace" \|\| e\.key === "Delete"/);
+  assert.match(donateMotion, /say\(`QR code updated: \$\{formatVnd\(first\)\} prefilled\.`\);/);
+});

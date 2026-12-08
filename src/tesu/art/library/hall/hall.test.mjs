@@ -1485,3 +1485,59 @@ test("Grand Milestone Round 60 P40: Bao's 2-tier Gong Tower crown wind-bells & H
     assert.equal(outsidePlaque, 0, `hall.moonplaquelife leaks 0px outside lintel plaque frame (got ${outsidePlaque})`);
   }
 });
+
+test("Round 61 P41: Tsuji & Peak Shrine jade-horn wind-bells + Hall 1F grand main offering chest brass shimmer", () => {
+  const w = buildWorld();
+  const H = 96;
+
+  // 1. All 4 shrine jade-horn bronze wind-bells (`tsuji-shrine-bell-{w,e}` & `peak-shrine-bell-{w,e}`, seeds 7919 * 8010..8013)
+  for (const [id, seed] of [
+    ["tsuji-shrine-bell-w", 7919 * 8010],
+    ["tsuji-shrine-bell-e", 7919 * 8011],
+    ["peak-shrine-bell-w", 7919 * 8012],
+    ["peak-shrine-bell-e", 7919 * 8013],
+  ]) {
+    const sp = w.sprites.find((s) => s.id === id && s.kind === "op.eavebell");
+    assert.ok(sp && sp.plane === "play" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === seed, `shrine wind-bell ${id} live (${sp?.frames}f @ ${sp?.fps}fps, seed=${sp?.seed})`);
+  }
+  // Verify each shrine bell pair sits symmetrically outside the shrine posts (cleanly clear of central bonsho bell & shide!)
+  const tsujiShrine = w.pieces.find((p) => p.kind === "tsuji.shrine" && !p.p.summit);
+  const peakShrine = w.pieces.find((p) => p.kind === "tsuji.shrine" && p.p.summit);
+  const tw = w.sprites.find((s) => s.id === "tsuji-shrine-bell-w"), te = w.sprites.find((s) => s.id === "tsuji-shrine-bell-e");
+  const pw = w.sprites.find((s) => s.id === "peak-shrine-bell-w"), pe = w.sprites.find((s) => s.id === "peak-shrine-bell-e");
+  assert.ok(tsujiShrine && peakShrine && tw && te && pw && pe, "both shrines and all 4 bells exist");
+  assert.equal(tsujiShrine.x - tw.x, te.x - tsujiShrine.x, "Tsuji shrine bells symmetric around shrine center");
+  assert.equal(peakShrine.x - pw.x, pe.x - peakShrine.x, "Peak shrine bells symmetric around summit shrine center");
+  assert.ok(te.x - tsujiShrine.x > tsujiShrine.p.w / 2 + 15 && pe.x - peakShrine.x > peakShrine.p.w / 2 + 15, "shrine wind-bells clear posts & central bonsho/shide cleanly");
+
+  // 2. Hall 1F Grand Main Offering Chest (`hall-offering-main-life`, main: true, 8f @ 4fps, seed 7919 * 8014, 0px overlap w/ lantern & crisp slot!)
+  const mainSp = w.sprites.find((s) => s.id === "hall-offering-main-life" && s.kind === "hall.offeringlife");
+  const lampSp = w.sprites.find((s) => s.id === "hall-lamp-offering-glow");
+  assert.ok(mainSp && mainSp.p.main === true && mainSp.plane === "play" && mainSp.frames === 8 && mainSp.fps === 4 && mainSp.reflect === false && mainSp.seed === 7919 * 8014, `hall-offering-main-life live (${mainSp?.frames}f @ ${mainSp?.fps}fps)`);
+  assert.ok(lampSp, "hall-lamp-offering-glow exists");
+  {
+    const [, mb1] = painter("hall.offeringlife").bounds(mainSp.p);
+    const [, , , lb3] = painter("hall.lampglow").bounds(lampSp.p);
+    assert.ok(mainSp.y + mb1 > lampSp.y + lb3 + 5, `hall-offering-main-life stays cleanly below hall-lamp-offering-glow (chestTop=${mainSp.y + mb1}, lampBot=${lampSp.y + lb3})`);
+
+    const W = mainSp.p.w, Hb = mainSp.p.h;
+    const PL = Math.round(0.11 * H), rim = Math.round(0.07 * H), slats = Math.round(0.09 * H);
+    const s1 = -Hb + rim + slats, slW = Math.round(W * 0.5), slY = s1 + 7;
+    const f1 = new IdxBuf(W + 30, Hb + 20), f4 = new IdxBuf(W + 30, Hb + 20);
+    painter("hall.offeringlife").paint(ctxFor(f1, 1, 15, Hb + 10, mainSp.seed), { ...mainSp.p, frame: 1 });
+    painter("hall.offeringlife").paint(ctxFor(f4, 1, 15, Hb + 10, mainSp.seed), { ...mainSp.p, frame: 4 });
+    let px1 = 0, px4 = 0, diff = 0, slotBleed = 0, belowPlinth = 0;
+    for (let y = 0; y < Hb + 20; y++) for (let x = 0; x < W + 30; x++) {
+      const a = f1.get(x, y), b = f4.get(x, y);
+      if (a !== 0) px1++;
+      if (b !== 0) px4++;
+      if (a !== b) diff++;
+      const lx = x - 15, ly = y - (Hb + 10);
+      if ((a !== 0 || b !== 0) && lx >= W / 2 - slW / 2 && lx <= W / 2 + slW / 2 && ly >= slY && ly <= slY + 3) slotBleed++;
+      if ((a !== 0 || b !== 0) && (ly > -PL + 0.5 || ly < -Hb - 0.5)) belowPlinth++;
+    }
+    assert.ok(px1 >= 80 && px4 >= 200 && diff >= 300, `hall.offeringlife (main) sweeps brass shimmer across plate, coin, crest & straps (px1=${px1}, px4=${px4}, diff=${diff})`);
+    assert.equal(slotBleed, 0, `hall.offeringlife (main) keeps black coin slot 100% crisp (got ${slotBleed})`);
+    assert.equal(belowPlinth, 0, `hall.offeringlife (main) leaks 0px above rim or below plinth (got ${belowPlinth})`);
+  }
+});

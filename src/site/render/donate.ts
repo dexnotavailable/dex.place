@@ -80,6 +80,7 @@ function amountPanel(): string {
     `<div class="amt__slider" style="--pos:0">` +
     `<span class="amt__track" aria-hidden="true"><i class="amt__fill"></i></span>` +
     `<input class="amt__range" type="range" autocomplete="off" min="0" max="${last}" step="1" value="0" data-amt-range ` +
+    `aria-valuemin="0" aria-valuemax="${last}" aria-valuenow="0" ` +
     `aria-labelledby="amt-label" aria-valuetext="No amount set" aria-describedby="amt-hint" />` +
     `<span class="amt__ticks" aria-hidden="true">${ticks}</span>` +
     `</div>` +

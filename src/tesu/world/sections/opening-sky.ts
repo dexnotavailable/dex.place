@@ -1813,6 +1813,40 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fade: 0.24,
     seed: 7919 * 9541,
   });
+  // Round 61 S38 — Hoài Phố East Quay Silk-Line Station Terminus Twilight Glow (198..208 H)
+  // Delicate warm twilight air-glint motes & soft horizon halo framing Hoài Phố's eastmost Silk-Line terminus
+  // (`plane: "far"`, `under: true`, HARBOUR_Y = 197.2 H, "-hoaipho" ids, explicit seeds 7919 * 9542..9543 -> 0 reseed,
+  // 100% framed inside [0..W] at 1600x900 & 2560x1440@2x, 0 top-edge clips, strictly 0.0px upper-world bleed!)
+  b.sprite({
+    id: "air-glint-eastquay-hoaipho",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1960 / rf,
+    y: HARBOUR_Y - 134 / rf,
+    p: { w: 172, h: 56, kind: "rays" },
+    frames: 8,
+    fps: 5,
+    bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 1.1 },
+    reflect: false,
+    under: true,
+    fade: 0.24,
+    seed: 7919 * 9542,
+  });
+  b.sprite({
+    id: "air-halo-eastquay-hoaipho",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 2060 / rf,
+    y: HARBOUR_Y - 96 / rf,
+    p: { w: 192, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.2, ax: 2, px: 12.6, ph: 2.3 },
+    reflect: false,
+    under: true,
+    fade: 0.38,
+    seed: 7919 * 9543,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

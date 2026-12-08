@@ -19,7 +19,8 @@ import { NpcDraw } from "./cast/npcs.ts";
 import { spriteInFrustum } from "./cast/boxes.ts";
 import { makeTarget, type PointLight, type Target, type WorldRenderer } from "../world/render/renderer.ts";
 import { ActorLayer } from "./render/reduce.ts";
-import { ScreenActors, screenCam } from "./render/actors.ts";
+import { ScreenActors } from "./render/actors.ts";
+import { screenCamInto } from "./render/grid.ts";
 import { rgb } from "./art/palette.ts";
 import { Camera, framingAt } from "./camera.ts";
 import { Collision, walkY } from "./collide.ts";
@@ -63,6 +64,7 @@ const CHARM_REARM = 120;
 /** Flags for this visit only (a bout on, a ride under way): never saved. */
 const TRANSIENT = { has: (f: string): boolean => TRANSIENT_FLAGS.has(f) || f.startsWith("ride:") };
 const CLEAR_BLACK: [number, number, number, number] = [0, 0, 0, 1];
+const ACTOR_STEPS = ["back", "art", "front"] as const;
 
 const DAY: Lighting = {
   ambient: [0.68, 0.70, 0.75],
@@ -441,6 +443,13 @@ export class TesuGame {
   private waterDepthBuf: [number, number] = [0, 0];
   private waterFeetBuf: [number, number] = [0, 0];
   private waterSunBuf: [number, number, number, number] = [0, 0, 0, 0];
+  private actorViewBuf = { cx: 0, cy: 0 };
+  private actorHerBuf: [number, number] = [0, 0];
+  private actorAnchorBuf: [number, number] = [0, 0];
+  private actorFocusBuf: [number, number] = [0, 0];
+  private actorLayerFocusBuf: [number, number] = [0, 0];
+  private actorScaledXfBuf = { s: 1, offX: 0, offY: 0 };
+  private screenCamBuf: CamState = { cx: 0, cy: 0, zoom: 1, anchor: 0.5, horizon: 0.5, W: 1, H: 1 };
   /** Cached Yuemen Flume polyline for 1:1 pixel-art rushing water ribbon & wake rendering. */
   private flumePts: readonly number[] | null = null;
   /** Instantaneous rider velocity `[vx, vy]` (world px/tick) during active rides for spray wake alignment. */
@@ -2358,15 +2367,18 @@ export class TesuGame {
    * straight onto it.
    */
   private drawActors(cam: CamState, focus: [number, number], lights: PointLight[]): void {
-    const r = this.r, xf = planeXf(cam, 1);
+    const r = this.r, xf = planeXfInto(cam, 1, this.xfScratch);
     const actLight = this.actorLighting();
     const actLights = this.zoneActorLights(lights);
-    const steps = ["back", "art", "front"] as const;
     // the renderer maps x to ((x - camX) - fx) * s + fx: match the play plane exactly
-    const camOf = (s: number, offX: number, offY: number, f: [number, number]): [number, number] => [(f[0] * (1 - s) - offX) / s, (f[1] * (1 - s) - offY) / s];
-    const [camX, camY] = camOf(xf.s, xf.offX, xf.offY, focus);
+    const camX = (focus[0] * (1 - xf.s) - xf.offX) / xf.s;
+    const camY = (focus[1] * (1 - xf.s) - xf.offY) / xf.s;
     const k = r.presenter.rect.scale;
-    const all = (c: CamState): void => { for (const st of steps) this.actorsPass(st, c, [c.W / 2, c.anchor * c.H]); };
+    const all = (c: CamState): void => {
+      this.actorLayerFocusBuf[0] = c.W / 2;
+      this.actorLayerFocusBuf[1] = c.anchor * c.H;
+      for (let i = 0; i < ACTOR_STEPS.length; i++) this.actorsPass(ACTOR_STEPS[i]!, c, this.actorLayerFocusBuf);
+    };
     if (ScreenActors.wants(k) && ActorLayer.wants(cam.zoom)) {
       // zoomed out on a 2x+ screen: reduced onto her own (screen-res) grid
       this.screen.begin(r, cam.W, cam.H, k);
@@ -2382,11 +2394,16 @@ export class TesuGame {
     }
     if (!ScreenActors.wants(k)) {
       r.begin(camX, camY, actLight, actLights);
-      for (const st of steps) this.actorsPass(st, cam, focus);
+      for (let i = 0; i < ACTOR_STEPS.length; i++) this.actorsPass(ACTOR_STEPS[i]!, cam, focus);
       return;
     }
-    const sc = screenCam(cam, xf, k), fs: [number, number] = [focus[0] * k, focus[1] * k];
-    const [sx, sy] = camOf(xf.s * k, xf.offX * k, xf.offY * k, fs);
+    const sc = screenCamInto(cam, xf, k, this.screenCamBuf);
+    const fs = this.actorFocusBuf;
+    fs[0] = focus[0] * k;
+    fs[1] = focus[1] * k;
+    const sk = xf.s * k;
+    const sx = (fs[0] * (1 - sk) - xf.offX * k) / sk;
+    const sy = (fs[1] * (1 - sk) - xf.offY * k) / sk;
     this.screen.begin(r, cam.W, cam.H, k);
     this.screen.world(r, () => { r.begin(camX, camY, actLight, actLights); this.actorsPass("back", cam, focus, true); });
     this.screen.art(r, () => { r.begin(sx, sy, actLight, actLights); this.actorsPass("art", sc, fs, true); });
@@ -2403,24 +2420,37 @@ export class TesuGame {
    * (render/reduce.ts). `mirror`: the reflection's waterline row.
    */
   private reducedActors(cam: CamState, target: Target | null, lights: PointLight[], mirror: number | null, draw: (c: CamState) => void, lighting: Lighting = DAY): void {
-    const r = this.r, xf = planeXf(cam, 1), b = this.player.body;
-    const view = { cx: (cam.W / 2 - xf.offX) / xf.s, cy: (cam.H / 2 - xf.offY) / xf.s };
+    const r = this.r, xf = planeXfInto(cam, 1, this.xfScratch), b = this.player.body;
+    const view = this.actorViewBuf;
+    view.cx = (cam.W / 2 - xf.offX) / xf.s;
+    view.cy = (cam.H / 2 - xf.offY) / xf.s;
     // (rfinish 10-21) R's nuke and its pall fill the frame while she is hidden in them: the layer covers the whole view
     // (and for as long as the nuke or its pall is drawn: the reveal, a control back in the smoke)
     const fit = this.player.r.bigFx();
-    const c = this.actors.begin(r, cam, view, [b.x, b.y - H], Math.max(1, 1 / ART_PX), fit);
+    const her = this.actorHerBuf;
+    her[0] = b.x;
+    her[1] = b.y - H;
+    const c = this.actors.begin(r, cam, view, her, Math.max(1, 1 / ART_PX), fit);
     // the renderer maps x to ((x - camX) - f) * s + f: match the layer's play-plane transform about the pass's focus
-    const lx = this.actors.xf, f: [number, number] = [c.W / 2, c.anchor * c.H];
-    r.begin((f[0] * (1 - lx.s) - lx.offX) / lx.s, (f[1] * (1 - lx.s) - lx.offY) / lx.s, lighting, lights);
+    const lx = this.actors.xf;
+    const fx = c.W / 2, fy = c.anchor * c.H;
+    r.begin((fx * (1 - lx.s) - lx.offX) / lx.s, (fy * (1 - lx.s) - lx.offY) / lx.s, lighting, lights);
     draw(c);
     this.actors.end(r);
+    const anchor = this.actorAnchorBuf;
+    anchor[0] = b.x;
+    anchor[1] = b.y;
     if (target) {
       r.bindTarget(target, false);
-      this.actors.composite(cam.W, cam.H, xf, [b.x, b.y], mirror);
+      this.actors.composite(cam.W, cam.H, xf, anchor, mirror);
       return;
     }
     const k = r.presenter.rect.scale;
-    this.screen.reduced(r, () => this.actors.composite(cam.W * k, cam.H * k, { s: xf.s * k, offX: xf.offX * k, offY: xf.offY * k }, [b.x, b.y], null));
+    const sxf = this.actorScaledXfBuf;
+    sxf.s = xf.s * k;
+    sxf.offX = xf.offX * k;
+    sxf.offY = xf.offY * k;
+    this.screen.reduced(r, () => this.actors.composite(cam.W * k, cam.H * k, sxf, anchor, null));
   }
 
   /** The light at a point: neighbouring atmos entries blend across their `blend` widths (atmos-blend.ts). */

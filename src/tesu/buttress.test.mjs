@@ -2825,3 +2825,57 @@ test("Milestone Round 60 W39: 100% Highland Alpine Meadow coverage across Ink Pa
   assert.equal(allMeadows.length, 27, `W39 all 27 alpinegrass tufts registered across all 7 outdoor mountain realms (got ${allMeadows.length})`);
   assert.ok(allMeadows.every((s) => s.plane === "play" && s.under === true && s.reflect === false), "W39 every alpinegrass tuft is play/under:true/reflect:false");
 });
+
+test("Round 61 W40: Hoai Pho quiet quay-corner reeds & Shiraito waterwheel tailrace cliff-lip mist", () => {
+  const world = buildWorld();
+  const shiraitoWalk = world.walks.find((w) => w.name === "shiraito-village");
+  assert.ok(shiraitoWalk, "shiraito-village walk exists");
+
+  // 1. Hoai Pho 3 quiet quay-corner op.reeds tufts (front plane, 8f @ 5fps, reflect: false, explicit hpSeed(532..534), splash pool 189.1..199.1 H 100% clear)
+  const expectedReeds = [
+    ["hp-quay-reeds-0", h(100.4), 7919 * (7100 + 532)],
+    ["hp-quay-reeds-1", h(188.4), 7919 * (7100 + 533)],
+    ["hp-quay-reeds-2", h(202.8), 7919 * (7100 + 534)],
+  ];
+  for (const [id, x, expectedSeed] of expectedReeds) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(
+      sp && sp.plane === "front" && sp.kind === "op.reeds" &&
+      sp.frames === 8 && sp.fps === 5 && sp.reflect === false && sp.seed === expectedSeed,
+      `W40 ${id} registered cleanly`,
+    );
+    assert.ok(Math.abs(sp.x - x) <= 1, `W40 ${id} positioned cleanly at ${(x / h(1)).toFixed(1)} H`);
+    assert.ok(sp.x < h(189.1) || sp.x > h(199.1), `W40 ${id} strictly clear of Hoai Pho splash-pool landing zone (189.1..199.1 H)`);
+    const pt = painter("op.reeds");
+    const bb = pt.bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f4 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    pt.paint(ctxFor(f4, 1, 0, 0, sp.seed), { ...sp.p, frame: 4 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f4.px[i]) diff++;
+    assert.ok(diff >= 40, `W40 ${id} sways smoothly f0->f4 (diff=${diff}px)`);
+  }
+
+  // 2. Shiraito waterwheel tailrace cliff-lip mist collar (play plane, cascadespray, 6f @ 8fps, 0 P.ink, explicit seed 7919 * 620)
+  const mist = world.sprites.find((s) => s.id === "shiraito-wheel-mist");
+  assert.ok(
+    mist && mist.plane === "play" && mist.kind === "cascadespray" &&
+    mist.frames === 6 && mist.fps === 8 && mist.reflect === false && mist.seed === 7919 * 620,
+    "W40 shiraito-wheel-mist registered cleanly",
+  );
+  assert.ok(mist.x < h(83.5), "W40 shiraito-wheel-mist strictly west of cottages, drying rack & Mizuha");
+  const ptM = painter("cascadespray");
+  const bbM = ptM.bounds(mist.p);
+  const m0 = new IdxBuf(Math.ceil(bbM[2] - bbM[0]) + 4, Math.ceil(bbM[3] - bbM[1]) + 4, Math.floor(bbM[0]) - 2, Math.floor(bbM[1]) - 2);
+  const m3 = new IdxBuf(m0.w, m0.h, m0.ox, m0.oy);
+  ptM.paint(ctxFor(m0, 1, 0, 0, mist.seed), { ...mist.p, frame: 0 });
+  ptM.paint(ctxFor(m3, 1, 0, 0, mist.seed), { ...mist.p, frame: 3 });
+  let mDiff = 0, mInk = 0;
+  for (let i = 0; i < m0.px.length; i++) {
+    if (m0.px[i] !== m3.px[i]) mDiff++;
+    if (m0.px[i] === P.ink[0] || m0.px[i] === P.ink[1] || m3.px[i] === P.ink[0] || m3.px[i] === P.ink[1]) mInk++;
+  }
+  assert.equal(mInk, 0, `W40 shiraito-wheel-mist paints 0 P.ink (got ${mInk})`);
+  assert.ok(mDiff >= 15, `W40 shiraito-wheel-mist animates smoothly f0->f3 (diff=${mDiff}px)`);
+});

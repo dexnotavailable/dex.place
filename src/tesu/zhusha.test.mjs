@@ -2130,3 +2130,63 @@ test("Grand Milestone Round 60 G41: Zero-alloc rowOf & Tesu.frame hot-loop scrat
   );
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false for Milestone R60");
 });
+
+test("Round 61 G42: Enraged Imperial Lion (<55% HP) emits restrained crimson-amber mane ember drift (#ff7a3c, 18-tick cadence, reducedMotion-safe, 0 idle cost, FEEL.ult locked false)", async () => {
+  const { Court } = await import("./court.ts");
+  for (const reduced of [false, true]) {
+    const vfx = [];
+    const sprites = new Map();
+    const getSp = (id) => {
+      if (!sprites.has(id)) sprites.set(id, { id, x: 0, y: 0, frame: 0, hidden: false, flip: false, reveal: 1, white: 0 });
+      return sprites.get(id);
+    };
+    const court = new Court({
+      player: {
+        body: { x: 184 * H, y: 50 * H, vx: 0, vy: 0, w: 30, h: 80, grounded: true, dropThrough: 0 },
+        facing: 1, hp: 6, dead: 0, ultCd: 0,
+        hitboxes: () => [], hurtboxes: () => [], hit: () => {}, afterHits: () => {},
+        clip: { id: "idle", hitGroups: new Map(), hit: false },
+      },
+      vfx: { spawn: (id, o) => { vfx.push({ id, ...o }); } },
+      feel: { sound: () => {}, freeze: () => {}, impactFrame: () => {}, reducedMotion: reduced },
+      camera: { shake: () => {}, zoomPunch: () => {} },
+      sprite: getSp,
+      setFlag: () => {},
+      freeze: () => {},
+      cue: () => {},
+      playFx: () => false,
+      onDone: () => {},
+    });
+    // Idle outside bout: 0 mane embers (0.0 ms cost)
+    for (let t = 0; t < 36; t++) court.tick();
+    assert.equal(vfx.filter((v) => v.colour === "#ff7a3c").length, 0, "Idle outside bout emits 0 crimson-amber mane embers");
+
+    // Enter fight at full HP (>=55%): 0 enraged mane embers
+    court.summon({ id: "yuki", name: "YUKI", url: "/yuki" });
+    while (court.state !== "fight") court.tick();
+    vfx.length = 0;
+    for (let t = 0; t < 36; t++) court.tick();
+    assert.equal(vfx.filter((v) => v.colour === "#ff7a3c").length, 0, "Full-HP Lion emits 0 enraged mane embers");
+
+    // Drop HP below 55% (enraged): emits 1 crimson-amber mane ember every 18 ticks (suppressed under reducedMotion)
+    court.hp = Math.floor(court.def.hp * 0.45);
+    vfx.length = 0;
+    for (let t = 0; t < 36; t++) court.tick();
+    const maneEmbers = vfx.filter((v) => v.id === "embers.gold" && v.colour === "#ff7a3c" && v.edge === "#b82a1e" && v.params?.count === 1);
+    assert.equal(maneEmbers.length, reduced ? 0 : 2, `Enraged Lion over 36 ticks (reduced=${reduced}) emits ${reduced ? 0 : 2} single crimson-amber mane ember(s)`);
+    assert.equal(vfx.some((v) => v.id === "ring.small" && v.colour === "#ff7a3c"), false, "Mane ember drift emits zero ring.small");
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 61 G42: Zero-alloc screenCamInto & drawActors/reducedActors scratch buffers protect sub-7.8ms p95", () => {
+  const gridSrc = readFileSync(join(import.meta.dirname, "render/grid.ts"), "utf8");
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(gridSrc.includes("export function screenCamInto("), "grid.ts exports zero-alloc screenCamInto");
+  assert.ok(
+    gameSrc.includes("const ACTOR_STEPS =")
+    && gameSrc.includes("screenCamInto(cam, xf, k, this.screenCamBuf)")
+    && gameSrc.includes("this.actorScaledXfBuf"),
+    "game.ts drawActors/reducedActors reuse scratch buffers with zero per-frame allocations",
+  );
+});

@@ -444,6 +444,14 @@ export class Court {
     const ai = this.ai;
     const enraged = this.enraged || this.hp < this.def.hp * 0.55;
     ai.t++;
+    if (enraged && !this.host.feel.reducedMotion && this.t % 18 === 0) {
+      // Restrained crimson-amber mane ember drift when the Imperial Lion is enraged (<55% HP, reducedMotion-safe, 0 ms outside bout)
+      this.host.vfx.spawn("embers.gold", {
+        x: this.x + this.facing * 0.55 * H, y: this.y - this.hopY() - 1.18 * H, facing: this.facing,
+        colour: "#ff7a3c", edge: "#b82a1e",
+        params: { count: 1, areaW: 22, areaH: 10, speedMin: 0.35, speedMax: 0.95, spread: 75, angle: -90, gravity: -0.014, lifeMin: 22, lifeMax: 36 },
+      });
+    }
     if (ai.phase === "walk") {
       this.facing = b.x < this.x ? -1 : 1;
       // a lion-dance shuffle to a respectful distance inside the drawn rope ring (snappier when enraged!)
@@ -451,9 +459,6 @@ export class Court {
       const d = want - this.x;
       const step = enraged ? 1.55 : 1.1;
       if (Math.abs(d) > 8) this.x += Math.sign(d) * Math.min(Math.abs(d), step);
-      if (enraged && this.t % 20 === 0) {
-        this.host.vfx.spawn("embers.gold", { x: this.x + this.facing * 0.55 * H, y: this.y - 1.15 * H, facing: this.facing });
-      }
       if (ai.t >= ai.next) {
         ai.t = 0;
         const dist = Math.abs(b.x - this.x);

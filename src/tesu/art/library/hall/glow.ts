@@ -1274,23 +1274,85 @@ export interface OfferingLifeP {
   w: number;
   h: number;
   ped?: number;
+  /** Hall 1F grand main offering chest mode (`offeringStage`, Round 61 P41): sweeps coin-slot plate, cash-coin crest & trefoil bronze corner straps cleanly below `hall-lamp-offering-glow`. */
+  main?: boolean;
   frame?: number;
 }
 
 export const offeringLife = definePainter<OfferingLifeP>("hall.offeringlife", {
   bounds(p) {
     const H = 96;
+    if (p.main) {
+      return [-4, -p.h, p.w + 4, -Math.round(0.11 * H)];
+    }
     const base = -(p.ped ?? 0);
     return [-1, base - p.h - 0.20 * H, p.w + 1, base + 5];
   },
   paint(c, p) {
     const H = 96;
-    const W = p.w, Hb = p.h, ped = p.ped ?? 0;
+    const W = p.w, Hb = p.h;
+    const f = (p.frame ?? 0) % 8;
+    const tt = f / 8;
+
+    if (p.main) {
+      // Hall 1F Grand Main Offering Chest (`offeringStage`, Round 61 P41) — strictly below `-Hb` (`0px` overlap w/ `hall-lamp-offering-glow`!)
+      const PL = Math.round(0.11 * H);
+      const b1 = -PL, rim = Math.round(0.07 * H), slats = Math.round(0.09 * H);
+      const r0 = -Hb, r1 = r0 + rim, s1 = r1 + slats;
+      const sweepX = -16 + tt * (W + 32);
+
+      const mainGlint = (X: number, Y: number, lx: number, ly: number, span = 14): number => {
+        const d = Math.abs((lx - sweepX) + (ly - (s1 + b1) * 0.5) * 0.45);
+        if (d < span * 0.28) return P.paper[0]!;
+        if (d < span * 0.66) return P.gold[0]!;
+        if (d < span && ((X + Y) & 1) === 0) return P.gold[1]!;
+        return 0;
+      };
+      const rimGlint = (X: number, Y: number, lx: number, ly: number): number => {
+        const d = Math.abs((lx - sweepX) + (ly - (s1 + b1) * 0.5) * 0.45);
+        if (d < 5.5) return P.gold[0]!;
+        if (d < 11.5 && ((X + Y) & 1) === 0) return P.gold[1]!;
+        return 0;
+      };
+
+      // 1. Wide brass coin-slot escutcheon plate & half-inserted gleaming coin (`slY..slY+3` black coin slot 100% preserved!)
+      const slW = Math.round(W * 0.5), slY = s1 + 7;
+      const ex0 = W / 2 - slW / 2 - 6, ex1 = W / 2 + slW / 2 + 6, ey0 = s1 + 2, ey1 = s1 + 13;
+      rect(c, ex0, ey0, ex1, ey1, (X, Y, lx, ly) => {
+        if (lx >= W / 2 - slW / 2 - 0.6 && lx <= W / 2 + slW / 2 + 0.6 && ly >= slY - 0.6 && ly <= slY + 3.6) return 0;
+        return mainGlint(X, Y, lx, ly, 16);
+      });
+      // Glinting upper half-coin slipping into the slot
+      const coinX = W / 2 + 6, coinR = 3.6;
+      rect(c, coinX - coinR, slY - coinR, coinX + coinR, slY - 0.6, (X, Y, lx, ly) => {
+        if (Math.hypot(lx - coinX, ly - slY) > coinR) return 0;
+        return mainGlint(X, Y, lx, ly, 18);
+      });
+
+      // 2. Center antique-gold cash-coin chest crest (100% 1:1 locked via `cashCoin`!)
+      cashCoin(c, W / 2, s1 + (b1 - s1) * 0.68, Math.min(7, (b1 - s1) * 0.22), mainGlint, rimGlint, mainGlint);
+
+      // 3. Four trefoil antique-bronze corner straps + overhanging rim bronze end-caps (`0px` lacquer board bleed!)
+      const ST = Math.max(9, Math.round(0.13 * H)), SW = 3.2;
+      for (const [fx, fy, sx, sy] of [[0, s1, 1, 1], [W, s1, -1, 1], [0, b1, 1, -1], [W, b1, -1, -1]] as const) {
+        rect(c, Math.min(fx, fx + sx * ST), Math.min(fy, fy + sy * ST), Math.max(fx, fx + sx * ST), Math.max(fy, fy + sy * ST), (X, Y, lx, ly) => {
+          const dx = Math.abs(lx - fx), dy = Math.abs(ly - fy);
+          if (dx > SW && dy > SW) return 0;
+          if (Math.max(dx, dy) > ST - 2 && Math.min(dx, dy) > SW - 1) return 0;
+          return mainGlint(X, Y, lx, ly, 14);
+        });
+      }
+      // Bronze rim end-caps (`lx < 1` or `lx > W - 1`, `ly in [r0+1..r1-1]`)
+      for (const [cx0, cx1] of [[-4, 1], [W - 1, W + 4]] as const) {
+        rect(c, cx0, r0 + 1, cx1, r1 - 1, (X, Y, lx, ly) => mainGlint(X, Y, lx, ly, 14));
+      }
+      return;
+    }
+
+    const ped = p.ped ?? 0;
     const base = -ped;
     const footH = 5, lidH = 0.1 * H;
     const b0 = base - Hb + lidH, b1 = base - footH;
-    const f = (p.frame ?? 0) % 8;
-    const tt = f / 8;
     const ph = tt * Math.PI * 2;
     const sweepX = -10 + tt * (W + 20);
 

@@ -168,12 +168,23 @@ export function actorMap(lay: { s: number; offX: number; offY: number }, dst: { 
   return actorMapInto(lay, dst, w, h, anchor, { inv: 1, cx: 0, cy: 0, rect: [0, 0, 0, 0] });
 }
 
+/** Zero-allocation `screenCam` write into `out` (eliminates per-frame CamState allocation at k >= 2). */
+export function screenCamInto(cam: CamState, xf: { s: number; offX: number; offY: number }, k: number, out: CamState): CamState {
+  const W = cam.W * k, H = cam.H * k, s = xf.s * k;
+  out.cx = (W / 2 - xf.offX * k) / s;
+  out.cy = (cam.anchor * H - xf.offY * k) / s;
+  out.zoom = s;
+  out.anchor = cam.anchor;
+  out.horizon = cam.anchor;
+  out.W = W;
+  out.H = H;
+  return out;
+}
+
 /**
  * The camera that draws the play plane at k times the frame's transform (same whole-px offsets x k, so a drawing in
  * the layer lands exactly on the frame's px x k): planeXf(screenCam(cam, xf, k), 1) = { s: s k, offX: offX k, offY: offY k }.
  */
 export function screenCam(cam: CamState, xf: { s: number; offX: number; offY: number }, k: number): CamState {
-  const W = cam.W * k, H = cam.H * k, s = xf.s * k;
-  // horizon = anchor: the eye sits on the anchor row, so offY = anchor H - cy s
-  return { cx: (W / 2 - xf.offX * k) / s, cy: (cam.anchor * H - xf.offY * k) / s, zoom: s, anchor: cam.anchor, horizon: cam.anchor, W, H };
+  return screenCamInto(cam, xf, k, { cx: 0, cy: 0, zoom: 1, anchor: 0.5, horizon: 0.5, W: 1, H: 1 });
 }

@@ -88,6 +88,9 @@ export function tsuji(b: WorldBuilder): void {
   b.usable({ id: "tsuji-shrine", x0: h(386.6), y0: TSUJI_Y - h(1.8), x1: h(388.2), y1: TSUJI_Y, label: "the rest shrine", action: { kind: "say", text: "A rest shrine at the crossroads: a bench, a bell, a bowl of rainwater. You sit a moment and catch your breath." } });
   b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 164, h: 186, live: true }, { z: 1 });
   b.sprite({ id: "tsuji-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(387.4), y: TSUJI_Y, p: { w: 164, h: 186 }, frames: 8, fps: 6, reflect: false });
+  // Round 61 P41: Twin bronze wind-bells bolted 0px flush onto Tsuji Crossroads shrine jade roof horns (explicit seeds -> 0 reseed!)
+  b.sprite({ id: "tsuji-shrine-bell-w", plane: "play", kind: "op.eavebell", x: h(387.4) - 107, y: TSUJI_Y - 137, p: { phase: 0.18, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8010 });
+  b.sprite({ id: "tsuji-shrine-bell-e", plane: "play", kind: "op.eavebell", x: h(387.4) + 107, y: TSUJI_Y - 137, p: { phase: 0.66, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8011 });
   // Giant Abbot Gen (`1.46x` canon monk) beside the crossroads rest shrine, nudged cleanly clear of shrine east eave (Round 29 Addendum)
   b.sprite({ id: "abbot-gen", plane: "play", kind: "seo", x: h(388.95), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7506 });
   // grounded wayside street props (stone lantern, bench, tea barrels, jars & crates — clear of Zhusha spawn at 390 H!)
@@ -161,6 +164,9 @@ function chainStair(b: WorldBuilder): void {
   b.piece("front", "rail", 0, 0, { pts: [h(366.3), PEAK_Y + 2, h(366.7), PEAK_Y + 2], h: 46, every: 30 }, { z: 1 });
   b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 140, h: 174, summit: true, live: true }, { z: 1 });
   b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { w: 140, h: 174, summit: true }, frames: 8, fps: 6, reflect: false });
+  // Round 61 P41: Twin bronze wind-bells bolted 0px flush onto The Peak summit shrine jade roof horns (explicit seeds -> 0 reseed!)
+  b.sprite({ id: "peak-shrine-bell-w", plane: "play", kind: "op.eavebell", x: h(367.3) - 95, y: PEAK_Y - 129, p: { phase: 0.32, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8012 });
+  b.sprite({ id: "peak-shrine-bell-e", plane: "play", kind: "op.eavebell", x: h(367.3) + 95, y: PEAK_Y - 129, p: { phase: 0.80, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8013 });
   // Round 49 W28: Chiseled mossy karst rock corbels grounding The Peak's eastern stone terrace lip (z: 0 behind deck -> 0px floating corner!)
   // & both summit pine root flares (z: 2 clasping cliff brow directly under trunks; explicit seeds -> 0 downstream reseed!)
   b.piece("play", "cliffcorbel", h(376.16), PEAK_Y + 30, { w: 108, h: 34, solid: true }, { z: 0, seed: 7919 * 6280 });

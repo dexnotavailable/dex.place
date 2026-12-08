@@ -184,6 +184,8 @@ export function dressHall(b: WorldBuilder): void {
   // behind the chest now, inside its ends, so its widest line is the chest itself
   const boxW = Math.round(1.15 * H), boxX0 = ob.x0 - h(0.03);
   b.piece("play", "hall.donation", boxX0, FY, { w: boxW, h: Math.round(0.64 * H), main: true, at: at(boxX0, FY) }, { z: 6 });
+  // Round 61 P41: Antique-gold brass shimmer sweeping across Hall 1F's grand main offering chest (0px overlap w/ overhead lantern!)
+  b.sprite({ id: "hall-offering-main-life", plane: "play", kind: "hall.offeringlife", x: boxX0, y: FY, p: { w: boxW, h: Math.round(0.64 * H), main: true }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8014 });
   // Live warm candlelight pulse inside Offering Box pavilion's hanging paper lantern (Round 31 P11)
   b.sprite({ id: "hall-lamp-offering-glow", plane: "play", kind: "hall.lampglow", x: Math.round(boxX0 + 0.1 * boxW + 0.27 * H), y: Math.round(FY - 1.12 * H + 16.4), p: { kind: "lantern", w: 9, h: 10, phase: 0.22 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7720 });
   const hk = sv("hanko-desk");

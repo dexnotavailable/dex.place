@@ -75,7 +75,9 @@ export function initDonate(reduced: MediaQueryList): void {
 
     card!.dataset.state = next > 0 ? "amount" : "none";
     slider.style.setProperty("--pos", next > 0 ? (indexOf(next) / LAST).toFixed(4) : "0");
-    range!.value = String(next > 0 ? indexOf(next) : 0);
+    const idx = next > 0 ? String(indexOf(next)) : "0";
+    range!.value = idx;
+    range!.setAttribute("aria-valuenow", idx);
     range!.setAttribute("aria-valuetext", next > 0 ? formatVnd(next) : "No amount set");
     for (const b of picks) b.setAttribute("aria-pressed", String(Number(b.dataset.pick) === next));
     if (tag) tag.textContent = next > 0 ? formatVnd(next) : QR_TAG_NONE;
@@ -110,9 +112,17 @@ export function initDonate(reduced: MediaQueryList): void {
     });
   });
   range.addEventListener("keydown", (e) => {
+    if (amount > 0 && (e.key === "Escape" || e.key === "Backspace" || e.key === "Delete")) {
+      e.preventDefault();
+      set(0, "slider");
+      say("QR code reset: no amount.");
+      return;
+    }
     if (amount !== 0 || !NAV_KEYS.has(e.key) || e.key === "End") return;
     e.preventDefault();
-    set(amountAt(0), "slider");
+    const first = amountAt(0);
+    set(first, "slider");
+    say(`QR code updated: ${formatVnd(first)} prefilled.`);
   });
 
   for (const b of picks) {
