@@ -434,9 +434,10 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const gongY = h(1.45), gr = Math.round(0.72 * H);
   // (round 2, W1-7) a shorter tower with a crown: whole in court-arrive and court-bout (its finial ~7.2 H up)
   b.piece("play", "court.gongtower", o.gongX, Y, { h: h(6.3), half: h(1.05), gongY, crown: true, storey: 1.55, noMallet: true }, { z: 3 });
-  b.sprite({ id: "court-gong-life", plane: "play", kind: "court.gonglife", x: o.gongX, y: Y, p: { half: h(1.05), gongY, h: h(6.3), storey: 1.55 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7670 });
   const beamUnder = Y - gongY - h(1.32);
   b.sprite({ id: "gong", plane: "play", kind: "court.gong", x: o.gongX, y: beamUnder, p: { r: gr, cord: (Y - gongY - gr) - beamUnder }, frames: 12, frame: 0, reflect: false });
+  // Placed after `gong` (explicit seed -> 0 seed shift!) so sunlit bronze sheen & cord shimmer layer cleanly over the gong
+  b.sprite({ id: "court-gong-life", plane: "play", kind: "court.gonglife", x: o.gongX, y: Y, p: { half: h(1.05), gongY, h: h(6.3), storey: 1.55 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7670 });
 
   // --- lantern pillars behind the ring, newels at the stair's mouth, two near pillars that
   // stand at the frame's edges in a bout (P5, play zoom only)
@@ -462,6 +463,8 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     stands.p = { ...stands.p, tiers: false };
     b.piece("back", "court.tiers", stands.x, stands.y, { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3), noStrings: true }, { z: 0, reflect: false });
     b.sprite({ id: "court-tier-strings", plane: "back", kind: "court.tierstrings", x: stands.x, y: stands.y, p: { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3) }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7800 });
+    // Round 44 P24: Recessed 3-tier bleacher spectator living micro-motion (staggered waving fans, fluttering pennants & bobbing parasols w/ P3 haze)
+    b.sprite({ id: "court-tier-crowd-life", plane: "back", kind: "court.tiercrowd", x: stands.x, y: stands.y, p: { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7930 });
   }
 
   // --- festival banners on tall poles among the stands (P3 sprites), each in the wind

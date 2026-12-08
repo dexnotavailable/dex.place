@@ -913,6 +913,44 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fadeFoot: [0.48, 0.96],
     seed: 7919 * 9484,
   });
+  // Round 44 S21 — Pillar Hop mid-to-east lower-abyss Unkai cloud-sea continuity (226..251 H, strictly west of
+  // Kumoji Station 256.3 H -> 0.0px bleed!) + Prize Court East Launch / Pillar Hop distant golden-hour radiance
+  const hopDeep = (id: string, part: string, xH: number, yH: number, fade: number, seedN: number): void => {
+    b.sprite({
+      id,
+      plane: "play",
+      kind: "frames",
+      x: xH * H,
+      y: yH * H,
+      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: 520 },
+      frames: 1,
+      fps: 1,
+      frame: 0,
+      reflect: false,
+      under: true,
+      fade,
+      fadeFoot: [0.46, 0.96],
+      seed: 7919 * seedN,
+    });
+  };
+  hopDeep("sky-unkai-hop-d2", "sky-unkai-swirl", 228.5, 70.1, 0.08, 9485);
+  hopDeep("sky-unkai-hop-d3", "sky-unkai-crest", 239.5, 74.2, 0.09, 9486);
+  hopDeep("sky-unkai-hop-d4", "sky-unkai-swirl", 251.0, 78.4, 0.10, 9487);
+  b.sprite({
+    id: "air-halo-pillarhop",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 1790 / rf,
+    y: LAKE_Y - 152 / rf,
+    p: { w: 184, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.8, ax: 2, px: 12.4, ph: 1.3 },
+    reflect: false,
+    under: true,
+    fade: 0.36,
+    seed: 7919 * 9488,
+  });
 }
 
 export function openingSky(b: WorldBuilder): void {

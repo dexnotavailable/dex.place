@@ -123,6 +123,8 @@ export class Court {
   private celebrationT = 0;
   /** Subtle 1.5-2.5px directional visual micro-nudge on heavy hits (strictly gated off under reducedMotion). */
   private hitNudge = { dx: 0, t: 0 };
+  /** Short ring-clamped skid-back impulse when the Lion drops to one knee on stagger (reducedMotion-safe). */
+  private staggerSkid = { vx: 0, t: 0, dir: 1 as 1 | -1 };
   private flinch = 0;
   private white = 0;
   private cheer = 0;
@@ -175,6 +177,7 @@ export class Court {
     this.enraged = false;
     this.celebrationT = 0;
     this.hitNudge = { dx: 0, t: 0 };
+    this.staggerSkid = { vx: 0, t: 0, dir: 1 };
     this.hits = 0;
     const p = this.host.player;
     this.stepFrom = p.body.x < Court.CHALLENGER_X ? p.body.x : null;
@@ -193,6 +196,7 @@ export class Court {
     this.enraged = false;
     this.celebrationT = 0;
     this.hitNudge = { dx: 0, t: 0 };
+    this.staggerSkid = { vx: 0, t: 0, dir: 1 };
     this.hide();
     this.go("idle");
     this.host.setFlag("bout", false);
@@ -205,6 +209,7 @@ export class Court {
    */
   finishPress(): Prize | null {
     if (this.state !== "stagger" || !this.prize) return null;
+    this.staggerSkid.t = 0;
     this.go("finish");
     return this.prize;
   }
@@ -533,9 +538,19 @@ export class Court {
       const u = Math.min(1, ai.t / span);
       const ease = 1 - (1 - u) * (1 - u);
       this.x = ai.from + (ai.to - ai.from) * ease;
+      const reduced = !!this.host.feel.reducedMotion;
+      const nearRope = this.x <= lo + 0.35 * H || this.x >= hi - 0.35 * H;
       if (ai.t % 5 === 0) {
         this.host.vfx.spawn("dust.kick", { x: this.x - this.facing * 0.4 * H, y: this.y, facing: -this.facing });
         this.host.vfx.spawn("sparks.hit", { x: this.x + this.facing * 1.1 * H, y: this.y - 0.65 * H, facing: this.facing });
+      }
+      if (!reduced && ai.t === span - 3 && nearRope) {
+        // Lead-in limestone skid puff & claw spark as the Lion digs in ahead of the red ring rope
+        this.host.vfx.spawn("dust.kick", { x: this.x + this.facing * 0.55 * H, y: this.y, facing: this.facing, colour: "#dcd4c7" });
+        this.host.vfx.spawn("sparks.hit", {
+          x: this.x + this.facing * 0.72 * H, y: this.y - 8, facing: -this.facing,
+          scale: 0.84, colour: "#f6cf66", edge: "#d83154",
+        });
       }
       if (!ai.hitHer && p.dead === 0 && ai.t >= 3 && ai.t <= span - 3) {
         const box = this.bodyBox();
@@ -549,6 +564,23 @@ export class Court {
         ai.t = 0;
         ai.next = enraged ? 50 + Math.floor(Math.random() * 30) : 84 + Math.floor(Math.random() * 44);
         this.host.vfx.spawn("dust.land", { x: this.x, y: this.y, facing: this.facing });
+        // Crisp limestone brake dust + golden-crimson paw sparks when planting claws at the ring rope / lunge end
+        this.host.vfx.spawn("dust.kick", { x: this.x + this.facing * 0.55 * H, y: this.y, facing: this.facing, colour: "#dcd4c7" });
+        this.host.vfx.spawn("ring.dust", {
+          x: this.x + this.facing * 0.32 * H, y: this.y - 4, facing: this.facing,
+          colour: "#dcd4c7", params: { flat: 0.1 },
+        });
+        this.host.vfx.spawn("sparks.hit", {
+          x: this.x + this.facing * 0.74 * H, y: this.y - 8, facing: -this.facing,
+          scale: reduced ? 0.72 : nearRope ? 1.06 : 0.84, colour: "#f6cf66", edge: "#d83154",
+        });
+        if (!reduced && nearRope) {
+          this.host.vfx.spawn("dust.kick", { x: this.x - this.facing * 0.35 * H, y: this.y, facing: -this.facing, colour: "#dcd4c7" });
+          this.host.vfx.spawn("embers.gold", {
+            x: this.x + this.facing * 0.8 * H, y: this.y - 12, facing: -this.facing,
+            params: { count: 6, areaW: 36, areaH: 18, speedMin: 0.6, speedMax: 1.8 },
+          });
+        }
         this.host.camera.shake(2.5, 8);
       }
     }
@@ -680,7 +712,16 @@ export class Court {
       this.go("stagger");
       this.ai.phase = "walk";
       const c = this.center();
+      const reduced = !!this.host.feel.reducedMotion;
+      const skidDir: 1 | -1 = dir >= 0 ? 1 : -1;
       this.host.vfx.spawn("flash.gold", { x: c[0], y: c[1], facing: 1 });
+      this.host.vfx.spawn("dust.kick", { x: this.x + skidDir * 0.45 * H, y: this.y, facing: skidDir, colour: "#dcd4c7" });
+      this.host.vfx.spawn("ring.dust", { x: this.x, y: this.y - 4, facing: skidDir, colour: "#dcd4c7", params: { flat: 0.1 } });
+      this.host.vfx.spawn("sparks.hit", {
+        x: this.x + skidDir * 0.5 * H, y: this.y - 8, facing: -skidDir,
+        scale: reduced ? 0.72 : 0.96, colour: "#f6cf66", edge: "#d83154",
+      });
+      this.staggerSkid = reduced ? { vx: 0, t: 0, dir: skidDir } : { vx: skidDir * 4.2, t: 10, dir: skidDir };
       this.host.feel.freeze(10);
       this.host.feel.sound("stagger");
       this.host.cue("music:hush");
@@ -688,6 +729,26 @@ export class Court {
   }
 
   private tickStagger(): void {
+    // Short ring-clamped skid-back as the Lion drops to one knee (0 ms idle cost once settled; gated off under reducedMotion)
+    if (this.staggerSkid.t > 0 && !this.host.feel.reducedMotion) {
+      const prevX = this.x;
+      this.x += this.staggerSkid.vx;
+      this.clampX();
+      this.staggerSkid.vx *= 0.78;
+      this.staggerSkid.t--;
+      const moved = Math.abs(this.x - prevX);
+      if (this.staggerSkid.t === 7 || this.staggerSkid.t === 3) {
+        this.host.vfx.spawn("dust.kick", {
+          x: this.x - this.staggerSkid.dir * 0.35 * H, y: this.y, facing: this.staggerSkid.dir, colour: "#dcd4c7",
+        });
+        if (moved > 0.25 || this.staggerSkid.t === 7) {
+          this.host.vfx.spawn("sparks.hit", {
+            x: this.x + this.staggerSkid.dir * 0.45 * H, y: this.y - 7, facing: -this.staggerSkid.dir,
+            scale: 0.76, colour: "#f6cf66", edge: "#d83154",
+          });
+        }
+      }
+    }
     // no timer: it sways on one knee and the glint pulses until she presses
   }
 

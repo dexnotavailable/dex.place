@@ -824,4 +824,23 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
     for (let y = 0; y < 220; y++) for (let x = 0; x < 220; x++) if (shWith.get(x, y) !== shNo.get(x, y)) sDiff++;
     assert.ok(sDiff >= 800, `tsuji.house variant ${v} suppresses static doorway noren under noNoren:true (${sDiff} px)`);
   }
+
+  // Round 44 P24: Prize Court living festival arena — recessed 3-tier bleacher spectator micro-motion
+  // (`court.tiercrowd` w/ P3 haze), giant bronze gong sunlit sheen + cord shimmer (`court-gong-life` layered cleanly
+  // over `gong`), and full mountain-breeze rippling blue-and-gold YUKI crest tapestry (`court.boardlanterns` w/ zero doubles)!
+  const tierCrowd = w.sprites.find((s) => s.id === "court-tier-crowd-life" && s.kind === "court.tiercrowd" && s.plane === "back");
+  assert.ok(tierCrowd && (tierCrowd.frames ?? 1) >= 8 && (tierCrowd.fps ?? 0) >= 4, `Prize Court recessed bleacher crowd live (${tierCrowd?.frames}f @ ${tierCrowd?.fps}fps)`);
+  const gongIdx = w.sprites.findIndex((s) => s.id === "gong");
+  const gongLifeIdx = w.sprites.findIndex((s) => s.id === "court-gong-life");
+  assert.ok(gongIdx >= 0 && gongLifeIdx > gongIdx, `court-gong-life (${gongLifeIdx}) layers cleanly after gong (${gongIdx}) so sunlit gong sheen is visible`);
+  checkAnimDiff("court.tiercrowd", tierCrowd.p, 0, 4, 800);
+  checkAnimDiff("court.gonglife", w.sprites[gongLifeIdx].p, 0, 4, 600);
+  checkAnimDiff("court.boardlanterns", {}, 0, 4, 4000);
+  // Verify court.board suppresses static YUKI tapestry cloth when noLanterns:true (zero ghost doubles!)
+  const pbWith = new IdxBuf(200, 120), pbNo = new IdxBuf(200, 120);
+  painter("court.board").paint(ctxFor(pbWith, 1, 100, 400, 7919), { plaques: ["yuki"], noLanterns: false });
+  painter("court.board").paint(ctxFor(pbNo, 1, 100, 400, 7919), { plaques: ["yuki"], noLanterns: true });
+  let yukiBannerDiff = 0;
+  for (let y = 0; y < 120; y++) for (let x = 0; x < 200; x++) if (pbWith.get(x, y) !== pbNo.get(x, y)) yukiBannerDiff++;
+  assert.ok(yukiBannerDiff >= 5000, `court.board suppresses static YUKI tapestry cloth under noLanterns:true (${yukiBannerDiff} px)`);
 });

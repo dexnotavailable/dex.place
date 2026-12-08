@@ -1295,3 +1295,184 @@ export const isle = definePainter<IsleP>("isle", {
     }
   },
 });
+
+// ---------------------------------------------------------------------------
+// Hoài Phố wet stone quay & recessed back-lagoon stilt waterline base (Round 44 W23):
+// subtle damp capillary darkening band + delicate broken translucent sky-jade waterline meniscus
+// shimmer hugging lagoon stilt bases and West Shore stone quay (0 P.ink, 0 chalk-white blobs!).
+// ---------------------------------------------------------------------------
+export interface LagoonWetBaseP {
+  /** Horizontal waterline contact span, px (level-1 of its plane). */
+  w: number;
+  /** "stilt" for recessed P3 back-lagoon stilt houses; "quay" for P4 West Shore stone quay wall. */
+  kind: "stilt" | "quay";
+  /** Phase offset in radians so adjacent bays breathe naturally out of sync. */
+  phase?: number;
+  /** 0..7 seamless 8-frame waterline meniscus shimmer cycle. */
+  frame?: number;
+}
+
+export const lagoonwetbase = definePainter<LagoonWetBaseP>("lagoonwetbase", {
+  bounds(p) {
+    const hw = Math.max(12, p.w * 0.5);
+    return [-hw - 8, -12, hw + 8, 8];
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const hw = Math.max(12, p.w * 0.5);
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    const ph = p.phase ?? 0;
+    const ang = (f / 8) * Math.PI * 2 + ph;
+    const isQuay = p.kind === "quay";
+    const wetH = isQuay ? 8 : 7;
+    const X0 = Math.max(b.ox, Math.floor(c.X(-hw - 4))), X1 = Math.min(b.x1, Math.ceil(c.X(hw + 4)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-wetH - 2))), Y1 = Math.min(b.y1, Math.ceil(c.Y(6)));
+
+    // 1. Subtle damp stone capillary tide-darkening band strictly on solid West Shore stone quay (`kind: "quay"`)
+    //    (stilt houses have open lagoon water between stilts, so they get clean waterline meniscus & capillary trough only!)
+    if (isQuay) {
+      for (let y = Y0; y < Y1; y++) {
+        const ly = c.ly(y + 0.5);
+        if (ly < -wetH || ly > -0.2) continue;
+        const upFrac = -ly / wetH;
+        const dampEnv = Math.pow(Math.max(0, 1 - upFrac), 1.35);
+        for (let x = X0; x < X1; x++) {
+          const lx = c.lx(x + 0.5);
+          const u = Math.abs(lx) / Math.max(1, hw);
+          if (u > 1.0) continue;
+          const xEnv = clamp(1 - Math.pow(u, 2.6), 0, 1);
+          const wallVar = 0.72 + 0.28 * vnoise1(lx / 14, c.seed + 7);
+          const n = vnoise(lx / 7.5, ly / 4.2, c.seed + 13);
+          const cov = dampEnv * xEnv * wallVar * (0.45 + 0.75 * n);
+          if (cov < 0.22) continue;
+          if (bayer4(x, y) >= Math.min(0.56, cov * 0.82)) continue;
+          if (upFrac > 0.35 && n > 0.68) {
+            b.set(x, y, P.pine[3]!); // subtle mossy waterline tide speckle on stone quay
+          } else {
+            b.set(x, y, upFrac < 0.45 ? P.karst[7]! : P.karst[6]!);
+          }
+        }
+      }
+    }
+
+    // 2. Delicate broken translucent sky-jade waterline meniscus shimmer along y = 0..+3.5 (0 chalk-white blobs!)
+    for (let x = X0; x < X1; x++) {
+      const lx = c.lx(x + 0.5);
+      const u = Math.abs(lx) / Math.max(1, hw);
+      if (u > 1.04) continue;
+      const env = clamp(1 - Math.pow(u / 1.04, 2.2), 0, 1);
+      const wave = Math.sin(ang + lx * (isQuay ? 0.085 : 0.11) + hash1(Math.floor(lx / 16), c.seed + 23) * 2.4);
+      const surge = (wave * 0.5 + 0.5) * env;
+      const n = vnoise(lx / 7.0 + Math.cos(ang) * 0.5, 1.5 + Math.sin(ang) * 0.4, c.seed + 29);
+      if (surge * n > 0.26) {
+        const py = Math.round(c.Y(0.3 + (1 - surge) * 1.1));
+        if (py >= Y0 && py < Y1) {
+          const col = isQuay
+            ? (surge > 0.72 && n > 0.58 ? P.cloud[1]! : n > 0.48 ? P.jade[0]! : P.jade[2]!)
+            : (surge > 0.70 && n > 0.56 ? P.jade[0]! : n > 0.46 ? P.jade[1]! : P.jade[2]!);
+          b.set(x, py, col);
+          // For recessed lagoon stilt bases, add a whisper-thin dark capillary water trough directly above the bright glint
+          if (!isQuay && surge > 0.52 && py - 1 >= Y0 && ((x + f) & 1) === 0) {
+            b.set(x, py - 1, P.karst[6]!);
+          }
+        }
+      }
+      // Faint outer capillary lap ripple (y = +2..+4, dithered -> airy water shimmer)
+      const outer = Math.sin(ang - 1.8 + lx * 0.075);
+      if (outer > 0.16 && env > 0.20 && n > 0.46 && ((x + f) & 1) === 0) {
+        const oy = Math.round(c.Y(1.8 + (outer - 0.16) * 1.9));
+        if (oy >= Y0 && oy < Y1) {
+          b.set(x, oy, isQuay && outer > 0.64 && n > 0.60 ? P.jade[0]! : P.jade[2]!);
+        }
+      }
+    }
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Dry mossy karst cliff-corbel rockwork (Round 44 W23): terraced weathered limestone outcrops
+// with ragged dipping undercut roots & mossy upper ledges that blend seamlessly into cliff faces
+// (ZERO flat horizontal bottom edge, ZERO waterline cyan pixels, ZERO P.ink!).
+// ---------------------------------------------------------------------------
+export interface CliffCorbelP {
+  /** Horizontal span of the terraced cliff-corbel crag cluster, px. */
+  w: number;
+  /** Peak vertical rise above anchor y = 0, px. */
+  h?: number;
+}
+
+export const cliffcorbel = definePainter<CliffCorbelP>("cliffcorbel", {
+  bounds(p) {
+    const hw = Math.max(24, p.w * 0.5);
+    const hh = Math.max(24, p.h ?? 46);
+    return [-hw - 8, -hh - 10, hw + 8, Math.round(hh * 0.75) + 10];
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const hw = Math.max(24, p.w * 0.5);
+    const hh = Math.max(24, p.h ?? 46);
+    const botMax = Math.round(hh * 0.65);
+    const X0 = Math.max(b.ox, Math.floor(c.X(-hw - 4))), X1 = Math.min(b.x1, Math.ceil(c.X(hw + 4)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-hh - 6))), Y1 = Math.min(b.y1, Math.ceil(c.Y(botMax + 6)));
+    // 3 overlapping asymmetric limestone crag shoulders tapering naturally into the cliff face below
+    // (uses exact prepFace/faceCached engine matching op.rock pixel-for-pixel -> 0 smooth pillow contrast!)
+    const lobes: [number, number, number][] = [
+      [-hw * 0.46, hh * 0.88, hw * 0.44],
+      [hw * 0.04,  hh * 0.74, hw * 0.42],
+      [hw * 0.48,  hh * 0.58, hw * 0.40],
+    ];
+    const nCols = Math.max(1, X1 - X0);
+    const lx0 = c.lx(X0 + 0.5), lxStep = c.lx(X0 + 1.5) - lx0;
+    const faceOpts = { bed: 28, col: 44, veg: 0.55, shade: 0.26, haze: 0 };
+    const fc = prepFace(lx0 + c.seed * 0.13, lxStep, nCols, faceOpts, c.seed + 37);
+    for (let x = X0; x < X1; x++) {
+      const ix = x - X0;
+      const lx = c.lx(x + 0.5);
+      let topRise = 0;
+      for (const [cx, lh, lhw] of lobes) {
+        const u = Math.abs(lx - cx) / Math.max(8, lhw);
+        if (u < 1.0) {
+          const shoulder = Math.pow(1 - u * u, 0.72) * lh;
+          if (shoulder > topRise) topRise = shoulder;
+        }
+      }
+      if (topRise < 3) continue;
+      const topY = -topRise + (vnoise1(lx / 7.5, c.seed + 5) - 0.5) * 11;
+      // Ragged stepped undercut root tapering naturally downward into the cliff rock (0 flat bottom!)
+      const uAll = Math.abs(lx) / Math.max(1, hw);
+      const botDrop = Math.max(4, (1 - uAll * uAll) * botMax * (0.55 + 0.45 * vnoise1(lx / 10, c.seed + 11)));
+      const yA = Math.max(Y0, Math.floor(c.Y(topY)));
+      const yB = Math.min(Y1, Math.ceil(c.Y(botDrop)));
+      const mossD = 4 + 6 * vnoise1(lx / 5.8, c.seed + 17);
+      const expTop = Math.exp(topY / 380);
+      for (let y = yA; y < yB; y++) {
+        const ly = c.ly(y + 0.5);
+        if (ly < topY || ly > botDrop) continue;
+        const dTop = ly - topY;
+        const dBot = botDrop - ly;
+        // Feather bottom undercut root seamlessly into cliff rock via Bayer & dipping strata noise
+        if (dBot < 14) {
+          const fade = dBot / 14;
+          const fn = vnoise(lx / 5.5, ly / 5.5, c.seed + 23);
+          if (bayer4(x, y) >= fade * (0.55 + 0.65 * fn)) continue;
+        }
+        // Clinging alpine moss cap along the upper terraced crag shoulders
+        if (dTop < mossD) {
+          const mn = vnoise(lx / 3.8, ly / 3.6, c.seed + 29);
+          if (dTop < 2.0 && lx < hw * 0.25 && mn > 0.35) {
+            b.set(x, y, P.moss[3]!);
+          } else if (dTop > mossD - 2.0) {
+            b.set(x, y, P.pine[3]!);
+          } else {
+            b.set(x, y, mn > 0.50 ? P.moss[4]! : P.moss[5]!);
+          }
+          continue;
+        }
+        // Chiseled stratified cool-slate karst rock matching op.rock's exact bedding fractures (unified P.karst, 0 P.ink!)
+        const F = faceCached(fc, ix, lx + c.seed * 0.13, ly, dTop, faceOpts, c.d, expTop);
+        const lit = clamp(F.t + ((lx + hw) / (2 * hw) - 0.35) * 0.24 + (dTop / Math.max(12, botDrop - topY)) * 0.18, 0.14, 0.96);
+        b.set(x, y, F.mat === "moss" ? tone(P.moss, clamp(lit + 0.12, 0.24, 0.94), x, y, 0.16) : tone(P.karst, lit, x, y, 0.14));
+      }
+    }
+  },
+});

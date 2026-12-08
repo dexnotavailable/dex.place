@@ -906,6 +906,124 @@ export const tierStrings = definePainter<TiersP & { frame?: number }>("court.tie
     tint(c, -hw - 6, ptop - 2, hw + 6, ptop + 40, () => TIER_FAR);
   },
 });
+
+/**
+ * Live 8-frame recessed Prize Court 3-tier bleacher spectator micro-motion (Round 44 P24):
+ * staggered waving crimson/gold folding fans, fluttering festival pennants on slender bamboo poles,
+ * and gently bobbing oiled-paper parasols across all 3 tiers — tinted with exact progressive
+ * `TIER_BASE` / `HAZE1` / `TIER_FAR` atmospheric recession so the crowd stays softly behind the duel!
+ */
+export const tierCrowdLife = definePainter<TiersP & { frame?: number }>("court.tiercrowd", {
+  bounds(p) {
+    const rows = p.rows ?? 3;
+    return [-p.w / 2 - 12, -rows * 34 - 58, p.w / 2 + 12, -16];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const rows = p.rows ?? 3;
+    const hw = p.w / 2;
+
+    for (let r = rows - 1; r >= 0; r--) {
+      const top = -r * 34 - 20;
+      const inset = r * 26;
+      const x0 = -hw + inset + 26;
+      const x1 = hw - inset - 26;
+      const span = Math.max(40, x1 - x0);
+      const count = r === 0 ? 11 : r === 1 ? 9 : 7;
+
+      for (let i = 0; i < count; i++) {
+        const u = (i + 0.5) / count;
+        const jit = (hash(i, r * 17 + 3, 911) - 0.5) * (span / count) * 0.52;
+        const gx = x0 + u * span + jit;
+        const gy = top - 16 - (hash(i, r * 17 + 7, 911) * 3);
+        const phase = ph + hash(i, r * 17 + 11, 911) * Math.PI * 2;
+        const kind = (i + r) % 4; // 0,2: folding fan; 1: pennant; 3: bobbing parasol (rows 0-1) or fan
+        const bobBody = Math.sin(phase) * 0.7;
+        const robeRamp: Ramp = i % 3 === 0 ? P.blue : i % 3 === 1 ? P.timber : P.earth;
+
+        // Grounded recessed spectator head & shoulders seated cleanly behind the bleacher rail (`y = gy..top - 8`)
+        // so ZERO waving fans, pennants, or parasols ever float in midair over an empty seat!
+        rect(c, gx - 4.2, gy - 2 + bobBody, gx + 4.2, top - 8, (X, Y, lx, ly) => {
+          const t = (ly - (gy - 2 + bobBody)) / Math.max(1, (top - 8) - (gy - 2 + bobBody));
+          const hwBody = 3.1 + t * 1.1;
+          const dx = lx - gx;
+          if (Math.abs(dx) > hwBody) return 0;
+          return tn(robeRamp, dx < 0 ? 0.28 : 0.58, X, Y, 0.2);
+        });
+        // Spectator head & hair bun/straw hat
+        rect(c, gx - 2.6, gy - 6.8 + bobBody, gx + 2.6, gy - 1.6 + bobBody, (X, Y, lx, ly) => {
+          const dx = (lx - gx) / 2.4, dy = (ly - (gy - 4.2 + bobBody)) / 2.5;
+          if (dx * dx + dy * dy > 1) return 0;
+          return dy < -0.2 ? P.ink[1]! : tn(P.skin, dx < 0 ? 0.20 : 0.48, X, Y, 0);
+        });
+
+        if (kind === 3 && r < 2) {
+          // Gently bobbing & tilting oiled-paper festival parasol held cleanly by the spectator below
+          const bob = Math.sin(phase) * 1.4;
+          const tilt = Math.cos(phase) * 1.3;
+          const px = gx + 2.5 + tilt * 0.6;
+          const py = gy - 11 + bob;
+          const pr: Ramp = i % 2 === 0 ? M.verm : P.blue;
+          // slender bamboo shaft descending into spectator's hand
+          rect(c, px - 0.5, py, px + 0.6, gy + 4, () => P.umber[4]!);
+          // curved ribbed parasol canopy
+          rect(c, px - 8.5, py - 2, px + 8.5, py + 4, (X, Y, lx, ly) => {
+            const uu = (lx - px) / 8.5;
+            if (Math.abs(uu) > 1) return 0;
+            const crown = py - 1.5 + uu * uu * 4.2 + uu * tilt * 0.55;
+            if (ly < crown || ly > py + 3.2 + uu * tilt * 0.45) return 0;
+            const rib = Math.abs((((uu * 2.5) % 1) + 1) % 1 - 0.5) < 0.09;
+            return tn(pr, clamp((uu < -0.15 ? 0.14 : uu < 0.45 ? 0.34 : 0.56) + (rib ? 0.18 : 0), 0, 1), X, Y, 0.2);
+          });
+        } else if (kind === 1) {
+          // Slender bamboo pole held in spectator's hand + briskly fluttering crimson/gold triangular festival pennant
+          const sway = Math.sin(phase) * 1.5;
+          const topY = gy - 14 + Math.cos(phase) * 0.8;
+          const poleX = gx - 3.2 + sway * 0.45;
+          rect(c, poleX - 0.5, topY, poleX + 0.6, gy + 3, () => P.umber[4]!);
+          const isGold = (i + r) % 2 === 0;
+          const len = 10.5;
+          rect(c, poleX, topY - 3, poleX + len + 2, topY + 9, (X, Y, lx, ly) => {
+            const t = (lx - poleX) / len;
+            if (t < 0 || t > 1) return 0;
+            const wave = Math.sin(phase - t * 3.8) * (1.8 * t);
+            const mid = topY + 2.8 + wave;
+            const half = 3.1 * (1 - t * 0.85);
+            if (Math.abs(ly - mid) > half) return 0;
+            return tn(isGold ? M.gold : M.verm, t < 0.45 ? 0.24 : 0.52, X, Y, 0.2);
+          });
+        } else {
+          // Raised spectator arm & staggered waving crimson or gold pleated silk folding fan arcing softly above shoulder
+          const ang = Math.sin(phase) * 0.52;
+          const fx = gx + 3.8 + Math.sin(phase) * 1.8;
+          const fy = gy - 5.2 - Math.abs(Math.sin(phase)) * 1.4;
+          // Raised sleeve connecting shoulder to fan pivot
+          rect(c, Math.min(gx + 1.5, fx) - 0.8, Math.min(gy - 1, fy + 1), Math.max(gx + 1.5, fx) + 0.8, gy + 1.5, (X, Y, lx, ly) => {
+            const t = clamp((ly - (fy + 1)) / Math.max(1, (gy + 1) - (fy + 1)), 0, 1);
+            const ax = fx + (gx + 1.5 - fx) * t;
+            return Math.abs(lx - ax) < 1.15 ? tn(robeRamp, 0.42, X, Y, 0) : 0;
+          });
+          const isRed = (i + r) % 3 !== 0;
+          rect(c, fx - 5.5, fy - 5.5, fx + 5.5, fy + 2.5, (X, Y, lx, ly) => {
+            const dx = lx - fx, dy = ly - (fy + 1.5);
+            const dist = Math.hypot(dx, dy);
+            if (dist < 1.3 || dist > 5.0 || dy > 0.4) return 0;
+            const a = Math.atan2(dx, -dy) - ang;
+            if (Math.abs(a) > 0.86) return 0;
+            if (dist < 2.1) return P.umber[4]!; // dark bamboo fan ribs at pivot
+            const pleat = Math.abs(Math.sin(a * 6.5)) < 0.22 ? 0.18 : 0;
+            return tn(isRed ? M.verm : M.gold, clamp((dx < 0 ? 0.18 : 0.42) + pleat, 0, 1), X, Y, 0.18);
+          });
+        }
+      }
+
+      // Exact progressive P3 atmospheric haze matching `court.crowd` & `court.tiers`
+      const lutRow = r >= 2 ? TIER_FAR : r === 1 ? HAZE1 : TIER_BASE;
+      tint(c, -hw - 8, top - 44, hw + 8, top + 2, () => lutRow);
+    }
+  },
+});
 const HAZE1 = lut("haze", 1);
 const TIER_BASE = lut("day", 1);
 const TIER_FAR = chain2(HAZE1, TIER_BASE);

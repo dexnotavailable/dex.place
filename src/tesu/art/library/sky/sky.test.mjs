@@ -2395,3 +2395,89 @@ test("Round 43 S20: Hoài Phố West Shore / Chùa Cầu harbour sky (72..112 H)
     }
   }
 });
+
+test("Round 44 S21: Pillar Hop lower-abyss Unkai continuity (226..251 H, 0px Kumoji bleed) & Prize Court Launch / Ink Palace East harmony", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const hopDNew = ["sky-unkai-hop-d2", "sky-unkai-hop-d3", "sky-unkai-hop-d4"].map((id) => {
+    const s = byId(id);
+    assert.ok(s && s.plane === "play" && s.under === true && s.reflect === false && s.white === undefined && (s.fade ?? 1) <= 0.10,
+      `${id} exists as zero-bleach play-plane under:true deep Unkai billow`);
+    return s;
+  });
+  const hopHalo = byId("air-halo-pillarhop");
+  assert.ok(hopHalo && hopHalo.plane === "far" && hopHalo.frames === 8 && hopHalo.under === true && hopHalo.reflect === false,
+    "air-halo-pillarhop exists as 8f non-reflective under:true far halo");
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. Deep Unkai billows visible across mid-to-east Pillar Hop (226, 238, 250 H)
+    for (const [xH, yH, id] of [[226, 63.0, "sky-unkai-hop-d2"], [238, 67.5, "sky-unkai-hop-d3"], [250, 73.0, "sky-unkai-hop-d4"]]) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      const [x0, y0, x1, y1] = rectOf(st, byId(id));
+      assert.ok(x1 > 0 && x0 < W && y1 > 0 && y0 < Hf, `${W}x${Hf} Pillar Hop ${xH}H ${id} visible`);
+    }
+    // 0.0px bleed into Kumoji Station, Prize Court Gate, Ink Palace, Kagami, Hoài Phố
+    for (const spId of ["silk-line-top", "court-gate", "hall-door", "catch", "hoai-pho"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of hopDNew) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${spId}`);
+      }
+    }
+
+    // 2. air-halo-pillarhop framed across Prize Court East Launch (196..204 H) & Pillar Hop (214..238 H), 0px Kagami/Hoài Phố bleed
+    for (const [xH, yH] of [[196, 57.2], [204, 57.5], [214, 59.5], [226, 63.0]]) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      const [hx0, hy0, hx1, hy1] = rectOf(st, hopHalo);
+      assert.ok(hx1 > 0 && hx0 < W && hy0 >= 60 && hy1 < Hf * 0.7,
+        `${W}x${Hf} ${xH}H air-halo-pillarhop framing: x=[${hx0.toFixed(0)},${hx1.toFixed(0)}] y=[${hy0.toFixed(0)},${hy1.toFixed(0)}]`);
+      for (const s of allAir) {
+        const [ax0, ay0, ax1, ay1] = rectOf(st, s);
+        if (ax1 > 0 && ax0 < W && ay1 > 0 && ay0 < Hf) {
+          assert.ok(ay0 >= 10, `${W}x${Hf} ${xH}H ${s.id} clipped top edge (y0=${ay0.toFixed(1)})`);
+        }
+      }
+    }
+    for (const spId of ["catch", "hoai-pho"]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      const [hx0, hy0, hx1, hy1] = rectOf(st, hopHalo);
+      assert.ok(hx1 <= 0 || hx0 >= W || hy1 <= 0 || hy0 >= Hf, `${W}x${Hf} air-halo-pillarhop bled into ${spId}`);
+    }
+  }
+});

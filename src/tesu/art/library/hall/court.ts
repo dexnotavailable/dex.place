@@ -744,39 +744,42 @@ export const board = definePainter<BoardP>("court.board", {
       return [A * Math.sin(ph), A * Math.cos(ph) * (Math.PI * 2 * 2.6) / bwid];
     };
     const bannerSilk = isYuki ? YUKI_SILK : SILK;
-    rect(c, bx0 - 4, ty0, bx1 + 12, ty1 + 0.3 * H, (X, Y, lx, ly) => {
-      const v = (ly - ty0) / drop;
-      if (v < 0 || v > 1.16) return 0;
-      const ex = lx - wind(v);
-      const u0 = (ex - bx0) / bwid;
-      const [hgt, slope] = foldAt(u0, v);
-      const u = (ex + hgt * 0.35 * (Math.abs(u0 - 0.5) > 0.42 ? 1 : 0) - bx0) / bwid;
-      if (u < 0 || u > 1) return 0;
-      if (v > 1.0) {
-        if (p.noLanterns) return 0; // animated live silk fringe drawn by court.boardlanterns (Round 29 P9)
-        const th = Math.floor(ex / 2.2);
-        const len = 0.07 + 0.08 * hash(th, 3, 17);
-        if (v - 1.0 > len || ((ex % 2.2) + 2.2) % 2.2 > 1.3) return 0;
-        return mt(M.gold, 0.62 - (v - 1) * 2.5 - slope * 0.6, X, Y, 0.15, 1);
-      }
-      const barSh = v < 0.09 ? -0.18 * (1 - v / 0.09) : 0;
-      const lit = face(0.95, SIDE) * (0.82 - u * 0.16) - slope * 0.72 + barSh;
-      const weave = ((X + Y) % 3 === 0 ? -0.04 : 0) + (vnoise(lx * 0.35, ly * 0.18, 53) - 0.5) * 0.06;
-      if (u < 0.05 || u > 0.95 || v < 0.03 || (v > 0.9 && v < 0.97)) return mt(M.gold, lit * 0.9 + weave, X, Y, 0.15, 1);
-      if (v >= 0.97) return mt(M.verm, lit * 0.6, X, Y, 0.35, 1);
-      if (u < 0.08 || u > 0.92 || (v > 0.86 && v <= 0.9)) return mt(M.gold, lit * 0.55, X, Y, 0.25, 1);
-      const cx = (ex - 0) / (CREST_S * 15), cy = (ly - CREST_CY) / (CREST_S * (isYuki ? 15 : 13));
-      if (isYuki) {
-        const st = yukiThread(cx, cy, lx, ly, lit, X, Y);
-        if (st) return st;
-      } else if (plaques[0] === "dexclient") {
-        const st = lionThread(cx, cy, lx, ly, lit, X, Y);
-        if (st) return st;
-      }
-      const ang = Math.atan2(v - 0.42, (u - 0.5) * 1.1);
-      const ray = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 18) % 2 === 0;
-      return mt(bannerSilk, lit * (ray ? 0.84 : 0.78) + weave, X, Y, 0.0, 1);
-    });
+    // Skip static YUKI tapestry cloth when live breeze-rippling `court.boardlanterns` owns it (zero ghost doubles, Round 44 P24)
+    if (!(p.noLanterns && isYuki)) {
+      rect(c, bx0 - 4, ty0, bx1 + 12, ty1 + 0.3 * H, (X, Y, lx, ly) => {
+        const v = (ly - ty0) / drop;
+        if (v < 0 || v > 1.16) return 0;
+        const ex = lx - wind(v);
+        const u0 = (ex - bx0) / bwid;
+        const [hgt, slope] = foldAt(u0, v);
+        const u = (ex + hgt * 0.35 * (Math.abs(u0 - 0.5) > 0.42 ? 1 : 0) - bx0) / bwid;
+        if (u < 0 || u > 1) return 0;
+        if (v > 1.0) {
+          if (p.noLanterns) return 0; // animated live silk fringe drawn by court.boardlanterns (Round 29 P9)
+          const th = Math.floor(ex / 2.2);
+          const len = 0.07 + 0.08 * hash(th, 3, 17);
+          if (v - 1.0 > len || ((ex % 2.2) + 2.2) % 2.2 > 1.3) return 0;
+          return mt(M.gold, 0.62 - (v - 1) * 2.5 - slope * 0.6, X, Y, 0.15, 1);
+        }
+        const barSh = v < 0.09 ? -0.18 * (1 - v / 0.09) : 0;
+        const lit = face(0.95, SIDE) * (0.82 - u * 0.16) - slope * 0.72 + barSh;
+        const weave = ((X + Y) % 3 === 0 ? -0.04 : 0) + (vnoise(lx * 0.35, ly * 0.18, 53) - 0.5) * 0.06;
+        if (u < 0.05 || u > 0.95 || v < 0.03 || (v > 0.9 && v < 0.97)) return mt(M.gold, lit * 0.9 + weave, X, Y, 0.15, 1);
+        if (v >= 0.97) return mt(M.verm, lit * 0.6, X, Y, 0.35, 1);
+        if (u < 0.08 || u > 0.92 || (v > 0.86 && v <= 0.9)) return mt(M.gold, lit * 0.55, X, Y, 0.25, 1);
+        const cx = (ex - 0) / (CREST_S * 15), cy = (ly - CREST_CY) / (CREST_S * (isYuki ? 15 : 13));
+        if (isYuki) {
+          const st = yukiThread(cx, cy, lx, ly, lit, X, Y);
+          if (st) return st;
+        } else if (plaques[0] === "dexclient") {
+          const st = lionThread(cx, cy, lx, ly, lit, X, Y);
+          if (st) return st;
+        }
+        const ang = Math.atan2(v - 0.42, (u - 0.5) * 1.1);
+        const ray = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 18) % 2 === 0;
+        return mt(bannerSilk, lit * (ray ? 0.84 : 0.78) + weave, X, Y, 0.0, 1);
+      });
+    }
     if (!isYuki && plaques[0] !== "dexclient") emblem(c, plaques[0]!, 0, CREST_CY, CREST_S);
     // the board's legs with bronze shoe collars, carved knee-braced stretcher, & weathered two-step limestone plinths
     for (const lx0 of [-1.1 * H, 1.0 * H]) {
@@ -962,7 +965,7 @@ export const board = definePainter<BoardP>("court.board", {
  */
 export const boardLanterns = definePainter<{ frame?: number }>("court.boardlanterns", {
   bounds() {
-    return [-1.55 * H, -3.25 * H, 1.55 * H, -1.65 * H];
+    return [-1.55 * H, -4.15 * H, 1.55 * H, -1.65 * H];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
@@ -971,23 +974,47 @@ export const boardLanterns = definePainter<{ frame?: number }>("court.boardlante
     const hh = 0.36 * H, hx0 = -bw / 2 - 0.12 * H, hx1 = bw / 2 + 0.12 * H, hy0 = by0 - hh, hy1 = by0 + 3;
     const l0 = hy1 + 2, l1 = l0 + 0.26 * H;
 
-    // 1. Live fluttering golden silk fringe rippling along the bottom edge of the YUKI release banner
+    // 1. Live 8-frame mountain-breeze rippling royal-indigo & gold YUKI crest tapestry + fluttering gold silk fringe
+    //    (replaces static YUKI tapestry cloth cleanly when `court.board` sets `noLanterns: true` -> ZERO ghost doubles! Round 44 P24)
     const poleTop = -4.12 * H;
     const bx0 = -0.76 * H, bx1 = 0.76 * H, ty0 = poleTop + 0.15 * H, ty1 = hy0 - 0.5 * H;
-    const drop = ty1 - ty0;
-    const wind1 = 4 + Math.sin(5); // matches wind(1.0) on court.board exactly
-    rect(c, bx0 - 4, ty1 - 1, bx1 + 14, ty1 + 0.17 * H, (X, Y, lx, ly) => {
+    const bwid = bx1 - bx0, drop = ty1 - ty0;
+    const CREST_S = 3.15 * (drop / (1.9 * H)), CREST_CY = ty0 + drop * 0.46;
+    const windLive = (v: number): number => 3.8 * v ** 1.5 + Math.sin(v * 4.6 - ph) * (2.6 * v * v) + Math.cos(ph + v * 2.2) * (0.9 * v);
+    const foldLive = (u: number, v: number): [number, number] => {
+      const A = 2.0 + 1.45 * Math.sin(v * 2.6 - ph);
+      const fph = u * Math.PI * 2 * 2.6 + Math.sin(u * 7.1 - ph * 0.5) * 0.85 + v * 0.9 - ph;
+      return [A * Math.sin(fph), A * Math.cos(fph) * (Math.PI * 2 * 2.6) / bwid];
+    };
+    rect(c, bx0 - 8, ty0, bx1 + 16, ty1 + 0.19 * H, (X, Y, lx, ly) => {
       const v = (ly - ty0) / drop;
-      if (v <= 1.0 || v > 1.16) return 0;
-      const vt = (v - 1.0) / 0.16;
-      const breeze = Math.sin(ph - (lx - bx0) * 0.055) * (2.2 * vt) + Math.cos(ph * 2 + lx * 0.08) * (0.7 * vt);
-      const ex = lx - wind1 - breeze;
-      if (ex < bx0 || ex > bx1) return 0;
-      const th = Math.floor(ex / 2.2);
-      const len = 0.07 + 0.08 * hash(th, 3, 17);
-      if (v - 1.0 > len || ((ex % 2.2) + 2.2) % 2.2 > 1.3) return 0;
-      const sheen = Math.sin(ph + th * 0.45) * 0.14;
-      return mt(M.gold, clamp(0.72 - (v - 1.0) * 2.4 + sheen, 0.2, 1.05), X, Y, 0.12, 1);
+      if (v < 0 || v > 1.16) return 0;
+      const vc = Math.min(1.0, v);
+      const breeze = v > 1.0 ? Math.sin(ph - (lx - bx0) * 0.055) * (2.4 * (v - 1.0) / 0.16) : 0;
+      const ex = lx - windLive(vc) - breeze;
+      const u0 = (ex - bx0) / bwid;
+      const [hgt, slope] = foldLive(u0, vc);
+      const u = (ex + hgt * 0.35 * (Math.abs(u0 - 0.5) > 0.42 ? 1 : 0) - bx0) / bwid;
+      if (u < 0 || u > 1) return 0;
+      if (v > 1.0) {
+        const th = Math.floor(ex / 2.2);
+        const len = 0.07 + 0.08 * hash(th, 3, 17);
+        if (v - 1.0 > len || ((ex % 2.2) + 2.2) % 2.2 > 1.3) return 0;
+        const sheen = Math.sin(ph + th * 0.45) * 0.14;
+        return mt(M.gold, clamp(0.72 - (v - 1.0) * 2.4 - slope * 0.5 + sheen, 0.2, 1.05), X, Y, 0.12, 1);
+      }
+      const barSh = v < 0.09 ? -0.18 * (1 - v / 0.09) : 0;
+      const lit = face(0.95, SIDE) * (0.82 - u * 0.16) - slope * 0.72 + barSh;
+      const weave = ((X + Y) % 3 === 0 ? -0.04 : 0) + (vnoise(lx * 0.35, ly * 0.18, 53) - 0.5) * 0.06;
+      if (u < 0.05 || u > 0.95 || v < 0.03 || (v > 0.9 && v < 0.97)) return mt(M.gold, lit * 0.9 + weave, X, Y, 0.15, 1);
+      if (v >= 0.97) return mt(M.verm, lit * 0.6, X, Y, 0.35, 1);
+      if (u < 0.08 || u > 0.92 || (v > 0.86 && v <= 0.9)) return mt(M.gold, lit * 0.55, X, Y, 0.25, 1);
+      const cx = ex / (CREST_S * 15), cy = (ly - CREST_CY) / (CREST_S * 15);
+      const st = yukiThread(cx, cy, lx, ly, lit, X, Y);
+      if (st) return st;
+      const ang = Math.atan2(v - 0.42, (u - 0.5) * 1.1);
+      const ray = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 18) % 2 === 0;
+      return mt(YUKI_SILK, lit * (ray ? 0.84 : 0.78) + weave, X, Y, 0.0, 1);
     });
 
     // 2. Subtle sunlit golden glint sweeping across the header Prize Trophy Cup (ccy = (hy0 + hy1) / 2)
@@ -1218,7 +1245,7 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
 export const gongLife = definePainter<{ half: number; gongY: number; h?: number; storey?: number; frame?: number }>("court.gonglife", {
   bounds(p) {
     const topY = p.h ? -p.h + 4 : -p.gongY - 1.34 * H;
-    return [-p.half - 0.38 * H, Math.min(topY, -p.gongY - 1.34 * H), p.half + 0.38 * H, -p.gongY + 0.24 * H];
+    return [-p.half - 0.38 * H, Math.min(topY, -p.gongY - 1.34 * H), p.half + 0.38 * H, -p.gongY + 0.78 * H];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
@@ -1316,6 +1343,66 @@ export const gongLife = definePainter<{ half: number; gongY: number; h?: number;
         if (Math.abs(dx) > w) return 0;
         if (Math.abs(dx) > w - 0.75) return P.umber[5]!;
         return tn(VERM_DAY, dx < 0 ? 0.34 : 0.64, X, Y, 0.15);
+      });
+    }
+
+    // 3. Giant bronze gong sunlit metallic sheen glide & swaying red suspension-cord shimmer (Round 44 P24)
+    const gr = Math.round(0.72 * H);
+    const gcy = -p.gongY;
+    // Gliding sunlit specular arc along the gong's sunward upper-left rolled bronze rim + central raised boss luster
+    const rimAng = -2.18 + Math.sin(ph) * 0.46;
+    const bossPulse = 0.5 + 0.5 * Math.cos(ph - 0.6);
+    rect(c, -gr - 2, gcy - gr - 2, gr + 2, gcy + gr + 2, (X, Y, lx, ly) => {
+      const dx = lx, dy = ly - gcy;
+      const d = Math.hypot(dx, dy) / gr;
+      if (d > 0.995) return 0;
+      // Upper-left rolled bronze rim sunlit glint arc (d in 0.925..0.99)
+      if (d >= 0.925 && d <= 0.99) {
+        const a = Math.atan2(dy, dx);
+        const da = Math.abs(a - rimAng);
+        if (da < 0.28) {
+          const k = 1 - da / 0.28;
+          if (k > 0.62 && d > 0.945) return P.paper[0]!;
+          return k > 0.30 ? P.gold[0]! : P.gold[1]!;
+        }
+      }
+      // Subtle gliding diagonal specular highlight across the raised central bronze boss (d < 0.19)
+      if (d < 0.19) {
+        const nx = dx / (gr * 0.19), ny = dy / (gr * 0.19);
+        const glintPos = -0.38 + Math.sin(ph) * 0.28;
+        const distG = Math.hypot(nx - glintPos, ny + 0.42);
+        if (distG < 0.48 && bossPulse > 0.28) {
+          return distG < 0.22 && bossPulse > 0.64 ? P.paper[0]! : P.gold[0]!;
+        }
+      }
+      // Faint metallic shimmer sweeping across the middle hammered bronze ring (d ~ 0.62) on the sunward arc
+      if (Math.abs(d - 0.62) < 0.022 && dx < 0 && dy < 0) {
+        const a = Math.atan2(dy, dx);
+        if (Math.abs(a - (rimAng + 0.12)) < 0.22 && ((X + Y) & 1) === 0) return P.gold[0]!;
+      }
+      return 0;
+    });
+    // Twin small fluttering crimson-and-gold cord tie-knots & sunlit silk shimmer where both gong cords meet the upper beam
+    for (const [ci, side] of ([-1, 1] as const).entries()) {
+      const ax = side * gr * 0.55;
+      const cPh = ph + ci * 1.3;
+      const cordBot = gcy - gr * 0.85;
+      // Gliding sunlit silk highlight bead traveling gently along each crimson suspension cord
+      const beadT = ((f / 8) + ci * 0.45) % 1;
+      const bx = ax * (1 - 0.1 * beadT);
+      const by = mTop + (cordBot - mTop) * beadT;
+      c.buf.set(Math.round(c.X(bx)), Math.round(c.Y(by)), P.red[0]!);
+      c.buf.set(Math.round(c.X(bx)), Math.round(c.Y(by + 1)), P.gold[1]!);
+      // Small crimson-and-gold cord knot & fluttering ribbon tail tucked neatly at the upper beam tie point
+      const tailLen = 13;
+      rect(c, ax - 5, mTop, ax + 6, mTop + tailLen + 2, (X, Y, lx, ly) => {
+        const vv = clamp((ly - mTop) / tailLen, 0, 1);
+        const tx = ax + side * 2.4 + Math.sin(cPh - vv * 3.0) * (2.2 * vv);
+        const dx = lx - tx;
+        if (vv < 0.24) return Math.abs(lx - ax) < 2.2 ? (ly < mTop + 2 ? P.gold[0]! : P.red[1]!) : 0;
+        const hw = 1.25 * (1 - vv * 0.35);
+        if (Math.abs(dx) > hw) return 0;
+        return tn(VERM_DAY, dx < 0 ? 0.28 : 0.60, X, Y, 0.12);
       });
     }
   },

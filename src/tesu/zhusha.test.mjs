@@ -1160,6 +1160,55 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
     assert.ok(gVfx.some((v) => v.id === "ring.redOut" && v.params?.flat === 1), "Enrage emits fiery crimson-gold circular shockwave halo");
     assert.equal(gVfx.some((v) => v.id === "ring.halo" && v.params?.flat === 1 && v.delay === 7), !reduced, "Enrage secondary concentric halo honors reducedMotion");
     assert.ok(gVfx.some((v) => v.id === "flash.red") && gVfx.some((v) => v.id === "sparks.red"), "Enrage emits crimson crest flash & fiery spark burst");
+
+    // 15. Round 44 G25: Imperial Lion ring-rope Sweep brake limestone dust & golden-crimson paw sparks + ring-clamped stagger skid (reducedMotion-safe)
+    pG.hitboxes = () => [];
+    pG.body.x = 179.5 * H; // west side of ring so enraged mod===0 sweep brakes against the west red rope
+    gVfx.length = 0;
+    let sawSweep = false;
+    for (let i = 0; i < 160; i++) {
+      cG.tick();
+      const ph = cG.state_().phase;
+      if (ph === "sweep") sawSweep = true;
+      else if (sawSweep && ph === "walk") break;
+    }
+    assert.ok(sawSweep, "Enraged Lion executes Sweeping Lunge toward red ring rope");
+    const brakeDusts = gVfx.filter((v) => v.id === "dust.kick" && v.colour === "#dcd4c7");
+    const brakeSparks = gVfx.filter((v) => v.id === "sparks.hit" && v.colour === "#f6cf66" && v.edge === "#d83154");
+    const brakeRings = gVfx.filter((v) => v.id === "ring.dust" && v.colour === "#dcd4c7");
+    assert.ok(brakeDusts.length >= (reduced ? 1 : 3), `Sweep ring-rope brake emits limestone skid dust (reduced=${reduced}, got ${brakeDusts.length})`);
+    assert.ok(brakeSparks.length >= (reduced ? 1 : 2), `Sweep ring-rope brake emits golden-crimson paw sparks (reduced=${reduced}, got ${brakeSparks.length})`);
+    assert.ok(brakeRings.length >= 1, "Sweep brake emits grounded limestone ring.dust");
+
+    // Now push Lion to sliver HP to verify stagger skid-back, brake dust/sparks, ring clamp, and idle settle
+    gVfx.length = 0;
+    const boxS = cG.foes()[0];
+    pG.facing = 1;
+    pG.hitboxes = () => [{ box: boxS, hb: { damage: 120, group: "stagger-test#1", hitstop: 2, knockback: [2, 0], heavy: true } }];
+    cG.tick();
+    pG.hitboxes = () => [];
+    assert.equal(cG.state, "stagger", "Lion enters stagger at sliver HP");
+    const xAtStagger = gSprites.get("champion").x;
+    for (let i = 0; i < 12; i++) {
+      cG.tick();
+      const cx = gSprites.get("champion").x;
+      assert.ok(cx >= 179 * H && cx <= 189 * H, `stagger skid tick ${i} keeps champion x=${cx} strictly inside drawn rope ring`);
+    }
+    const xAfterSkid = gSprites.get("champion").x;
+    if (reduced) {
+      assert.equal(xAfterSkid, xAtStagger, "reducedMotion disables stagger skid displacement");
+    } else {
+      assert.ok(xAfterSkid > xAtStagger + 4, `stagger skid-back glides Lion cleanly (${xAtStagger} -> ${xAfterSkid})`);
+    }
+    const stagDusts = gVfx.filter((v) => v.id === "dust.kick" && v.colour === "#dcd4c7");
+    const stagSparks = gVfx.filter((v) => v.id === "sparks.hit" && v.colour === "#f6cf66" && v.edge === "#d83154");
+    assert.ok(stagDusts.length >= (reduced ? 1 : 3), `Stagger emits limestone skid dust puffs (reduced=${reduced}, got ${stagDusts.length})`);
+    assert.ok(stagSparks.length >= (reduced ? 1 : 2), `Stagger emits golden-crimson paw sparks (reduced=${reduced}, got ${stagSparks.length})`);
+    // Once settled after 10 ticks, stagger emits 0 VFX & 0 motion (0.0 ms idle cost)
+    gVfx.length = 0;
+    for (let i = 0; i < 10; i++) cG.tick();
+    assert.equal(gVfx.length, 0, "Settled stagger loop emits zero idle VFX");
+    assert.equal(gSprites.get("champion").x, xAfterSkid, "Settled stagger holds position cleanly");
   }
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

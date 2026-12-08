@@ -541,9 +541,11 @@ code, kbd, pre, .prose code, .prose kbd, .verify__line code { font-size: 1em; fo
 .ftr { background: #fff; border-top: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); margin-top: 0; }
 .sheet--column .jetty { border-top: var(--bw) solid var(--ink); }
 /* Clean crisp ink top border instead of blurry white airbrush fade on the full-bleed Way-4 world window. */
-/* the header's row lines up with the papers' content (the left papers' start, the right papers' end) */
+/* the header's row lines up with the page's content column (1920px band+window on column pages, 1400px on posts,
+   and exact --wrap 1084px on centered deep pages like /yuki/, /docs/<doc>/, /gallery/01/, /projects/<id>/) */
 @media (min-width: 1100px) {
-  .hdr__in { max-width: calc(var(--col) + var(--win-gap) + 1080px); }
+  .sheet--column .hdr__in { max-width: calc(var(--col) + var(--win-gap) + 1080px); }
+  .sheet--page:has(.page--post) .hdr__in { max-width: 1400px; }
 }
 .ftr__mark { color: var(--ink); }
 .ftr__nav a { font-weight: 400; }

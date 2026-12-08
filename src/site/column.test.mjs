@@ -902,6 +902,11 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(docsCss, /\.nsfw \.nsfw__hide:hover \{ --btn-bg: rgb\(14 11 20 \/ 0\.94\); --btn-fg: #fff; --px-a: var\(--yellow\); \}/);
   assert.match(colCss, /@media \(max-height: 520px\) and \(min-width: 680px\) \{[\s\S]*?\.jetty__paper \{ width: min\(calc\(100% - 32px\), 336px\);/);
   assert.match(galCss, /\.art__link, \.art__open, \.film__link \{ transition: none; \}/);
+  // Round 44 guards: ST23 100% zero-leak prefers-reduced-motion (.readbar gated on no-preference) and
+  // ultra-wide 2560px content-aligned .hdr__in scoping (.sheet--column vs .page--post vs centered --wrap pages)
+  assert.match(docsCss, /@media \(prefers-reduced-motion: no-preference\) \{\s*@supports \(animation-timeline: scroll\(\)\) \{\s*\.readbar \{/);
+  assert.match(v2Css, /\.sheet--column \.hdr__in \{ max-width: calc\(var\(--col\) \+ var\(--win-gap\) \+ 1080px\); \}/);
+  assert.match(v2Css, /\.sheet--page:has\(\.page--post\) \.hdr__in \{ max-width: 1400px; \}/);
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

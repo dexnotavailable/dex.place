@@ -442,8 +442,10 @@
 .readbar i { flex: 1; background: var(--yellow); }
 .readbar i:nth-child(2) { background: var(--magenta); }
 .readbar i:nth-child(3) { background: var(--mint); }
-@supports (animation-timeline: scroll()) {
-  .readbar { display: flex; animation: readbar auto linear both; animation-timeline: scroll(root block); }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .readbar { display: flex; animation: readbar auto linear both; animation-timeline: scroll(root block); }
+  }
 }
 @keyframes readbar { from { scale: 0 1; } to { scale: 1 1; } }
 

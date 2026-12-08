@@ -127,6 +127,22 @@ export function palace(b: WorldBuilder): void {
   });
   b.sprite({ id: "palace-forecourt-vines-w", plane: "play", kind: "swayvine", x: h(144.85), y: FLOOR_Y + h(1.85), p: { w: 84, h: 48, count: 4, phase: 0.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 616 });
   b.sprite({ id: "palace-forecourt-vines-e", plane: "play", kind: "swayvine", x: h(146.95), y: FLOOR_Y + h(2.10), p: { w: 90, h: 46, count: 4, phase: 2.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 617 });
+  // 1b-iii. Round 44 W23: Dry mossy karst cliff-corbel rockwork (`cliffcorbel`, 0 flat bottom, 0 waterline cyan, 0 P.ink)
+  //         & draping alpine cliff vines softening Ink Palace's eastern stone terrace masonry-to-cliff join
+  //         (156..166 H, strictly below FLOOR_Y & west of Prow Stair 170 H!)
+  b.sprite({
+    id: "palace-east-cliff-heap-w", plane: "play", kind: "cliffcorbel",
+    x: h(157.80), y: FLOOR_Y + h(2.18), p: { w: 152, h: 46 },
+    frames: 1, fps: 1, reflect: false, seed: 7919 * 618,
+  });
+  b.sprite({
+    id: "palace-east-cliff-heap-e", plane: "play", kind: "cliffcorbel",
+    x: h(163.80), y: FLOOR_Y + h(2.15), p: { w: 162, h: 48 },
+    frames: 1, fps: 1, reflect: false, seed: 7919 * 619,
+  });
+  b.sprite({ id: "palace-east-vines-1", plane: "play", kind: "swayvine", x: h(156.40), y: FLOOR_Y + h(1.92), p: { w: 84, h: 48, count: 4, phase: 0.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 620 });
+  b.sprite({ id: "palace-east-vines-2", plane: "play", kind: "swayvine", x: h(161.40), y: FLOOR_Y + h(2.02), p: { w: 88, h: 46, count: 4, phase: 2.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 621 });
+  b.sprite({ id: "palace-east-vines-3", plane: "play", kind: "swayvine", x: h(165.40), y: FLOOR_Y + h(1.96), p: { w: 86, h: 48, count: 4, phase: 4.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 622 });
 
   // 1c. Grounded forecourt bamboo grove rising from palace-terrace-seam's mossy flagstone ledge,
   //     swaying gently in the mountain breeze beside Tomoe (Round 26 P6: 8-frame sinusoidal sway!)

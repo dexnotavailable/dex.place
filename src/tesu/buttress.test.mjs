@@ -1897,3 +1897,76 @@ test("Round 43 W22: Shiraito 37-deg ramp wet-moss rockwork, Ink Palace forecourt
     assert.ok(diff >= minDiff, `W22 ${id} must animate crisply f0->f2 (diff=${diff}px)`);
   }
 });
+
+test("Round 44 W23: Hoai Pho West Shore quay & back-lagoon stilt waterline depth + Ink Palace east terrace cliff corbels", () => {
+  const world = buildWorld();
+
+  // 1. Hoai Pho West Shore stone quay wet tide darkening & sky-jade meniscus (0 P.ink, 0 P.cloud[0] chalk blobs)
+  for (let i = 0; i < 6; i++) {
+    const sp = world.sprites.find((s) => s.id === `hp-west-quay-wet-${i}`);
+    assert.ok(sp && sp.plane === "front" && sp.kind === "lagoonwetbase" && sp.p?.kind === "quay" && sp.frames === 8 && sp.fps === 5 && sp.reflect === false, `W23 hp-west-quay-wet-${i} registered cleanly`);
+  }
+  const qSample = world.sprites.find((s) => s.id === "hp-west-quay-wet-1");
+  const qb = painter("lagoonwetbase").bounds(qSample.p);
+  const qf0 = new IdxBuf(Math.ceil(qb[2] - qb[0]) + 4, Math.ceil(qb[3] - qb[1]) + 4, Math.floor(qb[0]) - 2, Math.floor(qb[1]) - 2);
+  const qf2 = new IdxBuf(qf0.w, qf0.h, qf0.ox, qf0.oy);
+  painter("lagoonwetbase").paint(ctxFor(qf0, 1, 0, 0, qSample.seed), { ...qSample.p, frame: 0 });
+  painter("lagoonwetbase").paint(ctxFor(qf2, 1, 0, 0, qSample.seed), { ...qSample.p, frame: 2 });
+  let qDiff = 0, qInk = 0, qChalk = 0, qDamp = 0;
+  for (let i = 0; i < qf0.px.length; i++) {
+    if (qf0.px[i] !== qf2.px[i]) qDiff++;
+    if (qf0.px[i] === P.ink || qf2.px[i] === P.ink) qInk++;
+    if (qf0.px[i] === P.cloud[0] || qf2.px[i] === P.cloud[0]) qChalk++;
+    if (qf0.px[i] === P.karst[6] || qf0.px[i] === P.karst[7]) qDamp++;
+  }
+  assert.equal(qInk, 0, `W23 West Shore quay wet base paints 0 P.ink (got ${qInk})`);
+  assert.equal(qChalk, 0, `W23 West Shore quay meniscus paints 0 chalk-white P.cloud[0] blobs (got ${qChalk})`);
+  assert.ok(qDamp >= 60, `W23 West Shore quay paints damp capillary stone darkening (got ${qDamp}px)`);
+  assert.ok(qDiff >= 40, `W23 West Shore quay meniscus animates cleanly f0->f2 (diff=${qDiff}px)`);
+
+  // 2. Hoai Pho 10 recessed back-lagoon stilt waterline bases (plane: back, fade: 0.28, 0 P.ink, 0 chalk blobs)
+  for (let i = 0; i < 10; i++) {
+    const sp = world.sprites.find((s) => s.id === `hp-bg-wetbase-${i}`);
+    assert.ok(sp && sp.plane === "back" && sp.kind === "lagoonwetbase" && sp.p?.kind === "stilt" && sp.fade === 0.28 && sp.frames === 8 && sp.reflect === false, `W23 hp-bg-wetbase-${i} registered cleanly`);
+  }
+  const sSample = world.sprites.find((s) => s.id === "hp-bg-wetbase-6");
+  const sb = painter("lagoonwetbase").bounds(sSample.p);
+  const sf0 = new IdxBuf(Math.ceil(sb[2] - sb[0]) + 4, Math.ceil(sb[3] - sb[1]) + 4, Math.floor(sb[0]) - 2, Math.floor(sb[1]) - 2);
+  const sf2 = new IdxBuf(sf0.w, sf0.h, sf0.ox, sf0.oy);
+  painter("lagoonwetbase").paint(ctxFor(sf0, 1, 0, 0, sSample.seed), { ...sSample.p, frame: 0 });
+  painter("lagoonwetbase").paint(ctxFor(sf2, 1, 0, 0, sSample.seed), { ...sSample.p, frame: 2 });
+  let sDiff = 0, sInk = 0, sChalk = 0;
+  for (let i = 0; i < sf0.px.length; i++) {
+    if (sf0.px[i] !== sf2.px[i]) sDiff++;
+    if (sf0.px[i] === P.ink || sf2.px[i] === P.ink) sInk++;
+    if (sf0.px[i] === P.cloud[0] || sf2.px[i] === P.cloud[0]) sChalk++;
+  }
+  assert.equal(sInk, 0, `W23 recessed lagoon stilt waterline paints 0 P.ink (got ${sInk})`);
+  assert.equal(sChalk, 0, `W23 recessed lagoon stilt waterline paints 0 chalk-white P.cloud[0] blobs (got ${sChalk})`);
+  assert.ok(sDiff >= 30, `W23 recessed lagoon stilt meniscus animates cleanly f0->f2 (diff=${sDiff}px)`);
+
+  // 3. Ink Palace eastern stone terrace mossy karst cliff corbels & swaying cliff vines (156..166 H, clear of Prow Stair, 0 P.ink, 0 waterline cyan)
+  for (const id of ["palace-east-cliff-heap-w", "palace-east-cliff-heap-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "cliffcorbel" && sp.x >= h(156) && sp.x <= h(166) && sp.y > h(58.5) && sp.reflect === false, `W23 ${id} registered cleanly west of Prow Stair & below FLOOR_Y`);
+    const cb = painter("cliffcorbel").bounds(sp.p);
+    const cBuf = new IdxBuf(Math.ceil(cb[2] - cb[0]) + 4, Math.ceil(cb[3] - cb[1]) + 4, Math.floor(cb[0]) - 2, Math.floor(cb[1]) - 2);
+    painter("cliffcorbel").paint(ctxFor(cBuf, 1, 0, 0, sp.seed), sp.p);
+    let cInk = 0, cJade = 0, cKarst = 0;
+    const jadeSet = new Set(P.jade);
+    const karstSet = new Set(P.karst);
+    for (let i = 0; i < cBuf.px.length; i++) {
+      const v = cBuf.px[i];
+      if (v === P.ink) cInk++;
+      if (jadeSet.has(v)) cJade++;
+      if (karstSet.has(v)) cKarst++;
+    }
+    assert.equal(cInk, 0, `W23 ${id} paints 0 P.ink (got ${cInk})`);
+    assert.equal(cJade, 0, `W23 ${id} dry cliff corbel paints 0 waterline P.jade pixels (got ${cJade})`);
+    assert.ok(cKarst >= 1800, `W23 ${id} paints stratified cool-slate karst rockwork (got ${cKarst}px)`);
+  }
+  for (const id of ["palace-east-vines-1", "palace-east-vines-2", "palace-east-vines-3"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "swayvine" && sp.frames === 6 && sp.x >= h(156) && sp.x <= h(166) && sp.reflect === false, `W23 ${id} registered cleanly`);
+  }
+});

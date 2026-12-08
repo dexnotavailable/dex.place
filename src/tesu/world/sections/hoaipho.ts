@@ -330,6 +330,22 @@ export function hoaipho(b: WorldBuilder): void {
   b.sprite({ id: "hp-quay-lap-corner", plane: "front", kind: "sky.lapfoam", x: h(100.18), y: HARBOUR_Y, p: { w: 56, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(376) });
   b.sprite({ id: "hp-bridge-lap-w",    plane: "front", kind: "sky.lapfoam", x: h(156.00), y: HARBOUR_Y, p: { w: 62, amp: 2.0 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(377) });
   b.sprite({ id: "hp-bridge-lap-e",    plane: "front", kind: "sky.lapfoam", x: h(162.00), y: HARBOUR_Y, p: { w: 62, amp: 2.0 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(378) });
+  // Round 44 W23: Wet stone tide darkening & translucent sky-jade waterline meniscus along Hoài Phố's West Shore stone quay (74..98 H)
+  const westQuayLaps: [number, number, number][] = [
+    [75.4, 180, 0.3],
+    [80.2, 196, 1.4],
+    [84.8, 190, 2.5],
+    [89.4, 196, 3.6],
+    [94.0, 186, 4.7],
+    [97.8, 152, 5.5],
+  ];
+  westQuayLaps.forEach(([xH, w, phase], i) => {
+    b.sprite({
+      id: `hp-west-quay-wet-${i}`, plane: "front", kind: "lagoonwetbase",
+      x: h(xH), y: HARBOUR_Y, p: { w, kind: "quay", phase },
+      frames: 8, fps: 5, reflect: false, seed: hpSeed(482 + i),
+    });
+  });
   let pileLapSeed = 380;
   const addPileLapFoam = (baseX: number, plan: ReturnType<typeof jettyPlan>, prefix: string, minLocalX: number, maxLocalX: number): void => {
     plan.piles.forEach((q, i) => {
@@ -420,6 +436,13 @@ export function hoaipho(b: WorldBuilder): void {
     // Cool atmospheric aerial recession (fade: 0.28) separates far-shore lagoon stilt houses behind
     // crisp high-contrast foreground quay buildings, lanterns & anime locals (Round 29 Directive 3)
     hpArt(b, `hp-bg-house-${i}`, "back", part, x, HARBOUR_Y, { reach: 420, flip, reflect: true, fade: 0.28, seed: nextSeed() });
+    // Round 44 W23: Subtle damp stilt darkening & broken translucent sky-jade meniscus hugging each recessed lagoon stilt base
+    const stiltW = part.includes("shophouse") ? 186 : 164;
+    b.sprite({
+      id: `hp-bg-wetbase-${i}`, plane: "back", kind: "lagoonwetbase",
+      x, y: HARBOUR_Y, p: { w: stiltW, kind: "stilt", phase: i * 0.72 },
+      frames: 8, fps: 5, fade: 0.28, reflect: false, seed: hpSeed(470 + i),
+    });
   });
   b.piece("back", "plain", h(40), HARBOUR_Y, { w: 14500, foot: 400, ramp: "pine", amp: 6, fadeEnd: 600 }, { z: 0, seed: nextSeed() });
   b.piece("mid", "plain", h(20), HARBOUR_Y, { w: 7000, foot: 400, ramp: "range", amp: 18 }, { z: 0, seed: nextSeed() });
