@@ -295,6 +295,13 @@ export class Opening {
     return cameraAt(this.T, { x, W: h.frameW(), H: h.frameH(), world: (v) => h.framing(v), released: this.released, reduced: this.reducedMotion, way: this.way });
   }
 
+  /** (Dex 12-09, pop-in) The frame the opening will ask for dt seconds from now (her x then), or null past the hand-back. */
+  cameraAhead(dt: number): Shot | null {
+    if (!this.active) return null;
+    const h = this.host, T = this.T + dt;
+    return cameraAt(T, { x: herXH(T) * 96, W: h.frameW(), H: h.frameH(), world: (v) => h.framing(v), released: this.released, reduced: this.reducedMotion, way: this.way });
+  }
+
   /** Her step's phase (radians) while she walks or runs, for the ofuda's bob; null when she stands. */
   bob(): number | null {
     const T = this.T, ph = herPhase(T);

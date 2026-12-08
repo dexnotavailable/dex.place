@@ -572,7 +572,10 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   const winSrc = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
   assert.match(winSrc, /export function prewarmHeroSky\(\)/);
   assert.match(winSrc, /const syncReady = win\.visible && bandImgsReady\(win\);/);
-  assert.match(winSrc, /if \(moving && !bandImgsReady\(win\)\)/);
+  // (Dex 12-09, pop-in) a band on or near the screen is finished while the page moves (a piece a frame), never left
+  // blank until the scroll stops
+  assert.match(winSrc, /item\.win\.visible \|\| nearView\(item\.win, 1\.5\)/);
+  assert.match(winSrc, /\{ rootMargin: "150% 0px" \}/);
   assert.match(winSrc, /water: \{ y: 0\.80, tones: GORGE_LAKE \}/);
   assert.match(world, /let warmUrgent = location\.hash === "#world";/);
   assert.match(world, /a\[href='#world'\][^]*?new CustomEvent\("dex:warmworld"\)/);
@@ -653,7 +656,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(sky, /const cutRow = Math\.max\(0, Math\.min\(art\.img\.height - 1, horizon - artTop\)\);/);
   assert.match(sky, /ctx\.fillRect\(sx - 2, horizon, sw \+ 4, 1\);/);
   assert.match(world, /window\.scrollY < docMaxY \* 0\.72/);
-  assert.match(world, /const breathMs = covered \|\| deep \? 6500 : 2500;/);
+  assert.match(world, /const breathMs = covered \|\| deep \? 6500 : 400;/);
   assert.match(col, /!isScrolling\(650\) && \(!lastScrollAt \|\| now - lastScrollAt >= 650\)/);
   const enterSrc = readFileSync(new URL("./motion/enter.ts", import.meta.url), "utf8");
   assert.match(enterSrc, /const breathMs = deepCovered \? 6500 : 2500;/);

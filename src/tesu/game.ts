@@ -1113,6 +1113,7 @@ export class TesuGame {
     this.opening.tick();
     this.warmStream();
     this.warmFall();
+    this.warmJettySprites();
     this.feel.realTick();
     this.vfx.realTick();
     this.simAcc += this.feel.slowFactor;
@@ -1627,6 +1628,40 @@ export class TesuGame {
     return this.landed?.() ?? [this.r.iw, this.r.ih];
   }
 
+  /**
+   * (Dex 12-09, pop-in) The frame the page's jetty window will hold (way 4's first, as framing() makes it for a bottom
+   * hold), asked for ahead while the world waits at the top. Where the page puts her: its usual placing (measured 12-09:
+   * her soles a quarter across and three quarters down on a wide screen, near the middle on a phone; 1.32 css px per art
+   * px), until it holds the jetty itself.
+   */
+  private jettyCam(): CamState {
+    const W = this.r.iw, Hf = this.r.ih;
+    const v = this.holdView.way === "bottom" ? this.holdView : W / Hf < 0.8 ? { fx: 0.42, fy: 0.65, artCss: 1.32 } : { fx: 0.24, fy: 0.74, artCss: 1.32 };
+    const x = BEATS.her.catchXH * H;
+    const y = this.collision.groundBelow(x, -1e9)?.y ?? 0;
+    const s0 = keysAt(BEATS.camera.bottom.from, x, W, Hf, "bottom");
+    const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+    const zoom = v.artCss > 0 ? (v.artCss * dpr) / ((this.r.presenter.rect.scale || 1) * ART_PX) : s0.zoom;
+    return { cx: x - ((v.fx - 0.5) * W) / zoom, cy: y, zoom, anchor: v.fy, horizon: s0.horizon + (v.fy - s0.anchor), W, H: Hf };
+  }
+
+  /**
+   * (Dex 12-09, pop-in) The jetty window's sprites (her catch pose, the jetty's own things): their drawings are asked for
+   * while the world waits at the top, one plane every third of a second, so the window opens on them at once.
+   */
+  private jettyWarmAt = 0;
+  private warmJettySprites(): void {
+    if (!this.holding || this.holdView.way === "bottom" || this.loading || this.tick % 20 || this.isScrollPaused()) return;
+    if (this.jettyWarmAt >= PLANE_IDS.length * 3) return;
+    const id = PLANE_IDS[this.jettyWarmAt % PLANE_IDS.length]!;
+    this.jettyWarmAt++;
+    const jc = this.jettyCam();
+    this.planeSprites(id, false, jc);
+    const look = this.look(id, this.atmosAt(jc.cx, jc.cy));
+    this.sprites.ask(this.spUnder, jc, look, this.time);
+    this.sprites.ask(this.spOver, jc, look, this.time);
+  }
+
   private warmPlan(): { plan: WarmTile[]; gateMax: number; budget: number } {
     const [W, Hf] = this.openingFrame();
     const reduced = this.feel.reducedMotion;
@@ -1646,6 +1681,20 @@ export class TesuGame {
         const rank = widest ? 0 : from < walkFrom ? 1 : skip ? 2 : from >= cam.easeIn.from ? 5 : from >= cam.whip.from ? 3 : 4;
         // (on screen until the next sample)
         plan.push({ id: t.id, lv: t.lv, tx: t.tx, ty: t.ty, k, from, until: until + 0.25, rank });
+      }
+    }
+    // (Dex 12-09, pop-in) way 4's first frame, the website's jetty window at the foot of the page: asked for with the
+    // skip's landing (rank 2), so the reader who scrolls down finds its plates painted instead of "still loading"; kept
+    // for way 4's first second (while the world waits, the store keeps every plan tile)
+    const jc = this.jettyCam(), jT = cam.bottom.from;
+    for (const id of PLANE_IDS) {
+      if (id === "near" && jc.zoom > 1.6) continue;
+      const sp = tileSpanOf(jc, id, levelOfPlane(jc, id, this.levels.get(id)!), 0, jc.H);
+      // (one tile wider each side: the page places her a little differently on each screen)
+      for (let ty = sp.ty0; ty <= sp.ty1; ty++) {
+        for (let tx = sp.tx0 - 1; tx <= sp.tx1 + 1; tx++) {
+          plan.push({ id, lv: sp.level, tx, ty, k: `${id}|${sp.level}|${tx}|${ty}`, from: jT, until: jT + 1, rank: 2 });
+        }
       }
     }
     plan.sort((a, b) => a.rank - b.rank || a.from - b.from);
@@ -1768,6 +1817,28 @@ export class TesuGame {
     }
     const T = o.T;
     st.keepT = T;
+    // (Dex 12-09, pop-in: "during cutscenes") the frame a second and a half ahead is asked for too, every plane: the
+    // plan leaves out the near plane when the shot is close (openingTiles), and her own x can run off the sampled path;
+    // measured 12-09: the near and back planes drew holes for a few frames as the walk began (T 23-24.5)
+    // and its sprites' drawings, three seconds ahead as well (the whip-out reaches the widest frame, its many sprites
+    // all coming in at once, in two seconds: measured 12-09, six were still being painted as TESU came up)
+    if (this.tick % 10 === 3 && !this.manual && !this.isScrollPaused()) {
+      const lead = this.tick % 20 === 3 ? 1.5 : 3;
+      const ahead = o.cameraAhead(lead);
+      if (ahead) {
+        const c = this.aheadCam, [W, Hf] = this.openingFrame();
+        c.cx = ahead.cx; c.cy = this.player.body.y; c.zoom = ahead.zoom; c.anchor = ahead.anchor; c.horizon = ahead.horizon; c.W = W; c.H = Hf;
+        if (lead < 2) this.prefetchCam(c, false, 3);
+        const a = this.atmosAt(c.cx, c.cy);
+        for (const id of PLANE_IDS) {
+          this.planeSprites(id, false, c);
+          if (!this.spUnder.length && !this.spOver.length) continue;
+          const look = this.look(id, a);
+          this.sprites.ask(this.spUnder, c, look, this.time + lead);
+          this.sprites.ask(this.spOver, c, look, this.time + lead);
+        }
+      }
+    }
     if (this.tick % 6) return;
     let room = w.budget - st.keptLayers();
     // first what is on screen within two seconds, whatever it is for; then by what it is for, each its lead ahead
@@ -2144,6 +2215,30 @@ export class TesuGame {
       }
     }
     if (!this.manual && !this.isScrollPaused()) this.store.pump(6, 24);
+  }
+
+  /**
+   * (Dex 12-09, pop-in: "same for in the world") the sprites just past the frame's edges have their drawings asked for
+   * before they come in (a painted sprite is otherwise painted only once within a quarter frame of the edge, and on a
+   * slow machine a fast run reached it first): every sixth tick a frame-wide look beside the frame, on the side she is
+   * heading (both sides in turn when still), asks without drawing.
+   */
+  private aheadCam: CamState = { cx: 0, cy: 0, zoom: 1, anchor: 0.5, horizon: 0.5, W: 1, H: 1 };
+  private aheadTurn = 0;
+  private warmSpritesAhead(cam: CamState, motion: PrefetchMotion): void {
+    if (this.manual || this.holding || this.loading || this.tick % 6 || this.isScrollPaused()) return;
+    const side = motion.moveRight ? 1 : motion.moveLeft ? -1 : (this.aheadTurn++ & 1 ? 1 : -1);
+    const c = this.aheadCam;
+    Object.assign(c, cam);
+    c.cx = cam.cx + (side * 0.85 * cam.W) / Math.max(0.05, cam.zoom);
+    const a = this.atmosAt(c.cx, c.cy);
+    for (const id of PLANE_IDS) {
+      this.planeSprites(id, false, c);
+      if (!this.spUnder.length && !this.spOver.length) continue;
+      const look = this.look(id, a);
+      this.sprites.ask(this.spUnder, c, look, this.time);
+      this.sprites.ask(this.spOver, c, look, this.time);
+    }
   }
 
   /** Small place names, once each per visit, as she crosses into a place. */
@@ -2797,6 +2892,7 @@ export class TesuGame {
       const pd = this.planeQuads(cam, id, 0, Hf, a, !this.manual, motion, false);
       if (!pd.complete) allComplete = false;
     }
+    this.warmSpritesAhead(cam, motion);
     // Pre-warm all Prize Court actor/champion frames on court entry or during a bout so dramatic poses
     // (stagger frame 6, ceremonial bow frame 7, unmasked performers frame 8) never fall back to idle frame 0.
     if (this.court.busy || (pb.x >= 166 * H && pb.x <= 198 * H && pb.y < 80 * H)) {

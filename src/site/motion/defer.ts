@@ -4,7 +4,7 @@
 // first screen, not the whole wall. They are released once the page's lead
 // images (fetchpriority="high": the lead tile, or the largest on the first
 // screen, render/layout.ts ARRIVAL) have landed, so they never compete with
-// them, and then only as they come within half a screen of view; those marked
+// them, and then as they come within two screens of view (moving or not); those marked
 // data-defer="lead" (the film strip, small and inside its own scroller, where
 // the page's scroll position says nothing; and the other tiles on the first
 // screen, ARRIVAL) as soon as the lead images have landed, and the rest only
@@ -12,7 +12,7 @@
 // Without this module the <noscript> copies show, and if main.ts never runs
 // the head script (render/layout.ts) releases them all.
 
-import { isScrolling, whenScrollIdle } from "./quiet.ts";
+import { isScrolling } from "./quiet.ts";
 
 /** Moves a deferred <picture>'s (or <img>'s) sources into place; the browser then picks and loads. */
 export function release(el: Element | null): void {
@@ -77,55 +77,23 @@ export function initDefer(): void {
   };
   const watch = (rest: HTMLElement[]): void => {
     if (!rest.length) return;
-    // Stagger off-screen gallery image prefetches while idle so flying past Gallery stays 60-180 FPS with zero
-    // mid-scroll fetches (reqsDuringScroll: []), yet unpack currently-in-viewport tiles immediately (~130 ms after
-    // scroll stops + 2 still rAFs) so jumping straight to #gallery on mobile never shows blank white boxes.
+    // (Dex 12-09, pop-in: "i scroll then i see something pop in") tiles are released as they come within the
+    // observer's reach (two screens ahead), moving or not; the fetch and the decode are off the main thread, so they have
+    // landed before they show and the wall never sits as blank boxes that fill in after the page stops.
     const inView = (el: HTMLElement): boolean => {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.bottom > 0 && r.top < window.innerHeight;
     };
     const queue: HTMLElement[] = [];
     let draining = false;
-    let retryTimer = 0;
-    let lastMoveAt = performance.now();
-    let lastY = window.scrollY;
-    let stillFrames = 2;
-    const noteScroll = (): void => {
-      lastMoveAt = performance.now();
-      lastY = window.scrollY;
-      stillFrames = 0;
-      if (queue.length) {
-        clearTimeout(retryTimer);
-        retryTimer = window.setTimeout(drain, 135);
-      }
-    };
-    window.addEventListener("scroll", noteScroll, { passive: true });
-    const countStill = (): void => {
-      if (window.scrollY !== lastY) {
-        noteScroll();
-        return;
-      }
-      if (stillFrames < 2) {
-        stillFrames++;
-        if (stillFrames < 2) requestAnimationFrame(countStill);
-      }
-    };
+    let beat = 0;
     const drain = (): void => {
-      clearTimeout(retryTimer);
-      retryTimer = 0;
       if (!queue.length) { draining = false; return; }
-      const now = performance.now();
-      if (window.scrollY !== lastY) noteScroll();
+      // a tile already on the screen goes at once (a jump straight to #gallery)
       const visible: HTMLElement[] = [];
       const offscreen: HTMLElement[] = [];
       for (const el of queue) (inView(el) ? visible : offscreen).push(el);
       if (visible.length) {
-        if (stillFrames < 2) requestAnimationFrame(countStill);
-        const waitMs = 130 - (now - lastMoveAt);
-        if (waitMs > 0 || stillFrames < 2 || document.documentElement.hasAttribute("data-moving") || isScrolling(130)) {
-          retryTimer = window.setTimeout(drain, Math.max(24, Math.ceil(Math.max(waitMs, 36))));
-          return;
-        }
         queue.length = 0;
         queue.push(...offscreen);
         for (const el of visible) {
@@ -137,13 +105,13 @@ export function initDefer(): void {
         else draining = false;
         return;
       }
-      const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(260);
-      if (moving) {
-        // Hold offscreen gallery illustration decodes until scroll pauses so flying past Gallery stays 60-180 FPS
-        void whenScrollIdle(260).then(drain);
+      // the rest are paced: two a frame while the page is still, one every other frame while it moves (isScrolling(130))
+      const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(130);
+      if (moving && (beat++ & 1)) {
+        requestAnimationFrame(drain);
         return;
       }
-      const batch = 2;
+      const batch = moving ? 1 : 2;
       for (let i = 0; i < batch && queue.length; i++) release(queue.shift()!);
       if (queue.length) requestAnimationFrame(drain);
       else draining = false;
@@ -160,7 +128,7 @@ export function initDefer(): void {
           drain();
         }
       },
-      { rootMargin: "120% 0px 80% 0px" },
+      { rootMargin: "220% 0px 120% 0px" },
     );
     for (const picture of rest) io.observe(picture);
   };

@@ -7,8 +7,9 @@
 // Performance: landmarks use pre-baked, Tesu-palette-locked lossless WebP pixel-art assets
 // (7-28 KB each, cached once across all bands, zero mid-scroll Web Worker raster storms), sky
 // backdrops paint once per window as one smooth gradient for the sky and one for the lake, faintly
-// dithered (a 2 x H strip repeated across: no 400k-px CPU ImageData loops), and first paints defer
-// cleanly until scroll settles when data-moving is active.
+// dithered (a 2 x H strip repeated across: no 400k-px CPU ImageData loops). The art warms from the first second
+// and a band is painted as it comes within a screen and a half, moving or not (Dex 12-09: no pop-in after a
+// scroll stops); only bands far from the screen wait for a still page.
 
 import { LOOK } from "./looks.ts";
 import type { Look } from "./look-mode.ts";
@@ -1014,13 +1015,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     ...skyFirst.filter((u) => pageUrls.has(u)),
     ...[...pageUrls].filter((u) => !skyFirst.includes(u)),
   ];
+  // (Dex 12-09, pop-in: "i scroll then i see something pop in") fetching and decoding happen off the main thread, so the
+  // page's art warms from the first second whether or not the page is moving; a scene is ready before it is reached
   let warmIdx = 0;
   const warmNext = (): void => {
     if (warmIdx >= artUrls.length) return;
-    if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
-      void whenScrollIdle(260).then(warmNext);
-      return;
-    }
     const batch = artUrls.slice(warmIdx, warmIdx + 4);
     warmIdx += batch.length;
     void Promise.all(batch.map((src) => loadImg(src))).then(() => {
@@ -1032,10 +1031,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     void loadWalker();
   }
   const startWarmArt = (): void => {
-    void whenScrollIdle(260).then(() => {
-      if (pageScenes.some((sc) => !!sc.walker)) void loadWalker();
-      setTimeout(warmNext, 0);
-    });
+    if (pageScenes.some((sc) => !!sc.walker)) void loadWalker();
+    setTimeout(warmNext, 0);
   };
   if (heroWarmPromise) void heroWarmPromise.then(startWarmArt);
   else startWarmArt();
@@ -1053,6 +1050,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     }, () => wins.some((w) => !!w.base.walker && w.visible));
   };
 
+  /** Whether a window's band lies within n screens of the viewport (above or below). */
+  const nearView = (win: Win, n: number): boolean => {
+    const r = win.watch.getBoundingClientRect(), vh = window.innerHeight;
+    return r.height > 0 && r.bottom > -vh * n && r.top < vh * (1 + n);
+  };
   const measure = (win: Win): { W: number; H: number; k: number; dpr: number } | null => {
     const dpr = window.devicePixelRatio || 1;
     const r = win.el.getBoundingClientRect();
@@ -1095,7 +1097,13 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   const drainRaster = (): void => {
     rasterScheduled = false;
     if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
-      void whenScrollIdle(260).then(scheduleRaster);
+      // (pop-in) a scene on the screen or within a screen and a half of it is finished now, one piece a frame, so it
+      // never arrives blank and fills in after the page stops; anything further waits for a still page
+      const pick = rasterQueue.findIndex((item) => item.win.visible || nearView(item.win, 1.5));
+      if (pick >= 0) {
+        rasterQueue.splice(pick, 1)[0]!.run();
+        if (rasterQueue.length) scheduleRaster();
+      } else void whenScrollIdle(260).then(scheduleRaster);
       return;
     }
     const startMs = performance.now();
@@ -1158,7 +1166,9 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       const procGap = pc.kind === "op.birds" ? 450 : 300;
       const sendProcedural = (): void => {
         if (gen !== win.gen) return;
-        if (document.documentElement.hasAttribute("data-moving") || isScrolling(procGap)) {
+        // (pop-in) a scene near the screen asks its painter at once, moving or not (the painting is the worker's; its
+        // result lands through the raster queue); one far off waits for a still page as before
+        if ((document.documentElement.hasAttribute("data-moving") || isScrolling(procGap)) && !win.visible && !nearView(win, 1.5)) {
           void whenScrollIdle(procGap).then(sendProcedural);
           return;
         }
@@ -1175,8 +1185,6 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           else setTimeout(sendProcedural, 60);
         };
         void whenScrollIdle(procGap).then(go);
-      } else if (document.documentElement.hasAttribute("data-moving") || isScrolling(procGap)) {
-        void whenScrollIdle(procGap).then(sendProcedural);
       } else {
         sendProcedural();
       }
@@ -1677,11 +1685,16 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   const flushPreDraw = (): void => {
     preDrawPending = false;
     if (document.hidden) return;
-    if (document.documentElement.hasAttribute("data-moving") || isScrolling(450)) {
-      void whenScrollIdle(450).then(scheduleFlush);
-      return;
-    }
-    const next = preDrawQueue.values().next().value as Win | undefined;
+    const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(450);
+    // (pop-in) while the page moves, a band within two screens is still drawn ahead (it is about to show)
+    let next: Win | undefined;
+    if (moving) {
+      for (const w of preDrawQueue) if (nearView(w, 2)) { next = w; break; }
+      if (!next) {
+        void whenScrollIdle(450).then(scheduleFlush);
+        return;
+      }
+    } else next = preDrawQueue.values().next().value as Win | undefined;
     if (!next) return;
     preDrawQueue.delete(next);
     if (!next.visible && next.dirty && next.W > 0 && next.H > 0) {
@@ -1717,12 +1730,18 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   let prewarmScheduled = false;
   const prewarmNext = (): void => {
     prewarmScheduled = false;
-    if (document.documentElement.hasAttribute("data-moving") || isScrolling(450)) {
+    const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(450);
+    // (pop-in) the nearest unpainted band first; while the page moves, still the one within two screens (it is about to
+    // show), the rest once it is still
+    const vh = window.innerHeight;
+    const gap = (w: Win): number => { const r = w.watch.getBoundingClientRect(); return r.top > vh ? r.top - vh : r.bottom < 0 ? -r.bottom : 0; };
+    const ready = wins.filter((w) => (!w.seen || w.plan === null) && bandImgsReady(w)).sort((a, b) => gap(a) - gap(b));
+    const next = ready[0];
+    if (!next) return;
+    if (moving && !nearView(next, 2)) {
       void whenScrollIdle(450).then(schedulePrewarm);
       return;
     }
-    const next = wins.find((w) => (!w.seen || w.plan === null) && bandImgsReady(w));
-    if (!next) return;
     prewarmBand(next);
     if (wins.some((w) => (!w.seen || w.plan === null) && bandImgsReady(w))) schedulePrewarm();
   };
@@ -1775,7 +1794,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   };
   const near = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((entries) => {
-      if (document.documentElement.hasAttribute("data-moving") || isScrolling(220)) return;
+      // (pop-in) laid out and painted as it comes within a screen and a half, whether the page is moving or not: its
+      // pieces land through the raster queue one a frame, so it is finished before it shows
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         for (const win of wins) {
@@ -1785,7 +1805,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           if (m) apply(win, m);
         }
       }
-    }, { rootMargin: "35% 0px" })
+    }, { rootMargin: "150% 0px" })
     : null;
   const onScreen = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((entries) => {
@@ -1805,18 +1825,15 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           }
           if (win.visible) {
             if (!win.seen) {
-              // When all static images for this visible window are already decoded in RAM (e.g. #projects hero sky),
-              // paint synchronously right away (<3ms, 0 network requests) even while a jump's data-moving settles!
-              if (moving && !bandImgsReady(win)) {
-                deferUnseenVisible(win);
-                continue;
-              }
+              // (pop-in) a band on the screen is painted now, moving or not: what is decoded paints at once, the rest
+              // lands through the raster queue a piece a frame (it never waits for the page to stop)
               win.seen = true;
               const m = measure(win);
               if (m) apply(win, m);
             }
             if (rasterQueue.length && !moving) scheduleRaster();
             // Repaint on entry when blank, ready from RAM, or not mid-scroll
+            if (rasterQueue.length) scheduleRaster();
             if (win.plan === null || !moving || (win.dirty && bandImgsReady(win))) { win.dirty = true; kick(); }
             else life();
           }

@@ -343,7 +343,9 @@ export function initWorld(_reduced: MediaQueryList): void {
       // like /#projects so cold scroll benchmarks never collide with /tesu/ WebGL2 boot; cancelled immediately on Way-4
       // settle, [↑ World] click, or explicit hero click/key), then require uninterrupted non-stalled scroll idle.
       if (!explicitEnter && !warmUrgent) {
-        const breathMs = covered || deep ? 6500 : 2500;
+        // (Dex 12-09, pop-in) on the hero the world boots right after the mark: a long breath left the page's top black
+        // with "dex" for seconds while nothing was moving
+        const breathMs = covered || deep ? 6500 : 400;
         await new Promise<void>((res) => {
           const t = window.setTimeout(() => { cancelBreath = null; res(); }, breathMs);
           cancelBreath = () => { clearTimeout(t); cancelBreath = null; res(); };

@@ -597,6 +597,14 @@ export class SpriteRenderer {
    * `dry` (engine 10-18, loading): only ask for what the frame needs (frames painted, sets fetched) and count what it
    * still waits on, drawing nothing: the world loading out of sight costs no drawing.
    */
+  /** Asks for these sprites' drawings in this frame without drawing them, and without counting them as waited for (a
+   *  warm-up ahead of the frame: game.ts warmSpritesAhead, warmJettySprites). */
+  ask(defs: readonly SpriteDef[], cam: CamState, look: PlaneLook, time: number): void {
+    const w = this.waitingNow;
+    this.draw(defs, cam, look, time, null, false, true);
+    this.waitingNow = w;
+  }
+
   draw(defs: readonly SpriteDef[], cam: CamState, look: PlaneLook, time: number, mirror: number | null, force = false, dry = false): void {
     if (!defs.length) return;
     const gl = this.gl;
