@@ -173,12 +173,17 @@ const SURFACE_DUST: Record<string, string> = {
   water: "#b8ece8",
 };
 
-/** Classifies tactile micro-feedback ground zones (Shiraito/Prow Stair wet-slate vs Hoài Phố timber boardwalk piers). */
+/** Classifies tactile micro-feedback ground zones (Shiraito/Prow Stair wet-slate vs Hoài Phố / East Pavilion timber boardwalks & cliff stairs). */
 export function surfaceMicroZone(world: MoveWorld | null): "wet-slate" | "boardwalk" | null {
   const walkName = world?.standingOn?.name ?? "";
   const surf = world?.lastSurface ?? "stone";
   if ((walkName.includes("shiraito") || walkName === "prow-stair") && (surf === "stone" || surf === "earth")) return "wet-slate";
-  if ((walkName === "hoai-pho" || walkName === "east-quay") && surf === "wood") return "boardwalk";
+  if (
+    surf === "wood" &&
+    (walkName === "hoai-pho" || walkName === "east-quay" || walkName.startsWith("pavilion-") || walkName.startsWith("chain-landing-"))
+  ) {
+    return "boardwalk";
+  }
   return null;
 }
 
@@ -1023,15 +1028,29 @@ export class Zhusha {
       if (!s.feel.reducedMotion) {
         s.vfx.spawn("dust.kick", { x: this.body.x - 6, y: this.body.y, facing: -1, scale: velScale, colour: dustCol });
         s.vfx.spawn("dust.kick", { x: this.body.x + 6, y: this.body.y, facing: 1, scale: velScale, colour: dustCol });
+        if (microZone === "boardwalk") {
+          s.vfx.spawn("embers.gold", {
+            x: this.body.x, y: this.body.y - 2, facing: way,
+            colour: "#d9a96c", edge: "#8f6236",
+            params: { count: 4, areaW: 16, areaH: 4, speedMin: 0.4, speedMax: 1.1, spread: 140, angle: -90, gravity: 0.015, lifeMin: 16, lifeMax: 26 },
+          });
+        }
       }
       this.cue("land", 1, "land", "land", "medium");
     } else if (hs >= L.squashFrom) {
       this.pose.sy.v = 0.92;
       this.pose.sx.v = 1.06;
       if (!this.playFx("land_dust_s", { x: this.body.x, y: this.soleY, facing: way, slope: this.slope })) s.vfx.spawn("dust.land", { x: this.body.x, y: this.body.y, facing: 1, scale: 0.6, colour: dustCol });
-      if ((onSlope || onSpire) && !s.feel.reducedMotion) {
+      if ((onSlope || onSpire || microZone === "boardwalk") && !s.feel.reducedMotion) {
         s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: -way, scale: Math.min(0.95, velScale * 0.85), colour: dustCol });
         if (onSpire) s.vfx.spawn("dust.kick", { x: this.body.x, y: this.body.y, facing: way, scale: Math.min(0.85, velScale * 0.72), colour: dustCol });
+        if (microZone === "boardwalk") {
+          s.vfx.spawn("embers.gold", {
+            x: this.body.x, y: this.body.y - 2, facing: way,
+            colour: "#d9a96c", edge: "#8f6236",
+            params: { count: 3, areaW: 12, areaH: 4, speedMin: 0.3, speedMax: 0.9, spread: 120, angle: -90, gravity: 0.014, lifeMin: 14, lifeMax: 22 },
+          });
+        }
       }
       this.cue("land", 0.5, "land", "land", "light");
     }

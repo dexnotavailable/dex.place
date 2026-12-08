@@ -122,6 +122,8 @@ export interface PlankP {
   y1?: number;
   /** Render as a full cedar-and-hemp suspension footbridge with newel posts, cables & prayer pennants. */
   bridge?: boolean;
+  /** Skip static bridge prayer pennants so live animated `bridgeflags` owns them with zero ghost doubles (Round 41 P21). */
+  noFlags?: boolean;
   /** Render as a cliff-bolted mountain Chain Stair flight with notched treads, heavy timber/stone cliff brackets & iron chains. */
   stair?: boolean;
 }
@@ -417,9 +419,9 @@ export const plank = definePainter<PlankP>("plank", {
             }
           }
         }
-        // vivid stepped silk prayer pennants strung along the top suspension cable
+        // vivid stepped silk prayer pennants strung along the top suspension cable (skipped when `noFlags` is set so live `bridgeflags` owns them!)
         const pCycle = ((lx % 44) + 44) % 44;
-        if (u > 0.06 && u < 0.94 && pCycle > 12 && pCycle < 26) {
+        if (!p.noFlags && u > 0.06 && u < 0.94 && pCycle > 12 && pCycle < 26) {
           const fi = Math.floor(lx / 44) % 5;
           const flagCol = fi === 0 ? P.red[2]! : fi === 1 ? P.gold[1]! : fi === 2 ? P.jade[2]! : fi === 3 ? P.blue[1]! : P.paper[1]!;
           const flagShade = fi === 0 ? P.red[4]! : fi === 1 ? P.bronze[2]! : fi === 2 ? P.jade[4]! : fi === 3 ? P.blue[3]! : P.paper[3]!;
@@ -496,6 +498,98 @@ export const plank = definePainter<PlankP>("plank", {
     for (const fx of [0.12, 0.88]) {
       const px = Math.round(c.X(p.w * fx));
       for (let y = Y1; y < Y1 + Math.round(6 * c.d); y++) b.set(px, y, P.timber[5]!);
+    }
+  },
+});
+
+export interface BridgeFlagsP {
+  /** Suspension bridge span & relative end y (matching `plank` `bridge: true`); anchor at west bridgehead deck. */
+  w: number;
+  y1?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame briskly billowing mountain-chasm prayer flags & bridgehead silk ribbons strung along
+ * East Pavilion's suspension bridge upper cable (paired w/ `noFlags: true` on `plank` -> ZERO ghost doubles, Round 41 P21).
+ */
+export const bridgeFlags = definePainter<BridgeFlagsP>("bridgeflags", {
+  bounds(p) {
+    const yMin = Math.min(0, p.y1 ?? 0), yMax = Math.max(0, p.y1 ?? 0);
+    return [-16, yMin - 64, p.w + 30, yMax + 2];
+  },
+  paint(c, p) {
+    const b = c.buf;
+    const W = p.w, Yend = p.y1 ?? 0;
+    const f = (p.frame ?? 0) % 8;
+    const ph = (f / 8) * Math.PI * 2;
+    const postH = 62;
+    const yAt = (lx: number): number => (lx / Math.max(1, W)) * Yend;
+    const sagAt = (lx: number): number => Math.sin(clamp(lx / Math.max(1, W), 0, 1) * Math.PI) * 18;
+    const topCableAt = (lx: number): number => yAt(lx) - postH + 12 + sagAt(lx) * 1.12;
+
+    // 1. Billowing red/gold/jade/blue/ivory stepped silk prayer pennants pinned to topCable every 44 px
+    const count = Math.floor(W / 44);
+    for (let idx = 0; idx <= count; idx++) {
+      const xStart = idx * 44 + 12;
+      const xEnd = idx * 44 + 26;
+      const midX = (xStart + xEnd) * 0.5;
+      const uMid = midX / Math.max(1, W);
+      if (uMid <= 0.06 || uMid >= 0.94) continue;
+      const fi = idx % 5;
+      const flagCol = fi === 0 ? P.red[2]! : fi === 1 ? P.gold[1]! : fi === 2 ? P.jade[2]! : fi === 3 ? P.blue[1]! : P.paper[1]!;
+      const flagHl = fi === 0 ? P.red[1]! : fi === 1 ? P.gold[0]! : fi === 2 ? P.jade[1]! : fi === 3 ? P.blue[0]! : P.paper[0]!;
+      const flagShade = fi === 0 ? P.red[4]! : fi === 1 ? P.bronze[2]! : fi === 2 ? P.jade[4]! : fi === 3 ? P.blue[3]! : P.paper[3]!;
+      const fPh = ph - idx * 0.92;
+      const yTop = topCableAt(midX) + 1.5;
+      const X0 = Math.max(b.ox, Math.floor(c.X(xStart - 3)));
+      const X1 = Math.min(b.x1, Math.ceil(c.X(xEnd + 9)));
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(yTop - 3)));
+      const Y1 = Math.min(b.y1, Math.ceil(c.Y(yTop + 17)));
+      for (let Y = Y0; Y < Y1; Y++) {
+        for (let X = X0; X < X1; X++) {
+          const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
+          const dy = ly - yTop;
+          if (dy < 0 || dy > 15.2) continue;
+          const vt = dy / 14.5;
+          // Mountain chasm wind blows pennants gently downwind (+x) with rippling silk wave
+          const gust = (2.6 + Math.sin(fPh - vt * 2.5) * 2.1 + Math.cos(fPh * 2 - vt * 1.4) * 0.5) * vt * vt;
+          const lift = Math.sin(fPh - vt * 2.2) * 1.1 * vt;
+          const uFlag = (lx - gust - xStart) / 14;
+          if (uFlag < 0 || uFlag > 1) continue;
+          const maxLen = 14.0 - Math.abs(uFlag - 0.5) * 11.5 - lift;
+          if (dy > maxLen) continue;
+          const onRim = dy > maxLen - 1.25 || uFlag < 0.08 || uFlag > 0.92;
+          if (onRim) { b.set(X, Y, P.umber[5]!); continue; }
+          const fold = Math.sin(fPh - uFlag * 4.2 + vt * 3.1);
+          b.set(X, Y, fold > 0.45 && vt < 0.65 ? flagHl : dy > maxLen * 0.58 || fold < -0.35 ? flagShade : flagCol);
+        }
+      }
+    }
+
+    // 2. Twin briskly whipping crimson & gold silk wind-ribbons tied to the downwind collar of both bridgehead newel posts
+    for (const [ri, [px, isEast]] of ([[9, false], [W + 5, true]] as const).entries()) {
+      const py = yAt(px) - postH + 13;
+      const rPh = ph + ri * 2.1;
+      const rLen = 19;
+      const X0 = Math.max(b.ox, Math.floor(c.X(px - 2)));
+      const X1 = Math.min(b.x1, Math.ceil(c.X(px + rLen + 3)));
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(py - 8)));
+      const Y1 = Math.min(b.y1, Math.ceil(c.Y(py + 12)));
+      for (let Y = Y0; Y < Y1; Y++) {
+        for (let X = X0; X < X1; X++) {
+          const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
+          const dx = lx - px;
+          if (dx < 0 || dx > rLen) continue;
+          const ut = dx / rLen;
+          const cy = py + ut * 2.6 + Math.sin(rPh - ut * 5.2) * (1.2 + ut * 3.0);
+          const halfH = 1.65 * (1 - ut * 0.48);
+          const dy = ly - cy;
+          if (Math.abs(dy) > halfH) continue;
+          if (Math.abs(dy) > halfH - 0.55 && ut < 0.85) { b.set(X, Y, P.umber[5]!); continue; }
+          b.set(X, Y, isEast ? (dy < 0 ? P.gold[0]! : P.gold[2]!) : (dy < 0 ? P.red[1]! : P.red[3]!));
+        }
+      }
     }
   },
 });

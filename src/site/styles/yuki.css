@@ -683,4 +683,5 @@ ul.ykrefunds { display: grid; gap: 10px; margin: 0; padding: 18px 20px; backgrou
 }
 @media (max-width: 699px) {
   .ykfoot a { min-height: 44px; }
+  .dlf__guide .link, .ykh__file .link { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-block: -10px; }
 }

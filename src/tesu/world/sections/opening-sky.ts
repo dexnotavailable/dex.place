@@ -532,11 +532,11 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   airSprite("air-wisps-yuemen", "far", "sky.shimmer", 3100, LAKE_Y, -206, { w: 156, h: 40, kind: "wisps" }, {
     fps: 5, fade: 0.36, bob: { ay: 2, py: 8.6, ax: 3, px: 12.2, ph: 0.4 },
   });
-  // The Peak high-altitude alpine sky: strictly isolated above Kumoji/Tsuji/Yuemen, clear of .controls-m & Sky Palaces
-  airSprite("air-cranes-peak", "far", "sky.flock", 2580, LAKE_Y, 446, { variant: "crane", n: 2, w: 92, h: 30, size: 7, dir: 1 }, {
-    fps: 6, fade: 0.14, patrol: [2420, 2800], speed: 96, bob: { ay: 3, py: 6.9, ax: 0, px: 1, ph: 1.7 },
+  // The Peak high-altitude alpine sky: strictly isolated above Kumoji/Tsuji/Yuemen/Pillar Hop AND west of East Pavilion 1F..Summit
+  airSprite("air-cranes-peak", "far", "sky.flock", 2490, LAKE_Y, 448, { variant: "crane", n: 2, w: 92, h: 30, size: 7, dir: 1 }, {
+    fps: 6, fade: 0.14, patrol: [2360, 2600], speed: 96, bob: { ay: 3, py: 6.9, ax: 0, px: 1, ph: 1.7 },
   });
-  airSprite("air-wisps-peak", "far", "sky.shimmer", 3150, LAKE_Y, 420, { w: 156, h: 42, kind: "wisps" }, {
+  airSprite("air-wisps-peak", "far", "sky.shimmer", 2575, LAKE_Y, 448, { w: 156, h: 42, kind: "wisps" }, {
     fps: 5, fade: 0.34, bob: { ay: 2, py: 8.0, ax: 3, px: 11.8, ph: 2.6 },
   });
   // Round 28 S5 — Gate Road -> Kagami Lake distant horizon mist handoff: delicate slow drifting mist veil
@@ -576,7 +576,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   airSprite("air-glow-kumoji", "far", "sky.shimmer", 2560, LAKE_Y, 165, { w: 170, h: 56, kind: "rays" }, {
     fps: 5, fade: 0.26, bob: { ay: 2, py: 7.8, ax: 1, px: 10.6, ph: 1.4 },
   });
-  airSprite("air-glow-peak", "far", "sky.shimmer", 2880, LAKE_Y, 422, { w: 168, h: 56, kind: "rays" }, {
+  airSprite("air-glow-peak", "far", "sky.shimmer", 2565, LAKE_Y, 454, { w: 168, h: 56, kind: "rays" }, {
     fps: 5, fade: 0.24, bob: { ay: 2, py: 7.6, ax: 1, px: 10.4, ph: 2.2 },
   });
   airSprite("air-glow-hoaipho", "far", "sky.shimmer", 1060, HARBOUR_Y, 182, { w: 176, h: 58, kind: "rays" }, {
@@ -681,10 +681,10 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // Round 37 S14 — The Peak Summit Sanctuary & Hoài Phố Harbour Horizon Atmospheric Craft (appended last -> 0 reseed!):
   // 1. The Peak high-altitude alpine cirrus-silk wisp (west flank) & golden-hour summit horizon halo (strictly above
   //    Kumoji/Tsuji/Yuemen/East Pavilion -> 0px bleed into lower realms at 1600x900 & 2560x1440!).
-  airSprite("air-wisps-peak-w", "far", "sky.shimmer", 2450, LAKE_Y, 448, { w: 162, h: 40, kind: "wisps" }, {
+  airSprite("air-wisps-peak-w", "far", "sky.shimmer", 2340, LAKE_Y, 452, { w: 162, h: 40, kind: "wisps" }, {
     fps: 4, fade: 0.34, bob: { ay: 2, py: 8.4, ax: 3, px: 12.2, ph: 0.8 },
   });
-  airSprite("air-halo-peak-summit", "far", "sky.shimmer", 2740, LAKE_Y, 428, { w: 186, h: 46, kind: "halo" }, {
+  airSprite("air-halo-peak-summit", "far", "sky.shimmer", 2470, LAKE_Y, 454, { w: 186, h: 46, kind: "halo" }, {
     fps: 4, fade: 0.32, under: true, bob: { ay: 2, py: 8.8, ax: 2, px: 12.6, ph: 1.9 },
   });
   // 2. Hoài Phố harbour swept Shinkai cirrus-silk wisp (west bay) & warm sunlit harbour horizon radiance halo
@@ -758,6 +758,57 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     under: true,
     fade: 0.34,
     seed: 7919 * 9472,
+  });
+  // Round 41 S18 — East Pavilion eastern-flank cloud-crest warmth, suspension-bridge lower-chasm Unkai billows,
+  // and high-altitude 1F..Summit kite-launch sky craft (strictly 0px Kumoji/Tsuji/Yuemen bleed, explicit seeds 9473+!)
+  yuemenMid("sky-east-pav-mid-e2",  "sky-hoaipho-bank", 478.0, 73.8, 0.06, 820, 9473);
+  yuemenMid("sky-east-pav-chasm-w", "sky-unkai-crest",  446.0, 86.2, 0.14, 820, 9474);
+  yuemenMid("sky-east-pav-chasm-e", "sky-unkai-swirl",  474.0, 86.4, 0.15, 820, 9475);
+  b.sprite({
+    id: "sky-cirrus-east-pav",
+    plane: "sky",
+    kind: "frames",
+    x: 1740 / rs,
+    y: LAKE_Y - 318 / rs,
+    p: { sets: [{ level: 1.0, base: "/art/parts/sky-cirrus-east/" }], reach: 700 },
+    frames: 1,
+    fps: 1,
+    path: wrap,
+    drift: 0.44,
+    reflect: false,
+    under: true,
+    fade: 0.06,
+    seed: 7919 * 9478,
+  });
+  b.sprite({
+    id: "air-wisps-eastpav",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3260 / rf,
+    y: LAKE_Y - 266 / rf,
+    p: { w: 164, h: 40, kind: "wisps" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 2, py: 8.6, ax: 3, px: 12.2, ph: 1.5 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9476,
+  });
+  b.sprite({
+    id: "air-halo-eastpav",
+    plane: "far",
+    kind: "sky.shimmer",
+    x: 3240 / rf,
+    y: LAKE_Y - 216 / rf,
+    p: { w: 186, h: 46, kind: "halo" },
+    frames: 8,
+    fps: 4,
+    bob: { ay: 1, py: 9.0, ax: 2, px: 12.6, ph: 2.1 },
+    reflect: false,
+    under: true,
+    fade: 0.34,
+    seed: 7919 * 9477,
   });
 }
 

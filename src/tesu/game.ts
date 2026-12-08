@@ -2089,11 +2089,12 @@ export class TesuGame {
     }
 
     // 2. Grounded contact occlusion shadows under visible cast NPCs (scaled cleanly to canon body width;
-    // slightly richer foot anchor under pale spirit Mizuha so she grounds crisply on Shiraito stone)
+    // slightly richer foot anchor under pale cliffside figures Mizuha & East Pavilion Kite Master)
     for (const f of this.npcs.groundedFeet(this.time, cam)) {
       const slope = this.collision.slopeAt(f.x, f.y);
-      const strength = f.id === "kite-master" ? 1.28 : 1;
-      ellipse(f.x, f.y + 1, Math.max(14, Math.round(f.halfW * (f.id === "kite-master" ? 1.32 : 1.18))), slope, strength);
+      const paleCliff = f.id === "kite-master" || f.id === "kite-master-pav";
+      const strength = paleCliff ? 1.28 : 1;
+      ellipse(f.x, f.y + 1, Math.max(14, Math.round(f.halfW * (paleCliff ? 1.32 : 1.18))), slope, strength);
     }
 
     // 3. Zhusha's contact shadow (softly fades & shrinks with altitude when jumping/airborne!)

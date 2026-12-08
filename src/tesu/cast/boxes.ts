@@ -254,8 +254,9 @@ const hexRgb = (s: string): AuraRGB => [
 /** Subtle atmospheric depth tint for outdoor misty/dusk biomes so cast silhouettes sit inside the world air. */
 export function npcZoneTint(x: number, y: number, white = 0, H = 96, id?: string): [number, number, number, number] | undefined {
   if (white > 0.5) return [1, 0.9, 0.85, 0.55];
-  // Pale shrine-maiden Mizuha over bright Shiraito limestone: cool slate-indigo depth veil (zero pale washout!)
+  // Pale figures over bright karst cliffs (Mizuha on Shiraito, Kite Master on East Pavilion 1F): cool slate-indigo depth veil (zero pale washout!)
   if (id === "kite-master") return [0.36, 0.46, 0.62, 0.07];
+  if (id === "kite-master-pav") return [0.34, 0.44, 0.60, 0.07];
   // Shiraito waterfall gorge: delicate cool glacier-mist veil (8%, preserves dark outlines & skin warmth)
   if (x >= 78 * H && x <= 172 * H && y >= 73 * H && y <= 152 * H) return [0.78, 0.91, 0.97, 0.08];
   // Yuemen night-market stone ring: subtle cool indigo twilight integration (warmed back by lantern rim-lights)
@@ -276,6 +277,7 @@ export interface SpiritBackdropSpec {
 
 export const SPIRIT_BACKDROPS: Record<string, SpiritBackdropSpec> = {
   "kite-master": { rx: 22, h: 86, color: hexRgb("#1b2638"), alpha: 0.24 },
+  "kite-master-pav": { rx: 23, h: 94, color: hexRgb("#192434"), alpha: 0.28 },
 };
 
 export interface BackdropBand {

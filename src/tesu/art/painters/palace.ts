@@ -4490,3 +4490,95 @@ export const kumojiStationLife = definePainter<KumojiStationLifeP>("kumoji.stati
     });
   },
 });
+
+export interface PavStairLanternP {
+  /** Optional phase offset (0..1) and tint variant (false: warm brass-amber, true: brass-crimson); anchor at landing deck underside. */
+  crimson?: boolean;
+  phase?: number;
+  frame?: number;
+}
+
+/**
+ * Live 8-frame warm glowing swaying hexagonal brass-and-crimson lantern tucked beneath East Pavilion's
+ * zig-zag cantilevered timber stair landings, casting soft golden warmth against the wet grey karst cliff (Round 41 P21).
+ */
+export const pavStairLantern = definePainter<PavStairLanternP>("pav.stairlantern", {
+  bounds() {
+    return [-18, -2, 18, 46];
+  },
+  paint(c, p) {
+    const f = (p.frame ?? 0) % 8;
+    const ph = ((f / 8) + (p.phase ?? 0)) * Math.PI * 2;
+    const isCrimson = p.crimson ?? false;
+    const swing = Math.sin(ph) * 2.2 + Math.sin(ph * 2 + 0.8) * 0.4;
+    const flick = clamp(0.5 + 0.5 * Math.sin(ph + 0.6) + 0.16 * Math.cos(ph * 2 - 0.5), 0, 1);
+
+    // 1. Bolted wrought-iron deck bracket plate & swinging brass suspension chain (y = -1..9)
+    fill(c, -4, -1, 4, 10, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      if (ly < 2.2) return Math.abs(lx) < 3.2 ? (Math.abs(lx) < 1.2 ? P.bronze[2]! : P.umber[5]!) : 0;
+      const ct = clamp((ly - 2.2) / 6.8, 0, 1);
+      const cx = swing * ct * 0.84;
+      const dx = Math.abs(lx - cx);
+      if (dx > 1.2) return 0;
+      return Math.floor(ly / 2) % 2 === 0 && dx < 0.7 ? P.gold[2]! : P.ink[0]!;
+    });
+
+    // 2. Sculpted hexagonal antique-brass pagoda cap, glowing warm oiled-paper lantern body & brass base (crisp, zero loose dot spray!)
+    const cx = swing;
+    fill(c, cx - 9, 8.5, cx + 9, 31.5, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dx = lx - cx;
+      // Flared hexagonal pagoda brass roof cap (y = 9..13.5)
+      if (ly >= 9.0 && ly < 13.5) {
+        const ct = (ly - 9.0) / 4.5;
+        const hw = 2.0 + ct * 5.8;
+        if (Math.abs(dx) > hw) return 0;
+        if (Math.abs(dx) > hw - 1.15 || ly > 12.4) return P.umber[5]!;
+        return dx < 0.4 ? P.gold[1]! : P.bronze[2]!;
+      }
+      // Tapered hexagonal lantern body (y = 13.5..26.0)
+      if (ly >= 13.5 && ly <= 26.0) {
+        const bt = (ly - 13.5) / 12.5;
+        const hw = 6.2 - Math.abs(bt - 0.45) * 1.8;
+        if (Math.abs(dx) > hw) return 0;
+        // Dark iron/brass outer frame & twin inner corner struts
+        if (Math.abs(dx) > hw - 1.15) return P.umber[5]!;
+        if (Math.abs(Math.abs(dx) - hw * 0.44) < 0.72) return P.bronze[3]!;
+        const core = Math.hypot(dx / Math.max(1, hw * 0.85), (bt - 0.50) * 1.7);
+        const lit = clamp(0.10 + core * 0.58 - flick * 0.16, 0.04, 0.88);
+        if (isCrimson) {
+          if (core < 0.34 && flick > 0.48) return P.ember[0]!;
+          if (core < 0.62) return tone(P.ember, clamp(lit * 0.82, 0.06, 0.65), x, y, 0.20);
+          return tone(P.red, clamp(lit + 0.10, 0.20, 0.90), x, y, 0.20);
+        }
+        if (core < 0.38 && flick > 0.44) return P.paper[0]!;
+        if (core < 0.68) return tone(P.ember, clamp(lit * 0.68, 0.04, 0.52), x, y, 0.18);
+        return tone(P.gold, clamp(lit * 0.86, 0.08, 0.78), x, y, 0.20);
+      }
+      // Stepped antique-brass lantern foot & pendant ring (y = 26.0..29.5)
+      if (ly > 26.0 && ly <= 29.6) {
+        const ft = (ly - 26.0) / 3.6;
+        const hw = 5.4 * (1 - ft * 0.55);
+        if (Math.abs(dx) > hw) return 0;
+        if (Math.abs(dx) > hw - 1.1 || ly > 28.6) return P.umber[5]!;
+        return dx < 0.3 ? P.gold[1]! : P.bronze[2]!;
+      }
+      return 0;
+    });
+
+    // 4. Fluttering crimson silk tassel tail swaying beneath the brass pendant ring (y = 29.5..39.5)
+    fill(c, cx - 6, 29.5, cx + 6, 40.5, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const dy = ly - 29.5;
+      if (dy < 0 || dy > 10.0) return 0;
+      const vt = dy / 10.0;
+      const tx = cx + swing * 0.22 + vt * (swing * 0.75 + Math.sin(ph - dy * 0.28) * 1.35);
+      const dx = lx - tx;
+      if (dy < 1.5) return Math.abs(dx) < 1.4 ? P.gold[0]! : 0;
+      const hwT = dy < 7.2 ? 1.35 : 0.78;
+      if (Math.abs(dx) > hwT) return 0;
+      return dx < -0.25 ? P.red[1]! : dx < 0.45 ? P.red[2]! : P.red[4]!;
+    });
+  },
+});

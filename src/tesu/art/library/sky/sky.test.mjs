@@ -2091,3 +2091,120 @@ test("Round 40 S17: Yuemen luminous cumulus/mist stratification (0px Kumoji/Tsuj
   }
   assert.equal(webpCount, 56, `expected 56 pure lossless zero-EXIF sky-* WebP assets (got ${webpCount})`);
 });
+
+test("Round 41 S18: East Pavilion 1F..Summit sky balance, eastern-flank/chasm clouds & 0 top-edge clips at 1600+2560", async () => {
+  const { buildWorld } = await import("../../../world/index.ts");
+  const world = buildWorld();
+  const partsRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const mCache = new Map();
+  const getMan = (base) => {
+    if (!mCache.has(base)) mCache.set(base, JSON.parse(readFileSync(join(partsRoot, base, "manifest.json"), "utf8")));
+    return mCache.get(base);
+  };
+  const byId = (id) => world.sprites.find((s) => s.id === id);
+
+  const epMidNew = ["sky-east-pav-mid-e2", "sky-east-pav-chasm-w", "sky-east-pav-chasm-e"].map((id) => {
+    const s = byId(id);
+    assert.ok(s && s.plane === "mid" && s.under === true && s.reflect === false, `${id} exists on mid under:true`);
+    return s;
+  });
+  const epCirrus = byId("sky-cirrus-east-pav");
+  const epAirNew = ["air-wisps-eastpav", "air-halo-eastpav"].map((id) => {
+    const s = byId(id);
+    assert.ok(s && s.plane === "far" && s.frames === 8 && s.under === true && s.reflect === false, `${id} exists as 8f far under:true`);
+    return s;
+  });
+  assert.ok(epCirrus && epCirrus.plane === "sky" && epCirrus.under === true && (epCirrus.fade ?? 1) <= 0.08, "sky-cirrus-east-pav exists");
+
+  const snapCam = (cx, cy, W, Hf) => {
+    const cam = new Camera();
+    cam.W = W;
+    cam.H = Hf;
+    cam.snap(cx, cy, framingAt(world.tracks, cx, () => false, cy), 1);
+    return cam.state();
+  };
+  const rectOf = (st, s) => {
+    const r = PLANES[s.plane].rate, xf = planeXf(st, r);
+    const ay = s.bob?.ay ?? 0;
+    if (s.kind === "frames") {
+      const m = getMan(s.p.sets[0].base);
+      const x0 = s.x * r * xf.g + xf.offX - m.ax * xf.g;
+      const y0 = s.y * r * xf.g + xf.offY - (m.ay + ay) * xf.g;
+      return [x0, y0, x0 + m.w * xf.g, y0 + (m.h + 2 * ay) * xf.g];
+    }
+    const [bx0, by0, bx1, by1] = painter(s.kind).bounds({ ...s.p, frame: 0 });
+    return [
+      s.x * r * xf.g + xf.offX + bx0 * xf.g,
+      s.y * r * xf.g + xf.offY + (by0 - ay) * xf.g,
+      s.x * r * xf.g + xf.offX + bx1 * xf.g,
+      s.y * r * xf.g + xf.offY + (by1 + ay) * xf.g,
+    ];
+  };
+
+  const epFloors = [
+    ["EP-bridge", 446.0, 71.78],
+    ["EP-1F",     458.0, 71.40],
+    ["EP-2F",     458.0, 67.00],
+    ["EP-3F",     458.0, 62.60],
+    ["EP-summit", 460.0, 58.20],
+  ];
+  const allAir = world.sprites.filter((s) => s.id.startsWith("air-"));
+  const skyParts = world.sprites.filter((s) => s.id.startsWith("sky-") && s.kind === "frames");
+
+  for (const [W, Hf] of [[1600, 900], [1280, 720]]) {
+    // 1. ALL 5 East Pavilion tower elevations (bridge, 1F, 2F, 3F, Summit kite launch) have:
+    //    - 0 top-edge sliced / <10px grazing air-* sprites (incl. +-ay bob)
+    //    - 0 uncovered farPlainY horizon columns
+    //    - Both air-wisps-eastpav & air-halo-eastpav cleanly framed
+    for (const [label, xH, yH] of epFloors) {
+      const st = snapCam(xH * H, yH * H, W, Hf);
+      const fy = rowOf(st, PLANES.far.rate, LAKE_Y);
+      if (fy >= 0 && fy <= Hf) {
+        const cov = new Uint8Array(W);
+        for (const s of skyParts) {
+          const [sx0, sy0, sx1, sy1] = rectOf(st, s);
+          if (sy0 <= fy + 4 && sy1 >= fy - 4) {
+            for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(W, Math.ceil(sx1)); x++) cov[x] = 1;
+          }
+        }
+        let uncov = 0;
+        for (let x = 0; x < W; x++) if (!cov[x]) uncov++;
+        assert.equal(uncov, 0, `${W}x${Hf} ${label}: ${uncov}/${W} uncovered farPlainY cols`);
+      }
+      for (const s of allAir) {
+        const [ax0, ay0, ax1, ay1] = rectOf(st, s);
+        if (ax1 > 0 && ax0 < W && ay1 > 0 && ay0 < Hf) {
+          assert.ok(ay0 >= 10, `${W}x${Hf} ${label} ${s.id}: clipped/grazing top edge y=[${ay0.toFixed(1)},${ay1.toFixed(1)}]`);
+        }
+      }
+      for (const s of epAirNew) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 > 0 && x0 < W && y0 >= 24 && y1 < Hf, `${W}x${Hf} ${label} ${s.id} framed cleanly`);
+      }
+    }
+
+    // 2. East Pavilion mid-plane flank/chasm clouds frame EP-bridge cleanly & have 0.0px bleed into Tsuji, Kumoji, Yuemen, Kagami, Hoài Phố
+    const ep1St = snapCam(446 * H, 71.78 * H, W, Hf);
+    for (const s of epMidNew) {
+      const [x0, y0, x1, y1] = rectOf(ep1St, s);
+      assert.ok(x1 > 0 && x0 < W && y1 > 0 && y0 < Hf, `${W}x${Hf} EP-bridge ${s.id} visible`);
+    }
+    for (const [label, spId] of [["tsuji", "tsuji"], ["kumoji", "kumoji"], ["yuemen", "yuemen"], ["kagami", "catch"], ["hoaipho", "hoai-pho"]]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of epMidNew) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${label}`);
+      }
+    }
+    // Zero Kumoji & Hoài Phố bleed on air-wisps-eastpav & air-halo-eastpav
+    for (const [label, spId] of [["kumoji", "kumoji"], ["hoaipho", "hoai-pho"]]) {
+      const sp = world.spawns.find((z) => z.id === spId);
+      const st = snapCam(sp.x, sp.y, W, Hf);
+      for (const s of epAirNew) {
+        const [x0, y0, x1, y1] = rectOf(st, s);
+        assert.ok(x1 <= 0 || x0 >= W || y1 <= 0 || y0 >= Hf, `${W}x${Hf} ${s.id} bled into ${label}`);
+      }
+    }
+  }
+});

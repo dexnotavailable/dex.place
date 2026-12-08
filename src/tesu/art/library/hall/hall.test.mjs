@@ -763,4 +763,19 @@ test("Round 25 P3/P4/P5: Lion 11-frame overhaul (roar/sweep), live world animati
   let norenDiff = 0;
   for (let y = 0; y < 80; y++) for (let x = 0; x < 100; x++) if (ksWith.get(x, y) !== ksNo.get(x, y)) norenDiff++;
   assert.ok(norenDiff >= 800, `tsuji.house variant 4 suppresses static crimson noren under noNoren:true (${norenDiff} px)`);
+
+  // Round 41 P21: East Pavilion suspension-bridge billowing prayer flags (`bridgeflags` + `noFlags: true` on `plank`
+  // -> zero ghost doubles!) + 3 warm glowing swaying hexagonal brass cliff-stair landing lanterns (`pav.stairlantern`)!
+  const epBridge = w.pieces.find((p) => p.kind === "plank" && p.p.bridge);
+  assert.equal(epBridge?.p.noFlags, true, "East Pavilion suspension bridge plank sets noFlags:true so live bridgeflags has zero doubles");
+  const epFlags = w.sprites.find((s) => s.id === "east-pav-bridge-flags" && s.kind === "bridgeflags");
+  assert.ok(epFlags && (epFlags.frames ?? 1) >= 8 && (epFlags.fps ?? 0) >= 6, `East Pavilion bridge prayer flags live (${epFlags?.frames}f @ ${epFlags?.fps}fps)`);
+  const epStairLans = w.sprites.filter((s) => s.kind === "pav.stairlantern");
+  assert.equal(epStairLans.length, 3, `all 3 East Pavilion cantilevered stair landings carry live pav.stairlantern (got ${epStairLans.length})`);
+  for (const sp of epStairLans) {
+    assert.ok((sp.frames ?? 1) >= 8 && (sp.fps ?? 0) >= 5, `East Pavilion stair lantern ${sp.id} animated (${sp.frames}f @ ${sp.fps}fps)`);
+  }
+  checkAnimDiff("bridgeflags", epFlags.p, 0, 4, 800);
+  checkAnimDiff("pav.stairlantern", { crimson: false }, 2, 6, 180);
+  checkAnimDiff("pav.stairlantern", { crimson: true }, 2, 6, 180);
 });

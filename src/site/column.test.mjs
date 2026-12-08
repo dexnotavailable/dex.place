@@ -882,6 +882,12 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // Round 40 guard: ST19 retired docs mobile header stacking (prevents dexClient <-> [RETIRED] collision at 390px)
   assert.match(docsCss, /@media \(max-width: 560px\) \{[\s\S]*?\.dgroup--retired \.dgroup__head \{ grid-template-columns: auto minmax\(0, 1fr\);/);
   assert.match(pagesV2Css, /@container docspage \(max-width: 560px\) \{[\s\S]*?\.dgroup--retired \.dgroup__head \{ grid-template-columns: auto minmax\(0, 1fr\);/);
+  // Round 41 guards: ST20 >=44px mobile Gallery filmstrip thumbs + unclipped 844x390 landscape piece/Full-size framing,
+  // >=44px mobile /downloads/ & /yuki/ guide links, and whole-pixel 2rem blog post date numeral
+  assert.match(galCss, /\.film__link \{ display: inline-flex; justify-content: center; min-width: 44px; height: 54px;/);
+  assert.match(galCss, /@media \(max-height: 520px\) \{[\s\S]*?\.piece__img, \.piece--l \.piece__img \{ min-height: 0; max-height: calc\(100svh - 208px\); \}/);
+  assert.match(ykCss, /\.dlf__guide \.link, \.ykh__file \.link \{ display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;/);
+  assert.match(pagesV2Css, /\.dh__date \.dblock__d \{ font-size: 2rem; \}/);
 });
 
 test("all-route internal link, /world/ entry, and #anchor integrity across every rendered page", () => {

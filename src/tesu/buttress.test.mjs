@@ -1707,3 +1707,70 @@ test("Round 40 W19: Gate Road Span 2 arch-soffit shadowed waterfall exit, soffit
   const epMist = world.sprites.find((s) => s.id === "shanshui-mist-p3");
   assert.ok(epMist && epMist.plane === "play" && epMist.under === true && epMist.reflect === false, "East Pavilion lower foundation mist silk registered cleanly");
 });
+
+test("Round 41 W20: East Pavilion 1F Kite Master wet-limestone niche, 1F-3F waterfall deck-pass mist & Kumoji ropecar lantern glow", () => {
+  const world = buildWorld();
+
+  // 1. East Pavilion lone play-plane crown pillar has a recessed sculpted wet-limestone shadow cleft behind kite-master-pav (lx=-211, ly=1510..1632)
+  const epPillar = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "pillar" && pc.p?.crown === true);
+  assert.ok(epPillar, "East Pavilion lone crown pillar exists");
+  const nBuf = new IdxBuf(84, 120, Math.round(epPillar.x - 252), Math.round(epPillar.y + 1510));
+  painter("pillar").paint(ctxFor(nBuf, 1, epPillar.x, epPillar.y, epPillar.seed), epPillar.p);
+  const deepSlate = new Set([P.karst[5], P.karst[6], P.karst[7], P.karst[8]]);
+  const seenKarst = new Set();
+  let deepPx = 0, inkPx = 0;
+  for (let i = 0; i < nBuf.px.length; i++) {
+    const v = nBuf.px[i];
+    if (deepSlate.has(v)) { deepPx++; seenKarst.add(v); }
+    if (v === P.ink) inkPx++;
+  }
+  assert.equal(inkPx, 0, `East Pavilion 1F wet-limestone cliff niche must paint 0 P.ink pixels (got ${inkPx})`);
+  assert.ok(deepPx >= 5500, `East Pavilion 1F niche behind Kite Master must paint rich cool wet-slate shadow (got ${deepPx})`);
+  assert.ok(seenKarst.size >= 3, `East Pavilion 1F niche must preserve stratified limestone texture (distinct karst steps=${seenKarst.size})`);
+
+  // 2. East Pavilion 1F, 2F & 3F waterfall floor-pass deck mist plumes animate cleanly on play plane
+  for (const id of ["east-pav-deck-mist-3f", "east-pav-deck-mist-2f", "east-pav-deck-mist-1f"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.kind === "cascadespray" && sp.p?.deckMist === true && sp.frames === 6 && sp.fps === 6 && sp.reflect === false, `W20 ${id} registered cleanly`);
+    const b = painter("cascadespray").bounds(sp.p);
+    const f0 = new IdxBuf(Math.ceil(b[2] - b[0]) + 4, Math.ceil(b[3] - b[1]) + 4, Math.floor(b[0]) - 2, Math.floor(b[1]) - 2);
+    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    painter("cascadespray").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
+    painter("cascadespray").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
+    let diff = 0;
+    for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f2.px[i]) diff++;
+    assert.ok(diff >= 120, `W20 ${id} must animate crisply f0->f2 (diff=${diff}px)`);
+  }
+
+  // 3. Kumoji Silk Line ropecars animate 8f @ 5fps w/ warm breathing cabin lantern glow & swaying bottom crimson charm
+  for (const id of ["silk-car-a", "silk-car-b"]) {
+    const back = world.sprites.find((s) => s.id === id);
+    const front = world.sprites.find((s) => s.id === `${id}:front`);
+    assert.ok(back && back.frames === 8 && back.fps === 5, `W20 ${id} animates 8f @ 5fps`);
+    assert.ok(front && front.frames === 8 && front.fps === 5, `W20 ${id}:front animates 8f @ 5fps`);
+    const bb = painter("ropecar").bounds(back.p);
+    const bf0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const bf2 = new IdxBuf(bf0.w, bf0.h, bf0.ox, bf0.oy);
+    painter("ropecar").paint(ctxFor(bf0, 1, 0, 0, back.seed), { ...back.p, frame: 0 });
+    painter("ropecar").paint(ctxFor(bf2, 1, 0, 0, back.seed), { ...back.p, frame: 2 });
+    let bDiff = 0, warmGlow = 0;
+    for (let i = 0; i < bf0.px.length; i++) {
+      if (bf0.px[i] !== bf2.px[i]) bDiff++;
+      if (bf2.px[i] === P.gold[0] || bf2.px[i] === P.ember[0]) warmGlow++;
+    }
+    assert.ok(bDiff >= 120, `W20 ${id} cabin lantern glow & tassels must animate f0->f2 (diff=${bDiff}px)`);
+    assert.ok(warmGlow >= 200, `W20 ${id} peak frame must radiate warm golden-amber cabin glow (warmGlow=${warmGlow}px)`);
+
+    const ff0 = new IdxBuf(bf0.w, bf0.h, bf0.ox, bf0.oy);
+    const ff2 = new IdxBuf(bf0.w, bf0.h, bf0.ox, bf0.oy);
+    painter("ropecar").paint(ctxFor(ff0, 1, 0, 0, front.seed), { ...front.p, frame: 0 });
+    painter("ropecar").paint(ctxFor(ff2, 1, 0, 0, front.seed), { ...front.p, frame: 2 });
+    let fDiff = 0, charmRed = 0;
+    for (let i = 0; i < ff0.px.length; i++) {
+      if (ff0.px[i] !== ff2.px[i]) fDiff++;
+      if (ff2.px[i] === P.red[1] || ff2.px[i] === P.red[2]) charmRed++;
+    }
+    assert.ok(fDiff >= 35, `W20 ${id}:front bottom charm & armrest catchlight must animate f0->f2 (diff=${fDiff}px)`);
+    assert.ok(charmRed >= 12, `W20 ${id}:front must paint crimson bottom silk luck charm (charmRed=${charmRed}px)`);
+  }
+});

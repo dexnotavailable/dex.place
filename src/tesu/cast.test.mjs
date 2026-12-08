@@ -351,4 +351,13 @@ test("Round 40 G21: plane-indexed viewport & reflection frustum culling preserve
   assert.ok(gameSrc.includes("private spritesByPlane = new Map") && gameSrc.includes("spriteInFrustum("), "TesuGame pre-buckets sprites by plane & applies spriteInFrustum culling");
   assert.ok(gameSrc.includes("if (cam.cy >= INTERIOR_Y) return null;"), "TesuGame skips off-screen water reflection FBO indoors");
   assert.ok(gameSrc.includes("this.npcs.groundedFeet(this.time, cam)") && npcsSrc.includes("Math.abs(def.x - cam.cx) > halfW"), "NPC draw, shadows & ground-lip overdraw are viewport-culled");
+
+  // Round 41 G22: East Pavilion 1F pale figure (`kite-master-pav`) tapered cool-slate backdrop separation & grounded contact shadow
+  assert.ok(SPIRIT_BACKDROPS["kite-master-pav"], "East Pavilion pale figure kite-master-pav registered in SPIRIT_BACKDROPS");
+  const pavBands = spiritBackdropBands("kite-master-pav", 456.2 * H, 71.4 * H);
+  assert.equal(pavBands.length, 18, "kite-master-pav backdrop generates 9 tapered outer+inner feathered bands");
+  assert.ok(pavBands[0].w < pavBands[8].w && pavBands[16].w < pavBands[8].w, "kite-master-pav backdrop tapers organically top & bottom");
+  const pavTint = npcZoneTint(456.2 * H, 71.4 * H, 0, H, "kite-master-pav");
+  assert.ok(pavTint && pavTint[0] < 0.5, "kite-master-pav uses cool-slate contrast tint over bright East Pavilion limestone");
+  assert.ok(gameSrc.includes('f.id === "kite-master-pav"'), "drawActorShadows grants stronger grounded contact shadow to East Pavilion pale figure");
 });

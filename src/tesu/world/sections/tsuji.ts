@@ -173,9 +173,10 @@ function eastward(b: WorldBuilder): void {
   const yE = viaductRampart(b, [TSUJI_X1, TSUJI_Y, h(430), TSUJI_Y - h(1.4), h(448), h(71.6)], "kumoji-east", [[416, 4.0], [429, 3.6], [442, 4.4]]);
   // Round 39 W18: flared mossy karst rock spur grounding Kumoji-East's final east bridgehead pier (446.0 H, explicit seed -> 0 reseed!)
   b.piece("play", "pillar", h(446.0), yE(h(446.0)) + h(2.50), { w: h(2.4), h: h(226) - (yE(h(446.0)) + h(2.50)), spur: true }, { z: -2, seed: 7919 * 6310 });
-  // the arched cedar & hemp suspension footbridge to the East Pavilion (grounded onto both bridgeheads!)
+  // the arched cedar & hemp suspension footbridge to the East Pavilion (grounded onto both bridgeheads + live billowing prayer flags!)
   b.walk([h(448), h(71.6), PAV_X0, PAV_Y], { surface: "wood", oneWay: true, name: "pavilion-bridge" });
-  b.piece("play", "plank", h(448), h(71.6), { w: PAV_X0 - h(448), y1: PAV_Y - h(71.6), bridge: true }, { z: 2 });
+  b.piece("play", "plank", h(448), h(71.6), { w: PAV_X0 - h(448), y1: PAV_Y - h(71.6), bridge: true, noFlags: true }, { z: 2 });
+  b.sprite({ id: "east-pav-bridge-flags", plane: "play", kind: "bridgeflags", x: h(448), y: h(71.6), p: { w: PAV_X0 - h(448), y1: PAV_Y - h(71.6) }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7890 });
   // --- the East Pavilion: galleries stacked up a lone pillar, stairs zigzagging between them
   // (each flight comes out on a small landing at a side, never under a floor, so the way down
   // leads on too: up the east side, back west, up east to the top gallery and the kite station)
@@ -204,6 +205,9 @@ function eastward(b: WorldBuilder): void {
     b.piece("play", "plank", pts[0]!, pts[1]! - 2, { w: pts[2]! - pts[0]!, y1: pts[3]! - pts[1]!, stair: true }, { z: 1 });
     b.walk(landing, { surface: "wood", oneWay: true, name: `pavilion-${i + 2}` });
     b.piece("play", "plank", landing[0]! - h(0.05), landing[1]!, { w: landing[2]! - landing[0]! + h(0.1) }, { z: 2 });
+    // Live glowing swaying brass-and-crimson cliff lantern tucked cleanly beneath each cantilevered stair landing (Round 41 P21)
+    const lx = (landing[0]! + landing[2]!) * 0.5;
+    b.sprite({ id: `east-pav-stair-lantern-${i}`, plane: "play", kind: "pav.stairlantern", x: lx, y: landing[1]! + 7, p: { crimson: i === 1, phase: (i * 0.34) % 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7891 + i) });
   });
   b.wall({ x: PAV_X0 - h(0.05), y0: floors[2]! - h(3), y1: floors[2]! + h(0.1), reason: "rail", from: "right" });
   // --- the Kite Line: a big kite on its line from the kite station up over the land to the

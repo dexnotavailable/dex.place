@@ -75,8 +75,8 @@ export function shanshui(b: WorldBuilder): void {
   // --- the Silk Line: the cable, its two cars (one waits at each station)
   b.piece("play", "ropecable", 0, 0, { pts: SILK_CABLE }, { z: 6 });
   for (const id of ["silk-car-a", "silk-car-b"]) {
-    b.sprite({ id, plane: "play", kind: "ropecar", x: SILK_LOW_X, y: QUAY_Y - SILK_HANG, p: {}, frames: 1, reflect: true });
-    b.sprite({ id: `${id}:front`, plane: "front", kind: "ropecar", x: SILK_LOW_X, y: QUAY_Y - SILK_HANG, p: { part: "front" }, frames: 1, reflect: true });
+    b.sprite({ id, plane: "play", kind: "ropecar", x: SILK_LOW_X, y: QUAY_Y - SILK_HANG, p: {}, frames: 8, fps: 5, reflect: true });
+    b.sprite({ id: `${id}:front`, plane: "front", kind: "ropecar", x: SILK_LOW_X, y: QUAY_Y - SILK_HANG, p: { part: "front" }, frames: 8, fps: 5, reflect: true });
   }
   b.ride({
     id: "silk-line", pts: SILK_CABLE, secs: 40, cars: ["silk-car-a", "silk-car-b"], hang: SILK_HANG,
@@ -256,6 +256,16 @@ export function shanshui(b: WorldBuilder): void {
   ];
   for (const [id, xH, yH, w, hh, phase, sk] of epSprays) {
     b.sprite({ id, plane: "play", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
+  }
+  // Round 41 W20: Subtle airy horizontal billowing mist puffs where East Pavilion's central waterfall
+  // passes behind 1F (71.4 H), 2F (67.0 H) & 3F (62.6 H) timber gallery decks (explicit seeds -> 0 reseed!)
+  const epDeckMists: [string, number, number, number, number, number, number][] = [
+    ["east-pav-deck-mist-3f", 459.62, 62.62, 86, 48, 0.8, 6268],
+    ["east-pav-deck-mist-2f", 459.68, 67.02, 94, 52, 2.6, 6269],
+    ["east-pav-deck-mist-1f", 459.48, 71.42, 104, 56, 4.4, 6270],
+  ];
+  for (const [id, xH, yH, w, hh, phase, sk] of epDeckMists) {
+    b.sprite({ id, plane: "play", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase, deckMist: true }, frames: 6, fps: 6, reflect: false, seed: 7919 * sk });
   }
   // Round 32 W11: live animated mist wisps & spray parallax-locked 1:1 on `back` plane to Kumoji Station's &
   // Kumoji Road's east P3 waterfall faces (262.2 H, 303.0 H, 306.6 H & 323.6 H; explicit seeds -> 0 reseed!)

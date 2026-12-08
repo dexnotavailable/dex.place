@@ -169,6 +169,7 @@
 .post__rule { flex: 1; height: 2px; background: var(--line); }
 .post__end .hanko { position: relative; top: auto; right: auto; flex: none; width: 40px; height: 40px; margin-left: 6px; }
 .dh__date .dblock { background: var(--cyan); border: 0; box-shadow: none; }
+.dh__date .dblock__d { font-size: 2rem; }
 
 /* ------------------------------------------------------------------ reading: prose on white */
 /* the reading-progress line at the top of the screen: scarlet, then gold (not the dark site's four pastels) */

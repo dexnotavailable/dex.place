@@ -321,12 +321,14 @@ dialog.viewer :focus-visible,
 @media (max-width: 699px) {
   .page--piece .piece__top .btn, .page--piece .piece__full .btn { min-height: 44px; padding: 0 16px; }
   .piece__pager { flex-wrap: wrap; }
-  .film { order: 3; width: 100%; justify-content: flex-start; }
+  .film { order: 3; width: 100%; justify-content: flex-start; gap: 8px; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
+  .film__link { display: inline-flex; justify-content: center; min-width: 44px; height: 54px; background: var(--panel-2); }
   .piece__img { max-height: calc(100svh - 260px); }
   .piece__frame { box-shadow: 0 6px 20px rgb(31 23 41 / 0.10); }
 }
 @media (max-height: 520px) {
-  .piece__img, .piece--l .piece__img { max-height: calc(100svh - 168px); }
+  .piece__frame { padding: 8px; }
+  .piece__img, .piece--l .piece__img { min-height: 0; max-height: calc(100svh - 208px); }
 }
 
 /* Reduced motion: no flight, no staggered pop-in. */

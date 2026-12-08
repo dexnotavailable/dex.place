@@ -196,6 +196,10 @@ export const pillar = definePainter<PillarP>("pillar", {
     const fluteSeed = seed * 0.01;
     const fS0 = seed + 51, fS1 = seed + 152;
     const fallHaze = pHaze;
+    // Round 41 W20: East Pavilion's lone play-plane crown pillar (w = 633.6 px, haze = 0) gets a natural
+    // recessed wet-limestone rock shadow cleft behind white-haired Kite Master (kite-master-pav at lx=-211, ly=1632)
+    // so the pale figure reads cleanly against cool damp karst slate (0 P.ink, 0.0 ms runtime cost).
+    const isEastPav = crown && pHaze < 0.05 && p.w >= 560 && p.w <= 700;
     const rightRim = Math.max(1.4, 1.1 / Math.max(d, 0.25));
     const pxBuf = b.px;
     const bufW = b.w, bufOx = b.ox, bufOy = b.oy;
@@ -512,6 +516,47 @@ export const pillar = definePainter<PillarP>("pillar", {
           if (mistK * (0.92 + pHaze * 0.20) + (mistN - 0.45) * 0.55 > 0.86) { pxBuf[rowOff + x] = mistN > 0.55 ? P.cloud[1]! : P.cloud[2]!; continue; }
           t = t * (1 - mistK * (0.52 + pHaze * 0.24)) + 0.12 * mistK;
         }
+        // Round 41 W20: Asymmetric fractured wet-limestone shadow cleft behind East Pavilion 1F Kite Master
+        // (lx ~ -211, ly ~ 1500..1632): dipping karst overhang brow w/ damp moss wisps & sculpted P.karst[5..8] strata
+        let inWetNiche = false;
+        if (isEastPav && ly >= 1464 && ly <= 1656 && lx >= -288 && lx <= -132) {
+          const strataSkew = (ly - 1560) * 0.14;
+          const browY = 1494 + (lx + 211) * 0.24 + (wfVnoise1(lx / 10, seed + 71) - 0.5) * 18;
+          const leftJamb = -256 - strataSkew + (wfVnoise1(ly / 12, seed + 73) - 0.5) * 22 + Math.sin(ly * 0.06) * 7;
+          const rightJamb = -162 - strataSkew * 0.6 + (wfVnoise1(ly / 11, seed + 75) - 0.5) * 22;
+          const dyBrow = ly - browY;
+          // Damp mossy fractured overhang brow lip & delicate hanging fern/moss tendrils framing the cleft top
+          const tendrilN = wfVnoise1(lx / 3.4, seed + 79);
+          const tendrilDrop = tendrilN > 0.56 ? (tendrilN - 0.56) * 32 : 0;
+          if (lx >= leftJamb - 4 && lx <= rightJamb + 4 && dyBrow >= -7.0 && dyBrow <= 2.0 + tendrilDrop) {
+            const mn = vnoise(lx / 3.6, ly / 3.4, seed + 81);
+            if (dyBrow <= 1.0 && mn > 0.36) {
+              pxBuf[rowOff + x] = dyBrow < -3.6 ? P.moss[5]! : dyBrow > -0.6 ? P.pine[3]! : P.moss[6]!;
+              continue;
+            }
+            if (dyBrow > 1.0 && mn > 0.46 && Math.abs(((lx * 0.65) % 3) - 1.5) < 0.85) {
+              pxBuf[rowOff + x] = dyBrow > 6 ? P.pine[3]! : P.moss[6]!;
+              continue;
+            }
+          }
+          if (dyBrow >= -2 && ly <= 1652 && lx >= leftJamb - 16 && lx <= rightJamb + 16) {
+            // Strata-broken edge feathering so the cleft follows natural limestone block faces (0 blurry airbrush!)
+            const edgeJit = (F.t - 0.48) * 14;
+            const inL = clamp((lx - (leftJamb - 12) + edgeJit) / 14, 0, 1);
+            const inR = clamp(((rightJamb + 12) - lx - edgeJit) / 14, 0, 1);
+            const inT = clamp((dyBrow + 2) / 10, 0, 1);
+            const inB = clamp((1652 - ly) / 18, 0, 1);
+            const nicheMask = smooth(Math.min(inL, inR)) * smooth(inT) * smooth(inB);
+            if (nicheMask > 0.02) {
+              const browDeep = Math.exp(-Math.max(0, dyBrow) / 36);
+              const seepN = vnoise(lx / 3.5, ly / 16, seed + 77);
+              // Preserve crisp carved limestone strata & cracks inside the recessed wet slate (P.karst[5..8], 0 flat blob!)
+              const targetT = clamp(0.56 + (F.t - 0.42) * 0.72 + 0.14 * browDeep + (seepN - 0.45) * 0.10, 0.48, 0.93);
+              t = t + (targetT - t) * nicheMask;
+              if (nicheMask > 0.32) inWetNiche = true;
+            }
+          }
+        }
         // Inlined exact tone(..., 0.14) ramp mapping (zero function-call overhead!)
         const b4 = B4_T[b4Row | (x & 3)]!;
         // Organic billowy mist-noise transition on P3 lower trunks (zero hard horizontal ramp-switch seam!)
@@ -523,7 +568,7 @@ export const pillar = definePainter<PillarP>("pillar", {
           const k = (pos - ri - 0.43) / 0.14;
           if (k >= 1 || (k > 0 && b4 < k)) ri++;
           pxBuf[rowOff + x] = mossRamp[ri > mossMax ? mossMax : ri]!;
-        } else if (F.mat === "warm" && t < 0.38 && mistK < 0.3 && u < 0.65 && pHaze < 0.20) {
+        } else if (F.mat === "warm" && t < 0.38 && mistK < 0.3 && u < 0.65 && pHaze < 0.20 && !inWetNiche) {
           const tv = t * 0.92;
           const pos = (tv < 0 ? 0 : tv > 1 ? 1 : tv) * stoneMax;
           let ri = pos | 0;
@@ -758,6 +803,8 @@ export interface CarP {
   /** The cabin's height and the hanger's length, px. Anchor at the grip on the cable. */
   h?: number;
   hanger?: number;
+  /** 0..7 seamless 8-frame breathing warm cabin lantern shimmer & swaying silk charm loop. */
+  frame?: number;
 }
 
 export const CAR = { w: 104, h: 132, hanger: 58 };
@@ -766,13 +813,17 @@ export const CAR = { w: 104, h: 132, hanger: 58 };
 export const ropecar = definePainter<CarP>("ropecar", {
   bounds(p) {
     const w = p.w ?? CAR.w, h = p.h ?? CAR.h, hg = p.hanger ?? CAR.hanger;
-    return [-w / 2 - 18, -22, w / 2 + 18, hg + h + 6];
+    return [-w / 2 - 18, -22, w / 2 + 18, hg + h + 20];
   },
   paint(c, p) {
     const w = p.w ?? CAR.w, h = p.h ?? CAR.h, hg = p.hanger ?? CAR.hanger;
     const hw = w / 2, top = hg, floor = hg + h;
     const waistY = floor - h * 0.42;
     const innerW = w - 14;
+    const f = ((p.frame ?? 0) % 8 + 8) % 8;
+    const ang = (f / 8) * Math.PI * 2;
+    const pulse = 0.5 + 0.5 * Math.sin(ang);
+    const flick = Math.sin(ang * 2 + 0.7) * 0.04;
     if (p.part === "front") {
       // Ornate weathered-walnut coffered waist balustrade w/ oxblood molding, dark iron straps & brass studs
       rect(c, -hw, waistY, hw, floor - 8, (x, y) => {
@@ -811,11 +862,17 @@ export const ropecar = definePainter<CarP>("ropecar", {
         const shade = (lx + hw) / w * 0.35 + (grain - 0.5) * 0.28;
         return shade < 0.25 ? P.timber[3]! : shade < 0.52 ? P.timber[4]! : P.timber[5]!;
       });
-      // Chamfered dark-walnut armrest sill rail with sunlit west bevel & ink bottom contour
+      // Chamfered dark-walnut armrest sill rail with sunlit west bevel, warm interior lantern catchlight & ink bottom contour
       rect(c, -hw - 3, waistY - 5, hw + 3, waistY, (x, y) => {
         const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5) - (waistY - 5);
         if (Math.abs(lx) > hw + 1.6 || ly < 1.0 || ly > 4.2) return P.lacquer[4]!;
-        return ly < 2.2 ? (lx < 4 ? P.timber[2]! : P.timber[3]!) : P.timber[5]!;
+        if (ly < 2.2) {
+          const sillGlow = Math.abs(lx) < 28 ? (1 - Math.abs(lx) / 28) * (0.45 + 0.55 * pulse) : 0;
+          if (sillGlow > 0.62) return P.ember[1]!;
+          if (sillGlow > 0.36) return P.bronze[1]!;
+          return lx < 4 ? P.timber[2]! : P.timber[3]!;
+        }
+        return P.timber[5]!;
       });
       // Heavy iron-bound bottom keel sill with wrought-iron corner brackets & brass rivets
       rect(c, -hw - 2, floor - 8, hw + 2, floor + 1, (x, y) => {
@@ -861,6 +918,28 @@ export const ropecar = definePainter<CarP>("ropecar", {
         if (bar < 1.6) return P.timber[4]!;
         if (Math.abs(ly - 5.6) < 1.2 && bar < 4.2) return P.timber[5]!;
         return 0;
+      });
+      // Round 41 W20: Tiny swaying cinnabar-red & gold silk luck charm dangling beneath the iron keel sill
+      const swayK = Math.sin(ang + 0.45);
+      rect(c, -10, floor + 1, 10, floor + 19, (x, y) => {
+        const lx = c.lx(x + 0.5), dy = c.ly(y + 0.5) - (floor + 1);
+        if (dy < 0 || dy > 16.8) return 0;
+        const v = dy / 16.8;
+        const cx = swayK * 3.8 * v * v + Math.sin(ang * 2 - dy * 0.25) * 0.45 * v;
+        const dx = lx - cx;
+        // Braided brass-cord loop & antique-bronze luck knot bead
+        if (dy < 3.4) return Math.abs(dx) < 1.0 ? P.bronze[1]! : 0;
+        if (dy < 6.4) {
+          const r = Math.hypot(dx, dy - 4.9);
+          if (r > 2.2) return 0;
+          return r > 1.5 ? P.lacquer[4]! : dx < 0 ? P.gold[0]! : P.bronze[2]!;
+        }
+        // Gold silk binding collar + softly swaying forked crimson luck tassel
+        if (dy < 8.0) return Math.abs(dx) < 1.7 ? (dx < 0 ? P.gold[0]! : P.gold[2]!) : 0;
+        const tw = 1.6 + (dy - 8.0) * 0.16;
+        if (Math.abs(dx) > tw) return 0;
+        if (dy > 14.0 && Math.abs(dx) < 0.65) return 0;
+        return dx < -0.25 ? P.red[1]! : dx < 0.85 ? P.red[2]! : P.red[4]!;
       });
       return;
     }
@@ -968,12 +1047,15 @@ export const ropecar = definePainter<CarP>("ropecar", {
       return lit < 0.02 ? P.jade[4]! : lit < 0.24 ? P.jade[5]! : P.jade[6]!;
     });
 
-    // 3. Pair of small crimson silk tassels hanging beneath the upturned jade roof tips
+    // 3. Pair of small crimson silk tassels hanging & gently swaying beneath the upturned jade roof tips
     for (const side of [-1, 1] as const) {
       const tx = side * (eaveW - 4.5);
       const ty0 = top + 6.5;
-      rect(c, tx - 3, ty0, tx + 3, ty0 + 14, (x, y) => {
-        const lx = c.lx(x + 0.5) - tx, ly = c.ly(y + 0.5) - ty0;
+      const tSway = Math.sin(ang + side * 0.55) * 1.9;
+      rect(c, tx - 5, ty0, tx + 5, ty0 + 14, (x, y) => {
+        const ly = c.ly(y + 0.5) - ty0;
+        const sv = clamp((ly - 1.5) / 12.5, 0, 1);
+        const lx = c.lx(x + 0.5) - (tx + tSway * sv * sv);
         if (ly < 2.2) return Math.abs(lx) < 1.1 ? P.bronze[1]! : 0;
         if (ly < 4.8) return Math.abs(lx) < 2.1 ? (lx < 0 ? P.gold[1]! : P.bronze[2]!) : 0;
         const tw = 1.6 + (ly - 4.8) * 0.14;
@@ -983,7 +1065,7 @@ export const ropecar = definePainter<CarP>("ropecar", {
       });
     }
 
-    // 4. Cabin back wall, glowing warm lantern-lit wooden lattice windows & shadowed timber interior
+    // 4. Cabin back wall, glowing warm breathing lantern-lit wooden lattice windows & shadowed timber interior
     rect(c, -hw, top + 11, hw, floor, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       if (Math.abs(lx) > hw - 1.1) return P.lacquer[4]!;
@@ -1003,11 +1085,32 @@ export const ropecar = definePainter<CarP>("ropecar", {
         const sill = ly > winBot - 3.2;
         if (sill) return P.umber[3]!;
         if (vMullion || hTransom || subVert) return lx < 0 ? P.timber[4]! : P.umber[3]!;
-        // Warm cozy lantern-lit golden amber interior glow (never harsh cold white!)
-        const distC = Math.hypot((lx / (winW * 0.55)), (wy - 0.62) * 1.15);
+        // Round 41 W20: Suspended octagonal warm amber interior ceiling lantern (hanging cleanly in upper middle bay!)
+        const lanY = ly - (winTop + 19.5);
+        const lanSway = Math.sin(ang - 0.3) * 0.9;
+        const ldx = lx - lanSway;
+        if (ly >= winTop && ly < winTop + 13.5 && Math.abs(lx - lanSway * 0.4) < 1.0) return P.lacquer[3]!;
+        if (Math.abs(ldx) <= 7.8 && lanY >= -7.8 && lanY <= 11.2) {
+          if (lanY < -5.8 || (lanY > 6.2 && lanY <= 7.8)) {
+            if (Math.abs(ldx) < 4.6) return Math.abs(ldx) > 3.6 ? P.lacquer[4]! : P.bronze[2]!;
+          } else if (lanY >= -5.8 && lanY <= 6.2) {
+            const lRad = Math.hypot(ldx / 6.8, lanY / 6.0);
+            if (lRad < 1.0) {
+              if (lRad > 0.84) return P.bronze[3]!;
+              if (Math.abs(ldx) < 1.0 && lRad > 0.45) return P.bronze[2]!;
+              const core = lRad - pulse * 0.22 - flick;
+              return core < 0.24 ? P.gold[0]! : core < 0.56 ? P.ember[0]! : P.ember[1]!;
+            }
+          } else if (lanY > 7.8 && lanY <= 11.2 && Math.abs(ldx - Math.sin(ang) * 0.6) < 1.3) {
+            return P.red[2]!;
+          }
+        }
+        // Warm cozy breathing golden-amber interior lantern glow across all 4 lattice bays (0 harsh white!)
+        const distC = Math.hypot((lx / (winW * 0.58)), (wy - 0.50) * 1.12);
         const gn = (vnoise(lx / 4, ly / 4, c.seed + 13) - 0.5) * 0.14;
-        const glow = clamp(distC + gn + (wy < 0.22 ? 0.34 : 0), 0, 1);
-        return glow < 0.26 ? P.ember[0]! : glow < 0.48 ? P.ember[1]! : glow < 0.72 ? P.ember[2]! : P.ember[3]!;
+        const breathe = (pulse - 0.5) * 0.22 + flick;
+        const glow = clamp(distC + gn - breathe + (wy < 0.18 ? 0.26 : 0), 0, 1);
+        return glow < 0.16 && pulse > 0.45 ? P.gold[0]! : glow < 0.34 ? P.ember[0]! : glow < 0.56 ? P.ember[1]! : glow < 0.78 ? P.ember[2]! : P.ember[3]!;
       }
       // Shaded weathered interior walnut planks below the window bay
       const seam = Math.abs((((lx + hw) % 13) + 13) % 13 - 6.5) < 0.9;
@@ -1226,6 +1329,8 @@ export interface CascadeSprayP {
   phase?: number;
   /** Soften crest highlights slightly for recessed back-plane cascades (`op.wall`, P3 pillars). */
   haze?: boolean;
+  /** Round 41 W20: Airy horizontal billowing deck-pass mist puffs curling around timber balconies. */
+  deckMist?: boolean;
   /** 0..5 seamless 6-frame plunging water & mist puff loop. */
   frame?: number;
 }
@@ -1233,7 +1338,7 @@ export interface CascadeSprayP {
 /** Airy animated downward-rushing whitewater foam streaks, edge mist puffs & sunlit parabolic spray droplets. */
 export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
   bounds(p) {
-    return [-p.w * 0.5 - 38, -p.h * 0.5 - 16, p.w * 0.5 + 38, p.h * 0.5 + 18];
+    return [-p.w * 0.5 - (p.deckMist ? 44 : 38), -p.h * 0.5 - 16, p.w * 0.5 + (p.deckMist ? 44 : 38), p.h * 0.5 + 18];
   },
   paint(c, p) {
     const f = ((p.frame ?? 0) % 6 + 6) % 6;
@@ -1242,6 +1347,52 @@ export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
     const pfA = f / 6, pfB = ((f + 3) % 6) / 6;
     const wA = 0.5 - 0.5 * Math.cos((f / 6) * Math.PI * 2);
     const hw = p.w * 0.5, hh = p.h * 0.5;
+
+    // Round 41 W20: Delicate wind-swept waterfall mist wisps curling asymmetrically where East Pavilion's cascade
+    // passes behind 1F, 2F & 3F timber gallery decks (4x4 Bayer ordered translucency -> silky mist, 0 cotton balls!).
+    if (p.deckMist) {
+      const B4 = [
+        0.5 / 16, 8.5 / 16, 2.5 / 16, 10.5 / 16,
+        12.5 / 16, 4.5 / 16, 14.5 / 16, 6.5 / 16,
+        3.5 / 16, 11.5 / 16, 1.5 / 16, 9.5 / 16,
+        15.5 / 16, 7.5 / 16, 13.5 / 16, 5.5 / 16,
+      ];
+      rect(c, -hw - 40, -hh - 10, hw + 40, hh + 10, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        // Asymmetric mountain-breeze shear: east plume trails slightly farther & higher than west plume
+        const spanX = lx >= 0 ? hw + 36 : hw + 22;
+        const u = Math.abs(lx) / Math.max(12, spanX);
+        const vOff = lx >= 0 ? -0.14 + u * 0.24 : 0.14 - u * 0.16;
+        const v = (ly / Math.max(10, hh)) - vOff;
+        if (u > 1.0 || Math.abs(v) > 1.0) return 0;
+        const env = Math.pow(Math.max(0, 1 - u * u), 1.35) * Math.pow(Math.max(0, 1 - v * v), 1.25);
+        if (env < 0.10) return 0;
+        const dirX = lx >= 0 ? -1 : 1;
+        const driftA = dirX * pfA * 28;
+        const driftB = dirX * pfB * 28;
+        const pn = wA * fbm((lx + driftA) / 15, (ly - pfA * 9) / 7.2, c.seed + 37, 2)
+          + (1 - wA) * fbm((lx + driftB) / 15, (ly - pfB * 9) / 7.2, c.seed + 37, 2);
+        const wisp = wA * fbm((lx + driftA * 0.6) / 7.5, (ly - pfA * 14) / 5.5, c.seed + 41, 2)
+          + (1 - wA) * fbm((lx + driftB * 0.6) / 7.5, (ly - pfB * 14) / 5.5, c.seed + 41, 2);
+        const dens = env * Math.max(0, pn * 1.18 + wisp * 0.38 - 0.52);
+        if (dens <= 0.03) return 0;
+        const b4 = B4[((y & 3) << 2) | (x & 3)]!;
+        // Subtle lacy opacity peaking near ~42% inside wispy cores and feathering cleanly to 0% at edges
+        if (b4 >= Math.min(0.46, dens * 0.92)) return 0;
+        if (dens > 0.36) return P.cloud[0]!;
+        if (dens > 0.22) return P.cloud[1]!;
+        return wisp > 0.52 ? P.cloud[2]! : P.jade[0]!;
+      });
+      // 12 fine sunlit spray droplets flicking outward along the deck-pass mist rim
+      for (let k = 0; k < 12; k++) {
+        const side = (k % 2 === 0) ? -1 : 1;
+        const phD = ((f + k * 1.7) % 6) / 6;
+        const dx = side * (hw * (0.28 + 0.44 * hash1(k * 9 + 1, c.seed + 53)) + phD * (24 + (k % 3) * 7));
+        const dy = (hash1(k * 5 + 2, c.seed + 59) - 0.5) * hh * 0.85 - Math.sin(phD * Math.PI) * 8 + phD * 6;
+        c.buf.set(Math.round(c.X(dx)), Math.round(c.Y(dy)), phD < 0.42 ? P.cloud[0]! : P.jade[0]!);
+      }
+      return;
+    }
 
     // 1. Airy periodic downward-rushing whitewater shimmer streaks & feathery mist wisps along cascade edges
     //    (sparse translucent shimmer — preserves cedar beams, stairs & carved rock behind!)

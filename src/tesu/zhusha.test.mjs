@@ -1086,4 +1086,25 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   }
   assert.ok(gameSrc.includes("dismountFlourish(") && gameSrc.includes('"waterwheel-lift"') && gameSrc.includes('"kite-line"'), "TesuGame wires dismountFlourish for all 4 rides");
   assert.ok(gameSrc.includes("private planeDraws = new Map") && gameSrc.includes("Region-gated mote updates"), "TesuGame reuses planeDraws and region-gates mote ticks for lean FPS");
+
+  // 12. Round 41 G22: East Pavilion suspension bridge & cantilevered cliff-stair warm timber footstep & landing dust
+  for (const walkName of ["pavilion-bridge", "pavilion-1", "pavilion-stair-1", "chain-landing-1"]) {
+    const wk = w.walks.find((x) => x.name === walkName);
+    assert.ok(wk && wk.surface === "wood", `${walkName} timber walk exists`);
+    assert.equal(surfaceMicroZone({ move: () => ({ landed: false }), lastSurface: "wood", standingOn: wk }), "boardwalk", `${walkName} classifies under warm timber boardwalk feedback`);
+  }
+  const pavBridge = w.walks.find((x) => x.name === "pavilion-bridge");
+  const pavMidX = (pavBridge.pts[0] + pavBridge.pts[2]) * 0.5;
+  const pavMidY = walkY(pavBridge, pavMidX);
+  const pavVfx = [];
+  const zPav = new Zhusha({ ...host(), vfx: { spawn: (id, o) => { pavVfx.push({ id, ...o }); } } }, [pavMidX, pavMidY - 12]);
+  const colPav = new Collision(w.walks, w.walls);
+  zPav.body.grounded = false;
+  zPav.body.vy = 14;
+  const inpPav = new FakeInput();
+  inpPav.tick = 1;
+  zPav.update(inpPav, colPav);
+  assert.ok(pavVfx.some((v) => v.id === "dust.kick" && v.colour === "#cca87e"), "East Pavilion bridge landing emits warm timber dust (#cca87e)");
+  assert.ok(pavVfx.some((v) => v.id === "embers.gold" && v.colour === "#d9a96c"), "East Pavilion bridge landing emits subtle warm cedar motes");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
