@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#04060a">
+<title>Live Piano Roll</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #04060a;
+    --surface: rgba(8, 12, 20, 0.82);
+    --hairline: rgba(255, 255, 255, 0.09);
+    --hairline-hi: rgba(255, 255, 255, 0.18);
+    --ink: #f2f5fa;
+    --ink-soft: #b8c4d4;
+    --muted: #6e7d92;
+    --rh: #3ec6ff;
+    --rh-hi: #b8efff;
+    --lh: #f59a4e;
+    --lh-hi: #ffe0be;
+    --ok: #3de092;
+    --gold: #ebc066;
+    --keys-h: 146px;
+    --font: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    overflow: hidden;
+    user-select: none;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+  }
+  body.transparent-bg, body.transparent-bg .app, body.transparent-bg .stage {
+    background: transparent !important;
+  }
+  body.idle-cursor { cursor: none; }
+
+  .app {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100vw;
+    height: 100dvh;
+    background: var(--bg);
+    overflow: hidden;
+  }
+
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    background: var(--bg);
+    overflow: hidden;
+  }
+  canvas#rollCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .keyboard-wrap {
+    position: relative;
+    height: var(--keys-h);
+    background: #05070c;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.72);
+    flex-shrink: 0;
+  }
+  canvas#keysCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  /* Ghost Auto-Fading Floating Hardware Pill (invisible until mouse moves!) */
+  .hud-bar {
+    position: fixed;
+    top: 12px;
+    right: 14px;
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    border-radius: 10px;
+    background: var(--surface);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--hairline);
+    box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6);
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    pointer-events: auto;
+  }
+  .hud-bar.hidden {
+    opacity: 0;
+    transform: translateY(-6px);
+    pointer-events: none;
+  }
+  body.obs-clean .hud-bar { display: none !important; }
+
+  .sep {
+    width: 1px;
+    height: 16px;
+    background: var(--hairline);
+    margin: 0 4px;
+    flex-shrink: 0;
+  }
+
+  .pill-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink-soft);
+    font-family: var(--font);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 4.5px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  .pill-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--ink); }
+  .pill-btn.active {
+    background: linear-gradient(180deg, #1b2332 0%, #121722 100%);
+    border-color: rgba(255, 255, 255, 0.12);
+    color: var(--ink);
+    font-weight: 600;
+  }
+  .pill-btn.mono { font-family: var(--font-mono); font-size: 10.5px; }
+
+  .led {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.22);
+    flex-shrink: 0;
+    transition: background 0.16s, box-shadow 0.16s;
+  }
+  .led.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .led.warn { background: var(--gold); box-shadow: 0 0 8px var(--gold); }
+  .led.cyan { background: var(--rh); box-shadow: 0 0 8px var(--rh); }
+
+  /* Subtle live pedal / chord whisper pill (only shown when explicitly toggled or pedal active on hover) */
+  .status-whisper {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(6, 9, 15, 0.65);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--hairline);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-soft);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.35s ease;
+  }
+  .status-whisper.show { opacity: 1; }
+  body.obs-clean .status-whisper { display: none !important; }
+
+  @media (max-width: 1400px) { :root { --keys-h: 132px; } }
+  @media (max-width: 780px)  { :root { --keys-h: 96px; } .hud-bar { top: 8px; right: 8px; max-width: calc(100vw - 16px); overflow-x: auto; } }
+  @media (max-height: 500px) { :root { --keys-h: 74px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="stage" id="stage">
+    <canvas id="rollCanvas"></canvas>
+  </main>
+  <div class="keyboard-wrap" id="keyboardWrap">
+    <canvas id="keysCanvas"></canvas>
+  </div>
+</div>
+
+<!-- Whisper-quiet connection hint (auto-hides once MIDI connects or after 4s idle!) -->
+<div class="status-whisper" id="statusWhisper">
+  <span class="led" id="whisperLed"></span>
+  <span id="whisperText">Listening for MODX8…</span>
+</div>
+
+<!-- Auto-fading Studio Control Pill (appears only when moving mouse) -->
+<div class="hud-bar" id="hudBar" role="toolbar" aria-label="Live Piano Controls">
+  <button class="pill-btn mono" id="midiBtn" title="Click to connect Web MIDI or retry local MODX8 bridge">
+    <span class="led" id="midiLed"></span>
+    <span id="midiLabel">MODX8</span>
+  </button>
+  <span class="sep"></span>
+  <button class="pill-btn" id="themeBtn" title="Color Theme: Split (LH Amber / RH Cyan) → Prism → Sakura → Ivory (1–4)">
+    <span id="themeLbl">Split</span>
+  </button>
+  <button class="pill-btn mono" id="speedBtn" title="Rising Scroll Speed (- / +)">
+    <span id="speedLbl">Med</span>
+  </button>
+  <button class="pill-btn" id="labelBtn" title="Toggle Key & Note Names">
+    <span id="labelLbl">Clean</span>
+  </button>
+  <button class="pill-btn active" id="fxBtn" title="Concert Glow & Bokeh Sparks">
+    <span class="led cyan" id="fxLed"></span>
+    <span>FX</span>
+  </button>
+  <button class="pill-btn" id="audioBtn" title="Optional Browser Piano Audio (muted by default for hardware MODX8)">
+    <span class="led" id="audioLed"></span>
+    <span id="audioLbl">Mute</span>
+  </button>
+  <span class="sep"></span>
+  <button class="pill-btn" id="clearBtn" title="Clear rising notes (Backspace)">Clear</button>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const IS_BLACK   = [0,1,0,1,0,0,1,0,1,0,1,0];
+  const MIN_MIDI = 21;  // A0 (full 88-key Yamaha MODX8!)
+  const MAX_MIDI = 108; // C8
+
+  const params = new URLSearchParams(location.search);
+  const OBS_CLEAN = params.get('obs') === '1' || params.get('clean') === '1';
+  const TRANSPARENT_BG = params.get('bg') === 'transparent' || params.get('transparent') === '1';
+  const DEMO_MODE = params.get('demo') === '1';
+
+  if (OBS_CLEAN) document.body.classList.add('obs-clean');
+  if (TRANSPARENT_BG) document.body.classList.add('transparent-bg');
+
+  // === STATE ===
+  const SPEEDS = [
+    { id: 'slow', label: 'Slow', pxPerSec: 165 },
+    { id: 'med',  label: 'Med',  pxPerSec: 255 },
+    { id: 'fast', label: 'Fast', pxPerSec: 375 },
+  ];
+  const THEMES = ['split', 'prism', 'sakura', 'ivory'];
+  const THEME_LABELS = { split: 'Split', prism: 'Prism', sakura: 'Sakura', ivory: 'Ivory' };
+
+  const initTheme = THEMES.includes(params.get('theme')) ? params.get('theme') : 'split';
+  const initSpeedIdx = Math.max(0, SPEEDS.findIndex(s => s.id === (params.get('speed') || 'med')));
+
+  const state = {
+    theme: initTheme,
+    splitMidi: parseInt(params.get('split') || '60', 10) || 60, // C4 default split
+    speedIdx: initSpeedIdx >= 0 ? initSpeedIdx : 1,
+    showLabels: params.get('labels') === '1',
+    fxOn: params.get('fx') !== '0',
+    audioOn: params.get('audio') === '1',
+    sustainDown: false,
+
+    // Live MIDI connections
+    bridgeConnected: false,
+    bridgeDevice: '',
+    webMidiConnected: false,
+    webMidiDevice: '',
+
+    // Active physically held keys: midi -> { noteObj, vel, startSec }
+    heldNotes: new Map(),
+    // Sustained (released while pedal down) visual glow on key: midi -> { releaseSec, color }
+    sustainedKeys: new Map(),
+    // All visible rising notes (both active & released)
+    notes: [],
+    // Per-pitch dedupe timestamps (prevents MODX multi-part double triggers)
+    lastOnMs: new Map(),
+  };
+
+  // === PALETTES (Concert Satin-Glass Gradients!) ===
+  function getNotePalette(midi, vel) {
+    const vNorm = Math.max(0.15, Math.min(1.0, (vel || 90) / 127));
+    const isBlk = IS_BLACK[midi % 12] === 1;
+    if (state.theme === 'split') {
+      if (midi >= state.splitMidi) {
+        return {
+          body: isBlk ? '#1d98d1' : '#35c2ff',
+          top:  isBlk ? '#0f5c8f' : '#167cc2',
+          bot:  '#9ceeff',
+          edge: 'rgba(230, 251, 255, 0.42)',
+          glow: 'rgba(62, 198, 255, 0.52)',
+          core: '#c8f5ff',
+          spark: '#7be6ff',
+          keyTop: '#36b9f0',
+          keyMid: '#68dfff',
+          keyBot: '#1575b0',
+          blkTop: '#24a9e3',
+          blkBot: '#74e4ff',
+          text: '#041421',
+          vNorm,
+        };
+      }
+      return {
+        body: isBlk ? '#cf752d' : '#f09749',
+        top:  isBlk ? '#8a4412' : '#b85b18',
+        bot:  '#ffd9ad',
+        edge: 'rgba(255, 242, 224, 0.36)',
+        glow: 'rgba(245, 154, 78, 0.50)',
+        core: '#ffe8c9',
+        spark: '#ffc98a',
+        keyTop: '#e69349',
+        keyMid: '#fabe84',
+        keyBot: '#b55e1e',
+        blkTop: '#d98034',
+        blkBot: '#ffc991',
+        text: '#1f0b01',
+        vNorm,
+      };
+    }
+    if (state.theme === 'sakura') {
+      if (midi >= state.splitMidi) {
+        return {
+          body: isBlk ? '#c95c9e' : '#f484c4',
+          top:  isBlk ? '#822962' : '#b53f86',
+          bot:  '#ffd6ee',
+          edge: 'rgba(255, 236, 248, 0.42)',
+          glow: 'rgba(244, 132, 196, 0.52)',
+          core: '#ffe0f2',
+          spark: '#ffb3df',
+          keyTop: '#e06db0',
+          keyMid: '#ff9fd6',
+          keyBot: '#9e3272',
+          blkTop: '#cf5a9e',
+          blkBot: '#ffb3df',
+          text: '#220516',
+          vNorm,
+        };
+      }
+      return {
+        body: isBlk ? '#5c6ee0' : '#7b93ff',
+        top:  isBlk ? '#323f9c' : '#4355bd',
+        bot:  '#d2dcff',
+        edge: 'rgba(232, 238, 255, 0.38)',
+        glow: 'rgba(123, 147, 255, 0.50)',
+        core: '#dfe6ff',
+        spark: '#a9baff',
+        keyTop: '#647df0',
+        keyMid: '#94aaff',
+        keyBot: '#394ba8',
+        blkTop: '#566cd9',
+        blkBot: '#a6b7ff',
+        text: '#090e26',
+        vNorm,
+      };
+    }
+    if (state.theme === 'ivory') {
+      return {
+        body: isBlk ? '#b8c3d4' : '#e4ecf7',
+        top:  isBlk ? '#6f7c91' : '#96a5ba',
+        bot:  '#ffffff',
+        edge: 'rgba(255, 255, 255, 0.50)',
+        glow: 'rgba(220, 234, 255, 0.44)',
+        core: '#ffffff',
+        spark: '#e8f1ff',
+        keyTop: '#cfd9e8',
+        keyMid: '#f2f6fc',
+        keyBot: '#8b99ad',
+        blkTop: '#aebbd0',
+        blkBot: '#edf3fc',
+        text: '#080c14',
+        vNorm,
+      };
+    }
+    // Prism: register + velocity harmonic spectrum
+    const t = Math.max(0, Math.min(1, (midi - 24) / 72));
+    const hue = Math.round(215 - t * 175 + (vNorm - 0.5) * 18 + 360) % 360;
+    const sat = isBlk ? 76 : 88;
+    const lit = isBlk ? 52 : 62;
+    return {
+      body: `hsl(${hue} ${sat}% ${lit}%)`,
+      top:  `hsl(${hue} ${sat}% ${Math.max(26, lit - 22)}%)`,
+      bot:  `hsl(${hue} 96% 84%)`,
+      edge: 'rgba(255, 255, 255, 0.40)',
+      glow: `hsla(${hue}, 95%, 64%, 0.52)`,
+      core: `hsl(${hue} 100% 90%)`,
+      spark: `hsl(${hue} 98% 76%)`,
+      keyTop: `hsl(${hue} 86% 58%)`,
+      keyMid: `hsl(${hue} 92% 72%)`,
+      keyBot: `hsl(${hue} 82% 38%)`,
+      blkTop: `hsl(${hue} 80% 50%)`,
+      blkBot: `hsl(${hue} 92% 74%)`,
+      text: '#060c14',
+      vNorm,
+    };
+  }
+
+  // === OPTIONAL LIGHTWEIGHT WEB AUDIO PIANO (OFF by default so zero echo on MODX8!) ===
+  let audioCtx = null;
+  const activeSynthVoices = new Map();
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  }
+  function synthNoteOn(midi, vel) {
+    if (!state.audioOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const freq = 440 * Math.pow(2, (midi - 69) / 12);
+    const v = Math.max(0.1, Math.min(1, vel / 127));
+    const peak = Math.pow(v, 1.55) * 0.22;
+
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(peak, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.002, peak * 0.28), now + 0.45);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 3.2);
+
+    const flt = audioCtx.createBiquadFilter();
+    flt.type = 'lowpass';
+    flt.frequency.setValueAtTime(Math.min(10000, freq * (2.6 + v * 5.0)), now);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(360, freq * 1.6), now + 1.8);
+
+    const o1 = audioCtx.createOscillator(); o1.type = 'triangle'; o1.frequency.setValueAtTime(freq, now);
+    const o2 = audioCtx.createOscillator(); o2.type = 'sine'; o2.frequency.setValueAtTime(freq * 2, now);
+    const g2 = audioCtx.createGain(); g2.gain.value = 0.20;
+    o1.connect(flt); o2.connect(g2); g2.connect(flt);
+    flt.connect(g); g.connect(audioCtx.destination);
+    o1.start(now); o2.start(now);
+    o1.stop(now + 3.3); o2.stop(now + 3.3);
+    activeSynthVoices.set(midi, { g, o1, o2 });
+  }
+  function synthNoteOff(midi) {
+    const voice = activeSynthVoices.get(midi);
+    if (!voice || !audioCtx || state.sustainDown) return;
+    const now = audioCtx.currentTime;
+    try {
+      voice.g.gain.cancelScheduledValues(now);
+      voice.g.gain.setTargetAtTime(0.0001, now, 0.06);
+    } catch {}
+    activeSynthVoices.delete(midi);
+  }
+
+  // === KEYBOARD GEOMETRY (FULL 88 KEYS: A0..C8) ===
+  const rollCanvas = document.getElementById('rollCanvas');
+  const keysCanvas = document.getElementById('keysCanvas');
+  const rCtx = rollCanvas.getContext('2d', { alpha: TRANSPARENT_BG });
+  const kCtx = keysCanvas.getContext('2d', { alpha: false });
+  const laneBgCanvas = document.createElement('canvas');
+  const keysBgCanvas = document.createElement('canvas');
+  const laneBgCtx = laneBgCanvas.getContext('2d', { alpha: TRANSPARENT_BG });
+  const keysBgCtx = keysBgCanvas.getContext('2d', { alpha: false });
+
+  let dpr = Math.min(2, window.devicePixelRatio || 1);
+  let rollW = 0, rollH = 0, keysW = 0, keysH = 0;
+  let keyLayout = { list: [], map: new Map(), ww: 20, bw: 12 };
+  let lastKeySig = '';
+
+  function computeKeyLayout(width) {
+    const whites = [];
+    for (let m = MIN_MIDI; m <= MAX_MIDI; m++) if (!IS_BLACK[m % 12]) whites.push(m);
+    const ww = width / whites.length;
+    const bw = ww * 0.60;
+    const map = new Map();
+    const list = [];
+    whites.forEach((m, i) => {
+      const obj = { midi: m, isBlack: false, x: i * ww, w: ww };
+      list.push(obj);
+      map.set(m, obj);
+    });
+    for (let m = MIN_MIDI; m <= MAX_MIDI; m++) {
+      if (IS_BLACK[m % 12]) {
+        const prev = map.get(m - 1);
+        const next = map.get(m + 1);
+        const x = prev ? (prev.x + ww - bw * 0.5) : (next ? next.x - bw * 0.5 : 0);
+        const obj = { midi: m, isBlack: true, x, w: bw };
+        list.push(obj);
+        map.set(m, obj);
+      }
+    }
+    keyLayout = { list, map, ww, bw };
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    if (w <= 0 || h <= 0) return;
+    const rad = Math.max(0, Math.min(r, w * 0.45, h * 0.45));
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function midiName(m) { return NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1); }
+
+  function buildStaticCaches() {
+    if (rollW <= 0 || rollH <= 0 || keysW <= 0 || keysH <= 0 || !keyLayout.list.length) return;
+    const { list } = keyLayout;
+
+    // 1. Concert Velvet Stage Background (or crystal clear transparent for OBS!)
+    laneBgCanvas.width = Math.floor(rollW * dpr);
+    laneBgCanvas.height = Math.floor(rollH * dpr);
+    const lc = laneBgCtx;
+    lc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (TRANSPARENT_BG) {
+      lc.clearRect(0, 0, rollW, rollH);
+    } else {
+      const bgGrad = lc.createLinearGradient(0, 0, 0, rollH);
+      bgGrad.addColorStop(0, '#03050a');
+      bgGrad.addColorStop(0.62, '#060a12');
+      bgGrad.addColorStop(1, '#0a111f');
+      lc.fillStyle = bgGrad;
+      lc.fillRect(0, 0, rollW, rollH);
+
+      for (const k of list) {
+        if (!k.isBlack) {
+          const pc = k.midi % 12;
+          if (pc === 0) {
+            lc.fillStyle = 'rgba(62, 198, 255, 0.032)';
+            lc.fillRect(k.x, 0, k.w, rollH);
+          } else if (pc === 5) {
+            lc.fillStyle = 'rgba(168, 204, 240, 0.012)';
+            lc.fillRect(k.x, 0, k.w, rollH);
+          }
+          lc.strokeStyle = (pc === 0)
+            ? 'rgba(94, 186, 238, 0.16)'
+            : (pc === 5 ? 'rgba(148, 184, 220, 0.075)' : 'rgba(148, 184, 220, 0.030)');
+          lc.lineWidth = (pc === 0) ? 1.0 : 0.65;
+          lc.beginPath();
+          lc.moveTo(k.x, 0);
+          lc.lineTo(k.x, rollH);
+          lc.stroke();
+        }
+      }
+      for (const k of list) {
+        if (k.isBlack) {
+          lc.fillStyle = 'rgba(2, 4, 8, 0.56)';
+          lc.fillRect(k.x, 0, k.w, rollH);
+        }
+      }
+    }
+
+    // 2. Sculpted 88-Key Concert Grand Keyboard (Steinway crimson felt + 3D ivory + glossy ebony!)
+    keysBgCanvas.width = Math.floor(keysW * dpr);
+    keysBgCanvas.height = Math.floor(keysH * dpr);
+    const kc = keysBgCtx;
+    kc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    kc.fillStyle = '#05070c';
+    kc.fillRect(0, 0, keysW, keysH);
+
+    const feltH = 4;
+    const fg = kc.createLinearGradient(0, 0, 0, feltH);
+    fg.addColorStop(0, '#1e060b');
+    fg.addColorStop(0.55, '#5e1322');
+    fg.addColorStop(1, '#2a070f');
+    kc.fillStyle = fg;
+    kc.fillRect(0, 0, keysW, feltH);
+
+    const wg = kc.createLinearGradient(0, feltH, 0, keysH);
+    wg.addColorStop(0, '#dbe2ec');
+    wg.addColorStop(0.06, '#f8fafd');
+    wg.addColorStop(0.84, '#edf2f8');
+    wg.addColorStop(0.95, '#d3dde8');
+    wg.addColorStop(1, '#b8c4d4');
+
+    for (const k of list) {
+      if (k.isBlack) continue;
+      kc.fillStyle = wg;
+      roundRect(kc, k.x + 0.6, feltH, k.w - 1.2, keysH - feltH - 2, 4.2);
+      kc.fill();
+      kc.fillStyle = 'rgba(255,255,255,0.65)';
+      kc.fillRect(k.x + 1.3, feltH + 2, 1.1, keysH - feltH - 12);
+      kc.strokeStyle = 'rgba(8, 13, 22, 0.88)';
+      kc.lineWidth = 1;
+      kc.stroke();
+
+      const pc = k.midi % 12;
+      if (state.showLabels && ((pc === 0 && k.w >= 11) || k.w >= 18)) {
+        kc.fillStyle = pc === 0 ? '#114a6d' : '#657a91';
+        const fs = k.w >= 26 ? 10.5 : (k.w >= 19 ? 9.5 : 8);
+        kc.font = `${pc === 0 ? '800' : '600'} ${fs}px Inter, Segoe UI, sans-serif`;
+        kc.textAlign = 'center';
+        kc.fillText(pc === 0 ? midiName(k.midi) : NOTE_NAMES[pc], k.x + k.w * 0.5, keysH - (keysH < 78 ? 6 : 10));
+      } else if (!state.showLabels && pc === 0 && k.w >= 12) {
+        // Subtle understated C-octave micro-markings even in Clean mode
+        kc.fillStyle = k.midi === 60 ? 'rgba(242, 108, 86, 0.88)' : 'rgba(98, 120, 144, 0.42)';
+        kc.font = '700 8.5px "JetBrains Mono", monospace';
+        kc.textAlign = 'center';
+        kc.fillText(midiName(k.midi), k.x + k.w * 0.5, keysH - (keysH < 78 ? 6 : 9));
+      }
+      if (k.midi === 60) {
+        kc.fillStyle = '#f26c56';
+        kc.beginPath();
+        kc.arc(k.x + k.w * 0.5, keysH - (keysH < 78 ? 17 : 22), 2.6, 0, Math.PI * 2);
+        kc.fill();
+      }
+    }
+
+    const bh = (keysH - feltH) * 0.61;
+    const bg = kc.createLinearGradient(0, feltH, 0, feltH + bh);
+    bg.addColorStop(0, '#2b3544');
+    bg.addColorStop(0.10, '#171f2a');
+    bg.addColorStop(0.84, '#0c1018');
+    bg.addColorStop(1, '#273344');
+    for (const k of list) {
+      if (!k.isBlack) continue;
+      kc.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      kc.fillRect(k.x + 1.4, feltH, k.w + 1.4, bh + 3);
+      kc.fillStyle = bg;
+      roundRect(kc, k.x, feltH, k.w, bh, 3.2);
+      kc.fill();
+      kc.fillStyle = 'rgba(255,255,255,0.09)';
+      kc.fillRect(k.x + 1.8, feltH + 2, Math.max(2, k.w - 3.6), bh - 10);
+      kc.strokeStyle = '#04060a';
+      kc.lineWidth = 1;
+      kc.stroke();
+    }
+    lastKeySig = '__force__';
+  }
+
+  function resize() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rRect = rollCanvas.parentElement.getBoundingClientRect();
+    rollW = Math.max(260, Math.floor(rRect.width));
+    rollH = Math.max(110, Math.floor(rRect.height));
+    rollCanvas.width = Math.floor(rollW * dpr);
+    rollCanvas.height = Math.floor(rollH * dpr);
+
+    const kRect = keysCanvas.parentElement.getBoundingClientRect();
+    keysW = Math.max(260, Math.floor(kRect.width));
+    keysH = Math.max(54, Math.floor(kRect.height));
+    keysCanvas.width = Math.floor(keysW * dpr);
+    keysCanvas.height = Math.floor(keysH * dpr);
+
+    computeKeyLayout(rollW);
+    buildStaticCaches();
+    drawKeyboard(true);
+  }
+
+  // === ZERO-GC CONCERT BOKEH SPARK POOL (144 particles!) ===
+  const MAX_SPARKS = 144;
+  const sparks = Array.from({ length: MAX_SPARKS }, () => ({
+    active: false, x: 0, y: 0, vx: 0, vy: 0, r: 2, life: 0, maxLife: 0.7, col: '#7be6ff',
+  }));
+  let sparkCursor = 0;
+
+  function spawnKeySparks(xCenter, yLine, colHex, velNorm) {
+    if (!state.fxOn) return;
+    const count = Math.max(3, Math.round(3 + velNorm * 7));
+    for (let i = 0; i < count; i++) {
+      const sp = sparks[sparkCursor];
+      sparkCursor = (sparkCursor + 1) % MAX_SPARKS;
+      sp.active = true;
+      sp.x = xCenter + (Math.random() - 0.5) * 14;
+      sp.y = yLine - Math.random() * 4;
+      sp.vx = (Math.random() - 0.5) * (24 + velNorm * 32);
+      sp.vy = -(42 + Math.random() * (55 + velNorm * 75));
+      sp.r = 1.2 + Math.random() * (1.8 + velNorm * 1.4);
+      sp.life = 0;
+      sp.maxLife = 0.45 + Math.random() * 0.55;
+      sp.col = colHex;
+    }
+  }
+
+  // === LIVE NOTE INPUT ENGINE (MODX8 / Web MIDI / Pointer / Keys) ===
+  function handleNoteOn(midi, vel = 96, source = 'midi') {
+    if (midi < MIN_MIDI || midi > MAX_MIDI) return;
+    const nowPerf = performance.now();
+    const nowSec = nowPerf * 0.001;
+
+    // 25ms duplicate-burst shield (protects against Yamaha MODX multi-part/multi-channel bursts)
+    if (source !== 'ui') {
+      const prev = state.lastOnMs.get(midi) || -9999;
+      if (nowPerf - prev < 25) return;
+      state.lastOnMs.set(midi, nowPerf);
+    }
+
+    // Close any prior still-held note on the same pitch cleanly
+    const existing = state.heldNotes.get(midi);
+    if (existing) {
+      existing.endSec = nowSec;
+      existing.held = false;
+    }
+    state.sustainedKeys.delete(midi);
+
+    const pal = getNotePalette(midi, vel);
+    const noteObj = {
+      midi,
+      vel,
+      startSec: nowSec,
+      endSec: null,
+      held: true,
+      pal,
+    };
+    state.notes.push(noteObj);
+    state.heldNotes.set(midi, noteObj);
+
+    const k = keyLayout.map.get(midi);
+    if (k && rollH > 0) {
+      spawnKeySparks(k.x + k.w * 0.5, rollH - 6, pal.spark, pal.vNorm);
+    }
+    synthNoteOn(midi, vel);
+  }
+
+  function handleNoteOff(midi) {
+    if (midi < MIN_MIDI || midi > MAX_MIDI) return;
+    const nowSec = performance.now() * 0.001;
+    const active = state.heldNotes.get(midi);
+    if (active) {
+      active.endSec = nowSec;
+      active.held = false;
+      state.heldNotes.delete(midi);
+      if (state.sustainDown) {
+        state.sustainedKeys.set(midi, { releaseSec: nowSec, pal: active.pal });
+      }
+    }
+    synthNoteOff(midi);
+  }
+
+  function handleSustain(val) {
+    const down = val >= 64;
+    if (down === state.sustainDown) return;
+    state.sustainDown = down;
+    if (!down) {
+      state.sustainedKeys.clear();
+      // Release any synth voices waiting on sustain
+      for (const m of [...activeSynthVoices.keys()]) {
+        if (!state.heldNotes.has(m)) synthNoteOff(m);
+      }
+    }
+  }
+
+  // === RENDERING LOOP (60/120fps silky smooth upward scroll!) ===
+  let lastFrameMs = performance.now();
+
+  function drawRoll(nowMs) {
+    if (rollW <= 0 || rollH <= 0 || !keyLayout.list.length) return;
+    const ctx = rCtx;
+    const nowSec = nowMs * 0.001;
+    const dtSec = Math.min(0.05, Math.max(0.001, (nowMs - lastFrameMs) * 0.001));
+    lastFrameMs = nowMs;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (TRANSPARENT_BG) {
+      ctx.clearRect(0, 0, rollCanvas.width, rollCanvas.height);
+    } else {
+      ctx.drawImage(laneBgCanvas, 0, 0);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const hitY = rollH - 5;
+    const pxPerSec = SPEEDS[state.speedIdx].pxPerSec;
+    const { map } = keyLayout;
+
+    // 1. Prune notes that have scrolled completely past the top edge
+    const maxAgeSec = (hitY + 120) / pxPerSec;
+    let writeIdx = 0;
+    for (let i = 0; i < state.notes.length; i++) {
+      const n = state.notes[i];
+      if (!n.held && (nowSec - n.endSec) > maxAgeSec) continue;
+      state.notes[writeIdx++] = n;
+    }
+    state.notes.length = writeIdx;
+
+    // 2. Draw rising satin-glass note bars (white-key notes first, then black-key notes on top!)
+    const activeGlows = [];
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < state.notes.length; i++) {
+        const n = state.notes[i];
+        const isBlk = IS_BLACK[n.midi % 12] === 1;
+        if ((pass === 0 && isBlk) || (pass === 1 && !isBlk)) continue;
+
+        const k = map.get(n.midi);
+        if (!k) continue;
+
+        // Rising physics: startSec moves UPWARD from hitY; endSec (or nowSec if held) is the bottom trailing edge!
+        const yTop = hitY - (nowSec - n.startSec) * pxPerSec;
+        const yBot = n.held ? hitY : (hitY - (nowSec - n.endSec) * pxPerSec);
+        if (yBot < -10 || yTop > hitY + 4) continue;
+
+        const rawH = Math.max(8, yBot - yTop);
+        const drawTop = yBot - rawH;
+        const pad = k.isBlack ? 0.9 : Math.min(2.2, k.w * 0.08);
+        const nx = k.x + pad;
+        const nw = Math.max(6, k.w - pad * 2);
+        const pal = n.pal;
+
+        // Subtle outer bloom while key is physically held
+        if (n.held && state.fxOn) {
+          activeGlows.push({ x: nx + nw * 0.5, w: nw, pal });
+          roundRect(ctx, nx - 2.6, Math.max(-6, drawTop - 2.6), nw + 5.2, Math.min(hitY + 6, rawH + 5.2), 7);
+          ctx.fillStyle = pal.glow;
+          ctx.globalAlpha = 0.42 + pal.vNorm * 0.25;
+          ctx.fill();
+          ctx.globalAlpha = 1.0;
+        }
+
+        // Smooth cylindrical vertical satin-glass body
+        roundRect(ctx, nx, drawTop, nw, rawH, 5.2);
+        const gTop = Math.max(0, drawTop);
+        const gBot = Math.min(hitY, yBot);
+        if (gBot - gTop >= 18) {
+          const ng = ctx.createLinearGradient(0, gTop, 0, gBot);
+          ng.addColorStop(0, pal.top);
+          ng.addColorStop(0.55, pal.body);
+          ng.addColorStop(1, n.held ? pal.core : pal.bot);
+          ctx.fillStyle = ng;
+        } else {
+          ctx.fillStyle = n.held ? pal.core : pal.body;
+        }
+        ctx.fill();
+
+        // Inner vertical specular glass rib (Rousseau/Kassia polish)
+        if (nw >= 8 && rawH >= 10) {
+          ctx.fillStyle = pal.edge;
+          ctx.fillRect(nx + 2.0, drawTop + 2, Math.max(1.6, nw * 0.22), Math.max(2, rawH - 4));
+        }
+
+        // Crisp luminous leading crest (top edge — the attack moment rising upward!)
+        if (rawH >= 10) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.fillRect(nx + 2.2, drawTop + 1.0, Math.max(2, nw - 4.4), 2.2);
+        }
+
+        // Crisp obsidian border so adjacent chords never smear together
+        ctx.lineWidth = n.held ? 1.25 : 0.95;
+        ctx.strokeStyle = n.held ? 'rgba(255, 255, 255, 0.62)' : 'rgba(4, 7, 13, 0.84)';
+        ctx.stroke();
+
+        // Optional clean note label near the leading top crest
+        if (state.showLabels && rawH >= 18 && nw >= 11 && drawTop > 22 && drawTop < hitY - 12) {
+          const lbl = nw >= 22 ? midiName(n.midi) : NOTE_NAMES[n.midi % 12];
+          const fs = nw >= 24 ? 10 : 8.5;
+          ctx.fillStyle = pal.text;
+          ctx.font = `800 ${fs}px Inter, Segoe UI, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(lbl, nx + nw * 0.5, drawTop + 4.5);
+        }
+      }
+    }
+
+    // 3. Concert Strike-Line Radial Bloom + Upward Neon Mist Plumes + Floating Bokeh Sparks!
+    if (state.fxOn) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+
+      for (let i = 0; i < activeGlows.length; i++) {
+        const ag = activeGlows[i];
+        const boost = 0.72 + ag.pal.vNorm * 0.45;
+        const rad = Math.max(28, ag.w * 2.25) * boost;
+        const rg = ctx.createRadialGradient(ag.x, hitY - 1, 1, ag.x, hitY - 1, rad);
+        rg.addColorStop(0, ag.pal.core);
+        rg.addColorStop(0.28, ag.pal.glow);
+        rg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = rg;
+        ctx.fillRect(ag.x - rad, hitY - rad, rad * 2, rad + 6);
+
+        // Soft vertical concert mist plume
+        const plumeH = 68 * boost;
+        const pg = ctx.createLinearGradient(0, hitY, 0, hitY - plumeH);
+        pg.addColorStop(0, ag.pal.glow);
+        pg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 0.28;
+        ctx.fillStyle = pg;
+        ctx.fillRect(ag.x - ag.w * 0.72, hitY - plumeH, ag.w * 1.44, plumeH);
+      }
+
+      // Gentle ambient shimmer for sustained (pedal-held) released notes along the strike line
+      if (state.sustainDown && state.sustainedKeys.size > 0) {
+        for (const [m, info] of state.sustainedKeys) {
+          const sk = map.get(m);
+          if (!sk) continue;
+          const cx = sk.x + sk.w * 0.5;
+          const age = nowSec - info.releaseSec;
+          const fade = Math.max(0.18, Math.exp(-age * 0.65));
+          const rad = Math.max(18, sk.w * 1.3);
+          const rg = ctx.createRadialGradient(cx, hitY, 1, cx, hitY, rad);
+          rg.addColorStop(0, info.pal.glow);
+          rg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.globalAlpha = 0.36 * fade;
+          ctx.fillStyle = rg;
+          ctx.fillRect(cx - rad, hitY - rad, rad * 2, rad + 4);
+        }
+      }
+
+      // Update & draw floating bokeh sparks
+      for (let i = 0; i < MAX_SPARKS; i++) {
+        const sp = sparks[i];
+        if (!sp.active) continue;
+        sp.life += dtSec;
+        if (sp.life >= sp.maxLife) { sp.active = false; continue; }
+        sp.x += sp.vx * dtSec;
+        sp.y += sp.vy * dtSec;
+        sp.vy *= 0.978;
+        const t = 1 - sp.life / sp.maxLife;
+        ctx.globalAlpha = t * t * 0.88;
+        ctx.fillStyle = sp.col;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, sp.r * (0.5 + 0.5 * t), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 4. Crisp Concert Laser Hit-Line (illuminates ice-cyan when sustain pedal CC64 is depressed!)
+    if (!TRANSPARENT_BG) {
+      ctx.fillStyle = '#05070c';
+      ctx.fillRect(0, hitY, rollW, rollH - hitY);
+    }
+    ctx.fillStyle = state.sustainDown ? '#6fe3ff' : 'rgba(132, 188, 234, 0.42)';
+    ctx.fillRect(0, hitY - 1.5, rollW, 2.5);
+    ctx.fillStyle = state.sustainDown ? 'rgba(255, 255, 255, 0.72)' : 'rgba(255, 255, 255, 0.28)';
+    ctx.fillRect(0, hitY - 0.6, rollW, 1.0);
+
+    // 5. Silky top-edge obsidian fade so rising notes melt gracefully out of view!
+    if (!TRANSPARENT_BG) {
+      const fadeH = Math.min(96, Math.max(48, rollH * 0.14));
+      const topFade = ctx.createLinearGradient(0, 0, 0, fadeH);
+      topFade.addColorStop(0, 'rgba(3, 5, 10, 1.0)');
+      topFade.addColorStop(0.32, 'rgba(3, 5, 10, 0.78)');
+      topFade.addColorStop(1, 'rgba(3, 5, 10, 0)');
+      ctx.fillStyle = topFade;
+      ctx.fillRect(0, 0, rollW, fadeH);
+    }
+  }
+
+  function drawKeyboard(force = false) {
+    if (keysW <= 0 || keysH <= 0 || !keyLayout.list.length) return;
+    let sig = (state.sustainDown ? 'S1' : 'S0') + state.theme;
+    for (const m of state.heldNotes.keys()) sig += 'h' + m;
+    for (const m of state.sustainedKeys.keys()) sig += 's' + m;
+    if (!force && sig === lastKeySig) return;
+    lastKeySig = sig;
+
+    const ctx = kCtx;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(keysBgCanvas, 0, 0);
+    if (state.heldNotes.size === 0 && state.sustainedKeys.size === 0) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const { list } = keyLayout;
+    const feltH = 4;
+    const bh = (keysH - feltH) * 0.61;
+    const litWhiteX = [];
+
+    for (const k of list) {
+      if (k.isBlack) continue;
+      const held = state.heldNotes.get(k.midi);
+      const sust = !held && state.sustainedKeys.get(k.midi);
+      if (!held && !sust) continue;
+      litWhiteX.push(k.x - 1, k.x + k.w + 1);
+
+      const pal = held ? held.pal : sust.pal;
+      const yOff = held ? feltH + 2.2 : feltH;
+      const kg = ctx.createLinearGradient(0, feltH, 0, keysH);
+      if (held) {
+        kg.addColorStop(0, pal.keyTop);
+        kg.addColorStop(0.18, pal.keyMid);
+        kg.addColorStop(0.84, pal.keyMid);
+        kg.addColorStop(1, pal.keyBot);
+      } else {
+        // Gentle translucent sustain tint on pedal-held released keys
+        kg.addColorStop(0, '#dbe2ec');
+        kg.addColorStop(0.15, '#eef3fa');
+        kg.addColorStop(1, pal.bot);
+      }
+      ctx.fillStyle = kg;
+      roundRect(ctx, k.x + 0.6, yOff, k.w - 1.2, keysH - yOff - 1.5, 4.2);
+      ctx.fill();
+
+      if (held) {
+        // Sculpted 3D recessed depressed-key bevel shadows + radial fingertip bloom!
+        const topSh = ctx.createLinearGradient(0, yOff, 0, yOff + 14);
+        topSh.addColorStop(0, 'rgba(3, 6, 12, 0.44)');
+        topSh.addColorStop(1, 'rgba(3, 6, 12, 0)');
+        ctx.fillStyle = topSh;
+        ctx.fillRect(k.x + 1.0, yOff, k.w - 2.0, 14);
+        ctx.fillStyle = 'rgba(3, 6, 12, 0.24)';
+        ctx.fillRect(k.x + 0.8, yOff, 2.0, keysH - yOff - 4);
+        ctx.fillRect(k.x + k.w - 2.8, yOff, 2.0, keysH - yOff - 4);
+
+        const ringY = feltH + (keysH - feltH) * 0.74;
+        const rad = Math.min(k.w * 0.52, 13);
+        const rg = ctx.createRadialGradient(k.x + k.w * 0.5, ringY, 1, k.x + k.w * 0.5, ringY, rad);
+        rg.addColorStop(0, 'rgba(255, 255, 255, 0.70)');
+        rg.addColorStop(0.55, 'rgba(255, 255, 255, 0.20)');
+        rg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(k.x + 1, ringY - rad, k.w - 2, rad * 2);
+      }
+      ctx.strokeStyle = 'rgba(8, 13, 22, 0.9)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const pc = k.midi % 12;
+      if (state.showLabels && ((pc === 0 && k.w >= 11) || k.w >= 18)) {
+        ctx.fillStyle = pal.text;
+        const fs = k.w >= 26 ? 10.5 : (k.w >= 19 ? 9.5 : 8);
+        ctx.font = `${pc === 0 ? '800' : '650'} ${fs}px Inter, Segoe UI, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(pc === 0 ? midiName(k.midi) : NOTE_NAMES[pc], k.x + k.w * 0.5, keysH - (keysH < 78 ? 5 : 9));
+      } else if (!state.showLabels && pc === 0 && k.w >= 12) {
+        ctx.fillStyle = pal.text;
+        ctx.font = '700 8.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(midiName(k.midi), k.x + k.w * 0.5, keysH - (keysH < 78 ? 5 : 8));
+      }
+      if (k.midi === 60) {
+        ctx.fillStyle = '#f26c56';
+        ctx.beginPath();
+        ctx.arc(k.x + k.w * 0.5, keysH - (keysH < 78 ? 17 : 22), 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    for (const k of list) {
+      if (!k.isBlack) continue;
+      const held = state.heldNotes.get(k.midi);
+      const sust = !held && state.sustainedKeys.get(k.midi);
+      let touches = !!(held || sust);
+      if (!touches) {
+        for (let j = 0; j < litWhiteX.length; j += 2) {
+          if (k.x + k.w >= litWhiteX[j] && k.x <= litWhiteX[j + 1]) { touches = true; break; }
+        }
+      }
+      if (!touches) continue;
+      const pal = held ? held.pal : (sust ? sust.pal : null);
+      const bkg = ctx.createLinearGradient(0, feltH, 0, feltH + bh);
+      if (held && pal) {
+        bkg.addColorStop(0, pal.blkTop);
+        bkg.addColorStop(0.76, pal.blkBot);
+        bkg.addColorStop(1, pal.blkTop);
+      } else if (sust && pal) {
+        bkg.addColorStop(0, '#1c2432');
+        bkg.addColorStop(0.85, pal.blkTop);
+        bkg.addColorStop(1, '#1c2432');
+      } else {
+        bkg.addColorStop(0, '#2b3544');
+        bkg.addColorStop(0.10, '#171f2a');
+        bkg.addColorStop(0.84, '#0c1018');
+        bkg.addColorStop(1, '#273344');
+      }
+      ctx.fillStyle = bkg;
+      const byOff = held ? feltH + 1.6 : feltH;
+      roundRect(ctx, k.x, byOff, k.w, bh - (held ? 1.6 : 0), 3.2);
+      ctx.fill();
+      ctx.fillStyle = held ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.10)';
+      ctx.fillRect(k.x + 1.8, byOff + 2, Math.max(2, k.w - 3.6), bh - 12);
+      ctx.strokeStyle = '#04060a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function frame(nowMs) {
+    drawRoll(nowMs);
+    drawKeyboard(false);
+    requestAnimationFrame(frame);
+  }
+
+  // === DUAL MIDI ENGINE: Local MODX8 Loopback Bridge + Native Web MIDI (Zero Double-Firing!) ===
+  const elMidiLed = document.getElementById('midiLed');
+  const elMidiLabel = document.getElementById('midiLabel');
+  const elWhisper = document.getElementById('statusWhisper');
+  const elWhisperLed = document.getElementById('whisperLed');
+  const elWhisperText = document.getElementById('whisperText');
+  let whisperTimer = null;
+
+  function showWhisper(text, ledClass = '', autoHideMs = 3200) {
+    if (OBS_CLEAN) return;
+    elWhisperText.textContent = text;
+    elWhisperLed.className = 'led' + (ledClass ? ' ' + ledClass : '');
+    elWhisper.classList.add('show');
+    clearTimeout(whisperTimer);
+    if (autoHideMs > 0) {
+      whisperTimer = setTimeout(() => elWhisper.classList.remove('show'), autoHideMs);
+    }
+  }
+
+  function updateMidiUI() {
+    const connected = (state.bridgeConnected && !!state.bridgeDevice) || state.webMidiConnected;
+    const devName = (state.bridgeConnected && state.bridgeDevice)
+      ? state.bridgeDevice
+      : (state.webMidiDevice || 'MODX8');
+    const shortName = devName.length > 14 ? devName.slice(0, 13) + '…' : devName;
+    elMidiLed.className = 'led' + (connected ? ' live' : (state.bridgeConnected ? ' warn' : ''));
+    elMidiLabel.textContent = connected ? shortName : 'MODX8';
+  }
+
+  // 1) Local Loopback WebSocket MIDI Bridge (ws://127.0.0.1:8765/ws)
+  let bridgeWs = null;
+  let bridgeRetryTimer = null;
+  let bridgeSilentFails = 0;
+
+  function connectBridge(manual = false) {
+    if (bridgeWs && (bridgeWs.readyState === WebSocket.OPEN || bridgeWs.readyState === WebSocket.CONNECTING)) return;
+    clearTimeout(bridgeRetryTimer);
+    const wsUrl = (location.hostname === '127.0.0.1' || location.hostname === 'localhost')
+      ? `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`
+      : 'ws://127.0.0.1:8765/ws';
+    try {
+      const ws = new WebSocket(wsUrl);
+      bridgeWs = ws;
+      ws.onopen = () => {
+        bridgeSilentFails = 0;
+        state.bridgeConnected = true;
+        updateMidiUI();
+      };
+      ws.onmessage = (ev) => {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch { return; }
+        if (msg.t === 'on') {
+          handleNoteOn(msg.m, msg.v || 96, 'bridge');
+        } else if (msg.t === 'off') {
+          handleNoteOff(msg.m);
+        } else if (msg.t === 'cc' && msg.c === 64) {
+          handleSustain(msg.v);
+        } else if (msg.t === 'hello' || msg.t === 'status') {
+          state.bridgeConnected = true;
+          state.bridgeDevice = msg.connected ? (msg.device || 'MODX-1') : '';
+          updateMidiUI();
+          if (state.bridgeDevice) showWhisper(`${state.bridgeDevice} connected`, 'live', 2400);
+        }
+      };
+      ws.onclose = () => {
+        state.bridgeConnected = false;
+        state.bridgeDevice = '';
+        updateMidiUI();
+        bridgeSilentFails++;
+        const backoff = manual ? 1500 : Math.min(15000, 2000 * Math.pow(1.6, Math.min(bridgeSilentFails, 4)));
+        bridgeRetryTimer = setTimeout(() => connectBridge(false), backoff);
+      };
+      ws.onerror = () => { try { ws.close(); } catch {} };
+    } catch {
+      state.bridgeConnected = false;
+      updateMidiUI();
+    }
+  }
+
+  // 2) Native Browser Web MIDI API (direct USB MODX8 over HTTPS on dex.place/piano!)
+  let midiAccess = null;
+  function pickBestWebMidiInputs(access) {
+    const all = [...access.inputs.values()].filter(inp => inp.state === 'connected');
+    if (!all.length) return [];
+    // Prefer MODX-1 explicitly so MODX-2 / MODX-3 secondary ports never echo duplicates!
+    const modx1 = all.find(i => /modx[- ]?1\b/i.test(i.name || ''));
+    if (modx1) return [modx1];
+    const modxAny = all.find(i => /modx|yamaha/i.test(i.name || '') && !/[- ](2|3)\b/.test(i.name || ''));
+    if (modxAny) return [modxAny];
+    return all;
+  }
+
+  function bindWebMidi(access) {
+    for (const inp of access.inputs.values()) inp.onmidimessage = null;
+    const chosen = pickBestWebMidiInputs(access);
+    if (!chosen.length) {
+      state.webMidiConnected = false;
+      state.webMidiDevice = '';
+      updateMidiUI();
+      return;
+    }
+    state.webMidiConnected = true;
+    state.webMidiDevice = chosen[0].name || 'USB MIDI';
+    for (const inp of chosen) {
+      inp.onmidimessage = (ev) => {
+        // Yield to local bridge if bridge already owns MODX-1 (zero double-triggers!)
+        if (state.bridgeConnected && state.bridgeDevice) return;
+        const d = ev.data;
+        if (!d || d.length < 2) return;
+        const st = d[0];
+        if (st >= 0xF8) return; // Ignore Active Sensing & MIDI Clock
+        const cmd = st & 0xF0;
+        const d1 = d[1];
+        const d2 = d.length > 2 ? d[2] : 0;
+        if (cmd === 0x90 && d2 > 0) handleNoteOn(d1, d2, 'webmidi');
+        else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) handleNoteOff(d1);
+        else if (cmd === 0xB0 && d1 === 64) handleSustain(d2);
+      };
+    }
+    updateMidiUI();
+    if (!state.bridgeDevice) showWhisper(`${state.webMidiDevice} connected`, 'live', 2400);
+  }
+
+  async function initWebMidi(userTriggered = false) {
+    if (!navigator.requestMIDIAccess) return;
+    try {
+      midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+      bindWebMidi(midiAccess);
+      midiAccess.onstatechange = () => bindWebMidi(midiAccess);
+    } catch (err) {
+      if (userTriggered) showWhisper('Allow MIDI access in browser bar', 'warn', 3500);
+    }
+  }
+
+  // === POINTER / TOUCH & QWERTY FALLBACK ON 88-KEY KEYBOARD ===
+  function keyAtPoint(px, py) {
+    const feltH = 4;
+    const bh = (keysH - feltH) * 0.61;
+    if (py >= feltH && py <= feltH + bh) {
+      for (const k of keyLayout.list) {
+        if (k.isBlack && px >= k.x && px <= k.x + k.w) return k.midi;
+      }
+    }
+    for (const k of keyLayout.list) {
+      if (!k.isBlack && px >= k.x && px <= k.x + k.w) return k.midi;
+    }
+    return null;
+  }
+
+  const pointerKeys = new Map();
+  keysCanvas.addEventListener('pointerdown', (e) => {
+    keysCanvas.setPointerCapture(e.pointerId);
+    const rect = keysCanvas.getBoundingClientRect();
+    const m = keyAtPoint(e.clientX - rect.left, e.clientY - rect.top);
+    if (m !== null) {
+      pointerKeys.set(e.pointerId, m);
+      handleNoteOn(m, 102, 'ui');
+    }
+  });
+  keysCanvas.addEventListener('pointermove', (e) => {
+    if (!pointerKeys.has(e.pointerId)) return;
+    const rect = keysCanvas.getBoundingClientRect();
+    const m = keyAtPoint(e.clientX - rect.left, e.clientY - rect.top);
+    const prev = pointerKeys.get(e.pointerId);
+    if (m !== prev) {
+      if (prev !== null) handleNoteOff(prev);
+      pointerKeys.set(e.pointerId, m);
+      if (m !== null) handleNoteOn(m, 102, 'ui');
+    }
+  });
+  const releasePointer = (e) => {
+    const prev = pointerKeys.get(e.pointerId);
+    if (prev !== null && prev !== undefined) handleNoteOff(prev);
+    pointerKeys.delete(e.pointerId);
+  };
+  keysCanvas.addEventListener('pointerup', releasePointer);
+  keysCanvas.addEventListener('pointercancel', releasePointer);
+
+  // Computer keyboard quick-play (C4..E5)
+  const QWERTY = { a:60, w:61, s:62, e:63, d:64, f:65, t:66, g:67, y:68, h:69, u:70, j:71, k:72, o:73, l:74, p:75, ';':76 };
+  const heldQwerty = new Set();
+
+  // === GHOST AUTO-FADING CONTROL PILL ===
+  const hudBar = document.getElementById('hudBar');
+  let idleTimer = null;
+  let hudHover = false;
+
+  function wakeHud() {
+    if (OBS_CLEAN) return;
+    hudBar.classList.remove('hidden');
+    document.body.classList.remove('idle-cursor');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (!hudHover) {
+        hudBar.classList.add('hidden');
+        document.body.classList.add('idle-cursor');
+      }
+    }, 2400);
+  }
+  hudBar.addEventListener('mouseenter', () => { hudHover = true; clearTimeout(idleTimer); });
+  hudBar.addEventListener('mouseleave', () => { hudHover = false; wakeHud(); });
+  window.addEventListener('mousemove', wakeHud, { passive: true });
+  window.addEventListener('touchstart', wakeHud, { passive: true });
+
+  // === CONTROLS ===
+  function syncControls() {
+    document.getElementById('themeLbl').textContent = THEME_LABELS[state.theme];
+    document.getElementById('speedLbl').textContent = SPEEDS[state.speedIdx].label;
+    document.getElementById('labelLbl').textContent = state.showLabels ? 'Notes' : 'Clean';
+    document.getElementById('labelBtn').classList.toggle('active', state.showLabels);
+    document.getElementById('fxBtn').classList.toggle('active', state.fxOn);
+    document.getElementById('fxLed').className = 'led' + (state.fxOn ? ' cyan' : '');
+    document.getElementById('audioBtn').classList.toggle('active', state.audioOn);
+    document.getElementById('audioLed').className = 'led' + (state.audioOn ? ' live' : '');
+    document.getElementById('audioLbl').textContent = state.audioOn ? 'Sound' : 'Mute';
+  }
+
+  document.getElementById('midiBtn').addEventListener('click', () => {
+    initWebMidi(true);
+    connectBridge(true);
+    showWhisper('Checking MODX8 MIDI…', 'warn', 2200);
+  });
+  document.getElementById('themeBtn').addEventListener('click', () => {
+    state.theme = THEMES[(THEMES.indexOf(state.theme) + 1) % THEMES.length];
+    syncControls();
+    drawKeyboard(true);
+  });
+  document.getElementById('speedBtn').addEventListener('click', () => {
+    state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
+    syncControls();
+  });
+  document.getElementById('labelBtn').addEventListener('click', () => {
+    state.showLabels = !state.showLabels;
+    syncControls();
+    buildStaticCaches();
+    drawKeyboard(true);
+  });
+  document.getElementById('fxBtn').addEventListener('click', () => {
+    state.fxOn = !state.fxOn;
+    syncControls();
+  });
+  document.getElementById('audioBtn').addEventListener('click', () => {
+    state.audioOn = !state.audioOn;
+    if (state.audioOn) ensureAudio();
+    syncControls();
+  });
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    state.notes.length = 0;
+    state.heldNotes.clear();
+    state.sustainedKeys.clear();
+    drawKeyboard(true);
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === ' ') { e.preventDefault(); handleSustain(127); return; }
+    if (k === '1' || k === '2' || k === '3' || k === '4') {
+      state.theme = THEMES[parseInt(k, 10) - 1];
+      syncControls(); drawKeyboard(true); wakeHud(); return;
+    }
+    if (k === 'tab') { e.preventDefault(); hudBar.classList.toggle('hidden'); return; }
+    if (k === 'backspace' || k === 'delete') { document.getElementById('clearBtn').click(); return; }
+    if (k === '-' || k === '_') { state.speedIdx = Math.max(0, state.speedIdx - 1); syncControls(); wakeHud(); return; }
+    if (k === '=' || k === '+') { state.speedIdx = Math.min(SPEEDS.length - 1, state.speedIdx + 1); syncControls(); wakeHud(); return; }
+    if (QWERTY[k] !== undefined && !heldQwerty.has(k)) {
+      heldQwerty.add(k);
+      handleNoteOn(QWERTY[k], 100, 'ui');
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === ' ') { handleSustain(0); return; }
+    if (QWERTY[k] !== undefined && heldQwerty.has(k)) {
+      heldQwerty.delete(k);
+      handleNoteOff(QWERTY[k]);
+    }
+  });
+
+  // Expose tiny test hook for automated visual/MIDI verification
+  window.__LIVE_PIANO__ = {
+    noteOn: (m, v = 100) => handleNoteOn(m, v, 'ui'),
+    noteOff: (m) => handleNoteOff(m),
+    sustain: (v) => handleSustain(v),
+    setTheme: (t) => { if (THEMES.includes(t)) { state.theme = t; syncControls(); drawKeyboard(true); } },
+    setLabels: (on) => { state.showLabels = !!on; syncControls(); buildStaticCaches(); drawKeyboard(true); },
+    hideHud: () => { hudBar.classList.add('hidden'); elWhisper.classList.remove('show'); },
+    showHud: () => { wakeHud(); },
+    getStats: () => ({
+      notesCount: state.notes.length,
+      heldCount: state.heldNotes.size,
+      sustainDown: state.sustainDown,
+      theme: state.theme,
+      bridgeConnected: state.bridgeConnected,
+      webMidiConnected: state.webMidiConnected,
+    }),
+  };
+
+  // Optional demo sequence (?demo=1 only)
+  function startDemo() {
+    const seq = [
+      [0,   41, 102, 700], [0,   53, 94,  700], [0,   69, 98, 650], [0,   72, 92, 650], [0,   79, 114, 700],
+      [280, 60, 84,  450], [420, 76, 108, 420], [560, 74, 102, 520],
+      [760, 43, 104, 720], [760, 55, 94,  720], [760, 71, 96, 680], [760, 74, 92, 680], [760, 79, 118, 720],
+      [1040,62, 86,  420], [1180,81, 116, 480], [1340,79, 108, 520],
+      [1540,45, 106, 850], [1540,57, 94,  850], [1540,69, 96, 800], [1540,72, 94, 800], [1540,76, 116, 850],
+    ];
+    for (const [t, m, v, d] of seq) {
+      setTimeout(() => handleNoteOn(m, v, 'ui'), t);
+      setTimeout(() => handleNoteOff(m), t + d);
+    }
+  }
+
+  window.addEventListener('resize', resize);
+  syncControls();
+  resize();
+  wakeHud();
+  connectBridge(false);
+  initWebMidi(false);
+  if (DEMO_MODE) setTimeout(startDemo, 260);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
