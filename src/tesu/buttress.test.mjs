@@ -196,16 +196,23 @@ test("Round 14 W1 & W2: Hoai Pho mirrored horizon fog + organic islets + waterfa
   assert.ok(rings && rings.p.rx >= 70, "canal ripple rings widened around spillway");
   const sBuf = new IdxBuf(200, 290, Math.floor(spill.x) - 100, Math.floor(QUAY_Y) - 24, 1);
   painter("op.spring").paint(ctxFor(sBuf, 1, spill.x, spill.y, spill.seed), { ...spill.p, frame: 0 });
-  let veilPx = 0, canalPx = 0;
+  // (critic r7 #7) the fall lands behind the parapet and drains through a culvert in the pier's foot: nothing on the
+  // walkway or down the dry wall, a dark arch over the waterline, and the canal shimmer under it
+  let wallPx = 0, canalPx = 0, culvertPx = 0;
+  const ink = new Set([P.ink[0], P.ink[1]]);
   for (let y = 0; y < sBuf.h; y++) {
     const wy = sBuf.oy + y;
     for (let x = 0; x < sBuf.w; x++) {
-      if (!sBuf.px[y * sBuf.w + x]) continue;
-      if (wy < QUAY_Y + 40) veilPx++;
+      const c = sBuf.px[y * sBuf.w + x];
+      if (!c) continue;
+      if (wy < HARBOUR_Y - 24) wallPx++;
       else if (wy >= HARBOUR_Y) canalPx++;
+      if (ink.has(c) && wy < HARBOUR_Y && Math.abs(sBuf.ox + x - (spill.x + spill.p.outletX)) < 8) culvertPx++;
     }
   }
-  assert.ok(veilPx >= 200 && canalPx >= 600, `canal spill must paint parapet veil (${veilPx}) and canal shimmer (${canalPx})`);
+  assert.equal(wallPx, 0, "nothing of the fall on the walkway or the wall above the culvert");
+  assert.ok(culvertPx >= 40, `the culvert's dark opening (${culvertPx} px)`);
+  assert.ok(canalPx >= 600, `canal shimmer (${canalPx})`);
 
   // W2a: Kagami Lift-Top foreground crags include sunlit karst highlights (not flat dark slate slabs)
   const nr = PLANES.near.rate;

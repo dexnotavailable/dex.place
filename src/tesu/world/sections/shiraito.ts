@@ -243,7 +243,7 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({
     id: "shiraito-cascade-quay-spill", plane: "front", kind: "op.spring",
     x: VILLAGE_X0 - h(0.82), y: QUAY_Y,
-    p: { mw: 0, mh: 0, w: 66, drop: h(2.8), canalSpill: true, quayH: HARBOUR_Y - QUAY_Y },
+    p: { mw: 0, mh: 0, w: 66, drop: h(2.8), canalSpill: true, quayH: HARBOUR_Y - QUAY_Y, outletX: 6 },
     frames: 4, fps: 10, reflect: false, seed: 7919 * 539,
   });
   // Mossy cliff-foot boulder embankment & fern talus layered continuously across the ENTIRE visible

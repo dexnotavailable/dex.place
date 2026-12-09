@@ -36,8 +36,13 @@ export interface SpringP {
   canalSpill?: boolean;
   /** Vertical drop from quay parapet top (ly = 0) down to canal waterline (HARBOUR_Y - QUAY_Y), px. */
   quayH?: number;
+  /** canalSpill: x of the culvert in the quay pier's foot the fall drains through, px from the anchor. */
+  outletX?: number;
   frame?: number;
 }
+
+/** canalSpill's culvert: the arch's radius and its ring of voussoirs, px. */
+const CUL_R = 7, CUL_RING = 3;
 
 export const spring = definePainter<SpringP>("op.spring", {
   bounds(p) {
@@ -56,10 +61,11 @@ export const spring = definePainter<SpringP>("op.spring", {
     const b = c.buf, d = c.d, seed = c.seed;
     const frame = p.frame ?? -1;
     if (p.canalSpill) {
-      // Delicate 4-frame periodic pixel-art mist veil curling softly over Hoài Phố's sandstone quay lip
-      // + fine spray droplets drifting down to the waterline + shimmering pale-jade/whitewater outflow
-      // and horizontal canal reflection shimmer directly beneath the giant waterfall!
+      // Hoài Phố's quay under the giant waterfall, 4 frames: the culvert the fall drains through, its boil at the
+      // waterline, and the pale-jade outflow and reflected-fall shimmer on the canal below it.
       const qh = p.quayH ?? 115;
+      const ox = p.outletX ?? 0;
+      const culSill = qh - 1, culSpring = qh - 10;
       const f = frame >= 0 ? (frame & 3) : 0;
       const pfA = f / 4;
       const pfB = ((f + 2) & 3) / 4;
@@ -67,42 +73,35 @@ export const spring = definePainter<SpringP>("op.spring", {
       const ang = pfA * Math.PI * 2;
       const X0 = Math.max(b.ox, Math.floor(c.X(-96)));
       const X1 = Math.min(b.x1, Math.ceil(c.X(96)));
-      const Y0 = Math.max(b.oy, Math.floor(c.Y(-24)));
+      const Y0 = Math.max(b.oy, Math.floor(c.Y(qh - 24)));
       const Y1 = Math.min(b.y1, Math.ceil(c.Y(qh + 196)));
       for (let y = Y0; y < Y1; y++) {
         const ly = c.ly(y + 0.5);
         for (let x = X0; x < X1; x++) {
           const lx = c.lx(x + 0.5);
-          // 1. Airy curling mist veil spilling softly OVER the sandstone parapet lip (ly = -18..+38 px):
-          //    organic drifting cloud tendrils & soft scalloped wisps (never chunky Bayer screen-door or opaque block!)
-          if (ly >= -18 && ly <= 38 && Math.abs(lx) <= 88) {
-            const driftX = lx - Math.sin(ang) * 4.0;
-            const wisp = wA * fbm(driftX / 20, (ly - pfA * 18) / 10, seed + 13, 3)
-              + (1 - wA) * fbm(driftX / 20, (ly - pfB * 18) / 10, seed + 13, 3);
-            const tendril = Math.sin(lx * 0.13 + seed) * 5 + (vnoise1(lx / 14, seed + 19) - 0.5) * 14;
-            const maxDown = 22 + 15 * wisp + tendril * 0.5;
-            const lobeW = 74 + 14 * wisp - Math.max(0, ly) * 0.65;
-            const envX = Math.max(0, 1 - Math.abs(lx) / Math.max(16, lobeW));
-            const envY = ly < 0
-              ? clamp((ly + 18) / 16, 0, 1)
-              : clamp(1 - ly / Math.max(8, maxDown), 0, 1);
-            const cov = envX * envY * (0.45 + 0.85 * wisp);
-            // Soft wispy plume curling over the stone coping: delicate solid core right along the top edge,
-            // feathering cleanly into lacy 1px wisps so stone masonry, lantern & pot stay crisp!
-            if (cov > 0.36 && (cov > 0.64 || bayer4(x, y) < clamp((cov - 0.30) * 1.45, 0, 0.72))) {
-              b.set(x, y, cov > 0.62 ? P.cloud[0]! : cov > 0.48 ? P.cloud[1]! : P.jade[0]!);
+          // (critic r7 #7: "the big fall lands on the walkway in a hard-edged checker splash, and a second splash
+          // appears on the water 100 px lower") The fall lands behind the parapet: its plume (the play plane's cascade
+          // foot) stops at the coping, and nothing of it lies on the walkway or runs down the dry wall. It drains
+          // through an arched culvert in the foot of the quay's pier, and that gush is what boils at the waterline.
+          const dxo = lx - ox;
+          if (Math.abs(dxo) <= CUL_R + CUL_RING && ly >= culSpring - CUL_R - CUL_RING && ly < culSill) {
+            const yy = ly - culSpring;
+            const rr = yy < 0 ? Math.hypot(dxo, yy) : Math.abs(dxo);
+            if (rr < CUL_R) {
+              // the opening: dark inside, the water running out over its sill in the bottom rows
+              if (ly >= culSill - 4) {
+                const run = wA * fbm((dxo - pfA * 12) / 3.5, ly / 2, seed + 61, 2) + (1 - wA) * fbm((dxo - pfB * 12) / 3.5, ly / 2, seed + 61, 2);
+                b.set(x, y, ly >= culSill - 2 && run > 0.5 ? P.cloud[0]! : run > 0.42 ? P.jade[0]! : P.jade[2]!);
+              } else b.set(x, y, rr > CUL_R - 1.5 || ly < culSpring - CUL_R + 3 ? P.ink[1]! : P.ink[0]!);
               continue;
             }
-          }
-          // 2. Crisp 1px falling spray droplets & subtle mist streaks descending the damp stone bay (ly = 24..qh-6)
-          if (ly > 24 && ly < qh - 6 && Math.abs(lx) <= 58) {
-            const envX = Math.max(0, 1 - Math.abs(lx) / 58);
-            const dropX = Math.floor(lx);
-            const dropY = Math.floor(ly - pfA * 32);
-            const laneH = hash(dropX, Math.floor(dropY / 9), seed + 29);
-            const subY = ((dropY % 9) + 9) % 9;
-            if (laneH > 0.962 && subY <= 1 && envX > 0.25) {
-              b.set(x, y, subY === 0 && laneH > 0.980 ? P.cloud[0]! : P.jade[0]!);
+            if (rr < CUL_R + CUL_RING) {
+              // the ring: voussoirs round the arch (a joint every fifth of the half-turn), plain jamb blocks under it
+              const k = yy < 0 ? Math.floor(((Math.atan2(-yy, dxo) / Math.PI) * 5) + 0.5) : Math.floor((ly - culSpring) / 5);
+              const kd = yy < 0 ? Math.abs(((Math.atan2(-yy, dxo) / Math.PI) * 5) - Math.round((Math.atan2(-yy, dxo) / Math.PI) * 5)) : ((ly - culSpring) % 5 + 5) % 5;
+              const joint = yy < 0 ? kd < 0.09 : kd < 0.6;
+              const outer = rr > CUL_R + CUL_RING - 1;
+              b.set(x, y, joint ? P.stone[5]! : outer && yy < 0 ? P.paper[3]! : (k & 1) ? P.stone[3]! : P.stone[4]!);
               continue;
             }
           }
@@ -112,19 +111,20 @@ export const spring = definePainter<SpringP>("op.spring", {
           if (ly >= qh - 6 && ly <= qh + 192) {
             const dy = ly - qh; // 0 right at HARBOUR_Y waterline; dy === qh (~115) is the reflected quay lip
             const spread = dy < 0 ? 54 : Math.max(36, 76 - dy * 0.17);
-            if (Math.abs(lx) > spread + 14) continue;
-            const envX = Math.max(0, 1 - Math.abs(lx) / Math.max(18, spread));
             if (dy <= 15) {
-              // Crisp frothy spillway boil along the canal edge directly beneath the waterfall
-              const boil = wA * fbm(lx / 13, (dy - pfA * 14) / 4.8, seed + 41, 2)
-                + (1 - wA) * fbm(lx / 13, (dy - pfB * 14) / 4.8, seed + 41, 2);
-              const envY = dy < 0 ? clamp((dy + 5) / 5, 0, 1) : clamp(1 - dy / 15, 0, 1);
-              const bCov = envX * envY * (0.62 + 0.72 * boil);
+              // the gush's boil, under the culvert: as wide as the gush, spreading a little as it leaves the wall
+              const bw = CUL_R + 3 + Math.max(0, dy) * 0.9;
+              const envB = Math.max(0, 1 - Math.abs(lx - ox) / bw);
+              const boil = wA * fbm((lx - ox) / 6, (dy - pfA * 14) / 3.2, seed + 41, 2)
+                + (1 - wA) * fbm((lx - ox) / 6, (dy - pfB * 14) / 3.2, seed + 41, 2);
+              const envY = dy < 0 ? clamp((dy + 2) / 2, 0, 1) : clamp(1 - dy / 13, 0, 1);
+              const bCov = envB * envY * (0.62 + 0.72 * boil);
               if (bCov > 0.34) {
                 b.set(x, y, bCov > 0.68 ? P.cloud[0]! : bCov > 0.50 ? P.jade[0]! : P.jade[1]!);
                 continue;
               }
             }
+            if (Math.abs(lx) > spread + 14) continue;
             if (dy > 5) {
               // Smooth dual-zone vertical attenuation: bright frothy outflow near the waterline (dy 5..36)
               // easing gracefully across the reflected quay stone (dy 36..qh) and carrying delicate
