@@ -229,9 +229,10 @@
     },
     "npc-m5": {
       "who": "npc-m5",
-      "name": "Kagami East Jetty Guardian",
+      "name": "Kagami East Jetty Guardian (his soles sit a pixel low, on the deck's top row)",
       "w": 0.38,
       "scale": 1.18,
+      "anchorOffsetY": 1,
       "roles": { "*": "idle" },
       "poses": {}
     }
