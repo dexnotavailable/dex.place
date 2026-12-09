@@ -156,6 +156,20 @@ export function shiraito(b: WorldBuilder): void {
   }
   // (Round 1, @gameplay #15) dy -4 keeps both boots visually planted across the steep ~1.1 diagonal slope
   b.piece("play", "boardwalk", 0, 0, { pts: along(h(108), h(150), -4) }, { z: 2 });
+  // (critic r6 #4: "every diagonal strut hangs off its underside and ends in empty air") the walk's brackets bolt back
+  // into rock: a band of the cliff's face under the walk, its foot broken off in blocks, that the struts land in. At
+  // play zoom only, like the upper ledge's solid rock: from the widest frames it would be a slab across the massif.
+  {
+    const wx0 = h(108.6), wx1 = h(148.6), thick = h(1.05);
+    const bottom: number[] = [];
+    for (let x = wx1; x > wx0 + 4; x -= h(0.5)) {
+      const k = Math.min(1, (x - wx0) / h(2.2), (wx1 - x) / h(1.2));
+      const kk = k * k * (3 - 2 * k);
+      bottom.push(x, yOn(DIAG, x) + 10 + (thick - 10) * kk + h(0.3) * Math.sin(x / h(3.1)) * kk);
+    }
+    bottom.push(wx0, yOn(DIAG, wx0) + 10);
+    b.piece("play", "op.rock", 0, 0, { top: along(wx0, wx1), bottom, cap: "bare", rough: 12, teeth: 0.45, veg: 0.5, shade: 0.3, joinL: 96, joinR: 96 }, { z: 1, seed: 7919 * 8591, minLevel: 0.9 });
+  }
 
   // --- the massif's lower body: its craggy east face descending from under the valley mist down
   // to Hoài Phố's West Shore (stepped irregular outcrops + craggyKarstOutline eliminate straight cuts)
