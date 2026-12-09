@@ -400,10 +400,10 @@ export function shiraito(b: WorldBuilder): void {
   // Clear a misty cliff-rock pocket behind the leftmost waterwheel & foreground mill-race spill-off
   // (back local x 880..1130) so the foreground cascade separates crisply in depth from distant falls!
   const wallSkip: [number, number][] = [[880, 1130]];
-  // Round 36 W15: sculpted wet-slate recessed cliff alcove behind Shiraito Village's central plaza (Mizuha 88.25 H)
-  const wallAlcove: [number, number, number, number] = [1458, 1676, 2065, 2295];
+  // (critic r7 #17: "the blurry dark smudge behind the houses") the wall no longer carves the grotto it had behind
+  // the plaza for Mizuha (who moved out to Tsuji): through the valley haze it read as a smudge, not a recess
   const wallPiece = b.piece("back", "cliffwall", h(62), h(90), {
-    w: h(54) * r3, h: h(72) * r3, falls: 0.9, lip: wallLip, skipX: wallSkip, alcove: wallAlcove,
+    w: h(54) * r3, h: h(72) * r3, falls: 0.9, lip: wallLip, skipX: wallSkip,
   }, { z: 1 });
   // Round 36 W15: soft back-plane cascade mist plumes where the 4 major waterfalls strike behind Shiraito's village ledge & climbing ramp
   for (const [id, xH, yPos, w, hh, phase, sk] of [

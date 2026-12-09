@@ -524,7 +524,9 @@ export function hoaipho(b: WorldBuilder): void {
   // --- the waterwheel lift: braided twin cables down the massif's face feeding straight into hp-lift-cage's top pulley
   // shackle (driven by hp-lift-station's waterwheel right beside it; plumb vertical lower drop from 141 H -> QUAY_Y for
   // zero stair-step jog; minLevel keeps cable hidden in wide TESU vistas)
-  b.piece("play", "liftcable", 0, 0, { pts: [LIFT_TOP_X, DECK_Y - h(0.2), h(104.4), h(84), h(88.6), h(112), h(80.4), h(127.5), LIFT_LOW_X, h(141), LIFT_LOW_X, QUAY_Y - 10] }, { z: 2, minLevel: 0.45, seed: nextSeed() });
+  // The two bends down the massif's east face (shiraito.ts: about 87.0 H at 112 H, 79.2 H at 127.5 H) hang off the rock
+  // on timber booms rooted a little inside it.
+  b.piece("play", "liftcable", 0, 0, { pts: [LIFT_TOP_X, DECK_Y - h(0.2), h(104.4), h(84), h(88.2), h(112), h(80.2), h(127.5), LIFT_LOW_X, h(141), LIFT_LOW_X, QUAY_Y - 10], booms: [0, h(86.6), h(78.8), 0] }, { z: 2, minLevel: 0.45, seed: nextSeed() });
   b.usable({
     id: "lift-low", x0: LIFT_LOW_X - h(0.8), y0: QUAY_Y - h(1.8), x1: LIFT_LOW_X + h(0.8), y1: QUAY_Y, label: "the waterwheel lift",
     action: { kind: "door", to: "lift-top", opens: "lift:waterwheel" },

@@ -1432,23 +1432,24 @@ test("Round 35 W14: Pillar Hop canyon waterfall cascade spray plumes, upper-chas
   }
 });
 
-test("Round 36 W15: Shiraito wet-slate Mizuha alcove, back-falls spray + waterwheel churn & Pillar Hop moorposts", () => {
+test("Round 36 W15: Shiraito wall without the old alcove, back-falls spray + waterwheel churn & Pillar Hop moorposts", () => {
   const world = buildWorld();
 
-  // 1. Shiraito cliffwall carves a recessed dark wet-slate grotto alcove behind Mizuha (no alien P.ink!)
+  // 1. (critic r7 #17: "the blurry dark smudge behind the houses") the wall carves no grotto behind the plaza any
+  // more (Mizuha, whom it framed, moved out to Tsuji): where it stood the wall's own stone runs on, no dark slate blob
   const cw = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "cliffwall");
-  assert.ok(cw && Array.isArray(cw.p?.alcove) && cw.p.alcove.length === 4, "Shiraito cliffwall alcove configured");
+  assert.ok(cw && cw.p.alcove === undefined, "Shiraito cliffwall carves no alcove");
   const alcBuf = new IdxBuf(180, 140, 1480, 2110);
   painter("cliffwall").paint(ctxFor(alcBuf, 1, 0, 0, cw.seed), cw.p);
   const darkKarst = new Set([P.karst[6], P.karst[7], P.karst[8]]);
-  let darkSlatePx = 0, inkPx = 0;
+  let darkSlatePx = 0, painted = 0;
   for (let i = 0; i < alcBuf.px.length; i++) {
     const v = alcBuf.px[i];
+    if (v) painted++;
     if (darkKarst.has(v)) darkSlatePx++;
-    if (v === P.ink[0]) inkPx++;
   }
-  assert.equal(inkPx, 0, "Shiraito cliff alcove must use unified P.karst wet slate (0 alien P.ink pixels)");
-  assert.ok(darkSlatePx >= 8000, `Shiraito cliff alcove must create rich wet-slate contrast behind Mizuha (darkSlatePx=${darkSlatePx})`);
+  assert.ok(painted > alcBuf.px.length * 0.9, "the wall is painted where the alcove was");
+  assert.ok(darkSlatePx < 1000, `no dark slate blob where the alcove was (darkSlatePx=${darkSlatePx})`);
 
   // 2. Shiraito 4 back-plane village waterfall spray plumes + live waterwheel churn plume animate cleanly
   for (const [id, plane, kind] of [

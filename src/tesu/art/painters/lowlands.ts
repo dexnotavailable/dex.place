@@ -383,6 +383,9 @@ export interface LiftP {
   pts: number[];
   /** The cage hangs at this share of the way down (0 top, 1 bottom). */
   at?: number;
+  /** One per bend (pts between the first and the last): the world x of the rock face a timber boom runs out from to
+   *  hold that bend's sheaves, or 0 for a bend with no boom. */
+  booms?: number[];
 }
 
 /** The waterwheel lift: double iron-sheave braided cables down the cliff face and a dark-timber & bronze-bracketed lift cage. */
@@ -397,12 +400,55 @@ export const liftcable = definePainter<LiftP>("liftcable", {
   },
   paint(c, p) {
     const pts = p.pts;
+    // (critic r7 #17: "the double cable that never reaches an anchor") each bend that hangs off the cliff is held by a
+    // timber boom bolted to the rock: a beam out to an iron sheave block, a brace under it back to the face
+    const booms = p.booms ?? [];
+    const segD = (x: number, y: number, ax: number, ay: number, bx: number, by: number): number => {
+      const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / Math.max(1e-6, dx * dx + dy * dy), 0, 1);
+      return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+    };
+    for (let i = 1; i < pts.length / 2 - 1; i++) {
+      const rx = booms[i - 1] ?? 0;
+      if (!rx) continue;
+      const bx = pts[i * 2]!, by = pts[i * 2 + 1]!;
+      const dir = Math.sign(bx - rx), L = Math.abs(bx - rx);
+      const beamY = by - 1, braceY = by + L * 0.62, braceX = bx - dir * L * 0.3;
+      rect(c, Math.min(rx, bx) - 16, by - 14, Math.max(rx, bx) + 16, braceY + 10, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const along = (lx - rx) * dir;
+        // the iron plate bolted to the face, beam and brace both seated in it
+        if (along > -6 && along < 6 && ly > beamY - 11 && ly < braceY + 9) {
+          if (Math.abs(along) > 4.6 || ly < beamY - 10 || ly > braceY + 8) return P.umber[5]!;
+          const bolt = Math.abs(ly - (beamY - 6)) < 1.6 || Math.abs(ly - (braceY + 4)) < 1.6;
+          return bolt ? P.bronze[1]! : tone(P.bronze, 0.62, x, y, 0.2);
+        }
+        // the beam: lit top edge, dark underside
+        if (along >= 0 && along <= L + 8 && Math.abs(ly - beamY) <= 4.5) {
+          return ly - beamY < -3.2 ? P.timber[2]! : ly - beamY > 3.2 ? P.umber[5]! : tone(P.timber, ly < beamY ? 0.4 : 0.66, x, y, 0.2);
+        }
+        // the brace, from low on the face up under the beam
+        const d = segD(lx, ly, rx + dir * 3, braceY, braceX, beamY + 3);
+        if (d < 3.6) return d > 2.4 ? P.umber[5]! : tone(P.timber, 0.6, x, y, 0.2);
+        return 0;
+      });
+    }
     for (let i = 2; i < pts.length; i += 2) {
       const ax = pts[i - 2]!, ay = pts[i - 1]!, bx = pts[i]!, by = pts[i + 1]!;
       for (const off of [-8, 8]) {
         c.buf.line(c.X(ax + off), c.Y(ay), c.X(bx + off), c.Y(by), P.umber[5]!);
         c.buf.line(c.X(ax + off - 1), c.Y(ay), c.X(bx + off - 1), c.Y(by), P.earth[3]!);
       }
+    }
+    for (let i = 1; i < pts.length / 2 - 1; i++) {
+      if (!booms[i - 1]) continue;
+      const bx = pts[i * 2]!, by = pts[i * 2 + 1]!;
+      rect(c, bx - 18, by - 9, bx + 18, by + 9, (x, y) => {
+        const lx = c.lx(x + 0.5) - bx, ly = c.ly(y + 0.5) - by;
+        const d = Math.hypot(Math.abs(lx) - 8, ly);
+        if (d < 7) return d > 5.4 ? P.umber[5]! : d < 2.2 ? P.bronze[1]! : P.lacquer[3]!;
+        if (Math.abs(lx) < 17 && Math.abs(ly + 1) < 2.5) return ly + 1 < -1.2 ? P.bronze[1]! : P.umber[5]!;
+        return 0;
+      });
     }
     // carved cedar & wrought-iron cliff lift cage parked at the bottom station (ZERO crude hatched wireframe box!)
     const n = pts.length;

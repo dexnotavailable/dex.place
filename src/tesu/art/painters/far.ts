@@ -615,7 +615,7 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
               : 0;
             const wispMask = needTierNoise ? clamp((billow * 0.65 + fineWisp * 0.35 - 0.34) / 0.44, 0, 1) : 0;
             const tierMist = needTierNoise && u <= 1.48 ? nearTier * Math.max(0, 1 - u / 1.42) * wispMask * 0.88 : 0;
-            const startFade = f.startY > 0 ? clamp(dropY / 18, 0, 1) : 1;
+            const startFade = f.startY > 0 ? clamp(dropY / 7, 0, 1) : 1;
             const streamCov = Math.max(strand * (0.50 + 0.56 * flow), tierMist) * startFade * (1 - fray * 0.76) * xEdge * yEdge;
             const cov = Math.max(streamCov, shearSpray);
             if (cov < 0.38) continue;
@@ -734,6 +734,19 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
           if ((fMask & (1 << fi)) === 0) continue;
           const f = tileFalls[fi]!;
           const startPx = f.startY * p.h;
+          // (critic r7 #10: "the two thin needle falls still begin as points in the middle of a blank wall") a trickle
+          // that starts below the lip springs from a cleft: a crack wandering down the rock and opening into a dark
+          // mouth where the water comes out, its sunward edge lit
+          if (f.startY > 0 && f.strands === 1 && !ledgeCol) {
+            const cd = below - startPx;
+            if (cd >= -46 && cd < 2) {
+              const k = clamp((cd + 46) / 46, 0, 1);
+              const cu = lx - f.x - (vnoise1(0, f.fseed) - 0.5) * 11 - (vnoise1(cd / 8, f.fseed + 5) - 0.5) * 6 * (1 - k);
+              const ch = 1.6 + (f.w * 0.5 + 1.6) * Math.pow(k, 2.4);
+              if (Math.abs(cu) < ch) ledgeCol = Math.abs(cu) > ch - 1.2 && k > 0.6 ? P.karst[7]! : P.karst[8]!;
+              else if (cu < 0 && cu > -ch - 1.6) ledgeCol = P.karst[3]!;
+            }
+          }
           if (below < startPx - 4) continue;
           const dropY = below - startPx;
           const endPx = f.endY * p.h;
@@ -819,7 +832,7 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
             const wispMask = clamp((billow * 0.65 + fineWisp * 0.35 - 0.34) / 0.44, 0, 1);
             tierMist = nearTier * Math.max(0, 1 - u / 1.42) * wispMask * 0.88;
           }
-          const startFade = f.startY > 0 ? clamp(dropY / 18, 0, 1) : 1;
+          const startFade = f.startY > 0 ? clamp(dropY / 7, 0, 1) : 1;
           const cov = Math.max(strand * (0.50 + 0.52 * flow), tierMist) * startFade * (1 - fray * 0.76);
           if (cov < 0.38) continue;
           if (tierMist > strand * 0.68 && nearTier > 0.25) {
