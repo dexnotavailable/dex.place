@@ -317,6 +317,12 @@ export interface CliffWallP {
   x1?: number;
   y0?: number;
   y1?: number;
+  /**
+   * (critic r6 #5) The window's top / bottom edge meets another flow band's (a band over the falls' tops, painted only
+   * when it is in a frame): no fade there, so the two join without a line.
+   */
+  joinTop?: boolean;
+  joinBottom?: boolean;
   /** Optional diagonal shear line [x0, y0, x1, y1] (cliffwall-local px) where cascades erupt in crisp billowing spray plumes. */
   sprayLine?: [number, number, number, number];
   /** Optional [x0, x1] exclusion bands (cliffwall-local px) leaving bare misty rock behind foreground features (e.g. millwheel spill-off). */
@@ -504,7 +510,7 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
         const isBroad = f.w > 18;
         for (let y = Y0; y < Y1; y++) {
           const ly = c.ly(y + 0.5);
-          const yEdge = clamp((ly - fy0) / 22, 0, 1) * clamp((fy1 - ly) / 22, 0, 1);
+          const yEdge = (p.joinTop ? 1 : clamp((ly - fy0) / 22, 0, 1)) * (p.joinBottom ? 1 : clamp((fy1 - ly) / 22, 0, 1));
           if (yEdge <= 0) continue;
           const dyS = hasShear ? sy - ly : 0;
           const inShearBand = hasShear && dyS > -72 && dyS < 96;

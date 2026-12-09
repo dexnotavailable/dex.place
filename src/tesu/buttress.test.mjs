@@ -307,7 +307,7 @@ test("Round 15 W1-W4: MID_SEA east trim, horizontal mistfoot billows, sculpted S
   const cw = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "cliffwall");
   assert.ok(cw && Array.isArray(cw.p.skipX) && cw.p.skipX.length >= 1, "Shiraito cliffwall carries waterwheel skipX exclusion");
   const cwFlows = world.sprites.filter((s) => s.kind === "cliffwall" && s.p.flowOnly);
-  assert.equal(cwFlows.length, 3, "3 Shiraito cliffwall flow sprites exist");
+  assert.equal(cwFlows.length, 6, "3 Shiraito cliffwall flow bands exist, each with its band over the falls' tops (critic r6 #5)");
   for (const s of cwFlows) assert.deepEqual(s.p.skipX, cw.p.skipX, `${s.id} matches static cliffwall skipX`);
   const wheelBgBuf = new IdxBuf(180, 260, 910, 1800);
   for (const s of cwFlows) painter("cliffwall").paint(ctxFor(wheelBgBuf, 1, 0, 0, s.seed), { ...s.p, frame: 0 });

@@ -90,3 +90,31 @@ test("Kagami massif veils: their flow layers cover every pixel the mid plate lea
     }
   }
 });
+
+test("Shiraito wall falls: each flow band has a band over its falls' tops, up to the lip, joined without a line", () => {
+  const pt = painter("cliffwall");
+  for (const id of ["shiraito-back-falls-w", "shiraito-back-falls-c", "shiraito-back-falls-e"]) {
+    const lo = world.sprites.find((s) => s.id === id), hi = world.sprites.find((s) => s.id === `${id}-top`);
+    assert.ok(lo && hi, `${id} and its top band`);
+    assert.ok(lo.p.joinTop && hi.p.joinBottom && hi.p.y1 === lo.p.y0 && hi.p.x0 === lo.p.x0 && hi.p.x1 === lo.p.x1, "the top band meets it edge to edge");
+    assert.ok(hi.frames === lo.frames && hi.fps === lo.fps && hi.plane === lo.plane && hi.x === lo.x && hi.y === lo.y, "in step with it");
+    const lipMin = Math.min(...[lo.p.x0, (lo.p.x0 + lo.p.x1) / 2, lo.p.x1].map((x) => {
+      const l = lo.p.lip; for (let i = 2; i < l.length; i += 2) if (l[i] >= x) return l[i - 1] + ((x - l[i - 2]) / (l[i] - l[i - 2])) * (l[i + 1] - l[i - 1]); return l[l.length - 1];
+    }));
+    assert.ok(hi.p.y0 <= lipMin, `the top band reaches the lip (${hi.p.y0} <= ${lipMin.toFixed(0)})`);
+    // across the join the two paint what one band over both would
+    const J = lo.p.y0, ox = lo.p.x0, wd = lo.p.x1 - lo.p.x0, oy = J - 48, ht = 96;
+    const paint = (p) => { const b = new IdxBuf(wd, ht, ox, oy, 1); pt.paint(ctxFor(b, 1, 0, 0, lo.seed), p); return b.px; };
+    for (const f of [0, 2]) {
+      const a = paint({ ...hi.p, frame: f }), b = paint({ ...lo.p, frame: f });
+      const { joinTop, ...rest } = lo.p;
+      const one = paint({ ...rest, y0: hi.p.y0, frame: f });
+      let water = 0;
+      for (let i = 0; i < one.length; i++) {
+        assert.equal(b[i] || a[i], one[i], `pixel ${i % wd},${oy + Math.floor(i / wd)} of ${id} frame ${f}`);
+        if (one[i]) water++;
+      }
+      assert.ok(water > 200, `falls cross the join (${water} px)`);
+    }
+  }
+});

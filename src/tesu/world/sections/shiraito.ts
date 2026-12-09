@@ -415,14 +415,13 @@ export function shiraito(b: WorldBuilder): void {
     ["shiraito-back-falls-e", 2180, 2960, 1340, 2940, 7919 * 577, true],
   ];
   for (const [id, x0, x1, y0, y1, seed, hasSpray] of wallFlowBands) {
-    b.sprite({
-      id, plane: "back", kind: "cliffwall", x: h(62), y: h(90),
-      p: {
-        w: h(54) * r3, h: h(72) * r3, falls: 0.9, lip: wallLip, skipX: wallSkip, flowOnly: true, wallSeed: wallPiece.seed,
-        x0, x1, y0, y1, ...(hasSpray ? { sprayLine: rampShear } : {}),
-      },
-      frames: 4, fps: 10, reflect: false, seed,
-    });
+    const band = { w: h(54) * r3, h: h(72) * r3, falls: 0.9, lip: wallLip, skipX: wallSkip, flowOnly: true, wallSeed: wallPiece.seed, x0, x1, ...(hasSpray ? { sprayLine: rampShear } : {}) };
+    b.sprite({ id, plane: "back", kind: "cliffwall", x: h(62), y: h(90), p: { ...band, y0, y1, joinTop: true }, frames: 4, fps: 10, reflect: false, seed });
+    // (critic r6 #5: "the water above the line is a still cap and the flow seems to begin in mid-wall") its falls'
+    // tops flow too, up to the lip: a band of their own, joined without a fade, painted only when a frame shows them
+    let lip = Infinity;
+    for (let x = x0; x <= x1; x += 20) lip = Math.min(lip, yOn(wallLip, x));
+    b.sprite({ id: `${id}-top`, plane: "back", kind: "cliffwall", x: h(62), y: h(90), p: { ...band, y0: Math.floor(lip) - 8, y1: y0, joinBottom: true }, frames: 4, fps: 10, reflect: false, seed: seed + 7919 * 8000 });
   }
   // Organic curved misty gorge rock terraces tucked into Shiraito's valley mist below the village bluff
   // (sweeping stone-bund hillside contour dissolving organically into mist — zero rectangular barcode!)
