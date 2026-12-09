@@ -13,7 +13,7 @@
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { clamp, fbm, hash1, vnoise, vnoise1 } from "../../raster.ts";
+import { clamp, fbm, hash1, IdxBuf, vnoise, vnoise1 } from "../../raster.ts";
 import { mistBank, type MistFoot } from "./karst.ts";
 
 export interface SeaP {
@@ -58,12 +58,21 @@ export interface SeaP {
   veilTo?: number;
   /** A standing bank above the line (default true; false: only the floor below it). */
   bank?: boolean;
+  /**
+   * The glint overlay of a west sea's painted water (a sprite over the plate, frames 0..GLINT_FRAMES-1): only the
+   * glints blinking on that water, where the plate shows open water (critic r7 #8: "the open sea beside the player
+   * changes 0.0-0.6%").
+   */
+  glint?: boolean;
+  frame?: number;
 }
+
+export const GLINT_FRAMES = 6;
 
 /** The bank's height scale (its mist band), px. */
 const bankH = (p: SeaP): number => (p.swell ?? 14) * 1.7;
 
-function paintFloor(c: PaintCtx, p: SeaP): void {
+function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0): void {
   const b = c.buf, seed = c.seed;
   const sw = p.swell ?? 14;
   const west = p.floorWest ?? p.west ?? p.ends ?? 120;
@@ -143,6 +152,19 @@ function paintFloor(c: PaintCtx, p: SeaP): void {
             - topThin * (1 - dens * dens * yr) * Math.max(0, 1 - yy / (sw * (0.6 + 0.8 * vnoise1(lx / (sw * 3), seed + 43)))));
         };
         const m = at(ly);
+        if (westEdge && ly < 30) {
+          // (critic r7 #8: "the fog plane ends on a ruler-straight line across the whole width") the bank standing on
+          // this line lies out over the water in long low tongues of itself, flat underneath and tapering at their
+          // ends, with a few thin streaks lying further out, so its foot is broken instead of ruled along the horizon
+          const reach = clamp((fbm(lx / 150, 0.5, seed + 49, 2) - 0.44) / 0.22, 0, 1);
+          const hang = 0.8 + 10 * reach * reach * (3 - 2 * reach) + (vnoise1(lx / 7, seed + 51) - 0.5) * 1.4;
+          const streak = clamp((fbm(lx / 90, 2.5, seed + 53, 2) - 0.56) / 0.16, 0, 1);
+          const sy = 13 + 6 * vnoise1(lx / 260, seed + 54);
+          if (ly < hang || Math.abs(ly - sy) < streak * 1.6) {
+            b.set(x, y, vnoise(lx / 11, ly / 3, seed + 52) > 0.64 ? C[2]! : C[3]!);
+            continue;
+          }
+        }
         if (m > 0.95 && (!westEdge || topRamp > 0.15)) {
           if (westEdge) {
             // Soft atmospheric sky-mist veil floating over Kagami's west bay (zero harsh blinding white zebra spots!)
@@ -173,6 +195,17 @@ function paintFloor(c: PaintCtx, p: SeaP): void {
             const run = Math.floor((lx + 47 * hash1(row, seed + 46)) / rl);
             const hRun = hash1(run, seed + 47 + row);
             b.set(x, y, hRun > 0.88 && wt < 0.62 ? P.fallsky[2]! : P.fallsky[3]!);
+            if (glints && hRun <= 0.88) {
+              // short glints along the row, longer and more of them toward the viewer, each lit two frames of the
+              // loop at its own phase (a blink, so the loop closes without anything sliding)
+              const gl = 3 + Math.floor(ly / 40);
+              const cell = Math.floor((lx + 23 * hash1(row, seed + 56)) / (gl * 4));
+              const hg = hash1(cell, seed + 57 + row);
+              const at0 = (lx + 23 * hash1(row, seed + 56)) - cell * gl * 4;
+              const ph = Math.floor(hash1(cell, seed + 58 + row) * GLINT_FRAMES);
+              const on = (gf - ph + GLINT_FRAMES) % GLINT_FRAMES;
+              if (hg > 0.72 - Math.min(0.16, ly / 900) && at0 < gl - (on === 1 ? 1 : 0) && on < 2) glints.set(x, y, on === 0 ? P.fallsky[1]! : P.fallsky[2]!);
+            }
           }
           continue;
         }
@@ -197,10 +230,16 @@ function paintFloor(c: PaintCtx, p: SeaP): void {
 
 export const sea = definePainter<SeaP>("op.sea", {
   bounds(p) {
+    if (p.glint) return [0, 0, Math.min(p.w, (p.wetFrom ?? p.w) + 360), (p.wetFloor ?? 0) * 1.8 + 2];
     const west = p.west ?? p.ends ?? 120;
     return [Math.min(0, (p.bankFrom ?? 0) - west * 0.3) - 2, -bankH(p) * 4.6 - 4, p.w + 2, p.depth + 2];
   },
   paint(c, p) {
+    if (p.glint) {
+      const scratch = new IdxBuf(c.buf.w, c.buf.h, c.buf.ox, c.buf.oy, c.d);
+      paintFloor({ ...c, buf: scratch }, p, c.buf, ((p.frame ?? 0) % GLINT_FRAMES + GLINT_FRAMES) % GLINT_FRAMES);
+      return;
+    }
     paintFloor(c, p);
     if (p.bank === false) return;
     const west = p.west ?? p.ends ?? 120;

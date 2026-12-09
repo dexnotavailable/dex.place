@@ -542,7 +542,9 @@ function jointsNear(lx: number, ly: number, cw: number, seed: number): [number, 
 function macroZ(x: number, y: number, o: FaceOpts, seed: number): number {
   let m = fbm1(x / 560 + 3.1, seed + 90, 3) * 0.75 + vnoise1(x / 170 + y / 400, seed + 96) * 0.25;
   if (o.giant) {
-    // a giant buttress stands forward as a whole; the gully at its left sits far back
+    // a giant buttress stands forward as a whole (critic r7 #8: the gully darkened at its left edge read as a
+    // translucent arch-shaped shadow cast by nothing across the Western Pass cliff, so there is none: the step in
+    // tone between buttresses carries the structure)
     const g = o.giant, cw = g * 0.45;
     const gx = x + (fbm1(y / 520, seed + 91, 3) - 0.5) * g * 0.5;
     const i0 = Math.floor(gx / cw);
@@ -553,9 +555,7 @@ function macroZ(x: number, y: number, o: FaceOpts, seed: number): number {
       if (e <= gx && e > xl) { xl = e; L = i; }
     }
     if (isFinite(xl)) {
-      const gw = g * (0.04 + 0.05 * hash1(L, seed + 94));
       m = m * 0.6 + 0.4 * (0.35 + 0.5 * hash1(L, seed + 95));
-      if (gx - xl < gw) m -= 0.55 * (1 - (gx - xl) / gw);
     }
   }
   return m;

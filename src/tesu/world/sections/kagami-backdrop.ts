@@ -11,6 +11,7 @@ import { PLANES, type FogLayer } from "../types.ts";
 import { WALKER, bg, drifting, seedAt, seedNow } from "./kagami-place.ts";
 import { wadeSprites } from "../../art/library/opening/wade.ts";
 import { VEIL_FRAMES } from "../../art/library/opening/karst.ts";
+import { GLINT_FRAMES } from "../../art/library/opening/sea.ts";
 
 /**
  * Where the veil falls of the near karst (P2) run, [x0, y0, x1, y1] in each piece's local px: their flow layers' boxes
@@ -422,7 +423,9 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // AND east past op.headland (mid x = -1400..+2200, torn east taper) so mid's flat dark-green
   // plain NEVER peeks out in a vertical guillotine cut or bare green wedge, while matching Kagami's
   // sky-blue mirror water and layering rolling Shanshui mist wisps seamlessly into the lake bay
-  bg(b, "mid", -1400, "op.sea", { w: 3600, depth: 260, swell: 10, ends: 200, west: 120, floorWest: 0, floorEast: 180, wetFloor: 240, wetFrom: Math.round(MID_LAKE[0]) + 1620, veilTo: 680, bankTo: Math.round(MID_LAKE[0]) + 1440, torn: 0.44 }, LAKE_Y, -4, seed1(3));
+  const westSea = bg(b, "mid", -1400, "op.sea", { w: 3600, depth: 260, swell: 10, ends: 200, west: 120, floorWest: 0, floorEast: 180, wetFloor: 240, wetFrom: Math.round(MID_LAKE[0]) + 1620, veilTo: 680, bankTo: Math.round(MID_LAKE[0]) + 1440, torn: 0.44 }, LAKE_Y, -4, seed1(3));
+  // (critic r7 #8: "the open sea beside the player changes 0.0-0.6%") glints blinking on that sea's painted water
+  if (westSea) b.sprite({ id: "wpass-sea-glints", plane: "mid", kind: "op.sea", x: westSea.x, y: westSea.y, p: { ...westSea.p, glint: true }, frames: GLINT_FRAMES, fps: 4, reflect: false, seed: westSea.seed });
   // back cloud-sea floor runs continuously beneath Kagami's massif and Gate Road (no vertical seam in
   // the widest frame's valley mist), ending with a soft torn taper west of Shanshui/Kumoji/Tsuji so it
   // never covers Kumoji, Tsuji, or East Pavilion's blue sky, cumulus clouds, Bell/Drum, or karst spires
