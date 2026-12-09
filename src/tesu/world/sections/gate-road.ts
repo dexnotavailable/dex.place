@@ -49,6 +49,14 @@ export function ringExtrados(a: (typeof ARCH_DEFS)[number], y: number, side: 1 |
   return R * R - ey * ey <= 0 ? null : cx + side * rx * Math.sqrt(R * R - ey * ey);
 }
 
+/** The world y of a span's ring extrados (the top of its blocks, padded as ringExtrados pads them) over x; null off it. */
+export function ringTop(a: (typeof ARCH_DEFS)[number], x: number): number | null {
+  const cx = (a.x0 + a.x1) / 2, rx = (a.x1 - a.x0) / 2, ry = a.springY - a.crownY;
+  const R = 1 + (a.ring + 10) / ((rx + ry) / 2);
+  const u = (x - cx) / (rx * R);
+  return Math.abs(u) >= 1 ? null : a.springY - ry * R * Math.sqrt(1 - u * u);
+}
+
 /** Shiraito's diagonal (て's long stroke down and left), sampled from the map. */
 export const DIAG = sampleCurve(DIAGONAL, 48);
 
@@ -82,7 +90,17 @@ export function gateRoad(b: WorldBuilder): void {
     const top: number[] = [];
     for (let i = 0; i < pts.length; i += 2) top.push(pts[i]!, pts[i + 1]!);
     const bottom: number[] = [];
-    for (let x = x1; x >= x0; x -= h(0.6)) bottom.push(x, yOn(pts, x) + under(x));
+    // (critic r7 #2: "the second pillar still eats the arch to its right") the haunch thickening over each pillar
+    // stops short of the rings beside it: over a span its foot stays above the ring's extrados (the crag drapes
+    // down to the ring, never across it), so the ring shows whole from crown to springing on every leg
+    for (let x = x1; x >= x0; x -= h(0.6)) {
+      let y = yOn(pts, x) + under(x);
+      for (const a of ARCH_DEFS) {
+        const t = ringTop(a, x);
+        if (t !== null) y = Math.min(y, Math.max(yOn(pts, x) + h(0.5), t - RING_GAP));
+      }
+      bottom.push(x, y);
+    }
     bottom.push(x0, yOn(pts, x0) + h(0.8));
     b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "path", capH: 9, rough: 11, teeth: 0.45, veg: 0.65, fadeY: h(70), fadeH: h(8) }, { z: 0 });
   };
