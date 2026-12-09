@@ -2308,13 +2308,18 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
     const from = p.armsFrom ?? (great ? 0.38 : 0.66);
 
     for (let i = 0; i < arms; i++) {
-      const u = from + (1 - from) * (i / Math.max(1, arms - 1));
+      // (critic r7 #15: "straight, parallel, evenly spaced rods like ladder rungs") a lone pine's boughs leave the
+      // trunk at uneven heights and angles: each sags a little out of the trunk, then lifts its tip by its own
+      // amount, from nearly level to well up (new draws by hash, so the seed's other draws are where they were)
+      const u0 = from + (1 - from) * (i / Math.max(1, arms - 1));
+      const u = great ? u0 : clamp(u0 + (hash1(i, seed + 64) - 0.5) * 0.1 * (1 - from), from, 1);
       const [ax, ay] = at(u);
       const side = i === arms - 1 || (!great && u < 0.8) ? dir : i % 2 ? -dir : dir;
       const len = H * (0.25 + 0.3 * r()) * (1 - 0.45 * u) * (side === dir ? 1.25 : 0.8) * (great ? 0.45 : 1);
-      const rise = len * (0.08 + 0.16 * r());
+      const rise = len * (0.08 + 0.16 * r()) * (great ? 1 : -0.6 + 3 * hash1(i, seed + 66));
       const kink = 0.35 + 0.3 * r();
       const midR = r();
+      const sag = great ? 0 : len * (0.03 + 0.1 * hash1(i, seed + 65));
       // Progressive alpine wind flex along each upper bough (mid-kink moves ~40%, outer tip ~100%)
       const gTip = gust(u * 0.65 + i * 0.42);
       const gLift = gust(u * 0.65 + i * 0.42 + 0.55);
@@ -2322,7 +2327,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
       const tipDy = gLift * (1.2 + len * 0.020);
       const ap: [number, number][] = [
         [ax, ay],
-        [ax + side * len * kink + tipDx * 0.38, ay - rise * (0.2 + 0.5 * midR) + tipDy * 0.35],
+        [ax + side * len * kink + tipDx * 0.38, ay - rise * (0.2 + 0.5 * midR) + sag + tipDy * 0.35],
         [ax + side * len + tipDx, ay - rise + tipDy],
       ];
       // (Dex 12-09) a bough just under or over the great arm, on its side, ran alongside it like a second plank: left
@@ -2494,9 +2499,11 @@ export const nearpinesway = definePainter<NearPineSwayP>("nearpinesway", {
       const flex = Math.pow(ppSmooth01(0.26, 1.0, t), 1.6);
       const wx = gust(t * 0.45) * 4.2 * flex;
       const wy = gust(t * 0.45 + 0.5) * 1.1 * flex;
+      // (critic r7 #14: "a straight log of constant width propped on the cliff") it leaves its crack at a low angle and
+      // bends upright through its lower half, instead of one straight lean from the foot
       return [
-        p.lean * p.h * 0.42 * Math.sin(t * Math.PI * 0.72) + Math.sin(t * 6.2 + sd) * 14 * t + Math.cos(t * 3.1 + sd) * 5 + wx,
-        -p.h * 0.8 * t + wy,
+        p.lean * p.h * 0.36 * (1 - Math.pow(1 - t, 3.4)) + Math.sin(t * 6.2 + sd) * 14 * t + Math.cos(t * 3.1 + sd) * 5 + wx,
+        -p.h * 0.8 * (t - 0.3 * t * (1 - t)) + wy,
       ];
     };
 
@@ -2519,61 +2526,53 @@ export const nearpinesway = definePainter<NearPineSwayP>("nearpinesway", {
       }
     };
 
-    // 0. Rock-locked mossy karst cliff-fissure rock pocket & 4 gnarled roots (0px sway at base!)
+    // 0. (critic r7 #14: "standing on a flat grey oval pad") the foot goes into a crack in a ledge of the cliff's own
+    // stone, not onto a disc: a broken slab with a lit top face, a darker front face in strata and a ragged underside,
+    // split where the trunk goes in; the trunk is painted first and the slab over its foot, the roots over the lip
     const [rx0, ry0] = trunkAt(0);
-    const rockChunks: [number, number, number, number][] = [
-      [rx0 - 38, ry0 - 6, 32, 26],
-      [rx0 + 28, ry0 + 2, 34, 28],
-      [rx0 - 6, ry0 + 20, 44, 30],
-    ];
-    for (const [ci, [cx, cy, rw, rh]] of rockChunks.entries()) {
-      rect(c, cx - rw - 6, cy - rh - 6, cx + rw + 6, cy + rh + 6, (X, Y) => {
-        const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
-        const dx = (lx - cx) / rw, dy = (ly - cy) / rh;
-        const wob = (fbm(lx * 0.14, ly * 0.14, sd + ci * 17, 2) - 0.5) * 0.48;
-        const dd = Math.hypot(dx, dy) + wob;
-        if (dd > 1) return 0;
-        if (dd > 0.88 && dy > 0) return P.karst[8]!;
-        if (dy < -0.35 && fbm(lx * 0.22, ly * 0.22, sd + ci * 13 + 7, 2) > 0.44) {
-          return tone(P.pine, clamp(0.22 + (dy + 0.9) * 0.65, 0.12, 0.86), X, Y, 0.24);
-        }
-        const strata = Math.sin(ly * 0.34 + fbm(lx * 0.08, ly * 0.08, sd + 29, 2) * 2.2) > 0.68 ? 0.16 : 0;
-        return tone(ROCK_RAMP, clamp(0.46 + dx * 0.24 + dy * 0.26 + strata, 0.16, 0.96), X, Y, 0.26);
-      });
-    }
-    rect(c, rx0 - 24, ry0 - 12, rx0 + 24, ry0 + 24, (X, Y) => {
-      const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
-      const dd = Math.hypot((lx - rx0) / 21, (ly - (ry0 + 5)) / 14);
-      if (dd > 1) return 0;
-      return tone(ROCK_RAMP, clamp(0.76 + dd * 0.20, 0.72, 1.0), X, Y, 0.20);
-    });
-    const rootTips: [number, number, number, number][] = [
-      [rx0 - 38, ry0 + 18, 9.5, 1.8],
-      [rx0 - 20, ry0 + 42, 10.5, 2.0],
-      [rx0 + 16, ry0 + 46, 10.0, 2.0],
-      [rx0 + 40, ry0 + 24, 9.0, 1.8],
-    ];
-    for (const [ri, [ex, ey, r0, r1]] of rootTips.entries()) {
-      strokeLimb(rx0, ry0 - 4, ex, ey, r0, r1, 6, 110 + ri * 11);
-    }
+    const LW = 54;
+    const ledgeTop = (lx: number): number => ry0 - 7 + (lx - rx0) * 0.1 + Math.round((vnoise1(lx / 9, sd + 71) - 0.5) * 5);
+    const ledgeBot = (lx: number): number => {
+      const u = Math.min(1, Math.abs(lx - rx0 - 6) / LW);
+      return ry0 + 10 + 44 * Math.pow(1 - u, 1.2) + Math.round((vnoise1(lx / 6, sd + 73) - 0.5) * 10);
+    };
+    const fissureX = (ly: number): number => rx0 + 3 + (ly - ry0) * 0.18 + (vnoise1(ly / 7, sd + 77) - 0.5) * 6;
 
     // 1. Main gnarled trunk built in smooth segments (rock-locked below t=0.26, gentle wind-flex above!)
     const N = 22;
     for (let i = 0; i < N; i++) {
       const t0 = i / N, t1 = (i + 1) / N;
       const [ax, ay] = trunkAt(t0), [bx, by] = trunkAt(t1);
-      const flare0 = t0 < 0.14 ? (1 - t0 / 0.14) * 4.5 : 0;
-      const flare1 = t1 < 0.14 ? (1 - t1 / 0.14) * 4.5 : 0;
-      strokeLimb(ax, ay, bx, by, 16 * (1 - t0 * 0.66) + flare0, 16 * (1 - t1 * 0.66) + flare1, 0, i + 1);
+      // (and it tapers: a little flare at the crack, then narrowing all the way to the crown)
+      const rAt = (t: number): number => 17 * (1 - t * 0.74) + (t < 0.12 ? Math.pow(1 - t / 0.12, 2) * 3 : 0);
+      strokeLimb(ax, ay, bx, by, rAt(t0), rAt(t1), 0, i + 1);
     }
-    rect(c, rx0 - 34, ry0 + 20, rx0 + 36, ry0 + 54, (X, Y) => {
+    rect(c, rx0 - LW - 4, ry0 - 16, rx0 + LW + 4, ry0 + 62, (X, Y) => {
       const lx = c.lx(X + 0.5), ly = c.ly(Y + 0.5);
-      const dx = (lx - rx0) / 34, dy = (ly - (ry0 + 36)) / 14;
-      const dd = Math.hypot(dx, dy) + (fbm(lx * 0.18, ly * 0.18, sd + 47, 2) - 0.5) * 0.45;
-      if (dd > 0.92 || dy < -0.45) return 0;
-      if (dy < 0.05 && fbm(lx * 0.25, ly * 0.25, sd + 53, 2) > 0.42) return tone(P.pine, clamp(0.28 + dx * 0.22, 0.14, 0.84), X, Y, 0.24);
-      return tone(ROCK_RAMP, clamp(0.56 + dx * 0.22 + dy * 0.20, 0.24, 0.94), X, Y, 0.26);
+      const edge = LW - 4 * Math.abs(vnoise1(ly / 3, sd + 75) - 0.5) - Math.max(0, ly - ry0 - 14) * 0.4;
+      if (Math.abs(lx - rx0 - 6) > edge) return 0;
+      const top = ledgeTop(lx), bot = ledgeBot(lx);
+      if (ly < top || ly > bot) return 0;
+      const d = ly - top;
+      // the split the trunk goes into: dark along the top face either side of the foot, then a thin fissure down
+      if (d < 4 && Math.abs(lx - rx0 + 2) < 22) return d < 2 ? P.karst[8]! : P.karst[7]!;
+      if (Math.abs(lx - fissureX(ly)) < (ly < ry0 + 18 ? 1.6 : 0.9)) return P.karst[8]!;
+      if (ly > bot - 2) return P.karst[8]!;
+      if (d < 5) return tone(P.karst, 0.5 + 0.06 * ((lx - rx0) / LW) + (d > 3 ? 0.1 : 0), X, Y, 0.3);
+      // moss where the top face turns down
+      if (d < 9 && fbm(lx * 0.2, ly * 0.3, sd + 53, 2) > 0.56) return tone(P.pine, clamp(0.3 + d * 0.05, 0.14, 0.84), X, Y, 0.24);
+      const strata = Math.sin(ly * 0.62 + fbm(lx * 0.07, ly * 0.05, sd + 29, 2) * 3.2) > 0.74 ? -0.14 : 0;
+      const under = (ly - top) / Math.max(1, bot - top);
+      return tone(ROCK_RAMP, clamp(0.34 + under * 0.46 + ((lx - rx0) / LW) * 0.1 + strata, 0.12, 0.94), X, Y, 0.26);
     });
+    const rootTips: [number, number, number, number][] = [
+      [rx0 - 40, ry0 + 4, 4.5, 1.2],
+      [rx0 - 12, ry0 + 34, 4.8, 1.2],
+      [rx0 + 30, ry0 + 18, 4.2, 1.1],
+    ];
+    for (const [ri, [ex, ey, r0, r1]] of rootTips.entries()) {
+      strokeLimb(rx0 + (ex - rx0) * 0.1, ry0 - 6, ex, ey, r0, r1, 4, 110 + ri * 11);
+    }
 
     // 2. Scalloped multi-lobe tufted needle crown painter (0 P.ink!)
     const paintCluster = (cx: number, cy: number, rw: number, rh: number, cSeed: number): void => {
