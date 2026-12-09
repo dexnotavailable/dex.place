@@ -137,6 +137,8 @@ export function yuemen(b: WorldBuilder): void {
     [h(414.0), h(418.0), h(76.6)],   // 416 H Kumoji-East monolith (east hairpin)
   ];
   b.piece("play", "yuemen.flume", 0, 0, { pts: FLUME_PTS, rx: RING_CX, ry: RING_CY, r: RING_R, pillars: flumePillars, noLanterns: true, noSplash: true }, { z: 3 });
+  // (Dex 12-09) what holds the flume's top on Tsuji's street: an intake box on the deck, a strap to the cornice, a knee-brace
+  b.piece("play", "yuemen.flumehead", FLUME_PTS[0]!, FLUME_PTS[1]!, { dx: FLUME_PTS[2]! - FLUME_PTS[0]!, dy: FLUME_PTS[3]! - FLUME_PTS[1]!, half: 13.5 }, { z: 4, seed: 7919 * 7990 });
   // Live 8-frame swaying overhead aqueduct sky-lanterns (1:1 parity w/ cedar brackets) + gushing cistern splash (Round 39 P19)
   flumeLanternSpots(FLUME_PTS, RING_CX, RING_CY, RING_R).forEach(([lx, ly, crimson], i) => {
     b.sprite({ id: `yuemen-flume-lan-${i}`, plane: "play", kind: "yuemen.flumelantern", x: lx, y: ly, p: { crimson, phase: (i * 0.27) % 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7850 + i) });

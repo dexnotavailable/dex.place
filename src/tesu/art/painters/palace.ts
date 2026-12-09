@@ -5481,3 +5481,101 @@ export const shiraitoStallLife = definePainter<ShiraitoStallLifeP>("shiraito.sta
     }
   },
 });
+
+// --- the flume's mouth on Tsuji's street: what holds its top ---------------------------------------------------
+
+export interface FlumeHeadP {
+  /** Toward the flume's next bed point from its mouth (the anchor, on the deck at the mouth), px. */
+  dx: number;
+  dy: number;
+  /** The trough's half thickness across its line, px. */
+  half: number;
+}
+
+/**
+ * (Dex 12-09: "some parts that dont make sense a string connects to nothing") The flume's top used to end in a square
+ * cut at the deck's front edge, under an unbroken balustrade, nothing holding it: a board stabbed through the bridge.
+ * Now a timber intake box stands on the deck over its mouth (the trough leaves from under its lip), an iron strap
+ * hangs it from a bolt plate on the cornice, and a cedar knee-brace bolted into the masonry props it lower down.
+ */
+export const flumeHead = definePainter<FlumeHeadP>("yuemen.flumehead", {
+  bounds() {
+    return [-46, -36, 56, 150];
+  },
+  paint(c, p) {
+    const len = Math.max(1, Math.hypot(p.dx, p.dy));
+    const ux = p.dx / len, uy = p.dy / len;
+    // the trough's underside faces down and back (away from its open top)
+    const nx = -uy, ny = ux;
+    const under = nx < 0 ? [nx, ny] : [-nx, -ny];
+    const H = p.half;
+    const along = (lx: number, ly: number): [number, number] => [lx * ux + ly * uy, lx * nx + ly * ny];
+    // a timber member from (x0, y0) to (x1, y1), half thickness t: dark contour, lit top edge, grain
+    const beam = (x0: number, y0: number, x1: number, y1: number, t: number): void => {
+      const bl = Math.hypot(x1 - x0, y1 - y0), tx = (x1 - x0) / bl, ty = (y1 - y0) / bl;
+      let bnx = -ty, bny = tx;
+      if (bny < 0) { bnx = -bnx; bny = -bny; }
+      fill(c, Math.min(x0, x1) - t - 2, Math.min(y0, y1) - t - 2, Math.max(x0, x1) + t + 2, Math.max(y0, y1) + t + 2, (x, y) => {
+        const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+        const s = (lx - x0) * tx + (ly - y0) * ty, n = (lx - x0) * bnx + (ly - y0) * bny;
+        if (s < 0 || s > bl || Math.abs(n) > t) return 0;
+        if (Math.abs(n) > t - 1.1 || s < 1 || s > bl - 1) return P.umber[5]!;
+        return tone(P.timber, clamp(0.36 + (n / t) * 0.3 + (hash(Math.floor(s / 7), 3, 617) - 0.5) * 0.12, 0.14, 0.9), x, y, 0.2);
+      });
+    };
+    // an iron bolt plate on the stone, w x h centred at (cx, cy), two rivets
+    const plate = (cx: number, cy: number, w: number, h: number): void => {
+      fill(c, cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2, (x, y) => {
+        const lx = c.lx(x + 0.5) - cx, ly = c.ly(y + 0.5) - cy;
+        if (Math.abs(lx) > w / 2 - 1 || Math.abs(ly) > h / 2 - 1) return P.umber[5]!;
+        if (Math.abs(lx) < 1.2 && Math.abs(Math.abs(ly) - h * 0.25) < 1.1) return P.bronze[1]!;
+        return ly < -h / 2 + 2 ? P.lacquer[2]! : P.lacquer[3]!;
+      });
+    };
+
+    // 1. the knee-brace: from a bolt plate in the bridge's masonry (its face runs ~115 px below the deck here) out to
+    //    the trough's underside
+    const tb = 98;
+    const bx1 = ux * tb + under[0]! * (H + 0.5), by1 = uy * tb + under[1]! * (H + 0.5);
+    const bx0 = bx1 - 50, by0 = Math.min(by1 + 8, 102);
+    beam(bx0, by0, bx1, by1, 3.2);
+    plate(bx0, by0, 9, 11);
+
+    // 2. the iron strap round the trough below the cornice, and its hanger to a bolt plate on the cornice
+    const ts = 30;
+    fill(c, -40, -4, 50, 60, (x, y) => {
+      const [s, n] = along(c.lx(x + 0.5), c.ly(y + 0.5));
+      if (Math.abs(s - ts) > 1.6 || Math.abs(n) > H + 1) return 0;
+      return Math.abs(s - ts) > 0.9 || Math.abs(n) > H ? P.umber[5]! : n * under[1]! < 0 ? P.bronze[1]! : P.lacquer[3]!;
+    });
+    const hx = ux * ts + under[0]! * (H + 1), hy = uy * ts + under[1]! * (H + 1);
+    const px = hx - 12, py = 9;
+    plate(px, py, 8, 9);
+    fill(c, Math.min(px, hx) - 2, py - 2, Math.max(px, hx) + 2, hy + 2, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const sl = Math.hypot(hx - px, hy - py), tx = (hx - px) / sl, ty = (hy - py) / sl;
+      const s = (lx - px) * tx + (ly - py) * ty, n = (lx - px) * -ty + (ly - py) * tx;
+      if (s < 3 || s > sl || Math.abs(n) > 1.1) return 0;
+      return Math.abs(n) > 0.5 ? P.umber[5]! : P.lacquer[2]!;
+    });
+
+    // 3. the intake box on the deck over the mouth: corner posts, three boards, an iron band, the water brimming at its lip
+    const X0 = -38, X1 = Math.ceil(ux * 4 + H / Math.max(0.3, uy)) + 6, Y0 = -26, Y1 = 6;
+    fill(c, X0, Y0 - 6, X1, Y1, (x, y) => {
+      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+      const post = lx < X0 + 4 || lx > X1 - 4;
+      if (ly < Y0 && !post) return 0;
+      if (lx < X0 + 0.9 || lx > X1 - 0.9 || ly < Y0 - 6 + 0.9 || ly > Y1 - 0.9) return P.umber[5]!;
+      if (post) {
+        if (Math.abs(lx - (lx < 0 ? X0 + 4 : X1 - 4)) < 0.9) return P.umber[5]!;
+        return tone(P.timber, lx < 0 ? 0.3 : 0.5, x, y, 0.2);
+      }
+      if (ly < Y0 + 2.2) return ly < Y0 + 1 ? P.paper[0]! : P.jade[1]!;
+      if (Math.abs(ly - (Y0 + 13)) < 1.4) return Math.abs(ly - (Y0 + 13)) < 0.6 ? P.bronze[1]! : P.lacquer[3]!;
+      const board = Math.floor((ly - Y0 - 2.2) / 9.5);
+      const inB = ly - Y0 - 2.2 - board * 9.5;
+      if (inB < 0.9) return P.umber[4]!;
+      return tone(P.timber, clamp(0.28 + board * 0.12 + (hash(board, Math.floor(lx / 11), 619) - 0.5) * 0.12, 0.14, 0.9), x, y, 0.2);
+    });
+  },
+});
