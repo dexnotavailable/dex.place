@@ -2081,8 +2081,11 @@ function ppLimb(
     const wob = (vnoise1(s / 6, seed + 3) - 0.5) * 0.36;
     for (let o = -w / 2; o <= w / 2; o += 0.5 / d) {
       const X = px + nx * o, Y = py + ny * o;
-      if (inside && inside(X, Y) > merge(X, Y)) continue;
       const qq = o / Math.max(0.5, w / 2);
+      // (critic r6 #9: "the arm butts into the trunk at a hard seam with no collar") along its centre the limb's grain
+      // runs on deep into the trunk, at its edges only past the rim: the line where the trunk's bark takes over is a
+      // rounded, ragged collar round the limb's end, not a straight cut down the trunk
+      if (inside && inside(X, Y) > merge(X, Y) + 0.4 * (1 - qq * qq)) continue;
       // the normal points up the screen when ny < 0: that side is the limb's top, lit like the trunk's sunward side
       const up = ny < 0 ? qq : -qq;
       const uw = up + wob;
