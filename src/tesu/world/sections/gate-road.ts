@@ -23,6 +23,32 @@ export const ROAD = [
   h(143.4), h(57.3), HALL_DOOR_X + h(0.4), h(57.2),
 ];
 
+/** The road's three stone-arch spans (op.arch, z -2), west to east. */
+export const ARCH_DEFS = [
+  // Span 1: Kagami east cliff (109.6 H) -> Pillar 1 (120.0 H)
+  { x0: h(110.2), x1: h(118.2), padL: h(2.8), padR: h(2.6), crownY: h(62.4), springY: h(66.1), botY: h(74.5), ring: 54, soffit: 13, seed: 7919 * 6101 },
+  // Span 2: Pillar 1 (120.0 H) -> Pillar 2 (136.0 H)
+  { x0: h(121.6), x1: h(134.2), padL: h(2.6), padR: h(2.6), crownY: h(60.95), springY: h(66.8), botY: h(76.5), ring: 64, soffit: 15, seed: 7919 * 6102 },
+  // Span 3: Pillar 2 (136.0 H) -> Ink Palace west cliff abutment (144.3..148.4 H), completing its
+  // full curved eastern stone arch & weathered ashlar springer cleanly into the sloped palace massif!
+  { x0: h(137.4), x1: h(144.6), padL: h(2.6), padR: h(3.2), crownY: h(59.35), springY: h(64.0), botY: h(75.5), ring: 58, soffit: 15, seed: 7919 * 6103 },
+] as const;
+
+/** How far a pillar's rock stands off an arch ring's extrados (px): the ring's own blocks reach up to 10 past `ring`. */
+export const RING_GAP = 8;
+
+/**
+ * The world x of a span's ring extrados at height y, on its east end (side 1) or west end (side -1), padded by the
+ * reach of its blocks; null above the ring. (critic r6 #6) A pillar beside the span keeps its rock off the ring
+ * there, so the ring shows whole down to its springing instead of being sliced by the pillar's straight flank.
+ */
+export function ringExtrados(a: (typeof ARCH_DEFS)[number], y: number, side: 1 | -1): number | null {
+  const cx = (a.x0 + a.x1) / 2, rx = (a.x1 - a.x0) / 2, ry = a.springY - a.crownY;
+  const R = 1 + (a.ring + 10) / ((rx + ry) / 2);
+  const ey = Math.min(0, (y - a.springY) / ry);
+  return R * R - ey * ey <= 0 ? null : cx + side * rx * Math.sqrt(R * R - ey * ey);
+}
+
 /** Shiraito's diagonal (て's long stroke down and left), sampled from the map. */
 export const DIAG = sampleCurve(DIAGONAL, 48);
 
@@ -88,9 +114,30 @@ export function gateRoad(b: WorldBuilder): void {
       return [c + widthAt(u, 1) + Math.max(0, shoulder(u)), c - widthAt(u, -1) + Math.min(0, shoulder(u)), y];
     };
     const top = [x0 - h(1.4), topY, x0 + half * 0.55, topY - h(0.3), x1 - half * 0.55, topY - h(0.25), x1 + h(1.4), topY];
-    const outlineBottom: number[] = [x1 + h(0.9), topY + h(0.6)];
-    for (let i = 0; i <= n; i++) { const [r, , y] = at(i / n); outlineBottom.push(r, y); }
-    for (let i = n; i >= 0; i--) { const [, l, y] = at(i / n); outlineBottom.push(l, y); }
+    // (critic r6 #6: "a ruler-straight vertical edge" cut the arch rings) the spans either side spring from this
+    // pillar: above a span's springing its flank stands off the ring's extrados, so the ring shows whole, and under
+    // the ring's foot (the span's own masonry pier going on down) the rock flares back out to its full width
+    const spanL = k === 1 ? ARCH_DEFS[0] : k === 2 ? ARCH_DEFS[1] : null;
+    const spanR = k === 1 ? ARCH_DEFS[1] : k === 2 ? ARCH_DEFS[2] : null;
+    const y0 = topY + h(0.9), uOf = (y: number): number => (y - y0) / (footY - y0);
+    const side = (pick: 0 | 1, span: (typeof ARCH_DEFS)[number] | null): number[] => {
+      // one flank, top to bottom, as [x, y] pairs
+      const out: number[] = [];
+      if (!span) { for (let i = 0; i <= n; i++) { const q = at(i / n); out.push(q[pick], q[2]); } return out; }
+      const foot = span.springY + h(1.7);
+      for (let y = y0; y < foot; y += 6) {
+        const x = at(uOf(y))[pick], e = ringExtrados(span, y, pick === 0 ? -1 : 1)!;
+        const off = pick === 0 ? Math.min(x, e - RING_GAP) : Math.max(x, e + RING_GAP);
+        // the flare: off the ring down to the springing, then easing out to the pillar's own flank
+        const t = Math.min(1, Math.max(0, (y - span.springY) / (foot - span.springY)));
+        out.push(off + (x - off) * t * t, y);
+      }
+      for (let i = 0; i <= n; i++) { const q = at(i / n); if (q[2] >= foot) out.push(q[pick], q[2]); }
+      return out;
+    };
+    const outlineBottom: number[] = [x1 + h(0.9), topY + h(0.6), ...side(0, spanR)];
+    const left = side(1, spanL);
+    for (let i = left.length - 2; i >= 0; i -= 2) outlineBottom.push(left[i]!, left[i + 1]!);
     outlineBottom.push(x0 - h(0.9), topY + h(0.6));
     b.piece("play", "op.rock", 0, 0, { top, bottom: outlineBottom, cap: "bare", rough: 20, teeth: 0.35, veg: 0.62, shade: 0.24, fadeY: h(72), fadeH: h(9) }, { z: -1 });
   });
@@ -225,16 +272,7 @@ export function gateRoad(b: WorldBuilder): void {
     if (out[out.length - 2] !== x1) out.push(x1, yOn(ROAD, x1) + h(0.35));
     return out;
   };
-  const archDefs = [
-    // Span 1: Kagami east cliff (109.6 H) -> Pillar 1 (120.0 H)
-    { x0: h(110.2), x1: h(118.2), padL: h(2.8), padR: h(2.6), crownY: h(62.4), springY: h(66.1), botY: h(74.5), ring: 54, soffit: 13, seed: 7919 * 6101 },
-    // Span 2: Pillar 1 (120.0 H) -> Pillar 2 (136.0 H)
-    { x0: h(121.6), x1: h(134.2), padL: h(2.6), padR: h(2.6), crownY: h(60.95), springY: h(66.8), botY: h(76.5), ring: 64, soffit: 15, seed: 7919 * 6102 },
-    // Span 3: Pillar 2 (136.0 H) -> Ink Palace west cliff abutment (144.3..148.4 H), completing its
-    // full curved eastern stone arch & weathered ashlar springer cleanly into the sloped palace massif!
-    { x0: h(137.4), x1: h(144.6), padL: h(2.6), padR: h(3.2), crownY: h(59.35), springY: h(64.0), botY: h(75.5), ring: 58, soffit: 15, seed: 7919 * 6103 },
-  ];
-  for (const a of archDefs) {
+  for (const a of ARCH_DEFS) {
     b.piece("play", "op.arch", 0, 0, {
       x0: a.x0, x1: a.x1, padL: a.padL, padR: a.padR,
       top: roadSlice(a.x0 - a.padL, a.x1 + a.padR),
