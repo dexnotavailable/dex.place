@@ -2193,13 +2193,26 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
     const w0 = tw(0);
     // the trunk's half-width at a height (its bark's wobble; it narrows into the crown instead of ending as a post), and
     // how deep a point lies inside it, for the limbs that grow out of it (ppLimb)
+    // (critic r7 #6: "the trunk above the joint steps down to a thin stick") over the great pine's arm the leader goes on
+    // with most of its girth, narrowing only near the crown pad, instead of halving from just under the fork
     const halfAt = (ly: number, u: number): number =>
-      tw(u) / 2 * (1 + 0.1 * (vnoise1(ly / 9, seed + 7) - 0.5)) * (1 - 0.5 * ppSmooth01(0.82, 1, u));
+      tw(u) / 2 * (1 + 0.1 * (vnoise1(ly / 9, seed + 7) - 0.5)) * (great ? 1 - 0.3 * ppSmooth01(0.9, 1, u) : 1 - 0.5 * ppSmooth01(0.82, 1, u));
+    // the fork: on the arm's side the trunk swells out under the arm (a concave fillet the arm's underside runs into)
+    // and, less, over it, so the bark flows round the crotch instead of meeting the arm at a right angle
+    const auF = p.arm ? p.arm[1] : 2;
+    const forkExt = (u: number): number => {
+      if (!great) return 0;
+      const F = tw(auF);
+      const under = F * 0.62 * Math.pow(ppSmooth01(auF - 0.15, auF - 0.035, u), 1.6) * (1 - ppSmooth01(auF, auF + 0.035, u));
+      const over = F * 0.3 * (1 - ppSmooth01(auF + 0.035, auF + 0.1, u)) * ppSmooth01(auF, auF + 0.035, u);
+      return Math.max(under, over);
+    };
     const inTrunk = (x: number, y: number): number => {
       if (y < -H * 0.72 - 4 || y > 4) return -1;
       const u = clamp(-y / (H * 0.72), 0, 1);
-      const half = Math.max(0.5, halfAt(y, u));
-      return 1 - Math.abs(x - at(u)[0]) / half;
+      const dx = x - at(u)[0];
+      const half = Math.max(0.5, halfAt(y, u) + (dx * dir > 0 ? forkExt(u) : 0));
+      return 1 - Math.abs(dx) / half;
     };
 
     // 2. Gnarled trunk painted row-by-row with sun-lit timber bark plates & mossy root collar
@@ -2212,8 +2225,11 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         const u = clamp(-ly / (H * 0.72), 0, 1);
         const [mx] = at(u);
         let half = halfAt(ly, u);
-        if (u < 0.09) half *= 1 + ((0.09 - u) / 0.09) * 0.82;
-        const X0 = Math.round(c.X(mx - half)), X1 = Math.round(c.X(mx + half));
+        // (critic r7 #6: "no flare at the rope rail") the root flare rises a fifth of the trunk, so it shows over a rail
+        // or a ledge's lip in front of the foot (was the bottom 9%, hidden behind them)
+        if (u < 0.2) half *= 1 + 0.86 * Math.pow(1 - u / 0.2, 2.1);
+        const ext = forkExt(u);
+        const X0 = Math.round(c.X(mx - half - (dir < 0 ? ext : 0))), X1 = Math.round(c.X(mx + half + (dir > 0 ? ext : 0)));
         for (let x = Math.max(X0, b.ox); x < Math.min(X1, b.x1); x++) {
           const q = ((x + 0.5 - X0) / Math.max(1, X1 - X0)) * 2 - 1;
           let i = q < -0.55 ? 0 : q < 0.15 ? 1 : q < 0.65 ? 2 : 3;
@@ -2250,7 +2266,7 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
           const y = -w0 * 0.06 + arch + (claw ? deep * 0.72 * Math.pow(t, 2.3) : t * 2.4) + (vnoise1(t * 4 + i, seed + 3) - 0.5) * 1.2;
           rp.push([x, y]);
         }
-        const rw = w0 * (0.38 + 0.14 * r());
+        const rw = w0 * (0.27 + 0.1 * r());
         if (spread > 0 && part !== "canopy") {
           ppLimb(c, rp, rw, claw ? 1.8 : 2.8, seed + 40 + i, true);
           const [ex, ey] = rp[rp.length - 1]!;
@@ -2260,11 +2276,14 @@ export const peakpine = definePainter<PeakPineP>("peakpine", {
         }
       }
       if (spread > 0 && part !== "canopy") {
-        const mw = w0 * 1.65;
+        // (critic r7 #6/#14: the root mound read as a plank laid under the tree) a smaller mound, its underside broken
+        // where the roots go down into the rock instead of one smooth lens edge
+        const mw = w0 * 1.25;
         for (let x = Math.round(c.X(-mw)); x < Math.round(c.X(mw)); x++) {
           const lx = c.lx(x + 0.5), u = lx / mw;
           const top = -w0 * 0.34 * Math.pow(Math.max(0, 1 - u * u), 1.4) - 1.8 * vnoise1(lx / 2.2, seed + 5);
-          for (let y = Math.round(c.Y(top)); y < Math.round(c.Y(4 + 2.5 * (1 - u * u))); y++) {
+          const bot = (4 + 2.5 * (1 - u * u)) * Math.pow(Math.max(0, 1 - u * u), 0.35) + 3 * (vnoise1(lx / 3.1, seed + 12) - 0.5);
+          for (let y = Math.round(c.Y(top)); y < Math.round(c.Y(bot)); y++) {
             const ly = c.ly(y + 0.5);
             const v = (ly - top) / 6;
             if (v < 0.56 && vnoise(lx / 2.2, ly / 2.0, seed + 6) > 0.38) {
