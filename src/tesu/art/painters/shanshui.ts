@@ -4,7 +4,7 @@
 
 import { definePainter, type PaintCtx } from "../painter.ts";
 import { P } from "../palette.ts";
-import { IdxBuf, clamp, fbm, fbm1, hash, hash1, rng, tone, vnoise, vnoise1 } from "../raster.ts";
+import { IdxBuf, clamp, fbm, fbm1, flatStep, hash, hash1, rng, tone, vnoise, vnoise1 } from "../raster.ts";
 import { faceCached, prepFace } from "../library/opening/face.ts";
 import { needlePad } from "../library/opening/flora.ts";
 
@@ -1544,6 +1544,11 @@ export interface CascadeSprayP {
   frame?: number;
 }
 
+/** The cascade spray's flat steps (critic r6 #11): deck-pass wisps by density, edge puffs by cover, streaks by flow. */
+const DECK_MIST_STEPS = [0.17, 0.26, 0.38] as const;
+const SPRAY_PUFF_STEPS = [0.6, 0.67, 0.76] as const;
+const SPRAY_STREAK_STEPS = [0.575, 0.62] as const;
+
 /** Airy animated downward-rushing whitewater foam streaks, edge mist puffs & sunlit parabolic spray droplets. */
 export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
   bounds(p) {
@@ -1560,12 +1565,6 @@ export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
     // Round 41 W20: Delicate wind-swept waterfall mist wisps curling asymmetrically where East Pavilion's cascade
     // passes behind 1F, 2F & 3F timber gallery decks (4x4 Bayer ordered translucency -> silky mist, 0 cotton balls!).
     if (p.deckMist) {
-      const B4 = [
-        0.5 / 16, 8.5 / 16, 2.5 / 16, 10.5 / 16,
-        12.5 / 16, 4.5 / 16, 14.5 / 16, 6.5 / 16,
-        3.5 / 16, 11.5 / 16, 1.5 / 16, 9.5 / 16,
-        15.5 / 16, 7.5 / 16, 13.5 / 16, 5.5 / 16,
-      ];
       rect(c, -hw - 40, -hh - 10, hw + 40, hh + 10, (x, y) => {
         const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
         // Asymmetric mountain-breeze shear: east plume trails slightly farther & higher than west plume
@@ -1585,11 +1584,12 @@ export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
           + (1 - wA) * fbm((lx + driftB * 0.6) / 7.5, (ly - pfB * 14) / 5.5, c.seed + 41, 2);
         const dens = env * Math.max(0, pn * 1.18 + wisp * 0.38 - 0.52);
         if (dens <= 0.03) return 0;
-        const b4 = B4[((y & 3) << 2) | (x & 3)]!;
-        // Subtle lacy opacity peaking near ~42% inside wispy cores and feathering cleanly to 0% at edges
-        if (b4 >= Math.min(0.46, dens * 0.92)) return 0;
-        if (dens > 0.36) return P.cloud[0]!;
-        if (dens > 0.22) return P.cloud[1]!;
+        // (critic r6 #11: "a regular 1 px checkerboard clipped into rectangles") the wisps in flat steps, solid
+        // clusters their billows shape, one cell of dither only where two steps meet (it was a 4x4 lace over all of it)
+        const st = flatStep(dens, x, y, DECK_MIST_STEPS);
+        if (st === 0) return 0;
+        if (st === 3) return P.cloud[0]!;
+        if (st === 2) return P.cloud[1]!;
         return wisp > 0.52 ? P.cloud[2]! : P.jade[0]!;
       });
       // 12 fine sunlit spray droplets flicking outward along the deck-pass mist rim
@@ -1616,8 +1616,10 @@ export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
         const flow = wA * fbm(lx / 4.2, (ly - pfA * 48) / 14, c.seed + 13, 2)
           + (1 - wA) * fbm(lx / 4.2, (ly - pfB * 48) / 14, c.seed + 13, 2);
         const streak = flow * (1 - u * u * 0.55) * vEnv;
-        if (streak > 0.62) return p.haze ? P.cloud[1]! : P.cloud[0]!;
-        if (streak > 0.54 && ((x + y) & 1) === 0) return u > 0.45 ? P.jade[0]! : (p.haze ? P.cloud[2]! : P.cloud[1]!);
+        // (critic r6 #11) flat steps, one cell of dither on their seams (the lower step was a 1 px checker)
+        const ss = flatStep(streak, x, y, SPRAY_STREAK_STEPS);
+        if (ss === 2) return p.haze ? P.cloud[1]! : P.cloud[0]!;
+        if (ss === 1) return u > 0.45 ? P.jade[0]! : (p.haze ? P.cloud[2]! : P.cloud[1]!);
       }
       // Asymmetric airy aqua-silver edge mist wisps peeling outward near rock/deck breaks (never symmetric cotton balls!)
       if (u >= 0.48 && u < 1.80) {
@@ -1630,9 +1632,10 @@ export const cascadespray = definePainter<CascadeSprayP>("cascadespray", {
           const pn = wA * fbm((lx + driftX) / 9.5, (ly - pfA * 18) / 7.5, c.seed + 29, 2)
             + (1 - wA) * fbm((lx + driftXB) / 9.5, (ly - pfB * 18) / 7.5, c.seed + 29, 2);
           const cov = puffEnv * (0.36 + 0.88 * pn);
-          if (cov > 0.76) return p.haze ? P.cloud[1]! : P.cloud[0]!;
-          if (cov > 0.62 && ((x + y) & 1) === 0) return p.haze ? P.cloud[2]! : P.cloud[1]!;
-          if (cov > 0.48 && ((x + y * 2) & 3) === 0) return P.jade[0]!;
+          const sp = flatStep(cov, x, y, SPRAY_PUFF_STEPS);
+          if (sp === 3) return p.haze ? P.cloud[1]! : P.cloud[0]!;
+          if (sp === 2) return p.haze ? P.cloud[2]! : P.cloud[1]!;
+          if (sp === 1) return P.jade[0]!;
         }
       }
       return 0;

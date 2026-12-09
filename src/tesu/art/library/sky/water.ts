@@ -10,7 +10,7 @@
 
 import { definePainter } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4, clamp, fbm, hash, hash1, vnoise } from "../../raster.ts";
+import { bayer4, clamp, fbm, flatStep, hash, hash1, vnoise } from "../../raster.ts";
 
 export interface RippleP {
   /** Largest ring radius across, px (level-1 of its plane). */
@@ -170,6 +170,9 @@ export const caustics = definePainter<CausticsP>("sky.caustics", {
   },
 });
 
+/** A falls-foot mist's flat steps: the cover where each begins (critic r6 #11). */
+export const MIST_STEPS = [0.47, 0.57, 0.73] as const;
+
 export interface FallsMistP {
   /** Base width of the billowing waterfall-foot mist plume, px (anchored on waterline y=0). */
   w: number;
@@ -228,16 +231,14 @@ export const fallsmist = definePainter<FallsMistP>("sky.fallsmist", {
         // Soft waterline feather over the bottom 2px so mist melts cleanly into Kagami mirror surface
         const baseFeather = clamp(up / 2.2, 0.35, 1.0);
         const cov = env * baseFeather * (0.36 + 0.92 * billow);
-        if (cov < 0.34) continue;
-        if (cov > 0.72 && bayer4(x, y) < 0.78) {
-          b.set(x, y, ny > 0.28 ? P.cloud[0]! : P.cloud[1]!);
-        } else if (cov > 0.54 && bayer4(x, y) < 0.66) {
-          b.set(x, y, ny < 0.16 && ((x + y) & 1) === 0 ? P.jade[0]! : P.cloud[1]!);
-        } else if (cov > 0.42 && ((x + y) & 1) === 0) {
-          b.set(x, y, ny < 0.24 ? P.jade[0]! : P.cloud[2]!);
-        } else if (((x + y * 2) & 3) === 0) {
-          b.set(x, y, P.cloud[2]!);
-        }
+        // (critic r6 #11: "a regular 1 px checkerboard clipped into rectangles") the plume in flat steps, solid
+        // clusters the billows shape (their edges wander with them), and only a narrow seam where two steps meet
+        // dithers: never a screen door over the whole plume
+        const st = flatStep(cov, x, y, MIST_STEPS);
+        if (st === 0) continue;
+        if (st === 3) b.set(x, y, ny > 0.28 ? P.cloud[0]! : P.cloud[1]!);
+        else if (st === 2) b.set(x, y, P.cloud[1]!);
+        else b.set(x, y, ny < 0.2 ? P.jade[0]! : P.cloud[2]!);
       }
     }
     // Delicate rising sunlit spray droplets kicking upward off the waterfall plunge

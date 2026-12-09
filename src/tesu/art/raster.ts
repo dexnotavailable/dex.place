@@ -282,6 +282,19 @@ export function bayer4(x: number, y: number): number {
   return (B4[((y & 3) << 2) | (x & 3)]! + 0.5) / 16;
 }
 
+/**
+ * (critic r6 #11: "a regular 1 px checkerboard clipped into rectangles") Which flat step value v takes against the
+ * ascending thresholds `steps` (0 = below them all): solid from each threshold up, only a narrow seam just above it
+ * ordered-dithered into the step below, so a mist reads as solid clusters with one cell of dither on their edges,
+ * never a screen door laid over the whole of it.
+ */
+export function flatStep(v: number, x: number, y: number, steps: readonly number[], seam = 0.05): number {
+  const d = bayer4(x, y) * seam;
+  let st = 0;
+  for (const t of steps) if (v >= t + d) st++;
+  return st;
+}
+
 const B8: number[] = (() => {
   const m: number[] = [];
   for (let y = 0; y < 8; y++) {
