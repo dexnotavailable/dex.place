@@ -82,7 +82,7 @@ test("Kagami massif veils: their flow layers cover every pixel the mid plate lea
           if (!fl[i]) uncovered++;
           else if (fl[i] !== full[i]) dashed++;
         }
-        assert.ok(holes > 1000, `the veils are left out (${holes} px)`);
+        assert.ok(holes > 200, `the veils at mid x ${planeX} are left out (${holes} px)`);
         assert.equal(uncovered, 0, `no hole in the veils (level ${level})`);
         assert.equal(loose, 0, "the flow layer paints nothing the plate does not cover or leave out for it");
         assert.ok(dashed > holes * 0.03, `foam dashes on ${((dashed / holes) * 100).toFixed(1)}% of the veils`);
@@ -115,6 +115,21 @@ test("Shiraito wall falls: each flow band has a band over its falls' tops, up to
         if (one[i]) water++;
       }
       assert.ok(water > 200, `falls cross the join (${water} px)`);
+    }
+  }
+});
+
+test("Shiraito wall falls: the loop's four frames are four, not a two-frame flip (critic r7 #10)", () => {
+  const pt = painter("cliffwall");
+  for (const id of ["shiraito-back-falls-w", "shiraito-back-falls-c", "shiraito-back-falls-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    const ox = Math.round(sp.p.x0), wd = Math.round(sp.p.x1 - sp.p.x0), oy = Math.round(sp.p.y0) + 40, ht = 200;
+    const paint = (f) => { const b = new IdxBuf(wd, ht, ox, oy, 1); pt.paint(ctxFor(b, 1, 0, 0, sp.seed), { ...sp.p, frame: f }); return b.px; };
+    const [f0, f1, f2, f3] = [0, 1, 2, 3].map(paint);
+    for (const [a, b, what] of [[f0, f2, "0 and 2"], [f1, f3, "1 and 3"]]) {
+      let n = 0, m = 0;
+      for (let i = 0; i < a.length; i++) if (a[i] || b[i]) { n++; if (a[i] !== b[i]) m++; }
+      assert.ok(n > 500 && m > n * 0.25, `${id}: frames ${what} differ on ${((m / n) * 100).toFixed(1)}% of the water`);
     }
   }
 });

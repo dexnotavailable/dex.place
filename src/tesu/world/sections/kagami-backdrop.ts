@@ -13,10 +13,21 @@ import { wadeSprites } from "../../art/library/opening/wade.ts";
 import { VEIL_FRAMES } from "../../art/library/opening/karst.ts";
 
 /**
- * Where the veil falls of the two massifs by the opening (P2 at mid x 1880 and 3230) run, [x0, y0, x1, y1] in each
- * piece's local px: their flow layers' boxes (checked against the painted veils in falls.test.mjs).
+ * Where the veil falls of the near karst (P2) run, [x0, y0, x1, y1] in each piece's local px: their flow layers' boxes
+ * (checked against the painted veils in falls.test.mjs). (critic r7 #5: "the far pillar falls read as painted on")
+ * Every P2 piece with a veil has one now, not only the two massifs by the opening: the far-right pillar falls at
+ * Gate Road and the terrace, and the small ones on the west cones, run with the same foam dashes.
  */
-export const MASSIF_VEIL_BOX: Record<number, [number, number, number, number]> = { 1880: [-114, -203, -54, 4], 3230: [-282, -277, -49, 4] };
+export const MASSIF_VEIL_BOX: Record<number, [number, number, number, number]> = {
+  700: [-35, -146, 2, 4],
+  1230: [-57, -195, 47, 4],
+  1880: [-114, -203, -54, 4],
+  2930: [64, -125, 91, 4],
+  3230: [-282, -277, -49, 4],
+  3900: [-28, -285, 268, 4],
+  4500: [-125, -252, 196, 4],
+  5150: [-33, -269, 103, 4],
+};
 
 /** An explicit seed for a piece or sprite this file adds (painter p1's range: n from 1000). */
 const seed1 = (n: number): number => 7919 * (1000 + n);

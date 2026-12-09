@@ -447,6 +447,9 @@ function sampleRowNoise(rn: RowNoise, nx: number, seed: number): number {
   return rn.a + rn.ba * fx + rn.ca * rn.fy + rn.abcd * fx * rn.fy;
 }
 
+/** Seed offset of a flow loop's second crossfaded field (critic r7 #10). */
+const FLOW_B = 5003;
+
 export const cliffwall = definePainter<CliffWallP>("cliffwall", {
   bounds(p) {
     if (p.flowOnly) return [(p.x0 ?? 0) - 2, (p.y0 ?? 0) - 2, (p.x1 ?? p.w) + 2, (p.y1 ?? p.h) + 2];
@@ -457,6 +460,10 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
   paint(c, p) {
     const b = c.buf, d = c.d, seed = p.wallSeed ?? c.seed;
     const falls = fallsOf(p, seed);
+    // (critic r7 #10: "the falls only flip between two dash patterns in place ... nothing travels downward") the two
+    // crossfaded fields of the loop are different noise (FLOW_B): with one field for both, frame 2 (A scrolled half a
+    // loop) was frame 0 (B scrolled half a loop) and frame 3 was frame 1, a two-frame flicker; now each field runs
+    // down a quarter loop a frame, fading in behind the other and out before it wraps
     // Compact periodic 4-frame animated waterfall flow overlay (paints ONLY moving downward water
     // ribbons & breathing tier-shelf mist puffs across [x0..x1, y0..y1] — 0 loop-wrap pop!)
     if (p.flowOnly) {
@@ -541,10 +548,10 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
               if (Math.abs(rxS) < plumeR + 26) {
                 const bxS = (lx - dyS * 0.16) / 14;
                 const billowS = (hasA ? wA * fbm(bxS, (ly + pfA * 42) / 16, f.fseed + 31, 3) : 0)
-                  + (hasB ? wB * fbm(bxS, (ly + pfB * 42) / 16, f.fseed + 31, 3) : 0);
+                  + (hasB ? wB * fbm(bxS, (ly + pfB * 42) / 16, f.fseed + 31 + FLOW_B, 3) : 0);
                 const wxS = lx / 20 + cosAng18;
                 const wispS = (hasA ? wA * ((sampleRowNoise(rnWA0, wxS, f.fseed + 37) * 0.5 + sampleRowNoise(rnWA1, wxS * 2.03, f.fseed + 138) * 0.25) / 0.75) : 0)
-                  + (hasB ? wB * ((sampleRowNoise(rnWB0, wxS, f.fseed + 37) * 0.5 + sampleRowNoise(rnWB1, wxS * 2.03, f.fseed + 138) * 0.25) / 0.75) : 0);
+                  + (hasB ? wB * ((sampleRowNoise(rnWB0, wxS, f.fseed + 37 + FLOW_B) * 0.5 + sampleRowNoise(rnWB1, wxS * 2.03, f.fseed + 138 + FLOW_B) * 0.25) / 0.75) : 0);
                 const widthTap = plumeR * (0.65 + 0.45 * clamp(1 - Math.abs(dyS) / 96, 0, 1)) * (0.72 + 0.42 * billowS);
                 const core = Math.max(0, 1 - Math.hypot((rxS - sinAng28) / Math.max(10, widthTap), (dyS - 14) / (86 * (0.72 + 0.40 * billowS))));
                 const trail = Math.max(0, 1 - Math.hypot((rxS - dyS * 0.24 - 10) / (plumeR * 0.72), (dyS - 36) / (64 * (0.70 + 0.42 * wispS))));
@@ -598,13 +605,13 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
             if (strand > 0 || mistK > 0.48) {
               const fxN = lx / 3.8;
               flow = (hasA ? wA * ((sampleRowNoise(rnFA0, fxN, f.fseed + 7) * 0.5 + sampleRowNoise(rnFA1, fxN * 2.03, f.fseed + 108) * 0.25) / 0.75) : 0)
-                + (hasB ? wB * ((sampleRowNoise(rnFB0, fxN, f.fseed + 7) * 0.5 + sampleRowNoise(rnFB1, fxN * 2.03, f.fseed + 108) * 0.25) / 0.75) : 0);
+                + (hasB ? wB * ((sampleRowNoise(rnFB0, fxN, f.fseed + 7 + FLOW_B) * 0.5 + sampleRowNoise(rnFB1, fxN * 2.03, f.fseed + 108 + FLOW_B) * 0.25) / 0.75) : 0);
             }
             const billow = (needTierNoise || mistK > 0.48)
-              ? (hasA ? wA * fbm(lx / 6.2, (ly + pfA * 20) / 6.5, f.fseed + 8, 2) : 0) + (hasB ? wB * fbm(lx / 6.2, (ly + pfB * 20) / 6.5, f.fseed + 8, 2) : 0)
+              ? (hasA ? wA * fbm(lx / 6.2, (ly + pfA * 20) / 6.5, f.fseed + 8, 2) : 0) + (hasB ? wB * fbm(lx / 6.2, (ly + pfB * 20) / 6.5, f.fseed + 8 + FLOW_B, 2) : 0)
               : 0;
             const fineWisp = needTierNoise
-              ? (hasA ? wA * vnoise(lx / 3.2, (ly - pfA * 18) / 3.8, f.fseed + 14) : 0) + (hasB ? wB * vnoise(lx / 3.2, (ly - pfB * 18) / 3.8, f.fseed + 14) : 0)
+              ? (hasA ? wA * vnoise(lx / 3.2, (ly - pfA * 18) / 3.8, f.fseed + 14) : 0) + (hasB ? wB * vnoise(lx / 3.2, (ly - pfB * 18) / 3.8, f.fseed + 14 + FLOW_B) : 0)
               : 0;
             const wispMask = needTierNoise ? clamp((billow * 0.65 + fineWisp * 0.35 - 0.34) / 0.44, 0, 1) : 0;
             const tierMist = needTierNoise && u <= 1.48 ? nearTier * Math.max(0, 1 - u / 1.42) * wispMask * 0.88 : 0;

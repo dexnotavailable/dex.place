@@ -935,10 +935,12 @@ function paintVeil(c: PaintCtx, f: Form, L: Lobe, y: number, a: number, fallX: n
     if (strand && flow !== null) {
       // 1 px columns along the veil's own line, each its own phase and dash length; a dash lightens its strand
       const ck = Math.floor(c.lx(x + 0.5) - cx) + 4096;
-      if (hash1(ck, f.seed + 171) >= 0.25) {
-        const len = 2 + Math.floor(hash1(ck, f.seed + 172) * 3);
+      // (critic r7 #5: the far veils "change 0-3.8% of their water pixels", read as painted on) most strands carry
+      // two dashes a loop, 3-6 px long, so the foam visibly runs down even a thin far veil
+      if (hash1(ck, f.seed + 171) >= 0.15) {
+        const len = 3 + Math.floor(hash1(ck, f.seed + 172) * 4);
         const t = (((a + flow + hash1(ck, f.seed + 173) * VEIL_PERIOD) % VEIL_PERIOD) + VEIL_PERIOD) % VEIL_PERIOD;
-        if (t < len) col = col === C[0] ? P.jade[0]! : col === C[1] ? C[0]! : col === C[2] ? C[0]! : col === C[3] ? C[1]! : C[0]!;
+        if (t < len || (t >= VEIL_PERIOD / 2 && t < VEIL_PERIOD / 2 + len - 1)) col = col === C[0] ? P.jade[0]! : col === C[1] ? C[0]! : col === C[2] ? C[0]! : col === C[3] ? C[1]! : C[0]!;
       }
     }
     b.set(x, y, col);
