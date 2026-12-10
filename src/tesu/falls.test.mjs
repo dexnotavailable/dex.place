@@ -56,6 +56,32 @@ test("East Pavilion fall: the flow layer covers every pixel the plate leaves out
   }
 });
 
+test("Kumoji's mid crown pillars: each waterfall runs, its flow layer covering every pixel the plate leaves out (critic r8 #4)", () => {
+  const pt = painter("pillar");
+  const flows = world.sprites.filter((s) => s.id.startsWith("kumoji-pillar-fall-"));
+  assert.ok(flows.length >= 4, `the mid pillars with waterfalls have flow layers (${flows.length})`);
+  for (const fs of flows) {
+    const pp = world.pieces.find((q) => q.kind === "pillar" && q.plane === "mid" && q.seed === fs.seed);
+    assert.ok(pp && fs.plane === "mid" && fs.under && fs.frames === FALL_FRAMES, `${fs.id}: under its own pillar's mid plate`);
+    assert.ok(fs.x === pp.x && fs.y === pp.y, `${fs.id}: anchored on the pillar`);
+    const ox = Math.floor(-pp.p.w / 2), wd = Math.ceil(pp.p.w), oy = 0, ht = pp.p.fallCut[1];
+    const paint = (p) => { const b = new IdxBuf(wd, ht, ox, oy, 1); pt.paint(ctxFor(b, 1, 0, 0, pp.seed), p); return b.px; };
+    const { fallCut, ...still } = pp.p;
+    const full = paint(still), cut = paint(pp.p), f0 = paint({ ...fs.p, frame: 0 }), f4 = paint({ ...fs.p, frame: 4 });
+    let holes = 0, uncovered = 0, moved = 0;
+    for (let i = 0; i < full.length; i++) {
+      if (cut[i] === full[i]) continue;
+      assert.equal(cut[i], 0, `${fs.id}: the cut only leaves water out`);
+      holes++;
+      if (!f0[i]) uncovered++;
+      if (f0[i] !== f4[i]) moved++;
+    }
+    assert.ok(holes > 200, `${fs.id}: the cut leaves the water out (${holes} px)`);
+    assert.equal(uncovered, 0, `${fs.id}: no hole in the fall`);
+    assert.ok(moved > holes * 0.04, `${fs.id}: half a loop apart ${((moved / holes) * 100).toFixed(1)}% of the water differs`);
+  }
+});
+
 test("Kagami massif veils: their flow layers cover every pixel the mid plate leaves out, at the plate's levels", async () => {
   const { MASSIF_VEIL_BOX } = await import("./world/sections/kagami-backdrop.ts");
   const { VEIL_FRAMES } = await import("./art/library/opening/karst.ts");
@@ -130,6 +156,21 @@ test("Shiraito wall falls: the loop's four frames are four, not a two-frame flip
       let n = 0, m = 0;
       for (let i = 0; i < a.length; i++) if (a[i] || b[i]) { n++; if (a[i] !== b[i]) m++; }
       assert.ok(n > 500 && m > n * 0.25, `${id}: frames ${what} differ on ${((m / n) * 100).toFixed(1)}% of the water`);
+    }
+  }
+});
+
+test("the Shiraito cascade's flow layers: four frames, not a two-frame flip (critic r8 #3)", () => {
+  const pt = painter("op.spring");
+  for (const id of ["shiraito-cascade-lip-flow", "shiraito-cascade-foot-flow"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    const wd = 2 * sp.p.w + 40, ox = Math.round(sp.x - wd / 2), oy = Math.round(sp.y + 200), ht = 300;
+    const paint = (f) => { const b = new IdxBuf(wd, ht, ox, oy, 1); pt.paint(ctxFor(b, 1, sp.x, sp.y, sp.seed), { ...sp.p, frame: f }); return b.px; };
+    const [f0, f1, f2, f3] = [0, 1, 2, 3].map(paint);
+    for (const [a, b, what] of [[f0, f2, "0 and 2"], [f1, f3, "1 and 3"]]) {
+      let n = 0, m = 0;
+      for (let i = 0; i < a.length; i++) if (a[i] || b[i]) { n++; if (a[i] !== b[i]) m++; }
+      assert.ok(n > 500 && m > n * 0.25, `${id}: frames ${what} differ on ${((m / n) * 100).toFixed(1)}% of the foam`);
     }
   }
 });

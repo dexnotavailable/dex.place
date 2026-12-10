@@ -918,7 +918,7 @@ function veilLedges(f: Form, L: Lobe): number[] {
 
 /** The veils' flow layer loop: VEIL_FRAMES frames, its foam dashes running VEIL_PERIOD px down per loop. */
 export const VEIL_FRAMES = 8;
-const VEIL_PERIOD = 24;
+const VEIL_PERIOD = 48; // (critic r8 #4) 6 px a frame: the dashes visibly travel on a far veil, not flicker in place
 
 /**
  * `flow`: null paints the still veil; "cut" clears its pixels instead (the plate, for its flow layer); a number (px)

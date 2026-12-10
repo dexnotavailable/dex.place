@@ -229,7 +229,7 @@ function fallPixel(S: PillarShape, seed: number, ph: number, haze: number, lx: n
     const per = monumental ? FALL_PERIOD_BROAD : FALL_PERIOD_THREAD;
     const ck = Math.floor(fx / (monumental ? 2 : 1)) + 4096;
     if (hash1(ck, seed + 73) < 0.2) return 0;
-    const len = (monumental ? 3 : 2) + Math.floor(hash1(ck, seed + 72) * (monumental ? 6 : 4));
+    const len = 3 + Math.floor(hash1(ck, seed + 72) * (monumental ? 6 : 4)); // (r8 #4) thread dashes 3-6 px: they read far off
     const t = (((depth - flow + hash1(ck, seed + 71) * per) % per) + per) % per;
     return t < len - 1 ? 1 : t < len ? 2 : 0;
   };
@@ -303,6 +303,11 @@ function paintFallFlow(c: PaintCtx, p: PillarP, S: PillarShape): void {
       if (col) b.set(x, y, col);
     }
   }
+}
+
+/** Whether a pillar (with its piece's seed) carries a waterfall, so needs a flow layer to run. */
+export function pillarHasFall(p: PillarP, seed: number): boolean {
+  return pillarShape(p, seed).hasFall;
 }
 
 /**

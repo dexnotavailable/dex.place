@@ -12,11 +12,14 @@
 //   come with their own pieces.
 
 import { CHARM_PERCH, h } from "../../config.ts";
-import { CAR } from "../../art/painters/shanshui.ts";
+import { CAR, FALL_FRAMES, pillarHasFall, type PillarP } from "../../art/painters/shanshui.ts";
 import type { WorldBuilder } from "../build.ts";
 import { COURT_X1 } from "./court.ts";
 import { QUAY_Y } from "./hoaipho.ts";
 import { FLOOR_Y } from "./palace.ts";
+
+/** How far down a mid crown pillar's waterfall runs live (local px): past where the mid mist swallows it. */
+const MID_FALL_CUT = 420;
 
 /** The Kumo-bashi's flag: set when the lashing on the Kumoji side is cut (the lashing post broken). */
 export const BRIDGE_FLAG = "broke:kumo-bashi-lashing";
@@ -215,7 +218,16 @@ export function shanshui(b: WorldBuilder): void {
     [389, 2.4, 76], [402, 5.6, 84], [420, 2.2, 75], [436, 3.0, 74], [452, 6.0, 90], [470, 2.6, 75], [488, 3.4, 78],
   ];
   for (const [x, w, top] of P3) b.piece("back", "pillar", h(x), h(top), { w: Math.round(h(w) * r3), h: Math.round((h(232) - h(top)) * r3), crown: true, haze: 0.28 }, { z: 1 });
-  for (const [x, w, top] of P2) b.piece("mid", "pillar", h(x), h(top), { w: Math.round(h(w) * r2), h: Math.round((h(236) - h(top)) * r2), crown: true, haze: 0.56 }, { z: 1 });
+  // (critic r8 #4: "the far crown falls at Kumoji are still frozen") a mid pillar's waterfall runs where it shows, its
+  // top MID_FALL_CUT px down into the mist: the plate leaves it out there and a flow layer drawn under the plate paints
+  // the same water with foam dashes running down, as at the East Pavilion
+  for (const [x, w, top] of P2) {
+    const pp: Record<string, unknown> = { w: Math.round(h(w) * r2), h: Math.round((h(236) - h(top)) * r2), crown: true, haze: 0.56 };
+    const pc = b.piece("mid", "pillar", h(x), h(top), pp, { z: 1 });
+    if (!pillarHasFall(pp as unknown as PillarP, pc.seed)) continue;
+    pp.fallCut = [0, Math.min(pp.h as number, MID_FALL_CUT)];
+    b.sprite({ id: `kumoji-pillar-fall-${x}`, plane: "mid", under: true, kind: "pillar", x: pc.x, y: pc.y, p: { ...pp, flowOnly: true }, frames: FALL_FRAMES, fps: 12, reflect: false, seed: pc.seed });
+  }
   // the pillars rise out of layered volumetric mist: their trunks dissolve cleanly behind strict depth-ordered fog
   b.mist({ x0: h(222), x1: h(475), y: h(94), half: h(16), rate: r2, after: "mid", density: 0.58 });
   b.mist({ x0: h(220), x1: h(480), y: h(112), half: h(24), rate: r2, after: "mid", density: 0.88 });

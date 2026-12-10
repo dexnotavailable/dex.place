@@ -41,6 +41,11 @@ export interface SpringP {
   frame?: number;
 }
 
+/** (critic r8 #3: "the biggest, brightest fall in the Lift-low view has only two animation frames ... it shimmers in
+ * place") The loops crossfade two noise fields scrolling down; with one noise for both, frame 2 (A scrolled half a loop)
+ * was frame 0 (B at the same place) and frame 3 frame 1. The second field has its own seed, as the far falls' do. */
+const FLOW_B = 5003;
+
 /** canalSpill's culvert: the arch's radius and its ring of voussoirs, px. */
 const CUL_R = 7, CUL_RING = 3;
 
@@ -90,7 +95,7 @@ export const spring = definePainter<SpringP>("op.spring", {
             if (rr < CUL_R) {
               // the opening: dark inside, the water running out over its sill in the bottom rows
               if (ly >= culSill - 4) {
-                const run = wA * fbm((dxo - pfA * 12) / 3.5, ly / 2, seed + 61, 2) + (1 - wA) * fbm((dxo - pfB * 12) / 3.5, ly / 2, seed + 61, 2);
+                const run = wA * fbm((dxo - pfA * 12) / 3.5, ly / 2, seed + 61, 2) + (1 - wA) * fbm((dxo - pfB * 12) / 3.5, ly / 2, seed + 61 + FLOW_B, 2);
                 b.set(x, y, ly >= culSill - 2 && run > 0.5 ? P.cloud[0]! : run > 0.42 ? P.jade[0]! : P.jade[2]!);
               } else b.set(x, y, rr > CUL_R - 1.5 || ly < culSpring - CUL_R + 3 ? P.ink[1]! : P.ink[0]!);
               continue;
@@ -116,7 +121,7 @@ export const spring = definePainter<SpringP>("op.spring", {
               const bw = CUL_R + 3 + Math.max(0, dy) * 0.9;
               const envB = Math.max(0, 1 - Math.abs(lx - ox) / bw);
               const boil = wA * fbm((lx - ox) / 6, (dy - pfA * 14) / 3.2, seed + 41, 2)
-                + (1 - wA) * fbm((lx - ox) / 6, (dy - pfB * 14) / 3.2, seed + 41, 2);
+                + (1 - wA) * fbm((lx - ox) / 6, (dy - pfB * 14) / 3.2, seed + 41 + FLOW_B, 2);
               const envY = dy < 0 ? clamp((dy + 2) / 2, 0, 1) : clamp(1 - dy / 13, 0, 1);
               const bCov = envB * envY * (0.62 + 0.72 * boil);
               if (bCov > 0.34) {
@@ -147,7 +152,7 @@ export const spring = definePainter<SpringP>("op.spring", {
               if (core <= 0.05) continue;
               // Continuous horizontal dash runs (periodic 2-phase crossfade for 0-pop 4-frame loop!)
               const seg = wA * fbm((lx - sway) / 22, (dy - pfA * 16) / 2.2, seed + 59, 2)
-                + (1 - wA) * fbm((lx - sway) / 22, (dy - pfB * 16) / 2.2, seed + 59, 2);
+                + (1 - wA) * fbm((lx - sway) / 22, (dy - pfB * 16) / 2.2, seed + 59 + FLOW_B, 2);
               const sCov = core * fadeY * clamp((seg - 0.28) / 0.46, 0, 1);
               if (sCov > 0.16) {
                 // Keep pure white P.cloud[0] strictly near the waterline boil; across the reflected quay & lip,
@@ -217,17 +222,17 @@ export const spring = definePainter<SpringP>("op.spring", {
             }
           }
           const streak = f >= 0
-            ? wA * fbm(lx / 4.2, (absY - pfA * 64) / 26, seed + 53, 2) + (1 - wA) * fbm(lx / 4.2, (absY - pfB * 64) / 26, seed + 53, 2)
+            ? wA * fbm(lx / 4.2, (absY - pfA * 64) / 26, seed + 53, 2) + (1 - wA) * fbm(lx / 4.2, (absY - pfB * 64) / 26, seed + 53 + FLOW_B, 2)
             : fbm(lx / 4.2, absY / 28, seed + 53, 2);
           if (p.flowOnly) {
             // 1. Live periodic rising billowing aqua+whitewater splash plume above quay parapet (strictly inside +-92 px,
             //    zero frozen blob, zero teleporting horizontal dart!)
             if (splashBand && Math.abs(rx) <= 94) {
               const billow = f >= 0
-                ? wA * fbm(lx / 17, (absY + pfA * 46) / 13, seed + 71, 3) + (1 - wA) * fbm(lx / 17, (absY + pfB * 46) / 13, seed + 71, 3)
+                ? wA * fbm(lx / 17, (absY + pfA * 46) / 13, seed + 71, 3) + (1 - wA) * fbm(lx / 17, (absY + pfB * 46) / 13, seed + 71 + FLOW_B, 3)
                 : fbm(lx / 17, absY / 13, seed + 71, 3);
               const wisp = f >= 0
-                ? wA * fbm(lx / 26 + Math.cos(ang) * 0.22, (absY + pfA * 34) / 10, seed + 79, 2) + (1 - wA) * fbm(lx / 26 + Math.cos(ang) * 0.22, (absY + pfB * 34) / 10, seed + 79, 2)
+                ? wA * fbm(lx / 26 + Math.cos(ang) * 0.22, (absY + pfA * 34) / 10, seed + 79, 2) + (1 - wA) * fbm(lx / 26 + Math.cos(ang) * 0.22, (absY + pfB * 34) / 10, seed + 79 + FLOW_B, 2)
                 : fbm(lx / 26, absY / 10, seed + 79, 2);
               const swayC = Math.sin(ang) * 4.5, swayS = Math.cos(ang) * 3.5;
               const lobeR = (68 + 22 * splashH) * (0.76 + 0.36 * billow);
