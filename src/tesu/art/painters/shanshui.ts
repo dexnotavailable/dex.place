@@ -356,6 +356,8 @@ export const pillar = definePainter<PillarP>("pillar", {
     if (X0 >= X1 || Y0 >= Y1) return;
 
     const pHaze = clamp(p.haze ?? 0, 0, 1);
+    // the fall's cleft reaches a little below the moss cushion's deepest edge (its cap and the tufts hanging off it)
+    const cleftD = 5 + Math.min(11, hw * 0.16) + 9;
     // 1. Paint sculpted karst monolith body, moss cap, ledges, cascade, and mist-softened foot (skipped when crownPinesOnly!)
     if (!p.crownPinesOnly) {
     const faceOpts = {
@@ -473,6 +475,16 @@ export const pillar = definePainter<PillarP>("pillar", {
         const depth = ly - ty;
         if (depth < 0) continue;
         const u = (lx - fl) * invSpan;
+        // (critic r7 #17, "the Kumoji pillar fall starting from a plant-covered top") a crown's fall springs from a
+        // cleft cut down through the moss cushion: no moss over it, its walls dark wet rock, its left lip lit, the water
+        // leaving from its foot (0 none, 1 its wall, 2 its lip)
+        let cleft = 0;
+        if (hasFall && crown && depth < cleftD) {
+          const ccx = midFlFr + fallU * span * 0.46 + Math.sin(depth / 58 + seed) * (monumental ? 5.0 : 2.2) + (wfVnoise1(depth / 46, seed + 43) - 0.5) * (monumental ? 8.0 : 3.5);
+          const chw = (monumental ? fallW * 1.1 : fallW * 1.3 + 2) * (1 + 0.4 * (1 - depth / cleftD)) + (wfVnoise1(depth / 4, seed + 47) - 0.5) * 1.6;
+          const cdx = lx - ccx;
+          if (Math.abs(cdx) < chw) cleft = cdx < 1.3 - chw ? 2 : 1;
+        }
         // Overhanging alpine moss cushion on crown monoliths; cut weathered coping stone on structural piers
         if (nearTop) {
           const onShoulder = !!shoulderOpt && (shoulderOpt === "east" ? lx > 130 : Math.abs(lx) > 62);
@@ -485,7 +497,7 @@ export const pillar = definePainter<PillarP>("pillar", {
             const tendrilDrop = tendrilV > 0.64 ? (tendrilV - 0.64) * 34 : 0;
             const capH = capBase * (0.55 + 0.75 * vnoise1(lx / 11, seed + 29)) + (vnoise1(lx / 3.5, seed + 31) > 0.68 ? 3.2 : 0) + tendrilDrop;
             const cragBreak = p3Spire && depth > 3.2 && vnoise1(lx / 13, seed + 30) > 0.72 && tendrilDrop <= 0;
-            if (depth < capH && !cragBreak) {
+            if (depth < capH && !cragBreak && !cleft) {
               const mu = depth / Math.max(1, capH);
               const mn = vnoise(lx / 4.2, ly / 3.8, seed + 33);
               if (pHaze >= 0.42) {
@@ -751,11 +763,12 @@ export const pillar = definePainter<PillarP>("pillar", {
             }
           }
         }
+        if (cleft) t = cleft === 2 ? Math.max(0.1, t - 0.22) : Math.max(t + 0.3, 0.84 - pHaze * 0.22);
         // Inlined exact tone(..., 0.14) ramp mapping (zero function-call overhead!)
         const b4 = B4_T[b4Row | (x & 3)]!;
         // Organic billowy mist-noise transition on P3 lower trunks (zero hard horizontal ramp-switch seam!)
         const useRange = pHaze >= 0.42 || (pHaze >= 0.20 && mistK > 0.08 && mistK + (mistN - 0.5) * 0.58 > 0.44);
-        if (F.mat === "moss" && mistK < 0.4 && u < 0.88 && !useRange) {
+        if (F.mat === "moss" && !cleft && mistK < 0.4 && u < 0.88 && !useRange) {
           const tv = t + 0.12;
           const pos = (tv < 0.22 ? 0.22 : tv > 0.95 ? 0.95 : tv) * mossMax;
           let ri = pos | 0;

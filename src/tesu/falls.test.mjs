@@ -133,3 +133,32 @@ test("Shiraito wall falls: the loop's four frames are four, not a two-frame flip
     }
   }
 });
+
+test("crown pillar falls spring from a cleft in the moss, not from under it (critic r7 #17)", async () => {
+  const { P } = await import("./art/palette.ts");
+  const pt = painter("pillar");
+  const green = new Set([...P.moss, ...P.pine]);
+  const water = new Set([...P.cloud, ...P.jade]);
+  let falls = 0, cols = 0, clear = 0;
+  for (const q of world.pieces.filter((r) => r.kind === "pillar" && r.p.crown && !r.p.crownPinesOnly)) {
+    const { fallCut, ...still } = q.p;
+    const span = pillarFallSpan({ ...still }, q.seed, 30, 31);
+    if (!span) continue;
+    falls++;
+    const [x0, x1] = span, top = -80;
+    const b = new IdxBuf(x1 - x0, 31 - top, x0, top, 1);
+    pt.paint(ctxFor(b, 1, 0, 0, q.seed), { ...still, noCrownPines: true });
+    const W = x1 - x0, H = 31 - top;
+    for (let x = 0; x < W; x++) {
+      if (!water.has(b.px[(H - 1) * W + x])) continue; // a column of the water 30 px down
+      cols++;
+      let y = H - 1;
+      while (y > 0 && water.has(b.px[y * W + x])) y--; // up the water to its top
+      let mossy = false;
+      for (let k = 0; k < 6 && y - k >= 0 && b.px[(y - k) * W + x]; k++) if (green.has(b.px[(y - k) * W + x])) mossy = true;
+      if (!mossy) clear++;
+    }
+  }
+  assert.ok(falls >= 6, `crown pillars with falls (${falls})`);
+  assert.ok(clear > cols * 0.85, `the water's top meets rock, not moss, in ${clear} of ${cols} columns`);
+});
