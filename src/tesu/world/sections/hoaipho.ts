@@ -453,7 +453,9 @@ export function hoaipho(b: WorldBuilder): void {
     ["water-hoaipho-bank-e", h(205.8)],
   ];
   nearBanks.forEach(([part, x], i) => {
-    hpArt(b, `hp-near-bank-${i}`, "near", part, x, nearY, { reach: 400, flip: false, reflect: false, seed: nextSeed() });
+    // (critic r7 #16, "no waterline, foam or reflection") each bank carries its own waterline: a wet foot, a broken
+    // ripple line and a short reflection that drifts over 4 frames (tools/art-seam/bank_waterline.py)
+    hpArt(b, `hp-near-bank-${i}`, "near", part, x, nearY, { reach: 400, flip: false, reflect: false, frames: 4, fps: 5, seed: nextSeed() });
   });
 
   // --- across the lagoon (P3 "back", rate 0.62): perspective-true 0.62x native 1:1 Hội An riverfront village,

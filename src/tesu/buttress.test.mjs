@@ -19,19 +19,22 @@ import "./art/painters/index.ts";
 
 const buttresses = () => buildWorld().sprites.filter((s) => s.id.startsWith("kagami-buttress-"));
 
-function assertLosslessPart(base) {
+function assertLosslessPart(base, count = 1) {
   const dir = new URL(`../../public${base}`, import.meta.url);
-  assert.ok(existsSync(new URL("00.webp", dir)), `${base}00.webp missing`);
   assert.ok(existsSync(new URL("manifest.json", dir)), `${base}manifest.json missing`);
-  const buf = readFileSync(new URL("00.webp", dir));
-  assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${base}: RIFF header`);
-  assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${base}: WEBP header`);
-  assert.ok(buf.includes(Buffer.from("VP8L")), `${base}: must be lossless VP8L`);
-  for (const bad of ["EXIF", "XMP ", "ICCP"]) {
-    assert.ok(!buf.includes(Buffer.from(bad)), `${base}: forbidden metadata chunk ${bad}`);
+  for (let i = 0; i < count; i++) {
+    const file = `${String(i).padStart(2, "0")}.webp`;
+    assert.ok(existsSync(new URL(file, dir)), `${base}${file} missing`);
+    const buf = readFileSync(new URL(file, dir));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${base}${file}: RIFF header`);
+    assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${base}${file}: WEBP header`);
+    assert.ok(buf.includes(Buffer.from("VP8L")), `${base}${file}: must be lossless VP8L`);
+    for (const bad of ["EXIF", "XMP ", "ICCP"]) {
+      assert.ok(!buf.includes(Buffer.from(bad)), `${base}${file}: forbidden metadata chunk ${bad}`);
+    }
   }
   const m = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
-  assert.equal(m.count, 1, `${base}: count must be 1`);
+  assert.equal(m.count, count, `${base}: count must be ${count}`);
   assert.ok(m.w > 0 && m.h > 0 && m.ax > 0 && m.ay > 0 && m.ay <= m.h, `${base}: sane dims and anchor`);
 }
 
@@ -63,10 +66,13 @@ test("all Round 1 rock-* art parts (Storr crags, bridge, east cove, pine ledge) 
   }
 });
 
-test("all Round 3 water-hoaipho-* art parts exist as lossless zero-EXIF VP8L WebPs", () => {
-  for (const name of ["water-hoaipho-bank-w", "water-hoaipho-bank-e", "water-hoaipho-lotus"]) {
-    assertLosslessPart(`/art/parts/${name}/`);
-  }
+test("all Round 3 water-hoaipho-* art parts exist as lossless zero-EXIF VP8L WebPs (the banks: 4 waterline frames)", () => {
+  for (const name of ["water-hoaipho-bank-w", "water-hoaipho-bank-e"]) assertLosslessPart(`/art/parts/${name}/`, 4);
+  assertLosslessPart("/art/parts/water-hoaipho-lotus/");
+  // (critic r7 #16) the near banks play their waterline frames: every placement loops all four, slowly
+  const banks = buildWorld().sprites.filter((s) => s.id.startsWith("hp-near-bank-"));
+  assert.equal(banks.length, 8, "the eight foreground banks");
+  for (const s of banks) assert.ok(s.frames === 4 && s.fps > 0 && s.fps <= 6 && s.frame === undefined, `${s.id}: animated waterline`);
 });
 
 test("all Round 11 water-gorge-veil-* Silk Line mist parts exist as lossless zero-EXIF VP8L WebPs", () => {
