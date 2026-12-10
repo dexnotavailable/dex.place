@@ -133,13 +133,13 @@ uniform float uTime;
 uniform float uCamX;      // for drift that stays put on the land
 uniform vec2 uSpan;       // frame x range the mist covers (soft ends)
 out vec4 o;
-// (critic r6 #11: "the haze under the arches is the same 1 px checker spread over 500x260 px of rock") v (0..1) in
-// n flat steps of translucency; only a narrow seam where two steps meet dithers (it dithered the whole of every
-// step, so wherever the haze lay between two steps it was a screen door), as the fog on the water does
+// (critic r6 #11: "the haze under the arches is the same 1 px checker spread over 500x260 px of rock"; r8 #1: "the
+// edge of every band is still a strip of 1 px checker 5-20 px tall") v (0..1) in n flat steps of translucency with
+// hard edges: each step ends where the billowing field crosses its threshold, so the edges wander with the billows
+// and break into the field's own clusters, never into alternating pixels (a dithered seam over a field this slow
+// was a 5-20 px stripe of screen door)
 float seamm(float v, float n, vec2 c) {
-  float x = clamp(v, 0.0, 1.0) * n;
-  float fl = floor(x), fr = fract(x);
-  return (fl + step(bayer4(c), (fr - 0.62) / 0.38)) / n;
+  return floor(clamp(v, 0.0, 1.0) * n + 0.19) / n;
 }
 void main() {
   vec2 p = floor(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y));
@@ -157,7 +157,7 @@ void main() {
     a = max(a, prof * b.z * (0.45 + 0.9 * n));
   }
   a *= ends;
-  // flat steps, never smooth alpha, their seams dithered (the dither rides on the first band's field)
+  // flat steps, never smooth alpha, hard-edged
   vec2 dp = p + vec2(floor(uCamX * 0.08 + uTime * uBands[0].w + 0.5), -floor(uBands[0].x));
   float s = seamm(a, 5.0, dp) * 0.94;
   if (s <= 0.0) discard;
