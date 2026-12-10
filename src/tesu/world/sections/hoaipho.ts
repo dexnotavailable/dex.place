@@ -171,33 +171,33 @@ export function hoaipho(b: WorldBuilder): void {
   // 100%-empty outer jade roof horns (`flip: true`: upper-west `-159/-226`, lower-east `+192/-131` -> 0px lantern overlap!)
   b.sprite({ id: "hp-lift-station-bell-w", plane: "play", kind: "op.eavebell", x: h(78.2) - 159, y: QUAY_Y - 226, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(540) });
   b.sprite({ id: "hp-lift-station-bell-e", plane: "play", kind: "op.eavebell", x: h(78.2) + 192, y: QUAY_Y - 131, p: { phase: 0.64, dir: 1 },  frames: 8, fps: 5, reflect: true, seed: hpSeed(541) });
-  hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 560, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-west-shop-2-life", plane: "play", kind: "hp.shophouselife", x: h(85.0), y: QUAY_Y, p: { phase: 0.14 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(360) });
-  hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 560, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-west-shop-life",   plane: "play", kind: "hp.shophouselife", x: h(91.0), y: QUAY_Y, p: { phase: 0.48 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(361) });
 
   // Harbour stilt street (100..189.1 H): stilt houses, Mai's Lantern Shop (116.5 H), Mirror-Polisher's Stall (128.5 H)
-  hpArt(b, "hp-stilt-103",    "play", "hoaipho-stilt-a",   h(103.6), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-103",    "play", "hoaipho-stilt-a",   h(103.6), QUAY_Y, { reach: 480, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-103-life",   plane: "play", kind: "hp.stiltalife",    x: h(103.6), y: QUAY_Y, p: { phase: 0.08 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(510) });
-  hpArt(b, "hp-stilt-110",    "play", "hoaipho-stilt-a",   h(110.6), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-110",    "play", "hoaipho-stilt-a",   h(110.6), QUAY_Y, { reach: 480, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-110-life",   plane: "play", kind: "hp.stiltalife",    x: h(110.6), y: QUAY_Y, p: { phase: 0.42 }, frames: 8, fps: 5, flip: true,  reflect: true, seed: hpSeed(511) });
-  hpArt(b, "hp-mai-shop",     "play", "hoaipho-shophouse", h(116.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-mai-shop",     "play", "hoaipho-shophouse", h(116.5), QUAY_Y, { reach: 560, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-mai-shop-life",    plane: "play", kind: "hp.shophouselife", x: h(116.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(362) });
   hpArt(b, "hp-mirror-stall", "play", "hoaipho-stilt-b",   h(128.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
   b.sprite({ id: "hp-mirror-stall-life", plane: "play", kind: "hp.mirrorlife",   x: h(128.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(363) });
-  hpArt(b, "hp-stilt-136",    "play", "hoaipho-stilt-a",   h(136.5), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-136",    "play", "hoaipho-stilt-a",   h(136.5), QUAY_Y, { reach: 480, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-136-life",   plane: "play", kind: "hp.stiltalife",    x: h(136.5), y: QUAY_Y, p: { phase: 0.24 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(512) });
-  hpArt(b, "hp-shop-143",     "play", "hoaipho-shophouse", h(143.2), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-shop-143",     "play", "hoaipho-shophouse", h(143.2), QUAY_Y, { reach: 560, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-shop-143-life",    plane: "play", kind: "hp.shophouselife", x: h(143.2), y: QUAY_Y, p: { phase: 0.32 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(364) });
-  hpArt(b, "hp-stilt-149",    "play", "hoaipho-stilt-a",   h(150.2), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-149",    "play", "hoaipho-stilt-a",   h(150.2), QUAY_Y, { reach: 480, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-149-life",   plane: "play", kind: "hp.stiltalife",    x: h(150.2), y: QUAY_Y, p: { phase: 0.62 }, frames: 8, fps: 5, flip: true,  reflect: true, seed: hpSeed(513) });
   hpArt(b, "hp-stilt-168",    "play", "hoaipho-stilt-b",   h(168.5), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-168-life",   plane: "play", kind: "hp.mirrorlife",    x: h(168.5), y: QUAY_Y, p: { phase: 0.56 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(365) });
-  hpArt(b, "hp-stilt-175",    "play", "hoaipho-stilt-a",   h(175.4), QUAY_Y, { reach: 480, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-175",    "play", "hoaipho-stilt-a",   h(175.4), QUAY_Y, { reach: 480, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-175-life",   plane: "play", kind: "hp.stiltalife",    x: h(175.4), y: QUAY_Y, p: { phase: 0.16 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(514) });
-  hpArt(b, "hp-shop-181",     "play", "hoaipho-shophouse", h(181.2), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-shop-181",     "play", "hoaipho-shophouse", h(181.2), QUAY_Y, { reach: 560, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-shop-181-life",    plane: "play", kind: "hp.shophouselife", x: h(181.2), y: QUAY_Y, p: { phase: 0.68 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(366) });
-  hpArt(b, "hp-stilt-186",    "play", "hoaipho-stilt-a",   h(186.5), QUAY_Y, { reach: 480, flip: true,  reflect: true, seed: nextSeed() });
+  hpArt(b, "hp-stilt-186",    "play", "hoaipho-stilt-a",   h(186.5), QUAY_Y, { reach: 480, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-186-life",   plane: "play", kind: "hp.stiltalife",    x: h(186.5), y: QUAY_Y, p: { phase: 0.78 }, frames: 8, fps: 5, flip: true,  reflect: true, seed: hpSeed(515) });
 
   // East Quay Silk Line terminal station (199.29..203.41 H — flush on east-quay, clear of both pool steps & silk-car at 204.1 H)

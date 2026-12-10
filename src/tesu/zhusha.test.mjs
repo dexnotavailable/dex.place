@@ -524,7 +524,8 @@ test("Round 3 Hoai Pho 1:1 native art parts, village overhaul & zero white-box N
   for (const name of parts) {
     const dir = join(process.cwd(), "public", "art", "parts", name);
     const man = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-    const expectCount = name === "hoaipho-station" ? 6 : name === "hoaipho-lantern-post" ? 4 : 1;
+    // (critic r7 #12) the shophouse's and the stilt house's outdoor lanterns sway: 4 frames
+    const expectCount = name === "hoaipho-station" ? 6 : ["hoaipho-lantern-post", "hoaipho-shophouse", "hoaipho-stilt-a"].includes(name) ? 4 : 1;
     assert.equal(man.count, expectCount, `${name}: manifest.count must be ${expectCount}`);
     assert.ok(man.w > 40 && man.h > 40, `${name}: valid dimensions`);
     for (let fi = 0; fi < man.count; fi++) {
