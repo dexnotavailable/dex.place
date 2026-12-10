@@ -3350,7 +3350,9 @@ export const tsujiHouse = definePainter<TsujiHouseP>("tsuji.house", {
             return tone(norenRamp, clamp(nBase + du * 0.20 + eaveDrop + fold, 0.22, 0.94), x, y, 0.20);
           }
         }
-        // warm lantern-lit interior behind the doorway
+        // warm lantern-lit interior behind the doorway, with its counter, shelves and lantern
+        const inn = innDoorway(lx - (doorCx - doorHW), -stepH - ly, doorHW * 2, bodyH * 0.84, v, Math.round(c.ax / c.d), 0.5);
+        if (inn) return inn;
         const glow = clamp(0.28 + Math.abs(du - 0.5) * 0.6 + (1 - vv) * 0.35, 0.16, 0.90);
         return tone(P.ember, glow, x, y, 0.24);
       }
@@ -4167,6 +4169,96 @@ export const tsujiShrineLife = definePainter<TsujiShrineLifeP>("tsuji.shrine.lif
 // Tsuji street inns, Yuemen night-market stall transoms & Yuemen vaulted dome tea-house windows!
 // ---------------------------------------------------------------------------
 
+/**
+ * What stands inside a Tsuji inn's lit doorway (critic r7 #9: "the stall doors are still large empty orange panels"
+ * beside Hoai Pho's busy shopfronts): a slatted counter on the window side, two shelves of jars, boxes and bottles on
+ * the back wall, and a paper lantern hanging on the open side. Dark silhouettes with a warm rim against the glow, 0
+ * where the glow shows. `dx` px across the doorway from its left jamb, `dy` px up from the step, `dw` and `dh` its
+ * width and height; `key` varies the goods per inn (the anchor's x, shared by the plate and its live glow); `lamp`
+ * 0..1 the lantern's flame.
+ */
+function innDoorway(dx: number, dy: number, dw: number, dh: number, v: number, key: number, lamp: number): number {
+  const x = Math.floor(dx), y = Math.floor(dy);
+  const xl = Math.ceil(dw * 0.06), xr = Math.floor(dw * 0.94) - 1; // the inner jambs' first and last open columns
+  const counterLeft = v !== 1; // the window bay is left of the door, except in variant 1
+  const lampX = Math.round(dw * (counterLeft ? 0.76 : 0.24));
+  // the hanging lantern: a red paper body 7 px wide on a cord from the lintel, its core brightening with the flame
+  const LB = 67, LT = 75;
+  if (Math.abs(x - lampX) <= 3 && y >= LB && y <= LT) {
+    const ax = Math.abs(x - lampX);
+    if (y === LB || y === LT) return ax <= 1 ? P.umber[5]! : 0;
+    if (y === LB + 1 || y === LT - 1) return ax <= 2 ? (ax === 2 ? P.red[4]! : P.red[3]!) : 0;
+    if (ax === 3) return P.red[4]!;
+    if (ax === 2) return P.red[3]!;
+    return y > LB + 2 && y < LT - 2 && ax === 0 ? (lamp > 0.6 ? P.ember[1]! : P.red[0]!) : lamp > 0.6 ? P.red[1]! : P.red[2]!;
+  }
+  if (x === lampX && y > LT && y < dh) return P.umber[5]!; // hung from the lintel, behind the noren
+  if (x === lampX && (y === LB - 1 || y === LB - 2)) return P.red[4]!; // its tassel
+  // the counter: lit top edge, a dark lip, a front of 3 px slats between dark gaps
+  const TOP = 22;
+  const c0 = counterLeft ? xl : Math.round(dw * 0.42), c1 = counterLeft ? Math.round(dw * 0.58) : xr;
+  if (x >= c0 && x <= c1 && y <= TOP) {
+    if (y === TOP) return P.timber[2]!;
+    if (y === TOP - 1) return P.umber[2]!;
+    if (y === TOP - 2) return P.umber[5]!;
+    if (x === c0 || x === c1) return P.umber[5]!;
+    if ((x - c0) % 4 === 0) return P.umber[5]!;
+    return y < 2 ? P.umber[4]! : (x - c0) % 4 === 1 ? P.umber[2]! : P.umber[3]!;
+  }
+  // a teapot and a cup on the counter
+  const tp = Math.round((c0 + c1) / 2) + (counterLeft ? -4 : 4);
+  if (y > TOP && y <= TOP + 5) {
+    const r = y - TOP;
+    const half = r === 1 || r === 4 ? 2 : r === 5 ? 0 : 3;
+    if (Math.abs(x - tp) <= half && r <= 4) return x - tp === (counterLeft ? 2 : -2) && r <= 3 && r >= 2 ? P.ember[3]! : P.umber[3]!;
+    if (r === 5 && Math.abs(x - tp) <= 1) return P.umber[4]!; // the lid's knob
+    if (r === 3 && x - tp === (counterLeft ? 4 : -4)) return P.umber[3]!; // the spout
+    if (r <= 2 && x === tp + (counterLeft ? 8 : -8)) return P.umber[2]!; // a cup
+    if (r <= 2 && x === tp + (counterLeft ? 9 : -9)) return P.umber[3]!;
+  }
+  // two shelves across the back wall, each a dark plank with a shadow under it, laden with goods
+  for (const s of [40, 57]) {
+    if (x < xl || x > xr) break;
+    if (y === s) return P.umber[3]!;
+    if (y === s - 1) return P.ember[4]!;
+    if (y <= s || y > s + 8) continue;
+    let gx = xl + 1 + Math.floor(hash(s, key, 3) * 3), k = 0;
+    while (gx <= xr - 1 && k < 24) {
+      const t = hash(k, s, key);
+      const bottle = t > 0.8;
+      const w = bottle ? 2 : 3 + Math.floor(hash(k, s, key + 1) * 4);
+      if (gx + w - 1 > xr - 1) break;
+      if (x >= gx && x < gx + w && t > 0.18) {
+        const r = y - s - 1, i = x - gx; // row up from the plank, column across the item
+        const warm = counterLeft ? i === w - 1 : i === 0; // the side facing the lantern
+        if (bottle) {
+          const hgt = 6 + Math.floor(hash(k, s, key + 2) * 2);
+          if (r >= hgt || (r >= hgt - 2 && i === 1)) return 0;
+          return warm && r < hgt - 2 ? P.jade[5]! : P.jade[7]!;
+        }
+        if (t < 0.52) {
+          // a jar: a narrow foot, a full belly, a shoulder and a short neck
+          const hgt = Math.min(8, w + 2);
+          const inset = r === 0 ? 1 : r === hgt - 2 ? 1 : r === hgt - 1 ? Math.max(1, Math.floor((w - 1) / 2)) : 0;
+          if (r >= hgt || i < inset || i > w - 1 - inset) return 0;
+          if (r === hgt - 1) return P.umber[4]!;
+          const glaze = hash(k, s, key + 4) < 0.3 ? P.red : P.umber;
+          return warm && r > 0 ? (glaze === P.red ? P.red[3]! : P.ember[4]!) : glaze === P.red ? P.red[5]! : P.umber[2]!;
+        }
+        // a box: lid, body, a dark seam under the lid
+        const hgt = 3 + Math.floor(hash(k, s, key + 3) * 3);
+        if (r >= hgt) return 0;
+        if (r === hgt - 1) return P.timber[4]!;
+        if (r === hgt - 2) return P.umber[5]!;
+        return warm ? P.timber[4]! : P.umber[3]!;
+      }
+      gx += w + 1 + Math.floor(hash(k, s, key + 5) * 2);
+      k++;
+    }
+  }
+  return 0;
+}
+
 export interface TsujiShojiGlowP {
   /** Building width & height above walk line (matching `tsuji.house`), px; anchor at bottom center. */
   w: number;
@@ -4257,6 +4349,8 @@ export const tsujiShojiGlow = definePainter<TsujiShojiGlowP>("tsuji.shojiglow", 
           }
         }
         // Warm breathing lantern-lit open inn doorway visible below hem & peeking through the parting center slit!
+        const inn = innDoorway(lx - (doorCx - doorHW), -stepH - ly, doorHW * 2, bodyH * 0.84, v, Math.round(c.ax / c.d), pulse);
+        if (inn) return inn;
         const glow = clamp(0.30 - pulse * 0.12 + Math.abs(du - (0.5 + sway * 1.3)) * 0.62 + (1 - vv) * 0.34, 0.08, 0.90);
         return tone(P.ember, glow, x, y, 0.24);
       }
