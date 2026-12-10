@@ -220,12 +220,19 @@ export function mt(ramp: Ramp, lit: number, X: number, Y: number, lo = 0, hi = 1
   return tn(ramp, lo + (hi - lo) * (1 - clamp(lit, 0, 1)), X, Y, band);
 }
 
-/** Ramp index at position t, dithered across a band of the step (ordered, bayer 4). */
+/** Below this band a step is hard-edged: (critic r8 #2) "every shading step in the Hall of Works is drawn as a 1 px
+ * checker gradient ... 12.4-14.3% of all pixels sit in a checker, against 1.3-3.6% outdoors". The hall's surfaces
+ * now step straight from tone to tone, the way the outdoor rock is shaded; their grain and wear already wander the
+ * edges. Only a band asked for wider than this (a glow's falloff) still dithers. */
+export const HARD_BAND = 0.6;
+
+/** Ramp index at position t: the nearest step, or dithered across a wide band of the step (ordered, bayer 4). */
 export function tn(ramp: Ramp, t: number, x: number, y: number, band = 0.45): number {
   const n = ramp.length;
   const pos = clamp(t, 0, 1) * (n - 1);
   let i = Math.floor(pos);
   const f = pos - i;
+  if (band < HARD_BAND) return ramp[clamp(f >= 0.5 ? i + 1 : i, 0, n - 1)]!;
   const lo = 0.5 - band / 2;
   const k = (f - lo) / Math.max(1e-6, band);
   if (k >= 1 || (k > 0 && bayer4(x, y) < k)) i++;

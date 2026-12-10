@@ -1014,7 +1014,9 @@ test("Round 51 P31: Living stone lantern pillar flames across Prize Court, Tsuji
       if (f0.get(40, 280 + ly) !== 0 || f4.get(40, 280 + ly) !== 0) centerPostLeak++;
     }
     assert.ok(litPx >= 260, `court.lanternflame (s=${cfg.s}) fills firebox panes richly (${litPx} px)`);
-    assert.ok(diffPx >= 120, `court.lanternflame (s=${cfg.s}) visibly breathes between f0 and f4 (${diffPx} diff px)`);
+    // (critic r8 #2) the hall's tones step hard now, no dither riding the glow: the breath moves whole rings, so fewer
+    // px differ (115 at s=1, from 120+) for the same visible breath
+    assert.ok(diffPx >= 100, `court.lanternflame (s=${cfg.s}) visibly breathes between f0 and f4 (${diffPx} diff px)`);
     assert.equal(centerPostLeak, 0, `court.lanternflame (s=${cfg.s}) leaks 0px onto center stone mullion (got ${centerPostLeak})`);
   }
 });
