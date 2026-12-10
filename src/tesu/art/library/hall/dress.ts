@@ -7,7 +7,7 @@ import type { WorldBuilder } from "../../../world/build.ts";
 import { PLANES, type Usable, type Walk } from "../../../world/types.ts";
 import { BACK_LANTERNS, GATE_O, HALL, HALL_LANTERNS, HALL_LIGHT, SERVICE_LAMPS, SHAFT } from "./lights.ts";
 import type { Bay } from "./backwall.ts";
-import type { NearFootP } from "./services.ts";
+import { bayBannerBox, type BayBannerP, type GateP, type NearFootP, type PlateLayer } from "./services.ts";
 import { yOn } from "../../../world/sections/common.ts";
 import { DIAG } from "../../../world/sections/gate-road.ts";
 import type { Caster } from "./court-light.ts";
@@ -125,12 +125,17 @@ export function dressHall(b: WorldBuilder): void {
   b.piece("play", "hall.endwall", X(33.6), FY, { side: 1, wall: h(2.4), doorAt: 0, doorW: 0, doorH: 0, top: h(9.6), out: h(16), day: 0, at: at(X(33.6), FY) }, { z: 1 });
 
   // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)
-  b.piece("play", "hall.gate", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1 });
+  const gatePc = b.piece("play", "hall.gate", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1 });
+  // (critic r7 #12) the court through the gate, alive: drawn over the plate inside the opening, before the tassels
+  b.sprite({ id: "hall-gate-view", plane: "play", kind: "hall.gateview", x: gateX, y: FY, p: { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8013 });
   b.sprite({ id: "hall-gate-scroll-tassels", plane: "play", kind: "hall.gatetassels", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7785 });
   // Grand Milestone Round 60 P40: Subtle sweeping antique-gold metallic sheen across the Moon-Gate crossed-swords lintel plaque
   b.sprite({ id: "hall-moonplaque-life", plane: "play", kind: "hall.moonplaquelife", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8009 });
   // (hall loop round 1) the bay's wall sinks into the cool dusk round the lit opening (hall-light.ts)
   b.piece("play", "hall.bayshade", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1.5, reflect: false });
+  // (critic r7 #12, "the long banners barely move") the bay's two banners swing in the draught: the play plate
+  // repainted round each one, frame by frame (its layers are filled in once the room's light is laid, below)
+  const bannerSprites = [0, 1].map((i) => b.sprite({ id: `hall-bay-banner-${i}`, plane: "play", kind: "hall.baybanner", x: gateX, y: FY, p: { i, gate: gatePc.p as unknown as GateP, layers: [] } satisfies BayBannerP, frames: 8, fps: 4, reflect: false, seed: 7919 * (8015 + i) }));
 
   // --- the Long Gallery: its beam on posts, the balustrade (no pillar through it any more: the map
   // stands on its own stand now)
@@ -396,6 +401,16 @@ export function dressHall(b: WorldBuilder): void {
   const lightP = { floor: FY, gallery: GY, ends: [X(0.4), X(33.6)] as [number, number], doors: daylit };
   b.piece("back", "hall.light", bx0, FY, { ...lightP, w: (bx1 - bx0) * r3, top: h(24) * r3, below: h(6) * r3, at: at(bx0, FY, r3) }, { z: 50, reflect: false });
   b.piece("play", "hall.light", X(-8), FY, { ...lightP, w: h(50), top: h(21), below: h(6), play: true, at: at(X(-8), FY) }, { z: 50, reflect: false });
+
+  // the bay banners' layers: every play-plate piece over each one's box, in the plate's paint order
+  for (const sp of bannerSprites) {
+    const bp = sp.p as unknown as BayBannerP;
+    const [x0, y0, x1, y1] = bayBannerBox(bp.gate, bp.i).map((v, k) => v + (k % 2 ? FY : gateX) + (k < 2 ? -4 : 4));
+    bp.layers = b.def.pieces
+      .filter((q) => q.plane === "play" && q.box && q.box[2] > x0! && q.box[0] < x1! && q.box[3] > y0! && q.box[1] < y1!)
+      .sort((p, q) => p.z - q.z || p.seed - q.seed)
+      .map((q): PlateLayer => [q.kind, q.x - gateX, q.y - FY, q.p, q.seed, q.minLevel ?? 0]);
+  }
 
   void HALL_LIGHT;
 }

@@ -7,11 +7,12 @@
 //
 // Coordinates: level-1 local px of the play plane; the anchor is on the floor (y 0), y up is negative.
 
-import { definePainter, type PaintCtx } from "../../painter.ts";
+import { ctxFor, definePainter, painter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
+import { IdxBuf } from "../../raster.ts";
 import { HALL_LIGHT, HALL_LIGHT_NO_GATE } from "./lights.ts";
 import { bayWall, clerestories, clerestoryBoxes, gateGeo, gateHead, gateRim, gateView, headBox, scrolls } from "./gate.ts";
-import { couplets } from "./bay.ts";
+import { bannerBoxes, couplets } from "./bay.ts";
 import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, keep, lathe, mt, poly, rect, tn, vnoise, type At, type Ramp } from "./kit.ts";
 import { cashCoin, cloudScroll, coinStack, crossedBlades, openBook, plumCrest, sealStamp, text, textWidth } from "./signs.ts";
 
@@ -71,6 +72,8 @@ export interface GateP {
   rad: number;
   cy: number;
   at?: At;
+  /** (critic r7 #12) The bay banners' frame (hall.baybanner repaints the plate round each one, swinging). */
+  bannerFrame?: number;
 }
 
 export const gate = definePainter<GateP>("hall.gate", {
@@ -90,7 +93,7 @@ export const gate = definePainter<GateP>("hall.gate", {
     gateRim(c, g, lfg);
     scrolls(c, g, lf);
     // (round 3, W2-5) a pair of couplet boards high on the wall, flanking the clerestories
-    couplets(c, headBox(g).cw, clerestoryBoxes(g)[0]![1], lf);
+    couplets(c, headBox(g).cw, clerestoryBoxes(g)[0]![1], lf, p.bannerFrame ?? -1);
 
     // --- over the ring: the plaque ("the Prize Court", gold strokes on red lacquer in a gold frame) under
     // a small tiled canopy on two carved corbels, so the gate reads as the hall's gate from across the room
@@ -115,6 +118,87 @@ export const gate = definePainter<GateP>("hall.gate", {
     // canopy; the clerestories high in the bay (gate.ts)
     gateHead(c, g, lf, lfg);
     clerestories(c, g, lf);
+  },
+});
+
+/** Frames in the court's loop seen through the moon gate (hall.gateview). */
+export const GATE_VIEW_FRAMES = 8;
+/** How far inside the opening's edge the live view stops: the last few px stay the plate's (the reveal, the shade). */
+export const GATE_VIEW_INSET = 3;
+
+export interface GateViewP extends GateP {
+  /** Frame 0..7 of the court's life; -1 the still picture the plate holds. */
+  frame?: number;
+}
+
+/**
+ * (critic r7 #12) The court seen through the moon gate, alive: the same picture as the gate's plate, frame by frame
+ * (clouds churning, banners waving, a cheer running along the stands), drawn over the plate inside the opening only,
+ * never over the reveal or the ring (those stay the plate's, with its shade on them). Until it is painted the plate's
+ * still picture shows: nothing ever pops.
+ */
+export const gateViewLife = definePainter<GateViewP>("hall.gateview", {
+  bounds(p) {
+    const g = gateGeo(p);
+    return [-g.R, g.CY - g.R, g.R, -g.SILL + 1];
+  },
+  paint(c, p) {
+    const g = gateGeo(p);
+    const b = c.buf;
+    const view = new IdxBuf(b.w, b.h, b.ox, b.oy, b.d);
+    gateView(ctxFor(view, c.d, c.ax / c.d, c.ay / c.d, c.seed), g, p.frame ?? 0);
+    // the rim's own pixels (the reveal reaches well inside the opening at the top) keep the plate's
+    const rim = new IdxBuf(b.w, b.h, b.ox, b.oy, b.d);
+    gateRim(ctxFor(rim, c.d, c.ax / c.d, c.ay / c.d, c.seed), g, new LitField(HALL_LIGHT, p.at, 8));
+    const edge = g.R - GATE_VIEW_INSET;
+    for (let y = 0; y < b.h; y++) {
+      const ly = c.ly(b.oy + y + 0.5) - g.CY;
+      for (let x = 0; x < b.w; x++) {
+        const i = y * b.w + x;
+        const v = view.px[i]!;
+        if (!v || rim.px[i]) continue;
+        if (Math.hypot(c.lx(b.ox + x + 0.5), ly) >= edge) continue;
+        b.px[i] = v;
+      }
+    }
+  },
+});
+
+/** One of the play plate's pieces as a hall.baybanner repaints it: [kind, dx, dy, params, seed, minLevel]. */
+export type PlateLayer = [string, number, number, Record<string, unknown>, number, number];
+
+export interface BayBannerP {
+  /** Which of the bay's banners (0 west, 1 east), in the gate's bay (the gate's params). */
+  i: number;
+  gate: GateP;
+  /** Every play-plate piece over the banner's box, in the plate's paint order, offset from this sprite's anchor (the
+   *  gate's); the gate's own layer (dx = dy = 0, kind hall.gate) is painted with the banner's frame. */
+  layers: PlateLayer[];
+  frame?: number;
+}
+
+/** The box a bay banner's swing can reach (its shadow, hem tips and tassels included), local to the gate's anchor. */
+export function bayBannerBox(gp: GateP, i: number): [number, number, number, number] {
+  const g = gateGeo(gp);
+  const [x0, top, x1, bot] = bannerBoxes(headBox(g).cw, clerestoryBoxes(g)[0]![1])[i]!;
+  return [Math.floor(x0 - 10), Math.floor(top - 6), Math.ceil(x1 + 12), Math.ceil(bot + 0.2 * H + 8)];
+}
+
+/**
+ * (critic r7 #12) A bay banner swinging in the hall's draught: the play plate repainted over the banner's box, frame by
+ * frame, with only the banner moving (the plaster, its shade and the room's light are the plate's own pieces, painted in
+ * the plate's order), drawn over the plate, so its still picture shows until a frame is painted.
+ */
+export const bayBanner = definePainter<BayBannerP>("hall.baybanner", {
+  bounds(p) {
+    return bayBannerBox(p.gate, p.i);
+  },
+  paint(c, p) {
+    for (const [kind, dx, dy, q, seed, minLevel] of p.layers) {
+      if (c.d < minLevel - 1e-6) continue;
+      const params = kind === "hall.gate" && dx === 0 && dy === 0 ? { ...q, bannerFrame: p.frame ?? 0 } : q;
+      painter(kind).paint(ctxFor(c.buf, c.d, c.ax / c.d + dx, c.ay / c.d + dy, seed), params);
+    }
   },
 });
 

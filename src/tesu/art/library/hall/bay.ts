@@ -372,7 +372,7 @@ const GLYPH: Record<string, string[]> = {
 };
 
 /** The couplet boards, painted over the bay wall (after its plaster, before the shade). */
-export function couplets(c: PaintCtx, cw: number, clY0: number, lf: LitField): void {
+export function couplets(c: PaintCtx, cw: number, clY0: number, lf: LitField, bannerFrame = -1): void {
   const lines = ["天下太平", "千山万水"];
   // the right-hand board is read first; it hangs on the right
   coupletBoxes(cw, clY0).forEach(([x0, y0, x1, y1], i) => {
@@ -417,7 +417,7 @@ export function couplets(c: PaintCtx, cw: number, clY0: number, lf: LitField): v
       rect(c, sx, sy, sx + 6, sy + 6, (X, Y, lx, ly) => (Math.abs(lx - sx - 3) < 1 && Math.abs(ly - sy - 3) < 1.6 ? P.red[1]! : mt(P.red, 0.45, X, Y, 0, 1, 0)));
     }
   });
-  bayBanners(c, cw, clY0, lf);
+  bayBanners(c, cw, clY0, lf, bannerFrame);
 }
 
 /**
@@ -445,14 +445,25 @@ export function bannerBoxes(cw: number, clY0: number): [number, number, number, 
   ];
 }
 
-export function bayBanners(c: PaintCtx, cw: number, clY0: number, lf: LitField): void {
+/** How far a bay banner's hem swings either way in the hall's draught (px), and its loop's length in frames. */
+export const BANNER_SWAY = 1.6;
+export const BANNER_FRAMES = 8;
+
+export function bayBanners(c: PaintCtx, cw: number, clY0: number, lf: LitField, frame = -1): void {
   bannerBoxes(cw, clY0).forEach(([x0, top, x1, bot], i) => {
     const w = x1 - x0, cx = (x0 + x1) / 2;
     const tail = 0.24 * H;
+    // (critic r7 #12, "the long banners barely move") frame 0..7: the silk swings from its rod in the draught, more
+    // the lower it hangs, a ripple runs down its folds and the tassels trail the hem; -1 hangs still (the plate's)
+    const live = frame >= 0;
+    const ph = live ? ((frame % BANNER_FRAMES) / BANNER_FRAMES) * Math.PI * 2 + i * 2.1 : 0;
+    const sway = (ly: number): number => (live ? BANNER_SWAY * Math.sin(ph) * Math.pow(clamp((ly - top) / (bot - top), 0, 1), 1.6) : 0);
     // west banner: deep ceremonial indigo silk with gold clouds; east banner: old lacquer-red silk
     const cloth = i === 0 ? P.blue : M.verm;
     // the shadow on the plaster
-    rect(c, x0 + 2, top + 6, x1 + 4, bot + 4, (X, Y, lx, ly) => {
+    rect(c, x0 + 2 - (live ? 3 : 0), top + 6, x1 + 4 + (live ? 3 : 0), bot + 4, (X, Y, lx0, ly) => {
+      const lx = lx0 - sway(ly) * 0.8;
+      if (live && (lx < x0 + 2 || lx >= x1 + 4)) return 0;
       if (lx < x1 && ly < bot - tail + 2) return 0;
       const hemY = bot - tail * (1 - Math.abs(((lx - 2 - x0) / w) * 2 - 1));
       if (ly > hemY + 3) return 0;
@@ -465,14 +476,16 @@ export function bayBanners(c: PaintCtx, cw: number, clY0: number, lf: LitField):
       return knob ? mt(M.gold, face(l.k, -0.5, lx < cx ? -0.6 : 0.6, ly < top - 1.5 ? -0.8 : 0) * 0.8, X, Y, 0.15, 1, 0) : mt(M.wood, face(l.k, -0.5, 0, ly < top - 1.5 ? -0.8 : 0.5) * 0.6, X, Y, 0.35, 1, 0);
     });
     const phase = hash(i, 1, 811) * 6;
-    rect(c, x0, top + 1, x1, bot, (X, Y, lx, ly) => {
+    rect(c, x0 - (live ? 3 : 0), top + 1, x1 + (live ? 3 : 0), bot, (X, Y, lx0, ly) => {
+      const lx = lx0 - sway(ly);
       const u = (lx - x0) / w;
+      if (live && (u < 0 || u >= 1)) return 0;
       // the swallowtail hem
       const hemY = bot - tail * (1 - Math.abs(u * 2 - 1));
       if (ly > hemY) return 0;
       const l = lf.get(lx, ly);
       // three soft folds: the face of each fold turned up-left takes the light, the turn into the next a step down
-      const fold = Math.cos(u * Math.PI * 3 + phase + (ly - top) * 0.004);
+      const fold = Math.cos(u * Math.PI * 3 + phase + (ly - top) * 0.004 + (live ? 0.5 * Math.sin(ph - ((ly - top) / (bot - top)) * 2.4) : 0));
       const k = face(l.k, -0.5, fold * -0.55, 0);
       const e = Math.min(lx - x0, x1 - lx);
       // the gold-thread border, worn in places
@@ -494,9 +507,11 @@ export function bayBanners(c: PaintCtx, cw: number, clY0: number, lf: LitField):
     const g = (kk: number) => (X: number, Y: number, lx: number, ly: number) => mt(M.gold, face(lf.get(lx, ly).k, -0.5) * kk, X, Y, 0.1, 1, 0);
     plumCrest(c, Math.round(cx), Math.round(top + 0.36 * H), Math.round(0.14 * H), g(0.85), (X, Y) => mt(cloth, 0.25, X, Y, 0.55, 1, 0), g(1.05));
     // the tassels at the tail's tips
-    for (const tx of [x0 + 1.5, x1 - 1.5]) {
-      rect(c, tx - 1.5, bot - 1, tx + 1.5, bot + 0.2 * H, (X, Y, lx, ly) => {
+    for (const tx0 of [x0 + 1.5, x1 - 1.5]) {
+      rect(c, tx0 - 1.5 - (live ? 4 : 0), bot - 1, tx0 + 1.5 + (live ? 4 : 0), bot + 0.2 * H, (X, Y, lx, ly) => {
         const t = (ly - bot) / (0.2 * H);
+        const tx = tx0 + (live ? Math.round(sway(bot)) + Math.sin(ph - 0.9) * 1.4 * Math.max(0, t) : 0);
+        if (live && (lx < tx - 1.5 || lx >= tx + 1.5)) return 0;
         if (t < 0.18) return Math.abs(lx - tx) < 1.4 ? mt(M.gold, face(lf.get(lx, ly).k, -0.5) * 0.85, X, Y, 0.15, 1, 0) : 0;
         if (Math.abs(lx - tx) > 0.6 + t * 1.0) return 0;
         return mt(cloth, face(lf.get(lx, ly).k, -0.5, (lx - tx) * 0.5, 0) * 0.6, X, Y, 0.45, 1, 0);

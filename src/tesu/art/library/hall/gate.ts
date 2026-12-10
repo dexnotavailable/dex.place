@@ -336,8 +336,14 @@ const ROBES: [number, number][] = [
 const HAIR: number[] = [P.ink[0]!, P.ink[1]!, P.umber[3]!, P.lacquer[3]!, P.timber[4]!, P.ink[1]!];
 const ACCENT: Ramp = [P.red[3]!, P.gold[3]!, P.blue[2]!, P.red[2]!, P.jade[4]!, P.paper[2]!];
 
-export function gateView(c: PaintCtx, g: GateGeo): void {
+export function gateView(c: PaintCtx, g: GateGeo, frame = -1): void {
   const { R, CY, SILL } = g;
+  // (critic r7 #12, "the moon-gate vignette is a frozen picture") frame 0..7 of the court's life (the hall.gateview
+  // sprite over the plate): the clouds churn through their four swells, the banners' waves run down them, knots of
+  // the crowd throw an arm up and the little flags flutter; -1 is the still picture the plate keeps under it
+  const live = frame >= 0;
+  const fr = live ? frame & 7 : 0;
+  const churn = live ? fr >> 1 : 0;
   const G = -SILL; // the court's floor line, level with the sill
   const top = CY - R;
   const HZ = CY + 0.3 * R; // the mist line at the karsts' feet
@@ -355,9 +361,9 @@ export function gateView(c: PaintCtx, g: GateGeo): void {
   });
 
   // --- 2. the clouds: the world's own cumulus (lit tops, cool undersides, lobes), a stratus low down
-  clipPaint(c, "op.cloud", -0.36 * R, CY - 0.12 * R, { kind: "cumulus", w: Math.round(1.05 * R), h: Math.round(0.5 * R), tower: 0.7, frame: 1 }, 4101, box, inView);
-  clipPaint(c, "op.cloud", 0.62 * R, CY + 0.02 * R, { kind: "cumulus", w: Math.round(0.6 * R), h: Math.round(0.26 * R), tower: 0.4, haze: 0.25, frame: 2 }, 4103, box, inView);
-  clipPaint(c, "op.cloud", -0.1 * R, HZ - 0.12 * R, { kind: "stratus", w: Math.round(1.5 * R), h: Math.round(0.07 * R), haze: 0.5 }, 4107, box, inView);
+  clipPaint(c, "op.cloud", -0.36 * R, CY - 0.12 * R, { kind: "cumulus", w: Math.round(1.05 * R), h: Math.round(0.5 * R), tower: 0.7, frame: (1 + churn) & 3 }, 4101, box, inView);
+  clipPaint(c, "op.cloud", 0.62 * R, CY + 0.02 * R, { kind: "cumulus", w: Math.round(0.6 * R), h: Math.round(0.26 * R), tower: 0.4, haze: 0.25, frame: (2 + churn) & 3 }, 4103, box, inView);
+  clipPaint(c, "op.cloud", -0.1 * R, HZ - 0.12 * R, { kind: "stratus", w: Math.round(1.5 * R), h: Math.round(0.07 * R), haze: 0.5, ...(live ? { frame: churn } : {}) }, 4107, box, inView);
 
   // --- 3. the karsts: a far range as blue-grey silhouettes, a nearer one with its green, both
   // pushed back by the air (whole haze steps, tint.ts) and standing in a mist at their feet
@@ -399,21 +405,22 @@ export function gateView(c: PaintCtx, g: GateGeo): void {
   });
   // the crowd: knots of people with gaps, sitting and standing, arms up, a flag, a parasol, a child on
   // shoulders, a vendor's tray; lit along their left side; the back tiers paler in the air
-  for (let i = 0; i < NT; i++) crowdRow(c, g, -R, tierEnd(i) - 2, tierTop(i), i, inView);
+  for (let i = 0; i < NT; i++) crowdRow(c, g, -R, tierEnd(i) - 2, tierTop(i), i, inView, live ? fr : -1);
   // banners on tall poles among the stands, and a string of pennants to the gong frame
   for (const [bx, bh, col, ph] of [[-0.72 * R, 0.78 * R, 0, 0.4], [-0.38 * R, 0.92 * R, 1, 1.9], [0.06 * R, 0.7 * R, 0, 2.8]] as const) {
     const foot = tierTop(Math.max(0, Math.min(NT - 1, Math.floor((tierEnd(0) - bx) / (0.13 * R))))) ;
     const ptop = foot - bh;
     rect(c, bx - 0.5, ptop, bx + 1, foot, (_X, _Y, lx, ly) => (inView(lx, ly) ? (lx < bx + 0.25 ? P.timber[3]! : P.timber[5]!) : 0));
     const bw = 8, bl = bh * 0.5;
+    const run = ph + fr * (Math.PI / 4); // the wave runs down the cloth over the eight frames
     rect(c, bx + 1, ptop + 2, bx + 1 + bw + 3, ptop + 2 + bl, (_X, _Y, lx, ly) => {
       if (!inView(lx, ly)) return 0;
       const v = (ly - ptop - 2) / bl;
-      const wave = Math.sin(v * 5.5 + ph) * 1.5 * v;
+      const wave = Math.sin(v * 5.5 + run) * 1.5 * v;
       const u = lx - bx - 1 - wave;
       if (u < 0 || u > bw - v * 1.5) return 0;
       if (v > 0.94 && Math.abs(u - bw / 2) > 2) return 0;
-      const fold = Math.sin(v * 5.5 + ph + 1.2) > 0.45;
+      const fold = Math.sin(v * 5.5 + run + 1.2) > 0.45;
       if (u > bw - v * 1.5 - 1.2) return P.gold[3]!;
       return col === 0 ? (fold ? P.red[4]! : P.red[3]!) : fold ? P.gold[4]! : P.gold[3]!;
     });
@@ -484,7 +491,7 @@ export function gateView(c: PaintCtx, g: GateGeo): void {
 }
 
 /** One row of the crowd on a tier: knots of 1-5 people, gaps between, each with its own shape. */
-function crowdRow(c: PaintCtx, g: GateGeo, x0: number, x1: number, foot: number, tier: number, inView: (lx: number, ly: number) => boolean): void {
+function crowdRow(c: PaintCtx, g: GateGeo, x0: number, x1: number, foot: number, tier: number, inView: (lx: number, ly: number) => boolean, frame = -1): void {
   const far = tier >= 3;
   const haze = far ? lut("haze", tier >= 5 ? 2 : 1) : null;
   let x = x0 + hash(tier, 1, 4201) * 4;
@@ -495,9 +502,12 @@ function crowdRow(c: PaintCtx, g: GateGeo, x0: number, x1: number, foot: number,
       const r = hash(n, tier, 4207);
       const hgt = (far ? 8 : 9) + (hash(n, tier, 4209) < 0.3 ? -1 : hash(n, tier, 4209) > 0.8 ? 1 : 0);
       const robe = ROBES[Math.floor(hash(n, tier, 4211) * ROBES.length)]!;
-      const kind = r < 0.1 ? 3 : r < 0.17 ? 4 : r < 0.24 ? 5 : r < 0.3 ? 6 : r < 0.42 ? 1 : r < 0.5 ? 7 : 0;
+      let kind = r < 0.1 ? 3 : r < 0.17 ? 4 : r < 0.24 ? 5 : r < 0.3 ? 6 : r < 0.42 ? 1 : r < 0.5 ? 7 : 0;
+      // a cheer that runs along the stands: some who stand throw an arm up for three frames in eight, each knot in
+      // its own beat (pure hashes: nobody else's look changes)
+      if (frame >= 0 && kind === 0 && hash(n, tier, 4231) < 0.3 && ((frame + Math.floor(hash(tier, n - j, 4233) * 8)) & 7) < 3) kind = 3;
       const wide = hash(n, tier, 4223) < 0.3 ? 1 : 0;
-      person(c, x + 1.5, foot, hgt, kind, robe, HAIR[Math.floor(hash(n, tier, 4227) * HAIR.length)]!, ACCENT[Math.floor(hash(n, tier, 4213) * ACCENT.length)]!, wide, haze, inView);
+      person(c, x + 1.5, foot, hgt, kind, robe, HAIR[Math.floor(hash(n, tier, 4227) * HAIR.length)]!, ACCENT[Math.floor(hash(n, tier, 4213) * ACCENT.length)]!, wide, haze, inView, frame >= 0 ? (frame + n) & 1 : 0);
       x += 4 + wide + (hash(n, tier, 4215) < 0.3 ? 1 : 0) - (hash(n, tier, 4219) < 0.25 ? 1 : 0);
     }
     // a gap between knots
@@ -511,7 +521,7 @@ function crowdRow(c: PaintCtx, g: GateGeo, x0: number, x1: number, foot: number,
  * 5 a parasol, 6 a child on the shoulders, 7 a straw hat. Hair over a face lit on the sun's side (left), a robe
  * of its own colour lit down its left edge, dark legs.
  */
-function person(c: PaintCtx, x: number, foot: number, h: number, kind: number, robe: [number, number], hair: number, acc: number, wide: number, haze: Uint8Array | null, inView: (lx: number, ly: number) => boolean): void {
+function person(c: PaintCtx, x: number, foot: number, h: number, kind: number, robe: [number, number], hair: number, acc: number, wide: number, haze: Uint8Array | null, inView: (lx: number, ly: number) => boolean, flap = 0): void {
   const hh = kind === 1 ? h - 2 : h;
   const set = (lx: number, ly: number, v: number): void => {
     if (!inView(lx + 0.5, ly + 0.5)) return;
@@ -539,7 +549,8 @@ function person(c: PaintCtx, x: number, foot: number, h: number, kind: number, r
   if (kind === 3) { set(bx - 1, top + 1, lit); set(bx - 1, top, lit); set(bx - 2, top - 1, skinLit); }
   if (kind === 4) {
     for (let y = top - 4; y < top + 2; y++) set(bx + 3 + wide, y, P.timber[4]!);
-    set(bx + 4 + wide, top - 4, acc); set(bx + 5 + wide, top - 4, acc); set(bx + 4 + wide, top - 3, acc); set(bx + 5 + wide, top - 3, acc); set(bx + 6 + wide, top - 4, acc);
+    // the little flag, its tail flicking up and down
+    set(bx + 4 + wide, top - 4, acc); set(bx + 5 + wide, top - 4, acc); set(bx + 4 + wide, top - 3, acc); set(bx + 5 + wide, top - 3, acc); set(bx + 6 + wide, top - 4 + flap, acc);
   }
   if (kind === 5) {
     for (let y = top - 2; y < top + 2; y++) set(bx + 3, y, P.timber[4]!);
