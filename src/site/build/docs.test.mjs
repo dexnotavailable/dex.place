@@ -1,5 +1,5 @@
 // node --test: docs and blog (markdown extras, grouping, ordering, pages).
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -12,8 +12,13 @@ import { routes } from "../render/routes.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
+// every fixture folder goes when the file's tests end (they were left in the temp folder, one per run)
+const fixtures = [];
+after(() => { for (const dir of fixtures) fs.rmSync(dir, { recursive: true, force: true }); });
+
 function fixture(files) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "dexplace-docs-"));
+  fixtures.push(dir);
   for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), text);
   return dir;
 }
