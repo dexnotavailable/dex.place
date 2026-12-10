@@ -40,6 +40,8 @@ export interface RockP {
   bed?: number;
   /** Plants on ledges and the lip, 0..1 (default 0.6). */
   veg?: number;
+  /** Stretches of the lip [x0, x1, ...] where no bush or creeper hangs (where water spills over it). */
+  bare?: number[];
   /** Extra shade over the whole face, 0..1 (default 0). */
   shade?: number;
   /** Atmospheric gorge haze (0..1) for distant canyon walls so foreground arches stand out cleanly. */
@@ -347,6 +349,8 @@ function build(p: RockP, seed: number): Built {
       const k = r(), rr = r(), sd = Math.floor(r() * 1e6);
       // never hang lip bushes or moss strands underwater beneath a lake surface
       if (p.water !== undefined && y > p.water + 6) continue;
+      // nor where a fall spills over the lip
+      if (p.bare) { let wet = false; for (let i = 0; i + 1 < p.bare.length; i += 2) if (x >= p.bare[i]! && x <= p.bare[i + 1]!) wet = true; if (wet) continue; }
       if (k < 0.34 * veg && patch > 0.5) plants.push({ kind: "bush", x, y: y + capH * 0.5, r: (4 + rr * 12 * rich) * (0.5 + (patch - 0.5) * 2), seed: sd });
       else if (k < 0.6 && patch > 0.3) plants.push({ kind: "strand", x, y: y + capH * 0.6, r: 6 + rr * 34 * rich * rich, seed: sd });
     }
@@ -421,7 +425,7 @@ function builtFor(p: RockP, seed: number): Built {
     const hit = bySeed.get(seed);
     if (hit) return hit;
   }
-  const key = `rock|${seed}|${p.top.length}|${p.top[0]}|${p.top[1]}|${p.top[p.top.length - 2]}|${p.top[p.top.length - 1]}|${p.bottom.length}|${p.bottom[0]}|${p.bottom[1]}|${p.rough}|${p.teeth}|${p.veg}|${p.cap}|${p.capH}|${p.col}|${p.bed}|${p.fadeY ?? ""}|${p.fadeH ?? ""}|${p.joinL ?? ""}|${p.joinR ?? ""}|${p.water ?? ""}|${p.forest?.join(",") ?? ""}`;
+  const key = `rock|${seed}|${p.top.length}|${p.top[0]}|${p.top[1]}|${p.top[p.top.length - 2]}|${p.top[p.top.length - 1]}|${p.bottom.length}|${p.bottom[0]}|${p.bottom[1]}|${p.rough}|${p.teeth}|${p.veg}|${p.cap}|${p.capH}|${p.col}|${p.bed}|${p.fadeY ?? ""}|${p.fadeH ?? ""}|${p.joinL ?? ""}|${p.joinR ?? ""}|${p.water ?? ""}|${p.forest?.join(",") ?? ""}|${p.bare?.join(",") ?? ""}`;
   const res = cached(key, () => build(p, seed));
   if (!bySeed) { bySeed = new Map(); BUILT_WM.set(p, bySeed); }
   bySeed.set(seed, res);

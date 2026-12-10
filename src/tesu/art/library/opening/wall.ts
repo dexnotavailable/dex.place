@@ -63,6 +63,38 @@ function lipOf(p: WallP): number[] {
   });
 }
 
+/** Veils leaving the lip east of here start right at it (west of it they are tucked behind Gate Road's parapet). */
+const NOTCH_X = 1420;
+const NOTCH_D = 13;
+
+/**
+ * (critic r7 #18: "the three short cliff spouts still look like glass rods: rounded caps in the middle of the dirt
+ * band ... no notch") Where a veil leaves the lip east of NOTCH_X the lip dips in a notch, through the grass cap and
+ * the soil under it, a rounded trough as wide as the veil and a little more: the water spills through it.
+ */
+function notchesOf(all: Thread[]): (readonly [number, number])[] {
+  return all.filter((t) => t.lead && (t.vx ?? t.x) >= NOTCH_X).map((t) => [t.vx ?? t.x, (t.vw ?? 2) * 1.1 + 4] as const);
+}
+function notchedLip(p: WallP, all: Thread[]): number[] {
+  const leads = notchesOf(all);
+  return cached(`wall-lip-n|${p.w}|${p.lip ? p.lip.join(",") : ""}|${all.length}|${all[0]?.seed ?? 0}`, () => {
+    const base = lipOf(p);
+    const xs = new Set<number>();
+    for (let i = 0; i < base.length; i += 2) xs.add(base[i]!);
+    for (const [vx, hw] of leads) for (let x = Math.ceil(vx - hw - 3); x <= vx + hw + 3; x++) if (x >= 0 && x <= p.w) xs.add(x);
+    const out: number[] = [];
+    for (const x of [...xs].sort((a, b) => a - b)) {
+      let dip = 0;
+      for (const [vx, hw] of leads) {
+        const u = Math.abs(x - vx) / hw;
+        if (u < 1) dip = Math.max(dip, NOTCH_D * (1 - Math.pow(u, 6)));
+      }
+      out.push(x, yAt(base, x) + dip);
+    }
+    return out;
+  });
+}
+
 export function threadsOf(p: WallP, seed: number): Thread[] {
   return cached(`threads2|${seed}|${p.w}|${p.falls}`, () => {
     const r = rng(seed + 501);
@@ -150,9 +182,9 @@ function dropAt(ledges: [number, number][], below: number, seed: number): [numbe
   return [shift, wk, nearLedge];
 }
 
-export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -1, flowH = Infinity): void {
+export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -1, flowH = Infinity, all: Thread[] = threads): void {
   const b = c.buf;
-  const lip = lipOf(p);
+  const lip = notchedLip(p, all);
   const wide = c.d <= 0.36;
   const rawFadeY = p.fadeY ?? p.h * 0.6;
   const rawFadeH = p.fadeH ?? p.h * 0.2;
@@ -173,8 +205,10 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
   //    mossy cliff lip so twin arch waterfalls pour organically over the grass brow (zero mid-cliff horizontal cutoff!))
   const landAt = (x: number): number => (p.land && x >= p.land[0] && x <= p.land[1] ? p.land[2] : Infinity);
   const lipDrop = (x: number): number => {
+    // (east of NOTCH_X the notch carries the veil down through the cap: it starts at the notch's floor)
+    if (x >= NOTCH_X) return -2;
     if (wide) return x <= 180 ? 5 : x < 920 ? 106 : x < 1060 ? 106 - ((x - 920) / 140) * 98 : 8;
-    return x <= 180 ? 5 : x < 1260 ? 142 : x < 1420 ? 142 - ((x - 1260) / 160) * 134 : 8;
+    return x <= 180 ? 5 : x < 1260 ? 142 : 142 - ((x - 1260) / 160) * 134;
   };
   if (frame < 0) for (const t of threads) {
     if (!t.lead || !t.vw) continue;
@@ -187,7 +221,8 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
   }
   for (const t of threads) {
     const cxv = t.vx ?? t.x;
-    const top = yAt(lip, cxv) + lipDrop(cxv);
+    // (a thread through a notch starts on the notch's floor under it: the floor curves up at the notch's sides)
+    const top = cxv >= NOTCH_X ? Math.min(yAt(lip, t.x), yAt(lip, cxv) + 4) + lipDrop(cxv) : yAt(lip, cxv) + lipDrop(cxv);
     const end = wide
       ? Math.min(fadeY + fadeH * 0.85, top + (fadeY + fadeH - top) * (0.45 + 0.45 * t.life))
       : top + (fadeY + fadeH - top) * (0.15 + 0.85 * t.life) + 20;
@@ -201,7 +236,7 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
     const archVault = !wide && cxv > 180 && cxv < 1260;
     const Y0 = Math.max(b.oy, Math.floor(c.Y(top))), Y1 = Math.min(b.y1, Math.ceil(c.Y(Math.min(end, top + flowH, landStop))));
     // Smooth curved entry tucked beneath the overhanging moss lip (zero spiky jagged comb teeth)
-    const startBelow = t.veil !== undefined ? 2.5 + 4.5 * uVeil * uVeil + 1.4 * hash1(3, t.seed) : 1;
+    const startBelow = cxv >= NOTCH_X ? 0 : t.veil !== undefined ? 2.5 + 4.5 * uVeil * uVeil + 1.4 * hash1(3, t.seed) : 1;
     // Periodic 4-frame cascade cell length so frames 0..3 loop smoothly downward at 12 fps
     const L = 4 + Math.floor(hash1(t.seed, 3) * 4);
     const phase = (frame >= 0 ? frame : 0) * L;
@@ -220,7 +255,9 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
       // Tuck outer ribbons smoothly inside the veil sheet while keeping individual braids articulated
       const cx = t.veil !== undefined ? vc + (threadX(t, below) - vc) * wk * 0.90 + shift : threadX(t, below);
       // Bounded braided ribbon width (capped so deep chasm threads stay distinct sculpted streams; slightly fuller on Kagami west cove)
-      const lipTaper = Math.min(1, (below - startBelow + 2) / 9);
+      // (a veil through a notch leaves it at full width, a little fuller where it tips over, not a rounded cap)
+      const notched = cxv >= NOTCH_X;
+      const lipTaper = notched ? 1 + 0.3 * Math.max(0, 1 - (below - startBelow) / 8) : Math.min(1, (below - startBelow + 2) / 9);
       const coveFall = land < Infinity;
       const baseHalf = Math.min(coveFall ? 4.4 : 3.3, Math.max(0.85, (t.w * (coveFall ? 0.82 : 0.58) + (coveFall ? 0.55 : 0.34)) + Math.min(1.3, below * 0.0012))) * (0.75 + 0.25 * lipTaper);
       // Soft billowing mist taper over the bottom 44% of flowH (and wide-LOD end) so animated op.falls
@@ -414,7 +451,7 @@ export const wall = definePainter<WallP>("op.wall", {
     const rawFadeH = p.fadeH ?? p.h * 0.2;
     const rpKey = `wall-rock|${c.seed}|${p.w}|${p.h}|${wide ? 1 : 0}|${rawFadeY}|${rawFadeH}|${p.veg ?? ""}|${p.col ?? ""}|${p.bed ?? ""}|${p.lip ? p.lip.join(",") : ""}`;
     const rp = cached<RockP>(rpKey, () => {
-      const lip = lipOf(p);
+      const lip = notchedLip(p, threadsOf(p, c.seed));
       // (round 4, the critic: "a 65 px column with a straight left edge" at the catch's right edge)
       // its west end breaks back up the face block by block, each block's corner stepping in or
       // out by its own amount at its own height, so the wall ends in chunks, never a ruled column
@@ -438,6 +475,7 @@ export const wall = definePainter<WallP>("op.wall", {
         top: lip,
         bottom: [p.w + 20, lip[lip.length - 1]! + 30, p.w + 10, p.h, -10, p.h, ...west, -20, lip[1]! + 30],
         cap: "grass", capH: 9, rough: 10, teeth: 0.15, veg: p.veg ?? 0.72, shade: 0.14, haze: 0.30,
+        bare: notchesOf(threadsOf(p, c.seed)).flatMap(([vx, hw]) => [vx - hw - 4, vx + hw + 4]),
         // (round 5, the critic: "the blank lip face") smaller beds, so the face reads as bedded blocks with
         // lit ledges and dark joints even through the haze, not one smooth plate; chasmDepth deepens wet
         // basalt/granite slate contrast below Gate Road's arches so Shiraito Chasm pops dramatically!
@@ -474,7 +512,8 @@ export const falls = definePainter<FallsP>("op.falls", {
     return [x0, mn - 6, x1, Math.min((p.fadeY ?? p.h * 0.6) + (p.fadeH ?? p.h * 0.2) + 24, mx + 150 + (p.flowH ?? Infinity))];
   },
   paint(c, p) {
-    paintThreads(c, p, threadsOf(p, p.wallSeed).slice(p.from, p.to), p.frame ?? 0, p.flowH ?? Infinity);
+    const all = threadsOf(p, p.wallSeed);
+    paintThreads(c, p, all.slice(p.from, p.to), p.frame ?? 0, p.flowH ?? Infinity, all);
   },
 });
 
