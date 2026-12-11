@@ -157,10 +157,13 @@ function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0):
           // this line lies out over the water in long low tongues of itself, flat underneath and tapering at their
           // ends, with a few thin streaks lying further out, so its foot is broken instead of ruled along the horizon
           const reach = clamp((fbm(lx / 150, 0.5, seed + 49, 2) - 0.44) / 0.22, 0, 1);
-          const hang = 0.8 + 10 * reach * reach * (3 - 2 * reach) + (vnoise1(lx / 7, seed + 51) - 0.5) * 1.4;
+          // (critic r8 #5: "a faint 1 px bright line also still runs across it at y=585") only the tongues hang: where
+          // none reaches out the water runs up to the bank (a floor of 0.8 px, and the part row over the line the floor
+          // starts on, ruled the floor's whole first row)
+          const hang = -0.2 + 10 * reach * reach * (3 - 2 * reach) + (vnoise1(lx / 7, seed + 51) - 0.5) * 1.4;
           const streak = clamp((fbm(lx / 90, 2.5, seed + 53, 2) - 0.56) / 0.16, 0, 1);
           const sy = 13 + 6 * vnoise1(lx / 260, seed + 54);
-          if (ly < hang || Math.abs(ly - sy) < streak * 1.6) {
+          if ((ly >= 0 && ly < hang) || Math.abs(ly - sy) < streak * 1.6) {
             b.set(x, y, vnoise(lx / 11, ly / 3, seed + 52) > 0.64 ? C[2]! : C[3]!);
             continue;
           }
@@ -227,6 +230,62 @@ function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0):
     }
   }
 }
+
+/**
+ * A scrap of the bank torn loose (critic r8 #5: "the Western Pass fog bank is still dead still ... it reads as a backdrop
+ * card"): a low billow with a heaped top and a nearly flat underside, lying in the air over a sea's bank and drifting
+ * east as a sprite while the bank's plate stays put. Crisp: a lit rim, two body tones and a shaded underside in hard
+ * steps whose edges wander, no dither (the soft shader fog washed the bank's own crisp billows out). Its ends tear off
+ * into tatters. Anchor: the middle of its underside. Sizes in px of its plane.
+ */
+export interface ScudP {
+  /** Length, px. */
+  w: number;
+  /** Height of its heaped top at the middle, px. */
+  h: number;
+}
+
+export const scud = definePainter<ScudP>("op.scud", {
+  bounds(p) {
+    return [-p.w / 2 - 2, -p.h * 1.6 - 2, p.w / 2 + 2, p.h * 0.4 + 2];
+  },
+  paint(c, p) {
+    const b = c.buf, seed = c.seed, C = P.cloud;
+    const half = p.w / 2, hh = p.h;
+    const X0 = Math.max(b.ox, Math.floor(c.X(-half))), X1 = Math.min(b.x1, Math.ceil(c.X(half)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-hh * 1.6))), Y1 = Math.min(b.y1, Math.ceil(c.Y(hh * 0.4)));
+    // its heaped top at a column (px above the anchor): lumps at two scales on a swell thickest at the middle
+    const topAt = (lx: number): number => {
+      const al = lx / half;
+      if (Math.abs(al) >= 1) return -1;
+      const env = Math.pow(1 - al * al, 0.55);
+      return hh * env * (0.35 + 0.8 * vnoise1(lx / (hh * 1.1), seed + 1) + 0.4 * (vnoise1(lx / (hh * 0.4), seed + 2) - 0.5));
+    };
+    for (let x = X0; x < X1; x++) {
+      const lx = c.lx(x + 0.5);
+      const al = lx / half;
+      if (Math.abs(al) >= 1) continue;
+      const env = Math.pow(1 - al * al, 0.55);
+      // the ends tear into tatters: columns drop out in clumps, ever more of them toward the tips
+      if (vnoise1(lx / (hh * 0.45), seed + 4) > 0.2 + 1.3 * env) continue;
+      const top = topAt(lx);
+      if (top < 1) continue;
+      // the underside: nearly flat, sagging a little under the thick middle
+      const sag = hh * 0.22 * env * (0.4 + 0.6 * vnoise1(lx / (hh * 2.3), seed + 3));
+      // the sunward (upper left) faces of its lumps catch a wider rim
+      const rim = topAt(lx - 2) < top - 0.6 ? 2.4 : 1.3;
+      for (let y = Y0; y < Y1; y++) {
+        const ly = c.ly(y + 0.5);
+        if (ly < -top || ly > sag) continue;
+        const fromTop = ly + top, depth = fromTop / (top + sag);
+        const n = vnoise(lx / 5, ly / 2.5, seed + 5) - 0.5;
+        if (fromTop < rim) b.set(x, y, top > hh * env * 0.95 ? C[0]! : C[1]!);
+        else if (sag - ly < 1.4 + n * 1.2) b.set(x, y, C[3]!);
+        else b.set(x, y, depth < 0.5 + n * 0.3 ? C[1]! : C[2]!);
+      }
+    }
+  },
+});
 
 export const sea = definePainter<SeaP>("op.sea", {
   bounds(p) {

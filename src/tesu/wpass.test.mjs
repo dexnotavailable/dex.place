@@ -1,5 +1,6 @@
 // (critic r7 #8) The Western Pass sea: the fog bank's foot is broken over the water instead of ruled along the
-// horizon, and the painted open water beside the player carries blinking glints.
+// horizon, and the painted open water beside the player carries blinking glints. (critic r8 #5) No light row rules its
+// line, and scraps of its bank drift east over it.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildWorld } from "./world/index.ts";
@@ -43,4 +44,33 @@ test("Western Pass sea: under the bank's line its foot is broken (mist tongues a
   }
   const deep = reach.filter((r) => r >= 6).length / W, shallow = reach.filter((r) => r <= 2).length / W;
   assert.ok(deep > 0.08 && shallow > 0.2, `tongues reach 6+ px on ${(deep * 100).toFixed(0)}% of the line, open water within 2 px on ${(shallow * 100).toFixed(0)}%`);
+});
+
+test("Western Pass sea: no light row rules its line, whatever part of a px the line falls on (critic r8 #5)", () => {
+  // the floor starts on the row the line falls in; a 0.8 px floor under its tongues, and the bank's core thinner than a
+  // px sitting on the floor, painted that whole row light: "a faint 1 px bright line ... at y=585"
+  const light = new Set([P.cloud[0], P.cloud[1], P.cloud[2], P.cloud[3]]);
+  for (const fy of [0.15, 0.6, 0.9]) {
+    const b = new IdxBuf(W, 8, X0, -4, 1);
+    pt.paint(ctxFor(b, 1, 0, fy, sea.seed), sea.p);
+    // the row over the line and the row holding it (its part px over the line, the rest under): before, 87 to 100% light
+    for (const row of [3, 4]) {
+      let n = 0;
+      for (let x = 0; x < W; x++) if (light.has(b.px[row * W + x])) n++;
+      assert.ok(n / W < 0.8, `line at +${fy}, row ${row - 4}: ${(100 * n / W).toFixed(0)}% light mist`);
+    }
+  }
+});
+
+test("Western Pass fog bank: scraps of it drift east and wrap where nothing shows them (critic r8 #5)", () => {
+  const rate = 0.28;
+  const scuds = world.sprites.filter((s) => s.id.startsWith("wpass-scud-"));
+  assert.ok(scuds.length >= 5, `${scuds.length} scraps`);
+  for (const s of scuds) {
+    assert.ok(s.kind === "op.scud" && s.plane === "mid" && s.under && s.drift > 1.5 && s.drift < 5, `${s.id}: drifting under the mid plate`);
+    const [a, b] = s.path.map((v) => v * rate);
+    // west end past the leftmost camera's frame (mid x -690); east end in the Western Pass stacks' great cone (625..775)
+    assert.ok(a <= -1400, `${s.id}: wraps in from mid x ${a.toFixed(0)}`);
+    assert.ok(b - s.p.w / 2 >= 640 && b + s.p.w / 2 <= 760, `${s.id}: wraps out at mid x ${b.toFixed(0)}, inside the cone`);
+  }
 });

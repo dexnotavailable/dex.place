@@ -1160,10 +1160,15 @@ export function mistBank(c: PaintCtx, x0: number, x1: number, by: number, mh: nu
     const hang = Math.max(0, floor - by) * clamp(Math.pow(clamp(Math.min(lx - x0, x1 - lx) / (o.taper ?? mh * 4), 0, 1), 0.7) * 1.15 + (vnoise1(lx / (mh * 0.9), seed + 35) - 0.5) * 0.3, 0, 1);
     // (and the whole bank frays out over its last stretch, its end never a ruled vertical)
     const fray0 = clamp((Math.min(lx - x0, x1 - lx) - mh * (0.4 + 1.6 * vnoise1(lx / (mh * 0.7), seed + 36))) / (mh * 2.5), 0, 1);
+    // (critic r8 #5: "a faint 1 px bright line also still runs across it at y=585") off the lake a bank lying on a sea's
+    // floor sat on it with its core everywhere, and where the core is thinner than a px only its bottom row was left: one
+    // light row ruled along the whole floor. Its lumps lift off the floor by 0 to 3 px in stretches instead
+    const footUp = thin > 0 && onLake < 0.4 ? Math.max(0, mh * 0.2 * (vnoise1(lx / (mh * 0.8), seed + 38) + 0.5 * vnoise1(lx / (mh * 0.25), seed + 39)) - mh * 0.12) : 0;
     for (let y = Math.max(Yt, b.oy); y < Math.min(Yb, b.y1); y++) {
       const a0 = by - c.ly(y + 0.5);
       const a = a0 - fl;
       const low = a0 - (by - floor);
+      if (footUp > 0 && a0 >= 0 && a0 < footUp) continue;
       // density: 1 at the core's top, 0 at the zone's top, broken by billows at two scales
       let cov: number;
       if ((a0 < 0 && -a0 > hang) || fray0 <= 0) cov = 0;
