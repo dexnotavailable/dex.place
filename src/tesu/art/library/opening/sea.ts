@@ -287,6 +287,90 @@ export const scud = definePainter<ScudP>("op.scud", {
   },
 });
 
+/**
+ * A bank of cumulus lying on a far waterline (critic r8 #6: "the stone beast's legs still dissolve: hard horizontal grey
+ * bands cross the lower legs ... the legs end in a 1 px checker fade ... no feet ... cut off at the shins"; "fixed would
+ * look like the legs ending behind an opaque cloud bank with a clustered top edge"). Opaque: domes of cloud overlapping
+ * along it, each shaded as its own round form lit from the upper left (a lit rim, two body tones and a cool shade), so its
+ * top is a row of heaped clusters, never a level band; its foot cools into the haze on the line. Hard steps, no dither.
+ * Its ends sink over `taper`. Anchor: the left end of its base, on the waterline. Sizes in px of its plane.
+ */
+export interface CloudBankP {
+  w: number;
+  /** Typical height of its domes over the line, px. */
+  h: number;
+  /** Its ends sink over this many px (default 160). */
+  taper?: number;
+}
+
+export const cloudbank = definePainter<CloudBankP>("op.cloudbank", {
+  bounds(p) {
+    return [-2, -p.h * 1.7 - 2, p.w + 2, 4];
+  },
+  paint(c, p) {
+    const b = c.buf, seed = c.seed, C = P.cloud;
+    const hh = p.h, taper = p.taper ?? 160, cs = hh * 1.35;
+    const X0 = Math.max(b.ox, Math.floor(c.X(0))), X1 = Math.min(b.x1, Math.ceil(c.X(p.w)));
+    const Y0 = Math.max(b.oy, Math.floor(c.Y(-hh * 1.7))), Y1 = Math.min(b.y1, Math.ceil(c.Y(3)));
+    // the domes near a column: [centre, half width, height, z]
+    const domes = (lx: number): [number, number, number, number][] => {
+      const out: [number, number, number, number][] = [];
+      const j0 = Math.floor(lx / cs);
+      for (let j = j0 - 2; j <= j0 + 2; j++) {
+        for (let k = 0; k < 2; k++) {
+          const cx = (j + hash1(j * 2 + k, seed + 1)) * cs;
+          const r = hh * (0.55 + 0.75 * hash1(j * 2 + k, seed + 2));
+          const ends = Math.pow(clamp(Math.min(cx, p.w - cx) / taper, 0, 1), 0.8);
+          // the clusters: heaped where a slow swell runs high, lower between
+          const swell = 0.85 + 0.3 * vnoise1(cx / (hh * 7), seed + 3);
+          const H = hh * (0.7 + 0.45 * hash1(j * 2 + k, seed + 4)) * swell * ends;
+          if (H < 2 || Math.abs(lx - cx) >= r) continue;
+          out.push([cx, r, H, hash1(j * 2 + k, seed + 5)]);
+        }
+      }
+      return out;
+    };
+    for (let x = X0; x < X1; x++) {
+      const lx = c.lx(x + 0.5);
+      if (lx < 0 || lx > p.w) continue;
+      const ds = domes(lx);
+      for (let y = Y0; y < Y1; y++) {
+        const ly = c.ly(y + 0.5);
+        const a = -ly; // height over the line
+        // the front-most dome holding this px
+        let best: [number, number, number, number] | null = null, ins = 0;
+        for (const d of ds) {
+          const u = (lx - d[0]) / d[1];
+          const top = d[2] * Math.sqrt(Math.max(0, 1 - u * u)) * (1 + 0.08 * (vnoise1(lx / 3.5, seed + 6) - 0.5));
+          if (a >= top) continue;
+          if (!best || d[3] > best[3]) { best = d; ins = top - a; }
+        }
+        // under the domes the bank's body lies on the line, its top wandering: in the dips between domes it is still
+        // well over the haze lying on the line (whatever stands in the bank ends in cloud, never in that haze's edge)
+        const ends = Math.pow(clamp(Math.min(lx, p.w - lx) / taper, 0, 1), 0.8);
+        const body = hh * (0.68 + 0.16 * vnoise1(lx / (hh * 0.5), seed + 7)) * ends;
+        if (!best) {
+          // (its top rim a step lighter, its foot cooling into the haze)
+          if (a < body) b.set(x, y, body - a < 1.3 ? C[1]! : a < 2 + 2 * vnoise1(lx / 9, seed + 9) ? C[3]! : C[2]!);
+          continue;
+        }
+        const u = (lx - best[0]) / best[1], v = clamp(a / best[2], 0, 1);
+        // lit from the upper left
+        const L = -0.55 * u + 0.85 * v;
+        const n = (vnoise(lx / 4, a / 2.5, seed + 8) - 0.5) * 0.25;
+        let col: number;
+        if (ins < 1.3 && L > 0.15) col = C[0]!;
+        else if (L + n > 0.45) col = C[1]!;
+        else if (L + n > -0.05) col = C[2]!;
+        else col = C[3]!;
+        // its foot cools into the haze on the line
+        if (a < 2 + 2 * vnoise1(lx / 9, seed + 9) && col !== C[3]) col = C[2]!;
+        b.set(x, y, col);
+      }
+    }
+  },
+});
+
 export const sea = definePainter<SeaP>("op.sea", {
   bounds(p) {
     if (p.glint) return [0, 0, Math.min(p.w, (p.wetFrom ?? p.w) + 360), (p.wetFloor ?? 0) * 1.8 + 2];

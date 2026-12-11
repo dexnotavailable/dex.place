@@ -74,3 +74,19 @@ test("Western Pass fog bank: scraps of it drift east and wrap where nothing show
     assert.ok(b - s.p.w / 2 >= 640 && b + s.p.w / 2 <= 760, `${s.id}: wraps out at mid x ${b.toFixed(0)}, inside the cone`);
   }
 });
+
+test("the far Walker wades into a cloud bank the whole length of its wade, never into the haze band's edge (critic r8 #6)", () => {
+  const bank = world.sprites.find((s) => s.id === "walker-cloudbank");
+  const walker = world.sprites.find((s) => s.kind === "frames" && s.plane === "far" && Array.isArray(s.path) && s.stepMove);
+  assert.ok(bank && walker, "the bank and the Walker");
+  const rf = 0.08;
+  assert.ok(bank.plane === "far" && !bank.under && bank.kind === "op.cloudbank", "on the far plane, over the plate the Walker is drawn under");
+  // its legs reach some 130 far px either side of its anchor; the haze band on the line covers up to about 28 px
+  const [a, b] = walker.path.map((v) => v * rf);
+  const x0 = Math.floor(a - 140 - bank.x * rf), x1 = Math.ceil(b + 140 - bank.x * rf);
+  const buf = new IdxBuf(x1 - x0, 1, x0, -31, 1);
+  painter("op.cloudbank").paint(ctxFor(buf, 1, 0, 0, bank.seed), bank.p);
+  let n = 0;
+  for (let i = 0; i < buf.w; i++) if (buf.px[i]) n++;
+  assert.equal(n, buf.w, `the bank stands 30 px over the line along far x ${(a - 140).toFixed(0)} to ${(b + 140).toFixed(0)} (${buf.w - n} px short)`);
+});

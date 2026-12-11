@@ -608,4 +608,12 @@ export function kagamiBackdrop(b: WorldBuilder): void {
 export function kagamiWade(b: WorldBuilder): void {
   wadeSprites(b, WALKER, seed1);
   // (round 6: the torn wisps in front of the giant are veils of the far fog now, WALKER_VEILS)
+  // (critic r8 #6: "the stone beast's legs still dissolve: hard horizontal grey bands cross the lower legs ... the legs
+  // end in a 1 px checker fade ... no feet ... cut off at the shins"; "fixed would look like the legs ending behind an
+  // opaque cloud bank with a clustered top edge") a bank of cumulus lying on the far waterline the whole length of its
+  // wade (far x 540 to 2040, its legs some 130 px either side), drawn after it and its wake: the shins go into the bank's
+  // heaped domes, over the haze band whose dithered edge used to cut them off. A sprite, not part of the plate, for a
+  // haze of its own like the Walker's (the plate's far haze washed it into the sky); one frame, it does not move.
+  const rf = PLANES.far.rate;
+  b.sprite({ id: "walker-cloudbank", plane: "far", kind: "op.cloudbank", x: 230 / rf, y: LAKE_Y, p: { w: 2140, h: 46 }, frames: 1, fps: 1, fade: 0.3, reflect: true, seed: seed1(390) });
 }
