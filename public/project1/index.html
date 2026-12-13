@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NB3 Live2D Studio — Dual Character Showcase</title>
+  <link rel="stylesheet" href="/project1/styles.css" />
+</head>
+<body>
+  <div id="app" class="studio-shell">
+    <div id="stage-backdrop" class="stage-backdrop theme-nyx"></div>
+
+    <main class="stage-viewport" id="stage-viewport">
+      <canvas id="gl-canvas"></canvas>
+      <canvas id="vfx-canvas"></canvas>
+
+      <!-- Top Floating Switcher & Telemetry -->
+      <header class="hud-top">
+        <div class="brand-cluster">
+          <div class="brand-mark">NB3</div>
+          <div class="brand-meta">
+            <span class="brand-title">LIVE2D STUDIO</span>
+            <span class="brand-sub" id="model-subtitle">Nano Banana 3 · Zero-SDK WebGL2</span>
+          </div>
+        </div>
+
+        <div class="char-switcher" role="tablist" aria-label="Character Selector">
+          <button class="char-pill active" data-model="char_nyx" id="btn-char-nyx">
+            <span class="dot dot-nyx"></span>
+            <span>Nyx</span><span class="pill-long"> · Full Character</span>
+          </button>
+          <button class="char-pill" data-model="scene_pyra" id="btn-char-pyra">
+            <span class="dot dot-pyra"></span>
+            <span>Pyra</span><span class="pill-long"> · Full Scene</span>
+          </button>
+        </div>
+
+        <div class="telemetry-bar">
+          <span class="badge" id="fps-badge">60 FPS</span>
+          <span class="badge hide-mobile" id="parts-badge">-- PARTS</span>
+          <span class="badge reaction-badge hide-mobile" id="reaction-badge">Ready</span>
+        </div>
+      </header>
+
+      <!-- Bottom Floating Quick Action Dock -->
+      <div class="hud-bottom">
+        <div class="dock-group">
+          <button class="dock-btn" id="btn-hop" title="Trigger Hop / Full Cascaded Physics (Space)">Bounce</button>
+          <button class="dock-btn" id="btn-gust" title="Trigger Wind Gust">Gust</button>
+          <button class="dock-btn hide-mobile" id="btn-bust" title="Test Bust Jiggle">Bust</button>
+          <button class="dock-btn hide-mobile" id="btn-thigh" title="Test Thigh Jiggle">Thigh</button>
+        </div>
+        <div class="dock-divider"></div>
+        <div class="dock-group">
+          <button class="dock-btn toggle" id="btn-explode" title="2.5D Exploded Layer Inspector (E)">Explode<span class="hide-mobile"> [E]</span></button>
+          <button class="dock-btn toggle hide-mobile" id="btn-wire" title="Deformable Mesh Wireframe (W)">Mesh [W]</button>
+          <button class="dock-btn toggle hide-mobile" id="btn-hitbox" title="Interactive Hitbox Zones (H)">Hitboxes [H]</button>
+          <button class="dock-btn hide-mobile" id="btn-reset" title="Reset Camera (R)">Reset [R]</button>
+          <button class="dock-btn mobile-drawer-btn" id="btn-drawer" aria-expanded="false">Controls</button>
+        </div>
+      </div>
+
+      <div class="stage-hint" id="stage-hint">
+        Tap or drag head, bust, thighs, or cloth · Pinch/scroll zoom · Keys: E / W / H / R / Space
+      </div>
+    </main>
+
+    <!-- Backdrop for mobile drawer -->
+    <div class="drawer-scrim" id="drawer-scrim"></div>
+
+    <!-- Right Rail (Desktop) / Slide-up Sheet (Phone) -->
+    <aside class="control-rail" id="control-rail">
+      <div class="mobile-sheet-header">
+        <div class="sheet-grabber"></div>
+        <div class="sheet-title-row">
+          <span class="sheet-title">Studio Controls</span>
+          <button class="sheet-close" id="btn-drawer-close">Done</button>
+        </div>
+      </div>
+
+      <section class="panel-card show-mobile-only">
+        <div class="panel-head">
+          <h2>Quick Physics &amp; Inspect</h2>
+          <span class="hint-tag" id="mobile-reaction-tag">Tap body zones</span>
+        </div>
+        <div class="chip-grid">
+          <button class="chip" id="m-btn-bust">Bust Jiggle</button>
+          <button class="chip" id="m-btn-thigh">Thigh Jiggle</button>
+          <button class="chip" id="m-btn-wire">Mesh Wireframe</button>
+          <button class="chip" id="m-btn-hitbox">Show Hitboxes</button>
+          <button class="chip" id="m-btn-reset">Reset View</button>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-head">
+          <h2>Animation States</h2>
+          <span class="hint-tag">Studio FSM</span>
+        </div>
+        <div class="chip-grid" id="state-grid">
+          <button class="chip active" data-state="idle">Idle</button>
+          <button class="chip" data-state="breeze">Breeze</button>
+          <button class="chip" data-state="delight">Delight</button>
+          <button class="chip" data-state="shy">Shy / Blush</button>
+          <button class="chip" data-state="smug">Smug / Pose</button>
+          <button class="chip" data-state="combat">Combat</button>
+          <button class="chip" data-state="talk">Talk / Lip-Sync</button>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-head">
+          <h2>Facial Expressions</h2>
+          <span class="hint-tag">Blend / Swap</span>
+        </div>
+        <div class="chip-grid" id="expr-grid">
+          <button class="chip active" data-expr="auto">Auto</button>
+          <button class="chip" data-expr="open">Open Eyes</button>
+          <button class="chip" data-expr="closed">Serene Closed</button>
+          <button class="chip" data-expr="smile">Happy Smile</button>
+          <button class="chip" data-expr="wink">Wink</button>
+          <button class="chip" data-expr="shy">Flustered</button>
+          <button class="chip" data-expr="smug">Smug</button>
+          <button class="chip" data-expr="surprised">Surprised</button>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-head">
+          <h2>Studio Physics Tuner</h2>
+          <span class="hint-tag">Live 60 FPS</span>
+        </div>
+        <div class="sliders">
+          <label class="slider-row">
+            <span>Bust Jiggle</span>
+            <input type="range" id="sl-bust" min="0" max="2.0" step="0.05" value="1.15" />
+            <output id="out-bust">1.15×</output>
+          </label>
+          <label class="slider-row">
+            <span>Thigh Softness</span>
+            <input type="range" id="sl-thigh" min="0" max="2.0" step="0.05" value="1.10" />
+            <output id="out-thigh">1.10×</output>
+          </label>
+          <label class="slider-row">
+            <span>Hair Layer Flow</span>
+            <input type="range" id="sl-hair" min="0" max="2.0" step="0.05" value="0.95" />
+            <output id="out-hair">0.95×</output>
+          </label>
+          <label class="slider-row">
+            <span>Cloth &amp; Drapes</span>
+            <input type="range" id="sl-cloth" min="0" max="2.0" step="0.05" value="0.95" />
+            <output id="out-cloth">0.95×</output>
+          </label>
+          <label class="slider-row">
+            <span>Wind Turbulence</span>
+            <input type="range" id="sl-wind" min="0" max="2.0" step="0.05" value="0.70" />
+            <output id="out-wind">0.70×</output>
+          </label>
+          <label class="slider-row">
+            <span>Breath Depth</span>
+            <input type="range" id="sl-breath" min="0" max="2.0" step="0.05" value="1.00" />
+            <output id="out-breath">1.00×</output>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel-card">
+        <div class="panel-head">
+          <h2>Live Capture</h2>
+          <span class="hint-tag">100% Local</span>
+        </div>
+        <div class="capture-row">
+          <button class="cap-btn" id="btn-mic">Mic Lip-Sync</button>
+          <button class="cap-btn" id="btn-cam">Webcam ARKit 52</button>
+        </div>
+        <div class="meter-wrap" id="mic-meter-wrap" hidden>
+          <div class="meter-bar" id="mic-meter"></div>
+        </div>
+        <video id="cam-video" autoplay playsinline muted hidden></video>
+      </section>
+
+      <section class="panel-card compact">
+        <div class="panel-head">
+          <h2>Layer Stack</h2>
+          <span class="hint-tag" id="layer-count-tag">0 parts</span>
+        </div>
+        <div class="layer-list" id="layer-list"></div>
+      </section>
+    </aside>
+  </div>
+
+  <script type="module" src="/project1/app.js"></script>
+</body>
+</html>
