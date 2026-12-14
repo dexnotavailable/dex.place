@@ -1,42 +1,77 @@
-export interface RoleItem {
-  readonly num: string;
-  readonly tag: string;
-  readonly studio: string;
-  readonly role: string;
-  readonly punch: string;
-  readonly topQuote: string;
-  readonly topProof: string;
-  readonly accent: "scarlet" | "gold" | "jade" | "lagoon";
-  readonly url: string;
-  readonly quotes: readonly string[];
-  readonly match: readonly string[];
-}
-
-export interface ParallaxPlane {
-  readonly id: string;
-  readonly label: string;
-  readonly rate: string;
-  readonly shiftPx: number;
-  readonly haze: string;
-  readonly role: string;
-  readonly color: string;
-}
-
-export interface ShowcaseTab {
-  readonly id: string;
-  readonly label: string;
+export interface GameRefCard {
+  readonly title: string;
+  readonly cite: string;
+  readonly takeaway: string;
   readonly img: string;
-  readonly badge: string;
-  readonly caption: string;
+  readonly accent: string;
+}
+
+export const GAME_REFS: readonly GameRefCard[] = [
+  {
+    title: "Nine Sols",
+    cite: "Red Candle Games (2024)",
+    takeaway: "Taoist ink-fantasy & sharp combat rhythm.",
+    img: "/presentation/refs/ref_nine_sols.jpg",
+    accent: "#c9304f",
+  },
+  {
+    title: "Hollow Knight",
+    cite: "Team Cherry (2017); Fagerholt & Lorentzon (2009)",
+    takeaway: "Snappy movement & zero-clutter diegetic UI.",
+    img: "/presentation/refs/ref_hollow_knight.jpg",
+    accent: "#12549c",
+  },
+  {
+    title: "Eastward",
+    cite: "Pixpil (2021); Francis (2021)",
+    takeaway: "Crisp 1:1 pixel art + warm dynamic lighting.",
+    img: "/presentation/refs/ref_eastward.jpg",
+    accent: "#b45309",
+  },
+  {
+    title: "Journey",
+    cite: "thatgamecompany (2012)",
+    takeaway: "Giant architectural scale & quiet mist.",
+    img: "/presentation/refs/ref_journey.jpg",
+    accent: "#0b7258",
+  },
+  {
+    title: "Dead Cells",
+    cite: "Motion Twin (2018); Vasseur (2018)",
+    takeaway: "Why I tested 3D-to-pixel bakes first.",
+    img: "/presentation/refs/ref_dead_cells.jpg",
+    accent: "#574b66",
+  },
+];
+
+export interface ScenePass {
+  readonly step: string;
+  readonly title: string;
+  readonly note: string;
+  readonly img: string;
+  readonly accent: string;
 }
 
 export interface DemoStop {
   readonly num: string;
-  readonly time: string;
   readonly label: string;
   readonly href: string;
-  readonly hint: string;
-  readonly fallbackImg: string;
+  readonly previewImg: string;
+  readonly caption: string;
+}
+
+export interface StudioRole {
+  readonly studio: string;
+  readonly role: string;
+  readonly skill: string;
+  readonly accent: string;
+}
+
+export interface StoryStep {
+  readonly month: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly accent: string;
 }
 
 export interface HarvardRef {
@@ -47,178 +82,130 @@ export interface HarvardRef {
 export interface SlideMeta {
   readonly index: number;
   readonly shortTitle: string;
-  readonly theme: "dark" | "light";
   readonly timing: string;
   readonly notes: readonly string[];
 }
 
-export const ROLES: readonly RoleItem[] = [
+export const SCENE_PASSES: readonly ScenePass[] = [
   {
-    num: "01",
-    tag: "GRAD ENTRY",
-    studio: "Zynga (Take-Two)",
-    role: "Technical Artist Intern",
-    punch: "Asset integration, sprite VFX, lighting & Git.",
-    topQuote: "\"Integrating art assets (2D/3D), animations, VFX & environment lighting.\"",
-    topProof: "12 continuous WebGL2 zones, 69 VFX sheets, px_fast.py & 844 commits.",
-    accent: "jade",
-    url: "https://job-boards.greenhouse.io/zyngaearlycareers/jobs/6275160004",
-    quotes: [
-      "\"Integrating art assets (prefabs 2D and 3D), animations, VFX in the game.\"",
-      "\"Ability in creating and managing game environment, lighting, optimizations.\"",
-      "\"Ability to script in languages for relevant applications\" + \"Git and version control.\"",
-    ],
-    match: [
-      "12 continuous WebGL2 zones integrated via TypeScript 7 & Vite 8.3 Rolldown.",
-      "69 timed pixel VFX sheets + custom px_fast.py Python palette quantization.",
-      "844 disciplined Git commits & 931 passing automated node:test checks.",
-    ],
+    step: "PASS 01",
+    title: "Sky & Far Mist",
+    note: "P0 sky, sun & P1 far karst",
+    img: "/presentation/breakdowns/scene_p1_unlit_silhouette.png",
+    accent: "#574b66",
   },
   {
-    num: "02",
-    tag: "APAC VFX",
-    studio: "Nex (Hong Kong)",
-    role: "VFX Artist",
-    punch: "Slashes, dashes, hitstop rhythm & lantern light.",
-    topQuote: "\"Real-time visual effects (slashes, dashes) & environmental lighting.\"",
-    topProof: "4-hit melee chain, burst dash, Q/E VFX, hitstop & Hoài Phố glow under 8 ms.",
-    accent: "scarlet",
-    url: "https://job-boards.greenhouse.io/nex/jobs/5432578008",
-    quotes: [
-      "\"Implement real-time visual effects (e.g., impact feedback, slashes, dashes).\"",
-      "\"Collaborate with designers to amplify game feel, ensuring player actions are satisfying.\"",
-      "\"Enhance environmental storytelling through lighting, VFX, and dynamic world elements.\"",
-    ],
-    match: [
-      "Zhusha 4-hit melee chain (m1_1..m1_4), burst dash, Q skill burst & E bolt.",
-      "69 dedicated VFX sheets (1,929 frames) tuned with hitstop & micro-screenshake.",
-      "Planar water reflections, swaying Hoài Phố lanterns & depth fog under 8 ms.",
-    ],
+    step: "PASS 02",
+    title: "Mid & Architecture",
+    note: "P2 waterfalls & P3 structures",
+    img: "/presentation/breakdowns/scene_p2_bounds_wireframe.png",
+    accent: "#12549c",
   },
   {
-    num: "03",
-    tag: "SEA AAA",
-    studio: "Riot Games (SG)",
-    role: "Rendering Tech Artist II",
-    punch: "GLSL shaders, stylized lighting & GPU budgets.",
-    topQuote: "\"GLSL shaders, stylized content pipelines & in-game memory budgets.\"",
-    topProof: "Custom WebGL2 renderer, gl.NEAREST contract, p95 7.4-7.9 ms @ 60 Hz.",
-    accent: "gold",
-    url: "https://www.riotgames.com/en/work-with-us/job/8142698/rendering-technical-artist-ii-league-of-legends-contract-singapore",
-    quotes: [
-      "\"Read, write, and debug common real-time shader languages such as HLSL and GLSL.\"",
-      "\"Understanding of stylized, hand-painted content pipelines and lighting direction.\"",
-      "\"Manage in-game memory budgets, profile shader cost, and document artist workflows.\"",
-    ],
-    match: [
-      "Custom WebGL2 / GLSL renderer (gl.ts) with KHR_parallel_shader_compile.",
-      "Strict gl.NEAREST pixel-art material rules & 6-plane parallax depth haze.",
-      "p95 = 7.4-7.9 ms @ 60 Hz headroom + A2 industry Making-Of documentation.",
-    ],
+    step: "PASS 03",
+    title: "Play Plane & Colliders",
+    note: "P4 jetty, cast & live hitboxes",
+    img: "/presentation/breakdowns/scene_p3_water_reflection_zoom.png",
+    accent: "#0b7258",
   },
   {
-    num: "04",
-    tag: "CREATIVE WEB",
-    studio: "Stripe Creative Lab",
-    role: "Creative Engineer",
-    punch: "Public interactive web graphics built from scratch.",
-    topQuote: "\"Technically ambitious work: experimental sites, realtime graphics, games.\"",
-    topProof: "Live playable browser world at dex.place with scroll-down site & 931 tests.",
-    accent: "lagoon",
-    url: "https://stripe.com/careers/listing/creative-engineer-stripe-creative-lab/8283782",
-    quotes: [
-      "\"A portfolio of technically ambitious work: experimental websites, realtime graphics, games.\"",
-      "\"Independently building and shipping public-facing web experiences.\"",
-      "\"High bar for performance, reliability, usability, and craft.\"",
-    ],
-    match: [
-      "Live playable stylized browser game mounted directly at https://dex.place.",
-      "Dual-layer architecture: playable Tesu on top + instant scroll-down portfolio.",
-      "Zero external tracking, reduced-motion fallbacks & 931/931 automated tests.",
-    ],
-  },
-];
-
-export const PARALLAX_PLANES: readonly ParallaxPlane[] = [
-  { id: "P0", label: "SKY", rate: "0.02x", shiftPx: -6, haze: "0% haze", role: "Sunlit clouds, sun & celestial horizon", color: "#1c9bef" },
-  { id: "P1", label: "FAR", rate: "0.08x", shiftPx: -18, haze: "62% sky", role: "Colossal walker & distant karst ridges", color: "#5ab2a7" },
-  { id: "P2", label: "MID", rate: "0.28x", shiftPx: -38, haze: "40% sky", role: "Mid-lake waterfalls & floating shrines", color: "#83ccbf" },
-  { id: "P3", label: "BACK", rate: "0.62x", shiftPx: -64, haze: "17% depth", role: "Palace wings, timber rafters & arches", color: "#f3bd41" },
-  { id: "P4", label: "PLAY", rate: "1.00x", shiftPx: -94, haze: "1:1 pixel", role: "Zhusha, 28/29 NPCs, collision & 69 VFX", color: "#ee4c31" },
-  { id: "P5", label: "NEAR", rate: "1.35x", shiftPx: -130, haze: "30% ink", role: "Foreground reeds & bridge silhouettes", color: "#c9304f" },
-];
-
-export const SHOWCASE_TABS: readonly ShowcaseTab[] = [
-  {
-    id: "bout",
-    label: "PRIZE COURT",
-    img: "/presentation/shots/05_prize_court_bout.png",
-    badge: "DOWNLOAD = BOUT",
-    caption: "Ring Herald Bao's gong for a zero-loss boss clash before unlocking any download (28/29 cast live).",
-  },
-  {
-    id: "hall",
-    label: "HALL 1F",
-    img: "/presentation/shots/04_hall_diegetic_stations.png",
-    badge: "7 DIEGETIC STATIONS",
-    caption: "Portfolio sections live as physical world furniture. Moon Gate frames the Prize Court gong outside.",
-  },
-  {
-    id: "gallery",
-    label: "2F ORIGINAL ART",
-    img: "/presentation/shots/10_hall_long_gallery.png",
-    badge: "100% NON-AI PAINTINGS",
-    caption: "8 of my 9 original /gallery/ paintings hung diegetically along the Hall of Works 2F Long Gallery.",
-  },
-  {
-    id: "combat",
-    label: "COMBAT & VFX",
-    img: "/presentation/shots/08_zhusha_combat_vfx.png",
-    badge: "69 VFX SHEETS",
-    caption: "4-hit melee, burst dash (K/X), Q/E skills with hitstop, screenshake & live lake reflections.",
+    step: "PASS 04",
+    title: "Reflections & Final",
+    note: "Water ripples, fog & P5 reeds",
+    img: "/presentation/breakdowns/scene_p4_final_lit.png",
+    accent: "#c9304f",
   },
 ];
 
 export const DEMO_STOPS: readonly DemoStop[] = [
   {
     num: "01",
-    time: "0:00-0:35",
-    label: "Kagami Opening & Water",
+    label: "Opening",
     href: "/",
-    hint: "Ofuda drop, planar reflections & NEAREST scale",
-    fallbackImg: "/presentation/shots/02_kagami_reflections.png",
+    previewImg: "/presentation/shots/02_kagami_reflections.png",
+    caption: "Ofuda plunge into Kagami Lake: 3-slice water reflections and scroll-down portfolio",
   },
   {
     num: "02",
-    time: "0:35-1:15",
-    label: "Combat Feel & 69 VFX",
-    href: "/tesu/?skip&at=catch",
-    hint: "4-hit combo, K/X dash, Q/E & hitstop",
-    fallbackImg: "/presentation/shots/08_zhusha_combat_vfx.png",
+    label: "Hall of Works",
+    href: "/tesu/?skip&at=hall-in",
+    previewImg: "/presentation/shots/04_hall_diegetic_stations.png",
+    caption: "Diegetic portfolio stations on 1F + eight original non-AI paintings in 2F Long Gallery",
   },
   {
     num: "03",
-    time: "1:15-1:55",
-    label: "Hall of Works (1F + 2F)",
-    href: "/tesu/?skip&at=hall-in",
-    hint: "Press F on stations & view 2F Long Gallery",
-    fallbackImg: "/presentation/shots/04_hall_diegetic_stations.png",
+    label: "Prize Court Boss",
+    href: "/tesu/?skip&at=court-gate",
+    previewImg: "/presentation/shots/05_prize_court_bout.png",
+    caption: "Ring Bao's gong to fight the Round 68 Imperial Guardian Lion for your downloads",
   },
   {
     num: "04",
-    time: "1:55-2:25",
-    label: "Prize Court Bout",
-    href: "/tesu/?skip&at=court-gate",
-    hint: "Ring Bao's gong for a zero-loss boss duel",
-    fallbackImg: "/presentation/shots/05_prize_court_bout.png",
+    label: "Hoài Phố",
+    href: "/tesu/?skip&at=hoai-pho",
+    previewImg: "/presentation/shots/06_hoaipho_lanterns.png",
+    caption: "Hội An inspired lantern bridge and warm wet mirror lagoon reflections",
   },
   {
     num: "05",
-    time: "2:25-3:00",
-    label: "Hoài Phố & Legacy /world/",
-    href: "/tesu/?skip&at=hoai-pho",
-    hint: "Lagoon lanterns (20s) then Rosace pivot (15s)",
-    fallbackImg: "/presentation/shots/06_hoaipho_lanterns.png",
+    label: "Old Rosace",
+    href: "/world/",
+    previewImg: "/presentation/shots/09_legacy_rosace_world.png",
+    caption: "Legacy September Blender-baked prototype kept live to show why we pivoted",
+  },
+];
+
+export const STUDIO_ROLES: readonly StudioRole[] = [
+  {
+    studio: "Zynga (Take-Two)",
+    role: "Technical Artist Intern",
+    skill: "Sprite integration, VFX sheets, lighting & Git discipline.",
+    accent: "#0b7258",
+  },
+  {
+    studio: "Nex (Hong Kong)",
+    role: "VFX Artist",
+    skill: "Combat slashes, dashes, hitstop rhythm & lantern glow.",
+    accent: "#c9304f",
+  },
+  {
+    studio: "Riot Games (SG)",
+    role: "Rendering Tech Artist",
+    skill: "Stylized pixel lighting, water shaders & 60 FPS budgets.",
+    accent: "#b45309",
+  },
+  {
+    studio: "Stripe Creative Lab",
+    role: "Creative Engineer",
+    skill: "Playable browser world mounted over a real public site.",
+    accent: "#12549c",
+  },
+];
+
+export const STORY_STEPS: readonly StoryStep[] = [
+  {
+    month: "SEP",
+    title: "21 Blender rooms (pain)",
+    detail: "Tested 3D-to-pixel room bakes in Rosace. One edit took an hour.",
+    accent: "#574b66",
+  },
+  {
+    month: "OCT",
+    title: "Scrapped it, built Tesu",
+    detail: "Oct 12 pivot to one continuous 12-zone pixel world with locked palette.",
+    accent: "#c9304f",
+  },
+  {
+    month: "NOV",
+    title: "Other modules held me hostage",
+    detail: "Zero repo commits while finishing parallel semester coursework.",
+    accent: "#b45309",
+  },
+  {
+    month: "DEC",
+    title: "Live world + Lion boss",
+    detail: "Shipped rippled water, 100% pixel HUD, Hall 2F gallery & Lion duel.",
+    accent: "#0b7258",
   },
 ];
 
@@ -230,12 +217,14 @@ export const HARVARD_REFS_COL1: readonly HarvardRef[] = [
   { lead: "Khronos Group. (2020)", rest: "WebGL KHR_parallel_shader_compile Extension Specification (Rev. 6). registry.khronos.org." },
   { lead: "Khronos Group. (2026)", rest: "WebGL 2.0 Specification. Ed. K. Gilbert. registry.khronos.org/webgl/specs/latest/2.0/." },
   { lead: "Lindgaard, G. et al. (2006)", rest: "'Attention web designers: You have 50 milliseconds to make a good first impression!', Behaviour & IT, 25(2), pp. 115-126." },
+  { lead: "Motion Twin. (2018)", rest: "Dead Cells [Video game]. Bordeaux: Motion Twin." },
   { lead: "Nijman, J.W. (2013)", rest: "The Art of Screenshake [Video]. Control Conference / INDIGO." },
 ];
 
 export const HARVARD_REFS_COL2: readonly HarvardRef[] = [
   { lead: "Perkins, M. et al. (2024)", rest: "'The Artificial Intelligence Assessment Scale (AIAS)', JUTLP, 21(6). doi: 10.53761/q3azde36." },
   { lead: "Pixpil. (2021)", rest: "Eastward [Video game]. London: Chucklefish." },
+  { lead: "Red Candle Games. (2024)", rest: "Nine Sols [Video game]. Taipei: Red Candle Games." },
   { lead: "Simon, B. (2019)", rest: "Bruno Simon: Portfolio (case study). Medium, 13 Nov. Live: bruno-simon.com." },
   { lead: "Swink, S. (2009)", rest: "Game Feel: A Game Designer's Guide to Virtual Sensation. Burlington, MA: Morgan Kaufmann." },
   { lead: "Team Cherry. (2017)", rest: "Hollow Knight [Video game]. Adelaide: Team Cherry." },
@@ -248,129 +237,109 @@ export const SLIDES_META: readonly SlideMeta[] = [
   {
     index: 1,
     shortTitle: "Cover",
-    theme: "dark",
-    timing: "0:00 - 0:20",
+    timing: "0:00 - 0:25",
     notes: [
-      "Welcome Primary & Second Supervisors. Student ID HAN30065224, BA (Hons) Games Art.",
-      "Introduce Tesu / dex.place: a playable stylized 2D pixel-art browser world mounted directly on top of a portfolio.",
-      "Pacing: ~12.5 minutes including a 3-minute live demo, leaving ~7.5 minutes for Q&A inside the 20-min slot.",
+      "Welcome assessors. Student ID HAN30065224, BA (Hons) Games Art.",
+      "Introduce dex.place - Tesu: a playable 2D pixel-art world mounted directly on top of a working portfolio site.",
+      "Pacing: ~12.5 minutes total including a 3-minute live demo, leaving ~7.5 minutes for Q&A.",
     ],
   },
   {
     index: 2,
-    shortTitle: "50ms Problem",
-    theme: "light",
-    timing: "0:20 - 1:20",
+    shortTitle: "Why a Game Portfolio",
+    timing: "0:25 - 1:25",
     notes: [
-      "Hook for 2nd Supervisor: Lindgaard et al. (2006) prove first impressions form in 50 ms, echoing the Module Handbook's 'opening moments' thesis.",
-      "Evaluative Game Art problem: balancing atmospheric 2D art direction, lighting, and crisp NEAREST pixel integrity against strict 60 Hz WebGL2 browser budgets.",
-      "Recruiter safety net: live Tesu greets visitors on top; scrolling down reveals a clean conventional portfolio immediately.",
+      "Open with Lindgaard et al. (2006): visitors judge visual appeal in 50 ms, echoing the Module Handbook's 'opening moments' hook.",
+      "Inspired by Bruno Simon (2019), the top of dex.place drops you straight into playable Kagami Lake; scrolling down reveals a normal portfolio immediately for busy recruiters.",
     ],
   },
   {
     index: 3,
-    shortTitle: "Target Roles",
-    theme: "dark",
-    timing: "1:20 - 2:15",
+    shortTitle: "Visual References",
+    timing: "1:25 - 2:30",
     notes: [
-      "4 live verified career targets across the ladder (hover or press 1-4 for inline match; click or press P for verbatim quotes & live URLs from Proposal §2).",
-      "Grad Tech Art: Zynga Intern -> APAC VFX: Nex HK -> SEA AAA Shaders: Riot Games SG -> Creative Web: Stripe Creative Lab.",
+      "Walk all 5 real visual benchmarks directly on screen: Nine Sols (Red Candle Games, 2024) for Taoist ink-fantasy & combat rhythm; Hollow Knight (Team Cherry, 2017; Fagerholt & Lorentzon, 2009) for movement & diegetic UI.",
+      "Eastward (Pixpil, 2021; Francis, 2021) for 1:1 pixel lighting; Journey (thatgamecompany, 2012) for architectural scale & mist; Dead Cells (Motion Twin, 2018; Vasseur, 2018) for why I tested 3D-to-pixel first before pivoting.",
     ],
   },
   {
     index: 4,
-    shortTitle: "Research & Benchmarks",
-    theme: "light",
-    timing: "2:15 - 3:30",
+    shortTitle: "Scene Layer by Layer",
+    timing: "2:30 - 3:45",
     notes: [
-      "Cover Module 8 Slide 22/24: researched across ACM CHI, Behaviour & IT, GDC Vault, Game Developer postmortems & Khronos WebGL2 specs using search terms '3D-to-pixel', '2D lighting', 'diegetic UI'.",
-      "Research through Design (Zimmerman, Forlizzi & Evenson, 2007) with objective non-human evaluation (telemetry + visual parity + critique -> Ethics Disclaimer safe, 0 participants, 0 web analytics).",
-      "Walk 4 comparable works: what we took AND what we altered for Tesu (Bruno Simon, Hollow Knight, Eastward, Journey).",
+      "Walk all 4 real live tesu engine passes of the exact same camera frame (Khronos Group, 2020; 2026):",
+      "Pass 01 Sky & Far Mist (P0-P1) -> Pass 02 Mid & Architecture (P2-P3) -> Pass 03 Play Plane & Real Colliders (P4 jetty, Zhusha & NPC bounds) -> Pass 04 Water Reflections, Ripples, Fog & P5 Foreground.",
     ],
   },
   {
     index: 5,
-    shortTitle: "The Big Pivot",
-    theme: "dark",
-    timing: "3:30 - 4:35",
+    shortTitle: "Water Under a Microscope",
+    timing: "3:45 - 4:50",
     notes: [
-      "Drag the interactive Before/After slider live (or press [ / ]) contrasting Sep's Legacy Rosace (/world/) against Oct 12's continuous Tesu (/tesu/).",
-      "Workflow suitability (Module 8 Slide 24/26): tested Vasseur's (2018) Dead Cells 3D-to-pixel pipeline across 162 Blender scenes & 21 rooms; downsampling muddied silhouettes and slow re-bakes stalled a solo artist.",
-      "Also note: third-party MMD head mesh from legacy Rosace test stays quarantined & excluded from A3.",
+      "Visual macro breakdown of the Round 68 water shader (Akenine-Möller et al., 2018).",
+      "Left zoom shows Kagami's 3-octave pixel-sliced horizontal ripples + waterline foam meniscus; right zoom shows Hoài Phố's glowing lantern streaks.",
+      "Cheap sliced pixel offsets fool the eye at 60 FPS without melting a browser laptop.",
     ],
   },
   {
     index: 6,
-    shortTitle: "60 Hz WebGL2",
-    theme: "dark",
-    timing: "4:35 - 5:50",
+    shortTitle: "Rosace -> Tesu Pivot",
+    timing: "4:50 - 6:00",
     notes: [
-      "Technical Art highlight: click P0-P5 planes (or press 1-6) live to inspect the 6-plane dolly parallax stack & haze falloff.",
-      "Technical craft (Akenine-Möller et al., 2018; Khronos Group, 2020, 2026): px_fast.py palette lock, hardware gl.NEAREST, Web Worker 256x256 plate streaming, KHR_parallel_shader_compile -> p95 = 7.4-7.9 ms @ 60 Hz & 931/931 tests.",
-      "Press P for the BUV 2026 AI Disclosure popup (British University Vietnam, 2026; Perkins et al., 2024) or D for the full pipeline diagram.",
+      "Drag the interactive Before/After wipe slider live (or press [ and ]) comparing September's Legacy Rosace (/world/) against October 12's continuous Tesu.",
+      "Tested Vasseur's (2018) Dead Cells 3D-to-pixel Blender workflow across 21 rooms; every edit required slow re-bakes and muddied silhouettes. Pivoting to a single continuous pixel world saved the project.",
+      "Note: the old MMD head test stays quarantined in legacy /world/ and completely excluded from A3.",
     ],
   },
   {
     index: 7,
-    shortTitle: "12 Regions",
-    theme: "dark",
-    timing: "5:50 - 6:40",
+    shortTitle: "Hitboxes, Boss & Art",
+    timing: "6:00 - 7:15",
     notes: [
-      "Walk the single 480x330 H continuous coordinate space (0 room-load cuts) from Opening Sky -> Kagami -> Ink Palace & Hall (7 stations) -> Prize Court -> Shiraito -> Hoài Phố -> Shanshui -> Tsuji -> Yuemen.",
-      "Press 1-3 to zoom any regional vista (Opening Sky, Gate Road, Hoài Phố) or Z for the full 12-zone schematic.",
+      "Walk all 3 visual panels left-to-right (nothing hidden behind tabs):",
+      "1. Real Zhusha m1_3 anticipation -> smear -> impact frames with attack/hurtbox bounds overlaid (Swink, 2009; Nijman, 2013).",
+      "2. Brand-new Round 68 Imperial Guardian Lion Boss + 10-pip pixel HP bar: 'Download = Bout' zero-loss clash.",
+      "3. Hall 2F Long Gallery hanging 8 of my 9 original non-AI paintings diegetically inside the game.",
     ],
   },
   {
     index: 8,
-    shortTitle: "Art & Download=Bout",
-    theme: "light",
-    timing: "6:40 - 7:35",
+    shortTitle: "Live Demo (3 Min)",
+    timing: "7:15 - 10:15",
     notes: [
-      "Press 1-4 (or click tabs) live: Prize Court ('Download = Bout' zero-loss boss clash), Hall 1F (7 diegetic stations, Fagerholt & Lorentzon, 2009), Hall 2F Long Gallery (8 of 9 original non-AI paintings!), and Combat/69 VFX (Swink, 2009; Nijman, 2013).",
-      "Highlight honestly that 28/29 cast NPCs are art-complete; only the Champion Dragon upgrade remains for Spring.",
+      "3-MINUTE LIVE WALKTHROUGH: Hover any button to preview, click to open in a fresh tab (Opening -> Hall of Works -> Prize Court Boss -> Hoài Phố -> Old Rosace).",
+      "Controls reminder: use K (not Shift!) to dash so Windows Sticky Keys never pops up; keep melee inside the red Prize Court ropes during the Lion bout.",
+      "Never press R (unmapped) and stay strictly on these 5 clean SFW stops.",
     ],
   },
   {
     index: 9,
-    shortTitle: "LIVE DEMO",
-    theme: "dark",
-    timing: "7:35 - 10:35",
+    shortTitle: "Industry & Tooling",
+    timing: "10:15 - 11:20",
     notes: [
-      "3-MINUTE LIVE WALKTHROUGH: Launch stops 01-05 cleanly in browser tabs (hover any stop to preview). Stick strictly to these 5 clean SFW stops.",
-      "CONTROLS REMINDER: Use K or X to dash (never rapid Shift to avoid Sticky Keys). Use J/Z melee, Q skill, E bolt, F interact; stay inside the red ropes during Prize Court bout.",
-      "Finish with ~20s in Hoài Phố lagoon reflections + ~15s in legacy /world/ Rosace to prove why we pivoted. Fallback stills modal ready if Teams lags.",
+      "Connect the art & pipeline directly to 4 verified live target roles (Zynga, Nex, Riot Games SG, Stripe Creative Lab; verbatim listings in Proposal §2).",
+      "State methodology clearly: Research through Design (Zimmerman, Forlizzi & Evenson, 2007) with 0 human participants and 0 web tracking (Ethics Disclaimer compliant).",
+      "Transparent BUV 2026 AI disclosure (British University Vietnam, 2026; Perkins et al., 2024): shaders, pixel rules, VFX & 9 gallery paintings are student-authored; AI-assisted base plates/pose takes are disclosed and swappable.",
     ],
   },
   {
     index: 10,
-    shortTitle: "Progress vs Plan",
-    theme: "dark",
-    timing: "10:35 - 11:25",
+    shortTitle: "Progress & Sem 2",
+    timing: "11:20 - 12:25",
     notes: [
-      "Own production cadence transparently: 844 verified commits on origin/main synced with the 4-sheet module Gantt Chart.",
-      "Sep Rosace (33) -> Oct 12 pivot & W43 peak sprint (685; 406 in W43) -> honest Nov pause for other modules (0) -> Dec recovery (126 commits, r67 polish waves, 931/931 tests green).",
-      "Press 1 to open full Kanban poster or 2 to zoom Sem 1 Gantt.",
+      "Tell the honest production story cleanly without burying assessors in charts: Sep Rosace pain -> Oct pivot to Tesu -> Nov pause for parallel module deadlines -> Dec Round 68 polish & Lion boss.",
+      "Outline the 3 clear Semester 2 commitments: finish Champion Dragon boss & final zone polish (28/29 -> 29/29), freeze standalone offline A3 zip in April, and write the 2,500-word visual Making-Of art book.",
+      "Mention that the full 4-sheet Gantt chart and 38-asset Kanban tracker are included in the submission zip.",
     ],
   },
   {
     index: 11,
-    shortTitle: "Sem 2 & Contingencies",
-    theme: "light",
-    timing: "11:25 - 12:30",
-    notes: [
-      "Module 8 Slide 27 checklist: Sem 2 Gantt (Jan 11 - May 15, Tet Feb 4-12 break, Offline A3 Freeze Apr 9; press Z to zoom), 38/38 tracked assets (28/29 NPCs), contingencies, and Further Sem 2 Research.",
-      "Core binding contract stays tight: Champion Dragon boss (29/29), Palace/Hall r5 polish, self-contained HAN30065224_arte.7z + Output Media, and 2,500w Making-Of PDF.",
-      "Stretch & safety: optional R-ult stays strictly non-binding; AI base plates can be replaced with pure Tier-1 art if AIAS requires it.",
-    ],
-  },
-  {
-    index: 12,
     shortTitle: "References & Q&A",
-    theme: "dark",
-    timing: "12:30 - 20:00",
+    timing: "12:25 - 20:00",
     notes: [
-      "Close cleanly: 'Thanks for playing. Happy to take questions and talk Sem 2!' (~7.5 min left for Q&A).",
-      "Confirm Sem 2 AIAS tier, Ethics Disclaimer non-human evaluation scope, and folding review feedback into the final archive.",
+      "All 18/18 Staffordshire Harvard references matched 1-to-1 with S2-S10.",
+      "Open the floor for questions and Semester 2 feedback (~7.5 minutes remaining).",
+      "Key alignment points: confirm Sem 2 AIAS boundary, non-human evaluation scope, and folding review feedback into the Friday archive.",
     ],
   },
 ];

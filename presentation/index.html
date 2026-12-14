@@ -4,54 +4,42 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="color-scheme" content="dark light" />
-    <meta name="theme-color" content="#121219" />
-    <title>GDEV60001 Mid-Point Review / HAN30065224 / Tesu</title>
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f7f3ec" />
+    <title>dex.place - Tesu | GDEV60001 Mid-Point Review | HAN30065224</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <link rel="preload" href="/fonts/tesu-display/TesuDisplay.woff" as="font" type="font/woff" crossorigin />
-    <link rel="preload" href="/fonts/dexgothic-prop/DexGothicProp-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/yuki/archivo-black-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/yuki/instrument-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/yuki/instrument-700.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/departure-mono/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/presentation/presentation.css" />
   </head>
   <body>
-    <div id="deck-app" class="deck-app" data-theme="dark">
+    <div id="deck-app" class="deck-app">
       <div class="ink-wipe" id="ink-wipe" aria-hidden="true"></div>
       <main id="slide-stage" class="slide-stage" aria-live="polite"></main>
 
-      <!-- Minimal 0px stepped pixel HUD rail -->
+      <!-- Clean Light Gallery Paper Bottom HUD Rail (11 Discrete Pixel Blocks) -->
       <footer class="deck-hud" id="deck-hud">
         <div class="hud-left">
           <span class="hud-id">HAN30065224</span>
-          <span class="hud-sep">//</span>
-          <span class="hud-title">TESU / DEX.PLACE</span>
+          <span class="hud-sep">|</span>
+          <span class="hud-title">dex.place - Tesu</span>
         </div>
         <div class="hud-blocks" id="hud-blocks" aria-hidden="true"></div>
         <div class="hud-right">
           <button class="hud-btn" id="btn-prev" type="button" title="Previous slide (Left)">◀</button>
-          <button class="hud-count" id="btn-grid" type="button" title="Slide grid (G)">01 / 12</button>
+          <button class="hud-count" id="btn-grid" type="button" title="Slide grid (G)">01 / 11</button>
           <button class="hud-btn" id="btn-next" type="button" title="Next slide (Right)">▶</button>
           <button class="hud-btn hud-btn--ghost" id="btn-notes" type="button" title="Speaker notes & timer (N)">N</button>
           <button class="hud-btn hud-btn--ghost" id="btn-fs" type="button" title="Fullscreen (F)">[ ]</button>
         </div>
       </footer>
 
-      <!-- Interactive Pixel Scroll / Lightbox Modal -->
-      <div class="px-modal" id="px-modal" hidden role="dialog" aria-modal="true" aria-labelledby="px-modal-title">
-        <div class="px-modal__backdrop" data-close-modal></div>
-        <div class="px-modal__panel" id="px-modal-panel">
-          <div class="px-modal__bar">
-            <span class="px-modal__kicker" id="px-modal-kicker">SCROLL</span>
-            <button class="px-modal__close" type="button" data-close-modal aria-label="Close popup">ESC ×</button>
-          </div>
-          <h2 class="px-modal__title" id="px-modal-title"></h2>
-          <div class="px-modal__body" id="px-modal-body"></div>
-        </div>
-      </div>
-
       <!-- Hidden Presenter Notes & 12.5-Min Pace Timer Drawer (toggle with N) -->
       <aside class="notes-drawer" id="notes-drawer" hidden aria-label="Presenter speaker notes">
         <div class="notes-drawer__head">
-          <span class="notes-drawer__tag" id="notes-timing">0:00 - 0:20</span>
+          <span class="notes-drawer__tag" id="notes-timing">0:00 - 0:25</span>
           <div class="notes-timer">
             <span id="timer-clock">00:00</span>
             <span class="notes-timer__cap">/ 12:30</span>
