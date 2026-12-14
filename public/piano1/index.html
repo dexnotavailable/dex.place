@@ -1506,6 +1506,14 @@
           <button id="drawerMissResetBtn" class="btn wait-active">Reset: Bar</button>
         </div>
         <div class="row">
+          <div><strong>Play Backing &amp; Song on MODX8</strong><small>Routes backing hand &amp; playback straight into your MODX8's current sound (auto-matches active parts)</small></div>
+          <button id="drawerModxOutBtn" class="btn active"><span class="led"></span><span class="lbl">MODX8 Sound</span></button>
+        </div>
+        <div class="row">
+          <div><strong>Local Control Soft-Thru</strong><small>Zero-latency key echo back to MODX8 when Local Control is OFF</small></div>
+          <button id="drawerSoftThruBtn" class="btn active"><span class="led"></span><span class="lbl">Soft-Thru On</span></button>
+        </div>
+        <div class="row">
           <div><strong>Mute Browser Piano on MODX8</strong><small>Prevents double-piano echo when playing on your hardware keyboard</small></div>
           <button id="drawerMidiMuteBtn" class="btn active">Auto-Mute On</button>
         </div>
@@ -1644,8 +1652,13 @@ const state = {
   lastGoodHitMap: new Map(), // midi -> lastCorrectTimestampMs (110ms micro-bounce forgiveness)
   calibratingMiddleC: false,
   midiMuteLocal: true,   // Auto-mute browser piano on live MODX8 MIDI input (no double-piano echo)
+  modxAudioOut: true,    // Route backing hand & playback straight into MODX8's current sound when bridge MIDI Out is live!
   bridgeConnected: false,
   bridgeDevice: '',
+  bridgeMidiOut: false,
+  bridgeOutDevice: '',
+  bridgeSoftThru: true,
+  bridgeChannels: [0, 1, 2, 3],
   bridgeRttMs: null,
   webMidiConnected: false,
   webMidiName: '',
@@ -1947,10 +1960,62 @@ function updateReverbMix() {
     earlyGain.gain.setTargetAtTime(Math.min(0.38, amt * earlyScale), now, 0.05);
   }
   const lbl = document.getElementById('audioLabel');
-  if (sampleEngineReady && lbl) {
-    const vName = state.voiceMode === 'yamaha' ? 'Steinway Grand' : (state.voiceMode === 'studio' ? 'Sharp Studio' : 'Warm Felt');
-    const rName = state.reverbMode === 'spatial' ? 'Stage' : (state.reverbMode === 'film' ? 'Hall' : (state.reverbMode === 'room' ? 'Studio' : 'Dry'));
-    lbl.textContent = `${vName} · ${rName}`;
+  const dot = document.getElementById('audioDot');
+  if (lbl) {
+    if (useModxOut()) {
+      const chs = state.bridgeChannels && state.bridgeChannels.length
+        ? state.bridgeChannels.map(c => c + 1).join(',')
+        : '1';
+      lbl.textContent = `MODX8 Sound · Ch ${chs}`;
+      if (dot) { dot.classList.remove('loading'); dot.classList.add('live'); }
+    } else if (sampleEngineReady) {
+      const vName = state.voiceMode === 'yamaha' ? 'Steinway Grand' : (state.voiceMode === 'studio' ? 'Sharp Studio' : 'Warm Felt');
+      const rName = state.reverbMode === 'spatial' ? 'Stage' : (state.reverbMode === 'film' ? 'Hall' : (state.reverbMode === 'room' ? 'Studio' : 'Dry'));
+      lbl.textContent = `${vName} · ${rName}`;
+    }
+  }
+}
+
+let bridgeWs = null;
+function useModxOut() {
+  return !!(state.modxAudioOut && state.bridgeConnected && state.bridgeMidiOut && bridgeWs && bridgeWs.readyState === WebSocket.OPEN);
+}
+
+function sendModxOutNote(midi, durSec, velocity, gainScale, delaySec, sustainSec, stacMode) {
+  if (!useModxOut()) return false;
+  // Align outgoing pitch with MODX8 hardware transpose offset so backing hand is 100% IN TUNE with live keys!
+  const outMidi = Math.max(21, Math.min(108, Math.round(midi - state.midiOffset)));
+  const velScale = Math.max(0.36, Math.min(1.12, gainScale));
+  const outVel = Math.max(22, Math.min(127, Math.round(velocity * velScale)));
+  let holdSec = durSec;
+  if (stacMode === 1) holdSec = Math.max(0.06, durSec * 0.90);
+  else if (stacMode === 2) holdSec = Math.max(0.09, durSec * 0.92);
+  else if (state.playing && state.pedalOn && sustainSec) holdSec = Math.max(durSec, Math.min(sustainSec, 4.5));
+  else holdSec = Math.max(0.11, Math.min(durSec, 2.8));
+  try {
+    bridgeWs.send(JSON.stringify({
+      t: 'out_note',
+      m: outMidi,
+      v: outVel,
+      dur: Math.round(holdSec * 1000),
+      delay: Math.round(Math.max(0, delaySec * 1000)),
+    }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function sendModxOutCC(cc, val, delaySec = 0) {
+  if (!useModxOut()) return;
+  try {
+    bridgeWs.send(JSON.stringify({ t: 'out_cc', c: cc, v: val, delay: Math.round(Math.max(0, delaySec * 1000)) }));
+  } catch {}
+}
+
+function sendModxPanic() {
+  if (bridgeWs && bridgeWs.readyState === WebSocket.OPEN) {
+    try { bridgeWs.send(JSON.stringify({ t: 'out_panic' })); } catch {}
   }
 }
 
@@ -2075,7 +2140,7 @@ async function decodePackBuffers(ctx) {
         } catch { /* retry later if OAC blocked */ }
         done++;
       }));
-      if (lbl && !sampleEngineReady) {
+      if (lbl && !sampleEngineReady && !useModxOut()) {
         const pct = Math.min(99, Math.round((done / items.length) * 100));
         lbl.textContent = `Decoding Grand… ${pct}%`;
       }
@@ -2101,7 +2166,7 @@ async function loadGrandPianoSamples() {
   }
   const basePath = location.pathname.includes('/piano1') ? '/piano1/samples/' : 'samples/';
   try {
-    lbl.textContent = 'Loading Steinway Grand…';
+    if (!useModxOut()) lbl.textContent = 'Loading Steinway Grand…';
     const resp = await fetch(basePath + 'grand-steinway.bin');
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     const ab = await resp.arrayBuffer();
@@ -2234,6 +2299,13 @@ function triggerSampleLayer(layerName, weight, midi, startAt, hold, releaseTime,
 }
 
 function playPianoNote(midi, durSec = 0.5, velocity = 85, gainScale = 1.0, delaySec = 0, isMelody = false, sustainSec = null, halfPedal = false, stacMode = 0) {
+  // Route straight into Dex's live Yamaha MODX8 sound engine when local bridge MIDI Out is active!
+  if (useModxOut()) {
+    const melBoost = isMelody ? 1.08 : 1.0;
+    if (sendModxOutNote(midi, durSec, velocity * melBoost, gainScale, delaySec, sustainSec, stacMode)) {
+      return;
+    }
+  }
   ensureAudio();
   if (audioCtx.state === 'suspended') audioCtx.resume();
   if (packCache && sampleBank.ff.size === 0) decodePackBuffers(audioCtx);
@@ -2400,7 +2472,10 @@ function updatePedalState(beat) {
   state.pedalDown = down;
   state.pedalStrength = strength;
   state.lastPedalIdx = pIdx;
-  if (prevDown !== state.pedalDown) updateReverbMix();
+  if (prevDown !== state.pedalDown) {
+    updateReverbMix();
+    if (state.playing && useModxOut()) sendModxOutCC(64, state.pedalDown ? 127 : 0, 0);
+  }
 }
 
 // === KEYBOARD GEOMETRY ===
@@ -3881,6 +3956,7 @@ function clearTriggers() {
   state.lastPedalIdx = -1;
   nextTrigIdx = lowerBoundNotes(Math.max(0, state.beat - 0.01));
   if (audioCtx) stopAllVoices(audioCtx.currentTime);
+  sendModxPanic();
 }
 
 function jumpToBeat(b) {
@@ -4264,6 +4340,7 @@ async function setPlaying(val) {
     state.countInLeft = 0;
     document.getElementById('hudCountin').classList.remove('show');
     if (audioCtx) stopAllVoices(audioCtx.currentTime);
+    sendModxPanic();
     syncPlayButtons();
     drawAll();
     return;
@@ -4274,21 +4351,24 @@ async function setPlaying(val) {
     setLearnMode(false);
   }
 
-  // ZERO-POP-IN STARTUP: await AudioContext wake + real 3-layer Steinway samples BEFORE scrolling a single pixel!
-  ensureAudio();
+  // ZERO-POP-IN STARTUP: skip browser sample wait when routing straight to MODX8 Out!
+  const routingModx = useModxOut();
+  if (!routingModx) ensureAudio();
   const pTxt = document.getElementById('playText');
   const lsSpan = document.getElementById('lsPlayBtn')?.querySelector('span');
-  const needWait = (location.protocol !== 'file:' && !sampleEngineReady);
+  const needWait = (!routingModx && location.protocol !== 'file:' && !sampleEngineReady);
   if (needWait) {
     if (pTxt) pTxt.textContent = 'Loading…';
     if (lsSpan) lsSpan.textContent = 'Loading…';
   }
 
-  try {
-    if (audioCtx.state === 'suspended') await audioCtx.resume();
-    if (samplesReadyPromise) await samplesReadyPromise;
-    if (packCache && !sampleEngineReady) await decodePackBuffers(audioCtx);
-  } catch { /* proceed gracefully if offline */ }
+  if (!routingModx) {
+    try {
+      if (audioCtx && audioCtx.state === 'suspended') await audioCtx.resume();
+      if (samplesReadyPromise) await samplesReadyPromise;
+      if (packCache && !sampleEngineReady) await decodePackBuffers(audioCtx);
+    } catch { /* proceed gracefully if offline */ }
+  }
 
   if (reqId !== playReqSeq) return; // User clicked Pause while loading
 
@@ -4323,6 +4403,20 @@ function updateMidiBadgeUI() {
   const lblEl = document.getElementById('midiLabel');
   const statusEl = document.getElementById('midiStatusText');
   const bridgeBtn = document.getElementById('connectBridgeBtn');
+  const outBtn = document.getElementById('drawerModxOutBtn');
+  const thruBtn = document.getElementById('drawerSoftThruBtn');
+  if (outBtn) {
+    const active = useModxOut();
+    outBtn.classList.toggle('active', active);
+    const l = outBtn.querySelector('.lbl');
+    if (l) l.textContent = state.modxAudioOut ? (state.bridgeMidiOut ? 'MODX8 Sound' : 'MODX8 (Waiting)') : 'Browser Piano';
+  }
+  if (thruBtn) {
+    thruBtn.classList.toggle('active', !!state.bridgeSoftThru);
+    const l = thruBtn.querySelector('.lbl');
+    if (l) l.textContent = state.bridgeSoftThru ? 'Soft-Thru On' : 'Soft-Thru Off';
+  }
+  updateReverbMix();
   if (state.bridgeConnected) {
     dotEl.classList.add('live');
     const dev = (state.bridgeDevice || 'MODX8').slice(0, 12);
@@ -4335,8 +4429,14 @@ function updateMidiBadgeUI() {
       b.style.color = 'var(--ok)';
       b.textContent = 'Local Bridge Live: ';
       statusEl.appendChild(b);
+      const chTxt = state.bridgeChannels && state.bridgeChannels.length
+        ? ` · Out Ch ${state.bridgeChannels.map(c => c + 1).join(',')}`
+        : '';
+      const thruTxt = state.bridgeSoftThru ? ' · Soft-Thru ON' : '';
       statusEl.appendChild(document.createTextNode(
-        (state.bridgeDevice || 'MIDI waiting…') + (state.bridgeRttMs !== null ? ` (${state.bridgeRttMs} ms RTT)` : '')
+        (state.bridgeDevice || 'MIDI waiting…') +
+        (state.bridgeMidiOut ? chTxt + thruTxt : '') +
+        (state.bridgeRttMs !== null ? ` (${state.bridgeRttMs} ms RTT)` : '')
       ));
     }
   } else if (state.webMidiConnected) {
@@ -4350,7 +4450,6 @@ function updateMidiBadgeUI() {
   }
 }
 
-let bridgeWs = null;
 let bridgeRetryTimer = null;
 let bridgePingTimer = null;
 let bridgePingSeq = 0;
@@ -4404,6 +4503,10 @@ function connectMidiBridge(autoRetry = false) {
       handleUserNoteOff(msg.m, true);
     } else if (msg.t === 'hello' || msg.t === 'status') {
       state.bridgeDevice = msg.connected ? (msg.device || 'MIDI Bridge') : 'Bridge (waiting for MODX8)';
+      state.bridgeMidiOut = !!msg.midiOutConnected;
+      state.bridgeOutDevice = msg.outDevice || '';
+      if (typeof msg.softThru === 'boolean') state.bridgeSoftThru = msg.softThru;
+      if (Array.isArray(msg.activeChannels) && msg.activeChannels.length) state.bridgeChannels = msg.activeChannels;
       updateMidiBadgeUI();
     } else if (msg.t === 'pong') {
       const sent = bridgePingSentAt.get(msg.id);
@@ -4420,6 +4523,7 @@ function connectMidiBridge(autoRetry = false) {
     if (bridgeWs === ws) bridgeWs = null;
     if (bridgePingTimer) { clearInterval(bridgePingTimer); bridgePingTimer = null; }
     state.bridgeConnected = false;
+    state.bridgeMidiOut = false;
     state.bridgeRttMs = null;
     updateMidiBadgeUI();
     if (bridgeKeepTrying) {
@@ -4988,6 +5092,20 @@ document.getElementById('lsTzIn').addEventListener('click', () => setTimelineZoo
 document.getElementById('hudMissResetBtn').addEventListener('click', toggleMissReset);
 document.getElementById('drawerMissResetBtn').addEventListener('click', toggleMissReset);
 document.getElementById('drawerMidiMuteBtn').addEventListener('click', toggleMidiMuteLocal);
+document.getElementById('drawerModxOutBtn')?.addEventListener('click', () => {
+  state.modxAudioOut = !state.modxAudioOut;
+  if (!state.modxAudioOut) sendModxPanic();
+  updateMidiBadgeUI();
+});
+document.getElementById('drawerSoftThruBtn')?.addEventListener('click', () => {
+  const next = !state.bridgeSoftThru;
+  state.bridgeSoftThru = next;
+  if (bridgeWs && bridgeWs.readyState === WebSocket.OPEN) {
+    try { bridgeWs.send(JSON.stringify({ t: 'set_thru', on: next })); } catch {}
+  }
+  updateMidiBadgeUI();
+});
+window.addEventListener('beforeunload', sendModxPanic);
 document.getElementById('hudCalibBtn').addEventListener('click', startCalibrateC4);
 document.getElementById('calibC4Btn').addEventListener('click', startCalibrateC4);
 document.getElementById('connectBridgeBtn').addEventListener('click', () => connectMidiBridge(true));
