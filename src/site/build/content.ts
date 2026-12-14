@@ -181,7 +181,7 @@ export function loadEntries(dir: string, kind: Entry["kind"]): Entry[] {
     const date = meta.date || null;
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error(`${file}: date must be YYYY-MM-DD`);
     // Numbered slugs already carry an authored publication sequence, even when
-    // a post's title omits it (for example, characterforge-03-live-build-log).
+    // a post's title omits it (for example, tesu-03-live-build-log).
     // An explicit sequence also lets unnumbered posts share that same-day order.
     const sequenceText = kind === "blog" ? meta.sequence ?? /^.+?-(\d+)(?:-|$)/.exec(slug)?.[1] : undefined;
     const sequence = sequenceText === undefined ? 0 : Number(sequenceText);

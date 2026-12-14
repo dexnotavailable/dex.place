@@ -30,7 +30,7 @@ nsfw: true                        blog posts: shows an NSFW tag, marks the feed 
 Docs are listed by group (`src/site/data/docs.ts`), then `order`, then title; an
 unknown group fails the build. Posts are listed newest first by `date`, grouped
 by year. Same-date posts use `sequence` (a non-negative safe integer), higher
-first; without it, numbered slugs such as `characterforge-10-title` supply the
+first; without it, numbered slugs such as `tesu-10-title` supply the
 sequence. Remaining ties sort by title, then slug. Undated posts are listed as
 drafts in title order. Dates are never filled in from file modification times.
 

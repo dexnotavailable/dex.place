@@ -19,11 +19,11 @@ const post = (title, fields = "date: 2026-10-01\n") => `---\ntitle: ${title}\n${
 
 test("same-day numbered posts sort by publication sequence, including an unnumbered title", (t) => {
   const dir = fixture(t, {
-    "characterforge-02-second.md": post("CharacterForge 02: second"),
-    "characterforge-03-live-build-log.md": post("CharacterForge live build log"),
-    "characterforge-10-latest.md": post("CharacterForge update 10: latest"),
-    "characterforge-09-before.md": post("CharacterForge update 09: before"),
-    "characterforge-12-next.md": post("A newer update"),
+    "tesu-02-second.md": post("Tesu 02: second"),
+    "tesu-03-live-build-log.md": post("Tesu live build log"),
+    "tesu-10-latest.md": post("Tesu update 10: latest"),
+    "tesu-09-before.md": post("Tesu update 09: before"),
+    "tesu-12-next.md": post("A newer update"),
     "unrelated.md": post("A newer day", "date: 2026-10-02\nsequence: 1\n"),
     "old-99.md": post("An older day", "date: 2025-12-31\n"),
     "draft-99.md": post("Z draft", ""),
@@ -31,8 +31,8 @@ test("same-day numbered posts sort by publication sequence, including an unnumbe
   });
   const posts = loadEntries(dir, "blog");
   assert.deepEqual(posts.map((p) => p.slug), [
-    "unrelated", "characterforge-12-next", "characterforge-10-latest", "characterforge-09-before",
-    "characterforge-03-live-build-log", "characterforge-02-second", "old-99", "draft-01", "draft-99",
+    "unrelated", "tesu-12-next", "tesu-10-latest", "tesu-09-before",
+    "tesu-03-live-build-log", "tesu-02-second", "old-99", "draft-01", "draft-99",
   ]);
   assert.deepEqual(postsByYear(posts).map((g) => [g.label, g.posts.length]), [["2026", 6], ["2025", 1], ["Drafts", 2]]);
   assert.equal(posts.at(-1).date, null, "a sequence never invents a publication date");

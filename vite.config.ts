@@ -29,6 +29,7 @@ export default defineConfig({
         world: page("./world/index.html"),
         tesu: page("./tesu/index.html"),
         props: page("./props/index.html"),
+        presentation: page("./presentation/index.html"),
         // Shared template for every non-root website page; cloned per route and
         // removed from dist/ by the site plugin.
         site: page(`./${TEMPLATE}`),
