@@ -10,8 +10,6 @@ import { cx, esc, pad2 } from "./html.ts";
 import { nsfwTag } from "./nsfw.ts";
 import type { Entry, SiteContent } from "./types.ts";
 
-const plural = (n: number, one: string, many: string): string => `${pad2(n)} ${n === 1 ? one : many}`;
-
 /** Docs bucketed by group, in data/docs.ts order; empty groups dropped. */
 export function groupedDocs(docs: readonly Entry[]): { group: DocGroup; docs: Entry[] }[] {
   return [...DOC_GROUPS, OTHER_GROUP]
@@ -80,7 +78,8 @@ function docGroups(content: SiteContent, level: 2 | 3 | 4, sums = true, omitSlug
         `<section class="${cx("dgroup", `dgroup--${group.tone}`, group.retired && "dgroup--retired")}" aria-labelledby="g-${group.id}">` +
         `<header class="dgroup__head">${tile(group.icon, group.tone, "s")}` +
         `<${h} class="dgroup__title" id="g-${group.id}">${esc(group.label)}</${h}>` +
-        `<span class="dgroup__count">${group.retired ? `<span class="retired__tag">Retired</span>` : ""}${plural(docs.length, "page", "pages")}</span></header>` +
+        (group.retired ? `<span class="dgroup__count"><span class="retired__tag">Retired</span></span>` : "") +
+        `</header>` +
         `<ol class="dgroup__list">${docs.map((d, i) => docLink(d, i, sums)).join("")}</ol>` +
         `</section>`,
       )
@@ -112,7 +111,7 @@ export function docsIndex(content: SiteContent): string {
   return (
     `<div class="page page--docs">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "documentation", title: "Docs", tone: "cyan", icon: "book", aside: plural(content.docs.length, "page", "pages") }) +
+    pageHead({ kicker: "documentation", title: "Docs", tone: "cyan", icon: "book" }) +
     startHere(content) +
     docGroups(content, 2, false, START_DOC) +
     `</div></div>`
@@ -179,9 +178,8 @@ export function blogIndex(content: SiteContent): string {
   const list = years
     .map((y) =>
       `<section class="byear" aria-labelledby="${y.id}">` +
-      // the year as the home sections' kicker line: //, the year, a rule, its count
       `<h2 class="byear__label" id="${y.id}"><span class="byear__slash" aria-hidden="true">//</span><span>${esc(y.label)}</span>` +
-      `<span class="byear__rule" aria-hidden="true"></span><span class="byear__n">${plural(y.posts.length, "post", "posts")}</span></h2>` +
+      `<span class="byear__rule" aria-hidden="true"></span></h2>` +
       `<ol class="bposts">${y.posts.map((p, i) => postItem(p, i)).join("")}</ol>` +
       `</section>`,
     )
@@ -189,8 +187,8 @@ export function blogIndex(content: SiteContent): string {
   return (
     `<div class="page page--blog">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "blog", title: "Blog", tone: "cyan", icon: "page", aside: plural(posts.length, "post", "posts") }) +
-    `<div class="btools"><p class="btools__order">Newest first</p>` +
+    pageHead({ kicker: "blog", title: "Blog", tone: "cyan", icon: "page" }) +
+    `<div class="btools">` +
     button({ href: "/blog/feed.xml", label: "RSS feed", icon: "rss", iconFirst: true, size: "s", tone: "paper" }) +
     `</div>` +
     (newest ? featuredPost(newest) + list : `<p class="empty">Nothing here yet.</p>`) +
@@ -230,13 +228,11 @@ export function docsSection(content: SiteContent): string {
     `<div class="wrap">` +
     sectionHead({ id: "docs-title", kicker: "docs · blog", title: "Docs & blog", tone: "cyan", icon: "book", more: { href: "/docs/", label: "See all" } }) +
     `<div class="dpart">` +
-    `<div class="btools"><h3 class="sub" id="docs-sub">${tile("book", "cyan", "s")}<span>Docs</span></h3>` +
-    `<span class="btools__count">${plural(content.docs.length, "page", "pages")}</span></div>` +
+    `<div class="btools"><h3 class="sub" id="docs-sub">${tile("book", "cyan", "s")}<span>Docs</span></h3></div>` +
     docGroups(content, 4, false) +
     `</div>` +
     `<div class="blogpart" id="blog">` +
     `<div class="btools"><h3 class="sub" id="blog-title">${tile("page", "cyan", "s")}<span>${more > 0 ? "Latest posts" : "Blog"}</span></h3>` +
-    `<span class="btools__count">${plural(posts.length, "post", "posts")}</span>` +
     `<span class="btools__keys">` +
     button({ href: "/blog/feed.xml", label: "RSS feed", icon: "rss", iconFirst: true, size: "s", tone: "paper" }) +
     button({ href: "/blog/", label: "See all", icon: "arrow", size: "s", tone: "paper" }) +

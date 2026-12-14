@@ -413,9 +413,10 @@ function standalonePress(game: TesuGame, parts: () => boolean): void {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = "press";
-  btn.textContent = "continue";
+  btn.textContent = "CLICK OR PRESS ENTER";
   btn.hidden = true;
-  document.getElementById("stage")?.append(btn);
+  const stage = document.getElementById("stage");
+  stage?.append(btn);
   let shownAt = Infinity;
   const go = (): void => {
     if (!game.awaitingPress || performance.now() - shownAt < 300) return;
@@ -427,6 +428,12 @@ function standalonePress(game: TesuGame, parts: () => boolean): void {
     (document.getElementById("view") as HTMLCanvasElement | null)?.focus();
   };
   btn.addEventListener("click", go);
+  stage?.addEventListener("click", (e) => {
+    if (btn.hidden || !game.awaitingPress) return;
+    const t = e.target as Element | null;
+    if (t && typeof t.closest === "function" && t.closest(".controls-m")) return;
+    go();
+  });
   window.addEventListener("keydown", (e) => {
     if (!btn.hidden && !e.repeat && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go(); }
   });
@@ -443,6 +450,8 @@ function standalonePress(game: TesuGame, parts: () => boolean): void {
 
 function showFailure(e: unknown, lead: string): void {
   console.error(e);
+  const loader = document.getElementById("cold-loader");
+  if (loader) loader.hidden = true;
   failEl.hidden = false;
   if (e instanceof Error && /WebGL2/.test(e.message)) {
     failEl.textContent = "This page needs WebGL2.";

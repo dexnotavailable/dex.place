@@ -20,8 +20,18 @@ export interface PanelSpec {
   wide?: boolean;
 }
 
-/** The panels' pixel font (151 KB of styles for its many subsets) loads with the first panel. */
+/** The panels' pixel font (151 KB of styles for its many subsets) loads lazily on first panel or standalone/bout HUD. */
 let fontAsked = false;
+
+export function ensurePixelFont(): void {
+  if (fontAsked || typeof document === "undefined") return;
+  fontAsked = true;
+  // the stylesheet as a plain file (no script chunk, nothing else pulled in with it)
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = dotGothicCss;
+  document.head.append(link);
+}
 
 export class Panels {
   private root: HTMLElement;
@@ -47,14 +57,7 @@ export class Panels {
   }
 
   show(spec: PanelSpec, closeKey?: string): void {
-    if (!fontAsked) {
-      fontAsked = true;
-      // the stylesheet as a plain file (no script chunk, nothing else pulled in with it)
-      const link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = dotGothicCss;
-      document.head.append(link);
-    }
+    ensurePixelFont();
     this.close(false);
     this.input.paused = true;
     this.input.releaseAll();

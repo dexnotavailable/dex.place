@@ -229,10 +229,10 @@ export function gateRoad(b: WorldBuilder): void {
   // Round 56 W35: Antique-bronze eave wind-bells bolted 0px flush onto Gate Road Scarlet Paifang upper central emerald-jade horns (twin lower lanterns at ±31px / dy=-227..-199 100% clear!)
   b.sprite({ id: "gate-paifang-bell-w", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! - 69, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6135 });
   b.sprite({ id: "gate-paifang-bell-e", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! + 68, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.64, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6136 });
-  // Round 51 W30: Animate both iconic Gate Road cliffside pines (west cove pine @ 111.6 H & terrace gorge pine @ 130.02 H)
-  // via live 8f @ 4fps peakpine sprites registered BEFORE gate-garland sprites so glowing lantern garlands draw cleanly in front!
-  b.sprite({ id: "gate-pine-west", plane: "play", kind: "peakpine", x: h(111.6), y: yOn(ROAD, h(111.6)) + 10, p: { h: 230, dir: -1, roots: 30, grip: 22, sway: 0.95, phase: 1.1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 6128 });
-  b.sprite({ id: "gate-pine-terrace", plane: "play", kind: "peakpine", x: h(130.02), y: yOn(ROAD, h(130.02)) + 10, p: { h: 260, dir: 1, roots: 24, grip: 20, sway: 1.0, phase: 2.6 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 6129 });
+  // Round 51 W30 + Round 68: Anchor Gate Road's far-left pine firmly into solid weathered limestone bedrock
+  // below the climbing road lip & off the bridge rail (zero trunk clipping or hanging roots; registered BEFORE gate-garland!)
+  b.sprite({ id: "gate-pine-west", plane: "play", kind: "peakpine", x: h(111.52), y: yOn(ROAD, h(111.52)) + 22, p: { h: 230, dir: -1, roots: 28, grip: 26, sway: 0.95, phase: 1.1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 6128 });
+  b.sprite({ id: "gate-pine-terrace", plane: "play", kind: "peakpine", x: h(130.16), y: yOn(ROAD, h(130.16)) + 16, p: { h: 260, dir: 1, roots: 24, grip: 22, sway: 1.0, phase: 2.6 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 6129 });
   // (the tunnel's gates tied into one way through by live 8-frame swaying paper lantern garlands & live pillar lanterns!)
   TUNNEL_GATE_XS.forEach((x, i) => {
     const next = TUNNEL_GATE_XS[i + 1];
@@ -252,19 +252,21 @@ export function gateRoad(b: WorldBuilder): void {
     for (let x = x0; x <= x1; x += h(0.5)) out.push(x, yOn(ROAD, x) + 3);
     return out;
   };
-  // Keep a clear doorway gap in the stone fence directly in front of the West Watchtower arch (142.2 H)
+  // Round 68: Start western bridge rail cleanly at h(112.4) east of gate-pine-west's weathered limestone outcrop
+  // and end eastern rail cleanly at h(141.3) west of Ink Palace Watchtower's lit arched doorway (142.2 H)
+  // so zero stone fence post or straw rope ever clips the pine trunk or crosses the Watchtower doorway!
   const railBreaks: [number, number][] = [...feet, [h(142.2), 26]];
-  b.piece("front", "op.rail", 0, 0, { pts: railPts(h(110.4), leap0 - h(0.2)), h: 50, every: 56, breaks: railBreaks }, { z: 0 });
-  b.piece("front", "op.rail", 0, 0, { pts: railPts(leap1 + h(0.2), HALL_DOOR_X - h(2.4)), h: 50, every: 56, breaks: railBreaks }, { z: 0 });
+  b.piece("front", "op.rail", 0, 0, { pts: railPts(h(112.4), leap0 - h(0.2)), h: 50, every: 56, breaks: railBreaks }, { z: 0 });
+  b.piece("front", "op.rail", 0, 0, { pts: railPts(leap1 + h(0.2), h(141.3)), h: 50, every: 56, breaks: railBreaks }, { z: 0 });
   // the viewing terrace (art: env-opening): a paved platform on a cut-stone face built out
   // over the rock; great cliff pines lean out over the valley from the road's lip (one before
   // the gates, one between the terrace and the tunnel); bamboo at the forecourt
   b.piece("play", "op.terrace", TERRACE_X0 - h(0.5), h(59.3), { w: TERRACE_X1 - TERRACE_X0 + h(1), depth: h(1.3) }, { z: 1 });
-  // Round 51 W30: Ground both Gate Road cliffside pines onto chiseled mossy karst root corbels (0px floating roots
-  // over the climbing cliff slope or Pilgrims' Leap drop; exact seedAt parity preserves all downstream seeds!)
+  // Round 51 W30 + Round 68: Ground both Gate Road cliffside pines onto solid weathered limestone cliff corbels
+  // & mossy root-cradling karst boulders (0px floating roots, 0px bridge-rail clash; exact seedAt parity preserved!)
   const gatePineSeed0 = seedNow(b);
-  b.piece("play", "cliffcorbel", h(111.58), yOn(ROAD, h(111.58)) + 26, { w: 94, h: 24 }, { z: 1.5, seed: 7919 * 6130 });
-  b.piece("play", "cliffcorbel", h(130.22), yOn(ROAD, h(130.22)) + 26, { w: 68, h: 24 }, { z: 1.5, seed: 7919 * 6131 });
+  b.piece("play", "cliffcorbel", h(111.52), yOn(ROAD, h(111.52)) + 26, { w: 122, h: 38 }, { z: 1.5, seed: 7919 * 6130 });
+  b.piece("play", "cliffcorbel", h(130.18), yOn(ROAD, h(130.18)) + 24, { w: 96, h: 32 }, { z: 1.5, seed: 7919 * 6131 });
   seedAt(b, gatePineSeed0 + 2);
   // (loop r028, Dex bug_01) wet limestone between the rope posts and behind the east pine's roots,
   // so the west veil's foot ends on stone and spray, never a straight edge of lake

@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#0c0912" />
     <title>Tesu · dex</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/src/tesu/tesu.css" />
@@ -12,6 +12,19 @@
   <body>
     <div id="stage">
       <canvas id="view" tabindex="0" aria-label="Tesu, the world: A and D or the arrow keys walk, Space jumps, J strikes, Shift or K dashes, F uses things, hold H for the controls"></canvas>
+      <div id="cold-loader" class="cold-loader" role="status" aria-live="polite" hidden>
+        <div class="cold-loader__card">
+          <p class="cold-loader__title">TESU</p>
+          <div class="cold-loader__bar" aria-hidden="true">
+            <span class="cold-loader__cell on"></span><span class="cold-loader__cell"></span><span class="cold-loader__cell"></span><span class="cold-loader__cell"></span>
+            <span class="cold-loader__cell"></span><span class="cold-loader__cell"></span><span class="cold-loader__cell"></span><span class="cold-loader__cell"></span>
+            <span class="cold-loader__cell"></span><span class="cold-loader__cell"></span><span class="cold-loader__cell"></span><span class="cold-loader__cell"></span>
+            <span class="cold-loader__cell"></span><span class="cold-loader__cell"></span><span class="cold-loader__cell"></span><span class="cold-loader__cell"></span>
+          </div>
+          <p class="cold-loader__label">LOADING WORLD · 5%</p>
+        </div>
+      </div>
+      <script>if(!/[?&](embed=site|manual)\b/.test(location.search)){var l=document.getElementById("cold-loader");if(l)l.hidden=false;}</script>
       <pre id="debug" hidden></pre>
       <div id="touch" hidden></div>
       <p id="fail" hidden></p>

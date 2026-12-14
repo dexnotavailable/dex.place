@@ -7,23 +7,29 @@
 
 const CSS = `
 .op { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
-.op-bar { position: absolute; left: 0; right: 0; height: VAR_BARvh; background: #000; will-change: transform; }
-.op-top { top: 0; }
-.op-bot { bottom: 0; display: flex; align-items: center; justify-content: center; }
-.op-cap { margin: 0 auto; max-width: min(88vw, 640px); padding: 6px 14px; text-align: center; background: #fff4f1; color: #2b2233;
-  box-shadow: 0 0 0 2px #2b2233; font: 400 15px / 1.4 var(--f-body, "Space Grotesk Variable", system-ui, sans-serif); visibility: hidden; }
+.op-bar { position: absolute; left: 0; right: 0; height: VAR_BARvh; background: #0c0912; will-change: transform; }
+.op-top { top: 0; border-bottom: 2px solid #8a5e14; }
+.op-bot { bottom: 0; display: flex; align-items: center; justify-content: center; border-top: 2px solid #8a5e14; }
+.op-cap { margin: 0 auto; max-width: min(88vw, 640px); padding: 6px 14px; text-align: center; background: #18121f; color: #faf3e4; border: 0; border-radius: 0;
+  box-shadow: inset 0 2px 0 0 #f3bd41, inset 0 -2px 0 0 #8a5e14, 0 -2px 0 0 #0c0912, 0 2px 0 0 #0c0912, -2px 0 0 0 #0c0912, 2px 0 0 0 #0c0912;
+  font: 400 15px / 1.4 "DotGothic16", var(--f-body, ui-monospace, monospace); visibility: hidden; }
 .op-cap.on { visibility: inherit; }
 .op-jp, .op-en { display: block; }
-.op-jp { font-size: clamp(12px, 3.4vw, 16px); line-height: 1.45; }
-.op-en { font-size: clamp(11px, 3vw, 13px); line-height: 1.35; opacity: 0.86; }
-.op-chip, .op-sound { position: absolute; top: 50%; translate: 0 -50%; min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; cursor: pointer;
-  pointer-events: auto; background: #fff4f1; color: #2b2233; box-shadow: 0 0 0 2px #2b2233, 3px 3px 0 2px rgba(0, 0, 0, 0.35);
-  font: 400 16px / 1 var(--f-label, "Silkscreen", ui-monospace, monospace); letter-spacing: 0.08em; text-transform: lowercase; }
+.op-jp { font-size: clamp(12px, 3.4vw, 16px); line-height: 1.45; color: #fff8eb; }
+.op-en { font-size: clamp(11px, 3vw, 13px); line-height: 1.35; color: #f3bd41; }
+.op-chip, .op-sound { position: absolute; top: 50%; translate: 0 -50%; min-height: 44px; min-width: 44px; padding: 0 14px; border: 0; border-radius: 0; cursor: pointer;
+  pointer-events: auto; background: #18121f; color: #f3bd41;
+  box-shadow: inset 0 2px 0 0 #f3bd41, inset 0 -2px 0 0 #8a5e14, inset 2px 0 0 0 #d9a02b, inset -2px 0 0 0 #8a5e14, 0 -2px 0 0 #0c0912, 0 2px 0 0 #0c0912, -2px 0 0 0 #0c0912, 2px 0 0 0 #0c0912, 3px 3px 0 0 rgba(5, 3, 8, 0.85);
+  font: 700 14px / 1 "DotGothic16", var(--f-label, ui-monospace, monospace); letter-spacing: 0.1em; text-transform: uppercase; }
+.op-chip:hover, .op-sound:hover { background: #c9304f; color: #fff8eb; }
 .op-chip { right: max(16px, env(safe-area-inset-right)); }
 .op-sound { left: max(16px, env(safe-area-inset-left)); }
-.op-chip:focus-visible, .op-sound:focus-visible { outline: 3px solid #ffc857; outline-offset: 2px; }
+.op-chip:focus-visible, .op-sound:focus-visible { outline: 3px solid #f3bd41; outline-offset: 2px; }
 .op-chip[hidden], .op-sound[hidden] { display: none; }
-.op-fade { position: absolute; inset: 0; background: #000; opacity: 0; }
+.op-fade { position: absolute; inset: 0; background: #0c0912; opacity: 0; }
+@media (forced-colors: active) {
+  .op-cap, .op-chip, .op-sound { border: 2px solid CanvasText; box-shadow: none; background: Canvas; color: CanvasText; }
+}
 `;
 
 export class Overlay {

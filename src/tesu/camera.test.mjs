@@ -1052,7 +1052,7 @@ test("Round 24+26 G1/G2/G7: walkSlope, unified box-free frosted modals, clean di
   assert.ok(shWalk && walkSlope(shWalk, 135 * H) < -0.5, "steep Shiraito ramp rises uphill to the right");
 
   const css = readFileSync(new URL("./tesu.css", import.meta.url), "utf8");
-  assert.ok(css.includes("border: 0;") && css.includes("backdrop-filter: blur(12px)"), "unified borderless frosted lacquer styling across all in-world modals");
+  assert.ok(css.includes("border: 0;") && css.includes("border-radius: 0;") && !css.includes("backdrop-filter"), "unified crisp stepped-ink pixel lacquer styling across all in-world modals (zero blur/glassmorphism)");
   assert.ok(css.includes(".panel:focus { outline: none; }"), "dialog surface focus suppresses stray auto-open ring while :focus-visible keeps gold keyboard outline");
   const panelsSrc = readFileSync(new URL("./panels/panels.ts", import.meta.url), "utf8");
   assert.ok(panelsSrc.includes("el.tabIndex = -1;") && panelsSrc.includes("el.focus({ preventScroll: true });"), "Panels focuses dialog surface cleanly on open");

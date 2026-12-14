@@ -86,6 +86,10 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 .sheet .band.sec {
   position: relative;
   isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - var(--hdr-h));
+  min-height: calc(100svh - var(--hdr-h));
   padding: 0 0 var(--breath);
   background: none;
   border: 0;
@@ -95,6 +99,13 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
      width; the papers from off the screen): clip, not hidden, so the band is no scroll container (its place stays
      sticky / fixed) and its world still reaches down under the next strip */
   overflow-x: clip;
+}
+@media (min-width: 1100px) {
+  /* Full-screen chapter height on desktop: each section commands a complete 100svh vertical frame alongside its painted world window */
+  .sheet .band.sec {
+    min-height: 100vh;
+    min-height: 100svh;
+  }
 }
 /* the panel's width: full 100% on phones (zero 15-20 px vertical gutter bleed), desktop values below */
 .band { --panel-w: 100%; }
@@ -169,7 +180,13 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 }
 
 /* the website over it (never an ancestor of the world) */
-.band__site { position: relative; z-index: 1; }
+.band__site {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
 
 /* ---- the strip: full width, the title on it, its shade cast down onto the world.
    Site loop v3 round 1 (Dex 10-20: "the UI elements ... come in from under the top one ... layer it"): the strip is a
@@ -357,7 +374,16 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 }
 
 /* ---- the panel: docked flush to its side, the paper behind the content, a spine on its open edge */
-.band__panel { position: relative; z-index: 1; width: var(--panel-w); padding: var(--pad-top) 0 var(--pad-bot); }
+.band__panel {
+  position: relative;
+  z-index: 1;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: var(--panel-w);
+  padding: var(--pad-top) 0 var(--pad-bot);
+}
 .band--r .band__panel { margin-left: auto; }
 .band__paper { position: absolute; inset: 0; z-index: 2; background: var(--paper); }
 /* (site loop v3 round 2: the panels were pure #fff under washed strips; a breath of the tone ties each chapter together,
@@ -425,7 +451,7 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
   .band__spine { display: none; }
   .band__shade { display: none; }
 }
-.sheet .band__panel > .wrap { position: relative; z-index: 3; max-width: none; margin: 0; padding: 0 var(--edge-in) 0 var(--edge-out); }
+.sheet .band__panel > .wrap { position: relative; z-index: 3; width: 100%; max-width: none; margin: 0; padding: 0 var(--edge-in) 0 var(--edge-out); }
 .sheet .band--r .band__panel > .wrap { padding: 0 var(--edge-out) 0 var(--edge-in); }
 
 /* ---- what hangs off the paper onto the world (z4) */
@@ -451,13 +477,16 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
   --ban-step: 8px;
 }
 @media (min-width: 700px) {
-  .band--projects { --ban-over: 0px; --ban-gap: 28px; --ban-step: 4vw; }
+  .band--projects { --ban-over: 0px; --ban-gap: 28px; --ban-step: 2vw; }
 }
 @media (min-width: 1100px) {
-  .band--projects { --ban-over: 64px; --ban-gap: 28px; }
+  /* Trim overhang & zero extra step so 02 dex.place aligns cleanly clear of the Walker window on / */
+  .band--projects { --ban-over: 24px; --ban-gap: 28px; --ban-step: 0px; }
+  .band--downloads .dlf { min-height: clamp(380px, 48svh, 520px); }
+  .band--downloads .dlf__art--yuki { min-height: clamp(380px, 48svh, 520px); }
 }
 @media (min-width: 1600px) {
-  .band--projects { --ban-over: 96px; --ban-gap: 36px; }
+  .band--projects { --ban-over: 36px; --ban-gap: 36px; --ban-step: 0px; }
 }
 .band--projects .pbans {
   position: relative;
@@ -473,6 +502,10 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 /* (Dex 10-26: the dex.place world sits smaller below YUKI: a narrower strip toward the world, on a wide enough panel) */
 @media (min-width: 700px) {
   .band--projects .pbans > .pban--minor { width: 82%; justify-self: end; }
+}
+@media (min-width: 1100px) {
+  /* Pull 02 dex.place's right edge cleanly inside .band__paper so only 01 YUKI stitches across the gold spine onto the Walker window */
+  .band--projects .pbans > .pban--minor:nth-child(n) { margin-inline-end: calc(var(--edge-in) + var(--ban-over)); }
 }
 /* (a tablet's strip has no overhang: the stepped one lands on the world strip beside the paper, the others stay on it) */
 @media (max-width: 699px) {

@@ -138,11 +138,11 @@ test("sizes (PLAN 5.4): ~10:3 strips sized off their own width, the hero a 4:5 w
   // the numeral on whole font pixels (25 font px an em), outlined one font pixel in ink
   for (const [, px] of css.matchAll(/\.pban__num \{[^}]*?font(?:-size)?:[^;]*?(\d+)px/g)) assert.equal(+px % 25, 0, px);
   for (const [, np, px] of css.matchAll(/\.pban__num \{ --np: (\d+)px; font-size: (\d+)px/g)) assert.equal(+np * 25, +px, `${np} a font pixel at ${px}`);
-  // the band places the list only: the overhang onto the world (12 / 0 / 64 / 96 px) and the stepped middle strip
+  // the band places the list only: trimmed overhang onto the world (12 / 0 / 24 / 36 px) so 02 dex.place never clips the Walker window
   assert.match(bands, /\.band--projects \{\n  --ban-over: 12px;\n  --ban-gap: 24px;/);
-  assert.match(bands, /\.band--projects \{ --ban-over: 0px; --ban-gap: 28px; --ban-step: 4vw; \}/);
-  assert.match(bands, /\.band--projects \{ --ban-over: 64px; --ban-gap: 28px; \}/);
-  assert.match(bands, /\.band--projects \{ --ban-over: 96px; --ban-gap: 36px; \}/);
+  assert.match(bands, /\.band--projects \{ --ban-over: 0px; --ban-gap: 28px; --ban-step: 2vw; \}/);
+  assert.match(bands, /\.band--projects \{ --ban-over: 24px; --ban-gap: 28px; --ban-step: 0px; \}/);
+  assert.match(bands, /\.band--projects \{ --ban-over: 36px; --ban-gap: 36px; --ban-step: 0px; \}/);
   assert.match(bands, /margin: 0 calc\(-1 \* \(var\(--edge-in\) \+ var\(--ban-over\)\)\) 0 0;/);
   assert.match(bands, /\.band--projects \.pbans > :nth-child\(2\) \{ margin-inline: var\(--ban-step\) calc\(-1 \* var\(--ban-step\)\); \}/);
   assert.doesNotMatch(bands, /\.pban__/, "G never reaches inside a banner");

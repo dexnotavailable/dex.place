@@ -1147,8 +1147,8 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
     });
     cG.summon(prize);
     for (let i = 0; i < 16; i++) cG.tick();
-    const gongRings = gVfx.filter((v) => v.id === "ring.halo" && v.x === GONG_X && v.params?.flat === 1);
-    assert.equal(gongRings.length, reduced ? 1 : 2, `Opening gong emits ${reduced ? 1 : 2} circular antique-gold harmonic wave(s) centered on GONG_X`);
+    assert.equal(cG.state_().gongWaves, reduced ? 1 : 2, `Opening gong emits ${reduced ? 1 : 2} quantized pixel shockwave(s) centered on GONG_X`);
+    assert.equal(gVfx.filter((v) => v.id === "ring.halo" && v.x === GONG_X).length, 0, "Opening gong emits zero smooth vector ring.halo");
     assert.ok(gVfx.some((v) => v.id === "flash.gold" && v.x === GONG_X), "Opening gong emits warm antique-gold gleam on GONG_X");
     assert.ok(gSounds.includes("gong") && gSounds.includes("tink"), "Opening gong layers approved tink bell shimmer over gong");
     // Advance into fight and push Lion below 55% HP to verify fiery crimson-gold Enrage telegraph halos
@@ -2446,4 +2446,146 @@ test("Round 67 G48: Zero-alloc waterDrawBuf & Lion victory cascade wiring stay l
     && gameSrc.includes('lionImpactFlourish("victory"'),
     "game.ts reuses waterDrawBuf with zero per-frame WaterDraw allocs and wires Lion victory cascade cleanly",
   );
+});
+
+test("Round 68 pixel-ui: 100% crisp pixel-art /tesu/ UI CSS, SVGs, stepped .npc-whisper, cold-load onboarding & FEEL.ult locked false", () => {
+  const css = readFileSync(join(import.meta.dirname, "tesu.css"), "utf8");
+  const touchSrc = readFileSync(join(import.meta.dirname, "touch.ts"), "utf8");
+  const ctrlSrc = readFileSync(join(import.meta.dirname, "controls.ts"), "utf8");
+  const courtPanelSrc = readFileSync(join(import.meta.dirname, "panels/court.ts"), "utf8");
+  const overlaySrc = readFileSync(join(import.meta.dirname, "opening/overlay.ts"), "utf8");
+  const mainSrc = readFileSync(join(import.meta.dirname, "main.ts"), "utf8");
+  const indexHtml = readFileSync(join(import.meta.dirname, "../../tesu/index.html"), "utf8");
+
+  // 1. Zero non-zero border-radius, zero backdrop-filter, zero CSS gradients anywhere in tesu.css & overlay.ts
+  const nonZeroRadius = [...css.matchAll(/border-radius:\s*([^;]+);/g)].filter((m) => m[1].trim() !== "0");
+  assert.deepEqual(nonZeroRadius, [], "tesu.css has ZERO non-zero border-radius rules");
+  assert.doesNotMatch(css, /backdrop-filter/i, "tesu.css has ZERO backdrop-filter blur rules");
+  assert.doesNotMatch(css, /linear-gradient\(|radial-gradient\(/i, "tesu.css has ZERO smooth CSS gradients");
+  const overlayNonZeroRadius = [...overlaySrc.matchAll(/border-radius:\s*([^;]+);/g)].filter((m) => m[1].trim() !== "0");
+  assert.deepEqual(overlayNonZeroRadius, [], "opening/overlay.ts has ZERO non-zero border-radius rules");
+  assert.doesNotMatch(overlaySrc, /backdrop-filter|linear-gradient\(|radial-gradient\(/i, "opening/overlay.ts has zero blur/gradients");
+
+  // 2. Stepped pixel lacquer-and-gold .npc-whisper, .boss-hud, .bout-cue, .cold-loader, forced-colors & reduced-motion
+  assert.match(css, /\.npc-whisper\s*\{[^}]*border-radius:\s*0;[^}]*background:\s*rgba\(20,\s*15,\s*28/s, ".npc-whisper uses stepped dark-lacquer pixel backing");
+  assert.ok(css.includes(".boss-hud") && css.includes(".bout-cue") && css.includes(".cold-loader"), "tesu.css defines anchored .boss-hud, .bout-cue & .cold-loader pixel UI");
+  assert.match(css, /@media\s*\(forced-colors:\s*active\)/, "tesu.css ships full Windows High Contrast parity");
+  assert.match(css, /forced-color-adjust:\s*none;/, "tesu.css locks VietQR quiet zone under forced-colors");
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/, "tesu.css disables motion/transitions under reduced-motion");
+
+  // 3. Crisp pixel SVG icons in touch.ts, controls.ts, and panels/court.ts + ColdLoader "CLICK OR PRESS ENTER"
+  assert.ok((touchSrc.match(/shape-rendering="crispEdges"/g) ?? []).length >= 7, "touch.ts uses crispEdges pixel SVGs for all buttons and thumbpad arrows");
+  assert.ok(courtPanelSrc.includes('shape-rendering="crispEdges"'), "panels/court.ts victoryCrest uses crisp pixel-art SVG");
+  assert.ok(ctrlSrc.includes("export class CourtHud") && ctrlSrc.includes("export class ColdLoader"), "controls.ts exports CourtHud and ColdLoader");
+  assert.ok(ctrlSrc.includes("CLICK OR PRESS ENTER") && ctrlSrc.includes("LOADING WORLD"), "ColdLoader renders stepped pixel progress label and CLICK OR PRESS ENTER prompt");
+  assert.ok(indexHtml.includes('id="cold-loader"') && indexHtml.includes("cold-loader__bar"), "tesu/index.html mounts T=0ms stepped pixel cold-loader");
+  assert.ok(mainSrc.includes('btn.textContent = "CLICK OR PRESS ENTER";'), "main.ts standalonePress shows CLICK OR PRESS ENTER prompt");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 68 pixel-ui: Prize Court red-rope ring clamp, quantized pixel gong waves, ROUND START/FIGHT cue & anchored Boss HP HUD", async () => {
+  const { Court, boutFor } = await import("./court.ts");
+  const { GONG_X, RING_SHOW_X0, RING_X1 } = await import("./world/sections/court-marks.ts");
+  const Zhusha = await loadZ();
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+
+  const makeSprites = () => new Map([
+    ["champion", { id: "champion", plane: "play", kind: "lion", x: 187.6 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+    ["install-bar", { id: "install-bar", plane: "play", kind: "installbar", x: 187.6 * H, y: 57.2 * H, p: {}, frames: 11, frame: 0, hidden: true }],
+    ["glint", { id: "glint", plane: "front", kind: "glint", x: 187.6 * H, y: 55.8 * H, p: {}, frames: 4, frame: 0, hidden: true }],
+    ["champion-hp", { id: "champion-hp", plane: "front", kind: "hpbar", x: 187.6 * H, y: 55.0 * H, p: {}, frames: 21, frame: 20, hidden: true }],
+    ["bao", { id: "bao", plane: "play", kind: "bao", x: 180.5 * H, y: 57.2 * H, p: {}, frames: 5, frame: 0 }],
+    ["stands", { id: "stands", plane: "back", kind: "stands", x: 183.7 * H, y: 57.2 * H, p: {}, frames: 4, frame: 0 }],
+    ["gong", { id: "gong", plane: "play", kind: "gong", x: GONG_X, y: 57.2 * H, p: {}, frames: 12, frame: 0 }],
+  ]);
+
+  const prize = boutFor("yuki");
+  assert.ok(prize, "yuki bout exists");
+
+  // 1. Player standing FAR EAST on cliff ledge is smoothly nudged inside red-roped ring on summon, and strictly clamped during fight
+  const sp = makeSprites();
+  const p = new Zhusha(host(), [192.0 * H, 57.2 * H]);
+  const court = new Court({
+    player: p,
+    vfx: { spawn() {} },
+    feel: { freeze() {}, slowmo() {}, sound() {}, reducedMotion: false },
+    camera: { shake() {} },
+    sprite: (id) => sp.get(id),
+    setFlag() {}, freeze() {}, cue() {}, celebrate() {},
+  });
+
+  // Outside active bout: HUD hidden, ring clamp inactive
+  assert.equal(court.hudState().active, false, "Boss HUD hidden when idle");
+  assert.equal(court.hudState().showBar, false, "Boss HP bar hidden when idle");
+  assert.equal(court.ringActive, false, "Ring clamp inactive when idle");
+
+  court.summon(prize);
+  assert.equal(court.ringActive, true, "Ring clamp active during gong summon");
+  let sawRoundStart = false;
+  let sawFightCue = false;
+  let sawGongWaves = false;
+  const [minX, maxX] = court.playerRingBounds();
+  assert.ok(minX > RING_SHOW_X0 && maxX < RING_X1, "Player ring bounds stay strictly inside red rope posts");
+
+  for (let i = 0; i < 160; i++) {
+    court.tick();
+    const h = court.hudState();
+    if (h.cue === "ROUND START") sawRoundStart = true;
+    if (h.cue === "FIGHT!") sawFightCue = true;
+    const waves = court.gongWaves();
+    if (waves.length > 0) {
+      sawGongWaves = true;
+      for (const w of waves) {
+        assert.equal(w.x, GONG_X, "Quantized gong wave centers on GONG_X");
+        assert.equal(w.r % w.cell, 0, `Quantized gong wave radius (${w.r}) snaps to whole ${w.cell}px pixel cell`);
+      }
+    }
+    // Tiny floating bleacher sprite stays hidden in favor of anchored top-center Boss HUD
+    assert.equal(sp.get("champion-hp").hidden, true, "Tiny floating champion-hp bleacher sliver stays hidden");
+  }
+  assert.ok(sawRoundStart, "Summon displays ROUND START pixel cue");
+  assert.ok(sawFightCue, "Transition to combat displays FIGHT! pixel cue");
+  assert.ok(sawGongWaves, "Gong strike emits quantized stepped pixel shockwaves");
+  assert.equal(court.state, "fight", "Bout transitioned cleanly into fight");
+  assert.ok(p.body.x >= minX && p.body.x <= maxX, `Player nudged cleanly inside red-roped ring (${(p.body.x / H).toFixed(2)} H)`);
+
+  // Attempt to wander west past gong or east onto cliff ledge mid-fight -> strictly clamped!
+  p.body.x = 176.5 * H;
+  p.body.vx = -9;
+  court.tick();
+  assert.equal(p.body.x, minX, "West ring post strictly clamps player during fight");
+  assert.equal(p.body.vx, 0, "Outward westward velocity zeroed at west ring rope");
+
+  p.body.x = 193.2 * H;
+  p.body.vx = 12;
+  court.tick();
+  assert.equal(p.body.x, maxX, "East ring post strictly clamps player away from cliff ledge during fight");
+  assert.equal(p.body.vx, 0, "Outward eastward velocity zeroed at east ring rope");
+
+  // Anchored Boss HP bar reflects live HP & enraged state (<55%)
+  assert.equal(court.hudState().showBar, true, "Anchored Boss HP bar visible during fight");
+  assert.equal(court.hudState().enraged, false, "Not enraged at full HP");
+  court.hp = Math.floor(120 * 0.4);
+  assert.equal(court.hudState().enraged, true, "Anchored Boss HP bar enters enraged state below 55% HP");
+
+  // Stagger -> finishPress -> bow releases ring clamp cleanly so Zhusha can walk off ring again!
+  const box = court.foes()[0];
+  p.hitboxes = () => [{ box, hb: { damage: 120, group: "r68-fin", hitstop: 2, knockback: [2, 0], heavy: true } }];
+  court.tick();
+  p.hitboxes = () => [];
+  assert.equal(court.state, "stagger", "Lion enters stagger");
+  assert.equal(court.hudState().staggered, true, "Boss HUD flags staggered finish cue");
+  assert.equal(court.ringActive, true, "Ring stays clamped during stagger");
+  court.finishPress();
+  for (let i = 0; i < 40 && court.state !== "bow"; i++) court.tick();
+  assert.equal(court.state, "bow", "Entered bow after finish");
+  assert.equal(court.ringActive, false, "Ring clamp released cleanly once bout reaches bow");
+  p.body.x = 192.2 * H;
+  court.tick();
+  assert.equal(p.body.x, 192.2 * H, "Player freely walks outside ring after bout finishes");
+
+  // game.ts wires drawGongWaves, syncCourtHud, syncColdLoader & W-HUNT-03 #2 2x close-zoom actor reflections
+  assert.ok(gameSrc.includes("this.drawGongWaves(cam)") && gameSrc.includes("this.syncCourtHud()") && gameSrc.includes("this.syncColdLoader()"), "game.ts wires quantized gong waves, anchored Boss HUD & standalone ColdLoader");
+  assert.ok(gameSrc.includes("if (cam.zoom < 2.6) this.reflActors(cam, focus, wlPlay);"), "W-HUNT-03 #2: actor reflections stay alive at 2x close zoom (threshold raised from 1.9 to 2.6)");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

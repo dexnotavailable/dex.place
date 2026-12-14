@@ -3196,3 +3196,68 @@ test("Round 67 W46: Western Pass rocky cliff brow vines & Gate Road viewing terr
     assert.ok(diff >= 20, `W46 ${id} sways smoothly f0->f3 (diff=${diff}px)`);
   }
 });
+
+test("Round 68 W47: Kagami npc-m5 unobstructed reflection, Walker NB3 cloud-mist dissolution, Gate Road pine/rail grounding & lossless rock/skyisle cleanup", () => {
+  // 1. Lossless zero-EXIF VP8L audit on all R68 NB3 + cleaned pixel-art parts
+  assertLosslessPart("/art/parts/walker-mist-cloudbank/", 1);
+  assertLosslessPart("/art/parts/rock-storr-west/", 1);
+  assertLosslessPart("/art/parts/rock-storr-bridge/", 1);
+  assertLosslessPart("/art/parts/rock-storr-east/", 1);
+  for (const base of ["/tesu/art/skyisle-root-bell/", "/tesu/art/skyisle-root-drum/"]) {
+    const dir = new URL(`../../public${base}`, import.meta.url);
+    const buf = readFileSync(new URL("00.webp", dir));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${base}00.webp: RIFF header`);
+    assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${base}00.webp: WEBP header`);
+    assert.ok(buf.includes(Buffer.from("VP8L")), `${base}00.webp: lossless VP8L`);
+    for (const bad of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(bad)), `${base}00.webp: zero ${bad}`);
+    const m = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+    assert.ok(m.count === 1 && m.w > 0 && m.h > 0 && m.ay >= 0 && m.ay <= m.h, `${base}: sane hanging root manifest`);
+  }
+
+  const world = buildWorld();
+
+  // 2. Walker volumetric cloud-mist banks + triple staggered 1:1 stride-locked skirts dissolve all hooves/shins organically
+  const walker = world.sprites.find((s) => s.id === "walker-kagami");
+  const cloudBank = world.sprites.find((s) => s.id === "walker-cloudbank");
+  const skirtW = world.sprites.find((s) => s.id === "walker-mist-skirt-w");
+  const skirtM = world.sprites.find((s) => s.id === "walker-mist-skirt-m");
+  const skirtE = world.sprites.find((s) => s.id === "walker-mist-skirt-e");
+  const mistBanks = world.sprites.filter((s) => /^walker-mist-bank-\d+$/.test(s.id));
+  assert.ok(walker && cloudBank && cloudBank.kind === "op.cloudbank", "W47 walker-kagami & op.cloudbank preserved");
+  assert.equal(mistBanks.length, 5, `W47 5 overlapping horizon walker-mist-bank sprites placed (got ${mistBanks.length})`);
+  for (const [label, sp] of [["walker-mist-skirt-w", skirtW], ["walker-mist-skirt-m", skirtM], ["walker-mist-skirt-e", skirtE]]) {
+    assert.ok(
+      sp && sp.plane === "far" && sp.kind === "frames" &&
+      sp.speed === walker.speed && sp.stepMove === walker.stepMove &&
+      sp.y >= walker.y &&
+      Array.isArray(sp.fadeFoot) && sp.fadeFoot[0] >= 0.2,
+      `W47 ${label} tracks walker-kagami in 1:1 lockstep past hoof depth with clean bottom fadeFoot`,
+    );
+  }
+  assert.ok(skirtM.x < walker.x && skirtW.x > walker.x && skirtE.x > skirtW.x, "W47 triple skirts span rear, center & front leg zones cleanly");
+
+  // 3. Kagami cloaked jetty guardian (npc-m5) reflection 100% clear of front-plane mud spit (seed 7919*3234)
+  const npcm5 = world.sprites.find((s) => s.id === "npc-m5");
+  const mudSpit = world.pieces.find((p) => p.plane === "front" && p.kind === "op.shallows" && p.seed === 7919 * 3234);
+  const spitLap = world.sprites.find((s) => s.id === "kagami-catch-spit-lap");
+  assert.ok(npcm5 && npcm5.reflect === true, "W47 npc-m5 reflects cleanly in Kagami Lake");
+  assert.ok(mudSpit && spitLap, "W47 Kagami catch mud spit & lapfoam exist");
+  const spitEast = mudSpit.x + Number(mudSpit.p.w ?? 0);
+  assert.ok(npcm5.x - spitEast >= h(1.0), `W47 npc-m5 clears mud spit east edge by >= 1.0H (gap=${((npcm5.x - spitEast) / 96).toFixed(2)}H)`);
+  assert.ok(spitLap.x >= mudSpit.x && spitLap.x <= spitEast, "W47 kagami-catch-spit-lap stays centered on shifted mud spit");
+
+  // 4. Gate Road pines anchored on wide limestone corbels + bridge rails clear both west pine & Watchtower doorway
+  const pineW = world.sprites.find((s) => s.id === "gate-pine-west");
+  const pineT = world.sprites.find((s) => s.id === "gate-pine-terrace");
+  const corbelW = world.pieces.find((p) => p.kind === "cliffcorbel" && p.seed === 7919 * 6130);
+  const corbelT = world.pieces.find((p) => p.kind === "cliffcorbel" && p.seed === 7919 * 6131);
+  assert.ok(pineW && corbelW && Number(corbelW.p.w) >= 110 && Math.abs(pineW.x - corbelW.x) <= 8, "W47 gate-pine-west seated into solid limestone corbel");
+  assert.ok(pineT && corbelT && pineT.x >= h(130.12) && Number(corbelT.p.w) >= 90, "W47 gate-pine-terrace shifted onto solid bedrock east of Pilgrims' Leap");
+  const rails = world.pieces.filter((p) => p.plane === "front" && p.kind === "op.rail" && Array.isArray(p.p.pts));
+  assert.ok(rails.length >= 2, `W47 Gate Road front rails present (${rails.length})`);
+  const westPts = rails[0].p.pts;
+  const eastPts = rails[1].p.pts;
+  assert.ok(westPts[0] >= h(112.3), `W47 western op.rail starts cleanly east of gate-pine-west (x0=${(westPts[0] / 96).toFixed(2)}H)`);
+  const eastEndX = eastPts[eastPts.length - 2];
+  assert.ok(eastEndX <= h(141.4), `W47 eastern op.rail stops west of Watchtower doorway (x1=${(eastEndX / 96).toFixed(2)}H)`);
+});

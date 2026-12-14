@@ -17,11 +17,11 @@ export const fileName = (f: DownloadFile): string => decodeURIComponent(f.href.s
 const lineOf = (id: string): string => projects.find((p) => p.id === id)?.line ?? "";
 const nameOf = (id: string): string => projects.find((p) => p.id === id)?.name ?? id;
 
-/** YUKI's visual pane on Downloads: crisp live desktop workspace screenshot (distinct from the snow-cube on Projects). */
+/** YUKI's visual pane on Downloads: bright official sunlit snow-cube render (crisp, unmistakable, zero dark void). */
 function yukiSiteArt(): string {
   return (
     `<div class="dlf__art dlf__art--yuki" aria-hidden="true">` +
-    `<img class="dlf__shot" src="/site/yuki/app-workspace.webp" width="1440" height="900" alt="" decoding="async">` +
+    `<img class="dlf__shot" src="/site/yuki/cube-portrait.webp" width="720" height="900" alt="" loading="eager" decoding="async">` +
     `<span class="dlf__ykbadge"><img src="/site/yuki/yuki-tile.svg" width="28" height="28" alt="" decoding="async"><span>yukiai.app</span></span>` +
     `</div>`
   );

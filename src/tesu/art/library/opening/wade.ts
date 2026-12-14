@@ -270,33 +270,44 @@ function paintWade(c: PaintCtx, p: WadeP): void {
     }
   }
 
-  // --- the wake: from each planted leg's trailing (west) edge a V trails back, its far arm
-  // painted (the lake mirrors it into the near one): two or three broken crest lines, the
-  // longest from the rearmost leg, their dashes of their own lengths, sparser as they fade
+  // --- the wake (R68 W-HUNT-03 #4): staggered horizontal lake wavelets trailing west behind
+  // each planted leg (strictly horizontal per wavelet, zero rigid diagonal white ruler lines!).
+  // Nearer bands extend farther than higher perspective bands so the wake fans gently while
+  // staying world-fixed on the water and harmonizing with Kagami's jade-mist palette.
   let rear = Infinity;
   for (const L of legs) rear = Math.min(rear, L.prof[0]![0]);
   for (const L of legs) {
     const back = L.prof[0]![0];
     const main = back === rear;
-    const arms: [number, number, number][] = main ? [[230, 0.075, 0], [150, 0.042, 7], [90, 0.11, 13]] : [[100, 0.07, 3]];
-    for (const [len, slope, s0] of arms) {
-      let lastX = NaN;
-      for (let u = 0; u < len; u += 0.5 / d) {
-        const x = back - 3 - u;
-        const k = u / len;
-        const y = WATER - 0.8 - u * slope - Math.sin(u / 23 + s0 + L.id) * 0.7 * k;
-        // dashes of 3 to 9 px with gaps, laid on the water (world-fixed), fewer as it fades
-        const w = u + world;
-        const cell = Math.floor(w / 11);
-        const into = w - cell * 11;
-        if (into > 3 + 6 * hash1(cell, seed + s0 + 70)) continue;
-        if (hash1(cell, seed + s0 + 71) > (1 - k) * (main ? 1.05 : 0.8)) continue;
-        const X = Math.floor(c.X(x)), Y = Math.floor(c.Y(y));
-        if (X === lastX) continue;
-        lastX = X;
-        if (inLeg(legs, x, WATER - y, 1)) continue;
-        b.set(X, Y, k < 0.35 ? C[0]! : C[1]!);
-        if (k < 0.75) b.set(X, Y + K, k < 0.4 ? J[3]! : J[2]!);
+    const bands: [number, number, number][] = main
+      ? [[148, 0.9, 0], [112, 2.2, 7], [78, 3.7, 13], [48, 5.2, 19]]
+      : [[78, 1.1, 3], [48, 2.7, 11]];
+    for (const [len, baseUp, s0] of bands) {
+      const pitch = 17;
+      const cellMin = Math.floor(world / pitch) - 1;
+      const cellMax = Math.ceil((len + world) / pitch) + 1;
+      for (let cell = cellMin; cell <= cellMax; cell++) {
+        const uCenter = cell * pitch + (hash1(cell, seed + s0 + 70) - 0.5) * 9 - world;
+        if (uCenter < 2 || uCenter >= len) continue;
+        const k = uCenter / len;
+        const nCluster = vnoise1(cell * 0.55 + L.id * 1.7, seed + s0 + 71);
+        if (hash1(cell, seed + s0 + 72) > (1 - k) * (1 - k * 0.4) * (main ? 0.85 : 0.65) * (0.55 + 0.65 * nCluster)) continue;
+        const halfW = (1.6 + 3.8 * hash1(cell, seed + s0 + 73)) * (1 - k * 0.45);
+        const y = WATER - baseUp - (hash1(cell, seed + s0 + 74) - 0.5) * 0.8;
+        const Y = Math.floor(c.Y(y));
+        const xA = back - 3 - (uCenter + halfW);
+        const xB = back - 3 - Math.max(0.5, uCenter - halfW);
+        const XA = Math.max(b.ox, Math.floor(c.X(xA)));
+        const XB = Math.min(b.x1 - 1, Math.ceil(c.X(xB)));
+        if (XB < XA) continue;
+        for (let X = XA; X <= XB; X++) {
+          const lx = c.lx(X + 0.5);
+          if (inLeg(legs, lx, WATER - y, 1)) continue;
+          const mid = Math.abs(lx - (back - 3 - uCenter)) < halfW * 0.55;
+          const crest = k < 0.22 && mid ? C[2]! : k < 0.52 ? J[0]! : J[1]!;
+          b.set(X, Y, crest);
+          if (mid && k < 0.68) b.set(X, Y + K, k < 0.35 ? J[3]! : J[2]!);
+        }
       }
     }
   }
@@ -312,12 +323,12 @@ function paintWade(c: PaintCtx, p: WadeP): void {
       const u = (age - born) / life;
       if (u < 0 || u >= 1) continue;
       const rx = hw * 1.05 + (40 + hw * 1.3) * (1 - Math.pow(1 - u, 2.2));
-      paintRing(c, legs, cx, rx, Math.max(1.5, rx * 0.11), Math.pow(1 - u, 1.1) * (1 - 0.15 * k), seed + L.id * 7 + k * 10, u < 0.35 ? C[0]! : C[1]!, u < 0.45 ? J[4]! : J[3]!);
+      paintRing(c, legs, cx, rx, Math.max(1.5, rx * 0.11), Math.pow(1 - u, 1.1) * (1 - 0.15 * k), seed + L.id * 7 + k * 10, u < 0.18 ? C[1]! : u < 0.5 ? J[0]! : J[1]!, u < 0.45 ? J[4]! : J[3]!);
     }
     if (age > 4.5) {
       const u = (((age - 4.5) % 3.2) + 3.2) % 3.2 / 3.2;
       const rx = hw * 1.08 + (14 + hw * 0.45) * (1 - Math.pow(1 - u, 2));
-      paintRing(c, legs, cx, rx, Math.max(1.2, rx * 0.1), 0.75 * (1 - u), seed + L.id * 7 + 99 + Math.floor((age - 4.5) / 3.2), C[1]!, J[2]!);
+      paintRing(c, legs, cx, rx, Math.max(1.2, rx * 0.1), 0.75 * (1 - u), seed + L.id * 7 + 99 + Math.floor((age - 4.5) / 3.2), J[0]!, J[2]!);
     }
   }
 

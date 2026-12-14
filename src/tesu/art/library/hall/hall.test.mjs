@@ -1828,3 +1828,45 @@ test("Round 67 P47: Hoài Phố Twin Station Lagoon-Reflected Bronze Wind-Bells 
   assert.ok(liftW.x - liftCage.x >= 100, `hp-lift-station-bell-w clears lift cage by >= 100px (${liftW.x - liftCage.x}px)`);
   assert.ok(silkCar.x - silkE.x >= 100, `hp-silk-station-bell-e clears silk car by >= 100px (${silkCar.x - silkE.x}px)`);
 });
+
+test("Round 68 P48: Prize Court NB3 11-frame Imperial Guardian Lion & grounded festival banner poles", () => {
+  const w = buildWorld();
+  const champ = w.sprites.find((s) => s.id === "champion");
+  assert.ok(champ && champ.plane === "play" && champ.kind === "frames" && champ.frames === 11, "P48 champion upgraded to 11-frame pixel-art sprite set");
+  const base = champ.p?.sets?.[0]?.base;
+  assert.equal(base, "/art/parts/court-lion/", "P48 champion points to /art/parts/court-lion/");
+
+  const dir = new URL(`../../../../../public${base}`, import.meta.url);
+  assert.ok(existsSync(new URL("manifest.json", dir)), "P48 court-lion manifest.json exists");
+  const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+  assert.equal(man.count, 11, `P48 court-lion manifest has all 11 bout frames (got ${man.count})`);
+  assert.ok(man.w >= 320 && man.h >= 200 && man.ay <= man.h, "P48 court-lion manifest dims & feet anchor sane");
+  for (let i = 0; i < 11; i++) {
+    const f = `${String(i).padStart(2, "0")}.webp`;
+    assert.ok(existsSync(new URL(f, dir)), `P48 court-lion ${f} exists`);
+    const buf = readFileSync(new URL(f, dir));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${f}: RIFF`);
+    assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${f}: WEBP`);
+    assert.ok(buf.includes(Buffer.from("VP8L")), `${f}: lossless VP8L`);
+    for (const bad of ["EXIF", "XMP ", "ICCP"]) {
+      assert.ok(!buf.includes(Buffer.from(bad)), `${f}: zero ${bad} metadata`);
+    }
+  }
+
+  // Grounded Prize Court festival banner poles reach court.tiers' bottom podium plinth (ly = +14, zero mid-air cutoff!)
+  const banPt = painter("court.banner");
+  const banP = { h: 280, w: 30, drop: 90, phase: 0, gust: 1, style: 0, frame: 0 };
+  const bb = banPt.bounds(banP);
+  assert.ok(bb[3] >= 14, `P48 court.banner bounds reach podium base (y1=${bb[3]})`);
+  const bw = Math.ceil(bb[2] - bb[0]) + 4, bh = Math.ceil(bb[3] - bb[1]) + 4;
+  const ox = Math.floor(-bb[0]) + 2, oy = Math.floor(-bb[1]) + 2;
+  const buf = new IdxBuf(bw, bh);
+  banPt.paint(ctxFor(buf, 1, ox, oy, 7), banP);
+  let basePx = 0;
+  for (let ly = 8; ly <= 13; ly++) {
+    for (let lx = -5; lx <= 5; lx++) {
+      if (buf.get(ox + lx, oy + ly) !== 0) basePx++;
+    }
+  }
+  assert.ok(basePx >= 40, `P48 court.banner paints solid bronze/stone base socket down to podium plinth (${basePx}px)`);
+});

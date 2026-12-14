@@ -99,38 +99,60 @@ export function initNav(): void {
   let raf = 0;
   let secTops: [string, number][] = [];
   let docMaxY = 0;
+  const jettyEl = document.querySelector<HTMLElement>("[data-jetty]");
+  let jettyTop = Infinity;
+  const inBand = new Set<string>();
+  const docTop = (el: HTMLElement): number => {
+    let y = 0;
+    for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+    return y;
+  };
   const measureSections = (): void => {
-    const sy = window.scrollY;
-    secTops = sections.map((el) => [el.id, el.getBoundingClientRect().top + sy]);
+    secTops = sections.map((el) => [el.id, docTop(el)]);
+    jettyTop = jettyEl ? docTop(jettyEl) : Infinity;
     docMaxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   };
   measureSections();
   let ro: ResizeObserver | null = null;
+  let io: IntersectionObserver | null = null;
   let roT = 0;
+  const refreshSpy = (): void => {
+    measureSections();
+    update();
+  };
   if (typeof ResizeObserver === "function") {
     const scheduleMeasure = (): void => {
       clearTimeout(roT);
       roT = window.setTimeout(() => {
         if (document.hidden) return;
         if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
-          void whenScrollIdle(260).then(measureSections);
+          void whenScrollIdle(260).then(refreshSpy);
         } else {
-          measureSections();
+          refreshSpy();
         }
       }, 150);
     };
     ro = new ResizeObserver(scheduleMeasure);
     ro.observe(document.body);
+    const sheet = document.querySelector<HTMLElement>(".sheet");
+    if (sheet) ro.observe(sheet);
   }
   const update = (): void => {
     raf = 0;
     if (document.hidden) return;
-    // Cached section tops: zero getBoundingClientRect() or scrollHeight reflows per scroll frame!
+    // Cached untransformed section tops + IntersectionObserver band aligned to choreo.ts (top 40%): zero reflow per frame!
     const sy = window.scrollY;
-    const cut = sy + Math.min(window.innerHeight * 0.34, 300);
+    const cut = sy + window.innerHeight * 0.40;
     let id = "";
-    for (const [sid, top] of secTops) if (top <= cut) id = sid;
-    if (docMaxY > 0 && sy >= docMaxY - 4) id = sections.at(-1)!.id;
+    if (cut < jettyTop) {
+      for (const [sid, top] of secTops) if (top <= cut) id = sid;
+      if (inBand.size > 0) {
+        let bandId = "";
+        for (const el of sections) if (inBand.has(el.id)) bandId = el.id;
+        if (bandId) id = bandId;
+      }
+      if (docMaxY > 0 && sy >= docMaxY - 4) id = sections.at(-1)!.id;
+    }
     if (id === active) return;
     active = id;
     for (const a of spyLinks) {
@@ -143,6 +165,22 @@ export function initNav(): void {
   const kick = (): void => {
     if (!raf && !document.hidden) raf = requestAnimationFrame(update);
   };
+  if (typeof IntersectionObserver === "function") {
+    io = new IntersectionObserver((entries) => {
+      const sy = window.scrollY;
+      for (const e of entries) {
+        const el = e.target as HTMLElement;
+        if (e.isIntersecting) inBand.add(el.id);
+        else inBand.delete(el.id);
+        const idx = secTops.findIndex(([sid]) => sid === el.id);
+        if (idx >= 0 && !document.documentElement.hasAttribute("data-moving")) {
+          secTops[idx] = [el.id, e.boundingClientRect.top + sy];
+        }
+      }
+      kick();
+    }, { rootMargin: "-64px 0px -60% 0px", threshold: 0 });
+    for (const el of sections) io.observe(el);
+  }
   let stopGlide: (() => void) | null = null;
   const cancelPending = (): void => {
     if (clearTransRaf) { cancelAnimationFrame(clearTransRaf); clearTransRaf = 0; ind.style.transition = ""; }
@@ -158,9 +196,12 @@ export function initNav(): void {
   window.addEventListener("pagehide", (event) => {
     cancelPending();
     if (!event.persisted) ro?.disconnect();
+    if (!event.persisted) io?.disconnect();
   });
   window.addEventListener("scroll", kick, { passive: true });
   window.addEventListener("resize", () => { measureSections(); kick(); });
+  window.addEventListener("load", refreshSpy, { once: true });
+  void document.fonts?.ready.then(refreshSpy);
   // Crisp 180ms cubic-out same-page section hash glide on the home column: replaces Chromium's slow ~700ms native
   // compositor smooth-scroll (which left .hdr lagging up to 28px and #donate 108px short mid-flight) while honoring
   // exact scroll-padding-top + scroll-margin-top and yielding immediately to any user scroll input.

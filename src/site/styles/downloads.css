@@ -28,8 +28,8 @@
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   background: var(--panel);
-  border: 0;
-  box-shadow: 0 4px 20px rgb(31 23 41 / 0.08);
+  border: 2px solid var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
   scroll-margin-top: 8px;
 }
 .dlf__body {
@@ -334,7 +334,7 @@
 }
 /* Phones: hide the drawn file art; YUKI's redirect card keeps its top snow-cube strip via yuki.css. */
 @media (max-width: 700px) {
-  .dlf { grid-template-columns: minmax(0, 1fr); box-shadow: 0 2px 14px rgb(31 23 41 / 0.06); }
+  .dlf { grid-template-columns: minmax(0, 1fr); box-shadow: 4px 4px 0 var(--ink); }
   .dlf__art { display: none; }
   .dlf__body { gap: 12px; padding: 20px 18px 22px; }
   .dlf__badge { display: block; }

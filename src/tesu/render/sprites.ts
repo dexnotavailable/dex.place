@@ -7,7 +7,7 @@ import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { hasPainter, painter } from "../art/painter.ts";
 import type { SpriteDone, SpriteJob } from "../plates/store.ts";
 import { PLANES, type SpriteDef } from "../world/types.ts";
-import { bobOffset } from "./bob.ts";
+import { bobOffset, getMotionScale, setMotionScale } from "./bob.ts";
 import { IMPERIAL_KITE_BOUNDS, IMPERIAL_KITE_FPS, IMPERIAL_KITE_FRAMES, paintImperialKite } from "./imperial-kite.ts";
 import type { SpritePixels } from "./sprite-paint.ts";
 import { SHOW_GLSL, type PlaneLook } from "./planes.ts";
@@ -353,7 +353,12 @@ export class SpriteRenderer {
   /** Frames that arrived from the workers and the frame sets since the page began (tools read it). */
   landed = 0;
 
-  constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
+  private gl: WebGL2RenderingContext;
+  private vao: WebGLVertexArrayObject;
+
+  constructor(gl: WebGL2RenderingContext, vao: WebGLVertexArrayObject) {
+    this.gl = gl;
+    this.vao = vao;
     this.prog = beginCompile(gl, VS, FS, "tesu-sprites");
   }
 
@@ -533,8 +538,9 @@ export class SpriteRenderer {
   }
 
   /** Where a sprite stands now (its 3D x drifts along its path). */
-  /** Drift speed share (reduced motion drifts at a quarter speed). */
-  static driftScale = 1;
+  /** Drift speed share (reduced motion drifts at a quarter speed; synced with bob.ts motionScale for water waves). */
+  static get driftScale(): number { return getMotionScale(); }
+  static set driftScale(v: number) { setMotionScale(v); }
 
   static position(def: SpriteDef, time: number): { x: number; y: number; frame: number; flip: boolean } {
     const out = { x: 0, y: 0, frame: 0, flip: false };
@@ -558,12 +564,13 @@ export class SpriteRenderer {
     let x = def.x;
     let flip = !!def.flip;
     if (def.drift && def.path) {
-      // the wind: always east, wrapping off screen, never turning round
+      // the wind: always east, wrapping off screen, never turning round (with optional thermal vertical/lateral bob)
       const [a, b] = def.path;
       const span = Math.max(1, b - a);
       const v = (def.drift * SpriteRenderer.driftScale) / Math.max(1e-3, PLANES[def.plane].rate);
       x = a + ((((def.x - a + time * v) % span) + span) % span);
-      out.x = x; out.y = def.y;
+      const [bx, by] = def.bob ? bobOffset(def.bob, time, PLANES[def.plane].rate, SpriteRenderer.driftScale) : ZERO_BOB;
+      out.x = x + bx; out.y = def.y + by;
       out.frame = SpriteRenderer.driftScale < 1 ? 0 : Math.floor(time * (def.fps ?? 0)) % Math.max(1, def.frames ?? 1);
       out.flip = flip;
       return;
@@ -634,8 +641,9 @@ export class SpriteRenderer {
       const k = xf.g / level;
       // (r025c) a bob lands in whole screen px on top of the sprite's resting place, so a sky isle's
       // root and top (rounded each on its own below) always move by the same px: the seam never shears
-      const bx = def.bob ? Math.round((pos.x - def.x) * rate * xf.g) : 0, by = def.bob ? Math.round((pos.y - def.y) * rate * xf.g) : 0;
-      const ax = (def.bob ? def.x : pos.x) * rate * xf.g + xf.offX + bx, ay = (def.bob ? def.y : pos.y) * rate * xf.g + xf.offY + by;
+      const staticBob = !!def.bob && !def.path;
+      const bx = staticBob ? Math.round((pos.x - def.x) * rate * xf.g) : 0, by = def.bob ? Math.round((pos.y - def.y) * rate * xf.g) : 0;
+      const ax = (staticBob ? def.x : pos.x) * rate * xf.g + xf.offX + bx, ay = (def.bob ? def.y : pos.y) * rate * xf.g + xf.offY + by;
       const x0 = ax - (pos.flip ? fr.w - fr.ax : fr.ax) * k, y0 = ay - fr.ay * k;
       const x1 = x0 + fr.w * k, y1 = y0 + fr.h * k;
       if (x1 < 0 || x0 > cam.W) continue;
@@ -672,7 +680,13 @@ export class SpriteRenderer {
       if (fadeV !== lastFade) { gl.uniform1f(u.uFade!, fadeV); lastFade = fadeV; }
       const whiteV = def.white ?? 0;
       if (whiteV !== lastWhite) { gl.uniform1f(u.uWhite!, whiteV); lastWhite = whiteV; }
-      const rx0 = Math.round(x0), ry0 = Math.round(y0), rx1 = rx0 + Math.round(fr.w * k), ry1 = ry0 + Math.round(fr.h * k);
+      const rx0 = Math.round(x0), ry0 = Math.round(y0), rx1 = rx0 + Math.round(fr.w * k);
+      let ry1 = ry0 + Math.round(fr.h * k);
+      // (Round 68) Snap bottom-waterline sprites flush onto `mirror` in reflection passes so
+      // fractional anchor rounding never leaves a 1px sky gap between base and water reflection.
+      if (mirror !== null && y1 >= mirror - 1.5 && y1 <= mirror + 2.0 && ry1 < Math.ceil(mirror)) {
+        ry1 = Math.ceil(mirror);
+      }
       gl.uniform4f(u.uRect!, rx0, ry0, rx1, ry1);
       if (u.uRectF) gl.uniform4f(u.uRectF, rx0, ry0, rx1, ry1);
       if (u.uCell) {

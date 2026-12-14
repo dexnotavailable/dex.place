@@ -81,18 +81,25 @@ export function initJetty(reduced: MediaQueryList): void {
     }
     drawHer();
   };
-  // her idle: a plain forward loop at the clip's own ticks (60 a second), only while the jetty is on screen
+  // her idle: a plain forward loop at the clip's own ticks (60 a second), only while the jetty is on screen & visible
   const stepHer = (): void => {
     herT = 0;
-    if (!sprite || !onScreen) return;
+    if (!sprite || !onScreen || document.hidden) return;
     fi = (fi + 1) % sprite.frames.length;
     drawHer();
     herT = window.setTimeout(stepHer, (sprite.ticks[fi]! * 1000) / 60);
   };
   const runHer = (): void => {
-    if (herT || !sprite || !onScreen || reduced.matches || sprite.frames.length < 2) return;
+    if (herT || !sprite || !onScreen || document.hidden || reduced.matches || sprite.frames.length < 2) return;
     herT = window.setTimeout(stepHer, (sprite.ticks[fi]! * 1000) / 60);
   };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (herT) { clearTimeout(herT); herT = 0; }
+    } else {
+      runHer();
+    }
+  });
   let wakeQueued = false;
   let wakeTimer = 0;
   let wakeLastY = window.scrollY;
@@ -159,11 +166,15 @@ export function initJetty(reduced: MediaQueryList): void {
   const JETTY_ART = {
     cloudMain: "/art/parts/sky-cumulus-hero/00.webp",
     cloudEast: "/art/parts/sky-cumulus-east/00.webp",
+    cloudWest: "/art/parts/sky-cumulus-west/00.webp",
     cirrusEast: "/art/parts/sky-cirrus-east/00.webp",
     storr: "/art/parts/rock-storr-west/00.webp",
     bellTop: "/tesu/art/skyisle-bell-top/00.webp",
     bellRoot: "/tesu/art/skyisle-root-bell/00.webp",
+    drumTop: "/tesu/art/skyisle-drum-top/00.webp",
+    drumRoot: "/tesu/art/skyisle-root-drum/00.webp",
     cove: "/art/parts/rock-cove-east/00.webp",
+    lotus: "/art/parts/water-hoaipho-lotus/00.webp",
   } as const;
   const loaded: Partial<Record<keyof typeof JETTY_ART, HTMLImageElement>> = {};
   const loadAsset = (src: string): Promise<HTMLImageElement | null> =>
@@ -332,16 +343,10 @@ export function initJetty(reduced: MediaQueryList): void {
         }
       }
       for (let y = horizon; y < H; y++) {
-        const u = (y - horizon) / Math.max(1, H - horizon);
-        const t = Math.pow(u, 0.85) * (LAKE.length - 1);
-        const i0 = Math.min(LAKE.length - 2, Math.floor(t)), f = t - i0;
-        const a = LAKE[i0]!, b = LAKE[i0 + 1]!;
-        const cr = Math.round(a[0] + (b[0] - a[0]) * f);
-        const cg = Math.round(a[1] + (b[1] - a[1]) * f);
-        const cb = Math.round(a[2] + (b[2] - a[2]) * f);
         for (let x = 0; x < 4; x++) {
+          const col = LAKE[rampIndex(x, y - horizon, Math.max(1, H - horizon), LAKE.length)]!;
           const i = (y * 4 + x) * 4;
-          img.data[i] = cr; img.data[i + 1] = cg; img.data[i + 2] = cb; img.data[i + 3] = 255;
+          img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
         }
       }
       sctx.putImageData(img, 0, 0);
@@ -381,26 +386,40 @@ export function initJetty(reduced: MediaQueryList): void {
     };
 
     const cloudScale = W >= 500 ? 0.5 : 0.25;
-    drawHorizonSprite(loaded.cirrusEast, W * 0.48, horizon * 0.36, cloudScale, 0.08, 0);
-    drawHorizonSprite(loaded.cloudMain, W * 0.28, horizon + 8, cloudScale, 0.04, 0.22);
+    drawHorizonSprite(loaded.cirrusEast, W * 0.48, horizon * 0.34, cloudScale, 0.08, 0);
+    drawHorizonSprite(loaded.cloudWest, W * 0.14, horizon + 10, cloudScale, 0.10, 0.20);
+    drawHorizonSprite(loaded.cloudMain, W * 0.34, horizon + 8, cloudScale, 0.04, 0.22);
     drawHorizonSprite(loaded.cloudEast, W * 0.78, horizon + 12, cloudScale, 0.08, 0.18);
 
-    // Distant hazy karst ridge + floating Bell Sky Palace over the far water (sink jagged storr base solidly into waterline)
+    // Distant hazy karst ridge + floating Bell & Drum Sky Palaces over the far water (sink jagged storr base solidly into waterline)
     const peakScale = W >= 500 ? 0.5 : 0.25;
-    drawHorizonSprite(loaded.storr, W * 0.66, horizon + Math.round(30 * peakScale), peakScale, 0.42, 0.18);
+    drawHorizonSprite(loaded.storr, W * 0.66, horizon + Math.round(30 * peakScale), peakScale, 0.40, 0.18);
+    if (loaded.drumTop && loaded.drumRoot && !stacked) {
+      const dScale = 0.78;
+      const dtw = Math.max(14, Math.round(loaded.drumTop.naturalWidth * dScale));
+      const dth = Math.max(14, Math.round(loaded.drumTop.naturalHeight * dScale));
+      const drw = Math.max(14, Math.round(loaded.drumRoot.naturalWidth * dScale));
+      const drh = Math.max(14, Math.round(loaded.drumRoot.naturalHeight * dScale));
+      const dTopC = crisp(loaded.drumTop, dtw, dth, 0.30);
+      const dRootC = crisp(loaded.drumRoot, drw, drh, 0.34);
+      const dx = Math.round(W * 0.40);
+      const dy = Math.max(dTopC.height + 16, Math.round(horizon * 0.38));
+      ctx.drawImage(dRootC, dx - Math.round(dRootC.width / 2), dy - Math.round(2 * dScale));
+      ctx.drawImage(dTopC, dx - Math.round(dTopC.width / 2), dy - dTopC.height + Math.round(6 * dScale));
+    }
     if (loaded.bellTop && loaded.bellRoot) {
-      const bScale = stacked && W < 300 ? 0.65 : 1;
+      const bScale = stacked || horizon < 260 ? 0.5 : 0.75;
       const tw = Math.max(16, Math.round(loaded.bellTop.naturalWidth * bScale));
       const th = Math.max(16, Math.round(loaded.bellTop.naturalHeight * bScale));
       const rw = Math.max(16, Math.round(loaded.bellRoot.naturalWidth * bScale));
       const rh = Math.max(16, Math.round(loaded.bellRoot.naturalHeight * bScale));
-      const topC = crisp(loaded.bellTop, tw, th, 0.22);
-      const rootC = crisp(loaded.bellRoot, rw, rh, 0.26);
-      const ix = Math.round(W * (stacked ? 0.64 : 0.54));
-      const minY = topC.height + 12;
-      const iy = Math.max(minY, Math.round(horizon * (stacked ? 0.42 : 0.44)));
+      const topC = crisp(loaded.bellTop, tw, th, 0.20);
+      const rootC = crisp(loaded.bellRoot, rw, rh, 0.24);
+      const ix = Math.round(W * (stacked ? 0.64 : 0.56));
+      const minY = topC.height + 16;
+      const iy = Math.max(minY, Math.round(horizon * 0.44));
       ctx.drawImage(rootC, ix - Math.round(rootC.width / 2), iy - Math.round(3 * bScale));
-      ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(8 * bScale));
+      ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(6 * bScale));
     }
 
     // Horizon atmospheric mist sheen softening the sky-to-lake join
@@ -448,12 +467,62 @@ export function initJetty(reduced: MediaQueryList): void {
       ctx.drawImage(cc, cx, cy);
     }
 
-    if (!art) return;
+    if (loaded.lotus && lakeH >= 24) {
+      const lScale = W >= 500 ? 0.5 : 0.35;
+      const lw = Math.max(12, Math.round(loaded.lotus.naturalWidth * lScale));
+      const lh = Math.max(8, Math.round(loaded.lotus.naturalHeight * lScale));
+      const lc = crisp(loaded.lotus, lw, lh, 0.04);
+      ctx.drawImage(lc, Math.round(W * (stacked ? 0.72 : 0.58)), Math.round(horizon + lakeH * 0.28));
+    }
+
+    const deckY = horizon - JETTY.water;
+    const x0 = Math.min(-12, Math.round(open * 0.84) - JETTY.w);
+    if (!art) {
+      // Immediate crisp pixel-art cedar pier + vertical pilings + mirror reflections before the worker op.jetty lands
+      // (zero flat-bar or bare-water frames on fast scroll arrivals or offline views)
+      const pierEnd = Math.min(W - 8, x0 + JETTY.w);
+      const deckH = 7;
+      for (let px = 14; px < pierEnd - 10; px += 46) {
+        const postTop = deckY - (px > pierEnd - 60 ? 11 : 2);
+        const postH = horizon - postTop + 1;
+        ctx.fillStyle = "#2d1e12";
+        ctx.fillRect(px - 1, postTop, 9, postH);
+        ctx.fillStyle = "#7c5a3c";
+        ctx.fillRect(px, postTop + 1, 5, postH - 1);
+        ctx.fillStyle = "#a67f56";
+        ctx.fillRect(px, postTop + 1, 2, postH - 1);
+        ctx.fillStyle = "#4d3521";
+        ctx.fillRect(px + 5, postTop + 1, 2, postH - 1);
+        // Meniscus foam & rippled piling reflection below waterline
+        ctx.fillStyle = "rgba(238, 251, 255, 0.72)";
+        ctx.fillRect(px - 2, horizon, 11, 1);
+        for (let ry = 1; ry < Math.min(30, lakeH - 2); ry++) {
+          if (ry % 4 === 3) continue;
+          const sway = ry < 3 ? 0 : Math.round(Math.sin(ry * 0.55) * 1.4);
+          ctx.fillStyle = `rgba(54, 42, 32, ${(0.34 * (1 - ry / 32)).toFixed(2)})`;
+          ctx.fillRect(px + sway, horizon + ry, 7, 1);
+        }
+      }
+      // Planked cedar deck + dark underside beam + sunlit rim
+      ctx.fillStyle = "#2d1e12";
+      ctx.fillRect(0, deckY - 1, pierEnd + 2, deckH + 2);
+      ctx.fillStyle = "#cfa878";
+      ctx.fillRect(0, deckY, pierEnd, 2);
+      ctx.fillStyle = "#9d764e";
+      ctx.fillRect(0, deckY + 2, pierEnd, 3);
+      ctx.fillStyle = "#5c3f26";
+      ctx.fillRect(0, deckY + 5, pierEnd, 2);
+      ctx.fillStyle = "#4d3521";
+      for (let px = 12; px < pierEnd; px += 14) ctx.fillRect(px, deckY, 1, 5);
+      // Ground Zhusha cleanly on the synchronous pixel deck until the worker pier refines her exact Y
+      const deckX = Math.max(x0 + JETTY.w * 0.14, Math.min(x0 + JETTY.w * 0.88, Math.round(open * 0.42)));
+      stand = { x: deckX, y: deckY + 1, k, dpr };
+      placeHer();
+      return;
+    }
     // the jetty: from the left edge, its deck above the waterline (op.jetty paints ~16px submerged piling foot below
     // p.water = 34 for TESU's WebGL water occluder; clip cleanly at horizon + 1 so the white wet line sits 0px flush
     // at the lake surface and every piling melts directly into its rippled mirror reflection below)
-    const deckY = horizon - JETTY.water;
-    const x0 = Math.min(-12, Math.round(open * 0.84) - JETTY.w);
     const artTop = deckY - art.ay;
     const artLeft = x0 - art.ax;
     const cutRow = Math.max(0, Math.min(art.img.height - 1, horizon - artTop));
@@ -470,10 +539,10 @@ export function initJetty(reduced: MediaQueryList): void {
     }
     ctx.restore();
 
-    // Above-water jetty clipped cleanly at horizon + 1 (eliminates submerged flat piling cutoff below the wet line)
+    // Above-water jetty clipped cleanly at horizon (eliminates stray submerged piling stubs above the wet line)
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, W, horizon + 1);
+    ctx.rect(0, 0, W, horizon);
     ctx.clip();
     ctx.drawImage(art.img, artLeft, artTop);
     ctx.restore();

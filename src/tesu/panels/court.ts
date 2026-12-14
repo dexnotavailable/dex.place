@@ -102,11 +102,19 @@ function pick(prize: Prize, b: HTMLElement, panels: Panels, summon: (p: Prize) =
   yes.focus();
 }
 
-/** Floating imperial YUKI snow-seal crest for the box-free celebration card. */
+/** Crisp 16x16 pixel-art imperial snow-seal crest for the stepped-ink Victory modal. */
 function victoryCrest(label: string): HTMLElement {
   const wrap = el("div", "victory-crest");
   wrap.setAttribute("aria-hidden", "true");
-  wrap.innerHTML = `<svg viewBox="0 0 48 48" width="44" height="44" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="19" stroke="#f3bd41" stroke-width="1.5" stroke-opacity="0.72"/><path d="M24 7L28.5 19.5L41 24L28.5 28.5L24 41L19.5 28.5L7 24L19.5 19.5L24 7Z" fill="#f3bd41" fill-opacity="0.92"/><circle cx="24" cy="24" r="4.5" fill="#18121f"/></svg>`;
+  wrap.innerHTML =
+    `<svg viewBox="0 0 16 16" width="40" height="40" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">`
+    + `<path fill="#0c0912" d="M5 0h6v1h2v1h1v1h1v2h1v6h-1v2h-1v1h-1v1h-2v1H5v-1H3v-1H2v-1H1v-2H0V5h1V3h1V2h1V1h2V0Z"/>`
+    + `<path fill="#8a5e14" d="M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2V1Z"/>`
+    + `<path fill="#18121f" d="M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2V2Z"/>`
+    + `<path fill="#f3bd41" d="M7 2h2v3h1v1h1v1h3v2h-3v1h-1v1H9v3H7v-3H6v-1H5V9H2V7h3V6h1V5h1V2Z"/>`
+    + `<path fill="#ffe699" d="M7 3h2v2H7V3ZM3 7h2v2H3V7ZM11 7h2v2h-2V7Z"/>`
+    + `<rect x="7" y="7" width="2" height="2" fill="#c9304f"/>`
+    + `</svg>`;
   wrap.append(el("span", "victory-tag", label));
   return wrap;
 }

@@ -616,4 +616,40 @@ export function kagamiWade(b: WorldBuilder): void {
   // haze of its own like the Walker's (the plate's far haze washed it into the sky); one frame, it does not move.
   const rf = PLANES.far.rate;
   b.sprite({ id: "walker-cloudbank", plane: "far", kind: "op.cloudbank", x: 230 / rf, y: LAKE_Y, p: { w: 2140, h: 46 }, frames: 1, fps: 1, fade: 0.3, reflect: true, seed: seed1(390) });
+  // Round 68: Layered volumetric Shinkai pixel-art cloud-mist banks (NB3 + Tesu palette-locked VP8L)
+  // along the Walker's entire wade + twin asymmetric lockstep cloud-mist skirts tracking WALKER 1:1
+  // so both planted shins AND lifted rear/front hooves dissolve organically into billowing cumulus domes
+  // across Kagami, Gate Road, Ink Palace Watchtower & Prize Court with ZERO flat cutoff or exposed hoof!
+  const mistBanks: [string, number, boolean, number][] = [
+    ["walker-mist-bank-0", 380,  false, 391],
+    ["walker-mist-bank-1", 780,  true,  392],
+    ["walker-mist-bank-2", 1180, false, 393],
+    ["walker-mist-bank-3", 1580, true,  394],
+    ["walker-mist-bank-4", 1980, false, 395],
+  ];
+  for (const [id, fx, flip, sk] of mistBanks) {
+    b.sprite({
+      id, plane: "far", kind: "frames",
+      x: fx / rf, y: LAKE_Y + 4 / rf,
+      p: { sets: [{ level: 1.0, base: "/art/parts/walker-mist-cloudbank/" }], reach: 420 },
+      frames: 1, fps: 1, flip, path: [160 / rf, 2440 / rf], drift: 1.25, fade: 0.16, fadeFoot: [0.22, 0.78], reflect: false, seed: seed1(sk),
+    });
+  }
+  const lockstepSkirts: [string, number, number, boolean, number, number][] = [
+    ["walker-mist-skirt-w",   45, 11, false, 0.7, 396],
+    ["walker-mist-skirt-m", -110, 12, true,  2.9, 397],
+    ["walker-mist-skirt-e",  185, 12, false, 4.8, 398],
+  ];
+  for (const [id, dx, dy, flip, ph, sk] of lockstepSkirts) {
+    b.sprite({
+      id, plane: WALKER.plane, kind: "frames",
+      x: WALKER.x + dx / rf, y: LAKE_Y + dy / rf,
+      p: { sets: [{ level: 1.0, base: "/art/parts/walker-mist-cloudbank/" }], reach: 420 },
+      frames: 1, fps: WALKER.fps, flip,
+      path: [WALKER.path[0] + dx / rf, WALKER.path[1] + dx / rf],
+      speed: WALKER.speed, stepMove: WALKER.stepMove,
+      bob: { ay: 1.2, py: 8.8, ax: 2.5, px: 13.4, ph },
+      fade: 0.14, fadeFoot: [0.22, 0.78], reflect: false, seed: seed1(sk),
+    });
+  }
 }

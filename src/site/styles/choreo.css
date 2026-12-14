@@ -175,8 +175,8 @@ html.lenis [data-lenis-prevent] { overscroll-behavior: contain; }
    file floats; the footer's Ko-fi key gets the download key's light. A fling shears the giant numbers (--n: the scroll's
    speed, -1..1, set on the strip by motion/choreo.ts) */
 @media (prefers-reduced-motion: no-preference) {
-  .band .dlf__art { background-image: none; }
-  .band .dlf__art::before {
+  .band .dlf__art:not(.dlf__art--yuki) { background-image: none; }
+  .band .dlf__art:not(.dlf__art--yuki)::before {
     content: "";
     position: absolute;
     inset: -16px 0 0 -16px;

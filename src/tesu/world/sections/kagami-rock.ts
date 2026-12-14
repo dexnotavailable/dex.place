@@ -118,9 +118,8 @@ export function kagamiRock(b: WorldBuilder): void {
   // (round 5: the chain runs further toward the camera, so the cliff face under the lake's end never
   // shows as a pale wedge with a ruled side below the blocks)
   b.piece("front", "op.scree", SCREE.x, LAKE_Y, { w: SCREE.w, deep: SCREE.deep, h: SCREE.h }, { z: 0, seed: 7919 * 3020 });
-  // (round 5 + Round 1, Dex bug_01) terraced mossy boulders & splash pool extending behind the
-  // east pine and first rope posts so water never terminates in a hard cutoff
-  b.piece("play", "op.pool", h(107.0), LAKE_Y, { w: h(4.4), h: 196 }, { z: -1, seed: 7919 * 3022 });
+  // (round 5 + Round 1, Dex bug_01; Round 68: trimmed to h(3.95) so pool water never peeks as a 2px white sliver on Gate Road's dry cliff face!)
+  b.piece("play", "op.pool", h(107.0), LAKE_Y, { w: h(3.95), h: 196 }, { z: -1, seed: 7919 * 3022 });
   // (round 6 + Round 1) at the foot of Shiraito's wall where it meets the lake (back plane, in front
   // of the wall's west end and behind its falls' spray): overlapping mossy karst boulders & plumes
   bg(b, "back", 6418, "op.heap", {

@@ -181,13 +181,13 @@ test("/blog/: the newest post leads as a card, every other post follows in order
   assert.equal((html.match(/data-hanko/g) ?? []).length, 1, "one Hanko");
 });
 
-test("/docs/ starts a newcomer at installing YUKI; /donate/ says what a donation does not change", async () => {
+test("/docs/ starts a newcomer at installing YUKI; /donate/ keeps header clean with no extra subtitle while docs keep the policy", async () => {
   const { START_DOC } = await import("./render/docs.ts");
   const start = content.docs.find((d) => d.slug === START_DOC);
   assert.ok(start, "the start doc exists");
   assert.match(render("/docs/"), new RegExp(`<a class="dstart[^"]*" href="${start.url}">`));
-  assert.match(render("/donate/"), /Donating never unlocks anything/);
-  // the same words as the site's own doc (never a new promise)
+  assert.doesNotMatch(render("/donate/"), /class="sh__aside"/);
+  // the same words stay in the site's own doc (never a new promise)
   const fs = await import("node:fs");
   assert.match(fs.readFileSync(path.join(ROOT, "content/docs/about-dex-place.md"), "utf8"), /Donating never unlocks anything\. Every file and every part of the world is the same whether you donate or not\./);
 });

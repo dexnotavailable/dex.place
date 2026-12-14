@@ -266,9 +266,9 @@ test("Round 32 G13: box-free floating canon NPC lore whispers & Kite/Flume ride 
   // Lifts cleanly clear above a nearby [F] prompt glyph
   const lifted = pickNpcWhisper(cands, 1020, 500, { nearUsable: { x: 1055, y: hit.y + 8 } });
   assert.ok(lifted && lifted.y <= hit.y - 20, "whisper lifts cleanly above nearby [F] prompt");
-  // Box-free styling in tesu.css & Kite/Flume wind/spray sparkles wired in ride-art.ts / game.ts
+  // Crisp stepped dark-lacquer pixel ribbon styling in tesu.css & Kite/Flume wind/spray sparkles wired in ride-art.ts / game.ts
   const css = readFileSync(new URL("./tesu.css", import.meta.url), "utf8");
-  assert.ok(css.includes(".npc-whisper") && css.includes("background: transparent") && css.includes("html.panel-open .npc-whisper"), "box-free .npc-whisper CSS locked");
+  assert.ok(css.includes(".npc-whisper") && css.includes("border-radius: 0;") && css.includes("html.panel-open .npc-whisper"), "stepped pixel .npc-whisper CSS locked");
   const rideArt = readFileSync(new URL("./render/ride-art.ts", import.meta.url), "utf8");
   assert.ok(rideArt.includes("export function drawKiteWind(") && rideArt.includes("WIND_GOLD"), "Kite Line wind-streaks & Flume spray glints exported");
 
@@ -290,7 +290,7 @@ test("Round 32 G13: box-free floating canon NPC lore whispers & Kite/Flume ride 
     if (e.clipAtY || id === "hanko" || id === "seo" || id === "champion") continue;
     assert.ok(NPC_WHISPERS[id] || NPC_WHISPERS[e.who], `Every grounded cast NPC (${id}) has a lore whisper`);
   }
-  assert.ok(css.includes("#fff7e2") && css.includes("-1.5px -1.5px 0"), ".npc-whisper uses warm antique-parchment & crisp 1.5px dark-ink halo");
+  assert.ok(css.includes("#fff7e2") && css.includes("1px 1px 0 #0c0912"), ".npc-whisper uses warm antique-parchment & crisp dark-ink pixel backing");
   const w = buildWorld();
   const lotusRipples = w.sprites.filter((s) => s.id.startsWith("hp-lotus-ripple-"));
   const koiRipples = w.sprites.filter((s) => s.id.startsWith("hp-koi-ripple-"));

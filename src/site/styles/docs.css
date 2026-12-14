@@ -18,8 +18,8 @@
 .dcat {
   display: grid;
   background: var(--panel);
-  border: 0;
-  box-shadow: 0 4px 20px rgb(31 23 41 / 0.07);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
 }
 .dgroup { display: grid; grid-template-columns: 232px minmax(0, 1fr); }
 .dgroup + .dgroup { border-top: 1px solid var(--line); }

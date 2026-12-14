@@ -80,6 +80,11 @@ const steps: [string, () => void][] = [
     // Release afterMark() immediately if the visitor already jumped/scrolled past half the hero (without waiting
     // on column.ts dynamic import waterfall); at y=0 this is a no-op so "dex" still writes on a 100% quiet thread.
     const checkEarlyCovered = (): void => {
+      if (!document.querySelector(".sheet--home")) {
+        window.removeEventListener("scroll", checkEarlyCovered);
+        markDone();
+        return;
+      }
       const world = document.querySelector<HTMLElement>(".world");
       const h = world?.offsetHeight || window.innerHeight || 1;
       if (window.scrollY >= h * 0.5) {
@@ -93,7 +98,7 @@ const steps: [string, () => void][] = [
     afterMark().then(() => import("./motion/sky.ts")).then((m) => m.initSky(reduced), failed("sky"));
     const decodeShots = (): void => {
       // Pre-decode eager home hero/card WebPs off-thread while calm so Chromium's GPU image decode cache never stalls scroll
-      for (const im of document.querySelectorAll<HTMLImageElement>(".dlf__shot, .pban__img")) {
+      for (const im of document.querySelectorAll<HTMLImageElement>(".dlf__shot, .cart__shot")) {
         if (typeof im.decode === "function") void im.decode().catch(() => undefined);
       }
     };

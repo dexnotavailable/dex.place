@@ -171,8 +171,8 @@ function kagamiShallows(b: WorldBuilder): void {
     // water; only in the close band (zoom above 1: the catch, the pull-back and its motion), where P5's
     // pull-back rise no longer stands in front of it; at play zoom P5's rise frames play-catch instead
     [h(95.9), { w: 400, wl: 60, deep: 300, side: -1, h: 118, wood: "log", levels: [1.5, 9], shade: 0.8, closed: true, leaves: 7 }, 7919 * 3230, [[300, 40, 40, 2.4]]],
-    // right: the mud spit, one stone, mixed reeds and cattails on it
-    [h(103.3), { w: h(105.6) - h(103.3), wl: 96, deep: 170, side: 1, h: 40 }, 7919 * 3234, [[44, 34, 40, 3], [96, 64, 56, 3.4], [178, 30, 30, 2.2]]],
+    // right: the mud spit, one stone, mixed reeds and cattails on it (Round 68: shifted west clear of npc-m5 @ 105.35 H so the cloaked jetty guardian casts an unobstructed reflection in Kagami Lake!)
+    [h(101.85), { w: h(103.95) - h(101.85), wl: 96, deep: 170, side: 1, h: 40 }, 7919 * 3234, [[36, 30, 38, 3], [84, 58, 52, 3.4], [156, 28, 28, 2.2]]],
     // under her: the lily bed
     [h(99.75), { w: h(100.3) - h(99.75), wl: 52, deep: 144, side: 1, h: 6, kind: "pads" }, 7919 * 3300, []],
     // (round 7, the water lane; last, a seed of its own) play-west's shore stepping down toward the
@@ -218,7 +218,7 @@ function kagamiShallows(b: WorldBuilder): void {
   // Round 38 W17: subtle animated waterline lap-foam meniscus hugging Kagami's shoreline limestone scree & steps
   b.sprite({ id: "kagami-scree-lap",      plane: "front", kind: "sky.lapfoam", x: h(109.75), y: LAKE_Y + 26, p: { w: 96,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3430 });
   b.sprite({ id: "kagami-west-ledge-lap", plane: "front", kind: "sky.lapfoam", x: h(45.2),   y: LAKE_Y + 4,  p: { w: 92,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3431 });
-  b.sprite({ id: "kagami-catch-spit-lap", plane: "front", kind: "sky.lapfoam", x: h(103.9),  y: LAKE_Y + 95, p: { w: 72,  amp: 2.0, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3432 });
+  b.sprite({ id: "kagami-catch-spit-lap", plane: "front", kind: "sky.lapfoam", x: h(102.9),  y: LAKE_Y + 95, p: { w: 72,  amp: 2.0, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3432 });
   // Round 46 W25: Western Pass far-west shore wet-limestone tide darkening, shoreline lap-foam meniscus & swaying marsh reeds
   b.sprite({ id: "wpass-shore-wet",       plane: "front", kind: "lagoonwetbase", x: h(42.2), y: LAKE_Y + 2, p: { w: 176, kind: "quay", phase: 0.9 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 3433 });
   b.sprite({ id: "wpass-shallows-lap-w",  plane: "front", kind: "sky.lapfoam",   x: h(40.8), y: LAKE_Y + 4, p: { w: 88,  amp: 2.0, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3434 });

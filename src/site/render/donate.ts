@@ -139,8 +139,7 @@ export function donatePage(): string {
   return (
     `<div class="page page--donate">` +
     `<div class="wrap">` +
-    // the one fact a donor needs before giving (content/docs/about-dex-place.md, "Donating")
-    pageHead({ kicker: "donate", title: "Donate", tone: "magenta", icon: "heart", aside: "Donating never unlocks anything." }) +
+    pageHead({ kicker: "donate", title: "Donate", tone: "magenta", icon: "heart" }) +
     donateBody(2) +
     `</div></div>`
   );

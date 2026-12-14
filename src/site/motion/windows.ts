@@ -123,6 +123,7 @@ const ART = {
   drumRoot: "/tesu/art/skyisle-root-drum/00.webp",
   buttressC: "/art/parts/rock-buttress-c/00.webp",
   buttressD: "/art/parts/rock-buttress-d/00.webp",
+  walkerMist: "/art/parts/walker-mist-cloudbank/00.webp",
 } as const;
 
 /** The places (unified native pixel scale per scene: zero mixels, zero knife-edge cutoffs, distinct compositions). */
@@ -133,39 +134,39 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     entry: "sky",
     sky: HIGH,
     water: { y: 0.77, tones: MIST_LAKE },
-    mist: { y: 0.73, h: 0.11, before: 5, dens: 0.44 },
-    walker: { fit: 0.46, x: 0.44, y: 0.85, haze: 0.22, before: 5 },
+    mist: { y: 0.74, h: 0.10, before: 5, dens: 0.36 },
+    walker: { fit: 0.46, x: 0.42, y: 0.85, haze: 0.22, before: 5 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.64, y: 0.35, sway: 16, speed: 0.04, seed: 1, haze: 0.26 },
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.58, x: 0.30, y: 0.77, sway: 14, speed: 0.07, seed: 5, haze: 0.08, reflect: true },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.44, x: 0.82, y: 0.77, sway: 16, speed: 0.06, seed: 7, haze: 0.18, reflect: true },
-      // (Dex 12-09: the isles' two rock layers) root and top as the world joins them: the top's foot 4 rows into the root,
-      // whose traced mossy cap (tools/art-seam) carries on from it; one haze for both; Drum's root mirrored, as its seams were cut
-      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.68, y: 0.44, ay: 0.03, z: 0.25, bob: 2, speed: 0.22, haze: 0.26, seed: 2 },
-      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.68, y: 0.44, ay: 0.99, z: 0.25, bob: 2, speed: 0.22, haze: 0.26, seed: 2 },
-      { kind: "op.birds", p: { n: 4, w: 120, h: 40, kind: "egret", size: 5 }, fit: 0.09, x: 0.34, y: 0.30, cross: 10, seed: 9 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.58, x: 0.28, y: 0.77, sway: 14, speed: 0.07, seed: 5, haze: 0.08, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.44, x: 0.84, y: 0.77, sway: 16, speed: 0.06, seed: 7, haze: 0.18, reflect: true },
+      // Bell Sky Palace cleanly framed in upper-right open sky (y=0.37 clears the #projects strip border & Walker silhouette)
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.20, x: 0.80, y: 0.37, ay: 0.03, z: 0.25, bob: 2, speed: 0.22, haze: 0.20, seed: 2 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.80, y: 0.37, ay: 0.99, z: 0.25, bob: 2, speed: 0.22, haze: 0.20, seed: 2 },
+      // Layered NB3 pixel-snapped billowing Shinkai mist cloudbanks locked by exact art-px dx to Walker's rear (-75px) & front (+50px) legs across / & /projects/
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.42, dx: 70, y: 0.855, ay: 0.85, sway: 6, speed: 0.045, seed: 12, haze: 0.05 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.42, dx: -85, y: 0.86, ay: 0.85, sway: 8, speed: 0.038, seed: 13, haze: 0.08 },
+      { kind: "op.birds", p: { n: 4, w: 120, h: 40, kind: "egret", size: 5 }, fit: 0.09, x: 0.34, y: 0.26, cross: 10, seed: 9 },
     ],
   },
-  // 2. Full Imperial Foxiang Ge Citadel at dawn: unified 0.16x scale, dx-locked seamless terraces & wings (0 sky gaps across 390..2560 & wide subpages)
+  // 2. Full Imperial Foxiang Ge Citadel at dawn: unified 0.16x scale, dx-locked seamless terraces & wings seated cleanly in dawn mist
   palace: {
     entry: "palace",
     sky: DAWN,
-    mist: { y: 0.85, h: 0.19, before: 3, dens: 0.50 },
+    mist: { y: 0.77, h: 0.26, before: 3, dens: 0.54 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.36, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
       { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -312, y: 0.82, ay: 0.14, haze: 0.08, seed: 12 },
       { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, haze: 0.08, seed: 13 },
       { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, seed: 14 },
       { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, haze: 0.08, seed: 18 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 312, y: 0.82, ay: 0.14, haze: 0.08, seed: 19 },
       { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
       { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
       { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.50, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
     ],
     wide: {
-      mist: { y: 0.85, h: 0.19, before: 3, dens: 0.50 },
+      mist: { y: 0.77, h: 0.26, before: 3, dens: 0.54 },
       pieces: [
         { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.34, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
         { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.18, y: 0.58, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
@@ -183,7 +184,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       ],
     },
   },
-  // 3. Mountain gorge & stone-arch viaduct over a turquoise-azure alpine lake with organic mossy cliff abutments & dx-locked karst flanks (0 side cutoffs across 390..2560)
+  // 3. Mountain gorge & stone-arch viaduct over a turquoise-azure alpine lake crowned by floating Bell & Drum Sky Palaces (strong landmark crop across upper sky & gorge)
   isles: {
     fore: [{ kind: "op.birds", p: { n: 2, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.42, x: 0.5, y: 0.55, bob: 2, speed: 0.35, seed: 73 }],
     entry: "sky",
@@ -194,22 +195,28 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.72, y: 0.14, sway: 14, speed: 0.04, seed: 16, haze: 0.22 },
       { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.26, y: 0.46, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.88, y: 0.56, sway: 12, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
-      { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.48, y: 0.875, ay: 1.0, haze: 0.36, reflect: true, clipWater: true, seed: 19 },
+      { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.56, x: 0.46, y: 0.875, ay: 1.0, haze: 0.30, reflect: true, clipWater: true, seed: 19 },
+      { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.24, y: 0.33, ay: 0.03, z: 0.22, bob: 2, speed: 0.19, haze: 0.24, seed: 25 },
+      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.12, x: 0.24, y: 0.33, ay: 0.98, z: 0.22, bob: 2, speed: 0.19, haze: 0.24, seed: 25 },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.20, x: 0.72, y: 0.28, ay: 0.03, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.72, y: 0.28, ay: 0.99, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
       { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.50, dx: -252, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
       { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.50, dx: 218, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
       { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.50, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: { dx: 2, dy: 3, alpha: 0.34 }, seed: 23 },
-      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.48, y: 0.24, cross: 9, seed: 31 },
+      { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.48, y: 0.22, cross: 9, seed: 31 },
     ],
     wide: {
       water: { y: 0.80, tones: GORGE_LAKE },
       mist: { y: 0.75, h: 0.06, before: 5, dens: 0.24, alpha: 0.48, tint: [142, 206, 232] },
       pieces: [
-        // Sweeping upper Shinkai cirrus & sunlit cumulus banks over the mirrored stone-arch gorge lake
+        // Sweeping upper Shinkai cirrus, floating Bell Sky Palace & sunlit cumulus banks over the mirrored stone-arch gorge lake
         { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.22, x: 0.89, y: 0.29, sway: 12, speed: 0.035, seed: 14, haze: 0.24 },
         { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.77, y: 0.43, sway: 14, speed: 0.04, seed: 16, haze: 0.22 },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
         { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
-        { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.52, x: 0.61, y: 0.875, ay: 1.0, haze: 0.36, reflect: true, clipWater: true, seed: 19 },
+        { kind: "op.isle", p: {}, img: ART.storrEast, scale: 1, fit: 0.56, x: 0.61, y: 0.875, ay: 1.0, haze: 0.30, reflect: true, clipWater: true, seed: 19 },
+        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.20, x: 0.82, y: 0.30, ay: 0.03, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
+        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.82, y: 0.30, ay: 0.99, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
         { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: -252, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
         { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.63, dx: 218, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
         { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: 310, y: 0.805, ay: 0.78, flip: true, haze: 0.20, reflect: true, clipWater: true, seed: 32 },
@@ -218,7 +225,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       ],
     },
   },
-  // 4. Kagami's afternoon mirror lake with monolithic Bell & Drum Sky Palaces over pure calm water (zero corner rock scrap)
+  // 4. Kagami's afternoon mirror lake with monolithic Bell & Drum Sky Palaces soaring high above calm cloud-mirrored water
   lake: {
     fore: [{ kind: "op.birds", p: { n: 2, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.42, x: 0.5, y: 0.7, bob: 2, speed: 0.4, seed: 79 }],
     entry: "kagami",
@@ -229,10 +236,10 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.46, y: 0.26, sway: 14, speed: 0.04, seed: 36, haze: 0.24 },
       { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.26, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.12, reflect: true },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
-      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.28, y: 0.34, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, reflect: true, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
-      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.28, y: 0.34, ay: 0.99, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, reflect: true, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
-      { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.72, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, reflect: true, seed: 44 },
-      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.43, ay: 0.98, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, reflect: true, seed: 44 },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.28, y: 0.34, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.28, y: 0.34, ay: 0.99, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
+      { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.72, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
+      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.43, ay: 0.98, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.44, y: 0.28, cross: 9, seed: 43 },
     ],
     wide: {
@@ -242,10 +249,10 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.52, y: 0.36, sway: 14, speed: 0.04, seed: 36, haze: 0.24 },
         { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.22, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.12, reflect: true },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
-        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.36, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, reflect: true, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
-        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.36, y: 0.43, ay: 0.99, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, reflect: true, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
-        { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.72, y: 0.48, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, reflect: true, seed: 44 },
-        { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.48, ay: 0.98, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, reflect: true, seed: 44 },
+        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.36, y: 0.43, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
+        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.36, y: 0.43, ay: 0.99, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
+        { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.72, y: 0.48, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
+        { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.72, y: 0.48, ay: 0.98, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
         { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.56, y: 0.28, cross: 9, seed: 43 },
       ],
     },
@@ -259,7 +266,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.52, y: 0.44, sway: 12, speed: 0.04, seed: 45, haze: 0.60 },
       { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.42, x: 0.30, y: 0.74, sway: 12, speed: 0.06, seed: 46, haze: 0.52 },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.68, sway: 14, speed: 0.05, seed: 47, haze: 0.56 },
-      { kind: "op.farkarst", p: {}, img: ART.storrWest, scale: 0.5, fit: 0.34, x: 0.60, y: 0.88, ay: 1.0, haze: 0.58, seed: 49 },
+      { kind: "op.farkarst", p: {}, img: ART.storrEast, scale: 0.5, fit: 0.34, x: 0.60, y: 0.88, ay: 1.0, haze: 0.54, seed: 49 },
       { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.50, x: 0.84, y: 1.04, ay: 0.66, haze: 0.28, seed: 51 },
       { kind: "op.rock", p: {}, img: ART.pineLedge, scale: 1, fit: 0.38, x: 0.28, y: 1.01, ay: 0.74, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 52 },
       { kind: "op.pine", p: { h: 240, dir: 1 }, fit: 0.66, x: 0.28, dx: -26, y: 0.94, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 53 },
@@ -725,6 +732,7 @@ const HERO_SKY_URLS: readonly string[] = [
   ART.cloudEast,
   ART.bellRoot,
   ART.bellTop,
+  ART.walkerMist,
 ];
 let heroWarmPromise: Promise<unknown> | null = null;
 /** Off-thread prefetch + async decode of the 7 small WebPs (~78 KB total) for the top #projects sky window so
@@ -905,32 +913,15 @@ function rasterImgArt(
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  const needAlphaCut = s < 0.45 && (w < nw || h < nh);
   const g = c.getContext("2d")!;
   if (flip) {
     g.translate(w, 0);
     g.scale(-1, 1);
   }
-  if (needAlphaCut) {
-    // Micro-downscaled 2K palace facades (0.16x/0.25x) & tiny dh__win headers: pure GPU area downscale + 3x alpha
-    // stamp keeps fine roof tiles & crisp 1:1 silhouettes with ZERO main-thread CPU getImageData readback stalls!
-    const tmp = document.createElement("canvas");
-    tmp.width = w;
-    tmp.height = h;
-    const tg = tmp.getContext("2d")!;
-    tg.imageSmoothingEnabled = true;
-    tg.imageSmoothingQuality = "high";
-    tg.drawImage(img, 0, 0, w, h);
-    g.imageSmoothingEnabled = false;
-    g.drawImage(tmp, 0, 0);
-    g.drawImage(tmp, 0, 0);
-    g.drawImage(tmp, 0, 0);
-  } else {
-    // 0.5x clouds/cirrus/Storr & 1x native pixel art: pure nearest-neighbor preserves exact Shinkai palette edges
-    // at 4x macro with zero bilinear blur and zero GPU getImageData readback cost.
-    g.imageSmoothingEnabled = false;
-    g.drawImage(img, 0, 0, w, h);
-  }
+  // Pure nearest-neighbor pixel sampling across all scales (including 0.16x palace / 0.25x door / 0.5x clouds):
+  // preserves razor-crisp pixel clusters & silhouettes with zero bilinear sub-pixel mush and zero temp canvas cost.
+  g.imageSmoothingEnabled = false;
+  g.drawImage(img, 0, 0, w, h);
   if (haze > 0.01) {
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = "source-atop";

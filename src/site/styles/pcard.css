@@ -243,6 +243,7 @@
    parts, the giant numeral, the figure and front fx), the foot scrim, the glare, the shine. Plain layers (a card with
    no rig yet) are blown up by a whole number of pixels to cover the card (CSS round()). */
 .cart { position: absolute; inset: 0; overflow: hidden; container-type: size; background: var(--ink); }
+.cart--shot { container-type: normal; }
 .cart__art { position: absolute; inset: 0; transform-origin: 50% 40%; }
 .cart--shot .cart__shot { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; display: block; }
 .cart--px .cart__shot { image-rendering: pixelated; }

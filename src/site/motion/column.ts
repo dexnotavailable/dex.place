@@ -292,11 +292,11 @@ export function initColumn(reduced: MediaQueryList): void {
     toTop();
   });
 
-  // way 4: "experience the world we made"
-  jettyGo?.addEventListener("click", () => {
-    if ((state !== "loaded" && !(state === "loading" && isWay4Ready())) || climbing || drift || grow) return;
+  // way 4: "experience the world we made" (always visible & clickable — if TESU is still warming, wake it & enter on ready)
+  let pendingJettyEnter = false;
+  const launchWay4 = (): void => {
     opening.unlock();
-    jettyGo.hidden = true;
+    if (jettyGo) jettyGo.hidden = true;
     // live: the world in the window takes the corner's ofuda where it is and the window opens to the full screen
     // while the website slides off around it; the page holds its paper still until the window has opened
     if (live) {
@@ -307,6 +307,30 @@ export function initColumn(reduced: MediaQueryList): void {
       return;
     }
     drift = { at: performance.now(), from: { x: pos.x, y: pos.y } };
+  };
+  jettyGo?.addEventListener("click", () => {
+    if (state === "ingame" || climbing || drift || grow) return;
+    opening.unlock();
+    if (state === "loaded" || (state === "loading" && isWay4Ready())) {
+      pendingJettyEnter = false;
+      launchWay4();
+      return;
+    }
+    if (failed) {
+      location.href = "/tesu/";
+      return;
+    }
+    pendingJettyEnter = true;
+    asked = true;
+    root.removeAttribute("data-world-ask");
+    warmAsked = true;
+    document.dispatchEvent(new CustomEvent("dex:loadworld"));
+    document.dispatchEvent(new CustomEvent("dex:warmworld"));
+    jettyGo.hidden = true;
+    if (jettyNote) {
+      jettyNote.textContent = "entering the world…";
+      jettyNote.hidden = false;
+    }
   });
 
   // --- way 4, live (Dex 10-19 18:34Z: "the ofuda in the top-right corner drifts into position the same seamless way,
@@ -470,22 +494,30 @@ export function initColumn(reduced: MediaQueryList): void {
   let lastRouteY = -1;
   let sectionTops: [number, string][] = [];
   let jettyDocTop = Infinity;
+  const docTop = (el: HTMLElement): number => {
+    let y = 0;
+    for (let n: HTMLElement | null = el; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+    return y;
+  };
   const measureRoute = (): void => {
-    const sy = window.scrollY;
-    sectionTops = sections.map(([el, p]) => [el.getBoundingClientRect().top + sy, p]);
-    jettyDocTop = jetty ? jetty.getBoundingClientRect().top + sy : Infinity;
+    sectionTops = sections.map(([el, p]) => [docTop(el), p]);
+    jettyDocTop = jetty ? docTop(jetty) : Infinity;
   };
   measureRoute();
   window.addEventListener("resize", measureRoute);
+  window.addEventListener("load", measureRoute, { once: true });
+  void document.fonts?.ready?.then(measureRoute);
   if (typeof ResizeObserver === "function") {
     let rT = 0;
-    new ResizeObserver(() => {
+    const rObs = new ResizeObserver(() => {
       clearTimeout(rT);
       rT = window.setTimeout(() => {
         if (root.hasAttribute("data-moving") || isScrolling(260)) void whenScrollIdle(260).then(measureRoute);
         else measureRoute();
       }, 150);
-    }).observe(document.body);
+    });
+    rObs.observe(document.body);
+    rObs.observe(sheet);
   }
   const route = (vh: number, scrolling: boolean): void => {
     if (!home) return;
@@ -817,8 +849,13 @@ export function initColumn(reduced: MediaQueryList): void {
     }
     status.hidden = state !== "loading";
     const way4Up = state === "loaded" || (state === "loading" && isWay4Ready());
-    if (jettyGo) jettyGo.hidden = state === "ingame" || !way4Up;
-    if (jettyNote) jettyNote.hidden = state !== "loading" || way4Up;
+    if (pendingJettyEnter && way4Up && !drift && !grow && !climbing) {
+      pendingJettyEnter = false;
+      launchWay4();
+    }
+    const jettyBusy = state === "ingame" || !!drift || !!grow || !!climbing || pendingJettyEnter;
+    if (jettyGo) jettyGo.hidden = jettyBusy || !!failed;
+    if (jettyNote) jettyNote.hidden = !pendingJettyEnter && !failed;
 
     // the corner ofuda is a way in (way 2) once it has settled there
     const inCorner = cornerView(state) === "ofuda" && f >= 0.98 && landed && !climbing && !drift && show;

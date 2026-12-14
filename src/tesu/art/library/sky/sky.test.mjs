@@ -748,11 +748,11 @@ test("Round 21 S1: Multi-frame Sky Palace bob + root-veil lockstep (0px detachme
     assert.ok(seenDy.size >= 5, `${topId} must smoothly animate across multiple vertical bob levels (got ${seenDy.size})`);
   }
 
-  // Confirm drifting sky-plane clouds maintain calm positive east drift speeds (0 < drift <= 1.0)
+  // Confirm drifting sky-plane clouds maintain lively multi-layer positive east drift speeds (0 < drift <= 6.0)
   const driftingClouds = skySprites.filter((s) => s.plane === "sky" && s.drift !== undefined);
   assert.ok(driftingClouds.length >= 14, `expected >=14 drifting multi-depth sky clouds (got ${driftingClouds.length})`);
   for (const s of driftingClouds) {
-    assert.ok(s.drift > 0 && s.drift <= 1.0, `${s.id} drift=${s.drift} out of calm Shinkai range (0, 1.0]`);
+    assert.ok(s.drift > 0 && s.drift <= 6.0, `${s.id} drift=${s.drift} out of multi-layer Shinkai range (0, 6.0]`);
     assert.ok(Array.isArray(s.path) && s.path[1] > s.path[0], `${s.id} must have valid wrap path`);
   }
 });
@@ -5304,4 +5304,140 @@ test("Round 67 S44: Pillar Hop abyss cloud-sea sunlit horizon radiance (214..256
       }
     }
   }
+});
+
+test("Round 68 A1: Water reflection overhaul (multi-plane waterline clamp, multi-octave wave shear, shimmer slicing, depth fade, contact occlusion & reduced-motion sync)", async () => {
+  const { getMotionScale, setMotionScale } = await import("../../../render/bob.ts");
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  const spritesSrc = readFileSync(new URL("../../../render/sprites.ts", import.meta.url), "utf8");
+
+  // 1. Multi-plane waterline computation & strict upward-displacement clamp (0px detachment for actors, rocks, pilings, islets)
+  for (const token of [
+    "float wlPlay = uFocus.y + (uHz + denom * uZ - uFocus.y) * uLens;",
+    "float wlBack =",
+    "float wlMid =",
+    "float activeWl =",
+    "float dLocal = max(0.0, p.y - activeWl);",
+    "rp.y = max(rp.y, activeWl + 0.5 * uCell);",
+    "bool isActor = a0 > 0.02 && a0 < 0.08;",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R68 waterline/actor contract: ${token}`);
+  }
+  // 2. Multi-frequency natural wave displacement, horizontal shimmer slicing, depth attenuation & dark shoreline meniscus
+  for (const token of [
+    "float depthWave =",
+    "float waveMix = wave1 * 0.46 + wave2 * 0.34 + wave3 * 0.20;",
+    "float depthFade =",
+    "float troughMask =",
+    "vec3 waterTint =",
+    "float menAmt =",
+    "float bandEnv =",
+    "(d.time * getMotionScale()) % 4096",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R68 natural water reflection feature: ${token}`);
+  }
+  assert.ok(!atmosSrc.includes("0.6 * vnoise(x3 / 1100.0)"), "atmos.ts must not regress to diagonal 1px water band scratches");
+  assert.ok(!atmosSrc.includes("band > 0.0 || k < 0.6"), "atmos.ts must not gate glints on boolean band > 0.0 (causes tall foreground blocks)");
+  assert.ok(atmosSrc.includes("floor(zzPrev / gz) != gcz") && atmosSrc.includes("gcx * 2.13"), "atmos.ts glints must be single-row horizontal wave crests with decorrelated hash");
+  const wadeSrc = readFileSync(new URL("../opening/wade.ts", import.meta.url), "utf8");
+  assert.ok(!wadeSrc.includes("u * slope"), "wade.ts must not paint rigid diagonal wake arms");
+  await import("../opening/wade.ts");
+  const wFull = new IdxBuf(220, 48, -420, -32, 1);
+  const wHalf = new IdxBuf(110, 48, -310, -32, 1);
+  painter("op.wade").paint(ctxFor(wFull, 1, 0, 0, 1337), { sub: 4, scale: 1, mist: false, frame: 8 });
+  painter("op.wade").paint(ctxFor(wHalf, 1, 0, 0, 1337), { sub: 4, scale: 1, mist: false, frame: 8 });
+  let wakePx = 0;
+  for (let y = -32; y < 16; y++) for (let x = -310; x < -200; x++) {
+    const v = wFull.get(x, y);
+    if (v) wakePx++;
+    assert.equal(wHalf.get(x, y), v, `op.wade tile seam at (${x},${y})`);
+  }
+  assert.ok(wakePx >= 20, `op.wade must paint organic horizontal wake wavelets (got ${wakePx} px)`);
+  // 3. SpriteRenderer mirror waterline snap, combined drift+bob support & reduced-motion scale sync with bob.ts
+  assert.ok(spritesSrc.includes("ry1 = Math.ceil(mirror);"), "sprites.ts must snap bottom-waterline sprites flush on mirror pass");
+  assert.ok(spritesSrc.includes("static get driftScale(): number { return getMotionScale(); }"), "sprites.ts driftScale getter syncs with bob.ts");
+  assert.ok(spritesSrc.includes("static set driftScale(v: number) { setMotionScale(v); }"), "sprites.ts driftScale setter syncs with bob.ts");
+  assert.ok(spritesSrc.includes("out.x = x + bx; out.y = def.y + by;"), "sprites.ts drifting clouds also apply vertical/lateral bob");
+  const prev = getMotionScale();
+  try {
+    setMotionScale(0.25);
+    assert.equal(getMotionScale(), 0.25, "reduced-motion scale must store 0.25 cleanly");
+    setMotionScale(1);
+    assert.equal(getMotionScale(), 1, "setMotionScale must round-trip cleanly");
+  } finally {
+    setMotionScale(prev);
+  }
+});
+
+test("Round 68 A2: Dynamic multi-layer drifting clouds (0 static openingSky clouds) & natural noise water splashes/foam simulation", async () => {
+  await import("../opening/spring.ts");
+  const sprites = [];
+  openingSky({ sprite: (s) => sprites.push(s), mist: () => {} });
+
+  // 1. ZERO static clouds: every sky-* and fall-* cloud has horizontal drift or organic bob sway
+  const allClouds = sprites.filter((s) => s.id.startsWith("sky-") || s.id.startsWith("fall-"));
+  assert.ok(allClouds.length >= 120, `expected >=120 clouds in openingSky (got ${allClouds.length})`);
+  for (const c of allClouds) {
+    const hasDrift = (c.drift ?? 0) > 0 && Array.isArray(c.path);
+    const hasBob = !!c.bob && ((c.bob.ax ?? 0) > 0 || c.bob.ay > 0);
+    assert.ok(hasDrift || hasBob, `static cloud detected: ${c.id} (plane=${c.plane})`);
+  }
+  // 2. Multi-layer wind shear hierarchy on sky plane: zenith cirrus < horizon banks < mid-far cumulus wings
+  const avgDrift = (prefix) => {
+    const arr = sprites.filter((s) => s.plane === "sky" && s.id.startsWith(prefix) && s.drift > 0);
+    assert.ok(arr.length >= 4, `expected >=4 ${prefix}* sky clouds`);
+    return arr.reduce((a, s) => a + s.drift, 0) / arr.length;
+  };
+  const dCirrus = avgDrift("sky-cirrus-");
+  const dHorizon = avgDrift("sky-horizon-");
+  const dMid = avgDrift("sky-mid-");
+  assert.ok(dCirrus >= 1.4 && dHorizon > dCirrus + 0.6 && dMid > dHorizon + 0.9,
+    `expected distinct 3-tier cloud drift shear: cirrus=${dCirrus.toFixed(2)} < horizon=${dHorizon.toFixed(2)} < mid=${dMid.toFixed(2)}`);
+
+  // 3. Organic multi-harmonic cloud bob stays bounded inside [-ax..+ax, -ay..+ay] & calms at scale=0.25
+  const midCloud = sprites.find((s) => s.id === "sky-mid-west");
+  const farCloud = sprites.find((s) => s.id === "sky-yuemen-crest-c");
+  assert.ok(midCloud?.bob && farCloud?.bob, "both sky-plane and far-plane clouds must define bob");
+  const ys = new Set();
+  const xs = new Set();
+  for (let t = 0; t <= 40; t += 1.5) {
+    const [, dy] = bobOffset(midCloud.bob, t, PLANES.sky.rate, 1);
+    const [dxF, dyF] = bobOffset(farCloud.bob, t, PLANES.far.rate, 1);
+    const sy = Math.round(dy * PLANES.sky.rate);
+    const sxF = Math.round(dxF * PLANES.far.rate);
+    const syF = Math.round(dyF * PLANES.far.rate);
+    assert.ok(Math.abs(sy) <= midCloud.bob.ay, `sky-mid-west bob exceeded ay (${sy})`);
+    assert.ok(Math.abs(sxF) <= (farCloud.bob.ax ?? 0) && Math.abs(syF) <= farCloud.bob.ay, `far cloud bob exceeded bounds (${sxF},${syF})`);
+    ys.add(sy);
+    xs.add(sxF);
+    const [rdxF] = bobOffset(farCloud.bob, t, PLANES.far.rate, 0.25);
+    assert.ok(Math.abs(Math.round(rdxF * PLANES.far.rate)) <= Math.ceil((farCloud.bob.ax ?? 0) * 0.25) + 1, "reducedMotion must calm cloud sway");
+  }
+  assert.ok(ys.size >= 4 && xs.size >= 8, `clouds must animate smoothly across multiple positions (ys=${ys.size}, xs=${xs.size})`);
+
+  // 4. Natural noise water simulation: sky.fallsmist 6 distinct frames (0 identical-seed 3f repeat!), 0 P.ink in ripple/lapfoam/fallsmist, op.spring 4 distinct flow frames
+  const inkSet = new Set(P.ink);
+  const paintFrames = (kind, p, count) => {
+    const [bx0, by0, bx1, by1] = painter(kind).bounds(p);
+    const x0 = Math.floor(bx0) - 2, y0 = Math.floor(by0) - 2;
+    const w = Math.ceil(bx1) - x0 + 4, h = Math.ceil(by1) - y0 + 4;
+    return Array.from({ length: count }, (_, f) => {
+      const buf = new IdxBuf(w, h, x0, y0, 1);
+      painter(kind).paint(ctxFor(buf, 1, 0, 0, 7777), { ...p, frame: f });
+      return buf;
+    });
+  };
+  const fm = paintFrames("sky.fallsmist", { w: 96, h: 48 }, 6);
+  const diffPx = (a, b) => { let d = 0; for (let i = 0; i < a.px.length; i++) if (a.px[i] !== b.px[i]) d++; return d; };
+  assert.ok(diffPx(fm[0], fm[3]) >= 120, `sky.fallsmist frame 0 vs 3 must differ (no 3f repeat! got ${diffPx(fm[0], fm[3])})`);
+  assert.ok(diffPx(fm[1], fm[4]) >= 120, `sky.fallsmist frame 1 vs 4 must differ (got ${diffPx(fm[1], fm[4])})`);
+  for (const [kind, p, n] of [["sky.ripple", { rx: 28, rings: 3 }, 4], ["sky.lapfoam", { w: 68, amp: 2.4 }, 4], ["sky.fallsmist", { w: 80, h: 40 }, 3]]) {
+    const frs = paintFrames(kind, p, n);
+    assert.ok(diffPx(frs[0], frs[2]) >= 20, `${kind} must animate organically across frames`);
+    for (const buf of frs) {
+      for (const idx of buf.px) assert.ok(!inkSet.has(idx), `${kind} must never paint P.ink`);
+    }
+  }
+  const spFrs = paintFrames("op.spring", { mw: 18, mh: 12, w: 14, drop: 120, fallOnly: true }, 4);
+  assert.ok(diffPx(spFrs[0], spFrs[2]) >= 80, `op.spring fall frame 0 vs 2 must differ cleanly (no 2f shimmer! got ${diffPx(spFrs[0], spFrs[2])})`);
 });

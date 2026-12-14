@@ -115,11 +115,14 @@ export interface SectionHeadOptions {
  */
 export function sectionHead(o: SectionHeadOptions): string {
   const h = `h${o.level ?? 2}`;
+  const k = o.kicker.trim().toLowerCase();
+  const t = o.title.trim().toLowerCase();
+  const redundant = !k || k === t || (k === "documentation" && t === "docs") || (k === "account" && t === "dex account") || (k === "docs · blog" && t === "docs & blog");
   return (
     `<header class="sh sh--${o.tone}">` +
     `<p class="sh__kicker" data-reveal>` +
     (o.icon ? tile(o.icon, o.tone, "s") : "") +
-    `<span class="sh__slash" aria-hidden="true">//</span><span>${esc(o.kicker)}</span>` +
+    (redundant ? "" : `<span class="sh__slash" aria-hidden="true">//</span><span>${esc(o.kicker)}</span>`) +
     `<span class="sh__rule" aria-hidden="true"></span>${o.aside ? `<span class="sh__aside">${esc(o.aside)}</span>` : ""}</p>` +
     `<div class="sh__row">` +
     `<${h} class="sh__title" id="${esc(o.id)}" data-reveal="pop-block">${esc(o.title)}</${h}>` +
@@ -139,16 +142,12 @@ export interface PageHeadOptions {
   aside?: string;
 }
 
-/** Inner-page header: the same kit as a section head, at h1, omitting redundant eyebrow text that merely repeats the title. */
+/** Inner-page header: the same kit as a section head, at h1, with redundant eyebrow text already omitted by sectionHead. */
 export function pageHead(o: PageHeadOptions): string {
-  const k = o.kicker.trim().toLowerCase();
-  const t = o.title.trim().toLowerCase();
-  const redundant = k === t || (k === "documentation" && t === "docs") || (k === "account" && t === "dex account");
   const head = sectionHead({ id: "page-title", kicker: o.kicker, title: o.title, tone: o.tone, level: 1, ...(o.icon ? { icon: o.icon } : {}), ...(o.aside ? { aside: o.aside } : {}) });
-  const cleanHead = redundant ? head.replace(/<span class="sh__slash" aria-hidden="true">\/\/<\/span><span>[^<]*<\/span>/, "") : head;
   return (
     `<div class="phead">` +
-    cleanHead +
+    head +
     (o.lead ? `<p class="phead__lead">${esc(o.lead)}</p>` : "") +
     `</div>`
   );

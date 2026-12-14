@@ -759,12 +759,12 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // de-boxed /yuki/ cards & prose callouts/wells); ST4 living animated side windows (rippling lake reflections,
   // sunlit water glints, dawn petals / twilight fireflies / alpine motes strictly gated on animated & !moving)
   assert.match(pbanCss, /\.pban__tag \{[^}]*border: 0;/);
-  assert.match(pbanCss, /\.pban__b \{[^}]*border: 0;/);
+  assert.match(pbanCss, /\.pban__b \{[^}]*border: 2px solid var\(--ink\);[^}]*box-shadow: 6px 6px 0 var\(--ink\);/);
   assert.match(pbanCss, /\.pban__plate \{[^}]*border: 0;/);
   const ykCss = readFileSync(new URL("./styles/yuki.css", import.meta.url), "utf8");
   assert.match(ykCss, /\.ykh__plate \{ display: none; \}/);
   assert.match(ykCss, /\.ykpack__meter \{[^}]*border: 0;/);
-  assert.match(ykCss, /\.dlf__ykbadge \{[^}]*border: 0;/);
+  assert.match(ykCss, /\.dlf__ykbadge \{[^}]*border: 2px solid var\(--yk-ink\);[^}]*box-shadow: 3px 3px 0 var\(--yk-ink\);/);
   assert.match(docsCss, /\.callout \{[^}]*border: 0;[^}]*border-left: 4px solid var\(--tone\);/);
   assert.match(winSrc, /const lifeTick = !win\.fore && animated \? Math\.floor\(tt \* 6\) : 0;/);
   assert.match(winSrc, /const ambientLife = \(win: Win, t: number\): void =>/);
@@ -774,8 +774,8 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(pbanCss, /\.pban__hplate \{ display: none; \}/);
   assert.match(pbanCss, /\.pban__win \{[^}]*background: transparent;/);
   assert.match(pbanCss, /\.pban__hfloat \{[^}]*inset: 0;/);
-  assert.match(compCss, /\.card \{[^}]*border: 0;/);
-  assert.match(donCss, /\.kofi \{[^}]*border: 0;/);
+  assert.match(compCss, /\.card \{[^}]*border: 2px solid var\(--ink\);[^}]*box-shadow: 4px 4px 0 var\(--ink\);/);
+  assert.match(donCss, /\.kofi \{[^}]*border: 2px solid var\(--ink\);[^}]*box-shadow: 4px 4px 0 var\(--ink\);/);
   // Round 27 guards: ST6 Lightbox frosted dark-glass controls + crisp white counter numeral, borderless NSFW veil
   // & prose code/table wells, and dx-locked SCENES.pine cliff grounding across 390..2560 viewports
   assert.match(galCss, /\.viewer__count b \{ color: #fff; \}/);
@@ -1544,4 +1544,101 @@ test("Round 67 ST46: 100% site-wide Windows High Contrast (@media (forced-colors
     for (const re of patterns) assert.match(hc, re, `${file}: matches ${re}`);
     assert.doesNotMatch(hc, /animation:|\[data-moving\]/, `${file}: forced-colors block adds 0 animations and 0 [data-moving]`);
   }
+});
+
+test("Round 68 ST47: full-VH home bands, trimmed 02 overhang, bright YUKI media across all routes, zero extra subtitles, and /gallery/ iconic Sky Palaces", async () => {
+  const bandsCss = readFileSync(new URL("./styles/bands.css", import.meta.url), "utf8");
+  const pbanCss = readFileSync(new URL("./styles/pbanner.css", import.meta.url), "utf8");
+  const ykCss = readFileSync(new URL("./styles/yuki.css", import.meta.url), "utf8");
+  const cardArtTs = readFileSync(new URL("./render/cardart.ts", import.meta.url), "utf8");
+  const mainTs = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const { SCENES } = await import("./motion/windows.ts");
+  const { landing, projectsIndex } = await import("./render/landing.ts");
+  const { downloadsPage } = await import("./render/downloads.ts");
+  const { galleryPage } = await import("./render/gallery.ts");
+  const { donatePage } = await import("./render/donate.ts");
+  const { docsIndex, blogIndex } = await import("./render/docs.ts");
+  const { loadContent } = await import("./build/content.ts");
+  const { fileURLToPath } = await import("node:url");
+  const content = loadContent(fileURLToPath(new URL("../..", import.meta.url)));
+
+  // Full vertical screen height home bands + trimmed Projects overhang
+  assert.match(bandsCss, /\.sheet \.band\.sec \{[\s\S]*?min-height: calc\(100svh - var\(--hdr-h\)\);/);
+  assert.match(bandsCss, /@media \(min-width: 1100px\) \{[\s\S]*?\.sheet \.band\.sec \{[\s\S]*?min-height: 100svh;/);
+  assert.match(bandsCss, /\.band--projects \{ --ban-over: 24px; --ban-gap: 28px; --ban-step: 0px; \}/);
+  assert.match(bandsCss, /\.band--projects \{ --ban-over: 36px; --ban-gap: 36px; --ban-step: 0px; \}/);
+  assert.match(bandsCss, /\.band--projects \.pbans > \.pban--minor:nth-child\(n\) \{ margin-inline-end: calc\(var\(--edge-in\) \+ var\(--ban-over\)\); \}/);
+  assert.ok(SCENES.sky.pieces.some((p) => p.kind === "op.mistbank" && p.img?.includes("walker-mist-cloudbank")), "SCENES.sky seats Walker knees in sideFramed op.mistbank cloudbank");
+  assert.ok(SCENES.sky.pieces.some((p) => p.img?.includes("skyisle-bell-top") && p.y >= 0.35), "SCENES.sky Bell Sky Palace clears #projects strip border");
+
+  // Bright YUKI media across /, /projects/, /downloads/
+  assert.match(pbanCss, /\.pban__hero \{[\s\S]*?z-index: 3;/);
+  assert.match(pbanCss, /\.pban__front \{[^}]*z-index: 2;/);
+  assert.match(pbanCss, /\.pban\[data-pcard="yuki"\] \.pban__scrim \{ display: none; \}/);
+  assert.match(ykCss, /\.dlf__art--yuki \{[^}]*background: #d8e5f3;/);
+  assert.match(cardArtTs, /class="cart__shot"[^>]*loading="eager"/);
+  assert.match(mainTs, /querySelectorAll<HTMLImageElement>\("\.dlf__shot, \.cart__shot"\)/);
+  assert.ok(downloadsPage().includes('/site/yuki/cube-portrait.webp'));
+  assert.doesNotMatch(downloadsPage(), /app-workspace\.webp/);
+
+  // Zero extra subtitles / count clutter across home & index pages
+  for (const [label, html] of [
+    ["/", landing(content)],
+    ["/projects/", projectsIndex()],
+    ["/downloads/", downloadsPage()],
+    ["/gallery/", galleryPage(content)],
+    ["/donate/", donatePage()],
+    ["/docs/", docsIndex(content)],
+    ["/blog/", blogIndex(content)],
+  ]) {
+    assert.doesNotMatch(html, /class="sh__aside"/, `${label}: no sh__aside subtitle clutter`);
+    assert.doesNotMatch(html, /class="sh__slash"/, `${label}: no redundant // kicker echoing title`);
+    assert.doesNotMatch(html, /class="btools__count"|class="btools__order"/, `${label}: no extra btools subtitle`);
+  }
+
+  // /gallery/ side window (SCENES.isles) upgraded with iconic Bell & Drum Sky Palaces + crisp nearest-neighbor rasterImgArt
+  const imgs = SCENES.isles.pieces.map((p) => p.img).filter(Boolean);
+  assert.ok(imgs.some((u) => u.includes("skyisle-bell-top")), "SCENES.isles frames Bell Sky Palace");
+  assert.ok(imgs.some((u) => u.includes("skyisle-drum-top")), "SCENES.isles frames Drum Sky Palace");
+  assert.ok(imgs.some((u) => u.includes("rock-gorge-bridge")), "SCENES.isles keeps stone-arch gorge viaduct");
+  assert.doesNotMatch(winTs, /imageSmoothingEnabled\s*=\s*true/, "windows.ts uses crisp nearest-neighbor sampling with zero bilinear blur");
+});
+
+test("Round 68 ST48: scrollspy reaches Donate/Docs/Blog/Jetty via docTop + IntersectionObserver and bottom Jetty CTA uses crisp pixel-paper v2 with forced-colors", () => {
+  const navTs = readFileSync(new URL("./motion/nav.ts", import.meta.url), "utf8");
+  const colTs = readFileSync(new URL("./motion/column.ts", import.meta.url), "utf8");
+  const colCss = readFileSync(new URL("./styles/column.css", import.meta.url), "utf8");
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+
+  // Scrollspy fixes: untransformed docTop, 40% trigger aligned to choreo.ts, IntersectionObserver band tracking, refreshSpy calling update(), pagehide disconnect
+  assert.match(navTs, /const docTop = \(el: HTMLElement\): number =>/);
+  assert.match(navTs, /const cut = sy \+ window\.innerHeight \* 0\.40;/);
+  assert.match(navTs, /const refreshSpy = \(\): void => \{\s*measureSections\(\);\s*update\(\);\s*\};/);
+  assert.match(navTs, /io = new IntersectionObserver\(/);
+  assert.match(navTs, /if \(!event\.persisted\) io\?\.disconnect\(\);/);
+  assert.match(navTs, /window\.addEventListener\("load", refreshSpy/);
+  assert.match(navTs, /document\.fonts\?\.ready\.then\(refreshSpy\)/);
+  assert.match(colTs, /const docTop = \(el: HTMLElement\): number =>/);
+  assert.match(colTs, /let pendingJettyEnter = false;/);
+
+  // 100% crisp stepped-edge pixel Jetty CTA & scene (zero soft blur shadows on .jetty__paper / .jetty__go)
+  const paperRule = colCss.match(/\n\.jetty__paper \{[\s\S]*?\}/)?.[0] ?? "";
+  const goRule = colCss.match(/\n\.jetty__go \{[\s\S]*?\}/)?.[0] ?? "";
+  assert.match(paperRule, /border: 3px solid var\(--ink/);
+  assert.match(paperRule, /box-shadow: 8px 8px 0 var\(--ink/);
+  assert.doesNotMatch(paperRule, /box-shadow: 0 \d+px \d+px/, ".jetty__paper has zero soft blur shadow");
+  assert.match(goRule, /border: 2px solid var\(--ink/);
+  assert.match(goRule, /box-shadow: 4px 4px 0 var\(--ink/);
+  assert.doesNotMatch(goRule, /box-shadow: 0 \d+px \d+px/, ".jetty__go has zero soft blur shadow");
+  const hcIdx = colCss.indexOf("@media (forced-colors: active)");
+  assert.ok(hcIdx > 0, "column.css defines @media (forced-colors: active)");
+  assert.match(colCss.slice(hcIdx), /\.jetty__paper \{ background: Canvas; color: CanvasText; border: 3px solid CanvasText; box-shadow: none; \}/);
+  assert.doesNotMatch(colCss.slice(hcIdx), /animation:|\[data-moving\]/);
+
+  // Synchronous pixel wooden pier + Bayer lake + Drum Sky Palace + lotus + visibilitychange pause in sky.ts
+  assert.match(skyTs, /drumTop: "\/tesu\/art\/skyisle-drum-top\/00\.webp"/);
+  assert.match(skyTs, /lotus: "\/art\/parts\/water-hoaipho-lotus\/00\.webp"/);
+  assert.match(skyTs, /rampIndex\(x, y - horizon/);
+  assert.match(skyTs, /document\.addEventListener\("visibilitychange"/);
 });

@@ -260,8 +260,8 @@ html:not(.js) [data-copy] { display: none; }
   position: relative;
   display: block;
   background: var(--panel);
-  border: 0;
-  box-shadow: 0 4px 20px rgb(31 23 41 / 0.08);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
 }
 
 /* ------------------------------------------------------ key/value, notes */

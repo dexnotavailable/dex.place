@@ -11,7 +11,7 @@
 
 import { definePainter } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4, clamp, fbm, hash, hash1, vnoise1 } from "../../raster.ts";
+import { bayer4, clamp, fbm, hash1, vnoise1 } from "../../raster.ts";
 
 export interface SpringP {
   /** Mouth width and height, px. */
@@ -116,16 +116,17 @@ export const spring = definePainter<SpringP>("op.spring", {
           if (ly >= qh - 6 && ly <= qh + 192) {
             const dy = ly - qh; // 0 right at HARBOUR_Y waterline; dy === qh (~115) is the reflected quay lip
             const spread = dy < 0 ? 54 : Math.max(36, 76 - dy * 0.17);
-            if (dy <= 15) {
-              // the gush's boil, under the culvert: as wide as the gush, spreading a little as it leaves the wall
-              const bw = CUL_R + 3 + Math.max(0, dy) * 0.9;
-              const envB = Math.max(0, 1 - Math.abs(lx - ox) / bw);
-              const boil = wA * fbm((lx - ox) / 6, (dy - pfA * 14) / 3.2, seed + 41, 2)
-                + (1 - wA) * fbm((lx - ox) / 6, (dy - pfB * 14) / 3.2, seed + 41 + FLOW_B, 2);
-              const envY = dy < 0 ? clamp((dy + 2) / 2, 0, 1) : clamp(1 - dy / 13, 0, 1);
-              const bCov = envB * envY * (0.62 + 0.72 * boil);
-              if (bCov > 0.34) {
-                b.set(x, y, bCov > 0.68 ? P.cloud[0]! : bCov > 0.50 ? P.jade[0]! : P.jade[1]!);
+            if (dy <= 16) {
+              // (Round 68) Domain-warped 3-octave turbulent culvert boil with swirling foam tongues
+              const bw = CUL_R + 3.5 + Math.max(0, dy) * 0.95;
+              const eddy = (fbm((lx - ox) / 9 + Math.cos(ang) * 0.4, (dy + 4) / 7 + Math.sin(ang) * 0.4, seed + 37, 2) - 0.5) * 5.2;
+              const envB = Math.max(0, 1 - Math.abs(lx - ox + eddy * 0.45) / bw);
+              const boil = wA * fbm((lx - ox + eddy) / 5.5, (dy - pfA * 16) / 3.0, seed + 41, 3)
+                + (1 - wA) * fbm((lx - ox + eddy) / 5.5, (dy - pfB * 16) / 3.0, seed + 41 + FLOW_B, 3);
+              const envY = dy < 0 ? clamp((dy + 2) / 2, 0, 1) : clamp(1 - dy / 15, 0, 1);
+              const bCov = envB * envY * (0.58 + 0.78 * boil);
+              if (bCov > 0.33) {
+                b.set(x, y, bCov > 0.67 ? P.cloud[0]! : bCov > 0.49 ? P.jade[0]! : P.jade[1]!);
                 continue;
               }
             }
@@ -142,25 +143,28 @@ export const spring = definePainter<SpringP>("op.spring", {
               const lipBridge = Math.exp(-lipDist * lipDist) * 0.38 * clamp(1 - Math.max(0, dy - qh) / 82, 0, 1);
               const fadeY = clamp(nearBoil * 0.36 + longTail * 0.66 + lipBridge, 0, 1);
               const rowI = Math.floor(dy);
-              // Leave crisp 1-3px dark mirror-water troughs between horizontal shimmer ripples
+              // (Round 68) 2-octave natural wave interference leaving irregular dark mirror-water troughs
               const rowPhase = hash1(rowI, seed + 51);
-              const waveBeat = 0.5 + 0.5 * Math.sin(dy * 0.82 - ang + rowPhase * 4.5);
-              if (waveBeat < 0.42 + (1 - fadeY) * 0.25) continue;
-              const sway = Math.sin(dy * 0.22 + ang + rowPhase * 6.28) * (3.8 + dy * 0.045);
+              const w1 = Math.sin(dy * 0.78 - ang + rowPhase * 4.5);
+              const w2 = Math.sin(dy * 1.48 - ang * 2 + lx * 0.055 + rowPhase * 2.1);
+              const waveBeat = 0.5 + 0.32 * w1 + 0.18 * w2;
+              if (waveBeat < 0.40 + (1 - fadeY) * 0.24) continue;
+              const sway = Math.sin(dy * 0.21 + ang + rowPhase * 6.28) * (3.6 + dy * 0.045)
+                + Math.cos(dy * 0.43 - ang + rowPhase * 3.1) * (1.2 + dy * 0.015);
               const rx = (lx - sway) / Math.max(14, spread * (0.76 + 0.16 * Math.sin(dy * 0.13)));
               const core = Math.max(0, 1 - rx * rx);
               if (core <= 0.05) continue;
-              // Continuous horizontal dash runs (periodic 2-phase crossfade for 0-pop 4-frame loop!)
-              const seg = wA * fbm((lx - sway) / 22, (dy - pfA * 16) / 2.2, seed + 59, 2)
-                + (1 - wA) * fbm((lx - sway) / 22, (dy - pfB * 16) / 2.2, seed + 59 + FLOW_B, 2);
-              const sCov = core * fadeY * clamp((seg - 0.28) / 0.46, 0, 1);
-              if (sCov > 0.16) {
+              // Continuous horizontal dash runs (periodic 2-phase crossfade with 3-octave noise for 0-pop 4-frame loop!)
+              const seg = wA * fbm((lx - sway) / 20, (dy - pfA * 18) / 2.3, seed + 59, 3)
+                + (1 - wA) * fbm((lx - sway) / 20, (dy - pfB * 18) / 2.3, seed + 59 + FLOW_B, 3);
+              const sCov = core * fadeY * clamp((seg - 0.27) / 0.45, 0, 1);
+              if (sCov > 0.15) {
                 // Keep pure white P.cloud[0] strictly near the waterline boil; across the reflected quay & lip,
                 // shift smoothly into soft luminous P.cloud[1] & translucent P.jade[0]/P.jade[1] matching WATER_FS!
                 const allowPureWhite = dy < 44 && Math.abs(rx) < 0.46;
                 const col = (allowPureWhite && sCov > 0.56) ? P.cloud[0]!
-                  : (sCov > 0.40 && dy < qh + 44) ? P.cloud[1]!
-                  : sCov > 0.25 ? P.jade[0]! : P.jade[1]!;
+                  : (sCov > 0.39 && dy < qh + 44) ? P.cloud[1]!
+                  : sCov > 0.24 ? P.jade[0]! : P.jade[1]!;
                 b.set(x, y, col);
               }
             }
@@ -225,29 +229,33 @@ export const spring = definePainter<SpringP>("op.spring", {
             ? wA * fbm(lx / 4.2, (absY - pfA * 64) / 26, seed + 53, 2) + (1 - wA) * fbm(lx / 4.2, (absY - pfB * 64) / 26, seed + 53 + FLOW_B, 2)
             : fbm(lx / 4.2, absY / 28, seed + 53, 2);
           if (p.flowOnly) {
-            // 1. Live periodic rising billowing aqua+whitewater splash plume above quay parapet (strictly inside +-92 px,
-            //    zero frozen blob, zero teleporting horizontal dart!)
+            // 1. (Round 68) Live domain-warped turbulent billowing aqua+whitewater splash plume above quay parapet
+            //    (strictly inside +-92 px, organic curl advection + ballistic droplets, zero frozen blob!)
             if (splashBand && Math.abs(rx) <= 94) {
+              const dir = rx < 0 ? -1 : 1;
+              const curl = (fbm(lx / 24 + Math.cos(ang) * 0.35, absY / 18 + Math.sin(ang) * 0.35, seed + 67, 2) - 0.5) * 9.5;
+              const wxP = lx + curl * (0.35 + 0.65 * (1 - splashH)) - dir * (1 - splashH) * 5.0;
+              const wyP = absY - Math.abs(curl) * 0.3;
               const billow = f >= 0
-                ? wA * fbm(lx / 17, (absY + pfA * 46) / 13, seed + 71, 3) + (1 - wA) * fbm(lx / 17, (absY + pfB * 46) / 13, seed + 71 + FLOW_B, 3)
-                : fbm(lx / 17, absY / 13, seed + 71, 3);
+                ? wA * fbm(wxP / 16, (wyP + pfA * 50) / 12.5, seed + 71, 3) + (1 - wA) * fbm(wxP / 16, (wyP + pfB * 50) / 12.5, seed + 71 + FLOW_B, 3)
+                : fbm(wxP / 16, wyP / 12.5, seed + 71, 3);
               const wisp = f >= 0
-                ? wA * fbm(lx / 26 + Math.cos(ang) * 0.22, (absY + pfA * 34) / 10, seed + 79, 2) + (1 - wA) * fbm(lx / 26 + Math.cos(ang) * 0.22, (absY + pfB * 34) / 10, seed + 79 + FLOW_B, 2)
-                : fbm(lx / 26, absY / 10, seed + 79, 2);
-              const swayC = Math.sin(ang) * 4.5, swayS = Math.cos(ang) * 3.5;
-              const lobeR = (68 + 22 * splashH) * (0.76 + 0.36 * billow);
-              const lobeCenter = Math.max(0, 1 - Math.hypot((rx - swayC * 0.6) / Math.max(12, lobeR), Math.max(0, aboveSplash) / (134 * (0.76 + 0.38 * billow))));
-              const lobeLeft = Math.max(0, 1 - Math.hypot((rx + 42 + swayS) / 52, Math.max(0, aboveSplash - 6) / (94 * (0.74 + 0.38 * wisp))));
-              const lobeRight = Math.max(0, 1 - Math.hypot((rx - 44 - swayS) / 54, Math.max(0, aboveSplash - 5) / (98 * (0.74 + 0.38 * wisp))));
+                ? wA * fbm(wxP / 24 + Math.cos(ang) * 0.26, (wyP + pfA * 38) / 9.5, seed + 79, 3) + (1 - wA) * fbm(wxP / 24 + Math.cos(ang) * 0.26, (wyP + pfB * 38) / 9.5, seed + 79 + FLOW_B, 3)
+                : fbm(wxP / 24, wyP / 9.5, seed + 79, 3);
+              const swayC = Math.sin(ang) * 4.5, swayS = Math.cos(ang) * 3.8;
+              const lobeR = (68 + 22 * splashH) * (0.74 + 0.40 * billow);
+              const lobeCenter = Math.max(0, 1 - Math.hypot((rx - swayC * 0.6) / Math.max(12, lobeR), Math.max(0, aboveSplash) / (136 * (0.74 + 0.40 * billow))));
+              const lobeLeft = Math.max(0, 1 - Math.hypot((rx + 42 + swayS) / 52, Math.max(0, aboveSplash - 6) / (96 * (0.72 + 0.40 * wisp))));
+              const lobeRight = Math.max(0, 1 - Math.hypot((rx - 44 - swayS) / 54, Math.max(0, aboveSplash - 5) / (100 * (0.72 + 0.40 * wisp))));
               const lowBoil = aboveSplash >= -14 && aboveSplash <= 44
-                ? Math.max(0, 1 - Math.abs(rx) / (86 + 8 * wisp)) * Math.max(0, 1 - Math.max(0, aboveSplash) / 44) * (0.58 + 0.62 * wisp)
+                ? Math.max(0, 1 - Math.abs(rx) / (86 + 8 * wisp)) * Math.max(0, 1 - Math.max(0, aboveSplash) / 44) * (0.56 + 0.66 * wisp)
                 : 0;
-              const plume = Math.max(Math.max(lobeCenter, lobeLeft * 0.92, lobeRight * 0.94) * (0.58 + 0.68 * billow), lowBoil);
+              const plume = Math.max(Math.max(lobeCenter, lobeLeft * 0.92, lobeRight * 0.94) * (0.56 + 0.72 * billow), lowBoil);
               // Keep plume safely tucked inside +-90px so it never touches adjacent storefront props
               const margin = clamp((92 - Math.abs(rx)) / 14, 0, 1);
               const pCov = plume * margin;
               if (pCov > 0.35) {
-                const col = pCov > 0.72 ? P.cloud[0]! : pCov > 0.56 ? P.cloud[1]! : pCov > 0.44 ? P.cloud[2]! : P.jade[1]!;
+                const col = pCov > 0.71 ? P.cloud[0]! : pCov > 0.55 ? P.cloud[1]! : pCov > 0.43 ? P.cloud[2]! : P.jade[1]!;
                 b.set(x, y, col);
                 continue;
               }
@@ -336,9 +344,13 @@ export const spring = definePainter<SpringP>("op.spring", {
         }
       }
     }
-    // the fall
+    // (Round 68) Natural 2-phase crossfaded multi-octave downward karst spring fall + organic spray dispersion
     const top = 0;
     const end = p.drop;
+    const f = frame >= 0 ? (frame & 3) : -1;
+    const pfA = f >= 0 ? f / 4 : 0;
+    const pfB = f >= 0 ? ((f + 2) & 3) / 4 : 0;
+    const wA = f >= 0 ? 0.5 - 0.5 * Math.cos(pfA * Math.PI * 2) : 1;
     const Y0 = Math.max(b.oy, Math.floor(c.Y(top - 1))), Y1 = Math.min(b.y1, Math.ceil(c.Y(end + 20)));
     const C = P.cloud;
     for (let y = Y0; y < Y1; y++) {
@@ -352,24 +364,27 @@ export const spring = definePainter<SpringP>("op.spring", {
       for (let x = Math.max(b.ox, Math.floor(c.X(cx - half - 4))); x < Math.min(b.x1, Math.ceil(c.X(cx + half + 4))); x++) {
         const lx = c.lx(x + 0.5);
         const u = (lx - cx) / half;
+        // Continuous 2-phase downward turbulent ribbon noise (distinct FLOW_B seed -> 0 shimmer-in-place!)
+        const flow = f >= 0
+          ? wA * fbm((lx - cx) / 3.4, (ly - pfA * 38) / 14, seed + 83, 3) + (1 - wA) * fbm((lx - cx) / 3.4, (ly - pfB * 38) / 14, seed + 83 + FLOW_B, 3)
+          : fbm((lx - cx) / 3.4, ly / 14, seed + 83, 3);
         if (Math.abs(u) > 1) {
-          // spray and mist round it lower down
-          if (k > 0.5 && Math.abs(u) < 1.8 && bayer4(x, y) < (k - 0.5) * 0.5 * (1.8 - Math.abs(u))) b.set(x, y, C[1]!);
+          // Organic turbulent spray mist billowing off the lower fall (replaces uniform Bayer dots)
+          if (k > 0.45 && Math.abs(u) < 1.85) {
+            const sprayEnv = (k - 0.45) * 0.95 * (1.85 - Math.abs(u));
+            if (flow * sprayEnv > 0.36 && bayer4(x, y) < sprayEnv * 0.85) b.set(x, y, flow > 0.62 ? C[0]! : C[1]!);
+          }
           continue;
         }
-        if (bayer4(x, y) >= keep + (1 - Math.abs(u)) * 0.1) {
-          if (k > 0.55 && bayer4(x + 1, y) < 0.35) b.set(x, y, C[2]!);
+        const edgeBreak = keep + (1 - Math.abs(u)) * 0.14 + (flow - 0.5) * 0.24;
+        if (bayer4(x, y) >= edgeBreak) {
+          if (k > 0.52 && flow > 0.52 && bayer4(x + 1, y) < 0.40) b.set(x, y, C[2]!);
           continue;
         }
-        // a periodic streak pattern moving one cell per frame: four frames loop seamlessly
-        const col0 = Math.floor(lx * 0.8);
-        const L = 5 + Math.floor(hash(col0, 1, seed) * 3);
-        const ci = ((Math.floor((ly - (frame >= 0 ? frame : 0) * L) / L + hash(col0, 2, seed) * 4) % 4) + 4) % 4;
-        const streak = hash(col0, ci, seed) < 0.3;
         let col: number;
-        if (u > 0.55) col = C[3]!;
-        else if (u < -0.6) col = P.paper[0]!;
-        else col = streak ? C[3]! : C[0]!;
+        if (u > 0.54) col = flow > 0.58 ? C[2]! : C[3]!;
+        else if (u < -0.58) col = flow > 0.44 ? P.paper[0]! : C[0]!;
+        else col = flow < 0.36 ? C[3]! : flow > 0.62 ? P.paper[0]! : C[0]!;
         b.set(x, y, col);
       }
     }

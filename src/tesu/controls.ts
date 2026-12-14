@@ -5,6 +5,7 @@
 // On touch the buttons carry their own labels instead (touch.ts), so the card stays away.
 
 import type { Action, KeyMap } from "../lab/engine/input.ts";
+import type { CourtHudState } from "./court.ts";
 
 /** What the card lists, in order: a name and the actions whose keys it shows (and keys the map does not hold). */
 const ROWS: { what: string; acts: Action[]; extra?: string[] }[] = [
@@ -208,5 +209,219 @@ export class ControlsHint {
   /** Debug and tests. */
   get shown(): boolean {
     return this.card.classList.contains("on");
+  }
+}
+
+const ICON_BOSS_CREST =
+  '<svg class="boss-hud__crest" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" shape-rendering="crispEdges">'
+  + '<path fill="#f3bd41" d="M2 1h2v2H2V1Zm6 0h2v2H8V1ZM1 3h10v2H1V3Zm0 2h2v3H1V5Zm8 0h2v3H9V5ZM3 5h6v5H3V5Zm1 5h4v1H4v-1Z"/>'
+  + '<rect x="4" y="6" width="1" height="1" fill="#0c0912"/>'
+  + '<rect x="7" y="6" width="1" height="1" fill="#0c0912"/>'
+  + '<rect x="5" y="8" width="2" height="1" fill="#c9304f"/>'
+  + "</svg>";
+
+/**
+ * Anchored top-center crisp pixel-art Prize Court Boss HP bar & ROUND START / FIGHT! / VICTORY! callout HUD.
+ * Strictly hidden outside active bouts; updates DOM only when state changes (0 ms idle cost).
+ */
+export class CourtHud {
+  readonly bar: HTMLDivElement;
+  readonly cue: HTMLDivElement;
+  private nameEl: HTMLSpanElement;
+  private tagEl: HTMLSpanElement;
+  private fillEl: HTMLDivElement;
+  private trailEl: HTMLDivElement;
+  private cueTextEl: HTMLSpanElement;
+  private cueSubEl: HTMLSpanElement;
+  private lastShowBar = false;
+  private lastPct = -1;
+  private lastEnraged = false;
+  private lastStaggered = false;
+  private lastTag = "";
+  private lastCue = "";
+  private lastCueSub = "";
+
+  constructor(stage: HTMLElement) {
+    const bar = document.createElement("div");
+    bar.className = "boss-hud";
+    bar.hidden = true;
+    bar.setAttribute("role", "status");
+    bar.setAttribute("aria-live", "polite");
+    const head = document.createElement("div");
+    head.className = "boss-hud__head";
+    const idWrap = document.createElement("span");
+    idWrap.className = "boss-hud__id";
+    idWrap.innerHTML = ICON_BOSS_CREST;
+    const nameEl = document.createElement("span");
+    nameEl.className = "boss-hud__name";
+    nameEl.textContent = "IMPERIAL GUARDIAN";
+    idWrap.append(nameEl);
+    const tagEl = document.createElement("span");
+    tagEl.className = "boss-hud__tag";
+    tagEl.textContent = "PRIZE COURT";
+    head.append(idWrap, tagEl);
+    const track = document.createElement("div");
+    track.className = "boss-hud__track";
+    const trailEl = document.createElement("div");
+    trailEl.className = "boss-hud__trail";
+    const fillEl = document.createElement("div");
+    fillEl.className = "boss-hud__fill";
+    const pips = document.createElement("div");
+    pips.className = "boss-hud__pips";
+    for (let i = 0; i < 10; i++) {
+      const pip = document.createElement("span");
+      pip.className = "boss-hud__pip";
+      pips.append(pip);
+    }
+    track.append(trailEl, fillEl, pips);
+    bar.append(head, track);
+
+    const cue = document.createElement("div");
+    cue.className = "bout-cue";
+    cue.hidden = true;
+    cue.setAttribute("aria-live", "assertive");
+    const cueTextEl = document.createElement("span");
+    cueTextEl.className = "bout-cue__text";
+    const cueSubEl = document.createElement("span");
+    cueSubEl.className = "bout-cue__sub";
+    cue.append(cueTextEl, cueSubEl);
+
+    stage.append(bar, cue);
+    this.bar = bar;
+    this.cue = cue;
+    this.nameEl = nameEl;
+    this.tagEl = tagEl;
+    this.fillEl = fillEl;
+    this.trailEl = trailEl;
+    this.cueTextEl = cueTextEl;
+    this.cueSubEl = cueSubEl;
+  }
+
+  sync(s: CourtHudState, suppressed: boolean): void {
+    const showBar = !suppressed && s.showBar;
+    if (showBar !== this.lastShowBar) {
+      this.bar.hidden = !showBar;
+      this.lastShowBar = showBar;
+    }
+    if (showBar) {
+      if (this.nameEl.textContent !== s.bossName) this.nameEl.textContent = s.bossName;
+      const pct = Math.round(s.hpFrac * 100);
+      if (pct !== this.lastPct) {
+        this.fillEl.style.width = `${pct}%`;
+        this.trailEl.style.width = `${pct}%`;
+        this.lastPct = pct;
+      }
+      if (s.enraged !== this.lastEnraged) {
+        this.bar.classList.toggle("enraged", s.enraged);
+        this.lastEnraged = s.enraged;
+      }
+      if (s.staggered !== this.lastStaggered) {
+        this.bar.classList.toggle("staggered", s.staggered);
+        this.lastStaggered = s.staggered;
+      }
+      const tag = s.staggered ? "STRIKE TO FINISH!" : s.enraged ? "ENRAGED" : s.prizeLabel;
+      if (tag !== this.lastTag) {
+        this.tagEl.textContent = tag;
+        this.lastTag = tag;
+      }
+    }
+    const cueText = !suppressed && s.cue ? s.cue : "";
+    if (cueText !== this.lastCue || s.cueSub !== this.lastCueSub) {
+      this.lastCue = cueText;
+      this.lastCueSub = s.cueSub;
+      this.cue.hidden = !cueText;
+      if (cueText) {
+        this.cueTextEl.textContent = cueText;
+        this.cueSubEl.textContent = s.cueSub;
+        this.cue.classList.toggle("is-fight", cueText === "FIGHT!");
+        this.cue.classList.toggle("is-victory", cueText === "VICTORY!");
+      }
+    }
+  }
+}
+
+/**
+ * Crisp stepped pixel-art cold-load progress indicator for standalone /tesu/ boot (replaces blank #000 screen).
+ * Shows a 16-cell stepped gold-and-lacquer progress bar, then an unmistakable "CLICK OR PRESS ENTER" prompt once ready.
+ */
+export class ColdLoader {
+  readonly root: HTMLDivElement;
+  private cells: HTMLSpanElement[] = [];
+  private labelEl: HTMLParagraphElement;
+  private lastLit = -1;
+  private lastReady = false;
+  private lastHidden = false;
+  private lastText = "";
+  private pressEnhanced = false;
+
+  constructor(stage: HTMLElement) {
+    const existing = stage.querySelector<HTMLDivElement>("#cold-loader");
+    if (existing) {
+      this.root = existing;
+      this.cells = [...existing.querySelectorAll<HTMLSpanElement>(".cold-loader__cell")];
+      this.labelEl = existing.querySelector<HTMLParagraphElement>(".cold-loader__label") ?? document.createElement("p");
+      this.lastHidden = Boolean(existing.hidden);
+      return;
+    }
+    const root = document.createElement("div");
+    root.id = "cold-loader";
+    root.className = "cold-loader";
+    root.setAttribute("role", "status");
+    root.setAttribute("aria-live", "polite");
+    const card = document.createElement("div");
+    card.className = "cold-loader__card";
+    const title = document.createElement("p");
+    title.className = "cold-loader__title";
+    title.textContent = "TESU";
+    const bar = document.createElement("div");
+    bar.className = "cold-loader__bar";
+    bar.setAttribute("aria-hidden", "true");
+    for (let i = 0; i < 16; i++) {
+      const cell = document.createElement("span");
+      cell.className = "cold-loader__cell";
+      this.cells.push(cell);
+      bar.append(cell);
+    }
+    const labelEl = document.createElement("p");
+    labelEl.className = "cold-loader__label";
+    labelEl.textContent = "LOADING WORLD · 0%";
+    card.append(title, bar, labelEl);
+    root.append(card);
+    stage.append(root);
+    this.root = root;
+    this.labelEl = labelEl;
+  }
+
+  sync(opts: { visible: boolean; progress: number; ready: boolean; stage?: HTMLElement | null }): void {
+    const hidden = !opts.visible;
+    if (hidden !== this.lastHidden) {
+      this.root.hidden = hidden;
+      this.lastHidden = hidden;
+    }
+    if (hidden) return;
+    const p = Math.max(0, Math.min(1, opts.progress));
+    const lit = opts.ready ? 16 : Math.max(1, Math.min(15, Math.round(p * 16)));
+    if (lit !== this.lastLit) {
+      for (let i = 0; i < this.cells.length; i++) {
+        this.cells[i]!.classList.toggle("on", i < lit);
+      }
+      this.lastLit = lit;
+    }
+    if (opts.ready !== this.lastReady) {
+      this.root.classList.toggle("is-ready", opts.ready);
+      this.lastReady = opts.ready;
+    }
+    const text = opts.ready ? "CLICK OR PRESS ENTER" : `LOADING WORLD · ${Math.round(p * 100)}%`;
+    if (text !== this.lastText) {
+      this.labelEl.textContent = text;
+      this.lastText = text;
+    }
+    if (opts.ready && !this.pressEnhanced && opts.stage) {
+      const btn = opts.stage.querySelector<HTMLButtonElement>("button.press");
+      if (btn) {
+        btn.textContent = "CLICK OR PRESS ENTER";
+        this.pressEnhanced = true;
+      }
+    }
   }
 }

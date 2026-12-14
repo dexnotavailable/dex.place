@@ -163,33 +163,31 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   };
 
   // Layer 1 (farthest): High-altitude sweeping Shinkai pixel cirrus wisps across the cobalt zenith
-  // Sweeping gracefully across upper cobalt sky while keeping the morning sun core + bloom and lifted crimson TESU
-  // title zone (x = 27.5%..63.5%, y = 17.1%..33.3% in widest reveal) 100% unobstructed at every zoom
-  skyPart("sky-cirrus-far-w", "sky-cirrus-east", -1040, 395, { drift: 0.42, fade: 0.09, reach: 700 });
-  skyPart("sky-cirrus-w1", "sky-cirrus-west", 172, 484, { drift: 0.46, fade: 0.08, reach: 700 });
-  skyPart("sky-cirrus-e1", "sky-cirrus-east", 780, 442, { drift: 0.48, fade: 0.05, reach: 700 });
-  skyPart("sky-cirrus-tsuji", "sky-cirrus-tsuji", 1095, 294, { drift: 0.46, fade: 0.05, reach: 700 });
-  skyPart("sky-cirrus-far-e", "sky-cirrus-west", 1480, 420, { drift: 0.45, fade: 0.08, reach: 700 });
+  // (Round 68: multi-layer wind shear — serene high-altitude drift 1.55..1.85 px/s + subtle 1px vertical breath,
+  // keeping morning sun core + bloom and lifted crimson TESU title zone 100% unobstructed at every zoom)
+  skyPart("sky-cirrus-far-w", "sky-cirrus-east", -1040, 395, { drift: 1.55, fade: 0.09, reach: 700, bob: { ay: 1, py: 22.0, ph: 0.4 } });
+  skyPart("sky-cirrus-w1", "sky-cirrus-west", 172, 484, { drift: 1.68, fade: 0.08, reach: 700, bob: { ay: 1, py: 24.5, ph: 1.7 } });
+  skyPart("sky-cirrus-e1", "sky-cirrus-east", 780, 442, { drift: 1.78, fade: 0.05, reach: 700, bob: { ay: 1, py: 20.5, ph: 3.1 } });
+  skyPart("sky-cirrus-tsuji", "sky-cirrus-tsuji", 1095, 294, { drift: 1.72, fade: 0.05, reach: 700, bob: { ay: 1, py: 23.0, ph: 4.5 } });
+  skyPart("sky-cirrus-far-e", "sky-cirrus-west", 1480, 420, { drift: 1.62, fade: 0.08, reach: 700, bob: { ay: 1, py: 21.5, ph: 5.6 } });
 
   // Layer 2 (far horizon): Continuous rolling sunlit distant horizon cumulus banks rising directly out of the far mist sea
-  // Overlapping saddles (including `sky-horizon-bridge-w` behind Walker's west flank and `sky-horizon-bridge-c` across
-  // the east-of-Walker saddle) cover `uHz` completely at every zoom so zero straight horizontal sky-to-mist shelf shows
-  // (Round 29 S6: whisper-smooth fade gradient max adj delta <= 0.03 across Kagami <-> Gate Road <-> Palace <-> Court <-> East!)
-  skyPart("sky-horizon-far-w", "sky-horizon-east", -1160, -38, { drift: 0.58, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
-  skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 0.62, fade: 0.10, fadeFoot: [0.46, 0.98], reach: 1050 });
-  skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 0.56, fade: 0.13, fadeFoot: [0.48, 0.99], reach: 1050 });
-  skyPart("sky-horizon-c1", "sky-horizon-east", 110, -38, { drift: 0.60, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
-  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 0.58, fade: 0.10, fadeFoot: [0.48, 0.99], reach: 1050 });
-  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 0.64, fade: 0.08, fadeFoot: [0.46, 0.98], reach: 1050 });
-  skyPart("sky-horizon-e2", "sky-horizon-east", 1560, -38, { drift: 0.60, fade: 0.09, fadeFoot: [0.46, 0.98], reach: 1050 });
-  skyPart("sky-horizon-far-e", "sky-hoaipho-bank", 2160, -32, { drift: 0.58, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050 });
+  // (Round 68: mid-speed atmospheric drift 2.45..2.92 px/s shearing cleanly past high cirrus + staggered 2px thermal billow)
+  skyPart("sky-horizon-far-w", "sky-horizon-east", -1160, -38, { drift: 2.52, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050, bob: { ay: 2, py: 17.5, ph: 0.3 } });
+  skyPart("sky-horizon-w1", "sky-horizon-west", -600, -40, { drift: 2.74, fade: 0.10, fadeFoot: [0.46, 0.98], reach: 1050, bob: { ay: 2, py: 15.8, ph: 1.4 } });
+  skyPart("sky-horizon-bridge-w", "sky-horizon-east", -220, -38, { drift: 2.46, fade: 0.13, fadeFoot: [0.48, 0.99], reach: 1050, bob: { ay: 2, py: 19.2, ph: 2.6 } });
+  skyPart("sky-horizon-c1", "sky-horizon-east", 110, -38, { drift: 2.66, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050, bob: { ay: 2, py: 16.4, ph: 3.8 } });
+  skyPart("sky-horizon-bridge-c", "sky-horizon-west", 475, -30, { drift: 2.58, fade: 0.10, fadeFoot: [0.48, 0.99], reach: 1050, bob: { ay: 2, py: 18.6, ph: 4.9 } });
+  skyPart("sky-horizon-e1", "sky-horizon-west", 840, -40, { drift: 2.86, fade: 0.08, fadeFoot: [0.46, 0.98], reach: 1050, bob: { ay: 2, py: 15.2, ph: 0.9 } });
+  skyPart("sky-horizon-e2", "sky-horizon-east", 1560, -38, { drift: 2.68, fade: 0.09, fadeFoot: [0.46, 0.98], reach: 1050, bob: { ay: 2, py: 17.0, ph: 2.2 } });
+  skyPart("sky-horizon-far-e", "sky-hoaipho-bank", 2160, -32, { drift: 2.54, fade: 0.11, fadeFoot: [0.46, 0.98], reach: 1050, bob: { ay: 2, py: 18.0, ph: 3.5 } });
 
   // Layer 3 (mid-far cumulus wings): Distinct sunlit Shinkai cumulus banks spanning west, east, Tsuji, and far-east sky
-  // Never flipped (sun always upper-left), native level 1.0, atmospheric `fadeFoot` blending bases softly into horizon air
-  skyPart("sky-mid-west", "sky-cumulus-west", -490, 56, { drift: 0.82, fade: 0.04, fadeFoot: [0.26, 0.60], reach: 950 });
-  skyPart("sky-mid-east", "sky-fall-deck-l", 730, 50, { drift: 0.78, fade: 0.06, fadeFoot: [0.36, 0.80], reach: 1150 });
-  skyPart("sky-mid-tsuji-e", "sky-hoaipho-bank", 1085, 66, { drift: 0.74, fade: 0.04, fadeFoot: [0.34, 0.78], reach: 820 });
-  skyPart("sky-mid-far-east", "sky-hoaipho-tower", 1820, 62, { drift: 0.80, fade: 0.04, fadeFoot: [0.32, 0.76], reach: 950 });
+  // (Round 68: livelier nearer-sky wind shear 3.85..4.45 px/s + 3px organic thermal bobbing past horizon & cirrus decks)
+  skyPart("sky-mid-west", "sky-cumulus-west", -490, 56, { drift: 4.35, fade: 0.04, fadeFoot: [0.26, 0.60], reach: 950, bob: { ay: 3, py: 12.6, ph: 0.6 } });
+  skyPart("sky-mid-east", "sky-fall-deck-l", 730, 50, { drift: 4.10, fade: 0.06, fadeFoot: [0.36, 0.80], reach: 1150, bob: { ay: 3, py: 14.2, ph: 2.1 } });
+  skyPart("sky-mid-tsuji-e", "sky-hoaipho-bank", 1085, 66, { drift: 3.88, fade: 0.04, fadeFoot: [0.34, 0.78], reach: 820, bob: { ay: 3, py: 13.4, ph: 3.7 } });
+  skyPart("sky-mid-far-east", "sky-hoaipho-tower", 1820, 62, { drift: 4.22, fade: 0.04, fadeFoot: [0.32, 0.76], reach: 950, bob: { ay: 3, py: 11.8, ph: 5.0 } });
 
   // Layer 4 (sky-isle aerial mist): Unique gossamer blue-white mist veils bobbing in lockstep with Bell & Drum sky palaces
   // Drawn after the island roots (`under: false`) so each isle floats on its own distinct curved Shinkai mist ribbon
@@ -209,8 +207,17 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     fx: number,
     baseY: number,
     up: number,
-    opts: { fade?: number; fadeFoot?: [number, number]; white?: number; under?: boolean; reach?: number } = {},
+    opts: { fade?: number; fadeFoot?: [number, number]; white?: number; under?: boolean; reach?: number; bob?: Bob } = {},
   ): void => {
+    const slot = idx++;
+    const isHighCirrus = id.includes("-ci-");
+    const cloudBob: Bob = opts.bob ?? {
+      ax: isHighCirrus ? 18 + (slot % 3) * 3 : 13 + (slot % 4) * 3,
+      px: isHighCirrus ? 38 + (slot % 4) * 4.5 : 30 + (slot % 5) * 4.2,
+      ay: isHighCirrus ? 1 : 2,
+      py: isHighCirrus ? 19 + (slot % 3) * 2.5 : 13.5 + (slot % 4) * 2.4,
+      ph: (slot * 1.19) % (Math.PI * 2),
+    };
     b.sprite({
       id,
       plane: "far",
@@ -221,12 +228,13 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
       frames: 1,
       fps: 1,
       frame: 0,
+      bob: cloudBob,
       reflect: false,
       under: opts.under ?? true,
       fade: opts.fade ?? 0.2,
       ...(opts.fadeFoot ? { fadeFoot: opts.fadeFoot } : {}),
       ...(opts.white !== undefined ? { white: opts.white } : {}),
-      seed: 7919 * (9200 + idx++),
+      seed: 7919 * (9200 + slot),
     });
   };
   farPart("sky-yuemen-crest-w0", "sky-yuemen-crest", 2080, LAKE_Y, -44, { under: false, fade: 0.30, fadeFoot: [0.48, 0.96], reach: 780 });
@@ -273,7 +281,16 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   // horizontal notches across dark-grey `P2` Zhangjiajie karst pillars! Richer sunlit cream/cobalt contrast (`fade 0.12..0.24`,
   // zero white bleach) separates this nearer mid-plane cloud deck cleanly in front of the mist-veiled far cloud ocean,
   // while staying 100% mathematically off-screen across ALL 17 protected vistas (`x >= 248 H`, `midX left >= 6270 > 6243`).
-  const midCloud = (id: string, part: string, xH: number, yH: number, opts: { fade?: number; fadeFoot?: [number, number]; white?: number; reach?: number } = {}): void => {
+  const midCloud = (id: string, part: string, xH: number, yH: number, opts: { fade?: number; fadeFoot?: [number, number]; white?: number; reach?: number; bob?: Bob } = {}): void => {
+    const slot = idx++;
+    const westEdge = xH <= 252;
+    const cloudBob: Bob = opts.bob ?? {
+      ax: westEdge ? 7 : 10 + (slot % 4) * 2,
+      px: 23 + (slot % 5) * 3.4,
+      ay: 2,
+      py: 11.2 + (slot % 4) * 2.1,
+      ph: (slot * 1.37) % (Math.PI * 2),
+    };
     b.sprite({
       id,
       plane: "mid",
@@ -284,12 +301,13 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
       frames: 1,
       fps: 1,
       frame: 0,
+      bob: cloudBob,
       reflect: false,
       under: true,
       fade: opts.fade ?? 0.20,
       ...(opts.fadeFoot ? { fadeFoot: opts.fadeFoot } : {}),
       ...(opts.white !== undefined ? { white: opts.white } : {}),
-      seed: 7919 * (9200 + idx++),
+      seed: 7919 * (9200 + slot),
     });
   };
   midCloud("sky-kumoji-mid-w0",    "sky-horizon-east", 248,   74.6, { fade: 0.05, fadeFoot: [0.46, 0.92], reach: 820 });
@@ -327,8 +345,17 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     part: string,
     xH: number,
     yH: number,
-    opts: { fade?: number; fadeFoot?: [number, number]; white?: number; reach?: number } = {},
+    opts: { fade?: number; fadeFoot?: [number, number]; white?: number; reach?: number; bob?: Bob } = {},
   ): void => {
+    const slot = idx++;
+    const tier = id.includes("-hop-c") ? 2 : id.includes("-hop-b") ? 1 : 0;
+    const cloudBob: Bob = opts.bob ?? {
+      ax: tier === 2 ? 18 : tier === 1 ? 14 : 10,
+      px: (tier === 2 ? 15.5 : tier === 1 ? 19.0 : 23.5) + (slot % 4) * 2.2,
+      ay: tier === 0 ? 2 : 3,
+      py: (tier === 2 ? 8.8 : tier === 1 ? 10.2 : 11.8) + (slot % 3) * 1.4,
+      ph: (slot * 1.29) % (Math.PI * 2),
+    };
     b.sprite({
       id,
       plane: "play",
@@ -339,12 +366,13 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
       frames: 1,
       fps: 1,
       frame: 0,
+      bob: cloudBob,
       reflect: false,
       under: true,
       fade: opts.fade ?? 0.2,
       ...(opts.fadeFoot ? { fadeFoot: opts.fadeFoot } : {}),
       ...(opts.white !== undefined ? { white: opts.white } : {}),
-      seed: 7919 * (9200 + idx++),
+      seed: 7919 * (9200 + slot),
     });
   };
   // Band A (upper-abyss sunlit misty Unkai crests emerging softly right beneath the misty Shanshui karst spires)
@@ -363,15 +391,15 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
   playUnkai("sky-unkai-hop-b5", "sky-unkai-swirl", 227.5, 71.10, { fade: 0.16, fadeFoot: [0.30, 0.56], white: 0.06 });
   playUnkai("sky-unkai-hop-b6", "sky-unkai-crest", 237.5, 74.40, { fade: 0.16, fadeFoot: [0.30, 0.56], white: 0.06 });
   playUnkai("sky-unkai-hop-b7", "sky-unkai-swirl", 247.0, 77.50, { fade: 0.16, fadeFoot: [0.30, 0.56], white: 0.06 });
-  // Band C (deep lower-abyss sunlit cloud canyon & sweeping billows filling solidly past y = 900+, zero chalk bleach)
-  playUnkai("sky-unkai-hop-c0", "sky-unkai-deep",  199.4, 65.25, { fade: 0.11 });
-  playUnkai("sky-unkai-hop-c1", "sky-unkai-swirl", 195.4, 64.65, { fade: 0.05 });
-  playUnkai("sky-unkai-hop-c2", "sky-unkai-swirl", 200.6, 65.50, { fade: 0.05 });
-  playUnkai("sky-unkai-hop-c3", "sky-unkai-crest", 203.2, 64.85, { fade: 0.05 });
-  playUnkai("sky-unkai-hop-c4", "sky-unkai-swirl", 210.6, 65.55, { fade: 0.06 });
-  playUnkai("sky-unkai-hop-c5", "sky-unkai-deep",  222.0, 70.60, { fade: 0.08 });
-  playUnkai("sky-unkai-hop-c6", "sky-unkai-swirl", 233.5, 74.20, { fade: 0.06 });
-  playUnkai("sky-unkai-hop-c7", "sky-unkai-crest", 244.5, 77.60, { fade: 0.06 });
+  // Band C (deep lower-abyss sunlit cloud canyon & sweeping billows filling solidly past y = 900+, feathered feet via fadeFoot)
+  playUnkai("sky-unkai-hop-c0", "sky-unkai-deep",  199.4, 65.25, { fade: 0.11, fadeFoot: [0.36, 0.88] });
+  playUnkai("sky-unkai-hop-c1", "sky-unkai-swirl", 195.4, 64.65, { fade: 0.05, fadeFoot: [0.36, 0.88] });
+  playUnkai("sky-unkai-hop-c2", "sky-unkai-swirl", 200.6, 65.50, { fade: 0.05, fadeFoot: [0.36, 0.88] });
+  playUnkai("sky-unkai-hop-c3", "sky-unkai-crest", 203.2, 64.85, { fade: 0.05, fadeFoot: [0.36, 0.88] });
+  playUnkai("sky-unkai-hop-c4", "sky-unkai-swirl", 210.6, 65.55, { fade: 0.06, fadeFoot: [0.36, 0.88] });
+  playUnkai("sky-unkai-hop-c5", "sky-unkai-deep",  222.0, 70.60, { fade: 0.08, fadeFoot: [0.36, 0.88] });
+  playUnkai("sky-unkai-hop-c6", "sky-unkai-swirl", 233.5, 74.20, { fade: 0.06, fadeFoot: [0.36, 0.88] });
+  playUnkai("sky-unkai-hop-c7", "sky-unkai-crest", 244.5, 77.60, { fade: 0.06, fadeFoot: [0.36, 0.88] });
 
   // Layer 5e (Lower-chasm valley mist bridging Kagami's cliff chasm & Gate Road's arched valley in Widest TESU):
   // Draws strictly `after: "back"` (softly veiling `op.wall` at `y = 757..900` in Widest TESU without touching Gate Road's
@@ -416,6 +444,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     frame: 0,
+    bob: { ax: 14, px: 34.0, ay: 2, py: 15.2, ph: 2.05 },
     reflect: false,
     under: false,
     fade: 0.19,
@@ -562,6 +591,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     frame: 0,
+    bob: { ax: 14, px: 35.0, ay: 2, py: 15.6, ph: 1.4 },
     reflect: false,
     under: false,
     fade: 0.30,
@@ -611,7 +641,8 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     path: wrap,
-    drift: 0.44,
+    drift: 1.64,
+    bob: { ay: 1, py: 21.0, ph: 1.2 },
     reflect: false,
     under: true,
     fade: 0.05,
@@ -628,7 +659,8 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     path: wrap,
-    drift: 0.43,
+    drift: 1.58,
+    bob: { ay: 1, py: 23.5, ph: 2.8 },
     reflect: false,
     under: true,
     fade: 0.08,
@@ -646,6 +678,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     frame: 0,
+    bob: { ax: 15, px: 36.0, ay: 2, py: 16.2, ph: 2.7 },
     reflect: false,
     under: false,
     fade: 0.28,
@@ -677,6 +710,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     frame: 0,
+    bob: { ax: 16, px: 16.8, ay: 3, py: 9.6, ph: 1.9 },
     reflect: false,
     under: true,
     fade: 0.24,
@@ -719,6 +753,13 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
       frames: 1,
       fps: 1,
       frame: 0,
+      bob: {
+        ax: 10 + (seedN % 4) * 2,
+        px: 24 + (seedN % 5) * 3.2,
+        ay: 2,
+        py: 11.4 + (seedN % 4) * 1.9,
+        ph: ((seedN - 9460) * 1.23) % (Math.PI * 2),
+      },
       reflect: false,
       under: true,
       fade,
@@ -779,7 +820,8 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     path: wrap,
-    drift: 0.44,
+    drift: 1.70,
+    bob: { ay: 1, py: 22.4, ph: 3.9 },
     reflect: false,
     under: true,
     fade: 0.06,
@@ -843,6 +885,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     frame: 0,
+    bob: { ax: 20, px: 42.0, ay: 1, py: 20.5, ph: 0.8 },
     reflect: false,
     under: false,
     fade: 0.06,
@@ -858,6 +901,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     frame: 0,
+    bob: { ax: 16, px: 33.0, ay: 2, py: 14.8, ph: 2.3 },
     reflect: false,
     under: false,
     fade: 0.03,
@@ -907,6 +951,7 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     frame: 0,
+    bob: { ax: 14, px: 34.5, ay: 2, py: 15.8, ph: 3.1 },
     reflect: false,
     under: false,
     fade: 0.28,
@@ -926,6 +971,13 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
       frames: 1,
       fps: 1,
       frame: 0,
+      bob: {
+        ax: 16,
+        px: 16.0 + (seedN % 4) * 2.0,
+        ay: 3,
+        py: 9.2 + (seedN % 3) * 1.4,
+        ph: ((seedN - 9480) * 1.37) % (Math.PI * 2),
+      },
       reflect: false,
       under: true,
       fade,
@@ -1012,7 +1064,8 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     path: wrap,
-    drift: 0.78,
+    drift: 4.18,
+    bob: { ay: 3, py: 13.0, ph: 1.4 },
     reflect: false,
     under: true,
     fade: 0.05,
@@ -1029,7 +1082,8 @@ function tesuSkyArchitecture(b: WorldBuilder): void {
     frames: 1,
     fps: 1,
     path: wrap,
-    drift: 0.44,
+    drift: 1.60,
+    bob: { ay: 1, py: 21.8, ph: 4.2 },
     reflect: false,
     under: true,
     fade: 0.08,
@@ -2063,11 +2117,15 @@ export function openingSky(b: WorldBuilder): void {
     const [x, y] = fallPoint(c.T, c.plane, c.fx, c.fy);
     const e = PIXEL_CLOUDS[c.cloud];
     const reach = Math.ceil(Math.max(e.ax, e.w - e.ax) + 40);
+    const ax = c.plane === "back" ? 6 : c.plane === "mid" ? 4 : 2;
+    const ay = c.plane === "back" ? 2 : 1;
     b.sprite({
       id: c.id, plane: c.plane, kind: "frames", x, y,
       // (r019b) native: the set nearest one art px per frame cell (sprites.ts), so no row of a streak is dropped
       p: { sets: e.sets.map((s) => ({ ...s })), reach, native: true },
-      frames: 1, fps: 1, reflect: false, fade: 0, seed: 7919 * (9100 + i),
+      frames: 1, fps: 1,
+      bob: { ax, px: 14 + (i % 5) * 2.8, ay, py: 10 + (i % 4) * 2.2, ph: (i * 1.13) % (Math.PI * 2) },
+      reflect: false, fade: 0, seed: 7919 * (9100 + i),
     });
   });
 }

@@ -13,6 +13,7 @@
 import { beginCompile, type ShaderProgram } from "../../lab/engine/gl.ts";
 import { FULL_VS } from "../../lab/engine/shaders.ts";
 import type { Water } from "../world/types.ts";
+import { getMotionScale } from "./bob.ts";
 import { planeXf, rowOf, type CamState } from "./view.ts";
 
 const LIB = /* glsl */ `
@@ -474,31 +475,53 @@ void main() {
   float dzz = 600.0 * uCell / max(4.0, (q.y - uHz) * s);
   float rippleVis = 1.0 / (1.0 + max(0.0, dzz - 3.5) * 0.22);
   float zSoft = smoothstep(0.14, 0.55, uZ);
-  // (round 6) a few long slow ripple bands on the near water, wind lines fixed on the water: thin
-  // and long, thicker nearer, broken along their length, only some of the rows where they could lie
+  // (round 6 + Round 68 W-HUNT-03) Horizontal perspective breeze patches fixed on the water (parallel to
+  // the horizon with gentle <=1px organic undulation — eliminating the old diagonal 1px white ruler scratches)
   float band = 0.0;
   if (uNear.z > 0.0 && r > 0.45) {
-    // anchored to world depth rate r (equals s at play zoom) so wind bands stay glued to the lake on zoom-out
-    float phase = r * 4.6 + 0.6 * vnoise(vec2(x3 / 1100.0 + t * 0.005, 2.3)) + 0.3 * vnoise(vec2(x3 / 260.0 - t * 0.008, 7.1)) + 0.08 * vnoise(vec2(x3 / 70.0, 3.3));
+    float phase = r * 3.8 + 0.09 * vnoise(vec2(x3 / 360.0 + t * 0.012, 2.3)) + 0.05 * vnoise(vec2(x3 / 120.0 - t * 0.016, 7.1));
     float row = floor(phase);
-    float along = vnoise(vec2(x3 / 520.0 + row * 3.7 - t * 0.006, row));
-    // (each band swells in its middle and tapers to nothing at its ends)
-    float w = (0.04 + 0.05 * hash2(vec2(row, 4.4))) * smoothstep(0.5, 0.75, along);
-    band = step(fract(phase), w) * step(0.4, hash2(vec2(row, 9.1))) * smoothstep(0.45, 0.9, r) * uNear.z * smoothstep(0.18, 0.48, uZ);
+    float along = vnoise(vec2(x3 / 420.0 + row * 3.7 - t * 0.010, row));
+    float w = (0.14 + 0.10 * hash2(vec2(row, 4.4))) * smoothstep(0.44, 0.78, along);
+    float fph = fract(phase);
+    float bandEnv = smoothstep(0.0, 0.04, fph) * (1.0 - smoothstep(max(0.05, w - 0.04), w + 0.01, fph));
+    band = bandEnv * step(0.45, hash2(vec2(row, 9.1))) * smoothstep(0.48, 0.92, r) * uNear.z * smoothstep(0.18, 0.48, uZ);
   }
   float ruff = vnoise(vec2(wx / 60.0 + t * 0.03, r * 9.0));
   ruff = stepd(ruff, 3.0, dpc) * (1.0 - uStill * 0.6);
-  // ripple shear: world-anchored in x3 & zz, whole cells, damped cleanly at wide zoom
-  float amp = mix(0.4, 3.2, pow(k, 1.3)) * (0.35 + ruff) * (1.2 - uStill * 0.5) * (1.0 + 0.8 * band) * mix(0.24, 1.0, zSoft) * mix(0.35, 1.0, rippleVis);
-  float ph = wx * 0.9 + zz * 0.32 + t * 1.6;
-  float dx = floor(sin(ph) * amp * (0.6 + 0.4 * vnoise(vec2(wx * 0.2, zz * 0.16))) / uCell + 0.5) * uCell;
-  float dy = floor(sin(ph * 0.5 + 1.7) * amp * 0.25 / uCell + 0.5) * uCell;
+  // Exact play-plane waterline row in frame px (y down): at r = 1.0, s = uZ -> q.y = uHz + denom * uZ
+  float wlPlay = uFocus.y + (uHz + denom * uZ - uFocus.y) * uLens;
+  float dPlay = p.y - wlPlay;
+  // (Round 68) Analytical back & mid plane waterlines so every plane's reflection meets its exact waterline
+  float sBack = 1.0 / (2.0 + 1.0 / uZ - 1.0);
+  float wlBack = uFeet.x > 0.0 ? uFeet.x : (uFocus.y + (uHz + denom * sBack - uFocus.y) * uLens);
+  float sMid = 1.0 / (4.0 + 1.0 / uZ - 1.0);
+  float wlMid = uFocus.y + (uHz + denom * sMid - uFocus.y) * uLens;
+  float activeWl = dPlay >= 0.0 ? wlPlay : (p.y >= wlBack ? wlBack : (p.y >= wlMid ? wlMid : uHz));
+  float dLocal = max(0.0, p.y - activeWl);
+  // (Round 68) Multi-frequency natural noise-rippled water displacement: calm & crisp right at y = waterY,
+  // organically growing with distance below the waterline into horizontal pixel-quantized wave shimmer bands
+  float depthWave = mix(0.18, 1.0, smoothstep(2.0 * uCell, 34.0 * uCell, dLocal))
+                  * (1.0 + 0.44 * smoothstep(34.0 * uCell, 128.0 * uCell, dLocal));
+  float nLow = vnoise(vec2(x3 * 0.011 + t * 0.045, zz * 0.055 - t * 0.03));
+  float nMid = vnoise(vec2(x3 * 0.036 - t * 0.075, zz * 0.19 + t * 0.06));
+  float nCap = vnoise(vec2(x3 * 0.095 + t * 0.14,  zz * 0.48 - t * 0.18)) - 0.5;
+  float ph = wx * 0.9 + zz * 0.32 + t * 1.45;
+  float wave1 = sin(zz * 0.21 + x3 * 0.024 + t * 0.92 + nLow * 3.4);
+  float wave2 = sin(zz * 0.56 - x3 * 0.058 + t * 1.62 + nMid * 4.2);
+  float wave3 = sin(ph * 1.35 + nMid * 2.6) * 0.45 + nCap * 1.15;
+  float waveMix = wave1 * 0.46 + wave2 * 0.34 + wave3 * 0.20;
+  float baseAmp = mix(1.55, 4.6, pow(k, 0.85)) * mix(1.28, 0.82, uStill);
+  float amp = baseAmp * depthWave * (0.68 + 0.55 * ruff) * (1.0 + 0.45 * band) * mix(0.28, 1.0, zSoft) * mix(0.38, 1.0, rippleVis);
+  float dx = floor(waveMix * amp / uCell + 0.5) * uCell;
+  float dyCalm = smoothstep(1.5 * uCell, 10.0 * uCell, dLocal);
+  float dy = floor((sin(zz * 0.28 - x3 * 0.02 + t * 1.05 + nLow * 2.5) * 0.28 * amp * dyCalm) / uCell + 0.5) * uCell;
   // (kagami9 r1) the mirror wavers up and down too, in long soft swells fixed on the water, so a
   // level edge in the mirror (a deck, a ledge) bends and breaks into the ripples instead of ruling a
-  // line across the lake; none in the far mirror zone, more toward the viewer
+  // line across the lake; damped smoothly to 0 right at the waterline so objects never detach
   if (uLook.y > 0.0) {
     float sw = vnoise(vec2(x3 / 46.0 + t * 0.02, zz / 9.0)) * 0.65 + vnoise(vec2(x3 / 13.0 - t * 0.03, zz / 4.0)) * 0.35;
-    dy += floor((sw - 0.5) * 2.0 * uLook.y * smoothstep(0.35, 1.2, r) * (1.0 + band) * smoothstep(0.18, 0.55, uZ) * rippleVis + 0.5) * uCell;
+    dy += floor((sw - 0.5) * 2.0 * uLook.y * smoothstep(0.35, 1.2, r) * (1.0 + band) * smoothstep(0.18, 0.55, uZ) * rippleVis * dyCalm + 0.5) * uCell;
   }
   // (round 7) the contact: just under a background plane's waterline what stands on it holds its
   // reflection crisp (the ripples are smallest at the shore), to its own depth along the shore, so
@@ -523,9 +546,6 @@ void main() {
     if (dot(m0, vec3(0.3, 0.55, 0.15)) > 0.42) foot = 0.0;
   }
   if (foot > 0.0) { dx = 0.0; dy = 0.0; }
-  // Exact play-plane waterline row in frame px (y down): at r = 1.0, s = uZ -> q.y = uHz + denom * uZ
-  float wlPlay = uFocus.y + (uHz + denom * uZ - uFocus.y) * uLens;
-  float dPlay = p.y - wlPlay;
   // (Round 17 G1) Play-plane wooden piling/pier water-collar contact: eliminate the 1-3px detached sky gap
   // when dy < 0 at wlPlay and skip mirroring the 1px white foam bar back below itself.
   bool atPlayPiling = false;
@@ -545,18 +565,35 @@ void main() {
     }
   }
   vec2 rp = vec2(p.x + dx, p.y + dy);
+  // (Round 68) Strict waterline floor clamp across all planes so negative wave swells NEVER sample sky above waterY
+  if (dLocal < 14.0 * uCell && activeWl > uHz + 0.5) {
+    rp.y = max(rp.y, activeWl + 0.5 * uCell);
+  }
   if (atPlayPiling && dPlay >= 0.0 && dPlay < 8.0 * uCell) {
     rp.y = max(rp.y, wlPlay + 2.0 * uCell);
   }
   rp = clamp(rp, vec2(0.0), uRes - 1.0);
-  vec3 refl = texelFetch(uRefl, ivec2(rp.x, uRes.y - 1.0 - rp.y), 0).rgb;
+  vec4 reflTap = texelFetch(uRefl, ivec2(rp.x, uRes.y - 1.0 - rp.y), 0);
+  vec3 refl = reflTap.rgb;
   // (kagami9 r1) a land's mirror image is one continuous thing: where a painted land stops short of
   // the water behind something nearer (a rock's foot hidden behind the deck), its mirror image
   // showed a band of sky between the two, a seam across the reflection. Sky with land mirrored both
   // nearer the waterline (above) and further (below) within a short reach takes the land's own
   // mirror from below (its foot carried on up under the nearer thing).
-  float a0 = landAt(rp);
+  float a0 = reflTap.a;
   bool isActor = a0 > 0.02 && a0 < 0.08;
+  // (Round 68) Preserve crisp, naturally rippled character reflections (Zhusha + waterfront NPCs) at ~60% shear
+  if (!isActor && dPlay >= 0.0 && dPlay < 160.0 * uCell) {
+    vec4 rawTap = texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - clamp(p.y, wlPlay + 0.5 * uCell, uRes.y - 1.0)), 0);
+    if (rawTap.a > 0.02 && rawTap.a < 0.08) {
+      float adx = floor(waveMix * amp * 0.58 / uCell + 0.5) * uCell;
+      vec2 arp = clamp(vec2(p.x + adx, max(p.y + dy * 0.5, wlPlay + 0.5 * uCell)), vec2(0.0), uRes - 1.0);
+      vec4 aTap = texelFetch(uRefl, ivec2(arp.x, uRes.y - 1.0 - arp.y), 0);
+      if (aTap.a > 0.02 && aTap.a < 0.08) {
+        rp = arp; refl = aTap.rgb; a0 = aTap.a; isActor = true;
+      }
+    }
+  }
   if (uLook.z > 0.0 && r > 0.4 && a0 < 0.5 && !isActor) {
     float G = uCell * floor(26.0 * clamp(s / max(0.2, uZ), 0.5, 2.5) / uCell + 0.5);
     float upL = 0.0;
@@ -568,15 +605,16 @@ void main() {
       }
     }
   }
-  // (round 6) the mirror drawn down in soft streaks: what stands over the water stretches its
-  // reflection toward the viewer, darker under the masses, as on the lake in reference 4
-  if (uNear.y > 0.0) {
-    float L = uNear.y * mix(3.0, 30.0, smoothstep(0.35, 1.6, r)) * clamp(uZ, 0.2, 1.0);
+  // (round 6 + Round 68) the mirror drawn down in soft wave-rippled streaks (sparing crisp actor reflections)
+  if (uNear.y > 0.0 && !isActor) {
+    float L = uNear.y * mix(3.0, 26.0, smoothstep(0.35, 1.6, r)) * clamp(uZ, 0.2, 1.0);
     float minY = dPlay >= 0.0 ? wlPlay + 2.0 * uCell : 0.0;
+    float clampY = activeWl > uHz + 0.5 ? max(minY, activeWl + 0.5 * uCell) : minY;
     vec3 acc = refl;
     for (int j = 1; j <= 4; j++) {
-      float yy = clamp(rp.y - L * float(j) / 4.0, minY, uRes.y - 1.0);
-      acc += texelFetch(uRefl, ivec2(rp.x, uRes.y - 1.0 - yy), 0).rgb;
+      float yy = clamp(rp.y - L * float(j) / 4.0, clampY, uRes.y - 1.0);
+      float sx = clamp(rp.x + floor(sin(ph * 0.75 + float(j) * 1.45 + nMid * 3.0) * (0.9 + 0.55 * depthWave) + 0.5) * uCell, 0.0, uRes.x - 1.0);
+      acc += texelFetch(uRefl, ivec2(sx, uRes.y - 1.0 - yy), 0).rgb;
     }
     acc *= 0.2;
     // (Round 22 G2) Preserve luminous opaque aqua-white waterfall reflections below Hoài Phố's reflected
@@ -590,7 +628,7 @@ void main() {
     // (darker wins: the masses' reflections reach down, the sky between does not wash them out)
     vec3 lo = min(refl, acc);
     vec3 streakRef = mix(lo, max(refl, acc), wfCore);
-    refl = mix(refl, mix(acc, streakRef, 0.5), 0.75 * uNear.y * (1.0 - 0.55 * wfCore));
+    refl = mix(refl, mix(acc, streakRef, 0.5), 0.72 * uNear.y * (1.0 - 0.55 * wfCore));
     if (!isActor && uLip.y <= 0.0 && dPlay >= 84.0 * uCell && dPlay <= 156.0 * uCell) {
       vec3 wfCol = vec3(0.0);
       float wfW = 0.0;
@@ -660,6 +698,22 @@ void main() {
   float rs = mix(0.96, mix(0.55, 0.82, uStill), pow(k, 0.8)) * (1.0 - 0.25 * ruff);
   // (r011) wide: the strip mirrors the same pale sky and karst as the water above it
   rs = mix(rs, max(rs, 0.86), wideK);
+  // (Round 68 + W-HUNT-03) Natural depth-below-waterline horizontal pixel shimmer slicing & vertical Fresnel/water-tint fade:
+  // Reflections stay crisp near y = waterY, then progressively break into horizontal ripple shimmer bands and
+  // dissolve deep inverted mountain peaks & pier deck bands smoothly into the lake palette (sparing actor clarity).
+  float isObj = (a0 > 0.5 || isActor) ? 1.0 : 0.0;
+  float depthFade = smoothstep(6.0 * uCell, 108.0 * uCell, dLocal) * (1.0 - wideK * 0.75);
+  if (isObj > 0.5 && depthFade > 0.01) {
+    float bandWave = sin(zz * 0.68 + x3 * 0.022 + t * 1.35 + nMid * 3.8) * 0.6
+                   + sin(zz * 1.42 - x3 * 0.045 - t * 1.85 + nLow * 2.5) * 0.4;
+    float bandNoise = vnoise(vec2(x3 / 28.0 + t * 0.08, zz * 0.34));
+    float troughMask = smoothstep(0.15, 0.60, bandWave * 0.5 + 0.5) * smoothstep(0.28, 0.70, bandNoise);
+    float sliceAmt = depthFade * mix(0.42, 0.56, 1.0 - uStill) * (isActor ? 0.55 : 1.0) * rippleVis * zSoft;
+    rs *= 1.0 - troughMask * sliceAmt;
+    vec3 waterTint = mix(body, uDeep, 0.30);
+    float tintAmt = depthFade * mix(0.40, 0.52, 1.0 - uStill) * (isActor ? 0.60 : 1.0);
+    refl = mix(refl, mix(refl * vec3(0.84, 0.93, 1.0), waterTint, 0.52), quant(tintAmt, 4.0, dpc));
+  }
   float gap;
   if (uLook.w > 0.0) {
     // (kagami9 r1) ripple marks: sparse broken dashes of varied length lying along the water, none
@@ -687,6 +741,14 @@ void main() {
   }
   float rl = foot > 0.0 ? 1.0 : quant(rs, 5.0, dpc);
   vec3 c = mix(body, refl, rl);
+  // (Round 68) Subtle dark shoreline contact occlusion meniscus right at y = waterY where reflected land/pilings/rocks/islets
+  // meet the water surface (noise-broken capillary contact shadow, zero ruled black bar).
+  if (dLocal < 4.5 * uCell && activeWl > uHz + 0.5 && a0 > 0.5 && wideK < 0.85) {
+    float menNoise = 0.62 + 0.38 * vnoise(vec2(x3 / 11.0 + t * 0.04, activeWl * 0.05));
+    float menAmt = (1.0 - smoothstep(0.0, 4.0 * uCell, dLocal)) * menNoise * (1.0 - wideK) * mix(0.38, 0.28, uStill);
+    vec3 menCol = mix(c * vec3(0.62, 0.72, 0.80), uDeep * 0.72, 0.35);
+    c = mix(c, menCol, quant(menAmt, 3.0, dpc));
+  }
   // (kagami9 r1, the critic's W1-8; reference 4's foreground water) the broken reflections of the
   // near foliage overhanging the water beyond the frame's top: fade out cleanly as the camera pulls
   // back into the sky so zoomed-out water stays clear of sub-pixel canopy specks
@@ -787,12 +849,8 @@ void main() {
     float lap = on * step(rare, seg) * (1.0 - smoothstep(w2 * 0.5, w2 * 1.3, dEnd)) * rippleVis;
     c = mix(c, mix(uShallow, uGlint, 0.4), 0.5 * lap * uShore.y);
   }
-  // sun glints on the ripples nearer the viewer (world-anchored in x3 & zz so pan/zoom never crawls)
-  float gw = max(4.0, mix(14.0, 6.0, k));
-  float gz = max(3.0, mix(16.0, 4.5, k));
-  float gcx = floor(x3 / gw);
-  float gcz = floor(zz / gz);
-  float gl = hash2(vec2(gcx, gcz + floor(t * 0.55 + hash2(vec2(gcx, gcz)) * 9.0)));
+  // sun glints on the ripples nearer the viewer (world-anchored single-row horizontal wave crests;
+  // R68: decorrelated per-lane phase/width so zero hash2 diagonal tracks or tall foreground blocks form)
   float lum = dot(refl, vec3(0.3, 0.55, 0.15));
   // (kagami9 r1, W1-12) the one sun's path on the water: world-anchored constant lane spacing
   float sunPath = 0.0;
@@ -802,8 +860,29 @@ void main() {
     sunPath = exp(-dxs * dxs * 2.0) * uSunW.z;
   }
   float glVis = smoothstep(0.24, 0.55, uZ) * rippleVis;
-  float glOn = mix(1.0, 0.993 - 0.01 * k * lum, glVis);
-  if (gl > glOn && k > 0.15 && (uNear.z <= 0.0 || band > 0.0 || k < 0.6)) c = mix(c, uGlint, 0.8 * glVis);
+  float sPrev = (q.y - uCell / uLens - uHz) / denom;
+  if (glVis > 0.02 && k > 0.15 && sPrev > 0.0) {
+    float gz = 8.5;
+    float zzPrev = 600.0 * uZ / sPrev;
+    float gcz = floor(zz / gz);
+    float laneFade = smoothstep(gz * 0.95, gz * 0.25, zzPrev - zz);
+    if (laneFade > 0.01 && floor(zzPrev / gz) != gcz) {
+      float gw = 6.0 + 8.0 * hash2(vec2(gcz * 1.73 + 11.3, 4.17));
+      float gxOff = 137.0 * hash2(vec2(gcz * 2.31 + 5.7, 9.43));
+      float gxU = (x3 + gxOff + t * 1.4 * (hash2(vec2(gcz * 1.19, 6.1)) - 0.5)) / gw;
+      float gcx = floor(gxU);
+      float gxf = fract(gxU);
+      float glPhase = hash2(vec2(gcx * 1.37 + 19.1, gcz * 3.19 + 7.3));
+      float glTick = floor(t * (0.45 + 0.55 * glPhase) + glPhase * 13.0);
+      float gl = hash2(vec2(gcx * 2.13 + glTick * 0.71, gcz * 4.37 + glTick * 1.93));
+      float dashW = 0.22 + 0.30 * hash2(vec2(gcx * 3.11 + 2.7, gcz * 1.97));
+      float glBand = uNear.z <= 0.0 ? 1.0 : max(smoothstep(0.55, 0.92, band), smoothstep(0.62, 0.36, k) * 0.65);
+      float glOn = mix(1.0, 0.962 - 0.025 * k * lum, glVis);
+      if (gl > glOn && glBand > 0.01 && gxf > 0.15 && gxf < 0.15 + dashW) {
+        c = mix(c, uGlint, 0.68 * glVis * laneFade * glBand);
+      }
+    }
+  }
   if (sunPath > 0.01) {
     c = mix(c, vec3(0.96, 0.95, 0.89), quant(0.13 * sunPath * (1.0 - 0.4 * k), 3.0, dpc));
     float sA = (q.y - uCell / uLens - uHz) / denom;
@@ -825,8 +904,8 @@ void main() {
       }
     }
   }
-  // (round 6) the ripple bands: a lighter, cooler line where the wind roughens the mirror
-  c = mix(c, mix(uShallow, uHaze, 0.5), 0.13 * band * step(0.45, vnoise(vec2(x3 / 30.0 + t * 0.3, zz * 0.35))));
+  // (round 6 + Round 68 W-HUNT-03) soft horizontal breeze patches (never bright diagonal ruler scratches)
+  c = mix(c, mix(uShallow, uHaze, 0.45), 0.07 * band * step(0.48, vnoise(vec2(x3 / 34.0 + t * 0.25, zz * 0.35))));
   // graduated azure-to-emerald-cyan shoreline depth transition + painterly wide-zoom water life
   float wideAmt = 1.0 - smoothstep(0.10, 0.44, uZ);
   {
@@ -1060,7 +1139,12 @@ export class Atmos {
   private lastWaterW = -1;
   private lastWaterH = -1;
 
-  constructor(private gl: WebGL2RenderingContext, private vao: WebGLVertexArrayObject) {
+  private gl: WebGL2RenderingContext;
+  private vao: WebGLVertexArrayObject;
+
+  constructor(gl: WebGL2RenderingContext, vao: WebGLVertexArrayObject) {
+    this.gl = gl;
+    this.vao = vao;
     this.sky = beginCompile(gl, FULL_VS, SKY_FS, "tesu-sky");
     this.mist = beginCompile(gl, FULL_VS, MIST_FS, "tesu-mist");
     this.water = beginCompile(gl, FULL_VS, WATER_FS, "tesu-water");
@@ -1243,7 +1327,7 @@ export class Atmos {
     gl.uniform4fv(u.uExt!, d.ext);
     gl.uniform2fv(u.uDepth!, d.depth);
     gl.uniform2fv(u.uRows!, d.rows);
-    gl.uniform1f(u.uTime!, d.time % 4096);
+    gl.uniform1f(u.uTime!, (d.time * getMotionScale()) % 4096);
     gl.uniform3fv(u.uDeep!, d.deep);
     gl.uniform3fv(u.uBody!, d.body);
     gl.uniform3fv(u.uShallow!, d.shallow);

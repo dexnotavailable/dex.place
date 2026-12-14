@@ -10,14 +10,14 @@ import { downloads } from "./data/downloads.ts";
 
 const content = { docs: [], posts: [], gallery: [] };
 
-test("card art: every project's official screenshot or render fills its card lazily and exists on disk", () => {
+test("card art: every project's official screenshot or render fills its card eagerly and exists on disk", () => {
   for (const p of projects) {
     assert.ok(p.art.shot, `${p.id}: has official shot`);
     const shot = p.art.shot;
     assert.ok(existsSync(new URL(`../../public${shot.src}`, import.meta.url)), `${shot.src} exists`);
     const html = cardArt(p);
     assert.match(html, /^<div class="cart cart--shot(?: cart--px)?" role="img" aria-label="[^"]+">/);
-    assert.match(html, new RegExp(`<img class="cart__shot" src="${shot.src.replaceAll(".", "\\.")}" alt="" width="${shot.w}" height="${shot.h}" loading="lazy" decoding="async"`));
+    assert.match(html, new RegExp(`<img class="cart__shot" src="${shot.src.replaceAll(".", "\\.")}" alt="" width="${shot.w}" height="${shot.h}" loading="eager" decoding="async"`));
     // on the card the art is decorative: the card's name says what it is
     assert.match(cardArt(p, undefined, { card: true, numeral: "01" }), /^<div class="cart cart--shot(?: cart--px)?" aria-hidden="true">/);
     assert.ok(p.art.alt && p.art.credit, `${p.id}: alt text and credit`);

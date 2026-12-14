@@ -95,6 +95,39 @@ export interface CourtHost {
 
 type State = "idle" | "gong" | "entrance" | "fight" | "stagger" | "finish" | "bow" | "out";
 
+export type BoutCue = "ROUND START" | "FIGHT!" | "VICTORY!" | null;
+
+/** Quantized stepped pixel-art gong shockwave (drawn on integer world-pixel grid in game.ts). */
+export interface GongWave {
+  x: number;
+  y: number;
+  r: number;
+  r0: number;
+  r1: number;
+  t: number;
+  duration: number;
+  delay: number;
+  cell: number;
+  tier: 0 | 1;
+  alpha: number;
+}
+
+/** Zero-allocation HUD snapshot for the anchored top-center pixel Boss HP bar & ROUND START / FIGHT! cue. */
+export interface CourtHudState {
+  active: boolean;
+  showBar: boolean;
+  phase: State;
+  bossName: string;
+  prizeLabel: string;
+  hp: number;
+  maxHp: number;
+  hpFrac: number;
+  enraged: boolean;
+  staggered: boolean;
+  cue: BoutCue;
+  cueSub: string;
+}
+
 const SLIVER = 0.05;
 
 export class Court {
@@ -131,6 +164,13 @@ export class Court {
   /** Ticks since Bao last struck the gong (null: the gong hangs still). */
   private struck: number | null = null;
   private hits = 0;
+  /** Active quantized stepped pixel-art gong shockwaves. */
+  private waves: GongWave[] = [];
+  private liveWavesBuf: GongWave[] = [];
+  private hudBuf: CourtHudState = {
+    active: false, showBar: false, phase: "idle", bossName: "IMPERIAL GUARDIAN", prizeLabel: "PRIZE COURT",
+    hp: 0, maxHp: LION.hp, hpFrac: 0, enraged: false, staggered: false, cue: null, cueSub: "",
+  };
 
   private host: CourtHost;
 
@@ -160,8 +200,125 @@ export class Court {
   }
 
   /** Fighter's west challenger mark inside the drawn red rope ring so she faces the Lion cleanly on every viewport. */
-  private static readonly CHALLENGER_X = RING_SHOW_X0 + 0.45 * H;
+  static readonly CHALLENGER_X = RING_SHOW_X0 + 0.45 * H;
+  /** Strict red-rope ring posts horizontal clamp for Zhusha during active combat (gong..finish). */
+  static readonly PLAYER_RING_MIN = RING_SHOW_X0 + 0.35 * H;
+  static readonly PLAYER_RING_MAX = RING_X1 - 0.35 * H;
   private stepFrom: number | null = null;
+  private stepTo = Court.CHALLENGER_X;
+
+  /** True while Zhusha is strictly clamped inside the red-roped Prize Court ring (released on bow/out/idle). */
+  get ringActive(): boolean {
+    return this.state === "gong" || this.state === "entrance" || this.state === "fight" || this.state === "stagger" || this.state === "finish";
+  }
+
+  /** Horizontal bounds [minX, maxX] that keep Zhusha cleanly inside the red-roped ring during active bouts. */
+  playerRingBounds(): readonly [number, number] {
+    return [Court.PLAYER_RING_MIN, Court.PLAYER_RING_MAX];
+  }
+
+  /** Clamps Zhusha's horizontal position inside the red-roped ring while active combat is underway. */
+  clampPlayer(p: Player = this.host.player): void {
+    if (this.state !== "entrance" && this.state !== "fight" && this.state !== "stagger" && this.state !== "finish" && !(this.state === "gong" && this.stepFrom === null)) {
+      return;
+    }
+    const b = p.body;
+    if (b.x < Court.PLAYER_RING_MIN) {
+      b.x = Court.PLAYER_RING_MIN;
+      if (b.vx < 0) b.vx = 0;
+    } else if (b.x > Court.PLAYER_RING_MAX) {
+      b.x = Court.PLAYER_RING_MAX;
+      if (b.vx > 0) b.vx = 0;
+    }
+  }
+
+  /** Live quantized pixel-art gong shockwaves for game.ts to render on the world grid (zero per-frame allocations). */
+  gongWaves(): readonly GongWave[] {
+    this.liveWavesBuf.length = 0;
+    for (let i = 0; i < this.waves.length; i++) {
+      const w = this.waves[i]!;
+      if (w.delay <= 0 && w.t < w.duration) this.liveWavesBuf.push(w);
+    }
+    return this.liveWavesBuf;
+  }
+
+  /** Anchored top-center Boss HP bar & ROUND START / FIGHT! cue snapshot (zero per-frame allocations). */
+  hudState(): CourtHudState {
+    const s = this.state;
+    const h = this.hudBuf;
+    const active = s !== "idle" && s !== "out";
+    const showBar = s === "entrance" || s === "fight" || s === "stagger" || s === "finish";
+    const ownerName = this.prize?.owner?.name ? this.prize.owner.name.toUpperCase() : "PRIZE";
+    h.active = active;
+    h.showBar = showBar;
+    h.phase = s;
+    h.bossName = "IMPERIAL GUARDIAN";
+    h.prizeLabel = this.prize ? `GUARDING ${ownerName}` : "PRIZE COURT";
+    h.maxHp = this.def.hp;
+    if (s === "entrance") {
+      const k = Math.min(1, this.t / 100);
+      h.hp = Math.round(this.def.hp * k);
+      h.hpFrac = k;
+    } else if (s === "finish" || s === "bow" || s === "out" || s === "idle") {
+      h.hp = 0;
+      h.hpFrac = 0;
+    } else {
+      h.hp = this.hp;
+      h.hpFrac = Math.max(0, Math.min(1, this.hp / Math.max(1, this.def.hp)));
+    }
+    h.enraged = s === "fight" && (this.enraged || this.hp < this.def.hp * 0.55);
+    h.staggered = s === "stagger";
+    if ((s === "gong" && this.t >= 10) || (s === "entrance" && this.t < 96)) {
+      h.cue = "ROUND START";
+      h.cueSub = this.prize ? `IMPERIAL GUARDIAN · ${ownerName}` : "IMPERIAL GUARDIAN";
+    } else if ((s === "entrance" && this.t >= 96) || (s === "fight" && this.t < 52)) {
+      h.cue = "FIGHT!";
+      h.cueSub = "DEFEND THE RING";
+    } else if (s === "finish" || (s === "bow" && this.t < 52)) {
+      h.cue = "VICTORY!";
+      h.cueSub = this.prize ? `${ownerName} CLAIMED` : "PRIZE CLAIMED";
+    } else {
+      h.cue = null;
+      h.cueSub = "";
+    }
+    return h;
+  }
+
+  /** Spawns quantized stepped pixel-art gong shockwaves centered on GONG_X (zero smooth anti-aliased vector rings). */
+  private spawnGongWaves(victory: boolean): void {
+    const reduced = !!this.host.feel.reducedMotion;
+    const gx = GONG_X, gy = this.y - 1.45 * H;
+    this.waves.push({
+      x: gx, y: gy, r: 15, r0: 15, r1: reduced ? 108 : victory ? 183 : 168,
+      t: 0, duration: reduced ? 24 : 36, delay: 0, cell: 3, tier: 0, alpha: 1,
+    });
+    if (!reduced) {
+      this.waves.push({
+        x: gx, y: gy, r: 18, r0: 18, r1: victory ? 231 : 216,
+        t: 0, duration: 38, delay: 9, cell: 3, tier: 1, alpha: 1,
+      });
+    }
+  }
+
+  private tickGongWaves(): void {
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i]!;
+      if (w.delay > 0) {
+        w.delay--;
+        continue;
+      }
+      w.t++;
+      if (w.t >= w.duration) {
+        this.waves.splice(i, 1);
+        continue;
+      }
+      const u = w.t / w.duration;
+      const ease = 1 - (1 - u) * (1 - u);
+      // Quantize radius cleanly to whole pixel cells so the wave steps crisply without fractional shimmer
+      w.r = Math.max(w.cell * 2, Math.round((w.r0 + (w.r1 - w.r0) * ease) / w.cell) * w.cell);
+      w.alpha = u < 0.72 ? 1 : Math.max(0, 1 - (u - 0.72) / 0.28);
+    }
+  }
 
   /** The board's pick: Bao strikes the gong and the champion comes out. */
   summon(prize: Prize): void {
@@ -174,14 +331,24 @@ export class Court {
     this.facing = -1;
     this.ai = { phase: "walk", t: 0, next: 64, from: 0, to: 0, hitHer: false, seq: 0 };
     this.shock = null;
+    this.waves.length = 0;
     this.enraged = false;
     this.celebrationT = 0;
     this.hitNudge = { dx: 0, t: 0 };
     this.staggerSkid = { vx: 0, t: 0, dir: 1 };
     this.hits = 0;
     const p = this.host.player;
-    this.stepFrom = p.body.x < Court.CHALLENGER_X ? p.body.x : null;
-    if (this.stepFrom !== null) p.facing = 1;
+    if (p.body.x < Court.CHALLENGER_X) {
+      this.stepFrom = p.body.x;
+      this.stepTo = Court.CHALLENGER_X;
+      p.facing = 1;
+    } else if (p.body.x > Court.PLAYER_RING_MAX) {
+      this.stepFrom = p.body.x;
+      this.stepTo = Court.PLAYER_RING_MAX - 0.1 * H;
+      p.facing = -1;
+    } else {
+      this.stepFrom = null;
+    }
     this.go("gong");
     this.host.setFlag("bout", true);
     // her R is full at the start of every bout
@@ -193,6 +360,7 @@ export class Court {
   cancel(): void {
     if (!this.busy) return;
     this.shock = null;
+    this.waves.length = 0;
     this.enraged = false;
     this.celebrationT = 0;
     this.hitNudge = { dx: 0, t: 0 };
@@ -254,6 +422,7 @@ export class Court {
   /** One 60 Hz simulation tick (after her own update). */
   tick(): void {
     this.t++;
+    if (this.waves.length) this.tickGongWaves();
     if (this.celebrationT > 0) {
       this.celebrationT--;
       // Gentle staggered post-victory festival petal & ember cascade behind the frosted Victory modal (reducedMotion-safe)
@@ -282,12 +451,12 @@ export class Court {
     else if (s === "finish") this.tickFinish();
     else if (s === "bow") {
       if (this.t === 8) {
-        // Herald Bao strikes a celebratory victory gong chime layered with a crisp harmonic bell shimmer
+        // Herald Bao strikes a celebratory victory gong chime with crisp quantized pixel shockwaves
         this.struck = 0;
         this.host.sprite("gong").frame = gongFrame(0);
         this.host.feel.sound("gong");
         this.host.feel.sound("tink", 0.55);
-        this.host.vfx.spawn("ring.wide", { x: GONG_X, y: this.y - 1.45 * H, facing: 1 });
+        this.spawnGongWaves(true);
         this.host.camera.shake(2.5, 10);
       }
       if (this.t === 10) {
@@ -345,6 +514,7 @@ export class Court {
         this.host.celebrate(prize);
       }
     }
+    this.clampPlayer(p);
     this.pose(p);
   }
 
@@ -368,12 +538,16 @@ export class Court {
       const u = Math.min(1, this.t / 24);
       const s = u * u * (3 - 2 * u);
       const p = this.host.player;
-      p.body.x = this.stepFrom + (Court.CHALLENGER_X - this.stepFrom) * s;
-      p.facing = 1;
-      if (u >= 1) this.stepFrom = null;
+      p.body.x = this.stepFrom + (this.stepTo - this.stepFrom) * s;
+      p.facing = this.stepTo >= this.stepFrom ? 1 : -1;
+      if (u >= 1) {
+        p.body.x = this.stepTo;
+        p.facing = 1;
+        this.stepFrom = null;
+      }
     }
     if (this.t === 14) {
-      // the strike: the gong booms, expanding antique-gold harmonic wave radiates from the bronze gong, arena theme swells in
+      // the strike: the gong booms, crisp quantized stepped pixel shockwaves radiate from the bronze gong
       const reduced = !!this.host.feel.reducedMotion;
       const gx = GONG_X, gy = this.y - 1.45 * H;
       this.host.camera.shake(4, 16);
@@ -382,23 +556,11 @@ export class Court {
         core: "#fff9e0", colour: "#f5d272", edge: "#c28d2e",
         light: { colour: "#ffe090", radius: 220, intensity: 1.15, duration: 28, height: 20 },
       });
-      this.host.vfx.spawn("ring.halo", {
-        x: gx, y: gy, facing: 1, layer: "front",
-        core: "#fff6d4", colour: "#f2c868", edge: "#b88228",
-        params: { flat: 1, r0: 14, r1: reduced ? 110 : 168, thickness: 4, glow: 2, duration: reduced ? 24 : 40 },
-      });
-      if (!reduced) {
-        this.host.vfx.spawn("ring.halo", {
-          x: gx, y: gy, facing: 1, layer: "front", delay: 9,
-          core: "#fff0be", colour: "#dfb14c", edge: "#9c6d22",
-          params: { flat: 1, r0: 18, r1: 215, thickness: 2.5, glow: 1, duration: 42 },
-        });
-      }
+      this.spawnGongWaves(false);
       this.host.vfx.spawn("embers.gold", {
         x: gx, y: gy, facing: 1,
         params: { count: reduced ? 4 : 10, areaW: 48, areaH: 36, speedMin: 0.4, speedMax: reduced ? 0.9 : 1.5 },
       });
-      this.host.vfx.spawn("ring.wide", { x: gx, y: gy, facing: 1 });
       this.host.feel.sound("gong");
       this.host.feel.sound("tink", 0.52);
       this.host.cue("music:arena");
@@ -432,7 +594,7 @@ export class Court {
     if (this.t >= span + 16) {
       champ.reveal = 1;
       bar.hidden = true;
-      this.host.sprite("champion-hp").hidden = false;
+      this.host.sprite("champion-hp").hidden = true;
       this.go("fight");
       this.ai.next = 60;
     }
@@ -874,9 +1036,10 @@ export class Court {
     champ.y = this.y - this.hopY();
     const hp = this.host.sprite("champion-hp");
     hp.x = this.x;
-    // Track the champion's jump arc cleanly above its head/horn so the HP bar never slices across its body during pounces
+    // Keep sprite coordinates synced for tests, while hiding the tiny floating bleacher sliver
+    // in favor of the anchored top-center pixel-art Imperial Guardian Boss HP HUD (.boss-hud).
     hp.y = (s === "stagger" || s === "finish") ? this.y - 2.05 * H : champ.y - 2.15 * H;
-    hp.hidden = s === "entrance" || s === "bow" || s === "out" || champ.hidden === true;
+    hp.hidden = true;
     hp.frame = s === "finish" ? 0 : Math.max(1, Math.round((this.hp / this.def.hp) * 20));
     const g = this.host.sprite("glint");
     g.hidden = s !== "stagger";
@@ -886,8 +1049,12 @@ export class Court {
   }
 
   /** Debug and tests. */
-  state_(): { state: State; hp: number; x: number; hits: number; phase: string; enraged: boolean; shock: boolean; celebrating: boolean; hitNudge: number } {
+  state_(): { state: State; hp: number; x: number; hits: number; phase: string; enraged: boolean; shock: boolean; celebrating: boolean; hitNudge: number; ringActive: boolean; cue: BoutCue; gongWaves: number } {
     const nudge = this.hitNudge.t > 0 && !this.host.feel.reducedMotion ? +(this.hitNudge.dx * (this.hitNudge.t / 4)).toFixed(2) : 0;
-    return { state: this.state, hp: this.hp, x: Math.round(this.x), hits: this.hits, phase: this.ai.phase, enraged: this.enraged, shock: !!this.shock, celebrating: this.celebrating, hitNudge: nudge };
+    return {
+      state: this.state, hp: this.hp, x: Math.round(this.x), hits: this.hits, phase: this.ai.phase,
+      enraged: this.enraged, shock: !!this.shock, celebrating: this.celebrating, hitNudge: nudge,
+      ringActive: this.ringActive, cue: this.hudState().cue, gongWaves: this.waves.length,
+    };
   }
 }

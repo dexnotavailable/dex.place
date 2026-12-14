@@ -1013,8 +1013,8 @@ export const board = definePainter<BoardP>("court.board", {
         const shade = shadowT || shadowL ? 0.22 : 0;
         const weave = ((X % 2 === 0) && (Y % 3 === 0) ? 0.035 : 0) + (Y % 5 === 0 ? 0.02 : 0) + (vnoise(lx * 0.18, ly * 0.18, 67) - 0.5) * 0.06;
         const cool = clamp((u + v - 1) * 0.6, 0, 0.5);
-        if (cool > 0.12 && !shade && bayer4(X, Y) < cool * 0.7) return mt(CARD_COOL, 1.0 - r * 0.25 - rays - shade - weave * 0.6, X, Y, 0.0, 1);
-        return mt(M.paper, 1.0 - r * 0.22 - rays - shade - weave, X, Y, 0.0, 0.8);
+        if (cool > 0.12 && !shade && bayer4(X, Y) < cool * 0.7) return mt(CARD_COOL, 0.92 - r * 0.25 - rays - shade - weave * 0.6, X, Y, 0.06, 1);
+        return mt(M.paper, 0.92 - r * 0.22 - rays - shade - weave, X, Y, 0.06, 0.85);
       });
       emblem(c, id, cx, py0 + ph * (single ? 0.4 : 0.45), single ? 2.15 : 1.75);
       // flanking antique-gold & cinnabar diamond filigree pips on the showcase parchment
@@ -1301,7 +1301,15 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
     for (const px of [-p.half, p.half]) {
       // Grounded dark-slate ambient-occlusion contact shadow anchoring both monumental Gong Tower stone plinths (Round 30 P10)
       rect(c, px - r * 1.65, -1.5, px + r * 1.80, 2.5, (_X, _Y, lx, ly) => (Math.abs(lx - (px + 1.5)) > r * 1.48 && ly > 1.0 ? P.karst[7]! : P.karst[8]!));
-      lathe(c, px, frameTop - 0.32 * H, frameTop, (ly) => r * (0.4 + 0.6 * Math.sin(((ly - frameTop + 0.32 * H) / (0.32 * H)) * Math.PI)), (X, Y, u) => (Math.abs(u) > 0.88 ? P.umber[5]! : mt(M.bronze, cyl(0.98, u, SIDE) * 1.04, X, Y, 0.0, 1, 0.12)));
+      lathe(c, px, frameTop - 0.32 * H, frameTop, (ly) => {
+        const ft = (ly - (frameTop - 0.32 * H)) / (0.32 * H);
+        return r * (ft > 0.82 ? 0.92 : 0.36 + 0.56 * Math.sin(ft * Math.PI));
+      }, (X, Y, u, _lx, ly) => {
+        if (Math.abs(u) > 0.86) return P.umber[5]!;
+        const ft = (ly - (frameTop - 0.32 * H)) / (0.32 * H);
+        if (ft > 0.80 && ft < 0.86) return P.umber[5]!;
+        return mt(M.bronze, cyl(0.92, u, SIDE, 0.18) * 0.94, X, Y, 0.08, 1, 0.12);
+      });
       colBase(c, px, r, 0.5 * H, 0.95, SIDE, 3);
       // crisp stone contours, wear, cracks & dark pine moss matching palace terrace stonework
       rect(c, px - r * 1.5, -0.5 * H, px + r * 1.5, 0, (X, Y, lx, ly) => {
@@ -1936,20 +1944,26 @@ export interface BannerP {
 export const banner = definePainter<BannerP>("court.banner", {
   bounds(p) {
     const g = p.gust ?? 1;
-    return [-p.w - 14, -p.h - 14, p.w + 20 + 8 * g, 4];
+    return [-p.w - 14, -p.h - 14, p.w + 20 + 8 * g, 16];
   },
   paint(c, p) {
     const f = ((p.frame ?? 0) + Math.round((p.phase ?? 0) * 8)) % 8;
     const ph = (f / 8) * Math.PI * 2;
     const g = p.gust ?? 1, style = p.style ?? 0;
-    // the pole and its finial
-    lathe(c, 0, -p.h, 0, () => 2.5, (X, Y, u) => mt(lacq, cyl(0.95, u, SIDE, 0.25), X, Y, 0.0, 1));
-    lathe(c, 0, -p.h - 12, -p.h, (ly) => 4 * Math.sin(((ly + p.h + 12) / 12) * Math.PI), (X, Y, u) => mt(M.gold, cyl(0.95, u, SIDE), X, Y, 0.0, 1));
+    // the pole and its finial (dark aged lacquer + weathered bronze lotus cap matching Gong Tower & Bao;
+    // Round 68: pole extends cleanly to ly = +14 flush with court.tiers' bottom podium plinth + bronze/stone socket!)
+    lathe(c, 0, -p.h, 13, () => 2.8, (X, Y, u) => (Math.abs(u) > 0.78 ? P.umber[5]! : mt(lacq, cyl(0.90, u, SIDE, 0.22), X, Y, 0.08, 1)));
+    rect(c, -6, 8, 6, 14, (X, Y, lx, ly) => {
+      if (Math.abs(lx) > 5.2 || ly > 13.0) return P.karst[7]!;
+      if (ly < 9.5) return mt(M.bronze, face(0.92, SIDE, lx / 6, -0.5) * 0.86, X, Y, 0.08, 1);
+      return mt(M.stone, face(0.90, SIDE, lx / 6, 0.25) * 0.78, X, Y, 0.10, 1, 0.12);
+    });
+    lathe(c, 0, -p.h - 12, -p.h, (ly) => 4 * Math.sin(((ly + p.h + 12) / 12) * Math.PI), (X, Y, u) => (Math.abs(u) > 0.82 ? P.umber[5]! : mt(M.bronze, cyl(0.94, u, SIDE), X, Y, 0.06, 1)));
     const bar = -p.h + 4;
-    rect(c, -p.w / 2 - 6, bar - 3, p.w / 2 + 6, bar + 1, (X, Y, _lx, ly) => mt(lacq, ly < bar - 2 ? 0.9 : 0.6, X, Y, 0.1, 1));
+    rect(c, -p.w / 2 - 6, bar - 3, p.w / 2 + 6, bar + 1, (X, Y, _lx, ly) => (ly >= bar ? P.umber[5]! : mt(lacq, ly < bar - 2 ? 0.85 : 0.55, X, Y, 0.12, 1)));
     // the silk: each row shifted by the travelling wave, more toward the free end and more in a
     // gust; shaded by the wave's slope (the folds facing the sun lit, the others in shade), the
-    // far half of the cloth a little darker, a twill in it
+    // far half of the cloth a little darker, a twill in it (Round 68: harmonized to Foxiang-Ge aged oxblood VERM_DAY!)
     rect(c, -p.w / 2 - 10, bar, p.w / 2 + 14 + 8 * g, bar + p.drop + 12, (X, Y, lx, ly) => {
       const t = (ly - bar) / p.drop;
       if (t < 0 || t > 1.1) return 0;
@@ -1958,18 +1972,19 @@ export const banner = definePainter<BannerP>("court.banner", {
       const slope = Math.cos(t * 5 - ph) * Math.min(1.4, g);
       const u = (lx - off + p.w / 2) / p.w;
       if (u < 0 || u > 1) return 0;
-      const shade = -slope * 0.12 - u * 0.1 + ((X + Y) % 3 === 0 ? -0.03 : 0);
+      const shade = -slope * 0.16 - u * 0.14 + ((X + Y) % 3 === 0 ? -0.04 : 0);
       if (t > 1) {
         // the fringe: threads of uneven length
         const th = Math.floor(lx / 2);
-        return (((lx % 2) + 2) % 2) < 1.2 && t - 1 < 0.04 + 0.06 * hash(th, 2, style + 5) ? mt(M.gold, 0.8 + shade, X, Y, 0.2, 1) : 0;
+        return (((lx % 2) + 2) % 2) < 1.2 && t - 1 < 0.04 + 0.06 * hash(th, 2, style + 5) ? mt(M.bronze, 0.85 + shade, X, Y, 0.14, 1) : 0;
       }
-      if (u < 0.08 || u > 0.92) return mt(M.gold, face(0.95, SIDE) * 0.85 + shade, X, Y, 0.1, 1);
+      if (u < 0.04 || u > 0.96) return P.umber[5]!;
+      if (u < 0.10 || u > 0.90) return mt(M.bronze, face(0.94, SIDE) * 0.92 + shade, X, Y, 0.08, 1);
       const ex = (u - 0.5) * p.w, ey = (t - 0.32) * p.drop;
       if (style === 0) {
         const d = Math.hypot(ex, ey);
-        if (d < p.w * 0.3 && d > p.w * 0.24) return mt(M.gold, 0.85 + shade, X, Y, 0.1, 1);
-        if (d < p.w * 0.16 && Math.sin(Math.atan2(ey, ex) * 5) > -0.2) return mt(M.gold, 0.8 + shade, X, Y, 0.15, 1);
+        if (d < p.w * 0.3 && d > p.w * 0.24) return mt(M.gold, 0.88 + shade, X, Y, 0.08, 1);
+        if (d < p.w * 0.16 && Math.sin(Math.atan2(ey, ex) * 5) > -0.2) return mt(M.gold, 0.82 + shade, X, Y, 0.12, 1);
       } else if (style === 1) {
         // a dark stripe down the middle with a chain of gold lozenges on a thread (round 2, W1-2: a pattern,
         // no pseudo-script)
@@ -1977,15 +1992,15 @@ export const banner = definePainter<BannerP>("court.banner", {
           const gy = ((t * 7) % 1 + 1) % 1, du = Math.abs(u - 0.5) * p.w, dv = Math.abs(gy - 0.5) * p.drop / 7;
           if (t > 0.12 && t < 0.86) {
             const loz = du / (0.1 * p.w) + dv / (0.36 * p.drop / 7);
-            if (loz < 1) return mt(M.gold, (loz > 0.62 ? 0.7 : 0.9) + shade, X, Y, 0.1, 1);
-            if (du < 0.6) return mt(M.gold, 0.7 + shade, X, Y, 0.1, 1);
+            if (loz < 1) return mt(M.gold, (loz > 0.62 ? 0.7 : 0.92) + shade, X, Y, 0.08, 1);
+            if (du < 0.6) return mt(M.gold, 0.72 + shade, X, Y, 0.08, 1);
           }
-          return mt(lacq, 0.55 + shade, X, Y, 0.1, 1);
+          return mt(lacq, 0.48 + shade, X, Y, 0.1, 1);
         }
       } else if (t < 0.18 && t > 0.1) {
-        return mt(M.gold, 0.82 + shade, X, Y, 0.1, 1);
+        return mt(M.gold, 0.84 + shade, X, Y, 0.08, 1);
       }
-      return mt(M.verm, 0.82 + shade, X, Y, 0.15, 1);
+      return mt(VERM_DAY, 0.84 + shade, X, Y, 0.08, 1);
     });
   },
 });

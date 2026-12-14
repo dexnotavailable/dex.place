@@ -674,22 +674,20 @@ export function collageBlock(content: SiteContent, lead: boolean): string {
 
 /** The gallery as a home-page section (h2), all tiles deferred. */
 export function gallerySection(content: SiteContent): string {
-  const n = content.gallery.length;
   return (
     `<section class="sec sec--gallery" id="gallery" aria-labelledby="gallery-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "gallery-title", kicker: "gallery", title: "Gallery", tone: "yellow", icon: "frame", aside: `${pad2(n)} pieces`, more: { href: "/gallery/", label: "See all" } }) +
+    sectionHead({ id: "gallery-title", kicker: "gallery", title: "Gallery", tone: "yellow", icon: "frame", more: { href: "/gallery/", label: "See all" } }) +
     collageBlock(content, false) +
     `</div></section>`
   );
 }
 
 export function galleryPage(content: SiteContent): string {
-  const g = content.gallery;
   return (
     `<div class="page page--gallery">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "gallery", title: "Gallery", tone: "yellow", icon: "frame", aside: `${pad2(g.length)} pieces` }) +
+    pageHead({ kicker: "gallery", title: "Gallery", tone: "yellow", icon: "frame" }) +
     collageBlock(content, true) +
     commissionsBlock(2) +
     `</div></div>`

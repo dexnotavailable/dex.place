@@ -25,6 +25,7 @@ import { rgb } from "./art/palette.ts";
 import { Camera, framingAt } from "./camera.ts";
 import { Collision } from "./collide.ts";
 import { Court, type Prize } from "./court.ts";
+import { ColdLoader, CourtHud } from "./controls.ts";
 import { Props } from "./props.ts";
 import { alightOffset, promptAnchor, Rides } from "./ride.ts";
 import { blendAtmos } from "./atmos-blend.ts";
@@ -468,6 +469,11 @@ export class TesuGame {
   private flumePts: readonly number[] | null = null;
   /** Instantaneous rider velocity `[vx, vy]` (world px/tick) during active rides for spray wake alignment. */
   private rideVel: [number, number] = [0, 0];
+  /** Anchored top-center pixel-art Boss HP bar & ROUND START / FIGHT! HUD (created lazily on first bout). */
+  private courtHud: CourtHud | null = null;
+  /** Standalone /tesu/ crisp pixel-art cold-load progress indicator (never shown when embedded on / or ?manual). */
+  private coldLoader: ColdLoader | null = null;
+  private coldLoaderSyncBuf = { visible: false, progress: 0, ready: false, stage: null as HTMLElement | null };
 
   constructor(readonly r: WorldRenderer, input: Input, assets: ZhushaAssets, opts: TesuOpts) {
     // (engine, perf) adopted at boot (main.ts): the bake's, a worker's, or built there when neither
@@ -683,6 +689,15 @@ export class TesuGame {
       this.frozen = 1e9;
       this.sound.locked = true;
       this.camera.snap(this.player.body.x, this.player.body.y, this.framing(), 1);
+    }
+    if (!opts.hold && !opts.manual && typeof document !== "undefined") {
+      const stage = document.getElementById("stage");
+      if (stage) {
+        void import("./panels/panels.ts").then((m) => m.ensurePixelFont());
+        this.coldLoader = new ColdLoader(stage);
+        this.coldLoaderSyncBuf.stage = stage;
+        this.syncColdLoader();
+      }
     }
   }
 
@@ -1183,6 +1198,8 @@ export class TesuGame {
     }
     this.scoreTick();
     this.titles.update(1 / 60);
+    this.syncCourtHud();
+    this.syncColdLoader();
     if (this.tick % 60 === 0) this.notePlace();
   }
 
@@ -2892,6 +2909,7 @@ export class TesuGame {
     // rows, sprite frames) and draws nothing: the world is not shown while it loads, and a drawn frame there cost the
     // page's thread and GPU a whole scene per animation frame, beside the website's "dex"
     if (this.loading && !this.shown && !this.manual) {
+      this.syncColdLoader();
       if (water) {
         for (const id of PLANE_IDS) {
           if (id === "near") continue;
@@ -2978,7 +2996,7 @@ export class TesuGame {
           r.setTransform(s4, focus, wlPlay);
           gl.blendColor(0, 0, 0, 0.05);
           gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.CONSTANT_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-          if (cam.zoom < 1.9) this.reflActors(cam, focus, wlPlay);
+          if (cam.zoom < 2.6) this.reflActors(cam, focus, wlPlay);
           r.flush();
           gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
           r.setTransform();
@@ -3165,6 +3183,7 @@ export class TesuGame {
       this.veils.draw(r.main, W, Hf, fallAir(this.opening.T, W, Hf, this.opening.way, this.feel.reducedMotion, paper, sunPx));
     }
     this.drawCeiling(cam);
+    this.drawGongWaves(cam);
     this.drawPrompt(cam);
     this.syncWhisperOverlay(cam);
     this.drawHint(cam);
@@ -3243,6 +3262,92 @@ export class TesuGame {
     const sy = (pr.y + (w.y * xf.s + xf.offY) * pr.scale) / dpr;
     this.whisperShown = true;
     this.onWhisper({ id: w.id, text: w.text, sx, sy, alpha: w.alpha });
+  }
+
+  /** Syncs the anchored top-center crisp pixel-art Boss HP bar & ROUND START / FIGHT! / VICTORY! banner. */
+  private syncCourtHud(): void {
+    if (typeof document === "undefined") return;
+    const hud = this.court.hudState();
+    if (!this.courtHud) {
+      if (!hud.active) return;
+      const stage = document.getElementById("stage");
+      if (!stage) return;
+      void import("./panels/panels.ts").then((m) => m.ensurePixelFont());
+      this.courtHud = new CourtHud(stage);
+    }
+    const suppressed = this.panelOpen || this.opening.active || this.holding || !!this.rides.active || !!this.cut;
+    this.courtHud.sync(hud, suppressed);
+  }
+
+  /** Syncs the standalone /tesu/ crisp stepped pixel cold-load progress bar & CLICK OR PRESS ENTER prompt. */
+  private syncColdLoader(): void {
+    const loader = this.coldLoader;
+    if (!loader) return;
+    const waiting = this.awaitingPress || (this.loading && !this.shown);
+    const warmP = this.warm ? this.warmProgress() : 0;
+    const ready = this.awaitingPress && !this.loading && warmP >= 1;
+    const prog = ready ? 1 : this.warm ? 0.25 + 0.75 * warmP : Math.min(0.24, 0.06 + (this.tick % 90) * 0.002);
+    const buf = this.coldLoaderSyncBuf;
+    buf.visible = waiting;
+    buf.progress = prog;
+    buf.ready = ready;
+    loader.sync(buf);
+  }
+
+  /** Draws crisp integer-stepped pixel-art Bresenham gong shockwaves (zero anti-aliased vector rings). */
+  private drawGongWaves(cam: CamState): void {
+    const waves = this.court.gongWaves();
+    if (!waves.length) return;
+    const xf = planeXfInto(cam, 1, this.xfPassBuf);
+    const r = this.r;
+    const ivory: [number, number, number] = [1.0, 0.965, 0.83];
+    const gold: [number, number, number] = [0.953, 0.741, 0.255];
+    const bronze: [number, number, number] = [0.788, 0.451, 0.165];
+    const ink: [number, number, number] = [0.09, 0.075, 0.125];
+    r.begin(0, 0, DAY, []);
+    const plotRing = (cx: number, cy: number, radPx: number, step: number, col: [number, number, number], alpha: number): void => {
+      const n = Math.max(1, Math.round(radPx / step));
+      let x = n, y = 0, err = 1 - n;
+      while (x >= y) {
+        const xs = x * step, ys = y * step;
+        r.rect(cx + xs, cy + ys, step, step, col, 1, alpha, true);
+        r.rect(cx - xs - step, cy + ys, step, step, col, 1, alpha, true);
+        r.rect(cx + xs, cy - ys - step, step, step, col, 1, alpha, true);
+        r.rect(cx - xs - step, cy - ys - step, step, step, col, 1, alpha, true);
+        if (x !== y) {
+          r.rect(cx + ys, cy + xs, step, step, col, 1, alpha, true);
+          r.rect(cx - ys - step, cy + xs, step, step, col, 1, alpha, true);
+          r.rect(cx + ys, cy - xs - step, step, step, col, 1, alpha, true);
+          r.rect(cx - ys - step, cy - xs - step, step, step, col, 1, alpha, true);
+        }
+        y++;
+        if (err < 0) err += 2 * y + 1;
+        else { x--; err += 2 * (y - x) + 1; }
+      }
+    };
+    for (let i = 0; i < waves.length; i++) {
+      const w = waves[i]!;
+      const step = Math.max(2, Math.round(w.cell * Math.max(0.75, Math.min(1.5, xf.s))));
+      const cx = Math.round((w.x * xf.s + xf.offX) / step) * step;
+      const cy = Math.round((w.y * xf.s + xf.offY) / step) * step;
+      const rad = Math.max(step * 2, Math.round((w.r * xf.s) / step) * step);
+      const a = w.alpha;
+      if (w.tier === 0) {
+        if (rad > step * 3) plotRing(cx, cy, rad - step * 2, step, bronze, a * 0.78);
+        if (rad > step * 2) plotRing(cx, cy, rad - step, step, gold, a);
+        plotRing(cx, cy, rad, step, ivory, a);
+        // 4 crisp cardinal stepped acoustic diamond notches outside the primary shockwave
+        const tickR = rad + step * 2;
+        r.rect(cx + tickR, cy - step, step, step * 2, ivory, 1, a, true);
+        r.rect(cx - tickR - step, cy - step, step, step * 2, ivory, 1, a, true);
+        r.rect(cx - step, cy + tickR, step * 2, step, ivory, 1, a, true);
+        r.rect(cx - step, cy - tickR - step, step * 2, step, ivory, 1, a, true);
+      } else {
+        if (rad > step * 2) plotRing(cx, cy, rad - step, step, ink, a * 0.55);
+        plotRing(cx, cy, rad, step, gold, a * 0.92);
+      }
+    }
+    r.flush();
   }
 
   /** Box-free floating imperial antique-gold F glyph with tight dark-lacquer halo & pulsing diamond chevron. */

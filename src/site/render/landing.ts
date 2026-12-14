@@ -62,7 +62,7 @@ function projectsSection(_content: SiteContent): string {
   return (
     `<section class="sec sec--projects" id="projects" aria-labelledby="projects-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "projects-title", kicker: "projects", title: "Projects", tone: "yellow", icon: "grid", aside: `${pad2(projects.length)} items`, more: { href: "/projects/", label: "See all" } }) +
+    sectionHead({ id: "projects-title", kicker: "projects", title: "Projects", tone: "yellow", icon: "grid", more: { href: "/projects/", label: "See all" } }) +
     brandYukiBanner(projectBanners(projects, { level: 3, here: "home" })) +
     `</div></section>`
   );
@@ -168,7 +168,7 @@ export function projectsIndex(): string {
   return (
     `<div class="page page--projects">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "projects", title: "Projects", tone: "yellow", icon: "grid", aside: `${pad2(projects.length)} items` }) +
+    pageHead({ kicker: "projects", title: "Projects", tone: "yellow", icon: "grid" }) +
     brandYukiBanner(projectBanners(projects, { level: 2, here: "page" })) +
     retiredNote("projects") +
     `</div></div>`

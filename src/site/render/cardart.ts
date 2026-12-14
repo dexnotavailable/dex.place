@@ -151,7 +151,7 @@ function shotArt(p: Project, shot: ProjectShot, className?: string, extras: Card
   return (
     `<div class="cart cart--shot${shot.pixelated ? " cart--px" : ""}${className ? ` ${className}` : ""}" ${a11y(p, extras)}>` +
     `<div class="cart__art">` +
-    `<img class="cart__shot" src="${esc(shot.src)}"${srcset}${sizes} alt="" width="${shot.w}" height="${shot.h}" loading="lazy" decoding="async"${pos}>` +
+    `<img class="cart__shot" src="${esc(shot.src)}"${srcset}${sizes} alt="" width="${shot.w}" height="${shot.h}" loading="eager" decoding="async"${pos}>` +
     (extras.numeral !== undefined ? `<span class="cart__num">${esc(extras.numeral)}</span>` : "") +
     `</div>` +
     (extras.card ? `<span class="cart__scrim"></span><span class="cart__glare"></span>` : "") +

@@ -61,7 +61,9 @@ export class Touch {
     this.hint.setAttribute("aria-hidden", "true");
     this.hint.dataset.label = "move";
     this.hint.innerHTML =
-      `<span class="hint-arr l">‹</span><span class="hint-nub"></span><span class="hint-arr r">›</span>`;
+      `<span class="hint-arr l"><svg viewBox="0 0 6 10" width="6" height="10" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M4 0h2v2H4V0ZM2 2h2v2H2V2ZM0 4h2v2H0V4ZM2 6h2v2H2V6ZM4 8h2v2H4V8Z"/></svg></span>`
+      + `<span class="hint-nub"></span>`
+      + `<span class="hint-arr r"><svg viewBox="0 0 6 10" width="6" height="10" aria-hidden="true" shape-rendering="crispEdges"><path fill="currentColor" d="M0 0h2v2H0V0ZM2 2h2v2H2V2ZM4 4h2v2H4V4ZM2 6h2v2H2V6ZM0 8h2v2H0V8Z"/></svg></span>`;
     const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
     if (coarse) this.show();
     window.addEventListener("touchstart", () => this.show(), { once: true, passive: true });
@@ -77,13 +79,28 @@ export class Touch {
     this.shown = true;
     this.root.hidden = false;
     this.root.append(this.hint, this.base);
-    // Crisp, platform-consistent SVG icons (no OS-dependent emoji or desktop key letters on touch)
+    // Crisp 16x16 integer pixel-art SVG icons (shape-rendering="crispEdges", zero anti-aliased vectors)
     const icons = {
-      attack: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.5 3.5L9.8 12.2l-2.6-2.6-1.4 1.4 2.6 2.6-3.9 3.9 2 2 3.9-3.9 2.6 2.6 1.4-1.4-2.6-2.6 8.7-8.7V3.5h-2z" fill="currentColor"/><path d="M5 5.5l4.2 4.2 1.4-1.4L6.4 4.1 5 5.5zm10.6 10.6l2.9 2.9 1.4-1.4-2.9-2.9-1.4 1.4z" fill="currentColor" opacity="0.65"/></svg>`,
-      jump: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7.5 11.5h-15L12 5z" fill="currentColor"/></svg>`,
-      dash: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 6.5L11.5 12l-6 5.5v-2.8L8.5 12l-3-2.7V6.5zm6.5 0L18 12l-6 5.5v-2.8L15 12l-3-2.7V6.5z" fill="currentColor"/></svg>`,
-      skill: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.6 4.4c-1.5 0-3.8 1.5-6.6 4.3-1.7 1.7-3 3.4-3.7 4.7l2.3 2.3c1.3-.7 3-2 4.7-3.7 2.8-2.8 4.3-5.1 4.3-6.6 0-.6-.4-1-1-1z" fill="currentColor"/><path d="M7.3 14.5c-1.7.4-2.5 1.8-2.8 3.6-.1.7-.6 1.2-1.3 1.5 1.7.5 3.8.2 5.2-1.1.7-.7 1.1-1.7 1.1-2.6l-2.2-1.4z" fill="currentColor"/><path d="M4.5 20.5c3.5.4 8.5-.4 13.5-3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" opacity="0.72"/></svg>`,
-      ult: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.5 6.7 6.7 2.5-6.7 2.5L12 21.2l-2.5-6.7-6.7-2.5 6.7-2.5L12 2.8z" fill="currentColor"/></svg>`,
+      attack:
+        `<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">`
+        + `<path fill="currentColor" d="M12 2h2v2h-1v1h-1v1h-1v1h-1v1H9v1H8v1h1v1H8v1H7v-1H6v1H5v1H4v1H2v-2h1v-1h1v-1h1V9H4V8h1V7h1v1h1V7h1V6h1V5h1V4h1V3h1V2Z"/>`
+        + `</svg>`,
+      jump:
+        `<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">`
+        + `<path fill="currentColor" d="M7 2h2v1h1v1h1v1h1v1h1v2h-3v6H6V8H3V6h1V5h1V4h1V3h1V2Z"/>`
+        + `</svg>`,
+      dash:
+        `<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">`
+        + `<path fill="currentColor" d="M2 3h2v1h1v1h1v1h1v1h1v2H7v1H6v1H5v1H4v1H2v-2h1v-1h1V9h1V7H4V6H3V5H2V3Zm6 0h2v1h1v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H8v-2h1v-1h1V9h1V7h-1V6H9V5H8V3Z"/>`
+        + `</svg>`,
+      skill:
+        `<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">`
+        + `<path fill="currentColor" d="M11 2h3v3h-1v1h-1v1h-1v1h-1v1H9v1H8v1H6v1H4v1H2v-2h1v-1h1V9h1V8h1V7h1V6h1V5h1V4h1V3h1V2ZM3 13h10v1H3v-1Z"/>`
+        + `</svg>`,
+      ult:
+        `<svg viewBox="0 0 16 16" aria-hidden="true" shape-rendering="crispEdges">`
+        + `<path fill="currentColor" d="M7 1h2v3h1v2h2v1h3v2h-3v1h-2v2H9v3H7v-3H6v-2H4V9H1V7h3V6h2V4h1V1Z"/>`
+        + `</svg>`,
     };
     const btn = (action: Action, icon: string, aria: string, cls: string, caption: string): void => {
       const el = document.createElement("button");

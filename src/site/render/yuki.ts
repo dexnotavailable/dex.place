@@ -189,8 +189,7 @@ function what(): string {
   const facts = yukiFacts();
   return (
     `<section class="yks yks--what" aria-labelledby="yk-what">` +
-    `<h2 class="yks__h" id="yk-what"><img class="yks__mark" src="/site/yuki/favicon.svg" width="28" height="28" alt="" decoding="async"><span>What YUKI includes</span>` +
-    `<span class="sub__aside">${pad2(facts.length)} areas</span></h2>` +
+    `<h2 class="yks__h" id="yk-what"><img class="yks__mark" src="/site/yuki/favicon.svg" width="28" height="28" alt="" decoding="async"><span>What YUKI includes</span></h2>` +
     `<ul class="ykfacts">` +
     facts.map((x, i) =>
       `<li class="ykfact" data-reveal="pop" style="--i:${i}">${tile(x.icon, i === 0 ? "ink" : "paper", "m")}` +
@@ -207,8 +206,7 @@ function what(): string {
 function screenshots(): string {
   return (
     `<section class="yks yks--shots" id="screens" aria-labelledby="yk-shots">` +
-    `<h2 class="yks__h" id="yk-shots">${tile("frame", "ink", "s")}<span>Screenshots</span>` +
-    `<span class="sub__aside">${pad2(YUKI_SHOTS.length)} shots</span></h2>` +
+    `<h2 class="yks__h" id="yk-shots">${tile("frame", "ink", "s")}<span>Screenshots</span></h2>` +
     `<ul class="ykshots">` +
     YUKI_SHOTS.map((s, i) =>
       `<li class="${cx("ykshot", i === 0 && "ykshot--lead")}" data-reveal="pop" style="--i:${i}">` +
@@ -279,8 +277,7 @@ function refunds(): string {
 function tiers(): string {
   return (
     `<section class="yks yks--tiers" aria-labelledby="yk-tiers">` +
-    `<h2 class="yks__h" id="yk-tiers">${tile("grid", "ink", "s")}<span>Your PC, your setup</span>` +
-    `<span class="sub__aside">${pad2(YUKI_TIERS.length)} tiers</span></h2>` +
+    `<h2 class="yks__h" id="yk-tiers">${tile("grid", "ink", "s")}<span>Your PC, your setup</span></h2>` +
     `<ol class="yktiers">` +
     YUKI_TIERS.map((t, i) =>
       `<li class="yktier yktier--${t.tone}" data-reveal="pop" style="--i:${i}">` +
