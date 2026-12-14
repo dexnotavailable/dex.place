@@ -1848,6 +1848,8 @@ export interface RingP {
   poles?: [boolean, boolean];
   /** (round 8) Split plane rendering: "back" behind fighters (play), "front" in front of fighters (front), or undefined (both). */
   part?: "back" | "front";
+  /** (Round 69 W-HUNT-69-02) Optional [x0, x1] Prow Stair well opening skipped by front curb so descending Zhusha never gets neck-sliced. */
+  well?: [number, number];
 }
 
 export const ring = definePainter<RingP>("court.ring", {
@@ -1871,9 +1873,11 @@ export const ring = definePainter<RingP>("court.ring", {
     //     and above install-bar so combat readability stays 100% unobstructed!
     if (p.part !== "back") {
       const fy0 = 2, fy1 = Math.round(0.13 * H);
+      const inWell = (lx: number): boolean => !!p.well && lx >= p.well[0] - 4 && lx <= p.well[1] + 4;
       // Crisp grounded dark-slate ambient-occlusion shadow directly beneath the foreground red ring curb (Round 30 P10)
-      rect(c, ax - 0.11 * H, fy1 - 1, bx + 0.12 * H, fy1 + 2.5, (_X, _Y, _lx, ly) => (ly < fy1 + 1.2 ? P.karst[8]! : P.karst[7]!));
+      rect(c, ax - 0.11 * H, fy1 - 1, bx + 0.12 * H, fy1 + 2.5, (_X, _Y, lx, ly) => (inWell(lx) ? 0 : ly < fy1 + 1.2 ? P.karst[8]! : P.karst[7]!));
       rect(c, ax - 0.1 * H, fy0, bx + 0.1 * H, fy1, (X, Y, lx, ly) => {
+        if (inWell(lx)) return 0;
         const v = (ly - fy0) / (fy1 - fy0);
         if (v < 0.16) return mt(M.verm, face(SUN, SIDE, 0, -0.9) * 1.05, X, Y, 0.0, 1);
         if (v > 0.84) return mt(M.lacqDay, 0.3, X, Y, 0.1, 1);

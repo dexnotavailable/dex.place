@@ -79,8 +79,8 @@
 .kofi__cta { width: 100%; pointer-events: none; }
 
 @media (hover: hover) {
-  .kofi:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgb(31 23 41 / 0.12); }
-  .kofi:hover .kofi__cta { transform: translateY(-1px); box-shadow: 0 4px 12px rgb(31 23 41 / 0.14); }
+  .kofi:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
+  .kofi:hover .kofi__cta { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
   .kofi:hover .kofi__cup { translate: 0 -4px; }
 }
 .kofi:active { transform: translateY(1px); box-shadow: none; transition-duration: var(--d-press); }
@@ -128,13 +128,13 @@ html:not(.js) .bank__grid { grid-template-columns: minmax(0, 1fr); grid-template
   align-self: start;
   width: calc(45px * var(--qm));
   margin: 0;
-  border: 0;
+  border: 2px solid var(--ink);
   background: var(--magenta);
-  box-shadow: 0 6px 22px rgb(31 23 41 / 0.10);
+  box-shadow: 4px 4px 0 var(--ink);
   transition: box-shadow var(--d-pop) var(--ease-out);
 }
 @media (max-width: 359px) { .qr { --qm: 5; } }
-[data-state="amount"] .qr { box-shadow: 0 6px 22px color-mix(in srgb, var(--rose-d, var(--magenta)) 18%, transparent); }
+[data-state="amount"] .qr { box-shadow: 4px 4px 0 var(--rose-d, var(--magenta)); }
 .qr__bar {
   display: flex;
   align-items: center;
@@ -231,7 +231,7 @@ html:not(.js) .amt { display: none; }
   background: var(--rose-d, var(--scarlet));
   border: 0;
   border-radius: 0;
-  box-shadow: 0 3px 10px rgb(214 48 110 / 0.34);
+  box-shadow: 2px 2px 0 var(--ink);
   transition: scale var(--d-pop) var(--ease-spring), translate var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
 .amt__range::-moz-range-thumb {
@@ -240,24 +240,23 @@ html:not(.js) .amt { display: none; }
   background: var(--rose-d, var(--scarlet));
   border: 0;
   border-radius: 0;
-  box-shadow: 0 3px 10px rgb(214 48 110 / 0.34);
+  box-shadow: 2px 2px 0 var(--ink);
   transition: scale var(--d-pop) var(--ease-spring), translate var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
-/* Idle ("Any amount"): a clean borderless white elevated cap with a soft rose inner ring on a dimmed track,
-   distinct from the saturated solid active thumb with zero clunky dashed box. */
-[data-state="none"] .amt__range::-webkit-slider-thumb { background: #fff; border: 0; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rose-d, var(--scarlet)) 36%, transparent), 0 2px 8px rgb(31 23 41 / 0.14); }
-[data-state="none"] .amt__range::-moz-range-thumb { background: #fff; border: 0; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rose-d, var(--scarlet)) 36%, transparent), 0 2px 8px rgb(31 23 41 / 0.14); }
+/* Idle ("Any amount"): crisp stepped white cap with rose inner border and hard offset pixel shadow. */
+[data-state="none"] .amt__range::-webkit-slider-thumb { background: #fff; border: 0; box-shadow: inset 0 0 0 2px var(--rose-d, var(--scarlet)), 2px 2px 0 var(--ink); }
+[data-state="none"] .amt__range::-moz-range-thumb { background: #fff; border: 0; box-shadow: inset 0 0 0 2px var(--rose-d, var(--scarlet)), 2px 2px 0 var(--ink); }
 [data-state="none"] .amt__track { opacity: 0.55; }
 @media (hover: hover) {
-  .amt__range:hover::-webkit-slider-thumb { scale: 1.12; box-shadow: 0 4px 10px rgb(31 23 41 / 0.24); }
-  .amt__range:hover::-moz-range-thumb { scale: 1.12; box-shadow: 0 4px 10px rgb(31 23 41 / 0.24); }
-  [data-state="none"] .amt__range:hover::-webkit-slider-thumb { background: var(--magenta-t); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rose-d, var(--scarlet)) 52%, transparent), 0 4px 12px rgb(31 23 41 / 0.18); }
-  [data-state="none"] .amt__range:hover::-moz-range-thumb { background: var(--magenta-t); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--rose-d, var(--scarlet)) 52%, transparent), 0 4px 12px rgb(31 23 41 / 0.18); }
+  .amt__range:hover::-webkit-slider-thumb { scale: 1.12; box-shadow: 3px 3px 0 var(--ink); }
+  .amt__range:hover::-moz-range-thumb { scale: 1.12; box-shadow: 3px 3px 0 var(--ink); }
+  [data-state="none"] .amt__range:hover::-webkit-slider-thumb { background: var(--magenta-t); box-shadow: inset 0 0 0 2px var(--rose-d, var(--scarlet)), 3px 3px 0 var(--ink); }
+  [data-state="none"] .amt__range:hover::-moz-range-thumb { background: var(--magenta-t); box-shadow: inset 0 0 0 2px var(--rose-d, var(--scarlet)), 3px 3px 0 var(--ink); }
 }
 .amt__range:active::-webkit-slider-thumb { scale: 0.92; box-shadow: none; }
 .amt__range:active::-moz-range-thumb { scale: 0.92; box-shadow: none; }
-.amt__range:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 2px #fff, 0 4px 12px rgb(31 23 41 / 0.16); }
-.amt__range:focus-visible::-moz-range-thumb { outline: 3px solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 2px #fff, 0 4px 12px rgb(31 23 41 / 0.16); }
+.amt__range:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }
+.amt__range:focus-visible::-moz-range-thumb { outline: 3px solid var(--azure); outline-offset: 3px; box-shadow: 0 0 0 2px #fff; }
 
 .amt__ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 16px; }
 .amt__ticks span {
@@ -300,8 +299,8 @@ html:not(.js) .amt { display: none; }
 .pick:active { transform: translateY(1px) scale(0.97); transition-duration: var(--d-press); }
 .amt__picks .pick:focus-visible { outline: 3px solid var(--azure); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
 .pick .px { display: none; }
-.pick[aria-pressed="true"] { background: var(--magenta); color: var(--on-accent); border: 0; transform: none; font-weight: 700; box-shadow: inset 0 -3px 0 var(--rose-d, var(--scarlet)), 0 3px 10px rgb(214 48 110 / 0.18); }
-.pick--none[aria-pressed="true"] { background: var(--fg); color: #fff; box-shadow: 0 3px 10px rgb(31 23 41 / 0.18); }
+.pick[aria-pressed="true"] { background: var(--magenta); color: var(--on-accent); border: 0; transform: none; font-weight: 700; box-shadow: 3px 3px 0 var(--ink); }
+.pick--none[aria-pressed="true"] { background: var(--fg); color: #fff; box-shadow: 3px 3px 0 var(--rose-d, var(--scarlet)); }
 /* "Any amount" shows a close glyph while an amount is set: the way back. */
 [data-state="amount"] .pick--none .px { display: block; }
 

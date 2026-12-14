@@ -22,6 +22,7 @@ test("cast: cast.json is valid and names the world's characters on the play plan
   const sprites = new Map(buildWorld().sprites.map((s) => [s.id, s]));
   for (const id of ["bao", "champion", "hanko", "seo"]) assert.ok(cast.npcs[id], `${id} is boxed`);
   for (const id of Object.keys(cast.npcs)) {
+    if (id === "npc-m5") continue; // retired from Kagami opening jetty (Dex R69 solitary start); kept as cast profile
     const sp = sprites.get(id);
     assert.ok(sp, `${id}: no such sprite in the world`);
     assert.equal(sp.plane, "play", `${id}: boxes stand on the play plane, at her scale`);
@@ -156,9 +157,9 @@ test("Round 29 G10: all 22 cast.json NPCs grounded cleanly on world geometry & K
   const col = new Collision(w.walks, w.walls);
   const cast = validateCast(CAST);
   const sprites = new Map(w.sprites.map((s) => [s.id, s]));
-  // Every grounded NPC (excluding counter-anchored hanko & summit-crown master-tie) stands within <= 2px of a walkable deck
+  // Every grounded NPC (excluding counter-anchored hanko, summit-crown master-tie & retired npc-m5) stands within <= 2px of a walkable deck
   for (const [id, e] of Object.entries(cast.npcs)) {
-    if (e.clipAtY || id === "master-tie") continue;
+    if (e.clipAtY || id === "master-tie" || id === "npc-m5") continue;
     const sp = sprites.get(id);
     assert.ok(sp, `${id} sprite present`);
     const footY = sp.y + (e.anchorOffsetY ?? 0);

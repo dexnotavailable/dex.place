@@ -1533,7 +1533,7 @@ function paintTalus(c: PaintCtx, T: Talus): void {
 
 export const scree = definePainter<ScreeP>("op.scree", {
   bounds(p) {
-    return [-64, -(p.h ?? 26) * 1.5 - 50, p.w + 46, p.deep * 1.2 + 40];
+    return [-64, -(p.h ?? 26) * 1.5 - 50, p.w + 46, p.deep * 1.2 + 100];
   },
   paint(c, p) {
     const b = c.buf, d = c.d, seed = c.seed;
@@ -1603,35 +1603,46 @@ export const scree = definePainter<ScreeP>("op.scree", {
     // fading downward), then the blocks back to front over them
     for (const k of ks) reflect(k);
     function reflect(k: LimeChunk): void {
-      if (dry.has(k)) return;
+      // Round 69 (Dex #944): Reflect EVERY rock face standing over visible water (inTalus below clips only
+      // pixels genuinely covered by foreground talus; never skip an entire block floating over open blue water!),
+      // extending natural rippled reflections down to 85% of rock height (up to 82px) with zero flat grey tray!
       const base = k.water!;
       const hgt = Math.max(2, base - k.top);
-      const reach = Math.min(hgt < 12 ? hgt * 0.8 : hgt * 0.55, 20);
+      const reach = Math.min(hgt < 12 ? Math.max(8, hgt * 0.95) : hgt * 0.88, 82);
       const Y0 = Math.max(b.oy, Math.floor(c.Y(base + 0.5))), Y1 = Math.min(b.y1, Math.ceil(c.Y(base + reach)));
-      const X0 = Math.max(b.ox, Math.floor(c.X(k.x0 - 4))), X1 = Math.min(b.x1, Math.ceil(c.X(k.x1 + 4)));
+      const X0 = Math.max(b.ox, Math.floor(c.X(k.x0 - 8))), X1 = Math.min(b.x1, Math.ceil(c.X(k.x1 + 8)));
       for (let y = Y0; y < Y1; y++) {
         const ly = LY(c, y);
         const dn = ly - base;
         const my = base - dn;
         const row = Math.floor(ly);
+        const frac = dn / Math.max(1, reach);
+        // Organic horizontal ripple sway matching Kagami's water shader (grows gently downward)
+        const wave = Math.round(
+          Math.sin(dn * 0.36 + k.seed * 0.17) * (0.7 + dn * 0.045) +
+          (vnoise1(dn / 4.2, seed + 30 + (k.seed % 19)) - 0.5) * (1.8 + dn * 0.06),
+        );
         for (let x = X0; x < X1; x++) {
           const lx = LX(c, x);
-          // (round 7) only on the water: the talus covers it past the shore
           if (inTalus(tal, lx, ly)) continue;
-          // (round 4) one soft mirrored copy: the rows sway together in a slow wave, a ripple line
-          // of water across it here and there, dissolving in long runs near its end
-          const sx = lx + Math.round((vnoise1(dn / 5.5, seed + 30) - 0.5) * 2 * Math.min(2, 0.15 + dn / 14));
+          const sx = lx + wave;
           if (!inChunk(k, sx, my)) continue;
-          // (round 7) its ends dissolve into the lake's own mirror instead of stopping on a ruled line
+          // Soft horizontal edge dissolution (no straight vertical clip)
           const [sa, sb] = chunkSides(k, my), ed = Math.min(sx - sa, sb - sx);
-          if (ed < 4 && hash(Math.floor(lx), Math.floor(ly), seed + 35) * 4 > ed + 0.5) continue;
-          if (row > 1 && hash1(row, seed + 31) < 0.05 + 0.25 * dn / reach && hash1(Math.floor((lx + 40 * hash1(row, seed + 33)) / 22), seed + row) < 0.8) continue;
-          if (dn / reach > 0.55 && hash1(Math.floor((lx + 30 * hash1(Math.floor(dn / 3), seed + 34)) / 20) * 7 + Math.floor(dn / 3), seed + 32) < (dn / reach - 0.55) * 1.8) continue;
+          if (ed < 4 && hash(Math.floor(lx), Math.floor(ly), seed + 35) * 4 > ed + 0.6) continue;
+          // Natural horizontal water-ripple breaks thickening softly toward the tail (zero flat horizontal tray cutoff!)
+          if (dn > 2.2 && hash1(row, seed + 31) < 0.08 + 0.34 * frac && hash1(Math.floor((lx + 38 * hash1(row, seed + 33)) / 18), seed + row) < 0.72) continue;
+          if (frac > 0.42 && hash1(Math.floor((lx + 26 * hash1(Math.floor(dn / 2), seed + 34)) / 16) * 7 + Math.floor(dn / 2), seed + 32) < (frac - 0.42) * 1.45) continue;
           const T = chunkTop(k, sx), s = my - T;
-          // (round 6: in the lake's own mirrored tint, a step darker, fading toward the near water;
-          // flat grey bands under each slab read as trays)
-          const f = Math.min(3, 1 + Math.floor((dn / reach) * 3));
-          const col = dn < 1 ? P.karst[8]! : reflOf(s < (k.cap ?? 0) ? P.moss[4]! : s < (k.cap ?? 0) + 2 ? P.karst[3]! : P.karst[5]!, f, 0);
+          const span = Math.max(1, sb - sa), u = (sx - sa) / span;
+          const f = Math.min(3, Math.floor(frac * 3.4));
+          // Preserve sunlit west bevel, moss crown, and cool limestone shadow in the mirrored water
+          const srcCol =
+            s < (k.cap ?? 0) + 0.5 ? P.moss[4]! :
+            u < 0.28 ? P.karst[3]! :
+            u > 0.74 ? P.karst[6]! :
+            P.karst[5]!;
+          const col = dn < 1.2 && hash(Math.floor(lx), row, seed + 37) > 0.45 ? P.karst[7]! : reflOf(srcCol, f, 0);
           b.set(x, y, col);
         }
       }

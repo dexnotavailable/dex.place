@@ -222,6 +222,17 @@
 .pban[data-pcard="yuki"] .pban__b { background: var(--yk-page); color: var(--yk-snow); }
 .pban[data-pcard="yuki"] .pban__hfloat,
 .pban[data-pcard="yuki"] .pban__hero .cart { background: #d8e5f3; }
+.pban[data-pcard="yuki"] .pban__hero {
+  filter:
+    drop-shadow(-2px 0 0 var(--ink))
+    drop-shadow(2px 0 0 var(--ink))
+    drop-shadow(0 -2px 0 var(--ink))
+    drop-shadow(-4px 4px 0 rgb(15 11 24 / 0.55));
+}
+.pban[data-pcard="yuki"] .pban__num {
+  right: calc(var(--hero-r) + var(--hero-w) - 5cqw);
+  opacity: 0.34;
+}
 .pban[data-pcard="yuki"] .pban__scrim { display: none; }
 .pban[data-pcard="yuki"] .pban__no { color: #fff; font-family: var(--yk-mono); font-weight: 700; }
 .pban[data-pcard="yuki"] .pban__top { font-family: var(--yk-mono); }

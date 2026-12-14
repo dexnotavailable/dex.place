@@ -595,7 +595,7 @@ test("pay-once credit packs (Dec 2026): Standard, Pro (Our pick), Ultra via PayP
     const sec = sectionOf(html, "yks--packs");
     assert.match(sec, /<section class="yks yks--packs" id="packs" aria-labelledby="yk-packs"/);
     assert.ok(sec.includes('id="plans"'), "legacy #plans anchor preserved");
-    assert.match(sec, /<h2 class="yks__h" id="yk-packs">.*<span>Credit packs<\/span><span class="sub__aside">03 packs · pay once<\/span><\/h2>/);
+    assert.match(sec, /<h2 class="yks__h" id="yk-packs">.*<span>Credit packs<\/span><\/h2>/);
     assert.ok(sec.includes(YUKI_PACKS_INTRO) && sec.includes(YUKI_PACKS_NOTE));
     const cards = sec.match(/<li class="ykpack [^"]*"[^]*?(?=<li class="ykpack |<\/ul><p class="yks__note">)/g);
     assert.equal(cards.length, 3);
@@ -629,7 +629,7 @@ test("sales and refunds: pay-once terms, consumer-rights final-sale wording, and
   const html = yukiPage(yukiEntry());
   const sec = sectionOf(html, "yks--refunds");
   assert.match(sec, /<section class="yks yks--refunds" id="refunds" aria-labelledby="yk-refunds"/);
-  assert.match(sec, /<span>Sales and refunds<\/span><span class="sub__aside">Pay once<\/span><\/h2>/);
+  assert.match(sec, /<span>Sales and refunds<\/span><\/h2>/);
   assert.equal(sec.match(/<li>/g).length, 4);
   const mail = `<a class="link" href="mailto:${YUKI_CONTACT_EMAIL}">${YUKI_CONTACT_EMAIL}</a>`;
   assert.ok(sec.includes(mail));

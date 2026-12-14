@@ -110,20 +110,17 @@ export const glint = definePainter<GlintP>("sky.glint", {
       if (wave < 0.25) continue;
       const pulse = (wave - 0.25) / 0.75; // 0..1 smooth shimmer envelope
       const driftX = Math.cos(ang + ph * 0.7) * 2.1 + Math.sin(ang * 2 + ph * 1.3) * 0.75;
-      const halfLen = 1 + Math.round(pulse * (2.4 + hash(i, 41, c.seed) * 3.6));
+      // (Round 69 DEX P0) Strictly 1px-tall horizontal sunlit water wavelets (3..7px wide, gentle sideways
+      // drift, translucent sky-jade edges — ZERO vertical/crosswalk streaks or chalk-white blocks!)
+      const halfLen = 1 + Math.round(pulse * (1.2 + hash(i, 41, c.seed) * 1.8));
       const cx = Math.round(c.X(rx + driftX));
       const cy = Math.round(c.Y(ry));
       for (let dx = -halfLen; dx <= halfLen; dx++) {
         const edge = Math.abs(dx) / Math.max(1, halfLen);
-        const col = edge < 0.35 && pulse > 0.65
+        const col = edge < 0.28 && pulse > 0.72
           ? (i % 4 === 0 ? P.ember[0]! : P.cloud[0]!)
-          : edge < 0.7 ? P.cloud[1]! : P.jade[0]!;
+          : edge < 0.62 ? P.cloud[1]! : P.jade[0]!;
         b.set(cx + dx, cy, col);
-      }
-      // Subtle 3px sunlit diamond cross-sparkle on peak gleam
-      if (pulse > 0.76 && (i % 3 === 0)) {
-        b.set(cx, cy - 1, P.cloud[0]!);
-        b.set(cx, cy + 1, P.cloud[1]!);
       }
     }
   },

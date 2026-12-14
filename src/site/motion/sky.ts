@@ -93,12 +93,36 @@ export function initJetty(reduced: MediaQueryList): void {
     if (herT || !sprite || !onScreen || document.hidden || reduced.matches || sprite.frames.length < 2) return;
     herT = window.setTimeout(stepHer, (sprite.ticks[fi]! * 1000) / 60);
   };
+  let animT = 0;
+  let animPhase = 0;
+  const stopSceneAnim = (): void => {
+    if (animT) { clearTimeout(animT); animT = 0; }
+  };
+  const stepScene = (): void => {
+    animT = 0;
+    if (!onScreen || document.hidden || reduced.matches) return;
+    if (!document.documentElement.classList.contains("world-window") && !document.documentElement.hasAttribute("data-moving") && !isScrolling(260)) {
+      animPhase += 0.25;
+      draw();
+    }
+    animT = window.setTimeout(stepScene, 250);
+  };
+  const runSceneAnim = (): void => {
+    if (animT || !onScreen || document.hidden || reduced.matches) return;
+    animT = window.setTimeout(stepScene, 250);
+  };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       if (herT) { clearTimeout(herT); herT = 0; }
+      stopSceneAnim();
     } else {
       runHer();
+      runSceneAnim();
     }
+  });
+  window.addEventListener("pagehide", () => {
+    if (herT) { clearTimeout(herT); herT = 0; }
+    stopSceneAnim();
   });
   let wakeQueued = false;
   let wakeTimer = 0;
@@ -152,6 +176,9 @@ export function initJetty(reduced: MediaQueryList): void {
         // Never spawn the 243 KB kagami worker or 7 WebPs mid-scroll; paint cheap sky/lake backdrop now and wake once stationary
         if (!scene.hasAttribute("data-painted")) draw();
         wakeJetty();
+        runSceneAnim();
+      } else {
+        stopSceneAnim();
       }
       runHer();
     }).observe(scene);
@@ -168,7 +195,7 @@ export function initJetty(reduced: MediaQueryList): void {
     cloudEast: "/art/parts/sky-cumulus-east/00.webp",
     cloudWest: "/art/parts/sky-cumulus-west/00.webp",
     cirrusEast: "/art/parts/sky-cirrus-east/00.webp",
-    storr: "/art/parts/rock-storr-west/00.webp",
+    storr: "/art/parts/rock-storr-east/00.webp",
     bellTop: "/tesu/art/skyisle-bell-top/00.webp",
     bellRoot: "/tesu/art/skyisle-root-bell/00.webp",
     drumTop: "/tesu/art/skyisle-drum-top/00.webp",
@@ -228,13 +255,45 @@ export function initJetty(reduced: MediaQueryList): void {
   };
   // 100-step Bayer4-dithered Shinkai sky ramp (~1.5 RGB per step): eliminates visible horizontal stripes on 2560x1440
   const sky = skyRamp(120).slice(20);
-  const JETTY = { w: 560, water: 34, posts: [[0, 14], [4, 10]] as [number, number][], sag: [[150, 2], [330, 3]] as [number, number][] };
+  const JETTY = { w: 560, water: 37, posts: [[0, 14], [4, 10]] as [number, number][], sag: [[150, 2], [330, 3]] as [number, number][] };
   const toCanvas = (d: CloudDone): { img: HTMLCanvasElement; ax: number; ay: number; rgba: Uint8ClampedArray; w: number; h: number } => {
+    // Scrub detached submerged piling stubs below the deck so zero floating brown pixels ever appear above horizon
+    const rgba = new Uint8ClampedArray(d.rgba);
+    const { w, h, ay } = d;
+    const deckBandBottom = Math.min(h - 1, Math.max(0, Math.round(ay + 8)));
+    const vis = new Uint8Array(w * h);
+    const stack: number[] = [];
+    for (let y = 0; y <= deckBandBottom; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const idx = row + x;
+        if (rgba[idx * 4 + 3]! > 0 && !vis[idx]) {
+          vis[idx] = 1;
+          stack.push(idx);
+        }
+      }
+    }
+    while (stack.length) {
+      const idx = stack.pop()!;
+      const x = idx % w;
+      const y = (idx - x) / w;
+      if (x > 0 && !vis[idx - 1] && rgba[(idx - 1) * 4 + 3]! > 0) { vis[idx - 1] = 1; stack.push(idx - 1); }
+      if (x + 1 < w && !vis[idx + 1] && rgba[(idx + 1) * 4 + 3]! > 0) { vis[idx + 1] = 1; stack.push(idx + 1); }
+      if (y > 0 && !vis[idx - w] && rgba[(idx - w) * 4 + 3]! > 0) { vis[idx - w] = 1; stack.push(idx - w); }
+      if (y + 1 < h && !vis[idx + w] && rgba[(idx + w) * 4 + 3]! > 0) { vis[idx + w] = 1; stack.push(idx + w); }
+    }
+    for (let y = deckBandBottom + 1; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        const idx = row + x;
+        if (!vis[idx] && rgba[idx * 4 + 3]! > 0) rgba[idx * 4 + 3] = 0;
+      }
+    }
     const img = document.createElement("canvas");
-    img.width = d.w;
-    img.height = d.h;
-    img.getContext("2d")!.putImageData(new ImageData(d.rgba as Uint8ClampedArray<ArrayBuffer>, d.w, d.h), 0, 0);
-    return { img, ax: d.ax, ay: d.ay, rgba: d.rgba, w: d.w, h: d.h };
+    img.width = w;
+    img.height = h;
+    img.getContext("2d")!.putImageData(new ImageData(rgba as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
+    return { img, ax: d.ax, ay: d.ay, rgba, w, h };
   };
   let skyCacheKey = "";
   let skyCanvas: HTMLCanvasElement | null = null;
@@ -386,16 +445,19 @@ export function initJetty(reduced: MediaQueryList): void {
     };
 
     const cloudScale = W >= 500 ? 0.5 : 0.25;
-    drawHorizonSprite(loaded.cirrusEast, W * 0.48, horizon * 0.34, cloudScale, 0.08, 0);
-    drawHorizonSprite(loaded.cloudWest, W * 0.14, horizon + 10, cloudScale, 0.10, 0.20);
-    drawHorizonSprite(loaded.cloudMain, W * 0.34, horizon + 8, cloudScale, 0.04, 0.22);
-    drawHorizonSprite(loaded.cloudEast, W * 0.78, horizon + 12, cloudScale, 0.08, 0.18);
+    const cDrift = reduced.matches ? 0 : Math.round(Math.sin(animPhase * 0.45) * 6);
+    const cDrift2 = reduced.matches ? 0 : Math.round(Math.cos(animPhase * 0.35) * 5);
+    const isleBob = reduced.matches ? 0 : Math.round(Math.sin(animPhase * 1.1) * 2);
+    drawHorizonSprite(loaded.cirrusEast, W * 0.48 + cDrift2, horizon * 0.34, cloudScale, 0.08, 0);
+    drawHorizonSprite(loaded.cloudWest, W * 0.14 + cDrift, horizon + 10, cloudScale, 0.10, 0.20);
+    drawHorizonSprite(loaded.cloudMain, W * 0.34 + cDrift, horizon + 8, cloudScale, 0.04, 0.22);
+    drawHorizonSprite(loaded.cloudEast, W * 0.78 - cDrift2, horizon + 12, cloudScale, 0.08, 0.18);
 
-    // Distant hazy karst ridge + floating Bell & Drum Sky Palaces over the far water (sink jagged storr base solidly into waterline)
+    // Distant hazy karst ridge + floating Bell & Drum Sky Palaces (clean 0.5x / 1x integer scales: zero mixels!)
     const peakScale = W >= 500 ? 0.5 : 0.25;
     drawHorizonSprite(loaded.storr, W * 0.66, horizon + Math.round(30 * peakScale), peakScale, 0.40, 0.18);
     if (loaded.drumTop && loaded.drumRoot && !stacked) {
-      const dScale = 0.78;
+      const dScale = 0.5;
       const dtw = Math.max(14, Math.round(loaded.drumTop.naturalWidth * dScale));
       const dth = Math.max(14, Math.round(loaded.drumTop.naturalHeight * dScale));
       const drw = Math.max(14, Math.round(loaded.drumRoot.naturalWidth * dScale));
@@ -403,12 +465,12 @@ export function initJetty(reduced: MediaQueryList): void {
       const dTopC = crisp(loaded.drumTop, dtw, dth, 0.30);
       const dRootC = crisp(loaded.drumRoot, drw, drh, 0.34);
       const dx = Math.round(W * 0.40);
-      const dy = Math.max(dTopC.height + 16, Math.round(horizon * 0.38));
+      const dy = Math.max(dTopC.height + 16, Math.round(horizon * 0.38)) - isleBob;
       ctx.drawImage(dRootC, dx - Math.round(dRootC.width / 2), dy - Math.round(2 * dScale));
       ctx.drawImage(dTopC, dx - Math.round(dTopC.width / 2), dy - dTopC.height + Math.round(6 * dScale));
     }
     if (loaded.bellTop && loaded.bellRoot) {
-      const bScale = stacked || horizon < 260 ? 0.5 : 0.75;
+      const bScale = stacked || horizon < 280 ? 0.5 : 1;
       const tw = Math.max(16, Math.round(loaded.bellTop.naturalWidth * bScale));
       const th = Math.max(16, Math.round(loaded.bellTop.naturalHeight * bScale));
       const rw = Math.max(16, Math.round(loaded.bellRoot.naturalWidth * bScale));
@@ -417,7 +479,7 @@ export function initJetty(reduced: MediaQueryList): void {
       const rootC = crisp(loaded.bellRoot, rw, rh, 0.24);
       const ix = Math.round(W * (stacked ? 0.64 : 0.56));
       const minY = topC.height + 16;
-      const iy = Math.max(minY, Math.round(horizon * 0.44));
+      const iy = Math.max(minY, Math.round(horizon * 0.48)) + isleBob;
       ctx.drawImage(rootC, ix - Math.round(rootC.width / 2), iy - Math.round(3 * bScale));
       ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(6 * bScale));
     }
@@ -428,51 +490,69 @@ export function initJetty(reduced: MediaQueryList): void {
     ctx.fillStyle = "rgba(242, 251, 255, 0.25)";
     ctx.fillRect(0, horizon + 1, W, 4);
 
-    // Sunlit horizontal mirror-lake shimmer bands (crisp pixel lines, denser near foreground)
+    // Sunlit strictly-horizontal 1px mirror-lake wavelets (zero vertical/diagonal camera-dashing lines, gentle sideways shimmer)
     let seed = 17;
     const rnd = (): number => ((seed = (seed * 16807) % 2147483647) / 2147483647);
     const lakeH = Math.max(1, H - horizon);
+    const glintShift = reduced.matches ? 0 : Math.round(Math.sin(animPhase * 1.4) * 3);
     for (let kRow = 0; kRow < 28; kRow++) {
       const f = (kRow + 0.5) / 28;
       const y = horizon + 2 + Math.round(f * f * (lakeH - 4));
       const count = 2 + Math.round(f * (W / 180));
       for (let i = 0; i < count; i++) {
-        const len = Math.round((8 + rnd() * 26) * (0.5 + f));
-        const x = Math.floor(rnd() * Math.max(1, W - len));
-        ctx.fillStyle = rnd() < 0.65 ? "rgba(244,252,255,0.58)" : "rgba(176,226,238,0.40)";
+        const len = Math.round((8 + rnd() * 22) * (0.5 + f));
+        const x = Math.floor(rnd() * Math.max(1, W - len)) + (kRow % 2 ? glintShift : -glintShift);
+        ctx.fillStyle = rnd() < 0.65 ? "rgba(244,252,255,0.56)" : "rgba(176,226,238,0.38)";
         ctx.fillRect(x, y, len, 1);
       }
     }
 
-    // Mossy shoreline cove anchoring the far-right water edge on wide desktop (kept off stacked mobile so the
-    // right jetty piling & its mirror-lake reflection sit unobstructed over calm water)
+    // Mossy shoreline cove seated flush at horizon on wide desktop (zero mid-water floating bottom cut)
     if (loaded.cove && !stacked) {
       const cScale = W >= 700 ? 1 : 0.5;
       const cw = Math.round(loaded.cove.naturalWidth * cScale);
       const ch = Math.round(loaded.cove.naturalHeight * cScale);
       const cc = crisp(loaded.cove, cw, ch, 0.08);
       const cx = W - cw + 6;
-      const cy = Math.round(horizon + Math.min(26, lakeH * 0.22) - ch * 0.82);
-      const coveWaterY = cy + ch - 2;
+      const cy = Math.round(horizon - ch * 0.86);
+      const coveWaterY = horizon;
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, coveWaterY, W, H - coveWaterY);
       ctx.clip();
-      ctx.globalAlpha = 0.22;
+      ctx.globalAlpha = 0.24;
       ctx.translate(0, coveWaterY);
-      ctx.scale(1, -0.45);
+      ctx.scale(1, -0.48);
       ctx.translate(0, -coveWaterY);
       ctx.drawImage(cc, cx, cy);
       ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, W, coveWaterY + 1);
+      ctx.clip();
       ctx.drawImage(cc, cx, cy);
+      ctx.restore();
     }
 
     if (loaded.lotus && lakeH >= 24) {
-      const lScale = W >= 500 ? 0.5 : 0.35;
+      const lScale = 0.5;
       const lw = Math.max(12, Math.round(loaded.lotus.naturalWidth * lScale));
       const lh = Math.max(8, Math.round(loaded.lotus.naturalHeight * lScale));
       const lc = crisp(loaded.lotus, lw, lh, 0.04);
-      ctx.drawImage(lc, Math.round(W * (stacked ? 0.72 : 0.58)), Math.round(horizon + lakeH * 0.28));
+      const lx = Math.round(W * (stacked ? 0.72 : 0.58));
+      const ly = Math.round(horizon + lakeH * 0.28);
+      const lWaterY = ly + lh - 1;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, lWaterY, W, H - lWaterY);
+      ctx.clip();
+      ctx.globalAlpha = 0.28;
+      ctx.translate(0, lWaterY);
+      ctx.scale(1, -0.60);
+      ctx.translate(0, -lWaterY);
+      ctx.drawImage(lc, lx, ly);
+      ctx.restore();
+      ctx.drawImage(lc, lx, ly);
     }
 
     const deckY = horizon - JETTY.water;

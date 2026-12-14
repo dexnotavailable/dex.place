@@ -586,8 +586,9 @@ export function initColumn(reduced: MediaQueryList): void {
     if (cover < 0.98) startMark();
     // opened covered (a deep link, a restored scroll): no mark now, so nothing waits for one
     else if (!intro) quietDone();
-    // scrolled past halfway while "dex" was still drawing off-screen: release the world & windows immediately
-    if (cover >= 0.5 && !markDone) { markDone = true; quietDone(); }
+    // Release world & windows as soon as the user begins scrolling off y=0 (cover >= 0.02) so #projects paints
+    // immediately from prewarmed RAM before rising into view (kills the 255ms mid-wheel burst at 50% scroll).
+    if (cover >= 0.02 && !markDone) { markDone = true; quietDone(); }
     // eager background world warm-up once near Way-4 (#jetty) AND scroll has genuinely settled (>= 650 ms uninterrupted
     // quiet frames), so brief bottom bounces (e.g. scrollWarmGpu turnaround) never trigger a mid-scroll /tesu/ WebGL
     // mount while real Way-4 arrivals still warm promptly right after landing.
@@ -890,7 +891,7 @@ export function initColumn(reduced: MediaQueryList): void {
   // (shaves a full rAF off #projects hero window first-paint without affecting y=0 "dex" drawing).
   const checkEarlyMark = (): void => {
     if (markDone) return;
-    if (coverOf() >= 0.5) {
+    if (coverOf() >= 0.02) {
       markDone = true;
       quietDone();
       window.removeEventListener("scroll", checkEarlyMark);

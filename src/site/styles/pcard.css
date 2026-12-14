@@ -66,8 +66,8 @@
   aspect-ratio: 2 / 3;
   color: #fff;
   background: var(--ink);
-  border: 0;
-  box-shadow: 0 10px 28px rgb(15 11 24 / 0.20);
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
   scroll-margin-top: calc(var(--hdr-h) + var(--s-5));
   view-timeline: --pcard block;
 }

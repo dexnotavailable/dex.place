@@ -5441,3 +5441,87 @@ test("Round 68 A2: Dynamic multi-layer drifting clouds (0 static openingSky clou
   const spFrs = paintFrames("op.spring", { mw: 18, mh: 12, w: 14, drop: 120, fallOnly: true }, 4);
   assert.ok(diffPx(spFrs[0], spFrs[2]) >= 80, `op.spring fall frame 0 vs 2 must differ cleanly (no 2f shimmer! got ${diffPx(spFrs[0], spFrs[2])})`);
 });
+
+test("Round 69 A3: Zero camera-dashing water lines (strict 1-art-px horizontal glints), open-span jetty smear suppression & organic shore depth contours", async () => {
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  // 1. True perspective-depth single-row lane crossing + screen-aligned xArt horizontal wavelets (0 camera-dashing lines!)
+  assert.ok(!atmosSrc.includes("600.0 * uZ / sPrev"), "WATER_FS must never use broken 600*uZ/sPrev depth formula");
+  for (const token of [
+    "float xArt = pc.x + floor(uCx * s / uCell + 0.5);",
+    "float zzPrev = 600.0 * (1.0 / sPrev - 1.0 / uZ + 1.0);",
+    "float dzRow = zzPrev - zz;",
+    "if (dzRow > 0.0 && laneFade > 0.01 && floor(zzPrev / gz) != gcz)",
+    "float dashPx = 3.0 + 4.5 * hash2(",
+    "if (dzSun > 0.0 && glFade > 0.01 && floor(zA / LW) != lane)",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R69 horizontal glint contract: ${token}`);
+  }
+  // 2. Open-span jetty deck reflection smear suppression (pilings & actors spared) + multi-octave shore contour wobble
+  for (const token of [
+    "float dPlayW = dPlay / max(0.25, uZ * uLens);",
+    "float warmDeck = smoothstep(0.05, 0.16, refl.r - refl.b);",
+    "vec3 underShade = mix(body, uDeep * vec3(0.80, 0.90, 0.98), 0.34);",
+    "float dEndW = dEnd + 18.0 * (vnoise(vec2(zz / 6.0, 2.1)) - 0.5)",
+    "quant(shallowBelt * mix(0.36, 0.78, wideAmt), 8.0, dpc)",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R69 jetty/shore water contract: ${token}`);
+  }
+  // 3. sky.glint paints strictly 1px-tall horizontal wavelets (zero vertical cross-sparkles, zero P.ink)
+  const inkSet = new Set(P.ink);
+  for (let f = 0; f < 8; f++) {
+    const buf = paintBox("sky.glint", { w: 180, h: 40, count: 10, frame: f }, 1, -100, -24, 200, 48);
+    let lit = 0;
+    for (let y = 0; y < buf.h; y++) {
+      for (let x = 0; x < buf.w; x++) {
+        const v = buf.px[y * buf.w + x];
+        if (!v) continue;
+        lit++;
+        assert.ok(!inkSet.has(v), "sky.glint must never paint P.ink");
+      }
+    }
+    assert.ok(lit > 0, `sky.glint frame ${f} must paint sunlit horizontal wavelets`);
+  }
+  const waterSrc = readFileSync(new URL("./water.ts", import.meta.url), "utf8");
+  assert.ok(!waterSrc.includes("b.set(cx, cy - 1"), "sky.glint must not paint vertical cross-sparkle spikes");
+});
+
+test("Round 69 A4: IRL-inspired curl-advected mountain valley mist & fog physics (0 Bayer polka-dot carpets, organic lateral feathering, sunlit rim to cool valley depth)", () => {
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  const mistStart = atmosSrc.indexOf("const MIST_FS =");
+  const fogStart = atmosSrc.indexOf("const FOG_FS =");
+  const waterStart = atmosSrc.indexOf("const WATER_FS =");
+  assert.ok(mistStart > 0 && fogStart > mistStart && waterStart > fogStart, "MIST_FS, FOG_FS, WATER_FS sections present");
+  const mistSrc = atmosSrc.slice(mistStart, fogStart);
+  const fogSrc = atmosSrc.slice(fogStart, waterStart);
+
+  // 1. MIST_FS: curl advection, domain-warped organic ends, warm sunlit crest -> cool valley shadow, zero Bayer grid
+  for (const token of [
+    "float eWarp =",
+    "float ends = smoothstep(0.0, 185.0, min(p.x - uSpan.x, uSpan.y - p.x) + eWarp);",
+    "vec2 curl = vec2(psiY - psi0, psi0 - psiX)",
+    "float billow = n1 * 0.52 + n2 * 0.32 + n3 * 0.16;",
+    "vec3 coolDepth =",
+    "vec3 warmRim =",
+  ]) {
+    assert.ok(mistSrc.includes(token), `MIST_FS missing R69 curl-advected mist feature: ${token}`);
+  }
+  assert.ok(!mistSrc.includes("bayer4("), "MIST_FS must never render Bayer polka-dot carpets");
+
+  // 2. FOG_FS: curl-advected 3-octave billows, sunlit rim -> cool depth, zero Bayer polka-dot carpet in seamd
+  for (const token of [
+    "float fPsi0 =",
+    "float bpx = px + (fPsiY - fPsi0)",
+    "float bup = up + (fPsi0 - fPsiX)",
+    "vec3 coolDepth =",
+    "vec3 warmRim =",
+  ]) {
+    assert.ok(fogSrc.includes(token), `FOG_FS missing R69 curl-advected fog feature: ${token}`);
+  }
+  assert.ok(!fogSrc.includes("bayer4("), "FOG_FS seamd must not paint wide 4x4 Bayer polka-dot calibration grids");
+
+  // 3. drawMist scissor expands past domain-warped mist tongues & syncs reduced-motion scale; sprites.ts culls Walker east of 165 H
+  assert.ok(atmosSrc.includes("Math.floor(span[0]) - 104") && atmosSrc.includes("Math.ceil(span[1]) + 104"), "drawMist expands scissor past warped mist tongues");
+  assert.ok(atmosSrc.includes("gl.uniform1f(u.uTime!, (time * getMotionScale()) % 4096);"), "drawMist scales time by getMotionScale() for reduced-motion");
+  const spritesSrc = readFileSync(new URL("../../../render/sprites.ts", import.meta.url), "utf8");
+  assert.ok(spritesSrc.includes('cam.cx > 15840 && (def.id.startsWith("walker") || def.kind === "op.wade")'), "sprites.ts culls Kagami Walker/wade/skirts east of 165 H (Prize Court)");
+});

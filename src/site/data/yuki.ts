@@ -66,15 +66,6 @@ export interface YukiShot {
 
 export const YUKI_SHOTS: readonly YukiShot[] = [
   {
-    id: "workspace",
-    src: "/site/yuki/app-workspace.webp",
-    w: 1440,
-    h: 900,
-    label: "Desktop workspace",
-    caption: "YUKI for Windows with studio dock, tabbed chats, and quick mode switcher.",
-    alt: "Screenshot of the YUKI Windows desktop app showing the dark workspace, studio sidebar, chat tabs, and composer bar.",
-  },
-  {
     id: "site",
     src: "/site/yuki/site-hero.webp",
     w: 1280,
@@ -91,6 +82,15 @@ export const YUKI_SHOTS: readonly YukiShot[] = [
     label: "Pay-once packs",
     caption: "Standard, Pro, and Ultra credit packs with no recurring subscriptions.",
     alt: "Screenshot of the yukiai.app Packs section showing Standard, Pro, and Ultra pay-once credit packs.",
+  },
+  {
+    id: "cube",
+    src: "/site/yuki/hero-1280.webp",
+    w: 1280,
+    h: 800,
+    label: "Studio cube",
+    caption: "Official Blender snow-cube artwork for YUKI for Windows and YUKI on the web.",
+    alt: "Official wide 3D Blender snow-cube render displaying Yuki's portrait in sunlit winter snow.",
   },
 ];
 

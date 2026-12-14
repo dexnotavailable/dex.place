@@ -13,7 +13,7 @@ import { docsSection } from "./docs.ts";
 import { donateSection } from "./donate.ts";
 import { downloadsSection, retiredNote } from "./downloads.ts";
 import { gallerySection } from "./gallery.ts";
-import { button, counter, icon, pageHead, sectionHead, tile } from "./glyphs.ts";
+import { button, icon, pageHead, sectionHead, tile } from "./glyphs.ts";
 import { bannerHeader, projectBanners } from "./pbanner.ts";
 import { primaryAction, projectCards } from "./pcard.ts";
 import { cx, esc, pad2 } from "./html.ts";
@@ -213,12 +213,11 @@ function others(p: Project): string {
 }
 
 export function projectPage(p: Project): string {
-  const at = projects.indexOf(p);
-  // the deep pages' kicker (render/deep.ts): the way back as breadcrumbs, the project's place among the three
+  // the deep pages' kicker (render/deep.ts): the way back as breadcrumbs
   const crumbs =
     `<div class="dh__kicker">${tile("grid", p.tone, "s")}<span class="dh__slash" aria-hidden="true">//</span>` +
     `<nav class="dh__crumbs" aria-label="Breadcrumb"><a href="/projects/">Projects</a></nav>` +
-    `<span class="dh__rule" aria-hidden="true"></span>${counter(at + 1, projects.length, "dh__aside")}</div>`;
+    `<span class="dh__rule" aria-hidden="true"></span></div>`;
   return (
     `<div class="page page--project">` +
     `<div class="wrap">` +

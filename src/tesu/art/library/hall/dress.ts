@@ -143,7 +143,8 @@ export function dressHall(b: WorldBuilder): void {
   b.piece("play", "hall.gallery", GX0, GY, { w: X(23.8) - GX0, depth: D, posts: postsO.map((o) => X(o) - GX0), drop: FY - GY, pillar: [-h(50), 0], at: at(GX0, GY) }, { z: 2 });
   // (round 2) the balustrade stops at the stair's head newel
   const sx0 = st.pts[0]!, sy0 = st.pts[1]!;
-  b.piece("front", "hall.balustrade", GX0 + h(0.2), GY, { w: sx0 - h(0.12) - (GX0 + h(0.2)), h: Math.round(0.64 * H), at: at(GX0 + h(0.2), GY) }, { z: 1 });
+  // Round 69 (W-HUNT-69-03 #3): Lower Hall 2F balustrade (~40px) so Zhusha & Hayate read cleanly waist-up!
+  b.piece("front", "hall.balustrade", GX0 + h(0.2), GY, { w: sx0 - h(0.12) - (GX0 + h(0.2)), h: Math.round(0.42 * H), at: at(GX0 + h(0.2), GY) }, { z: 1 });
 
   // --- the stair (round 2, W1-1): two flights and a landing on posts read from the walk; under it the bay's post
   // and a stair post with knee braces, stepped shelves over the docs shelf, the nook under the landing, a
@@ -437,10 +438,10 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // (round 3, W1-2) the ring starts just past the gong tower's east post: its west banner pole would stand in the
   // tower's foot, so the tower is the ring's west marker (poles: [west, east])
   const ringPoles: [boolean, boolean] = [!(o.ring && o.ring[0] - h(0.52) < o.gongX + h(1.6)), true];
-  // (round 8: split side-on ring cleanly across "play" back-layer behind Zhusha/Lion & "front" curb/low-rope in front of them!)
+  // (round 8 + Round 69 W-HUNT-69-02: pass stair well opening to front ring curb so descending prow-stair never gets neck-sliced!)
   if (o.ring) {
     b.piece("play", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "back" }, { z: 2.4, reflect: false });
-    b.piece("front", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "front" }, { z: 2, reflect: false });
+    b.piece("front", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "front", well: [WELL0 - o.ring[0], WELL1 - o.ring[0]] }, { z: 2, reflect: false });
   }
 
   // --- the foundation under the floor's front edge, the stairwell's mouth left open
@@ -459,45 +460,39 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   b.piece("play", "court.gatehouse", ghX, Y, { w: ghW, h: ghH }, { z: 3 });
   b.sprite({ id: "court-gatehouse-lanterns", plane: "play", kind: "court.gatehouselanterns", x: ghX, y: Y, p: { w: ghW, h: ghH }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7760 });
 
-  // --- the Prize Board under the newest release's banner (YUKI) + live swaying eave lanterns (Round 26 P6)
+  // --- the Prize Board (Round 69 W-HUNT-69-09: upgraded to 1:1 pixel-snapped NB3 jade-roofed imperial board!)
   const pb = usable(b, "prize-board");
   const pbX = (pb.x0 + pb.x1) / 2;
-  b.piece("play", "court.board", pbX, Y, { plaques: ["yuki"], noLanterns: true }, { z: 4 });
-  b.sprite({ id: "court-board-lanterns", plane: "play", kind: "court.boardlanterns", x: pbX, y: Y, p: {}, frames: 8, fps: 5, reflect: false });
-  // Round 59 P39: Twin bronze wind-bells bolted 0px flush onto Prize Board jade roof horns (31px clear of red eave lanterns!)
-  {
-    const pbSpan = 1.57 * H, pbRh = 0.42 * H, pbEave = -2.60 * H;
-    const pbAdx = pbSpan + Math.min(11, pbRh * 0.24) - 4.5;
-    const pbAxN = Math.min(1.12, pbAdx / pbSpan);
-    const pbHookY = Math.round(Y + pbEave - pbRh * 0.25 * Math.pow(Math.max(0, pbAxN - 0.54) / 0.46, 2.2) + 0.5);
-    b.sprite({ id: "court-board-bell-w", plane: "play", kind: "op.eavebell", x: Math.round(pbX - pbAdx), y: pbHookY, p: { phase: 0.14, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8003 });
-    b.sprite({ id: "court-board-bell-e", plane: "play", kind: "op.eavebell", x: Math.round(pbX + pbAdx), y: pbHookY, p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8004 });
-  }
+  b.piece("play", "court.board", pbX, Y, { plaques: ["yuki"], noLanterns: true, artReplaced: true }, { z: 4 });
+  b.sprite({
+    id: "court-prize-board-art", plane: "play", kind: "frames", x: pbX, y: Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/court-prize-board/" }], reach: 420 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8080,
+  });
+  b.sprite({ id: "court-board-lanterns", plane: "play", kind: "court.boardlanterns", x: pbX, y: Y, p: {}, frames: 8, fps: 5, hidden: true, reflect: false });
+  // Round 59 P39 + Round 69: Twin bronze wind-bells bolted 0px flush onto NB3 Prize Board jade roof horns (38px clear of lanterns!)
+  b.sprite({ id: "court-board-bell-w", plane: "play", kind: "op.eavebell", x: Math.round(pbX - 165), y: Math.round(Y - 216), p: { phase: 0.14, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8003 });
+  b.sprite({ id: "court-board-bell-e", plane: "play", kind: "op.eavebell", x: Math.round(pbX + 165), y: Math.round(Y - 216), p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8004 });
 
-  // --- Bao's gong tower and the gong (a sprite the bout drives: gongFrame in index.ts)
-  const gongY = h(1.45), gr = Math.round(0.72 * H);
-  // (round 2, W1-7) a shorter tower with a crown: whole in court-arrive and court-bout (its finial ~7.2 H up)
-  b.piece("play", "court.gongtower", o.gongX, Y, { h: h(6.3), half: h(1.05), gongY, crown: true, storey: 1.55, noMallet: true }, { z: 3 });
-  const beamUnder = Y - gongY - h(1.32);
-  b.sprite({ id: "gong", plane: "play", kind: "court.gong", x: o.gongX, y: beamUnder, p: { r: gr, cord: (Y - gongY - gr) - beamUnder }, frames: 12, frame: 0, reflect: false });
-  // Placed after `gong` (explicit seed -> 0 seed shift!) so sunlit bronze sheen & cord shimmer layer cleanly over the gong
-  b.sprite({ id: "court-gong-life", plane: "play", kind: "court.gonglife", x: o.gongX, y: Y, p: { half: h(1.05), gongY, h: h(6.3), storey: 1.55 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7670 });
-  // Round 59 P39: Twin bronze wind-bells bolted 0px flush onto Bao's Gong Tower mid upturned jade roof horns
-  {
-    const gtSpan = h(1.05) * 0.62 + 0.55 * H, gtRh = 0.55 * H, gtEave = -4.75 * H;
-    const gtAdx = gtSpan + Math.min(11, gtRh * 0.24) - 4.5;
-    const gtAxN = Math.min(1.12, gtAdx / gtSpan);
-    const gtHookY = Math.round(Y + gtEave - gtRh * 0.25 * Math.pow(Math.max(0, gtAxN - 0.54) / 0.46, 2.2) + 0.5);
-    b.sprite({ id: "court-gong-bell-mid-w", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX - gtAdx), y: gtHookY, p: { phase: 0.26, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8001 });
-    b.sprite({ id: "court-gong-bell-mid-e", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX + gtAdx), y: gtHookY, p: { phase: 0.74, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8002 });
-    // Grand Milestone Round 60 P40: Complete Bao's 2-tier Gong Tower silhouette with twin top crown jade-horn wind-bells (0px flush!)
-    const gtTopSpan = h(1.05) * 0.62 + 0.6 * H, gtTopRh = 0.52 * H, gtTopEave = -h(6.3) + 0.06 * H;
-    const gtTopAdx = gtTopSpan + Math.min(11, gtTopRh * 0.24) - 4.5;
-    const gtTopAxN = Math.min(1.12, gtTopAdx / gtTopSpan);
-    const gtTopHookY = Math.round(Y + gtTopEave - gtTopRh * 0.25 * Math.pow(Math.max(0, gtTopAxN - 0.54) / 0.46, 2.2) + 0.5);
-    b.sprite({ id: "court-gong-bell-top-w", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX - gtTopAdx), y: gtTopHookY, p: { phase: 0.42, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8007 });
-    b.sprite({ id: "court-gong-bell-top-e", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX + gtTopAdx), y: gtTopHookY, p: { phase: 0.88, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8008 });
-  }
+  // --- Bao's Gong Tower & live 12-frame swinging bronze gong (Round 69 W-HUNT-69-09: 1:1 NB3 Foxiang-Ge tower + dragon gong!)
+  const gongY = h(1.45);
+  b.piece("play", "court.gongtower", o.gongX, Y, { h: h(6.3), half: h(1.05), gongY, crown: true, storey: 1.55, noMallet: true, artReplaced: true }, { z: 3 });
+  b.sprite({
+    id: "court-gong-tower-art", plane: "play", kind: "frames", x: o.gongX, y: Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/court-gong-tower/" }], reach: 640 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8081,
+  });
+  b.sprite({
+    id: "gong", plane: "play", kind: "frames", x: o.gongX, y: Math.round(Y - 163),
+    p: { sets: [{ level: 1.0, base: "/art/parts/court-gong/" }], reach: 260 },
+    frames: 12, frame: 0, reflect: false,
+  });
+  b.sprite({ id: "court-gong-life", plane: "play", kind: "court.gonglife", x: o.gongX, y: Y, p: { half: h(1.05), gongY, h: h(6.3), storey: 1.55 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7670 });
+  // Round 59/60 + Round 69: 4 bronze wind-bells bolted 0px flush onto NB3 Gong Tower mid & top jade roof horns!
+  b.sprite({ id: "court-gong-bell-mid-w", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX - 208), y: Math.round(Y - 252), p: { phase: 0.26, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8001 });
+  b.sprite({ id: "court-gong-bell-mid-e", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX + 208), y: Math.round(Y - 252), p: { phase: 0.74, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8002 });
+  b.sprite({ id: "court-gong-bell-top-w", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX - 157), y: Math.round(Y - 460), p: { phase: 0.42, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8007 });
+  b.sprite({ id: "court-gong-bell-top-e", plane: "play", kind: "op.eavebell", x: Math.round(o.gongX + 157), y: Math.round(Y - 460), p: { phase: 0.88, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8008 });
 
   // --- lantern pillars behind the ring, newels at the stair's mouth, two near pillars that
   // stand at the frame's edges in a bout (P5, play zoom only)
@@ -512,8 +507,8 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     lpIdx++;
   }
   for (const x of [WELL0 - h(0.25), WELL1 + h(0.25)]) if (!inRing(x)) b.piece("play", "court.newel", x, Y, { h: h(0.95) }, { z: 3 });
-  // (round 8: place both foreground ring corner lantern newels on "front" z: 2.5 so both Zhusha & the Lion fight cleanly INSIDE the 3D ring!)
-  if (o.ring) for (const x of [o.ring[0] - h(0.16), o.ring[1] + h(0.16)]) b.piece("front", "court.newel", x, Y + h(0.13), { h: h(0.6) }, { z: 2.5, reflect: false });
+  // Round 69 (W-HUNT-69-02 #2): Keep ring corner lantern newels on `play` (z: 2.6) so they never bury Zhusha on the main walk!
+  if (o.ring) for (const x of [o.ring[0] - h(0.16), o.ring[1] + h(0.16)]) b.piece("play", "court.newel", x, Y + h(0.13), { h: h(0.6) }, { z: 2.6, reflect: false });
   // the near plane frames the bottom corners with cliff pines growing out of the rock under
   // the prow; their crowns top out just below the floor line, so they never cover her or a
   // service (GDK A.1: P5 never hides what matters). The bout's sides are framed by the hall's
@@ -584,8 +579,9 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // --- the tip: a bench, the stone rail she cannot pass, and past it the Prow Leap
   const leapW = b.def.walks.find((w) => w.name === "prow-leap");
   const railEnd = leapW ? leapW.pts[0]! - h(0.15) : CX1;
+  // Round 69 (W-HUNT-69-02 #3): Move Prow stone rail to `play` (z: 2) behind Zhusha & court.bench (z: 4) so it never cages her!
   b.piece("play", "court.bench", CX1 - h(1.75), Y, { w: 96 }, { z: 4 });
-  b.piece("front", "court.rail", CX1 - h(1.4), Y, { w: railEnd - (CX1 - h(1.4)), h: Math.round(0.62 * H) }, { z: 2 });
+  b.piece("play", "court.rail", CX1 - h(1.4), Y, { w: railEnd - (CX1 - h(1.4)), h: Math.round(0.62 * H) }, { z: 2 });
   if (leapW) {
     const lx0 = leapW.pts[0]!, lx1 = leapW.pts[leapW.pts.length - 2]!;
     b.piece("play", "court.leap", lx0 - h(0.1), Y, { w: lx1 - lx0 + h(0.1) }, { z: 3 });

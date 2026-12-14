@@ -2218,39 +2218,16 @@ test("Round 49 W28: The Peak wind-swaying summit pines & eastern terrace/root mo
 test("Round 50 W29: Kagami Lift-Tower Great Pine & Prize Court East Launch Pine live breeze flex (0 ghost doubles, 0 P.ink)", () => {
   const world = buildWorld();
 
-  // 1. Kagami Lift-Tower Great Pine: static lower trunk at z:1 behind op.landing + live 8f @ 4fps canopy reflected in Kagami Lake
-  const oldJettyPine = world.pieces.filter((p) => p.kind === "op.pine" && p.x >= 107 * 96 && p.x <= 110 * 96);
-  assert.equal(oldJettyPine.length, 0, `W29 zero static op.pine ghost double at Kagami Lift Tower (got ${oldJettyPine.length})`);
-  const trunkPiece = world.pieces.find((p) => p.kind === "peakpine" && p.p?.part === "trunk" && p.x >= 107 * 96 && p.x <= 110 * 96);
-  assert.ok(trunkPiece && trunkPiece.z === 1 && trunkPiece.p?.splitU === 0.46, "W29 Kagami Great Pine lower trunk piece baked at z:1 behind op.landing");
-  const canopyIdx = world.sprites.findIndex((s) => s.id === "kagami-great-pine-canopy");
+  // 1. Kagami Lift-Tower Great Pine: upgraded in Round 69 to crisp 1:1 NB3 pixel-art `kagami-great-east-pine`
+  //    (zero static op.pine or procedural peakpine worm-trunk at 108.72 H, registered BEFORE lift-top-station, reflect: true!)
+  const oldJettyPine = world.pieces.filter((p) => (p.kind === "op.pine" || p.kind === "peakpine") && p.x >= 107 * 96 && p.x <= 110 * 96);
+  assert.equal(oldJettyPine.length, 0, `W29/R69 zero old procedural pine at Kagami Lift Tower (got ${oldJettyPine.length})`);
+  const greatPineIdx = world.sprites.findIndex((s) => s.id === "kagami-great-east-pine");
   const liftIdx = world.sprites.findIndex((s) => s.id === "lift-top-station");
-  assert.ok(canopyIdx >= 0 && canopyIdx < liftIdx, `W29 kagami-great-pine-canopy registered BEFORE lift-top-station (${canopyIdx} < ${liftIdx})`);
-  const canopy = world.sprites[canopyIdx];
-  assert.ok(canopy.plane === "play" && canopy.kind === "peakpine" && canopy.p?.part === "canopy" && canopy.frames === 8 && canopy.fps === 4 && canopy.reflect === true, "W29 kagami-great-pine-canopy configured cleanly with live lake reflection");
-  {
-    const bb = painter("peakpine").bounds(canopy.p);
-    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
-    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
-    painter("peakpine").paint(ctxFor(f0, 1, 0, 0, canopy.seed), { ...canopy.p, frame: 0 });
-    painter("peakpine").paint(ctxFor(f2, 1, 0, 0, canopy.seed), { ...canopy.p, frame: 2 });
-    let diff = 0, inkPx = 0, seamDiff = 0;
-    const seamY = -canopy.p.h * 0.72 * canopy.p.splitU;
-    for (let y = 0; y < f0.h; y++) {
-      const ly = f0.oy + y + 0.5;
-      for (let x = 0; x < f0.w; x++) {
-        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
-        if (v0 === P.ink || v2 === P.ink) inkPx++;
-        if (v0 !== v2) {
-          diff++;
-          if (ly >= seamY - 2) seamDiff++;
-        }
-      }
-    }
-    assert.equal(inkPx, 0, `W29 kagami-great-pine-canopy paints 0 P.ink (got ${inkPx})`);
-    assert.equal(seamDiff, 0, `W29 kagami-great-pine-canopy trunk scarf-joint stays 0px locked (seamDiff=${seamDiff})`);
-    assert.ok(diff >= 10000, `W29 kagami-great-pine-canopy sweeps smoothly f0->f2 (diff=${diff}px)`);
-  }
+  assert.ok(greatPineIdx >= 0 && greatPineIdx < liftIdx, `W29/R69 kagami-great-east-pine registered BEFORE lift-top-station (${greatPineIdx} < ${liftIdx})`);
+  const greatPine = world.sprites[greatPineIdx];
+  assert.ok(greatPine.plane === "play" && greatPine.kind === "frames" && greatPine.reflect === true, "W29/R69 kagami-great-east-pine configured cleanly with live lake reflection");
+  assertLosslessPart("/art/parts/kagami-great-east-pine/", 1);
 
   // 2. Prize Court East Launch Cliff Pine: live 8f @ 4fps near-plane nearpinesway sprite (0 ghost double, west nearpine intact for manifest parity)
   const remainingNearPines = world.pieces.filter((p) => p.kind === "court.nearpine");
@@ -3229,35 +3206,92 @@ test("Round 68 W47: Kagami npc-m5 unobstructed reflection, Walker NB3 cloud-mist
     assert.ok(
       sp && sp.plane === "far" && sp.kind === "frames" &&
       sp.speed === walker.speed && sp.stepMove === walker.stepMove &&
-      sp.y >= walker.y &&
       Array.isArray(sp.fadeFoot) && sp.fadeFoot[0] >= 0.2,
-      `W47 ${label} tracks walker-kagami in 1:1 lockstep past hoof depth with clean bottom fadeFoot`,
+      `W47 ${label} tracks walker-kagami in 1:1 lockstep with clean bottom fadeFoot`,
     );
   }
+  assert.ok(skirtW.y >= walker.y && skirtM.y >= walker.y && skirtE.y >= walker.y, "W47/R69 all 3 lockstep skirts extend past Walker hoof depth");
   assert.ok(skirtM.x < walker.x && skirtW.x > walker.x && skirtE.x > skirtW.x, "W47 triple skirts span rear, center & front leg zones cleanly");
 
-  // 3. Kagami cloaked jetty guardian (npc-m5) reflection 100% clear of front-plane mud spit (seed 7919*3234)
+  // 3. Solitary Kagami opening (Dex #944: npc-m5 removed) + shifted mud spit & lapfoam intact
   const npcm5 = world.sprites.find((s) => s.id === "npc-m5");
   const mudSpit = world.pieces.find((p) => p.plane === "front" && p.kind === "op.shallows" && p.seed === 7919 * 3234);
   const spitLap = world.sprites.find((s) => s.id === "kagami-catch-spit-lap");
-  assert.ok(npcm5 && npcm5.reflect === true, "W47 npc-m5 reflects cleanly in Kagami Lake");
+  assert.equal(npcm5, undefined, "W47/R69 npc-m5 removed for solitary Kagami Lake opening");
   assert.ok(mudSpit && spitLap, "W47 Kagami catch mud spit & lapfoam exist");
   const spitEast = mudSpit.x + Number(mudSpit.p.w ?? 0);
-  assert.ok(npcm5.x - spitEast >= h(1.0), `W47 npc-m5 clears mud spit east edge by >= 1.0H (gap=${((npcm5.x - spitEast) / 96).toFixed(2)}H)`);
   assert.ok(spitLap.x >= mudSpit.x && spitLap.x <= spitEast, "W47 kagami-catch-spit-lap stays centered on shifted mud spit");
 
-  // 4. Gate Road pines anchored on wide limestone corbels + bridge rails clear both west pine & Watchtower doorway
+  // 4. Gate Road pines anchored on wide limestone corbels + play-plane bridge rails clear west pine & Watchtower doorway
   const pineW = world.sprites.find((s) => s.id === "gate-pine-west");
   const pineT = world.sprites.find((s) => s.id === "gate-pine-terrace");
   const corbelW = world.pieces.find((p) => p.kind === "cliffcorbel" && p.seed === 7919 * 6130);
   const corbelT = world.pieces.find((p) => p.kind === "cliffcorbel" && p.seed === 7919 * 6131);
   assert.ok(pineW && corbelW && Number(corbelW.p.w) >= 110 && Math.abs(pineW.x - corbelW.x) <= 8, "W47 gate-pine-west seated into solid limestone corbel");
-  assert.ok(pineT && corbelT && pineT.x >= h(130.12) && Number(corbelT.p.w) >= 90, "W47 gate-pine-terrace shifted onto solid bedrock east of Pilgrims' Leap");
-  const rails = world.pieces.filter((p) => p.plane === "front" && p.kind === "op.rail" && Array.isArray(p.p.pts));
-  assert.ok(rails.length >= 2, `W47 Gate Road front rails present (${rails.length})`);
+  assert.ok(pineT && corbelT && pineT.x >= h(130.5) && Number(corbelT.p.w) >= 90, "W47/R69 gate-pine-terrace shifted firmly east onto solid tunnel bedrock");
+  const rails = world.pieces.filter((p) => p.plane === "play" && p.kind === "op.rail" && Array.isArray(p.p.pts));
+  assert.ok(rails.length >= 2, `W47/R69 Gate Road play-plane rails present behind Zhusha (${rails.length})`);
   const westPts = rails[0].p.pts;
   const eastPts = rails[1].p.pts;
   assert.ok(westPts[0] >= h(112.3), `W47 western op.rail starts cleanly east of gate-pine-west (x0=${(westPts[0] / 96).toFixed(2)}H)`);
   const eastEndX = eastPts[eastPts.length - 2];
   assert.ok(eastEndX <= h(141.4), `W47 eastern op.rail stops west of Watchtower doorway (x1=${(eastEndX / 96).toFixed(2)}H)`);
+});
+
+test("Round 69 W48: Player Z-layering sweep, unified NB3 karst cliffs, East Cove rock reflections & Hoai Pho continuous water basin", () => {
+  // 1. All 5 new world NB3 WebP assets are lossless zero-EXIF VP8L
+  for (const base of [
+    "/art/parts/kagami-great-east-pine/",
+    "/art/parts/bg-karst-massif-hero/",
+    "/art/parts/bg-karst-massif-peak/",
+    "/art/parts/bg-karst-spires-a/",
+    "/art/parts/bg-karst-far-range/",
+  ]) {
+    assertLosslessPart(base, 1);
+  }
+
+  const world = buildWorld();
+
+  // 2. Player Z-layering: Gate Road op.gate front-part paints 0px at player body height (ly >= -140), op.rail on play, East Cove rocks on play w/ reflect:true
+  const frontRails = world.pieces.filter((p) => p.plane === "front" && p.kind === "op.rail");
+  assert.equal(frontRails.length, 0, `W48 zero front-plane op.rail blocking Zhusha on Gate Road (got ${frontRails.length})`);
+  const gatePt = painter("op.gate");
+  for (const gp of [
+    { kind: "torii", span: h(2.6), h: h(2.9), legs: true, part: "front", key: 11040 },
+    { kind: "paifang", span: h(2.8), h: h(3.1), part: "front", key: 11424 },
+  ]) {
+    const bb = gatePt.bounds(gp);
+    const buf = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    gatePt.paint(ctxFor(buf, 1, 0, 0, 7), gp);
+    let bodyPx = 0, overheadPx = 0;
+    for (let y = 0; y < buf.h; y++) {
+      const ly = buf.oy + y + 0.5;
+      for (let x = 0; x < buf.w; x++) {
+        if (!buf.px[y * buf.w + x]) continue;
+        if (ly >= -140) bodyPx++;
+        else overheadPx++;
+      }
+    }
+    assert.equal(bodyPx, 0, `W48 ${gp.kind} part:front paints 0px at Zhusha body height (got ${bodyPx})`);
+    assert.ok(overheadPx > 1000, `W48 ${gp.kind} part:front still frames overhead eaves cleanly (${overheadPx}px)`);
+  }
+  const coveRocks = world.sprites.find((s) => s.id === "kagami-east-cove-rocks");
+  assert.ok(coveRocks && coveRocks.plane === "play" && coveRocks.reflect === true, "W48 kagami-east-cove-rocks sits on play plane behind Zhusha AND casts live lake reflection");
+
+  // 3. Unified NB3 background karst cliffs replace blocky procedural op.farkarst & mid plain trimmed behind MID_SEA
+  const farKarsts = world.sprites.filter((s) => s.id.startsWith("bg-karst-far-"));
+  const midKarsts = world.sprites.filter((s) => /^bg-karst-(wpass|kagami|gate|palace|court)-/.test(s.id));
+  assert.equal(farKarsts.length, 5, `W48 5 unified NB3 far-plane karst ranges placed (got ${farKarsts.length})`);
+  assert.equal(midKarsts.length, 7, `W48 7 unified NB3 mid-plane karst massifs/spires placed across Start->Prize Court (got ${midKarsts.length})`);
+  assert.equal(world.pieces.filter((p) => p.kind === "op.farkarst").length, 0, "W48 zero blocky procedural op.farkarst placed");
+  const midPlain = world.pieces.find((p) => p.plane === "mid" && p.kind === "plain");
+  assert.ok(midPlain && Number(midPlain.p.w) <= 7500, `W48 mid plain trimmed cleanly behind MID_SEA (w=${midPlain?.p.w})`);
+
+  // 4. Hoai Pho continuous waterBody (70..208 H, zero 100 H seam) & Splash Pool / Waterfall clearance
+  const hpWater = world.pieces.find((p) => p.plane === "play" && p.kind === "waterBody" && p.y > h(180));
+  assert.ok(hpWater && hpWater.x <= h(71) && hpWater.x + Number(hpWater.p.w) >= h(207), "W48 Hoai Pho waterBody spans continuously across 70..208 H");
+  const hpBank0 = world.sprites.find((s) => s.id === "hp-near-bank-0");
+  assert.ok(hpBank0 && hpBank0.x <= h(79.0), `W48 hp-near-bank-0 clear of 81.58 H waterfall splash (x=${(hpBank0?.x / 96).toFixed(2)}H)`);
+  const hpHouse9 = world.sprites.find((s) => s.id === "hp-bg-house-9");
+  assert.ok(hpHouse9 && hpHouse9.x >= h(200.0), `W48 hp-bg-house-9 shifted clear of Splash Pool (x=${(hpHouse9?.x / 96).toFixed(2)}H)`);
 });

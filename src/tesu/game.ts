@@ -246,6 +246,12 @@ const hexRgb = (h: string): [number, number, number] => {
 };
 const INK_RGB: [number, number, number] = hexRgb("#1b1922");
 const DEFAULT_GRADE: [number, number, number, number] = [1, 1, 1, 0];
+const MENISCUS_SHADOW: [number, number, number] = [0.11, 0.31, 0.35];
+const MENISCUS_JADE: [number, number, number] = [0.61, 0.89, 0.87];
+const MENISCUS_FOAM: [number, number, number] = [0.91, 0.99, 0.98];
+const POOL_WATER_Y = 197.2 * H;
+const POOL_X_MIN = 189.1 * H;
+const POOL_X_MAX = 199.1 * H;
 
 export interface TesuOpts {
   start: string;
@@ -2196,7 +2202,7 @@ export class TesuGame {
     return sc.state();
   }
 
-  private static readonly COURT_SPRITES = ["champion", "bao", "gong", "stands", "glint", "install-bar", "champion-hp"] as const;
+  private static readonly COURT_SPRITES = ["champion", "bao", "gong", "stands", "court-tier-crowd-life", "court-tier-strings", "glint", "install-bar", "champion-hp"] as const;
 
   /** Pre-warms every pose of the Prize Court cast & champion so stagger/bow/out never fall back to idle frame 0. */
   private warmCourtSprites(cam: CamState): void {
@@ -2559,7 +2565,7 @@ export class TesuGame {
         pushLight(px * H, ry - 1.55 * H, 42, 220, LIGHT_YUEMEN_GOLD, 0.78 * pulse(i + 50));
       }
     } else if (b.x >= 96 * H && b.x <= 114 * H && b.y < 76 * H) {
-      // Kagami east jetty waterwheel lift lantern casts warm amber rim-light onto npc-m5 & Zhusha
+      // Kagami east jetty waterwheel lift lantern casts warm amber rim-light onto Zhusha
       pushLight(107.4 * H - 63, 62 * H - 131, 38, 220, LIGHT_LIFT_AMBER, 0.82 * pulse(41));
     }
     return out;
@@ -3183,6 +3189,7 @@ export class TesuGame {
       this.veils.draw(r.main, W, Hf, fallAir(this.opening.T, W, Hf, this.opening.way, this.feel.reducedMotion, paper, sunPx));
     }
     this.drawCeiling(cam);
+    this.drawWadingMeniscus(cam);
     this.drawGongWaves(cam);
     this.drawPrompt(cam);
     this.syncWhisperOverlay(cam);
@@ -3292,6 +3299,52 @@ export class TesuGame {
     buf.progress = prog;
     buf.ready = ready;
     loader.sync(buf);
+  }
+
+  /**
+   * Draws a crisp 1:1 pixel waterline ripple & meniscus collar around waist-deep wading Zhusha
+   * in Hoài Phố's splash pool (189.1..199.1 H, HARBOUR_Y = 197.2 H; 0.0 ms idle cost outside pool).
+   */
+  private drawWadingMeniscus(cam: CamState): void {
+    const b = this.player.body;
+    if (this.rides.active || this.player.anim.hidden || this.fade >= 1) return;
+    if (b.x < POOL_X_MIN || b.x > POOL_X_MAX || b.y <= POOL_WATER_Y + 3 || b.y >= 199.5 * H) return;
+    const xf = planeXfInto(cam, 1, this.xfPassBuf);
+    const fx = Math.round(b.x * xf.s + xf.offX);
+    const fy = Math.round(POOL_WATER_Y * xf.s + xf.offY);
+    if (fx < -48 || fx > cam.W + 48 || fy < -16 || fy > cam.H + 16) return;
+    const sub = clamp01((b.y - POOL_WATER_Y) / (0.55 * H));
+    const reduced = this.feel.reducedMotion;
+    const step = Math.max(1, Math.round(Math.min(2, xf.s)));
+    const breathe = reduced ? 0 : Math.round(Math.sin(this.time * 3.4) * 1.4);
+    const wake = Math.min(8, Math.round(Math.abs(b.vx) * 1.1));
+    const halfW = Math.max(6, Math.round((11 + 5 * sub) * xf.s)) + breathe;
+    const r = this.r;
+    r.begin(0, 0, DAY, []);
+    // 1. Submerged contact shadow hugging Zhusha's waist/legs cleanly at the waterline
+    r.rect(fx - halfW, fy + step, halfW * 2, step, MENISCUS_SHADOW, 1, 0.72, true);
+    // 2. Stepped jade meniscus body collar across torso width
+    r.rect(fx - halfW - step, fy, (halfW + step) * 2, step, MENISCUS_JADE, 1, 0.88, true);
+    // 3. Broken sunlit ivory-foam crest dashes (organic pixel highlight clusters, zero solid chalk bar)
+    const dashL = Math.max(2, Math.round(halfW * 0.42));
+    const dashR = Math.max(2, Math.round(halfW * 0.36));
+    const shift = reduced ? 0 : (Math.floor(this.time * 5) % 2) * step;
+    r.rect(fx - halfW + shift, fy, dashL, step, MENISCUS_FOAM, 1, 0.94, true);
+    r.rect(fx + Math.max(1, halfW - dashR - shift), fy, dashR, step, MENISCUS_FOAM, 1, 0.92, true);
+    r.rect(fx - step, fy - step, step * 3, step, MENISCUS_FOAM, 1, 0.78, true);
+    // 4. Outer expanding stepped pixel ripple brackets flanking left & right (plus trailing wake when moving)
+    const pulse = reduced ? 3 : 2 + Math.floor((this.time * 3.2) % 4);
+    const outer = halfW + (pulse + 2) * step;
+    const brW = Math.max(2, 3 * step);
+    const outerA = reduced ? 0.58 : Math.max(0.28, 0.76 - pulse * 0.11);
+    r.rect(fx - outer - brW, fy + step, brW, step, MENISCUS_JADE, 1, outerA, true);
+    r.rect(fx + outer, fy + step, brW, step, MENISCUS_JADE, 1, outerA, true);
+    if (wake >= 2) {
+      const trailDir = b.vx > 0 ? -1 : 1;
+      const trailX = fx + trailDir * (halfW + 3 * step + wake);
+      r.rect(trailX - brW, fy + step * 2, brW * 2, step, MENISCUS_FOAM, 1, 0.68, true);
+    }
+    r.flush();
   }
 
   /** Draws crisp integer-stepped pixel-art Bresenham gong shockwaves (zero anti-aliased vector rings). */

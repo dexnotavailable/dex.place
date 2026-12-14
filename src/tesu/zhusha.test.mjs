@@ -740,7 +740,7 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   assert.ok(spawnedDust.length >= 2, `sprinting uphill emits tactile surface-matched dust puffs (${spawnedDust.length})`);
   assert.ok(spawnedDust.every((d) => typeof d.colour === "string" && d.colour.startsWith("#")), "sprint dust puffs carry surface-matched colour tint");
 
-  // 4. Round 28 G9: Air-dash wind-ring burst, Q/E blade talisman sheen & Kagami east jetty guardian npc-m5
+  // 4. Round 28 G9: Air-dash wind-ring burst & Q/E blade talisman sheen (npc-m5 retired from Kagami jetty per R69 Dex directive)
   const g9Vfx = [];
   const flatWorld = { move: (b, dx, dy) => { b.x += dx; b.y += dy; return { landed: false }; } };
   const zG9 = new Zhusha({ ...host(), vfx: { spawn: (id) => { g9Vfx.push(id); } } }, [0, 0]);
@@ -758,8 +758,6 @@ test("Round 25 G4+G6: Imperial Lion 3-move boss, victory flow, & Hoai Pho live a
   inpQ.press("skill");
   zQ.update(inpQ, flatWorld);
   assert.ok(g9Vfx.includes("flash.gold"), "Q/E skill cast emits blade/talisman sheen on frame 0");
-  const kagamiNpc = w.sprites.find((s) => s.id === "npc-m5");
-  assert.ok(kagamiNpc && kagamiNpc.plane === "play" && kagamiNpc.reflect === true, "Kagami east jetty guardian npc-m5 placed with mirror reflection");
 
   // 5. Round 30 G11: E ofuda talisman flight trail sparks along sloped trajectory & diagonal slope stride tracking
   const eVfx = [];
@@ -2534,9 +2532,9 @@ test("Round 68 pixel-ui: Prize Court red-rope ring clamp, quantized pixel gong w
     if (h.cue === "FIGHT!") sawFightCue = true;
     const waves = court.gongWaves();
     if (waves.length > 0) {
-      sawGongWaves = true;
+      if (waves.some((w) => w.x === GONG_X)) sawGongWaves = true;
       for (const w of waves) {
-        assert.equal(w.x, GONG_X, "Quantized gong wave centers on GONG_X");
+        assert.ok(w.x === GONG_X || Math.abs(w.x - court.state_().x) <= 2, "Quantized pixel wave centers on GONG_X or Champion touchdown");
         assert.equal(w.r % w.cell, 0, `Quantized gong wave radius (${w.r}) snaps to whole ${w.cell}px pixel cell`);
       }
     }
@@ -2587,5 +2585,82 @@ test("Round 68 pixel-ui: Prize Court red-rope ring clamp, quantized pixel gong w
   // game.ts wires drawGongWaves, syncCourtHud, syncColdLoader & W-HUNT-03 #2 2x close-zoom actor reflections
   assert.ok(gameSrc.includes("this.drawGongWaves(cam)") && gameSrc.includes("this.syncCourtHud()") && gameSrc.includes("this.syncColdLoader()"), "game.ts wires quantized gong waves, anchored Boss HUD & standalone ColdLoader");
   assert.ok(gameSrc.includes("if (cam.zoom < 2.6) this.reflActors(cam, focus, wlPlay);"), "W-HUNT-03 #2: actor reflections stay alive at 2x close zoom (threshold raised from 1.9 to 2.6)");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 69 pixel-ui: Full-body Lion martial drop-in reveal (zero install-bar scissor wipe) & live cheering bleachers (W-HUNT-69-08, W-HUNT-69-09)", async () => {
+  const { Court, boutFor } = await import("./court.ts");
+  const { GONG_X } = await import("./world/sections/court-marks.ts");
+  const Zhusha = await loadZ();
+  const prize = boutFor("yuki");
+  assert.ok(prize, "yuki bout exists");
+
+  for (const reduced of [false, true]) {
+    const floorY = 57.2 * H;
+    const sp = new Map([
+      ["champion", { id: "champion", plane: "play", kind: "frames", x: 187.6 * H, y: floorY, p: {}, frames: 11, frame: 0, hidden: true, reveal: 0 }],
+      ["install-bar", { id: "install-bar", plane: "play", kind: "installbar", x: 187.6 * H, y: floorY, p: {}, frames: 11, frame: 0, hidden: true }],
+      ["glint", { id: "glint", plane: "front", kind: "glint", x: 187.6 * H, y: floorY - 1.4 * H, p: {}, frames: 4, frame: 0, hidden: true }],
+      ["champion-hp", { id: "champion-hp", plane: "front", kind: "hpbar", x: 187.6 * H, y: floorY - 2.2 * H, p: {}, frames: 21, frame: 20, hidden: true }],
+      ["bao", { id: "bao", plane: "play", kind: "bao", x: 180.5 * H, y: floorY, p: {}, frames: 5, frame: 0 }],
+      ["stands", { id: "stands", plane: "back", kind: "court.crowd", x: 183.7 * H, y: floorY, p: {}, frames: 4, frame: 0 }],
+      ["gong", { id: "gong", plane: "play", kind: "gong", x: GONG_X, y: floorY, p: {}, frames: 12, frame: 0 }],
+    ]);
+    const sounds = [];
+    const p = new Zhusha(host(), [184.5 * H, floorY]);
+    const court = new Court({
+      player: p,
+      vfx: { spawn() {} },
+      feel: { freeze() {}, slowmo() {}, sound(id) { sounds.push(id); }, reducedMotion: reduced },
+      camera: { shake() {} },
+      sprite: (id) => sp.get(id),
+      setFlag() {}, freeze() {}, cue() {}, celebrate() {},
+    });
+    court.summon(prize);
+    let sawAirDrop = false;
+    let sawTouchdown = false;
+    const cheerFrames = new Set();
+    const fightStandFrames = new Set();
+    for (let i = 0; i < 240; i++) {
+      court.tick();
+      const champ = sp.get("champion");
+      const bar = sp.get("install-bar");
+      const stands = sp.get("stands");
+      assert.equal(bar.hidden, true, `tick ${i} (reduced=${reduced}): legacy install-bar stays permanently hidden`);
+      if (court.state === "entrance") {
+        assert.equal(champ.hidden, false, `tick ${i}: Lion visible during entrance`);
+        assert.equal(champ.reveal, 1, `tick ${i}: Lion reveal locked to 1 (zero vertical scissor slice)`);
+        if (champ.y < floorY - 20) sawAirDrop = true;
+        if (Math.abs(champ.y - floorY) < 0.01) sawTouchdown = true;
+        cheerFrames.add(stands.frame);
+      } else if (court.state === "fight") {
+        fightStandFrames.add(stands.frame);
+      }
+    }
+    assert.equal(sawAirDrop, !reduced, `Full-body martial drop-in altitude honors reducedMotion=${reduced}`);
+    assert.ok(sawTouchdown, `Lion plants cleanly on ring floor (reduced=${reduced})`);
+    assert.ok(sounds.includes("lion-land") && sounds.includes("installed"), `Entrance emits lion-land & installed cues (reduced=${reduced})`);
+    if (!reduced) {
+      assert.ok(cheerFrames.size >= 2, `Bleachers visibly bounce/cheer during entrance (frames=${[...cheerFrames].join(",")})`);
+      assert.ok(fightStandFrames.size >= 3, `Bleachers stay dynamically animated during active fight (frames=${[...fightStandFrames].join(",")})`);
+    }
+  }
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 69 pixel-ui: Hoai Pho splash pool pixel wading meniscus collar & bleacher sprite warm lock (W-HUNT-69-05 #1)", () => {
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(
+    gameSrc.includes("const POOL_WATER_Y = 197.2 * H;")
+    && gameSrc.includes("const POOL_X_MIN = 189.1 * H;")
+    && gameSrc.includes("const POOL_X_MAX = 199.1 * H;")
+    && gameSrc.includes("private drawWadingMeniscus(cam: CamState): void")
+    && gameSrc.includes("this.drawWadingMeniscus(cam);"),
+    "game.ts wires zero-alloc Hoai Pho splash pool pixel wading meniscus collar at HARBOUR_Y (197.2 H)",
+  );
+  assert.ok(
+    gameSrc.includes('"court-tier-crowd-life"') && gameSrc.includes('"court-tier-strings"'),
+    "game.ts pre-warms all Prize Court bleacher animation sprites in COURT_SPRITES",
+  );
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

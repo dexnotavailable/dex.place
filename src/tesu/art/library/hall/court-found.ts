@@ -279,14 +279,9 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     }
     // subtle shadow cast eastward from the palace corner onto the west end of the foundation
     const westShadow = lx < 0.52 * H ? -0.18 * (1 - lx / (0.52 * H)) : 0;
-    // moss hanging off the coping's nose (deep pine-moss tones matching palace terrace vegetation, never neon green!)
-    if (ly >= COPE - 2 && ly < COPE + 12) {
-      const m = clump(lx, 1, 1.9 * H, 51);
-      if (m > 0 && ly < COPE - 1 + m) {
-        const t = (ly - COPE + 2) / (m + 1);
-        if (t > 0.75 && hash(X, Y, 8) > 0.5) return 0;
-        return t > 0.45 ? tn(P.pine, 0.26 + t * 0.52, X, Y, 0.26) : tn(P.moss, 0.56 + t * 0.34, X, Y, 0.26);
-      }
+    // Round 69 (W-HUNT-69-09): Subtle weathered stone-joint lichen tucked tightly along coping seam (zero green pizza-triangle wedges!)
+    if (ly >= COPE - 1 && ly < COPE + 3 && vnoise(lx * 0.14, 1, 51) > 0.72 && hash(X, Y, 8) > 0.45) {
+      return tn(P.pine, 0.48 + (ly - COPE + 1) * 0.10, X, Y, 0.24);
     }
     if (ly < COPE) {
       // the coping: a lit top, a rounded nose, worn smooth along the front, chipped here and there

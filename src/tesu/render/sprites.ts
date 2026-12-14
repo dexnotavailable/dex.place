@@ -628,6 +628,9 @@ export class SpriteRenderer {
     for (let i = 0; i < defs.length; i++) {
       const def = defs[i]!;
       if (def.hidden) continue;
+      // (Round 69 W-HUNT-69-07) Region-cull Kagami's far Walker, wake & mist skirts east of Ink Palace (165 H = 15840)
+      // so the Walker's chin/tendrils never photobomb Prize Court's top-left sky while staying 100% untouched west of 165 H.
+      if (cam.cx > 15840 && (def.id.startsWith("walker") || def.kind === "op.wade")) continue;
       if (def.plane !== lastPlane) {
         lastPlane = def.plane;
         rate = PLANES[def.plane].rate;

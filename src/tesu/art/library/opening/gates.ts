@@ -117,13 +117,14 @@ class Depth {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return Infinity;
     return this.z[y * this.w + x]!;
   }
-  /** Writes the pixels whose nearest surface passes `keep` into the buffer. */
-  out(c: PaintCtx, keep: (z: number) => boolean): void {
+  /** Writes the pixels whose nearest surface passes `keep(z, ly)` into the buffer. */
+  out(c: PaintCtx, keep: (z: number, ly: number) => boolean): void {
     for (let y = 0; y < this.h; y++) {
+      const ly = c.ly(this.Y0 + y + 0.5);
       for (let x = 0; x < this.w; x++) {
         const i = y * this.w + x;
         const col = this.col[i]!;
-        if (col && keep(this.z[i]!)) c.buf.set(this.X0 + x, this.Y0 + y, col);
+        if (col && keep(this.z[i]!, ly)) c.buf.set(this.X0 + x, this.Y0 + y, col);
       }
     }
   }
@@ -726,7 +727,9 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
   });
   // Tie the lantern garland directly into the carved nuki beam height so the rope anchors structurally!
   if (o.garland && !o.noGarland) garland(v, x, y + nukiY + nukiH * 0.42, o.garland, seed);
-  D.out(c, o.part === "front" ? (z) => z < 0 : () => true);
+  // Round 69 (W-HUNT-69-01): Keep all ground columns/plinths on `play` behind Zhusha and ONLY draw
+  // overhead lintels/eaves above head height (`ly < -149`, ~1.55 H) on `front` so she walks cleanly through!
+  D.out(c, o.part === "front" ? (z, ly) => z < 0 && ly < -149 : () => true);
 }
 
 /**
@@ -954,7 +957,9 @@ function paifang(c: PaintCtx, p: GateP, s: number, pw: number, seed: number): vo
   }
   brackets(v, 0, -half * 0.36 - 26, half * 0.36 + 26, -h + 30, pw * 1.7, 20, pw * 0.5);
   roofEnd(v, 0, -half * 0.36 - 34, half * 0.36 + 34, -h + 30, 52, pw * 2.9, seed + 7);
-  D.out(c, p.part === "front" ? (z) => z < 0 : () => true);
+  // Round 69 (W-HUNT-69-01): Keep all ground columns/plinths on `play` behind Zhusha and ONLY draw
+  // overhead lintels/eaves above head height (`ly < -149`, ~1.55 H) on `front` so she walks cleanly through!
+  D.out(c, p.part === "front" ? (z, ly) => z < 0 && ly < -149 : () => true);
 }
 
 /** The turn off side-on for a gate (its key's; a sliver of the far side showing west). */

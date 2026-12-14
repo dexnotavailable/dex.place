@@ -516,6 +516,8 @@ export interface BoardP {
   plaques: string[];
   /** Skip static eave lanterns so live swaying `court.boardlanterns` sprite replaces them cleanly (Round 26 P6). */
   noLanterns?: boolean;
+  /** Skip procedural body when replaced by 1:1 NB3 pixel-art `court-prize-board-art` sprite (Round 69). */
+  artReplaced?: boolean;
 }
 
 /**
@@ -837,6 +839,7 @@ export const board = definePainter<BoardP>("court.board", {
     return [-1.75 * H, -4.4 * H, 1.75 * H, 4];
   },
   paint(c, p) {
+    if (p.artReplaced) return;
     const plaques = p.plaques.length ? p.plaques : ["yuki"];
     const isYuki = plaques[0] === "yuki";
     const bw = 2.4 * H, bh = 1.62 * H, by1 = -0.62 * H, by0 = by1 - bh;
@@ -1201,6 +1204,8 @@ export interface TowerP {
   gongY: number;
   /** Skip static hanging mallet so live swaying `court.gonglife` replaces it with zero ghost doubles (Round 29 P9). */
   noMallet?: boolean;
+  /** Skip procedural body when replaced by 1:1 NB3 pixel-art `court-gong-tower-art` sprite (Round 69). */
+  artReplaced?: boolean;
 }
 
 /** Lacquered timber by day (round 5): warm sunlit highlight on west edge, cool core shadow, subtle court-floor bounce on east rim. */
@@ -1213,6 +1218,7 @@ export const gongTower = definePainter<TowerP>("court.gongtower", {
     return [-p.half - 0.9 * H, -p.h - (p.crown ? 1.0 * H : 0), p.half + 0.9 * H, 4];
   },
   paint(c, p) {
+    if (p.artReplaced) return;
     const lf = new LitField(COURT_LIGHT, undefined, 16);
     const r = 0.17 * H;
     const S = p.storey ?? 3.6;

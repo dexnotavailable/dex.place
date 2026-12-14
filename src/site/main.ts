@@ -87,7 +87,7 @@ const steps: [string, () => void][] = [
       }
       const world = document.querySelector<HTMLElement>(".world");
       const h = world?.offsetHeight || window.innerHeight || 1;
-      if (window.scrollY >= h * 0.5) {
+      if (window.scrollY >= h * 0.02) {
         window.removeEventListener("scroll", checkEarlyCovered);
         markDone();
       }

@@ -28,7 +28,7 @@ export function court(b: WorldBuilder): void {
   // the Prow Stair's mouth is bridged by a timber grate (one-way: she walks across it both
   // ways, walks up the stair under it, and drops through it holding down)
   b.walk([STAIRWELL_X0 - h(0.05), Y, STAIRWELL_X1 + h(0.05), Y], { surface: "wood", oneWay: true, name: "prow-stair-mouth" });
-  b.usable({ id: "prow-stair", x0: STAIRWELL_X0, y0: Y - h(1.6), x1: STAIRWELL_X1, y1: Y, label: "down the Prow Stair", action: { kind: "door", to: "prow-stair-in" } });
+  b.usable({ id: "prow-stair", x0: STAIRWELL_X0, y0: Y - h(0.85), x1: STAIRWELL_X1, y1: Y, label: "down the Prow Stair", action: { kind: "door", to: "prow-stair-in" } });
   // the hall's east wall and the rail at the tip: hard edges with reasons
   b.wall({ x: COURT_X0 + h(0.15), y0: Y - h(6), y1: Y + h(0.1), reason: "wall" });
   // the Prow Leap at the tip (GDK 3.5): a plank with prayer flags out past the rail; off its

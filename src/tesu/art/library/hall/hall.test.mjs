@@ -1870,3 +1870,44 @@ test("Round 68 P48: Prize Court NB3 11-frame Imperial Guardian Lion & grounded f
   }
   assert.ok(basePx >= 40, `P48 court.banner paints solid bronze/stone base socket down to podium plinth (${basePx}px)`);
 });
+
+test("Round 69 P49: NB3 Prize Court Gong Tower (+ 12f Swinging Gong) & Prize Board + Prize Court / Hall 2F Z-layering", () => {
+  const w = buildWorld();
+
+  // 1. Lossless zero-EXIF VP8L verification for NB3 Gong Tower (1f), Swinging Gong (12f), and Prize Board (1f)
+  for (const [base, count] of [
+    ["/art/parts/court-gong-tower/", 1],
+    ["/art/parts/court-gong/", 12],
+    ["/art/parts/court-prize-board/", 1],
+  ]) {
+    const dir = new URL(`../../../../../public${base}`, import.meta.url);
+    assert.ok(existsSync(new URL("manifest.json", dir)), `P49 ${base}manifest.json exists`);
+    const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+    assert.equal(man.count, count, `P49 ${base} manifest count=${count} (got ${man.count})`);
+    for (let i = 0; i < count; i++) {
+      const f = `${String(i).padStart(2, "0")}.webp`;
+      const buf = readFileSync(new URL(f, dir));
+      assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${base}${f}: RIFF`);
+      assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${base}${f}: WEBP`);
+      assert.ok(buf.includes(Buffer.from("VP8L")), `${base}${f}: lossless VP8L`);
+      for (const bad of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(bad)), `${base}${f}: zero ${bad}`);
+    }
+  }
+
+  // 2. NB3 sprites placed cleanly & artReplaced procedural pieces paint 0px duplicates
+  const pbArt = w.sprites.find((s) => s.id === "court-prize-board-art" && s.kind === "frames");
+  const gtArt = w.sprites.find((s) => s.id === "court-gong-tower-art" && s.kind === "frames");
+  const gongSp = w.sprites.find((s) => s.id === "gong" && s.kind === "frames" && s.frames === 12);
+  assert.ok(pbArt && gtArt && gongSp, "P49 NB3 Prize Board, Gong Tower & 12f Swinging Gong sprites placed");
+  const pbPc = w.pieces.find((p) => p.kind === "court.board");
+  const gtPc = w.pieces.find((p) => p.kind === "court.gongtower");
+  assert.ok(pbPc?.p.artReplaced === true && gtPc?.p.artReplaced === true, "P49 procedural court.board & court.gongtower suppressed via artReplaced:true");
+
+  // 3. Prize Court & Hall 2F Z-layering (W-HUNT-69-02, W-HUNT-69-03 #3)
+  assert.equal(w.pieces.filter((p) => p.plane === "front" && p.kind === "court.rail").length, 0, "P49 court.rail moved off front plane");
+  assert.equal(w.pieces.filter((p) => p.plane === "front" && p.kind === "court.newel").length, 0, "P49 court.newel moved off front plane");
+  const frontRing = w.pieces.find((p) => p.plane === "front" && p.kind === "court.ring");
+  assert.ok(frontRing && Array.isArray(frontRing.p.well), "P49 front court.ring leaves Prow Stair well opening clear");
+  const bal = w.pieces.find((p) => p.kind === "hall.balustrade");
+  assert.ok(bal && Number(bal.p.h) <= 44, `P49 Hall 2F balustrade lowered for waist-up readability (h=${bal?.p.h})`);
+});

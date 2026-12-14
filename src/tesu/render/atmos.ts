@@ -132,43 +132,64 @@ uniform int uCount;
 uniform vec3 uColour;
 uniform float uTime;
 uniform float uCamX;      // for drift that stays put on the land
-uniform vec2 uSpan;       // frame x range the mist covers (soft ends)
+uniform vec2 uSpan;       // frame x range the mist covers (domain-warped organic ends)
 out vec4 o;
-// (critic r6 #11: "the haze under the arches is the same 1 px checker spread over 500x260 px of rock"; r8 #1: "the
-// edge of every band is still a strip of 1 px checker 5-20 px tall") v (0..1) in n flat steps of translucency with
-// hard edges: each step ends where the billowing field crosses its threshold, so the edges wander with the billows
-// and break into the field's own clusters, never into alternating pixels (a dithered seam over a field this slow
-// was a 5-20 px stripe of screen door)
-float seamm(float v, float n, vec2 c) {
-  return floor(clamp(v, 0.0, 1.0) * n + 0.19) / n;
+// (critic r6 #11, r8 #1, Round 69 W-HUNT-69-06) Crisp flat contour steps shaped purely by curl-advected
+// multi-octave billows: zero Bayer polka-dot carpets, zero rectangular slab cuts!
+float seamm(float v, float n) {
+  return floor(clamp(v, 0.0, 1.0) * n + 0.18) / n;
 }
 void main() {
   vec2 p = floor(vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y));
-  float ends = clamp(min(p.x - uSpan.x, uSpan.y - p.x) / 120.0, 0.0, 1.0);
+  // Domain-warped organic lateral feathering so mist spans dissolve in creeping valley tongues, never a box edge
+  float eDrift = floor(uCamX * 0.08 + uTime * uBands[0].w + 0.5);
+  float eWarp = (vnoise(vec2((p.x + eDrift) / 110.0, p.y / 38.0 + 3.1)) - 0.5) * 145.0
+              + (vnoise(vec2((p.x + eDrift) / 38.0,  p.y / 14.0 + 9.4)) - 0.5) * 52.0;
+  float ends = smoothstep(0.0, 185.0, min(p.x - uSpan.x, uSpan.y - p.x) + eWarp);
   if (ends <= 0.0) discard;
   float a = 0.0;
+  float litAmt = 0.35;
   for (int i = 0; i < 4; i++) {
     if (i >= uCount) break;
     vec4 b = uBands[i];
-    float d = (p.y - b.x) / b.y;
-    float prof = exp(-d * d * 1.6);
-    // (engine 10-18) the field moves by whole px (a sub-px scroll re-dithers every step: it boiled on a pan)
+    // (engine 10-18) whole-px horizontal advection so mist never sub-px boils on camera pan
     float x = p.x + floor(uCamX * (0.08 + 0.1 * float(i)) + uTime * b.w + 0.5);
-    float n = vnoise(vec2(x / 140.0, p.y / 18.0 + float(i) * 7.0)) * 0.65 + vnoise(vec2(x / 41.0, p.y / 7.0)) * 0.35;
-    a = max(a, prof * b.z * (0.45 + 0.9 * n));
+    // (Round 69) IRL-inspired curl-advected mountain valley mist: incompressible stream-function curl
+    // displaces 3-octave billowing plumes that pool in hollows and lift softly along sunlit cliff faces
+    float fi = float(i);
+    float psi0 = vnoise(vec2(x / 185.0, p.y / 72.0 + fi * 5.3));
+    float psiX = vnoise(vec2(x / 185.0 + 0.18, p.y / 72.0 + fi * 5.3));
+    float psiY = vnoise(vec2(x / 185.0, p.y / 72.0 + fi * 5.3 + 0.18));
+    vec2 curl = vec2(psiY - psi0, psi0 - psiX) * vec2(44.0, 26.0);
+    float upLift = (vnoise(vec2(x / 120.0 + 2.1, fi * 4.7)) - 0.42) * 0.48;
+    float d = (p.y - b.x + curl.y * 0.45) / b.y - upLift;
+    float prof = exp(-d * d * 1.48);
+    vec2 qm = vec2(x + curl.x, p.y + curl.y);
+    float n1 = vnoise(vec2(qm.x / 150.0, qm.y / 28.0 + fi * 7.0));
+    float n2 = vnoise(vec2(qm.x / 54.0,  qm.y / 14.0 + fi * 3.1 + 4.2));
+    float n3 = vnoise(vec2(qm.x / 21.0,  qm.y / 7.5  + fi * 1.9 + 8.7));
+    float billow = n1 * 0.52 + n2 * 0.32 + n3 * 0.16;
+    float bandA = prof * b.z * (0.36 + 1.05 * billow);
+    if (bandA > a) {
+      a = bandA;
+      litAmt = clamp((-d * 0.55 + 0.42) + (billow - 0.48) * 0.72, 0.0, 1.0);
+    }
   }
   a *= ends;
-  // flat steps, never smooth alpha, hard-edged
-  vec2 dp = p + vec2(floor(uCamX * 0.08 + uTime * uBands[0].w + 0.5), -floor(uBands[0].x));
-  float s = seamm(a, 5.0, dp) * 0.94;
+  // Crisp flat stepped contour bands (0 Bayer screen-door), warm sunlit upper rim -> cool shadowed valley depth
+  float s = seamm(a, 6.0) * 0.94;
   if (s <= 0.0) discard;
-  o = vec4(uColour * s, s);
+  float litStep = floor(clamp(litAmt, 0.0, 1.0) * 3.0) / 2.0;
+  vec3 coolDepth = mix(uColour * vec3(0.88, 0.93, 0.99), vec3(0.875, 0.933, 0.976), 0.25);
+  vec3 warmRim = mix(uColour, vec3(1.0, 0.965, 0.910), 0.58);
+  vec3 col = litStep > 0.75 ? warmRim : (litStep > 0.25 ? mix(uColour, vec3(0.875, 0.933, 0.976), 0.22) : coolDepth);
+  o = vec4(col * s, s);
 }`;
 
 // Fog lying on the still water at one plane's waterline (a FogLayer): thick on the water,
 // thinning up to a heaped top that rolls at three scales and drifts, a short apron out over the
-// water in front; flat steps of translucency on the art's own cell, each step's edge a narrow
-// dithered seam that wanders with the billows (never a ruled stratum, never a screen door).
+// water in front; curl-advected billowing plumes in crisp flat contour steps (Round 69 W-HUNT-69-06:
+// zero Bayer polka-dot carpets, warm sunlit upper cloud-rim scattering into cool valley depth).
 // Locked to its plane (it parallaxes with the land it wraps). (Round 5) It lies in pools: thick
 // at the karst's feet, torn patches between them over the open water, clear gaps where the lake
 // mirrors crisply.
@@ -189,11 +210,9 @@ uniform int uNVeils;
 uniform vec3 uColour;
 uniform float uMirror;    // 1: drawn mirrored about the waterline (the lake's reflection target)
 out vec4 o;
-// v (0..1) in n flat steps; only a narrow seam where two steps meet dithers
-float seamd(float v, float n, vec2 c) {
-  float x = clamp(v, 0.0, 1.0) * n;
-  float fl = floor(x), fr = fract(x);
-  return (fl + step(bayer4(c), (fr - 0.62) / 0.38)) / n;
+// (Round 69 W-HUNT-69-06) Crisp billow-sculpted contour steps — eliminates wide 4x4 Bayer polka-dot carpets
+float seamd(float v, float n) {
+  return floor(clamp(v, 0.0, 1.0) * n + 0.18) / n;
 }
 void main() {
   vec2 f = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
@@ -210,7 +229,7 @@ void main() {
   float S = uFog2.x;
   // --- the banks lying on the water
   float aBank = 0.0, aFoot = 0.0;
-  bool litTop = false;
+  float litBank = 0.25;
   // where the banks lie (fixed on the land): pools, and torn patches over the open water
   float cov = 1.0;
   if (uNPools > 0 || uCover < 0.999) {
@@ -220,7 +239,7 @@ void main() {
       vec4 P = uPools[i];
       float dx = (ps - P.x) / max(1.0, P.y);
       // (a pool's ends tear: its reach wanders with the drifting fog)
-      dx *= 1.0 + 0.35 * (vnoise(vec2(px / (S * 0.3), float(i) * 3.1)) - 0.5);
+      dx *= 1.0 + 0.38 * (vnoise(vec2(px / (S * 0.3), float(i) * 3.1)) - 0.5);
       pool = max(pool, P.z * exp(-dx * dx * 1.8));
     }
     float open = uCover * smoothstep(0.42, 0.78, vnoise(vec2(ps / (S * 1.6), 9.3)) * 0.75 + vnoise(vec2(px / (S * 0.45), 4.4)) * 0.25);
@@ -238,13 +257,21 @@ void main() {
       // (round 6: its reach out over the water wanders, so the bank's lower edge is never ruled)
       else if (uFog.z > 0.0) a = clamp(1.0 + up / (uFog.z * min(1.0, cov) * (0.45 + 1.1 * vnoise(vec2(px / (S * 0.55), 6.6)))), 0.0, 1.0);
       if (a >= 0.0) {
-        // billows inside the bank: rolling lumps of thicker fog, so its steps follow the banks' forms
-        float bl = vnoise(vec2(px / (S * 0.22), up / (uFog.y * 0.55) + 2.0)) * 0.6 + vnoise(vec2(px / (S * 0.07), up / (uFog.y * 0.2))) * 0.4;
-        a = clamp(a * (0.62 + 0.62 * bl) * min(1.0, 0.35 + 0.75 * cov), 0.0, 1.0);
+        // (Round 69) Curl-advected 3-octave billows inside the fog bank (rolling mountain valley plumes)
+        float fScaleX = max(12.0, S * 0.42);
+        float fScaleY = max(8.0, uFog.y * 0.65);
+        float fPsi0 = vnoise(vec2(px / fScaleX, up / fScaleY + 1.7));
+        float fPsiX = vnoise(vec2(px / fScaleX + 0.16, up / fScaleY + 1.7));
+        float fPsiY = vnoise(vec2(px / fScaleX, up / fScaleY + 1.86));
+        float bpx = px + (fPsiY - fPsi0) * S * 0.14;
+        float bup = up + (fPsi0 - fPsiX) * uFog.y * 0.18;
+        float bl = vnoise(vec2(bpx / (S * 0.24), bup / (uFog.y * 0.55) + 2.0)) * 0.50
+                 + vnoise(vec2(bpx / (S * 0.09), bup / (uFog.y * 0.24) + 5.1)) * 0.32
+                 + vnoise(vec2(bpx / (S * 0.04), bup / (uFog.y * 0.11) + 8.3)) * 0.18;
+        a = clamp(a * (0.58 + 0.68 * bl) * min(1.0, 0.35 + 0.75 * cov), 0.0, 1.0);
         // the bank's foot (opt-in): solid on the water up to a share of its rolling height, and
         // out over the water in front of the line as far (it swallows the line where land meets
         // water: no ruled foot)
-        // (round 6: nearly opaque, whatever the bank's own density)
         float covEdge = smoothstep(0.04, 0.14, cov);
         if (uFog2.z > 0.0) {
           float fh = max(top * uFog2.z, 1.0);
@@ -252,15 +279,15 @@ void main() {
           else aFoot = clamp(1.0 + up / max(1.0, uFog.z * 0.8 * min(1.0, cov) * (0.45 + 1.1 * vnoise(vec2(px / (S * 0.4), 8.8)))), 0.0, 1.0) * min(1.0, cov * 1.4) * covEdge;
         }
         aBank = a * covEdge;
-        // the bank's upper reach catches the morning sun
-        litTop = up > top * 0.58;
+        // Upper billow ridges catch warm morning sun while lower valley base rests in cool mist shadow
+        litBank = clamp((up / max(1.0, top) - 0.22) * 1.18 + (bl - 0.46) * 0.58, 0.0, 1.0);
       }
     }
   }
   // --- veils: torn streamers of the same fog floating at a height (round 6: the weather the far
   // Walker wades through), soft-edged, drifting with the fog, each its own shape
   float aVeil = 0.0;
-  bool litVeil = false;
+  float litVeil = 0.25;
   for (int i = 0; i < 8; i++) {
     if (i >= uNVeils) break;
     vec4 A = uVeilA[i], B = uVeilB[i];
@@ -276,22 +303,27 @@ void main() {
     float dy = (up - cy) / max(1.0, th);
     if (abs(dy) > 1.6) continue;
     float prof = exp(-dy * dy * 1.6);
-    // torn: rags and holes at the fog's own scale, drifting
-    float rag = vnoise(vec2(px / max(5.0, A.w * 1.4), up / max(2.0, A.w * 0.7) + sd)) * 0.65 + vnoise(vec2(px / max(3.0, A.w * 0.5), up / max(1.5, A.w * 0.35) + sd * 2.0)) * 0.35;
+    // torn: curl-warped rags and holes at the fog's own scale, drifting
+    float vWarp = (vnoise(vec2(px / max(8.0, A.w * 2.2), up / max(3.0, A.w * 1.1) + sd + 4.0)) - 0.5) * A.w * 0.55;
+    float rag = vnoise(vec2((px + vWarp) / max(5.0, A.w * 1.4), (up - vWarp * 0.4) / max(2.0, A.w * 0.7) + sd)) * 0.65
+              + vnoise(vec2((px - vWarp * 0.6) / max(3.0, A.w * 0.5), up / max(1.5, A.w * 0.35) + sd * 2.0)) * 0.35;
     float tear = mix(1.0, smoothstep(0.32, 0.62, rag), B.y);
     float a = B.x * pow(ex, 0.6) * prof * tear;
-    if (a > aVeil) { aVeil = a; litVeil = dy > (1.0 - B.z) * 0.9; }
+    if (a > aVeil) {
+      aVeil = a;
+      litVeil = clamp((dy - (0.75 - B.z) * 0.85) * 0.95 + (rag - 0.48) * 0.55, 0.0, 1.0);
+    }
   }
-  // flat steps of translucency, their seams dithered on the cell
-  // (engine 10-18) the seams' dither rides on the fog (its plane's whole-px offset and its drift), not the screen
-  vec2 dc = cc - floor(vec2(uXf.y - uXf.z * g, uWl) / uFog2.y + 0.5);
-  float sB = max(seamd(aBank, 5.0, dc) * uFog.x, seamd(aFoot, 5.0, dc) * 0.98), sV = seamd(aVeil, 5.0, dc);
+  // Crisp flat contour steps shaped by the curl-advected billows (0 Bayer polka-dot carpets)
+  float sB = max(seamd(aBank, 6.0) * uFog.x, seamd(aFoot, 6.0) * 0.98), sV = seamd(aVeil, 6.0);
   float s = max(sB, sV);
   if (s <= 0.0) discard;
-  bool lit = sV > sB ? litVeil : litTop;
-  // the upper reach catches the morning sun: a warmer, paler step over the cool body below it,
-  // so each bank and veil reads as a lit volume lying in the air, not a tint
-  vec3 col = lit ? mix(uColour, vec3(0.99, 0.985, 0.955), 0.65) : uColour;
+  float litAmt = sV > sB ? litVeil : litBank;
+  // 3-step atmospheric scatter: warm morning sunlit crest (#fff6e8) -> sky mist (#dfeef9) -> cool shadowed hollow
+  float litStep = floor(clamp(litAmt, 0.0, 1.0) * 3.0) / 2.0;
+  vec3 coolDepth = mix(uColour * vec3(0.89, 0.94, 0.99), vec3(0.875, 0.933, 0.976), 0.25);
+  vec3 warmRim = mix(uColour, vec3(1.0, 0.965, 0.910), 0.62);
+  vec3 col = litStep > 0.75 ? warmRim : (litStep > 0.25 ? uColour : coolDepth);
   o = vec4(col * s, s);
 }`;
 
@@ -714,6 +746,28 @@ void main() {
     float tintAmt = depthFade * mix(0.40, 0.52, 1.0 - uStill) * (isActor ? 0.60 : 1.0);
     refl = mix(refl, mix(refl * vec3(0.84, 0.93, 1.0), waterTint, 0.52), quant(tintAmt, 4.0, dpc));
   }
+  // (Round 69 W-HUNT-69-04 #4) Suppress detached muddy-olive open-span jetty deck reflection between pilings:
+  // Pilings, actors, boats, reeds & shorelines touch wlPlay and stay 100% crisp; open air spans between pilings
+  // dissolve warm timber planks into a soft cool under-pier lake shadow instead of a 58px muddy brown stripe.
+  if (uLip.y > 0.0 && !isActor && !atPlayPiling && a0 > 0.5 && dPlay > 0.0 && wideK < 0.8) {
+    float dPlayW = dPlay / max(0.25, uZ * uLens);
+    if (dPlayW >= 32.0 && dPlayW <= 86.0) {
+      float yN1 = clamp(wlPlay + 6.0 * uCell, 0.0, uRes.y - 1.0);
+      float yN2 = clamp(wlPlay + 18.0 * uCell, 0.0, uRes.y - 1.0);
+      float aN1 = texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN1), 0).a;
+      float aN2 = texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN2), 0).a;
+      if (aN1 < 0.5 && aN2 < 0.5) {
+        float warmDeck = smoothstep(0.05, 0.16, refl.r - refl.b);
+        float spanEnv = smoothstep(32.0, 42.0, dPlayW) * smoothstep(86.0, 74.0, dPlayW);
+        float deckMask = warmDeck * spanEnv * (1.0 - wideK);
+        if (deckMask > 0.02) {
+          vec3 underShade = mix(body, uDeep * vec3(0.80, 0.90, 0.98), 0.34);
+          refl = mix(refl, underShade, deckMask * 0.86);
+          rs *= 1.0 - deckMask * 0.48;
+        }
+      }
+    }
+  }
   float gap;
   if (uLook.w > 0.0) {
     // (kagami9 r1) ripple marks: sparse broken dashes of varied length lying along the water, none
@@ -733,10 +787,11 @@ void main() {
   // through the water, in two steps whose edges wander along the shore (world-anchored: a stretch of
   // depth, so they hold still on the water while the camera moves), the mirror weaker over them
   float ledge = 0.0, w2 = 0.0;
+  float dEndW = dEnd + 18.0 * (vnoise(vec2(zz / 6.0, 2.1)) - 0.5) + 7.0 * (vnoise(vec2(zz / 2.2, 8.7)) - 0.5);
   if (shelfW > 0.0) {
     float w1 = shelfW * (0.22 + 0.3 * vnoise(vec2(zz / 9.0, 3.3)) + 0.08 * vnoise(vec2(zz / 2.5, 5.7)));
     w2 = shelfW * (0.6 + 0.45 * vnoise(vec2(zz / 14.0, 4.4)) + 0.1 * vnoise(vec2(zz / 3.0, 6.1)));
-    ledge = dEnd < w1 ? 2.0 : dEnd < w2 ? 1.0 : 0.0;
+    ledge = dEndW < w1 ? 2.0 : dEndW < w2 ? 1.0 : 0.0;
     rs *= 1.0 - 0.12 * ledge * uShore.x;
   }
   float rl = foot > 0.0 ? 1.0 : quant(rs, 5.0, dpc);
@@ -832,7 +887,7 @@ void main() {
   // (W1-7) the land holding the water shades the water at its feet
   if (uEdge.w > 0.0 && held && dEnd >= 0.0) {
     float wS = 6.0 + 46.0 * vnoise(vec2(zz / 3.0, 1.1)) * vnoise(vec2(zz / 11.0, 7.4));
-    float sh = (1.0 - smoothstep(0.0, wS, dEnd)) * uEdge.w;
+    float sh = (1.0 - smoothstep(0.0, wS, max(0.0, dEndW))) * uEdge.w;
     c = mix(c, c * vec3(0.56, 0.64, 0.7), quant(sh, 3.0, dpc));
   }
   if (ledge > 0.0) {
@@ -849,9 +904,10 @@ void main() {
     float lap = on * step(rare, seg) * (1.0 - smoothstep(w2 * 0.5, w2 * 1.3, dEnd)) * rippleVis;
     c = mix(c, mix(uShallow, uGlint, 0.4), 0.5 * lap * uShore.y);
   }
-  // sun glints on the ripples nearer the viewer (world-anchored single-row horizontal wave crests;
-  // R68: decorrelated per-lane phase/width so zero hash2 diagonal tracks or tall foreground blocks form)
+  // sun glints on the ripples nearer the viewer (R69 DEX P0: strictly horizontal screen-aligned 1-art-px
+  // gentle sideways-drifting sunlit wavelets — dy = 1 art cell, dx = 3..7 art px, ZERO radial camera-dashing lines!)
   float lum = dot(refl, vec3(0.3, 0.55, 0.15));
+  float xArt = pc.x + floor(uCx * s / uCell + 0.5);
   // (kagami9 r1, W1-12) the one sun's path on the water: world-anchored constant lane spacing
   float sunPath = 0.0;
   if (uSunW.z > 0.0) {
@@ -863,44 +919,50 @@ void main() {
   float sPrev = (q.y - uCell / uLens - uHz) / denom;
   if (glVis > 0.02 && k > 0.15 && sPrev > 0.0) {
     float gz = 8.5;
-    float zzPrev = 600.0 * uZ / sPrev;
+    float zzPrev = 600.0 * (1.0 / sPrev - 1.0 / uZ + 1.0);
+    float dzRow = zzPrev - zz;
     float gcz = floor(zz / gz);
-    float laneFade = smoothstep(gz * 0.95, gz * 0.25, zzPrev - zz);
-    if (laneFade > 0.01 && floor(zzPrev / gz) != gcz) {
-      float gw = 6.0 + 8.0 * hash2(vec2(gcz * 1.73 + 11.3, 4.17));
+    float laneFade = smoothstep(gz * 0.95, gz * 0.25, dzRow);
+    if (dzRow > 0.0 && laneFade > 0.01 && floor(zzPrev / gz) != gcz) {
+      float gw = 15.0 + 13.0 * hash2(vec2(gcz * 1.73 + 11.3, 4.17));
       float gxOff = 137.0 * hash2(vec2(gcz * 2.31 + 5.7, 9.43));
-      float gxU = (x3 + gxOff + t * 1.4 * (hash2(vec2(gcz * 1.19, 6.1)) - 0.5)) / gw;
+      float driftDir = hash2(vec2(gcz * 1.19, 6.1)) < 0.5 ? -1.0 : 1.0;
+      float gxU = (xArt + gxOff + t * 1.1 * driftDir) / gw;
       float gcx = floor(gxU);
       float gxf = fract(gxU);
       float glPhase = hash2(vec2(gcx * 1.37 + 19.1, gcz * 3.19 + 7.3));
       float glTick = floor(t * (0.45 + 0.55 * glPhase) + glPhase * 13.0);
       float gl = hash2(vec2(gcx * 2.13 + glTick * 0.71, gcz * 4.37 + glTick * 1.93));
-      float dashW = 0.22 + 0.30 * hash2(vec2(gcx * 3.11 + 2.7, gcz * 1.97));
+      float dashPx = 3.0 + 4.5 * hash2(vec2(gcx * 3.11 + 2.7, gcz * 1.97));
+      float dashW = min(0.55, dashPx / gw);
       float glBand = uNear.z <= 0.0 ? 1.0 : max(smoothstep(0.55, 0.92, band), smoothstep(0.62, 0.36, k) * 0.65);
-      float glOn = mix(1.0, 0.962 - 0.025 * k * lum, glVis);
-      if (gl > glOn && glBand > 0.01 && gxf > 0.15 && gxf < 0.15 + dashW) {
-        c = mix(c, uGlint, 0.68 * glVis * laneFade * glBand);
+      float glOn = mix(1.0, 0.958 - 0.024 * k * lum, glVis);
+      if (gl > glOn && glBand > 0.01 && gxf > 0.14 && gxf < 0.14 + dashW) {
+        c = mix(c, uGlint, 0.65 * glVis * laneFade * glBand);
       }
     }
   }
   if (sunPath > 0.01) {
     c = mix(c, vec3(0.96, 0.95, 0.89), quant(0.13 * sunPath * (1.0 - 0.4 * k), 3.0, dpc));
-    float sA = (q.y - uCell / uLens - uHz) / denom;
-    if (r > 0.42 && sA > 0.0 && glVis > 0.02) {
-      float zA = 600.0 * (1.0 / sA - 1.0 / uZ + 1.0);
+    if (r > 0.42 && sPrev > 0.0 && glVis > 0.02) {
+      float zA = 600.0 * (1.0 / sPrev - 1.0 / uZ + 1.0);
+      float dzSun = zA - zz;
       // constant world-depth lane spacing so lanes never slide or strobe as zoom changes
       float LW = 9.0;
-      float glFade = smoothstep(LW * 0.95, LW * 0.25, zA - zz) * glVis;
+      float glFade = smoothstep(LW * 0.95, LW * 0.25, dzSun) * glVis;
       float lane = floor(zz / LW);
-      if (glFade > 0.01 && floor(zA / LW) != lane) {
-        float lenD = 3.0 + 13.0 * hash2(vec2(lane, 5.1)) * hash2(vec2(lane, 6.3)) + 6.0 * smoothstep(1.0, 2.0, r);
-        float segD = floor((x3 + 53.0 * hash2(vec2(lane, 2.3)) + t * 2.0 * (hash2(vec2(lane, 7.7)) - 0.5)) / lenD);
+      if (dzSun > 0.0 && glFade > 0.01 && floor(zA / LW) != lane) {
+        float lenD = 12.0 + 12.0 * hash2(vec2(lane * 1.43, 5.1)) * hash2(vec2(lane * 2.11, 6.3));
+        float su = (xArt + 53.0 * hash2(vec2(lane * 1.87, 2.3)) + t * 1.35 * (hash2(vec2(lane, 7.7)) - 0.5)) / lenD;
+        float segD = floor(su);
+        float sf = fract(su);
         float tw = floor(t * (0.5 + 0.9 * hash2(vec2(segD, lane))) + 7.0 * hash2(vec2(lane, segD + 0.5)));
         float hG = hash2(vec2(segD * 1.31 + tw * 0.173, lane * 0.71 + tw * 3.1));
         // (in patches where the ripples happen to face the sun, drifting slowly)
         float patchG = smoothstep(0.38, 0.72, vnoise(vec2(x3 / 46.0 + t * 0.04, zz / 14.0)));
-        float dens = 0.3 * sunPath * smoothstep(0.42, 0.8, r) * (1.0 - 0.45 * smoothstep(1.2, 2.2, r)) * (1.0 + 1.5 * band) * (0.15 + 1.25 * patchG) * step(0.38, hash2(vec2(lane, 9.9))) * glFade;
-        if (hG > 1.0 - dens) c = mix(c, vec3(1.0, 0.975, 0.9), mix(0.55, 0.85, hash2(vec2(segD, lane + 0.3))) * glFade);
+        float dens = 0.34 * sunPath * smoothstep(0.42, 0.8, r) * (1.0 - 0.45 * smoothstep(1.2, 2.2, r)) * (1.0 + 1.5 * band) * (0.15 + 1.25 * patchG) * step(0.38, hash2(vec2(lane, 9.9))) * glFade;
+        float sDash = min(0.55, (3.0 + 5.0 * hash2(vec2(segD * 2.1, lane + 1.7))) / lenD);
+        if (hG > 1.0 - dens && sf > 0.15 && sf < 0.15 + sDash) c = mix(c, vec3(1.0, 0.975, 0.9), mix(0.52, 0.82, hash2(vec2(segD, lane + 0.3))) * glFade);
       }
     }
   }
@@ -910,10 +972,13 @@ void main() {
   float wideAmt = 1.0 - smoothstep(0.10, 0.44, uZ);
   {
     float shoreDist = min(westDist, eastDist);
-    float coveWob = 260.0 * (vnoise(vec2(x3 / 440.0, r * 3.8 + 1.4)) - 0.5);
-    float shallowBelt = (1.0 - smoothstep(0.0, 920.0, shoreDist + coveWob)) * smoothstep(0.16, 0.72, r);
-    vec3 emeraldShallow = mix(uShallow, vec3(0.36, 0.84, 0.82), 0.42);
-    c = mix(c, mix(c, emeraldShallow, 0.46), quant(shallowBelt * mix(0.42, 0.82, wideAmt), 4.0, dpc));
+    // (Round 69 W-HUNT-69-04 #2) Multi-octave depth-undulating shoreline contour wobble so azure/emerald never rules a diagonal polygon edge
+    float coveWob = 280.0 * (vnoise(vec2(x3 / 320.0, zz * 0.018 + 1.4)) - 0.5)
+                  + 130.0 * (vnoise(vec2(x3 / 110.0, zz * 0.055 + 6.2)) - 0.5)
+                  + 48.0  * (vnoise(vec2(x3 / 36.0,  zz * 0.14  + 2.9)) - 0.5);
+    float shallowBelt = (1.0 - smoothstep(0.0, 960.0, shoreDist + coveWob)) * smoothstep(0.16, 0.72, r);
+    vec3 emeraldShallow = mix(uShallow, vec3(0.36, 0.84, 0.82), 0.38);
+    c = mix(c, mix(c, emeraldShallow, 0.42), quant(shallowBelt * mix(0.36, 0.78, wideAmt), 8.0, dpc));
     // soft feathered shoreline lap & foam near the east rocky cove so water never cuts off flat
     float eastWob = 36.0 * (vnoise(vec2(r * 11.0 + t * 0.08, 6.3)) - 0.5);
     float eastLap = (1.0 - smoothstep(0.0, 140.0, eastDist + eastWob)) * smoothstep(0.28, 0.9, r);
@@ -1177,8 +1242,9 @@ export class Atmos {
   drawMist(w: number, h: number, bands: MistBand[], colour: number[], time: number, camX: number, span: [number, number] = FULL_SPAN): void {
     const count = Math.min(4, bands.length);
     if (!count) return;
-    const sx0 = Math.max(0, Math.floor(span[0]) - 2);
-    const sx1 = Math.min(w, Math.ceil(span[1]) + 2);
+    // Domain-warped organic ends can reach +-98.5px past span; expand scissor so mist tongues never clip flat
+    const sx0 = Math.max(0, Math.floor(span[0]) - 104);
+    const sx1 = Math.min(w, Math.ceil(span[1]) + 104);
     if (sx1 <= sx0) return;
     let sy0 = h, sy1 = 0;
     const arr = this.mistArr;
@@ -1190,7 +1256,7 @@ export class Atmos {
       arr[o + 1] = half;
       arr[o + 2] = b.density;
       arr[o + 3] = b.drift;
-      const reach = half * 2.8 + 4;
+      const reach = half * 3.4 + 32;
       if (b.row - reach < sy0) sy0 = b.row - reach;
       if (b.row + reach > sy1) sy1 = b.row + reach;
     }
@@ -1210,7 +1276,7 @@ export class Atmos {
     gl.uniform4fv(u.uBands!, arr, 0, count * 4);
     gl.uniform1i(u.uCount!, count);
     gl.uniform3fv(u.uColour!, colour);
-    gl.uniform1f(u.uTime!, time % 4096);
+    gl.uniform1f(u.uTime!, (time * getMotionScale()) % 4096);
     gl.uniform1f(u.uCamX!, camX % 100000);
     gl.uniform2fv(u.uSpan!, span);
     gl.bindVertexArray(this.vao);

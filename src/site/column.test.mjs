@@ -783,7 +783,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(docsCss, /\.nsfw__frame \{[^}]*border: 0;/);
   assert.match(docsCss, /\.prose \.code \{[^}]*border: 0;/);
   assert.match(docsCss, /\.prose \.table \{[^}]*border: 0;/);
-  assert.match(winSrc, /kind: "op\.pine", p: \{ h: 240, dir: 1 \}, fit: 0\.66, x: 0\.28, dx: -26/);
+  assert.match(winSrc, /kind: "op\.pine", p: \{\}, img: ART\.duskPine, scale: 1, fit: 0\.68/);
   assert.match(winSrc, /const fitH = pc\.kind === "op\.pine" \? Math\.min\(rawFitH, 360\) : rawFitH;/);
   // Round 28 guards: ST7 844x390 short-landscape subpage side-by-side layout (zero 560px window swallowing h1),
   // 2-column landscape mobile drawer, compact 52px landscape header, and springy reduced-motion-safe micro-interactions
@@ -809,18 +809,18 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(winSrc, /if \(art\.shadow\) ctx\.drawImage\(art\.shadow, p\[0\] \+ \(art\.shDx \?\? 2\), p\[1\] \+ \(art\.shDy \?\? 2\)\);/);
   assert.match(winSrc, /img: ART\.arch,[^\n]*depthShadow: \{ dx: 2, dy: 3, alpha: 0\.34 \}/);
   assert.match(winSrc, /img: ART\.keep,[^\n]*depthShadow: \{ dx: 3, dy: 2, alpha: 0\.30 \}/);
-  assert.match(winSrc, /img: ART\.pineLedge,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.26 \}/);
+  assert.match(winSrc, /img: ART\.duskPine,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.26 \}/);
   assert.match(winSrc, /kind: "op\.pine",[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.26 \}/);
   assert.match(winSrc, /img: ART\.bellRoot,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.20 \}/);
   assert.match(winSrc, /img: ART\.wingWest,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.28 \}/);
-  assert.match(v2Css, /\.stub, \.stubpage, \.commissions \{[^}]*border: 0;/);
+  assert.match(v2Css, /\.stub, \.stubpage, \.commissions \{[^}]*border: 2px solid var\(--ink\);[^}]*box-shadow: 4px 4px 0 var\(--ink\);/);
   assert.match(galCss, /\.film__link \{[^}]*border: 0;/);
   // Round 31 guards: ST10 unclipped 1366px Docs sidebar, borderless disclosures (.bmore__list / .jump__panel),
   // >=44px mobile touch targets on Docs jump links / NSFW hide / Gallery piece controls, hidden mobile keyboard hint,
   // subtle white-paper table zebra tint, tactile pager lift, and 844x390 short-landscape Blog .dband side-by-side layout
   const pagesV2Css = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
   assert.match(docsCss, /\.dside \{[^}]*gap: 14px;/);
-  assert.match(docsCss, /\.bmore__list \{[^}]*border: 0;/);
+  assert.match(docsCss, /\.bmore__list \{[^}]*border: 2px solid var\(--ink\);[^}]*box-shadow: 4px 4px 0 var\(--ink\);/);
   assert.match(docsCss, /\.jump__panel \{[^}]*border: 0;/);
   assert.match(docsCss, /\.jump__panel \.dside__link, \.jump__panel \.toc-list a \{[^}]*min-height: 44px;/);
   assert.match(docsCss, /\.prose tbody tr:nth-child\(even\) td \{ background: color-mix\(in srgb, var\(--ink\) 2\.5%, #fff\); \}/);
@@ -851,10 +851,10 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // on /downloads/, /gallery/, /donate/, /docs/, /blog/ while keeping home-band scrollCold reqsDuring=[] untouched)
   assert.match(winSrc, /const isHomeBand = els\.some\(\(el\) => el\.dataset\.watch === "band"\);/);
   assert.match(winSrc, /if \(bandImgsReady\(win\) \|\| !isHomeBand\) \{/);
-  // Round 36 guards: ST15 borderless floating /projects/<id>/ fact & get cards + <=270 KB zero-EXIF R35 tesu-shot.webp
+  // Round 36 -> Round 69 guards: ST15 crisp pixel-paper /projects/<id>/ fact & get cards + <=270 KB zero-EXIF R35 tesu-shot.webp
   const landingCss = readFileSync(new URL("./styles/landing.css", import.meta.url), "utf8");
-  assert.match(landingCss, /\.fact \{[^}]*border: 0;/);
-  assert.match(landingCss, /\.get \{[^}]*border: 0;/);
+  assert.match(landingCss, /\.fact \{[^}]*border: 2px solid var\(--ink\);[^}]*box-shadow: 4px 4px 0 var\(--ink\);/);
+  assert.match(landingCss, /\.get \{[^}]*border: 2px solid var\(--ink\);[^}]*box-shadow: 4px 4px 0 var\(--ink\);/);
   assert.match(landingCss, /\.pspec > div \{ display: flex; border: 0; \}/);
   assert.ok(tesuShot.byteLength <= 270 * 1024, `tesu-shot.webp ${tesuShot.byteLength} B exceeds 270 KB budget`);
   // Round 37 guards: ST16 AAA golden Lightbox .btn:focus-visible specificity win over v2.css, forced-close focus return
@@ -916,7 +916,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(pcardCss, /\.pcard \.btn--ink \{ --btn-bg: rgb\(255 255 255 \/ 0\.14\); --btn-fg: #fff; --px-a: var\(--gold\); \}/);
   assert.match(ykCss, /\.ykh__kicker \.dh__crumbs a:hover \{ color: var\(--yk-red-deep\); text-decoration-color: var\(--yk-red-deep\); \}/);
   assert.match(ykCss, /\.page--yuki ::selection,\s*\.dlf\[data-yuki\] ::selection,\s*\.pban\[data-pcard="yuki"\] ::selection \{ background: var\(--yk-red\); color: #fff; \}/);
-  assert.match(v2Css, /\.hdr\[data-stuck\] \{ border-bottom-color: color-mix\(in srgb, var\(--ink\) 18%, transparent\); box-shadow: 0 4px 16px rgb\(31 23 41 \/ 0\.08\); \}/);
+  assert.match(v2Css, /\.hdr\[data-stuck\] \{ border-bottom-color: var\(--ink\); box-shadow: 0 3px 0 rgb\(31 23 41 \/ 0\.12\); \}/);
   // Round 46 guards: ST25 OpenGraph og:description & twitter:card, RSS 2.0 atom:link self + lastBuildDate,
   // clean paper-ready @media print hygiene, and landscape phone (max-height: 520px) >=44px touch targets
   const layoutSrc = readFileSync(new URL("./render/layout.ts", import.meta.url), "utf8");
@@ -1602,7 +1602,7 @@ test("Round 68 ST47: full-VH home bands, trimmed 02 overhang, bright YUKI media 
   assert.ok(imgs.some((u) => u.includes("skyisle-bell-top")), "SCENES.isles frames Bell Sky Palace");
   assert.ok(imgs.some((u) => u.includes("skyisle-drum-top")), "SCENES.isles frames Drum Sky Palace");
   assert.ok(imgs.some((u) => u.includes("rock-gorge-bridge")), "SCENES.isles keeps stone-arch gorge viaduct");
-  assert.doesNotMatch(winTs, /imageSmoothingEnabled\s*=\s*true/, "windows.ts uses crisp nearest-neighbor sampling with zero bilinear blur");
+  assert.match(winTs, /if \(a < 136\) \{ d\[i \+ 3\] = 0; continue; \}/, "windows.ts uses binary-alpha stepped-palette downsample for 0.16x/0.25x palace facades");
 });
 
 test("Round 68 ST48: scrollspy reaches Donate/Docs/Blog/Jetty via docTop + IntersectionObserver and bottom Jetty CTA uses crisp pixel-paper v2 with forced-colors", () => {
@@ -1641,4 +1641,67 @@ test("Round 68 ST48: scrollspy reaches Donate/Docs/Blog/Jetty via docTop + Inter
   assert.match(skyTs, /lotus: "\/art\/parts\/water-hoaipho-lotus\/00\.webp"/);
   assert.match(skyTs, /rampIndex\(x, y - horizon/);
   assert.match(skyTs, /document\.addEventListener\("visibilitychange"/);
+});
+
+test("Round 69 ST49: NB3 SCENES.pine dusk-pine-crag, multi-viewport SCENES.sky walkerS scaling + 0 ghost reflection, rock-contact meniscus & SCENES.palace foreground mist", async () => {
+  const { existsSync } = await import("node:fs");
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const { SCENES } = await import("./motion/windows.ts");
+
+  // S-HUNT-69-02: NB3 dusk-pine-crag lossless WebP exists on disk and replaces rock-pine-ledge + procedural pine
+  assert.ok(existsSync(new URL("../../public/art/site/dusk-pine-crag/00.webp", import.meta.url)), "NB3 dusk-pine-crag/00.webp exists");
+  assert.ok(SCENES.pine.pieces.some((p) => p.kind === "op.pine" && p.img === "/art/site/dusk-pine-crag/00.webp" && p.x === 0 && p.ax === 0), "SCENES.pine anchors NB3 dusk-pine-crag flush left (x=0, ax=0)");
+  assert.ok(!SCENES.pine.pieces.some((p) => p.img?.includes("rock-pine-ledge")), "orphan-waterfall rock-pine-ledge purged from SCENES.pine");
+  assert.ok(SCENES.pine.pieces.some((p) => p.kind === "op.mistbank"), "SCENES.pine seats cliff base in billowing dusk mist");
+
+  // S-HUNT-69-01: triple op.mistbank locked to win.walkerS + 0.5x mobile portrait scaling + beard-safe mistCutY + no ghost Walker reflection
+  assert.equal(SCENES.sky.pieces.filter((p) => p.kind === "op.mistbank").length, 3, "SCENES.sky layers 3 overlapping mistbank domes");
+  assert.match(winTs, /pc\.kind === "op\.mistbank" && scene\.walker \? \(win\.walkerS \|\| 1\)/);
+  assert.match(winTs, /wkScale <= 0\.5 && \(pc\.kind === "op\.mistbank" \|\| pc\.kind === "op\.isle" \|\| pc\.kind === "op\.islet"\)/);
+  assert.match(winTs, /Math\.max\(walker\[1\] \+ Math\.round\(win\.walker\.height \* 0\.82\)/);
+  assert.doesNotMatch(winTs, /ctx\.scale\(1, -0\.58\);\s*ctx\.translate\(0, -waterY\);\s*ctx\.drawImage\(baked, walker\[0\]/, "impossible Walker lake reflection under cloud sea removed");
+
+  // S-HUNT-69-03: SCENES.isles 0.5x high sky-isles + rock-contact meniscus + SCENES.palace foreground mist + SCENES.lake lotus
+  assert.ok(SCENES.isles.pieces.filter((p) => p.img?.includes("skyisle-")).every((p) => p.scale === 0.5 && p.y <= 0.25), "SCENES.isles sky-isles scaled 0.5x & elevated clear of bridge");
+  assert.match(winTs, /art\.contactSpans/, "waterline meniscus restricted strictly to opaque clipWater rock-contact spans");
+  assert.ok(SCENES.palace.pieces.some((p) => p.kind === "op.mistbank"), "SCENES.palace seats terrace V-teeth in foreground dawn mist");
+  assert.ok(SCENES.lake.pieces.some((p) => p.img?.includes("water-hoaipho-lotus")), "SCENES.lake frames floating shoreline lotus");
+});
+
+test("Round 69 ST50: /yuki/ bright lead showcase + pixel-paper cards + aligned breadcrumb, living .jetty canvas, cold-wheel 0.02 release, distinct 02 backdrop & 2560px gutter cap", async () => {
+  const { existsSync } = await import("node:fs");
+  const { YUKI_SHOTS } = await import("./data/yuki.ts");
+  const { yukiPage } = await import("./render/yuki.ts");
+  const { projects } = await import("./data/projects.ts");
+  const ykCss = readFileSync(new URL("./styles/yuki.css", import.meta.url), "utf8");
+  const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+  const bandsCss = readFileSync(new URL("./styles/bands.css", import.meta.url), "utf8");
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  const colTs = readFileSync(new URL("./motion/column.ts", import.meta.url), "utf8");
+  const mainTs = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+
+  // S-HUNT-69-04: /yuki/ bright lead shot, no app-workspace.webp, aligned Downloads breadcrumb, crisp pixel-paper cards
+  assert.equal(YUKI_SHOTS[0].src, "/site/yuki/site-hero.webp");
+  assert.ok(YUKI_SHOTS.every((s) => !s.src.includes("app-workspace")), "no pitch-black app-workspace.webp on /yuki/");
+  const ykHtml = yukiPage();
+  assert.match(ykHtml, /<nav class="dh__crumbs" aria-label="Breadcrumb"><a href="\/downloads\/">Downloads<\/a><\/nav>/);
+  assert.doesNotMatch(ykHtml, /class="ykh__line"|class="sub__aside"/);
+  assert.match(ykCss, /\.ykh__box \{[\s\S]*?border: 2px solid var\(--yk-ink\);\s*box-shadow: 6px 6px 0 var\(--yk-ink\);/);
+  assert.match(ykCss, /\.ykfact \{[^}]*border: 2px solid var\(--yk-ink\); box-shadow: 4px 4px 0 var\(--yk-ink\);/);
+
+  // S-HUNT-69-05: living bottom .jetty canvas, clean rock-storr-east, integer Sky Palace scales (0.5 / 1), JETTY.water=37
+  assert.match(skyTs, /storr: "\/art\/parts\/rock-storr-east\/00\.webp"/);
+  assert.match(skyTs, /water: 37,/);
+  assert.match(skyTs, /const dScale = 0\.5;/);
+  assert.match(skyTs, /const bScale = stacked \|\| horizon < 280 \? 0\.5 : 1;/);
+  assert.match(skyTs, /const stepScene = \(\): void =>/);
+  assert.match(skyTs, /const deckBandBottom = Math\.min\(h - 1, Math\.max\(0, Math\.round\(ay \+ 8\)\)\);/);
+
+  // S-HUNT-69-06..09: crisp pages-v2.css cards, 0.02 early wheel cover release, distinct kagami-shot.webp backdrop, clamped --edge-out
+  assert.match(pagesV2, /\.page--docs \.dcat \{ border: 2px solid var\(--ink\); box-shadow: 4px 4px 0 var\(--ink\); \}/);
+  assert.match(colTs, /if \(cover >= 0\.02 && !markDone\)/);
+  assert.match(mainTs, /if \(window\.scrollY >= h \* 0\.02\)/);
+  assert.ok(existsSync(new URL("../../public/site/cards/dex-place/kagami-shot.webp", import.meta.url)), "kagami-shot.webp exists");
+  assert.equal(projects.find((p) => p.id === "dex-place")?.art.backdrop?.src, "/site/cards/dex-place/kagami-shot.webp");
+  assert.match(bandsCss, /--edge-out: clamp\(64px, calc\(\(100vw - 1680px\) \/ 2\), 160px\);/);
 });

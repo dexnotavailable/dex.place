@@ -4,13 +4,13 @@
 
 import { downloads, type DownloadEntry } from "../data/downloads.ts";
 import {
-  YUKI_CONTACT_EMAIL, YUKI_FOOT, YUKI_LINE, YUKI_PACKS, YUKI_PACKS_INTRO, YUKI_PACKS_NOTE,
+  YUKI_CONTACT_EMAIL, YUKI_FOOT, YUKI_PACKS, YUKI_PACKS_INTRO, YUKI_PACKS_NOTE,
   YUKI_PACKS_URL, YUKI_REFUNDS, YUKI_SHOTS, YUKI_SITE_URL, YUKI_TIERS, YUKI_TIERS_LIVE, YUKI_TIERS_NOTE, YUKI_WEB,
   yukiFacts, type YukiPack,
 } from "../data/yuki.ts";
 import type { IconName } from "../pixels.ts";
 import { button, icon, tile } from "./glyphs.ts";
-import { cx, esc, pad2 } from "./html.ts";
+import { cx, esc } from "./html.ts";
 
 /** YUKI's download entry (external redirect to https://yukiai.app). */
 export const yukiDownload = (): DownloadEntry => downloads.find((d) => d.id === "yuki") as DownloadEntry;
@@ -149,7 +149,7 @@ function hero(): string {
     `<div class="dh__kicker ykh__kicker">` +
     `<img class="ykh__tile-ic" src="/site/yuki/yuki-tile.svg" width="28" height="28" alt="" decoding="async">` +
     `<span class="dh__slash" aria-hidden="true">//</span>` +
-    `<nav class="dh__crumbs" aria-label="Breadcrumb"><a href="/projects/">Projects</a></nav>` +
+    `<nav class="dh__crumbs" aria-label="Breadcrumb"><a href="/downloads/">Downloads</a></nav>` +
     `<span class="dh__rule" aria-hidden="true"></span><span class="dh__aside">yukiai.app</span></div>`;
   return (
     `<header class="ykh" aria-labelledby="page-title">` +
@@ -163,7 +163,6 @@ function hero(): string {
     `<h1 class="ykh__title ykh__title--lockup" id="page-title">${yukiLockupStacked({ className: "ykh__lockup" })}<span class="sr">YUKI</span></h1>` +
     `<p class="ykh__pitch">AI that is yours.</p>` +
     `<p class="ykh__under">All in one, built for design.</p>` +
-    `<p class="ykh__line">${esc(YUKI_LINE)}</p>` +
     `<div class="ykh__acts">` +
     externalKey({
       href: YUKI_SITE_URL,
@@ -211,7 +210,7 @@ function screenshots(): string {
     YUKI_SHOTS.map((s, i) =>
       `<li class="${cx("ykshot", i === 0 && "ykshot--lead")}" data-reveal="pop" style="--i:${i}">` +
       `<figure class="ykshot__fig">` +
-      `<div class="ykshot__frame"><img class="ykshot__img" src="${esc(s.src)}" width="${s.w}" height="${s.h}" alt="${esc(s.alt)}" loading="lazy" decoding="async"></div>` +
+      `<div class="ykshot__frame"><img class="ykshot__img" src="${esc(s.src)}" width="${s.w}" height="${s.h}" alt="${esc(s.alt)}" loading="${i === 0 ? "eager" : "lazy"}" decoding="async"></div>` +
       `<figcaption class="ykshot__cap"><span class="ykshot__label">${esc(s.label)}</span><span class="ykshot__text">${esc(s.caption)}</span></figcaption>` +
       `</figure></li>`,
     ).join("") +
@@ -247,8 +246,7 @@ function packs(): string {
   return (
     `<section class="yks yks--packs" id="packs" aria-labelledby="yk-packs" tabindex="-1">` +
     `<span id="plans" aria-hidden="true"></span>` +
-    `<h2 class="yks__h" id="yk-packs">${tile("coin", "ink", "s")}<span>Credit packs</span>` +
-    `<span class="sub__aside">${pad2(YUKI_PACKS.length)} packs · pay once</span></h2>` +
+    `<h2 class="yks__h" id="yk-packs">${tile("coin", "ink", "s")}<span>Credit packs</span></h2>` +
     `<p class="yks__lead">${esc(YUKI_PACKS_INTRO)}</p>` +
     `<ul class="ykpacks">${YUKI_PACKS.map(packCard).join("")}</ul>` +
     `<p class="yks__note">${icon("info", 2)}<span>${esc(YUKI_PACKS_NOTE)}</span></p>` +
@@ -263,8 +261,7 @@ const mail = (): string => `<a class="link" href="mailto:${esc(YUKI_CONTACT_EMAI
 function refunds(): string {
   return (
     `<section class="yks yks--refunds" id="refunds" aria-labelledby="yk-refunds" tabindex="-1">` +
-    `<h2 class="yks__h" id="yk-refunds">${tile("check", "ink", "s")}<span>Sales and refunds</span>` +
-    `<span class="sub__aside">Pay once</span></h2>` +
+    `<h2 class="yks__h" id="yk-refunds">${tile("check", "ink", "s")}<span>Sales and refunds</span></h2>` +
     `<ul class="ykrefunds">` +
     YUKI_REFUNDS.map((line) => `<li>${icon("arrow", 2)}<span>${line.split("{email}").map(esc).join(mail())}</span></li>`).join("") +
     `</ul>` +

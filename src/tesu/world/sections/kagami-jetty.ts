@@ -50,13 +50,15 @@ export function kagamiJetty(b: WorldBuilder): void {
   const shade: [number, number][] = [shadeAt(h(96.2), 38, 4), shadeAt(h(96.6), 30, 9), shadeAt(h(97.12), 14, 5), shadeAt(h(97.4), 16, 6), shadeAt(CATCH_X + h(2.6), 26, 6), [h(107.25) - JETTY_X0, h(107.75) - JETTY_X0]];
   const jp: JettyP = { w: W, water, west, east, gap: [LIFT_X - 88 - JETTY_X0, LIFT_X + 19 - JETTY_X0], sag: [[880, 1.5], [2240, 1.2], [3420, 1.6], [4660, 1.3], [5244, 1.4]], shade };
 
-  // the great pine on the east lip (behind the jetty): rooted on the shelf against the road's
-  // rock, its long arm reaching west over the station and the jetty's end.
-  // Round 50 W29: split cleanly at splitU=0.46 so the rock-solid static lower trunk stays baked
-  // at z:1 BEHIND op.jetty (z:2) & op.landing (z:3), while the sweeping 570px western canopy &
-  // crown breathe gently in an 8f @ 4fps alpine breeze reflected live in Kagami Lake (0 ghost doubles!).
+  // Round 69 (W-HUNT-69-10): Replace old procedural 530px worm-trunk pine with crisp 1:1 NB3 pixel-art
+  // `kagami-great-east-pine` leaning gracefully over Kagami East Cove with live lake reflection! (Keep seed() parity!)
   const greatPineSeed = seed();
-  b.piece("play", "peakpine", h(108.72), DECK_Y + 46, { h: 530, dir: -1, arm: [570, 0.86], bend: -0.25, armsFrom: 0.8, roots: 0, grip: 22, cast: [16, 11], part: "trunk", splitU: 0.46 }, { z: 1, seed: greatPineSeed });
+  b.sprite({
+    id: "kagami-great-east-pine", plane: "play", kind: "frames",
+    x: h(108.72), y: DECK_Y + 42,
+    p: { sets: [{ level: 1.0, base: "/art/parts/kagami-great-east-pine/" }], reach: 460 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: greatPineSeed,
+  });
 
   // the jetty: its plate (the piles; the deck as the lake sees it)
   const jet = b.piece("play", "op.jetty", JETTY_X0, DECK_Y, { ...jp, part: "plate" }, { z: 2 });
@@ -68,9 +70,7 @@ export function kagamiJetty(b: WorldBuilder): void {
   // (kagami9 round 1, the critic's W2-7: the deck stopped at the rock with no landing) the rock the deck
   // runs into, on the front plane in front of its last span (west of its end only: past it is the vista's)
   b.piece("front", "op.landing", JETTY_X1, DECK_Y, { end: "join", ground: [], water }, { z: 2, reflect: false, seed: fresh(5) });
-  // Round 50 W29: live swaying upper canopy & 570px cantilevered western arm of the Lift-Tower Great Pine
-  // (registered BEFORE jetty-face & lift-top-station, 0px seamless trunk scarf-joint at splitU=0.46, live lake reflection!)
-  b.sprite({ id: "kagami-great-pine-canopy", plane: "play", kind: "peakpine", x: h(108.72), y: DECK_Y + 46, p: { h: 530, dir: -1, arm: [570, 0.86], bend: -0.25, armsFrom: 0.8, roots: 0, grip: 22, part: "canopy", splitU: 0.46, sway: 1.05, phase: 0.6 }, frames: 8, fps: 4, reflect: true, seed: greatPineSeed });
+  // (Round 69 W-HUNT-69-10: old procedural `kagami-great-pine-canopy` replaced above by 1:1 NB3 `kagami-great-east-pine`)
   // its lit face, in sprites the lake does not mirror (+4px overlap eliminates 1px seams at fractional zoom)
   for (let i = 0, x = -4; x < W; i++, x += 800) {
     b.sprite({ id: `jetty-face-${i}`, plane: "play", kind: "op.jetty", x: JETTY_X0, y: DECK_Y, p: { ...jp, part: "face", from: x, to: Math.min(W, x + 804), plan: jet.seed }, frames: 1, reflect: false, seed: seed() });
@@ -182,7 +182,8 @@ export function kagamiJetty(b: WorldBuilder): void {
   b.piece("front", "op.boat", boatX, LAKE_Y, { w: BOAT_W }, { z: 1, seed: fresh(2) });
   // its line, slack, from the bow post up to the mooring post at 88.1 H, plus gentle bow/stern waterline ripples
   const bowX = boatX + BOAT_W * 0.07, bowY = LAKE_Y - 21;
-  b.piece("front", "op.rope", bowX, bowY, { dx: h(88.1) + 4 - bowX, dy: DECK_Y - 17 - bowY, sag: 0.12 }, { z: 2, seed: fresh(3) });
+  // Round 69 (W-HUNT-69-03 #2): Tie mooring rope below deck surface (`DECK_Y + 4`) so it never slices Zhusha's shins!
+  b.piece("front", "op.rope", bowX, bowY, { dx: h(88.1) + 4 - bowX, dy: DECK_Y + 4 - bowY, sag: 0.12 }, { z: 2, seed: fresh(3) });
   b.sprite({ id: "boat-ripple-bow", plane: "front", kind: "sky.ripple", x: bowX + 12, y: LAKE_Y + 1, p: { rx: 18, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(8) });
   b.sprite({ id: "boat-ripple-stern", plane: "front", kind: "sky.ripple", x: boatX + BOAT_W * 0.86, y: LAKE_Y + 1, p: { rx: 14, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(9) });
 
@@ -206,8 +207,5 @@ export function kagamiJetty(b: WorldBuilder): void {
   const quiet = new Set(["prop:jetty-barrel", "prop:jetty-crate", "prop:jetty-jar"]);
   for (const sp of b.def.sprites) if (quiet.has(sp.id)) sp.reflect = false;
 
-  // (Round 28 G9) Welcoming Kagami east jetty guardian standing cleanly between the tall mooring post cluster
-  // (104.3 H) and the lift top station (106.5 H), well clear of the opening postcard sightline (catch = 100 H),
-  // casting a crisp mirror reflection in Kagami Lake.
-  b.sprite({ id: "npc-m5", plane: "play", kind: "seo", x: h(105.35), y: DECK_Y, p: {}, frames: 1, flip: true, reflect: true, seed: fresh(90) });
+  // (Round 69 Dex Directive #944: solitary opening on Kagami Lake — removed `npc-m5` from Kagami East Jetty!)
 }

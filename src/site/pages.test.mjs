@@ -126,13 +126,13 @@ test("code on a doc reads on its pale well: ink and every syntax colour pass WCA
   assert.ok(proseLink && contrast(proseLink, "#ffffff") >= 6, `prose link ${proseLink}: ${proseLink ? contrast(proseLink, "#ffffff").toFixed(2) : 0}:1`);
 });
 
-test("a project's own page: the deep pages' kicker leads back to /projects/ and counts its place", () => {
+test("a project's own page: the deep pages' kicker leads back to /projects/ cleanly without extra counter clutter", () => {
   // (the retired projects' old addresses are not project pages: their own test is below)
   const retired = new Set(RETIRED.map((r) => `/projects/${r.id}/`));
   for (const r of list.filter((x) => /^\/projects\/[^/]+\/$/.test(x.path) && !retired.has(x.path))) {
     const html = r.render().body;
     assert.match(html, /<nav class="dh__crumbs" aria-label="Breadcrumb"><a href="\/projects\/">Projects<\/a><\/nav>/, r.path);
-    assert.match(html, /class="counter dh__aside"><b>0\d<\/b>/, r.path);
+    assert.doesNotMatch(html, /class="counter dh__aside"/, `${r.path}: no redundant 02/02 counter clutter`);
     assert.doesNotMatch(html, /class="crumbs"/, `${r.path}: no second breadcrumb row`);
   }
 });

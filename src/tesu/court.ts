@@ -256,7 +256,7 @@ export class Court {
     h.prizeLabel = this.prize ? `GUARDING ${ownerName}` : "PRIZE COURT";
     h.maxHp = this.def.hp;
     if (s === "entrance") {
-      const k = Math.min(1, this.t / 100);
+      const k = Math.min(1, this.t / 64);
       h.hp = Math.round(this.def.hp * k);
       h.hpFrac = k;
     } else if (s === "finish" || s === "bow" || s === "out" || s === "idle") {
@@ -268,10 +268,10 @@ export class Court {
     }
     h.enraged = s === "fight" && (this.enraged || this.hp < this.def.hp * 0.55);
     h.staggered = s === "stagger";
-    if ((s === "gong" && this.t >= 10) || (s === "entrance" && this.t < 96)) {
+    if ((s === "gong" && this.t >= 10) || (s === "entrance" && this.t < 54)) {
       h.cue = "ROUND START";
       h.cueSub = this.prize ? `IMPERIAL GUARDIAN · ${ownerName}` : "IMPERIAL GUARDIAN";
-    } else if ((s === "entrance" && this.t >= 96) || (s === "fight" && this.t < 52)) {
+    } else if ((s === "entrance" && this.t >= 54) || (s === "fight" && this.t < 50)) {
       h.cue = "FIGHT!";
       h.cueSub = "DEFEND THE RING";
     } else if (s === "finish" || (s === "bow" && this.t < 52)) {
@@ -298,6 +298,15 @@ export class Court {
         t: 0, duration: 38, delay: 9, cell: 3, tier: 1, alpha: 1,
       });
     }
+  }
+
+  /** Spawns a quantized stepped pixel golden-seal landing wave when the Guardian Lion drops into the ring. */
+  private spawnSealWave(cx: number, cy: number): void {
+    const reduced = !!this.host.feel.reducedMotion;
+    this.waves.push({
+      x: cx, y: cy, r: 15, r0: 15, r1: reduced ? 90 : 138,
+      t: 0, duration: reduced ? 20 : 28, delay: 0, cell: 3, tier: 0, alpha: 1,
+    });
   }
 
   private tickGongWaves(): void {
@@ -417,6 +426,15 @@ export class Court {
     if (this.ai.phase !== "leap" || this.state !== "fight") return 0;
     const u = Math.min(1, this.ai.t / 36);
     return Math.sin(u * Math.PI) * 1.3 * H;
+  }
+
+  /** Full-body martial drop-in altitude during entrance (zero vertical scissor wipe; disabled under reducedMotion). */
+  private entranceDropY(): number {
+    if (this.state !== "entrance" || this.host.feel.reducedMotion) return 0;
+    const dropSpan = 22;
+    if (this.t >= dropSpan) return 0;
+    const rem = 1 - Math.min(1, this.t / dropSpan);
+    return rem * rem * 3.1 * H;
   }
 
   /** One 60 Hz simulation tick (after her own update). */
@@ -575,28 +593,64 @@ export class Court {
       this.host.vfx.spawn("smoke.dark", { x: c[0], y: c[1], facing: 1 });
       this.host.vfx.spawn("embers.gold", { x: c[0], y: c[1], facing: 1 });
       this.host.feel.sound("poof");
+      const champ = this.host.sprite("champion");
+      champ.hidden = false;
+      champ.reveal = 1;
+      this.host.sprite("install-bar").hidden = true;
       this.go("entrance");
       this.cheer = 140;
     }
   }
 
   private tickEntrance(): void {
-    // the install bar sweeps the floor and the lion assembles along it, 0 to 100% (1.7 s)
-    const span = 100;
-    const k = Math.min(1, this.t / span);
+    // Full-body martial drop-in & golden-seal burst reveal (replaces legacy .exe horizontal install-bar scissor wipe)
+    const reduced = !!this.host.feel.reducedMotion;
     const champ = this.host.sprite("champion");
     champ.hidden = false;
-    champ.reveal = k;
-    const bar = this.host.sprite("install-bar");
-    bar.hidden = this.t > span + 12;
-    bar.frame = Math.min(10, Math.floor(k * 10 + 0.001));
-    if (this.t === span) this.host.feel.sound("installed");
-    if (this.t >= span + 16) {
+    champ.reveal = 1;
+    this.host.sprite("install-bar").hidden = true;
+    this.host.sprite("champion-hp").hidden = true;
+    const landTick = reduced ? 1 : 22;
+    if (this.t === 1 && !reduced) {
+      this.host.vfx.spawn("flash.gold", { x: this.x, y: this.y - 0.12 * H, facing: -1, scale: 0.95 });
+      this.host.vfx.spawn("ring.dust", { x: this.x, y: this.y - 4, facing: 1, colour: "#f6cf66", params: { flat: 0.1 } });
+    }
+    if (this.t === landTick) {
+      // Heavy martial touchdown slam onto the stone ring
+      this.host.camera.shake(reduced ? 0 : 4.5, 14);
+      this.host.feel.sound("lion-land");
+      this.host.feel.sound("installed");
+      this.spawnSealWave(this.x, this.y - 0.55 * H);
+      this.host.vfx.spawn("flash.gold", {
+        x: this.x, y: this.y - 0.85 * H, facing: -1, scale: reduced ? 0.95 : 1.35,
+        core: "#fff9e0", colour: "#f5d272", edge: "#c9304f",
+      });
+      this.host.vfx.spawn("dust.land", { x: this.x, y: this.y, facing: 1 });
+      this.host.vfx.spawn("dust.kick", { x: this.x - 0.45 * H, y: this.y, facing: -1, colour: "#dcd4c7" });
+      this.host.vfx.spawn("dust.kick", { x: this.x + 0.45 * H, y: this.y, facing: 1, colour: "#dcd4c7" });
+      this.host.vfx.spawn("embers.gold", {
+        x: this.x, y: this.y - 0.4 * H, facing: 1,
+        params: { count: reduced ? 5 : 14, areaW: 110, areaH: 36, speedMin: 0.6, speedMax: reduced ? 1.1 : 2.1 },
+      });
+      if (!reduced) {
+        this.host.vfx.spawn("sparks.hit", {
+          x: this.x, y: this.y - 10, facing: -1, scale: 1.15, colour: "#f6cf66", edge: "#d83154",
+        });
+      }
+      this.cheer = Math.max(this.cheer, 120);
+    }
+    if (this.t === 44) {
+      // Challenge roar telegraph just before FIGHT! slams in
+      this.host.feel.sound("lion-windup");
+      this.host.vfx.spawn("flash.gold", { x: this.x + this.facing * 0.85 * H, y: this.y - 1.15 * H, facing: this.facing, scale: reduced ? 0.8 : 1.15 });
+      if (!reduced) {
+        this.host.vfx.spawn("embers.gold", { x: this.x + this.facing * 0.85 * H, y: this.y - 1.1 * H, facing: this.facing });
+      }
+    }
+    if (this.t >= 76) {
       champ.reveal = 1;
-      bar.hidden = true;
-      this.host.sprite("champion-hp").hidden = true;
       this.go("fight");
-      this.ai.next = 60;
+      this.ai.next = 54;
     }
   }
 
@@ -1009,20 +1063,36 @@ export class Court {
     }
     const stands = this.host.sprite("stands");
     if (this.cheer > 0) this.cheer--;
-    stands.frame = s === "stagger" ? 3 : this.cheer > 0 ? 2 : Math.floor(this.t / 40) % 2;
+    const reduced = !!this.host.feel.reducedMotion;
+    if (reduced) {
+      stands.frame = s === "stagger" ? 3 : this.cheer > 0 ? 2 : 0;
+    } else if (s === "stagger") {
+      stands.frame = 3;
+    } else if (this.cheer > 0) {
+      // Rhythmic live cheering bounce alternating arms-up cheer (2) & swaying excitement (1)
+      stands.frame = Math.floor(this.t / 12) % 2 === 0 ? 2 : 1;
+    } else if (s === "fight" || s === "entrance" || s === "gong") {
+      // Energetic live bout spectator cadence (0 -> 1 -> 2 -> 1) so bleachers never freeze mid-fight
+      const beat = Math.floor(this.t / 18) % 4;
+      stands.frame = beat === 2 ? 2 : beat === 0 ? 0 : 1;
+    } else {
+      stands.frame = Math.floor(this.t / 28) % 2;
+    }
 
     const champ = this.host.sprite("champion");
     if (s === "idle" || s === "gong") return;
     this.clampX();
     const [lo, hi] = this.ringBounds();
-    const nudgeX = this.hitNudge.t > 0 && !this.host.feel.reducedMotion ? this.hitNudge.dx * (this.hitNudge.t / 4) : 0;
+    const nudgeX = this.hitNudge.t > 0 && !reduced ? this.hitNudge.dx * (this.hitNudge.t / 4) : 0;
     champ.x = Math.min(hi, Math.max(lo, this.x + nudgeX));
     champ.flip = this.facing < 0;
+    champ.reveal = 1;
     champ.white = this.white > 0 ? 1 : 0;
     if (this.white > 0) this.white--;
     let fr: number = f.idle[Math.floor(this.t / (this.enraged ? 10 : 14)) % 2]!;
-    if (s === "entrance") fr = this.t > 100 ? f.windup : f.idle[0];
-    else if (s === "fight") {
+    if (s === "entrance") {
+      fr = this.t < 22 && !reduced ? f.move : (this.t >= 44 && this.t < 68) ? (f.roar ?? f.windup) : f.idle[0];
+    } else if (s === "fight") {
       if (this.flinch > 0) { fr = f.flinch; this.flinch--; }
       else if (this.ai.phase === "windup" || this.ai.phase === "roar_in" || this.ai.phase === "sweep_in") fr = f.windup;
       else if (this.ai.phase === "leap") fr = f.move;
@@ -1033,7 +1103,7 @@ export class Court {
     else if (s === "bow") fr = f.bow;
     else if (s === "out") fr = f.out;
     champ.frame = fr;
-    champ.y = this.y - this.hopY();
+    champ.y = this.y - this.hopY() - this.entranceDropY();
     const hp = this.host.sprite("champion-hp");
     hp.x = this.x;
     // Keep sprite coordinates synced for tests, while hiding the tiny floating bleacher sliver

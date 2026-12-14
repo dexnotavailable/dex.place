@@ -32,8 +32,8 @@
 }
 @media (hover: hover) {
   .btn:hover, .pop:hover {
-    transform: translateY(-2px) scale(var(--pop-grow));
-    box-shadow: 0 6px 16px rgb(31 23 41 / 0.12);
+    transform: translate(-2px, -2px) scale(var(--pop-grow));
+    box-shadow: 4px 4px 0 var(--ink);
   }
 }
 .btn:focus-visible, .pop:focus-visible {

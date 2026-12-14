@@ -122,12 +122,13 @@ export function hoaipho(b: WorldBuilder): void {
 
   // --- deep lagoon bed & water body (pushed well past portrait-mobile zoom ~0.63 bottom edge so
   // no pale sky gap or tan earth strip ever peeks out below the water reflection on 390x844 phones)
+  // Round 69 (W-HUNT-69-05 #3): Extend lagoon bed & waterBody across 70..208 H (eliminating the 100 H vertical water seam!)
   b.piece("play", "mass", 0, 0, {
-    top: [h(99), HARBOUR_Y + h(6.8), HARBOUR_X1 + h(4), HARBOUR_Y + h(6.8)],
-    bottom: [HARBOUR_X1 + h(4), HARBOUR_Y + h(12), h(99), HARBOUR_Y + h(12)],
+    top: [h(70), HARBOUR_Y + h(6.8), HARBOUR_X1 + h(4), HARBOUR_Y + h(6.8)],
+    bottom: [HARBOUR_X1 + h(4), HARBOUR_Y + h(12), h(70), HARBOUR_Y + h(12)],
     rock: "earth", flat: true,
   }, { z: -1, seed: nextSeed() });
-  b.piece("play", "waterBody", h(100), HARBOUR_Y, { w: HARBOUR_X1 - h(100) + h(2), depth: h(6.8) }, { z: 0, reflect: false, seed: nextSeed() });
+  b.piece("play", "waterBody", h(70), HARBOUR_Y, { w: HARBOUR_X1 - h(70) + h(3), depth: h(6.8) }, { z: 0, reflect: false, seed: nextSeed() });
   b.water({ y: HARBOUR_Y, x0: h(70), x1: h(206), fx0: h(-40), fx1: h(320), near: 10.0, far: 0.06, kind: "lake" });
 
   // --- weathered braced timber piers (op.jetty plate + lit plank face sprites, sag: [] for exact 0px foot grounding)
@@ -323,7 +324,8 @@ export function hoaipho(b: WorldBuilder): void {
       const nearEnd = postX > sx ? 1 : -1;
       const bowSide = flip ? 1 : -1;
       const bowX = sx + nearEnd * (nearEnd === bowSide ? 94 : 104), bowY = HARBOUR_Y - 24;
-      b.piece("front", "op.rope", bowX, bowY, { dx: postX - bowX, dy: QUAY_Y - 16 - bowY, sag: 0.14 }, { z: 2, seed: nextSeed() });
+      // Round 69 (W-HUNT-69-03 #2): Tie mooring rope below quay deck level (`QUAY_Y + 4`) so it never slices Zhusha's ankles!
+      b.piece("front", "op.rope", bowX, bowY, { dx: postX - bowX, dy: QUAY_Y + 4 - bowY, sag: 0.14 }, { z: 2, seed: nextSeed() });
     }
     b.sprite({ id: `hp-sampan-ripple-${i}`, plane: "front", kind: "sky.ripple", x: sx, y: HARBOUR_Y + 3, p: { rx: 32, rings: 3 }, frames: 8, fps: 7, reflect: false, seed: nextSeed() });
     // Round 42 W21: Delicate translucent sky-jade waterline meniscus hugging each moored sampan hull (explicit seeds!)
@@ -443,7 +445,8 @@ export function hoaipho(b: WorldBuilder): void {
   const nr = PLANES.near.rate;
   const nearY = HARBOUR_Y + 78 / nr;
   const nearBanks: [string, number][] = [
-    ["water-hoaipho-bank-w", h(82.0)],
+    // Round 69 (W-HUNT-69-05 #2): Shift west bank clear of the 81.58 H waterfall spill reflection!
+    ["water-hoaipho-bank-w", h(78.4)],
     ["water-hoaipho-bank-e", h(104.8)],
     ["water-hoaipho-bank-w", h(114.5)],
     ["water-hoaipho-bank-e", h(135.2)],
@@ -472,7 +475,8 @@ export function hoaipho(b: WorldBuilder): void {
     [h(166.8), "hoaipho-bg-stilt-a",   true],
     [h(178.4), "hoaipho-bg-stilt-b",   false],
     [h(190.4), "hoaipho-bg-stilt-a",   false],
-    [h(195.8), "hoaipho-bg-shophouse", false],
+    // Round 69 (W-HUNT-69-05 #1): Shift east-most back shophouse clear of Splash Pool (190.6..197.6 H) so it never reflects through wading water!
+    [h(201.4), "hoaipho-bg-shophouse", false],
   ];
   let bgShopIdx = 0;
   let bgStiltIdx = 0;

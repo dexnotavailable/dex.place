@@ -151,11 +151,13 @@ export function kagamiRock(b: WorldBuilder): void {
   // stepped mossy shoreline boulders & ferns right at Kagami's east shore (front plane, side-view
   // cool-slate matching op.rock; zero baked water or vertical edge cuts; stays below road level so
   // Zhusha stays 100% visible walking onto Gate Road)
+  // Round 69 (W-HUNT-69-03 #1 + Dex #944): Move east cove boulders to `play` plane seated cleanly on LAKE_Y
+  // with `reflect: true` so Zhusha's boots stay unobstructed AND the entire mossy rock mound reflects cleanly in Kagami Lake!
   b.sprite({
-    id: "kagami-east-cove-rocks", plane: "front", kind: "frames",
-    x: h(108.65), y: LAKE_Y + h(0.60),
+    id: "kagami-east-cove-rocks", plane: "play", kind: "frames",
+    x: h(108.65), y: LAKE_Y + 12,
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 450 },
-    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3029,
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3029,
   });
   // Round 55 W34: delicate translucent waterline meniscus softly hugging op.scree & east-cove boulders (0 chalk ovals, explicit seed -> 0 reseed!)
   b.sprite({
