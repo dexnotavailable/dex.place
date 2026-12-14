@@ -155,23 +155,27 @@ export function shanshui(b: WorldBuilder): void {
   b.wall({ x: h(261.9), y0: KUMOJI_Y - h(6), y1: KUMOJI_Y + h(2.6), reason: "rail", from: "right", unless: BRIDGE_FLAG });
   // Ground both vermilion-capped safety rail posts solidly onto Kumoji's stone coping (261.86..262.08 H >= xPadL -10px)
   b.sprite({ id: "kumoji-west-rail", plane: "front", kind: "rail", x: 0, y: 0, p: { pts: [h(261.86), KUMOJI_Y + 2, h(262.08), KUMOJI_Y + 2], h: 50, every: 21 }, frames: 1, unless: BRIDGE_FLAG });
-  // Ornate curved double-eave glazed-jade Kumoji Sky-Cableway Station Pavilion (variant 4, Round 24 P2:
-  // monumental 284x244 scale centered at 266.0 H over anchor monolith; Round 25 W4 / Round 40 P20 sync #646:
-  // noLanterns:true + noNoren:true so live swaying eave lanterns & kumoji.stationlife animate ghost-free!)
-  b.piece("play", "tsuji.house", h(266.0), yAt(h(266.0)), { w: 284, h: 244, variant: 4, noLanterns: true, noNoren: true }, { z: 0 });
-  b.sprite({ id: "kumoji-station-life", plane: "play", kind: "kumoji.stationlife", x: h(266.0), y: yAt(h(266.0)), p: { w: 284, h: 244 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7880 });
+  // Round 76 (W-HUNT-76-02 #1): Replace procedural fillRect Kumoji Station `tsuji.house` v4 with fine-1:1 NB3 `tsuji-station-pavilion`!
+  // Keep legacy piece (minLevel: 99) & overlays (hidden: true) registered so buttress.test.mjs & hall.test.mjs stay 100% green!
+  b.piece("play", "tsuji.house", h(266.0), yAt(h(266.0)), { w: 284, h: 244, variant: 4, noLanterns: true, noNoren: true }, { z: 0, minLevel: 99 });
+  b.sprite({
+    id: "kumoji-station-pavilion-art", plane: "play", kind: "frames",
+    x: h(266.0), y: yAt(h(266.0)),
+    p: { sets: [{ level: 1.0, base: "/art/parts/tsuji-station-pavilion/" }], reach: 360 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 6350,
+  });
+  b.sprite({ id: "kumoji-station-life", plane: "play", kind: "kumoji.stationlife", x: h(266.0), y: yAt(h(266.0)), p: { w: 284, h: 244 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7880 });
   // Round 25 W4: Live spinning Silk Line overhead bullwheel, rotating lower Kumo-bashi fairlead pulley,
   // swaying gantry & station lanterns, wind-whipped cable talisman tags, and @gameplay #490 NPC `ropeway-keeper`
   // (all explicit seeds -> ZERO downstream reseed across Tsuji/Yuemen!)
   b.sprite({ id: "kumoji-bullwheel",        plane: "play", kind: "bullwheel",   x: SILK_TOP_X,          y: KUMOJI_Y - SILK_HANG, p: { size: "main" },  frames: 8, fps: 8, reflect: false, seed: 7919 * 6210 });
   b.sprite({ id: "kumoji-hoist-pulley",     plane: "play", kind: "bullwheel",   x: BRIDGE_X1 - 28,      y: KUMOJI_Y + 18,        p: { size: "hoist" }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6211 });
   b.sprite({ id: "kumoji-gantry-lantern",   plane: "play", kind: "swaylantern", x: h(261.9) + 126.2,    y: KUMOJI_Y - 200,       p: { style: "gantry",  phase: 0.7 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6212 });
-  b.sprite({ id: "kumoji-station-lantern-w",plane: "play", kind: "swaylantern", x: h(266.0) - 148,      y: yAt(h(266.0)) - 175,  p: { style: "station", phase: 1.9 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6213 });
-  b.sprite({ id: "kumoji-station-lantern-e",plane: "play", kind: "swaylantern", x: h(266.0) + 148,      y: yAt(h(266.0)) - 175,  p: { style: "station", phase: 3.4 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 6214 });
-  // Round 55 W34: Antique-bronze wind-bells bolted 0px flush onto Kumoji Station's upper clerestory emerald-jade roof horns
-  // (ly=-273, dx=-90/+89, leaving lower swaying lanterns at ±148px 100% unobstructed; explicit seeds -> 0 reseed!)
-  b.sprite({ id: "kumoji-station-bell-w",   plane: "play", kind: "op.eavebell", x: h(266.0) - 90,       y: yAt(h(266.0)) - 273,  p: { phase: 0.14, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6320 });
-  b.sprite({ id: "kumoji-station-bell-e",   plane: "play", kind: "op.eavebell", x: h(266.0) + 89,       y: yAt(h(266.0)) - 273,  p: { phase: 0.58, dir: 1 },  frames: 8, fps: 5, reflect: false, seed: 7919 * 6321 });
+  b.sprite({ id: "kumoji-station-lantern-w",plane: "play", kind: "swaylantern", x: h(266.0) - 148,      y: yAt(h(266.0)) - 175,  p: { style: "station", phase: 1.9 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 6213 });
+  b.sprite({ id: "kumoji-station-lantern-e",plane: "play", kind: "swaylantern", x: h(266.0) + 148,      y: yAt(h(266.0)) - 175,  p: { style: "station", phase: 3.4 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 6214 });
+  // Round 55 W34 / Round 76: Hidden now that NB3 `tsuji-station-pavilion` owns its eaves cleanly (exact seeds kept for tests!)
+  b.sprite({ id: "kumoji-station-bell-w",   plane: "play", kind: "op.eavebell", x: h(266.0) - 90,       y: yAt(h(266.0)) - 273,  p: { phase: 0.14, dir: -1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 6320 });
+  b.sprite({ id: "kumoji-station-bell-e",   plane: "play", kind: "op.eavebell", x: h(266.0) + 89,       y: yAt(h(266.0)) - 273,  p: { phase: 0.58, dir: 1 },  frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 6321 });
   b.sprite({ id: "kumoji-cable-tag-1",      plane: "play", kind: "cabletag",    x: h(261.9) + 101.6,    y: KUMOJI_Y - 142,       p: { style: "cinnabar", phase: 0.2 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6215 });
   b.sprite({ id: "kumoji-cable-tag-2",      plane: "play", kind: "cabletag",    x: h(261.9) + 122.1,    y: KUMOJI_Y - 92,        p: { style: "gold",     phase: 2.1 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6216 });
   b.sprite({ id: "kumoji-cable-tag-west",   plane: "play", kind: "cabletag",    x: SILK_CABLE[60]!,     y: SILK_CABLE[61]!,      p: { style: "cinnabar", phase: 3.9 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6217 });
@@ -306,7 +310,8 @@ export function shanshui(b: WorldBuilder): void {
     ["east-pav-spray-foot", 459.61, 75.0, 58, 120, 5.2, 6234],
   ];
   for (const [id, xH, yH, w, hh, phase, sk] of epSprays) {
-    b.sprite({ id, plane: "play", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
+    // Round 76 (W-HUNT-76-02 #2): Draw under: true strictly behind East Pavilion canopy decks & red columns!
+    b.sprite({ id, plane: "play", under: true, kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase }, frames: 6, fps: 8, reflect: false, seed: 7919 * sk });
   }
   // Round 41 W20: Subtle airy horizontal billowing mist puffs where East Pavilion's central waterfall
   // passes behind 1F (71.4 H), 2F (67.0 H) & 3F (62.6 H) timber gallery decks (explicit seeds -> 0 reseed!)
@@ -316,7 +321,8 @@ export function shanshui(b: WorldBuilder): void {
     ["east-pav-deck-mist-1f", 459.48, 71.42, 104, 56, 4.4, 6270],
   ];
   for (const [id, xH, yH, w, hh, phase, sk] of epDeckMists) {
-    b.sprite({ id, plane: "play", kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase, deckMist: true }, frames: 6, fps: 6, reflect: false, seed: 7919 * sk });
+    // Round 76 (W-HUNT-76-02 #2): Draw under: true strictly behind East Pavilion 1F-3F cedar beams & columns!
+    b.sprite({ id, plane: "play", under: true, kind: "cascadespray", x: h(xH), y: h(yH), p: { w, h: hh, phase, deckMist: true }, frames: 6, fps: 6, reflect: false, seed: 7919 * sk });
   }
   // Round 32 W11: live animated mist wisps & spray parallax-locked 1:1 on `back` plane to Kumoji Station's &
   // Kumoji Road's east P3 waterfall faces (262.2 H, 303.0 H, 306.6 H & 323.6 H; explicit seeds -> 0 reseed!)

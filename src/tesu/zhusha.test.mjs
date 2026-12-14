@@ -2754,3 +2754,29 @@ test("Round 75 pixel-ui: Hall 1F/2F surgical fixes — zero Moon Gate 7:30 red b
   assert.ok(!furnSrc.includes('lut("night", 2)'), "hall.frame replaces cold navy lut('night', 2) drop-shadow block with sleek warm-umber bevel shadow");
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
+
+test("Round 76 pixel-ui: Prize Court imperial silk ceremonial pennants (`court.flags`), zero-Bayer `prow.ts`, & sculpted jade `wadang` barrel-tile `canopy` (`lowlands.ts`) (W-HUNT-76-05C, W-HUNT-76-02(1))", async () => {
+  await import("./art/painters/index.ts");
+  const { ctxFor, painter } = await import("./art/painter.ts");
+  const { IdxBuf } = await import("./art/raster.ts");
+  const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+
+  // 1. Zero bayer4 in prow.ts & imperial brocade silk pennants in court.flags (animated smoothly across frames)
+  const prowSrc = stripComments(readFileSync(join(import.meta.dirname, "art/library/hall/prow.ts"), "utf8"));
+  assert.ok(!prowSrc.includes("bayer4"), "prow.ts eliminates all bayer4 dither");
+  assert.ok(prowSrc.includes("FLAG_CRIMSON") && prowSrc.includes("FLAG_JADE") && prowSrc.includes("FLAG_GOLD") && prowSrc.includes("FLAG_INDIGO"), "court.flags uses imperial crimson/gold/jade/indigo woven-silk ceremonial pennants");
+  const f0 = new IdxBuf(220, 180, -15, -165);
+  const f3 = new IdxBuf(220, 180, -15, -165);
+  painter("court.flags").paint(ctxFor(f0, 1, 0, 0, 7919), { w: 180, h: 140, n: 6, frame: 0 });
+  painter("court.flags").paint(ctxFor(f3, 1, 0, 0, 7919), { w: 180, h: 140, n: 6, frame: 3 });
+  let flagDiff = 0;
+  for (let i = 0; i < f0.px.length; i++) if (f0.px[i] !== f3.px[i]) flagDiff++;
+  assert.ok(flagDiff > 250, `court.flags imperial silk pennants billow smoothly across frames (diff=${flagDiff}px)`);
+
+  // 2. Zero bayer4 inside canopy (lowlands.ts) + sculpted wadang eave caps & per-tile organic variation
+  const lowSrc = readFileSync(join(import.meta.dirname, "art/painters/lowlands.ts"), "utf8");
+  const canopyBlock = stripComments(lowSrc.slice(lowSrc.indexOf('export const canopy = definePainter'), lowSrc.indexOf('export interface LiftP')));
+  assert.ok(!canopyBlock.includes("bayer4"), "canopy eliminates all bayer4 overhang/column/plinth drop shadows");
+  assert.ok(canopyBlock.includes("rimDrop") && canopyBlock.includes("tileVar") && canopyBlock.includes("underRidge"), "canopy paints sculpted wadang drip-tile caps, concave barrel tiles & per-tile tone variation");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});

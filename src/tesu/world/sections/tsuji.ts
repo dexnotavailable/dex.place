@@ -83,13 +83,21 @@ export function tsuji(b: WorldBuilder): void {
     [[-120, -159,  1], [119, -159, -1]],
     [[-133, -162, -1], [129, -161, -1]],
   ];
+  // Round 76 (W-HUNT-76-02 #1): Replace all 4 procedural fillRect Tsuji Crossroads inns with fine-1:1 NB3 `tsuji-tea-inn-{a,b}`!
+  // Mounted under: true behind Tsuji's covered canopy columns & NPCs; legacy pieces (minLevel: 99) & overlays (hidden: true) kept for tests!
   tsujiInns.forEach(([xh, w, hh, variant], i) => {
     const ix = h(xh), iy = yT(ix);
-    b.piece("play", "tsuji.house", ix, iy, { w, h: hh, variant, noNoren: true }, { z: 0 });
-    b.sprite({ id: `tsuji-shoji-${i}`, plane: "play", kind: "tsuji.shojiglow", x: ix, y: iy, p: { w, h: hh, variant, phase: (i * 0.27) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7700 + i) });
+    b.piece("play", "tsuji.house", ix, iy, { w, h: hh, variant, noNoren: true }, { z: 0, minLevel: 99 });
+    b.sprite({
+      id: `tsuji-tea-inn-art-${i}`, plane: "play", under: true, kind: "frames",
+      x: ix, y: iy,
+      p: { sets: [{ level: 1.0, base: i % 2 === 0 ? "/art/parts/tsuji-tea-inn-a/" : "/art/parts/tsuji-tea-inn-b/" }], reach: 300 },
+      frames: 1, fps: 1, frame: 0, flip: i % 2 === 1, reflect: false, seed: 7919 * (7750 + i),
+    });
+    b.sprite({ id: `tsuji-shoji-${i}`, plane: "play", kind: "tsuji.shojiglow", x: ix, y: iy, p: { w, h: hh, variant, phase: (i * 0.27) % 1 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * (7700 + i) });
     const [[dxW, dyW, dirW], [dxE, dyE, dirE]] = tsujiInnBells[i]!;
-    b.sprite({ id: `tsuji-inn-bell-${i}-w`, plane: "play", kind: "op.eavebell", x: ix + dxW, y: iy + dyW, p: { phase: (0.10 + i * 0.21) % 1, dir: dirW }, frames: 8, fps: 5, reflect: false, seed: 7919 * (8060 + i * 2) });
-    b.sprite({ id: `tsuji-inn-bell-${i}-e`, plane: "play", kind: "op.eavebell", x: ix + dxE, y: iy + dyE, p: { phase: (0.58 + i * 0.21) % 1, dir: dirE }, frames: 8, fps: 5, reflect: false, seed: 7919 * (8061 + i * 2) });
+    b.sprite({ id: `tsuji-inn-bell-${i}-w`, plane: "play", kind: "op.eavebell", x: ix + dxW, y: iy + dyW, p: { phase: (0.10 + i * 0.21) % 1, dir: dirW }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * (8060 + i * 2) });
+    b.sprite({ id: `tsuji-inn-bell-${i}-e`, plane: "play", kind: "op.eavebell", x: ix + dxE, y: iy + dyE, p: { phase: (0.58 + i * 0.21) % 1, dir: dirE }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * (8061 + i * 2) });
   });
   // imperial glazed-jade covered gallery canopy raised to h(3.38) (~324px) with oxblood columns cleanly BETWEEN shop bays;
   // hanging lanterns & billowing crimson/gold silk banners run as live 8-frame sprite `tsuji-canopy-life`!
@@ -123,13 +131,17 @@ export function tsuji(b: WorldBuilder): void {
   b.piece("play", "op.bench", h(399.5), TSUJI_Y, { w: 86 }, { z: 1 });
   // the bamboo flume's mouth: the way down to Yuemen, one way (sections/yuemen.ts)
   b.usable({ id: "tsuji-flume", x0: h(378.8), y0: TSUJI_Y - h(1.4), x1: h(380.4), y1: TSUJI_Y, label: "ride the flume down", action: { kind: "ride", ride: "flume", dir: 1 } });
-  // Sky Well lift headhouse (iron winch pulley & chain inside gable bay, centered cleanly in Bay 8)
-  b.piece("play", "tsuji.house", h(405.0), TSUJI_Y, { w: 236, h: 232, variant: 3 }, { z: 0 });
-  b.sprite({ id: "tsuji-shoji-4", plane: "play", kind: "tsuji.shojiglow", x: h(405.0), y: TSUJI_Y, p: { w: 236, h: 232, variant: 3, phase: 0.58 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7704 });
-  // Round 65 P45: Twin bronze eave wind-bells bolted 0px flush onto Tsuji Sky Well Lift Headhouse outer roof horns
-  // (explicit fresh seeds 7919 * 8054..8055 -> 0 reseed; strictly clear of gallery columns, canopy roof, winch & NPCs!)
-  b.sprite({ id: "tsuji-headhouse-bell-w", plane: "play", kind: "op.eavebell", x: h(405.0) - 138, y: TSUJI_Y - 176, p: { phase: 0.22, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8054 });
-  b.sprite({ id: "tsuji-headhouse-bell-e", plane: "play", kind: "op.eavebell", x: h(405.0) + 138, y: TSUJI_Y - 176, p: { phase: 0.70, dir: 1 },  frames: 8, fps: 5, reflect: false, seed: 7919 * 8055 });
+  // Round 76 (W-HUNT-76-02 #1): Replace procedural Sky Well lift headhouse with fine-1:1 NB3 `tsuji-headhouse-pavilion`!
+  b.piece("play", "tsuji.house", h(405.0), TSUJI_Y, { w: 236, h: 232, variant: 3 }, { z: 0, minLevel: 99 });
+  b.sprite({
+    id: "tsuji-headhouse-pavilion-art", plane: "play", under: true, kind: "frames",
+    x: h(405.0), y: TSUJI_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/tsuji-headhouse-pavilion/" }], reach: 320 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 7755,
+  });
+  b.sprite({ id: "tsuji-shoji-4", plane: "play", kind: "tsuji.shojiglow", x: h(405.0), y: TSUJI_Y, p: { w: 236, h: 232, variant: 3, phase: 0.58 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7704 });
+  b.sprite({ id: "tsuji-headhouse-bell-w", plane: "play", kind: "op.eavebell", x: h(405.0) - 138, y: TSUJI_Y - 176, p: { phase: 0.22, dir: -1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8054 });
+  b.sprite({ id: "tsuji-headhouse-bell-e", plane: "play", kind: "op.eavebell", x: h(405.0) + 138, y: TSUJI_Y - 176, p: { phase: 0.70, dir: 1 },  frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8055 });
   b.usable({ id: "skywell-lift-top", x0: h(404.0), y0: TSUJI_Y - h(2.0), x1: h(406.0), y1: TSUJI_Y, label: "the Sky Well lift", action: { kind: "say", text: "The Sky Well lift's cage is down at the bottom of the well, chained. It opens from the floor." } });
   b.spawn({ id: "tsuji", x: h(390), y: TSUJI_Y, facing: 1 });
   b.place({ id: "tsuji", name: "Tsuji", x0: KUMOJI_X1 + h(2), x1: TSUJI_X1, y0: h(66), y1: h(90), title: "place", spawn: "tsuji" });

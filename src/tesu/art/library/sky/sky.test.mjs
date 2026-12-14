@@ -5771,3 +5771,36 @@ test("Round 75 A15: op.jar replaces 8px brown dirt-diamond shadow with cool-ston
   assert.equal(brownUnder, 0, `op.jar shadow must paint 0 brown timber/umber dirt-diamond pixels below y=0 (got ${brownUnder})`);
   assert.ok(coolContact >= 12, `op.jar must paint subtle cool-stone P.karst contact shadow at y=0..1 (got ${coolContact}px)`);
 });
+
+test("Round 76 A16: Refined gossamer 1:1 sky-isle-veil{-drum}, sky-cirrus-*, sky-unkai-*, sky-hoaipho-*, sky-yuemen-crest & sky-horizon-* stay pure lossless VP8L zero-EXIF with exact manifests", () => {
+  const partsRoot = fileURLToPath(new URL("../../../../../public/art/parts", import.meta.url));
+  const refined = [
+    ["sky-isle-veil", 297, 100, 3500],
+    ["sky-isle-veil-drum", 217, 84, 2400],
+    ["sky-cirrus-east", 497, 188, 7500],
+    ["sky-cirrus-tsuji", 383, 147, 5200],
+    ["sky-cirrus-west", 513, 202, 10500],
+    ["sky-unkai-crest", 820, 307, 22000],
+    ["sky-unkai-deep", 740, 391, 40000],
+    ["sky-unkai-swirl", 819, 324, 36000],
+    ["sky-yuemen-crest", 673, 226, 13000],
+    ["sky-hoaipho-bank", 698, 239, 16000],
+    ["sky-hoaipho-tower", 791, 404, 24000],
+    ["sky-horizon-east", 781, 285, 17000],
+    ["sky-horizon-west", 798, 272, 16000],
+  ];
+  for (const [name, expW, expH, minBytes] of refined) {
+    const dir = join(partsRoot, name);
+    const man = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    assert.equal(man.count, 1, `${name} manifest.count === 1`);
+    assert.equal(man.w, expW, `${name} manifest.w preserved (${man.w})`);
+    assert.equal(man.h, expH, `${name} manifest.h preserved (${man.h})`);
+    const raw = readFileSync(join(dir, "00.webp"));
+    assert.equal(raw.subarray(0, 4).toString("ascii"), "RIFF", `${name} RIFF header`);
+    assert.equal(raw.subarray(8, 16).toString("ascii"), "WEBPVP8L", `${name} pure lossless VP8L`);
+    for (const tag of ["EXIF", "XMP ", "ICCP"]) {
+      assert.equal(raw.indexOf(Buffer.from(tag, "ascii")), -1, `${name} zero ${tag} metadata`);
+    }
+    assert.ok(raw.length >= minBytes, `${name} carries fine 1:1 de-blockified tonal detail (${raw.length} >= ${minBytes} bytes)`);
+  }
+});

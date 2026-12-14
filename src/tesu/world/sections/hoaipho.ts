@@ -141,8 +141,9 @@ export function hoaipho(b: WorldBuilder): void {
   const midEastW = h(189.1) - bridgeEastX;
   // Round 74 (W-HUNT-74-02): Extend East Quay boardwalk +18px into the 205.0 H East Cliff face (seals 8px water air-gap!)
   const eastW = HARBOUR_X1 + 18 - h(199.1);
-  const mainWestBank = [-16, 0, 12, 16, 34, 52, 56, water + 22];
-  const westJp: JettyP = { w: westW, water, every: 114, west: mainWestBank, sag: [], shade: [] };
+  // Round 76 (W-HUNT-76-05A): Omit brown `mainWestBank` dirt wedge at h(100) deck level now that fine-1:1 solid ashlar
+  // `hoaipho-quay-corner` forms the 100 H stone quay abutment cleanly under Zhusha's boots!
+  const westJp: JettyP = { w: westW, water, every: 114, sag: [], shade: [] };
   const midEastJp: JettyP = { w: midEastW, water, every: 114, sag: [], shade: [] };
   const eastJp: JettyP = { w: eastW, water, every: 108, sag: [], shade: [] };
   const westJet = b.piece("play", "op.jetty", h(100), QUAY_Y, { ...westJp, part: "plate" }, { z: 2, seed: nextSeed() });

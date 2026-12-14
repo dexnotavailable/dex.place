@@ -92,17 +92,20 @@ export function palace(b: WorldBuilder): void {
   // landing squarely on the climbing Gate Road surface at each anchor point (zero floating ends!).
   // Static `op.stay` (`anchorOnly: true`) bakes the grounded stone mooring blocks while live 8-frame
   // `op.staylive` sprites sway the ropes, prayer pennants & mini crimson-ivory lanterns (Round 35 P15)!
-  const stayX0 = lx - 44;
-  const stayTopY = ly - 538;
-  const stayMidY = ly - 392;
-  const stay1EndX = stayX0 - h(3.7);
-  const stay2EndX = stayX0 - h(2.2);
-  const stay1P = { dx: stay1EndX - stayX0, dy: yOn(ROAD_PTS(), stay1EndX) - 1 - stayTopY };
-  const stay2P = { dx: stay2EndX - stayX0, dy: yOn(ROAD_PTS(), stay2EndX) - 1 - stayMidY };
-  b.piece("play", "op.stay", stayX0, stayTopY, { ...stay1P, anchorOnly: true }, { z: 6 });
-  b.piece("play", "op.stay", stayX0, stayMidY, { ...stay2P, anchorOnly: true }, { z: 6 });
-  b.sprite({ id: "watchtower-stay-top", plane: "play", kind: "op.staylive", x: stayX0, y: stayTopY, p: { ...stay1P, phase: 0.25 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7780 });
-  b.sprite({ id: "watchtower-stay-mid", plane: "play", kind: "op.staylive", x: stayX0, y: stayMidY, p: { ...stay2P, phase: 1.85 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7781 });
+  // Round 76 Pass 2: Anchor top stay cleanly at the 1F west crimson bracket (`lx - 88, ly - 370`, clear of
+  // 1F west bell above & marble parapet below) and mid stay flush at the marble parapet cornice (`lx - 114, ly - 269`).
+  const stayTopX = lx - 88;
+  const stayTopY = ly - 370;
+  const stayMidX = lx - 114;
+  const stayMidY = ly - 269;
+  const stay1EndX = lx - 44 - h(3.7);
+  const stay2EndX = lx - 44 - h(2.2);
+  const stay1P = { dx: stay1EndX - stayTopX, dy: yOn(ROAD_PTS(), stay1EndX) - 1 - stayTopY };
+  const stay2P = { dx: stay2EndX - stayMidX, dy: yOn(ROAD_PTS(), stay2EndX) - 1 - stayMidY };
+  b.piece("play", "op.stay", stayTopX, stayTopY, { ...stay1P, anchorOnly: true }, { z: 6 });
+  b.piece("play", "op.stay", stayMidX, stayMidY, { ...stay2P, anchorOnly: true }, { z: 6 });
+  b.sprite({ id: "watchtower-stay-top", plane: "play", kind: "op.staylive", x: stayTopX, y: stayTopY, p: { ...stay1P, phase: 0.25 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7780 });
+  b.sprite({ id: "watchtower-stay-mid", plane: "play", kind: "op.staylive", x: stayMidX, y: stayMidY, p: { ...stay2P, phase: 1.85 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7781 });
   // Tucked procedural fallback strictly inside palace-watchtower's stone bastion & shaft (0 poking px)
   b.piece("play", "op.tower", lx, ly + 2, { h: h(4.4), w: 42 }, { z: 7 });
 
@@ -173,22 +176,18 @@ export function palace(b: WorldBuilder): void {
     });
   });
 
-  // 2. Soaring 4-tier octagonal Foxiang Ge central pagoda keep (1140x1256 at native level 1.0,
-  //    seated flush on the marble terrace deck at FLOOR_Y)
+  // 2. Soaring 3-tier octagonal Foxiang Ge central pagoda keep (1140x1256 fine-1:1 NB3 at native level 1.0,
+  //    seated flush on the marble terrace deck at FLOOR_Y; legacy glow overlays hidden, 6 wind-bells bolted 0px flush!)
   artSprite(b, "palace-keep", "/tesu/art/palace-keep/", h(160.2), FLOOR_Y, 1.0, 900, false);
-  // 2b. Subtle warm breathing interior temple-candlelight behind Foxiang Ge's carved 2F & 3F lattice windows (Round 33 P13)
-  b.sprite({ id: "palace-keep-lattice-glow", plane: "play", kind: "op.keepglow", x: h(160.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7770 });
-  // 2b-ii. Ground-floor 1F sanctuary doors & flanking 1F lattice hearthlight (compact 1F band, Round 48 P28)
-  b.sprite({ id: "palace-keep-1f-glow", plane: "play", kind: "op.keepglow1f", x: h(160.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7951 });
-  // 2c. Six delicate swaying antique-bronze corner eave wind-bells (*fūrin*) bolted 0px flush onto Foxiang Ge's upturned
-  //     1F, 2F & 3F jade roof eaves with fluttering vermilion silk *tanzaku* slips (compact 32x48 sprites, Round 47 P27)
+  b.sprite({ id: "palace-keep-lattice-glow", plane: "play", kind: "op.keepglow", x: h(160.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7770 });
+  b.sprite({ id: "palace-keep-1f-glow", plane: "play", kind: "op.keepglow1f", x: h(160.2), y: FLOOR_Y, p: {}, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7951 });
   const keepBells: readonly [string, number, number, number, -1 | 1, number][] = [
-    ["palace-keep-bell-1f-w", -558, -347, 0.08, -1, 7945],
-    ["palace-keep-bell-1f-e",  557, -347, 0.54,  1, 7946],
-    ["palace-keep-bell-2f-w", -465, -719, 0.28, -1, 7947],
-    ["palace-keep-bell-2f-e",  464, -719, 0.76,  1, 7948],
-    ["palace-keep-bell-3f-w", -431, -934, 0.42, -1, 7949],
-    ["palace-keep-bell-3f-e",  430, -934, 0.88,  1, 7950],
+    ["palace-keep-bell-1f-w", -482, -399, 0.08, -1, 7945],
+    ["palace-keep-bell-1f-e",  481, -398, 0.54,  1, 7946],
+    ["palace-keep-bell-2f-w", -423, -683, 0.28, -1, 7947],
+    ["palace-keep-bell-2f-e",  422, -684, 0.76,  1, 7948],
+    ["palace-keep-bell-3f-w", -372, -915, 0.42, -1, 7949],
+    ["palace-keep-bell-3f-e",  371, -914, 0.88,  1, 7950],
   ];
   for (const [id, dx, dy, phase, dir, sk] of keepBells) {
     b.sprite({ id, plane: "play", kind: "op.eavebell", x: h(160.2) + dx, y: FLOOR_Y + dy, p: { phase, dir }, frames: 8, fps: 5, reflect: false, seed: 7919 * sk });
@@ -203,11 +202,9 @@ export function palace(b: WorldBuilder): void {
   // 3a-ii. Round 75: Hidden now that fine-1:1 NB3 `palace-wing` owns its golden backlit lattice windows cleanly (exact ID/props/seed kept for hall.test.mjs P25!)
   b.sprite({ id: "palace-wing-e-lattice-glow", plane: "play", kind: "op.wingglow", x: h(170.2), y: FLOOR_Y, p: { phase: 0.0 }, frames: 8, fps: 4, flip: true, hidden: true, reflect: false, seed: 7919 * 7940 });
 
-  // 3b. Native 1.0 Ink-Palace-matched West Watchtower standing flush on Gate Road (doorway threshold
-  //     at ay=738, mossy karst crags draping organically into the cliff below the road)
+  // 3b. Native 1.0 fine-1:1 NB3 West Watchtower standing flush on Gate Road (doorway threshold at ay=608, mossy karst cliff skirt)
   artSprite(b, "palace-watchtower", "/art/parts/palace-watchtower/", lx, ly + 2, 1.0, 900, false);
-  // 3c. Subtle warm breathing interior hearthlight behind Watchtower's carved upper & middle lattice windows (Round 32 P12)
-  b.sprite({ id: "watchtower-lattice-glow", plane: "play", kind: "op.watchtowerglow", x: lx, y: ly + 2, p: {}, frames: 8, fps: 4, reflect: false, seed: 7919 * 7750 });
+  b.sprite({ id: "watchtower-lattice-glow", plane: "play", kind: "op.watchtowerglow", x: lx, y: ly + 2, p: {}, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7750 });
 
   // 3d. Ten staggered antique-bronze imperial corner eave wind-bells (*fūrin*) bolted 0px flush onto the
   //     upturned emerald-jade 2F & outer 1F roof horns of West Hall, East Hall & Watchtower's mid + top crown
@@ -219,11 +216,11 @@ export function palace(b: WorldBuilder): void {
     ["palace-wing-w-bell-2f-e", h(150.1) + 36,  FLOOR_Y - 455, 0.62,  1, 7961],
     ["palace-wing-e-bell-2f-w", h(170.2) - 36,  FLOOR_Y - 455, 0.34, -1, 7962],
     ["palace-wing-e-bell-2f-e", h(170.2) + 523, FLOOR_Y - 455, 0.82,  1, 7963],
-    ["palace-watchtower-bell-mid-w", lx - 96, (ly + 2) - 439, 0.22, -1, 7964],
-    ["palace-watchtower-bell-mid-e", lx + 95, (ly + 2) - 439, 0.70,  1, 7965],
-    // Round 64 P44: Watchtower top crown upturned jade horns + West/East Hall 1F outer jade eaves (`12 -> 16` bells)
-    ["palace-watchtower-bell-top-w", lx - 103, (ly + 2) - 594, 0.08, -1, 8040],
-    ["palace-watchtower-bell-top-e", lx + 102, (ly + 2) - 594, 0.56,  1, 8041],
+    ["palace-watchtower-bell-mid-w", lx - 126, (ly + 2) - 396, 0.22, -1, 7964],
+    ["palace-watchtower-bell-mid-e", lx + 125, (ly + 2) - 396, 0.70,  1, 7965],
+    // Round 64 P44 / Round 76 Pass 2: Watchtower 2F crown upturned jade horns (±104, -526) + West/East Hall 1F outer jade eaves (`12 -> 16` bells)
+    ["palace-watchtower-bell-top-w", lx - 104, (ly + 2) - 526, 0.08, -1, 8040],
+    ["palace-watchtower-bell-top-e", lx + 104, (ly + 2) - 526, 0.56,  1, 8041],
     ["palace-wing-w-bell-1f-w", h(150.1) - 554, FLOOR_Y - 240, 0.36, -1, 8042],
     ["palace-wing-e-bell-1f-e", h(170.2) + 554, FLOOR_Y - 240, 0.84,  1, 8043],
   ];
@@ -231,10 +228,10 @@ export function palace(b: WorldBuilder): void {
     b.sprite({ id, plane: "play", kind: "op.eavebell", x: bx, y: by, p: { phase, dir }, frames: 8, fps: 5, reflect: false, seed: 7919 * sk });
   }
 
-  // 4. Festival banners strung cleanly from the West Watchtower's upper-east column/bracket (physically
-  //    tied with zero floating rope gap) across the bamboo gap to the West Pavilion's upturned upper jade eave
-  const bannerX0 = lx + 44;
-  const bannerY = ly - 532;
+  // 4. Festival banners strung cleanly from the West Watchtower's 2F upper-east crimson column/bracket (physically
+  //    tied with zero floating rope gap, 58px clear below top-east crown bell) across the bamboo gap to West Pavilion's upturned jade eave
+  const bannerX0 = lx + 64;
+  const bannerY = ly - 472;
   const bannerEndY = FLOOR_Y - 464;
   b.sprite({ id: "hall-banners", plane: "play", kind: "op.banners", x: bannerX0, y: bannerY, p: { w: h(144.58) - bannerX0, dy: bannerEndY - bannerY, drop: h(1.42), n: 3, frames: 8 }, frames: 8, fps: 6 });
 

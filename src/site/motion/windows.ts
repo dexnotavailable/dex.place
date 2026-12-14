@@ -172,8 +172,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 13 },
       { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, clipY: 0.875, seed: 14 },
       { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 18 },
-      { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
-      { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
+      { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -138, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
+      { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 138, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
       { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.50, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
       // Five staggered overlapping foreground dawn mistbank domes over opaque mist (lowered for 132px fine cloudbank so Foxiang Ge's marble balustrade & 1F colonnade stay crisp above cloud crests)
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.14, y: 0.945, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
@@ -195,8 +195,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 18 },
         { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 312, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 19 },
         { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 468, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 20 },
-        { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.46, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
-        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.46, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
+        { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.46, dx: -138, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
+        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.46, dx: 138, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
         { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
         { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.96, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
         { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.955, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
@@ -1083,8 +1083,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   let warmIdx = 0;
   const warmNext = (): void => {
     if (warmIdx >= artUrls.length) return;
-    if (document.documentElement.hasAttribute("data-moving") || isScrolling(220)) {
-      void whenScrollIdle(220).then(warmNext);
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(420)) {
+      void whenScrollIdle(420).then(warmNext);
       return;
     }
     const batch = artUrls.slice(warmIdx, warmIdx + 4);
@@ -1117,11 +1117,6 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     }, () => wins.some((w) => !!w.base.walker && w.visible));
   };
 
-  /** Whether a window's band lies within n screens of the viewport (above or below). */
-  const nearView = (win: Win, n: number): boolean => {
-    const r = win.watch.getBoundingClientRect(), vh = window.innerHeight;
-    return r.height > 0 && r.bottom > -vh * n && r.top < vh * (1 + n);
-  };
   const measure = (win: Win): { W: number; H: number; k: number; dpr: number } | null => {
     const dpr = window.devicePixelRatio || 1;
     const r = win.el.getBoundingClientRect();
@@ -1843,15 +1838,13 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     preDrawPending = false;
     if (document.hidden) return;
     const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(450);
-    // (pop-in) while the page moves, a band within two screens is still drawn ahead (it is about to show)
-    let next: Win | undefined;
+    // Never synchronously draw offscreen 1328x1440 band canvases mid-wheel (visible bands already get <0.3ms
+    // backdrop via deferUnseenVisible and stagger-wake cleanly once stationary).
     if (moving) {
-      for (const w of preDrawQueue) if (nearView(w, 2)) { next = w; break; }
-      if (!next) {
-        void whenScrollIdle(450).then(scheduleFlush);
-        return;
-      }
-    } else next = preDrawQueue.values().next().value as Win | undefined;
+      void whenScrollIdle(450).then(scheduleFlush);
+      return;
+    }
+    const next = preDrawQueue.values().next().value as Win | undefined;
     if (!next) return;
     preDrawQueue.delete(next);
     if (!next.visible && next.dirty && next.W > 0 && next.H > 0) {

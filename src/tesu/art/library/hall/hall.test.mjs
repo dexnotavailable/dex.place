@@ -1631,15 +1631,15 @@ test("Round 64 P44: Complete 16-bell Ink Palace skyline (Watchtower top + West/E
   const allPalaceBells = w.sprites.filter((s) => s.kind === "op.eavebell" && s.id.startsWith("palace-"));
   assert.equal(allPalaceBells.length, 16, `Ink Palace unified imperial skyline now carries all 16 live eave wind-bells (got ${allPalaceBells.length})`);
 
-  // Verify Watchtower top crown bells hang 155px above mid bells & >= 50px clear of hall-banners, and 1F wing bells sit symmetrically below 2F wing bells
+  // Verify Watchtower top crown bells hang 130px above mid bells & >= 50px clear of hall-banners (Round 76 Pass 2 fine-1:1 NB3 2F eaves), and 1F wing bells sit symmetrically below 2F wing bells
   const wt = w.sprites.find((s) => s.id === "palace-watchtower");
   const wtTopW = w.sprites.find((s) => s.id === "palace-watchtower-bell-top-w");
   const wtTopE = w.sprites.find((s) => s.id === "palace-watchtower-bell-top-e");
   const wtMidW = w.sprites.find((s) => s.id === "palace-watchtower-bell-mid-w");
   const banners = w.sprites.find((s) => s.id === "hall-banners");
   assert.equal(wtTopW.y, wtTopE.y, "Watchtower top crown bells level");
-  assert.equal(wt.y - wtTopW.y, 594, "Watchtower top bells seated 0px flush on top crown upturned jade horns (dy=-594)");
-  assert.ok(wtTopW.y <= wtMidW.y - 150 && wtTopE.y <= banners.y - 50, `Watchtower top bells strictly clear mid bells & hall-banners (topY=${wtTopW.y}, bannerY=${banners.y})`);
+  assert.equal(wt.y - wtTopW.y, 526, "Watchtower top bells seated 0px flush on top crown upturned jade horns (dy=-526)");
+  assert.ok(wtTopW.y <= wtMidW.y - 130 && wtTopE.y <= banners.y - 50, `Watchtower top bells strictly clear mid bells & hall-banners (topY=${wtTopW.y}, bannerY=${banners.y})`);
 
   const wingW = w.sprites.find((s) => s.id === "palace-wing-w");
   const wingE = w.sprites.find((s) => s.id === "palace-wing-e");
@@ -2096,7 +2096,7 @@ test("Round 74 P54: Fine-1:1 NB3 Hall Teahouse & Docs Shelf, cool court.foundati
     assert.ok(existsSync(new URL("manifest.json", dir)), `P54 ${base}manifest.json exists`);
     const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
     assert.ok(Number.isInteger(man.count) && man.count >= 1, `P54 ${base}manifest.json uses canonical count`);
-    if (base === "hoaipho-pool-steps/") assert.ok(man.ay >= 4 && man.ay <= 12, `P54 hoaipho-pool-steps ay=${man.ay} flush with QUAY_Y`);
+    if (base === "hoaipho-pool-steps/") assert.ok(man.ay >= 1 && man.ay <= 12, `P54 hoaipho-pool-steps ay=${man.ay} flush with QUAY_Y`);
     const buf = readFileSync(new URL("00.webp", dir));
     assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `P54 ${base}00.webp is RIFF`);
     assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `P54 ${base}00.webp is lossless VP8L`);
@@ -2147,4 +2147,22 @@ test("Round 75 P55: Cool zero-Bayer Yuemen Dome / Tsuji Causeway masonry, fine-1
     }
     assert.ok(karstPx >= 20000 && warmStonePx <= karstPx * 0.05, `P55 ${kind} uses cool P.karst slate (karst=${karstPx}, warmStone=${warmStonePx})`);
   }
+});
+
+test("Round 76 P56: Fine-1:1 NB3 Foxiang Ge Keep & Watchtower legacy glow suppression + aligned eave wind-bells", () => {
+  const w = buildWorld();
+  for (const id of ["palace-keep-lattice-glow", "palace-keep-1f-glow", "watchtower-lattice-glow"]) {
+    assert.equal(w.sprites.find((s) => s.id === id)?.hidden, true, `P56 legacy overlay ${id} hidden for fine-1:1 NB3 hero`);
+  }
+  const b1w = w.sprites.find((s) => s.id === "palace-keep-bell-1f-w");
+  const b3w = w.sprites.find((s) => s.id === "palace-keep-bell-3f-w");
+  assert.ok(b1w && b3w && b1w.x < b3w.x, "P56 Foxiang Ge keep wind-bells taper cleanly with NB3 3-tier pagoda roof horns");
+  // Round 76 Pass 2: Watchtower top bells tucked 0px flush under 2F jade eaves (±104) & cable stays anchored on 1F bracket / marble parapet cornice
+  const wt = w.sprites.find((s) => s.id === "palace-watchtower");
+  const wtTopW = w.sprites.find((s) => s.id === "palace-watchtower-bell-top-w");
+  const wtTopE = w.sprites.find((s) => s.id === "palace-watchtower-bell-top-e");
+  const stayTop = w.sprites.find((s) => s.id === "watchtower-stay-top");
+  const stayMid = w.sprites.find((s) => s.id === "watchtower-stay-mid");
+  assert.ok(wt && wtTopW && wtTopE && Math.abs(wt.x - wtTopW.x) === 104 && Math.abs(wtTopE.x - wt.x) === 104, "P56 Watchtower 2F top bells tucked ±104 under upturned jade soffits");
+  assert.ok(stayTop && stayMid && wt && wt.x - stayTop.x === 88 && wt.x - stayMid.x === 114, "P56 Watchtower stays anchored flush at 1F west bracket (-88) & marble parapet cornice (-114)");
 });

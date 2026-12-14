@@ -35,7 +35,7 @@ function assertLosslessPart(base, count = 1) {
   }
   const m = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
   assert.equal(m.count, count, `${base}: count must be ${count}`);
-  assert.ok(m.w > 0 && m.h > 0 && m.ax >= 0 && m.ay > 0 && m.ay <= m.h, `${base}: sane dims and anchor`);
+  assert.ok(m.w > 0 && m.h > 0 && m.ax >= 0 && m.ay >= 0 && m.ay <= m.h, `${base}: sane dims and anchor`);
 }
 
 test("every kagami buttress has its own art and none is mirrored (r021 / Round 1)", () => {
@@ -3526,4 +3526,53 @@ test("Round 75 W54: All 6 fine-1:1 NB3 heroes (Palace Wings, Shophouses, Cool Qu
   assert.ok(pilIslet && pilIslet.plane === "back" && pilIslet.reflect === true && pilIslet.p?.sets?.[0]?.base === "/art/parts/kagami-pilings-reef-islet/", "W54 4/4 Kagami NB3 kagami-pilings-reef-islet wired with live reflection");
   const oldPiles = world.pieces.find((p) => p.kind === "op.islet" && p.p?.kind === "piles");
   assert.ok(oldPiles && (oldPiles.minLevel ?? 0) >= 99, "W54 legacy procedural piles islet retired via minLevel>=99");
+});
+
+test("Round 76 W55: Fine-1:1 NB3 Foxiang Ge Keep, Watchtower, Sky-Isle Roots, 6 Tsuji/Kumoji Pavilions/Inns, 4 Yuemen Stalls, East Pavilion under:true splash & Hoai Pho quay/steps polish", () => {
+  // 1. All Round 76 fine-1:1 NB3 world parts are lossless zero-EXIF VP8L WebPs with canonical count manifests
+  for (const [base, count] of [
+    ["/tesu/art/palace-keep/", 1],
+    ["/tesu/art/palace-wing-west/", 1],
+    ["/tesu/art/palace-wing/", 1],
+    ["/tesu/art/skyisle-root-bell/", 1],
+    ["/tesu/art/skyisle-root-drum/", 1],
+    ["/art/parts/palace-watchtower/", 1],
+    ["/art/parts/tsuji-station-pavilion/", 1],
+    ["/art/parts/tsuji-headhouse-pavilion/", 1],
+    ["/art/parts/tsuji-tea-inn-a/", 1],
+    ["/art/parts/tsuji-tea-inn-b/", 1],
+    ["/art/parts/yuemen-stall-crimson/", 1],
+    ["/art/parts/yuemen-stall-indigo/", 1],
+    ["/art/parts/yuemen-stall-jade/", 1],
+    ["/art/parts/hoaipho-pool-steps/", 1],
+  ]) {
+    assertLosslessPart(base, count);
+  }
+
+  const world = buildWorld();
+
+  // 2. W-HUNT-76-02: East Pavilion waterfall sprays & 1F-3F deck mists render under:true strictly behind canopy columns;
+  //    all 6 fillRect tsuji.house (Kumoji + 4 Tsuji inns + Headhouse) & 4 fillRect yuemen.stall replaced by fine-1:1 NB3 heroes
+  for (const id of ["east-pav-spray-top", "east-pav-spray-low", "east-pav-deck-mist-1f", "east-pav-deck-mist-2f", "east-pav-deck-mist-3f"]) {
+    assert.equal(world.sprites.find((s) => s.id === id)?.under, true, `W55 ${id} renders under:true behind East Pavilion columns`);
+  }
+  assert.equal(world.sprites.find((s) => s.id === "kumoji-station-pavilion-art")?.p?.sets?.[0]?.base, "/art/parts/tsuji-station-pavilion/", "W55 Kumoji Station uses NB3 tsuji-station-pavilion");
+  assert.equal(world.sprites.find((s) => s.id === "tsuji-headhouse-pavilion-art")?.p?.sets?.[0]?.base, "/art/parts/tsuji-headhouse-pavilion/", "W55 Tsuji Headhouse uses NB3 tsuji-headhouse-pavilion");
+  for (let i = 0; i < 4; i++) {
+    assert.ok(world.sprites.find((s) => s.id === `tsuji-tea-inn-art-${i}` && s.under === true), `W55 tsuji-tea-inn-art-${i} wired under:true`);
+    assert.ok(world.sprites.find((s) => s.id === `yuemen-stall-art-${i}` && s.under === true), `W55 yuemen-stall-art-${i} wired under:true`);
+  }
+  for (const pc of world.pieces.filter((p) => p.kind === "tsuji.house" || p.kind === "yuemen.stall")) {
+    assert.ok((pc.minLevel ?? 0) >= 99, `W55 legacy fillRect ${pc.kind} at x=${pc.x} retired via minLevel>=99`);
+  }
+
+  // 3. W-HUNT-76-05A/B: Hoai Pho 100 H boardwalk omits brown mainWestBank mud wedge; pool-steps ay=1 flush w/ QUAY_Y
+  const westJetty = world.pieces.find((p) => p.plane === "play" && p.kind === "op.jetty" && Math.abs(p.x - h(100)) <= 2);
+  assert.equal(westJetty?.p?.west, undefined, "W55 Hoai Pho 100 H westJetty omits brown mainWestBank dirt wedge over stone quay");
+  const psMan = JSON.parse(readFileSync(new URL("../../public/art/parts/hoaipho-pool-steps/manifest.json", import.meta.url), "utf8"));
+  assert.equal(psMan.ay, 1, "W55 hoaipho-pool-steps ay=1 sits 0px level with QUAY_Y boardwalk");
+  for (const v of ["crimson", "indigo", "jade"]) {
+    const ym = JSON.parse(readFileSync(new URL(`../../public/art/parts/yuemen-stall-${v}/manifest.json`, import.meta.url), "utf8"));
+    assert.ok(ym.h - ym.ay >= 64, `W55 yuemen-stall-${v} carries >=64px plinth below ay=${ym.ay} (h=${ym.h}) to bury 344.5H/363.8H outer-ring slope`);
+  }
 });

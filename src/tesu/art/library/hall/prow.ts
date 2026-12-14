@@ -3,7 +3,6 @@
 // its prayer flags in the wind. Daylight from the upper left.
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
-import { bayer4 } from "../../raster.ts";
 import { chain2, lut, tint } from "./tint.ts";
 import { P } from "../../palette.ts";
 import { M, clamp, cyl, face, fbm, grain, hash, lathe, mt, rect, tn, vnoise, type Ramp } from "./kit.ts";
@@ -317,13 +316,11 @@ export const stairLantern = definePainter<StairLanternP>("court.stairlantern", {
     const pulse = 0.5 + 0.5 * Math.sin(ph * 2 + off * 0.7) + 0.2 * Math.cos(ph - off * 0.4);
     const bx = sway * 0.72; // lantern belly center x
 
-    // 1. Tight warm candle halo strictly around the lantern belly (ly >= 11 so zero dots poke above cavern roof!)
-    rect(c, bx - 12, 11, bx + 12, 35, (X, Y, lx, ly) => {
-      const d = Math.hypot((lx - bx) / 11.5, (ly - 22.5) / 11.5);
-      if (d > 1 || d < 0.42) return 0;
-      const falloff = (1 - d) * (0.26 + pulse * 0.20);
-      if (bayer4(X, Y) >= falloff) return 0;
-      return d < 0.72 ? P.ember[2]! : P.ember[3]!;
+    // 1. Tight warm candle halo strictly around the lantern belly (ly >= 11, zero Bayer dots!)
+    rect(c, bx - 10, 11, bx + 10, 34, (_X, _Y, lx, ly) => {
+      const d = Math.hypot((lx - bx) / 9.2, (ly - 22.5) / 9.8);
+      if (d > 0.72 + pulse * 0.14 || d < 0.42) return 0;
+      return d < 0.56 + pulse * 0.10 ? P.ember[2]! : P.ember[3]!;
     });
 
     // 2. Gently pivoting iron suspension rod tucked cleanly into the cavern rock ceiling (3..12 px)
@@ -431,14 +428,13 @@ export const prowCavernLife = definePainter<ProwCavernLifeP>("court.prowcavernli
       return tn(M.glow, toneV, X, Y, 0.28);
     });
 
-    // 2. Subtle warm amber hearth catchlight along the carved stone sill's inner top lip (`ey in [wh..wh+1.5]`)
-    rect(c, wx - ww + 1.0, wy + wh, wx + ww - 1.0, wy + wh + 1.6, (X, Y, lx) => {
+    // 2. Subtle warm amber hearth catchlight along the carved stone sill's inner top lip (zero Bayer!)
+    rect(c, wx - ww + 1.0, wy + wh, wx + ww - 1.0, wy + wh + 1.6, (_X, _Y, lx) => {
       const u = Math.abs(lx - wx) / Math.max(1, ww - 1);
       if (u > 0.92) return 0;
       const str = (1 - u * u) * (0.45 + breath * 0.52);
-      if (str < 0.26) return 0;
-      if (str > 0.78) return P.gold[0]!;
-      return bayer4(X, Y) < str ? P.gold[1]! : 0;
+      if (str < 0.38) return 0;
+      return str > 0.72 ? P.gold[0]! : P.gold[1]!;
     });
   },
 });
@@ -862,58 +858,86 @@ export const flags = definePainter<{ w: number; h: number; n: number; frame?: nu
       }, (X, Y, u) => mt(M.gold, cyl(0.94, u, SIDE), X, Y, 0.05, 1));
     }
 
-    // Twin crimson-and-gold silk masthead streamers whipping eastward off both mast finials in the alpine cliff gale
-    for (const [si, mx, my, sLen] of [[0, 2, -p.h + 1, 20], [1, xEnd + 2, -hEnd + 1, 16]] as const) {
+    // Twin crimson-and-gold brocade masthead streamers whipping eastward off both mast finials in the alpine gale
+    const FLAG_CRIMSON: Ramp = [P.red[1]!, P.red[2]!, P.red[3]!, P.red[4]!, P.umber[4]!];
+    const FLAG_JADE: Ramp = [P.jade[1]!, P.jade[2]!, P.jade[3]!, P.jade[4]!, P.pine[4]!];
+    const FLAG_GOLD: Ramp = [P.gold[0]!, P.gold[1]!, P.gold[2]!, P.bronze[2]!, P.umber[3]!];
+    const FLAG_INDIGO: Ramp = [P.dusk[1]!, P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.ink[1]!];
+    for (const [si, mx, my, sLen] of [[0, 2, -p.h + 1, 22], [1, xEnd + 2, -hEnd + 1, 18]] as const) {
       const sPh = ph + si * 1.5;
-      rect(c, mx, my - 6, mx + sLen + 2, my + 8, (X, Y, lx, ly) => {
+      rect(c, mx, my - 7, mx + sLen + 2, my + 9, (X, Y, lx, ly) => {
         const u = (lx - mx) / sLen;
         if (u < 0 || u > 1) return 0;
-        const cy = my + Math.sin(u * 5.2 - sPh) * (2.6 * u + 0.6) + u * 1.2;
-        const hw = Math.max(0.8, 2.2 * (1 - u * 0.55));
+        const cy = my + Math.sin(u * 5.2 - sPh) * (2.6 * u + 0.6) + u * 1.1;
+        const hw = Math.max(0.9, 2.6 * (1 - u * 0.55));
         const dy = ly - cy;
-        if (Math.abs(dy) > hw) return 0;
-        if (u < 0.16) return P.gold[0]!;
-        return mt(si === 0 ? M.verm : P.gold, 0.88 - Math.cos(u * 5.2 - sPh) * 0.16 - (dy > 0 ? 0.14 : 0), X, Y, 0.08, 0.9);
+        if (Math.abs(dy) > hw + 0.8) return 0;
+        if (Math.abs(dy) > hw - 0.1 || u > 0.94) return P.umber[5]!;
+        if (u < 0.18) return P.gold[0]!;
+        return mt(si === 0 ? FLAG_CRIMSON : FLAG_GOLD, 0.88 - Math.cos(u * 5.2 - sPh) * 0.18 - (dy > 0 ? 0.16 : 0), X, Y, 0.06, 0.92);
       });
     }
 
-    // Wind-breathing catenary bunting line (both mast tie-points stay 100% locked!)
+    // Braided bronze-and-umber catenary halyard line (both mast tie-points stay 100% locked!)
     const y0 = -p.h + 6, y1 = -hEnd + 6;
     const lineY = (t: number): number => {
       const env = Math.sin(t * Math.PI);
       return y0 + (y1 - y0) * t + env * (14 + Math.sin(ph - t * 2.6) * 3.4);
     };
-    const cols = [M.verm, P.blue, M.paper, P.moss, P.gold];
+    const cols: Ramp[] = [FLAG_CRIMSON, FLAG_GOLD, FLAG_JADE, FLAG_CRIMSON, FLAG_INDIGO];
     const n = Math.ceil(xEnd * c.d);
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const x = t * xEnd, y = lineY(t);
       const X = Math.round(c.X(x)), Y = Math.round(c.Y(y));
-      c.buf.set(X, Y, P.umber[3]!);
+      c.buf.set(X, Y, (i % 5 === 0) ? P.bronze[2]! : P.umber[3]!);
       c.buf.set(X, Y + 1, P.umber[5]!);
     }
 
-    // Billowing swallowtail mountain prayer flags with crisp dark contours, cloth folds & gold tie knots
+    // Round 76 (W-HUNT-76-05C): Refined imperial woven-silk ceremonial pennants with gold-piped borders,
+    // woven diamond-cloud brocade emblems, graceful billowing cloth folds, gilded tie rings & corner tassels!
     const count = Math.max(5, p.n);
     for (let k = 0; k < count; k++) {
       const t = (k + 0.55) / (count + 0.1);
       const x = t * xEnd, y = lineY(t);
       const ramp = cols[k % cols.length]!;
+      const isGold = ramp === FLAG_GOLD;
       const kPh = ph - k * 0.85;
-      const fw = 12, fh = 17;
-      // Gold cord knot securing flag header to the bunting line
+      const fw = 13, fh = 19;
+      // Forged brass attachment ring securing each pennant to the halyard
+      c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y - 1)), P.gold[0]!);
       c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.gold[1]!);
-      rect(c, x - 6, y + 1, x + fw + 8, y + fh + 3, (X, Y, lx, ly) => {
+      rect(c, x - 7, y + 1, x + fw + 9, y + fh + 5, (X, Y, lx, ly) => {
         const v = (ly - (y + 1)) / fh;
-        if (v < 0 || v > 1) return 0;
-        const wind = Math.sin(v * 4.4 - kPh) * (3.6 * v) + v * v * (2.8 + Math.sin(kPh) * 1.8);
-        const u = (lx - (x - 4 + wind)) / fw;
+        if (v < 0 || v > 1.18) return 0;
+        const wind = Math.sin(v * 4.2 - kPh) * (3.4 * v) + v * v * (2.6 + Math.sin(kPh) * 1.6);
+        const u = (lx - (x - 4.5 + wind)) / fw;
         if (u < 0 || u > 1) return 0;
-        // Crisp swallowtail notch at bottom of each prayer flag
-        if (v > 0.78 && Math.abs(u - 0.5) * 2 < (v - 0.78) * 4.2) return 0;
-        if (u < 0.10 || u > 0.90 || v < 0.08) return P.umber[4]!;
-        const fold = Math.cos(v * 4.4 - kPh + u * 1.4) * 0.18;
-        return mt(ramp, clamp(0.84 - fold - u * 0.12, 0.25, 0.98), X, Y, 0.08, 0.88);
+        // Delicate silk tip tassels hanging from both lower swallowtail points (v: 1.0..1.18)
+        if (v > 1.0) {
+          const onLeftTip = Math.abs(u - 0.14) < 0.09;
+          const onRightTip = Math.abs(u - 0.86) < 0.09;
+          if (!onLeftTip && !onRightTip) return 0;
+          return v < 1.06 ? P.gold[1]! : (isGold ? P.red[3]! : P.gold[2]!);
+        }
+        // Crisp swallowtail notch at bottom of each silk pennant
+        const notch = v > 0.76 ? (v - 0.76) * 3.8 : 0;
+        const centerDist = Math.abs(u - 0.5) * 2;
+        if (notch > 0 && centerDist < notch) return 0;
+        // Crisp 1px dark lacquer outer contour & swallowtail notch outline
+        const nearNotch = notch > 0 && centerDist < notch + 0.16;
+        if (u < 0.08 || u > 0.92 || v < 0.06 || nearNotch || (v > 0.94 && centerDist >= notch)) return P.umber[5]!;
+        // Gold-piped silk brocade top header & side borders (crimson trim on gold pennants)
+        if (v < 0.16 || u < 0.17 || u > 0.83) {
+          return isGold ? (u < 0.5 ? P.red[2]! : P.red[4]!) : (u < 0.5 ? P.gold[1]! : P.bronze[2]!);
+        }
+        // Woven central diamond-cloud brocade motif
+        const emblem = Math.abs(u - 0.5) * 2.4 + Math.abs(v - 0.44) * 2.6;
+        if (emblem < 0.42 && emblem > 0.16) {
+          return isGold ? P.red[3]! : P.gold[1]!;
+        }
+        const fold = Math.cos(v * 4.2 - kPh + u * 1.6) * 0.20;
+        return mt(ramp, clamp(0.84 - fold - u * 0.14 - v * 0.08, 0.22, 0.98), X, Y, 0.06, 0.90);
       });
     }
   },

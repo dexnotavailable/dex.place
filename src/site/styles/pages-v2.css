@@ -296,6 +296,7 @@
 .stubpage--yellow { --tone-t: var(--yellow-t); }
 .stubpage--mint { --tone-t: var(--mint-t); }
 .stubpage--magenta { --tone-t: var(--magenta-t); }
+.stubpage--indigo { --tone-t: var(--indigo-t); }
 .stubpage__line { font: 400 2rem / 1.25 var(--f-px); padding-right: 56px; text-wrap: balance; }
 .stubpage__until {
   display: grid;
@@ -357,6 +358,7 @@
 .proj--mint { --tone-d: var(--mint-d); --tone-ring: none; }
 .proj--magenta { --tone-d: var(--scarlet); --tone-ring: none; }
 .proj--cyan { --tone-d: var(--azure); --tone-ring: none; }
+.proj--indigo { --tone-d: var(--indigo-d); --tone-ring: none; }
 @media (max-width: 900px) {
   /* phones: the picture shorter, so the name and the one action are on the first screen with it */
   .proj { padding-top: var(--s-5); gap: var(--s-5); }
@@ -497,6 +499,7 @@
 .dstart--yellow { --tone-t: var(--yellow-t); }
 .dstart--cyan { --tone-t: var(--cyan-t); }
 .dstart--magenta { --tone-t: var(--magenta-t); }
+.dstart--indigo { --tone-t: var(--indigo-t); }
 .dstart__text { flex: 1; display: grid; gap: 4px; min-width: 0; }
 .dstart__label { font: 400 var(--fs-12) / 1.2 var(--f-label); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
 .dstart__title { font: 400 2rem / 1.2 var(--f-px); }

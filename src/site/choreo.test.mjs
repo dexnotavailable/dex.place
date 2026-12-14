@@ -84,7 +84,7 @@ test("choreo plan: strips whip in from their side and land square; panels follow
 test("choreo wiring: home only, never with reduced motion, lazy (load + mark + idle, a scroll intent, or the website already in view); one event name with lane F; Lenis waits for G3", () => {
   const main = src("./main.ts");
   assert.match(main, /if \(reduced\.matches \|\| root\.dataset\.embed \|\| !document\.querySelector\("\.band__strip"\)\) return;/);
-  assert.match(main, /const intents = \["wheel", "touchstart", "keydown"\] as const;/);
+  assert.match(main, /const intents = \["wheel", "touchstart", "keydown", "scroll"\] as const;/);
   assert.match(main, /void loaded\.then\(afterMark\)\.then\(idle\)\.then\(start\);/);
   assert.match(main, /import\("\.\/motion\/choreo\.ts"\)/);
   assert.doesNotMatch(main, /from "gsap|from "lenis/, "the libraries never land in the main bundle");

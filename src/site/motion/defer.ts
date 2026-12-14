@@ -12,7 +12,7 @@
 // Without this module the <noscript> copies show, and if main.ts never runs
 // the head script (render/layout.ts) releases them all.
 
-import { isScrolling } from "./quiet.ts";
+import { isScrolling, whenScrollIdle } from "./quiet.ts";
 
 /** Moves a deferred <picture>'s (or <img>'s) sources into place; the browser then picks and loads. */
 export function release(el: Element | null): void {
@@ -86,7 +86,6 @@ export function initDefer(): void {
     };
     const queue: HTMLElement[] = [];
     let draining = false;
-    let beat = 0;
     const drain = (): void => {
       if (!queue.length) { draining = false; return; }
       // a tile already on the screen goes at once (a jump straight to #gallery)
@@ -105,14 +104,17 @@ export function initDefer(): void {
         else draining = false;
         return;
       }
-      // the rest are paced: two a frame while the page is still, one every other frame while it moves (isScrolling(130))
-      const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(130);
-      if (moving && (beat++ & 1)) {
-        requestAnimationFrame(drain);
+      // Pause offscreen (!inView) prefetch drains while actively wheeling so 1440p cold-wheel never bursts 9 gallery
+      // decodes mid-scroll; inView tiles above already release immediately on arrival.
+      const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(260);
+      if (moving) {
+        void whenScrollIdle(260).then(() => {
+          if (queue.length) requestAnimationFrame(drain);
+          else draining = false;
+        });
         return;
       }
-      const batch = moving ? 1 : 2;
-      for (let i = 0; i < batch && queue.length; i++) release(queue.shift()!);
+      for (let i = 0; i < 2 && queue.length; i++) release(queue.shift()!);
       if (queue.length) requestAnimationFrame(drain);
       else draining = false;
     };

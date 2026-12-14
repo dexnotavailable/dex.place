@@ -624,7 +624,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(embedCss, /html\[data-embed="world"\] \.prose :is\(h2, h3, h4\) \{ scroll-margin-top: 16px; \}/);
   const quietSrc = readFileSync(new URL("./motion/quiet.ts", import.meta.url), "utf8");
   assert.match(quietSrc, /scrollHooked && window\.scrollY !== lastTrackedY/);
-  assert.match(defer, /isScrolling\(130\)/);
+  assert.match(defer, /isScrolling\(260\)/);
   // Round 13 guards: ST1 unbroken keycap pairs on 390px docs table, ST2 open narrow Gallery arch,
   // full-width mobile Ko-fi CTA without void under cup, and compact mobile subpage hero band
   assert.match(docsCss, /\.prose \.keys \{ display: inline-block; white-space: nowrap; \}/);
@@ -1695,7 +1695,7 @@ test("Round 69 ST50: /yuki/ bright lead showcase + pixel-paper cards + aligned b
   assert.match(skyTs, /const dScale = 0\.5;/);
   assert.match(skyTs, /const bScale = stacked \|\| horizon < 280 \? 0\.5 : 1;/);
   assert.match(skyTs, /const stepScene = \(\): void =>/);
-  assert.match(skyTs, /const deckBandBottom = Math\.min\(h - 1, Math\.max\(0, Math\.round\(ay \+ 8\)\)\);/);
+  assert.match(skyTs, /const toPierCanvas = \(img: HTMLImageElement\)/);
 
   // S-HUNT-69-06..09: crisp pages-v2.css cards, 0.02 early wheel cover release, distinct kagami-shot.webp backdrop, clamped --edge-out
   assert.match(pagesV2, /\.page--docs \.dcat \{ border: 2px solid var\(--ink\); box-shadow: 4px 4px 0 var\(--ink\); \}/);
@@ -1786,7 +1786,7 @@ test("Round 71 ST53: clipped palace/door terraces, Math.min Walker hooves, isles
   assert.match(winTs, /Math\.min\(walker\[1\] \+ Math\.round\(win\.walker\.height \* cutFrac\)/);
   assert.equal(SCENES.pine.mist?.before, 5, "SCENES.pine draws opaque mistBand over karstSpires & duskPine clipY");
   assert.match(winTs, /const narrowPine = \(win\.W < 320 \|\| win\.H <= 210\) && pc\.kind === "op\.pine"/);
-  assert.match(winTs, /if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(220\)\) \{\s*void whenScrollIdle\(220\)\.then\(warmNext\);/);
+  assert.match(winTs, /if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(420\)\) \{\s*void whenScrollIdle\(420\)\.then\(warmNext\);/);
 });
 
 test("Round 71 ST54: 02 banner flush right --hero-r:0px, YUKI pcard SVG lockup + crimson tone, #blog no-lift & hdr reset on .ftr/.jetty, jetty clamped pierRight & NB3 far shore", async () => {
@@ -1946,7 +1946,7 @@ test("Round 74 ST59: stationary-scrollY window wake (quiet.ts stall guard, chore
 
   // S-HUNT-74-01: stall guard only during initial settle; choreo never re-asserts data-moving when stationary; 130ms stationary-scrollY wake & visible rasterQueue drain
   assert.match(quietTs, /dt > STALL_FRAME_MS && now - lastScrollAt < 180/);
-  assert.match(choreoTs, /const scrollingNow = dy !== 0 \|\| performance\.now\(\) - lastMoveAt < 260 \|\| \(moving && isScrolling\(260\)\);/);
+  assert.match(choreoTs, /const scrollingNow = dy !== 0 \|\| now - lastMoveAt < 260 \|\| \(moving && !stillReady && isScrolling\(260\)\);/);
   assert.match(winTs, /const scheduleVisibleWake = \(\): void =>/);
   assert.match(winTs, /now - wakeStillSince >= WAKE_STILL_MS && wakeCalmFrames >= WAKE_CALM_FRAMES/);
   assert.match(winTs, /if \(rasterQueue\.some\(\(q\) => q\.win\.visible\) \|\| \(rasterQueue\.length && !moving\)\) scheduleRaster\(\);/);
@@ -2069,4 +2069,64 @@ test("Round 75 ST62: mid-wheel 3-calm-frame scheduleVisibleWake guard, instant c
     }
   }
   assert.match(skyTs, /const cumulusScale = W >= 500 \? 1 : 0\.5;/);
+});
+
+test("Round 76 ST63: 1440p cold-wheel p95 guards (flushPreDraw idle-defer, defer.ts offscreen idle pause, warmNext 420ms, Tick-1 initSky defer, choreo scroll intent + stillReady release) & indigo stubpage/dstart/proj parity", () => {
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const deferTs = readFileSync(new URL("./motion/defer.ts", import.meta.url), "utf8");
+  const mainTs = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  const choreoTs = readFileSync(new URL("./motion/choreo.ts", import.meta.url), "utf8");
+  const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+
+  // S-HUNT-76-03A: flushPreDraw defers via whenScrollIdle(450) whenever moving (never draws offscreen 1440p canvases mid-wheel)
+  const flushIdx = winTs.indexOf("const flushPreDraw = (): void =>");
+  assert.ok(flushIdx > 0, "flushPreDraw found");
+  const flushSlice = winTs.slice(flushIdx, flushIdx + 550);
+  assert.match(flushSlice, /if \(moving\) \{\s*void whenScrollIdle\(450\)\.then\(scheduleFlush\);\s*return;\s*\}/);
+  assert.doesNotMatch(flushSlice, /nearView\(w, 2\)/, "flushPreDraw never synchronously draws offscreen bands mid-wheel");
+
+  // S-HUNT-76-03B: defer.ts pauses offscreen prefetch drains while moving while keeping inView tiles immediate; warmNext uses 420ms idle guard
+  assert.match(deferTs, /import \{ isScrolling, whenScrollIdle \} from "\.\/quiet\.ts";/);
+  assert.match(deferTs, /const moving = document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(260\);\s*if \(moving\) \{\s*void whenScrollIdle\(260\)\.then/);
+  assert.match(winTs, /if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(420\)\) \{\s*void whenScrollIdle\(420\)\.then\(warmNext\);/);
+
+  // S-HUNT-76-03C & D: initSky mounts initWindows immediately (0 blank canvases) while deferring initJetty + warmPainters behind whenScrollIdle(220) when wheeling; choreo intents include "scroll" & stillReady clears data-moving after 3 frames + 300ms
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  assert.match(skyTs, /initWindows\(reduced\);[\s\S]*?whenScrollIdle\(220\)\.then\(bootRest\)/);
+  assert.match(mainTs, /const intents = \["wheel", "touchstart", "keydown", "scroll"\] as const;/);
+  assert.match(choreoTs, /const stillReady = dy === 0 && stillFrames >= 3 && now - lastMoveAt >= 300;/);
+
+  // S-HUNT-76-05A: /forums/ .stubpage--indigo, .dstart--indigo, and .proj--indigo
+  assert.match(pagesV2, /\.stubpage--indigo \{ --tone-t: var\(--indigo-t\); \}/);
+  assert.match(pagesV2, /\.proj--indigo \{ --tone-d: var\(--indigo-d\); --tone-ring: none; \}/);
+  assert.match(pagesV2, /\.dstart--indigo \{ --tone-t: var\(--indigo-t\); \}/);
+});
+
+test("Round 76 ST64: bottom .jetty replaces coarse procedural op.jetty + 243KB paint-kagami worker with fine-1:1 NB3 jetty-timber-pier-fine (VP8L, 0 EXIF, locked dataset.soles)", async () => {
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  const { existsSync } = await import("node:fs");
+
+  const pierUrl = new URL("../../public/art/site/jetty-timber-pier-fine/00.webp", import.meta.url);
+  const manUrl = new URL("../../public/art/site/jetty-timber-pier-fine/manifest.json", import.meta.url);
+  assert.ok(existsSync(pierUrl) && existsSync(manUrl), "jetty-timber-pier-fine asset & manifest exist");
+  const buf = readFileSync(pierUrl);
+  assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", "jetty-timber-pier-fine is lossless VP8L");
+  for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(tag)), `jetty-timber-pier-fine has 0 ${tag}`);
+  const man = JSON.parse(readFileSync(manUrl, "utf8"));
+  assert.equal(man.count, 1);
+  assert.ok(man.w >= 620 && man.h <= 80 && man.ay === 14, `jetty-timber-pier-fine compact wide 1:1 dimensions (${man.w}x${man.h}, ay=${man.ay})`);
+
+  // sky.ts wires JETTY_ART.pier directly at water=37 (zero painterWorker("kagami") or op.jetty!) while preserving pilingSpans & dataset.soles
+  assert.match(skyTs, /pier: "\/art\/site\/jetty-timber-pier-fine\/00\.webp"/);
+  assert.match(skyTs, /const JETTY = \{ w: 666, water: 37, ay: 14 \} as const;/);
+  assert.doesNotMatch(skyTs, /painterWorker\("kagami"\)/, "sky.ts drops the 243 KB paint-kagami worker load at .jetty");
+  assert.doesNotMatch(skyTs, /kind: "op\.jetty"/, "sky.ts no longer runs coarse procedural op.jetty");
+  assert.match(skyTs, /scene\.dataset\.soles = /);
+
+  // SCENES.palace wing corridors tucked to dx=+-138 to weld flush into fine-1:1 NB3 palace-keep
+  const { SCENES } = await import("./motion/windows.ts");
+  assert.ok(SCENES.palace.pieces.some((p) => p.img?.includes("palace-wing-west") && p.dx === -138));
+  assert.ok(SCENES.palace.pieces.some((p) => p.img?.includes("palace-wing/") && p.dx === 138));
+  assert.ok(SCENES.palace.wide?.pieces.some((p) => p.img?.includes("palace-wing-west") && p.dx === -138));
+  assert.ok(SCENES.palace.wide?.pieces.some((p) => p.img?.includes("palace-wing/") && p.dx === 138));
 });

@@ -179,20 +179,20 @@ export const canopy = definePainter<CanopyP>("canopy", {
           }
         }
       };
-      // Deep gallery eave overhang shadow cast down onto shopfronts & cliff rock behind the fascia beam
-      shadeExisting(-12, eaveY + beamH, p.w + 12, eaveY + beamH + 17, (_lx, ly, x, y) => {
-        const t = (ly - (eaveY + beamH)) / 17;
-        return t < 0.58 || bayer4(x, y) < (1 - t) / 0.42;
+      // Deep gallery eave overhang shadow cast down onto shopfronts & cliff rock behind the fascia beam (ZERO 4x4 Bayer!)
+      shadeExisting(-12, eaveY + beamH, p.w + 12, eaveY + beamH + 14, (lx, ly) => {
+        const t = (ly - (eaveY + beamH)) / 14;
+        return t < 0.78 + (vnoise(lx * 0.12, 1, 619) - 0.5) * 0.16;
       });
-      // Rightward cast shadow behind every foreground oxblood column & grounded plinth contact occlusion
+      // Rightward cast shadow behind every foreground oxblood column & grounded plinth contact occlusion (ZERO 4x4 Bayer!)
       for (const cx of cols) {
-        shadeExisting(cx + 6, eaveY + beamH + 2, cx + 17, 1, (lx, _ly, x, y) => {
-          const t = (lx - (cx + 6)) / 11;
-          return t < 0.55 || bayer4(x, y) < (1 - t) / 0.45;
+        shadeExisting(cx + 6, eaveY + beamH + 2, cx + 15, 1, (lx, ly) => {
+          const t = (lx - (cx + 6)) / 9;
+          return t < 0.76 + (vnoise(1, ly * 0.10, 623) - 0.5) * 0.16;
         });
-        shadeExisting(cx - 15, -3, cx + 16, 2, (lx, ly, x, y) => {
-          const dx = Math.abs(lx - cx) / 15.5;
-          return dx < 0.78 || (ly > -2 && bayer4(x, y) < (1 - dx) / 0.22);
+        shadeExisting(cx - 14, -2, cx + 15, 2, (lx, ly) => {
+          const dx = Math.abs(lx - cx) / 14.5;
+          return dx < 0.84 || ly > -1;
         });
       }
     }
@@ -332,48 +332,81 @@ export const canopy = definePainter<CanopyP>("canopy", {
       return raf < 2.3 ? (v < 0.5 ? P.bronze[2]! : P.timber[3]!) : roofDark;
     });
 
-    // 5. Sweeping concave glazed emerald-jade tiled roof with upturned eaves & antique bronze ridge crest
+    // 5. Round 76 (W-HUNT-76-02): Fine-1:1 sculpted concave glazed emerald-jade barrel-tile roof with scalloped
+    //    wadang eave drip-tile end caps, individual tile tone variation, upturned hip ridges & bronze chiwen finials!
     const rTop = eaveY - roofH;
     const eaveX0 = -26, eaveX1 = p.w + 26;
     const ridgeX0 = 10, ridgeX1 = p.w - 10;
-    rect(c, eaveX0 - 8, rTop - 12, eaveX1 + 8, eaveY + 4, (x, y) => {
+    const colSpan = 6.5;
+    const courseH = 8.4;
+    rect(c, eaveX0 - 8, rTop - 12, eaveX1 + 8, eaveY + 5, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       // upturned outer gable hips at the west & east ends of the gallery canopy
       const endOut = lx < ridgeX0 ? (ridgeX0 - lx) / (ridgeX0 - eaveX0) : lx > ridgeX1 ? (lx - ridgeX1) / (eaveX1 - ridgeX1) : 0;
       if (endOut > 1.16) return 0;
       const u = clamp(endOut, 0, 1);
-      const tipLift = endOut > 0 ? Math.pow(u, 2.2) * 12 : 0;
-      const slopeTop = endOut <= 0 ? rTop : rTop + Math.pow(u, 0.85) * (roofH - 7) - tipLift * 0.45;
+      const tipLift = endOut > 0 ? Math.pow(u, 2.2) * 12.5 : 0;
+      const slopeTop = endOut <= 0 ? rTop : rTop + Math.pow(u, 0.84) * (roofH - 7) - tipLift * 0.48;
       const eaveBot = eaveY - tipLift;
-      // curled antique bronze chiwen horn finials at both ridge ends
-      if (ly < rTop && ly >= rTop - 9 && (Math.abs(lx - ridgeX0) < 5 || Math.abs(lx - ridgeX1) < 5)) {
+      // Sculpted curled antique-bronze chiwen dragon-tail finials at both ridge ends (with crisp dark contour)
+      if (ly < rTop + 1 && ly >= rTop - 10 && (Math.abs(lx - ridgeX0) < 6.5 || Math.abs(lx - ridgeX1) < 6.5)) {
         const lift = rTop - ly;
-        const flare = Math.abs(lx - ridgeX0) < 5 ? (ridgeX0 - lx) : (lx - ridgeX1);
-        if (Math.abs(flare - lift * 0.38) < 1.9) return lift > 5 ? P.gold[1]! : P.bronze[2]!;
+        const flare = Math.abs(lx - ridgeX0) < 6.5 ? (ridgeX0 - lx) : (lx - ridgeX1);
+        const curve = lift * 0.42 + (lift > 6 ? (lift - 6) * 0.3 : 0);
+        const fd = Math.abs(flare - curve);
+        if (fd < 2.6 && lift >= 0) {
+          if (fd > 1.75 || lift > 8.8) return P.umber[5]!;
+          return lift > 5.5 ? P.gold[0]! : (flare > curve ? P.gold[1]! : P.bronze[2]!);
+        }
       }
-      if (ly < slopeTop || ly > eaveBot) return 0;
-      // continuous ornate antique bronze & jade roof ridge beam along the top
-      if (ly < slopeTop + 4.2 && endOut <= 0.04) {
-        if (ly < slopeTop + 1.3) return P.bronze[1]!;
-        if (ly < slopeTop + 2.6) return useJade ? P.jade[1]! : P.stone[2]!;
+      if (ly < slopeTop || ly > eaveBot + 1.8) return 0;
+      // Continuous ornate carved antique-bronze & glazed-jade main ridge beam with rhythmic gilded studs
+      if (ly < slopeTop + 5.2 && endOut <= 0.04) {
+        if (ly < slopeTop + 1.2) return P.umber[5]!;
+        if (ly < slopeTop + 2.4) return P.gold[1]!;
+        if (ly < slopeTop + 3.9) {
+          const stud = (((lx + 200) % 16) + 16) % 16;
+          if (stud > 6 && stud < 10) return P.gold[0]!;
+          return useJade ? P.jade[2]! : P.stone[2]!;
+        }
         return roofDark;
       }
-      if (ly > eaveBot - 1.5 || endOut > 1.10 || ly < slopeTop + 1.2) return roofDark;
-      // fluted vertical glazed barrel tiles + overlapping horizontal drip tile courses
-      const colSpan = 5.6;
-      const colPos = (((lx + 600) % colSpan) + colSpan) % colSpan / colSpan;
-      const isGroove = colPos < 0.22;
-      const isHighlight = colPos > 0.42 && colPos < 0.66;
-      const course = (((ly - rTop) % 8.2) + 8.2) % 8.2;
-      const isStep = course > 7.0;
-      const vDepth = clamp((ly - rTop) / Math.max(1, roofH), 0, 1);
-      // subtle broad morning daylight wave across the long gallery roof
-      const alongSun = Math.sin(lx * 0.008) * 0.05 + (endOut > 0 ? (lx < ridgeX0 ? -0.10 : 0.12) * u : 0);
-      if (ly > eaveBot - 4.4) {
-        return isGroove ? roofDark : tone(roofRamp, clamp(0.28 + alongSun, 0.10, 0.84), x, y, 0.20);
+      // Sweeping upturned hip-ridge coping along both outer gable hips (sunlit outer cheek + dark inner seam)
+      if (endOut > 0.02 && ly < slopeTop + 3.4) {
+        if (ly < slopeTop + 1.1 || endOut > 1.10) return roofDark;
+        if (endOut > 0.86) return ly < slopeTop + 2.2 ? P.gold[1]! : P.bronze[2]!;
+        return tone(roofRamp, lx < ridgeX0 ? 0.20 : 0.46, x, y, 0.16);
       }
-      const shade = clamp(0.36 + vDepth * 0.20 + alongSun + (isGroove ? 0.34 : isHighlight ? -0.14 : 0) + (isStep ? 0.18 : 0), 0.14, 0.94);
-      return tone(roofRamp, shade, x, y, 0.20);
+      if (endOut > 1.09) return ly <= eaveBot ? roofDark : 0;
+      // Scalloped circular glazed-jade wadang drip-tile end caps along the curved lower eave
+      const colI = Math.floor((lx + 600) / colSpan);
+      const colPos = ((((lx + 600) % colSpan) + colSpan) % colSpan) / colSpan;
+      if (eaveBot - ly < 5.0) {
+        const f = colPos - 0.5; // -0.5 .. 0.5 across each barrel tile
+        const rimDrop = 1.5 * Math.sqrt(Math.max(0, 1 - 4 * f * f));
+        const capY = eaveBot + rimDrop - ly;
+        if (capY < 0) return 0;
+        if (capY < 1.15 || Math.abs(f) > 0.42) return roofDark;
+        const capLit = clamp(0.24 + (f + 0.5) * 0.48 + (endOut > 0 ? (lx < ridgeX0 ? -0.10 : 0.12) * u : 0), 0.12, 0.92);
+        return tone(roofRamp, capLit, x, y, 0.16);
+      }
+      if (ly > eaveBot) return 0;
+      // 3D cylindrical glazed barrel tiles with deep mortar troughs, organic per-tile variation & overlapping courses
+      const vDepth = clamp((ly - rTop) / Math.max(1, roofH), 0, 1);
+      const courseI = Math.floor((ly - rTop) / courseH);
+      const cf = (((ly - rTop) % courseH) + courseH) % courseH;
+      if (colPos < 0.12 || colPos > 0.86) return roofDark;
+      if (cf < 1.3) return colPos < 0.46 ? (useJade ? P.jade[7]! : P.tile[4]!) : roofDark;
+      const rib = colPos < 0.34 ? -0.26 : colPos < 0.58 ? -0.04 : 0.22;
+      const lipCatch = cf > courseH - 1.3 ? -0.09 : 0;
+      const tileVar = (hash(colI, courseI, 677) - 0.5) * 0.18;
+      // Concave swept sunlit mid-belly + deep pine shadow directly under the ridge beam
+      const concave = Math.exp(-Math.pow((vDepth - 0.62) / 0.34, 2)) * -0.14;
+      const underRidge = vDepth < 0.22 ? (0.22 - vDepth) * 0.85 : 0;
+      const alongSun = Math.sin(lx * 0.008) * 0.05 + (endOut > 0 ? (lx < ridgeX0 ? -0.12 : 0.14) * u : 0);
+      const shade = clamp(0.48 + rib + lipCatch + tileVar + concave + underRidge + alongSun + (1 - vDepth) * 0.06, 0.12, 0.96);
+      if (useJade && shade > 0.82) return tone(P.pine, clamp(0.42 + (shade - 0.82) * 2.6, 0.26, 0.96), x, y, 0.18);
+      return tone(roofRamp, shade, x, y, 0.18);
     });
   },
 });

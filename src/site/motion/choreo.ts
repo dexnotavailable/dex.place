@@ -128,14 +128,19 @@ export function initChoreo(fine: MediaQueryList): void {
     const [ax, ay] = wide ? [10, 6] : [8, 4];
     let moving = isScrolling(260);
     let lastMoveAt = moving ? performance.now() : -Infinity;
+    let stillFrames = 0;
     root.toggleAttribute("data-moving", moving);
     const tick = (): void => {
       const y = window.scrollY;
       const dy = y - lastY;
       lastY = y;
+      const now = performance.now();
       if (dy !== 0) {
-        lastMoveAt = performance.now();
+        lastMoveAt = now;
+        stillFrames = 0;
         noteScrollIntent(y);
+      } else {
+        stillFrames++;
       }
       const s = speedOf(dy, phone);
       if (s !== lastSpeed) {
@@ -143,9 +148,10 @@ export function initChoreo(fine: MediaQueryList): void {
         toN(s);
       }
       const n = Math.round(speed.n * 200) / 200;
-      // the idle loops rest while the page moves: release ~260 ms after actual scroll stops, and never re-assert
-      // data-moving on a stationary page (dy === 0 && !moving) when background warming stalls a frame.
-      const scrollingNow = dy !== 0 || performance.now() - lastMoveAt < 260 || (moving && isScrolling(260));
+      // the idle loops rest while the page moves: release ~260 ms after actual scroll stops, and once dy === 0 holds
+      // across >=3 consecutive frames and >=300ms unconditionally clear data-moving so #projects never latches.
+      const stillReady = dy === 0 && stillFrames >= 3 && now - lastMoveAt >= 300;
+      const scrollingNow = dy !== 0 || now - lastMoveAt < 260 || (moving && !stillReady && isScrolling(260));
       if (scrollingNow !== moving) { moving = scrollingNow; root.toggleAttribute("data-moving", scrollingNow); }
       const going = scrollingNow || n !== 0;
       const px = ptr ? ptr.x : 0, py = ptr ? ptr.y : 0;

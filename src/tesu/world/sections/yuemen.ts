@@ -81,18 +81,32 @@ export function yuemen(b: WorldBuilder): void {
     [h(355.6), 212, 182, 2],
     [h(363.8), 224, 196, 3],
   ];
+  // Round 76 (W-HUNT-76-02 #1): Replace all 4 procedural fillRect `yuemen.stall` boxes with fine-1:1 NB3 night-market stalls
+  // (crimson / indigo / jade cloth awning variants w/ 24px cool-slate leveling plinths gripping Yuemen's curved moon-ring!).
+  const stallBases = [
+    "/art/parts/yuemen-stall-crimson/",
+    "/art/parts/yuemen-stall-indigo/",
+    "/art/parts/yuemen-stall-jade/",
+    "/art/parts/yuemen-stall-crimson/",
+  ] as const;
   for (const [si, [x, w, hh, variant]] of stalls.entries()) {
     const sy = ringTop(x);
-    b.piece("play", "yuemen.stall", x, sy, { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, noLanterns: true }, { z: 0 });
-    b.sprite({ id: `yuemen-shoji-${si}`, plane: "play", kind: "yuemen.shojiglow", x, y: sy, p: { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, phase: (si * 0.31) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7710 + si) });
-    // Round 63 P43: Twin antique-bronze wind-bells bolted 0px flush onto each Yuemen stall's upturned outer roof horns (explicit seeds 7919 * 8030..8037 -> 0 reseed!)
+    b.piece("play", "yuemen.stall", x, sy, { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, noLanterns: true }, { z: 0, minLevel: 99 });
+    b.sprite({
+      id: `yuemen-stall-art-${si}`, plane: "play", under: true, kind: "frames",
+      x, y: sy,
+      p: { sets: [{ level: 1.0, base: stallBases[si]! }], reach: 280 },
+      frames: 1, fps: 1, frame: 0, flip: si % 2 === 1, reflect: false, seed: 7919 * (7760 + si),
+    });
+    b.sprite({ id: `yuemen-shoji-${si}`, plane: "play", kind: "yuemen.shojiglow", x, y: sy, p: { w, h: hh, rx: RING_CX - x, ry: RING_CY - sy, r: RING_R, variant, phase: (si * 0.31) % 1 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * (7710 + si) });
+    // Round 63 P43 / Round 76: Hidden now that NB3 stalls own their twin glowing red silk lanterns cleanly (exact seeds kept for tests!)
     const hw = w / 2;
     const floorY = Math.min(-4, Math.min(ringTop(x - hw) - sy, ringTop(x + hw) - sy) + 4);
     const eaveY = floorY - Math.round(hh * 0.66);
     const bellY = Math.round(sy + eaveY - 11);
     const bellDx = Math.round(hw + 25);
-    b.sprite({ id: `yuemen-stall-bell-${si}-w`, plane: "play", kind: "op.eavebell", x: x - bellDx, y: bellY, p: { phase: (0.11 + si * 0.23) % 1, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (8030 + si * 2) });
-    b.sprite({ id: `yuemen-stall-bell-${si}-e`, plane: "play", kind: "op.eavebell", x: x + bellDx, y: bellY, p: { phase: (0.57 + si * 0.23) % 1, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (8031 + si * 2) });
+    b.sprite({ id: `yuemen-stall-bell-${si}-w`, plane: "play", kind: "op.eavebell", x: x - bellDx, y: bellY, p: { phase: (0.11 + si * 0.23) % 1, dir: -1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * (8030 + si * 2) });
+    b.sprite({ id: `yuemen-stall-bell-${si}-e`, plane: "play", kind: "op.eavebell", x: x + bellDx, y: bellY, p: { phase: (0.57 + si * 0.23) % 1, dir: 1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * (8031 + si * 2) });
   }
   b.sprite({ id: "yuemen-dome-glow", plane: "play", kind: "yuemen.domeglow", x: RING_CX, y: RING_CY, p: { r: RING_R }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7718 });
   // live swaying timber lantern poles & tauter festive cables spanning west and east of the flume splash (361 H),

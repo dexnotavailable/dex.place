@@ -151,7 +151,7 @@ const steps: [string, () => void][] = [
         else void whenScrollIdle(260).then(() => m.initChoreo(fine));
       }, failed("choreo"));
     };
-    const intents = ["wheel", "touchstart", "keydown"] as const;
+    const intents = ["wheel", "touchstart", "keydown", "scroll"] as const;
     intents.forEach((t) => window.addEventListener(t, start, { once: true, passive: true }));
     const sheet = document.getElementById("site");
     if (sheet && sheet.getBoundingClientRect().top < innerHeight) start();

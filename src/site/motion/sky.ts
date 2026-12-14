@@ -3,10 +3,9 @@
 // the world's own painters in the worker its place needs (motion/painters.ts). Whole pixels only: one art px is `k`
 // device px.
 
-import { painterWorker, warmPainters } from "./painters.ts";
+import { warmPainters } from "./painters.ts";
 import { FIGURE, HER_ART, HOLDING, WAITING, loadFirst, loadHer, ofudaOnHat, type Her } from "./her.ts";
 import { rampIndex, skyRamp } from "./sky-plan.ts";
-import type { CloudDone, CloudJob } from "./paint-core.ts";
 import { isScrolling, whenScrollIdle } from "./quiet.ts";
 import { initWindows, prewarmHeroSky } from "./windows.ts";
 export { prewarmHeroSky };
@@ -134,7 +133,7 @@ export function initJetty(reduced: MediaQueryList): void {
   };
   window.addEventListener("scroll", noteJettyScroll, { passive: true });
   const wakeJetty = (): void => {
-    if (assetsStarted && pierStarted) return;
+    if (assetsStarted) return;
     if (onScreen) {
       // When the Way-4 jetty is actually on screen, wake as soon as scrollY is genuinely stationary for >=120ms
       // (zero mid-scroll fetches during scrollCold, while immune to GSAP data-moving tail delays on mobile 390px).
@@ -153,7 +152,6 @@ export function initJetty(reduced: MediaQueryList): void {
       wakeTimer = 0;
       window.removeEventListener("scroll", noteJettyScroll);
       startAssets();
-      startPier();
       scheduleDraw();
       return;
     }
@@ -166,7 +164,6 @@ export function initJetty(reduced: MediaQueryList): void {
     }
     window.removeEventListener("scroll", noteJettyScroll);
     startAssets();
-    startPier();
     scheduleDraw();
   };
   if (typeof IntersectionObserver === "function") {
@@ -202,6 +199,7 @@ export function initJetty(reduced: MediaQueryList): void {
     drumRoot: "/tesu/art/skyisle-root-drum/00.webp",
     cove: "/art/parts/bg-karst-far-range/00.webp",
     lotus: "/art/site/water-lotus-flat/00.webp",
+    pier: "/art/site/jetty-timber-pier-fine/00.webp",
   } as const;
   const loaded: Partial<Record<keyof typeof JETTY_ART, HTMLImageElement>> = {};
   const loadAsset = (src: string): Promise<HTMLImageElement | null> =>
@@ -255,50 +253,23 @@ export function initJetty(reduced: MediaQueryList): void {
   };
   // 100-step Bayer4-dithered Shinkai sky ramp (~1.5 RGB per step): eliminates visible horizontal stripes on 2560x1440
   const sky = skyRamp(120).slice(20);
-  const JETTY = { w: 560, water: 37, posts: [[0, 14], [4, 10]] as [number, number][], sag: [[150, 2], [330, 3]] as [number, number][] };
-  const toCanvas = (d: CloudDone): { img: HTMLCanvasElement; ax: number; ay: number; rgba: Uint8ClampedArray; w: number; h: number } => {
-    // Scrub detached submerged piling stubs below the deck so zero floating brown pixels ever appear above horizon
-    const rgba = new Uint8ClampedArray(d.rgba);
-    const { w, h, ay } = d;
-    const deckBandBottom = Math.min(h - 1, Math.max(0, Math.round(ay + 8)));
-    const vis = new Uint8Array(w * h);
-    const stack: number[] = [];
-    for (let y = 0; y <= deckBandBottom; y++) {
-      const row = y * w;
-      for (let x = 0; x < w; x++) {
-        const idx = row + x;
-        if (rgba[idx * 4 + 3]! > 0 && !vis[idx]) {
-          vis[idx] = 1;
-          stack.push(idx);
-        }
-      }
-    }
-    while (stack.length) {
-      const idx = stack.pop()!;
-      const x = idx % w;
-      const y = (idx - x) / w;
-      if (x > 0 && !vis[idx - 1] && rgba[(idx - 1) * 4 + 3]! > 0) { vis[idx - 1] = 1; stack.push(idx - 1); }
-      if (x + 1 < w && !vis[idx + 1] && rgba[(idx + 1) * 4 + 3]! > 0) { vis[idx + 1] = 1; stack.push(idx + 1); }
-      if (y > 0 && !vis[idx - w] && rgba[(idx - w) * 4 + 3]! > 0) { vis[idx - w] = 1; stack.push(idx - w); }
-      if (y + 1 < h && !vis[idx + w] && rgba[(idx + w) * 4 + 3]! > 0) { vis[idx + w] = 1; stack.push(idx + w); }
-    }
-    for (let y = deckBandBottom + 1; y < h; y++) {
-      const row = y * w;
-      for (let x = 0; x < w; x++) {
-        const idx = row + x;
-        if (!vis[idx] && rgba[idx * 4 + 3]! > 0) rgba[idx * 4 + 3] = 0;
-      }
-    }
-    const img = document.createElement("canvas");
-    img.width = w;
-    img.height = h;
-    img.getContext("2d")!.putImageData(new ImageData(rgba as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
-    return { img, ax: d.ax, ay: d.ay, rgba, w, h };
+  // Site-private fine-1:1 NB3 timber lake pier (public/art/site/jetty-timber-pier-fine/00.webp, 666x76, ay=14 flat plank deck)
+  const JETTY = { w: 666, water: 37, ay: 14 } as const;
+  const toPierCanvas = (img: HTMLImageElement): { img: HTMLCanvasElement; ax: number; ay: number; rgba: Uint8ClampedArray; w: number; h: number } => {
+    const w = img.naturalWidth;
+    const h = img.naturalHeight;
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d", { willReadFrequently: true })!;
+    g.imageSmoothingEnabled = false;
+    g.drawImage(img, 0, 0);
+    const rgba = g.getImageData(0, 0, w, h).data;
+    return { img: c, ax: 0, ay: JETTY.ay, rgba, w, h };
   };
   let skyCacheKey = "";
   let skyCanvas: HTMLCanvasElement | null = null;
   let assetsStarted = false;
-  let pierStarted = false;
   let drawQueued = false;
   const scheduleDraw = (): void => {
     if (drawQueued) return;
@@ -332,23 +303,16 @@ export function initJetty(reduced: MediaQueryList): void {
         if (sprite !== was) { fi = 0; placeHer(); }
       }).observe(jettyEl, { attributes: true, attributeFilter: ["data-caught"] });
     }
-    // Load Tesu's upgraded modular pixel art off-thread in one batch (0ms main-thread decode)
+    // Load upgraded fine-1:1 pixel art (incl. NB3 jetty-timber-pier-fine, dropping the 243 KB paint-kagami worker!)
     void Promise.all(
       (Object.entries(JETTY_ART) as [keyof typeof JETTY_ART, string][]).map(([k, url]) =>
-        loadAsset(url).then((img) => { if (img) loaded[k] = img; }),
+        loadAsset(url).then((img) => {
+          if (!img) return;
+          loaded[k] = img;
+          if (k === "pier") art = toPierCanvas(img);
+        }),
       ),
     ).then(scheduleDraw);
-  };
-  const startPier = (): void => {
-    if (pierStarted) return;
-    pierStarted = true;
-    const w = painterWorker("kagami");
-    w.addEventListener("message", (e: MessageEvent<CloudDone>) => {
-      if (e.data.id !== -1) return;
-      art = toCanvas(e.data);
-      scheduleDraw();
-    });
-    w.postMessage({ id: -1, kind: "op.jetty", p: JETTY, seed: 5 } satisfies CloudJob);
   };
   const LAKE: readonly [number, number, number][] = [
     [206, 238, 246],
@@ -672,7 +636,7 @@ export function initJetty(reduced: MediaQueryList): void {
     const deckX = Math.max(x0 + JETTY.w * 0.14, Math.min(x0 + JETTY.w * 0.88, Math.round(open * 0.42)));
     let standY = deckY;
     const artX = Math.max(0, Math.min(art.w - 1, Math.round(deckX - (x0 - art.ax))));
-    const scanFrom = Math.max(0, Math.floor(art.ay - 4));
+    const scanFrom = Math.max(0, Math.floor(art.ay));
     const scanTo = Math.min(art.h - 1, Math.ceil(art.ay + 12));
     for (let py = scanFrom; py <= scanTo; py++) {
       if (art.rgba[(py * art.w + artX) * 4 + 3]! >= 200) {
@@ -700,7 +664,7 @@ export function initJetty(reduced: MediaQueryList): void {
       if (!scene.hasAttribute("data-painted")) draw();
       wakeJetty();
     }
-  } else { draw(); startAssets(); startPier(); }
+  } else { draw(); startAssets(); }
   let t = 0;
   window.addEventListener("resize", () => {
     clearTimeout(t);
@@ -712,10 +676,18 @@ export function initJetty(reduced: MediaQueryList): void {
  *  art at 0.825 scene px each; her hat stands ~16 art px over her skull, the tie ~8 over that). */
 const HER_H = Math.ceil((FIGURE + 16 + 9) * HER_ART) + 2;
 
-/** The world's pieces on the website: the windows and the jetty, each painted only when it comes near. */
+/** The world's pieces on the website: mount side-window canvases + <0.3ms backdrop immediately (0 blank windows),
+ *  and defer jetty + painter worker warming behind idle when actively wheeling (0 Tick-1 LoAF). */
 export function initSky(reduced: MediaQueryList): void {
   if (typeof Worker === "undefined") return;
   initWindows(reduced);
-  initJetty(reduced);
-  warmPainters();
+  const bootRest = (): void => {
+    initJetty(reduced);
+    warmPainters();
+  };
+  if (document.documentElement.hasAttribute("data-moving") || isScrolling(180)) {
+    void whenScrollIdle(220).then(bootRest);
+  } else {
+    bootRest();
+  }
 }
