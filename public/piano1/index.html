@@ -1620,6 +1620,11 @@ const _savedMidiOff = (() => {
   } catch { return 0; }
 })();
 
+const _urlParams = new URLSearchParams(window.location.search);
+const _isLocalHost = (location.hostname === '127.0.0.1' || location.hostname === 'localhost');
+const _forceMirror = _urlParams.get('mirror') === '1' || _urlParams.get('mirror') === 'sse';
+const _wantMirror = _forceMirror || !_isLocalHost;
+
 const state = {
   playing: false,
   waitMode: false,       // Pure Learn Mode: pauses auto-play, hit-to-scroll, lightweight bar-checkpoint reset
@@ -1662,6 +1667,11 @@ const state = {
   bridgeRttMs: null,
   webMidiConnected: false,
   webMidiName: '',
+  mirrorFollower: false,     // Auto-mirrors live practice leader (mutes browser piano + MODX8 Out to avoid echo)
+  mirrorDetached: false,     // User clicked Live Mirror badge to detach and practice solo
+  mirrorLive: false,         // True once a live leader sync or mirror SSE stream is active
+  mirrorSseConnected: false, // True while read-only SSE (/piano1/live) is connected
+  mirrorSource: '',          // 'ws' | 'sse' | ''
   beat: 0,
   lastTime: 0,
   speedPct: 75,
@@ -1962,7 +1972,10 @@ function updateReverbMix() {
   const lbl = document.getElementById('audioLabel');
   const dot = document.getElementById('audioDot');
   if (lbl) {
-    if (useModxOut()) {
+    if (state.mirrorFollower) {
+      lbl.textContent = 'Live Mirror · Muted';
+      if (dot) { dot.classList.remove('loading'); dot.classList.add('live'); }
+    } else if (useModxOut()) {
       const chs = state.bridgeChannels && state.bridgeChannels.length
         ? state.bridgeChannels.map(c => c + 1).join(',')
         : '1';
@@ -1977,7 +1990,13 @@ function updateReverbMix() {
 }
 
 let bridgeWs = null;
+let mirrorEs = null;
+let mirrorEsRetryTimer = null;
+let _applyingMirrorSync = false;
+let _lastMirrorState = null;
+
 function useModxOut() {
+  if (state.mirrorFollower) return false;
   return !!(state.modxAudioOut && state.bridgeConnected && state.bridgeMidiOut && bridgeWs && bridgeWs.readyState === WebSocket.OPEN);
 }
 
@@ -2014,6 +2033,7 @@ function sendModxOutCC(cc, val, delaySec = 0) {
 }
 
 function sendModxPanic() {
+  if (state.mirrorFollower || _wantMirror) return;
   if (bridgeWs && bridgeWs.readyState === WebSocket.OPEN) {
     try { bridgeWs.send(JSON.stringify({ t: 'out_panic' })); } catch {}
   }
@@ -2299,6 +2319,8 @@ function triggerSampleLayer(layerName, weight, midi, startAt, hold, releaseTime,
 }
 
 function playPianoNote(midi, durSec = 0.5, velocity = 85, gainScale = 1.0, delaySec = 0, isMelody = false, sustainSec = null, halfPedal = false, stacMode = 0) {
+  // Suppress local & MODX8 audio when mirroring a live practice leader (zero double-audio echo!)
+  if (state.mirrorFollower) return;
   // Route straight into Dex's live Yamaha MODX8 sound engine when local bridge MIDI Out is active!
   if (useModxOut()) {
     const melBoost = isMelody ? 1.08 : 1.0;
@@ -2416,6 +2438,7 @@ function playPianoNote(midi, durSec = 0.5, velocity = 85, gainScale = 1.0, delay
 }
 
 function playClick(level, delaySec = 0) {
+  if (state.mirrorFollower) return;
   // level: true/0 = Beat 1 downbeat, false/1 = Quarter beat (2,3,4), 2 = 8th-note (&), 3 = 16th-note (e, a)
   const lv = (level === true) ? 0 : (level === false ? 1 : level);
   ensureAudio();
@@ -3763,6 +3786,7 @@ function triggerMemoryFlash(barNum = null) {
   state.memoryBar = Math.min(SONG.measures, Math.max(1, targetBar));
   state.memoryFlashUntil = performance.now() + state.memoryFlashMs;
   updateMemoryBarProgress(state.memoryBar, state.learnStep ? state.learnStep.beat : null);
+  broadcastMirrorSync('flash');
   drawAll(true);
 }
 
@@ -3972,6 +3996,7 @@ function jumpToBeat(b) {
       return;
     }
   }
+  broadcastMirrorSync('nav');
   drawAll(true);
 }
 
@@ -4030,6 +4055,7 @@ function setMidiOffset(off) {
   document.querySelectorAll('[data-moff]').forEach(b => {
     b.classList.toggle('active', parseInt(b.dataset.moff, 10) === state.midiOffset);
   });
+  broadcastMirrorSync('mode');
 }
 
 function startCalibrateC4() {
@@ -4082,9 +4108,26 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
   }
 
   // Smart Audio: auto-mute browser piano on live MODX8 MIDI input so there is zero double-piano echo!
-  if (!(fromMidi && state.midiMuteLocal)) {
+  if (!state.mirrorFollower && !(fromMidi && state.midiMuteLocal)) {
     const playMidi = (state.keyMode === 'lift' && stepBar >= MOD_BAR && !fromMidi) ? (visualP + 1) : visualP;
     playPianoNote(playMidi, 1.35, vel, 1.0, 0, false, 1.65);
+  }
+
+  // Mirror Follower: light up struck keys + checkmarks + sparks immediately, while Leader's sync owns step advance & resets!
+  if (state.mirrorFollower) {
+    if (state.waitMode && state.learnStep && state.learnStep.required.has(visualP)) {
+      state.learnStep.collected.add(visualP);
+      state.waitingNotes.delete(visualP);
+      if (state.fxOn) {
+        const hk = keyLayout.map.get(visualP);
+        if (hk) spawnKeySparks(hk.x + hk.w * 0.5, Math.max(20, rollH - 12), '#7dffbe', 5);
+      }
+    } else if (state.fxOn) {
+      const hk = keyLayout.map.get(visualP);
+      if (hk) spawnKeySparks(hk.x + hk.w * 0.5, Math.max(20, rollH - 12), '#6ee3ff', 3);
+    }
+    drawAll();
+    return;
   }
 
   // PURE LEARN MODE: Hit-to-scroll with crisp 100ms chord timing window + lightweight bar-checkpoint reset!
@@ -4144,6 +4187,7 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
             stopLearnFlow();
             applyLearnStep(null, false);
           }
+          broadcastMirrorSync('step');
         }
       } else {
         // Forgiveness checks before counting a wrong note:
@@ -4182,6 +4226,7 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
                 triggerMemoryFlash(ckptStep.bar);
               }
             }
+            broadcastMirrorSync('miss');
           } else {
             // Even when Reset is Off, clear any broken partial chord cleanly so your retry starts fresh!
             resetPartialChord(step);
@@ -4225,6 +4270,7 @@ function tick(now) {
     if (state.beat >= state.learnFlowTarget - 0.0005) {
       state.beat = state.learnFlowTarget;
       stopLearnFlow();
+      broadcastMirrorSync('tick');
     }
     needRedraw = true;
   }
@@ -4342,6 +4388,7 @@ async function setPlaying(val) {
     if (audioCtx) stopAllVoices(audioCtx.currentTime);
     sendModxPanic();
     syncPlayButtons();
+    broadcastMirrorSync('play');
     drawAll();
     return;
   }
@@ -4394,8 +4441,240 @@ async function setPlaying(val) {
     playClick(true);
   }
   state.lastTime = performance.now();
+  broadcastMirrorSync('play');
   drawAll();
 }
+
+// === LIVE MIRROR SYNC (LEADER BROADCAST + FOLLOWER WS / READ-ONLY HTTPS SSE) ===
+function buildMirrorSnapshot(reason = 'nav') {
+  const effBeat = state.scrollAnim ? state.scrollAnim.to : state.beat;
+  return {
+    t: 'sync',
+    beat: Math.round(effBeat * 10000) / 10000,
+    playing: !!state.playing,
+    waitMode: !!state.waitMode,
+    memoryMode: !!state.memoryMode,
+    learnFlowMode: state.learnFlowMode,
+    learnFlowing: !!state.learnFlowing,
+    learnFlowTarget: state.learnFlowTarget !== null ? (Math.round(state.learnFlowTarget * 10000) / 10000) : null,
+    adaptiveBpm: Math.round(state.adaptiveBpm || 94),
+    learnStreak: state.learnStreak || 0,
+    handMode: state.handMode,
+    backingHand: !!state.backingHand,
+    tier: state.tier,
+    keyMode: state.keyMode,
+    speedPct: state.speedPct,
+    handsMode: state.handsMode,
+    labelMode: state.labelMode,
+    noteStyle: state.noteStyle,
+    loopOn: !!state.loopOn,
+    loopStartBar: state.loopStartBar,
+    loopEndBar: state.loopEndBar,
+    memoryFlashMs: state.memoryFlashMs,
+    midiOffset: state.midiOffset,
+    reason,
+  };
+}
+
+function broadcastMirrorSync(reason = 'nav') {
+  if (_wantMirror || state.mirrorFollower || _applyingMirrorSync) return;
+  if (!bridgeWs || bridgeWs.readyState !== WebSocket.OPEN) return;
+  try { bridgeWs.send(JSON.stringify(buildMirrorSnapshot(reason))); } catch {}
+}
+
+function applyMirrorSync(s, source = 'ws') {
+  if (!s || typeof s !== 'object') return;
+  _lastMirrorState = s;
+  state.mirrorLive = true;
+  if (source) state.mirrorSource = source;
+  if (state.mirrorDetached) {
+    updateMidiBadgeUI();
+    return;
+  }
+  const wasFollower = state.mirrorFollower;
+  state.mirrorFollower = true;
+  _applyingMirrorSync = true;
+  try {
+    if (!wasFollower && audioCtx) {
+      try { stopAllVoices(audioCtx.currentTime); } catch {}
+    }
+    if (typeof s.midiOffset === 'number' && s.midiOffset !== state.midiOffset) setMidiOffset(s.midiOffset);
+    if (typeof s.memoryFlashMs === 'number' && s.memoryFlashMs !== state.memoryFlashMs) {
+      state.memoryFlashMs = s.memoryFlashMs;
+      document.querySelectorAll('[data-mflash]').forEach(b => {
+        b.classList.toggle('active', parseInt(b.dataset.mflash, 10) === state.memoryFlashMs);
+      });
+    }
+    if (s.keyMode && s.keyMode !== state.keyMode) setKeyMode(s.keyMode);
+    if (typeof s.tier === 'number' && s.tier !== state.tier) setTier(s.tier);
+    if (s.handMode && s.handMode !== state.handMode) setHand(s.handMode);
+    if (typeof s.backingHand === 'boolean' && s.backingHand !== state.backingHand) {
+      state.backingHand = s.backingHand;
+      document.getElementById('ghostBtn')?.classList.toggle('active', state.backingHand);
+    }
+    if (typeof s.speedPct === 'number' && s.speedPct !== state.speedPct) setSpeed(s.speedPct);
+    if (s.handsMode && s.handsMode !== state.handsMode) setHandsMode(s.handsMode);
+    if (s.labelMode && s.labelMode !== state.labelMode) setLabelMode(s.labelMode);
+    if (s.noteStyle && s.noteStyle !== state.noteStyle) setNoteStyle(s.noteStyle);
+    if (s.learnFlowMode && s.learnFlowMode !== state.learnFlowMode) setLearnFlowMode(s.learnFlowMode);
+    if (typeof s.adaptiveBpm === 'number') state.adaptiveBpm = s.adaptiveBpm;
+    if (typeof s.learnStreak === 'number') state.learnStreak = s.learnStreak;
+    if (typeof s.loopStartBar === 'number' && s.loopStartBar !== state.loopStartBar) {
+      state.loopStartBar = s.loopStartBar;
+      const ls = document.getElementById('loopStart');
+      if (ls) ls.value = state.loopStartBar;
+    }
+    if (typeof s.loopEndBar === 'number' && s.loopEndBar !== state.loopEndBar) {
+      state.loopEndBar = s.loopEndBar;
+      const le = document.getElementById('loopEnd');
+      if (le) le.value = state.loopEndBar;
+    }
+    if (typeof s.loopOn === 'boolean' && s.loopOn !== state.loopOn) setLoop(s.loopOn);
+
+    const wantWait = !!s.waitMode;
+    const wantMem = !!(s.waitMode && s.memoryMode);
+    if (wantWait !== state.waitMode || wantMem !== state.memoryMode) {
+      setLearnMode(wantWait, wantMem);
+    }
+
+    const targetBeat = Math.max(0, Math.min(SONG.totalBeats - 0.01, Number(s.beat) || 0));
+    const wantPlay = !!s.playing && !wantWait;
+
+    if (wantWait) {
+      if (state.playing) {
+        state.playing = false;
+        syncPlayButtons();
+      }
+      if (s.learnFlowing && typeof s.learnFlowTarget === 'number') {
+        if (Math.abs(state.beat - targetBeat) > 0.18 || !state.learnFlowing) {
+          state.beat = targetBeat;
+        }
+        const nextStep = findLearnStepAtOrAfter(s.learnFlowTarget - 0.005, false);
+        if (nextStep) applyLearnStep(nextStep, false);
+        startLiveFlowTo(s.learnFlowTarget, targetBeat);
+      } else {
+        stopLearnFlow();
+        if ((s.reason === 'step' || s.reason === 'miss') && Math.abs(targetBeat - state.beat) > 0.01) {
+          const dist = Math.abs(targetBeat - state.beat);
+          const durMs = Math.min(200, Math.max(90, Math.round(90 + dist * 40)));
+          const step = findLearnStepAtOrAfter(targetBeat - 0.005, false);
+          applyLearnStep(step, true, durMs);
+        } else if (Math.abs(targetBeat - state.beat) > 0.02 || !state.learnStep) {
+          state.scrollAnim = null;
+          state.beat = targetBeat;
+          syncLearnFromCurrentBeat(false);
+        }
+      }
+      if (wantMem && (s.reason === 'flash' || s.reason === 'miss' || (s.reason === 'step' && state.learnStep && state.learnStep.bar !== state.memoryBar))) {
+        triggerMemoryFlash(state.learnStep ? state.learnStep.bar : Math.floor(targetBeat / 4) + 1);
+      }
+    } else {
+      stopLearnFlow();
+      state.scrollAnim = null;
+      if (wantPlay && state.playing) {
+        if (Math.abs(state.beat - targetBeat) > 0.16) {
+          state.beat = targetBeat;
+          clearTriggers();
+        }
+      } else {
+        state.beat = targetBeat;
+        clearTriggers();
+      }
+      if (wantPlay !== state.playing) {
+        state.playing = wantPlay;
+        state.countInLeft = 0;
+        document.getElementById('hudCountin')?.classList.remove('show');
+        state.lastTime = performance.now();
+        syncPlayButtons();
+      }
+    }
+    updatePedalState(state.beat);
+  } finally {
+    _applyingMirrorSync = false;
+  }
+  updateMidiBadgeUI();
+  drawAll(true);
+}
+
+function closeMirrorSSE() {
+  if (mirrorEsRetryTimer) { clearTimeout(mirrorEsRetryTimer); mirrorEsRetryTimer = null; }
+  if (mirrorEs) {
+    try { mirrorEs.close(); } catch {}
+    mirrorEs = null;
+  }
+  state.mirrorSseConnected = false;
+}
+
+function connectMirrorSSE() {
+  if (typeof EventSource === 'undefined' || location.protocol === 'file:') return;
+  if (state.bridgeConnected && _urlParams.get('mirror') !== 'sse') return;
+  if (mirrorEs && mirrorEs.readyState !== EventSource.CLOSED) return;
+  if (mirrorEsRetryTimer) { clearTimeout(mirrorEsRetryTimer); mirrorEsRetryTimer = null; }
+  const sseUrl = _isLocalHost ? '/mirror-sse' : '/piano1/live';
+  let es;
+  try {
+    es = new EventSource(sseUrl);
+  } catch {
+    return;
+  }
+  mirrorEs = es;
+
+  es.onmessage = (ev) => {
+    let msg;
+    try { msg = JSON.parse(ev.data); } catch { return; }
+    if (msg.t === 'mirror_hello') {
+      state.mirrorSseConnected = true;
+      state.mirrorLive = !!msg.live;
+      state.mirrorSource = 'sse';
+      if (msg.state) applyMirrorSync(msg.state, 'sse');
+      else updateMidiBadgeUI();
+    } else if (msg.t === 'sync') {
+      applyMirrorSync(msg, 'sse');
+    } else if (msg.t === 'on') {
+      if (!state.mirrorDetached) handleUserNoteOn(msg.m, msg.v || 96, true);
+    } else if (msg.t === 'off') {
+      if (!state.mirrorDetached) handleUserNoteOff(msg.m, true);
+    }
+  };
+
+  es.onerror = () => {
+    if (mirrorEs === es) {
+      try { es.close(); } catch {}
+      mirrorEs = null;
+    }
+    state.mirrorSseConnected = false;
+    updateMidiBadgeUI();
+    if (!state.bridgeConnected && !mirrorEsRetryTimer) {
+      mirrorEsRetryTimer = setTimeout(() => {
+        mirrorEsRetryTimer = null;
+        if (!state.bridgeConnected || _urlParams.get('mirror') === 'sse') connectMirrorSSE();
+      }, 10000);
+    }
+  };
+}
+
+function toggleMirrorAttach() {
+  if (state.mirrorFollower) {
+    state.mirrorDetached = true;
+    state.mirrorFollower = false;
+    updateMidiBadgeUI();
+    drawAll(true);
+  } else {
+    state.mirrorDetached = false;
+    if (_lastMirrorState) {
+      applyMirrorSync(_lastMirrorState, state.mirrorSource || (state.bridgeConnected ? 'ws' : 'sse'));
+    } else {
+      updateMidiBadgeUI();
+    }
+  }
+}
+
+// Leader periodic playhead sync (keeps smooth playback & live flow tightly locked across mirror tabs!)
+setInterval(() => {
+  if (!_wantMirror && !state.mirrorFollower && (state.playing || state.learnFlowing)) {
+    broadcastMirrorSync('tick');
+  }
+}, 250);
 
 // === WEB MIDI API + LOCAL LOOPBACK WEBSOCKET MIDI BRIDGE ===
 function updateMidiBadgeUI() {
@@ -4417,7 +4696,26 @@ function updateMidiBadgeUI() {
     if (l) l.textContent = state.bridgeSoftThru ? 'Soft-Thru On' : 'Soft-Thru Off';
   }
   updateReverbMix();
-  if (state.bridgeConnected) {
+  if (state.mirrorFollower) {
+    dotEl.classList.add('live');
+    lblEl.textContent = 'Live Mirror';
+    if (bridgeBtn) { bridgeBtn.textContent = state.bridgeConnected ? 'Bridge Live' : 'Live Mirror'; bridgeBtn.classList.add('wait-active'); }
+    if (statusEl) {
+      statusEl.textContent = '';
+      const b = document.createElement('b');
+      b.style.color = 'var(--ok)';
+      b.textContent = 'Live Mirror Active: ';
+      statusEl.appendChild(b);
+      const via = state.mirrorSource === 'sse' ? 'live stream' : 'local bridge';
+      statusEl.appendChild(document.createTextNode(`Following live practice via ${via} (browser audio muted to prevent echo). Click Live Mirror to practice solo.`));
+    }
+  } else if (state.mirrorDetached && state.mirrorLive) {
+    dotEl.classList.remove('live');
+    lblEl.textContent = 'Resume Mirror';
+    if (statusEl) {
+      statusEl.textContent = 'Live Mirror paused (Solo mode). Click Resume Mirror to re-attach to live practice.';
+    }
+  } else if (state.bridgeConnected) {
     dotEl.classList.add('live');
     const dev = (state.bridgeDevice || 'MODX8').slice(0, 12);
     const rtt = state.bridgeRttMs !== null ? ` · ${state.bridgeRttMs}ms` : '';
@@ -4443,6 +4741,18 @@ function updateMidiBadgeUI() {
     dotEl.classList.add('live');
     lblEl.textContent = (state.webMidiName || 'MODX8').slice(0, 14);
     if (bridgeBtn) { bridgeBtn.textContent = 'Local Bridge'; bridgeBtn.classList.remove('wait-active'); }
+  } else if (state.mirrorSseConnected) {
+    dotEl.classList.add('live');
+    lblEl.textContent = 'Live Stream';
+    if (bridgeBtn) { bridgeBtn.textContent = 'Local Bridge'; bridgeBtn.classList.remove('wait-active'); }
+    if (statusEl) {
+      statusEl.textContent = '';
+      const b = document.createElement('b');
+      b.style.color = 'var(--ok)';
+      b.textContent = 'Live Stream Ready: ';
+      statusEl.appendChild(b);
+      statusEl.appendChild(document.createTextNode('Connected to live MODX8 practice stream (waiting for leader tab).'));
+    }
   } else {
     dotEl.classList.remove('live');
     lblEl.textContent = 'MODX8';
@@ -4482,7 +4792,9 @@ function connectMidiBridge(autoRetry = false) {
   ws.onopen = () => {
     bridgeKeepTrying = true; // Once seen once, auto-reconnect if Wi-Fi/tunnel ever hiccups
     state.bridgeConnected = true;
+    if (_urlParams.get('mirror') !== 'sse') closeMirrorSSE();
     updateMidiBadgeUI();
+    if (!_wantMirror) broadcastMirrorSync('init');
     if (bridgePingTimer) clearInterval(bridgePingTimer);
     const sendPing = () => {
       if (ws.readyState !== WebSocket.OPEN) return;
@@ -4501,13 +4813,19 @@ function connectMidiBridge(autoRetry = false) {
       handleUserNoteOn(msg.m, msg.v || 96, true);
     } else if (msg.t === 'off') {
       handleUserNoteOff(msg.m, true);
+    } else if (msg.t === 'sync') {
+      if (_wantMirror && !state.mirrorDetached) applyMirrorSync(msg, 'ws');
     } else if (msg.t === 'hello' || msg.t === 'status') {
       state.bridgeDevice = msg.connected ? (msg.device || 'MIDI Bridge') : 'Bridge (waiting for MODX8)';
       state.bridgeMidiOut = !!msg.midiOutConnected;
       state.bridgeOutDevice = msg.outDevice || '';
       if (typeof msg.softThru === 'boolean') state.bridgeSoftThru = msg.softThru;
       if (Array.isArray(msg.activeChannels) && msg.activeChannels.length) state.bridgeChannels = msg.activeChannels;
-      updateMidiBadgeUI();
+      if (msg.t === 'hello' && msg.syncState && _wantMirror && !state.mirrorDetached) {
+        applyMirrorSync(msg.syncState, 'ws');
+      } else {
+        updateMidiBadgeUI();
+      }
     } else if (msg.t === 'pong') {
       const sent = bridgePingSentAt.get(msg.id);
       if (sent !== undefined) {
@@ -4526,6 +4844,7 @@ function connectMidiBridge(autoRetry = false) {
     state.bridgeMidiOut = false;
     state.bridgeRttMs = null;
     updateMidiBadgeUI();
+    if (_wantMirror) connectMirrorSSE();
     if (bridgeKeepTrying) {
       bridgeRetryTimer = setTimeout(() => connectMidiBridge(true), 2500);
     }
@@ -4634,6 +4953,7 @@ function setKeyMode(mode) {
     syncLearnFromCurrentBeat(false);
     if (state.memoryMode) { triggerMemoryFlash(); return; }
   }
+  broadcastMirrorSync('mode');
   drawAll(true);
 }
 
@@ -4651,6 +4971,7 @@ function setSpeed(pct) {
   document.querySelectorAll('[data-spd]').forEach(btn => {
     btn.classList.toggle('active', parseInt(btn.dataset.spd, 10) === state.speedPct);
   });
+  broadcastMirrorSync('mode');
 }
 
 function setTier(t) {
@@ -4671,6 +4992,7 @@ function setTier(t) {
     syncLearnFromCurrentBeat(false);
     if (state.memoryMode) { triggerMemoryFlash(); return; }
   }
+  broadcastMirrorSync('mode');
   drawAll(true);
 }
 
@@ -4706,6 +5028,7 @@ function setHand(h) {
     syncLearnFromCurrentBeat(false);
     if (state.memoryMode) { triggerMemoryFlash(); return; }
   }
+  broadcastMirrorSync('mode');
   drawAll(true);
 }
 
@@ -4714,6 +5037,7 @@ function setLoop(on) {
   document.getElementById('loopBtn').classList.toggle('active', on);
   document.getElementById('loopBtnMob').classList.toggle('active', on);
   document.getElementById('lsLoopBtn').classList.toggle('active', on);
+  broadcastMirrorSync('mode');
   drawAll();
 }
 
@@ -4759,6 +5083,7 @@ function setLearnMode(on, asMemory = false) {
       state.memoryFlashUntil = 0;
     }
   }
+  broadcastMirrorSync('mode');
   drawAll(true);
 }
 
@@ -4782,6 +5107,7 @@ function setLearnFlowMode(mode) {
     b.classList.toggle('active', on);
     b.classList.toggle('rh-accent', on);
   });
+  broadcastMirrorSync('mode');
   updateHUD(true);
 }
 
@@ -4824,6 +5150,7 @@ function setNoteStyle(st) {
     b.classList.toggle('active', on);
     b.classList.toggle('rh-accent', on);
   });
+  broadcastMirrorSync('mode');
   drawAll();
 }
 
@@ -4841,6 +5168,7 @@ function setLabelMode(m) {
     Array.from(pips.children).forEach((el, i) => el.classList.toggle('on', i === idx));
   }
   document.querySelectorAll('[data-dlbl]').forEach(b => b.classList.toggle('active', b.dataset.dlbl === m));
+  broadcastMirrorSync('mode');
   drawAll();
 }
 
@@ -4863,6 +5191,7 @@ function setHandsMode(mode) {
       drawHands(true);
     }
   }
+  broadcastMirrorSync('mode');
 }
 
 function cycleHandsMode() {
@@ -4995,6 +5324,7 @@ document.getElementById('lsHandLh').addEventListener('click', () => setHand('lh'
 document.getElementById('ghostBtn').addEventListener('click', () => {
   state.backingHand = !state.backingHand;
   document.getElementById('ghostBtn').classList.toggle('active', state.backingHand);
+  broadcastMirrorSync('mode');
   drawAll();
 });
 
@@ -5018,10 +5348,12 @@ document.getElementById('lsNextSec').addEventListener('click', () => stepSection
 document.getElementById('loopStart').addEventListener('change', e => {
   state.loopStartBar = Math.max(1, Math.min(SONG.measures, parseInt(e.target.value, 10) || 1));
   if (state.loopEndBar < state.loopStartBar) { state.loopEndBar = state.loopStartBar; document.getElementById('loopEnd').value = state.loopEndBar; }
+  broadcastMirrorSync('mode');
   drawAll();
 });
 document.getElementById('loopEnd').addEventListener('change', e => {
   state.loopEndBar = Math.max(state.loopStartBar, Math.min(SONG.measures, parseInt(e.target.value, 10) || SONG.measures));
+  broadcastMirrorSync('mode');
   drawAll();
 });
 
@@ -5139,7 +5471,15 @@ function openDrawer() { document.getElementById('drawer').classList.add('open');
 function closeDrawer() { document.getElementById('drawer').classList.remove('open'); document.getElementById('drawerBackdrop').classList.remove('open'); }
 document.getElementById('guideBtn').addEventListener('click', openDrawer);
 document.getElementById('lsGuideBtn').addEventListener('click', openDrawer);
-document.getElementById('midiBtn').addEventListener('click', () => { connectMidiBridge(true); connectMIDI(); openDrawer(); });
+document.getElementById('midiBtn').addEventListener('click', () => {
+  if (state.mirrorFollower || (state.mirrorDetached && state.mirrorLive)) {
+    toggleMirrorAttach();
+    return;
+  }
+  connectMidiBridge(true);
+  connectMIDI();
+  openDrawer();
+});
 document.getElementById('connectMidiBtn').addEventListener('click', connectMIDI);
 document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
 document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
@@ -5158,6 +5498,7 @@ document.querySelectorAll('[data-mflash]').forEach(btn => {
     state.memoryFlashMs = parseInt(btn.dataset.mflash, 10);
     document.querySelectorAll('[data-mflash]').forEach(b => b.classList.toggle('active', b === btn));
     if (state.memoryMode) triggerMemoryFlash();
+    else broadcastMirrorSync('mode');
   });
 });
 document.getElementById('scrollSlider').addEventListener('input', e => {
@@ -5330,7 +5671,7 @@ setTimelineZoom(getOneBarPxPerBeat(), true);
 window.addEventListener('resize', resizeCanvases);
 window.addEventListener('orientationchange', () => setTimeout(resizeCanvases, 120));
 
-const _params = new URLSearchParams(window.location.search);
+const _params = _urlParams;
 if (_params.has('hands')) {
   setHandsMode(_params.get('hands'));
 }
@@ -5354,7 +5695,7 @@ if (_params.get('memory') === '1') setLearnMode(true, true);
 else if (_params.get('learn') === '1') setLearnMode(true, false);
 
 // Expose clean diagnostic test handle for automated biomechanical & visual verification
-window.__PIANO_APP__ = { state, jumpToBeat, setHandsMode, setLabelMode, setNoteStyle, setLearnMode, setHand, setPlaying, drawAll, getKeyLayout: () => keyLayout };
+window.__PIANO_APP__ = { state, jumpToBeat, setHandsMode, setLabelMode, setNoteStyle, setLearnMode, setHand, setPlaying, drawAll, getKeyLayout: () => keyLayout, broadcastMirrorSync, applyMirrorSync, toggleMirrorAttach, connectMirrorSSE };
 
 // Load 3D Rigged Anatomical Human Hands asynchronously (works on dex.place/piano1 & local bridge!)
 if (location.protocol !== 'file:' && handCanvas) {
@@ -5396,7 +5737,18 @@ const _wantPersistentBridge = (
   _params.get('memory') === '1'
 );
 if (location.protocol !== 'file:') {
-  connectMidiBridge(_wantPersistentBridge);
+  if (_params.get('mirror') === 'sse') {
+    connectMirrorSSE();
+  } else {
+    connectMidiBridge(_wantPersistentBridge);
+    // On public dex.place/piano1, auto-fallback to same-origin read-only SSE (/piano1/live)
+    // if local WS loopback isn't connected within 650ms (works through Brave Shields, OBS, mobile, remote!)
+    if (_wantMirror) {
+      setTimeout(() => {
+        if (!state.bridgeConnected) connectMirrorSSE();
+      }, 650);
+    }
+  }
 }
 </script>
 </body>

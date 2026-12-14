@@ -29,6 +29,9 @@ const gzipAsync = promisify(zlib.gzip);
 export const DEFAULT_DEPLOY_ROOT = 'D:\\Dex\\Servers\\dex.place';
 export const DEFAULT_SP13_ROOT = 'D:\\Dex\\GameDev\\Deploy\\SP13\\WebGL';
 export const DEFAULT_COLDFRONT_ROOT = 'D:\\Dex\\GameDev\\Deploy\\COLDFRONT\\WebGL';
+export const DEFAULT_PIANO_MIRROR_URL = 'http://127.0.0.1:8765/mirror-sse';
+const PIANO_MIRROR_MAX_CLIENTS = 64;
+const PIANO_MIRROR_CONNECT_TIMEOUT_MS = 3000;
 const LISTEN_HOST = '127.0.0.1';
 const CANONICAL_ORIGIN = 'https://dex.place';
 const REDIRECT_HOSTS = new Set(['www.dex.place']);
@@ -658,6 +661,104 @@ async function routeColdfront(ctx, req, res, target, rest, root) {
   await sendFile(req, res, found, { cache, cdnCache: true });
 }
 
+function parsePianoMirrorUrl(raw) {
+  const url = new URL(raw || DEFAULT_PIANO_MIRROR_URL);
+  if (url.protocol !== 'http:') throw new Error(`invalid piano mirror protocol: ${url.protocol}`);
+  if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') {
+    throw new Error(`piano mirror host must be loopback: ${url.hostname}`);
+  }
+  return url;
+}
+
+// Strictly read-only Server-Sent Events proxy for /piano1/live -> local loopback bridge.
+// Never accepts writes, never exposes device paths, and fails closed (503) when offline.
+function routePianoLive(ctx, req, res) {
+  res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+  if (req.method === 'HEAD') {
+    res.statusCode = 204;
+    res.setHeader('Cache-Control', CACHE.none);
+    res.setHeader('Content-Length', 0);
+    res.end();
+    return Promise.resolve();
+  }
+  if (ctx.closing || ctx.liveStreams.size >= PIANO_MIRROR_MAX_CLIENTS) {
+    sendText(req, res, 503, 'piano live stream unavailable\n', CACHE.none);
+    return Promise.resolve();
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let connected = false;
+    const url = ctx.pianoMirrorUrl;
+    const upReq = http.request({
+      host: url.hostname,
+      port: url.port ? Number(url.port) : 80,
+      path: `${url.pathname}${url.search}`,
+      method: 'GET',
+      agent: false,
+      headers: { Accept: 'text/event-stream' },
+    });
+    const entry = { upReq, res };
+    ctx.liveStreams.add(entry);
+
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(connectTimer);
+      ctx.liveStreams.delete(entry);
+      resolve();
+    };
+
+    const failOffline = () => {
+      upReq.destroy();
+      if (!res.headersSent) {
+        sendText(req, res, 503, 'piano live stream offline\n', CACHE.none);
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+      done();
+    };
+
+    const connectTimer = setTimeout(() => {
+      if (!connected) failOffline();
+    }, PIANO_MIRROR_CONNECT_TIMEOUT_MS);
+    connectTimer.unref();
+
+    upReq.on('response', (upRes) => {
+      connected = true;
+      clearTimeout(connectTimer);
+      if (upRes.statusCode !== 200) {
+        upRes.resume();
+        failOffline();
+        return;
+      }
+      req.socket?.setTimeout(0);
+      res.socket?.setTimeout(0);
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-store, no-transform',
+        'Cloudflare-CDN-Cache-Control': 'no-store',
+        'X-Accel-Buffering': 'no',
+        'X-Robots-Tag': 'noindex, nofollow',
+      });
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+      upRes.pipe(res);
+      upRes.on('end', done);
+      upRes.on('error', () => {
+        if (!res.writableEnded) res.end();
+        done();
+      });
+    });
+
+    upReq.on('error', failOffline);
+    res.on('close', () => {
+      upReq.destroy();
+      done();
+    });
+    upReq.end();
+  });
+}
+
 async function route(ctx, req, res) {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
   if (ctx.closing) res.setHeader('Connection', 'close');
@@ -696,6 +797,11 @@ async function route(ctx, req, res) {
       body.lastFailedAt = s.lastFailedAt ?? null;
     }
     sendBody(req, res, 200, 'application/json; charset=utf-8', CACHE.none, `${JSON.stringify(body)}\n`);
+    return;
+  }
+
+  if (parsed.decoded === '/piano1/live') {
+    await routePianoLive(ctx, req, res);
     return;
   }
 
@@ -762,6 +868,8 @@ export function createOriginServer(options) {
     downloadsDir: path.resolve(options.downloadsDir),
     sp13Root: path.resolve(options.sp13Root ?? DEFAULT_SP13_ROOT),
     coldfrontRoot: path.resolve(options.coldfrontRoot ?? DEFAULT_COLDFRONT_ROOT),
+    pianoMirrorUrl: parsePianoMirrorUrl(options.pianoMirrorUrl ?? DEFAULT_PIANO_MIRROR_URL),
+    liveStreams: new Set(),
     closing: false,
   };
 
@@ -789,6 +897,11 @@ export function createOriginServer(options) {
   const close = () => new Promise((resolve) => {
     if (ctx.closing) { resolve(); return; }
     ctx.closing = true;
+    for (const entry of ctx.liveStreams) {
+      try { entry.upReq.destroy(); } catch { /* ignore */ }
+      try { entry.res.end(); } catch { /* ignore */ }
+    }
+    ctx.liveStreams.clear();
     event('info', 'shutting down');
     const timer = setTimeout(() => server.closeAllConnections(), SHUTDOWN_GRACE_MS);
     timer.unref();
@@ -815,6 +928,7 @@ export function parseOptions(argv) {
       sha: { type: 'string' },
       'sp13-root': { type: 'string' },
       'coldfront-root': { type: 'string' },
+      'piano-mirror-url': { type: 'string' },
     },
     strict: true,
   });
@@ -827,7 +941,8 @@ export function parseOptions(argv) {
   // A missing SP13 root is fine: /sp13/* then answers 404.
   const sp13Root = path.resolve(values['sp13-root'] ?? process.env.DEX_SP13_ROOT ?? DEFAULT_SP13_ROOT);
   const coldfrontRoot = path.resolve(values['coldfront-root'] ?? process.env.DEX_COLDFRONT_ROOT ?? DEFAULT_COLDFRONT_ROOT);
-  return { port, deployRoot, downloadsDir, sp13Root, coldfrontRoot, logFile, root: values.root ?? null, sha: values.sha ?? null };
+  const pianoMirrorUrl = parsePianoMirrorUrl(values['piano-mirror-url'] ?? process.env.DEX_PIANO_MIRROR_URL ?? DEFAULT_PIANO_MIRROR_URL).toString();
+  return { port, deployRoot, downloadsDir, sp13Root, coldfrontRoot, pianoMirrorUrl, logFile, root: values.root ?? null, sha: values.sha ?? null };
 }
 
 export async function main(argv = process.argv.slice(2)) {
