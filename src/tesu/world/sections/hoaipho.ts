@@ -304,7 +304,8 @@ export function hoaipho(b: WorldBuilder): void {
   b.sprite({ id: "hp-coil-1", plane: "play", kind: "op.coil", x: h(121.8), y: QUAY_Y, p: { r: 13, hang: 10 }, frames: 1, reflect: false, seed: nextSeed() });
   b.sprite({ id: "hp-coil-3", plane: "play", kind: "op.coil", x: h(199.7), y: QUAY_Y, p: { r: 12, hang: 9 }, frames: 1, reflect: false, seed: nextSeed() });
 
-  // --- moored wooden bamboo-canopy sampans floating in front of the pier pilings (front plane, reflecting in lagoon)
+  // --- moored wooden bamboo-canopy sampans floating in front of the pier pilings (Round 72 W-HUNT-72-03:
+  // strict 0-deg flat side-profile `river-sampan-flat`, zero 3/4 hull interior or hollow dark canopy tunnel!)
   const sampans: [number, boolean, number | null][] = [
     [h(101.9), false, h(100.3)],
     [h(123.6), true,  h(122.2)],
@@ -312,7 +313,7 @@ export function hoaipho(b: WorldBuilder): void {
     [h(172.0), true,  h(170.6)],
   ];
   sampans.forEach(([sx, flip, postX], i) => {
-    hpArt(b, `hp-sampan-${i}`, "front", "hoaipho-sampan", sx, HARBOUR_Y, {
+    hpArt(b, `hp-sampan-${i}`, "front", "river-sampan-flat", sx, HARBOUR_Y, {
       reach: 260,
       flip,
       reflect: true,
@@ -322,8 +323,7 @@ export function hoaipho(b: WorldBuilder): void {
     if (postX !== null) {
       // Tie the mooring line to the hull tip nearest the post so the rope never slices across the bamboo canopy
       const nearEnd = postX > sx ? 1 : -1;
-      const bowSide = flip ? 1 : -1;
-      const bowX = sx + nearEnd * (nearEnd === bowSide ? 94 : 104), bowY = HARBOUR_Y - 24;
+      const bowX = sx + nearEnd * 105, bowY = HARBOUR_Y - 30;
       // Round 69 (W-HUNT-69-03 #2): Tie mooring rope below quay deck level (`QUAY_Y + 4`) so it never slices Zhusha's ankles!
       b.piece("front", "op.rope", bowX, bowY, { dx: postX - bowX, dy: QUAY_Y + 4 - bowY, sag: 0.14 }, { z: 2, seed: nextSeed() });
     }
@@ -354,6 +354,31 @@ export function hoaipho(b: WorldBuilder): void {
   // Round 56 P36: Translucent sky-jade waterline meniscus collars hugging where both carved 5-step stone pool staircases enter the splash pool!
   b.sprite({ id: "hp-pool-steps-lap-w", plane: "front", kind: "sky.lapfoam", x: h(189.1) + 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(530) });
   b.sprite({ id: "hp-pool-steps-lap-e", plane: "front", kind: "sky.lapfoam", x: h(199.1) - 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(531) });
+  // Round 72 (W-HUNT-72-08 #2): Visible shallow sunken stone ford causeway stones + sunlit shallow reef caustics across the
+  // 190.6..197.6 H splash pool so wading Zhusha at 194 H clearly stands on a sunken stone causeway, not offshore open sea!
+  const fordXs: [number, number][] = [
+    [191.5, 54], [192.9, 64], [194.2, 68], [195.5, 62], [196.7, 54],
+  ];
+  fordXs.forEach(([fxH, fw], fi) => {
+    b.sprite({
+      id: `hp-ford-stone-${fi}`, plane: "play", kind: "op.heap",
+      x: h(fxH) - Math.round(fw / 2), y: HARBOUR_Y + 2,
+      p: { w: fw, plan: [[0.06, 0.56, 11 + (fi % 2) * 3, 0.32], [0.44, 0.94, 9 + ((fi + 1) % 2) * 3, 0.36]] },
+      frames: 1, fps: 1, reflect: true, seed: hpSeed(545 + fi),
+    });
+    b.sprite({
+      id: `hp-ford-caustic-${fi}`, plane: "front", kind: "sky.caustics",
+      x: h(fxH), y: HARBOUR_Y + 18,
+      p: { w: fw + 34, h: 24, cycle: 8 },
+      frames: 8, fps: 6, reflect: false, seed: hpSeed(552 + fi),
+    });
+    b.sprite({
+      id: `hp-ford-lap-${fi}`, plane: "front", kind: "sky.lapfoam",
+      x: h(fxH), y: HARBOUR_Y + 1,
+      p: { w: fw + 10, amp: 1.6, cycle: 8 },
+      frames: 8, fps: 5, reflect: false, seed: hpSeed(558 + fi),
+    });
+  });
   // Round 64 W43: Delicate translucent waterline meniscuses hugging Chùa Cầu's central lagoon stone piers (159 H) & Hoài Phố's west shore stone quay foot (84.2 H; 0 chalk ovals, explicit hpSeed(535..536) -> 0 reseed!)
   b.sprite({ id: "hp-bridge-lap-center", plane: "front", kind: "sky.lapfoam", x: h(159.0), y: HARBOUR_Y + 1, p: { w: 124, amp: 1.9, cycle: 8 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(535) });
   b.sprite({ id: "hp-west-quay-lap",     plane: "front", kind: "sky.lapfoam", x: h(84.2),  y: HARBOUR_Y + 1, p: { w: 136, amp: 1.8, cycle: 8 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(536) });

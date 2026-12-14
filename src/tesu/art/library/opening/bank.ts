@@ -2546,7 +2546,8 @@ function shallowsOf(p: ShallowsP, seed: number): Body[] {
       ];
       plan.forEach(([a, b, near, ts, dep], i) => {
         const x0 = p.w * a + (r() - 0.5) * 8, x1 = p.w * b + (r() - 0.5) * 8, f = p.wl + near + r() * 2;
-        ks.push(chunk(x0, x1, p.wl - H * ts - 2 * r(), f, dep, 0.4 + 0.6 * r(), seed + 60 + i * 17, (r() - 0.5) * 0.12, (r() - 0.5) * 0.06));
+        // Round 72 (W-HUNT-72-07): Subdued wet mossy limestone stepping stones (no frosted bright-green tops!)
+        ks.push(chunk(x0, x1, p.wl - H * ts - 2 * r(), f, clamp(dep + 0.14, 0, 1), 0.15 + 0.22 * r(), seed + 60 + i * 17, (r() - 0.5) * 0.12, (r() - 0.5) * 0.06));
       });
       out.push(bodyFrom(rockParts(ks, 1, seed + 3, p.deep), seed + 2, p.wl, p.deep, { kind: "outcrop", x: 0, w: p.w, h: H }));
       return out;

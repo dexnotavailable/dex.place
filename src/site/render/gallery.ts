@@ -677,7 +677,7 @@ export function gallerySection(content: SiteContent): string {
   return (
     `<section class="sec sec--gallery" id="gallery" aria-labelledby="gallery-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "gallery-title", kicker: "gallery", title: "Gallery", tone: "yellow", icon: "frame", more: { href: "/gallery/", label: "See all" } }) +
+    sectionHead({ id: "gallery-title", kicker: "gallery", title: "Gallery", tone: "cyan", icon: "frame", more: { href: "/gallery/", label: "See all" } }) +
     collageBlock(content, false) +
     `</div></section>`
   );
@@ -687,7 +687,7 @@ export function galleryPage(content: SiteContent): string {
   return (
     `<div class="page page--gallery">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "gallery", title: "Gallery", tone: "yellow", icon: "frame" }) +
+    pageHead({ kicker: "gallery", title: "Gallery", tone: "cyan", icon: "frame" }) +
     collageBlock(content, true) +
     commissionsBlock(2) +
     `</div></div>`

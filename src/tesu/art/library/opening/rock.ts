@@ -374,8 +374,9 @@ function build(p: RockP, seed: number): Built {
         if (p.fadeY !== undefined && ledge > p.fadeY + (p.fadeH ?? 80) * 0.2) break;
         if (r() > veg * 0.55 * rich) continue;
         const k = r();
-        // Round 71 (W-HUNT-71-02): Skip detached procedural lollipop pines on distant hazed canyon walls (op.wall)
-        if (k < 0.12 && rich > 0.65 && !(p.haze && p.haze > 0)) plants.push({ kind: "pine", x, y: ledge, r: 22 + r() * 26, seed: Math.floor(r() * 1e6) });
+        // Round 71/72 (W-HUNT-71-02 / W-HUNT-72-01): Never spawn detached procedural broccoli `pine` stamps on vertical cliff rock
+        // (consume the exact RNG draws to preserve bit-identical downstream plant layout!)
+        if (k < 0.12 && rich > 0.65) { r(); r(); continue; }
         else if (k < 0.72) plants.push({ kind: "bush", x, y: ledge + 1, r: 4 + r() * 10 * rich, seed: Math.floor(r() * 1e6) });
         else plants.push({ kind: "tuft", x, y: ledge, r: 3 + r() * 5, seed: Math.floor(r() * 1e6) });
       }

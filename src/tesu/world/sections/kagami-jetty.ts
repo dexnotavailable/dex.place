@@ -93,10 +93,11 @@ export function kagamiJetty(b: WorldBuilder): void {
     frames: 1, fps: 1, frame: 0, reflect: true, seed: seed(),
   });
   b.sprite({ id: "lift-top-pulley", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "pulley" }, frames: 32, fps: 10, reflect: false, seed: fresh(0) });
-  b.sprite({ id: "lift-top-lantern", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "lantern" }, frames: 16, fps: 8, reflect: false, seed: fresh(1) });
+  // Round 72 (W-HUNT-72-05): Shift lift-top-lantern & glow +13px east so lantern hangs dead-center inside NB3 left timber bay!
+  b.sprite({ id: "lift-top-lantern", plane: "play", kind: "op.station", x: LIFT_X + 13, y: DECK_Y, p: { ...st, part: "lantern" }, frames: 16, fps: 8, reflect: false, seed: fresh(1) });
   // (Round 29 G10) Breathing warm candlelight shimmer & swaying crimson-gold silk tassel dead-center on
-  // Kagami's lift gantry paper lantern (ST.lx = -63, top + 6 + 18 = -131), reflected gently in Kagami Lake
-  b.sprite({ id: "lift-top-lantern-glow", plane: "play", kind: "op.lanternflicker", x: LIFT_X - 63, y: DECK_Y - 131, p: { rx: 8, ry: 11, tassel: 9 }, frames: 8, fps: 5, reflect: true, seed: fresh(91) });
+  // Kagami's lift gantry paper lantern (ST.lx = -63 + 13 = -50, top + 6 + 18 = -131), reflected gently in Kagami Lake
+  b.sprite({ id: "lift-top-lantern-glow", plane: "play", kind: "op.lanternflicker", x: LIFT_X - 50, y: DECK_Y - 131, p: { rx: 8, ry: 11, tassel: 9 }, frames: 8, fps: 5, reflect: true, seed: fresh(91) });
   // Round 56 W35 + Round 71: Antique-bronze eave wind-bells bolted 0px flush onto NB3 Kagami Lift-Tower upturned slate eaves!
   b.sprite({ id: "lift-station-bell-w", plane: "play", kind: "op.eavebell", x: LIFT_X - 118, y: DECK_Y - 154, p: { phase: 0.12, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: fresh(45) });
   b.sprite({ id: "lift-station-bell-e", plane: "play", kind: "op.eavebell", x: LIFT_X + 52, y: DECK_Y - 154, p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: fresh(46) });
@@ -187,13 +188,21 @@ export function kagamiJetty(b: WorldBuilder): void {
   let bay: [number, number] = [h(89.6), h(90.8)];
   for (let i = 1; i < bents.length; i++) if (bents[i]! - bents[i - 1]! > bay[1] - bay[0]) bay = [bents[i - 1]!, bents[i]!];
   const boatX = (bay[0] + bay[1]) / 2 - BOAT_W * 0.42;
-  b.piece("front", "op.boat", boatX, LAKE_Y, { w: BOAT_W }, { z: 1, seed: fresh(2) });
+  // Round 72 (W-HUNT-72-03 / Dex #987): Replace 3/4-angled hollow-canopy procedural `op.boat` with strict 0-deg
+  // flat side-profile NB3 `river-sampan-flat` (`reflect: true`, zero 3/4 interior or dark tunnel!)
+  const boatCenterX = Math.round(boatX + BOAT_W * 0.5);
+  b.sprite({
+    id: "kagami-moored-sampan", plane: "front", kind: "frames",
+    x: boatCenterX, y: LAKE_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/river-sampan-flat/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: fresh(2),
+  });
   // its line, slack, from the bow post up to the mooring post at 88.1 H, plus gentle bow/stern waterline ripples
-  const bowX = boatX + BOAT_W * 0.07, bowY = LAKE_Y - 21;
+  const bowX = boatCenterX - 106, bowY = LAKE_Y - 30;
   // Round 69 (W-HUNT-69-03 #2): Tie mooring rope below deck surface (`DECK_Y + 4`) so it never slices Zhusha's shins!
   b.piece("front", "op.rope", bowX, bowY, { dx: h(88.1) + 4 - bowX, dy: DECK_Y + 4 - bowY, sag: 0.12 }, { z: 2, seed: fresh(3) });
-  b.sprite({ id: "boat-ripple-bow", plane: "front", kind: "sky.ripple", x: bowX + 12, y: LAKE_Y + 1, p: { rx: 18, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(8) });
-  b.sprite({ id: "boat-ripple-stern", plane: "front", kind: "sky.ripple", x: boatX + BOAT_W * 0.86, y: LAKE_Y + 1, p: { rx: 14, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(9) });
+  b.sprite({ id: "boat-ripple-bow", plane: "front", kind: "sky.ripple", x: bowX + 18, y: LAKE_Y + 1, p: { rx: 18, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(8) });
+  b.sprite({ id: "boat-ripple-stern", plane: "front", kind: "sky.ripple", x: boatCenterX + 86, y: LAKE_Y + 1, p: { rx: 14, rings: 2 }, frames: 8, fps: 6, reflect: false, seed: fresh(9) });
 
   // the fisher's corner by the catch: a coil of rope, a heap of net, a fish basket, and the
   // builder's crate (a jar on it) and bucket

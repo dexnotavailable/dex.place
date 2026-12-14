@@ -129,7 +129,7 @@ const ART = {
   buttressD: "/art/parts/rock-buttress-d/00.webp",
   walkerMist: "/art/parts/walker-mist-cloudbank/00.webp",
   duskPine: "/art/site/dusk-pine-crag/00.webp",
-  lotus: "/art/parts/water-hoaipho-lotus/00.webp",
+  lotus: "/art/site/water-lotus-flat/00.webp",
   karstFar: "/art/parts/bg-karst-far-range/00.webp",
   karstPeak: "/art/parts/bg-karst-massif-peak/00.webp",
   karstSpires: "/art/parts/bg-karst-spires-a/00.webp",
@@ -164,41 +164,45 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
   palace: {
     entry: "palace",
     sky: DAWN,
-    mist: { y: 0.77, h: 0.26, before: 3, dens: 0.54 },
+    mist: { y: 0.785, h: 0.16, before: 6, dens: 0.36 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.36, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
       { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, clipY: 0.832, haze: 0.08, seed: 13 },
-      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, clipY: 0.832, seed: 14 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, clipY: 0.832, haze: 0.08, seed: 18 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 13 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, clipY: 0.875, seed: 14 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 18 },
       { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
       { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
       { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.50, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
-      // Triple overlapping foreground dawn cloud-mist domes drawn AFTER terraces to seat clipped marble podiums cleanly into billowing clouds
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.20, y: 0.92, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.91, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.80, y: 0.92, ay: 0.74, flip: true, sway: 9, speed: 0.04, seed: 22, haze: 0.62 },
+      // Five staggered overlapping foreground dawn mistbank domes over opaque mist (zero exposed clipY cuts across 390..2560)
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.92, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.91, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.91, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.91, ay: 0.72, flip: true, sway: 8, speed: 0.04, seed: 22, haze: 0.60 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.92, ay: 0.74, flip: true, sway: 7, speed: 0.036, seed: 24, haze: 0.62 },
     ],
     wide: {
-      mist: { y: 0.77, h: 0.26, before: 3, dens: 0.54 },
+      mist: { y: 0.785, h: 0.16, before: 10, dens: 0.36 },
       pieces: [
         { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.34, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
         { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.18, y: 0.58, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -468, y: 0.82, ay: 0.14, clipY: 0.832, haze: 0.08, seed: 9 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -312, y: 0.82, ay: 0.14, clipY: 0.832, haze: 0.08, seed: 12 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -156, y: 0.82, ay: 0.14, clipY: 0.832, haze: 0.08, seed: 13 },
-        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.46, dx: 0, y: 0.82, ay: 0.14, clipY: 0.832, seed: 14 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 156, y: 0.82, ay: 0.14, clipY: 0.832, haze: 0.08, seed: 18 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 312, y: 0.82, ay: 0.14, clipY: 0.832, haze: 0.08, seed: 19 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 468, y: 0.82, ay: 0.14, clipY: 0.832, haze: 0.08, seed: 20 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -468, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 9 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -312, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 12 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 13 },
+        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.46, dx: 0, y: 0.82, ay: 0.14, clipY: 0.875, seed: 14 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 18 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 312, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 19 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.46, dx: 468, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 20 },
         { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.46, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
         { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.46, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
         { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.20, y: 0.92, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.48, y: 0.91, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.76, y: 0.92, ay: 0.74, flip: true, sway: 9, speed: 0.04, seed: 22, haze: 0.62 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.92, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.91, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.91, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.91, ay: 0.72, flip: true, sway: 8, speed: 0.04, seed: 22, haze: 0.60 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.92, ay: 0.74, flip: true, sway: 7, speed: 0.036, seed: 24, haze: 0.62 },
       ],
     },
   },
@@ -238,8 +242,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 0.5, fit: 0.18, x: 0.84, y: 0.34, ay: 0.03, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
         { kind: "op.islet", p: {}, img: ART.bellTop, scale: 0.5, fit: 0.10, x: 0.84, y: 0.34, ay: 0.99, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
         { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: -236, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
-        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.63, dx: 192, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
-        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: 310, y: 0.805, ay: 0.78, flip: true, haze: 0.20, reflect: true, clipWater: true, seed: 32 },
+        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.63, dx: 174, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
         { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.63, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: { dx: 2, dy: 3, alpha: 0.34 }, seed: 23 },
         { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.80, y: 0.34, cross: 9, seed: 31 },
       ],
@@ -263,7 +266,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.34, y: 0.285, ay: 0.99, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
       { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.68, y: 0.29, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
       { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.68, y: 0.29, ay: 0.98, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
-      { kind: "op.rock", p: {}, img: ART.lotus, scale: 0.5, fit: 0.10, x: 0.62, y: 0.84, ay: 0.85, haze: 0.04, reflect: true, seed: 45 },
+      { kind: "op.rock", p: {}, img: ART.lotus, scale: 1, fit: 0.10, x: 0.62, y: 0.84, ay: 0.94, haze: 0.04, reflect: true, seed: 45 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.44, y: 0.26, cross: 9, seed: 43 },
     ],
     wide: {
@@ -279,7 +282,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.36, y: 0.315, ay: 0.99, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
         { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.68, y: 0.31, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
         { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.68, y: 0.31, ay: 0.98, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
-        { kind: "op.rock", p: {}, img: ART.lotus, scale: 0.5, fit: 0.10, x: 0.52, y: 0.84, ay: 0.85, haze: 0.04, reflect: true, seed: 45 },
+        { kind: "op.rock", p: {}, img: ART.lotus, scale: 1, fit: 0.10, x: 0.52, y: 0.84, ay: 0.94, haze: 0.04, reflect: true, seed: 45 },
         { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.56, y: 0.28, cross: 9, seed: 43 },
       ],
     },
@@ -288,16 +291,18 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
   pine: {
     entry: "kagami",
     sky: DUSK,
-    mist: { y: 0.76, h: 0.26, before: 3, dens: 0.48 },
+    mist: { y: 0.785, h: 0.16, before: 5, dens: 0.36 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.52, y: 0.36, sway: 12, speed: 0.04, seed: 45, haze: 0.60 },
       { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.42, x: 0.30, y: 0.74, sway: 12, speed: 0.06, seed: 46, haze: 0.52 },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.68, sway: 14, speed: 0.05, seed: 47, haze: 0.56 },
-      { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.34, x: 0.74, y: 0.88, ay: 1.0, haze: 0.58, seed: 49 },
-      { kind: "op.pine", p: {}, img: ART.duskPine, scale: 1, fit: 0.68, x: 0, ax: 0, y: 0.99, ay: 0.95, clipY: 0.832, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 53 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.10, y: 0.91, ay: 0.74, flip: true, sway: 6, speed: 0.032, seed: 58, haze: 0.72 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.35, y: 0.92, ay: 0.74, sway: 7, speed: 0.036, seed: 56, haze: 0.72 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.76, y: 0.92, ay: 0.74, flip: true, sway: 9, speed: 0.042, seed: 57, haze: 0.68 },
+      { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.34, x: 0.74, y: 0.88, ay: 1.0, clipY: 0.85, haze: 0.58, seed: 49 },
+      { kind: "op.pine", p: {}, img: ART.duskPine, scale: 1, fit: 0.68, x: 0, ax: 0, y: 0.99, ay: 0.95, clipY: 0.875, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 53 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.08, y: 0.91, ay: 0.74, flip: true, sway: 6, speed: 0.032, seed: 58, haze: 0.72 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.30, y: 0.92, ay: 0.74, sway: 7, speed: 0.036, seed: 56, haze: 0.72 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.52, y: 0.91, ay: 0.74, sway: 7, speed: 0.039, seed: 59, haze: 0.70 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.74, y: 0.92, ay: 0.74, flip: true, sway: 8, speed: 0.042, seed: 57, haze: 0.68 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.92, y: 0.92, ay: 0.74, flip: true, sway: 7, speed: 0.038, seed: 60, haze: 0.70 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.52, y: 0.28, cross: 8, seed: 55 },
     ],
   },
@@ -305,33 +310,37 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
   door: {
     entry: "palace",
     sky: MIST,
-    mist: { y: 0.84, h: 0.18, before: 1, dens: 0.42 },
+    mist: { y: 0.805, h: 0.14, before: 4, dens: 0.34 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.44, x: 0.50, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.848, haze: 0.10, seed: 62 },
-      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.848, haze: 0.02, seed: 64 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.848, haze: 0.10, seed: 65 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 62 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.02, seed: 64 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 65 },
       { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: 36, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 63 },
-      // Foreground cool morning mistbank apron drawn AFTER clipped podium terraces so mossy cliff teeth never peek through
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.20, y: 0.91, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.90, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.80, y: 0.91, ay: 0.74, flip: true, sway: 8, speed: 0.04, seed: 73, haze: 0.56 },
+      // Five staggered overlapping foreground morning mistbank domes over opaque mist (zero exposed clipY cuts across 390..2560)
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.91, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.91, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.90, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.91, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.91, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
     ],
     wide: {
-      mist: { y: 0.84, h: 0.18, before: 1, dens: 0.45 },
+      mist: { y: 0.805, h: 0.14, before: 7, dens: 0.34 },
       pieces: [
         { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.42, x: 0.30, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.76, y: 0.52, sway: 10, speed: 0.04, seed: 62, haze: 0.50 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -492, y: 0.84, ay: 0.15, clipY: 0.848, haze: 0.10, seed: 68 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.848, haze: 0.10, seed: 65 },
-        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.848, haze: 0.02, seed: 63 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.848, haze: 0.10, seed: 66 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, clipY: 0.848, haze: 0.10, seed: 69 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -492, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 68 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 65 },
+        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.02, seed: 63 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 66 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 69 },
         { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: -136, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 64 },
         { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.50, dx: 136, y: 0.84, ay: 1.0, flip: true, haze: 0.18, seed: 67 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.20, y: 0.91, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.90, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.80, y: 0.91, ay: 0.74, flip: true, sway: 8, speed: 0.04, seed: 73, haze: 0.56 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.91, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.91, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.90, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.91, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.91, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
       ],
     },
   },
@@ -957,33 +966,24 @@ function rasterImgArt(
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  const g = c.getContext("2d", { willReadFrequently: s < 0.45 })!;
+  const g = c.getContext("2d")!;
   if (flip) {
     g.translate(w, 0);
     g.scale(-1, 1);
   }
   if (s < 0.45 && (w < nw || h < nh)) {
-    // 2-step area downsample + binary alpha & stepped palette snap for 0.16x/0.25x 2K palace facades:
-    // preserves clean roof ribs & marble balustrades with zero 1-step gravel speckle AND zero fuzzy semi-alpha blur.
+    // Pure GPU 2-step area downsample + 3x alpha stamp for 0.16x/0.25x 2K palace facades:
+    // crisp 1:1 silhouette with zero CPU getImageData readback stalls during scroll (matching sky.ts).
     const tmp = document.createElement("canvas");
     tmp.width = w;
     tmp.height = h;
-    const tg = tmp.getContext("2d", { willReadFrequently: true })!;
+    const tg = tmp.getContext("2d")!;
     tg.imageSmoothingEnabled = true;
-    tg.imageSmoothingQuality = "medium";
+    tg.imageSmoothingQuality = "high";
     tg.drawImage(img, 0, 0, w, h);
-    const id = tg.getImageData(0, 0, w, h);
-    const d = id.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const a = d[i + 3]!;
-      if (a < 136) { d[i + 3] = 0; continue; }
-      d[i] = Math.min(255, Math.round(d[i]! / 12) * 12);
-      d[i + 1] = Math.min(255, Math.round(d[i + 1]! / 12) * 12);
-      d[i + 2] = Math.min(255, Math.round(d[i + 2]! / 12) * 12);
-      d[i + 3] = 255;
-    }
-    tg.putImageData(id, 0, 0);
     g.imageSmoothingEnabled = false;
+    g.drawImage(tmp, 0, 0);
+    g.drawImage(tmp, 0, 0);
     g.drawImage(tmp, 0, 0);
   } else {
     // Pure nearest-neighbor pixel sampling for 0.5x clouds & 1x native pixel art: zero bilinear mud.
@@ -1195,9 +1195,9 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     win.art = win.scene.pieces.map(() => null);
     const hazeRgb = ramp(win.scene.sky, 5)[3]!;
     const shRgb = shadowRgbOf(win.scene.sky);
-    // Only synchronously rasterize on scroll frames for the primary visible band (#projects / index 0) or when idle;
-    // below-the-fold bands stagger smoothly through the 4ms-budgeted rasterQueue so first-wheel frames stay <16ms on 1080p.
-    const syncReady = win.visible && bandImgsReady(win) && (win.index === 0 || !isScrolling(180));
+    // Only synchronously rasterize when stationary; during active scroll frames, stagger pieces through the
+    // 1-item/rAF rasterQueue so coldWheel1080 never stalls a frame > 12ms.
+    const syncReady = win.visible && bandImgsReady(win) && !document.documentElement.hasAttribute("data-moving") && !isScrolling(220);
     const wkScale = win.scene.walker ? walkerScale(win.scene.walker.fit, win.W, win.H, 280, 280) : 1;
     let worker: Worker | null = null;
     win.scene.pieces.forEach((pc, i) => {
@@ -1242,9 +1242,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       const procGap = pc.kind === "op.birds" ? 450 : 300;
       const sendProcedural = (): void => {
         if (gen !== win.gen) return;
-        // (pop-in) a scene near the screen asks its painter at once, moving or not (the painting is the worker's; its
-        // result lands through the raster queue); one far off waits for a still page as before
-        if ((document.documentElement.hasAttribute("data-moving") || isScrolling(procGap)) && !win.visible && !nearView(win, 1.5)) {
+        // Never spawn a fresh painterWorker() or post procedural jobs mid-scroll: wait for scroll idle (0 wheel LoAF stalls)
+        if (document.documentElement.hasAttribute("data-moving") || isScrolling(Math.max(260, procGap))) {
           void whenScrollIdle(procGap).then(sendProcedural);
           return;
         }
@@ -1409,12 +1408,18 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       const mul = pc.dx || pc.dy
         ? (pc.kind === "op.mistbank" && scene.walker ? (win.walkerS || 1) : pieceScaleMul(pc.scale ?? 1, H))
         : 1;
-      let x = pc.x * W + (pc.dx ? pc.dx * mul : 0) + (pc.sway ? Math.sin(tt * (pc.speed ?? 0.05) * 6.28 + i) * pc.sway : 0);
-      const compactIsleY = !win.fore && H <= 240 && (pc.kind === "op.isle" || pc.kind === "op.islet")
+      const baseX = !win.fore && W < 240 && !scene.walker && pc.x >= 0.65 && (pc.kind === "op.isle" || pc.kind === "op.islet")
+        ? 0.60
+        : pc.x;
+      let x = baseX * W + (pc.dx ? pc.dx * mul : 0) + (pc.sway ? Math.sin(tt * (pc.speed ?? 0.05) * 6.28 + i) * pc.sway : 0);
+      const compactSkyMist = !win.fore && !!scene.walker && H < 240 && W > 260 && pc.kind === "op.mistbank";
+      const compactIsleY = !win.fore && H <= 240 && (pc.kind === "op.isle" || pc.kind === "op.islet") && (pc.scale ?? 1) >= 1
         ? Math.min(Math.max(pc.y, 0.28), 0.31)
         : !win.fore && W < 320 && pc.kind === "op.pine"
           ? 0.85
-          : pc.y;
+          : compactSkyMist
+            ? 0.785
+            : pc.y;
       const y = compactIsleY * H + (pc.dy ? pc.dy * mul : 0) + (pc.bob ? Math.round(Math.sin(tt * (pc.speed ?? 0.5) * 6.28 + i * 1.7) * pc.bob) : 0);
       if (pc.cross) {
         const span = W + art.img.width;
@@ -1501,7 +1506,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
         ctx.drawImage(baked, walker[0], walker[1]);
         ctx.restore();
       }
-      if (mist && scene.mist && i === scene.mist.before) {
+      if (win.seen && mist && scene.mist && i === scene.mist.before) {
         const band = mistBand(win);
         if (band) {
           const ma = scene.mist.alpha;
@@ -1530,6 +1535,16 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       }
       if (art.shadow) ctx.drawImage(art.shadow, p[0] + (art.shDx ?? 2), p[1] + (art.shDy ?? 2));
       ctx.drawImage(art.img, p[0], p[1]);
+      // On compact wide mobile SCENES.sky headers (H < 240, W > 260, e.g. /projects/ & /404.html), extend flanking
+      // walkerMist domes edge-to-edge across 0..W so the mistbank never reads as a floating cloud surfboard.
+      if (!win.fore && !!scene.walker && H < 240 && W > 260 && pc.kind === "op.mistbank") {
+        const step = Math.max(48, Math.round(art.img.width * 0.62));
+        if ((pc.dx ?? 0) < 0) {
+          for (let fx = p[0] - step; fx + art.img.width > 0; fx -= step) ctx.drawImage(art.img, fx, p[1] + 2);
+        } else if ((pc.dx ?? 0) > 80) {
+          for (let fx = p[0] + step; fx < W; fx += step) ctx.drawImage(art.img, fx, p[1] + 2);
+        }
+      }
       if (clipW || clipTopY >= 0 || hazeAlpha) ctx.restore();
     });
     if (!win.fore && waterY > 0) {
@@ -1594,7 +1609,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       });
     }
     if (!win.fore) ambientLife(win, tt);
-    if (!win.edgeless) ctx.drawImage(edge(win), 0, 0);
+    if (win.seen && !win.edgeless) ctx.drawImage(edge(win), 0, 0);
     if (covering) {
       if (!win.over) {
         const c = document.createElement("canvas");
@@ -1905,10 +1920,11 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       }
     }
     // If #projects hero sky assets are already in-flight from prewarmHeroSky() (e.g. direct /#projects arrival),
-    // paint the full Walker + Bell Palace scene as soon as those 7 decoded WebPs resolve (0 new network requests).
+    // paint the full Walker + Bell Palace scene once stationary (0 mid-scroll LoAF bursts, 0 new network requests).
     if (heroWarmPromise && (win.base === SCENES.sky || (win.fore && win.base.entry === "sky"))) {
       void heroWarmPromise.then(() => {
         if (!win.visible || win.seen || !bandImgsReady(win)) return;
+        if (document.documentElement.hasAttribute("data-moving") || isScrolling(220)) return;
         win.seen = true;
         const m = measure(win);
         if (m) apply(win, m);
@@ -1919,24 +1935,58 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       deferredFlush = true;
       void whenScrollIdle(220).then(() => {
         deferredFlush = false;
-        for (const w of wins) {
-          if (!w.visible || w.seen) continue;
-          w.seen = true;
-          const m = measure(w);
-          if (m) apply(w, m);
-          if (w.plan === null || w.dirty) { w.dirty = true; kick(); }
-        }
+        const todo = wins.filter((w) => w.visible && !w.seen);
+        const step = (): void => {
+          const w = todo.shift();
+          if (!w) return;
+          if (w.visible && !w.seen) {
+            w.seen = true;
+            const m = measure(w);
+            if (m) apply(w, m);
+            if (w.plan === null || w.dirty) { w.dirty = true; kick(); }
+          }
+          if (todo.length) requestAnimationFrame(step);
+        };
+        if (todo.length) requestAnimationFrame(step);
       });
     }
   };
+  const pendingNear = new Set<Win>();
+  let nearFlush = false;
+  const scheduleNearFlush = (): void => {
+    if (nearFlush) return;
+    nearFlush = true;
+    void whenScrollIdle(220).then(() => {
+      nearFlush = false;
+      const todo = [...pendingNear];
+      pendingNear.clear();
+      const step = (): void => {
+        const w = todo.shift();
+        if (!w) return;
+        if (!w.seen) {
+          w.seen = true;
+          const m = measure(w);
+          if (m) apply(w, m);
+        }
+        if (todo.length) requestAnimationFrame(step);
+      };
+      if (todo.length) requestAnimationFrame(step);
+    });
+  };
   const near = typeof IntersectionObserver === "function"
     ? new IntersectionObserver((entries) => {
-      // (pop-in) laid out and painted as it comes within a screen and a half, whether the page is moving or not: its
-      // pieces land through the raster queue one a frame, so it is finished before it shows
+      // Defer below-the-fold near (150%) apply/paint while actively wheel-scrolling so coldWheel1080 stays <12ms p95;
+      // idle arrivals still pre-paint 1.5 screens ahead with zero pop-in.
+      const moving = document.documentElement.hasAttribute("data-moving") || isScrolling(260);
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         for (const win of wins) {
           if (win.watch !== e.target || win.seen) continue;
+          if (moving) {
+            pendingNear.add(win);
+            scheduleNearFlush();
+            continue;
+          }
           win.seen = true;
           const m = measure(win);
           if (m) apply(win, m);
@@ -1962,16 +2012,16 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           }
           if (win.visible) {
             if (!win.seen) {
-              // (pop-in) a band on the screen is painted now, moving or not: what is decoded paints at once, the rest
-              // lands through the raster queue a piece a frame (it never waits for the page to stop)
-              win.seen = true;
-              const m = measure(win);
-              if (m) apply(win, m);
+              if (moving) {
+                deferUnseenVisible(win);
+              } else {
+                win.seen = true;
+                const m = measure(win);
+                if (m) apply(win, m);
+              }
             }
             if (rasterQueue.length && !moving) scheduleRaster();
-            // Repaint on entry when blank, ready from RAM, or not mid-scroll
-            if (rasterQueue.length) scheduleRaster();
-            if (win.plan === null || !moving || (win.dirty && bandImgsReady(win))) { win.dirty = true; kick(); }
+            if (!moving && (win.plan === null || (win.dirty && bandImgsReady(win)))) { win.dirty = true; kick(); }
             else life();
           }
         }
@@ -1986,9 +2036,10 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     layoutAll();
     kick();
   } else {
-    // Paint any already-in-viewport window synchronously on startup (0 IO frame delay!):
-    // full scene from RAM when decoded, or immediate sized backdrop + heroWarmPromise hook while the final 1-2 WebPs decode.
+    // Paint any already-in-viewport window synchronously on idle startup (0 IO frame delay!), or defer behind
+    // <0.3ms backdrop when mounting mid-scroll so active wheel bursts never hit a >12ms LoAF.
     const vh = window.innerHeight;
+    const movingStart = document.documentElement.hasAttribute("data-moving") || isScrolling(220);
     for (const win of wins) {
       const r = win.watch.getBoundingClientRect();
       if (r.bottom <= 0 || r.top >= vh) continue;
@@ -1996,7 +2047,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       if (win.el.dataset.watch === "band") win.cv.style.visibility = "";
       if (!heroWarmPromise && (win.base === SCENES.sky || (win.fore && win.base.entry === "sky"))) prewarmHeroSky();
       if (win.seen) continue;
-      if (bandImgsReady(win) || !isHomeBand) {
+      if (!movingStart && (bandImgsReady(win) || !isHomeBand)) {
         win.seen = true;
         const m = measure(win);
         if (m) apply(win, m);

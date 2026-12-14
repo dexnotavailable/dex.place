@@ -119,9 +119,9 @@ const WALKER_BEHIND: Veil[] = [
   [520, 330, 214, 15, 0.82, 0.55, 0.62, -0.04],
 ];
 const MID_POOLS: [number, number, number][] = [
-  // the karst standing in the lake (P2 below): pools at their feet, soft varied density so mist
-  // cradles Western Pass sea-stacks (700/1230), Storr crags, bridge ridge, and op.karst massifs organically (no bright white ovals!)
-  [735, 165, 0.82], [1230, 115, 0.62], [1820, 185, 0.82], [2680, 165, 0.44], [2970, 185, 0.50], [3260, 240, 0.72], [3640, 150, 0.78], [4020, 150, 0.48], [4520, 160, 0.85], [5250, 130, 0.42],
+  // Round 72 (W-HUNT-72-06): Keep soft mist pools ONLY at the live Great Massif waterfall feet (2970/3260);
+  // strip 4x4 white Bayer dot bands (`:::::`) from dry NB3 `bg-karst-*` shorelines (`01b`, `03a`, `03b`)!
+  [2970, 140, 0.24], [3260, 175, 0.32],
 ];
 /**
  * (kagami9 r1, W1-9; reference 4's three depths of fog) Mist drifting over the open water between

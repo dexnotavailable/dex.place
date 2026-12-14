@@ -119,11 +119,11 @@ export function kagamiRock(b: WorldBuilder): void {
       frames: 8, fps: 5, reflect: false, seed: 7919 * (3057 + i),
     });
   });
-  // Round 70 (W-HUNT-70-03 #2): Western Pass Screen 1 hero landmark — NB3 coastal crag boulders, gnarled alpine pine
-  // & shimenawa-wrapped stone waymarker seated cleanly into op.rock's meadow slope behind Zhusha (12 H spawn)!
+  // Round 70/72 (Dex #1004 Bottom-Seam & Fine-Pixel Parity): `under: true` + `+14px` turf tuck seats
+  // `wpass-hero-crag-pine` cleanly BEHIND op.rock's living emerald grass cap (0px flat scissor seam!)
   b.sprite({
-    id: "wpass-hero-crag-pine", plane: "play", kind: "frames",
-    x: h(14.3), y: yOn(top, h(14.3)) + 8,
+    id: "wpass-hero-crag-pine", plane: "play", under: true, kind: "frames",
+    x: h(14.3), y: yOn(top, h(14.3)) + 14,
     p: { sets: [{ level: 1.0, base: "/art/parts/wpass-hero-crag-pine/" }], reach: 420 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3075,
   });

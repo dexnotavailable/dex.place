@@ -25,7 +25,8 @@ export const NEAR_MASSES: MassSpec[] = [
   // play-west's bottom-left (0..433): a shelf of limestone chunks stepping down into the water from
   // its tall end off the frame's left edge, its nearest blocks running off the bottom; its top at
   // y 829 or lower, so p2's west shore and its reflection read above it
-  { kind: "shelf", x: 470, w: 480, h: 134, drop: 1, bank: 0.3, levels: [0.6, 9], deep: 640 },
+  // Round 72 (W-HUNT-72-07): bank: 0 lets West Shore 40..44.5 H foreground limestone crags stand in the water and cast full dark rippled water reflections!
+  { kind: "shelf", x: 470, w: 480, h: 134, drop: 1, bank: 0, levels: [0.6, 9], deep: 640 },
   // play-west's open water: a lily-pad bed with sedge (her reflection at 1332..1362 stays open)
   { kind: "pads", x: 1610, w: 120, h: 14 },
   // play-west's bottom-right (1583..1920): a driftwood snag leaning out of a mud bar

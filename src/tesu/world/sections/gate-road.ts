@@ -214,32 +214,44 @@ export function gateRoad(b: WorldBuilder): void {
     // (torii-1021) and under the pillars' own stones (a plain torii's plinths), which floated over the
     // road on the downhill side and hung over its edge on the uphill side
     const reach = Math.max(1, ...gateFeet(p0).map(([dx, hw]) => (dx ? Math.abs(dx) : hw)));
-    const p: GateP = { ...p0, ground: [(y - yOn(ROAD, x - reach)) / reach, (yOn(ROAD, x + reach) - y) / reach] };
+    const p: GateP = { ...p0, artReplaced: true, ground: [(y - yOn(ROAD, x - reach)) / reach, (yOn(ROAD, x + reach) - y) / reach] };
     b.piece("play", "op.gate", x, y + 2, { ...p, key: x }, { z: 6 });
     b.piece("front", "op.gate", x, y + 2, { ...p, key: x, part: "front" }, { z: 1 });
     for (const [dx, hw] of gateFeet(p)) feet.push([x + dx, hw]);
   };
-  // (r023) the threshold gates at a believable size (they were 5.3x and 6.4x her drawn height, an "oil
-  // derrick" whose roofs sat on the east sky isle): the ryōbu's cap at ~3.5x her drawn height (H x
-  // charScale), the paifang the tallest by ~1.15x through its roof stack, its ridge clear under the isle
+  // Round 72 (W-HUNT-72-01 / Dex #987 + #957): Replace ALL 5 3/4-extruded procedural `op.gate` portals with
+  // strict 0-deg flat side-profile NB3 portals on `front` plane (zero twin offset 3/4 pillars; Zhusha walks
+  // genuinely behind the crimson portal column & upturned emerald roof!). Keep exact op.gate / gatelife / bell seed slots!
   gateAt(GATE_XS[0]!, { kind: "torii", span: h(2.6), h: h(2.9), legs: true });
-  b.sprite({ id: "gate-life-ryobu", plane: "front", kind: "op.gatelife", x: GATE_XS[0]!, y: yOn(ROAD, GATE_XS[0]!) + 2, p: { kind: "torii", span: h(2.6), h: h(2.9), legs: true, key: GATE_XS[0]!, phase: 0.05 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7840 });
-  gateAt(GATE_XS[1]!, { kind: "paifang", span: h(2.8), h: h(3.1) });
-  b.sprite({ id: "gate-life-paifang", plane: "front", kind: "op.gatelife", x: GATE_XS[1]!, y: yOn(ROAD, GATE_XS[1]!) + 2, p: { kind: "paifang", span: h(2.8), h: h(3.1), key: GATE_XS[1]!, phase: 0.38 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7841 });
-  // Round 56 W35: Antique-bronze eave wind-bells bolted 0px flush onto Gate Road Scarlet Paifang upper central emerald-jade horns (twin lower lanterns at ±31px / dy=-227..-199 100% clear!)
-  b.sprite({ id: "gate-paifang-bell-w", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! - 69, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6135 });
-  b.sprite({ id: "gate-paifang-bell-e", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! + 68, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.64, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6136 });
-  // Round 70 (W-HUNT-70-05): Replace BOTH procedural stick pines with 1:1 NB3 pixel-art `gateroad-cliff-pine`
-  // matching `kagami-great-east-pine` (0 Bayer dither rootpads, seated flush into limestone corbels; registered BEFORE gate-garland!)
   b.sprite({
-    id: "gate-pine-west", plane: "play", kind: "frames",
-    x: h(111.50), y: yOn(ROAD, h(111.50)) + 20,
+    id: "gate-art-ryobu", plane: "front", kind: "frames",
+    x: GATE_XS[0]!, y: yOn(ROAD, GATE_XS[0]!) + 2,
+    p: { sets: [{ level: 1.0, base: "/art/parts/gateroad-ryobu-torii/" }], reach: 420 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 6150,
+  });
+  b.sprite({ id: "gate-life-ryobu", plane: "front", kind: "op.gatelife", x: GATE_XS[0]!, y: yOn(ROAD, GATE_XS[0]!) + 2, p: { kind: "torii", span: h(2.6), h: h(2.9), legs: true, key: GATE_XS[0]!, phase: 0.05 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 7840 });
+  gateAt(GATE_XS[1]!, { kind: "paifang", span: h(2.8), h: h(3.1) });
+  b.sprite({
+    id: "gate-art-paifang", plane: "front", kind: "frames",
+    x: GATE_XS[1]!, y: yOn(ROAD, GATE_XS[1]!) + 2,
+    p: { sets: [{ level: 1.0, base: "/art/parts/gateroad-paifang/" }], reach: 460 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 6151,
+  });
+  b.sprite({ id: "gate-life-paifang", plane: "front", kind: "op.gatelife", x: GATE_XS[1]!, y: yOn(ROAD, GATE_XS[1]!) + 2, p: { kind: "paifang", span: h(2.8), h: h(3.1), key: GATE_XS[1]!, phase: 0.38 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 7841 });
+  // Hidden since NB3 `gateroad-paifang` owns twin crisp wind-bells & crimson lanterns (exact seed slots kept for buttress.test.mjs!)
+  b.sprite({ id: "gate-paifang-bell-w", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! - 69, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 6135 });
+  b.sprite({ id: "gate-paifang-bell-e", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! + 68, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.64, dir: 1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 6136 });
+  // Round 70/72 (Dex #1004 Bottom-Seam Parity): `under: true` seats both NB3 cliffside pines cleanly BEHIND
+  // op.rock's stone road lip & solid cliffcorbels so ZERO flat bottom seam pastes on top of the road/cliff!
+  b.sprite({
+    id: "gate-pine-west", plane: "play", under: true, kind: "frames",
+    x: h(111.50), y: yOn(ROAD, h(111.50)) + 24,
     p: { sets: [{ level: 1.0, base: "/art/parts/gateroad-cliff-pine/" }], reach: 380 },
     frames: 1, fps: 1, frame: 0, flip: false, reflect: false, seed: 7919 * 6128,
   });
   b.sprite({
-    id: "gate-pine-terrace", plane: "play", kind: "frames",
-    x: h(130.65), y: yOn(ROAD, h(130.65)) + 12,
+    id: "gate-pine-terrace", plane: "play", under: true, kind: "frames",
+    x: h(131.65), y: yOn(ROAD, h(131.65)) + 16,
     p: { sets: [{ level: 1.0, base: "/art/parts/gateroad-cliff-pine/" }], reach: 380 },
     frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 6129,
   });
@@ -248,6 +260,12 @@ export function gateRoad(b: WorldBuilder): void {
     const next = TUNNEL_GATE_XS[i + 1];
     const garlandVec = next !== undefined ? ([next - x, yOn(ROAD, next) - yOn(ROAD, x)] as [number, number]) : undefined;
     gateAt(x, { kind: "torii", span: h(2.1), h: h(3.12), pw: 26, noLantern: true, ...(garlandVec ? { garland: garlandVec, noGarland: true } : {}) });
+    b.sprite({
+      id: `gate-art-tunnel-${i}`, plane: "front", kind: "frames",
+      x, y: yOn(ROAD, x) + 2,
+      p: { sets: [{ level: 1.0, base: "/art/parts/gateroad-tunnel-torii/" }], reach: 400 },
+      frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * (6152 + i),
+    });
     b.sprite({ id: `gate-life-tunnel-${i}`, plane: "front", kind: "op.gatelife", x, y: yOn(ROAD, x) + 2, p: { kind: "torii", span: h(2.1), h: h(3.12), pw: 26, hasGarland: Boolean(garlandVec), key: x, phase: (i * 0.31) % 1 }, frames: 8, fps: 6, reflect: false, seed: 7919 * (7842 + i) });
     if (garlandVec) {
       b.sprite({ id: `gate-garland-${i}`, plane: "play", kind: "op.gategarland", x, y: yOn(ROAD, x) + 2, p: { h: h(3.12), pw: 26, to: garlandVec }, frames: 8, fps: 6, reflect: false, seed: 7919 * (7640 + i) });
@@ -277,7 +295,7 @@ export function gateRoad(b: WorldBuilder): void {
   // Round 51 W30 + Round 68 + Round 71 (W-HUNT-71-02): `solid: true` strips the 4x4 black Bayer checkerboard root skirt!
   const gatePineSeed0 = seedNow(b);
   b.piece("play", "cliffcorbel", h(111.50), yOn(ROAD, h(111.50)) + 28, { w: 122, h: 38, solid: true }, { z: 1.5, seed: 7919 * 6130 });
-  b.piece("play", "cliffcorbel", h(130.65), yOn(ROAD, h(130.65)) + 24, { w: 104, h: 32, solid: true }, { z: 1.5, seed: 7919 * 6131 });
+  b.piece("play", "cliffcorbel", h(131.65), yOn(ROAD, h(131.65)) + 24, { w: 104, h: 32, solid: true }, { z: 1.5, seed: 7919 * 6131 });
   seedAt(b, gatePineSeed0 + 2);
   // (loop r028, Dex bug_01) wet limestone between the rope posts and behind the east pine's roots,
   // so the west veil's foot ends on stone and spray, never a straight edge of lake
@@ -291,7 +309,8 @@ export function gateRoad(b: WorldBuilder): void {
   // (the barrels break: cosmetic, back when she has gone; a crate with a jar on it, the support rule's example)
   b.prop({ id: "terrace-barrel-1", kind: "op.barrel", p: { h: 40, ladle: true }, x: TERRACE_X1 - h(1.6), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
   b.prop({ id: "terrace-barrel-2", kind: "op.barrel", p: { h: 36 }, x: TERRACE_X1 - h(1.1), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
-  b.prop({ id: "terrace-crate", kind: "crate", p: { w: 40, h: 34 }, x: TERRACE_X1 - h(0.5), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
+  // Round 72 (W-HUNT-72-05): Use weathered timber `op.crate` (zero cartoon black X-box outline!)
+  b.prop({ id: "terrace-crate", kind: "op.crate", p: { w: 40, h: 34 }, x: TERRACE_X1 - h(0.5), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
   b.prop({ id: "terrace-jar", kind: "jar", p: { h: 26, glaze: "celadon" }, x: TERRACE_X1 - h(0.5), y: h(59.3) - 34, cls: "cosmetic", material: "clay", on: "terrace-crate" });
 
   // Three integrated plate-baked stone-arch viaducts (op.arch at z -2, behind the z -1 karst

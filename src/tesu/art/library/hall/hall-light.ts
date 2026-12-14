@@ -219,17 +219,17 @@ export const hallLight = definePainter<HallLightP>("hall.light", {
             }
           }
         }
-        // 3. Crisp ground-contact occlusion under 1F foreground services & 2F gallery display screens
-        if (wy >= FY - 7 && wy <= FY + 1) {
+        // 3. Crisp 2px solid ground-contact occlusion under 1F foreground services & 2F gallery display screens (Round 72: zero Bayer floor strips!)
+        if (wy >= FY - 2 && wy <= FY + 1) {
           const ox = (wx - HALL.x0) / H;
           const onSvc = (ox > 4.0 && ox < 6.05) || (ox > 7.4 && ox < 8.9) || (ox > 10.1 && ox < 11.48) ||
             (ox > 12.65 && ox < 15.15) || (ox > 21.1 && ox < 22.9) || (ox > 24.3 && ox < 26.2) || (ox > 29.55 && ox < 31.05);
-          if (onSvc && (wy >= FY - 3 || bayer4(X, Y) < (wy - (FY - 7)) / 4)) shade = Math.max(shade, 1);
+          if (onSvc) shade = Math.max(shade, 1);
         }
-        if (wy >= p.gallery - 5 && wy <= p.gallery + 1) {
+        if (wy >= p.gallery - 2 && wy <= p.gallery + 1) {
           const ox = (wx - HALL.x0) / H;
           const onScr = (ox > 5.0 && ox < 9.2) || (ox > 10.55 && ox < 14.25) || (ox > 14.75 && ox < 20.85);
-          if (onScr && (wy >= p.gallery - 2 || bayer4(X, Y) < (wy - (p.gallery - 5)) / 3)) shade = Math.max(shade, 1);
+          if (onScr) shade = Math.max(shade, 1);
         }
       }
       // (integration, round 2: beyond the end walls the shell sank two steps on a ruled vertical line, which cut the

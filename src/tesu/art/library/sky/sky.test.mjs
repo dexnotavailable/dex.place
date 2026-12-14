@@ -5590,7 +5590,7 @@ test("Round 70 A6: East Cove hold cutout hole eliminated, 2x Catch pre-tint jett
     "max(rawRefl.r, rawRefl.g * 0.92) - rawRefl.b",
     "float warmSmear = smoothstep(0.025, 0.12, max(refl.r, refl.g * 0.92) - refl.b);",
     "quant(shallowBelt * 0.74 * wideAmt, 8.0, dpc)",
-    "if (uStill > 0.8 && (r < 0.98 || x3 < 3840.0) && westDist < 420.0)",
+    "if (uStill > 0.8 && westGate > 0.01 && westDist < 980.0)",
   ]) {
     assert.ok(atmosSrc.includes(token), `atmos.ts missing R70 water/reflection fix: ${token}`);
   }
@@ -5611,11 +5611,49 @@ test("Round 71 A8: Smooth water breeze-ruffle/sunPath/wide-only shallowBelt elim
   assert.ok(!atmosSrc.includes("quant(0.13 * sunPath * (1.0 - 0.4 * k), 3.0"), "WATER_FS must not clip sunPath with a 3-step diagonal cone cut");
   for (const token of [
     "ruff = smoothstep(0.18, 0.82, ruff) * (1.0 - uStill * 0.62);",
-    "float sunWob = 0.76 + 0.24 * vnoise(vec2(x3 / 54.0 + t * 0.04, zz * 0.08));",
+    "float sunWob = 0.68 + 0.32 * (vnoise(vec2(x3 / 72.0 + t * 0.03, zz * 0.06)) * 0.65",
     "if (wideAmt > 0.01) {\n      float coveWob =",
     "if (uStill > 0.8 && !held && r < 0.98 && eastDist < 540.0)",
     "c = mix(mix(uHaze, uShallow, 0.35), c, smoothstep(0.12, 0.88, eAlpha));",
   ]) {
     assert.ok(atmosSrc.includes(token), `atmos.ts missing R71 seam-free water / citadel feather contract: ${token}`);
+  }
+});
+
+test("Round 72 A9: WATER_FS bandEnv eliminates smoothstep(edge0>=edge1) UB & enforces strict edge0 < edge1 across all atmos.ts shaders", () => {
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  assert.ok(
+    !atmosSrc.includes("smoothstep(max(0.05, w - 0.04), w + 0.01"),
+    "WATER_FS must never invert smoothstep edges when along <= 0.44 (caused diagonal/vertical constant-x3 seams on D3D11/ANGLE)",
+  );
+  for (const token of [
+    "float alongMask = smoothstep(0.38, 0.78, along);",
+    "float w = 0.14 + 0.10 * hash2(vec2(row, 4.4));",
+    "float bandEnv = smoothstep(0.0, 0.04, fph) * (1.0 - smoothstep(w - 0.04, w + 0.02, fph)) * alongMask;",
+    "float bandWisp = smoothstep(0.32, 0.74, vnoise(vec2(x3 / 44.0 + t * 0.18, zz * 0.28)));",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R72 seam-free bandEnv fix: ${token}`);
+  }
+  // Parse every literal-edge smoothstep(a, b, ...) across atmos.ts and verify strictly a < b (zero GLSL ES 3.00 UB!)
+  const re = /smoothstep\(\s*(-?\d+(?:\.\d+)?)\s*(?:\*\s*uCell)?\s*,\s*(-?\d+(?:\.\d+)?)\s*(?:\*\s*uCell)?\s*,/g;
+  let checked = 0;
+  for (const m of atmosSrc.matchAll(re)) {
+    const a = Number(m[1]), b = Number(m[2]);
+    checked++;
+    assert.ok(a < b, `atmos.ts has reversed/degenerate smoothstep(${m[1]}, ${m[2]}, ...) — use 1.0 - smoothstep(lo, hi, x)`);
+  }
+  assert.ok(checked >= 35, `expected to audit >= 35 literal smoothstep calls in atmos.ts (audited ${checked})`);
+});
+
+test("Round 72 A10: Wide organic sunPath Gaussian falloff & Western Pass bay-mouth westGate feather dissolve diagonal water beams", () => {
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  for (const token of [
+    "float hw = mix(64.0, 340.0, smoothstep(0.05, 1.6, r)) * (0.78 + 0.48 * sunWave);",
+    "sunPath = exp(-dxs * dxs * 1.4) * uSunW.z;",
+    "float westGate = 1.0 - smoothstep(3800.0, 4280.0, x3) * smoothstep(0.92, 1.18, r);",
+    "if (uStill > 0.8 && westGate > 0.01 && westDist < 980.0)",
+    "c = mix(mix(uBody, uShallow, 0.52), c, smoothstep(0.08, 0.90, wAlpha));",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R72 sunPath / Western Pass westGate feather contract: ${token}`);
   }
 });

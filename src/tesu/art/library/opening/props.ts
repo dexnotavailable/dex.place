@@ -364,20 +364,20 @@ export const barrel = definePainter<BarrelP>("op.barrel", {
       const lx = c.lx(x + 0.5);
       if (Math.abs(lx) > bulge) return 0;
       const u = (lx + bulge) / (2 * bulge);
-      const hoop = Math.abs(v - 0.2) < 0.055 || Math.abs(v - 0.8) < 0.055;
-      if (hoop) return u < 0.3 ? P.ink[1]! : u > 0.8 ? P.ink[1]! : (d >= 1 && bayer4(x, y) < 0.2 ? P.timber[3]! : P.ink[1]!);
+      const hoop = Math.abs(v - 0.22) < 0.055 || Math.abs(v - 0.78) < 0.055;
+      if (hoop) return u < 0.28 ? P.karst[6]! : u < 0.75 ? P.lacquer[4]! : P.umber[5]!;
       // staves: vertical seams, each its own tone
       const stave = Math.floor(u * 7);
-      let t = (u < 0.18 ? 0.12 : u < 0.6 ? 0.32 : u < 0.85 ? 0.5 : 0.75) + (hash1(stave, seed) - 0.5) * 0.1;
+      let t = (u < 0.18 ? 0.14 : u < 0.6 ? 0.34 : u < 0.85 ? 0.54 : 0.76) + (hash1(stave, seed) - 0.5) * 0.1;
       if (d >= 0.5 && Math.abs(u * 7 - Math.round(u * 7)) < 0.06 * (2 / Math.max(1, d))) t += 0.2;
-      if (v > 0.9) t += 0.15;
+      if (v > 0.9 || v < 0.06) t += 0.16;
       return wood(x, y, clamp(t, 0, 1));
     });
-    // the lid's rim (seen side-on: a dark line with a lit lip), water just under it
-    fill(c, -rw - 1, -hh - 3, rw + 1, -hh, (x, y, u, v) => (v < 0.4 ? wood(x, y, u < 0.5 ? 0.05 : 0.3) : P.timber[5]!));
+    // Strict 0-deg flat horizontal wooden rim lip (zero 3/4 tilted top-down elliptical lid!)
+    fill(c, -rw - 1, -hh - 2, rw + 1, -hh, (x, y, u, v) => (v < 0.5 ? wood(x, y, u < 0.45 ? 0.12 : 0.42) : P.umber[5]!));
     if (p.ladle) {
-      for (let s = 0; s < hh * 0.5; s += 0.5 / d) c.buf.set(Math.round(c.X(rw * 0.2 + s * 0.6)), Math.round(c.Y(-hh - 3 - s * 0.45)), P.timber[3]!);
-      fill(c, -rw * 0.4, -hh - 7, rw * 0.15, -hh - 2, (x, y, u) => wood(x, y, u < 0.4 ? 0.1 : 0.45));
+      for (let s = 0; s < hh * 0.44; s += 0.5 / d) c.buf.set(Math.round(c.X(rw * 0.18 + s * 0.6)), Math.round(c.Y(-hh - 2 - s * 0.42)), P.timber[3]!);
+      fill(c, -rw * 0.36, -hh - 6, rw * 0.14, -hh - 2, (x, y, u) => wood(x, y, u < 0.4 ? 0.14 : 0.48));
     }
   },
 });

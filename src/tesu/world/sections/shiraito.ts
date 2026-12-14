@@ -172,19 +172,19 @@ export function shiraito(b: WorldBuilder): void {
   }
 
   // --- the massif's lower body: its craggy east face descending from under the valley mist down
-  // to Hoài Phố's West Shore (stepped irregular outcrops + craggyKarstOutline eliminate straight cuts)
+  // to Hoài Phố's West Shore (stepped irregular outcrops + craggyKarstOutline eliminate straight cuts;
+  // Round 72 Pass 2: natural karst cliff shoulder at 79.55 H, 127..129.8 H anchors liftcable's gallows bracket seamlessly!)
   b.piece("play", "mass", 0, 0, {
     top: [h(0), h(90), h(98.2), h(90)],
     bottom: [
       h(97.2), h(92), h(93.8), h(98), h(90.6), h(106), h(86.4), h(113), h(83.2), h(120),
-      h(79.4), h(127), h(76.2), h(135), h(74.0), h(146), h(72.6), h(158), h(71.8), h(171),
+      h(79.55), h(127), h(79.55), h(129.6), h(78.4), h(131.6), h(76.2), h(135), h(74.0), h(146), h(72.6), h(158), h(71.8), h(171),
       h(71.6), h(184), h(72.4), HARBOUR_Y - h(1.4), HARBOUR_X0 + h(0.1), HARBOUR_Y, h(0), HARBOUR_Y,
     ],
     rock: "karst", cap: "none", flat: false, shade: 0.48,
   }, { z: -2 });
-  // Round 71 Pass 2 (W-HUNT-71-10a): Rugged mossy karst cliff anchor shoulder directly behind `liftcable`'s
-  // timber gallows bracket (78.35..80.2 H, 127.5 H) so the iron bolt plate & brace seat solidly into rock!
-  b.piece("play", "cliffcorbel", h(78.75), h(128.35), { w: 112, h: 58, solid: true }, { z: 1.5, reflect: false, seed: 7919 * 625 });
+  // Compact dark-slate stone corbel bolt-pad tucked flush onto the massif shoulder behind liftcable's gallows bracket (0 grass cap, 0 cut!)
+  b.piece("play", "cliffcorbel", h(78.65), h(127.85), { w: 86, h: 42, solid: true }, { z: 1.5, reflect: false, seed: 7919 * 625 });
 
   // --- the village at the foot: ONE unified terraced karst cliff mass spanning both the village
   // platform (VILLAGE_X0..FOOT_X) and the climbing right ramp (FOOT_X..110 H) — zero vertical seam!
@@ -249,13 +249,18 @@ export function shiraito(b: WorldBuilder): void {
     p: { mw: 0, mh: 0, w: 66, drop: h(2.8), canalSpill: true, quayH: HARBOUR_Y - QUAY_Y, outletX: 6 },
     frames: 4, fps: 10, reflect: false, seed: 7919 * 539,
   });
-  // Round 71 (W-HUNT-71-09): Mossy stone catch-basin boulders & foam lip seated behind Hoài Phố's sandstone quay curb
-  // directly under the 81.6 H roaring waterfall plunge (breaks the flat horizontal curb cut; explicit seed -> 0 reseed!)
-  b.piece("play", "op.heap", VILLAGE_X0 - h(1.48), QUAY_Y + 4, {
-    w: 138,
-    plan: [[0.04, 0.42, 34, 0.28], [0.28, 0.72, 26, 0.34], [0.60, 0.96, 32, 0.26]],
-    spray: [[0.50, 18, 28]],
-  }, { z: 0.5, reflect: false, seed: 7919 * 540 });
+  // Round 72 (W-HUNT-72-08 #1): Render mossy stone catch-basin boulders as a `b.sprite` AFTER `shiraito-cascade-foot-flow`
+  // so they draw cleanly IN FRONT of the roaring 81.6 H waterfall base behind Hoài Phố's sandstone quay curb (explicit seed -> 0 reseed!)
+  b.sprite({
+    id: "shiraito-cascade-catch-basin", plane: "play", kind: "op.heap",
+    x: VILLAGE_X0 - h(1.68), y: QUAY_Y + 3,
+    p: {
+      w: 168,
+      plan: [[0.02, 0.38, 46, 0.24], [0.24, 0.64, 34, 0.30], [0.54, 0.98, 44, 0.24]],
+      spray: [[0.50, 22, 34]],
+    },
+    frames: 1, fps: 1, reflect: false, seed: 7919 * 540,
+  });
   // Mossy cliff-foot boulder embankment & fern talus layered continuously across the ENTIRE visible
   // left cliff-to-quay seam (65.5..72.5 H, well clear of lift-low at 75.2 H) so zero flat grey-to-gold cut shows!
   b.piece("play", "op.heap", HARBOUR_X0 + h(0.18), QUAY_Y + 6, {
@@ -352,7 +357,7 @@ export function shiraito(b: WorldBuilder): void {
   // so live swaying eave-lantern sprites swing ghost-free in the chasm breeze!)
   b.piece("play", "tsuji.house", h(85.85), footY, { w: 208, h: 206, variant: 5, noLanterns: true, noNoren: true }, { z: 2 });
   b.piece("play", "op.barrel", h(87.15), footY, { h: 34, ladle: true }, { z: 2, seed: 7919 * 555 });
-  b.piece("play", "crate", h(87.55), footY, { w: 34, h: 30 }, { z: 2, seed: 7919 * 557 });
+  b.piece("play", "op.crate", h(87.55), footY, { w: 34, h: 30 }, { z: 2, seed: 7919 * 557 });
   b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8 });
   // Carved mossy granite & cedar mill-race sluice connecting the waterwheel tailrace directly to the cliff-edge waterfall lip (palace #352/#355)
   b.piece("play", "millrace", VILLAGE_X0 - h(0.82), footY, { wheelX: h(1.42), w: 66 }, { z: 0.5, seed: 7919 * 569 });

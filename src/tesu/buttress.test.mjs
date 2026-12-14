@@ -3344,3 +3344,47 @@ test("Round 71 W50: 5 NB3 hero assets (Lift Tower, Crag/Torii Islets, Stands, Ca
   for (let x = 0; x < jarBuf.w; x++) if (jarBuf.get(x - 12, -15) !== 0) neckPx++;
   assert.ok(neckPx >= 4, `W50 op.jar paints solid neck connecting belly to cloth cap (neckPx=${neckPx})`);
 });
+
+test("Round 72 W51: Strict 0-deg flat-2D NB3 Gate Road portals, River Sampans, Shiraito 0.5x lift anchor & Hoai Pho waterfall catch-basin draw-order", () => {
+  // 1. All 4 new world-art Round 72 flat-2D NB3 assets + flattened Hoai Pho shophouses are lossless zero-EXIF VP8L
+  for (const [base, count] of [
+    ["/art/parts/gateroad-ryobu-torii/", 1],
+    ["/art/parts/gateroad-paifang/", 1],
+    ["/art/parts/gateroad-tunnel-torii/", 1],
+    ["/art/parts/river-sampan-flat/", 1],
+    ["/art/parts/hoaipho-shophouse/", 4],
+    ["/art/parts/hoaipho-bg-shophouse/", 1],
+  ]) {
+    assertLosslessPart(base, count);
+  }
+
+  const world = buildWorld();
+
+  // 2. All 5 Gate Road 3/4 procedural portals suppressed via artReplaced:true and replaced on front plane by strict 0-deg NB3 portals
+  const gatePieces = world.pieces.filter((p) => p.kind === "op.gate");
+  assert.equal(gatePieces.length, 10, `W51 5 Gate Road portals keep 10 play+front seed slots (got ${gatePieces.length})`);
+  for (const gp of gatePieces) assert.equal(gp.p.artReplaced, true, `W51 op.gate at x=${gp.x} suppressed cleanly`);
+  for (const id of ["gate-art-ryobu", "gate-art-paifang", "gate-art-tunnel-0", "gate-art-tunnel-1", "gate-art-tunnel-2"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "front" && sp.kind === "frames", `W51 ${id} placed on front plane for 2.5D walk-through depth`);
+  }
+
+  // 3. Shared flat-2D river-sampan-flat wired across Kagami (90.2 H) & all 4 Hoai Pho sampans
+  const kagBoat = world.sprites.find((s) => s.id === "kagami-moored-sampan");
+  assert.ok(kagBoat && kagBoat.plane === "front" && kagBoat.reflect === true && kagBoat.p?.sets?.[0]?.base === "/art/parts/river-sampan-flat/", "W51 Kagami moored sampan uses flat-2D river-sampan-flat with live reflection");
+  const hpSampans = world.sprites.filter((s) => s.id.startsWith("hp-sampan-") && s.kind === "frames");
+  assert.equal(hpSampans.length, 4, "W51 all 4 Hoai Pho moored sampans present");
+  for (const sp of hpSampans) assert.equal(sp.p?.sets?.[0]?.base, "/art/parts/river-sampan-flat/", `W51 ${sp.id} uses flat-2D river-sampan-flat`);
+
+  // 4. Shiraito 0.5x lift bracket continuous massif shoulder + Hoai Pho waterfall catch-basin sprite AFTER shiraito-cascade-foot-flow
+  const liftCorbel = world.pieces.find((p) => p.plane === "play" && p.kind === "cliffcorbel" && p.seed === 7919 * 625);
+  assert.ok(liftCorbel && liftCorbel.p.solid === true && (liftCorbel.minLevel ?? 0) <= 0.45, "W51 Shiraito lift-bracket corbel visible at 0.5x zoom (zero floating grass block)");
+  const fallIdx = world.sprites.findIndex((s) => s.id === "shiraito-cascade-foot-flow");
+  const basinIdx = world.sprites.findIndex((s) => s.id === "shiraito-cascade-catch-basin");
+  assert.ok(fallIdx >= 0 && basinIdx > fallIdx, `W51 shiraito-cascade-catch-basin draws AFTER shiraito-cascade-foot-flow (${basinIdx} > ${fallIdx})`);
+  // 5. Dex #1004 ground-layering parity: wpass-hero-crag-pine & Gate Road cliffside pines use under:true behind op.rock turf/road
+  for (const id of ["wpass-hero-crag-pine", "gate-pine-west", "gate-pine-terrace"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.under === true, `W51 ${id} uses under:true so op.rock grass/road hides bottom seam`);
+  }
+});

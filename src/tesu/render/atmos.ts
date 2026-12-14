@@ -512,16 +512,20 @@ void main() {
   float dzz = 600.0 * uCell / max(4.0, (q.y - uHz) * s);
   float rippleVis = 1.0 / (1.0 + max(0.0, dzz - 3.5) * 0.22);
   float zSoft = smoothstep(0.14, 0.55, uZ);
-  // (round 6 + Round 68 W-HUNT-03) Horizontal perspective breeze patches fixed on the water (parallel to
-  // the horizon with gentle <=1px organic undulation — eliminating the old diagonal 1px white ruler scratches)
+  // (round 6 + Round 68/72 W-HUNT-72-06) Horizontal perspective breeze patches fixed on the water:
+  // strictly ordered smoothstep edges (w >= 0.14 -> w - 0.04 < w + 0.02 always!) with horizontal
+  // attenuation applied outside smoothstep so D3D11/ANGLE never hits smoothstep(edge0 >= edge1) UB
+  // that caused razor-sharp constant-x3 diagonal/vertical seams in Kagami (02c/03a/03b/04a) & Hoai Pho (13d)!
   float band = 0.0;
   if (uNear.z > 0.0 && r > 0.45) {
     float phase = r * 3.8 + 0.09 * vnoise(vec2(x3 / 360.0 + t * 0.012, 2.3)) + 0.05 * vnoise(vec2(x3 / 120.0 - t * 0.016, 7.1));
     float row = floor(phase);
-    float along = vnoise(vec2(x3 / 420.0 + row * 3.7 - t * 0.010, row));
-    float w = (0.14 + 0.10 * hash2(vec2(row, 4.4))) * smoothstep(0.44, 0.78, along);
+    float along = vnoise(vec2(x3 / 420.0 + row * 3.7 - t * 0.010, row)) * 0.72
+                + vnoise(vec2(x3 / 150.0 + row * 1.9 + t * 0.014, row + 4.3)) * 0.28;
+    float alongMask = smoothstep(0.38, 0.78, along);
+    float w = 0.14 + 0.10 * hash2(vec2(row, 4.4));
     float fph = fract(phase);
-    float bandEnv = smoothstep(0.0, 0.04, fph) * (1.0 - smoothstep(max(0.05, w - 0.04), w + 0.01, fph));
+    float bandEnv = smoothstep(0.0, 0.04, fph) * (1.0 - smoothstep(w - 0.04, w + 0.02, fph)) * alongMask;
     band = bandEnv * step(0.45, hash2(vec2(row, 9.1))) * smoothstep(0.48, 0.92, r) * uNear.z * smoothstep(0.18, 0.48, uZ);
   }
   // (Round 71 W-HUNT-71-07 #1) Smooth 2-octave horizontal breeze-ruffle field — replaces coarse stepd(ruff, 3.0)
@@ -648,7 +652,7 @@ void main() {
       if (aN1 < 0.5 && aN2 < 0.5) {
         // Warm timber planks (r > b) or hanging olive-green deck moss (g*0.92 > b) — never blue/hazed distant mountains
         float warmDeck = smoothstep(0.03, 0.13, max(rawRefl.r, rawRefl.g * 0.92) - rawRefl.b);
-        float spanEnv = smoothstep(30.0, 40.0, dPlayW) * smoothstep(88.0, 74.0, dPlayW);
+        float spanEnv = smoothstep(30.0, 40.0, dPlayW) * (1.0 - smoothstep(74.0, 88.0, dPlayW));
         openSpanDeck = warmDeck * spanEnv * (1.0 - wideK);
       }
     }
@@ -709,7 +713,7 @@ void main() {
         // Soft 1-cell horizontal ripple streaks bridging the reflected quay coping lip into the waterfall pillar
         float lipWave = 0.5 + 0.5 * sin(zz * 0.78 + x3 * 0.03 + t * 1.5);
         float dash = smoothstep(0.32, 0.70, vnoise(vec2(x3 / 24.0 + t * 0.06, zz / 3.2)));
-        float lipBand = smoothstep(84.0 * uCell, 108.0 * uCell, dPlay) * smoothstep(142.0 * uCell, 116.0 * uCell, dPlay);
+        float lipBand = smoothstep(84.0 * uCell, 108.0 * uCell, dPlay) * (1.0 - smoothstep(116.0 * uCell, 142.0 * uCell, dPlay));
         float blend = clamp(wfW * 0.24, 0.0, 0.48) * lipBand * (0.35 + 0.65 * lipWave * dash);
         refl = mix(refl, max(refl, wfCol * vec3(0.92, 0.98, 1.0)), blend);
       }
@@ -740,7 +744,7 @@ void main() {
         float curLum = dot(refl, vec3(0.299, 0.587, 0.114));
         float pLum = dot(pCol, vec3(0.299, 0.587, 0.114));
         if (curLum > pLum) {
-          float fadeOut = smoothstep(110.0 * uCell, 36.0 * uCell, dPlay);
+          float fadeOut = 1.0 - smoothstep(36.0 * uCell, 110.0 * uCell, dPlay);
           float tailMix = clamp(pW * 0.46, 0.0, 0.68) * fadeOut;
           refl = mix(refl, pCol, tailMix);
         }
@@ -756,7 +760,7 @@ void main() {
       if (texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN1), 0).a < 0.5
        && texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN2), 0).a < 0.5) {
         float warmSmear = smoothstep(0.025, 0.12, max(refl.r, refl.g * 0.92) - refl.b);
-        float spanEnv2 = smoothstep(30.0, 40.0, dPlayW2) * smoothstep(104.0, 82.0, dPlayW2);
+        float spanEnv2 = smoothstep(30.0, 40.0, dPlayW2) * (1.0 - smoothstep(82.0, 104.0, dPlayW2));
         openSpanDeck = max(openSpanDeck, warmSmear * spanEnv2 * (1.0 - wideK));
       }
     }
@@ -935,12 +939,13 @@ void main() {
   // gentle sideways-drifting sunlit wavelets — dy = 1 art cell, dx = 3..7 art px, ZERO radial camera-dashing lines!)
   float lum = dot(refl, vec3(0.3, 0.55, 0.15));
   float xArt = pc.x + floor(uCx * s / uCell + 0.5);
-  // (kagami9 r1, W1-12) the one sun's path on the water: world-anchored constant lane spacing
+  // (kagami9 r1, W1-12 + Round 72 W-HUNT-72-06) the one sun's path on the water: wide noise-broken Gaussian falloff
   float sunPath = 0.0;
   if (uSunW.z > 0.0) {
-    float hw = mix(40.0, 240.0, smoothstep(0.05, 1.6, r)) * (0.8 + 0.4 * vnoise(vec2(zz / 6.0, 8.8)));
-    float dxs = (q.x - uSunW.x + 0.3 * hw * (vnoise(vec2(zz / 3.0, 4.1)) - 0.5)) / hw;
-    sunPath = exp(-dxs * dxs * 2.0) * uSunW.z;
+    float sunWave = vnoise(vec2(zz / 6.0, 8.8)) * 0.65 + vnoise(vec2(x3 / 180.0 + t * 0.02, zz / 14.0 + 3.1)) * 0.35;
+    float hw = mix(64.0, 340.0, smoothstep(0.05, 1.6, r)) * (0.78 + 0.48 * sunWave);
+    float dxs = (q.x - uSunW.x + 0.38 * hw * (vnoise(vec2(zz / 3.5, 4.1)) - 0.5)) / hw;
+    sunPath = exp(-dxs * dxs * 1.4) * uSunW.z;
   }
   float glVis = smoothstep(0.24, 0.55, uZ) * rippleVis;
   float sPrev = (q.y - uCell / uLens - uHz) / denom;
@@ -949,7 +954,7 @@ void main() {
     float zzPrev = 600.0 * (1.0 / sPrev - 1.0 / uZ + 1.0);
     float dzRow = zzPrev - zz;
     float gcz = floor(zz / gz);
-    float laneFade = smoothstep(gz * 0.95, gz * 0.25, dzRow);
+    float laneFade = 1.0 - smoothstep(gz * 0.25, gz * 0.95, dzRow);
     if (dzRow > 0.0 && laneFade > 0.01 && floor(zzPrev / gz) != gcz) {
       float gw = 15.0 + 13.0 * hash2(vec2(gcz * 1.73 + 11.3, 4.17));
       float gxOff = 137.0 * hash2(vec2(gcz * 2.31 + 5.7, 9.43));
@@ -962,23 +967,23 @@ void main() {
       float gl = hash2(vec2(gcx * 2.13 + glTick * 0.71, gcz * 4.37 + glTick * 1.93));
       float dashPx = 3.0 + 4.5 * hash2(vec2(gcx * 3.11 + 2.7, gcz * 1.97));
       float dashW = min(0.55, dashPx / gw);
-      float glBand = uNear.z <= 0.0 ? 1.0 : max(smoothstep(0.55, 0.92, band), smoothstep(0.62, 0.36, k) * 0.65);
+      float glBand = uNear.z <= 0.0 ? 1.0 : max(smoothstep(0.55, 0.92, band), (1.0 - smoothstep(0.36, 0.62, k)) * 0.65);
       float glOn = mix(1.0, 0.958 - 0.024 * k * lum, glVis);
       if (gl > glOn && glBand > 0.01 && gxf > 0.14 && gxf < 0.14 + dashW) {
         c = mix(c, uGlint, 0.65 * glVis * laneFade * glBand);
       }
     }
   }
-  if (sunPath > 0.01) {
-    // (Round 71 W-HUNT-71-07 #1) Soft noise-broken sunlit sheen (eliminates sharp diagonal 3-step cone cut in open water)
-    float sunWob = 0.76 + 0.24 * vnoise(vec2(x3 / 54.0 + t * 0.04, zz * 0.08));
-    c = mix(c, vec3(0.96, 0.95, 0.89), 0.13 * sunPath * (1.0 - 0.4 * k) * sunWob);
+  if (sunPath > 0.005) {
+    // (Round 71+72 W-HUNT-72-06) Wide organic 2-octave noise-broken sunlit sheen (zero diagonal cone cut in open water)
+    float sunWob = 0.68 + 0.32 * (vnoise(vec2(x3 / 72.0 + t * 0.03, zz * 0.06)) * 0.65 + vnoise(vec2(x3 / 28.0 - t * 0.04, zz * 0.16 + 2.4)) * 0.35);
+    c = mix(c, vec3(0.96, 0.95, 0.89), 0.12 * sunPath * (1.0 - 0.4 * k) * sunWob);
     if (r > 0.42 && sPrev > 0.0 && glVis > 0.02) {
       float zA = 600.0 * (1.0 / sPrev - 1.0 / uZ + 1.0);
       float dzSun = zA - zz;
       // constant world-depth lane spacing so lanes never slide or strobe as zoom changes
       float LW = 9.0;
-      float glFade = smoothstep(LW * 0.95, LW * 0.25, dzSun) * glVis;
+      float glFade = (1.0 - smoothstep(LW * 0.25, LW * 0.95, dzSun)) * glVis;
       float lane = floor(zz / LW);
       if (dzSun > 0.0 && glFade > 0.01 && floor(zA / LW) != lane) {
         float lenD = 12.0 + 12.0 * hash2(vec2(lane * 1.43, 5.1)) * hash2(vec2(lane * 2.11, 6.3));
@@ -995,8 +1000,9 @@ void main() {
       }
     }
   }
-  // (round 6 + Round 68 W-HUNT-03) soft horizontal breeze patches (never bright diagonal ruler scratches)
-  c = mix(c, mix(uShallow, uHaze, 0.45), 0.07 * band * step(0.48, vnoise(vec2(x3 / 34.0 + t * 0.25, zz * 0.35))));
+  // (round 6 + Round 68/72 W-HUNT-72-06) soft horizontal breeze patches (smooth noise, zero hard step cutoff)
+  float bandWisp = smoothstep(0.32, 0.74, vnoise(vec2(x3 / 44.0 + t * 0.18, zz * 0.28)));
+  c = mix(c, mix(uShallow, uHaze, 0.45), 0.07 * band * bandWisp);
   // graduated azure-to-emerald-cyan shoreline depth transition + painterly wide-zoom water life
   float wideAmt = 1.0 - smoothstep(0.10, 0.44, uZ);
   {
@@ -1029,7 +1035,7 @@ void main() {
     float laneVal = w1 * 0.64 + w2 * 0.36;
     float waterMask = smoothstep(0.09, 0.36, r);
     float crest = smoothstep(0.52, 0.76, laneVal) * waterMask * wideAmt;
-    float trough = smoothstep(0.48, 0.24, laneVal) * waterMask * wideAmt;
+    float trough = (1.0 - smoothstep(0.24, 0.48, laneVal)) * waterMask * wideAmt;
     c = mix(c, mix(uShallow, uGlint, 0.46), quant(crest * 0.42, 4.0, dpc));
     c = mix(c, mix(c * vec3(0.78, 0.89, 1.04), uDeep, 0.36 * (1.0 - 0.8 * wideK)), quant(trough * 0.38, 4.0, dpc));
     // soft luminous sunlit shimmer ribbons drifting gently under the sun
@@ -1092,14 +1098,20 @@ void main() {
     fog = min(1.0, fog + 0.22 * under * (1.0 - smoothstep(0.05, 0.6, r)));
   }
   c = mix(c, haze, quant(fog * (1.0 - 0.6 * foot), 6.0, dpc));
-  // (Round 4 + Round 70/71, Western Pass & Citadel East-Bay seams) broad organic horizontal-tongue alpha feathers
-  // along BOTH far-west (westDist < 420) and unheld far-east (eastDist < 540, under NB3 bg-karst-waterfall-citadel!)
-  // so reflective Kagami mirror water melts seamlessly into op.sea with ZERO hard curved cutoff!
+  // (Round 4 + Round 70/71/72 W-HUNT-72-06, Western Pass & Citadel East-Bay seams) broad organic multi-octave
+  // alpha + tint feathers along BOTH far-west (westDist < 980, smooth westGate) and unheld far-east
+  // (eastDist < 540, under NB3 bg-karst-waterfall-citadel!) so reflective Kagami mirror water melts seamlessly
+  // into op.sea with ZERO hard diagonal cutoff!
   float wa = 1.0;
-  if (uStill > 0.8 && (r < 0.98 || x3 < 3840.0) && westDist < 420.0) {
-    float wNoise = (vnoise(vec2(x3 / 64.0, r * 9.5)) - 0.5) * 165.0 + (vnoise(vec2(x3 / 18.0, r * 28.0)) - 0.5) * 44.0;
-    float wf = clamp((westDist + wNoise) / 360.0, 0.0, 1.0);
-    wa = wf * wf * (3.0 - 2.0 * wf);
+  float westGate = 1.0 - smoothstep(3800.0, 4280.0, x3) * smoothstep(0.92, 1.18, r);
+  if (uStill > 0.8 && westGate > 0.01 && westDist < 980.0) {
+    float wNoise = (vnoise(vec2(x3 / 140.0, r * 5.2)) - 0.5) * 320.0
+                 + (vnoise(vec2(x3 / 52.0,  r * 14.5 + 3.1)) - 0.5) * 115.0
+                 + (vnoise(vec2(x3 / 18.0,  r * 32.0 + 7.4)) - 0.5) * 34.0;
+    float wf = clamp((westDist + wNoise) / 820.0, 0.0, 1.0);
+    float wAlpha = mix(1.0, wf * wf * (3.0 - 2.0 * wf), westGate);
+    c = mix(mix(uBody, uShallow, 0.52), c, smoothstep(0.08, 0.90, wAlpha));
+    wa = wAlpha;
     if (wa <= 0.01) discard;
   }
   if (uStill > 0.8 && !held && r < 0.98 && eastDist < 540.0) {

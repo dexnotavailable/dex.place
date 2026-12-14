@@ -456,8 +456,8 @@ export const desk = definePainter<DeskP>("hall.desk", {
     // --- on the counter, left to right: the desk lamp, the bell, the open ledger, the brush pot, (her),
     // the ink stone, Hanko's seal and its red ink pad
     const top = -T;
-    // the desk lamp: a lacquer stand, a glowing paper shade
-    {
+    // the desk lamp: a lacquer stand, a glowing paper shade (suppressed when NB3 curio cabinet owns its own glowing brass lantern!)
+    if (!p.cubbiesReplaced) {
       const lx0 = 4, lx1 = 20, sh0 = top - 0.38 * H, sh1 = top - 7;
       rect(c, 10, sh1, 14, top, (X, Y, lx, ly) => mt(M.lacq, face(lf.get(lx, ly).k, side, (lx - 12) / 2, 0) * 0.6, X, Y, 0.1, 1));
       box(c, lf, side, 6, top - 3, 18, top, M.lacq, 3, 0.1, 1, 1, 0);
@@ -538,6 +538,8 @@ export interface DonationP {
   ped?: number;
   /** The main box: coins and offerings at its foot, the placard and the coin dropping in. */
   main?: boolean;
+  /** Round 72 (W-HUNT-72-04): Suppress procedural main offering pavilion when strict 0-deg NB3 sprite owns it! */
+  artReplaced?: boolean;
   at?: At;
 }
 
@@ -811,6 +813,10 @@ export const donation = definePainter<DonationP>("hall.donation", {
     return [-0.3 * H, -(p.ped ?? 0) - p.h - 0.55 * H, p.w + 0.3 * H, 6];
   },
   paint(c, p) {
+    if (p.artReplaced) {
+      contact(c, -2, p.w + 2, 0.85);
+      return;
+    }
     const lf = new LitField(HALL_LIGHT, p.at, 6);
     if (p.main && !p.ped) {
       offeringStage(c, lf, p);

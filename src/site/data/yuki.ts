@@ -84,13 +84,13 @@ export const YUKI_SHOTS: readonly YukiShot[] = [
     alt: "Screenshot of the YUKI for Windows desktop app showing the sidebar, Studio launcher, mascot header, and chat composer.",
   },
   {
-    id: "composer",
-    src: "/site/yuki/app-composer.webp",
-    w: 960,
-    h: 600,
-    label: "Prompt & tools",
-    caption: "Switch between local and cloud modes or launch code, image, search, and video tools from the prompt bar.",
-    alt: "Close-up of the YUKI desktop composer showing the Balanced model picker and code, image, search, and video tool buttons.",
+    id: "packs",
+    src: "/site/yuki/site-packs.webp",
+    w: 1280,
+    h: 800,
+    label: "Credit packs",
+    caption: "Local models stay free forever; optional pay-once Standard, Pro, and Ultra cloud packs have no subscription.",
+    alt: "Screenshot of the yukiai.app Credit Packs section showing Standard ($10), Pro ($25), and Ultra ($55) pay-once cloud packs.",
   },
 ];
 

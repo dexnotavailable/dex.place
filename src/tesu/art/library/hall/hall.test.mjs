@@ -2020,3 +2020,36 @@ test("Round 71 P51: NB3 4-frame Imperial Stands, NB3 Hanko Curio Cabinet, Prow S
   const ghostPier = w.pieces.find((p) => p.plane === "front" && p.kind === "court.buttress" && p.p.kind === "pier");
   assert.equal(ghostPier, undefined, "P51 translucent ghost front pier retired cleanly");
 });
+
+test("Round 72 P52: Strict 0-deg flat-2D NB3 Hall Moon Gate diorama & Offering Pavilion, Prize Court banners behind stands & zero-3/4 floor contact AO", () => {
+  const w = buildWorld();
+
+  // 1. Both new Hall NB3 flat-2D assets are lossless zero-EXIF VP8L with valid manifests
+  for (const base of ["/art/parts/hall-moongate-diorama-flat/", "/art/parts/hall-offering-pavilion-flat/"]) {
+    const dir = new URL(`../../../../../public${base}`, import.meta.url);
+    assert.ok(existsSync(new URL("manifest.json", dir)), `P52 ${base}manifest.json exists`);
+    const buf = readFileSync(new URL("00.webp", dir));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${base}00.webp: RIFF`);
+    assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${base}00.webp: WEBP`);
+    assert.ok(buf.includes(Buffer.from("VP8L")), `${base}00.webp: lossless VP8L`);
+    for (const bad of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(bad)), `${base}00.webp: zero ${bad}`);
+  }
+
+  // 2. Moon Gate NB3 diorama & Offering Pavilion NB3 wired cleanly; legacy Hanko desk-lamp & near-brazier dot smoke hidden
+  const mg = w.sprites.find((s) => s.id === "hall-moongate-diorama-art");
+  const ofp = w.sprites.find((s) => s.id === "hall-offering-pavilion-art");
+  const mainDon = w.pieces.find((p) => p.kind === "hall.donation" && p.p.main === true);
+  assert.ok(mg && mg.kind === "frames" && mg.p?.sets?.[0]?.base === "/art/parts/hall-moongate-diorama-flat/", "P52 Moon Gate NB3 diorama sprite wired");
+  assert.ok(ofp && ofp.kind === "frames" && ofp.p?.sets?.[0]?.base === "/art/parts/hall-offering-pavilion-flat/", "P52 Offering Pavilion NB3 sprite wired");
+  assert.equal(mainDon?.p.artReplaced, true, "P52 procedural main offering box suppressed cleanly");
+  assert.equal(w.sprites.find((s) => s.id === "hall-smoke-near-brazier")?.hidden, true, "P52 144.4 H vertical dot smoke column suppressed");
+
+  // 3. Prize Court festival banners spliced cleanly BEFORE NB3 `stands` & colliding ring court.newels retired
+  const standsIdx = w.sprites.findIndex((s) => s.id === "stands");
+  for (let i = 0; i < 4; i++) {
+    const bIdx = w.sprites.findIndex((s) => s.id === `court-banner-${i}`);
+    assert.ok(bIdx >= 0 && bIdx < standsIdx, `P52 court-banner-${i} renders behind NB3 stands (${bIdx} < ${standsIdx})`);
+  }
+  const activeNewels = w.pieces.filter((p) => p.kind === "court.newel" && (p.minLevel ?? 0) < 50);
+  assert.equal(activeNewels.length, 0, `P52 colliding ring court.newel boxes retired cleanly (got ${activeNewels.length})`);
+});

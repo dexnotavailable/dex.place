@@ -94,7 +94,7 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       }
       if (!p.frontSolidOnly && (ly < top - 3 || ly > foot + (rough > 0 ? rough * 0.4 : 0))) return 0;
       if (p.frontSolidOnly) {
-        if (ly < m0 - 16 || !inMasonry || ly > ty) return 0;
+        if (ly < m0 - 16 || !inMasonry || ly > ty + 8) return 0;
         const [b0, b1, solid] = bayAt(lx);
         if (!solid) return 0;
         // Round 71 Pass 2 (W-HUNT-71-05): Shield the ring-platform kerb band (`m0 - 16 .. m0 + 9`) strictly over

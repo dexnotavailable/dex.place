@@ -643,9 +643,9 @@ function paintIslet(c: PaintCtx, p: IsletP): void {
     const xs = [-0.42, -0.33, -0.08, 0.02, 0.1, 0.38];
     const hs = [46, 30, 58, 22, 40, 16];
     const posts = xs.map((u, i) => ({ x: u * w + (hash1(i, seed + 5) - 0.5) * 6, hh: hs[i]! * (0.85 + 0.3 * hash1(i, seed + 6)), wd: 3.5 + 2.5 * hash1(i, seed + 7), lean: (hash1(i, seed + 8) - 0.5) * 3, broken: i === 2 || i === 5 }));
-    // low bases of mud and small blocks under the two groups of posts, the lake between them
-    isletBase(c, w * -0.37, w * 0.32, 9, 3, seed + 60);
-    isletBase(c, w * 0.02, w * 0.38, 11, 4, seed + 61);
+    // Round 72 (W-HUNT-72-07): Substantial wet mossy limestone boulder bases under the ruined piling groups
+    isletBase(c, w * -0.37, w * 0.36, 14, 5, seed + 60);
+    isletBase(c, w * 0.02, w * 0.42, 16, 6, seed + 61);
     for (const [i, q] of posts.entries()) mudHump(c, q.x, q.wd * 0.9 + 3 + 3 * hash1(i, seed + 9), 1 + 1.6 * hash1(i, seed + 10), seed + 40 + i);
     reedPatch(c, -w * 0.38, w * 0.22, 22, 14, seed + 2);
     reedPatch(c, -w * 0.02, w * 0.16, 18, 9, seed + 3);
@@ -702,7 +702,9 @@ function paintIslet(c: PaintCtx, p: IsletP): void {
       }
       return;
     }
-    paintIsland(c, w * 0.08, w * 0.42, kh, seed + 1, 0, 1.4);
+    // Round 72 (W-HUNT-72-07): Substantial wet mossy stone mound anchoring the reedbed stone lantern
+    paintIsland(c, w * 0.08, w * 0.46, Math.max(12, kh + 3), seed + 1, 0.35, 1.3);
+    isletBase(c, w * 0.08, w * 0.48, Math.max(9, kh), 4, seed + 51);
     reedPatch(c, -w * 0.22, w * 0.55, 34, 46, seed + 2);
     lantern(c, lx0, ly0, 30);
     reedPatch(c, w * 0.32, w * 0.4, 30, 30, seed + 3);

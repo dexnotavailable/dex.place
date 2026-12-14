@@ -12,7 +12,7 @@
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { M, clamp, fbm, hash, line, rect, tn, type Ramp } from "./kit.ts";
+import { M, clamp, hash, line, rect, tn, type Ramp } from "./kit.ts";
 import { chain2, lut, tint } from "./tint.ts";
 
 /**
@@ -36,66 +36,33 @@ export interface ShadowsP {
   casters: Caster[];
 }
 
-function inside(cs: readonly Caster[], x: number, z: number, pen: number): number {
-  // the deepest the point lies inside any caster, in px (negative: outside, by that much)
-  let best = -Infinity;
-  for (const k of cs) {
-    let d: number;
-    if ("box" in k) {
-      const [x0, x1, z0, z1] = k.box;
-      if (z < z0 - pen || z > z1 + pen) continue;
-      d = Math.min(x - x0, x1 - x, (z - z0) * 2, (z1 - z) * 2);
-    } else if ("disc" in k) {
-      const [cx, cz, r] = k.disc;
-      d = r - Math.hypot(x - cx, z - cz);
-    } else {
-      const [bx, w, z0, z1] = k.rod;
-      if (z < z0 || z > z1) continue;
-      d = w / 2 - Math.abs(x - bx);
-    }
-    if (d > best) best = d;
-  }
-  return best;
-}
+// (Round 72 W-HUNT-72-02: slanted 3/4 vertical-wall projection retired; flat 0-deg floor contact AO uses `feet` directly!)
 
 export const courtShadows = definePainter<ShadowsP>("court.shadows", {
   bounds(p) {
     return [0, -p.band - 0.4 * 96, p.w, 3];
   },
   paint(c, p) {
-    // (hall loop round 2, W2-10) side-on: the floor is a line, the band behind it is the podium's face
-    // (court-stone.ts). The sun is up and to the left and a little in front, so a thing on the walk line
-    // throws its shadow onto that face shifted right by WX and down by WZ (the face stands that far
-    // behind): a wall point (x, z) is in shadow when (x - WX, z + WZ) lies inside a caster. On the walk
-    // line itself only the contact shadow shows: a thin dark sliver running right from every foot.
-    const WX = 0.46 * 96, WZ = 0.24 * 96;
+    // Round 72 (W-HUNT-72-02 / Dex #987 Zero-3/4 Flat-2D): Pure 0-deg flat ground-line contact AO only
+    // (ly in [-3..1]) — ZERO slanted 3/4 floor shadows stamped upward across vertical parapet stone walls!
     void p.reach; void p.slant;
-    const one = lut("day", 1), two = lut("day", 2), three = lut("day", 3);
+    const one = lut("day", 1), two = lut("day", 2);
     const feet: [number, number][] = [];
     for (const k of p.casters) {
       if ("box" in k && k.box[2] <= 1) feet.push([k.box[0], k.box[1]]);
       if ("rod" in k && k.rod[2] <= 1) feet.push([k.rod[0] - k.rod[1] / 2, k.rod[0] + k.rod[1] / 2]);
     }
-    // only the podium (its haze stone), the ring's kerb and their moss take it: never what stands in front
     const paving = new Set<number>([...P.karst, ...P.earth, ...P.moss]);
-    tint(c, 0, -p.band - 0.4 * 96, p.w, 1, (X, Y, lx, ly) => {
+    tint(c, 0, -3, p.w, 1, (X, Y, lx, ly) => {
       if (!paving.has(c.buf.get(X, Y))) return null;
       const z = -ly;
-      let n = 0;
-      // the face: the casters' silhouettes thrown back onto it, a hard core and a one-px penumbra
-      // broken by the stone's grain
-      const grit = (fbm(lx * 0.23, ly * 0.23, 31, 2) - 0.5) * 1.4;
-      const d = inside(p.casters, lx - WX, z + WZ, 1) + grit;
-      if (d > 1) n = 2;
-      else if (d > -1) n = 1;
-      // the contact line on the walk line: right at a foot and running right from it
-      if (z < 4) {
-        for (const [a, b] of feet) {
-          if (lx > a - 1 && lx < b + 4 + (4 - z) * 2) { n = Math.max(n, 1) + (z < 2 && lx < b + 3 ? 1 : 0); break; }
+      if (z < 0 || z > 3) return null;
+      for (const [a, b] of feet) {
+        if (lx >= a - 1 && lx <= b + 3) {
+          return z < 1.6 && lx <= b + 1 ? two : one;
         }
       }
-      if (n >= 3) return three;
-      return n === 2 ? two : n === 1 ? one : null;
+      return null;
     });
   },
 });

@@ -9,6 +9,7 @@
 
 import { downloads, formatBytes, YUKI_SITE_URL, type RetiredEntry } from "../data/downloads.ts";
 import { projectHref, projects, type Project } from "../data/projects.ts";
+import { deepHead } from "./deep.ts";
 import { docsSection } from "./docs.ts";
 import { donateSection } from "./donate.ts";
 import { downloadsSection, retiredNote } from "./downloads.ts";
@@ -246,12 +247,24 @@ export function projectPage(p: Project): string {
 export function retiredProjectPage(r: RetiredEntry): string {
   const to = projects.find((p) => p.id === r.replacedBy);
   const href = to ? projectHref(to) : "/projects/";
+  const cta = to
+    ? `<a class="btn btn--yk btn--m" href="${esc(href)}"><span class="btn__label">Meet ${esc(to.name)}</span><span class="btn__ic">${icon("arrow", 2)}</span></a>`
+    : button({ href, label: "Projects", icon: "arrow", size: "m" });
   return (
     `<div class="page page--retired">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "projects", title: r.name, tone: "yellow", icon: "grid" }) +
-    `<p class="retired retired--page"><span class="retired__tag">Retired</span><span>${esc(r.name)} is retired. ${esc(to ? to.name : "Its successor")} replaces it.</span></p>` +
-    `<p class="retired__go">${button({ href, label: to ? `Meet ${to.name}` : "Projects", icon: "arrow", size: "m" })}</p>` +
+    deepHead({
+      tone: "yellow",
+      icon: "grid",
+      crumbs: [{ label: "Projects", href: "/projects/" }],
+      title: r.name,
+      face: "display",
+      after:
+        `<p class="retired retired--page"><span class="retired__tag">Retired</span><span>${esc(r.name)} is retired. ${esc(to ? to.name : "Its successor")} replaces it.</span></p>` +
+        `<p class="retired__go">${cta}</p>`,
+      place: "sky",
+      withHanko: true,
+    }) +
     `</div></div>`
   );
 }

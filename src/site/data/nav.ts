@@ -26,7 +26,7 @@ export interface NavItem {
 export const NAV: readonly NavItem[] = [
   { id: "projects", label: "Projects", anchor: "#projects", page: "/projects/", icon: "grid", tone: "yellow" },
   { id: "downloads", label: "Downloads", anchor: "#downloads", page: "/downloads/", icon: "download", tone: "mint" },
-  { id: "gallery", label: "Gallery", anchor: "#gallery", page: "/gallery/", icon: "frame", tone: "yellow" },
+  { id: "gallery", label: "Gallery", anchor: "#gallery", page: "/gallery/", icon: "frame", tone: "cyan" },
   { id: "donate", label: "Donate", anchor: "#donate", page: "/donate/", icon: "heart", tone: "magenta" },
   { id: "docs", label: "Docs", anchor: "#docs", page: "/docs/", icon: "book", tone: "cyan" },
   { id: "blog", label: "Blog", anchor: "#blog", page: "/blog/", icon: "page", tone: "cyan" },

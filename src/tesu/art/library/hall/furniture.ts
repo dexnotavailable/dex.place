@@ -30,14 +30,12 @@ function sideOf(lf: LitField, x: number, y: number): number {
   return clamp(lf.get(x, y).dx * 1.6, -1, 1);
 }
 
-/** A soft contact shadow where a foot meets the floor (a little above and below the line). */
+/** Crisp solid 2px ground contact seam where furniture meets Hall 1F floor (Round 72 W-HUNT-72-04: zero 4x4 Bayer floor skirt!). */
 function contact(c: PaintCtx, x0: number, x1: number, strength = 0.7): void {
-  const w = x1 - x0;
-  rect(c, x0 - 4, -5, x1 + 4, 2, (X, Y, lx, ly) => {
-    const u = (lx - x0) / w;
-    const edge = clamp(Math.min(u + 0.06, 1.06 - u) * 8, 0, 1);
-    const a = strength * edge * (ly > -2 ? 0.75 : 0.35);
-    return keep(X, Y, a) ? P.umber[5]! : 0;
+  if (strength <= 0) return;
+  rect(c, x0, -1, x1, 1, (_X, _Y, lx, ly) => {
+    if (lx < x0 + 1 || lx > x1 - 1) return ly >= 0 ? P.umber[4]! : 0;
+    return ly < 0 ? P.umber[4]! : P.umber[5]!;
   });
 }
 

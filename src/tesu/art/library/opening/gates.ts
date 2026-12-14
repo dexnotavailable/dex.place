@@ -76,7 +76,10 @@ export interface GateP {
    * on the road where it is, not on the level of the gate's middle (they floated over the road on
    * the downhill side and sank into it on the uphill side). Default level.
    */
+  /** Ground slope west & east of the gate's foot. */
   ground?: [number, number];
+  /** Round 72 (W-HUNT-72-01): Suppressed when strict 0-deg flat-2D NB3 portal sprite owns the silhouette! */
+  artReplaced?: boolean;
 }
 
 type Shade = (sx: number, sy: number, end: boolean, X: number, Y: number) => number;
@@ -376,7 +379,10 @@ export interface ToriiO {
   noGarland?: boolean;
   noLantern?: boolean;
   /** (round 7) The ground's slope west and east of the foot (GateP.ground). */
+  /** Ground slope west & east of the gate's foot. */
   ground?: [number, number];
+  /** Round 72 (W-HUNT-72-01): Suppressed when strict 0-deg flat-2D NB3 portal sprite owns the silhouette! */
+  artReplaced?: boolean;
 }
 
 /** The ground under a point dx along the road from a gate's foot, px below it. */
@@ -998,6 +1004,7 @@ export const gate = definePainter<GateP>("op.gate", {
     return toriiBounds({ span: p.span, h: p.h, pw, s: Math.max(0.07, Math.abs(p.turn ?? 0)), legs: p.legs, garland: p.garland, ground: p.ground });
   },
   paint(c, p) {
+    if (p.artReplaced) return;
     const pw = pwOf(p);
     const key = Math.round(p.key ?? c.seed);
     const s = turnOf(p, key);

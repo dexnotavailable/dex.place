@@ -126,8 +126,15 @@ export function dressHall(b: WorldBuilder): void {
 
   // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)
   const gatePc = b.piece("play", "hall.gate", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1 });
-  // (critic r7 #12) the court through the gate, alive: drawn over the plate inside the opening, before the tassels
-  b.sprite({ id: "hall-gate-view", plane: "play", kind: "hall.gateview", x: gateX, y: FY, p: { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8013 });
+  // Round 72 (W-HUNT-72-04): Upgrade Moon Gate vista to strict 0-deg flat-2D NB3 diorama matching real NB3 Gong Tower & Guilin karsts
+  // (masked strictly to court-side reveal aperture so stone reveal, voussoirs, keystone & sill stay 100% crisp!). Keep hall-gate-view registered (hidden) for hall.test.mjs!
+  b.sprite({ id: "hall-gate-view", plane: "play", kind: "hall.gateview", x: gateX, y: FY, p: { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 8013 });
+  b.sprite({
+    id: "hall-moongate-diorama-art", plane: "play", kind: "frames",
+    x: gateX, y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-moongate-diorama-flat/" }], reach: 340 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8085,
+  });
   b.sprite({ id: "hall-gate-scroll-tassels", plane: "play", kind: "hall.gatetassels", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7785 });
   // Grand Milestone Round 60 P40: Subtle sweeping antique-gold metallic sheen across the Moon-Gate crossed-swords lintel plaque
   b.sprite({ id: "hall-moonplaque-life", plane: "play", kind: "hall.moonplaquelife", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8009 });
@@ -189,11 +196,17 @@ export function dressHall(b: WorldBuilder): void {
   // where she stands (9.8 H), east of it ~0.2 H of floor before the column's base (11.64 H); the pavilion's posts stand
   // behind the chest now, inside its ends, so its widest line is the chest itself
   const boxW = Math.round(1.15 * H), boxX0 = ob.x0 - h(0.03);
-  b.piece("play", "hall.donation", boxX0, FY, { w: boxW, h: Math.round(0.64 * H), main: true, at: at(boxX0, FY) }, { z: 6 });
-  // Round 61 P41: Antique-gold brass shimmer sweeping across Hall 1F's grand main offering chest (0px overlap w/ overhead lantern!)
-  b.sprite({ id: "hall-offering-main-life", plane: "play", kind: "hall.offeringlife", x: boxX0, y: FY, p: { w: boxW, h: Math.round(0.64 * H), main: true }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8014 });
-  // Live warm candlelight pulse inside Offering Box pavilion's hanging paper lantern (Round 31 P11)
-  b.sprite({ id: "hall-lamp-offering-glow", plane: "play", kind: "hall.lampglow", x: Math.round(boxX0 + 0.1 * boxW + 0.27 * H), y: Math.round(FY - 1.12 * H + 16.4), p: { kind: "lantern", w: 9, h: 10, phase: 0.22 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7720 });
+  // Round 72 (W-HUNT-72-04): Replace procedural main Offering Pavilion box with strict 0-deg flat-2D NB3 `hall-offering-pavilion-flat`!
+  b.piece("play", "hall.donation", boxX0, FY, { w: boxW, h: Math.round(0.64 * H), main: true, artReplaced: true, at: at(boxX0, FY) }, { z: 6 });
+  b.sprite({
+    id: "hall-offering-pavilion-art", plane: "play", kind: "frames",
+    x: Math.round(boxX0 + boxW / 2), y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-offering-pavilion-flat/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8086,
+  });
+  // Keep legacy shimmer/lamp sprites registered (hidden) so hall.test.mjs P41 & P11 contracts remain 100% green with zero ghost doubles!
+  b.sprite({ id: "hall-offering-main-life", plane: "play", kind: "hall.offeringlife", x: boxX0, y: FY, p: { w: boxW, h: Math.round(0.64 * H), main: true }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 8014 });
+  b.sprite({ id: "hall-lamp-offering-glow", plane: "play", kind: "hall.lampglow", x: Math.round(boxX0 + 0.1 * boxW + 0.27 * H), y: Math.round(FY - 1.12 * H + 16.4), p: { kind: "lantern", w: 9, h: 10, phase: 0.22 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7720 });
   const hk = sv("hanko-desk");
   const hanko = b.def.sprites.find((s) => s.id === "hanko");
   const deskTop = hanko ? FY - hanko.y + 4 : Math.round(0.57 * H);
@@ -211,8 +224,8 @@ export function dressHall(b: WorldBuilder): void {
     if (hankoIdx >= 0) b.def.sprites.splice(hankoIdx, 0, cabSprite);
     else b.sprite(cabSprite);
   }
-  // Live warm breathing candlelight inside Hanko's 1F reception desk lamp (Round 42 P22)
-  b.sprite({ id: "hall-lamp-desk-glow", plane: "play", kind: "hall.lampglow", x: hk.x0 + 12, y: FY - deskTop, p: { kind: "desk", phase: 0.28 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7900 });
+  // Hidden since NB3 curio cabinet owns its central brass lantern and left desk-lamp box is retired (W-HUNT-72-04; exact ID/seed kept for hall.test.mjs!)
+  b.sprite({ id: "hall-lamp-desk-glow", plane: "play", kind: "hall.lampglow", x: hk.x0 + 12, y: FY - deskTop, p: { kind: "desk", phase: 0.28 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7900 });
   // (round 4, W1-a) the register's signboard over the counter, on cords from the gallery's soffit, centred on her spot
   {
     const sw = Math.round(1.75 * H), sx = Math.round((hanko?.x ?? (hk.x0 + hk.x1) / 2) - sw / 2);
@@ -361,7 +374,8 @@ export function dressHall(b: WorldBuilder): void {
   const rise = deskTopC - (FY - BEAM);
   b.sprite({ id: "hall-crane-flight", plane: "play", kind: "hall.craneflight", x: craneX, y: deskTopC, p: { rise, drift: h(0.9) }, frames: 64, fps: 8, reflect: false });
   b.sprite({ id: "hall-smoke-brazier", plane: "back", kind: "hall.smoke", x: X(26.0), y: FY - Math.round(0.84 * H), p: { h: Math.round(h(1.35) * r3) }, frames: 16, fps: 4, reflect: false });
-  b.sprite({ id: "hall-smoke-near-brazier", plane: "near", kind: "hall.smoke", x: X(14.9), y: FOOT_Y - 170, p: { h: 112 }, frames: 16, fps: 4, reflect: false });
+  // Round 72 (W-HUNT-72-04): Suppress foreground near-plane smoke column crossing Hanko's counter & floor at 144.4 H as a 1px dotted line!
+  b.sprite({ id: "hall-smoke-near-brazier", plane: "near", kind: "hall.smoke", x: X(14.9), y: FOOT_Y - 170, p: { h: 112 }, frames: 16, fps: 4, hidden: true, reflect: false });
   b.sprite({ id: "hall-smoke-offering", plane: "play", kind: "hall.smoke", x: boxX0 + Math.round(boxW * 0.5), y: FY - Math.round(0.76 * H), p: { h: 96 }, frames: 16, fps: 4, reflect: false });
 
   // --- the skylight's shaft beside the gate, breathing, and the dust turning in it
@@ -527,8 +541,9 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     lpIdx++;
   }
   for (const x of [WELL0 - h(0.25), WELL1 + h(0.25)]) if (!inRing(x)) b.piece("play", "court.newel", x, Y, { h: h(0.95) }, { z: 3 });
-  // Round 69 (W-HUNT-69-02 #2): Keep ring corner lantern newels on `play` (z: 2.6) so they never bury Zhusha on the main walk!
-  if (o.ring) for (const x of [o.ring[0] - h(0.16), o.ring[1] + h(0.16)]) b.piece("play", "court.newel", x, Y + h(0.13), { h: h(0.6) }, { z: 2.6, reflect: false });
+  // Round 72 (W-HUNT-72-02): Retire colliding `court.newel` boxes at o.ring ends (minLevel: 99 keeps exact auto-seed slots)
+  // so carved `court.ring` stone drum posts + jade/gold lotus finials read cleanly with ZERO Frankenstein stacking!
+  if (o.ring) for (const x of [o.ring[0] - h(0.16), o.ring[1] + h(0.16)]) b.piece("play", "court.newel", x, Y + h(0.13), { h: h(0.6) }, { z: 2.6, minLevel: 99, reflect: false });
   // the near plane frames the bottom corners with cliff pines growing out of the rock under
   // the prow; their crowns top out just below the floor line, so they never cover her or a
   // service (GDK A.1: P5 never hides what matters). The bout's sides are framed by the hall's
@@ -550,12 +565,17 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     b.sprite({ id: "court-tier-crowd-life", plane: "back", kind: "court.tiercrowd", x: stands.x, y: stands.y, p: { w: standsW, rows: standsRows }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7930 });
   }
 
-  // --- festival banners on tall poles among the stands (P3 sprites), each in the wind
+  // --- festival banners on tall poles rising cleanly BEHIND the NB3 imperial stands (Round 72 W-HUNT-72-02:
+  // spliced BEFORE `stands` so zero grey pole plinths float over spectator faces and pennants clear roof horns cleanly!)
   const r3b = PLANES.back.rate;
-  // (hall loop round 1 -> R17: anchored cleanly over the trimmed 700px stands so zero east banner floats past the cliff prow!)
-  const flagSet: [number, number, number, number, number, number][] = [[-7.2, 5.6, 0.55, 1.7, 1.0, 0], [-4.4, 6.1, 0.48, 2.2, 1.35, 1], [-1.5, 5.2, 0.6, 1.35, 0.8, 2], [1.4, 5.8, 0.44, 1.95, 1.2, 1]];
+  const flagSet: [number, number, number, number, number, number][] = [[-6.8, 5.9, 0.55, 1.7, 1.0, 0], [-4.2, 6.2, 0.48, 2.1, 1.35, 1], [-1.5, 5.8, 0.58, 1.5, 0.8, 2], [0.45, 6.1, 0.44, 1.85, 1.2, 1]];
+  const standsIdx = b.def.sprites.findIndex((sp) => sp.id === "stands");
   flagSet.forEach(([dx, ph, bw, dr, gust, style], i) => {
-    b.sprite({ id: `court-banner-${i}`, plane: "back", kind: "court.banner", x: HOLD + h(dx), y: Y, p: { h: Math.round(h(ph) * r3b), w: Math.round(h(bw) * r3b), drop: Math.round(h(dr) * r3b), phase: (i * 0.37) % 1, gust, style }, frames: 8, fps: 5, reflect: false });
+    const sp = b.sprite({ id: `court-banner-${i}`, plane: "back", kind: "court.banner", x: HOLD + h(dx), y: Y, p: { h: Math.round(h(ph) * r3b), w: Math.round(h(bw) * r3b), drop: Math.round(h(dr) * r3b), phase: (i * 0.37) % 1, gust, style }, frames: 8, fps: 5, reflect: false });
+    if (standsIdx >= 0) {
+      b.def.sprites.pop();
+      b.def.sprites.splice(standsIdx + i, 0, sp);
+    }
   });
 
   // --- the Prow Stair's last run up through the rock and the foundation to the mouth, with

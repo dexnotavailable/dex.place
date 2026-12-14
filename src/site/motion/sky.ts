@@ -201,7 +201,7 @@ export function initJetty(reduced: MediaQueryList): void {
     drumTop: "/tesu/art/skyisle-drum-top/00.webp",
     drumRoot: "/tesu/art/skyisle-root-drum/00.webp",
     cove: "/art/parts/bg-karst-far-range/00.webp",
-    lotus: "/art/parts/water-hoaipho-lotus/00.webp",
+    lotus: "/art/site/water-lotus-flat/00.webp",
   } as const;
   const loaded: Partial<Record<keyof typeof JETTY_ART, HTMLImageElement>> = {};
   const loadAsset = (src: string): Promise<HTMLImageElement | null> =>
@@ -449,9 +449,10 @@ export function initJetty(reduced: MediaQueryList): void {
     const cDrift2 = reduced.matches ? 0 : Math.round(Math.cos(animPhase * 0.35) * 5);
     const isleBob = reduced.matches ? 0 : Math.round(Math.sin(animPhase * 1.1) * 2);
     drawHorizonSprite(loaded.cirrusEast, W * 0.48 + cDrift2, horizon * 0.34, cloudScale, 0.08, 0);
-    drawHorizonSprite(loaded.cloudWest, W * 0.14 + cDrift, horizon + 10, cloudScale, 0.10, 0.20);
-    drawHorizonSprite(loaded.cloudMain, W * 0.34 + cDrift, horizon + 8, cloudScale, 0.04, 0.22);
-    drawHorizonSprite(loaded.cloudEast, W * 0.78 - cDrift2, horizon + 12, cloudScale, 0.08, 0.18);
+    // Seat cumulus banks deeper (+22px, clipped flush at horizon) so dark cloud underside cutouts never peek between pier pilings
+    drawHorizonSprite(loaded.cloudWest, W * 0.14 + cDrift, horizon + 22, cloudScale, 0.10, 0.20);
+    drawHorizonSprite(loaded.cloudMain, W * 0.34 + cDrift, horizon + 22, cloudScale, 0.04, 0.22);
+    drawHorizonSprite(loaded.cloudEast, W * 0.78 - cDrift2, horizon + 22, cloudScale, 0.08, 0.18);
 
     // Distant hazy NB3 Guilin karst spires + floating Bell & Drum Sky Palaces (clean 0.5x / 1x integer scales: zero mixels!)
     // On stacked mobile portrait (390x844), omit storr behind the wooden pier head so no pine sprouts out of pier planks.
@@ -536,11 +537,11 @@ export function initJetty(reduced: MediaQueryList): void {
     }
 
     if (loaded.lotus && lakeH >= 24) {
-      const lScale = 0.5;
+      const lScale = 1;
       const lw = Math.max(12, Math.round(loaded.lotus.naturalWidth * lScale));
       const lh = Math.max(8, Math.round(loaded.lotus.naturalHeight * lScale));
       const lc = crisp(loaded.lotus, lw, lh, 0.04);
-      const lx = Math.round(W * (stacked ? 0.72 : 0.58));
+      const lx = Math.max(8, Math.min(W - lw - 12, Math.round(W * (stacked ? 0.66 : 0.58))));
       const ly = Math.round(horizon + lakeH * 0.28);
       const lWaterY = ly + lh - 1;
       ctx.save();
