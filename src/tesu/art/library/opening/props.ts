@@ -533,7 +533,8 @@ export const jarOp = definePainter<JarP>("op.jar", {
     const ramp = p.glaze === "ink" ? P.lacquer : p.glaze === "celadon" ? P.jade : P.earth;
     const r = h * 0.42;
     footShadow(c, -r * 0.6, r * 0.6);
-    const half = (t: number): number => (t > 0.84 ? r * 0.4 : t > 0.74 ? r * (0.4 + (0.84 - t) * 3) : r * Math.pow(Math.sin(Math.min(1, (t + 0.1) / 0.84) * Math.PI), 0.62));
+    // Round 71 (W-HUNT-71-09): Keep shoulder wide into neck (`(t + 0.1) / 1.04`) so cloth cap never floats detached at t=0.74!
+    const half = (t: number): number => (t > 0.84 ? r * 0.42 : t > 0.74 ? r * (0.42 + (0.84 - t) * 2.6) : r * Math.pow(Math.sin(Math.min(0.92, (t + 0.1) / 1.04) * Math.PI), 0.62));
     fill(c, -r - 1, -h, r + 1, 0, (x, y, _u, v) => {
       const ly = c.ly(y + 0.5), lx = c.lx(x + 0.5);
       const t = -ly / h;

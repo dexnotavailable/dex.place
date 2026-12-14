@@ -42,7 +42,10 @@ function brandYukiBanner(html: string): string {
 
 /** Applies YUKI's official inline lockup and direct yukiai.app redirect CTA to YUKI's "Other projects" card. */
 function brandYukiCard(html: string): string {
-  const lockup = `<a class="pcard__link" href="/yuki/">${yukiLockupLine({ className: "pcard__ykline" })}<span class="sr">YUKI</span></a>`;
+  const lockup =
+    `<a class="pcard__link" href="/yuki/">` +
+    `<span class="pcard__nm" aria-hidden="true"><span class="pcard__ch pcard__yklogo">${yukiLockupLine({ className: "pcard__ykline" })}</span></span>` +
+    `<span class="pcard__sr">YUKI</span></a>`;
   const cta =
     `<a class="btn btn--yk btn--m pcard__main pcard__main--external" href="${esc(YUKI_SITE_URL)}" target="_blank" rel="noopener noreferrer" aria-label="Download YUKI on yukiai.app">` +
     `<span class="btn__label">yukiai.app</span><span class="btn__ic">${icon("external", 2)}</span></a>`;

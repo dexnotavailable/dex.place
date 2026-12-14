@@ -67,7 +67,7 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       if (yAt(rx) - p.head > m1 + 14) ribXs.push(rx);
     }
     rect(c, 0, p.y1 - p.head - 4, p.x1 + 10, 14, (X, Y, lx, ly) => {
-      if (ly < m0 + 1) return 0; // nothing above the floor line: the mouth opens there
+      if (ly < (p.frontSolidOnly ? m0 - 16 : m0 + 1)) return 0; // nothing above the floor line (frontSolidOnly shields the 16px ring kerb over solid bay)
       // Seal tiny east well-lip gap directly under the top step & grate's east apron (m0+6..m0+18)
       if (!p.frontSolidOnly && lx >= p.x1 - 14 && lx <= p.x1 + 10 && ly >= m0 + 6 && ly <= m0 + 18) {
         return mt(M.stone, ly < m0 + 9 ? 0.36 : 0.62 + (fbm(lx * 0.16, ly * 0.16, 327, 2) - 0.5) * 0.14, X, Y, 0.15, 1);
@@ -78,20 +78,47 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       const top = line - p.head + rough;
       // the steps' stone runs on down into the rock or the masonry in a broken edge (no second ruled line)
       const foot = ty + 10 + (fbm(lx * 0.08, 7.3, 19, 2) - 0.3) * 10;
-      if (ly < top - 3 || ly > foot + (rough > 0 ? rough * 0.4 : 0)) return 0;
       const inMasonry = ly < m1;
+      // Round 71 (W-HUNT-71-05): Seal the un-painted #dbd5c9 beige spandrel triangle above the vaulted arch
+      // (`ly >= m0 + 1 && ly < top - 3`) across the stair well with matching coursed ashlar stone!
+      if (!p.frontSolidOnly && inMasonry && ly >= m0 + 1 && ly < top - 3 && lx >= p.grate[0] - 110 && lx <= p.grate[1] + 8) {
+        const course = Math.floor((ly - m0) / 16);
+        const inY = (((ly - m0) % 16) + 16) % 16;
+        const bx = Math.floor((lx + (course % 2) * 22) / 44);
+        const inX = (((lx + (course % 2) * 22) % 44) + 44) % 44;
+        const joint = inY < 1.2 || inX < 1.2;
+        const bTone = (hash(bx, course, 309) - 0.5) * 0.20;
+        const rgh = (fbm(lx * 0.14, ly * 0.14, 313, 2) - 0.5) * 0.14;
+        if (joint) return mt(M.stone, 0.34, X, Y, 0.18, 1);
+        return mt(M.stone, face(0.95, SIDE, 0, inY < 2.4 ? -0.45 : 0) * 0.86 + bTone + rgh, X, Y, 0.08, 1);
+      }
+      if (!p.frontSolidOnly && (ly < top - 3 || ly > foot + (rough > 0 ? rough * 0.4 : 0))) return 0;
       if (p.frontSolidOnly) {
-        if (ly < m0 + 4 || !inMasonry || ly > ty) return 0;
+        if (ly < m0 - 16 || !inMasonry || ly > ty) return 0;
         const [b0, b1, solid] = bayAt(lx);
         if (!solid) return 0;
+        // Round 71 Pass 2 (W-HUNT-71-05): Shield the ring-platform kerb band (`m0 - 16 .. m0 + 9`) strictly over
+        // the solid bay so descending Zhusha's scalp never pokes above the floor like whack-a-mole!
+        if (ly < m0 + 1) {
+          const v = (ly - (m0 - 16)) / 17;
+          if (v < 0.14) return mt(P.earth, 0.88, X, Y, 0.05, 1);
+          if (v > 0.86) return mt(P.earth, 0.34, X, Y, 0.2, 1);
+          return mt(P.earth, 0.72 + (fbm(lx * 0.05, ly * 0.2, 101, 2) - 0.5) * 0.12 - v * 0.08, X, Y, 0.04, 1);
+        }
+        if (ly < m0 + 9) {
+          return ly < m0 + 3 ? mt(M.stone, 0.42, X, Y, 0.18, 1) : tn(M.dark, 0.46, X, Y, 0.12);
+        }
+        if (ly < top - 3) return 0;
         const k = lx - b0, BAY = b1 - b0;
-        const wx = (b0 + b1) / 2, wy = yAt(wx) - p.head * 0.55;
+        const wx = (b0 + b1) / 2 + 6, wy = yAt(wx) - p.head * 0.46;
         const ex = Math.abs(lx - wx), ey = ly - wy, WW = 0.15 * H, WH = 0.19 * H;
         if (ex < WW + 3 && Math.abs(ey) < WH + 3) {
           if (ey >= WH && ey < WH + 3) return mt(M.stone, face(0.95, SIDE, 0, ey < WH + 1.5 ? -0.9 : 0.4) * 0.95, X, Y, 0.1, 1);
           if (ex >= WW || Math.abs(ey) >= WH) return mt(M.stone, ey < -WH ? 0.5 : 0.36, X, Y, 0.2, 1);
+          // Iron bars stay opaque on `front`, while glass slots between bars stay transparent (0) so descending
+          // Zhusha walks VISIBLY behind the dark iron bars against `play`-plane `court-prow-cavern-life` glow!
           if (Math.abs(((lx - wx + 100) % 6) - 3) < 1) return mt(M.stone, 0.22, X, Y, 0.3, 1);
-          return tn(M.glow, clamp(0.62 - (ey + WH) / (2 * WH) * 0.3, 0, 1), X, Y, 0.4);
+          return 0;
         }
         const course = Math.floor((ly - m0) / 16);
         const inY = (((ly - m0) % 16) + 16) % 16;
@@ -99,10 +126,10 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
         const inX = (((lx + (course % 2) * 22) % 44) + 44) % 44;
         const joint = inY < 1.2 || inX < 1.2;
         const bTone = (hash(bx, course, 309) - 0.5) * 0.22;
-        const rough = (fbm(lx * 0.14, ly * 0.14, 313, 2) - 0.5) * 0.14;
+        const rgh = (fbm(lx * 0.14, ly * 0.14, 313, 2) - 0.5) * 0.14;
         const damp = clamp((ly - (m1 - 0.7 * H)) / (0.7 * H), 0, 1) * 0.14;
         if (joint) return mt(M.stone, 0.34 - damp * 0.4, X, Y, 0.18, 1);
-        return mt(M.stone, face(0.95, SIDE, k < 2 ? -0.7 : BAY - k < 2 ? 0.7 : 0, inY < 2.4 ? -0.45 : 0) * 0.86 + bTone + rough - damp, X, Y, 0.08, 1);
+        return mt(M.stone, face(0.95, SIDE, k < 2 ? -0.7 : BAY - k < 2 ? 0.7 : 0, inY < 2.4 ? -0.45 : 0) * 0.86 + bTone + rgh - damp, X, Y, 0.08, 1);
       }
       // in the masonry the gallery's outer face is an arcade stepping down with the stair:
       // piers between arched openings, so the cut reads as built, not hacked through
@@ -116,7 +143,7 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
           // (W1-g) it showed as a sheared orange-and-black striped parallelogram) an upright window, its centre on the
           // slope at the bay's middle: a dark stone reveal round it, a lit sill under it, the bars dark against a lamp
           // inside that is brighter low down
-          const wx = (b0 + b1) / 2, wy = yAt(wx) - p.head * 0.55;
+          const wx = (b0 + b1) / 2 + 6, wy = yAt(wx) - p.head * 0.46;
           const ex = Math.abs(lx - wx), ey = ly - wy, WW = 0.15 * H, WH = 0.19 * H;
           if (ex < WW + 3 && Math.abs(ey) < WH + 3) {
             if (ey >= WH && ey < WH + 3) return mt(M.stone, face(0.95, SIDE, 0, ey < WH + 1.5 ? -0.9 : 0.4) * 0.95, X, Y, 0.1, 1);
@@ -367,8 +394,8 @@ function prowCavernWindow(p: ProwCavernLifeP): { wx: number; wy: number; ww: num
     if (landing) { b0 = x; b1 = x + w; break; }
     x += w;
   }
-  const wx = (b0 + b1) / 2;
-  const wy = wx * slope - p.head * 0.55;
+  const wx = (b0 + b1) / 2 + 6;
+  const wy = wx * slope - p.head * 0.46;
   return { wx, wy, ww: 0.15 * H, wh: 0.19 * H };
 }
 
@@ -744,17 +771,25 @@ export const leap = definePainter<{ w: number }>("court.leap", {
     return [-0.6 * H, -6, p.w + 6, 0.9 * H];
   },
   paint(c, p) {
-    rect(c, 0, -2, p.w, 8, (X, Y, lx, ly) => {
+    // Round 71 (W-HUNT-71-09): Heavier weathered timber leap deck with forged iron corner straps & stone wall corbel shoes
+    rect(c, 0, -3, p.w, 9, (X, Y, lx, ly) => {
       const end = lx > p.w - 4;
       const k = ((lx % 58) + 58) % 58;
-      return mt(M.wood, face(0.92, SIDE, end ? 0.8 : 0, ly < 0 ? -0.9 : 0.3) * (k < 1.2 ? 0.6 : 0.95) + grain(lx, ly, 9, false) * 0.12 - (lx / p.w) * 0.1, X, Y, 0.0, 1);
+      if (ly > 7.5 || (end && lx > p.w - 1.4)) return P.umber[5]!;
+      return mt(M.wood, face(0.92, SIDE, end ? 0.8 : 0, ly < 0 ? -0.9 : 0.3) * (k < 1.4 ? 0.55 : 0.94) + grain(lx, ly, 9, false) * 0.14 - (lx / p.w) * 0.1, X, Y, 0.0, 1);
     });
-    for (const bx of [p.w * 0.18, p.w * 0.46]) {
-      for (let t = 0; t < 1; t += 0.02) {
-        const x = bx - t * 0.45 * H, y = 8 + t * 0.7 * H;
-        rect(c, x - 2.5, y - 2, x + 2.5, y + 2, (X, Y) => mt(M.wood, face(0.9, SIDE, -0.4, 0) * 0.7, X, Y, 0.2, 1));
+    for (const bx of [p.w * 0.22, p.w * 0.52]) {
+      // Forged bronze socket shoe under the deck & heavy stone wall corbel block where the diagonal strut bolts into masonry!
+      const sx = bx - 0.42 * H, sy = 9 + 0.64 * H;
+      rect(c, sx - 6, sy - 6, sx + 6, sy + 7, (X, Y, lx, ly) => {
+        if (lx < sx - 4.8 || lx > sx + 4.8 || ly < sy - 4.8 || ly > sy + 5.8) return P.umber[5]!;
+        return mt(M.stone, face(0.9, SIDE, (lx - sx) / 6, (ly - sy) / 6) * 0.72, X, Y, 0.15, 1);
+      });
+      for (let t = 0; t <= 1; t += 0.015) {
+        const x = bx - t * 0.42 * H, y = 9 + t * 0.64 * H;
+        rect(c, x - 3.6, y - 2.6, x + 3.6, y + 2.6, (X, Y, lx, ly) => (ly > y + 1.5 ? P.umber[5]! : mt(M.wood, face(0.9, SIDE, (lx - x) / 3.6, -0.2) * 0.72, X, Y, 0.18, 1)));
       }
-      rect(c, bx - 4, 7, bx + 4, 12, (X, Y) => tn(M.paper, 0.45, X, Y, 0.2));
+      rect(c, bx - 5, 7, bx + 5, 13, (X, Y, lx) => (Math.abs(lx - bx) > 4 ? P.umber[5]! : tn(M.bronze, 0.45, X, Y, 0.12)));
     }
   },
 });
@@ -762,18 +797,18 @@ export const leap = definePainter<{ w: number }>("court.leap", {
 /** Prayer flags on a wind-breathing line slung cleanly between the root mast and a shorter mast anchored at the leap plank's tip (8 frames, Round 36 P16). */
 export const flags = definePainter<{ w: number; h: number; n: number; frame?: number }>("court.flags", {
   bounds(p) {
-    return [-8, -p.h - 14, p.w + 26, 4];
+    return [-10, -p.h - 14, p.w + 26, 4];
   },
   paint(c, p) {
     const f = (p.frame ?? 0) % 8;
     const ph = (f / 8) * Math.PI * 2;
     const xEnd = p.w * 0.86;
     const hEnd = Math.round(p.h * 0.56);
-    // tall timber mast at the leap root & shorter anchored mast near the plank tip (keeps bunting framed inside the prow)
-    lathe(c, 0, -p.h, 0, () => 2.4, (X, Y, u) => mt(M.wood, cyl(0.92, u, SIDE, 0.2), X, Y, 0.1, 1));
-    lathe(c, 0, -p.h - 5, -p.h, () => 3.2, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
-    lathe(c, xEnd, -hEnd, 0, () => 2.1, (X, Y, u) => mt(M.wood, cyl(0.92, u, SIDE, 0.2), X, Y, 0.1, 1));
-    lathe(c, xEnd, -hEnd - 4, -hEnd, () => 2.8, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
+    // Round 71 (W-HUNT-71-09): Sturdy carved lacquered cedar masts with bronze base shoes & lotus finials (zero 2px matchsticks!)
+    lathe(c, 0, -p.h, 0, (ly) => (ly > -12 ? 4.8 : 3.6), (X, Y, u, _lx, ly) => (ly > -12 ? mt(M.bronze, cyl(0.9, u, SIDE, 0.25), X, Y, 0.1, 1) : mt(M.wood, cyl(0.92, u, SIDE, 0.22), X, Y, 0.1, 1)));
+    lathe(c, 0, -p.h - 7, -p.h, () => 4.2, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
+    lathe(c, xEnd, -hEnd, 0, (ly) => (ly > -10 ? 4.2 : 3.0), (X, Y, u, _lx, ly) => (ly > -10 ? mt(M.bronze, cyl(0.9, u, SIDE, 0.25), X, Y, 0.1, 1) : mt(M.wood, cyl(0.92, u, SIDE, 0.22), X, Y, 0.1, 1)));
+    lathe(c, xEnd, -hEnd - 6, -hEnd, () => 3.6, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
 
     // Twin crimson-and-gold silk masthead streamers whipping eastward off both mast finials in the alpine cliff gale
     for (const [si, mx, my, sLen] of [[0, 2, -p.h + 1, 20], [1, xEnd + 2, -hEnd + 1, 16]] as const) {
@@ -843,6 +878,8 @@ export interface TiersP {
   rows: number;
   /** Skip static festoon lantern strings so live swaying `court.tierstrings` replaces them with zero doubles (Round 37 P17). */
   noStrings?: boolean;
+  /** Round 71 (W-HUNT-71-01): Skip procedural concrete bleachers when replaced by 4-frame NB3 `court-imperial-stands` sprite. */
+  artReplaced?: boolean;
 }
 
 export const tiers = definePainter<TiersP>("court.tiers", {
@@ -850,6 +887,7 @@ export const tiers = definePainter<TiersP>("court.tiers", {
     return [-p.w / 2 - 10, -p.rows * 34 - 80, p.w / 2 + 10, 18];
   },
   paint(c, p) {
+    if (p.artReplaced) return;
     const hw = p.w / 2;
     const WARM_TIER: Ramp = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.karst[6]!, P.karst[7]!];
     const COOL_TIER: Ramp = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];

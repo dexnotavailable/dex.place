@@ -200,7 +200,7 @@ export function initJetty(reduced: MediaQueryList): void {
     bellRoot: "/tesu/art/skyisle-root-bell/00.webp",
     drumTop: "/tesu/art/skyisle-drum-top/00.webp",
     drumRoot: "/tesu/art/skyisle-root-drum/00.webp",
-    cove: "/art/parts/rock-cove-east/00.webp",
+    cove: "/art/parts/bg-karst-far-range/00.webp",
     lotus: "/art/parts/water-hoaipho-lotus/00.webp",
   } as const;
   const loaded: Partial<Record<keyof typeof JETTY_ART, HTMLImageElement>> = {};
@@ -454,8 +454,9 @@ export function initJetty(reduced: MediaQueryList): void {
     drawHorizonSprite(loaded.cloudEast, W * 0.78 - cDrift2, horizon + 12, cloudScale, 0.08, 0.18);
 
     // Distant hazy NB3 Guilin karst spires + floating Bell & Drum Sky Palaces (clean 0.5x / 1x integer scales: zero mixels!)
+    // On stacked mobile portrait (390x844), omit storr behind the wooden pier head so no pine sprouts out of pier planks.
     const peakScale = W >= 500 ? 0.5 : 0.25;
-    drawHorizonSprite(loaded.storr, W * 0.68, horizon + Math.round(14 * peakScale), peakScale, 0.36, 0.18);
+    if (!stacked) drawHorizonSprite(loaded.storr, W * 0.68, horizon + Math.round(14 * peakScale), peakScale, 0.36, 0.18);
     if (loaded.drumTop && loaded.drumRoot && !stacked) {
       const dScale = 0.5;
       const dtw = Math.max(14, Math.round(loaded.drumTop.naturalWidth * dScale));
@@ -507,14 +508,14 @@ export function initJetty(reduced: MediaQueryList): void {
       }
     }
 
-    // Mossy shoreline cove seated flush at horizon on wide desktop (zero mid-water floating bottom cut)
+    // Unified NB3 Guilin far-shore headland seated flush at horizon on wide desktop (0.5x crisp pixel grid, zero procedural rock-cove-east mismatch)
     if (loaded.cove && !stacked) {
-      const cScale = W >= 700 ? 1 : 0.5;
+      const cScale = 0.5;
       const cw = Math.round(loaded.cove.naturalWidth * cScale);
       const ch = Math.round(loaded.cove.naturalHeight * cScale);
-      const cc = crisp(loaded.cove, cw, ch, 0.08);
-      const cx = W - cw + 6;
-      const cy = Math.round(horizon - ch * 0.86);
+      const cc = crisp(loaded.cove, cw, ch, 0.22);
+      const cx = W - cw + 12;
+      const cy = Math.round(horizon - ch * 0.94);
       const coveWaterY = horizon;
       ctx.save();
       ctx.beginPath();
@@ -622,8 +623,9 @@ export function initJetty(reduced: MediaQueryList): void {
       }
     }
 
-    // Soft cool under-pier water shade beneath the elevated span + crisp rippled reflections strictly on vertical pilings
-    const pierRight = Math.min(W, artLeft + art.w);
+    // Soft cool under-pier water shade clamped strictly to the rightmost water-piercing piling (zero 45px overhang into empty water!)
+    const lastPiling = pilingSpans.length ? pilingSpans[pilingSpans.length - 1]![1] + 4 : art.w;
+    const pierRight = Math.min(W, artLeft + lastPiling);
     if (pierRight > 0) {
       ctx.fillStyle = "rgba(24, 68, 108, 0.14)";
       ctx.fillRect(Math.max(0, artLeft), horizon + 1, pierRight - Math.max(0, artLeft), 4);

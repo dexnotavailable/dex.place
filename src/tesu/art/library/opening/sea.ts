@@ -144,19 +144,21 @@ function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0):
           const hRun = hash1(run, seed + 47 + row);
           const dashLen = 0.14 + 0.22 * hash1(run, seed + 50 + row);
           let wCol = rowActive && hRun > 0.82 && rFrac > 0.12 && rFrac < 0.12 + dashLen ? P.fallsky[2]! : P.fallsky[3]!;
-          // Soft horizontally-rippled pine & rock reflection directly beneath wpass-forested-headland (lx = 3395..4175)
+          // (Round 71 W-HUNT-71-04 #2) Soft horizontally-rippled cool slate-blue & misty pine reflection
+          // directly beneath wpass-forested-headland (lx = 3395..4175): uses muted range/fallsky tones
+          // matching Kagami Lake's GPU mountain reflections (ZERO bright neon-turquoise P.jade zebra stripes!)
           if (lx >= 3395 && lx <= 4175 && ly < 78) {
-            const rip = Math.sin(ly * 0.52 + lx * 0.045) * 3.5 + (vnoise(lx / 18, ly / 3.5, seed + 64) - 0.5) * 7.5;
+            const rip = Math.sin(ly * 0.48 + lx * 0.038) * 3.2 + (vnoise(lx / 20, ly / 4.2, seed + 64) - 0.5) * 6.5;
             const uR = clamp((lx + rip - 3395) / (4175 - 3395), 0, 1);
             const dome = Math.sin(uR * Math.PI) * (0.70 + 0.42 * Math.sin(uR * Math.PI * 0.82 + 0.55));
             const peakH = (12 + 58 * dome) * (0.82 + 0.26 * vnoise1((lx + rip) / 22, seed + 63));
             if (ly < peakH) {
               const df = ly / Math.max(1, peakH);
-              const shimmer = Math.sin(ly * 0.85 + lx * 0.03 + vnoise(lx / 26, ly / 5, seed + 65) * 3.2);
-              const keep = shimmer > -0.45 + df * 0.95;
+              const shimmer = Math.sin(ly * 0.72 + lx * 0.025 + vnoise(lx / 28, ly / 5.5, seed + 65) * 3.0);
+              const keep = shimmer > -0.52 + df * 1.02;
               if (keep) {
-                const darkPine = vnoise((lx + rip) / 15, ly / 8, seed + 66) > 0.44 + df * 0.18;
-                wCol = ly < 3.5 ? P.jade[5]! : darkPine && df < 0.72 ? P.jade[3]! : P.fallsky[4]!;
+                const deeper = vnoise((lx + rip) / 18, ly / 9, seed + 66) > 0.46 + df * 0.22;
+                wCol = ly < 3.5 ? P.range[6]! : deeper && df < 0.65 ? P.range[5]! : P.fallsky[4]!;
               }
             }
           }

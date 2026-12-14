@@ -26,14 +26,12 @@ function sideOf(lf: LitField, x: number, y: number): number {
   return clamp(lf.get(x, y).dx * 1.6, -1, 1);
 }
 
-/** A soft contact shadow where a foot meets the floor. */
+/** A clean grounded floor contact shadow (Round 71 W-HUNT-71-08: solid 2px seam, zero harsh 4x4 Bayer polka-dot skirt!). */
 function contact(c: PaintCtx, x0: number, x1: number, strength = 0.7): void {
-  const w = x1 - x0;
-  rect(c, x0 - 4, -5, x1 + 4, 2, (X, Y, lx, ly) => {
-    const u = (lx - x0) / w;
-    const edge = clamp(Math.min(u + 0.06, 1.06 - u) * 8, 0, 1);
-    const a = strength * edge * (ly > -2 ? 0.8 : 0.4);
-    return keep(X, Y, a) ? P.umber[5]! : 0;
+  void strength;
+  rect(c, x0 - 2, -2, x1 + 2, 1, (_X, _Y, lx, ly) => {
+    const edge = lx < x0 || lx > x1;
+    return edge || ly < -1 ? P.umber[4]! : P.umber[5]!;
   });
 }
 
@@ -213,6 +211,8 @@ export interface DeskP {
   who: number;
   /** (round 4, W1-a) A signboard hangs over the desk (signboard.ts): the small sign on the cabinet is dropped. */
   board?: boolean;
+  /** Round 71 (W-HUNT-71-08): Skip procedural 24-cubby back cabinet when replaced by 1:1 NB3 `hall-hanko-curio-cabinet` sprite. */
+  cubbiesReplaced?: boolean;
   at?: At;
 }
 
@@ -228,6 +228,7 @@ export const desk = definePainter<DeskP>("hall.desk", {
     // --- (round 5) decorative lacquered & gilded back-screen framing behind Hanko's hutch: lifts the reception desk
     // into a cohesive warm focal mass linking the counter up into the overhanging signboard beside the bright moon gate
     const cx0 = Math.max(0.22 * H, p.who - 0.85 * H), cx1 = Math.min(W - 0.12 * H, p.who + 0.9 * H), cy0 = -T - 1.12 * H, cy1 = -T - 0.06 * H;
+    if (!p.cubbiesReplaced) {
     {
       const bx0 = Math.max(0.06 * H, cx0 - 0.16 * H), bx1 = Math.min(W - 0.06 * H, cx1 + 0.16 * H);
       const by0 = -T - 1.54 * H, by1 = -T;
@@ -403,6 +404,7 @@ export const desk = definePainter<DeskP>("hall.desk", {
       rect(c, lx - 1, lt - 8, lx + 1, lt - 4, (X, Y) => tn(M.gold, 0.3, X, Y, 0));
       rect(c, lx + 7, lt + 6, lx + 8, lt + 14, (X, Y) => tn(P.red, 0.4, X, Y, 0));
     }
+    } // end !p.cubbiesReplaced
 
     // --- the counter: plinth, a front lighter than the wall, the top board with a lit lip and a dark edge band
     contact(c, 0, W, 0.85);
@@ -1942,10 +1944,10 @@ export const ring = definePainter<RingP>("court.ring", {
       const chip = fbm(lx * 0.3, ly * 0.3, 117, 2) > 0.78 ? -0.12 : 0;
       return mt(P.earth, 0.74 + n * 0.12 - (joint ? 0.25 : 0) + chip - v * 0.08, X, Y, 0.0, 1, 0.4);
     });
-    // the kerbs at the ends: low carved stones she steps over, lit on top, a cast shadow down-right
+    // the kerbs at the ends: low carved stones she steps over, lit on top, crisp solid shadow (Round 71 W-HUNT-71-01: zero 4x4 Bayer checkerboard square!)
     for (const kx of [-0.32 * H, W]) {
       const k0 = kx, k1 = kx + 0.32 * H, kt = -0.2 * H;
-      rect(c, k1, kt + 4, k1 + 0.22 * H, 0, (X, Y) => (keep(X, Y, 0.55) ? P.stone[5]! : 0));
+      rect(c, k1, -4, k1 + 0.12 * H, 0, (_X, _Y, lx) => (lx < k1 + 0.06 * H ? P.stone[5]! : P.stone[4]!));
       rect(c, k0, kt, k1, 0, (X, Y, lx, ly) => {
         const u = (lx - k0) / (k1 - k0), v = (ly - kt) / -kt;
         const [nx, ny] = bevel(u, v, 0.12, 0.15);
@@ -1953,25 +1955,34 @@ export const ring = definePainter<RingP>("court.ring", {
         return mt(M.stone, face(SUN, SIDE, nx, ny) * (carve ? 0.75 : 0.95) + (fbm(lx * 0.3, ly * 0.3, 103, 2) - 0.5) * 0.14, X, Y, 0.0, 1);
       });
     }
-    // --- the posts and low bronze court braziers at the ring ends
+    // --- the posts and low bronze court braziers at the ring ends (Round 71 W-HUNT-71-01: stepped carved stone drum plinths & deep crimson/gold collars matching NB3 court-gong-tower!)
     for (const [i, px] of posts.entries()) {
       const out = i === 0 ? -1 : 1;
-      // the post's cast shadow on the paving, down and to the right (the sun is up and to the left)
-      // (W2 round 1: its shadow is court.shadows' now, cast like every other thing on the court)
-      // a stone base with crisp grounded contact AO (Round 30 P10), the lacquered post, a gold cap with a lotus finial
-      rect(c, px - 0.16 * H, -1.5, px + 0.19 * H, 2.2, (_X, _Y, lx, ly) => (Math.abs(lx - (px + 1.5)) > 0.14 * H && ly > 0.8 ? P.karst[7]! : P.karst[8]!));
-      rect(c, px - 0.14 * H, -0.24 * H, px + 0.14 * H, 0, (X, Y, lx, ly) => {
-        const [nx, ny] = bevel((lx - px + 0.14 * H) / (0.28 * H), (ly + 0.24 * H) / (0.24 * H), 0.15, 0.2);
-        return mt(M.stone, face(SUN, SIDE, nx, ny) * 0.95, X, Y, 0.0, 1);
+      rect(c, px - 0.18 * H, -1.5, px + 0.20 * H, 2.2, (_X, _Y, lx, ly) => (Math.abs(lx - (px + 1)) > 0.15 * H && ly > 0.8 ? P.karst[7]! : P.karst[8]!));
+      // Two-step carved stone drum base with dark lacquer plinth moulding
+      rect(c, px - 0.16 * H, -0.27 * H, px + 0.16 * H, 0, (X, Y, lx, ly) => {
+        const v = (ly + 0.27 * H) / (0.27 * H);
+        const hw = v < 0.36 ? 0.12 * H : v < 0.72 ? 0.145 * H : 0.16 * H;
+        const dx = Math.abs(lx - px);
+        if (dx > hw) return 0;
+        if (dx > hw - 1.2 || Math.abs(v - 0.36) < 0.04 || Math.abs(v - 0.72) < 0.04) return P.karst[7]!;
+        const [nx, ny] = bevel((lx - px + hw) / (2 * hw), v, 0.16, 0.14);
+        return mt(M.stone, face(SUN, SIDE, nx, ny) * 0.92 + (fbm(lx * 0.25, ly * 0.25, 107, 2) - 0.5) * 0.12, X, Y, 0.04, 1);
       });
-      lathe(c, px, -postH, -0.24 * H, () => 0.075 * H, (X, Y, u, _lx, ly) => {
-        const band = Math.abs(ly + postH * 0.62) < 3 || Math.abs(ly + 0.3 * H) < 2.5;
-        return band ? mt(M.gold, cyl(SUN, u, SIDE, 0.2), X, Y, 0.0, 1) : mt(M.verm, cyl(SUN, u, SIDE, 0.25) * 0.9, X, Y, 0.0, 1);
+      lathe(c, px, -postH, -0.27 * H, (ly) => (Math.abs(ly + postH * 0.62) < 3.5 || Math.abs(ly + 0.31 * H) < 3 ? 0.09 * H : 0.08 * H), (X, Y, u, _lx, ly) => {
+        const band = Math.abs(ly + postH * 0.62) < 3.2 || Math.abs(ly + 0.31 * H) < 2.8 || ly < -postH + 4;
+        if (Math.abs(u) > 0.86) return P.umber[5]!;
+        return band ? mt(M.gold, cyl(SUN, u, SIDE, 0.22), X, Y, 0.02, 1) : mt(M.verm, cyl(SUN, u, SIDE, 0.26) * 0.84, X, Y, 0.08, 1);
       });
-      lathe(c, px, -postH - 0.2 * H, -postH + 2, (ly) => {
-        const t = (ly + postH + 0.2 * H) / (0.2 * H + 2);
-        return t < 0.3 ? 2 + t * 8 : 4.5 + Math.sin(t * Math.PI) * 3;
-      }, (X, Y, u) => mt(M.gold, cyl(SUN, u, SIDE, 0.3) * 1.05, X, Y, 0.0, 1));
+      // Carved dark-jade & gilded lotus cap crown matching NB3 Gong Tower finials
+      lathe(c, px, -postH - 0.22 * H, -postH + 2, (ly) => {
+        const t = (ly + postH + 0.22 * H) / (0.22 * H + 2);
+        return t < 0.26 ? 1.8 + t * 10 : t < 0.65 ? 5.2 + Math.sin(((t - 0.26) / 0.39) * Math.PI) * 3.8 : 9.8;
+      }, (X, Y, u, _lx, ly) => {
+        const t = (ly + postH + 0.22 * H) / (0.22 * H + 2);
+        if (Math.abs(u) > 0.88) return P.umber[5]!;
+        return t > 0.72 ? mt(P.jade, cyl(SUN, u, SIDE, 0.2) * 0.72, X, Y, 0.1, 1) : mt(M.gold, cyl(SUN, u, SIDE, 0.32) * 1.02, X, Y, 0.02, 1);
+      });
       // (round 5: replaced the saturated red right-edge ring banner that pulled focus away from the fighters in court-bout
       // with a calm, low carved stone plinth & dark bronze court brazier / finial marker well below head height)
       if (p.poles && !p.poles[i]) continue;

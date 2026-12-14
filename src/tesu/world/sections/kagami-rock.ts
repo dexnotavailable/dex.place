@@ -164,7 +164,7 @@ export function kagamiRock(b: WorldBuilder): void {
       [0.66, 0.96, 44, 0.78], [0.4, 0.7, 32, 0.86], [0.14, 0.44, 22, 0.9], [-0.1, 0.17, 14, 0.84],
       [-0.3, -0.16, 8, 0.9], [0.92, 1.18, 18, 0.76], [1.10, 1.32, 12, 0.82],
     ],
-    spray: [[0.88, 22, 50], [1.06, 20, 44]],
+    spray: [[0.84, 22, 46]],
     haze: 0.24,
   }, LAKE_Y, 2.5, 7919 * 3024);
   // Kagami's spring: the lake drains through the karst and bursts from the cliff below it

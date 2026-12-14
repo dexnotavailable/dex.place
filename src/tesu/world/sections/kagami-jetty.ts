@@ -83,17 +83,25 @@ export function kagamiJetty(b: WorldBuilder): void {
   // (round 6, the critic's P6: its mirror image was a crisp ladder down to a crisp roof) the lake does
   // not mirror these: the station paints its own reflection, held to the deck band's contrast and
   // dissolving before the roof
-  b.sprite({ id: "lift-top-station", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "frame" }, frames: 1, reflect: false, seed: seed() });
+  // Round 71 (W-HUNT-71-03a): Replace ruler-straight procedural beige `op.station` with 1:1 NB3 open-bay timber
+  // `kagami-lift-tower` (`reflect: true` casts live rippled Kagami Lake reflection, keeping spinning pulley, glowing
+  // lantern & upturned slate eave wind-bells bolted flush!).
+  b.sprite({
+    id: "lift-top-station", plane: "play", kind: "frames",
+    x: LIFT_X - 33, y: DECK_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/kagami-lift-tower/" }], reach: 340 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: seed(),
+  });
   b.sprite({ id: "lift-top-pulley", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "pulley" }, frames: 32, fps: 10, reflect: false, seed: fresh(0) });
   b.sprite({ id: "lift-top-lantern", plane: "play", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "lantern" }, frames: 16, fps: 8, reflect: false, seed: fresh(1) });
   // (Round 29 G10) Breathing warm candlelight shimmer & swaying crimson-gold silk tassel dead-center on
   // Kagami's lift gantry paper lantern (ST.lx = -63, top + 6 + 18 = -131), reflected gently in Kagami Lake
   b.sprite({ id: "lift-top-lantern-glow", plane: "play", kind: "op.lanternflicker", x: LIFT_X - 63, y: DECK_Y - 131, p: { rx: 8, ry: 11, tassel: 9 }, frames: 8, fps: 5, reflect: true, seed: fresh(91) });
-  // Round 56 W35: Antique-bronze eave wind-bells bolted 0px flush onto Kagami Lift-Tower upturned slate roof eaves (keeping lift-top-lantern-glow at dx=-63 100% clear!)
-  b.sprite({ id: "lift-station-bell-w", plane: "play", kind: "op.eavebell", x: LIFT_X - 108, y: DECK_Y - 184, p: { phase: 0.12, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: fresh(45) });
-  b.sprite({ id: "lift-station-bell-e", plane: "play", kind: "op.eavebell", x: LIFT_X + 39, y: DECK_Y - 184, p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: fresh(46) });
-  // (on the front plane: drawn after the near water, as the shallows' own reflections are)
-  b.sprite({ id: "lift-top-station-refl", plane: "front", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "refl" }, frames: 1, reflect: false, seed: fresh(4) });
+  // Round 56 W35 + Round 71: Antique-bronze eave wind-bells bolted 0px flush onto NB3 Kagami Lift-Tower upturned slate eaves!
+  b.sprite({ id: "lift-station-bell-w", plane: "play", kind: "op.eavebell", x: LIFT_X - 118, y: DECK_Y - 154, p: { phase: 0.12, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: fresh(45) });
+  b.sprite({ id: "lift-station-bell-e", plane: "play", kind: "op.eavebell", x: LIFT_X + 52, y: DECK_Y - 154, p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: fresh(46) });
+  // Hidden since NB3 `lift-top-station` uses live `reflect: true` across Kagami Mirror Lake (keeps exact seed slot!)
+  b.sprite({ id: "lift-top-station-refl", plane: "front", kind: "op.station", x: LIFT_X, y: DECK_Y, p: { ...st, part: "refl" }, frames: 1, hidden: true, reflect: false, seed: fresh(4) });
 
   // mooring posts standing up past the deck's edge (heights, thickness and ropes their own)
   const posts: [number, number, boolean, number][] = [[h(51.4), 26, false, 6], [h(70.6), 40, true, 7.5], [h(88.1), 30, false, 6], [CATCH_X - h(4.3), 46, true, 7], [h(104.3), 54, true, 6.5]];

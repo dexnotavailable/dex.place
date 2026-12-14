@@ -310,6 +310,22 @@ export function initChoreo(fine: MediaQueryList): void {
           onLeaveBack: () => setTone(i > 0 ? bandTones[i - 1]! : ""),
         });
       });
+      // Reset sticky header wash cleanly to crisp white when entering the rainbow-hem footer or daylight Kagami .jetty
+      const ftrReset = document.querySelector<HTMLElement>(".sheet--home .ftr");
+      const jettyReset = document.querySelector<HTMLElement>("[data-jetty]");
+      if (ftrReset) {
+        ScrollTrigger.create({
+          trigger: ftrReset, start: "top 45%",
+          onEnter: () => setTone(""),
+          onLeaveBack: () => setTone(bandTones.at(-1) ?? ""),
+        });
+      }
+      if (jettyReset) {
+        ScrollTrigger.create({
+          trigger: jettyReset, start: "top 45%",
+          onEnter: () => setTone(""),
+        });
+      }
     }
 
     // --- the hanko (site loop v3 round 2): a press on any key stamps a seal of its section's tone under the pointer
@@ -360,7 +376,8 @@ export function initChoreo(fine: MediaQueryList): void {
     const lifts: HTMLCanvasElement[] = [];
     if (!phone && !OFF.has("lift")) {
       bands.forEach((b, i) => {
-        const next = bands[i + 1]?.el.querySelector<HTMLElement>(".band__strip") ?? ftrEl;
+        // Only lift a band's scene when another band strip climbs over it (never lift #docs/#blog's Sky Palaces behind .hdr as .ftr enters)
+        const next = bands[i + 1]?.el.querySelector<HTMLElement>(".band__strip");
         if (!next) return;
         let last = 0;
         ScrollTrigger.create({

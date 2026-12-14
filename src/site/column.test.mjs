@@ -574,7 +574,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(winSrc, /const syncReady = win\.visible && bandImgsReady\(win\) && \(win\.index === 0 \|\| !isScrolling\(180\)\);/);
   // (Dex 12-09, pop-in) a band on or near the screen is finished while the page moves (a piece a frame), never left
   // blank until the scroll stops
-  assert.match(winSrc, /item\.win\.visible \|\| nearView\(item\.win, 1\.5\)/);
+  assert.match(winSrc, /const pick = rasterQueue\.findIndex\(\(item\) => item\.win\.visible\);/);
   assert.match(winSrc, /\{ rootMargin: "150% 0px" \}/);
   assert.match(winSrc, /water: \{ y: 0\.80, tones: GORGE_LAKE \}/);
   assert.match(world, /let warmUrgent = location\.hash === "#world";/);
@@ -629,8 +629,8 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // full-width mobile Ko-fi CTA without void under cup, and compact mobile subpage hero band
   assert.match(docsCss, /\.prose \.keys \{ display: inline-block; white-space: nowrap; \}/);
   assert.match(docsCss, /\.prose td:has\(kbd\) \{ min-width: 126px;/);
-  assert.match(winSrc, /img: ART\.shoulder, scale: 1, fit: 0\.38, x: 0\.50, dx: -252/);
-  assert.match(winSrc, /img: ART\.pillar, scale: 1, fit: 0\.48, x: 0\.50, dx: 218/);
+  assert.match(winSrc, /img: ART\.shoulder, scale: 1, fit: 0\.38, x: 0\.50, dx: -236/);
+  assert.match(winSrc, /img: ART\.pillar, scale: 1, fit: 0\.48, x: 0\.50, dx: 192/);
   const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
   assert.match(pagesV2, /@container donatepage \(max-width: 560px\) \{[\s\S]*?\.kofi__cta \{ grid-column: 1 \/ -1; width: 100%; \}/);
   assert.match(v2, /@media \(max-width: 560px\) \{\s*\.pband, \.pband--r, \.pband--w \{ gap: var\(--s-4\);/);
@@ -1658,7 +1658,7 @@ test("Round 69 ST49: NB3 SCENES.pine dusk-pine-crag, multi-viewport SCENES.sky w
   assert.equal(SCENES.sky.pieces.filter((p) => p.kind === "op.mistbank").length, 3, "SCENES.sky layers 3 overlapping mistbank domes");
   assert.match(winTs, /pc\.kind === "op\.mistbank" && scene\.walker \? \(win\.walkerS \|\| 1\)/);
   assert.match(winTs, /wkScale <= 0\.5 && \(pc\.kind === "op\.mistbank" \|\| pc\.kind === "op\.isle" \|\| pc\.kind === "op\.islet"\)/);
-  assert.match(winTs, /Math\.max\(walker\[1\] \+ Math\.round\(win\.walker\.height \* 0\.82\)/);
+  assert.match(winTs, /const cutFrac = win\.walkerS <= 0\.5 \? 0\.74 : 0\.78;/);
   assert.doesNotMatch(winTs, /ctx\.scale\(1, -0\.58\);\s*ctx\.translate\(0, -waterY\);\s*ctx\.drawImage\(baked, walker\[0\]/, "impossible Walker lake reflection under cloud sea removed");
 
   // S-HUNT-69-03: SCENES.isles 0.5x high sky-isles + rock-contact meniscus + SCENES.palace foreground mist + SCENES.lake lotus
@@ -1680,9 +1680,9 @@ test("Round 69 ST50: /yuki/ bright lead showcase + pixel-paper cards + aligned b
   const colTs = readFileSync(new URL("./motion/column.ts", import.meta.url), "utf8");
   const mainTs = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
 
-  // S-HUNT-69-04: /yuki/ bright lead shot, no app-workspace.webp, aligned Downloads breadcrumb, crisp pixel-paper cards
+  // S-HUNT-69-04 -> S-HUNT-71-08: /yuki/ bright lead shot, non-duplicate desktop app views, aligned Downloads breadcrumb, crisp pixel-paper cards
   assert.equal(YUKI_SHOTS[0].src, "/site/yuki/site-hero.webp");
-  assert.ok(YUKI_SHOTS.every((s) => !s.src.includes("app-workspace")), "no pitch-black app-workspace.webp on /yuki/");
+  assert.ok(YUKI_SHOTS.some((s) => s.src === "/site/yuki/app-workspace.webp") && YUKI_SHOTS.some((s) => s.src === "/site/yuki/app-composer.webp"), "/yuki/#screens pairs bright homepage with distinct desktop app & composer shots");
   const ykHtml = yukiPage();
   assert.match(ykHtml, /<nav class="dh__crumbs" aria-label="Breadcrumb"><a href="\/downloads\/">Downloads<\/a><\/nav>/);
   assert.doesNotMatch(ykHtml, /class="ykh__line"|class="sub__aside"/);
@@ -1725,7 +1725,7 @@ test("Round 70 ST51: unified NB3 Guilin karsts across SCENES.pine/isles/lake & .
   // S-HUNT-70-03 & S-HUNT-70-04: post-ripple local waterline reflection for floaters, compact .dh__win 0.5x sky-isles, SCENES.door/palace triple mistbanks
   assert.match(winTs, /const localY = p\[1\] \+ art\.ay;/, "foreground water floaters reflect around local waterline after ripples()");
   assert.match(winTs, /if \(!win\.fore && !pc\.clipWater && scene\.water && pc\.y > scene\.water\.y \+ 0\.02\) return;/, "clipWater bridge abutments stay clipped at waterY and never enter post-ripple floater path");
-  assert.match(winTs, /const compactIsle = win\.H <= 165 && \(pc\.kind === "op\.isle" \|\| pc\.kind === "op\.islet"\)/, "compact .dh__win steps 1x sky-isles to 0.5x");
+  assert.match(winTs, /const compactIsle = win\.H <= 240 && \(pc\.kind === "op\.isle" \|\| pc\.kind === "op\.islet"\)/, "compact .dh__win steps 1x sky-isles to 0.5x up to H<=240");
   assert.equal(SCENES.palace.pieces.filter((p) => p.kind === "op.mistbank").length, 3, "SCENES.palace buries all 3 terrace V-teeth under 3 mistbanks");
   assert.equal(SCENES.door.pieces.filter((p) => p.kind === "op.mistbank").length, 3, "SCENES.door seats terrace bottom in 3 foreground morning mistbanks");
   assert.match(skyTs, /const pilingSpans: \[number, number\]\[\] = \[\];/, "bottom .jetty reflects only water-piercing vertical pilings");
@@ -1759,9 +1759,56 @@ test("Round 70 ST52: 0 Gaussian blur box-shadows across all site CSS, global .pb
 
   assert.match(pbanCss, /\.pban__hero \{[\s\S]*?drop-shadow\(-2px 0 0 var\(--ink\)\)[\s\S]*?drop-shadow\(0 -2px 0 var\(--ink\)\)/, "global 2px ink frame on all protruding .pban__hero flaps");
   assert.match(galCss, /\.viewer__bg \{[\s\S]*?background-color: #0e0b14;/, "opaque lightbox backdrop prevents header ghosting");
-  assert.ok(existsSync(new URL("../../public/site/yuki/cube-closeup.webp", import.meta.url)), "cube-closeup.webp exists on disk");
+  assert.ok(existsSync(new URL("../../public/site/yuki/app-composer.webp", import.meta.url)), "app-composer.webp exists on disk");
   assert.equal(YUKI_SHOTS.length, 3, "YUKI_SHOTS keeps 3 showcase shots");
-  assert.ok(YUKI_SHOTS.every((s) => !s.src.includes("hero-1280")), "YUKI_SHOTS does not repeat /yuki/ hero-1280.webp verbatim");
+  assert.ok(YUKI_SHOTS.every((s) => !s.src.includes("hero-1280") && !s.src.includes("cube-closeup")), "YUKI_SHOTS does not repeat /yuki/ hero snow-cube");
   assert.match(bandsCss, /@media \(min-width: 2100px\) \{[\s\S]*?\.band--donate \.donate \{ grid-template-columns: minmax\(300px, 4fr\) minmax\(0, 8fr\);/);
   assert.match(winTs, /const syncReady = win\.visible && bandImgsReady\(win\) && \(win\.index === 0 \|\| !isScrolling\(180\)\);/);
+});
+
+test("Round 71 ST53: clipped palace/door terraces, Math.min Walker hooves, isles base on subpages + Bell y=0.34, pine mist.before=3, lake mist tint & scroll-paused warmNext/prewarmNext", async () => {
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const { SCENES, framed } = await import("./motion/windows.ts");
+
+  // S-HUNT-71-02: palace & door terraces clip cleanly inside mistbanks (zero mossy V-teeth)
+  for (const id of ["palace", "door"]) {
+    const terraces = [...SCENES[id].pieces, ...(SCENES[id].wide?.pieces ?? [])].filter((p) => p.img?.includes("palace-terrace-"));
+    assert.ok(terraces.length >= 6 && terraces.every((t) => typeof t.clipY === "number" && t.clipY < 0.90), `SCENES.${id} terraces define clipY < 0.90`);
+  }
+
+  // S-HUNT-71-03 & S-HUNT-71-04: lake translucent mist + compactIsle<=240 clamped 0.28..0.31; isles wide Bell y=0.34 + centered subpage framed()
+  assert.equal(SCENES.lake.mist?.alpha, 0.52, "SCENES.lake mist uses translucent 0.52 alpha");
+  assert.match(winTs, /Math\.min\(Math\.max\(pc\.y, 0\.28\), 0\.31\)/, "compact .dh__win Sky Palaces stay above karsts & water");
+  assert.ok(SCENES.isles.wide?.pieces.some((p) => p.img?.includes("skyisle-bell-top") && p.y >= 0.33), "SCENES.isles.wide Bell Palace clears #gallery strip");
+  assert.equal(framed(SCENES.isles, 372, 203), SCENES.isles, "390x844 /gallery/ keeps centered base framing");
+
+  // S-HUNT-71-05, 06, 07: Math.min mistCutY (0.74 mobile / 0.78 desktop), pine mist.before=3 + narrowPine 0.5x lifted to y=0.76, scroll-paused warmNext & prewarmNext
+  assert.match(winTs, /Math\.min\(walker\[1\] \+ Math\.round\(win\.walker\.height \* cutFrac\)/);
+  assert.equal(SCENES.pine.mist?.before, 3, "SCENES.pine draws mistBand behind karstSpires");
+  assert.match(winTs, /const narrowPine = win\.W < 320 && pc\.kind === "op\.pine"/);
+  assert.match(winTs, /if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(220\)\) \{\s*void whenScrollIdle\(220\)\.then\(warmNext\);/);
+});
+
+test("Round 71 ST54: 02 banner flush right --hero-r:0px, YUKI pcard SVG lockup + crimson tone, #blog no-lift & hdr reset on .ftr/.jetty, jetty clamped pierRight & NB3 far shore", async () => {
+  const pbanCss = readFileSync(new URL("./styles/pbanner.css", import.meta.url), "utf8");
+  const ykCss = readFileSync(new URL("./styles/yuki.css", import.meta.url), "utf8");
+  const choreoTs = readFileSync(new URL("./motion/choreo.ts", import.meta.url), "utf8");
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  const { projectPage } = await import("./render/landing.ts");
+  const { projects } = await import("./data/projects.ts");
+
+  // S-HUNT-71-01 #3: zero 26px green/blue right gutter sliver on 02 dex.place banner
+  assert.match(pbanCss, /\.pban\[data-pcard="dex-place"\] \.pban__lift \{ --hero-r: 0px; \}/);
+
+  // S-HUNT-71-09: /projects/dex-place/ "Other projects" YUKI card preserves SVG lockup inside .pcard__nm + crimson --tone
+  const dexHtml = projectPage(projects.find((p) => p.id === "dex-place"));
+  assert.match(dexHtml, /<a class="pcard__link" href="\/yuki\/"><span class="pcard__nm" aria-hidden="true"><span class="pcard__ch pcard__yklogo"><svg/);
+  assert.match(ykCss, /#p-yuki \.pcard__in, \.pcards__it\[data-pcard="yuki"\] \.pcard__in \{ --tone: var\(--yk-red\); --tone-d: var\(--yk-red-deep\); \}/);
+
+  // S-HUNT-71-03 #3 & S-HUNT-71-10: #blog never lifted behind .hdr, sticky .hdr tone resets on .ftr/.jetty, .jetty pierRight clamped + mobile storr clear + NB3 cove
+  assert.match(choreoTs, /const next = bands\[i \+ 1\]\?\.el\.querySelector<HTMLElement>\("\.band__strip"\);/);
+  assert.match(choreoTs, /trigger: ftrReset, start: "top 45%",\s*onEnter: \(\) => setTone\(""\)/);
+  assert.match(skyTs, /cove: "\/art\/parts\/bg-karst-far-range\/00\.webp"/);
+  assert.match(skyTs, /if \(!stacked\) drawHorizonSprite\(loaded\.storr,/);
+  assert.match(skyTs, /const lastPiling = pilingSpans\.length \? pilingSpans\[pilingSpans\.length - 1\]!\[1\] \+ 4 : art\.w;/);
 });

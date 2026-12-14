@@ -1033,16 +1033,20 @@ export const doors = definePainter<DoorsP>("op.doors", {
           return core < 0.38 ? P.ember[0]! : core < 0.72 ? P.ember[1]! : P.ember[2]!;
         }
         if (dly > 12 && dly < 21 && dlx < 2.2) return dly < 15 ? P.bronze[2]! : P.red[4]!;
-        // Quiet, atmospheric warm-to-deep-umber radial falloff (NO harsh concentric Bayer polka-dots!)
-        const dist = Math.hypot((lx - lanX) / (W * 0.38), (ly - lanY) / (Hh * 0.42));
-        const lintelDark = v < 0.20 ? (0.20 - v) * 1.4 : 0;
-        const glow = clamp(dist * 0.85 + lintelDark, 0, 1.3);
-        if (glow < 0.28) return P.ember[3]!;
-        if (glow < 0.46) return P.timber[4]!;
-        if (glow < 0.66) return P.umber[1]!;
-        if (glow < 0.86) return P.umber[2]!;
-        if (glow < 1.06) return P.umber[3]!;
-        return P.umber[4]!;
+        // Round 71 (W-HUNT-71-08): Recessed dark-cedar paneled vestibule wall with carved timber stiles, dado rail & subtle
+        // wood-grain lantern bounce (replaces the 4 flat concentric brown bullseye circles inside the open Ink Palace doorway!)
+        const lintelDark = v < 0.22 ? (0.22 - v) * 1.45 : 0;
+        const dist = Math.hypot((lx - lanX) / (W * 0.52), (ly - lanY) / (Hh * 0.56));
+        const warm = clamp(1 - dist * 1.05 - lintelDark * 0.65, 0, 1);
+        const stile = Math.abs(u - 0.35) < 0.024 || Math.abs(u - 0.65) < 0.024;
+        const rail = Math.abs(v - 0.54) < 0.022 || Math.abs(v - 0.82) < 0.022;
+        if (stile || rail) {
+          return warm > 0.45 ? P.umber[3]! : P.umber[5]!;
+        }
+        const grainV = (vnoise(lx * 0.28, ly * 0.05, 941) - 0.5) * 0.14;
+        const panelShade = v > 0.56 ? 0.10 : 0;
+        const wt = clamp(0.84 - warm * 0.34 + lintelDark * 0.35 + panelShade + grainV, 0.36, 0.96);
+        return tone(P.umber, wt, x, y, 0.22);
       });
     }
     for (const side of [-1, 1]) {

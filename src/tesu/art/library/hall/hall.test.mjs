@@ -1415,9 +1415,9 @@ test("Round 59 P39: Prize Court Gong/Board bronze wind-bells, 9/9 illuminated Ha
   assert.ok(pic07 && art07 && pic07.x === art07.x && pic07.y === art07.y && pic07.seed === 7919 * 8005, `hall-piclamp-07 anchored 1:1 on downstairs art-07 (seed=${pic07?.seed})`);
 
   // 3. Prize Court sunken Prow-Stair barred cavern window hearthlight (`court-prow-cavern-life`, 8f @ 5fps, 0px masonry/bar bleed!)
-  // Round 70 (W-HUNT-70-07): Layered on `front` plane with cutaway spandrel wall so descending Zhusha walks INSIDE the vaulted cliff stair!
+  // Round 71 (W-HUNT-71-05): Kept on `play` plane behind descending Zhusha while `frontSolidOnly` draws dark iron bars & stone reveal in front!
   const cavSp = w.sprites.find((s) => s.id === "court-prow-cavern-life" && s.kind === "court.prowcavernlife");
-  assert.ok(cavSp && cavSp.plane === "front" && cavSp.frames === 8 && cavSp.fps === 5 && cavSp.reflect === false && cavSp.seed === 7919 * 8006, `court-prow-cavern-life live (${cavSp?.frames}f @ ${cavSp?.fps}fps)`);
+  assert.ok(cavSp && cavSp.plane === "play" && cavSp.frames === 8 && cavSp.fps === 5 && cavSp.reflect === false && cavSp.seed === 7919 * 8006, `court-prow-cavern-life live (${cavSp?.frames}f @ ${cavSp?.fps}fps)`);
   {
     const [bx0, by0, bx1, by1] = painter("court.prowcavernlife").bounds(cavSp.p);
     const bw = Math.ceil(bx1 - bx0) + 16, bh = Math.ceil(by1 - by0) + 16;
@@ -1945,7 +1945,7 @@ test("Round 70 P50: NB3 Prize Court Gatehouse, lantern clearance, Prow Stair cut
     const sb = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
     pt.paint(ctxFor(sb, 1, 0, 0, frontStair.seed), frontStair.p);
     let aboveFloorPx = 0, belowFloorPx = 0;
-    const floorLipY = Number(frontStair.p.y1) + 4;
+    const floorLipY = Number(frontStair.p.y1) - 16;
     for (let y = 0; y < sb.h; y++) {
       const ly = sb.oy + y + 0.5;
       for (let x = 0; x < sb.w; x++) {
@@ -1977,4 +1977,46 @@ test("Round 70 P50: NB3 Prize Court Gatehouse, lantern clearance, Prow Stair cut
     assert.ok(diff > 200, `P50 hall.gateview animates clouds & banners smoothly (diff=${diff}px)`);
     assert.ok(jadePx > 120, `P50 hall.gateview shows sunlit 2-tier jade Gong Tower roofline (${jadePx}px)`);
   }
+});
+
+test("Round 71 P51: NB3 4-frame Imperial Stands, NB3 Hanko Curio Cabinet, Prow Stair cutaway polish & zero Bayer ring kerb", () => {
+  const w = buildWorld();
+
+  // 1. NB3 4-frame Imperial Stands & NB3 Hanko Curio Cabinet lossless zero-EXIF VP8L
+  for (const [base, count] of [
+    ["/art/parts/court-imperial-stands/", 4],
+    ["/art/parts/hall-hanko-curio-cabinet/", 1],
+  ]) {
+    const dir = new URL(`../../../../../public${base}`, import.meta.url);
+    assert.ok(existsSync(new URL("manifest.json", dir)), `P51 ${base}manifest.json exists`);
+    const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+    assert.equal(man.count, count, `P51 ${base} manifest count=${count} (got ${man.count})`);
+    for (let i = 0; i < count; i++) {
+      const f = `${String(i).padStart(2, "0")}.webp`;
+      const buf = readFileSync(new URL(f, dir));
+      assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `${base}${f}: RIFF`);
+      assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", `${base}${f}: WEBP`);
+      assert.ok(buf.includes(Buffer.from("VP8L")), `${base}${f}: lossless VP8L`);
+      for (const bad of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(bad)), `${base}${f}: zero ${bad}`);
+    }
+  }
+
+  // 2. Imperial Stands wired directly onto `stands` (frames: 4 for court.ts cheer cadence) & procedural court.tiers suppressed
+  const stands = w.sprites.find((s) => s.id === "stands");
+  const tiersPc = w.pieces.find((p) => p.kind === "court.tiers");
+  assert.ok(stands && stands.kind === "frames" && stands.frames === 4 && stands.p?.sets?.[0]?.base === "/art/parts/court-imperial-stands/", "P51 stands upgraded to 4-frame NB3 court-imperial-stands");
+  assert.equal(tiersPc?.p.artReplaced, true, "P51 procedural concrete court.tiers suppressed via artReplaced:true");
+
+  // 3. Hanko Curio Cabinet spliced BEFORE `hanko` sprite & procedural 24-cubby back suppressed via cubbiesReplaced:true
+  const cabIdx = w.sprites.findIndex((s) => s.id === "hall-hanko-curio-cabinet-art");
+  const hankoIdx = w.sprites.findIndex((s) => s.id === "hanko");
+  const deskPc = w.pieces.find((p) => p.kind === "hall.desk");
+  assert.ok(cabIdx >= 0 && hankoIdx > cabIdx, `P51 hall-hanko-curio-cabinet-art renders behind hanko (${cabIdx} < ${hankoIdx})`);
+  assert.equal(deskPc?.p.cubbiesReplaced, true, "P51 hall.desk suppresses procedural 24 MS-Paint cubbies");
+
+  // 4. Prow Stair cutaway: transparent window glass slots between iron bars on frontSolidOnly so Zhusha walks visibly behind bars!
+  const frontStair = w.pieces.find((p) => p.plane === "front" && p.kind === "court.stairrun" && p.p.frontSolidOnly === true);
+  assert.ok(frontStair, "P51 frontSolidOnly court.stairrun exists");
+  const ghostPier = w.pieces.find((p) => p.plane === "front" && p.kind === "court.buttress" && p.p.kind === "pier");
+  assert.equal(ghostPier, undefined, "P51 translucent ghost front pier retired cleanly");
 });

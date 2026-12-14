@@ -347,7 +347,7 @@ export function gateView(c: PaintCtx, g: GateGeo, frame = -1): void {
     const t = (ly - top) / (HZ - top);
     let b = 0;
     for (const s of [0.24, 0.46, 0.64, 0.8, 0.93]) if (t + (bayer4(X, Y) - 0.5) * 0.03 > s) b++;
-    if (b >= 4 && lx < -0.15 * R + (t - 0.93) * 2 * R) return b === 5 ? P.ember[0]! : P.paper[1]!;
+    if (b >= 4 && lx < -0.15 * R + (t - 0.93) * 2 * R) return b === 5 ? P.cloud[1]! : P.fallsky[1]!;
     return SKY[b]!;
   });
 
@@ -501,16 +501,18 @@ export function gateView(c: PaintCtx, g: GateGeo, frame = -1): void {
   rect(c, pxs[0]! - 3, beam2 - 2, pxs[1]! + 3, beam2 + 2, (_X, _Y, lx, ly) => (inView(lx, ly) ? (ly < beam2 - 0.5 ? P.red[2]! : P.lacquer[3]!) : 0));
   const gx = gcx, gcy = CY + 0.38 * R, gr = 0.15 * R;
   for (const s of [-1, 1]) rect(c, gx + s * gr * 0.5, beam2 + 1, gx + s * gr * 0.5 + 1.2, gcy - gr * 0.85, (_X, _Y, lx, ly) => (inView(lx, ly) ? P.gold[3]! : 0));
-  rect(c, gx - gr - 1, gcy - gr - 1, gx + gr + 1, gcy + gr + 1, (_X, _Y, lx, ly) => {
+  rect(c, gx - gr - 1, gcy - gr - 1, gx + gr + 1, gcy + gr + 1, (X, Y, lx, ly) => {
     if (!inView(lx, ly)) return 0;
     const dx = lx - gx, dy = ly - gcy, d = Math.hypot(dx, dy) / gr;
     if (d > 1) return 0;
-    const lit = -(dx * 0.62 + dy * 0.78) / gr; // toward the sun, up and left
-    if (d > 0.84) return lit > 0.35 ? P.gold[1]! : lit > -0.2 ? P.bronze[2]! : P.bronze[4]!;
-    if (d > 0.74) return P.bronze[4]!; // the groove inside the rim
-    if (d < 0.22) return lit > 0 ? P.gold[0]! : P.bronze[2]!; // the sunlit boss
-    if (d < 0.29) return P.bronze[4]!;
-    return lit > 0.3 ? P.gold[2]! : lit > -0.25 ? P.bronze[2]! : P.bronze[3]!;
+    // Hammered antique-bronze gong surface (breaks up flat 4-circle vector bullseye, W-HUNT-71-08)
+    const ham = (fbm(lx * 0.28, ly * 0.28, 4401, 2) - 0.5) * 0.24;
+    const lit = -(dx * 0.62 + dy * 0.78) / gr + ham;
+    if (d > 0.88) return lit > 0.30 ? P.gold[2]! : P.bronze[4]!;
+    if (d > 0.78) return lit > 0.15 ? P.bronze[3]! : P.umber[4]!;
+    if (d < 0.24) return lit > 0.08 ? P.gold[1]! : P.bronze[2]!;
+    if (d < 0.30) return P.bronze[4]!;
+    return tn(M.bronze, clamp(0.48 - lit * 0.42 + d * 0.18, 0.08, 0.92), X, Y, 0.22);
   });
   // --- 6. (round 3, W2-9) nearest of all: the court's kerb right outside the gate, in the hall's own shade: the
   // darkest, sharpest plane in the view, hiding the near feet beyond it; its top arris catching the day, its

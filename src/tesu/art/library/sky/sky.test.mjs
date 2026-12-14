@@ -5462,7 +5462,7 @@ test("Round 69 A3: Zero camera-dashing water lines (strict 1-art-px horizontal g
     "float warmDeck = smoothstep(0.03, 0.13, max(rawRefl.r, rawRefl.g * 0.92) - rawRefl.b);",
     "vec3 underShade = mix(body, uDeep * vec3(0.80, 0.90, 0.98), 0.30);",
     "float dEndW = dEnd + 18.0 * (vnoise(vec2(zz / 6.0, 2.1)) - 0.5)",
-    "quant(shallowBelt * mix(0.08, 0.74, wideAmt), 8.0, dpc)",
+    "quant(shallowBelt * 0.74 * wideAmt, 8.0, dpc)",
   ]) {
     assert.ok(atmosSrc.includes(token), `atmos.ts missing R69 jetty/shore water contract: ${token}`);
   }
@@ -5560,14 +5560,16 @@ test("Round 70 A5: Western Pass open sea replaces stretched cyan ovals with cris
   painter("op.sea").paint(ctxFor(backHeadBuf, 1, 0, 0, 7919 * 9), {
     w: 12500, depth: 1400, swell: 16, ends: 80, west: 160, torn: 0.3, bankFrom: 8630, floorWest: 0, floorEast: 320,
   });
-  let backCloud = 0, backRefl = 0, backWater = 0;
+  let backCloud = 0, backRefl = 0, backWater = 0, backNeonJade = 0;
   for (const v of backHeadBuf.px) {
     if (cloudSet.has(v)) backCloud++;
-    if (v === P.jade[3] || v === P.jade[5] || v === P.fallsky[4]) backRefl++;
+    if (v === P.jade[3] || v === P.jade[5]) backNeonJade++;
+    if (v === P.range[5] || v === P.range[6] || v === P.fallsky[4]) backRefl++;
     if (v === P.fallsky[3] || v === P.fallsky[2]) backWater++;
   }
   assert.equal(backCloud, 0, `backSea under wpass-forested-headland must paint 0 white P.cloud pixels (got ${backCloud})`);
-  assert.ok(backRefl > 1200 && backWater > 4000, `backSea under headland paints rippled reflection + calm water (refl=${backRefl}, water=${backWater})`);
+  assert.equal(backNeonJade, 0, `backSea under headland must paint 0 bright neon P.jade zebra pixels (got ${backNeonJade})`);
+  assert.ok(backRefl > 1200 && backWater > 4000, `backSea under headland paints calm cool slate-blue reflection + water (refl=${backRefl}, water=${backWater})`);
   // ly = 0..2 across open Kagami lake (lx = 4250..4400) must stay transparent (0) so no 1px seam shows between water slices
   const seamBuf = new IdxBuf(150, 3, 4250, 0, 1);
   painter("op.sea").paint(ctxFor(seamBuf, 1, 0, 0, 7919 * 9), {
@@ -5587,9 +5589,33 @@ test("Round 70 A6: East Cove hold cutout hole eliminated, 2x Catch pre-tint jett
     "float openSpanDeck = 0.0;",
     "max(rawRefl.r, rawRefl.g * 0.92) - rawRefl.b",
     "float warmSmear = smoothstep(0.025, 0.12, max(refl.r, refl.g * 0.92) - refl.b);",
-    "quant(shallowBelt * mix(0.08, 0.74, wideAmt), 8.0, dpc)",
-    "if (uStill > 0.8 && r < 0.98 && westDist < 420.0)",
+    "quant(shallowBelt * 0.74 * wideAmt, 8.0, dpc)",
+    "if (uStill > 0.8 && (r < 0.98 || x3 < 3840.0) && westDist < 420.0)",
   ]) {
     assert.ok(atmosSrc.includes(token), `atmos.ts missing R70 water/reflection fix: ${token}`);
+  }
+});
+
+test("Round 71 A7: Headland reflection replaces neon turquoise zebra stripes with cool slate-blue Kagami harmony", async () => {
+  const seaSrc = readFileSync(new URL("../opening/sea.ts", import.meta.url), "utf8");
+  const idx = seaSrc.indexOf("if (lx >= 3395 && lx <= 4175 && ly < 78)");
+  assert.ok(idx > 0, "sea.ts headland reflection block present");
+  const block = seaSrc.slice(idx, idx + 900);
+  assert.ok(!block.includes("P.jade["), "sea.ts headland reflection must never paint bright neon-turquoise P.jade stripes");
+  assert.ok(block.includes("P.range[6]") && block.includes("P.range[5]") && block.includes("P.fallsky[4]"), "sea.ts headland reflection uses muted cool slate-blue range/fallsky tones");
+});
+
+test("Round 71 A8: Smooth water breeze-ruffle/sunPath/wide-only shallowBelt eliminate 1px water seams & feather Citadel east bay", () => {
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  assert.ok(!atmosSrc.includes("ruff = stepd(ruff, 3.0"), "WATER_FS must not quantize ruff with coarse 3-step stepd");
+  assert.ok(!atmosSrc.includes("quant(0.13 * sunPath * (1.0 - 0.4 * k), 3.0"), "WATER_FS must not clip sunPath with a 3-step diagonal cone cut");
+  for (const token of [
+    "ruff = smoothstep(0.18, 0.82, ruff) * (1.0 - uStill * 0.62);",
+    "float sunWob = 0.76 + 0.24 * vnoise(vec2(x3 / 54.0 + t * 0.04, zz * 0.08));",
+    "if (wideAmt > 0.01) {\n      float coveWob =",
+    "if (uStill > 0.8 && !held && r < 0.98 && eastDist < 540.0)",
+    "c = mix(mix(uHaze, uShallow, 0.35), c, smoothstep(0.12, 0.88, eAlpha));",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R71 seam-free water / citadel feather contract: ${token}`);
   }
 });

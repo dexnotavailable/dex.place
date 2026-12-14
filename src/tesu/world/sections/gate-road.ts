@@ -233,7 +233,7 @@ export function gateRoad(b: WorldBuilder): void {
   // matching `kagami-great-east-pine` (0 Bayer dither rootpads, seated flush into limestone corbels; registered BEFORE gate-garland!)
   b.sprite({
     id: "gate-pine-west", plane: "play", kind: "frames",
-    x: h(111.52), y: yOn(ROAD, h(111.52)) + 16,
+    x: h(111.50), y: yOn(ROAD, h(111.50)) + 20,
     p: { sets: [{ level: 1.0, base: "/art/parts/gateroad-cliff-pine/" }], reach: 380 },
     frames: 1, fps: 1, frame: 0, flip: false, reflect: false, seed: 7919 * 6128,
   });
@@ -274,9 +274,10 @@ export function gateRoad(b: WorldBuilder): void {
   b.piece("play", "op.terrace", TERRACE_X0 - h(0.5), h(59.3), { w: TERRACE_X1 - TERRACE_X0 + h(1), depth: h(1.3) }, { z: 1 });
   // Round 51 W30 + Round 68: Ground both Gate Road cliffside pines onto solid weathered limestone cliff corbels
   // & mossy root-cradling karst boulders (0px floating roots, 0px bridge-rail clash; exact seedAt parity preserved!)
+  // Round 51 W30 + Round 68 + Round 71 (W-HUNT-71-02): `solid: true` strips the 4x4 black Bayer checkerboard root skirt!
   const gatePineSeed0 = seedNow(b);
-  b.piece("play", "cliffcorbel", h(111.52), yOn(ROAD, h(111.52)) + 26, { w: 122, h: 38 }, { z: 1.5, seed: 7919 * 6130 });
-  b.piece("play", "cliffcorbel", h(130.65), yOn(ROAD, h(130.65)) + 24, { w: 104, h: 32 }, { z: 1.5, seed: 7919 * 6131 });
+  b.piece("play", "cliffcorbel", h(111.50), yOn(ROAD, h(111.50)) + 28, { w: 122, h: 38, solid: true }, { z: 1.5, seed: 7919 * 6130 });
+  b.piece("play", "cliffcorbel", h(130.65), yOn(ROAD, h(130.65)) + 24, { w: 104, h: 32, solid: true }, { z: 1.5, seed: 7919 * 6131 });
   seedAt(b, gatePineSeed0 + 2);
   // (loop r028, Dex bug_01) wet limestone between the rope posts and behind the east pine's roots,
   // so the west veil's foot ends on stone and spray, never a straight edge of lake

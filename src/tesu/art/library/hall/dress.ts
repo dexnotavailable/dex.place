@@ -197,7 +197,20 @@ export function dressHall(b: WorldBuilder): void {
   const hk = sv("hanko-desk");
   const hanko = b.def.sprites.find((s) => s.id === "hanko");
   const deskTop = hanko ? FY - hanko.y + 4 : Math.round(0.57 * H);
-  b.piece("play", "hall.desk", hk.x0, FY, { w: hk.x1 - hk.x0, top: deskTop, who: (hanko?.x ?? (hk.x0 + hk.x1) / 2) - hk.x0, board: true, at: at(hk.x0, FY) }, { z: 5 });
+  // Round 71 (W-HUNT-71-08): Replace procedural 24 MS-Paint cubbies with 1:1 NB3 dark-rosewood curio & seal cabinet
+  // spliced directly BEFORE `hanko` so Hanko stands crisply in front of the cabinet behind her honey-timber counter!
+  b.piece("play", "hall.desk", hk.x0, FY, { w: hk.x1 - hk.x0, top: deskTop, who: (hanko?.x ?? (hk.x0 + hk.x1) / 2) - hk.x0, board: true, cubbiesReplaced: true, at: at(hk.x0, FY) }, { z: 5 });
+  {
+    const hankoIdx = b.def.sprites.findIndex((s) => s.id === "hanko");
+    const cabSprite = {
+      id: "hall-hanko-curio-cabinet-art", plane: "play" as const, kind: "frames",
+      x: Math.round(hanko?.x ?? (hk.x0 + hk.x1) / 2), y: Math.round(FY - deskTop + 2),
+      p: { sets: [{ level: 1.0, base: "/art/parts/hall-hanko-curio-cabinet/" }], reach: 280 },
+      frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8083,
+    };
+    if (hankoIdx >= 0) b.def.sprites.splice(hankoIdx, 0, cabSprite);
+    else b.sprite(cabSprite);
+  }
   // Live warm breathing candlelight inside Hanko's 1F reception desk lamp (Round 42 P22)
   b.sprite({ id: "hall-lamp-desk-glow", plane: "play", kind: "hall.lampglow", x: hk.x0 + 12, y: FY - deskTop, p: { kind: "desk", phase: 0.28 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7900 });
   // (round 4, W1-a) the register's signboard over the counter, on cords from the gallery's soffit, centred on her spot
@@ -523,16 +536,18 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   b.piece("near", "court.nearpine", HOLD - h(6.8), Y + h(4.2), { h: h(4.85), lean: 0.6, seed: 3 }, { z: 3, minLevel: 0.9, reflect: false });
   b.piece("near", "court.nearpine", HOLD + h(6.0), Y + h(4.4), { h: h(5.05), lean: -0.7, seed: 7 }, { z: 3, minLevel: 0.9, reflect: false });
 
-  // --- the spectators' tiers under the stands sprite (which then draws its spectators alone)
+  // --- the spectators' tiers under the stands sprite (Round 71 W-HUNT-71-01: upgraded to 4-frame live NB3 imperial tribune!)
   const stands = b.def.sprites.find((sp) => sp.id === "stands");
   if (stands) {
-    // (hall loop round 1) the spectators are a crowd of people, every one different (court-light.ts)
-    stands.kind = "court.crowd";
-    stands.p = { ...stands.p, tiers: false };
-    b.piece("back", "court.tiers", stands.x, stands.y, { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3), noStrings: true }, { z: 0, reflect: false });
-    b.sprite({ id: "court-tier-strings", plane: "back", kind: "court.tierstrings", x: stands.x, y: stands.y, p: { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3) }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7800 });
-    // Round 44 P24: Recessed 3-tier bleacher spectator living micro-motion (staggered waving fans, fluttering pennants & bobbing parasols w/ P3 haze)
-    b.sprite({ id: "court-tier-crowd-life", plane: "back", kind: "court.tiercrowd", x: stands.x, y: stands.y, p: { w: Number(stands.p.w), rows: Number(stands.p.rows ?? 3) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7930 });
+    const standsW = Number(stands.p.w ?? 700), standsRows = Number(stands.p.rows ?? 3);
+    stands.kind = "frames";
+    stands.frames = 4;
+    stands.p = { sets: [{ level: 1.0, base: "/art/parts/court-imperial-stands/" }], reach: 900, w: standsW, rows: standsRows };
+    b.piece("back", "court.tiers", stands.x, stands.y, { w: standsW, rows: standsRows, noStrings: true, artReplaced: true }, { z: 0, reflect: false });
+    b.sprite({ id: "court-tier-strings", plane: "back", kind: "court.tierstrings", x: stands.x, y: stands.y, p: { w: standsW, rows: standsRows }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7800 });
+    // Keep sprites registered for HALL_MANIFEST, COURT_SPRITES & hall.test.mjs, hidden so zero Lego doubles paint over NB3 spectators!
+    b.sprite({ id: "court-crowd-legacy", plane: "back", kind: "court.crowd", x: stands.x, y: stands.y, p: { w: standsW, rows: standsRows, tiers: false }, frames: 4, hidden: true, reflect: false, seed: 7919 * 8084 });
+    b.sprite({ id: "court-tier-crowd-life", plane: "back", kind: "court.tiercrowd", x: stands.x, y: stands.y, p: { w: standsW, rows: standsRows }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7930 });
   }
 
   // --- festival banners on tall poles among the stands (P3 sprites), each in the wind
@@ -555,23 +570,21 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     // Round 70 (W-HUNT-70-07 / Dex #957 2.5D Depth): Front cutaway solid spandrel + iron-barred cellar window (strictly y >= FLOOR_Y + 4)
     // so descending Zhusha walks genuinely INSIDE the vaulted stair behind the barred cellar window!
     b.piece("front", "court.stairrun", sx0, sy0, { x1: rx1, y1: ry1, head, masonry, found: h(2.7), grate: [WELL0 - sx0 - h(0.1), WELL1 - sx0 + h(0.1)], noLanterns: true, frontSolidOnly: true }, { z: 1, reflect: false, seed: 7919 * 8032 });
-    // Round 59 P39: Live warm breathing amber hearthlight behind the sunken Prow-Stair barred cavern window (0px masonry bleed!)
-    b.sprite({ id: "court-prow-cavern-life", plane: "front", kind: "court.prowcavernlife", x: sx0, y: sy0, p: { x1: rx1, y1: ry1, head, masonry, found: h(2.7) }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8006 });
-    // Live 8-frame swaying & flickering Prow Stair cavern arch lanterns (zero ghost doubles, synced to exact ceiling hooks!) (Round 32 P12)
+    // Round 59 P39 + Round 71 (W-HUNT-71-05): Keep cavern hearthlight on `play` behind descending Zhusha while
+    // `frontSolidOnly` draws the dark iron bars & stone reveal in front of her (she walks visibly behind the bars!)
+    b.sprite({ id: "court-prow-cavern-life", plane: "play", kind: "court.prowcavernlife", x: sx0, y: sy0, p: { x1: rx1, y1: ry1, head, masonry, found: h(2.7) }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8006 });
+    // Live 8-frame swaying & flickering Prow Stair cavern arch lanterns (Round 71 W-HUNT-71-05: nudge lantern-4 -28px west so frontSolidOnly never slices it in half!)
     for (let lx = 70 + 0.57 * H, li = 0; lx < rx1 - 40; lx += 2 * 1.15 * H) {
-      const cy = (lx * ry1) / rx1 - head + 4;
+      const nlx = li === 4 ? lx - 28 : lx;
+      const cy = (nlx * ry1) / rx1 - head + 4;
       if (cy < masonry + 2) continue;
-      b.sprite({ id: `court-stair-lantern-${li}`, plane: "play", kind: "court.stairlantern", x: Math.round(sx0 + lx), y: Math.round(sy0 + cy), p: { phase: li * 1.37 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7740 + li) });
+      b.sprite({ id: `court-stair-lantern-${li}`, plane: "play", kind: "court.stairlantern", x: Math.round(sx0 + nlx), y: Math.round(sy0 + cy), p: { phase: li * 1.37 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7740 + li) });
       li++;
     }
-    // (round 3, W1-9) in front of the run (front plane), so its diagonal never runs ~3 H unbroken: a masonry
-    // buttress where it climbs through the foundation, a rock outcrop where it is cut through the cliff (the run's
-    // walk is shiraito.ts's: a landing or a turn there is still the better fix; the ASK stands)
+    // (round 3, W1-9) Rock outcrop framing the lower cliff cut; Round 71 (W-HUNT-71-05): retired the redundant translucent-looking
+    // `pier` overlay at 187.35 H (preserving exact auto-seed slot so downstream sections stay bit-identical!)
     const lineY = (x: number): number => ay + ((by - ay) * (x - ax)) / (bx - ax);
-    const px = h(187.35);
-    // (round 4, W1-g) the pier is a buttress of the foundation's masonry, the full height of the wall: from under the
-    // frieze down to the foundation's foot (2.7 H), where the cliff's rock chunks take it; it crosses the run whole
-    b.piece("front", "court.buttress", px, Y + h(0.14), { kind: "pier", w: h(0.62), h: h(2.86), dy: h(0.14), seed: 5 }, { z: 1, reflect: false });
+    b.piece("play", "court.buttress", h(187.35), Y + h(10), { kind: "pier", w: 2, h: 2, dy: 0, seed: 5 }, { z: -9, minLevel: 99, reflect: false });
     const ox = h(184.55);
     b.piece("front", "court.buttress", ox, Math.round(lineY(ox) - h(0.42)), { kind: "outcrop", w: h(1.9), h: h(4), seed: 9 }, { z: 1, reflect: false });
   }

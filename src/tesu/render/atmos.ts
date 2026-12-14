@@ -524,8 +524,11 @@ void main() {
     float bandEnv = smoothstep(0.0, 0.04, fph) * (1.0 - smoothstep(max(0.05, w - 0.04), w + 0.01, fph));
     band = bandEnv * step(0.45, hash2(vec2(row, 9.1))) * smoothstep(0.48, 0.92, r) * uNear.z * smoothstep(0.18, 0.48, uZ);
   }
-  float ruff = vnoise(vec2(wx / 60.0 + t * 0.03, r * 9.0));
-  ruff = stepd(ruff, 3.0, dpc) * (1.0 - uStill * 0.6);
+  // (Round 71 W-HUNT-71-07 #1) Smooth 2-octave horizontal breeze-ruffle field — replaces coarse stepd(ruff, 3.0)
+  // that caused 1px vertical/diagonal blue shade jumps along constant-x3 lines across open Kagami & Hoai Pho water!
+  float ruff = vnoise(vec2(x3 / 240.0 + t * 0.03, zz * 0.032)) * 0.62
+             + vnoise(vec2(x3 / 85.0  - t * 0.04, zz * 0.095)) * 0.38;
+  ruff = smoothstep(0.18, 0.82, ruff) * (1.0 - uStill * 0.62);
   // Exact play-plane waterline row in frame px (y down): at r = 1.0, s = uZ -> q.y = uHz + denom * uZ
   float wlPlay = uFocus.y + (uHz + denom * uZ - uFocus.y) * uLens;
   float dPlay = p.y - wlPlay;
@@ -967,7 +970,9 @@ void main() {
     }
   }
   if (sunPath > 0.01) {
-    c = mix(c, vec3(0.96, 0.95, 0.89), quant(0.13 * sunPath * (1.0 - 0.4 * k), 3.0, dpc));
+    // (Round 71 W-HUNT-71-07 #1) Soft noise-broken sunlit sheen (eliminates sharp diagonal 3-step cone cut in open water)
+    float sunWob = 0.76 + 0.24 * vnoise(vec2(x3 / 54.0 + t * 0.04, zz * 0.08));
+    c = mix(c, vec3(0.96, 0.95, 0.89), 0.13 * sunPath * (1.0 - 0.4 * k) * sunWob);
     if (r > 0.42 && sPrev > 0.0 && glVis > 0.02) {
       float zA = 600.0 * (1.0 / sPrev - 1.0 / uZ + 1.0);
       float dzSun = zA - zz;
@@ -996,13 +1001,16 @@ void main() {
   float wideAmt = 1.0 - smoothstep(0.10, 0.44, uZ);
   {
     float shoreDist = min(westDist, eastDist);
-    // (Round 69+70 W-HUNT-70-04 #2) Broad organic depth-undulating shoreline contour transition — zero close-zoom diagonal wedge!
-    float coveWob = 360.0 * (vnoise(vec2(x3 / 320.0, zz * 0.018 + 1.4)) - 0.5)
-                  + 160.0 * (vnoise(vec2(x3 / 110.0, zz * 0.055 + 6.2)) - 0.5)
-                  + 56.0  * (vnoise(vec2(x3 / 36.0,  zz * 0.14  + 2.9)) - 0.5);
-    float shallowBelt = (1.0 - smoothstep(0.0, 1550.0, shoreDist + coveWob)) * smoothstep(0.16, 0.72, r);
-    vec3 emeraldShallow = mix(uShallow, vec3(0.36, 0.84, 0.82), 0.36);
-    c = mix(c, mix(c, emeraldShallow, 0.38), quant(shallowBelt * mix(0.08, 0.74, wideAmt), 8.0, dpc));
+    // (Round 71 W-HUNT-71-07 #1) Apply emerald shoreline belt only at wide panoramic zoom (wideAmt > 0.01) so
+    // close-zoom open lake/harbour never shows a diagonal shoreDist step cut (02c, 13b).
+    if (wideAmt > 0.01) {
+      float coveWob = 360.0 * (vnoise(vec2(x3 / 320.0, zz * 0.018 + 1.4)) - 0.5)
+                    + 160.0 * (vnoise(vec2(x3 / 110.0, zz * 0.055 + 6.2)) - 0.5)
+                    + 56.0  * (vnoise(vec2(x3 / 36.0,  zz * 0.14  + 2.9)) - 0.5);
+      float shallowBelt = (1.0 - smoothstep(0.0, 1550.0, shoreDist + coveWob)) * smoothstep(0.16, 0.72, r);
+      vec3 emeraldShallow = mix(uShallow, vec3(0.36, 0.84, 0.82), 0.36);
+      c = mix(c, mix(c, emeraldShallow, 0.38), quant(shallowBelt * 0.74 * wideAmt, 8.0, dpc));
+    }
     // soft feathered shoreline lap & foam near the east rocky cove so water never cuts off flat
     float eastWob = 36.0 * (vnoise(vec2(r * 11.0 + t * 0.08, 6.3)) - 0.5);
     float eastLap = (1.0 - smoothstep(0.0, 140.0, eastDist + eastWob)) * smoothstep(0.28, 0.9, r);
@@ -1084,13 +1092,23 @@ void main() {
     fog = min(1.0, fog + 0.22 * under * (1.0 - smoothstep(0.05, 0.6, r)));
   }
   c = mix(c, haze, quant(fog * (1.0 - 0.6 * foot), 6.0, dpc));
-  // (Round 4 + Round 70, Western Pass seam) broad organic horizontal-tongue feather along Kagami's far-west shore
-  // (westDist < 420 px, r < 0.98) so mirror water dissolves invisibly into Western Pass's sea without a diagonal edge
+  // (Round 4 + Round 70/71, Western Pass & Citadel East-Bay seams) broad organic horizontal-tongue alpha feathers
+  // along BOTH far-west (westDist < 420) and unheld far-east (eastDist < 540, under NB3 bg-karst-waterfall-citadel!)
+  // so reflective Kagami mirror water melts seamlessly into op.sea with ZERO hard curved cutoff!
   float wa = 1.0;
-  if (uStill > 0.8 && r < 0.98 && westDist < 420.0) {
+  if (uStill > 0.8 && (r < 0.98 || x3 < 3840.0) && westDist < 420.0) {
     float wNoise = (vnoise(vec2(x3 / 64.0, r * 9.5)) - 0.5) * 165.0 + (vnoise(vec2(x3 / 18.0, r * 28.0)) - 0.5) * 44.0;
     float wf = clamp((westDist + wNoise) / 360.0, 0.0, 1.0);
-    wa = quant(wf * wf * (3.0 - 2.0 * wf), 6.0, dpc);
+    wa = wf * wf * (3.0 - 2.0 * wf);
+    if (wa <= 0.01) discard;
+  }
+  if (uStill > 0.8 && !held && r < 0.98 && eastDist < 540.0) {
+    float eNoise = (vnoise(vec2(x3 / 72.0, r * 8.5 + 3.7)) - 0.5) * 210.0 + (vnoise(vec2(x3 / 22.0, r * 24.0 + 7.1)) - 0.5) * 58.0;
+    float ef = clamp((eastDist + eNoise) / 460.0, 0.0, 1.0);
+    float eAlpha = ef * ef * (3.0 - 2.0 * ef);
+    // Softly lift into pale waterfall-bay mist tone as mirror water feathers into MID_SEA
+    c = mix(mix(uHaze, uShallow, 0.35), c, smoothstep(0.12, 0.88, eAlpha));
+    wa = min(wa, eAlpha);
     if (wa <= 0.01) discard;
   }
   o = vec4(c * wa, wa);

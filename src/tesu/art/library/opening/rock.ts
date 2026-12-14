@@ -374,7 +374,8 @@ function build(p: RockP, seed: number): Built {
         if (p.fadeY !== undefined && ledge > p.fadeY + (p.fadeH ?? 80) * 0.2) break;
         if (r() > veg * 0.55 * rich) continue;
         const k = r();
-        if (k < 0.12 && rich > 0.65) plants.push({ kind: "pine", x, y: ledge, r: 22 + r() * 26, seed: Math.floor(r() * 1e6) });
+        // Round 71 (W-HUNT-71-02): Skip detached procedural lollipop pines on distant hazed canyon walls (op.wall)
+        if (k < 0.12 && rich > 0.65 && !(p.haze && p.haze > 0)) plants.push({ kind: "pine", x, y: ledge, r: 22 + r() * 26, seed: Math.floor(r() * 1e6) });
         else if (k < 0.72) plants.push({ kind: "bush", x, y: ledge + 1, r: 4 + r() * 10 * rich, seed: Math.floor(r() * 1e6) });
         else plants.push({ kind: "tuft", x, y: ledge, r: 3 + r() * 5, seed: Math.floor(r() * 1e6) });
       }
@@ -1161,17 +1162,18 @@ export const shore = definePainter<ShoreP>("op.shore", {
     const th: [number, number, number, number][] = [];
     const heapH = (x: number): number => {
       const u = (x - 10) / 180;
-      if (u < 0 || u > 1) return 0;
-      return 150 * Math.pow(1 - u, 0.8) * Math.pow(Math.min(1, u * 8 + 0.3), 0.5) * (0.8 + 0.4 * vnoise1(x / 37, seed + 11));
+      if (u <= 0 || u >= 1) return 0;
+      // Round 71 (W-HUNT-71-04 #1): Smooth sin(u*PI) rise from 0px at u=0 (kills the razor-sharp 90-deg left vertical wall at 39.7 H!)
+      return 126 * Math.pow(1 - u, 0.55) * Math.pow(Math.sin(u * Math.PI), 0.78) * (0.82 + 0.36 * vnoise1(x / 37, seed + 11));
     };
     for (let i = 0; i < 70; i++) {
       const x = 10 + r() * 180;
       const H = heapH(x);
-      if (H < 6) continue;
+      if (H < 10) continue;
       const v = Math.pow(r(), 0.7);
-      // (clusters of very different sizes: a few big heads, many small)
-      const R = 3 + Math.pow(r(), 2.2) * 19 * (1 - v * 0.3);
-      th.push([x, -walkAt(x) - H * v + R * 0.3, R, v]);
+      // (clusters of very different sizes: a few big heads, many small; clamp R >= 5.5 so zero detached 2px pixels float!)
+      const R = Math.max(5.5, 4 + Math.pow(r(), 2.2) * 18 * (1 - v * 0.3));
+      th.push([x, -walkAt(x) - H * v * 0.88 + R * 0.35, R, v]);
     }
     th.sort((q, w) => q[1] - w[1]);
     // its body: leaf clusters filling the mound, darker deeper in; then the clusters on its skin
@@ -1661,21 +1663,7 @@ export const scree = definePainter<ScreeP>("op.scree", {
       if (d < 0.3) continue;
       for (let j = 0; j < n; j++) grass(c, x + (r() - 0.5) * 7, k.water! - 0.5, tall * (0.4 + 0.6 * r()), (r() - 0.5) * 0.7, (r() - 0.45) * 1.2, r() * 0.8);
     }
-    // a branch of driftwood lying across two blocks, silvered, its shadow on them
-    if (d >= 0.3) {
-      const a = ks[2]!, q = ks[3]!;
-      const x0 = a.x0 + (a.x1 - a.x0) * 0.35, y0 = chunkTop(a, a.x0 + (a.x1 - a.x0) * 0.35) - 1;
-      const x1 = q.x0 + (q.x1 - q.x0) * 0.55, y1 = chunkTop(q, q.x0 + (q.x1 - q.x0) * 0.55) - 1.5;
-      const pts: [number, number][] = [];
-      for (let k = 0; k <= 8; k++) {
-        const u = k / 8;
-        pts.push([x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * 3 + (k === 5 ? 1.2 : 0)]);
-      }
-      for (const [px, py] of pts) dot(c, px + 1.5, py + 2.5, P.karst[8]!);
-      stroke(c, pts, (u) => 3.2 - 1.6 * u, (_u, sd) => (sd < -0.3 ? P.earth[1]! : sd < 0.4 ? P.earth[3]! : P.umber[1]!));
-      const [ex, ey] = pts[8]!;
-      stroke(c, bladePath(ex, ey, 5 + r() * 5, 0.9, -0.4), () => 1, () => P.earth[3]!);
-    }
+    // (Round 71 W-HUNT-71-02 #3: removed thin driftwood stick across ks[2]..ks[3] that read as a stray 1px brown diagonal wire over East Cove rocks!)
   },
 });
 

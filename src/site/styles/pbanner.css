@@ -241,10 +241,12 @@
 .pban[data-pcard="yuki"] .pban__tag { font-family: var(--yk-mono); font-size: 0.8125rem; }
 .pban[data-pcard="yuki"] .pban__acts .btn { font-family: var(--yk-display); font-weight: 500; letter-spacing: 0.02em; }
 .pban[data-pcard="dex-place"] { --bk-at: 50% 30%; }
+.pban[data-pcard="dex-place"] .pban__lift { --hero-r: 0px; }
 
 /* ---- phones (a narrow banner): the art strip on top (168 tall), the words under it on the ink */
 @container pban (max-width: 559px) {
   .pban__lift { --ban-h: 168px; --hero-w: calc(var(--hero-h) * 2 / 3); --hero-r: 12px; --pad: 16px; --plate: 6px; }
+  .pban[data-pcard="dex-place"] .pban__lift { --hero-r: 0px; }
   .pban__b { display: block; min-height: 0; }
   .pban__hit { position: relative; height: var(--ban-h); border-bottom: 1px solid rgb(255 255 255 / 0.12); }
   .pban__hero { bottom: auto; top: calc(var(--ban-h) * -0.08); height: var(--hero-h); }

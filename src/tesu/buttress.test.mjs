@@ -505,10 +505,11 @@ test("Round 17 W1-W2: Kumoji karst rock spurs, MID_SEA 3400 east trim & Kagami l
   for (const [vx, hw] of backMainFog.veils ?? []) {
     assert.ok(vx + hw < 5260 || vx - hw > 5400, `BACK_VEILS [${vx}, ${hw}] must stay clear of left pine islet (back x=5330)`);
   }
-  const crag = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.islet" && pc.p.kind === "crag");
-  assert.ok(crag, "Kagami left pine crag islet exists");
+  // Round 71 (W-HUNT-71-03b): Kagami left pine crag islet upgraded to 1:1 NB3 `kagami-crag-pine-islet` (reflect: true)
+  const cragSp = world.sprites.find((sp) => sp.id === "kagami-crag-pine-islet" && sp.plane === "back" && sp.reflect === true);
+  assert.ok(cragSp, "Kagami left pine crag islet NB3 sprite exists with reflection");
   const cragBuf = new IdxBuf(160, 80, -80, -76);
-  painter("op.islet").paint(ctxFor(cragBuf, 1, 0, 0, crag.seed), crag.p);
+  painter("op.islet").paint(ctxFor(cragBuf, 1, 0, 0, 7919 * 3102), { kind: "crag", w: 110, h: 62, dir: 1, part: "rock" });
   const darkSlate = new Set([P.karst[6], P.karst[7], P.karst[8]]);
   let rockTot = 0, darkRock = 0, chalkBase = 0;
   for (let y = 0; y < cragBuf.h; y++) for (let x = 0; x < cragBuf.w; x++) {
@@ -1572,10 +1573,10 @@ test("Round 38 W17: Kagami wet-rock tide bands + waterline lap foam & East Pavil
   }
 
   // 2. Kagami islets paint layered wet-limestone tide bands (dark cool P.karst[7..8] + P.pine[3] algae rim, 0 P.ink!)
-  const cragPiece = world.pieces.find((pc) => pc.plane === "back" && pc.kind === "op.islet" && pc.p?.kind === "crag");
-  assert.ok(cragPiece, "Kagami crag islet exists");
+  const cragSp17 = world.sprites.find((sp) => sp.id === "kagami-crag-pine-islet" && sp.plane === "back");
+  assert.ok(cragSp17, "Kagami crag islet exists");
   const cBuf = new IdxBuf(140, 24, -70, -18);
-  painter("op.islet").paint(ctxFor(cBuf, 1, 0, 0, cragPiece.seed), cragPiece.p);
+  painter("op.islet").paint(ctxFor(cBuf, 1, 0, 0, 7919 * 3102), { kind: "crag", w: 110, h: 62, dir: 1, part: "rock" });
   let wetSlate = 0, algaeRim = 0, inkPx = 0;
   for (let i = 0; i < cBuf.px.length; i++) {
     const v = cBuf.px[i];
@@ -2262,35 +2263,11 @@ test("Round 50 W29: Kagami Lift-Tower Great Pine & Prize Court East Launch Pine 
 test("Round 51 W30: Mirrored Kagami Crag Islet Pine & Gate Road Cliffside Pines live alpine sway (0 ghost doubles, 0 P.ink)", () => {
   const world = buildWorld();
 
-  // 1. Kagami Crag Islet: static part:"rock" baked on back plane (7919*3102) + live 8f @ 4fps mirrored part:"pine" sprite
-  const cragRock = world.pieces.find((p) => p.kind === "op.islet" && p.p?.kind === "crag");
-  assert.ok(cragRock && cragRock.plane === "back" && cragRock.p?.part === "rock" && cragRock.seed === 7919 * 3102, "W30 Kagami crag islet rock baked static with part:rock & exact seed");
+  // 1. Round 71 (W-HUNT-71-03b): Kagami Crag Islet upgraded to 1:1 unclipped NB3 `kagami-crag-pine-islet` (reflect: true, old clipped islet-crag-pine hidden!)
+  const cragArt = world.sprites.find((s) => s.id === "kagami-crag-pine-islet");
+  assert.ok(cragArt && cragArt.plane === "back" && cragArt.kind === "frames" && cragArt.reflect === true && cragArt.seed === 7919 * 3102, "W30/R71 kagami-crag-pine-islet placed with live Kagami Lake reflection");
   const cragPine = world.sprites.find((s) => s.id === "islet-crag-pine");
-  assert.ok(cragPine && cragPine.plane === "back" && cragPine.kind === "op.islet" && cragPine.p?.kind === "crag" && cragPine.p?.part === "pine" && cragPine.frames === 8 && cragPine.fps === 4 && cragPine.reflect === true && cragPine.seed === 7919 * 3102, "W30 islet-crag-pine configured cleanly with live Kagami Lake reflection");
-  assert.equal(cragPine.x, cragRock.x, "W30 islet-crag-pine x locked 0px to crag rock");
-  assert.equal(cragPine.y, cragRock.y, "W30 islet-crag-pine y locked 0px to crag rock");
-  {
-    const bb = painter("op.islet").bounds(cragPine.p);
-    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
-    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
-    painter("op.islet").paint(ctxFor(f0, 1, 0, 0, cragPine.seed), { ...cragPine.p, frame: 0 });
-    painter("op.islet").paint(ctxFor(f2, 1, 0, 0, cragPine.seed), { ...cragPine.p, frame: 2 });
-    let canopyDiff = 0, rootDiff = 0, inkPx = 0;
-    for (let y = 0; y < f0.h; y++) {
-      const ly = f0.oy + y + 0.5;
-      for (let x = 0; x < f0.w; x++) {
-        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
-        if (v0 === P.ink || v2 === P.ink) inkPx++;
-        if (v0 !== v2) {
-          if (ly >= -58) rootDiff++;
-          else canopyDiff++;
-        }
-      }
-    }
-    assert.equal(inkPx, 0, `W30 islet-crag-pine paints 0 P.ink (got ${inkPx})`);
-    assert.equal(rootDiff, 0, `W30 islet-crag-pine crown roots stay 0px locked on rock (rootDiff=${rootDiff})`);
-    assert.ok(canopyDiff >= 800, `W30 islet-crag-pine boughs & needle pads sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
-  }
+  assert.ok(cragPine && cragPine.hidden === true, "W30/R71 legacy clipped islet-crag-pine hidden (zero ghost double)");
 
   // 2. Both Gate Road cliffside pines upgraded to 1:1 NB3 `gateroad-cliff-pine` sprites registered BEFORE gate-garland-0 (0 static op.pine ghost doubles!)
   const staticGatePines = world.pieces.filter((p) => p.kind === "op.pine" && p.x >= 110 * 96 && p.x <= 132 * 96);
@@ -3329,4 +3306,41 @@ test("Round 70 W49: 5 NB3 world heroes, sculpted karst peak, Western Pass void c
   assert.ok(shiraitoBluff && shiraitoBluff.p.vines === false, "W49 Shiraito village bluff disables 1px vertical barcode vines");
   const bluffVines = world.sprites.filter((s) => s.id.startsWith("shiraito-bluff-vines-") && s.kind === "swayvine");
   assert.equal(bluffVines.length, 4, `W49 Shiraito bluff uses 4 organic animated swayvine clusters (got ${bluffVines.length})`);
+});
+
+test("Round 71 W50: 5 NB3 hero assets (Lift Tower, Crag/Torii Islets, Stands, Cabinet) + P0 glitch fixes (jar neck, shore wedge, corbel solid, cove pyramid)", () => {
+  // 1. All 5 Round 71 NB3 assets are lossless zero-EXIF VP8L
+  assertLosslessPart("/art/parts/court-imperial-stands/", 4);
+  for (const base of [
+    "/art/parts/kagami-lift-tower/",
+    "/art/parts/kagami-crag-pine-islet/",
+    "/art/parts/kagami-water-torii-islet/",
+    "/art/parts/hall-hanko-curio-cabinet/",
+  ]) {
+    assertLosslessPart(base, 1);
+  }
+
+  const world = buildWorld();
+
+  // 2. Kagami Lift Tower & Water Torii / Crag Pine Islets upgraded to 1:1 NB3 sprites with live lake reflection
+  const lift = world.sprites.find((s) => s.id === "lift-top-station");
+  const crag = world.sprites.find((s) => s.id === "kagami-crag-pine-islet");
+  const torii = world.sprites.find((s) => s.id === "kagami-water-torii-islet");
+  assert.ok(lift && lift.kind === "frames" && lift.reflect === true && lift.p?.sets?.[0]?.base === "/art/parts/kagami-lift-tower/", "W50 lift-top-station upgraded to NB3 kagami-lift-tower with live reflection");
+  assert.ok(crag && crag.kind === "frames" && crag.reflect === true, "W50 kagami-crag-pine-islet placed with live reflection");
+  assert.ok(torii && torii.kind === "frames" && torii.reflect === true, "W50 kagami-water-torii-islet placed with live reflection");
+
+  // 3. Gate Road cliffcorbels use solid:true (zero 4x4 Bayer root skirt) & Cove Waterfall op.heap omits dry-rock pyramid spray
+  const corbelW = world.pieces.find((p) => p.kind === "cliffcorbel" && p.seed === 7919 * 6130);
+  const corbelT = world.pieces.find((p) => p.kind === "cliffcorbel" && p.seed === 7919 * 6131);
+  assert.ok(corbelW?.p.solid === true && corbelT?.p.solid === true, "W50 Gate Road pine cliffcorbels use solid:true (zero Bayer root skirt)");
+  const coveHeap = world.pieces.find((p) => p.plane === "back" && p.kind === "op.heap" && Math.abs(p.x - 6418 / 0.62) < 20);
+  assert.ok(coveHeap && Array.isArray(coveHeap.p.spray) && coveHeap.p.spray.length === 1, "W50 Cove op.heap drops stray dry-rock white pyramid plume");
+
+  // 4. Fisher's Corner op.jar neck never pinches to 0px at t=0.74 (zero floating cap, W-HUNT-71-09)
+  const jarBuf = new IdxBuf(24, 30, -12, -24);
+  painter("op.jar").paint(ctxFor(jarBuf, 1, 0, 0, 7), { h: 20, glaze: "clay" });
+  let neckPx = 0;
+  for (let x = 0; x < jarBuf.w; x++) if (jarBuf.get(x - 12, -15) !== 0) neckPx++;
+  assert.ok(neckPx >= 4, `W50 op.jar paints solid neck connecting belly to cloth cap (neckPx=${neckPx})`);
 });

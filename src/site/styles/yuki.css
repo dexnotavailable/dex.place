@@ -244,6 +244,9 @@
 @media (hover: hover) {
   .btn--yk:hover { --btn-bg: #ef2a4a; }
 }
+#p-yuki .pcard__in, .pcards__it[data-pcard="yuki"] .pcard__in { --tone: var(--yk-red); --tone-d: var(--yk-red-deep); }
+#p-yuki .pcard__no, .pcards__it[data-pcard="yuki"] .pcard__no { color: #fff; font-family: var(--yk-mono); font-weight: 700; }
+#p-yuki .cart__num, .pcards__it[data-pcard="yuki"] .cart__num { color: var(--yk-red); opacity: 0.28; }
 #p-yuki .pcard__ykline { display: block; height: 24px; width: auto; color: #fff; }
 #p-yuki .pcard__line { font-family: var(--yk-body); }
 
