@@ -812,7 +812,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(winSrc, /img: ART\.duskPine,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.26 \}/);
   assert.match(winSrc, /kind: "op\.pine",[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.26 \}/);
   assert.match(winSrc, /img: ART\.bellRoot,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.20 \}/);
-  assert.match(winSrc, /img: ART\.wingWest,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.28 \}/);
+  assert.match(winSrc, /img: ART\.doorPavilion,[^\n]*depthShadow: \{ dx: 2, dy: 2, alpha: 0\.28 \}/);
   assert.match(v2Css, /\.stub, \.stubpage, \.commissions \{[^}]*border: 2px solid var\(--ink\);[^}]*box-shadow: 4px 4px 0 var\(--ink\);/);
   assert.match(galCss, /\.film__link \{[^}]*border: 2px solid transparent;/);
   // Round 31 guards: ST10 unclipped 1366px Docs sidebar, borderless disclosures (.bmore__list / .jump__panel),
@@ -2129,4 +2129,70 @@ test("Round 76 ST64: bottom .jetty replaces coarse procedural op.jetty + 243KB p
   assert.ok(SCENES.palace.pieces.some((p) => p.img?.includes("palace-wing/") && p.dx === 138));
   assert.ok(SCENES.palace.wide?.pieces.some((p) => p.img?.includes("palace-wing-west") && p.dx === -138));
   assert.ok(SCENES.palace.wide?.pieces.some((p) => p.img?.includes("palace-wing/") && p.dx === 138));
+});
+
+test("Round 77 ST65: standalone symmetrical palace-door-pavilion-fine in SCENES.door/.wide & fine-1:1 cool-slate rock-gorge-bridge + sculpted rock-gorge-pillar", async () => {
+  const { SCENES } = await import("./motion/windows.ts");
+  const { existsSync } = await import("node:fs");
+
+  // S-HUNT-77-02b: standalone symmetrical 2-story Foxiang Ge entrance pavilion (VP8L, 0 EXIF, centered at dx=0 with zero dangling corridor)
+  const pavUrl = new URL("../../public/art/site/palace-door-pavilion-fine/00.webp", import.meta.url);
+  const pavManUrl = new URL("../../public/art/site/palace-door-pavilion-fine/manifest.json", import.meta.url);
+  assert.ok(existsSync(pavUrl) && existsSync(pavManUrl), "palace-door-pavilion-fine asset & manifest exist");
+  const pavBuf = readFileSync(pavUrl);
+  assert.equal(pavBuf.subarray(12, 16).toString("ascii"), "VP8L");
+  for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!pavBuf.includes(Buffer.from(tag)), `palace-door-pavilion-fine has 0 ${tag}`);
+  const pavMan = JSON.parse(readFileSync(pavManUrl, "utf8"));
+  assert.equal(pavMan.count, 1);
+  assert.ok(pavMan.w >= 220 && pavMan.w <= 260 && pavMan.h <= 200);
+
+  for (const pcs of [SCENES.door.pieces, SCENES.door.wide?.pieces ?? []]) {
+    assert.ok(pcs.some((p) => p.img === "/art/site/palace-door-pavilion-fine/00.webp" && p.scale === 1 && p.dx === 0));
+    assert.ok(!pcs.some((p) => p.img?.includes("palace-wing")), "SCENES.door drops severed/colliding palace-wing corridors");
+  }
+
+  // S-HUNT-77-03: fine-1:1 NB3 rock-gorge-bridge & sculpted rock-gorge-pillar (VP8L, 0 EXIF)
+  const brUrl = new URL("../../public/art/site/rock-gorge-bridge/00.webp", import.meta.url);
+  const brManUrl = new URL("../../public/art/site/rock-gorge-bridge/manifest.json", import.meta.url);
+  assert.ok(existsSync(brUrl) && existsSync(brManUrl), "rock-gorge-bridge asset & manifest exist");
+  const brBuf = readFileSync(brUrl);
+  assert.equal(brBuf.subarray(12, 16).toString("ascii"), "VP8L");
+  for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!brBuf.includes(Buffer.from(tag)), `rock-gorge-bridge has 0 ${tag}`);
+  const brMan = JSON.parse(readFileSync(brManUrl, "utf8"));
+  assert.equal(brMan.count, 1);
+  assert.ok(brMan.w >= 440 && brMan.w <= 470 && brMan.h >= 140 && brMan.h <= 180);
+});
+
+test("Round 77 ST66: Sky-Isle top/root overlap alignment (ay 0.84 over 0.06 & sky.ts +12px) & Tick-1 initWindows LoAF guards (seen-only dirty draw, reflection skip & scroll-paused startWarmArt)", async () => {
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  const { SCENES } = await import("./motion/windows.ts");
+
+  // S-HUNT-77-01: every floating Sky Palace top tucks cleanly at ay=0.84 over root ay=0.06 (zero flat table-shelf overhang)
+  for (const sc of [SCENES.sky, SCENES.isles, SCENES.lake]) {
+    for (const pcs of [sc.pieces, sc.wide?.pieces ?? []]) {
+      for (const p of pcs) {
+        if (p.img?.includes("skyisle-root-")) assert.equal(p.ay, 0.06, `${p.img} ay=0.06`);
+        if (p.img?.includes("skyisle-bell-top") || p.img?.includes("skyisle-drum-top")) assert.equal(p.ay, 0.84, `${p.img} ay=0.84`);
+      }
+    }
+  }
+  assert.match(skyTs, /dy - dTopC\.height \+ Math\.round\(12 \* dScale\)/);
+  assert.match(skyTs, /iy - topC\.height \+ Math\.round\(12 \* bScale\)/);
+
+  // S-HUNT-77-05: moving frame() never full-paints unseen windows; unseen backdrop skips reflection canvas; startWarmArt pauses while wheeling
+  assert.match(winTs, /const needPaint = live\.filter\(\(w\) => w\.plan === null \|\| \(w\.seen && w\.dirty\)\);/);
+  assert.match(winTs, /if \(win\.seen && !win\.fore && waterY > 0 && waterY < H\)/);
+  assert.match(winTs, /const startWarmArt = \(\): void => \{\s*if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(260\)\) \{\s*void whenScrollIdle\(360\)\.then\(startWarmArt\);/);
+
+  // S-HUNT-77-04: refreshed 1600x900 Wave-3 kagami-shot.webp (pure VP8, <= 240 KiB, 0 EXIF) + full Giant Walker crown pos framing
+  const { projects } = await import("./data/projects.ts");
+  const kag = projects.find((p) => p.id === "dex-place")?.art.backdrop;
+  assert.equal(kag?.w, 1600);
+  assert.equal(kag?.h, 900);
+  assert.equal(kag?.pos, "50% 30%");
+  const kagBuf = readFileSync(new URL("../../public/site/cards/dex-place/kagami-shot.webp", import.meta.url));
+  assert.ok(kagBuf.length <= 240 * 1024, `kagami-shot.webp ${Math.round(kagBuf.length / 1024)} KiB exceeds 240 KiB`);
+  assert.equal(kagBuf.subarray(12, 16).toString("ascii"), "VP8 ");
+  for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!kagBuf.includes(Buffer.from(tag)), `kagami-shot.webp has 0 ${tag}`);
 });

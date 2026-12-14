@@ -276,20 +276,21 @@ export function shiraito(b: WorldBuilder): void {
     w: 210,
     plan: [[0.12, 0.64, 78, 0.26], [0.52, 0.94, 54, 0.34], [0.02, 0.38, 64, 0.24]],
   }, { z: 1, reflect: false, seed: 7919 * 533 });
+  // Round 77 (W-HUNT-77-05B): Fine-1:1 cool-slate NB3 `rock-cove-east` drawn `under: true` behind hoaipho-quay-wall coping (0 flat seam!)
   b.sprite({
-    id: "hoaipho-west-cliff-boulders", plane: "play", kind: "frames",
+    id: "hoaipho-west-cliff-boulders", plane: "play", under: true, kind: "frames",
     x: HARBOUR_X0 + h(0.28), y: QUAY_Y + 12,
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 420 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 523,
   });
   b.sprite({
-    id: "hoaipho-west-cliff-boulders-mid", plane: "play", kind: "frames",
+    id: "hoaipho-west-cliff-boulders-mid", plane: "play", under: true, kind: "frames",
     x: HARBOUR_X0 - h(1.75), y: QUAY_Y + 10,
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 420 },
     frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 525,
   });
   b.sprite({
-    id: "hoaipho-west-cliff-boulders-far", plane: "play", kind: "frames",
+    id: "hoaipho-west-cliff-boulders-far", plane: "play", under: true, kind: "frames",
     x: HARBOUR_X0 - h(3.75), y: QUAY_Y + 14,
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 420 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 527,

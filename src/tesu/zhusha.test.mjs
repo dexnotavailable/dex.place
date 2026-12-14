@@ -2780,3 +2780,32 @@ test("Round 76 pixel-ui: Prize Court imperial silk ceremonial pennants (`court.f
   assert.ok(canopyBlock.includes("rimDrop") && canopyBlock.includes("tileVar") && canopyBlock.includes("underRidge"), "canopy paints sculpted wadang drip-tile caps, concave barrel tiles & per-tile tone variation");
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
+
+test("Round 77 pixel-ui: Sculpted concave glazed-jade `wadang` barrel-tile roofs on Kumoji gantry (`tsuji.causeway`) & `court.lanternpillar` caps (W-HUNT-77-03(2))", async () => {
+  await import("./art/painters/index.ts");
+  const { ctxFor, painter } = await import("./art/painter.ts");
+  const { IdxBuf } = await import("./art/raster.ts");
+  const { P } = await import("./art/palette.ts");
+  const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+
+  // 1. Kumoji gantry canopy in tsuji.causeway (palace.ts) uses sculpted wadang caps, course overlap & organic tile variation
+  const palSrc = readFileSync(join(import.meta.dirname, "art/painters/palace.ts"), "utf8");
+  const gantryBlock = stripComments(palSrc.slice(palSrc.indexOf("const gColSpan = 6.2"), palSrc.indexOf("// 4f. Warm glowing terminal signal lantern")));
+  assert.ok(gantryBlock.includes("rimDrop") && gantryBlock.includes("tileVar") && gantryBlock.includes("underRidge") && gantryBlock.includes("P.pine"), "Kumoji gantry roof paints sculpted wadang caps, per-tile variation & deep pine barrel-tile shading");
+
+  // 2. court.lanternpillar cap (court.ts) uses sculpted wadang caps, fanning barrel tiles & deep pine troughs across s=1.0 & s=1.25
+  const courtSrc = readFileSync(join(import.meta.dirname, "art/library/hall/court.ts"), "utf8");
+  const capBlock = stripComments(courtSrc.slice(courtSrc.indexOf("export const lanternPillar = definePainter"), courtSrc.indexOf("export interface LanternFlameP")));
+  assert.ok(capBlock.includes("rimDrop") && capBlock.includes("tileVar") && capBlock.includes("underRidge") && capBlock.includes("P.pine"), "court.lanternpillar cap paints sculpted wadang drip-tile caps & deep pine barrel tiles");
+  const lpBuf = new IdxBuf(120, 100, -60, -280);
+  painter("court.lanternpillar").paint(ctxFor(lpBuf, 1, 0, 0, 7919), { h: 170, lit: true, s: 1.0 });
+  const jadeSet = new Set(P.jade), pineSet = new Set(P.pine), goldSet = new Set([...P.gold, ...P.bronze]);
+  let jadePx = 0, pinePx = 0, goldPx = 0;
+  for (const px of lpBuf.px) {
+    if (jadeSet.has(px)) jadePx++;
+    else if (pineSet.has(px)) pinePx++;
+    else if (goldSet.has(px)) goldPx++;
+  }
+  assert.ok(jadePx > 250 && pinePx > 120 && goldPx > 30, `court.lanternpillar cap paints rich emerald-jade (${jadePx}), deep pine troughs (${pinePx}) & bronze/gold finials (${goldPx})`);
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});

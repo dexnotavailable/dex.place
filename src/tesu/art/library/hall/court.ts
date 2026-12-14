@@ -1720,34 +1720,73 @@ export const lanternPillar = definePainter<LPillarP>("court.lanternpillar", {
       }
       return tn(M.paper, clamp(0.20 + Math.abs(u - 0.5) * 0.35 + v * 0.16, 0.10, 0.76), X, Y, 0.20);
     });
-    // 5. Sweeping concave glazed emerald-jade pagoda cap (kasa) with upturned eaves, tile ribs & golden lotus finial
+    // 5. Round 77 (W-HUNT-77-03): Fine-1:1 sculpted concave glazed emerald-jade pagoda cap (kasa) with scalloped
+    //    wadang eave drip-tile caps, deep pine mortar troughs, bronze-tipped hip ridges & golden lotus finial!
     const roofH = Math.round(0.32 * H * k);
     const eaveHW = hw + 0.22 * H * k;
     const ridgeHW = hw * 0.32;
     const rTop = hy0 - roofH;
-    rect(c, -eaveHW - 6, rTop - Math.round(14 * k), eaveHW + 6, hy0 + 4, (X, Y, lx, ly) => {
+    const colSpan = Math.max(4.4, 5.6 * k);
+    const courseH = Math.max(5.2, 6.8 * k);
+    rect(c, -eaveHW - 6, rTop - Math.round(14 * k), eaveHW + 6, hy0 + 5, (X, Y, lx, ly) => {
       const ax = Math.abs(lx);
-      // sculpted antique-gold lotus bud (hoju) crowning spire
+      // sculpted antique-gold lotus bud (hoju) crowning spire w/ stepped bronze collar
       const finH = Math.round(13 * k);
-      if (ly < rTop && ly >= rTop - finH && ax < 6 * k) {
+      if (ly < rTop + 1 && ly >= rTop - finH && ax < 6 * k) {
         const ft = (rTop - ly) / Math.max(1, finH);
-        const fr = (ft < 0.24 ? 4.4 : ft < 0.68 ? 3.8 * Math.sin(((ft - 0.24) / 0.44) * Math.PI) + 1.3 : (1 - ft) * 4.4) * k;
-        if (ax <= fr) return ax > fr - 1.1 ? P.umber[5]! : tn(P.gold, clamp(0.14 + (lx / Math.max(1, fr)) * 0.36, 0.05, 0.82), X, Y, 0.16);
+        const fr = (ft < 0.24 ? 4.6 : ft < 0.68 ? 3.8 * Math.sin(((ft - 0.24) / 0.44) * Math.PI) + 1.4 : (1 - ft) * 4.4) * k;
+        if (ax <= fr) {
+          if (ax > fr - 1.1 || ft > 0.94) return P.umber[5]!;
+          if (ft < 0.22) return lx < 0 ? P.bronze[1]! : P.bronze[3]!;
+          return tn(P.gold, clamp(0.14 + (lx / Math.max(1, fr)) * 0.38, 0.05, 0.84), X, Y, 0.14);
+        }
       }
-      if (ax > eaveHW + 3) return 0;
+      if (ax > eaveHW + 3.5) return 0;
       const u = clamp((ax - ridgeHW) / Math.max(1, eaveHW - ridgeHW), 0, 1);
-      const tipLift = ax > ridgeHW ? Math.pow(u, 2.1) * 7 * k : 0;
-      const slopeTop = ax <= ridgeHW ? rTop : rTop + Math.pow(u, 0.84) * (roofH - 4 * k) - tipLift * 0.42;
+      const tipLift = ax > ridgeHW ? Math.pow(u, 2.1) * 7.5 * k : 0;
+      const slopeTop = ax <= ridgeHW ? rTop : rTop + Math.pow(u, 0.84) * (roofH - 4 * k) - tipLift * 0.45;
       const eaveBot = hy0 + 2 - tipLift;
-      if (ly < slopeTop || ly > eaveBot) return 0;
-      if (ly > eaveBot - 1.5 || ax > eaveHW + 1.5 || ly < slopeTop + 1.2) return P.pine[5]!;
-      if (ly < slopeTop + 2.8 && ax <= ridgeHW + 2) return ly < slopeTop + 1.4 ? P.bronze[1]! : P.pine[5]!;
-      const colPos = (((lx + 200) % (4.6 * k)) + 4.6 * k) % (4.6 * k) / Math.max(1, 4.6 * k);
-      const isGroove = colPos < 0.22, isHl = colPos > 0.44 && colPos < 0.68;
-      const isStep = (((ly - rTop) % (6.5 * k)) + 6.5 * k) % (6.5 * k) > 5.4 * k;
-      const sun = clamp(lx / Math.max(1, eaveHW), -1, 1) * 0.16;
+      if (ly < slopeTop || ly > eaveBot + 1.8) return 0;
+      // Ornate carved antique-bronze & dark-jade ridge crown + sweeping upturned corner hip ridges
+      if (ly < slopeTop + 3.2 * Math.max(0.85, k) && ax <= ridgeHW + 2.5) {
+        if (ly < slopeTop + 1.2) return P.umber[5]!;
+        return ly < slopeTop + 2.2 ? (lx < 0 ? P.gold[1]! : P.bronze[2]!) : P.pine[5]!;
+      }
+      if (ax > ridgeHW && ly < slopeTop + 2.6 * Math.max(0.85, k)) {
+        if (ly < slopeTop + 1.05 || ax > eaveHW + 2.0) return P.pine[5]!;
+        if (u > 0.78) return ly < slopeTop + 1.9 ? P.gold[1]! : P.bronze[2]!;
+        return tn(P.jade, lx < 0 ? 0.24 : 0.48, X, Y, 0.14);
+      }
+      if (ax > eaveHW + 1.6) return ly <= eaveBot ? P.pine[5]! : 0;
+      // Scalloped circular glazed-jade wadang drip-tile end caps along the curved lower eave
       const vDepth = clamp((ly - rTop) / Math.max(1, roofH), 0, 1);
-      return tn(P.jade, clamp(0.32 + vDepth * 0.22 + sun + (isGroove ? 0.34 : isHl ? -0.14 : 0) + (isStep ? 0.18 : 0), 0.12, 0.94), X, Y, 0.18);
+      const fanX = lx * (1.0 - vDepth * 0.14);
+      const colI = Math.floor((fanX + 300) / colSpan);
+      const colPos = ((((fanX + 300) % colSpan) + colSpan) % colSpan) / colSpan;
+      if (eaveBot - ly < 4.4 * Math.max(0.85, k)) {
+        const f = colPos - 0.5;
+        const rimDrop = 1.4 * Math.sqrt(Math.max(0, 1 - 4 * f * f));
+        const capY = eaveBot + rimDrop - ly;
+        if (capY < 0) return 0;
+        if (capY < 1.1 || Math.abs(f) > 0.42) return P.pine[5]!;
+        const capLit = clamp(0.24 + (f + 0.5) * 0.48 + clamp(lx / Math.max(1, eaveHW), -1, 1) * 0.16, 0.12, 0.92);
+        return tn(P.jade, capLit, X, Y, 0.14);
+      }
+      if (ly > eaveBot) return 0;
+      // 3D cylindrical glazed emerald-jade barrel tiles w/ deep pine troughs, course overlap & organic tile variation
+      const courseI = Math.floor((ly - rTop) / courseH);
+      const cf = (((ly - rTop) % courseH) + courseH) % courseH;
+      if (colPos < 0.14 || colPos > 0.86) return P.pine[5]!;
+      if (cf < 1.2) return colPos < 0.46 ? P.jade[7]! : P.pine[5]!;
+      const rib = colPos < 0.34 ? -0.24 : colPos < 0.58 ? -0.04 : 0.22;
+      const lipCatch = cf > courseH - 1.2 ? -0.08 : 0;
+      const tileVar = (hash(colI, courseI, 241) - 0.5) * 0.18;
+      const concave = Math.exp(-Math.pow((vDepth - 0.62) / 0.34, 2)) * -0.14;
+      const underRidge = vDepth < 0.24 ? (0.24 - vDepth) * 0.85 : 0;
+      const sun = clamp(lx / Math.max(1, eaveHW), -1, 1) * 0.18;
+      const shade = clamp(0.48 + rib + lipCatch + tileVar + concave + underRidge + sun + (1 - vDepth) * 0.06, 0.12, 0.96);
+      if (shade > 0.80) return tn(P.pine, clamp(0.40 + (shade - 0.80) * 2.6, 0.24, 0.96), X, Y, 0.16);
+      return tn(P.jade, shade, X, Y, 0.16);
     });
   },
 });

@@ -2819,45 +2819,78 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         });
       }
 
-      // 4e. Petite sweeping hipped-gable glazed-jade canopy roof crowning the terminal wheelhouse (matches Kumoji Station!)
+      // 4e. Round 77 (W-HUNT-77-03): Fine-1:1 sculpted concave glazed emerald-jade barrel-tile roof crowning Kumoji's
+      //     terminal wheelhouse (matching NB3 `tsuji-station-pavilion` & R76 `canopy` `wadang` drip-tile craft!)
       const rfX0 = postL - 26, rfX1 = postR + 26, rfBot = beamY0 + 1, rfTop = beamY0 - 28;
-      fill(c, rfX0 - 4, rfTop - 10, rfX1 + 4, rfBot + 5, (x, y) => {
+      const gColSpan = 6.2, gCourseH = 7.4;
+      fill(c, rfX0 - 5, rfTop - 11, rfX1 + 5, rfBot + 6, (x, y) => {
         const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
         const u = (lx - rfX0) / (rfX1 - rfX0);
-        if (u < -0.02 || u > 1.02) return 0;
+        if (u < -0.03 || u > 1.03) return 0;
         const e = Math.abs(u - 0.5) * 2; // 0 center .. 1 eaves tips
-        const eaveFlip = Math.pow(Math.max(0, e - 0.62) / 0.38, 2.0) * 11;
+        const eaveFlip = Math.pow(Math.max(0, e - 0.60) / 0.40, 2.1) * 11.5;
         const botY = rfBot - eaveFlip;
-        // True imperial hipped-gable silhouette: horizontal ridge across inner 62%, graceful concave hip slope on outer 38%
-        const slopeTop = e <= 0.62
+        // True imperial hipped-gable silhouette: horizontal ridge across inner 60%, graceful concave hip slope on outer 40%
+        const slopeTop = e <= 0.60
           ? rfTop
-          : rfTop + Math.pow((e - 0.62) / 0.38, 1.35) * (botY - rfTop - 2);
-        // gilded ridge beam & upturned corner chiwen ridge curls across the 62% horizontal ridge
-        if (e <= 0.64) {
-          const curl = e > 0.52 ? Math.pow((e - 0.52) / 0.12, 2.0) * 5.5 : 0;
-          const ridgeTop = rfTop - 4.5 - curl;
-          if (ly >= ridgeTop && ly < rfTop + 1.0) {
-            if (ly < ridgeTop + 1.8) return u < 0.5 ? P.gold[0]! : P.gold[2]!;
-            return ly < ridgeTop + 3.2 ? P.jade[5]! : P.jade[7]!;
+          : rfTop + Math.pow((e - 0.60) / 0.40, 1.32) * (botY - rfTop - 2);
+        // Sculpted antique-gold lotus finial centered on the roof ridge (with crisp dark contour)
+        if (Math.abs(lx - gx) < 4.5 && ly >= rfTop - 11 && ly < rfTop - 3.5) {
+          const d = Math.hypot((lx - gx) / 3.0, (ly - (rfTop - 7.2)) / 3.4);
+          if (d <= 1) return d > 0.72 ? P.umber[5]! : (lx < gx ? P.gold[0]! : P.gold[2]!);
+        }
+        // Ornate carved bronze-and-jade ridge beam & curled chiwen corner finials across the 60% horizontal ridge
+        if (e <= 0.65) {
+          const curl = e > 0.50 ? Math.pow((e - 0.50) / 0.15, 2.0) * 6.5 : 0;
+          const ridgeTop = rfTop - 4.8 - curl;
+          if (ly >= ridgeTop - 0.8 && ly < rfTop + 1.2) {
+            if (ly < ridgeTop + 0.6 || e > 0.63) return P.umber[5]!;
+            if (ly < ridgeTop + 2.0) return e > 0.54 ? P.gold[0]! : (u < 0.5 ? P.gold[1]! : P.bronze[1]!);
+            if (ly < ridgeTop + 3.6) {
+              const stud = (((lx + 200) % 14) + 14) % 14;
+              if (stud > 5 && stud < 9 && e < 0.50) return P.gold[0]!;
+              return P.jade[3]!;
+            }
+            return P.pine[5]!;
           }
         }
-        // gleaming antique-gold lotus finial centered on the roof ridge
-        if (Math.abs(lx - gx) < 3.5 && ly >= rfTop - 10 && ly < rfTop - 4) {
-          return Math.hypot((lx - gx) / 2.6, (ly - (rfTop - 7)) / 3.0) < 1 ? (lx < gx ? P.gold[0]! : P.gold[2]!) : 0;
+        if (ly < slopeTop || ly > botY + 2.2) return 0;
+        // Sweeping upturned hip-ridge coping along outer hips with antique-bronze upturned horn tips
+        if (e > 0.60 && ly < slopeTop + 3.2) {
+          if (ly < slopeTop + 1.1 || e > 0.99) return P.pine[5]!;
+          if (e > 0.86) return ly < slopeTop + 2.1 ? P.gold[1]! : P.bronze[2]!;
+          return tone(P.jade, u < 0.5 ? 0.24 : 0.48, x, y, 0.14);
         }
-        if (ly < slopeTop || ly > botY + 3.5) return 0;
-        if (ly > botY) {
-          const cap = ((lx / 6) % 1 + 1) % 1;
-          return ly < botY + 2.2 && cap < 0.55 ? P.jade[3]! : P.umber[5]!;
+        if (e > 0.985) return ly <= botY ? P.pine[5]! : 0;
+        // Scalloped circular glazed-jade wadang drip-tile end caps along the curved lower eave
+        const colCoord = (lx - gx) + Math.max(0, (ly - slopeTop) / Math.max(1, botY - slopeTop)) * 5.0 * (u - 0.5);
+        const colI = Math.floor((colCoord + 600) / gColSpan);
+        const colPos = ((((colCoord + 600) % gColSpan) + gColSpan) % gColSpan) / gColSpan;
+        if (botY - ly < 4.8) {
+          const f = colPos - 0.5;
+          const rimDrop = 1.5 * Math.sqrt(Math.max(0, 1 - 4 * f * f));
+          const capY = botY + rimDrop - ly;
+          if (capY < 0) return 0;
+          if (capY < 1.15 || Math.abs(f) > 0.42) return P.pine[5]!;
+          const capLit = clamp(0.26 + (f + 0.5) * 0.46 + (u - 0.5) * 0.18, 0.14, 0.92);
+          return tone(P.jade, capLit, x, y, 0.14);
         }
-        // curved concave eaves tile shading + fluted glazed-jade tile ribs fanning gently toward the eaves
-        const v = (ly - slopeTop) / Math.max(1, botY - slopeTop);
-        const col = (lx + v * 6 * (u - 0.5)) / 5.2;
-        const fr = ((col % 1) + 1) % 1;
-        let t = (fr < 0.25 ? 0.16 : fr < 0.68 ? 0.42 : 0.76) + v * 0.20 + (u > 0.55 ? 0.14 : 0);
-        if (ly - slopeTop < 2.2 && e > 0.62) return u < 0.5 ? P.gold[1]! : P.jade[7]!; // crisp hip ridge trim
-        if (botY - ly < 2.5) t = 0.85;
-        return tone(P.jade, clamp(t, 0.12, 0.96), x, y, 0.16);
+        if (ly > botY) return 0;
+        // 3D cylindrical glazed emerald-jade barrel tiles with deep pine troughs, course overlap & organic tile variation
+        const vDepth = clamp((ly - rfTop) / Math.max(1, rfBot - rfTop), 0, 1);
+        const courseI = Math.floor((ly - rfTop) / gCourseH);
+        const cf = (((ly - rfTop) % gCourseH) + gCourseH) % gCourseH;
+        if (colPos < 0.13 || colPos > 0.85) return P.pine[5]!;
+        if (cf < 1.25) return colPos < 0.46 ? P.jade[7]! : P.pine[5]!;
+        const rib = colPos < 0.34 ? -0.24 : colPos < 0.58 ? -0.04 : 0.22;
+        const lipCatch = cf > gCourseH - 1.25 ? -0.08 : 0;
+        const tileVar = (hash(colI, courseI, 853) - 0.5) * 0.18;
+        const concave = Math.exp(-Math.pow((vDepth - 0.62) / 0.34, 2)) * -0.14;
+        const underRidge = vDepth < 0.24 ? (0.24 - vDepth) * 0.85 : 0;
+        const sun = (u - 0.5) * 0.24;
+        const shade = clamp(0.50 + rib + lipCatch + tileVar + concave + underRidge + sun + (1 - vDepth) * 0.06, 0.14, 0.96);
+        if (shade > 0.80) return tone(P.pine, clamp(0.40 + (shade - 0.80) * 2.6, 0.24, 0.96), x, y, 0.16);
+        return tone(P.jade, shade, x, y, 0.16);
       });
 
       // 4f. Warm glowing terminal signal lantern hanging cleanly from the east gantry eave (x = postR + 13)

@@ -109,11 +109,19 @@ export function tsuji(b: WorldBuilder): void {
   b.sprite({ id: "tsuji-gallery-bell-e", plane: "play", kind: "op.eavebell", x: h(380) + h(26.8) + 27, y: TSUJI_Y - h(3.38) - 12, p: { phase: 0.62, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7991 });
   // crossroads rest shrine (bench, live swaying antique bronze bell, rainwater stone basin, shide rope)
   b.usable({ id: "tsuji-shrine", x0: h(386.6), y0: TSUJI_Y - h(1.8), x1: h(388.2), y1: TSUJI_Y, label: "the rest shrine", action: { kind: "say", text: "A rest shrine at the crossroads: a bench, a bell, a bowl of rainwater. You sit a moment and catch your breath." } });
-  b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 164, h: 186, live: true }, { z: 1 });
-  b.sprite({ id: "tsuji-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(387.4), y: TSUJI_Y, p: { w: 164, h: 186 }, frames: 8, fps: 6, reflect: false });
-  // Round 61 P41: Twin bronze wind-bells bolted 0px flush onto Tsuji Crossroads shrine jade roof horns (explicit seeds -> 0 reseed!)
-  b.sprite({ id: "tsuji-shrine-bell-w", plane: "play", kind: "op.eavebell", x: h(387.4) - 107, y: TSUJI_Y - 137, p: { phase: 0.18, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8010 });
-  b.sprite({ id: "tsuji-shrine-bell-e", plane: "play", kind: "op.eavebell", x: h(387.4) + 107, y: TSUJI_Y - 137, p: { phase: 0.66, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8011 });
+  // Round 77 (W-HUNT-77-03 #1): Replace procedural fillRect `tsuji.shrine` w/ fine-1:1 NB3 `tsuji-bell-shrine` (32px cool-slate plinth skirt);
+  // keep legacy `tsuji-shrine-life` hidden (exact ID/seed preserved) & align twin jade-horn wind-bells 0px flush (±110, -140)!
+  b.piece("play", "tsuji.shrine", h(387.4), TSUJI_Y, { w: 164, h: 186, live: true }, { z: 1, minLevel: 99 });
+  b.sprite({
+    id: "tsuji-bell-shrine-art", plane: "play", under: true, kind: "frames",
+    x: h(387.4), y: TSUJI_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/tsuji-bell-shrine/" }], reach: 280 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8090,
+  });
+  b.sprite({ id: "tsuji-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(387.4), y: TSUJI_Y, p: { w: 164, h: 186 }, frames: 8, fps: 6, hidden: true, reflect: false });
+  // Round 61 P41 / Round 77: Twin bronze wind-bells bolted 0px flush onto NB3 Tsuji Crossroads shrine jade roof horns (explicit seeds -> 0 reseed!)
+  b.sprite({ id: "tsuji-shrine-bell-w", plane: "play", kind: "op.eavebell", x: h(387.4) - 110, y: TSUJI_Y - 140, p: { phase: 0.18, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8010 });
+  b.sprite({ id: "tsuji-shrine-bell-e", plane: "play", kind: "op.eavebell", x: h(387.4) + 110, y: TSUJI_Y - 140, p: { phase: 0.66, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8011 });
   // Giant Abbot Gen (`1.46x` canon monk) beside the crossroads rest shrine, nudged cleanly clear of shrine east eave (Round 29 Addendum)
   b.sprite({ id: "abbot-gen", plane: "play", kind: "seo", x: h(388.95), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7506 });
   // (Dex 12-09, the revealing cast away from the start) Ren from the Hall's Long Gallery, by the flume's mouth, and
@@ -202,11 +210,19 @@ function chainStair(b: WorldBuilder): void {
   b.walk([h(366.4), PEAK_Y, h(368.4), PEAK_Y], { surface: "stone", oneWay: true, name: "the-peak" });
   b.wall({ x: h(366.35), y0: PEAK_Y - h(3), y1: PEAK_Y + h(0.1), reason: "rail", from: "right" });
   b.piece("front", "rail", 0, 0, { pts: [h(366.3), PEAK_Y + 2, h(366.7), PEAK_Y + 2], h: 46, every: 30 }, { z: 1 });
-  b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 140, h: 174, summit: true, live: true }, { z: 1 });
-  b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { w: 140, h: 174, summit: true }, frames: 8, fps: 6, reflect: false });
-  // Round 61 P41: Twin bronze wind-bells bolted 0px flush onto The Peak summit shrine jade roof horns (explicit seeds -> 0 reseed!)
-  b.sprite({ id: "peak-shrine-bell-w", plane: "play", kind: "op.eavebell", x: h(367.3) - 95, y: PEAK_Y - 129, p: { phase: 0.32, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8012 });
-  b.sprite({ id: "peak-shrine-bell-e", plane: "play", kind: "op.eavebell", x: h(367.3) + 95, y: PEAK_Y - 129, p: { phase: 0.80, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8013 });
+  // Round 77 (W-HUNT-77-03 #1 / Pass 2): Replace procedural summit `tsuji.shrine` w/ fine-1:1 NB3 `tsuji-bell-shrine-summit`
+  // carrying a sculpted cool-slate cantilevered curved stone corbel arch bracing deep into the Needle's west rock face (367.6 H)!
+  b.piece("play", "tsuji.shrine", h(367.3), PEAK_Y, { w: 140, h: 174, summit: true, live: true }, { z: 1, minLevel: 99 });
+  b.sprite({
+    id: "peak-bell-shrine-art", plane: "play", under: true, kind: "frames",
+    x: h(367.3), y: PEAK_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/tsuji-bell-shrine-summit/" }], reach: 300 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8091,
+  });
+  b.sprite({ id: "peak-shrine-life", plane: "play", kind: "tsuji.shrine.life", x: h(367.3), y: PEAK_Y, p: { w: 140, h: 174, summit: true }, frames: 8, fps: 6, hidden: true, reflect: false });
+  // Round 61 P41 / Round 77: Twin bronze wind-bells bolted 0px flush onto NB3 Peak summit shrine jade roof horns (explicit seeds -> 0 reseed!)
+  b.sprite({ id: "peak-shrine-bell-w", plane: "play", kind: "op.eavebell", x: h(367.3) - 110, y: PEAK_Y - 140, p: { phase: 0.32, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8012 });
+  b.sprite({ id: "peak-shrine-bell-e", plane: "play", kind: "op.eavebell", x: h(367.3) + 110, y: PEAK_Y - 140, p: { phase: 0.80, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8013 });
   // Round 49 W28: Chiseled mossy karst rock corbels grounding The Peak's eastern stone terrace lip (z: 0 behind deck -> 0px floating corner!)
   // & both summit pine root flares (z: 2 clasping cliff brow directly under trunks; explicit seeds -> 0 downstream reseed!)
   b.piece("play", "cliffcorbel", h(376.16), PEAK_Y + 30, { w: 108, h: 34, solid: true }, { z: 0, seed: 7919 * 6280 });
@@ -316,7 +332,13 @@ function eastward(b: WorldBuilder): void {
     const t = i / 24, u = 1 - t;
     kp.push(u * u * u * K[0]! + 3 * u * u * t * K[2]! + 3 * u * t * t * K[4]! + t * t * t * K[6]!, u * u * u * K[1]! + 3 * u * u * t * K[3]! + 3 * u * t * t * K[5]! + t * t * t * K[7]!);
   }
-  b.sprite({ id: "kite", plane: "play", kind: "kite", x: kp[0]!, y: kp[1]!, p: {}, frames: 8, fps: 6, reflect: false });
+  // Round 77 (W-HUNT-77-04): Replace 4x4-Bayer procedural kite polygon with 8-frame fine-1:1 NB3 `shanshui-imperial-kite`
+  // (anchor ay=216 locked 0px flush to dark-cedar trapeze grip bar at kh=h(1.1)=105.6px; 0 Bayer, 0 ride regression!)
+  b.sprite({
+    id: "kite", plane: "play", kind: "frames", x: kp[0]!, y: kp[1]!,
+    p: { sets: [{ level: 1.0, base: "/art/parts/shanshui-imperial-kite/" }], reach: 320 },
+    frames: 8, fps: 6, reflect: false,
+  });
   b.ride({ id: "kite-line", pts: kp, secs: 22, cars: ["kite"], hang: kh, oneWay: true, top: { x: h(372), y: PEAK_Y, anchor: 0.42, secs: 4 } });
   b.track({ id: "kite-line", x0: h(362), x1: h(464), y0: h(14), y1: h(62), when: "ride:kite-line", keys: [
     { x: h(362), zoom: 0.62, anchor: 0.5, horizon: 0.42, lead: -0.06 },

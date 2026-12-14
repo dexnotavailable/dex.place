@@ -117,6 +117,7 @@ const ART = {
   terraceW: "/tesu/art/palace-terrace-w/00.webp",
   terraceM: "/tesu/art/palace-terrace-m/00.webp",
   terraceE: "/tesu/art/palace-terrace-e/00.webp",
+  doorPavilion: "/art/site/palace-door-pavilion-fine/00.webp",
   arch: "/art/site/rock-gorge-bridge/00.webp",
   pillar: "/art/site/rock-gorge-pillar/00.webp",
   shoulder: "/art/site/rock-gorge-shoulder/00.webp",
@@ -150,8 +151,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.58, x: 0.24, y: 0.79, sway: 14, speed: 0.07, seed: 5, haze: 0.08, reflect: true },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.44, x: 0.84, y: 0.79, sway: 16, speed: 0.06, seed: 7, haze: 0.18, reflect: true },
       // Bell Sky Palace cleanly framed in upper-right open sky (clears #projects strip border & Walker nose on 390..2560)
-      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.20, x: 0.82, y: 0.36, ay: 0.03, z: 0.25, bob: 2, speed: 0.22, haze: 0.20, seed: 2 },
-      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.82, y: 0.36, ay: 0.99, z: 0.25, bob: 2, speed: 0.22, haze: 0.20, seed: 2 },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.20, x: 0.82, y: 0.36, ay: 0.06, z: 0.25, bob: 2, speed: 0.22, haze: 0.20, seed: 2 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.82, y: 0.36, ay: 0.84, z: 0.25, bob: 2, speed: 0.22, haze: 0.20, seed: 2 },
       // Triple staggered NB3 pixel-snapped billowing mist cloudbanks locked 1:1 by win.walkerS dx across 390/1080/1440/4K
       // (solid twin cumulus domes cover front & hind legs across all 48 wade-280 frames + sway with zero cirrus holes or hoof chops)
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.42, dx: 128, y: 0.808, ay: 0.85, sway: 6, speed: 0.045, seed: 12, haze: 0.05 },
@@ -220,10 +221,10 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       // Unified NB3 Guilin limestone range framed strictly inside the stone viaduct arch (87px tall at 0.5x: zero parapet poke on 390..2560)
       { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.30, x: 0.50, y: 0.81, ay: 1.0, haze: 0.34, reflect: true, clipWater: true, seed: 19 },
       // Scaled 0.5x & elevated in clear upper sky clear of bridge parapets & right rock spire on 390..2560
-      { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 0.5, fit: 0.14, x: 0.24, y: 0.24, ay: 0.03, z: 0.22, bob: 2, speed: 0.19, haze: 0.24, seed: 25 },
-      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 0.5, fit: 0.11, x: 0.24, y: 0.24, ay: 0.98, z: 0.22, bob: 2, speed: 0.19, haze: 0.24, seed: 25 },
-      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 0.5, fit: 0.18, x: 0.64, y: 0.21, ay: 0.03, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
-      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 0.5, fit: 0.10, x: 0.64, y: 0.21, ay: 0.99, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
+      { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 0.5, fit: 0.14, x: 0.24, y: 0.24, ay: 0.06, z: 0.22, bob: 2, speed: 0.19, haze: 0.24, seed: 25 },
+      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 0.5, fit: 0.11, x: 0.24, y: 0.24, ay: 0.84, z: 0.22, bob: 2, speed: 0.19, haze: 0.24, seed: 25 },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 0.5, fit: 0.18, x: 0.64, y: 0.21, ay: 0.06, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 0.5, fit: 0.10, x: 0.64, y: 0.21, ay: 0.84, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
       { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.50, dx: -236, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
       { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.50, dx: 192, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
       { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.50, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: { dx: 2, dy: 3, alpha: 0.34 }, seed: 23 },
@@ -239,8 +240,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
         { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
         { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.30, x: 0.54, y: 0.81, ay: 1.0, haze: 0.34, reflect: true, clipWater: true, seed: 19 },
-        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 0.5, fit: 0.18, x: 0.84, y: 0.34, ay: 0.03, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
-        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 0.5, fit: 0.10, x: 0.84, y: 0.34, ay: 0.99, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
+        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 0.5, fit: 0.18, x: 0.84, y: 0.34, ay: 0.06, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
+        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 0.5, fit: 0.10, x: 0.84, y: 0.34, ay: 0.84, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
         { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.54, dx: -236, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
         { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.54, dx: 172, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
         { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.54, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: { dx: 2, dy: 3, alpha: 0.34 }, seed: 23 },
@@ -262,10 +263,10 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       // Distant NB3 Guilin limestone ranges framing the outer shore horizon clear of both floating Sky Palaces
       { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.24, x: 0.15, y: 0.67, ay: 0.96, haze: 0.46, reflect: true, clipWater: true, seed: 41 },
       { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.26, x: 0.89, y: 0.68, ay: 0.96, haze: 0.48, reflect: true, clipWater: true, seed: 42 },
-      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.34, y: 0.285, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
-      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.34, y: 0.285, ay: 0.99, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
-      { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.68, y: 0.29, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
-      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.68, y: 0.29, ay: 0.98, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
+      { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.34, y: 0.285, ay: 0.06, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
+      { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.34, y: 0.285, ay: 0.84, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
+      { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.68, y: 0.29, ay: 0.06, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
+      { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.68, y: 0.29, ay: 0.84, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
       { kind: "op.rock", p: {}, img: ART.lotus, scale: 1, fit: 0.10, x: 0.62, y: 0.84, ay: 0.94, haze: 0.04, reflect: true, seed: 45 },
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.44, y: 0.26, cross: 9, seed: 43 },
     ],
@@ -278,10 +279,10 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
         { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.24, x: 0.14, y: 0.67, ay: 0.96, haze: 0.46, reflect: true, clipWater: true, seed: 41 },
         { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.26, x: 0.90, y: 0.68, ay: 0.96, haze: 0.48, reflect: true, clipWater: true, seed: 42 },
-        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.36, y: 0.315, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
-        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.36, y: 0.315, ay: 0.99, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
-        { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.68, y: 0.31, ay: 0.03, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
-        { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.68, y: 0.31, ay: 0.98, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
+        { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.36, y: 0.315, ay: 0.06, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
+        { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.36, y: 0.315, ay: 0.84, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 40 },
+        { kind: "op.isle", p: {}, img: ART.drumRoot, flip: true, scale: 1, fit: 0.15, x: 0.68, y: 0.31, ay: 0.06, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
+        { kind: "op.islet", p: {}, img: ART.drumTop, scale: 1, fit: 0.13, x: 0.68, y: 0.31, ay: 0.84, z: 0.25, bob: 2, speed: 0.20, haze: 0.31, seed: 44 },
         { kind: "op.rock", p: {}, img: ART.lotus, scale: 1, fit: 0.10, x: 0.52, y: 0.84, ay: 0.94, haze: 0.04, reflect: true, seed: 45 },
         { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.56, y: 0.28, cross: 9, seed: 43 },
       ],
@@ -306,7 +307,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.52, y: 0.28, cross: 8, seed: 55 },
     ],
   },
-  // 6. Foxiang Ge entrance pavilion & dx-locked full-width carved marble balustrade in cool morning mist (unified 0.25x scale)
+  // 6. Symmetrical standalone Foxiang Ge Entrance Pavilion over dx-locked carved marble balustrade in cool morning mist
   door: {
     entry: "palace",
     sky: MIST,
@@ -316,7 +317,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 62 },
       { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.02, seed: 64 },
       { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 65 },
-      { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: 36, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 63 },
+      { kind: "op.doors", p: {}, img: ART.doorPavilion, scale: 1, fit: 0.58, x: 0.50, dx: 0, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 63 },
       // Five staggered overlapping foreground morning mistbank domes (lowered for 132px fine cloudbank so 1F red colonnade & lower green eaves stay crisp above clouds)
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.16, y: 0.95, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.34, y: 0.955, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
@@ -334,8 +335,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.02, seed: 63 },
         { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 66 },
         { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 69 },
-        { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: -136, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 64 },
-        { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.50, dx: 136, y: 0.84, ay: 1.0, flip: true, haze: 0.18, seed: 67 },
+        { kind: "op.doors", p: {}, img: ART.doorPavilion, scale: 1, fit: 0.58, x: 0.50, dx: 0, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 64 },
         { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.16, y: 0.95, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
         { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.34, y: 0.955, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
         { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.95, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
@@ -1098,6 +1098,10 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     void loadWalker();
   }
   const startWarmArt = (): void => {
+    if (document.documentElement.hasAttribute("data-moving") || isScrolling(260)) {
+      void whenScrollIdle(360).then(startWarmArt);
+      return;
+    }
     if (pageScenes.some((sc) => !!sc.walker)) void loadWalker();
     setTimeout(warmNext, 0);
   };
@@ -1439,8 +1443,8 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     if (win.fore) ctx.clearRect(0, 0, W, H);
     else ctx.drawImage(backdrop(win), bo ? bo[0] : 0, -BACK_M + (bo ? bo[1] : 0));
     const waterY = scene.water ? Math.round(scene.water.y * H) + (bo ? bo[1] : 0) : -1;
-    // Rippling mirror-lake reflections of clouds, arch bridge & sky palaces (cached offscreen canvas + horizontal wave strips)
-    if (!win.fore && waterY > 0 && waterY < H) {
+    // Rippling mirror-lake reflections of clouds, arch bridge & sky palaces (skip on unseen <0.3ms scroll backdrop!)
+    if (win.seen && !win.fore && waterY > 0 && waterY < H) {
       const reflH = H - waterY;
       if (!win.refl || win.refl.width !== W || win.refl.height !== reflH) {
         const rc = document.createElement("canvas");
@@ -1773,9 +1777,9 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     const live = wins.filter((w) => w.visible);
     if (!live.length) return;
     if (moving) {
-      // Never run periodic animation ticks mid-scroll, but ALWAYS paint a visible window when blank or newly-arrived
-      // static landmark art lands so no visible side window (e.g. Projects) ever sits blank blue!
-      const needPaint = live.filter((w) => w.plan === null || w.dirty);
+      // Never run periodic animation ticks or full-paint unseen bands mid-scroll: unseen windows keep their <0.3ms
+      // sky/lake backdrop until scheduleVisibleWake() fires once wheeling pauses (0 blank canvases, 0 Tick-1 LoAF!).
+      const needPaint = live.filter((w) => w.plan === null || (w.seen && w.dirty));
       if (needPaint.length) {
         const now = performance.now(), t = (now - t0) / 1000;
         draw(needPaint[0]!, t, now);

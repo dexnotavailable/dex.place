@@ -2166,3 +2166,15 @@ test("Round 76 P56: Fine-1:1 NB3 Foxiang Ge Keep & Watchtower legacy glow suppre
   assert.ok(wt && wtTopW && wtTopE && Math.abs(wt.x - wtTopW.x) === 104 && Math.abs(wtTopE.x - wt.x) === 104, "P56 Watchtower 2F top bells tucked ±104 under upturned jade soffits");
   assert.ok(stayTop && stayMid && wt && wt.x - stayTop.x === 88 && wt.x - stayMid.x === 114, "P56 Watchtower stays anchored flush at 1F west bracket (-88) & marble parapet cornice (-114)");
 });
+
+test("Round 77 P57: Ink Palace op.palace retired, corridor-join welds, shrine bells aligned & Hoai Pho lift-cage orb hidden", () => {
+  const w = buildWorld();
+  assert.ok((w.pieces.find((p) => p.kind === "op.palace")?.minLevel ?? 0) >= 99, "P57 procedural op.palace retired via minLevel>=99");
+  assert.ok(w.sprites.find((s) => s.id === "palace-corridor-join-w" && s.under === true), "P57 palace-corridor-join-w welds west corridor into keep");
+  assert.ok(w.sprites.find((s) => s.id === "palace-corridor-join-e" && s.under === true && s.flip === true), "P57 palace-corridor-join-e welds east corridor into keep");
+  assert.equal(w.sprites.find((s) => s.id === "hp-lift-cage-life")?.hidden, true, "P57 hp-lift-cage-life searchlight orb hidden for fine-1:1 NB3 cabin");
+  const shMan = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../../public/art/parts/tsuji-bell-shrine/manifest.json", import.meta.url)), "utf8"));
+  assert.ok(shMan.h - shMan.ay >= 30, `P57 tsuji-bell-shrine carries >=30px cool-slate foundation skirt below ay=${shMan.ay} (h=${shMan.h})`);
+  const shSumMan = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../../public/art/parts/tsuji-bell-shrine-summit/manifest.json", import.meta.url)), "utf8"));
+  assert.ok(shSumMan.h - shSumMan.ay >= 80, `P57 tsuji-bell-shrine-summit carries >=80px cantilevered corbel arch below ay=${shSumMan.ay} (h=${shSumMan.h})`);
+});

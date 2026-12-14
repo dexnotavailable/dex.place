@@ -433,8 +433,8 @@ export function initJetty(reduced: MediaQueryList): void {
       const dRootC = crisp(loaded.drumRoot, drw, drh, 0.34);
       const dx = Math.round(W * 0.40);
       const dy = Math.max(dTopC.height + 16, Math.round(horizon * 0.38)) - isleBob;
-      ctx.drawImage(dRootC, dx - Math.round(dRootC.width / 2), dy - Math.round(2 * dScale));
-      ctx.drawImage(dTopC, dx - Math.round(dTopC.width / 2), dy - dTopC.height + Math.round(6 * dScale));
+      ctx.drawImage(dRootC, dx - Math.round(dRootC.width / 2), dy - Math.round(4 * dScale));
+      ctx.drawImage(dTopC, dx - Math.round(dTopC.width / 2), dy - dTopC.height + Math.round(12 * dScale));
     }
     if (loaded.bellTop && loaded.bellRoot) {
       const bScale = stacked || horizon < 280 ? 0.5 : 1;
@@ -447,8 +447,8 @@ export function initJetty(reduced: MediaQueryList): void {
       const ix = Math.round(W * (stacked ? 0.64 : 0.56));
       const minY = topC.height + 16;
       const iy = Math.max(minY, Math.round(horizon * 0.48)) + isleBob;
-      ctx.drawImage(rootC, ix - Math.round(rootC.width / 2), iy - Math.round(3 * bScale));
-      ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(6 * bScale));
+      ctx.drawImage(rootC, ix - Math.round(rootC.width / 2), iy - Math.round(4 * bScale));
+      ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(12 * bScale));
     }
 
     // Horizon atmospheric mist sheen softening the sky-to-lake join

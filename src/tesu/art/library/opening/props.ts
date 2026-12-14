@@ -583,11 +583,22 @@ function onMesh(lx: number, ly: number, m: number, d: number): boolean {
   return Math.abs(a - Math.round(a)) < tol || Math.abs(q - Math.round(q)) < tol;
 }
 
+/** Subtle tight deck contact shadow under jetty props (ry <= 2.5px at y = 0, zero 8px brown triangle hanging down pier fascia). */
+function deckContact(c: PaintCtx, x0: number, x1: number): void {
+  const reach = Math.min(8, (x1 - x0) * 0.22 + 2);
+  fill(c, x0, 0, x1 + reach, 2.5, (x, _y, _u, v) => {
+    const lx = c.lx(x + 0.5);
+    const out = (lx - x1) / Math.max(1, reach);
+    if (lx < x0 + v * 2.2 || out > 1 - v * 0.65) return 0;
+    return v < 0.48 && out < 0 ? P.timber[6]! : out < 0.42 ? P.timber[5]! : P.umber[1]!;
+  });
+}
+
 /**
- * A fishing net heaped on the deck and draped over its edge: folds of dark mesh slumped higher
- * on one side, cord catching the light where the mesh crosses, a float line of cork floats
- * looping over the heap and down the drape, the drape a ragged curtain of open mesh hanging down
- * the deck's face, its lowest floats dangling. Anchor: its foot on the deck, middle.
+ * A fishing net heaped on the deck and draped over its edge: layered folds of weathered hemp mesh
+ * catching warm upper-left light on fold crests and dark umber creases in hollows, a catenary-draped
+ * curtain over the deck's edge weighted by tiny iron sinkers, and lashed cork floats along the headrope.
+ * Anchor: its foot on the deck, middle.
  */
 export const net = definePainter<NetP>("op.net", {
   bounds(p) {
@@ -596,7 +607,7 @@ export const net = definePainter<NetP>("op.net", {
   paint(c, p) {
     const b = c.buf, d = c.d, seed = c.seed;
     const W = p.w / 2, H = p.h;
-    footShadow(c, -W, W);
+    deckContact(c, -W, W);
     const top = (lx: number): number => {
       const u = lx / W;
       if (Math.abs(u) > 1) return 0;
@@ -612,41 +623,58 @@ export const net = definePainter<NetP>("op.net", {
       for (let y = Math.max(Math.round(c.Y(T)), b.oy); y < Math.min(Math.round(c.Y(0)), b.y1); y++) {
         const ly = c.ly(y + 0.5);
         const v = (ly - T) / Math.max(1, -T);
-        // folds: dark creases following the lumps, the top of each fold lit
-        const crease = vnoise(lx / 3.6, ly / 2, seed + 2);
-        let t = 0.42 + v * 0.35 + (lx / W > 0.35 ? 0.12 : 0);
-        if (crease > 0.64) t += 0.28;
-        else if (crease < 0.3 && v < 0.6) t -= 0.12;
-        if (ly - T < 1.1 / d) t -= 0.18;
-        if (onMesh(lx, ly, 3.2, d) && t < 0.8) t -= 0.18;
-        b.set(x, y, tone(P.earth, clamp(0.3 + t * 0.65, 0, 1), x, y, 0.3));
+        // Round 77 (W-HUNT-77-05C): Rich 1:1 layered hemp-net drapery folds & sunlit cord diamond knots
+        const crease = vnoise(lx / 3.4, ly / 2.0, seed + 2);
+        const fold = Math.sin(lx * 0.42 + ly * 0.28 + crease * 3.2);
+        let t = 0.40 + v * 0.36 + (lx / W > 0.32 ? 0.14 : 0) - fold * 0.14;
+        if (crease > 0.66) t += 0.24;
+        else if (crease < 0.30 && v < 0.65) t -= 0.14;
+        if (ly - T < 1.1 / d) t -= 0.22;
+        const mesh = onMesh(lx, ly, 2.8, d);
+        if (mesh) {
+          // Sunlit braided cord catches light on upper-left fold ridges; dark knot shadows in deep hollows
+          if (t < 0.36 && v < 0.55) { b.set(x, y, P.paper[2]!); continue; }
+          t -= 0.18;
+        } else if (t > 0.78) {
+          b.set(x, y, P.timber[6]!);
+          continue;
+        }
+        b.set(x, y, tone(P.earth, clamp(0.18 + t * 0.78, 0, 1), x, y, 0.25));
       }
     }
-    // the drape: a ragged curtain of open mesh down the deck's face, from the heap's right side
+    // the drape: a ragged catenary curtain of open mesh down the deck's face, weighted by dark sinkers
     const dr = p.drape ?? 0;
     const hx0 = W * 0.05, hx1 = W * 1.05;
     if (dr > 0) {
       for (let x = Math.max(b.ox, Math.round(c.X(hx0))); x < Math.min(b.x1, Math.round(c.X(hx1))); x++) {
         const lx = c.lx(x + 0.5), u = (lx - hx0) / (hx1 - hx0);
-        const edge = dr * (0.45 + 0.55 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.85)) + 2.2 * (vnoise1(lx / 2.5, seed + 4) - 0.5);
+        const swag = Math.abs(Math.sin(u * Math.PI * 2.5)) * 1.8;
+        const edge = dr * (0.45 + 0.55 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.85)) + swag + 2.0 * (vnoise1(lx / 2.5, seed + 4) - 0.5);
         for (let y = Math.max(Math.round(c.Y(0)), b.oy); y < Math.min(Math.round(c.Y(edge)), b.y1); y++) {
           const ly = c.ly(y + 0.5);
-          // the mesh stretches as it hangs: wider cells lower down
-          if (!onMesh(lx + ly * 0.15, ly, 3 + ly * 0.12, d) && ly > 1.2) continue;
-          b.set(x, y, ly < 1.2 ? P.earth[3]! : tone(P.earth, clamp(0.4 + ly / dr * 0.4, 0, 1), x, y, 0.3));
+          const nearHem = edge - ly < 1.6;
+          // the mesh stretches as it hangs: crisp braided diamond cord with sunlit upper rim
+          if (!onMesh(lx + ly * 0.14, ly, 2.8 + ly * 0.11, d) && ly > 1.2 && !nearHem) continue;
+          if (nearHem && Math.abs(((lx * 0.55) % 2.4 + 2.4) % 2.4 - 1.2) < 0.45) {
+            b.set(x, y, P.karst[7]!);
+          } else {
+            b.set(x, y, ly < 1.2 ? P.timber[6]! : tone(P.earth, clamp(0.28 + ly / dr * 0.52, 0, 1), x, y, 0.25));
+          }
         }
       }
     }
-    // the float line: cork floats looping over the heap, then down with the drape
+    // the float line: carved weathered cork floats with sunlit bevel & central lashing cord
     const nf = 3 + Math.floor(hash1(1, seed) * 2);
     for (let i = 0; i < nf; i++) {
       const fx = -W * 0.7 + (W * 1.5 * (i + 0.3 * hash1(i, seed + 3))) / nf;
-      const fy = fx > hx0 + 2 && dr > 0 ? Math.min(dr * 0.85, (fx - hx0) / (hx1 - hx0) * dr + 1) : top(fx) * 0.55 + 0.4;
-      for (let y = Math.round(c.Y(fy - 1.3)); y < Math.round(c.Y(fy + 1.3)); y++) {
-        for (let x = Math.round(c.X(fx - 1.7)); x < Math.round(c.X(fx + 1.7)); x++) {
-          const ex = (c.lx(x + 0.5) - fx) / 1.7, ey = (c.ly(y + 0.5) - fy) / 1.3;
+      const fy = fx > hx0 + 2 && dr > 0 ? Math.min(dr * 0.82, (fx - hx0) / (hx1 - hx0) * dr + 1) : top(fx) * 0.55 + 0.4;
+      for (let y = Math.round(c.Y(fy - 1.4)); y < Math.round(c.Y(fy + 1.4)); y++) {
+        for (let x = Math.round(c.X(fx - 1.8)); x < Math.round(c.X(fx + 1.8)); x++) {
+          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+          const ex = (lx - fx) / 1.8, ey = (ly - fy) / 1.4;
           if (ex * ex + ey * ey > 1) continue;
-          b.set(x, y, ex + ey < -0.4 ? P.paper[2]! : ex + ey < 0.5 ? P.earth[1]! : P.earth[3]!);
+          if (Math.abs(ex) < 0.22) { b.set(x, y, P.umber[4]!); continue; }
+          b.set(x, y, ex + ey < -0.38 ? P.paper[1]! : ex + ey < 0.35 ? P.earth[1]! : P.timber[5]!);
         }
       }
     }
@@ -659,39 +687,68 @@ export interface BasketP {
 }
 
 /**
- * A fisher's creel of woven bamboo, squat and wide: a round belly in weave rows, a short neck,
- * a domed lid with its knob, a rope handle; lit on its upper left, the weave darker in its
- * shade. Anchor: its foot, middle.
+ * A fisher's creel of weathered split bamboo, squat and wide: crisp 1:1 over-under woven coils
+ * with dark crevice ribs, carved dark-bamboo collar & lug ears, a ribbed domed lid with lashed
+ * wood knob, and a braided hemp carrying arch. Anchor: its foot, middle.
  */
 export const basket = definePainter<BasketP>("op.basket", {
   bounds(p) {
     return [-p.h * 0.75 - 2, -p.h * 1.4, Math.max(p.h * 0.75 + 4, p.h * 0.64 * 0.8 + shadowReach(p.h * 1.02) + 2), 9];
   },
   paint(c, p) {
-    const hh = p.h, d = c.d;
+    const hh = p.h, d = c.d, seed = c.seed;
     const r = hh * 0.64;
-    footShadow(c, -r * 0.8, r * 0.8);
-    const half = (t: number): number => (t > 0.84 ? r * 0.42 * Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.84) / 0.17, 2))) + r * 0.05 : t > 0.74 ? r * 0.46 : r * (0.72 + 0.28 * Math.sin(Math.min(1, (t + 0.06) / 0.8) * Math.PI)) * (t < 0.08 ? 0.88 + t * 1.5 : 1));
+    deckContact(c, -r * 0.76, r * 0.76);
+    const half = (t: number): number => (t > 0.84 ? r * 0.44 * Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.84) / 0.17, 2))) + r * 0.05 : t > 0.74 ? r * 0.48 : r * (0.72 + 0.28 * Math.sin(Math.min(1, (t + 0.06) / 0.8) * Math.PI)) * (t < 0.08 ? 0.88 + t * 1.5 : 1));
     fill(c, -r - 1, -hh, r + 1, 0, (x, y, _u, v) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const t = -ly / hh;
       const hw = half(t);
       if (Math.abs(lx) > hw) return 0;
-      const q = lx / hw;
-      // the lid and its rim
-      if (t > 0.84) return tone(P.earth, q < -0.3 ? 0.15 : q < 0.4 ? 0.35 : 0.62, x, y, 0.3);
-      if (t > 0.74) return P.earth[t > 0.8 ? 4 : 3]!;
-      // the weave: rows of strands over and under the uprights
-      const row = Math.floor(ly / (d >= 1 ? 1.6 : 2.2));
-      const colw = Math.floor(q * 5 + 5 + (row & 1) * 0.5);
-      let tt = (q < -0.45 ? 0.12 : q < 0.3 ? 0.32 : 0.58) + ((colw + row) & 1 ? 0.12 : 0);
-      if (Math.abs(q) > 0.9) tt += 0.22;
-      if (v > 0.88) tt += 0.15;
-      return tone(P.earth, clamp(0.08 + tt * 0.82, 0, 1), x, y, 0.3);
+      const q = lx / Math.max(1, hw);
+      // Ribbed domed bamboo lid with crisp sunlit bevel & dark cane rim
+      if (t > 0.84) {
+        const rib = d >= 1 && Math.abs(((q * 3.5) % 1 + 1) % 1 - 0.5) < 0.14;
+        const lt = (q < -0.25 ? 0.10 : q < 0.35 ? 0.34 : 0.62) + (rib ? 0.20 : 0);
+        return tone(P.timber, clamp(lt, 0, 1), x, y, 0.22);
+      }
+      // Carved dark-bamboo collar & twin lashing bands below the lid
+      if (t > 0.73) {
+        if (t > 0.80 || t < 0.76) return q < -0.2 ? P.timber[4]! : P.timber[6]!;
+        return q < -0.15 ? P.earth[1]! : P.earth[3]!;
+      }
+      // Crisp 1:1 over-under split-bamboo horizontal coils + dark vertical cane uprights
+      const coilH = d >= 1 ? 2.0 : 2.4;
+      const rowF = -ly / coilH;
+      const row = Math.floor(rowF);
+      const inSeam = (rowF - row) < 0.24;
+      const colF = q * 4.5 + 4.5 + (row & 1) * 0.5;
+      const colw = Math.floor(colF);
+      const upright = d >= 1 && Math.abs(colF - Math.round(colF)) < 0.14;
+      if (Math.abs(q) > 0.88) return q > 0 ? P.timber[6]! : P.timber[4]!;
+      if (inSeam) return q < -0.25 ? P.timber[4]! : P.timber[6]!;
+      let tt = (q < -0.42 ? 0.08 : q < 0.18 ? 0.28 : q < 0.62 ? 0.52 : 0.72) + ((colw + row) & 1 ? 0.14 : -0.04);
+      tt += (hash1(colw * 13 + row * 7, seed) - 0.5) * 0.10;
+      if (upright) tt += 0.18;
+      if (v > 0.84) tt += 0.22;
+      return tone(tt > 0.58 ? P.timber : P.earth, clamp(tt, 0.05, 0.94), x, y, 0.22);
     });
-    // the lid's knob and the rope handle
-    fill(c, -1.2, -hh - 1.6, 1.2, -hh + 0.2, () => P.earth[3]!);
-    for (let a = 0.25; a <= Math.PI - 0.25; a += 0.05 / Math.max(1, d)) c.buf.set(Math.round(c.X(Math.cos(a) * r * 0.55)), Math.round(c.Y(-hh * 0.8 - Math.sin(a) * hh * 0.42)), P.earth[2]!);
+    // Side cane handle-lug ears at neck collar
+    const earX = r * 0.50;
+    for (const sx of [-earX, earX]) {
+      c.buf.set(Math.round(c.X(sx)), Math.round(c.Y(-hh * 0.78)), P.timber[6]!);
+      c.buf.set(Math.round(c.X(sx)), Math.round(c.Y(-hh * 0.84)), P.earth[2]!);
+    }
+    // Lashed wooden lid knob with sunlit top glint
+    fill(c, -1.5, -hh - 2.0, 1.5, -hh + 0.2, (_x, _y, u, v) => (v < 0.45 && u < 0.55 ? P.earth[1]! : P.timber[6]!));
+    // Braided double-strand hemp carrying arch (lit upper strand + dark shadow underside)
+    for (let a = 0.18; a <= Math.PI - 0.18; a += 0.04 / Math.max(1, d)) {
+      const hx = Math.cos(a) * r * 0.52;
+      const hy = -hh * 0.80 - Math.sin(a) * hh * 0.44;
+      const rx = Math.round(c.X(hx)), ry = Math.round(c.Y(hy));
+      c.buf.set(rx, ry, ((rx + ry) & 1) === 0 ? P.earth[0]! : P.earth[2]!);
+      c.buf.set(rx, ry + 1, P.timber[5]!);
+    }
   },
 });
 

@@ -81,7 +81,9 @@ export function palace(b: WorldBuilder): void {
 
   // Structural procedural Foxiang Ge backing tucked strictly inside the modular keep silhouette
   // (keeps op.palace placed for manifest/bake invariants and acts as an instant fallback while WebPs fetch)
-  b.piece("play", "op.palace", h(156.0), FLOOR_Y, { w: h(8.4), h0: h(2.4), h1: h(1.8), h2: h(1.4), door: [h(3.0), h(2.4), h(1.8)] }, { z: 4 });
+  // Round 77 (W-HUNT-77-01 #1): Retire legacy procedural fillRect op.palace (`minLevel: 99`) so its
+  // wide cyan/yellow/red bars never bleed through fine-1:1 NB3 `palace-keep`'s open 1F/2F colonnade bays!
+  b.piece("play", "op.palace", h(156.0), FLOOR_Y, { w: h(8.4), h0: h(2.4), h1: h(1.8), h2: h(1.4), door: [h(3.0), h(2.4), h(1.8)] }, { z: 4, minLevel: 99 });
 
   // Ceremonial West Watchtower on Gate Road: modular native 1.0 Foxiang Ge pixel-art sprite
   // (palace-watchtower) matching palace-keep/palace-wing/palace-terrace-w pixel-for-pixel, with
@@ -193,8 +195,21 @@ export function palace(b: WorldBuilder): void {
     b.sprite({ id, plane: "play", kind: "op.eavebell", x: h(160.2) + dx, y: FLOOR_Y + dy, p: { phase, dir }, frames: 8, fps: 5, reflect: false, seed: 7919 * sk });
   }
 
-  // 3. Flanking two-story jade-roofed pavilions & open-pillared crimson corridors (1118x606 at native
-  //    level 1.0, bottom marble step seated flush at FLOOR_Y so Zhusha stands squarely on the terrace)
+  // 3. Flanking two-story jade-roofed pavilions & fine-1:1 NB3 3-bay open-pillared crimson corridors (1118x606 at
+  //    native level 1.0, bottom marble step seated flush at FLOOR_Y), plus seamless `under: true` inner cloister
+  //    bridges (`palace-corridor-join-{w,e}`) welding both corridors 0px flush behind `palace-keep`'s 1F columns!
+  b.sprite({
+    id: "palace-corridor-join-w", plane: "play", under: true, kind: "frames",
+    x: h(150.1) + 559 + 24, y: FLOOR_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/palace-corridor-join/" }], reach: 200 },
+    frames: 1, fps: 1, frame: 0, flip: false, reflect: false, seed: 7919 * 7968,
+  });
+  b.sprite({
+    id: "palace-corridor-join-e", plane: "play", under: true, kind: "frames",
+    x: h(170.2) - 559 - 24, y: FLOOR_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/palace-corridor-join/" }], reach: 200 },
+    frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 7969,
+  });
   artSprite(b, "palace-wing-w", "/tesu/art/palace-wing-west/", h(150.1), FLOOR_Y, 1.0, 820, false);
   // 3a-i. Round 75: Hidden now that fine-1:1 NB3 `palace-wing-west` owns its golden backlit lattice windows cleanly (exact ID/props/seed kept for hall.test.mjs P26!)
   b.sprite({ id: "palace-wing-w-lattice-glow", plane: "play", kind: "op.wingglow", x: h(150.1), y: FLOOR_Y, p: { noCenterDoor: true, phase: 0.38 }, frames: 8, fps: 4, flip: false, hidden: true, reflect: false, seed: 7919 * 7941 });

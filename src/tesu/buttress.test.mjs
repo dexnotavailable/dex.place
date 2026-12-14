@@ -2285,22 +2285,23 @@ test("Round 51 W30: Mirrored Kagami Crag Islet Pine & Gate Road Cliffside Pines 
 test("Round 52 W31: Animated East Pavilion 4F Imperial Kite & Kagami Reedbed Islet Lantern Flame (0 P.ink)", () => {
   const world = buildWorld();
 
-  // 1. East Pavilion 4F Imperial Kite: live 8f @ 6fps hover, wingtip flex & double silk tail streamers (0 P.ink)
+  // 1. East Pavilion 4F Imperial Kite: Round 77 upgraded to 8-frame fine-1:1 NB3 `shanshui-imperial-kite` (`kind: "frames"`, 8f @ 6fps, 0 Bayer, 0 P.ink fallback)
   const kt = world.sprites.find((s) => s.id === "kite");
-  assert.ok(kt && kt.plane === "play" && kt.kind === "kite" && kt.frames === 8 && kt.fps === 6 && kt.reflect === false, "W31 kite sprite configured cleanly (8f @ 6fps)");
+  assert.ok(kt && kt.plane === "play" && kt.kind === "frames" && kt.p?.sets?.[0]?.base === "/art/parts/shanshui-imperial-kite/" && kt.frames === 8 && kt.fps === 6 && kt.reflect === false, "W31/R77 kite sprite uses 8-frame fine-1:1 NB3 shanshui-imperial-kite (8f @ 6fps)");
+  assertLosslessPart("/art/parts/shanshui-imperial-kite/", 8);
   {
-    const bb = painter("kite").bounds(kt.p);
+    const bb = painter("kite").bounds({});
     const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
     const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
-    painter("kite").paint(ctxFor(f0, 1, 0, 0, kt.seed), { ...kt.p, frame: 0 });
-    painter("kite").paint(ctxFor(f2, 1, 0, 0, kt.seed), { ...kt.p, frame: 2 });
+    painter("kite").paint(ctxFor(f0, 1, 0, 0, kt.seed), { frame: 0 });
+    painter("kite").paint(ctxFor(f2, 1, 0, 0, kt.seed), { frame: 2 });
     let diff = 0, inkPx = 0;
     for (let i = 0; i < f0.px.length; i++) {
       if (f0.px[i] !== f2.px[i]) diff++;
       if (f0.px[i] === P.ink || f2.px[i] === P.ink) inkPx++;
     }
-    assert.equal(inkPx, 0, `W31 kite paints 0 P.ink (got ${inkPx})`);
-    assert.ok(diff >= 3500, `W31 kite hover, wingtip flex & double silk tails animate crisply f0->f2 (diff=${diff}px)`);
+    assert.equal(inkPx, 0, `W31 kite fallback paints 0 P.ink (got ${inkPx})`);
+    assert.ok(diff >= 3500, `W31 kite fallback animates crisply f0->f2 (diff=${diff}px)`);
   }
 
   // 2. Kagami Reedbed Stone Lantern: warm breathing amber firebox flame locked 0px to reedbed islet & mirrored in Kagami Lake
@@ -3574,5 +3575,61 @@ test("Round 76 W55: Fine-1:1 NB3 Foxiang Ge Keep, Watchtower, Sky-Isle Roots, 6 
   for (const v of ["crimson", "indigo", "jade"]) {
     const ym = JSON.parse(readFileSync(new URL(`../../public/art/parts/yuemen-stall-${v}/manifest.json`, import.meta.url), "utf8"));
     assert.ok(ym.h - ym.ay >= 64, `W55 yuemen-stall-${v} carries >=64px plinth below ay=${ym.ay} (h=${ym.h}) to bury 344.5H/363.8H outer-ring slope`);
+  }
+});
+
+test("Round 77 W56: Fine-1:1 NB3 Sky-Isle Tops, 3-Bay Palace Corridors + Keep Weld, Tsuji/Peak Bell Shrine, 8f Imperial Kite, Hoai Pho Lift Cage, Rock Cove East & 0.25-level Karst Buttresses", () => {
+  // 1. All Round 77 fine-1:1 NB3 world parts are lossless zero-EXIF VP8L WebPs with canonical count manifests
+  for (const [base, count] of [
+    ["/tesu/art/skyisle-bell-top/", 1],
+    ["/tesu/art/skyisle-drum-top/", 1],
+    ["/tesu/art/palace-wing-west/", 1],
+    ["/tesu/art/palace-wing/", 1],
+    ["/art/parts/palace-corridor-join/", 1],
+    ["/art/parts/palace-watchtower/", 1],
+    ["/art/parts/tsuji-bell-shrine/", 1],
+    ["/art/parts/tsuji-bell-shrine-summit/", 1],
+    ["/art/parts/shanshui-imperial-kite/", 8],
+    ["/art/parts/hoaipho-lift-cage/", 1],
+    ["/art/parts/rock-cove-east/", 1],
+    ["/art/parts/rock-buttress-a/", 1],
+    ["/art/parts/rock-buttress-b/", 1],
+    ["/art/parts/rock-buttress-c/", 1],
+    ["/art/parts/rock-buttress-d/", 1],
+    ["/art/parts/rock-buttress-e/", 1],
+    ["/art/parts/rock-buttress-f/", 1],
+    ["/art/parts/rock-buttress-g/", 1],
+  ]) {
+    assertLosslessPart(base, count);
+  }
+
+  const world = buildWorld();
+
+  // 2. W-HUNT-77-01: Legacy op.palace retired via minLevel>=99; corridor-join-{w,e} wired under:true behind wings & keep
+  const opPal = world.pieces.find((p) => p.kind === "op.palace");
+  assert.ok(opPal && (opPal.minLevel ?? 0) >= 99, "W56 legacy op.palace retired via minLevel>=99 (0 colonnade bleed)");
+  for (const id of ["palace-corridor-join-w", "palace-corridor-join-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.under === true && sp.p?.sets?.[0]?.base === "/art/parts/palace-corridor-join/", `W56 ${id} wired under:true`);
+  }
+
+  // 3. W-HUNT-77-02: All 7 Kagami karst buttresses run at 0.25 level (2x-res true 1:1 texels at 0.25x vista zoom!)
+  for (const sp of buttresses()) {
+    assert.equal(sp.p.sets[0].level, 0.25, `W56 ${sp.id} upgraded to level 0.25 fine-1:1 karst spur`);
+  }
+
+  // 4. W-HUNT-77-03 & 04: Tsuji & Peak shrines upgraded to NB3 tsuji-bell-shrine; 8-frame NB3 shanshui-imperial-kite
+  for (const pc of world.pieces.filter((p) => p.kind === "tsuji.shrine")) {
+    assert.ok((pc.minLevel ?? 0) >= 99, `W56 legacy fillRect tsuji.shrine at x=${pc.x} retired via minLevel>=99`);
+  }
+  assert.ok(world.sprites.find((s) => s.id === "tsuji-bell-shrine-art" && s.under === true && s.p?.sets?.[0]?.base === "/art/parts/tsuji-bell-shrine/"), "W56 tsuji-bell-shrine-art wired under:true");
+  assert.ok(world.sprites.find((s) => s.id === "peak-bell-shrine-art" && s.under === true && s.p?.sets?.[0]?.base === "/art/parts/tsuji-bell-shrine-summit/"), "W56 peak-bell-shrine-art wired under:true w/ cantilevered summit corbel arch");
+  for (const id of ["tsuji-shrine-life", "peak-shrine-life", "hp-lift-cage-life"]) {
+    assert.equal(world.sprites.find((s) => s.id === id)?.hidden, true, `W56 legacy overlay ${id} hidden cleanly`);
+  }
+
+  // 5. W-HUNT-77-05B: Hoai Pho west cliff rock-cove-east renders under:true behind hoaipho-quay-wall coping
+  for (const id of ["hoaipho-west-cliff-boulders", "hoaipho-west-cliff-boulders-mid", "hoaipho-west-cliff-boulders-far"]) {
+    assert.equal(world.sprites.find((s) => s.id === id)?.under, true, `W56 ${id} renders under:true (0 flat seam over quay)`);
   }
 });

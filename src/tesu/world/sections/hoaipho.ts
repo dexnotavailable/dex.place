@@ -283,8 +283,8 @@ export function hoaipho(b: WorldBuilder): void {
   // --- 1:1 native pixel-art cliff-lift passenger cage parked at LIFT_LOW_X (draws over liftcable's bottom anchor,
   // driven by hp-lift-station's waterwheel right beside it — no redundant primitive stick millwheel!)
   hpArt(b, "hp-lift-cage", "play", "hoaipho-lift-cage", LIFT_LOW_X, QUAY_Y, { reach: 180, flip: false, reflect: true, seed: nextSeed() });
-  // Round 45 P25: Warm breathing cabin lantern window & fluttering exterior corner mini-tassels on vertical Lift Cabin!
-  b.sprite({ id: "hp-lift-cage-life", plane: "play", kind: "hp.liftcagelife", x: LIFT_LOW_X, y: QUAY_Y, p: { phase: 0.44 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(492) });
+  // Round 45 P25 / Round 77 (W-HUNT-77-05A): Hidden now that fine-1:1 NB3 `hoaipho-lift-cage` carries warm backlit shoji & twin crimson lanterns (retires circular yellow searchlight orb!)
+  b.sprite({ id: "hp-lift-cage-life", plane: "play", kind: "hp.liftcagelife", x: LIFT_LOW_X, y: QUAY_Y, p: { phase: 0.44 }, frames: 8, fps: 5, hidden: true, reflect: true, seed: hpSeed(492) });
 
   // --- 1:1 native Hội An wharf cargo clusters (timber crates, glazed celadon/terracotta jars, silk basket & hemp rope)
   // and subtle weathered rope coils, replacing flat procedural basket/jar stand-ins beside the lotus planters

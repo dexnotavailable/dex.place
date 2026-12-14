@@ -5804,3 +5804,34 @@ test("Round 76 A16: Refined gossamer 1:1 sky-isle-veil{-drum}, sky-cirrus-*, sky
     assert.ok(raw.length >= minBytes, `${name} carries fine 1:1 de-blockified tonal detail (${raw.length} >= ${minBytes} bytes)`);
   }
 });
+
+test("Round 77 A17: water-hoaipho-lotus upgraded to fine 1:1 VP8L & Fisher's Corner op.net/op.basket use crisp 1:1 weave with tight deckContact()", async () => {
+  const partsRoot = fileURLToPath(new URL("../../../../../public/art/parts", import.meta.url));
+  const lotusDir = join(partsRoot, "water-hoaipho-lotus");
+  const man = JSON.parse(readFileSync(join(lotusDir, "manifest.json"), "utf8"));
+  assert.equal(man.count, 1, "water-hoaipho-lotus manifest.count === 1");
+  assert.equal(man.w, 196, "water-hoaipho-lotus manifest.w preserved (196)");
+  assert.equal(man.h, 81, "water-hoaipho-lotus manifest.h preserved (81)");
+  const raw = readFileSync(join(lotusDir, "00.webp"));
+  assert.equal(raw.subarray(0, 4).toString("ascii"), "RIFF", "water-hoaipho-lotus RIFF header");
+  assert.equal(raw.subarray(8, 16).toString("ascii"), "WEBPVP8L", "water-hoaipho-lotus pure lossless VP8L");
+  for (const tag of ["EXIF", "XMP ", "ICCP"]) {
+    assert.equal(raw.indexOf(Buffer.from(tag, "ascii")), -1, `water-hoaipho-lotus zero ${tag} metadata`);
+  }
+  assert.ok(raw.length >= 4000, `water-hoaipho-lotus carries fine 1:1 botanical detail (${raw.length} >= 4000 bytes)`);
+
+  const propsSrc = readFileSync(new URL("../opening/props.ts", import.meta.url), "utf8");
+  const netBasketSrc = propsSrc.slice(propsSrc.indexOf("function deckContact("), propsSrc.indexOf("export interface BucketP"));
+  assert.ok(netBasketSrc.includes("deckContact(c, -W, W);"), "op.net uses tight deckContact() shadow");
+  assert.ok(netBasketSrc.includes("deckContact(c, -r * 0.76, r * 0.76);"), "op.basket uses tight deckContact() shadow");
+  assert.ok(!netBasketSrc.includes("footShadow("), "op.net & op.basket do not use 8px brown triangle footShadow()");
+  // Paint op.basket directly and verify 0 shadow pixels hanging below y=3
+  await import("../opening/index.ts");
+  const bBuf = new IdxBuf(40, 44, -20, -32, 1);
+  painter("op.basket").paint(ctxFor(bBuf, 1, 0, 0, 7919 * 77), { h: 17 });
+  let belowY3 = 0, darkCoils = 0;
+  for (let y = 3; y < 12; y++) for (let x = -20; x < 20; x++) if (bBuf.get(x, y)) belowY3++;
+  for (let y = -17; y < 0; y++) for (let x = -14; x < 14; x++) if (bBuf.get(x, y) === P.timber[6]) darkCoils++;
+  assert.equal(belowY3, 0, `op.basket deckContact shadow must stay strictly above y=3 (got ${belowY3}px)`);
+  assert.ok(darkCoils >= 12, `op.basket renders crisp 1:1 dark bamboo weave crevices & collar (got ${darkCoils}px)`);
+});

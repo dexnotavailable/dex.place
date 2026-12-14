@@ -135,9 +135,9 @@ export const projects: readonly Project[] = [
       },
       backdrop: {
         src: "/site/cards/dex-place/kagami-shot.webp",
-        w: 960,
-        h: 540,
-        pos: "46% 52%",
+        w: 1600,
+        h: 900,
+        pos: "50% 30%",
         pixelated: true,
       },
       credit: "Real in-world screenshot of Tesu on dex.place",

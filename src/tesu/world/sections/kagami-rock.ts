@@ -243,12 +243,12 @@ export function kagamiRock(b: WorldBuilder): void {
  * near water, drawn after the play plane, covers whatever reaches past the lip). The depth-2 parts
  * keep their quarter haze; the depth-1 parts stay unhazed and darkest; no two feet share a falloff.
  */
-// Exact 1:1 match to wide TESU 0.125 zoom (zero mixels); solid: false dissolves jagged roots cleanly into white mist
-const BUTTRESS_LEVEL = 0.125;
-/** The parts' anchors (manifest.json ay, art px): the base row the anchor stands on. */
+// Round 77 (W-HUNT-77-02): Fine-1:1 2x-res NB3 cool-slate karst buttresses at 0.25 level -> true 1:1 screen texels at 0.25x vista zoom!
+const BUTTRESS_LEVEL = 0.25;
+/** The parts' anchors (manifest.json ay, art px): the base row the anchor stands on (2x art px / 0.25 == identical world footprint). */
 const BUTTRESS_AY: Record<string, number> = {
-  "rock-buttress-a": 174.72, "rock-buttress-b": 170.88, "rock-buttress-c": 128.64,
-  "rock-buttress-d": 160.32, "rock-buttress-e": 149.76, "rock-buttress-f": 93.12, "rock-buttress-g": 100.8,
+  "rock-buttress-a": 349.44, "rock-buttress-b": 341.76, "rock-buttress-c": 257.28,
+  "rock-buttress-d": 320.64, "rock-buttress-e": 299.52, "rock-buttress-f": 186.24, "rock-buttress-g": 201.6,
 };
 
 function kagamiButtresses(b: WorldBuilder): void {
