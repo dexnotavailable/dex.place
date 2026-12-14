@@ -532,8 +532,14 @@ function renderHudBlocks(idx: number): void {
     const n = i + 1;
     const cls = n === idx ? "hud-blk is-cur" : n < idx ? "hud-blk is-done" : "hud-blk";
     const col = SPECTRUM[i % SPECTRUM.length];
-    return `<span class="${cls}" style="--bcol:${col}"></span>`;
+    return `<button type="button" class="${cls}" style="--bcol:${col}" data-hud-slide="${n}" title="Slide ${n}" aria-label="Go to slide ${n}"></button>`;
   }).join("");
+  hudBlocksEl.querySelectorAll<HTMLButtonElement>("[data-hud-slide]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = Number(btn.dataset.hudSlide);
+      void goToSlide(target);
+    });
+  });
 }
 
 function updateNotes(idx: number): void {
@@ -563,21 +569,32 @@ function updateGrid(): void {
 }
 
 function animateEntrance(instant: boolean): void {
-  const items = stageEl.querySelectorAll("[data-anim]");
-  const wordmark = stageEl.querySelector("[data-wordmark]");
-  const fgLayers = stageEl.querySelectorAll("[data-fg-layer]");
-  const hankos = stageEl.querySelectorAll("[data-hanko-drop]");
+  const items = Array.from(stageEl.querySelectorAll<HTMLElement>("[data-anim]"));
+  const wordmark = stageEl.querySelector<HTMLElement>("[data-wordmark]");
+  const fgLayers = Array.from(stageEl.querySelectorAll<HTMLElement>("[data-fg-layer]"));
+  const hankos = Array.from(stageEl.querySelectorAll<HTMLElement>("[data-hanko-drop]"));
+
+  const allTargets: HTMLElement[] = [
+    ...items,
+    ...(wordmark ? [wordmark] : []),
+    ...fgLayers,
+    ...hankos,
+  ];
 
   if (instant || reducedMotion.matches) {
-    gsap.set([items, wordmark, fgLayers, hankos], { clearProps: "all", opacity: 1 });
+    if (allTargets.length) {
+      gsap.set(allTargets, { clearProps: "all", opacity: 1 });
+    }
     return;
   }
 
-  gsap.fromTo(
-    items,
-    { y: 16, opacity: 0 },
-    { y: 0, opacity: 1, duration: 0.34, stagger: 0.055, ease: "power2.out", clearProps: "transform" },
-  );
+  if (items.length) {
+    gsap.fromTo(
+      items,
+      { y: 16, opacity: 0 },
+      { y: 0, opacity: 1, duration: 0.34, stagger: 0.055, ease: "power2.out", clearProps: "transform" },
+    );
+  }
 
   if (wordmark) {
     gsap.fromTo(
@@ -604,34 +621,57 @@ function animateEntrance(instant: boolean): void {
   }
 }
 
-async function goToSlide(target: number, instant = false): Promise<void> {
+async function goToSlide(
+  target: number,
+  instant = false,
+  historyMode: "push" | "replace" | "none" = "push",
+): Promise<void> {
   const clamped = Math.max(1, Math.min(TOTAL, target));
+  if (!instant && clamped === currentSlide && stageEl.childElementCount > 0) return;
   if (isAnimating && !instant) return;
 
   const commit = () => {
     currentSlide = clamped;
     stageEl.innerHTML = renderSlideHtml(currentSlide);
     countBtn.textContent = `${String(currentSlide).padStart(2, "0")} / ${TOTAL}`;
+    prevBtn.disabled = currentSlide <= 1;
+    nextBtn.disabled = currentSlide >= TOTAL;
     renderHudBlocks(currentSlide);
     updateNotes(currentSlide);
     bindSlideInteractions(currentSlide);
-    const url = new URL(window.location.href);
-    url.searchParams.set("slide", String(currentSlide));
-    window.history.replaceState(null, "", url.toString());
+    if (historyMode !== "none") {
+      const url = new URL(window.location.href);
+      url.searchParams.set("slide", String(currentSlide));
+      if (historyMode === "push") {
+        window.history.pushState({ slide: currentSlide }, "", url.toString());
+      } else {
+        window.history.replaceState({ slide: currentSlide }, "", url.toString());
+      }
+    }
     animateEntrance(instant);
   };
 
   if (instant || reducedMotion.matches) {
+    gsap.killTweensOf(wipeEl);
+    gsap.set(wipeEl, { x: "-104%" });
+    isAnimating = false;
     commit();
     return;
   }
 
   isAnimating = true;
-  await gsap.to(wipeEl, { x: "0%", duration: 0.14, ease: "power2.in" });
-  commit();
-  await gsap.to(wipeEl, { x: "104%", duration: 0.18, ease: "power2.out" });
-  gsap.set(wipeEl, { x: "-104%" });
-  isAnimating = false;
+  try {
+    gsap.killTweensOf(wipeEl);
+    gsap.set(wipeEl, { x: "-104%" });
+    await gsap.to(wipeEl, { x: "0%", duration: 0.13, ease: "power2.in" });
+    commit();
+    await gsap.to(wipeEl, { x: "104%", duration: 0.17, ease: "power2.out" });
+  } catch {
+    if (currentSlide !== clamped) commit();
+  } finally {
+    gsap.set(wipeEl, { x: "-104%" });
+    isAnimating = false;
+  }
 }
 
 // ---------- Timer ----------
@@ -727,8 +767,15 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
+window.addEventListener("popstate", () => {
+  const p = new URLSearchParams(window.location.search);
+  const s = Number(p.get("slide") ?? "1");
+  const safe = Number.isFinite(s) ? Math.max(1, Math.min(TOTAL, s)) : 1;
+  void goToSlide(safe, true, "none");
+});
+
 // ---------- Boot ----------
 const params = new URLSearchParams(window.location.search);
 const startSlide = Number(params.get("slide") ?? "1");
 const safeStart = Number.isFinite(startSlide) ? Math.max(1, Math.min(TOTAL, startSlide)) : 1;
-void goToSlide(safeStart, true);
+void goToSlide(safeStart, true, "replace");

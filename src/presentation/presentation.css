@@ -1358,10 +1358,15 @@ button {
 
 .hud-blk {
   width: 24px;
-  height: 8px;
+  height: 10px;
   background: #e5ddd0;
   border: 1px solid var(--line);
   padding: 0;
+  cursor: pointer;
+}
+
+.hud-blk:hover {
+  border-color: var(--scarlet);
 }
 
 .hud-blk.is-done { background: var(--bcol, var(--scarlet)); border-color: var(--ink); }
@@ -1378,9 +1383,14 @@ button {
   color: var(--ink);
 }
 
-.hud-btn:hover, .hud-count:hover {
+.hud-btn:hover:not(:disabled), .hud-count:hover {
   background: var(--scarlet);
   color: #ffffff;
+}
+
+.hud-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
 }
 
 .hud-btn--ghost {
