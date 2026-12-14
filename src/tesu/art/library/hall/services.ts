@@ -926,6 +926,8 @@ export const donation = definePainter<DonationP>("hall.donation", {
 // different length like the names on it (strokes only: no real names until the first real sponsor)
 // ===========================================================================
 const SILVER: Ramp = [P.snow[0]!, P.cloud[2]!, P.cloud[4]!, P.stone[3]!, P.stone[5]!, P.lacquer[1]!, P.lacquer[3]!];
+const BOARD_STONE: Ramp = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.umber[5]!];
+const BOARD_VERM: Ramp = [P.red[2]!, P.red[3]!, P.red[4]!, P.red[5]!, P.umber[3]!, P.umber[4]!, P.umber[5]!];
 
 export const ranking = definePainter<{ w: number; h: number; at?: At }>("hall.ranking", {
   bounds(p) {
@@ -937,99 +939,179 @@ export const ranking = definePainter<{ w: number; h: number; at?: At }>("hall.ra
     const side = sideOf(lf, W / 2, -Ht * 0.6);
     contact(c, -8, W + 8, 0.7);
     const headH = 0.36 * H;
-    // the posts on stone feet
-    for (const fx of [5, W - 5]) {
-      box(c, lf, side, fx - 0.11 * H, -8, fx + 0.11 * H, 0, M.stone, 3, 0.25, 1, 2, 0.02);
-      lathe(c, fx, -Ht + headH, -8, () => 3.6, (X, Y, u, _lx, ly) => mt(M.lacq, cyl(lf.get(fx, ly).k, u, side, 0.2), X, Y, 0.0, 1));
-    }
-    // the backing: dark lacquer, a gold line inside its edge, a carved base rail
     const bx0 = 11, bx1 = W - 11, by0 = -Ht + headH + 2, by1 = -0.3 * H;
+
+    // 1. Stepped cool-limestone drum plinths (ZERO Bayer!), bronze collars, contoured lacquer posts & carved lower apron
+    for (const [idx, fx] of ([5, W - 5] as const).entries()) {
+      const baseHalf = 0.12 * H + 1;
+      rect(c, fx - baseHalf - 1, -13, fx + baseHalf + 1, 0, (X, Y, lx, ly) => {
+        const l = lf.get(lx, ly);
+        const adx = Math.abs(lx - fx);
+        // Antique-bronze post shoe collar above stone plinth
+        if (ly < -9) {
+          const hw = 4.6;
+          if (adx > hw) return 0;
+          if (adx > hw - 0.9 || ly < -12.2) return P.umber[5]!;
+          return mt(M.bronze, cyl(Math.max(l.k, 0.42), (lx - fx) / hw, side, 0.25) * 0.96, X, Y, 0.06, 1);
+        }
+        const t = (ly + 9) / 9;
+        const hw = t < 0.35 ? baseHalf * 0.76 : baseHalf;
+        if (adx > hw) return 0;
+        if (adx > hw - 1.0 || ly > -1.0) return P.umber[5]!;
+        if (Math.abs(t - 0.35) < 0.08) return P.karst[7]!;
+        const topLip = t < 0.14 || (t >= 0.35 && t < 0.48);
+        const u = (lx - fx) / Math.max(1, hw);
+        const strata = (fbm(lx * 0.28, ly * 0.36, 21 + idx * 7, 2) - 0.5) * 0.12;
+        return mt(BOARD_STONE, face(Math.max(l.k, 0.36), side, u * 0.6, topLip ? -0.9 : 0.1) * 0.88 + strata - (t > 0.82 ? 0.14 : 0), X, Y, 0.18, 0.96);
+      });
+      lathe(c, fx, -Ht + headH, -12, () => 4.0, (X, Y, u, lx, ly) => {
+        if (Math.abs(u) > 0.84) return P.umber[5]!;
+        const l = lf.get(lx, ly);
+        const k = cyl(Math.max(l.k, 0.38), u, side, 0.22);
+        const ringBand = Math.abs(ly - (by1 + 3)) < 2.2 || Math.abs(ly - (-Ht + headH + 5)) < 2.0;
+        if (ringBand) return mt(M.bronze, k * 0.96, X, Y, 0.06, 1);
+        return mt(M.lacq, k * 0.86, X, Y, 0.05, 1);
+      });
+    }
+    // Carved dark-lacquer lower stretcher rail & gold-lined openwork fret apron between the feet
+    rect(c, 9, by1 + 6, W - 9, -8, (X, Y, lx, ly) => {
+      const l = lf.get(lx, ly);
+      const isRail = ly > -13 && ly < -8.5;
+      const isBrace = (lx < 22 || lx > W - 22) && ly < by1 + 14;
+      const isMid = Math.abs(lx - W / 2) < 11 && ly < by1 + 13;
+      if (isRail) {
+        if (ly < -12.0 || ly > -9.3) return P.umber[5]!;
+        return mt(M.wood, face(Math.max(l.k, 0.38), side, 0, ly < -11.0 ? -0.7 : 0.2) * 0.72, X, Y, 0.18, 1);
+      }
+      if (isBrace) {
+        const edge = lx < 12 || lx > W - 12 || ly > by1 + 12.6;
+        return edge ? mt(M.gold, face(Math.max(l.k, 0.42), side) * 0.72, X, Y, 0.1, 1) : mt(M.lacq, face(Math.max(l.k, 0.35), side) * 0.48, X, Y, 0.18, 1);
+      }
+      if (isMid) {
+        const d = Math.hypot((lx - W / 2) / 9, (ly - (by1 + 9.5)) / 3.5);
+        if (d > 1) return 0;
+        return d > 0.72 ? mt(M.gold, face(Math.max(l.k, 0.45), side) * 0.78, X, Y, 0.08, 1) : mt(BOARD_VERM, face(Math.max(l.k, 0.40), side) * 0.65, X, Y, 0.2, 1);
+      }
+      return 0;
+    });
+
+    // 2. Dark rosewood lacquer backing with antique-gold corner key-fret (huiwen) inlay & carved oxblood-gold base rail
     rect(c, bx0, by0, bx1, by1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       const e = Math.min(lx - bx0, bx1 - lx, ly - by0, by1 - ly);
-      if (Math.abs(e - 3) < 0.7) return mt(M.gold, face(l.k, side) * 0.6, X, Y, 0.25, 1);
-      return mt(M.lacq, face(l.k, side) * (e < 2 ? 0.55 : 0.4) + grain(lx, ly, 55) * 0.04, X, Y, 0.1, 1);
+      if (e < 1.1) return P.umber[5]!;
+      if (Math.abs(e - 3.0) < 0.75) return mt(M.gold, face(Math.max(l.k, 0.44), side) * 0.72, X, Y, 0.14, 1);
+      // Subtle recessed gold corner key-fret notches inside the 4 corners of the backing
+      const cx0 = Math.min(lx - bx0, bx1 - lx), cy0 = Math.min(ly - by0, by1 - ly);
+      if (cx0 > 5 && cx0 < 12 && cy0 > 5 && cy0 < 12 && (Math.abs(cx0 - 6.5) < 0.7 || Math.abs(cy0 - 6.5) < 0.7 || (cx0 > 8.5 && Math.abs(cy0 - 9.5) < 0.7))) {
+        return mt(M.gold, face(Math.max(l.k, 0.42), side) * 0.52, X, Y, 0.26, 1);
+      }
+      const panelGroove = Math.abs(lx - (bx0 + bx1) / 2) < 0.6 ? -0.05 : 0;
+      return mt(M.lacq, face(Math.max(l.k, 0.34), side) * (e < 2.2 ? 0.56 : 0.40) + panelGroove + grain(lx, ly, 55, true) * 0.05, X, Y, 0.14, 1);
     });
-    box(c, lf, side, bx0 - 3, by1, bx1 + 3, by1 + 6, M.wood, 57, 0.2, 1, 2);
-    // the header: red lacquer in a gold frame, a gold crest at its middle, strokes either side
+    // Carved base rail with crisp gold upper bead & dark contour
+    rect(c, bx0 - 4, by1, bx1 + 4, by1 + 6.5, (X, Y, lx, ly) => {
+      const l = lf.get(lx, ly);
+      const e = ly - by1;
+      if (e > 5.5 || lx < bx0 - 3 || lx > bx1 + 3) return P.umber[5]!;
+      if (e < 1.3) return mt(M.gold, face(Math.max(l.k, 0.46), side, 0, -0.9) * 0.92, X, Y, 0.06, 1);
+      return mt(M.wood, face(Math.max(l.k, 0.38), side, 0, 0.2) * 0.68 + grain(lx, ly, 57, false) * 0.06, X, Y, 0.2, 1);
+    });
+    for (const [fx, fy, sx, sy] of [[bx0 + 1, by0 + 1, 1, 1], [bx1 - 1, by0 + 1, -1, 1], [bx0 + 1, by1 - 1, 1, -1], [bx1 - 1, by1 - 1, -1, -1]] as const) {
+      fitting(c, lf, side, fx, fy, sx, sy, 5);
+    }
+
+    // 3. Imperial oxblood-vermilion lacquer header in gilded filigree frame (exact hx0..hx1/hy0..hy1 for hall.rankinglife!)
     const hx0 = -6, hx1 = W + 6, hy0 = -Ht, hy1 = -Ht + headH;
     rect(c, hx0, hy0, hx1, hy1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       const e = Math.min(lx - hx0, hx1 - lx, ly - hy0, hy1 - ly);
-      if (e < 2) return mt(M.gold, face(l.k, side, 0, ly - hy0 < 2 ? -0.9 : 0.5) * 1.0, X, Y, 0.0, 1);
-      if (e < 3.5) return mt(M.lacq, face(l.k, side) * 0.35, X, Y, 0.3, 1);
-      return mt(M.verm, face(l.k, side) * 0.82 + grain(lx, ly, 59, false) * 0.05, X, Y, 0.1, 1);
+      if (e < 0.8) return P.umber[5]!;
+      if (e < 2.2) return mt(M.gold, face(Math.max(l.k, 0.5), side, 0, ly - hy0 < 2.2 ? -0.9 : 0.5) * 1.0, X, Y, 0.0, 1);
+      if (e < 3.6) return P.umber[5]!;
+      // Fine antique-gold corner pin dots inside the vermilion header panel
+      const cx0 = Math.min(lx - hx0, hx1 - lx), cy0 = Math.min(ly - hy0, hy1 - ly);
+      if (Math.abs(cx0 - 6.5) < 1.1 && Math.abs(cy0 - 6.5) < 1.1) return P.gold[1]!;
+      return mt(BOARD_VERM, face(Math.max(l.k, 0.42), side) * 0.84 + grain(lx, ly, 59, false) * 0.05, X, Y, 0.12, 1);
     });
+    // Twin hanging crimson-and-gold silk tassels suspended from the outer header corners
+    for (const tx of [hx0 + 2, hx1 - 2]) {
+      rect(c, tx - 1.5, hy1, tx + 1.5, hy1 + 13, (_X, _Y, lx, ly) => {
+        const dy = ly - hy1;
+        if (dy < 3) return Math.abs(lx - tx) < 1.3 ? P.gold[1]! : 0;
+        return Math.abs(lx - tx) < 1.1 ? (dy > 9 ? P.red[5]! : P.red[3]!) : 0;
+      });
+    }
     {
-      // (round 2, W1-2) wordless: a big gold cash coin (the sponsors' gifts) between two gold cloud scrolls
       const ccx = W / 2, ccy = (hy0 + hy1) / 2, cr = headH * 0.36;
       cashCoin(c, ccx, ccy, cr, (X, Y) => tn(M.gold, 0.15, X, Y, 0), (X, Y) => tn(M.gold, 0.5, X, Y, 0), (X, Y) => tn(M.gold, 0.0, X, Y, 0));
       const goldC = (X: number, Y: number): number => tn(M.gold, 0.15, X, Y, 0);
       cloudScroll(c, hx0 + 14, ccy, 5, 1, ccx - cr - 6 - (hx0 + 14), goldC);
       cloudScroll(c, hx1 - 14, ccy, 5, -1, hx1 - 14 - (ccx + cr + 6), goldC);
     }
-    // (round 4, W2-h: its little tiled cap was the kit roof the notice board, the offering pavilion and the gate's
-    // canopy also wore) a lacquer cresting board carved along its top: a ruyi-headed peak over the coin, low scrolls
-    // falling to either end, a gilt bead following the profile, a cloud cut in the peak
+    // Carved dark-lacquer ruyi cresting board along header top with crisp dark outline & gilt profile bead
     {
       const ry1 = hy0, cxm = W / 2, half = (hx1 - hx0) / 2 + 2;
       const prof = (lx: number): number => {
-        const u = (lx - cxm) / half; // -1..1
+        const u = (lx - cxm) / half;
         const au = Math.abs(u);
-        // the peak: a ruyi head (a round lobe on a neck) over the middle, then a long low scroll out to each end
         const peak = au < 0.3 ? 0.2 * H * Math.sqrt(Math.max(0, 1 - (au / 0.3) ** 2)) + 0.05 * H : 0;
         const neck = au < 0.38 ? 0.05 * H * (1 - au / 0.38) : 0;
         const scroll = au > 0.3 ? (0.07 * H + 0.03 * H * Math.sin((au - 0.3) / 0.7 * Math.PI * 1.5)) * (1 - Math.max(0, au - 0.85) / 0.15) : 0;
         return Math.max(peak, neck, scroll);
       };
-      rect(c, hx0 - 2, ry1 - 0.3 * H, hx1 + 2, ry1, (X, Y, lx, ly) => {
+      rect(c, hx0 - 2, ry1 - 0.3 * H - 1, hx1 + 2, ry1, (X, Y, lx, ly) => {
         const top = ry1 - prof(lx);
-        if (ly < top) return 0;
+        if (ly < top - 1) return 0;
+        if (ly < top) return P.umber[5]!;
         const l = lf.get(lx, ly);
         const e = ly - top;
-        if (e < 1.5) return mt(M.gold, face(l.k, side, 0, -0.8) * 0.95, X, Y, 0.05, 1);
-        if (e < 2.5) return mt(M.lacq, face(l.k, side) * 0.3, X, Y, 0.3, 1);
+        if (e < 1.5) return mt(M.gold, face(Math.max(l.k, 0.48), side, 0, -0.8) * 0.96, X, Y, 0.04, 1);
+        if (e < 2.6) return P.umber[5]!;
         const u = (lx - cxm) / half;
         if (Math.abs(u) < 0.26 && ly < ry1 - 0.06 * H) {
           const cl = ruyiMark(lx - cxm, ly - (ry1 - 0.15 * H), 0.075 * H);
-          if (cl === 2) return mt(M.gold, face(l.k, side) * 0.7, X, Y, 0.2, 1);
-          if (cl === 1) return mt(M.verm, face(l.k, side) * 0.7, X, Y, 0.2, 1);
+          if (cl === 2) return mt(M.gold, face(Math.max(l.k, 0.45), side) * 0.78, X, Y, 0.12, 1);
+          if (cl === 1) return mt(BOARD_VERM, face(Math.max(l.k, 0.45), side) * 0.78, X, Y, 0.14, 1);
         }
-        return mt(M.lacq, face(l.k, side, 0, -0.2) * 0.55 + grain(lx, ly, 61, false) * 0.05, X, Y, 0.1, 1);
+        return mt(M.lacq, face(Math.max(l.k, 0.36), side, 0, -0.2) * 0.56 + grain(lx, ly, 61, false) * 0.05, X, Y, 0.12, 1);
       });
     }
-    // the tablets, in rank order
-    // (round 3, W1-4) ranks 4-6 in red lacquer with gold figures, a step down from the metals but lit, not dark plates
-    // (they were dark timber, L 33, and read as empty slots)
-    const tabs: [number, number, Ramp][] = [[0.8, 0.24, M.gold], [0.7, 0.17, SILVER], [0.66, 0.17, P.bronze], [0.58, 0.14, M.verm], [0.48, 0.14, M.verm], [0.53, 0.14, M.verm]];
+
+    // 4. Hanging carved metallic & oxblood-lacquer patron plaques (exact dims/positions for hall.rankinglife!)
+    const tabs: [number, number, Ramp][] = [[0.8, 0.24, M.gold], [0.7, 0.17, SILVER], [0.66, 0.17, P.bronze], [0.58, 0.14, BOARD_VERM], [0.48, 0.14, BOARD_VERM], [0.53, 0.14, BOARD_VERM]];
     let ty = by0 + 9;
     tabs.forEach(([fw, fh, ramp], i) => {
       const tw = (bx1 - bx0) * fw + (i === 0 ? 10 : 0), th = fh * H;
       const tx0 = (bx0 + bx1) / 2 - tw / 2 + (i % 2 === 1 ? -2 : i > 2 ? 2 : 0), tx1 = tx0 + tw;
       const y0 = ty, y1 = ty + th;
-      // its peg and cords
-      rect(c, (tx0 + tx1) / 2 - 1.5, y0 - 5, (tx0 + tx1) / 2 + 1.5, y0 - 2, (X, Y) => tn(M.gold, 0.25, X, Y, 0));
-      for (const kx of [tx0 + 5, tx1 - 5]) cord(c, kx, y0, (tx0 + tx1) / 2, y0 - 3.5, 0, (X, Y) => tn(M.verm, 0.4, X, Y, 0));
+      // Crisp 1px drop shadow directly below each plaque onto the lacquer backing
+      rect(c, tx0 + 1, y1, tx1 + 1, y1 + 2, () => P.umber[5]!);
+      // Gilded hanging peg & braided vermilion silk suspension cords
+      rect(c, (tx0 + tx1) / 2 - 1.5, y0 - 5, (tx0 + tx1) / 2 + 1.5, y0 - 2, (X, Y) => tn(M.gold, 0.22, X, Y, 0));
+      for (const kx of [tx0 + 5, tx1 - 5]) cord(c, kx, y0, (tx0 + tx1) / 2, y0 - 3.5, 0, (X, Y) => tn(M.verm, 0.38, X, Y, 0));
       const metal = i < 3;
       rect(c, tx0, y0, tx1, y1, (X, Y, lx, ly) => {
         const l = lf.get(lx, ly);
         const u = (lx - tx0) / tw, v = (ly - y0) / th;
-        const [nx, ny] = bevel(u, v, 2 / tw, 2 / th);
-        const lip = ly - y0 < 1;
-        const k = face(Math.max(l.k, metal ? 0.5 : 0.5), side, nx, ny) * (lip ? 1.25 : 1) + (metal ? Math.sin(u * 9 + v * 3) * 0.04 : grain(lx, ly, 65 + i, false) * 0.06);
-        // the lacquer plates: a gold line inside the edge
-        if (!metal && (Math.abs(u - 0.03) < 0.012 || Math.abs(u - 0.97) < 0.012) && v > 0.18 && v < 0.82) return tn(M.gold, 0.35, X, Y, 0);
+        const e = Math.min(lx - tx0, tx1 - lx, ly - y0, y1 - ly);
+        if (e < 0.75) return P.umber[5]!;
+        const [nx, ny] = bevel(u, v, 2.2 / tw, 2.2 / th);
+        const lip = ly - y0 < 1.6;
+        // Corner brass rivets on all 6 plaques + ornate gilded inner trim on ranks 4..6
+        const rivet = (Math.abs(lx - (tx0 + 2.5)) < 0.8 || Math.abs(lx - (tx1 - 2.5)) < 0.8) && (Math.abs(ly - (y0 + 2.2)) < 0.8 || Math.abs(ly - (y1 - 2.2)) < 0.8);
+        if (rivet) return P.gold[0]!;
+        if (!metal && (e < 1.7)) return tn(M.gold, 0.25, X, Y, 0);
+        const k = face(Math.max(l.k, 0.5), side, nx, ny) * (lip ? 1.24 : 1) + (metal ? Math.sin(u * 9 + v * 3) * 0.04 : grain(lx, ly, 65 + i, false) * 0.06);
         return mt(ramp, k, X, Y, 0.0, metal ? 0.85 : 0.9);
       });
-      // (round 2, W1-2) the rank's numeral at the left (bold for the top three), then the gift as stacks of
-      // coins on a dark inset, more and taller the higher the rank (no names until the first real sponsor)
       const my = (y0 + y1) / 2;
       const bold = i < 3, nh = bold ? 9 : 7, nw = bold ? 6 : 5;
       const ink = (X: number, Y: number): number => (metal ? tn(M.lacq, 0.6, X, Y, 0) : tn(M.gold, 0.12, X, Y, 0));
       const nx0 = tx0 + (bold ? 5 : 4), ny0 = Math.round(my - nh / 2);
       text(c, nx0, ny0, String(i + 1), ink, { bold, shadow: metal ? (X, Y) => tn(ramp, 0.02, X, Y, 0) : undefined });
       const ix0 = nx0 + nw + 4, ix1 = tx1 - 4, iy0 = y0 + 3, iy1 = y1 - 3;
-      rect(c, ix0, iy0, ix1, iy1, (X, Y, lx, ly) => (ly < iy0 + 1 ? tn(M.lacq, 0.85, X, Y, 0) : ly > iy1 - 1 ? tn(ramp, 0.0, X, Y, 0) : mt(M.lacq, face(lf.get(lx, ly).k, side) * 0.45, X, Y, 0.2, 1)));
+      rect(c, ix0, iy0, ix1, iy1, (X, Y, lx, ly) => (ly < iy0 + 1 ? P.umber[5]! : ly > iy1 - 1 ? tn(ramp, 0.0, X, Y, 0) : mt(M.lacq, face(lf.get(lx, ly).k, side) * 0.42, X, Y, 0.2, 1)));
       const tallest = Math.max(1, Math.floor((iy1 - iy0 - 2) / 2));
       const heights = [[7, 6, 7, 5, 6, 4, 5, 3], [4, 5, 3, 4, 3, 2], [4, 3, 4, 2, 3], [3, 2, 3, 2], [2, 3, 1], [2, 1, 2]][i]!;
       let sx = ix0 + 3;
@@ -1038,40 +1120,50 @@ export const ranking = definePainter<{ w: number; h: number; at?: At }>("hall.ra
         coinStack(c, sx, iy1 - 1, 6, Math.min(tallest, hgt), (X, Y) => tn(M.gold, 0.22, X, Y, 0), (X, Y) => tn(M.gold, 0.62, X, Y, 0), (X, Y) => tn(M.gold, 0.0, X, Y, 0));
         sx += 8;
       }
+      // Subtle calligraphy flourish dashes filling the right end of each inset tablet
+      if (sx + 4 < ix1 - 3) {
+        const cy = Math.round((iy0 + iy1) / 2);
+        rect(c, sx + 1, cy - 1, ix1 - 3, cy + 1, (_X, _Y, lx) => ((((Math.floor(lx) - Math.floor(sx)) % 4) < 2) ? P.gold[3]! : 0));
+      }
       if (i === 0) {
-        // the first one's red tassels
-        for (const tx of [tx0 - 1, tx1 + 1]) rect(c, tx - 1, my - 1, tx + 1, my + 12, (X, Y, _lx, ly) => tn(M.verm, ly > my + 7 ? 0.45 : 0.3, X, Y, 0));
+        for (const tx of [tx0 - 1, tx1 + 1]) {
+          rect(c, tx - 1, my - 1, tx + 1, my + 12, (_X, _Y, _lx, ly) => (ly < my + 1.5 ? P.gold[1]! : ly > my + 8 ? P.red[5]! : P.red[3]!));
+        }
+      } else if (i < 3) {
+        for (const tx of [tx0 - 1, tx1 + 1]) {
+          rect(c, tx - 0.8, my - 1, tx + 0.8, my + 6, (_X, _Y, _lx, ly) => (ly < my + 1 ? P.gold[2]! : P.red[4]!));
+        }
       }
       ty = y1 + 6;
     });
-    // (round 3, W1-4) the board closes with a footer instead of an empty dark strip: a coin tray on the base rail and
-    // a gold arrow plate pointing east, to the offering chest that stands beside it (give there, rise here)
+
+    // 5. Footer arrow plate (give at offering pavilion -> rise here) & lacquered coin tray on base rail
     {
       const fy0 = Math.min(ty - 2, by1 - 13), fy1 = by1 - 1;
       const fx0 = bx0 + 6, fx1 = bx1 - 6;
       rect(c, fx0, fy0, fx1, fy1, (X, Y, lx, ly) => {
         const l = lf.get(lx, ly);
         const e = Math.min(lx - fx0, fx1 - lx, ly - fy0, fy1 - ly);
-        if (e < 1.5) return mt(M.gold, face(Math.max(l.k, 0.5), side, 0, ly - fy0 < 1.5 ? -0.9 : 0.4), X, Y, 0.05, 1);
-        return mt(M.verm, face(Math.max(l.k, 0.45), side) * 0.85 + grain(lx, ly, 67, false) * 0.05, X, Y, 0.1, 1);
+        if (e < 0.7) return P.umber[5]!;
+        if (e < 1.8) return mt(M.gold, face(Math.max(l.k, 0.5), side, 0, ly - fy0 < 1.8 ? -0.9 : 0.4), X, Y, 0.05, 1);
+        return mt(BOARD_VERM, face(Math.max(l.k, 0.45), side) * 0.85 + grain(lx, ly, 67, false) * 0.05, X, Y, 0.1, 1);
       });
-      // the arrow: a gold shaft and head pointing east, its tail a cash coin
       const ay = Math.round((fy0 + fy1) / 2), ax0 = fx0 + 16, ax1 = fx1 - 6;
       cashCoin(c, fx0 + 9, ay, Math.min(5, (fy1 - fy0) * 0.36), (X, Y) => tn(M.gold, 0.15, X, Y, 0), (X, Y) => tn(M.gold, 0.5, X, Y, 0), (X, Y) => tn(M.gold, 0.0, X, Y, 0));
       rect(c, ax0, ay - 1, ax1 - 6, ay + 1, (X, Y) => tn(M.gold, 0.12, X, Y, 0));
       poly(c, [ax1 - 8, ay - 5, ax1, ay, ax1 - 8, ay + 5], (X, Y, _lx, ly) => tn(M.gold, ly < ay ? 0.05 : 0.3, X, Y, 0));
-      // the coin tray on the base rail: a shallow lacquer dish, a few coins in it
       const tx0 = (bx0 + bx1) / 2 - 12, tx1 = tx0 + 24, ty1 = by1 + 1;
       rect(c, tx0, ty1 - 4, tx1, ty1, (X, Y, lx, ly) => (ly < ty1 - 3 ? mt(M.gold, face(lf.get(lx, ly).k, side, 0, -0.9) * 0.9, X, Y, 0.05, 1) : mt(M.lacq, face(lf.get(lx, ly).k, side) * 0.5, X, Y, 0.1, 1)));
       for (const cx of [tx0 + 6, tx0 + 11, tx0 + 17]) rect(c, cx - 2, ty1 - 6, cx + 2, ty1 - 4, (X, Y, lx) => tn(M.gold, lx < cx ? 0.0 : 0.35, X, Y, 0));
     }
-    // (its lamp is the lantern hanging over it from the gallery: lights.ts, so nothing widens its silhouette)
   },
 });
 
 // ===========================================================================
-// The map of Tesu, unrolled on a timber stand: the coast and the sea, the lake, the gate road climbing
-// to the palace (marked and lit), the court at its end, routes, a compass and a title cartouche
+// The map of Tesu, unrolled on a carved rosewood & gold scholar's scroll stand:
+// antique Song shanshui cartography (ZERO Bayer dither, ZERO 4-triangle mountains!)
+// showing Kagami Sea, Water Torii & Jetty, climbing Gate Road, multi-tier Ink Palace
+// & Prize Court, layered Guilin karst spires, Shiraito falls & Hoai Pho crescent harbour.
 // ===========================================================================
 export const map = definePainter<{ w: number; at?: At }>("hall.map", {
   bounds(p) {
@@ -1081,134 +1173,236 @@ export const map = definePainter<{ w: number; at?: At }>("hall.map", {
     const lf = new LitField(HALL_LIGHT, p.at, 8);
     const W = p.w;
     const side = sideOf(lf, W / 2, -0.7 * H);
-    contact(c, -2, W + 2, 0.7);
+    contact(c, -4, W + 4, 0.7);
     const by0 = -1.17 * H, by1 = -0.32 * H;
-    // the stand: two splayed legs on feet, a brace, the frame's crest rail with gold knobs
-    for (const [lx0, splay] of [[12, -5], [W - 12, 5]] as const) {
-      poly(c, [lx0 - 3, by0 + 4, lx0 + 3, by0 + 4, lx0 + 3 + splay, 0, lx0 - 3 + splay, 0], (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side, (lx - lx0) / 4, 0) * 0.8 + grain(lx, ly, 69) * 0.06, X, Y, 0.2, 1));
-      box(c, lf, side, lx0 + splay - 7, -5, lx0 + splay + 7, 0, M.lacq, 3, 0.1, 1, 1, 0);
+
+    // 1. Carved rosewood imperial scroll stand: stepped cool-limestone & lacquer lotus feet, contoured legs, double stretcher + cloud medallion
+    for (const [idx, [lx0, splay]] of ([[12, -5], [W - 12, 5]] as const).entries()) {
+      // Splayed rosewood leg with 1px dark-umber contour & antique-bronze ankle collar
+      poly(c, [lx0 - 3.6, by0 + 4, lx0 + 3.6, by0 + 4, lx0 + 3.6 + splay, -5, lx0 - 3.6 + splay, -5], (X, Y, lx, ly) => {
+        const cx = lx0 + splay * ((ly - (by0 + 4)) / (-5 - (by0 + 4)));
+        const adx = Math.abs(lx - cx);
+        if (adx > 2.8) return P.umber[5]!;
+        const l = lf.get(lx, ly);
+        if (ly > -12 && ly < -8) return mt(M.bronze, face(Math.max(l.k, 0.44), side, (lx - cx) / 3, 0) * 0.95, X, Y, 0.06, 1);
+        return mt(M.wood, face(Math.max(l.k, 0.38), side, (lx - cx) / 3.5, 0) * 0.78 + grain(lx, ly, 69 + idx) * 0.06, X, Y, 0.18, 1);
+      });
+      // Stepped carved cool-limestone & dark-lacquer lotus foot pad (ZERO Bayer!)
+      const fx = lx0 + splay;
+      rect(c, fx - 9, -7, fx + 9, 0, (X, Y, lx, ly) => {
+        const adx = Math.abs(lx - fx);
+        const hw = ly < -4 ? 6.5 : 8.5;
+        if (adx > hw) return 0;
+        if (adx > hw - 1.0 || ly > -1.0 || ly < -6.2) return P.umber[5]!;
+        const l = lf.get(lx, ly);
+        if (ly < -4) return mt(M.lacq, face(Math.max(l.k, 0.4), side, (lx - fx) / hw, -0.6) * 0.68, X, Y, 0.12, 1);
+        return mt(BOARD_STONE, face(Math.max(l.k, 0.38), side, (lx - fx) / hw * 0.6, ly < -2.6 ? -0.8 : 0.1) * 0.86, X, Y, 0.2, 0.95);
+      });
+      // Curved carved knee-bracket supporting the lower scroll frame
+      const dir = idx === 0 ? 1 : -1;
+      poly(c, [lx0 + dir * 2, by1, lx0 + dir * 18, by1, lx0 + dir * 10, by1 + 6, lx0 + dir * 2, by1 + 13], (X, Y, lx, ly) => {
+        const l = lf.get(lx, ly);
+        const edge = Math.abs((lx - lx0) * dir + (ly - by1) - 14) < 1.5;
+        return edge ? mt(M.gold, face(Math.max(l.k, 0.44), side) * 0.82, X, Y, 0.08, 1) : mt(M.lacq, face(Math.max(l.k, 0.36), side) * 0.55, X, Y, 0.16, 1);
+      });
     }
-    box(c, lf, side, 14, -0.17 * H, W - 14, -0.17 * H + 4, M.wood, 71, 0.25, 1, 1);
-    box(c, lf, side, -5, by0 - 7, W + 5, by0, M.wood, 73, 0.15, 1, 2);
-    // (round 3, W2-1) the crest rail's top catches the lantern hung over the map: a warm line, hottest under it
-    rect(c, -5, by0 - 7, W + 5, by0 - 5, (X, Y, lx) => tn(P.ember, clamp(0.55 + Math.abs(lx - W / 2) / (W * 0.9), 0, 1), X, Y, 0.4));
-    for (const kx of [-7, W + 7]) lathe(c, kx, by0 - 9, by0 + 2, () => 3.6, (X, Y, u, _lx, ly) => mt(M.gold, cyl(lf.get(kx, ly).k, u, side), X, Y, 0.0, 1));
-    // the frame and heirloom antique midnight-indigo damask silk brocade mount with crisp inner gold fillet (ZERO cyan!)
+    // Carved double stretcher rail with central gilded cloud medallion
+    const stY = -0.18 * H;
+    rect(c, 13, stY - 2, W - 13, stY + 5, (X, Y, lx, ly) => {
+      const l = lf.get(lx, ly);
+      if (ly < stY - 1 || ly > stY + 4) return P.umber[5]!;
+      const inGap = ly > stY + 0.5 && ly < stY + 2.5 && Math.abs(lx - W / 2) > 10;
+      if (inGap) return 0;
+      if (Math.abs(lx - W / 2) <= 10) {
+        const d = Math.hypot((lx - W / 2) / 9.5, (ly - (stY + 1.5)) / 3.2);
+        if (d < 1) return d > 0.68 ? mt(M.gold, face(Math.max(l.k, 0.46), side) * 0.88, X, Y, 0.06, 1) : mt(BOARD_VERM, face(Math.max(l.k, 0.42), side) * 0.72, X, Y, 0.16, 1);
+      }
+      return mt(M.wood, face(Math.max(l.k, 0.38), side, 0, ly < stY + 0.5 ? -0.7 : 0.3) * 0.74, X, Y, 0.18, 1);
+    });
+
+    // Top carved lacquer scroll crest roller + warm lantern-lit upper ridge + brass end-knobs (exact kx = -7, W+7 for hall.maplife!) + hanging crimson tassels
+    rect(c, -5, by0 - 7.5, W + 5, by0, (X, Y, lx, ly) => {
+      const l = lf.get(lx, ly);
+      const e = ly - (by0 - 7.5);
+      if (e < 0.9 || ly > by0 - 0.8) return P.umber[5]!;
+      if (e < 2.4) return tn(P.ember, clamp(0.50 + Math.abs(lx - W / 2) / (W * 0.9), 0, 1), X, Y, 0.35);
+      if (e > 5.0 && e < 6.2) return mt(M.gold, face(Math.max(l.k, 0.44), side) * 0.78, X, Y, 0.1, 1);
+      return mt(M.wood, face(Math.max(l.k, 0.38), side, 0, -0.2) * 0.72 + grain(lx, ly, 73, false) * 0.06, X, Y, 0.18, 1);
+    });
+    for (const kx of [-7, W + 7]) {
+      lathe(c, kx, by0 - 9, by0 + 2, () => 3.6, (X, Y, u, _lx, ly) => mt(M.gold, cyl(lf.get(kx, ly).k, u, side), X, Y, 0.0, 1));
+      // Hanging crimson-and-gold silk scroll tassel suspended from each brass roller knob (stays strictly inside bounds [-12..W+12])
+      rect(c, kx - 1.5, by0 + 2, kx + 1.5, by0 + 17, (_X, _Y, lx, ly) => {
+        const dy = ly - (by0 + 2);
+        if (dy < 2.8) return Math.abs(lx - kx) < 1.2 ? P.gold[1]! : 0;
+        if (dy < 4.5) return Math.abs(lx - kx) < 0.8 ? P.gold[2]! : 0;
+        return Math.abs(lx - kx) < 1.15 ? (dy > 12 ? P.red[5]! : P.red[3]!) : 0;
+      });
+    }
+
+    // 2. Carved rosewood outer frame, antique midnight-indigo damask silk brocade mount & crisp inner gold fillet (exact e in 5.2..6.4 for hall.maplife!)
     const BROCADE_SILK: Ramp = [P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.dusk[5]!, P.umber[4]!, P.umber[5]!];
     rect(c, 0, by0, W, by1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       const e = Math.min(lx, W - lx, ly - by0, by1 - ly);
-      if (e < 3) return mt(M.wood, face(l.k, side, lx < 3 ? -0.6 : lx > W - 3 ? 0.6 : 0, ly < by0 + 3 ? -0.6 : 0.5) * 0.8, X, Y, 0.2, 1);
-      if (e > 5.2 && e < 6.4) return mt(M.gold, face(l.k, side) * 0.78, X, Y, 0.12, 1);
+      if (e < 1.0) return P.umber[5]!;
+      if (e < 3.2) return mt(M.wood, face(Math.max(l.k, 0.38), side, lx < 3.2 ? -0.6 : lx > W - 3.2 ? 0.6 : 0, ly < by0 + 3.2 ? -0.6 : 0.5) * 0.78, X, Y, 0.18, 1);
+      if (e > 5.2 && e < 6.4) return mt(M.gold, face(Math.max(l.k, 0.44), side) * 0.84, X, Y, 0.10, 1);
       const brocade = ((Math.floor(lx) + Math.floor(ly)) % 4 === 0) ? 0.08 : 0;
       return tn(BROCADE_SILK, clamp(0.45 - l.k * 0.14 + brocade, 0.20, 0.92), X, Y, 0.20);
     });
-    // Antique Song woodblock & ink-wash cartography scroll on warm aged ivory parchment:
-    // indigo-slate sea contours & seigaiha waves, sepia-ink mountain ridges, vermilion Gate Road,
-    // gold-leaf landmark pins, and a cinnabar-vermilion TESU imperial seal chop (ZERO flat bright aqua!)
-    const PARCHMENT: Ramp = [P.paper[2]!, P.paper[3]!, P.paper[4]!, P.timber[1]!, P.timber[2]!, P.umber[0]!];
+    for (const [fx, fy, sx, sy] of [[1, by0 + 1, 1, 1], [W - 1, by0 + 1, -1, 1], [1, by1 - 1, 1, -1], [W - 1, by1 - 1, -1, -1]] as const) {
+      fitting(c, lf, side, fx, fy, sx, sy, 5);
+    }
+
+    // 3. Antique Song Shanshui Cartography Scroll (ZERO Bayer keep() calls, layered Guilin karst spires, curling mist wisps!)
+    const PARCHMENT: Ramp = [P.paper[1]!, P.paper[2]!, P.paper[3]!, P.paper[4]!, P.timber[1]!, P.umber[0]!];
     const SEA_INK: Ramp = [P.stone[4]!, P.tile[1]!, P.tile[2]!, P.tile[3]!, P.dusk[2]!, P.dusk[3]!];
-    const MOUNT_INK: Ramp = [P.stone[3]!, P.stone[4]!, P.stone[5]!, P.umber[1]!, P.umber[2]!, P.umber[3]!];
+    const KARST_FAR: Ramp = [P.range[2]!, P.range[3]!, P.range[4]!, P.tile[2]!, P.tile[3]!];
+    const KARST_NEAR: Ramp = [P.karst[4]!, P.karst[5]!, P.karst[6]!, P.umber[2]!, P.umber[3]!, P.umber[4]!];
     const MAP_PINE: Ramp = [P.pine[1]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.umber[3]!];
     const mx0 = 7, mx1 = W - 7, my0 = by0 + 6, my1 = by1 - 6;
     const mw = mx1 - mx0, mh = my1 - my0;
     const U = (u: number): number => mx0 + u * mw, V = (v: number): number => my0 + v * mh;
-    const coast = (v: number, lx: number): number => 0.22 + 0.045 * Math.sin(v * 7.5 + 0.6) + 0.035 * (vnoise(v * 9, lx * 0.01, 75) - 0.5) + (v > 0.8 ? (v - 0.8) * 0.5 : 0);
-    // three eastern mountain ridgelines in classic Song ink-wash calligraphy
-    const ridges: [number, number, number, number][] = [[0.64, 0.97, 0.36, 0.24], [0.66, 0.98, 0.5, 0.17], [0.72, 0.99, 0.62, 0.11]];
-    const ridgeY = (r: number, u: number): number => {
-      const [r0, r1, base, amp] = ridges[r]!;
-      const t = u * 17 / Math.PI + r * 0.54;
-      const tri = 1 - Math.abs(((t % 1) + 1) % 1 * 2 - 1);
-      const pk = (Math.pow(tri, 0.7) + 0.12 * (vnoise(u * 60, r, 83) - 0.5)) * (0.45 + 0.55 * Math.abs(Math.sin(t * 0.91 + r * 2.1)));
-      const ends = Math.min(1, (u - r0) / 0.05, (r1 - u) / 0.05);
-      return base - amp * pk * Math.max(0, ends);
+
+    const coast = (v: number): number => 0.225 + 0.042 * Math.sin(v * 7.2 + 0.5) + 0.022 * Math.cos(v * 15.0 + 1.1) + (v > 0.78 ? (v - 0.78) * 0.45 : 0);
+
+    // Sculpted layered Guilin karst spire profiles (far misty range -> mid karst towers -> near craggy headland, ZERO jagged 3-triangle sawtooth!)
+    const karstFarY = (u: number): number => {
+      if (u < 0.56 || u > 0.99) return 1.0;
+      const spires = 0.20 * Math.exp(-Math.pow((u - 0.69) / 0.048, 2))
+        + 0.24 * Math.exp(-Math.pow((u - 0.79) / 0.055, 2))
+        + 0.26 * Math.exp(-Math.pow((u - 0.89) / 0.052, 2))
+        + 0.14 * Math.exp(-Math.pow((u - 0.96) / 0.038, 2));
+      const crag = 0.016 * Math.sin(u * 120) * Math.cos(u * 47);
+      return 0.42 - spires + crag;
     };
-    const cliffU0 = 0.55, cliffU1 = 0.6;
-    const FALL_U = 0.579;
+    const karstMidY = (u: number): number => {
+      if (u < 0.63 || u > 0.99) return 1.0;
+      const spires = 0.21 * Math.exp(-Math.pow((u - 0.74) / 0.042, 2))
+        + 0.23 * Math.exp(-Math.pow((u - 0.85) / 0.046, 2))
+        + 0.18 * Math.exp(-Math.pow((u - 0.94) / 0.040, 2));
+      const crag = 0.014 * Math.sin(u * 145 + 1.2);
+      return 0.55 - spires + crag;
+    };
+    const karstNearY = (u: number): number => {
+      if (u < 0.71 || u > 0.99) return 1.0;
+      const spires = 0.15 * Math.exp(-Math.pow((u - 0.79) / 0.040, 2))
+        + 0.16 * Math.exp(-Math.pow((u - 0.90) / 0.045, 2));
+      return 0.67 - spires + 0.01 * Math.sin(u * 130 + 2.4);
+    };
+
+    const cliffU0 = 0.548, cliffU1 = 0.602, FALL_U = 0.579;
+
     rect(c, mx0, my0, mx1, my1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       const u = (lx - mx0) / mw, v = (ly - my0) / mh;
       const lit = Math.max(0.50, l.k);
-      const age = (fbm(u * 4.5, v * 3.5, 77, 3) - 0.5) * 0.28;
-      // subtle antique scroll-fold crease & warm tea-stained parchment vignette
-      const crease = (Math.abs(u - 0.34) < 0.006 || Math.abs(u - 0.67) < 0.006) ? -0.10 : 0;
-      const vig = Math.max(0, Math.max(Math.abs(u - 0.5) - 0.36, Math.abs(v - 0.5) - 0.32)) * 2.1;
-      const cu = coast(v, lx);
-      // 1. Western Kagami Sea: antique woodblock indigo-slate wash with double coastal contour & scalloped wave lines
+      const age = (fbm(u * 4.5, v * 3.5, 77, 3) - 0.5) * 0.22;
+      const crease = (Math.abs(u - 0.34) < 0.005 || Math.abs(u - 0.67) < 0.005) ? -0.09 : 0;
+      const vig = Math.max(0, Math.max(Math.abs(u - 0.5) - 0.37, Math.abs(v - 0.5) - 0.34)) * 1.8;
+
+      // Delicate antique scroll double-hairline inner ink border
+      if (lx < mx0 + 1.2 || lx > mx1 - 1.2 || ly < my0 + 1.2 || ly > my1 - 1.2) return P.umber[4]!;
+
+      const cu = coast(v);
+      // 1. Western Kagami Sea: layered woodblock indigo-slate with double shore contour & seigaiha waves
       if (u < cu) {
         const distShore = cu - u;
-        if (distShore < 0.012) return P.umber[4]!; // crisp hand-inked sepia shoreline
-        if (Math.abs(distShore - 0.036) < 0.006) return P.tile[3]!; // fine offshore bathymetry contour line
-        // subtle traditional scalloped woodblock wave crests (seigaiha ripples, ZERO bright dots!)
+        if (distShore < 0.011) return P.umber[4]!;
+        if (Math.abs(distShore - 0.032) < 0.005) return P.tile[2]!;
         const wRow = Math.floor(ly / 6);
         const wPhase = ((lx + (wRow & 1) * 6) % 12 + 12) % 12;
         const wArc = Math.hypot((wPhase - 6) * 0.85, ((ly % 6 + 6) % 6) - 5.5);
-        const isWave = wArc > 3.6 && wArc < 4.7 && distShore > 0.045;
-        const wash = clamp(0.42 + distShore * 1.15 + vig * 0.45 - (lit - 0.55) * 0.18 + age * 0.3, 0.22, 0.94);
-        if (isWave) return tn(SEA_INK, clamp(wash - 0.22, 0.08, 0.72), X, Y, 0.14);
-        return tn(SEA_INK, wash, X, Y, 0.18);
+        const isWave = wArc > 3.6 && wArc < 4.7 && distShore > 0.042;
+        const wash = clamp(0.42 + distShore * 1.1 + vig * 0.42 - (lit - 0.55) * 0.16 + age * 0.25, 0.20, 0.92);
+        return isWave ? tn(SEA_INK, clamp(wash - 0.22, 0.08, 0.72), X, Y, 0.14) : tn(SEA_INK, wash, X, Y, 0.18);
       }
-      // 2. Hoai Pho Lake: quiet antique indigo-slate woodblock ink wash with sepia shoreline & gentle concentric wave contour
-      const ld = Math.hypot((u - 0.66) / 0.09, (v - 0.8) / 0.12);
+
+      // 2. Organic indented Hoai Pho Crescent Harbour Cove (replaces plain oval!)
+      const hDx = (u - 0.66) / 0.105, hDy = (v - 0.79) / 0.115;
+      const hAng = Math.atan2(hDy, hDx);
+      const hRad = 0.90 + 0.14 * Math.sin(hAng * 2 + 0.8) - 0.10 * Math.cos(hAng * 3 - 0.4);
+      const ld = Math.hypot(hDx, hDy) / hRad;
       if (ld < 1) {
-        if (ld > 0.90) return P.umber[3]!;
-        if (Math.abs(ld - 0.62) < 0.06) return P.tile[3]!;
-        const wCurve = Math.floor(ly) % 5 === 0 && Math.abs(Math.sin(lx * 0.55 + ly * 0.4)) > 0.72;
-        const lWash = clamp(0.44 + ld * 0.32 + vig * 0.35, 0.26, 0.90);
+        if (ld > 0.89) return P.umber[3]!;
+        if (Math.abs(ld - 0.64) < 0.055) return P.tile[2]!;
+        const wCurve = Math.floor(ly) % 5 === 0 && Math.abs(Math.sin(lx * 0.55 + ly * 0.4)) > 0.68;
+        const lWash = clamp(0.42 + ld * 0.30 + vig * 0.32, 0.24, 0.88);
         return wCurve ? tn(SEA_INK, clamp(lWash - 0.20, 0.10, 0.72), X, Y, 0.14) : tn(SEA_INK, lWash, X, Y, 0.18);
       }
-      // 3. Ink Palace karst cliff bluff in sepia-ink dry-brush wash dissolving into warm parchment mist
-      if (v > 0.36 && v < 0.76) {
-        const t = (v - 0.36) / 0.4;
-        const w0 = cliffU0 - 0.03 + 0.012 * Math.sin(v * 41 + 0.7) + (vnoise(v * 26, 3, 91) - 0.5) * 0.026 + t * 0.03;
-        const w1 = cliffU1 + 0.006 + 0.007 * Math.sin(v * 29 + 2.1) - t * 0.016;
+
+      // 3. Stratified Ink Palace Karst Cliff Bluff with crisp ink-wash vertical strata & clean curled cloud mist foot (ZERO Bayer!)
+      if (v > 0.35 && v < 0.72) {
+        const t = (v - 0.35) / 0.37;
+        const w0 = cliffU0 - 0.026 + 0.011 * Math.sin(v * 38 + 0.7) + t * 0.024;
+        const w1 = cliffU1 + 0.008 + 0.008 * Math.sin(v * 27 + 1.9) - t * 0.014;
         if (u > w0 && u < w1) {
-          const stroke = Math.abs(Math.sin(lx * 1.3 + v * 9)) > 0.86;
-          const spray = Math.max(0, 1 - Math.abs(lx - U(FALL_U)) / 3.2);
-          if (t > 0.72 && !keep(X, Y, (1 - t) / 0.28)) {
-            // dissolves cleanly into aged parchment mist
-          } else return tn(MOUNT_INK, clamp(0.76 - t * 0.36 + (stroke ? 0.12 : 0) + ((u - w0) / (w1 - w0)) * 0.12 - spray * 0.45, 0.12, 0.96), X, Y, 0.28);
+          const mistCut = 0.82 + 0.09 * Math.sin(u * 95);
+          if (t < mistCut) {
+            const strata = Math.abs(Math.sin(lx * 1.45 + v * 6)) > 0.82;
+            const shadeU = (u - w0) / Math.max(0.001, w1 - w0);
+            if (shadeU < 0.08 || shadeU > 0.92) return P.umber[4]!;
+            return tn(KARST_NEAR, clamp(0.32 + shadeU * 0.42 + (strata ? 0.16 : 0) - t * 0.16, 0.12, 0.92), X, Y, 0.22);
+          }
         }
       }
-      // 4. Eastern Song shanshui mountain ranges in calligraphic sepia/indigo ink wash fading into aged paper mist
-      for (let r = ridges.length - 1; r >= 0; r--) {
-        const [r0, r1] = ridges[r]!;
-        if (u < r0 || u > r1) continue;
-        const ry = ridgeY(r, u), dy = v - ry;
-        if (dy < 0) continue;
-        if (dy < 0.024) {
-          const tip = ridgeY(r, u - 0.012) > ry + 0.01 && ridgeY(r, u + 0.012) > ry + 0.01;
-          return tip && r < 2 ? P.umber[2]! : (r === 2 ? P.umber[4]! : P.umber[3]!);
-        }
-        const depth = 0.18 - r * 0.02, fall = dy / depth;
-        if (fall < 1) {
-          const shadeSide = ridgeY(r, u + 0.01) < ry;
-          const hair = shadeSide && Math.abs(Math.sin(lx * 1.6 + ly * 0.38)) > 0.78 && fall < 0.76;
-          if (fall > 0.56 && !keep(X, Y, (1 - fall) / 0.44)) break;
-          return tn(MOUNT_INK, clamp(0.46 + r * 0.10 + (shadeSide ? 0.22 : 0) + (hair ? 0.14 : 0) - fall * 0.18, 0.12, 0.94), X, Y, 0.26);
-        }
-        break;
+
+      // 4. Layered Song Shanshui Guilin Karst Spire Ranges (3 distinct depth tiers wrapped in warm cream mist bands, ZERO Bayer!)
+      const yNear = karstNearY(u), yMid = karstMidY(u), yFar = karstFarY(u);
+      // Curling warm ivory-cream mist ribbons tucked cleanly at each karst valley foot
+      const nearMist = 0.65 + 0.024 * Math.sin(u * 48 + 0.5);
+      const midMist = 0.53 + 0.022 * Math.sin(u * 42 + 2.1);
+      const farMist = 0.41 + 0.020 * Math.sin(u * 36 + 3.8);
+
+      if (v >= yNear && v < nearMist) {
+        const dy = v - yNear;
+        if (dy < 0.022) return P.umber[5]!;
+        const slope = karstNearY(u + 0.008) < yNear;
+        const hatch = slope && Math.abs(Math.sin(lx * 1.7 + ly * 0.25)) > 0.76;
+        if (nearMist - v < 0.024) return P.paper[1]!;
+        if (nearMist - v < 0.046) return P.karst[3]!;
+        return tn(KARST_NEAR, clamp(0.42 + (slope ? 0.26 : -0.06) + (hatch ? 0.16 : 0), 0.16, 0.94), X, Y, 0.20);
       }
-      // 5. Warm aged ivory parchment ground with faint muted sage foothills
-      const foothill = vnoise(u * 5.2, v * 5.2, 79) > 0.66 && v > 0.64;
-      if (foothill) return tn(MAP_PINE, clamp(0.46 + vig * 0.45, 0.30, 0.90), X, Y, 0.28);
-      return mt(PARCHMENT, clamp(0.76 * (1 - vig * 0.55) + age + crease + (lit - 0.55) * 0.14, 0.14, 0.94), X, Y, 0.12, 0.94, 0.16);
+      if (v >= yMid && v < midMist) {
+        const dy = v - yMid;
+        if (dy < 0.020) return P.umber[4]!;
+        const slope = karstMidY(u + 0.008) < yMid;
+        const hatch = slope && Math.abs(Math.sin(lx * 1.5 + ly * 0.22)) > 0.78;
+        if (midMist - v < 0.024) return P.paper[1]!;
+        if (midMist - v < 0.044) return P.karst[2]!;
+        return tn(KARST_NEAR, clamp(0.28 + (slope ? 0.24 : -0.08) + (hatch ? 0.14 : 0), 0.10, 0.86), X, Y, 0.20);
+      }
+      if (v >= yFar && v < farMist) {
+        const dy = v - yFar;
+        if (dy < 0.018) return P.tile[3]!;
+        const slope = karstFarY(u + 0.008) < yFar;
+        if (farMist - v < 0.022) return P.paper[1]!;
+        if (farMist - v < 0.042) return P.range[1]!;
+        return tn(KARST_FAR, clamp(0.32 + (slope ? 0.28 : -0.08), 0.10, 0.86), X, Y, 0.20);
+      }
+
+      // 5. Warm aged ivory scroll parchment ground with soft muted Song sage meadow contours
+      const meadow = vnoise(u * 5.0, v * 4.8, 79) > 0.64 && v > 0.60 && v < 0.90;
+      if (meadow) return tn(MAP_PINE, clamp(0.44 + vig * 0.40, 0.28, 0.86), X, Y, 0.22);
+      return mt(PARCHMENT, clamp(0.78 * (1 - vig * 0.48) + age + crease + (lit - 0.55) * 0.14, 0.16, 0.94), X, Y, 0.10, 0.94, 0.14);
     });
-    // The Peak: calligraphic ink needle in the eastern range + tiny gold summit pin
+
+    // 4. Miniature Song Ink-Wash Landmarks: Peak Spire, Pine Groves, Vermilion Gate Road + Tiny Torii Marks, Kagami Bay, Shiraito Falls & Chùa Cầu Bridge
     {
-      const nx = U(0.86), ny = V(ridgeY(0, 0.86));
-      poly(c, [nx - 2.5, ny + 2, nx - 0.8, ny - 0.14 * mh, nx + 0.8, ny - 0.14 * mh, nx + 2.5, ny + 2], (_X, _Y, lx) => (lx > nx ? P.umber[3]! : P.stone[3]!));
-      rect(c, nx - 1.5, ny - 0.14 * mh - 3, nx + 1.5, ny - 0.14 * mh, (_X, _Y, lx) => (lx < nx ? P.gold[1]! : P.gold[3]!));
+      const nx = U(0.89), ny = V(karstFarY(0.89));
+      poly(c, [nx - 2.5, ny + 3, nx - 0.8, ny - 0.12 * mh, nx + 0.8, ny - 0.12 * mh, nx + 2.5, ny + 3], (_X, _Y, lx) => (lx > nx ? P.umber[4]! : P.karst[4]!));
+      rect(c, nx - 1.5, ny - 0.12 * mh - 3, nx + 1.5, ny - 0.12 * mh, (_X, _Y, lx) => (lx < nx ? P.gold[1]! : P.gold[3]!));
     }
-    // subtle ink-wash pine groves scattered across the lowlands (muted Song pine, never bright green!)
-    for (let i = 0; i < 24; i++) {
-      const fu = 0.28 + hash(i, 1, 81) * 0.36, fv = 0.5 + hash(i, 2, 81) * 0.42;
-      if (Math.hypot((fu - 0.66) / 0.11, (fv - 0.8) / 0.14) < 1 || fu < coast(fv, 0) + 0.03 || (fu > cliffU0 - 0.02 && fv < 0.76)) continue;
+    // Delicate Song pine clusters across the lowlands (tiny 3px stepped pine crowns)
+    for (let i = 0; i < 20; i++) {
+      const fu = 0.28 + hash(i, 1, 81) * 0.34, fv = 0.50 + hash(i, 2, 81) * 0.38;
+      if (Math.hypot((fu - 0.66) / 0.12, (fv - 0.79) / 0.14) < 1 || fu < coast(fv) + 0.035 || (fu > cliffU0 - 0.02 && fv < 0.75)) continue;
       const x = U(fu), y = V(fv);
-      rect(c, x - 1, y - 1, x + 1, y + 1, () => (i % 2 === 0 ? P.pine[3]! : P.pine[4]!));
+      rect(c, x - 1.5, y - 1, x + 1.5, y + 0.5, () => (i % 2 === 0 ? P.pine[2]! : P.pine[3]!));
+      rect(c, x - 0.5, y + 0.5, x + 0.5, y + 2, () => P.umber[4]!);
     }
-    // routes: dashed sepia ink eastern trails & cinnabar-vermilion Gate Road climbing from Kagami to the Ink Palace
+    // Dashed sepia mountain trails & climbing cinnabar-vermilion Gate Road with tiny torii dots
     const path = (pts: [number, number][], col: (X: number, Y: number) => number, dash: number): void => {
       let acc = 0;
       for (let i = 0; i + 1 < pts.length; i++) {
@@ -1224,46 +1418,74 @@ export const map = definePainter<{ w: number; at?: At }>("hall.map", {
         }
       }
     };
-    path([[0.66, 0.68], [0.72, 0.62], [0.8, 0.66], [0.9, 0.56]], () => P.umber[3]!, 2);
-    path([[0.27, 0.6], [0.33, 0.56], [0.38, 0.47], [0.44, 0.42], [0.49, 0.34]], () => P.red[4]!, 3);
-    // Kagami timber jetty + sampan + small gold-leaf landmark pin at Kagami & Hoai Pho
-    rect(c, U(0.13), V(0.6) - 0.5, U(0.25), V(0.6) + 1, () => P.umber[3]!);
-    for (const pu of [0.15, 0.19, 0.23]) rect(c, U(pu), V(0.6) + 1, U(pu) + 1, V(0.6) + 3, () => P.umber[4]!);
-    poly(c, [U(0.13) - 1, V(0.68), U(0.18) + 1, V(0.68), U(0.17), V(0.71), U(0.14), V(0.71)], () => P.umber[3]!);
+    path([[0.66, 0.67], [0.72, 0.61], [0.80, 0.65], [0.90, 0.55]], () => P.umber[3]!, 2);
+    path([[0.26, 0.60], [0.33, 0.55], [0.38, 0.47], [0.44, 0.41], [0.49, 0.34]], () => P.red[4]!, 3);
+    // Tiny crimson Gate Road torii icons marking Ryobu & Paifang along the climb
+    for (const [tu, tv] of [[0.34, 0.53], [0.42, 0.42]] as const) {
+      const tx = U(tu), ty = V(tv);
+      rect(c, tx - 2.5, ty - 4.5, tx + 2.5, ty - 3.3, () => P.red[3]!);
+      rect(c, tx - 1.8, ty - 3.3, tx - 0.8, ty, () => P.red[4]!);
+      rect(c, tx + 0.8, ty - 3.3, tx + 1.8, ty, () => P.red[4]!);
+    }
+    // Kagami timber jetty, moored sampan, tiny crimson Water Torii & gold landmark pins (exact coords for hall.maplife!)
+    rect(c, U(0.13), V(0.60) - 0.5, U(0.25), V(0.60) + 1, () => P.umber[3]!);
+    for (const pu of [0.15, 0.19, 0.23]) rect(c, U(pu), V(0.60) + 1, U(pu) + 1, V(0.60) + 3, () => P.umber[4]!);
+    poly(c, [U(0.13) - 1, V(0.68), U(0.18) + 1, V(0.68), U(0.17), V(0.71), U(0.14), V(0.71)], () => P.umber[4]!);
+    // Tiny Kagami crimson water torii silhouette in the western bay
+    {
+      const tx = U(0.11), ty = V(0.55);
+      rect(c, tx - 2.5, ty - 4, tx + 2.5, ty - 3, () => P.red[3]!);
+      rect(c, tx - 1.5, ty - 3, tx - 0.7, ty, () => P.red[4]!);
+      rect(c, tx + 0.7, ty - 3, tx + 1.5, ty, () => P.red[4]!);
+    }
+    // Tiny crimson arched Chùa Cầu bridge spanning Hoai Pho crescent harbour
+    {
+      const bx = U(0.66), by = V(0.81);
+      rect(c, bx - 4.5, by - 2.5, bx + 4.5, by - 1, () => P.red[4]!);
+      rect(c, bx - 3.5, by - 1, bx + 3.5, by + 0.5, () => P.gold[2]!);
+    }
     for (const [pu, pv] of [[0.25, 0.58], [0.66, 0.78]] as const) {
       const gx = U(pu), gy = V(pv);
       rect(c, gx - 1.5, gy - 1.5, gx + 1.5, gy + 1.5, (_X, _Y, lx, ly) => (Math.hypot(lx - gx, ly - gy) < 1.4 ? (lx < gx ? P.gold[1]! : P.gold[3]!) : 0));
     }
-    // Shiraito's falls in warm ivory-parchment ink wash (no stark neon snow white!)
+    // Crisp twin-strand Shiraito waterfall plunging into painted curling ivory-cream foam cloud (ZERO Bayer keep()!)
     {
-      const fx = U(FALL_U), f0 = V(0.4), f1 = V(0.71);
-      rect(c, fx - 3, f0, fx + 4, f1, (X, Y, lx, ly) => {
+      const fx = U(FALL_U), f0 = V(0.39), f1 = V(0.70);
+      rect(c, fx - 3, f0, fx + 4, f1, (_X, _Y, lx, ly) => {
         const t = (ly - f0) / (f1 - f0);
-        const half = 0.7 + t * 1.5, cx = fx + Math.sin(t * 5) * 0.4;
+        const half = 0.8 + t * 1.4, cx = fx + Math.sin(t * 5) * 0.35;
         const d = Math.abs(lx + 0.5 - cx);
         if (d > half) return 0;
-        const streak = Math.abs(Math.sin(lx * 2.3 + ly * 0.15)) > 0.7;
-        if (d > half - 0.8 && !keep(X, Y, 0.55)) return 0;
-        return streak ? P.paper[1]! : P.paper[2]!;
+        const strand = Math.abs(Math.sin(lx * 2.5 + ly * 0.14)) > 0.55;
+        return d < half * 0.55 && strand ? P.paper[0]! : P.paper[2]!;
       });
-      rect(c, fx - 2, f0 - 1, fx + 3, f0 + 1, () => P.paper[2]!);
-      const mx = fx + 0.5, my = V(0.735);
-      rect(c, mx - 7, my - 4, mx + 7, my + 3, (X, Y, lx, ly) => {
-        const d = Math.hypot((lx - mx) / 6.5, (ly - my) / 3.2);
-        if (d > 1) return 0;
-        return keep(X, Y, clamp(1.1 - d, 0, 1)) ? (d < 0.5 ? P.paper[1]! : P.paper[3]!) : 0;
-      });
+      // Painted curling ivory cloud billow at waterfall plunge foot (3 crisp overlapping domes, ZERO Bayer!)
+      const mx = fx + 0.5, my = V(0.715);
+      for (const [ox, oy, rx, ry] of [[-4, 1, 3.8, 2.2], [0, -0.5, 4.8, 2.8], [4.2, 1, 3.6, 2.2]] as const) {
+        rect(c, mx + ox - rx, my + oy - ry, mx + ox + rx, my + oy + ry, (_X, _Y, lx, ly) => {
+          const d = Math.hypot((lx - (mx + ox)) / rx, (ly - (my + oy)) / ry);
+          if (d > 1) return 0;
+          return d > 0.78 ? P.paper[3]! : ly < my + oy ? P.paper[0]! : P.paper[1]!;
+        });
+      }
     }
-    // Ink Palace miniature pagoda in antique oxblood, muted Song pine-jade roof & gilded court prow + cinnabar-gold diamond seal marker
+
+    // 5. Detailed 3-Tier Jade-Roofed Ink Palace & Prize Court Pagoda + Gold Diamond Seal (exact coords for hall.maplife!)
     {
       const px = U(0.51), py = V(0.33);
-      poly(c, [px - 10, py + 3, px - 6, py - 1, px + 12, py - 1, U(cliffU1) + 1, py + 2, U(cliffU1), V(0.4), px - 7, py + 7], (_X, _Y, _lx, ly) => (ly > py + 3 ? P.umber[2]! : P.stone[4]!));
-      rect(c, px - 6, py - 2, px + 8, py + 2, (_X, _Y, lx) => (Math.abs(lx - px - 1) < 1.2 ? P.umber[5]! : lx < px + 1 ? P.red[4]! : P.red[5]!));
-      poly(c, [px - 9, py - 1, px - 6, py - 4, px + 8, py - 4, px + 11, py - 1], (_X, _Y, _lx, ly) => (ly < py - 2.5 ? P.pine[2]! : P.pine[4]!));
-      poly(c, [px - 6, py - 4, px - 3, py - 7, px + 5, py - 7, px + 8, py - 4], (_X, _Y, _lx, ly) => (ly < py - 5.5 ? P.pine[1]! : P.pine[4]!));
-      rect(c, px, py - 9, px + 2, py - 7, () => P.gold[2]!);
+      // Cool karst citadel foundation terrace
+      poly(c, [px - 11, py + 3, px - 7, py - 1, px + 13, py - 1, U(cliffU1) + 1, py + 2, U(cliffU1), V(0.40), px - 8, py + 7], (_X, _Y, _lx, ly) => (ly > py + 3 ? P.karst[6]! : P.karst[4]!));
+      // Crimson palace colonnade & dark doorway
+      rect(c, px - 7, py - 2.5, px + 9, py + 2, (_X, _Y, lx) => (Math.abs(lx - px - 1) < 1.2 ? P.umber[5]! : lx < px + 1 ? P.red[3]! : P.red[4]!));
+      // Three-tiered sweeping dark-jade upturned pagoda roofs + gilded spire finial
+      poly(c, [px - 10.5, py - 1, px - 7, py - 4, px + 9, py - 4, px + 12.5, py - 1], (_X, _Y, _lx, ly) => (ly < py - 2.4 ? P.jade[4]! : P.pine[4]!));
+      poly(c, [px - 7.5, py - 4, px - 4.5, py - 6.8, px + 6.5, py - 6.8, px + 9.5, py - 4], (_X, _Y, _lx, ly) => (ly < py - 5.3 ? P.jade[3]! : P.pine[4]!));
+      poly(c, [px - 4.5, py - 6.8, px - 2, py - 9.0, px + 4, py - 9.0, px + 6.5, py - 6.8], (_X, _Y, _lx, ly) => (ly < py - 7.8 ? P.jade[2]! : P.pine[4]!));
+      rect(c, px, py - 11.2, px + 2, py - 8.8, () => P.gold[1]!);
+      // Prize Court gilded ring prow right of the palace
       const cx = U(0.605), cy = V(0.37);
       rect(c, cx - 3, cy - 2, cx + 3, cy + 2, (X, Y, lx, ly) => (Math.hypot((lx - cx) / 3, (ly - cy) / 2) < 1 ? tn(M.gold, Math.hypot(lx - cx, ly - cy) < 1.5 ? 0.10 : 0.40, X, Y, 0) : 0));
+      // Cinnabar-gold imperial diamond seal beacon (exact hx, hy for hall.maplife!)
       const hx = px + 1, hy = py - 15;
       rect(c, hx - 4, hy - 4, hx + 4, py - 9, (_X, _Y, lx, ly) => {
         const dx = Math.abs(lx - hx), dy = Math.abs(ly - hy);
@@ -1275,24 +1497,24 @@ export const map = definePainter<{ w: number; at?: At }>("hall.map", {
         return lx < hx ? P.red[3]! : P.red[4]!;
       });
     }
-    // Antique cinnabar-vermilion imperial seal cartouche ("TESU" in deep ink on warm aged parchment + red artist's seal chop) & brass compass rose
+
+    // 6. Antique Cinnabar-Gold "TESU" Imperial Seal Cartouche + Artist Chop + Brass Compass Rose (exact U(0.92), V(0.85) for hall.maplife!)
     {
       const tw = textWidth("TESU");
       const tx0 = U(0.03), ty0 = V(0.07), tx1 = tx0 + tw + 8, ty1 = ty0 + 13;
       rect(c, tx0, ty0, tx1, ty1, (_X, _Y, lx, ly) => {
         const e = Math.min(lx - tx0, tx1 - lx, ly - ty0, ty1 - ly);
-        if (e < 1.2) return P.red[5]!;
+        if (e < 1.1) return P.umber[5]!;
         if (e < 2.2) return P.red[4]!;
-        return ly < ty0 + 4 ? P.paper[2]! : P.paper[3]!;
+        if (e < 3.0) return P.gold[2]!;
+        return ly < ty0 + 4.5 ? P.paper[1]! : P.paper[2]!;
       });
       text(c, tx0 + 4, ty0 + 3, "TESU", () => P.umber[5]!);
-      // tiny square vermilion artist's chop stamp tucked below the cartouche
       rect(c, tx0 + 1, ty1 + 2, tx0 + 7, ty1 + 8, (_X, _Y, lx, ly) => {
         const ix = Math.floor(lx - tx0 - 1), iy = Math.floor(ly - ty1 - 2);
         if (ix === 0 || ix === 5 || iy === 0 || iy === 5) return P.red[4]!;
-        return ((ix + iy) & 1) === 0 ? P.red[4]! : P.paper[3]!;
+        return ((ix + iy) & 1) === 0 ? P.red[4]! : P.paper[2]!;
       });
-      // antique brass & cinnabar woodblock compass rose in the lower right corner
       const cx = U(0.92), cyy = V(0.85), cr = 6.5;
       rect(c, cx - cr, cyy - cr, cx + cr, cyy + cr, (_X, _Y, lx, ly) => {
         const dx = lx - cx, dy = ly - cyy;
@@ -1300,8 +1522,8 @@ export const map = definePainter<{ w: number; at?: At }>("hall.map", {
         if (Math.abs(d - 0.85) < 0.14) return P.umber[3]!;
         const star = d < 0.28 + 0.72 * Math.pow(Math.abs(Math.cos(a * 2)), 6);
         if (!star || d > 1) return 0;
-        if (d < 0.22) return P.gold[2]!;
-        return dy < 0 && Math.abs(dx) < 1.3 ? P.red[4]! : P.umber[4]!;
+        if (d < 0.22) return P.gold[1]!;
+        return dy < 0 && Math.abs(dx) < 1.3 ? P.red[3]! : P.umber[4]!;
       });
     }
   },

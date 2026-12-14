@@ -445,7 +445,7 @@ void main() {
   x0 += ((vnoise(vec2(u * 24.0, 3.1)) - 0.5) * 0.3 + (vnoise(vec2(u * 85.0, 7.7)) - 0.5) * 0.1) * span * u;
   x1 += ((vnoise(vec2(u * 21.0, 9.4)) - 0.5) * 0.3 + (vnoise(vec2(u * 77.0, 1.3)) - 0.5) * 0.1) * span * u;
   // gentle organic cove variation near both west (Western Pass) and east rocky shores so neither rules a diagonal cut
-  float nearWestWob = (vnoise(vec2(r * 6.5, 1.9)) - 0.5) * 190.0 + (vnoise(vec2(r * 19.0, 6.4)) - 0.5) * 58.0 + (vnoise(vec2(r * 48.0, 2.7)) - 0.5) * 18.0;
+  float nearWestWob = (vnoise(vec2(r * 5.2, 1.9)) - 0.5) * 260.0 + (vnoise(vec2(r * 15.0, 6.4)) - 0.5) * 90.0 + (vnoise(vec2(r * 38.0, 2.7)) - 0.5) * 28.0;
   x0 += nearWestWob * (1.0 - smoothstep(0.05, 0.35, u));
   float nearShoreWob = (vnoise(vec2(r * 7.5, 4.7)) - 0.5) * 95.0 + (vnoise(vec2(r * 23.0, 8.2)) - 0.5) * 28.0;
   x1 += nearShoreWob * (1.0 - smoothstep(0.0, 0.25, u));
@@ -826,13 +826,25 @@ void main() {
   }
   float rl = foot > 0.0 ? 1.0 : quant(rs, 5.0, dpc);
   vec3 c = mix(body, refl, rl);
-  // (Round 68) Subtle dark shoreline contact occlusion meniscus right at y = waterY where reflected land/pilings/rocks/islets
-  // meet the water surface (noise-broken capillary contact shadow, zero ruled black bar).
+  // (Round 68 + Round 73 W-HUNT-73-04) Crisp shoreline capillary occlusion meniscus & sunlit sky-jade contact glint
+  // right at y = waterY where reflected islets (kagami-crag-pine-islet), pilings & rocks meet the water surface,
+  // plus subtle cool-jade underwater refraction caustics over Hoai Pho submerged causeway ford slabs.
   if (dLocal < 4.5 * uCell && activeWl > uHz + 0.5 && a0 > 0.5 && wideK < 0.85) {
     float menNoise = 0.62 + 0.38 * vnoise(vec2(x3 / 11.0 + t * 0.04, activeWl * 0.05));
     float menAmt = (1.0 - smoothstep(0.0, 4.0 * uCell, dLocal)) * menNoise * (1.0 - wideK) * mix(0.38, 0.28, uStill);
     vec3 menCol = mix(c * vec3(0.62, 0.72, 0.80), uDeep * 0.72, 0.35);
     c = mix(c, menCol, quant(menAmt, 3.0, dpc));
+    if (dLocal < 1.8 * uCell) {
+      float menGlint = (1.0 - smoothstep(0.0, 1.8 * uCell, dLocal)) * smoothstep(0.62, 0.86, vnoise(vec2(x3 / 16.0 - t * 0.08, activeWl * 0.12 + 3.7))) * (1.0 - wideK);
+      c = mix(c, mix(uShallow, uGlint, 0.45), menGlint * 0.28);
+    }
+  }
+  if (uLip.y <= 0.0 && !isActor && dPlay >= 2.0 * uCell && dPlay < 48.0 * uCell && a0 > 0.5 && wideK < 0.6) {
+    float subEnv = smoothstep(2.0 * uCell, 9.0 * uCell, dPlay) * (1.0 - smoothstep(28.0 * uCell, 48.0 * uCell, dPlay));
+    float subWave = smoothstep(0.54, 0.82, vnoise(vec2(x3 / 18.0 + t * 0.12, zz * 0.24)) * 0.6 + vnoise(vec2(x3 / 7.5 - t * 0.16, zz * 0.52 + 2.1)) * 0.4);
+    float subLum = dot(refl, vec3(0.299, 0.587, 0.114));
+    float subMask = subEnv * subWave * (1.0 - smoothstep(0.46, 0.68, subLum)) * (1.0 - wideK);
+    c = mix(c, mix(uShallow, vec3(0.52, 0.84, 0.88), 0.45), subMask * 0.22);
   }
   // (kagami9 r1, the critic's W1-8; reference 4's foreground water) the broken reflections of the
   // near foliage overhanging the water beyond the frame's top: fade out cleanly as the camera pulls
@@ -1025,6 +1037,17 @@ void main() {
       c = mix(c, mix(uDeep * vec3(0.76, 0.88, 0.92), uShallow, 0.35), quant(eastLap * 0.42, 3.0, dpc));
       c = mix(c, mix(uShallow, uGlint, 0.65), foamBand * 0.48);
     }
+    // (Round 73 W-HUNT-73-04) Organic wet-cliff contact shade & subtle shoreline lap on West Shore foreground water
+    // (r >= 0.95) so water laps darkly into op.rock's stratified base instead of slicing a sharp 90-deg cutoff!
+    if (uStill > 0.8 && r >= 0.94 && westDist < 120.0) {
+      float westWob = 26.0 * (vnoise(vec2(r * 13.0 + t * 0.06, 2.9)) - 0.5);
+      float westLap = (1.0 - smoothstep(0.0, 92.0, westDist + westWob)) * smoothstep(0.94, 1.04, r);
+      if (westLap > 0.01) {
+        c = mix(c, uDeep * vec3(0.54, 0.68, 0.76), quant(westLap * 0.52, 3.0, dpc));
+        float wFoam = smoothstep(0.68, 0.94, westLap) * smoothstep(0.46, 0.78, vnoise(vec2(x3 / 28.0 - t * 0.10, r * 16.0 + 1.3)));
+        c = mix(c, mix(uShallow, uGlint, 0.50), wFoam * 0.32);
+      }
+    }
   }
   if (wideAmt > 0.01) {
     // broad low-frequency world-anchored wind-sheen light lanes & deeper cerulean troughs (zero 1px shimmer)
@@ -1098,12 +1121,12 @@ void main() {
     fog = min(1.0, fog + 0.22 * under * (1.0 - smoothstep(0.05, 0.6, r)));
   }
   c = mix(c, haze, quant(fog * (1.0 - 0.6 * foot), 6.0, dpc));
-  // (Round 4 + Round 70/71/72 W-HUNT-72-06, Western Pass & Citadel East-Bay seams) broad organic multi-octave
-  // alpha + tint feathers along BOTH far-west (westDist < 980, smooth westGate) and unheld far-east
-  // (eastDist < 540, under NB3 bg-karst-waterfall-citadel!) so reflective Kagami mirror water melts seamlessly
-  // into op.sea with ZERO hard diagonal cutoff!
+  // (Round 4 + Round 70/71/72/73 W-HUNT-73-04, Western Pass & Citadel East-Bay seams) broad organic multi-octave
+  // alpha + tint feathers along distant far-west open sea (r < 0.985, where op.sea sits behind water — NEVER
+  // semi-transparent over dry op.rock cliff below wlPlay!) and unheld far-east (eastDist < 540, under NB3 Citadel);
+  // plus a crisp 16px organic rock-toe taper where foreground water (r >= 0.95) meets West Shore op.rock!
   float wa = 1.0;
-  float westGate = 1.0 - smoothstep(3800.0, 4280.0, x3) * smoothstep(0.92, 1.18, r);
+  float westGate = 1.0 - smoothstep(0.90, 0.985, r);
   if (uStill > 0.8 && westGate > 0.01 && westDist < 980.0) {
     float wNoise = (vnoise(vec2(x3 / 140.0, r * 5.2)) - 0.5) * 320.0
                  + (vnoise(vec2(x3 / 52.0,  r * 14.5 + 3.1)) - 0.5) * 115.0
@@ -1112,6 +1135,11 @@ void main() {
     float wAlpha = mix(1.0, wf * wf * (3.0 - 2.0 * wf), westGate);
     c = mix(mix(uBody, uShallow, 0.52), c, smoothstep(0.08, 0.90, wAlpha));
     wa = wAlpha;
+    if (wa <= 0.01) discard;
+  } else if (uStill > 0.8 && r >= 0.95 && westDist < 24.0) {
+    float wToeN = (vnoise(vec2(x3 / 9.0, r * 36.0)) - 0.5) * 12.0;
+    float wToe = smoothstep(0.0, 16.0, westDist + wToeN);
+    wa = min(wa, wToe);
     if (wa <= 0.01) discard;
   }
   if (uStill > 0.8 && !held && r < 0.98 && eastDist < 540.0) {

@@ -511,7 +511,7 @@ function chunkTop(k: Chunk, lx: number): number {
     const stepW = lx + 8 * vnoise1(lx / 13, s + 4);
     const ci = Math.floor(stepW / (11 + 7 * hash1(2, s)));
     const notch = hash1(ci, s + 5) < 0.34 ? (2.5 + 7.5 * hash1(ci, s + 6)) : 0;
-    let t = k.top - 4 + k.tilt * 0.55 * (lx - (k.x0 + w * peakU)) + shoulderDrop + ridge + notch;
+    let t = k.top + k.tilt * 0.55 * (lx - (k.x0 + w * peakU)) + shoulderDrop + ridge + notch;
     if (k.bkd) {
       const e = (lx - k.bkx!) * k.bks! + (vnoise1(lx / 3.2, s + 11) - 0.5) * 2.4;
       if (e > 0) t += k.bkd * clamp(e / 3.2, 0, 1);
@@ -536,11 +536,12 @@ function chunkSide(k: Chunk, ly: number, side: number): number {
   if (k.crag) {
     // Battered flared karst flank with irregular stepped limestone strata shelves (zero straight vertical wall!)
     const dy = Math.max(0, ly - k.top);
-    const flare = Math.min(34, dy * (0.14 + 0.14 * hash1(4, s)));
+    const maxFlare = k.bot === Infinity ? 34 : 18;
+    const flare = Math.min(maxFlare, dy * (0.12 + 0.12 * hash1(4, s)));
     const jh = 15 + 14 * hash1(1, s);
     const j = Math.floor((ly + 6 * vnoise1(ly / 11, s + 7)) / jh);
-    const shelf = (hash1(j, s + 8) - 0.38) * 10.5;
-    const cragWob = (vnoise1(ly / 19, s + 9) - 0.5) * 11 + (vnoise1(ly / 6.2, s + 10) - 0.5) * 3.6;
+    const shelf = (hash1(j, s + 8) - 0.38) * (k.bot === Infinity ? 10.5 : 7.5);
+    const cragWob = (vnoise1(ly / 19, s + 9) - 0.5) * (k.bot === Infinity ? 11 : 7.5) + (vnoise1(ly / 6.2, s + 10) - 0.5) * 3.2;
     let x = (side < 0 ? k.x0 : k.x1) - k.lean * dy + side * (flare + shelf + cragWob);
     if (k.tp && dy < k.th!) x -= side * (k.tp * 1.6) * Math.pow(1 - dy / k.th!, 1.35);
     return x;
@@ -615,29 +616,29 @@ function chunkCol(c: PaintCtx, ks: Chunk[], i: number, lx: number, ly: number, x
       if (s < 1.6 && u < 0.68 && mn > 0.35 && k.dep < 0.5) return u < 0.38 ? P.moss[1]! : P.moss[2]!;
       return step(c, CAP, clamp(mt, 0, 1), x, y, 0.14);
     }
-    const fOpts = { col: 15, bed: 28, veg: 0.56, shade: 0.04 + k.dep * 0.22 };
+    const fOpts = { col: 15, bed: 28, veg: 0.48, shade: 0.04 + k.dep * 0.20 };
     const F = face(lx * 1.08 + sd * 1.9, ly * 1.08, Math.max(0, s), fOpts, sd, c.d);
-    let t = F.t * 0.88 + k.dep * 0.24 + u * 0.26 - 0.08 + sh;
+    let t = F.t * 0.84 + k.dep * 0.22 + u * 0.24 - 0.09 + sh * 0.72;
     // Crisp sunlit limestone ridge bevel along lit upper-left crest & flank
     if (s < capT + 3.2 && u < 0.62) t -= 0.16 * (1 - u * 0.7);
     if (lx - xL < 4.5 && u < 0.25 && k.dep < 0.55) t -= 0.14 * (1 - (lx - xL) / 4.5);
-    // Diagonal karst cleavage planes catching morning sun
+    // Diagonal karst cleavage planes catching morning sun (matches op.rock & wpass-hero-crag-pine!)
     const diag = vnoise((lx * 0.85 + ly * 0.55) / 14, (ly * 0.85 - lx * 0.4) / 7, sd + 137);
-    t += (diag - 0.48) * 0.22;
+    t += (diag - 0.48) * 0.24;
     // Dark undercut shadow directly beneath moss cap lip
     if (s >= capT && s < capT + 3.6 && k.cap > 0.3) t += 0.15 * (1 - (s - capT) / 3.6);
     // Cast shadow from nearer foreground crags (deep crisp crevice contact)
     for (let j = i + 1; j < ks.length; j++) {
-      if (inChunk(ks[j]!, lx - 1.5, ly - 1.0)) { t += 0.46; break; }
-      if (inChunk(ks[j]!, lx - 4.0, ly - 2.6)) { t += 0.26; break; }
-      if (inChunk(ks[j]!, lx - 8.0, ly - 5.5)) { t += 0.12; break; }
+      if (inChunk(ks[j]!, lx - 1.5, ly - 1.0)) { t += 0.36; break; }
+      if (inChunk(ks[j]!, lx - 4.0, ly - 2.6)) { t += 0.20; break; }
+      if (inChunk(ks[j]!, lx - 8.0, ly - 5.5)) { t += 0.10; break; }
     }
     // Natural draped moss pockets nestled into fractured ledges across the crag face
     if (F.mat === "moss" && u < 0.85) {
-      const mt = clamp(t * 0.82 + 0.10, 0.14, 0.94);
-      return mt > 0.56 ? step(c, P.pine, clamp(mt * 0.78 + 0.08, 0.14, 0.92), x, y, 0.14) : step(c, CAP, mt, x, y, 0.14);
+      const mt = clamp(t * 0.80 + 0.10, 0.14, 0.90);
+      return mt > 0.58 ? step(c, P.pine, clamp(mt * 0.74 + 0.08, 0.14, 0.88), x, y, 0.14) : step(c, CAP, mt, x, y, 0.14);
     }
-    return step(c, ROCK_CRAG, clamp(t, 0.04, 0.96), x, y, 0.14);
+    return step(c, ROCK_CRAG, clamp(t, 0.04, 0.90), x, y, 0.14);
   }
   const drip = vnoise1(lx / 3.1, sd + 22);
   const capT = k.cap * (1.2 + 3.8 * vnoise1(lx / 13, sd + 23)) + (drip > 0.72 ? (drip - 0.72) * 34 * k.cap : 0);
@@ -1233,6 +1234,11 @@ function shelfBody(s: MassSpec, seed: number, wl: number, deep: number): Part[] 
     const foot = runs ? Infinity : wl + nearer * (bank > 0 ? 1 : 0.5);
     const H = s.h * hk;
     const k = chunk(xa, xb, (runs ? wl + nearer * 0.5 : foot) - H, foot, dep, cap, seed + 10 + i * 17, tilt * dir, (r() - 0.5) * 0.05);
+    // (Round 73 W-HUNT-73-04) Sculpted 1:1 stratified cool-limestone crag silhouette & face() strata
+    // replacing legacy 8-bit rectangular cinder blocks on West Shore & Kagami foreground shelves!
+    k.crag = true;
+    k.bx0 -= 24;
+    k.bx1 += 24;
     if (runs) { k.wside = dir; k.wfrom = wl + nearer * 0.5; }
     // (kagami9 round 1, worker 2) the back row in the near layer's shade, a step darker than its depth
     if (dep > 0.5) k.dark = 0.07;
@@ -1242,7 +1248,9 @@ function shelfBody(s: MassSpec, seed: number, wl: number, deep: number): Part[] 
   {
     const k = ks[1]!, pa = k.x0 + (k.x1 - k.x0) * (0.1 + 0.15 * r()), pb = pa + (k.x1 - k.x0) * (0.22 + 0.1 * r());
     const pt = Math.max(chunkTop(k, pa), chunkTop(k, pb)) + 2;
-    ks.push(chunk(pa, pb, pt - s.h * (0.12 + 0.05 * r()), pt + 3, 0.4, 1, seed + 10 + 9 * 17, (r() - 0.5) * 0.14, 0, k.mw));
+    const pk = chunk(pa, pb, pt - s.h * (0.12 + 0.05 * r()), pt + 3, 0.4, 1, seed + 10 + 9 * 17, (r() - 0.5) * 0.14, 0, k.mw);
+    pk.crag = true; pk.bx0 -= 16; pk.bx1 += 16;
+    ks.push(pk);
   }
   const parts = rockParts(ks, 1, seed + 3, deep);
   parts.push(...rubble(at, [Math.max(0.55, bank), 1.02], 3 + Math.floor(r() * 3), wl, seed + 200, deep));
@@ -1380,6 +1388,10 @@ function outcropBody(s: MassSpec, seed: number, wl: number, deep: number): Part[
     // (a top's slope measured from its left end: its highest corner stays at its share)
     const top = foot - H * hk + Math.max(0, -tilt) * (x1 - x0);
     const k = chunk(x0, x1, top, foot, dep, cap, seed + 30 + i * 19, tilt, lean);
+    // (Round 73 W-HUNT-73-04) Sculpted 1:1 stratified cool-limestone crag silhouette & face() strata
+    k.crag = true;
+    k.bx0 -= 24;
+    k.bx1 += 24;
     k.dark = dk;
     ks.push(k);
   });
@@ -1388,6 +1400,7 @@ function outcropBody(s: MassSpec, seed: number, wl: number, deep: number): Part[
   {
     const a = 0.33 + 0.04 * r(), b2 = a + 0.1 + 0.03 * r();
     const k = chunk(at(a), at(b2), f + 5 - H * (1.02 + 0.06 * r()), f + 5, 0.3, 1, seed + 140, -0.18 - 0.08 * r(), 0.05 + 0.03 * r());
+    k.crag = true; k.bx0 -= 20; k.bx1 += 20;
     k.dark = 0.02;
     ks.push(k);
   }
@@ -1397,6 +1410,7 @@ function outcropBody(s: MassSpec, seed: number, wl: number, deep: number): Part[
   const pTop = Math.max(chunkTop(back, at(pa)), chunkTop(back, at(pb))) + 2;
   {
     const k = chunk(at(pa), at(pb), pTop - H * (0.13 + 0.05 * r()), pTop + 3, 0.4, 1, seed + 141, (r() - 0.5) * 0.2, 0, f);
+    k.crag = true; k.bx0 -= 16; k.bx1 += 16;
     k.dark = 0.08;
     ks.push(k);
   }

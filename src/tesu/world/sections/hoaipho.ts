@@ -48,7 +48,7 @@ function hpArt(
   part: string,
   x: number,
   y: number,
-  opts: { reach?: number; flip?: boolean; reflect?: boolean; under?: boolean; fade?: number; frames?: number; fps?: number; bob?: { ay: number; py: number; ph?: number }; seed: number },
+  opts: { reach?: number; flip?: boolean; reflect?: boolean; under?: boolean; hidden?: boolean; fade?: number; frames?: number; fps?: number; bob?: { ay: number; py: number; ph?: number }; seed: number },
 ): void {
   const frames = opts.frames ?? 1;
   b.sprite({
@@ -64,6 +64,7 @@ function hpArt(
     flip: opts.flip ?? false,
     reflect: opts.reflect ?? true,
     ...(opts.under ? { under: true } : {}),
+    ...(opts.hidden ? { hidden: true } : {}),
     ...(opts.fade !== undefined ? { fade: opts.fade } : {}),
     ...(opts.bob ? { bob: opts.bob } : {}),
     seed: opts.seed,
@@ -165,49 +166,47 @@ export function hoaipho(b: WorldBuilder): void {
   // cleanly on the planks in front of every shop, stilt house, and station, while buildings cast warm reflections)
   // West Shore solid stone quay buildings (75..100 H): Waterwheel Lift Station + Merchant Shophouses (ground-seated,
   // zero wooden stilts hanging over solid stone quay walls!)
-  hpArt(b, "hp-lift-station", "play", "hoaipho-station",   h(78.2),  QUAY_Y, { reach: 440, flip: true,  reflect: true, frames: 6, fps: 8, seed: nextSeed() });
-  // Round 45 P25: Living 2F shoji candlelight, exterior lanterns & swaying eave lantern on West Shore Watermill Station!
-  b.sprite({ id: "hp-lift-station-life", plane: "play", kind: "hp.stationlife", x: h(78.2), y: QUAY_Y, p: { phase: 0.18 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(490) });
-  // Round 67 P47: Twin lagoon-reflected bronze wind-bells bolted 0px flush onto West Watermill Station's two
-  // 100%-empty outer jade roof horns (`flip: true`: upper-west `-159/-226`, lower-east `+192/-131` -> 0px lantern overlap!)
-  b.sprite({ id: "hp-lift-station-bell-w", plane: "play", kind: "op.eavebell", x: h(78.2) - 159, y: QUAY_Y - 226, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(540) });
-  b.sprite({ id: "hp-lift-station-bell-e", plane: "play", kind: "op.eavebell", x: h(78.2) + 192, y: QUAY_Y - 131, p: { phase: 0.64, dir: 1 },  frames: 8, fps: 5, reflect: true, seed: hpSeed(541) });
+  // Round 73 Pass 2: Quay-seated 6-frame strict-0-deg NB3 `hoaipho-station-quay` on West Shore solid stone quay
+  // (zero wooden stilt pilings or waterwheel pasted across dry grey masonry blocks; East Silk Station at 201.35 H keeps full open-water stilts!)
+  hpArt(b, "hp-lift-station", "play", "hoaipho-station-quay", h(78.2), QUAY_Y, { reach: 440, flip: true, reflect: true, frames: 6, fps: 8, seed: nextSeed() });
+  // Round 73 (W-HUNT-73-03): Legacy 3/4-aligned station overlays & bells kept hidden:true now that strict 0-deg NB3 `hoaipho-station` owns all 6 animated frames!
+  b.sprite({ id: "hp-lift-station-life", plane: "play", kind: "hp.stationlife", x: h(78.2), y: QUAY_Y, p: { phase: 0.18 }, frames: 8, fps: 5, flip: true, hidden: true, reflect: true, seed: hpSeed(490) });
+  b.sprite({ id: "hp-lift-station-bell-w", plane: "play", kind: "op.eavebell", x: h(78.2) - 159, y: QUAY_Y - 226, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, hidden: true, reflect: true, seed: hpSeed(540) });
+  b.sprite({ id: "hp-lift-station-bell-e", plane: "play", kind: "op.eavebell", x: h(78.2) + 192, y: QUAY_Y - 131, p: { phase: 0.64, dir: 1 },  frames: 8, fps: 5, hidden: true, reflect: true, seed: hpSeed(541) });
   hpArt(b, "hp-west-shop-2",  "play", "hoaipho-shophouse", h(85.0),  QUAY_Y, { reach: 560, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-west-shop-2-life", plane: "play", kind: "hp.shophouselife", x: h(85.0), y: QUAY_Y, p: { phase: 0.14 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(360) });
   hpArt(b, "hp-west-shop",    "play", "hoaipho-shophouse", h(91.0),  QUAY_Y, { reach: 560, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-west-shop-life",   plane: "play", kind: "hp.shophouselife", x: h(91.0), y: QUAY_Y, p: { phase: 0.48 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(361) });
 
-  // Harbour stilt street (100..189.1 H): stilt houses, Mai's Lantern Shop (116.5 H), Mirror-Polisher's Stall (128.5 H)
+  // Harbour stilt street (100..189.1 H): strict 0-deg NB3 stilt houses, Mai's Lantern Shop (116.5 H), Mirror-Polisher's Stall (128.5 H)
   hpArt(b, "hp-stilt-103",    "play", "hoaipho-stilt-a",   h(103.6), QUAY_Y, { reach: 480, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
-  b.sprite({ id: "hp-stilt-103-life",   plane: "play", kind: "hp.stiltalife",    x: h(103.6), y: QUAY_Y, p: { phase: 0.08 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(510) });
+  b.sprite({ id: "hp-stilt-103-life",   plane: "play", kind: "hp.stiltalife",    x: h(103.6), y: QUAY_Y, p: { phase: 0.08 }, frames: 8, fps: 5, flip: false, hidden: true, reflect: true, seed: hpSeed(510) });
   hpArt(b, "hp-stilt-110",    "play", "hoaipho-stilt-a",   h(110.6), QUAY_Y, { reach: 480, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
-  b.sprite({ id: "hp-stilt-110-life",   plane: "play", kind: "hp.stiltalife",    x: h(110.6), y: QUAY_Y, p: { phase: 0.42 }, frames: 8, fps: 5, flip: true,  reflect: true, seed: hpSeed(511) });
+  b.sprite({ id: "hp-stilt-110-life",   plane: "play", kind: "hp.stiltalife",    x: h(110.6), y: QUAY_Y, p: { phase: 0.42 }, frames: 8, fps: 5, flip: true,  hidden: true, reflect: true, seed: hpSeed(511) });
   hpArt(b, "hp-mai-shop",     "play", "hoaipho-shophouse", h(116.5), QUAY_Y, { reach: 560, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-mai-shop-life",    plane: "play", kind: "hp.shophouselife", x: h(116.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(362) });
   hpArt(b, "hp-mirror-stall", "play", "hoaipho-stilt-b",   h(128.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
   b.sprite({ id: "hp-mirror-stall-life", plane: "play", kind: "hp.mirrorlife",   x: h(128.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(363) });
   hpArt(b, "hp-stilt-136",    "play", "hoaipho-stilt-a",   h(136.5), QUAY_Y, { reach: 480, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
-  b.sprite({ id: "hp-stilt-136-life",   plane: "play", kind: "hp.stiltalife",    x: h(136.5), y: QUAY_Y, p: { phase: 0.24 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(512) });
+  b.sprite({ id: "hp-stilt-136-life",   plane: "play", kind: "hp.stiltalife",    x: h(136.5), y: QUAY_Y, p: { phase: 0.24 }, frames: 8, fps: 5, flip: false, hidden: true, reflect: true, seed: hpSeed(512) });
   hpArt(b, "hp-shop-143",     "play", "hoaipho-shophouse", h(143.2), QUAY_Y, { reach: 560, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-shop-143-life",    plane: "play", kind: "hp.shophouselife", x: h(143.2), y: QUAY_Y, p: { phase: 0.32 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(364) });
   hpArt(b, "hp-stilt-149",    "play", "hoaipho-stilt-a",   h(150.2), QUAY_Y, { reach: 480, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
-  b.sprite({ id: "hp-stilt-149-life",   plane: "play", kind: "hp.stiltalife",    x: h(150.2), y: QUAY_Y, p: { phase: 0.62 }, frames: 8, fps: 5, flip: true,  reflect: true, seed: hpSeed(513) });
+  b.sprite({ id: "hp-stilt-149-life",   plane: "play", kind: "hp.stiltalife",    x: h(150.2), y: QUAY_Y, p: { phase: 0.62 }, frames: 8, fps: 5, flip: true,  hidden: true, reflect: true, seed: hpSeed(513) });
   hpArt(b, "hp-stilt-168",    "play", "hoaipho-stilt-b",   h(168.5), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
-  b.sprite({ id: "hp-stilt-168-life",   plane: "play", kind: "hp.mirrorlife",    x: h(168.5), y: QUAY_Y, p: { phase: 0.56 }, frames: 8, fps: 5, flip: true, reflect: true, seed: hpSeed(365) });
+  b.sprite({ id: "hp-stilt-168-life",   plane: "play", kind: "hp.mirrorlife",    x: h(168.5), y: QUAY_Y, p: { phase: 0.56 }, frames: 8, fps: 5, flip: true,  reflect: true, seed: hpSeed(365) });
   hpArt(b, "hp-stilt-175",    "play", "hoaipho-stilt-a",   h(175.4), QUAY_Y, { reach: 480, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
-  b.sprite({ id: "hp-stilt-175-life",   plane: "play", kind: "hp.stiltalife",    x: h(175.4), y: QUAY_Y, p: { phase: 0.16 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(514) });
+  b.sprite({ id: "hp-stilt-175-life",   plane: "play", kind: "hp.stiltalife",    x: h(175.4), y: QUAY_Y, p: { phase: 0.16 }, frames: 8, fps: 5, flip: false, hidden: true, reflect: true, seed: hpSeed(514) });
   hpArt(b, "hp-shop-181",     "play", "hoaipho-shophouse", h(181.2), QUAY_Y, { reach: 560, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-shop-181-life",    plane: "play", kind: "hp.shophouselife", x: h(181.2), y: QUAY_Y, p: { phase: 0.68 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(366) });
   hpArt(b, "hp-stilt-186",    "play", "hoaipho-stilt-a",   h(186.5), QUAY_Y, { reach: 480, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
-  b.sprite({ id: "hp-stilt-186-life",   plane: "play", kind: "hp.stiltalife",    x: h(186.5), y: QUAY_Y, p: { phase: 0.78 }, frames: 8, fps: 5, flip: true,  reflect: true, seed: hpSeed(515) });
+  b.sprite({ id: "hp-stilt-186-life",   plane: "play", kind: "hp.stiltalife",    x: h(186.5), y: QUAY_Y, p: { phase: 0.78 }, frames: 8, fps: 5, flip: true,  hidden: true, reflect: true, seed: hpSeed(515) });
 
   // East Quay Silk Line terminal station (199.29..203.41 H — flush on east-quay, clear of both pool steps & silk-car at 204.1 H)
   hpArt(b, "hp-silk-station", "play", "hoaipho-station",   h(201.35), QUAY_Y, { reach: 440, flip: false, reflect: true, frames: 6, fps: 8, seed: nextSeed() });
-  b.sprite({ id: "hp-silk-station-life", plane: "play", kind: "hp.stationlife", x: h(201.35), y: QUAY_Y, p: { phase: 0.62 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(491) });
-  // Round 67 P47: Twin lagoon-reflected bronze wind-bells bolted 0px flush onto East Silk Line Station's two
-  // 100%-empty outer jade roof horns (`flip: false`: lower-west `-192/-131`, upper-east `+159/-226` -> 0px lantern overlap!)
-  b.sprite({ id: "hp-silk-station-bell-w", plane: "play", kind: "op.eavebell", x: h(201.35) - 192, y: QUAY_Y - 131, p: { phase: 0.32, dir: -1 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(542) });
-  b.sprite({ id: "hp-silk-station-bell-e", plane: "play", kind: "op.eavebell", x: h(201.35) + 159, y: QUAY_Y - 226, p: { phase: 0.80, dir: 1 },  frames: 8, fps: 5, reflect: true, seed: hpSeed(543) });
+  b.sprite({ id: "hp-silk-station-life", plane: "play", kind: "hp.stationlife", x: h(201.35), y: QUAY_Y, p: { phase: 0.62 }, frames: 8, fps: 5, flip: false, hidden: true, reflect: true, seed: hpSeed(491) });
+  b.sprite({ id: "hp-silk-station-bell-w", plane: "play", kind: "op.eavebell", x: h(201.35) - 192, y: QUAY_Y - 131, p: { phase: 0.32, dir: -1 }, frames: 8, fps: 5, hidden: true, reflect: true, seed: hpSeed(542) });
+  b.sprite({ id: "hp-silk-station-bell-e", plane: "play", kind: "op.eavebell", x: h(201.35) + 159, y: QUAY_Y - 226, p: { phase: 0.80, dir: 1 },  frames: 8, fps: 5, hidden: true, reflect: true, seed: hpSeed(543) });
 
   // --- sunlit op.jetty boardwalk plank faces (drawn over building plinths/veranda edges; +4px strip overlap
   // prevents 1px sub-pixel seams at fractional zoom; reflected so the lagoon mirror bridges pilings 0px flush)
@@ -354,29 +353,27 @@ export function hoaipho(b: WorldBuilder): void {
   // Round 56 P36: Translucent sky-jade waterline meniscus collars hugging where both carved 5-step stone pool staircases enter the splash pool!
   b.sprite({ id: "hp-pool-steps-lap-w", plane: "front", kind: "sky.lapfoam", x: h(189.1) + 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(530) });
   b.sprite({ id: "hp-pool-steps-lap-e", plane: "front", kind: "sky.lapfoam", x: h(199.1) - 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(531) });
-  // Round 72 (W-HUNT-72-08 #2): Visible shallow sunken stone ford causeway stones + sunlit shallow reef caustics across the
-  // 190.6..197.6 H splash pool so wading Zhusha at 194 H clearly stands on a sunken stone causeway, not offshore open sea!
-  const fordXs: [number, number][] = [
-    [191.5, 54], [192.9, 64], [194.2, 68], [195.5, 62], [196.7, 54],
+  // Round 73 Pass 2 (W-HUNT-73-02d): 5 varied submerged underwater cool jade-slate stepping causeway slabs
+  // strictly below HARBOUR_Y (zero dry grass above water, zero waist chop!) paired with sunlit shallow-reef caustics!
+  const fordCaustics: [number, number, number, number, number, boolean][] = [
+    [191.3, 22, 92,  22, 0, false],
+    [192.7, 34, 108, 26, 1, true],
+    [194.1, 26, 118, 28, 2, false],
+    [195.5, 36, 102, 24, 0, true],
+    [196.9, 24, 94,  22, 1, false],
   ];
-  fordXs.forEach(([fxH, fw], fi) => {
+  fordCaustics.forEach(([fxH, dy, cw, ch, fIdx, fFlip], fi) => {
     b.sprite({
-      id: `hp-ford-stone-${fi}`, plane: "play", kind: "op.heap",
-      x: h(fxH) - Math.round(fw / 2), y: HARBOUR_Y + 2,
-      p: { w: fw, plan: [[0.06, 0.56, 11 + (fi % 2) * 3, 0.32], [0.44, 0.94, 9 + ((fi + 1) % 2) * 3, 0.36]] },
-      frames: 1, fps: 1, reflect: true, seed: hpSeed(545 + fi),
+      id: `hp-ford-slab-${fi}`, plane: "front", kind: "frames",
+      x: h(fxH), y: HARBOUR_Y + dy,
+      p: { sets: [{ level: 1.0, base: "/art/parts/hoaipho-ford-slab/" }], reach: 160 },
+      frames: 3, fps: 1, frame: fIdx, flip: fFlip, reflect: false, seed: hpSeed(545 + fi),
     });
     b.sprite({
       id: `hp-ford-caustic-${fi}`, plane: "front", kind: "sky.caustics",
-      x: h(fxH), y: HARBOUR_Y + 18,
-      p: { w: fw + 34, h: 24, cycle: 8 },
+      x: h(fxH), y: HARBOUR_Y + dy,
+      p: { w: cw, h: ch, cycle: 8 },
       frames: 8, fps: 6, reflect: false, seed: hpSeed(552 + fi),
-    });
-    b.sprite({
-      id: `hp-ford-lap-${fi}`, plane: "front", kind: "sky.lapfoam",
-      x: h(fxH), y: HARBOUR_Y + 1,
-      p: { w: fw + 10, amp: 1.6, cycle: 8 },
-      frames: 8, fps: 5, reflect: false, seed: hpSeed(558 + fi),
     });
   });
   // Round 64 W43: Delicate translucent waterline meniscuses hugging Chùa Cầu's central lagoon stone piers (159 H) & Hoài Phố's west shore stone quay foot (84.2 H; 0 chalk ovals, explicit hpSeed(535..536) -> 0 reseed!)
@@ -481,9 +478,9 @@ export function hoaipho(b: WorldBuilder): void {
     ["water-hoaipho-bank-e", h(205.8)],
   ];
   nearBanks.forEach(([part, x], i) => {
-    // (critic r7 #16, "no waterline, foam or reflection") each bank carries its own waterline: a wet foot, a broken
-    // ripple line and a short reflection that drifts over 4 frames (tools/art-seam/bank_waterline.py)
-    hpArt(b, `hp-near-bank-${i}`, "near", part, x, nearY, { reach: 400, flip: false, reflect: false, frames: 4, fps: 5, seed: nextSeed() });
+    // Round 73 (W-HUNT-73-01): Retire floating flat-bottomed near-plane boulders across Hoài Phố's lagoon
+    // via `hidden: true` while preserving exact sprite IDs, 4-frame metadata & deterministic seed draws!
+    hpArt(b, `hp-near-bank-${i}`, "near", part, x, nearY, { reach: 400, flip: false, reflect: false, hidden: true, frames: 4, fps: 5, seed: nextSeed() });
   });
 
   // --- across the lagoon (P3 "back", rate 0.62): perspective-true 0.62x native 1:1 Hội An riverfront village,
@@ -521,7 +518,7 @@ export function hoaipho(b: WorldBuilder): void {
       b.sprite({
         id: `hp-bg-stilt-life-${i}`, plane: "back", kind: "hp.bgstiltlife",
         x, y: HARBOUR_Y, p: { kind: part === "hoaipho-bg-stilt-b" ? "b" : "a", phase: (bgStiltIdx * 0.21 + 0.11) % 1 },
-        frames: 8, fps: 4, flip, fade: 0.28, reflect: true, seed: hpSeed(525 + bgStiltIdx),
+        frames: 8, fps: 4, flip, hidden: true, fade: 0.28, reflect: true, seed: hpSeed(525 + bgStiltIdx),
       });
       bgStiltIdx++;
     }

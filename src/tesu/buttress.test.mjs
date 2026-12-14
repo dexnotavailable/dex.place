@@ -3360,13 +3360,18 @@ test("Round 72 W51: Strict 0-deg flat-2D NB3 Gate Road portals, River Sampans, S
 
   const world = buildWorld();
 
-  // 2. All 5 Gate Road 3/4 procedural portals suppressed via artReplaced:true and replaced on front plane by strict 0-deg NB3 portals
+  // 2. Round 73 Pass 3 (Dex #1030 override): Classic 2.5D walk-through Gate Road `op.gate` portals restored
+  // (both play+front twin-pillar depth active, NO artReplaced, live swaying bells & lanterns visible, `gate-art-*` retired!)
   const gatePieces = world.pieces.filter((p) => p.kind === "op.gate");
-  assert.equal(gatePieces.length, 10, `W51 5 Gate Road portals keep 10 play+front seed slots (got ${gatePieces.length})`);
-  for (const gp of gatePieces) assert.equal(gp.p.artReplaced, true, `W51 op.gate at x=${gp.x} suppressed cleanly`);
+  assert.equal(gatePieces.length, 10, `W51 5 Gate Road portals keep 10 play+front pieces (got ${gatePieces.length})`);
+  for (const gp of gatePieces) assert.ok(!gp.p.artReplaced, `W51/Dex#1030 classic op.gate at x=${gp.x} active (artReplaced unset)`);
   for (const id of ["gate-art-ryobu", "gate-art-paifang", "gate-art-tunnel-0", "gate-art-tunnel-1", "gate-art-tunnel-2"]) {
     const sp = world.sprites.find((s) => s.id === id);
-    assert.ok(sp && sp.plane === "front" && sp.kind === "frames", `W51 ${id} placed on front plane for 2.5D walk-through depth`);
+    assert.ok(sp && sp.hidden === true, `W51/Dex#1030 ${id} retired cleanly via hidden:true`);
+  }
+  for (const id of ["gate-life-ryobu", "gate-life-paifang", "gate-paifang-bell-w", "gate-paifang-bell-e"]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && !sp.hidden, `W51/Dex#1030 ${id} restored visible`);
   }
 
   // 3. Shared flat-2D river-sampan-flat wired across Kagami (90.2 H) & all 4 Hoai Pho sampans
@@ -3376,9 +3381,9 @@ test("Round 72 W51: Strict 0-deg flat-2D NB3 Gate Road portals, River Sampans, S
   assert.equal(hpSampans.length, 4, "W51 all 4 Hoai Pho moored sampans present");
   for (const sp of hpSampans) assert.equal(sp.p?.sets?.[0]?.base, "/art/parts/river-sampan-flat/", `W51 ${sp.id} uses flat-2D river-sampan-flat`);
 
-  // 4. Shiraito 0.5x lift bracket continuous massif shoulder + Hoai Pho waterfall catch-basin sprite AFTER shiraito-cascade-foot-flow
+  // 4. Shiraito 0.5x lift bracket continuous dark massif shoulder (Round 73: pale cliffcorbel 7919*625 retired!) + Hoai Pho waterfall catch-basin sprite AFTER shiraito-cascade-foot-flow
   const liftCorbel = world.pieces.find((p) => p.plane === "play" && p.kind === "cliffcorbel" && p.seed === 7919 * 625);
-  assert.ok(liftCorbel && liftCorbel.p.solid === true && (liftCorbel.minLevel ?? 0) <= 0.45, "W51 Shiraito lift-bracket corbel visible at 0.5x zoom (zero floating grass block)");
+  assert.equal(liftCorbel, undefined, "W51/R73 pale moss-topped Shiraito lift cliffcorbel retired cleanly (continuous dark massif anchors liftcable)");
   const fallIdx = world.sprites.findIndex((s) => s.id === "shiraito-cascade-foot-flow");
   const basinIdx = world.sprites.findIndex((s) => s.id === "shiraito-cascade-catch-basin");
   assert.ok(fallIdx >= 0 && basinIdx > fallIdx, `W51 shiraito-cascade-catch-basin draws AFTER shiraito-cascade-foot-flow (${basinIdx} > ${fallIdx})`);
@@ -3387,4 +3392,52 @@ test("Round 72 W51: Strict 0-deg flat-2D NB3 Gate Road portals, River Sampans, S
     const sp = world.sprites.find((s) => s.id === id);
     assert.ok(sp && sp.under === true, `W51 ${id} uses under:true so op.rock grass/road hides bottom seam`);
   }
+});
+
+test("Round 73 W52: Fine-1:1 strict-0-deg NB3 Shiraito cottages (under:true), Hoai Pho zero-3/4 stilt/station, retired near-banks & ford blobs, Kagami pine-ledge & crate stone shadow", () => {
+  // 1. All Round 73 fine-1:1 NB3 assets are lossless zero-EXIF VP8L WebPs with exact frame counts
+  for (const [base, count] of [
+    ["/art/parts/kagami-crag-pine-islet/", 1],
+    ["/art/parts/hoaipho-stilt-a/", 4],
+    ["/art/parts/hoaipho-stilt-b/", 1],
+    ["/art/parts/hoaipho-bg-stilt-a/", 1],
+    ["/art/parts/hoaipho-bg-stilt-b/", 1],
+    ["/art/parts/hoaipho-station/", 6],
+    ["/art/parts/hoaipho-station-quay/", 6],
+    ["/art/parts/hoaipho-ford-slab/", 3],
+    ["/art/parts/shiraito-mill-cottage/", 1],
+    ["/art/parts/shiraito-inn-cottage/", 1],
+  ]) {
+    assertLosslessPart(base, count);
+  }
+
+  const world = buildWorld();
+
+  // 2. W-HUNT-73-01: All 8 flat-bottomed near-plane Hoai Pho boulders retired via hidden:true
+  const hpBanks = world.sprites.filter((s) => s.id.startsWith("hp-near-bank-"));
+  assert.equal(hpBanks.length, 8, "W52 all 8 hp-near-bank slots preserved");
+  for (const s of hpBanks) assert.equal(s.hidden, true, `W52 ${s.id} retired cleanly via hidden:true`);
+
+  // 3. W-HUNT-73-02d & Pass 2: Quay-seated West Lift Station, submerged jade-slate ford slabs, retired rock-pine-ledge & seastackbase Bayer overlays
+  assert.equal(world.sprites.find((s) => s.id === "hp-lift-station")?.p?.sets?.[0]?.base, "/art/parts/hoaipho-station-quay/", "W52 West Lift Station uses quay-seated hoaipho-station-quay (0 stilts over stone quay)");
+  assert.equal(world.sprites.find((s) => s.id === "hp-silk-station")?.p?.sets?.[0]?.base, "/art/parts/hoaipho-station/", "W52 East Silk Station keeps open-water stilts hoaipho-station");
+  assert.equal(world.sprites.filter((s) => s.id.startsWith("hp-ford-stone-")).length, 0, "W52 terrestrial hp-ford-stone blobs removed from splash pool");
+  assert.equal(world.sprites.filter((s) => s.id.startsWith("hp-ford-slab-")).length, 5, "W52 5 submerged jade-slate causeway ford slabs wired below HARBOUR_Y");
+  assert.equal(world.sprites.filter((s) => s.id.startsWith("hp-ford-caustic-")).length, 5, "W52 5 submerged ford caustics remain");
+  assert.equal(world.sprites.find((s) => s.id === "kagami-pine-ledge")?.hidden, true, "W52 clipped rock-pine-ledge retired cleanly");
+  for (const id of ["kagami-seastack-base-w1", "kagami-seastack-base-w2", "kagami-seastack-base-w3"]) {
+    assert.equal(world.sprites.find((s) => s.id === id)?.hidden, true, `W52 legacy Bayer mist-skirt ${id} retired cleanly via hidden:true`);
+  }
+
+  // 4. W-HUNT-73-05: Shiraito Water Mill & Mountain Inn upgraded to fine-1:1 NB3 cottages mounted under:true behind cliff grass
+  for (const [id, base] of [
+    ["shiraito-mill-cottage-art", "/art/parts/shiraito-mill-cottage/"],
+    ["shiraito-inn-cottage-art",  "/art/parts/shiraito-inn-cottage/"],
+  ]) {
+    const sp = world.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.plane === "play" && sp.under === true && sp.kind === "frames" && sp.p?.sets?.[0]?.base === base, `W52 ${id} mounted under:true with ${base}`);
+  }
+  const retiredHouses = world.pieces.filter((p) => p.kind === "tsuji.house" && (p.p.variant === 5 || p.p.variant === 6));
+  assert.equal(retiredHouses.length, 2, "W52 2 retired Shiraito tsuji.house pieces keep exact seed slots");
+  for (const rh of retiredHouses) assert.ok((rh.minLevel ?? 0) >= 99, `W52 procedural tsuji.house v${rh.p.variant} suppressed via minLevel>=99`);
 });

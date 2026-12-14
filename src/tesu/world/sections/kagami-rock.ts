@@ -211,11 +211,12 @@ export function kagamiRock(b: WorldBuilder): void {
   // (Round 1 + Round 2, Dex bug_01) terraced mossy waterfall boulders & hanging roots on the back plane
   // tucked neatly on the west flank of Shiraito's first cascade veil — frames the foaming waterfall
   // cascade behind the east pine and stone rope posts without overlapping the cascade's upper lip
+  // Round 73 (W-HUNT-73-02d): Retire floating rock-pine-ledge sticker (clipped flat across green ferns at LAKE_Y behind east pine!)
   b.sprite({
     id: "kagami-pine-ledge", plane: "back", kind: "frames",
     x: h(110.22), y: LAKE_Y + 8 / r3,
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-pine-ledge/" }], reach: 500 },
-    frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3037,
+    frames: 1, fps: 1, frame: 0, hidden: true, reflect: true, seed: 7919 * 3037,
   });
 }
 

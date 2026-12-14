@@ -944,12 +944,20 @@ export function chunkFoot(k: LimeChunk, x: number): number {
   return Math.max(k.top + 4, f);
 }
 
-/** Its left and right sides at local y (battered in a little toward the top, wobbling). */
+/** Its left and right sides at local y (battered inward toward the crest with fractured karst steps). */
 export function chunkSides(k: LimeChunk, y: number): [number, number] {
   const H = Math.max(1, k.foot - k.top);
   const up = clamp((k.foot - y) / H, 0, 1);
-  const bat = Math.min(3, (k.x1 - k.x0) * 0.06);
-  return [k.x0 + bat * up + wob(y, k.seed + 7) * 0.9, k.x1 - bat * up * 0.6 + wob(y, k.seed + 11) * 0.9];
+  // (Round 73 W-HUNT-73-04) Taper upper shoulders inward & step flanks along bedding joints so chunks
+  // read as fractured karst outcrops instead of vertical-walled 8-bit rectangles (strictly inside bounds!)
+  const w = Math.max(1, k.x1 - k.x0);
+  const bat = Math.min(7, w * 0.13);
+  const stepL = (hash1(Math.floor((y + 40) / 7), k.seed + 71) - 0.5) * Math.min(2.4, w * 0.08);
+  const stepR = (hash1(Math.floor((y + 40) / 7), k.seed + 73) - 0.5) * Math.min(2.4, w * 0.08);
+  return [
+    k.x0 + bat * Math.pow(up, 1.15) + wob(y, k.seed + 7) * 1.1 + stepL,
+    k.x1 - bat * 0.78 * Math.pow(up, 1.15) + wob(y, k.seed + 11) * 1.1 + stepR,
+  ];
 }
 
 /** Is local (x, y) inside the chunk? */
@@ -996,7 +1004,7 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
       const hem = cap > 0 ? cap * (0.62 + 0.78 * vnoise1(lx / 5.5, s0 + 13)) + (vnoise1(lx / 2.1, s0 + 14) > 0.66 ? 2.4 : 0) : 0;
       if (s < hem) {
         const mn = vnoise(lx / 3.2, ly / 3.2, s0 + 31);
-        if (s > hem - 1.1) { b.set(x, y, hz > 0.12 ? P.pine[2]! : P.pine[3]!); continue; }
+        if (s > hem - 0.85 && mn < 0.55) { b.set(x, y, hz > 0.12 ? P.pine[2]! : P.pine[3]!); continue; }
         if (s < 1.15) {
           b.set(x, y, hz > 0.12 ? (u < 0.55 ? P.moss[3]! : P.moss[4]!) : (u < 0.5 && mn > 0.38 ? P.moss[2]! : P.moss[3]!));
           continue;
@@ -1005,14 +1013,16 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
         b.set(x, y, mDepth > 0.72 ? P.pine[2]! : mDepth > 0.52 ? P.moss[6]! : mDepth > 0.34 ? P.moss[5]! : P.moss[4]!);
         continue;
       }
-      // its edges: a crisp dark cool-slate crevice down its right side and along its foot where it meets the next
-      if (sb - lx < 1.1 || (k.water === undefined && F - ly < 1.05)) { b.set(x, y, P.karst[8 - Math.round(hz * 3)]!); continue; }
-      // Chiseled stratified rock texture (rock-tex.ts) + diagonal boulder facets matching hand-drawn rock-cove-east
+      // (Round 73 W-HUNT-73-04) Unified 1:1 stratified cool-limestone grain matching op.rock & wpass-hero-crag-pine
+      // (replaces hard 1px black box outlines & coarse slab rectangles with diagonal cleavage planes!)
+      const strata = face(lx * 1.08 + s0 * 1.3, ly * 1.08, Math.max(0, s), { col: 15, bed: 26, veg: 0.28, shade: 0.04 }, s0, c.d);
       const tex = sampleSlabGrain(lx * 1.25, ly * 1.25, s0 & 31, (s0 >> 5) & 31, s0, c.d);
-      const facet = (fbm((lx + ly * 0.42) / 22, ly / 16, s0 + 29, 2) - 0.5) * 0.28;
+      const diagStrata = (vnoise((lx * 0.86 + ly * 0.52) / 13, (ly * 0.86 - lx * 0.38) / 6.5, s0 + 29) - 0.48) * 0.28;
       // (the sun stands beyond the lake: a face toward us is in its own shade, its top and its
       // upper-left rim catch the light)
-      let t = 0.73 - 0.34 * k.z + (k.shade ?? 0) + (tex.t - 0.50) * 0.42 + facet;
+      let t = 0.66 - 0.32 * k.z + (k.shade ?? 0) + (strata.t - 0.48) * 0.52 + (tex.t - 0.50) * 0.22 + diagStrata;
+      // Soft natural right/bottom stone turn instead of stamped 1px black box outline
+      if (sb - lx < 1.35 || (k.water === undefined && F - ly < 1.15)) t += 0.26;
       // deep crevice shadow tucked beneath the draping moss overhang, then sunlit stone bevel below
       if (cap > 0 && s < hem + 1.8) t = Math.max(t + 0.24, 0.78);
       else if (s < hem + (cap > 0 ? 3.4 : 2.0)) t -= 0.34;

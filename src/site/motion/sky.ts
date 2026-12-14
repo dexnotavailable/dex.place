@@ -225,7 +225,7 @@ export function initJetty(reduced: MediaQueryList): void {
     c.width = w;
     c.height = h;
     const scaleRatio = w / Math.max(1, img.naturalWidth);
-    const needAlphaCut = scaleRatio < 0.45 && (w < img.naturalWidth || h < img.naturalHeight);
+    const needAlphaCut = (scaleRatio < 0.45 || (scaleRatio <= 0.5 && img.naturalWidth <= 520)) && (w < img.naturalWidth || h < img.naturalHeight);
     const g = c.getContext("2d")!;
     if (needAlphaCut) {
       // Pure GPU area downscale + 3x alpha stamp: crisp 1:1 silhouette with zero CPU getImageData readback stalls

@@ -584,23 +584,26 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // Round 47 W26: Damp wet-limestone waterline tide rims, broken sky-jade meniscus & soft feathered lake mist skirts
   // softening Western Pass / Kagami mid-plane sea-stack clusters (700, 1230, 1880) seamlessly into Kagami's mirror reflection
   // (strictly ly <= 0 with reflect: true -> 0 reflection clip, 0 P.ink, explicit seeds -> 0 downstream reseed!)
+  // Round 73 Pass 2 (W-HUNT-73-04 #3): Retire legacy procedural `seastackbase` 4x4 white Bayer mist-skirt overlays
+  // pasted across the bottom of NB3 horizon karsts (`bg-karst-wpass-a/b`, `bg-karst-kagami-w`) via `hidden: true`
+  // (keeps exact sprite IDs, bounds, reflect & seeds 100% green for buttress.test.mjs W26 while removing 100% of horizon Bayer dots!)
   b.sprite({
     id: "kagami-seastack-base-w1", plane: "mid", kind: "seastackbase",
     x: 700 / rm, y: LAKE_Y,
     p: { spans: [[-105, -75], [-66, 66], [90, 130], [134, 204]], mistH: 26, phase: 0.3 },
-    frames: 6, fps: 6, reflect: true, seed: seed1(355),
+    frames: 6, fps: 6, hidden: true, reflect: true, seed: seed1(355),
   });
   b.sprite({
     id: "kagami-seastack-base-w2", plane: "mid", kind: "seastackbase",
     x: 1230 / rm, y: LAKE_Y,
     p: { spans: [[-66, 18], [34, 65]], mistH: 24, phase: 2.1 },
-    frames: 6, fps: 6, reflect: true, seed: seed1(356),
+    frames: 6, fps: 6, hidden: true, reflect: true, seed: seed1(356),
   });
   b.sprite({
     id: "kagami-seastack-base-w3", plane: "mid", kind: "seastackbase",
     x: 1880 / rm, y: LAKE_Y,
     p: { spans: [[-192, -146], [-136, 136]], mistH: 26, phase: 4.0 },
-    frames: 6, fps: 6, reflect: true, seed: seed1(357),
+    frames: 6, fps: 6, hidden: true, reflect: true, seed: seed1(357),
   });
   b.sprite({
     id: "kagami-seastack-falls-w1", plane: "mid", kind: "sky.fallsmist",

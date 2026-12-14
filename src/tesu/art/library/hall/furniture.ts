@@ -8,7 +8,7 @@
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { HALL_LIGHT } from "./lights.ts";
-import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, keep, lathe, mt, poly, rect, tn, vnoise, type At, type Ramp } from "./kit.ts";
+import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, keep, lathe, mt, poly, rect, tn, type At, type Ramp } from "./kit.ts";
 import { amberLut, lut, tint } from "./tint.ts";
 import { hanzi, hanziSize, scrawl } from "./signs.ts";
 
@@ -60,9 +60,14 @@ function fitting(c: PaintCtx, lf: LitField, side: number, x: number, y: number, 
 }
 
 // ---------------------------------------------------------------------------
-// The Notice Wall: a framed board on two posts with stone feet, a small tiled roof,
-// proclamations pinned to it (the blog's posts), one curling at a corner
+// The Notice Wall: a carved lacquer-and-cedar proclamation board on two fluted
+// posts with stepped cool-limestone drum plinths, a carved cedar & bronze gable
+// hood, silk-mounted proclamation scroll & decrees pinned to dark walnut backing.
 // ---------------------------------------------------------------------------
+const NOTICE_STONE: Ramp = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.umber[5]!];
+const NOTICE_VERM: Ramp = [P.red[2]!, P.red[3]!, P.red[4]!, P.red[5]!, P.umber[3]!, P.umber[4]!, P.umber[5]!];
+const NOTICE_SILK: Ramp = [P.tile[1]!, P.tile[2]!, P.tile[3]!, P.tile[4]!, P.tile[5]!, P.umber[5]!];
+
 export const notice = definePainter<FurnP>("hall.notice", {
   bounds(p) {
     return [-0.4 * H, -p.h - 0.5 * H, p.w + 0.4 * H, 6];
@@ -73,24 +78,82 @@ export const notice = definePainter<FurnP>("hall.notice", {
     const W = p.w, Ht = p.h;
     const postW = 0.16 * H, foot = 0.28 * H;
     contact(c, -0.08 * H, W + 0.08 * H);
-    // stone feet
-    for (const fx of [0.08 * W, 0.92 * W]) {
-      rect(c, fx - foot / 2 - 4, -foot * 0.75, fx + foot / 2 + 4, 0, (X, Y, lx, ly) => {
+
+    // 1. Sculpted cool-limestone stepped drum plinths (ZERO Bayer checkerboard) & fluted oxblood-rosewood posts
+    const plinthTop = -foot * 0.78;
+    for (const [idx, fx] of ([0.08 * W, 0.92 * W] as const).entries()) {
+      const baseHalf = foot * 0.56 + 3;
+      rect(c, fx - baseHalf - 1, plinthTop - 6, fx + baseHalf + 1, 0, (X, Y, lx, ly) => {
         const l = lf.get(lx, ly);
-        const [nx, ny] = bevel((lx - fx + foot / 2 + 4) / (foot + 8), (ly + foot * 0.75) / (foot * 0.75), 0.15, 0.15);
-        return mt(M.stone, face(l.k, side, nx, ny) * 0.9 + (fbm(lx * 0.3, ly * 0.3, 5, 2) - 0.5) * 0.2, X, Y, 0.25, 1);
+        const adx = Math.abs(lx - fx);
+        // Antique-bronze post shoe collar gripping the column right above the stone drum
+        if (ly < plinthTop) {
+          const hw = postW * 0.5 + 1.4;
+          if (adx > hw) return 0;
+          if (adx > hw - 1.0 || ly < plinthTop - 4.8) return P.umber[5]!;
+          const u = (lx - fx) / hw;
+          return mt(M.bronze, cyl(Math.max(l.k, 0.42), u, side, 0.25) * 0.95, X, Y, 0.08, 1);
+        }
+        // Stepped cool-limestone drum profile: upper cap -> concave carved lotus waist -> wide base slab
+        const t = (ly - plinthTop) / Math.max(1, -plinthTop); // 0 top .. 1 floor
+        let hw = baseHalf;
+        if (t < 0.26) hw = foot * 0.46 + 1;
+        else if (t < 0.64) hw = foot * 0.39 + Math.sin(((t - 0.26) / 0.38) * Math.PI) * -2.2 + 2.5;
+        else hw = baseHalf;
+        if (adx > hw) return 0;
+        if (adx > hw - 1.1 || ly > -1.0) return P.umber[5]!;
+        const stepLine = Math.abs(t - 0.26) < 0.05 || Math.abs(t - 0.64) < 0.05;
+        if (stepLine) return P.karst[7]!;
+        const topLip = t < 0.09 || (t >= 0.64 && t < 0.72);
+        const u = (lx - fx) / Math.max(1, hw);
+        const strata = (fbm(lx * 0.28, ly * 0.38, 15 + idx * 7, 2) - 0.5) * 0.14;
+        const k = face(Math.max(l.k, 0.36), side, u * 0.65, topLip ? -0.9 : 0.1) * 0.88 + strata - (t > 0.86 ? 0.14 : 0);
+        return mt(NOTICE_STONE, k, X, Y, 0.18, 0.96);
       });
-      // the posts
-      woodBox(c, lf, side, fx - postW / 2, -Ht + 0.1 * H, fx + postW / 2, -foot * 0.75, M.wood, 41, 0.35, 1, 3);
+      // Fluted dark-oxblood & rosewood column shaft with crisp 1px dark-umber contour & upper bronze collar
+      const postY0 = -Ht + 0.14 * H;
+      lathe(c, fx, postY0, plinthTop - 5, () => postW * 0.5, (X, Y, u, lx, ly) => {
+        if (Math.abs(u) > 0.86) return P.umber[5]!;
+        const l = lf.get(lx, ly);
+        const upperCollar = ly < postY0 + 18 && ly > postY0 + 13;
+        const k = cyl(Math.max(l.k, 0.38), u, side, 0.12);
+        if (upperCollar) return mt(M.bronze, k * 0.96, X, Y, 0.06, 1);
+        const flute = Math.abs(Math.abs(u) - 0.42) < 0.08 ? -0.10 : 0;
+        return mt(NOTICE_VERM, k * 0.84 + flute + grain(lx, ly, 41 + idx, true) * 0.06, X, Y, 0.16, 1);
+      });
     }
-    // the board's frame and the board (lacquer ground, the papers pinned on it)
+
+    // 2. Carved lacquer-and-gold outer notice frame + dark walnut slatted backing (exact bx0..bx1/by0..by1 for hall.noticelife!)
     const bx0 = 0.03 * W, bx1 = 0.97 * W, by0 = -Ht + 0.32 * H, by1 = -0.95 * H;
-    woodBox(c, lf, side, bx0, by0, bx1, by1, M.wood, 43, 0.3, 1, 4);
-    rect(c, bx0 + 0.09 * H, by0 + 0.09 * H, bx1 - 0.09 * H, by1 - 0.09 * H, (X, Y, lx, ly) => {
+    const framePad = 0.09 * H;
+    rect(c, bx0, by0, bx1, by1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
-      return mt(M.paper, face(l.k, side) * 0.55 - (vnoise(lx * 0.06, ly * 0.06, 9) > 0.7 ? 0.08 : 0), X, Y, 0.45, 1);
+      const e = Math.min(lx - bx0, bx1 - lx, ly - by0, by1 - ly);
+      if (e < 1.2) return P.umber[5]!;
+      // Crisp antique-gold inner fillet framing the proclamation recess
+      if (e >= framePad - 2.3 && e <= framePad - 1.1) {
+        return mt(M.gold, face(Math.max(l.k, 0.45), side, 0, ly < by0 + framePad ? -0.8 : 0.3) * 0.92, X, Y, 0.04, 1);
+      }
+      if (e >= framePad - 1.1 && e < framePad) return P.umber[5]!;
+      if (e < framePad) {
+        const nx = lx < bx0 + framePad ? -0.55 : lx > bx1 - framePad ? 0.55 : 0;
+        const ny = ly < by0 + framePad ? -0.65 : ly > by1 - framePad ? 0.55 : 0;
+        const trim = e < 2.6 ? 0.16 : 0;
+        return mt(M.wood, face(Math.max(l.k, 0.36), side, nx, ny) * 0.72 + trim + grain(lx, ly, 43, nx !== 0) * 0.08, X, Y, 0.22, 1);
+      }
+      // Dark walnut horizontal wainscot slats behind the notices (rich warm contrast)
+      const relY = ly - (by0 + framePad);
+      const plankSeam = ((relY % 11) + 11) % 11 < 1.1;
+      const topShadow = relY < 3.0 ? -0.16 : 0;
+      if (plankSeam) return P.umber[5]!;
+      return mt(M.lacq, face(Math.max(l.k, 0.34), side) * 0.46 + topShadow + grain(lx, ly, 45, false) * 0.06, X, Y, 0.22, 1);
     });
-    // the papers: sizes vary, a little crooked, pins at the top, script and seals on them
+    // Antique-gold corner L-fittings with rivets at all 4 corners of the notice frame
+    for (const [fx, fy, sx, sy] of [[bx0 + 1, by0 + 1, 1, 1], [bx1 - 1, by0 + 1, -1, 1], [bx0 + 1, by1 - 1, 1, -1], [bx1 - 1, by1 - 1, -1, -1]] as const) {
+      fitting(c, lf, side, fx, fy, sx, sy, 8);
+    }
+
+    // 3. Silk-mounted proclamation scroll (Sheet 0) & aged rice-paper decrees (Sheets 1..4 — exact coords for hall.noticelife!)
     const sheets: [number, number, number, number][] = [
       [0.06, 0.08, 0.3, 0.86], [0.39, 0.06, 0.24, 0.42], [0.66, 0.1, 0.27, 0.36], [0.41, 0.53, 0.27, 0.38], [0.71, 0.52, 0.22, 0.4],
     ];
@@ -99,41 +162,116 @@ export const notice = definePainter<FurnP>("hall.notice", {
       const sx0 = bx0 + 0.09 * H + u0 * iw, sy0 = by0 + 0.09 * H + v0 * ih;
       const sw = uw * iw, sh = vh * ih;
       const tilt = (hash(i, 1, 7) - 0.5) * 0.04;
-      rect(c, sx0 - 3, sy0 - 3, sx0 + sw + 3, sy0 + sh + 3, (X, Y, lx, ly) => {
+      rect(c, sx0 - 3, sy0 - 3, sx0 + sw + 3, sy0 + sh + 4, (X, Y, lx, ly) => {
         const u = (lx - sx0) / sw, v = (ly - sy0 - (lx - sx0) * tilt) / sh;
         if (u < 0 || u > 1 || v < 0 || v > 1) {
-          // a soft shadow below and to one side of the sheet
-          const su = (lx - sx0 + side * 2) / sw, sv = (ly - sy0 - 2) / sh;
-          return su > 0 && su < 1 && sv > 0 && sv < 1 && keep(X, Y, 0.5) ? P.umber[3]! : 0;
+          // Crisp solid 2px dark-umber drop shadow (ZERO Bayer keep() dots!)
+          const su = (lx - sx0 - 1.5) / sw, sv = (ly - sy0 - 2.0) / sh;
+          if (su > 0 && su < 1 && sv > 0 && sv < 1) return P.umber[5]!;
+          // Turned brass bottom scroll roller knobs on Sheet 0 hanging proclamation scroll
+          if (i === 0 && v > 0.93 && v < 0.99 && (u > -0.07 && u < 0 || u > 1 && u < 1.07)) {
+            return mt(M.gold, face(lf.get(lx, ly).k, side, u < 0 ? -0.5 : 0.5, -0.4) * 0.95, X, Y, 0.05, 1);
+          }
+          return 0;
         }
-        // a curled corner on the third sheet
+        // Curled bottom-right corner on Sheet 2 (synced with hall.noticelife)
         if (i === 2 && u > 0.82 && v > 0.84 && u + v > 1.74) return u + v > 1.8 ? 0 : mt(M.paper, 0.45, X, Y, 0.3, 1);
         const l = lf.get(lx, ly);
-        const ink = i === 0
-          ? (v > 0.42 && v < 0.92 && Math.abs(((u * 7) % 1) - 0.5) < 0.12 && hash(Math.floor(u * 7), Math.floor(v * 30), i) > 0.18)
-          : (v > 0.22 && v < 0.82 && ((v * 9) % 1) < 0.28 && u > 0.12 && u < 0.88 - hash(Math.floor(v * 9), i, 3) * 0.3);
-        const pic = i === 0 && v > 0.07 && v < 0.38 && u > 0.12 && u < 0.88 && (fbm(u * 6, v * 9, 3, 3) > 0.52 - (v - 0.07));
-        const seal = Math.abs(u - 0.78) < 0.08 && Math.abs(v - 0.88) < 0.05;
-        if (seal) return mt(M.verm, face(l.k, side) * 0.8, X, Y, 0.25, 1);
-        if (ink || pic) return tn(M.ink, 0.2 + (pic ? 0.5 : 0), X, Y, 0.3);
-        return mt(M.paper, face(l.k, side) * 1.05 - v * 0.08, X, Y, 0.0, 0.8);
+        if (i === 0) {
+          // Imperial silk-mounted hanging proclamation scroll: indigo brocade header/footer + Song woodcut + calligraphy + red seal
+          if (v < 0.075 || v > 0.925) {
+            const trimLine = Math.abs(v - 0.075) < 0.015 || Math.abs(v - 0.925) < 0.015;
+            if (trimLine) return P.gold[2]!;
+            const weave = ((Math.floor(lx) + Math.floor(ly)) & 3) === 0 ? 0.12 : 0;
+            return mt(NOTICE_SILK, face(Math.max(l.k, 0.42), side) * 0.65 + weave, X, Y, 0.15, 0.95);
+          }
+          // Fine cinnabar-vermilion inner scroll frame
+          const onBorder = (Math.abs(u - 0.06) < 0.025 || Math.abs(u - 0.94) < 0.025) && v > 0.095 && v < 0.905
+            || (Math.abs(v - 0.095) < 0.012 || Math.abs(v - 0.905) < 0.012 || Math.abs(v - 0.405) < 0.011) && u > 0.06 && u < 0.94;
+          if (onBorder) return P.red[4]!;
+          // Crisp miniature Song woodblock karst landscape illustration in upper panel (replaces black Rorschach blob!)
+          if (v > 0.11 && v < 0.395 && u > 0.08 && u < 0.92) {
+            // Tiny cinnabar sun disc in upper-right sky
+            if (Math.hypot((u - 0.76) * 1.15, (v - 0.185) * 2.4) < 0.095) return P.red[3]!;
+            // Waterline horizon & gentle ink ripples at bottom of woodcut
+            if (v > 0.335) {
+              const wave = Math.abs(v - 0.365) < 0.008 && Math.sin(u * 26) > 0.2;
+              return wave ? P.tile[3]! : P.paper[2]!;
+            }
+            // Layered Guilin karst silhouettes (far pale slate ridge + crisp near ink peak)
+            const farPk = 0.24 - 0.065 * Math.exp(-Math.pow((u - 0.56) / 0.18, 2)) - 0.045 * Math.exp(-Math.pow((u - 0.26) / 0.14, 2));
+            const nearPk = 0.275 - 0.095 * Math.exp(-Math.pow((u - 0.34) / 0.14, 2)) - 0.06 * Math.exp(-Math.pow((u - 0.72) / 0.12, 2));
+            if (v >= nearPk) {
+              const crest = v - nearPk < 0.018;
+              return crest ? P.umber[5]! : ((Math.floor(lx) % 3 === 0) ? P.umber[4]! : P.tile[4]!);
+            }
+            if (v >= farPk) return P.tile[2]!;
+            return mt(M.paper, face(l.k, side) * 1.04 - v * 0.06, X, Y, 0.0, 0.78);
+          }
+          // Square cinnabar imperial seal chop in lower-right of scroll
+          if (u > 0.68 && u < 0.87 && v > 0.80 && v < 0.885) {
+            const su = (u - 0.68) / 0.19, sv = (v - 0.80) / 0.085;
+            if (su < 0.14 || su > 0.86 || sv < 0.14 || sv > 0.86) return P.red[4]!;
+            return (((Math.floor(lx) + Math.floor(ly)) & 1) === 0) ? P.red[3]! : P.paper[1]!;
+          }
+          // Crisp vertical brush-calligraphy columns
+          const col = Math.floor((u - 0.10) * 6.8);
+          const colFrac = ((u - 0.10) * 6.8) - col;
+          const colStop = 0.76 + hash(col, 3, 19) * 0.11;
+          if (u > 0.10 && u < 0.90 && v > 0.43 && v < colStop && Math.abs(colFrac - 0.5) < 0.16 && hash(col, Math.floor(v * 34), 23) > 0.22) {
+            return P.umber[5]!;
+          }
+          return mt(M.paper, face(l.k, side) * 1.02 - v * 0.07, X, Y, 0.0, 0.82);
+        }
+        // Aged rice-paper decrees (Sheets 1..4): subtle inner hairline border, crimson title rule, crisp calligraphy, red seal
+        const edgePaper = u < 0.035 || u > 0.965 || v < 0.04 || v > 0.96;
+        if (edgePaper) return mt(M.paper, face(l.k, side) * 0.72, X, Y, 0.18, 0.9);
+        if (v > 0.14 && v < 0.185 && u > 0.11 && u < 0.89) return P.red[4]!;
+        // Small red title stamp top-left & seal chop bottom (clear of Sheet 2/4 bottom-right fluttering curl!)
+        if (u > 0.12 && u < 0.24 && v > 0.065 && v < 0.12) return P.red[3]!;
+        const sealU = (i === 2 || i === 4) ? 0.22 : 0.78;
+        if (Math.abs(u - sealU) < 0.085 && Math.abs(v - 0.84) < 0.055) return P.red[4]!;
+        const row = Math.floor(v * 8.5);
+        const rowFrac = (v * 8.5) - row;
+        const lineEnd = 0.88 - hash(row, i, 31) * 0.28;
+        const ink = v > 0.24 && v < 0.78 && rowFrac < 0.30 && u > 0.12 && u < lineEnd && hash(Math.floor(u * 14), row, i + 9) > 0.14;
+        if (ink) return P.umber[5]!;
+        return mt(M.paper, face(l.k, side) * 1.04 - v * 0.08, X, Y, 0.0, 0.8);
       });
-      // a brass pin at the top
-      rect(c, sx0 + sw / 2 - 1.5, sy0 - 1.5, sx0 + sw / 2 + 1.5, sy0 + 1.5, (X, Y, lx, ly) => mt(M.gold, face(lf.get(lx, ly).k, side, 0, -1), X, Y, 0, 1));
+      // Turned brass tack pin at top center with bright gold highlight dot
+      const pinX = sx0 + sw / 2, pinY = sy0 + 0.5;
+      rect(c, pinX - 2, pinY - 2, pinX + 2, pinY + 2, (X, Y, lx, ly) => {
+        if (Math.hypot(lx - pinX, ly - pinY) > 1.8) return 0;
+        return ly < pinY && lx < pinX ? P.gold[0]! : mt(M.gold, face(lf.get(lx, ly).k, side, 0, -1), X, Y, 0.05, 1);
+      });
     });
-    // the roof: brackets, then a little roof of grey tiles with a gold ridge and upturned ends
+
+    // 4. Outer curved carved lacquer & gold-edged cloud knee-braces cradling the overhanging eaves (strictly outside frame corners!)
     const ry = -Ht + 0.32 * H;
-    for (const fx of [0.08 * W, 0.92 * W]) {
-      poly(c, [fx - 0.35 * H, ry, fx + 0.35 * H, ry, fx + 0.1 * H, ry + 0.2 * H, fx - 0.1 * H, ry + 0.2 * H], (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side, 0, 0.6) * 0.75, X, Y, 0.3, 1));
+    for (const [idx, fx, dir] of ([[0, 0.08 * W, -1], [1, 0.92 * W, 1]] as const)) {
+      poly(c, [fx + dir * 5, ry + 1, fx + dir * 24, ry + 1, fx + dir * 16, ry + 8, fx + dir * 5, ry + 20], (X, Y, lx, ly) => {
+        const l = lf.get(lx, ly);
+        const diag = Math.abs((lx - fx) * dir + (ly - ry - 1) - 22);
+        if (diag < 1.6) return mt(M.gold, face(Math.max(l.k, 0.45), side, 0, 0.4) * 0.92, X, Y, 0.05, 1);
+        return mt(NOTICE_VERM, face(Math.max(l.k, 0.38), side, dir * 0.3, 0.5) * 0.76 + (idx & 1) * 0.02, X, Y, 0.18, 1);
+      });
     }
-    // (round 4, W2-h: the notice board, the sponsors' board, the offering pavilion and the gate shared one blue-tile
-    // roof, a kit stamp) the notice board's is a plain timber hood
-    timberHood(c, lf, side, -0.3 * H, W + 0.3 * H, ry, 0.36 * H, 77);
-    // (round 4, W1-c: clutter at the edges) at its foot: a bundle of fresh notices tied with red string against the
-    // west foot, a paste pot with its brush, two old sheets fallen and curled on the floor under the board
+
+    // 5. Carved dark-cedar & antique-bronze upturned gable canopy hood + twin hanging crimson silk tassels
+    timberHood(c, lf, side, -0.32 * H, W + 0.32 * H, ry, 0.38 * H, 77);
+    // Decorative crimson-and-gold silk tassels hanging gently under the outer timber hood eaves
+    for (const tx of [-0.18 * H, W + 0.18 * H]) {
+      rect(c, tx - 1.5, ry + 0.1 * H, tx + 1.5, ry + 0.1 * H + 15, (_X, _Y, lx, ly) => {
+        const dy = ly - (ry + 0.1 * H);
+        if (dy < 3) return Math.abs(lx - tx) < 0.8 ? P.gold[2]! : 0;
+        if (dy < 5.5) return Math.abs(lx - tx) < 1.4 ? P.gold[1]! : 0;
+        return Math.abs(lx - tx) < 1.2 ? (dy > 11 ? P.red[5]! : P.red[3]!) : 0;
+      });
+    }
+
+    // 6. Clutter at its foot: tied proclamation bundle, Song celadon paste pot with brush & two curled fallen sheets
     {
-      const fx = 0.08 * W + foot / 2 + 6;
-      // the bundle: a stack of folded sheets, a red tie round it
+      const fx = 0.08 * W + foot / 2 + 8;
       rect(c, fx, -11, fx + 17, 0, (X, Y, lx, ly) => {
         const l = lf.get(lx, ly);
         const k = Math.floor((ly + 11) / 2.2);
@@ -141,7 +279,6 @@ export const notice = definePainter<FurnP>("hall.notice", {
         if (((ly + 11) % 2.2) < 0.7) return mt(M.paper, face(l.k, side) * 0.55, X, Y, 0.2, 1);
         return mt(M.paper, face(l.k, side, 0, k === 0 ? -0.8 : 0) * (0.95 - k * 0.03) + (lx - fx > 15 ? -0.1 : 0), X, Y, 0.0, 0.85);
       });
-      // the paste pot (sculpted squat antique Song Longquan celadon stoneware jar with bronze lip & brush handle)
       const px = fx + 26;
       const POT_GLAZE = [P.karst[3]!, P.pine[0]!, P.pine[1]!, P.pine[2]!, P.pine[3]!, P.pine[4]!, P.umber[4]!] as const;
       const potDir = Math.sign(side) || -1;
@@ -157,7 +294,6 @@ export const notice = definePainter<FurnP>("hall.notice", {
         return mt(POT_GLAZE, clamp(round * 0.72 + spec, 0.08, 0.92), X, Y, 0.22, 0.98, 0.08);
       });
       rect(c, px + 1, -17, px + 2, -8, (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side), X, Y, 0.1, 1));
-      // two fallen sheets, curled, one half under the other
       for (const [ox, w2, curl] of [[0.46, 16, 1], [0.58, 13, -1]] as const) {
         const x0 = W * ox;
         rect(c, x0, -4, x0 + w2, 0, (X, Y, lx, ly) => {
@@ -174,50 +310,63 @@ export const notice = definePainter<FurnP>("hall.notice", {
 });
 
 /**
- * A plain timber hood over a board (round 4): a shallow gable of overlapping cedar boards in courses, each board's
- * lower edge a lit lip over a dark shadow line, a few boards newer or split; a fascia board along the eave with a lit
- * top arris and a darker underside; a ridge board with a plain carved end; its shadow on the board under it.
+ * A carved dark-cedar & antique-bronze gable hood over the Notice Wall: overlapping cedar shingle courses,
+ * gentle upturned outer eaves with bronze end-caps, carved oxblood-and-gold fascia frieze, and a gilded ridge beam.
  */
 export function timberHood(c: PaintCtx, lf: LitField, side: number, x0: number, x1: number, eave: number, rh: number, seed: number): void {
   const cx = (x0 + x1) / 2, span = (x1 - x0) / 2;
-  const FAS = 0.1 * H;
-  rect(c, x0 - 3, eave - rh - 5, x1 + 3, eave + FAS + 5, (X, Y, lx, ly) => {
+  const FAS = 0.11 * H;
+  rect(c, x0 - 6, eave - rh - 8, x1 + 6, eave + FAS + 4, (X, Y, lx, ly) => {
     const l = lf.get(lx, ly);
     const d = Math.abs(lx - cx);
-    // the shadow it throws on what is under it
-    if (ly >= eave + FAS) return d < span - 4 && ly < eave + FAS + 4 ? mt(M.dark, 0.72, X, Y, 0.4, 1) : 0;
-    // the fascia board
-    if (ly >= eave) {
-      if (d > span) return 0;
-      const e = ly - eave;
-      const endGrain = span - d < 3;
-      if (e < 1.2) return mt(M.wood, face(l.k, side, 0, -1) * 1.05, X, Y, 0.05, 1);
-      if (e > FAS - 1.5) return mt(M.wood, face(l.k, side) * 0.35, X, Y, 0.4, 1);
-      return mt(M.wood, face(l.k, side, endGrain ? Math.sign(lx - cx) : 0, 0) * (endGrain ? 0.55 : 0.72) + grain(lx, ly, seed, false) * 0.12, X, Y, 0.2, 1);
+    const ax = d / Math.max(1, span);
+    const lift = rh * 0.14 * Math.pow(Math.max(0, ax - 0.62) / 0.38, 2.0);
+    const eaveY = eave - lift;
+    // Crisp dark contact shadow thrown beneath the fascia onto the board
+    if (ly >= eaveY + FAS) return d < span - 4 && ly < eaveY + FAS + 3 ? P.umber[5]! : 0;
+    // Carved lacquer & bronze fascia frieze with recessed gold bead
+    if (ly >= eaveY) {
+      if (d > span + 1) return 0;
+      const e = ly - eaveY;
+      const endCap = span - d < 4;
+      if (e < 1.2 || e > FAS - 1.2 || span + 1 - d < 1.1) return P.umber[5]!;
+      if (endCap) return mt(M.bronze, face(Math.max(l.k, 0.45), side, Math.sign(lx - cx) * 0.5, -0.3) * 0.92, X, Y, 0.06, 1);
+      if (e < 2.6) return mt(M.gold, face(Math.max(l.k, 0.45), side, 0, -0.8) * 0.95, X, Y, 0.05, 1);
+      if (Math.abs(e - FAS * 0.55) < 0.9 && (((lx - x0) % 12) + 12) % 12 < 6) {
+        return mt(M.bronze, face(Math.max(l.k, 0.42), side) * 0.78, X, Y, 0.1, 1);
+      }
+      return mt(NOTICE_VERM, face(Math.max(l.k, 0.36), side) * 0.68 + grain(lx, ly, seed, false) * 0.06, X, Y, 0.18, 1);
     }
-    const t = (eave - ly) / rh; // 0 at the eave .. 1 at the ridge
-    const hw = span * (1 - 0.18 * t) + (t < 0.12 ? (0.12 - t) * 0.2 * rh : 0);
-    if (t > 1.0) {
-      // the ridge board, its ends cut in a plain ogee
-      const rv = (eave - rh - ly);
-      const rw = span * 0.82 - (rv > 2.5 ? (rv - 2.5) * 2 : 0);
-      if (rv > 4.5 || d > rw) return 0;
-      return mt(M.wood, face(l.k, side, 0, rv > 3.5 ? -1 : 0) * (rv > 3.5 ? 1.0 : 0.62), X, Y, 0.1, 1);
+    const t = (eaveY - ly) / Math.max(1, eaveY - (eave - rh));
+    const hw = span * (1 - 0.20 * t) + (t < 0.18 ? Math.pow((0.18 - t) / 0.18, 1.6) * 5.5 : 0);
+    // Sculpted bronze-capped ridge beam with carved upturned scroll finials
+    if (ly < eave - rh) {
+      const rv = (eave - rh) - ly;
+      const rw = span * 0.80 + 2;
+      const finial = d > rw - 9 && d < rw + 3 && rv < 7.5 - Math.abs(d - (rw - 2)) * 0.45;
+      if (finial) {
+        if (rv > 6.2 || d > rw + 1.8) return P.umber[5]!;
+        return mt(M.bronze, face(Math.max(l.k, 0.48), side, Math.sign(lx - cx) * 0.4, -0.7) * 0.98, X, Y, 0.04, 1);
+      }
+      if (rv > 5.0 || d > rw) return 0;
+      if (rv > 4.0 || d > rw - 1.1) return P.umber[5]!;
+      if (rv > 2.8) return mt(M.gold, face(Math.max(l.k, 0.46), side, 0, -0.9) * 0.95, X, Y, 0.04, 1);
+      return mt(M.wood, face(Math.max(l.k, 0.38), side, 0, -0.2) * 0.62, X, Y, 0.18, 1);
     }
     if (d > hw) return 0;
-    // the boards in courses: each course a lit lip at its lower edge, its body, the shadow of the course over it
-    const CH = 0.11 * H;
-    const k = Math.floor((eave - ly) / CH), cv = ((eave - ly) % CH) / CH; // 0 at a course's lower edge
-    const bw = 0.32 * H;
+    if (hw - d < 1.2) return P.umber[5]!;
+    if (hw - d < 3.4) return mt(M.bronze, face(Math.max(l.k, 0.42), side, Math.sign(lx - cx) * 0.5, -0.5) * 0.86, X, Y, 0.10, 1);
+    // Overlapping fine-1:1 carved cedar shingle courses with crisp vertical seams & lit lower lips
+    const CH = 0.10 * H;
+    const k = Math.floor((eaveY - ly) / CH), cv = ((eaveY - ly) % CH) / CH;
+    const bw = 0.24 * H;
     const bi = Math.floor((lx - x0 + (k % 2) * bw * 0.5) / bw);
-    const bu = ((lx - x0 + (k % 2) * bw * 0.5) % bw) / bw;
-    const newer = hash(bi, k, seed) > 0.88 ? 0.12 : hash(bi, k, seed) < 0.08 ? -0.1 : 0;
-    const split = hash(bi, k + 9, seed) > 0.93 && Math.abs(bu - 0.6) < 0.03;
-    if (bu < 0.03) return mt(M.wood, face(l.k, side) * 0.3, X, Y, 0.45, 1);
-    if (split) return mt(M.wood, face(l.k, side) * 0.25, X, Y, 0.45, 1);
-    if (cv < 0.16) return mt(M.wood, face(l.k, side, 0, -0.8) * 0.95 + newer, X, Y, 0.1, 1);
-    if (cv > 0.84) return mt(M.wood, face(l.k, side) * 0.32, X, Y, 0.4, 1);
-    return mt(M.wood, face(l.k, side, (lx - cx) / span * 0.3, -0.3) * 0.62 + newer + grain(lx, ly, seed + bi, false) * 0.1 - t * 0.06, X, Y, 0.2, 1);
+    const bu = (((lx - x0 + (k % 2) * bw * 0.5) % bw) + bw) % bw / bw;
+    const newer = hash(bi, k, seed) > 0.86 ? 0.10 : hash(bi, k, seed) < 0.10 ? -0.10 : 0;
+    if (bu < 0.05) return P.umber[5]!;
+    if (cv < 0.16) return mt(M.wood, face(Math.max(l.k, 0.40), side, 0, -0.8) * 0.92 + newer, X, Y, 0.12, 1);
+    if (cv > 0.85) return P.umber[5]!;
+    return mt(M.wood, face(Math.max(l.k, 0.36), side, (lx - cx) / span * 0.25, -0.3) * 0.60 + newer + grain(lx, ly, seed + bi, false) * 0.08 - t * 0.06, X, Y, 0.22, 1);
   });
 }
 

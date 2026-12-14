@@ -2664,3 +2664,21 @@ test("Round 69 pixel-ui: Hoai Pho splash pool pixel wading meniscus collar & ble
   );
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
+
+test("Round 73 pixel-ui: Hall 1F fine-1:1 carved-lacquer Notice Wall, Sponsors Ranking & Song Shanshui TESU Map (W-HUNT-73-07, zero Bayer plinths)", () => {
+  const furnSrc = readFileSync(join(import.meta.dirname, "art/library/hall/furniture.ts"), "utf8");
+  const servSrc = readFileSync(join(import.meta.dirname, "art/library/hall/services.ts"), "utf8");
+  const noticeBlock = furnSrc.slice(furnSrc.indexOf('export const notice = definePainter'), furnSrc.indexOf('export function timberHood'));
+  const rankBlock = servSrc.slice(servSrc.indexOf('export const ranking = definePainter'), servSrc.indexOf('export const map = definePainter'));
+  const mapBlock = servSrc.slice(servSrc.indexOf('export const map = definePainter'), servSrc.indexOf('export interface NookP'));
+  const stripComments = (s) => s.replace(/\/\/[^\n]*/g, "");
+  // 1. Zero keep() Bayer checkerboard calls across all 3 Hall 1F boards
+  assert.ok(!stripComments(noticeBlock).includes("keep("), "hall.notice uses crisp solid shadows with zero Bayer keep()");
+  assert.ok(!stripComments(rankBlock).includes("keep("), "hall.ranking uses zero Bayer keep()");
+  assert.ok(!stripComments(mapBlock).includes("keep("), "hall.map uses painted cloud mist with zero Bayer keep()");
+  // 2. Cool-limestone drum plinths, Song woodcut scroll, gold corner fittings & layered Guilin karst spires locked
+  assert.ok(noticeBlock.includes("NOTICE_STONE") && noticeBlock.includes("NOTICE_SILK") && noticeBlock.includes("fitting("), "hall.notice uses stepped cool-limestone plinths, silk-mounted woodcut scroll & gold fittings");
+  assert.ok(rankBlock.includes("BOARD_STONE") && rankBlock.includes("BOARD_VERM") && rankBlock.includes("fitting("), "hall.ranking uses stepped cool-limestone plinths, carved apron & gold fittings");
+  assert.ok(mapBlock.includes("karstFarY") && mapBlock.includes("karstMidY") && mapBlock.includes("karstNearY") && mapBlock.includes("BOARD_STONE"), "hall.map paints layered Guilin karst spires & carved stand with lotus stone feet");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});

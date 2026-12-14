@@ -748,43 +748,48 @@ export const bamboo = definePainter<BambooP>("op.bamboo", {
       }
     }
 
-    // 3. Organic grounded mossy rock, dark soil & fern-tuft bed wrapping the bamboo base (ZERO flat cutoff!)
-    const padL = -14, padR = p.w + 14;
-    const X0 = Math.max(b.ox, Math.floor(c.X(padL))), X1 = Math.min(b.x1, Math.ceil(c.X(padR)));
-    for (let x = X0; x < X1; x++) {
-      const lx = LX(c, x);
-      const u = clamp((lx - padL) / (padR - padL), 0, 1);
-      const env = Math.sin(u * Math.PI);
-      const topY = -2 - 11 * Math.pow(env, 0.75) * (0.55 + 0.45 * vnoise1(lx / 9, seed + 701)) - 3 * vnoise1(lx / 3.5, seed + 702);
-      const botY = 3 + 11 * Math.pow(env, 0.6) * (0.5 + 0.5 * vnoise1(lx / 11, seed + 703)) + 2 * vnoise1(lx / 4, seed + 704);
-      const Y0 = Math.max(b.oy, Math.floor(c.Y(topY))), Y1 = Math.min(b.y1, Math.ceil(c.Y(botY)));
-      for (let y = Y0; y < Y1; y++) {
-        const ly = LY(c, y);
-        if (ly < topY || ly > botY) continue;
-        const v = (ly - topY) / Math.max(1, botY - topY);
-        const edge = ly - topY < 1.3 / d || botY - ly < 1.3 / d;
-        if (edge && v > 0.65) { b.set(x, y, P.ink[1]!); continue; }
-        const rk = vnoise(lx / 6, ly / 4, seed + 705);
-        if (v < 0.46) {
-          // Lush moss cushion & shaded fern bed gripping the culm feet
-          const mt = clamp(0.36 + v * 0.65 + (u > 0.6 ? 0.16 : 0) + (rk - 0.5) * 0.25, 0.24, 0.96);
-          b.set(x, y, v < 0.22 && rk > 0.45 ? tone(P.moss, mt, x, y, 0.26) : tone(P.pine, clamp(mt - 0.08, 0.18, 0.96), x, y, 0.26));
-        } else {
-          // Weathered mossy karst cobbles & dark cliff soil beneath
-          const kt = clamp(0.46 + (v - 0.46) * 0.68 + (u > 0.55 ? 0.14 : 0) + (rk - 0.5) * 0.28, 0.30, 0.98);
-          b.set(x, y, rk > 0.64 ? tone(P.pine, clamp(kt, 0.35, 0.96), x, y, 0.26) : tone(P.karst, kt, x, y, 0.24));
+    // 3. Round 73 (W-HUNT-73-08): Crisp grounded low mossy stone cobbles & dark humus bed tucked tight to the walk line
+    // (replaces the old drooping grey-green smudged oval pillow hanging over the Ink Palace flagstone sidewalk!)
+    const padL = -8, padR = p.w + 8;
+    const cobbles = Math.max(4, Math.round((padR - padL) / 14));
+    for (let ci = 0; ci < cobbles; ci++) {
+      const cx0 = padL + (ci / cobbles) * (padR - padL) + (hash1(ci, seed + 701) - 0.5) * 4;
+      const cw = 9 + hash1(ci, seed + 702) * 8;
+      const ch = 4 + hash1(ci, seed + 703) * 4.5;
+      const rx0 = Math.max(b.ox, Math.floor(c.X(cx0 - cw * 0.55)));
+      const rx1 = Math.min(b.x1, Math.ceil(c.X(cx0 + cw * 0.55)));
+      const ry0 = Math.max(b.oy, Math.floor(c.Y(-ch - 1)));
+      const ry1 = Math.min(b.y1, Math.ceil(c.Y(2.2)));
+      for (let x = rx0; x < rx1; x++) {
+        const lx = LX(c, x);
+        const u = (lx - cx0) / (cw * 0.52);
+        if (Math.abs(u) > 1) continue;
+        const arch = Math.sqrt(Math.max(0, 1 - u * u));
+        const topC = -ch * arch + (vnoise1(lx / 3.2, seed + 704 + ci) - 0.5) * 1.4;
+        const botC = 1.6 + 0.8 * arch;
+        for (let y = ry0; y < ry1; y++) {
+          const ly = LY(c, y);
+          if (ly < topC || ly > botC) continue;
+          const v = (ly - topC) / Math.max(1, botC - topC);
+          if (botC - ly < 1.0) { b.set(x, y, P.karst[8]!); continue; }
+          if (v < 0.34 && vnoise(lx / 3.5, ly / 3, seed + 705 + ci) > 0.36) {
+            b.set(x, y, v < 0.16 && u < 0.2 ? P.moss[4]! : P.pine[3]!);
+          } else {
+            const kt = clamp(0.36 + v * 0.42 + u * 0.16 + (vnoise(lx / 2.8, ly / 2.8, seed + 706) - 0.5) * 0.14, 0.24, 0.88);
+            b.set(x, y, tone(P.karst, kt, x, y, 0.14));
+          }
         }
       }
     }
-    // Low arched cliff ferns & grass blades sprouting across the mossy base
+    // Low arched cliff ferns & crisp grass blades sprouting between the bamboo culm feet
     if (d >= 0.4) {
-      const nf = Math.max(8, Math.round(p.w / 6));
+      const nf = Math.max(9, Math.round(p.w / 5.5));
       for (let i = 0; i < nf; i++) {
-        const fx = -8 + ((i + hash1(i, seed + 720)) / nf) * (p.w + 16);
+        const fx = -5 + ((i + hash1(i, seed + 720)) / nf) * (p.w + 10);
         const side = hash1(i, seed + 721) < 0.5 ? -1 : 1;
         const flen = 8 + 11 * hash1(i, seed + 722);
         const fa = side * (0.4 + 0.85 * hash1(i, seed + 723));
-        leaf(fx, -4 - 4 * hash1(i, seed + 724), fa, flen, hash1(i, seed + 725) < 0.35 ? P.moss[4]! : P.pine[2]!, P.pine[4]!, P.pine[5]!);
+        leaf(fx, -2.5 - 3.5 * hash1(i, seed + 724), fa, flen, hash1(i, seed + 725) < 0.35 ? P.moss[4]! : P.pine[2]!, P.pine[4]!, P.pine[5]!);
       }
     }
   },
@@ -833,7 +838,34 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
       for (const q of rocks) if (lx >= q.x0 && lx <= q.x1) y = Math.min(y, chunkTop(q, lx));
       return y;
     };
-    for (const q of rocks) limeChunk(c, q);
+    // Round 73 (W-HUNT-73-02c): Replace flat-bottomed dark-grey `limeChunk` rectangle stickers beneath the
+    // retaining wall with a continuous ragged, moss-rimmed weathered karst footing apron that breaks into
+    // irregular crag teeth seamlessly over Gate Road's cliff rock (zero flat horizontal slab cuts, zero 4x4 Bayer!).
+    {
+      const fx0 = Math.max(b.ox, Math.floor(c.X(-26))), fx1 = Math.min(b.x1, Math.ceil(c.X(W + 26)));
+      for (let x = fx0; x < fx1; x++) {
+        const lx = LX(c, x);
+        const topF = footAt(lx) - 2;
+        const env = clamp(Math.min((lx + 26) / 14, (W + 26 - lx) / 14), 0, 1);
+        const teeth = (12 + 16 * vnoise1(lx / 22, seed + 51) + 7 * vnoise1(lx / 7, seed + 52)) * Math.pow(env, 0.65);
+        const botF = topF + teeth;
+        const y0 = Math.max(b.oy, Math.floor(c.Y(topF))), y1 = Math.min(b.y1, Math.ceil(c.Y(botF)));
+        for (let y = y0; y < y1; y++) {
+          const ly = LY(c, y);
+          if (ly < topF || ly > botF) continue;
+          const v = (ly - topF) / Math.max(1, botF - topF);
+          const n1 = vnoise(lx / 7, ly / 5, seed + 53);
+          const n2 = vnoise(lx / 2.6, ly / 2.6, seed + 54);
+          if (v < 0.22 && n1 > 0.36) {
+            b.set(x, y, tone(P.moss, clamp(0.46 + v * 1.1 + (n2 - 0.5) * 0.22, 0.32, 0.88), x, y, 0.14));
+          } else {
+            let kt = 0.34 + v * 0.36 + (n1 - 0.5) * 0.22 + (n2 - 0.5) * 0.10;
+            if (v > 0.82) kt += 0.14;
+            b.set(x, y, tone(P.karst, clamp(kt, 0.22, 0.86), x, y, 0.12));
+          }
+        }
+      }
+    }
     // the courses: their own heights, top down from the coping
     const courses: number[] = [10];
     while (courses[courses.length - 1]! < D + 40) courses.push(courses[courses.length - 1]! + 10 + Math.floor(r() * 7));
@@ -925,12 +957,30 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
       }
       if (r() < 0.4 && d >= 0.3) for (let k = 0; k < 3; k++) grass(c, lx + (r() - 0.5) * 4, f + 0.5, 3 + r() * 6, (r() - 0.5) * 1.1, (r() - 0.4) * 1.2, r());
     }
-    // the rock rising in front of the wall's ends (it is built into it), soil and a fern in the corner
-    const ends: LimeChunk[] = [
-      { x0: -30, x1: -6, top: 8 + r() * 6, foot: 34 + r() * 10, tilt: 0.12, z: 0.7, cap: 3, seed: seed + 30 },
-      { x0: W + 2, x1: W + 30, top: 6 + r() * 6, foot: 30 + r() * 12, tilt: -0.1, z: 0.45, cap: 3, shade: 0.06, seed: seed + 31 },
-    ];
-    for (const q of ends) limeChunk(c, q);
+    // Round 73 (W-HUNT-73-02c): Organic tapered karst shoulder haunches at both terrace ends (zero flat bottom cuts!)
+    for (const [ex0, ex1, sideSeed] of [[-28, -6, seed + 30], [W + 2, W + 28, seed + 31]] as const) {
+      const rx0 = Math.max(b.ox, Math.floor(c.X(ex0))), rx1 = Math.min(b.x1, Math.ceil(c.X(ex1)));
+      const span = Math.max(1, ex1 - ex0);
+      for (let x = rx0; x < rx1; x++) {
+        const lx = LX(c, x);
+        const u = clamp((lx - ex0) / span, 0, 1);
+        const inner = ex0 < 0 ? u : 1 - u;
+        const topE = 8 + (1 - inner) * 8 + (vnoise1(lx / 8, sideSeed) - 0.5) * 4;
+        const botE = topE + (14 + 14 * inner) * (0.65 + 0.35 * vnoise1(lx / 11, sideSeed + 2));
+        const y0 = Math.max(b.oy, Math.floor(c.Y(topE))), y1 = Math.min(b.y1, Math.ceil(c.Y(botE)));
+        for (let y = y0; y < y1; y++) {
+          const ly = LY(c, y);
+          if (ly < topE || ly > botE) continue;
+          const v = (ly - topE) / Math.max(1, botE - topE);
+          const n1 = vnoise(lx / 6, ly / 5, sideSeed + 3);
+          if (v < 0.20 && n1 > 0.38) {
+            b.set(x, y, tone(P.moss, clamp(0.44 + v * 1.1, 0.30, 0.86), x, y, 0.14));
+          } else {
+            b.set(x, y, tone(P.karst, clamp(0.32 + v * 0.38 + (n1 - 0.5) * 0.20, 0.20, 0.86), x, y, 0.12));
+          }
+        }
+      }
+    }
     for (const [ex, dir] of [[-6, 1], [W + 2, -1]] as const) {
       for (let k = 0; k < 8; k++) {
         const gx = ex + dir * r() * 6;

@@ -117,7 +117,7 @@ const ART = {
   terraceW: "/tesu/art/palace-terrace-w/00.webp",
   terraceM: "/tesu/art/palace-terrace-m/00.webp",
   terraceE: "/tesu/art/palace-terrace-e/00.webp",
-  arch: "/art/parts/rock-gorge-bridge/00.webp",
+  arch: "/art/site/rock-gorge-bridge/00.webp",
   pillar: "/tesu/art/rock-pillar/00.webp",
   shoulder: "/tesu/art/rock-shoulder/00.webp",
   pineLedge: "/art/parts/rock-pine-ledge/00.webp",
@@ -238,12 +238,12 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.77, y: 0.43, sway: 14, speed: 0.04, seed: 16, haze: 0.22 },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
         { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
-        { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.30, x: 0.63, y: 0.81, ay: 1.0, haze: 0.34, reflect: true, clipWater: true, seed: 19 },
+        { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.30, x: 0.54, y: 0.81, ay: 1.0, haze: 0.34, reflect: true, clipWater: true, seed: 19 },
         { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 0.5, fit: 0.18, x: 0.84, y: 0.34, ay: 0.03, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
         { kind: "op.islet", p: {}, img: ART.bellTop, scale: 0.5, fit: 0.10, x: 0.84, y: 0.34, ay: 0.99, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
-        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.63, dx: -236, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
-        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.63, dx: 174, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
-        { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.63, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: { dx: 2, dy: 3, alpha: 0.34 }, seed: 23 },
+        { kind: "op.rock", p: {}, img: ART.shoulder, scale: 1, fit: 0.38, x: 0.54, dx: -236, y: 0.805, ay: 0.82, haze: 0.15, reflect: true, clipWater: true, seed: 29 },
+        { kind: "op.rock", p: {}, img: ART.pillar, scale: 1, fit: 0.48, x: 0.54, dx: 172, y: 0.805, ay: 0.74, flip: true, haze: 0.15, reflect: true, clipWater: true, seed: 30 },
+        { kind: "op.rock", p: {}, img: ART.arch, scale: 1, fit: 0.32, x: 0.54, y: 0.805, ay: 1.0, reflect: true, clipWater: true, depthShadow: { dx: 2, dy: 3, alpha: 0.34 }, seed: 23 },
         { kind: "op.birds", p: { n: 3, w: 90, h: 30, kind: "egret", size: 5 }, fit: 0.08, x: 0.80, y: 0.34, cross: 9, seed: 31 },
       ],
     },
@@ -291,13 +291,13 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
   pine: {
     entry: "kagami",
     sky: DUSK,
-    mist: { y: 0.785, h: 0.16, before: 5, dens: 0.36 },
+    mist: { y: 0.835, h: 0.10, before: 5, dens: 0.26 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.52, y: 0.36, sway: 12, speed: 0.04, seed: 45, haze: 0.60 },
       { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.42, x: 0.30, y: 0.74, sway: 12, speed: 0.06, seed: 46, haze: 0.52 },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.68, sway: 14, speed: 0.05, seed: 47, haze: 0.56 },
-      { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.34, x: 0.74, y: 0.88, ay: 1.0, clipY: 0.85, haze: 0.58, seed: 49 },
-      { kind: "op.pine", p: {}, img: ART.duskPine, scale: 1, fit: 0.68, x: 0, ax: 0, y: 0.99, ay: 0.95, clipY: 0.875, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 53 },
+      { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.34, x: 0.74, y: 0.88, ay: 1.0, clipY: 0.868, haze: 0.58, seed: 49 },
+      { kind: "op.pine", p: {}, img: ART.duskPine, scale: 1, fit: 0.68, x: 0, ax: 0, y: 0.99, ay: 0.95, clipY: 0.885, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 53 },
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.08, y: 0.91, ay: 0.74, flip: true, sway: 6, speed: 0.032, seed: 58, haze: 0.72 },
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.30, y: 0.92, ay: 0.74, sway: 7, speed: 0.036, seed: 56, haze: 0.72 },
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.52, y: 0.91, ay: 0.74, sway: 7, speed: 0.039, seed: 59, haze: 0.70 },
@@ -310,37 +310,37 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
   door: {
     entry: "palace",
     sky: MIST,
-    mist: { y: 0.805, h: 0.14, before: 4, dens: 0.34 },
+    mist: { y: 0.798, h: 0.10, before: 4, dens: 0.24 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.44, x: 0.50, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 62 },
-      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.02, seed: 64 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 65 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 62 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.02, seed: 64 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 65 },
       { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: 36, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 63 },
-      // Five staggered overlapping foreground morning mistbank domes over opaque mist (zero exposed clipY cuts across 390..2560)
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.91, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.91, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.90, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.91, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.91, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
+      // Five staggered overlapping foreground morning mistbank domes over opaque mist (zero exposed clipY or pavilion foot peeks across 390..2560)
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.16, y: 0.895, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.34, y: 0.90, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.895, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.66, y: 0.90, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.84, y: 0.895, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
     ],
     wide: {
-      mist: { y: 0.805, h: 0.14, before: 7, dens: 0.34 },
+      mist: { y: 0.798, h: 0.10, before: 7, dens: 0.24 },
       pieces: [
         { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.42, x: 0.30, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
         { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.76, y: 0.52, sway: 10, speed: 0.04, seed: 62, haze: 0.50 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -492, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 68 },
-        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 65 },
-        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.02, seed: 63 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 66 },
-        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, clipY: 0.885, haze: 0.10, seed: 69 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -492, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 68 },
+        { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 65 },
+        { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.02, seed: 63 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 66 },
+        { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 69 },
         { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: -136, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 64 },
         { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.50, dx: 136, y: 0.84, ay: 1.0, flip: true, haze: 0.18, seed: 67 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.91, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.91, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.90, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.91, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.91, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.16, y: 0.895, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.34, y: 0.90, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.895, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.66, y: 0.90, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.84, y: 0.895, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
       ],
     },
   },
@@ -971,9 +971,9 @@ function rasterImgArt(
     g.translate(w, 0);
     g.scale(-1, 1);
   }
-  if (s < 0.45 && (w < nw || h < nh)) {
-    // Pure GPU 2-step area downsample + 3x alpha stamp for 0.16x/0.25x 2K palace facades:
-    // crisp 1:1 silhouette with zero CPU getImageData readback stalls during scroll (matching sky.ts).
+  if ((s < 0.45 || (s <= 0.5 && nw <= 520)) && (w < nw || h < nh)) {
+    // Pure GPU 2-step area downsample + 3x alpha stamp for 0.16x/0.25x 2K palace facades AND 0.5x fine 1:1 sprites
+    // (drumTop, karstFar, karstSpires <=520w): crisp silhouette with zero CPU getImageData stalls & zero 1px speckle.
     const tmp = document.createElement("canvas");
     tmp.width = w;
     tmp.height = h;
@@ -1210,7 +1210,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
         // On mobile portrait (390x844, wkScale <= 0.5), compact .dh__win headers (H <= 240), or narrow .dh__win--tall (W < 320),
         // step 1x sky-isles, mistbanks & duskPine down to 0.5x cleanly so roofs/boughs never clip or collide.
         const compactIsle = win.H <= 240 && (pc.kind === "op.isle" || pc.kind === "op.islet") && (pc.scale ?? 1) >= 1;
-        const narrowPine = win.W < 320 && pc.kind === "op.pine" && (pc.scale ?? 1) >= 1;
+        const narrowPine = (win.W < 320 || win.H <= 210) && pc.kind === "op.pine" && (pc.scale ?? 1) >= 1;
         const effScale = (win.scene.walker && wkScale <= 0.5 && (pc.kind === "op.mistbank" || pc.kind === "op.isle" || pc.kind === "op.islet")) || compactIsle || narrowPine
           ? (pc.scale ?? 1) * 0.5
           : pc.scale;
@@ -1415,10 +1415,10 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       const compactSkyMist = !win.fore && !!scene.walker && H < 240 && W > 260 && pc.kind === "op.mistbank";
       const compactIsleY = !win.fore && H <= 240 && (pc.kind === "op.isle" || pc.kind === "op.islet") && (pc.scale ?? 1) >= 1
         ? Math.min(Math.max(pc.y, 0.28), 0.31)
-        : !win.fore && W < 320 && pc.kind === "op.pine"
+        : !win.fore && (W < 320 || H <= 210) && pc.kind === "op.pine"
           ? 0.85
           : compactSkyMist
-            ? 0.785
+            ? 0.778
             : pc.y;
       const y = compactIsleY * H + (pc.dy ? pc.dy * mul : 0) + (pc.bob ? Math.round(Math.sin(tt * (pc.speed ?? 0.5) * 6.28 + i * 1.7) * pc.bob) : 0);
       if (pc.cross) {
@@ -1535,16 +1535,6 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       }
       if (art.shadow) ctx.drawImage(art.shadow, p[0] + (art.shDx ?? 2), p[1] + (art.shDy ?? 2));
       ctx.drawImage(art.img, p[0], p[1]);
-      // On compact wide mobile SCENES.sky headers (H < 240, W > 260, e.g. /projects/ & /404.html), extend flanking
-      // walkerMist domes edge-to-edge across 0..W so the mistbank never reads as a floating cloud surfboard.
-      if (!win.fore && !!scene.walker && H < 240 && W > 260 && pc.kind === "op.mistbank") {
-        const step = Math.max(48, Math.round(art.img.width * 0.62));
-        if ((pc.dx ?? 0) < 0) {
-          for (let fx = p[0] - step; fx + art.img.width > 0; fx -= step) ctx.drawImage(art.img, fx, p[1] + 2);
-        } else if ((pc.dx ?? 0) > 80) {
-          for (let fx = p[0] + step; fx < W; fx += step) ctx.drawImage(art.img, fx, p[1] + 2);
-        }
-      }
       if (clipW || clipTopY >= 0 || hazeAlpha) ctx.restore();
     });
     if (!win.fore && waterY > 0) {
@@ -1606,6 +1596,16 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
         }
         if (art.shadow) ctx.drawImage(art.shadow, p[0] + (art.shDx ?? 2), p[1] + (art.shDy ?? 2));
         ctx.drawImage(art.img, p[0], p[1]);
+        // On compact wide mobile SCENES.sky headers (H < 240, W > 260, e.g. /projects/, /projects/dexcode/, /404.html),
+        // tile flanking walkerMist domes edge-to-edge across 0..W right in the post-ripples pass where op.mistbank draws.
+        if (!!scene.walker && H < 240 && W > 260 && pc.kind === "op.mistbank") {
+          const step = Math.max(48, Math.round(art.img.width * 0.62));
+          if ((pc.dx ?? 0) < 0) {
+            for (let fx = p[0] - step; fx + art.img.width > 0; fx -= step) ctx.drawImage(art.img, fx, p[1]);
+          } else if ((pc.dx ?? 0) > 80) {
+            for (let fx = p[0] + step; fx < W; fx += step) ctx.drawImage(art.img, fx, p[1]);
+          }
+        }
       });
     }
     if (!win.fore) ambientLife(win, tt);

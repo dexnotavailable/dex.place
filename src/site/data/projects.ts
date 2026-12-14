@@ -9,7 +9,7 @@
 import type { IconName } from "../pixels.ts";
 import { yukiFacts } from "./yuki.ts";
 
-export type Tone = "yellow" | "mint" | "magenta" | "cyan" | "ink" | "paper";
+export type Tone = "yellow" | "mint" | "magenta" | "cyan" | "indigo" | "ink" | "paper";
 
 export interface ProjectFact {
   readonly icon: IconName;

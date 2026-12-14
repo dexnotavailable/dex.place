@@ -605,6 +605,7 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
   transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out), background-color var(--d-hover) var(--ease-std);
 }
 .ftr__chip:has(.tile--cyan) { --chip: var(--cyan); --chip-t: var(--cyan-t); }
+.ftr__chip:has(.tile--indigo) { --chip: #a5b4fc; --chip-t: var(--indigo-t); }
 .ftr__chip:has(.tile--mint) { --chip: var(--mint); --chip-t: var(--mint-t); }
 .ftr__chip:has(.tile--magenta) { --chip: var(--magenta); --chip-t: var(--magenta-t); }
 @media (hover: hover) {

@@ -448,6 +448,8 @@ export interface CrateP {
   /** Width and height, px; anchor at the bottom centre. */
   w?: number;
   h?: number;
+  /** Seated on stone/terrace instead of a wooden jetty deck: crisp cool-stone contact shadow instead of brown plank shadow. */
+  stone?: boolean;
 }
 
 /**
@@ -462,7 +464,8 @@ export const crateOp = definePainter<CrateP>("op.crate", {
   },
   paint(c, p) {
     const w = p.w ?? 40, h = p.h ?? 36, seed = c.seed, d = c.d;
-    footShadow(c, -w / 2, w / 2);
+    if (p.stone) contact(c, -w / 2 - 1, w / 2 + 2, 0.5);
+    else footShadow(c, -w / 2, w / 2);
     // the boards: their own heights and tones
     const boards: [number, number, number][] = [];
     let y = 0;

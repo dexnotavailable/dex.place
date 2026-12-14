@@ -28,8 +28,8 @@ export const NAV: readonly NavItem[] = [
   { id: "downloads", label: "Downloads", anchor: "#downloads", page: "/downloads/", icon: "download", tone: "mint" },
   { id: "gallery", label: "Gallery", anchor: "#gallery", page: "/gallery/", icon: "frame", tone: "cyan" },
   { id: "donate", label: "Donate", anchor: "#donate", page: "/donate/", icon: "heart", tone: "magenta" },
-  { id: "docs", label: "Docs", anchor: "#docs", page: "/docs/", icon: "book", tone: "cyan" },
-  { id: "blog", label: "Blog", anchor: "#blog", page: "/blog/", icon: "page", tone: "cyan" },
+  { id: "docs", label: "Docs", anchor: "#docs", page: "/docs/", icon: "book", tone: "indigo" },
+  { id: "blog", label: "Blog", anchor: "#blog", page: "/blog/", icon: "page", tone: "indigo" },
 ];
 
 /** Where a nav item points: the anchor on the home page, or home + anchor elsewhere. */

@@ -210,19 +210,27 @@ export function dressHall(b: WorldBuilder): void {
   const hk = sv("hanko-desk");
   const hanko = b.def.sprites.find((s) => s.id === "hanko");
   const deskTop = hanko ? FY - hanko.y + 4 : Math.round(0.57 * H);
-  // Round 71 (W-HUNT-71-08): Replace procedural 24 MS-Paint cubbies with 1:1 NB3 dark-rosewood curio & seal cabinet
-  // spliced directly BEFORE `hanko` so Hanko stands crisply in front of the cabinet behind her honey-timber counter!
-  b.piece("play", "hall.desk", hk.x0, FY, { w: hk.x1 - hk.x0, top: deskTop, who: (hanko?.x ?? (hk.x0 + hk.x1) / 2) - hk.x0, board: true, cubbiesReplaced: true, at: at(hk.x0, FY) }, { z: 5 });
+  // Round 71/73 (W-HUNT-71-08 / W-HUNT-73-06): Replace both procedural 24 cubbies AND 4x4 Bayer `hall.desk` counter
+  // with crisp fine-1:1 NB3 rosewood curio cabinet (BEFORE `hanko`) + carved dark-lacquer counter (AFTER `hanko`)!
+  b.piece("play", "hall.desk", hk.x0, FY, { w: hk.x1 - hk.x0, top: deskTop, who: (hanko?.x ?? (hk.x0 + hk.x1) / 2) - hk.x0, board: true, cubbiesReplaced: true, at: at(hk.x0, FY) }, { z: 5, minLevel: 99 });
   {
+    const hankoX = Math.round(hanko?.x ?? (hk.x0 + hk.x1) / 2);
     const hankoIdx = b.def.sprites.findIndex((s) => s.id === "hanko");
     const cabSprite = {
       id: "hall-hanko-curio-cabinet-art", plane: "play" as const, kind: "frames",
-      x: Math.round(hanko?.x ?? (hk.x0 + hk.x1) / 2), y: Math.round(FY - deskTop + 2),
+      x: hankoX, y: Math.round(FY - deskTop + 2),
       p: { sets: [{ level: 1.0, base: "/art/parts/hall-hanko-curio-cabinet/" }], reach: 280 },
       frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8083,
     };
     if (hankoIdx >= 0) b.def.sprites.splice(hankoIdx, 0, cabSprite);
     else b.sprite(cabSprite);
+    // Fine-1:1 carved gold-cornered dark-rosewood counter drawn AFTER `hanko` so Hanko stands cleanly behind her desk!
+    b.sprite({
+      id: "hall-hanko-counter-art", plane: "play", kind: "frames",
+      x: hankoX, y: FY,
+      p: { sets: [{ level: 1.0, base: "/art/parts/hall-hanko-counter-flat/" }], reach: 280 },
+      frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8087,
+    });
   }
   // Hidden since NB3 curio cabinet owns its central brass lantern and left desk-lamp box is retired (W-HUNT-72-04; exact ID/seed kept for hall.test.mjs!)
   b.sprite({ id: "hall-lamp-desk-glow", plane: "play", kind: "hall.lampglow", x: hk.x0 + 12, y: FY - deskTop, p: { kind: "desk", phase: 0.28 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7900 });

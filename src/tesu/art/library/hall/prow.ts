@@ -768,28 +768,64 @@ export const buttress = definePainter<ButtressP>("court.buttress", {
 // ---------------------------------------------------------------------------
 export const leap = definePainter<{ w: number }>("court.leap", {
   bounds(p) {
-    return [-0.6 * H, -6, p.w + 6, 0.9 * H];
+    return [-0.6 * H, -8, p.w + 8, 0.95 * H];
   },
   paint(c, p) {
-    // Round 71 (W-HUNT-71-09): Heavier weathered timber leap deck with forged iron corner straps & stone wall corbel shoes
-    rect(c, 0, -3, p.w, 9, (X, Y, lx, ly) => {
-      const end = lx > p.w - 4;
-      const k = ((lx % 58) + 58) % 58;
-      if (ly > 7.5 || (end && lx > p.w - 1.4)) return P.umber[5]!;
-      return mt(M.wood, face(0.92, SIDE, end ? 0.8 : 0, ly < 0 ? -0.9 : 0.3) * (k < 1.4 ? 0.55 : 0.94) + grain(lx, ly, 9, false) * 0.14 - (lx / p.w) * 0.1, X, Y, 0.0, 1);
+    // Round 73 (W-HUNT-73-08): Crafted cantilevered cedar & bronze temple diving platform with double-timber
+    // decking, carved end fascia, iron bolt straps, cross-tie beam & recessed carved granite corbel pockets!
+    // 1. Structural lower stringer beam + cross-tie brace under the cantilevered deck
+    rect(c, 0, 5, p.w - 4, 12, (X, Y, lx, ly) => {
+      if (ly > 10.8 || lx > p.w - 5.2) return P.umber[5]!;
+      const g = grain(lx, ly, 11, false) * 0.16;
+      const shade = ly < 6.4 ? -0.18 : 0;
+      return mt(M.wood, clamp(0.56 + shade + g - (lx / p.w) * 0.08, 0.18, 0.86), X, Y, 0.06, 1);
     });
-    for (const bx of [p.w * 0.22, p.w * 0.52]) {
-      // Forged bronze socket shoe under the deck & heavy stone wall corbel block where the diagonal strut bolts into masonry!
-      const sx = bx - 0.42 * H, sy = 9 + 0.64 * H;
-      rect(c, sx - 6, sy - 6, sx + 6, sy + 7, (X, Y, lx, ly) => {
-        if (lx < sx - 4.8 || lx > sx + 4.8 || ly < sy - 4.8 || ly > sy + 5.8) return P.umber[5]!;
-        return mt(M.stone, face(0.9, SIDE, (lx - sx) / 6, (ly - sy) / 6) * 0.72, X, Y, 0.15, 1);
-      });
-      for (let t = 0; t <= 1; t += 0.015) {
-        const x = bx - t * 0.42 * H, y = 9 + t * 0.64 * H;
-        rect(c, x - 3.6, y - 2.6, x + 3.6, y + 2.6, (X, Y, lx, ly) => (ly > y + 1.5 ? P.umber[5]! : mt(M.wood, face(0.9, SIDE, (lx - x) / 3.6, -0.2) * 0.72, X, Y, 0.18, 1)));
+    // 2. Heavy weathered cedar deck planks with individual board joints, sunlit bevel & forged bronze end cap
+    rect(c, -2, -3.5, p.w + 2, 6, (X, Y, lx, ly) => {
+      const end = lx > p.w - 6;
+      const plankJoint = ((lx + 12) % 34 + 34) % 34 < 1.3;
+      if (ly < -2.6) return lx > p.w - 6 ? P.bronze[1]! : P.timber[1]!;
+      if (ly > 4.8 || lx > p.w + 0.8) return P.umber[5]!;
+      if (end) {
+        // Forged bronze end-band with twin rivets
+        if (lx < p.w - 4.8) return P.umber[5]!;
+        const rivet = Math.abs(lx - (p.w - 2)) < 1.2 && Math.abs(ly - 1) < 1.2;
+        return rivet ? P.gold[1]! : mt(M.bronze, clamp(0.76 - (ly + 3) * 0.06, 0.25, 0.94), X, Y, 0.08, 1);
       }
-      rect(c, bx - 5, 7, bx + 5, 13, (X, Y, lx) => (Math.abs(lx - bx) > 4 ? P.umber[5]! : tn(M.bronze, 0.45, X, Y, 0.12)));
+      const nail = plankJoint && Math.abs(ly - 1.5) < 1.3;
+      if (nail) return P.ink[1]!;
+      return mt(M.wood, face(0.92, SIDE, 0, ly < 0 ? -0.85 : 0.25) * (plankJoint ? 0.56 : 0.94) + grain(lx, ly, 9, false) * 0.16 - (lx / p.w) * 0.08, X, Y, 0.04, 1);
+    });
+    // 3. Twin braced diagonal timber knee-struts with carved granite wall corbels & bolted bronze collar shoes
+    for (const bx of [p.w * 0.22, p.w * 0.52]) {
+      const sx = bx - 0.42 * H, sy = 10 + 0.64 * H;
+      // Stepped carved granite wall corbel block housing the strut heel
+      rect(c, sx - 8, sy - 7, sx + 8, sy + 9, (X, Y, lx, ly) => {
+        const v = (ly - (sy - 7)) / 16;
+        const hw = v > 0.65 ? 8 - (v - 0.65) * 9 : 8;
+        if (Math.abs(lx - sx) > hw) return 0;
+        if (Math.abs(lx - sx) > hw - 1.3 || v > 0.90) return P.karst[8]!;
+        if (v < 0.14) return P.stone[1]!;
+        const rough = (fbm(lx * 0.3, ly * 0.3, 41, 2) - 0.5) * 0.16;
+        return mt(M.stone, clamp(0.72 - ((lx - sx) / 8) * 0.22 - v * 0.18 + rough, 0.20, 0.92), X, Y, 0.08, 1, 0.10);
+      });
+      // Chamfered diagonal cedar knee-brace with sunlit upper arris & shaded underside
+      for (let t = 0; t <= 1; t += 0.012) {
+        const x = bx - t * 0.42 * H, y = 10 + t * 0.64 * H;
+        rect(c, x - 4.2, y - 3.0, x + 4.2, y + 3.0, (X, Y, lx, ly) => {
+          const dPerp = ((lx - x) * 0.64 + (ly - y) * 0.42) / 0.765;
+          if (Math.abs(dPerp) > 3.2) return 0;
+          if (dPerp > 2.0) return P.umber[5]!;
+          const lit = dPerp < -1.2 ? 0.16 : -dPerp * 0.08;
+          return mt(M.wood, clamp(0.68 + lit + grain(lx, ly, 13, false) * 0.14, 0.22, 0.90), X, Y, 0.08, 1);
+        });
+      }
+      // Forged bronze bracket shoe bolting knee-brace to deck stringer (with gold bolt head!)
+      rect(c, bx - 6, 6, bx + 6, 15, (X, Y, lx, ly) => {
+        if (Math.abs(lx - bx) > 5 || ly > 14 || ly < 6.8) return P.umber[5]!;
+        if (Math.abs(lx - bx) < 1.3 && Math.abs(ly - 10.5) < 1.3) return P.gold[1]!;
+        return mt(M.bronze, clamp(0.72 - ((lx - bx) / 6) * 0.24 - (ly - 6) * 0.04, 0.22, 0.92), X, Y, 0.08, 1);
+      });
     }
   },
 });
@@ -804,11 +840,27 @@ export const flags = definePainter<{ w: number; h: number; n: number; frame?: nu
     const ph = (f / 8) * Math.PI * 2;
     const xEnd = p.w * 0.86;
     const hEnd = Math.round(p.h * 0.56);
-    // Round 71 (W-HUNT-71-09): Sturdy carved lacquered cedar masts with bronze base shoes & lotus finials (zero 2px matchsticks!)
-    lathe(c, 0, -p.h, 0, (ly) => (ly > -12 ? 4.8 : 3.6), (X, Y, u, _lx, ly) => (ly > -12 ? mt(M.bronze, cyl(0.9, u, SIDE, 0.25), X, Y, 0.1, 1) : mt(M.wood, cyl(0.92, u, SIDE, 0.22), X, Y, 0.1, 1)));
-    lathe(c, 0, -p.h - 7, -p.h, () => 4.2, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
-    lathe(c, xEnd, -hEnd, 0, (ly) => (ly > -10 ? 4.2 : 3.0), (X, Y, u, _lx, ly) => (ly > -10 ? mt(M.bronze, cyl(0.9, u, SIDE, 0.25), X, Y, 0.1, 1) : mt(M.wood, cyl(0.92, u, SIDE, 0.22), X, Y, 0.1, 1)));
-    lathe(c, xEnd, -hEnd - 6, -hEnd, () => 3.6, (X, Y, u) => mt(M.gold, cyl(0.92, u, SIDE), X, Y, 0.05, 1));
+    // Round 73 (W-HUNT-73-08): Carved crimson-lacquered temple masts with stepped bronze-collared base pedestals,
+    // mid-shaft bronze binding bands & sculpted lotus-bud gold finials!
+    for (const [mx, mh, baseR, shaftR] of [[0, p.h, 6.2, 3.8], [xEnd, hEnd, 5.2, 3.2]] as const) {
+      lathe(c, mx, -mh, 0, (ly) => {
+        if (ly > -7) return baseR;
+        if (ly > -14) return baseR * 0.78;
+        if (Math.abs(ly + mh * 0.48) < 3.5) return shaftR + 0.9;
+        return shaftR;
+      }, (X, Y, u, _lx, ly) => {
+        if (Math.abs(u) > 0.84) return P.umber[5]!;
+        if (ly > -14 || Math.abs(ly + mh * 0.48) < 3.5) {
+          return mt(M.bronze, cyl(0.92, u, SIDE, 0.24), X, Y, 0.08, 1);
+        }
+        return mt(M.verm, cyl(0.84, u, SIDE, 0.20), X, Y, 0.08, 1);
+      });
+      // Sculpted tiered lotus gold finial cap
+      lathe(c, mx, -mh - 9, -mh, (ly) => {
+        const vt = (-mh - ly) / 9; // 0 bottom .. 1 tip
+        return vt < 0.25 ? shaftR + 1.4 : Math.max(1.2, (shaftR + 0.8) * Math.sin(vt * Math.PI));
+      }, (X, Y, u) => mt(M.gold, cyl(0.94, u, SIDE), X, Y, 0.05, 1));
+    }
 
     // Twin crimson-and-gold silk masthead streamers whipping eastward off both mast finials in the alpine cliff gale
     for (const [si, mx, my, sLen] of [[0, 2, -p.h + 1, 20], [1, xEnd + 2, -hEnd + 1, 16]] as const) {

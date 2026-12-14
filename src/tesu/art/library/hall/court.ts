@@ -1652,29 +1652,40 @@ export const lanternPillar = definePainter<LPillarP>("court.lanternpillar", {
       const u = lx / Math.max(1, hw);
       return mt(M.stone, clamp(0.76 - u * 0.26 + rough - (1 - v) * 0.10, 0.18, 0.94), X, Y, 0.10, 1, 0.12);
     });
-    // 2. Sculpted gently-tapered weathered granite shaft with carved lotus mid-ring & stone chiseling
+    // 2. Round 73 (W-HUNT-73-08): Sculpted octagonal fluted granite shaft with bronze mid-ring collar,
+    // crisp 3-facet architectural shading, recessed vertical flutes & weathered mineral grain
     const shaftBot = -baseH;
     const shaftTop = -p.h;
     const shaftLen = Math.max(16, shaftBot - shaftTop);
-    rect(c, -r * 1.4, shaftTop, r * 1.4, shaftBot + 1, (X, Y, lx, ly) => {
+    rect(c, -r * 1.45, shaftTop, r * 1.45, shaftBot + 1, (X, Y, lx, ly) => {
       const t = (shaftBot - ly) / shaftLen; // 0 bottom .. 1 top
-      const midRing = Math.abs(t - 0.54) < 0.055;
-      const neckFlare = t > 0.90 ? (t - 0.90) * 2.2 : 0;
-      const hw = r * (1.04 - t * 0.14 + (midRing ? 0.18 : 0) + neckFlare);
+      const midRing = Math.abs(t - 0.54) < 0.058;
+      const topCollar = t > 0.88;
+      const neckFlare = topCollar ? (t - 0.88) * 2.4 : 0;
+      const hw = r * (1.06 - t * 0.14 + (midRing ? 0.22 : 0) + neckFlare);
       const ax = Math.abs(lx);
       if (ax > hw) return 0;
       const u = lx / Math.max(1, hw);
-      if (ax > hw - 1.35) return u > 0 ? P.karst[7]! : P.stone[4]!;
+      if (ax > hw - 1.35) return u > 0 ? P.karst[8]! : P.karst[6]!;
       if (midRing) {
-        const ringT = (t - (0.54 - 0.055)) / 0.11;
-        if (ringT < 0.15 || ringT > 0.85) return P.karst[7]!;
-        return mt(M.stone, clamp(0.86 - u * 0.28 + (ringT > 0.55 ? 0.10 : -0.10), 0.20, 0.98), X, Y, 0.08, 1, 0.10);
+        const ringT = (t - (0.54 - 0.058)) / 0.116;
+        if (ringT < 0.14 || ringT > 0.86) return P.karst[8]!;
+        if (ringT > 0.36 && ringT < 0.64) {
+          // Aged bronze-jade band inlaid in the mid-collar
+          return mt(M.bronze, clamp(0.84 - u * 0.34, 0.22, 0.96), X, Y, 0.08, 1);
+        }
+        return mt(M.stone, clamp(0.86 - u * 0.30 + (ringT > 0.64 ? 0.12 : -0.10), 0.20, 0.98), X, Y, 0.08, 1, 0.10);
       }
-      if (t < 0.14 && fbm(lx * 0.28, ly * 0.24, 215, 2) > 0.60) return tn(P.pine, 0.42, X, Y, 0.22);
-      const chisel = (fbm(lx * 0.28, ly * 0.14, 217, 2) - 0.5) * 0.16;
-      const joint = Math.abs(t - 0.28) < 0.015 || Math.abs(t - 0.78) < 0.015;
-      if (joint) return P.karst[6]!;
-      return mt(M.stone, clamp(0.76 - u * 0.28 + chisel - (t > 0.90 ? 0.10 : 0), 0.16, 0.96), X, Y, 0.10, 1, 0.12);
+      if (t < 0.16 && fbm(lx * 0.28, ly * 0.24, 215, 2) > 0.56) return tn(P.pine, 0.42 + t * 0.6, X, Y, 0.20);
+      const chisel = (fbm(lx * 0.32, ly * 0.16, 217, 2) - 0.5) * 0.18;
+      const finePit = (fbm(lx * 0.72, ly * 0.72, 219, 2) - 0.5) * 0.10;
+      // Octagonal 3-facet architectural shading (crisp sunlit west bevel, neutral center face, deep shaded east bevel)
+      const facet = u < -0.44 ? 0.16 : u > 0.44 ? -0.22 : -u * 0.10;
+      const fluteSeam = Math.abs(Math.abs(u) - 0.44) < 0.075 && t > 0.08 && t < 0.86;
+      const joint = Math.abs(t - 0.28) < 0.016 || Math.abs(t - 0.78) < 0.016 || Math.abs(t - 0.88) < 0.016;
+      if (joint) return P.karst[7]!;
+      if (fluteSeam) return u > 0 ? P.karst[7]! : P.stone[3]!;
+      return mt(M.stone, clamp(0.74 + facet + chisel + finePit - (topCollar ? 0.08 : 0), 0.16, 0.96), X, Y, 0.08, 1, 0.10);
     });
     // 3. Carved flared lotus-petal stone platform (chudai) cradling the fire-box
     const hy1 = -p.h, hy0 = hy1 - 0.48 * H * k, hw = 0.25 * H * k;
@@ -1909,25 +1920,63 @@ export const tipRail = definePainter<{ w: number; h: number }>("court.rail", {
 
 export const bench = definePainter<{ w: number }>("court.bench", {
   bounds(p) {
-    return [-6, -0.6 * H, p.w + 6, 4];
+    return [-8, -0.6 * H, p.w + 8, 4];
   },
   paint(c, p) {
-    // weathered carved stone slab seat with dark contour & stone grain
-    rect(c, -4, -0.46 * H, p.w + 4, -0.38 * H, (X, Y, lx, ly) => {
-      if (lx < -2.8 || lx > p.w + 2.8 || ly > -0.38 * H - 1.2) return P.karst[7]!;
-      const rough = (fbm(lx * 0.2, ly * 0.25, 31, 2) - 0.5) * 0.16;
-      return mt(M.stone, face(0.95, SIDE, lx < 0 ? -0.6 : lx > p.w ? 0.6 : 0, ly < -0.44 * H ? -0.9 : 0.45) * 0.90 + rough, X, Y, 0.06, 1, 0.14);
+    // Round 73 (W-HUNT-73-08): Carved imperial granite garden bench — bullnose slab seat, recessed scroll-apron
+    // rail, flared cloud-carved stone pedestal supports with stepped plinths & weathered mineral grain!
+    const topY = -0.47 * H;
+    const seatBot = -0.37 * H;
+    const seatH = seatBot - topY;
+    // 1. Chamfered carved bullnose granite seat slab with crisp sunlit bevel & recessed front molding groove
+    rect(c, -6, topY, p.w + 6, seatBot + 1, (X, Y, lx, ly) => {
+      const v = (ly - topY) / Math.max(1, seatH); // 0 top .. 1 bottom
+      const endCut = v < 0.22 || v > 0.80 ? 1.5 : 0;
+      if (lx < -5 + endCut || lx > p.w + 5 - endCut) return 0;
+      if (lx < -3.6 + endCut || lx > p.w + 3.6 - endCut || v > 0.88) return P.karst[8]!;
+      if (v < 0.16) return lx > p.w * 0.75 ? P.stone[1]! : P.stone[0]!;
+      // Carved recessed bead molding line running along the bench edge
+      if (Math.abs(v - 0.58) < 0.11 && lx > 0 && lx < p.w) return P.karst[7]!;
+      const rough = (fbm(lx * 0.28, ly * 0.28, 31, 2) - 0.5) * 0.18;
+      const joint = Math.abs(lx - p.w * 0.5) < 0.9 && v > 0.16;
+      if (joint) return P.karst[6]!;
+      return mt(M.stone, clamp(0.84 - v * 0.26 - (lx > p.w * 0.7 ? 0.12 : 0) + rough, 0.22, 0.96), X, Y, 0.06, 1, 0.10);
     });
-    for (const lx0 of [4, p.w - 18]) {
-      rect(c, lx0, -0.38 * H, lx0 + 14, 0, (X, Y, lx, ly) => {
-        if (lx - lx0 < 1.2 || lx - lx0 > 12.8) return P.karst[7]!;
-        const under = ly < -0.34 * H ? -0.22 : 0;
-        const rough = (fbm(lx * 0.25, ly * 0.25, 37, 2) - 0.5) * 0.16;
-        return mt(M.stone, face(0.95, SIDE, lx - lx0 < 3 ? -0.7 : lx - lx0 > 11 ? 0.7 : 0) * 0.82 + under + rough, X, Y, 0.08, 1, 0.14);
+    // 2. Carved apron rail tucked directly under the seat slab between the two stone pedestals
+    rect(c, 16, seatBot, p.w - 16, seatBot + 7, (X, Y, lx, ly) => {
+      const v = (ly - seatBot) / 7;
+      if (v > 0.84) return P.karst[8]!;
+      if (v < 0.26) return P.karst[7]!; // crisp cast shadow under slab overhang
+      const notch = Math.abs(Math.sin(((lx - 16) / Math.max(1, p.w - 32)) * Math.PI * 3)) < 0.18 && v > 0.45;
+      if (notch) return P.karst[7]!;
+      const rough = (fbm(lx * 0.26, ly * 0.3, 33, 2) - 0.5) * 0.14;
+      return mt(M.stone, clamp(0.62 - v * 0.14 + rough, 0.20, 0.86), X, Y, 0.08, 1, 0.10);
+    });
+    // 3. Paired carved flared stone pedestal supports with stepped plinth feet & recessed panel moldings
+    for (const cx of [12, p.w - 12]) {
+      rect(c, cx - 12, seatBot, cx + 12, 1, (X, Y, lx, ly) => {
+        const v = (ly - seatBot) / Math.max(1, -seatBot); // 0 top .. 1 floor
+        // Tapered hourglass scroll profile: wider capital under slab, slender carved waist, stepped plinth foot
+        const hw = v < 0.16 ? 10.5 : v > 0.78 ? 11.5 : 8.2 + Math.cos((v - 0.47) * Math.PI) * 1.2;
+        const dx = lx - cx;
+        const ax = Math.abs(dx);
+        if (ax > hw) return 0;
+        if (ax > hw - 1.35 || v > 0.94) return P.karst[8]!;
+        if (v < 0.10) return P.karst[7]!; // deep shadow tucked beneath overhanging seat slab
+        if (Math.abs(v - 0.78) < 0.05) return P.stone[1]!; // lit top bevel of base plinth
+        // Recessed carved vertical relief panel on pedestal face
+        const inPanel = v > 0.24 && v < 0.70 && ax < 4.4;
+        const panelBorder = v > 0.22 && v < 0.72 && Math.abs(ax - 4.4) < 1.1;
+        if (panelBorder) return dx < 0 ? P.karst[7]! : P.stone[1]!;
+        if (v > 0.82 && fbm(lx * 0.3, ly * 0.3, 39, 2) > 0.62) return tn(P.pine, 0.44, X, Y, 0.20);
+        const rough = (fbm(lx * 0.28, ly * 0.28, 37, 2) - 0.5) * 0.16;
+        const u = dx / Math.max(1, hw);
+        const shade = (inPanel ? -0.12 : 0) - u * 0.24 - (v > 0.78 ? 0.08 : 0);
+        return mt(M.stone, clamp(0.76 + shade + rough, 0.18, 0.94), X, Y, 0.06, 1, 0.10);
       });
     }
-    // subtle grounded shadow under bench legs (no coarse checkerboard bar!)
-    rect(c, 2, -2, p.w - 2, 1, (_X, _Y, lx) => (lx < 20 || lx > p.w - 20 ? P.karst[7]! : P.karst[6]!));
+    // Crisp 1px cool-slate contact shadow tucked flush under both pedestal plinths
+    rect(c, 0, -1, p.w, 1.5, (_X, _Y, lx) => (lx < 26 || lx > p.w - 26 ? P.karst[8]! : 0));
   },
 });
 

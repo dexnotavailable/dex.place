@@ -243,6 +243,7 @@
   --mint-t: #e4f7f1;
   --magenta-t: #ffeaf0;
   --cyan-t: #e8f4fc;
+  --indigo-t: #eef2ff;
   --yellow-d: #8a5a00;
   --mint-d: #0b7258;
   --magenta-d: var(--scarlet);
@@ -498,6 +499,7 @@ body { background: #000; color: var(--fg); }
 .sh__title::after { width: 40px; height: 5px; margin-top: 10px; background: var(--scarlet); box-shadow: none; }
 .sh--mint .sh__title::after { background: var(--mint-d); }
 .sh--cyan .sh__title::after { background: var(--azure); }
+.sh--indigo .sh__title::after { background: var(--indigo-d); }
 .sh--magenta .sh__title::after { background: var(--scarlet); }
 .sh--yellow .sh__title::after, .sh:not([class*="sh--"]) .sh__title::after { background: var(--gold); box-shadow: none; }
 .sh__more .px { color: var(--scarlet); }

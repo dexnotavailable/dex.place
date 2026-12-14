@@ -111,7 +111,7 @@ export function docsIndex(content: SiteContent): string {
   return (
     `<div class="page page--docs">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "documentation", title: "Docs", tone: "cyan", icon: "book" }) +
+    pageHead({ kicker: "documentation", title: "Docs", tone: "indigo", icon: "book" }) +
     startHere(content) +
     docGroups(content, 2, false, START_DOC) +
     `</div></div>`
@@ -187,7 +187,7 @@ export function blogIndex(content: SiteContent): string {
   return (
     `<div class="page page--blog">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "blog", title: "Blog", tone: "cyan", icon: "page" }) +
+    pageHead({ kicker: "blog", title: "Blog", tone: "indigo", icon: "page" }) +
     `<div class="btools">` +
     button({ href: "/blog/feed.xml", label: "RSS feed", icon: "rss", iconFirst: true, size: "s", tone: "paper" }) +
     `</div>` +
@@ -226,13 +226,13 @@ export function docsSection(content: SiteContent): string {
   return (
     `<section class="sec sec--docs" id="docs" aria-labelledby="docs-title">` +
     `<div class="wrap">` +
-    sectionHead({ id: "docs-title", kicker: "docs · blog", title: "Docs & blog", tone: "cyan", icon: "book", more: { href: "/docs/", label: "See all" } }) +
+    sectionHead({ id: "docs-title", kicker: "docs · blog", title: "Docs & blog", tone: "indigo", icon: "book", more: { href: "/docs/", label: "See all" } }) +
     `<div class="dpart">` +
-    `<div class="btools"><h3 class="sub" id="docs-sub">${tile("book", "cyan", "s")}<span>Docs</span></h3></div>` +
+    `<div class="btools"><h3 class="sub" id="docs-sub">${tile("book", "indigo", "s")}<span>Docs</span></h3></div>` +
     docGroups(content, 4, false) +
     `</div>` +
     `<div class="blogpart" id="blog">` +
-    `<div class="btools"><h3 class="sub" id="blog-title">${tile("page", "cyan", "s")}<span>${more > 0 ? "Latest posts" : "Blog"}</span></h3>` +
+    `<div class="btools"><h3 class="sub" id="blog-title">${tile("page", "indigo", "s")}<span>${more > 0 ? "Latest posts" : "Blog"}</span></h3>` +
     `<span class="btools__keys">` +
     button({ href: "/blog/feed.xml", label: "RSS feed", icon: "rss", iconFirst: true, size: "s", tone: "paper" }) +
     button({ href: "/blog/", label: "See all", icon: "arrow", size: "s", tone: "paper" }) +
@@ -337,7 +337,7 @@ export function postPage(content: SiteContent, e: Entry): string {
     // title, its line, the text, the way on
     deepBand(
       deepHead({
-        tone: "cyan",
+        tone: "indigo",
         icon: "page",
         crumbs: [{ label: "Blog", href: "/blog/" }],
         aside: `${e.minutes} min read`,
@@ -370,7 +370,7 @@ export function retiredDocPage(content: SiteContent, r: RetiredDoc): string {
   return (
     `<div class="page page--retired">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "docs", title: r.title, tone: "cyan", icon: "page" }) +
+    pageHead({ kicker: "docs", title: r.title, tone: "indigo", icon: "page" }) +
     `<p class="retired retired--page"><span class="retired__tag">Retired</span><span>${esc(r.project)} is retired. YUKI replaces it.</span></p>` +
     `<p class="retired__go">${button({ href: to ? to.url : "/docs/", label: to ? to.title : "Docs", icon: "arrow", size: "m" })}</p>` +
     `</div></div>`

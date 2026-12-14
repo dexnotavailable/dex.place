@@ -2053,3 +2053,38 @@ test("Round 72 P52: Strict 0-deg flat-2D NB3 Hall Moon Gate diorama & Offering P
   const activeNewels = w.pieces.filter((p) => p.kind === "court.newel" && (p.minLevel ?? 0) < 50);
   assert.equal(activeNewels.length, 0, `P52 colliding ring court.newel boxes retired cleanly (got ${activeNewels.length})`);
 });
+
+test("Round 73 P53: Fine-1:1 Hall Hanko 2.5D curio+counter split, Moon Gate karst vista & upgraded East Prow props", () => {
+  const partsRoot = new URL("../../../../../public/art/parts/", import.meta.url);
+  for (const base of ["hall-hanko-curio-cabinet/", "hall-hanko-counter-flat/", "hall-moongate-diorama-flat/"]) {
+    const dir = new URL(base, partsRoot);
+    assert.ok(existsSync(new URL("manifest.json", dir)), `P53 ${base}manifest.json exists`);
+    const buf = readFileSync(new URL("00.webp", dir));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `P53 ${base}00.webp is RIFF`);
+    assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `P53 ${base}00.webp is lossless VP8L`);
+    assert.equal(buf.includes(Buffer.from("EXIF")), false, `P53 ${base}00.webp has 0 EXIF`);
+  }
+
+  const w = buildWorld();
+  // 1. 2.5D Hanko Desk layering: curio cabinet BEFORE hanko, carved dark-lacquer counter AFTER hanko, procedural hall.desk suppressed via minLevel>=99
+  const cabIdx = w.sprites.findIndex((s) => s.id === "hall-hanko-curio-cabinet-art");
+  const hankoIdx = w.sprites.findIndex((s) => s.id === "hanko");
+  const ctrIdx = w.sprites.findIndex((s) => s.id === "hall-hanko-counter-art");
+  const deskPc = w.pieces.find((p) => p.kind === "hall.desk");
+  assert.ok(cabIdx >= 0 && hankoIdx > cabIdx && ctrIdx > hankoIdx, `P53 2.5D Hanko layering: curio(${cabIdx}) < hanko(${hankoIdx}) < counter(${ctrIdx})`);
+  assert.ok(deskPc && (deskPc.minLevel ?? 0) >= 99, "P53 procedural Bayer hall.desk retired via minLevel>=99");
+
+  // 2. Upgraded East Prow painters (court.bench, court.lanternpillar, court.leap, court.flags) render crisp non-empty art
+  for (const [kind, p] of [
+    ["court.bench", { w: 120 }],
+    ["court.lanternpillar", { h: 160, lit: true, s: 1 }],
+    ["court.leap", { w: 140 }],
+    ["court.flags", { w: 130, h: 120, n: 6, frame: 2 }],
+  ]) {
+    const buf = new IdxBuf(260, 260);
+    painter(kind).paint(ctxFor(buf, 1, 90, 200, 7919), p);
+    let px = 0;
+    for (let i = 0; i < buf.px.length; i++) if (buf.px[i] !== 0) px++;
+    assert.ok(px >= 1200, `P53 upgraded ${kind} paints rich detail (${px} px)`);
+  }
+});

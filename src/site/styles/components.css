@@ -162,6 +162,7 @@ html:not(.js) [data-copy] { display: none; }
 .tile--mint { --tile-bg: var(--mint); }
 .tile--magenta { --tile-bg: var(--magenta); --px-b: var(--yellow); }
 .tile--cyan { --tile-bg: var(--cyan); }
+.tile--indigo { --tile-bg: var(--indigo); color: #fff; }
 .tile--paper { --tile-bg: var(--panel-2); color: var(--fg); }
 .tile--ink { --tile-bg: var(--sunk); color: var(--yellow); }
 
@@ -194,6 +195,7 @@ html:not(.js) [data-copy] { display: none; }
 .sh--mint { --tone: var(--mint); }
 .sh--magenta { --tone: var(--magenta); }
 .sh--cyan { --tone: var(--cyan); }
+.sh--indigo { --tone: var(--indigo); }
 .sh__kicker {
   display: flex;
   align-items: center;

@@ -706,7 +706,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // + unbroken gallery spine (0 stray blue corner notch under See all ->); ST2 scrollCold zero-reflow guards
   assert.match(winSrc, /const GORGE_LAKE: Rgb\[\] = \[\[160, 218, 236\]/);
   assert.match(winSrc, /mist: \{ y: 0\.75, h: 0\.06, before: 5, dens: 0\.24, alpha: 0\.48, tint: \[142, 206, 232\] \}/);
-  assert.match(winSrc, /img: ART\.arch, scale: 1, fit: 0\.32, x: 0\.63, y: 0\.805, ay: 1\.0, reflect: true, clipWater: true/);
+  assert.match(winSrc, /img: ART\.arch, scale: 1, fit: 0\.32, x: 0\.54, y: 0\.805, ay: 1\.0, reflect: true, clipWater: true/);
   assert.match(winSrc, /const clipW = !!pc\.clipWater && !win\.fore && waterY > 0;/);
   assert.match(bandsCss, /\.band--gallery \[data-stitch\] \{ margin-inline: 0; \}/);
   assert.match(bandsCss, /\[data-scene="isles"\] \.band__world \{ --rm-foot: rgb\(28 92 146\); \}/);
@@ -744,7 +744,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // Round 24 guards: ST1 organic gorge bridge (/art/parts/rock-gorge-bridge/00.webp) + pixel-locked dx cliff & terrace
   // abutments across isles/palace/door (0 mid-air vertical stone cutoffs); ST2 box-free minimal floating navbar
   // (.hdr__mark & .hdr__slot transparent/borderless, onLight lacquer Enso + 1px paper shadow, de-boxed nav/chips/tiles/buttons)
-  assert.match(winSrc, /arch: "\/art\/parts\/rock-gorge-bridge\/00\.webp"/);
+  assert.match(winSrc, /arch: "\/art\/site\/rock-gorge-bridge\/00\.webp"/);
   assert.match(winSrc, /function pieceScaleMul\(/);
   assert.match(winSrc, /img: ART\.terraceW, scale: 0\.16, fit: 0\.14, x: 0\.46, dx: -156/);
   assert.match(winSrc, /img: ART\.terraceE, scale: 0\.25, fit: 0\.18, x: 0\.50, dx: 246/);
@@ -1578,7 +1578,7 @@ test("Round 68 ST47: full-VH home bands, trimmed 02 overhang, bright YUKI media 
   assert.match(pbanCss, /\.pban\[data-pcard="yuki"\] \.pban__scrim \{ display: none; \}/);
   assert.match(ykCss, /\.dlf__art--yuki \{[^}]*background: #d8e5f3;/);
   assert.match(cardArtTs, /class="cart__shot"[^>]*loading="eager"/);
-  assert.match(mainTs, /querySelectorAll<HTMLImageElement>\("\.dlf__shot, \.cart__shot"\)/);
+  assert.match(mainTs, /querySelectorAll<HTMLImageElement>\("\.dlf__shot, \.cart__shot, \.pban__img, \.pban__back"\)/);
   assert.ok(downloadsPage().includes('/site/yuki/cube-portrait.webp'));
   assert.doesNotMatch(downloadsPage(), /app-workspace\.webp/);
 
@@ -1785,7 +1785,7 @@ test("Round 71 ST53: clipped palace/door terraces, Math.min Walker hooves, isles
   // S-HUNT-71-05, 06, 07: Math.min mistCutY (0.74 mobile / 0.78 desktop), pine mist.before=3 + narrowPine 0.5x lifted to y=0.76, scroll-paused warmNext & prewarmNext
   assert.match(winTs, /Math\.min\(walker\[1\] \+ Math\.round\(win\.walker\.height \* cutFrac\)/);
   assert.equal(SCENES.pine.mist?.before, 5, "SCENES.pine draws opaque mistBand over karstSpires & duskPine clipY");
-  assert.match(winTs, /const narrowPine = win\.W < 320 && pc\.kind === "op\.pine"/);
+  assert.match(winTs, /const narrowPine = \(win\.W < 320 \|\| win\.H <= 210\) && pc\.kind === "op\.pine"/);
   assert.match(winTs, /if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(220\)\) \{\s*void whenScrollIdle\(220\)\.then\(warmNext\);/);
 });
 
@@ -1825,7 +1825,7 @@ test("Round 72 ST55: pure-GPU rasterImgArt (0 getImageData), scroll-deferred nea
   assert.match(winTs, /if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(Math\.max\(260, procGap\)\)\) \{\s*void whenScrollIdle\(procGap\)\.then\(sendProcedural\);/, "sendProcedural defers painterWorker() while scrolling");
   assert.match(winTs, /const pendingNear = new Set<Win>\(\);/, "below-the-fold near(150%) defers apply/paint while scrolling");
   assert.match(mainTs, /void import\("\.\/motion\/sky\.ts"\)\.catch\(\(\) => undefined\);/, "main.ts pre-imports sky.ts calmly after load");
-  assert.match(mainTs, /whenScrollIdle\(220\)\.then\(\(\) => m\.initSky\(reduced\)\)/, "main.ts defers initSky(reduced) while actively wheel-scrolling");
+  assert.match(mainTs, /afterMark\(\)\.then\(\(\) => import\("\.\/motion\/sky\.ts"\)\)\.then\(\(m\) => m\.initSky\(reduced\), failed\("sky"\)\);/, "main.ts mounts initSky immediately so deferUnseenVisible paints <0.3ms backdrops with 0 blank windows during scroll");
   assert.match(winTs, /if \(win\.seen && mist && scene\.mist && i === scene\.mist\.before\)/, "deferUnseenVisible skips heavy mistMask CPU loop while flying past");
   assert.match(winTs, /if \(win\.seen && !win\.edgeless\) ctx\.drawImage\(edge\(win\), 0, 0\);/, "deferUnseenVisible skips holeMask edge loop while flying past");
   assert.match(winTs, /if \(!win\.seen\) \{\s*if \(moving\) \{\s*deferUnseenVisible\(win\);/, "onScreen always defers unseen bands behind <0.3ms backdrop while moving");
@@ -1846,7 +1846,7 @@ test("Round 72 ST55: pure-GPU rasterImgArt (0 getImageData), scroll-deferred nea
   assert.equal(SCENES.door.mist?.before, 4, "SCENES.door mist draws over tall terraces");
   assert.equal(SCENES.door.wide?.mist?.before, 7, "SCENES.door.wide mist draws over all 5 terraces");
   assert.equal(SCENES.pine.mist?.before, 5, "SCENES.pine mist draws over karstSpires & duskPine");
-  assert.equal(SCENES.pine.pieces.find((p) => p.img?.includes("bg-karst-spires-a"))?.clipY, 0.85, "SCENES.pine karstSpires clips 3px bottom bar");
+  assert.ok((SCENES.pine.pieces.find((p) => p.img?.includes("bg-karst-spires-a"))?.clipY ?? 1) <= 0.87, "SCENES.pine karstSpires clips 3px bottom bar");
   assert.equal(SCENES.palace.wide?.pieces.filter((p) => p.kind === "op.mistbank").length, 5);
   assert.equal(SCENES.door.wide?.pieces.filter((p) => p.kind === "op.mistbank").length, 5);
 });
@@ -1879,4 +1879,62 @@ test("Round 72 ST56: neutral hdr progress fallback, cyan Gallery & tone-matched 
   const dexcodeHtml = retiredProjectPage(RETIRED[0]);
   assert.match(dexcodeHtml, /class="dh__win"/, "retiredProjectPage frames a compact right .dh__win");
   assert.match(dexcodeHtml, /class="btn btn--yk btn--m"/, "retiredProjectPage uses crisp bordered .btn--yk CTA");
+});
+
+test("Round 73 ST57: immediate initSky + .pban__img/.pban__back pre-decode (0 blank windows), live post-ripples compactSkyMist flank tiling, isles.wide x=0.54 framing & 0.5x fine-sprite area downsample", async () => {
+  const mainTs = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  const { SCENES } = await import("./motion/windows.ts");
+
+  // S-HUNT-73-01: immediate initSky (routes through <0.3ms deferUnseenVisible while moving) + pre-decode .pban__img/.pban__back
+  assert.match(mainTs, /afterMark\(\)\.then\(\(\) => import\("\.\/motion\/sky\.ts"\)\)\.then\(\(m\) => m\.initSky\(reduced\), failed\("sky"\)\);/);
+  assert.match(mainTs, /\.dlf__shot, \.cart__shot, \.pban__img, \.pban__back/);
+
+  // S-HUNT-73-02: compactSkyMist flank tiling runs inside the post-ripples pass where SCENES.sky op.mistbank actually draws, raised to 0.778
+  const postIdx = winTs.indexOf("if (scene.water) ripples(win, tt");
+  assert.ok(postIdx > 0, "ripples() boundary found");
+  assert.match(winTs.slice(postIdx), /if \(!!scene\.walker && H < 240 && W > 260 && pc\.kind === "op\.mistbank"\)/, "compactSkyMist flank tiling executes in post-ripples pass");
+  assert.match(winTs, /compactSkyMist\s*\?\s*0\.778/);
+
+  // S-HUNT-73-04: cool weathered slate-limestone site rock-gorge-bridge + SCENES.isles.wide shifted to x=0.54 (pillar dx=172)
+  const { existsSync } = await import("node:fs");
+  const bridgeUrl = new URL("../../public/art/site/rock-gorge-bridge/00.webp", import.meta.url);
+  assert.ok(existsSync(bridgeUrl), "public/art/site/rock-gorge-bridge/00.webp exists");
+  assert.equal(readFileSync(bridgeUrl).subarray(12, 16).toString("ascii"), "VP8L");
+  assert.ok(SCENES.isles.wide?.pieces.some((p) => p.img === "/art/site/rock-gorge-bridge/00.webp" && p.x === 0.54), "SCENES.isles.wide harmonized arch shifted to x=0.54");
+  assert.ok(SCENES.isles.wide?.pieces.some((p) => p.img?.includes("rock-pillar") && p.x === 0.54 && p.dx === 172), "SCENES.isles.wide pillar shifted to x=0.54, dx=172");
+
+  // S-HUNT-73-07: pure-GPU area downsample + 3x alpha stamp covers 0.5x fine <=520w assets (drumTop, karstFar, karstSpires)
+  assert.match(winTs, /if \(\(s < 0\.45 \|\| \(s <= 0\.5 && nw <= 520\)\) && \(w < nw \|\| h < nh\)\)/);
+  assert.match(skyTs, /\(scaleRatio < 0\.45 \|\| \(scaleRatio <= 0\.5 && img\.naturalWidth <= 520\)\)/);
+});
+
+test("Round 73 ST58: SCENES.pine lowered mist (y=0.835) + H<=210 narrowPine, tightened SCENES.door clipY=0.852 & 5-tone indigo parity for Docs & Blog", async () => {
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const compCss = readFileSync(new URL("./styles/components.css", import.meta.url), "utf8");
+  const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+  const bandsCss = readFileSync(new URL("./styles/bands.css", import.meta.url), "utf8");
+  const { SCENES } = await import("./motion/windows.ts");
+  const { NAV } = await import("./data/nav.ts");
+
+  // S-HUNT-73-05: SCENES.pine mist lowered below pine boughs (y=0.835) & narrowPine includes H<=210 for 390x844 /blog/
+  assert.equal(SCENES.pine.mist?.y, 0.835, "SCENES.pine mist starts at 0.835 below pine needle boughs");
+  assert.equal(SCENES.pine.pieces.find((p) => p.img?.includes("bg-karst-spires-a"))?.clipY, 0.868);
+  assert.match(winTs, /const narrowPine = \(win\.W < 320 \|\| win\.H <= 210\) && pc\.kind === "op\.pine"/);
+
+  // S-HUNT-73-06: SCENES.door & door.wide tighten terrace clipY to 0.838 inside 0.798..0.836 opaque mist + dome crests under outer pavilions (0.16 / 0.84)
+  for (const t of [...SCENES.door.pieces, ...(SCENES.door.wide?.pieces ?? [])].filter((p) => p.img?.includes("palace-terrace-"))) {
+    assert.equal(t.clipY, 0.838, "SCENES.door terraces clip at 0.838 inside opaque morning mist");
+  }
+  assert.equal(SCENES.door.mist?.y, 0.798);
+  assert.ok(SCENES.door.wide?.pieces.some((p) => p.kind === "op.mistbank" && p.x === 0.16) && SCENES.door.wide?.pieces.some((p) => p.kind === "op.mistbank" && p.x === 0.84));
+
+  // S-HUNT-73-08: 5 distinct section tones across NAV (yellow / mint / cyan / magenta / indigo) + indigo CSS tokens
+  assert.equal(NAV.find((n) => n.id === "gallery")?.tone, "cyan");
+  assert.equal(NAV.find((n) => n.id === "docs")?.tone, "indigo");
+  assert.equal(NAV.find((n) => n.id === "blog")?.tone, "indigo");
+  assert.match(compCss, /\.tile--indigo \{ --tile-bg: var\(--indigo\); color: #fff; \}/);
+  assert.match(pagesV2, /\.dh--indigo \{ --tone: var\(--indigo\); --tone-d: var\(--indigo-d\);/);
+  assert.match(bandsCss, /\.ftr__chip:has\(\.tile--indigo\)/);
 });

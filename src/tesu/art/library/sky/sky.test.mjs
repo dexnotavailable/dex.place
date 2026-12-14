@@ -5650,10 +5650,55 @@ test("Round 72 A10: Wide organic sunPath Gaussian falloff & Western Pass bay-mou
   for (const token of [
     "float hw = mix(64.0, 340.0, smoothstep(0.05, 1.6, r)) * (0.78 + 0.48 * sunWave);",
     "sunPath = exp(-dxs * dxs * 1.4) * uSunW.z;",
-    "float westGate = 1.0 - smoothstep(3800.0, 4280.0, x3) * smoothstep(0.92, 1.18, r);",
+    "float westGate = 1.0 - smoothstep(0.90, 0.985, r);",
     "if (uStill > 0.8 && westGate > 0.01 && westDist < 980.0)",
     "c = mix(mix(uBody, uShallow, 0.52), c, smoothstep(0.08, 0.90, wAlpha));",
   ]) {
     assert.ok(atmosSrc.includes(token), `atmos.ts missing R72 sunPath / Western Pass westGate feather contract: ${token}`);
   }
+});
+
+test("Round 73 A11: West Shore foreground water eliminates 90-deg x-ray op.rock cutoff & adds islet/ford capillary meniscus", () => {
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  for (const token of [
+    "float westGate = 1.0 - smoothstep(0.90, 0.985, r);",
+    "else if (uStill > 0.8 && r >= 0.95 && westDist < 24.0)",
+    "float wToe = smoothstep(0.0, 16.0, westDist + wToeN);",
+    "float westLap = (1.0 - smoothstep(0.0, 92.0, westDist + westWob)) * smoothstep(0.94, 1.04, r);",
+    "float menGlint = (1.0 - smoothstep(0.0, 1.8 * uCell, dLocal))",
+    "if (uLip.y <= 0.0 && !isActor && dPlay >= 2.0 * uCell && dPlay < 48.0 * uCell && a0 > 0.5 && wideK < 0.6)",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R73 West Shore / meniscus contract: ${token}`);
+  }
+});
+
+test("Round 73 A12: op.bank shelf/outcrop, limeChunk & op.shore/op.scree match 1:1 cool stratified limestone (0 TV-static gravel or neon mud bars)", async () => {
+  const bankSrc = readFileSync(new URL("../opening/bank.ts", import.meta.url), "utf8");
+  const faceSrc = readFileSync(new URL("../opening/face.ts", import.meta.url), "utf8");
+  const rockSrc = readFileSync(new URL("../opening/rock.ts", import.meta.url), "utf8");
+  assert.ok(bankSrc.includes("k.crag = true;"), "bank.ts enables sculpted karst crag mode on shelf & outcrop");
+  const cragCount = (bankSrc.match(/\.crag = true/g) ?? []).length;
+  assert.ok(cragCount >= 12, `expected shelfBody, stackBody & outcropBody to enable k.crag = true (got ${cragCount})`);
+  assert.ok(faceSrc.includes("const strata = face(lx * 1.08 + s0 * 1.3"), "face.ts limeChunk blends unified 1:1 face() limestone strata");
+  assert.ok(!faceSrc.includes("if (sb - lx < 1.1 || (k.water === undefined && F - ly < 1.05)) { b.set(x, y, P.karst[8"), "face.ts limeChunk must not stamp hard 1px black box outline");
+  const shoreScreeSrc = rockSrc.slice(rockSrc.indexOf("export const shore ="), rockSrc.indexOf("export const pool ="));
+  assert.ok(shoreScreeSrc.length > 2000, "located op.shore + op.scree slice in rock.ts");
+  assert.ok(!shoreScreeSrc.includes("P.stone[2]!") && !shoreScreeSrc.includes("P.jade[1]!"), "rock.ts op.shore/op.scree must not paint 1px P.stone static gravel or neon P.jade[1] mud bars");
+  // Paint op.shore apron directly and verify cool P.karst cobbles with 0 P.stone static & 0 P.jade[1] neon bars
+  await import("../opening/index.ts");
+  const buf = new IdxBuf(360, 48, 220, -40, 1);
+  painter("op.shore").paint(ctxFor(buf, 1, 0, 0, 7919 * 3010), {
+    w: 787, end: 662, walk: [-768, 163, -288, 96, 96, 48, 490, 34, 672, 0],
+  });
+  const karstSet = new Set(P.karst);
+  const stoneSet = new Set(P.stone);
+  let karstPx = 0, stonePx = 0, neonJade = 0;
+  for (const v of buf.px) {
+    if (karstSet.has(v)) karstPx++;
+    if (stoneSet.has(v)) stonePx++;
+    if (v === P.jade[1]) neonJade++;
+  }
+  assert.equal(stonePx, 0, `op.shore apron must paint 0 warm P.stone TV-static specks (got ${stonePx})`);
+  assert.equal(neonJade, 0, `op.shore apron must paint 0 neon P.jade[1] horizontal stripes (got ${neonJade})`);
+  assert.ok(karstPx > 2400, `op.shore apron must paint rich 1:1 cool P.karst limestone strata & cobbles (got ${karstPx})`);
 });

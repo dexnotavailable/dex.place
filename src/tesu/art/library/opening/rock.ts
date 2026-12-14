@@ -351,8 +351,10 @@ function build(p: RockP, seed: number): Built {
       if (p.water !== undefined && y > p.water + 6) continue;
       // nor where a fall spills over the lip
       if (p.bare) { let wet = false; for (let i = 0; i + 1 < p.bare.length; i += 2) if (x >= p.bare[i]! && x <= p.bare[i + 1]!) wet = true; if (wet) continue; }
-      if (k < 0.34 * veg && patch > 0.5) plants.push({ kind: "bush", x, y: y + capH * 0.5, r: (4 + rr * 12 * rich) * (0.5 + (patch - 0.5) * 2), seed: sd });
-      else if (k < 0.6 && patch > 0.3) plants.push({ kind: "strand", x, y: y + capH * 0.6, r: 6 + rr * 34 * rich * rich, seed: sd });
+      // Round 73 (W-HUNT-73-02a): Keep paved `cap === "path"` road lips clean of crushed green broccoli balls under gate plinths!
+      if (k < 0.34 * veg && patch > 0.5) {
+        if ((p.cap ?? "grass") !== "path") plants.push({ kind: "bush", x, y: y + capH * 0.5, r: (4 + rr * 12 * rich) * (0.5 + (patch - 0.5) * 2), seed: sd });
+      } else if (k < 0.6 && patch > 0.3) plants.push({ kind: "strand", x, y: y + capH * 0.6, r: 6 + rr * 34 * rich * rich, seed: sd });
     }
     // ledges: where the band below a bedding plane stands out, soil collects; plant there
     // (round 3: sparser; the green caps on the chunks' ledges already carry the green, plants are
@@ -374,10 +376,11 @@ function build(p: RockP, seed: number): Built {
         if (p.fadeY !== undefined && ledge > p.fadeY + (p.fadeH ?? 80) * 0.2) break;
         if (r() > veg * 0.55 * rich) continue;
         const k = r();
-        // Round 71/72 (W-HUNT-71-02 / W-HUNT-72-01): Never spawn detached procedural broccoli `pine` stamps on vertical cliff rock
+        // Round 71/72/73 (W-HUNT-73-02a): Never spawn detached procedural broccoli `pine` or dangling lollipop `bush`
+        // stamps on sheer vertical cliff faces; replace vertical-ledge bushes with low seam-hugging grass tufts
         // (consume the exact RNG draws to preserve bit-identical downstream plant layout!)
         if (k < 0.12 && rich > 0.65) { r(); r(); continue; }
-        else if (k < 0.72) plants.push({ kind: "bush", x, y: ledge + 1, r: 4 + r() * 10 * rich, seed: Math.floor(r() * 1e6) });
+        else if (k < 0.72) { const rr2 = r(); const sd2 = Math.floor(r() * 1e6); plants.push({ kind: "tuft", x, y: ledge, r: 2.2 + rr2 * 3.2 * rich, seed: sd2 }); }
         else plants.push({ kind: "tuft", x, y: ledge, r: 3 + r() * 5, seed: Math.floor(r() * 1e6) });
       }
     }
@@ -1230,7 +1233,11 @@ export const shore = definePainter<ShoreP>("op.shore", {
         const gx = q.x0 + 3 + r() * (q.x1 - q.x0 - 6), ln = 3 + r() * 9;
         if (d >= 0.3) grass(c, gx, chunkTop(q, gx) + 1.5, ln, (r() - 0.45) * 0.9, (r() - 0.4) * 1.1, r());
       }
-      if (r() < 0.6 && d >= 0.3) clump(c, q.x0 + (q.x1 - q.x0) * (0.2 + 0.6 * r()), chunkTop(q, (q.x0 + q.x1) / 2) - 2, 3 + r() * 4, P.moss.slice(2, 7), P.pine.slice(1), 0.5, seed + Math.round(q.x0 * 7), 0.8);
+      // (Round 73 W-HUNT-73-04) Soft alpine moss-grass spray instead of flat-bottomed round green ovals
+      if (r() < 0.6 && d >= 0.3) {
+        const tx = q.x0 + (q.x1 - q.x0) * (0.2 + 0.6 * r()), ty = chunkTop(q, (q.x0 + q.x1) / 2) + 1;
+        for (let b2 = 0; b2 < 5; b2++) grass(c, tx + (b2 - 2) * 1.8, ty, 3.5 + r() * 5.5, (b2 - 2) * 0.22 + (r() - 0.5) * 0.3, (r() - 0.45) * 0.8, r());
+      }
     }
     // the bank's blocks, carrying the walk line on their tops under a cap of turf: each its own
     // block (a joint, a notch where they meet), the nearer, lower ones standing in front
@@ -1262,8 +1269,8 @@ export const shore = definePainter<ShoreP>("op.shore", {
         for (let s = 0; s < ln; s += 0.5) dot(c, sx + Math.sin(s / 3 + x) * 0.8, top(sx) + 5 + s, s < ln * 0.5 ? P.moss[5]! : P.moss[6]!);
       }
     }
-    // the mud where the ground runs out under the jetty: wet earth, darker toward the water, a
-    // bright line where the lake laps it; pebbles in clusters on it
+    // (Round 73 W-HUNT-73-04) Cool weathered limestone shingle & damp mossy rock apron under the jetty's first
+    // piles: replaces warm brown mud + 1px TV-static gravel with crisp 1:1 faceted limestone cobbles (P.karst)!
     {
       const b = c.buf;
       const X0 = Math.max(b.ox, Math.floor(c.X(e * 0.4))), X1 = Math.min(b.x1, Math.ceil(c.X(e * 1.08)));
@@ -1276,25 +1283,29 @@ export const shore = definePainter<ShoreP>("op.shore", {
           if (ly < -H) continue;
           if (inChunk(C, lx, ly) || (lx < A3.x1 + 2 && inChunk(A3, lx, ly))) continue;
           const s = ly + H;
+          const nStrata = vnoise((lx * 0.85 + ly * 0.45) / 10, ly / 3.2, seed + 36);
           let col: number;
-          if (ly > 0.5) col = P.umber[3]!;
-          else if (ly > -0.5) col = vnoise1(lx / 5, seed + 34) > 0.4 ? P.jade[1]! : P.umber[2]!;
-          else if (s < 1) col = P.earth[3]!;
-          else if (-ly < 2.5 + 1.5 * vnoise1(lx / 6, seed + 35)) col = P.umber[2]!;
-          else col = vnoise(lx / 9, ly / 3, seed + 36) > 0.55 ? P.earth[5]! : P.earth[4]!;
+          if (ly > 0.5) col = P.karst[8]!;
+          else if (ly > -0.5) col = vnoise1(lx / 5.5, seed + 34) > 0.58 ? P.jade[3]! : P.karst[8]!;
+          else if (s < 1.2) col = nStrata > 0.56 ? P.moss[4]! : P.karst[4]!;
+          else if (-ly < 2.2 + 1.5 * vnoise1(lx / 6, seed + 35)) col = P.karst[7]!;
+          else col = nStrata > 0.62 ? P.karst[5]! : nStrata < 0.28 ? P.pine[3]! : P.karst[6]!;
           b.set(x, y, col);
         }
       }
-      for (let x = e * 0.42; x < e * 1.02; x += 1.4 + r() * 3.5) {
-        const dens = vnoise1(x / 21, seed + 37);
-        if (r() > dens * 1.1) continue;
+      // Crisp 1:1 faceted cool-limestone cobbles (R = 2.0..4.4px, lit upper-left bevel + cool slate underside, 0 1px static!)
+      for (let x = e * 0.44; x < e * 1.00; x += 6.5 + r() * 8.5) {
+        const dens = vnoise1(x / 24, seed + 37);
+        if (r() > dens * 1.05) continue;
         const H = mudH(x);
-        if (H < 1.5) continue;
-        const R = 0.8 + r() * 2.2 * dens, py = -H + 0.5 + r() * Math.min(H - 1, 6);
-        for (let oy = -R; oy <= 0.2; oy += 0.5) for (let ox = -R * 1.3; ox <= R * 1.3; ox += 0.5) {
-          if ((ox / (R * 1.3)) ** 2 + (oy / R) ** 2 > 1) continue;
-          const lit = (-0.62 * ox - 0.78 * oy) / R;
-          dot(c, x + ox, py + oy, oy > -0.5 ? P.earth[5]! : lit > 0.45 ? P.stone[2]! : lit > -0.2 ? P.stone[4]! : P.stone[5]!);
+        if (H < 2.5) continue;
+        const R = 2.0 + r() * 2.4 * (0.6 + 0.4 * dens);
+        const py = -H + 1.4 + r() * Math.min(H - 2, 5.5);
+        for (let oy = -R; oy <= 0.6; oy += 0.5) for (let ox = -R * 1.45; ox <= R * 1.45; ox += 0.5) {
+          const rx = ox / (R * 1.45), ry = oy / R;
+          if (rx * rx + ry * ry > 1 + 0.14 * (vnoise1((x + ox) / 3, seed + 39) - 0.5)) continue;
+          const lit = (-0.65 * rx - 0.76 * ry);
+          dot(c, x + ox, py + oy, oy > 0.0 ? P.karst[8]! : lit > 0.48 ? P.karst[3]! : lit > 0.05 ? P.karst[4]! : lit > -0.35 ? P.karst[6]! : P.karst[7]!);
         }
       }
     }
@@ -1333,14 +1344,14 @@ export const shore = definePainter<ShoreP>("op.shore", {
           if (ly < -H) continue;
           const sdp = ly + H;
           let col: number;
-          // a lit lip of earth and moss, the shelf's face of wet earth with roots and stones in it,
-          // darker toward the water, a broken bright line where the lake laps it
-          if (ly > -0.5) col = vnoise1(lx / 5, sd + 4) > 0.45 ? P.jade[1]! : P.pine[5]!;
-          else if (sdp < 1) col = lip || vnoise1(lx / 6, sd + 5) > 0.45 ? P.earth[2]! : P.moss[3]!;
-          else if (sdp < 2.6 && vnoise1(lx / 3, sd + 6) > 0.4) col = vnoise1(lx / 7, sd + 9) > 0.5 ? P.moss[4]! : P.moss[5]!;
-          else if (-ly < 2 + 1.5 * vnoise1(lx / 6, sd + 7)) col = P.pine[5]!;
-          else if (hash(Math.floor(lx / 2), Math.floor(ly / 2), sd + 10) < 0.06) col = P.stone[3]!;
-          else col = vnoise(lx / 7, ly / 2.5, sd + 8) > 0.62 ? P.earth[5]! : sdp < 5 ? P.earth[3]! : P.earth[4]!;
+          // (Round 73 W-HUNT-73-04) Stratified cool weathered limestone toe ledges & soft moss cushions
+          // matching op.rock & wpass-hero-crag-pine (replaces warm mud bars & neon P.jade[1] horizontal stripes!)
+          const sn = vnoise((lx * 0.85 + ly * 0.45) / 8.5, ly / 2.8, sd + 8);
+          if (ly > -0.5) col = vnoise1(lx / 5.5, sd + 4) > 0.62 ? P.jade[3]! : P.karst[8]!;
+          else if (sdp < 1.2) col = lip || vnoise1(lx / 6, sd + 5) > 0.48 ? P.moss[3]! : P.karst[3]!;
+          else if (sdp < 2.8 && vnoise1(lx / 3.4, sd + 6) > 0.42) col = vnoise1(lx / 7, sd + 9) > 0.5 ? P.moss[4]! : P.moss[5]!;
+          else if (-ly < 2 + 1.5 * vnoise1(lx / 6, sd + 7)) col = P.karst[8]!;
+          else col = sn > 0.64 ? P.karst[4]! : sn > 0.36 ? P.karst[6]! : P.karst[7]!;
           b.set(x, y, col);
         }
       }
@@ -1486,8 +1497,8 @@ function paintTalus(c: PaintCtx, T: Talus): void {
     for (let x = X0; x < X1; x++) {
       const lx = LX(c, x);
       if (!inTalus(T, lx, ly)) {
-        // the lake lapping its water side: a broken line of light on the water, one px off it
-        if (ly > 1 && lx < xl && xl - lx <= 1.05 && vnoise1(ly / 2.3, s + 30) > 0.52) b.set(x, y, ly < T.D * 0.5 ? P.jade[1]! : P.jade[2]!);
+        // the lake lapping its water side: subtle muted sky-jade/wet-slate contact (zero neon cyan bar)
+        if (ly > 1 && lx < xl && xl - lx <= 1.05 && vnoise1(ly / 2.8, s + 30) > 0.62) b.set(x, y, ly < T.D * 0.5 ? P.jade[3]! : P.karst[6]!);
         continue;
       }
       // the shade between and behind the blocks: dark, wet toward the water side
@@ -1564,16 +1575,17 @@ export const scree = definePainter<ScreeP>("op.scree", {
       // different depths (Dex's sketch): a tall block fallen upright against the lip, a broad slab
       // fallen aslant behind a small one, a squat cube, the nearest a long low ledge and a narrow
       // stone; green only on the top ledges, each casting its shadow down and to the right
-      [0.44, 0.86, 0.02, 2.5, -0.02, 0.4, 0.04],
+      // (Round 73 W-HUNT-73-04) Natural battered limestone talus proportions (eliminates tall vertical 8-bit dominoes!)
+      [0.44, 0.88, 0.02, 1.85, -0.06, 0.4, 0.04],
       [-0.06, 0.62, 0.12, 0.85, 0.17, 0.52, 0.06],
-      [0.66, 1.08, 0.24, 1.3, -0.1, 0.62, 0.1],
-      [-0.08, 0.38, 0.46, 1.7, 0.05, 0.78, 0.12],
-      [-0.2, 0.6, 0.8, 1.05, 0.02, 0.9, 0.2],
-      [0.5, 0.68, 0.94, 1.15, -0.14, 0.95, 0.24],
+      [0.64, 1.08, 0.24, 1.15, -0.14, 0.62, 0.1],
+      [-0.08, 0.42, 0.46, 1.32, 0.08, 0.78, 0.12],
+      [-0.2, 0.6, 0.8, 0.96, 0.03, 0.9, 0.2],
+      [0.48, 0.70, 0.94, 0.98, -0.16, 0.95, 0.24],
     ];
     const ks: LimeChunk[] = plan.map(([a, q, bs, hs, tl, z, sh], i) => {
       const base = D * bs, x0 = W * a + (r() - 0.5) * 6, x1 = W * q + (r() - 0.5) * 6;
-      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh + 0.08, cap: i % 3 === 1 ? 1.5 : 2.8 + r() * 2.5, water: base, round: i % 2 ? 0.55 : 0.28, flat: i === 4, seed: seed + 100 + i * 17 };
+      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh + 0.06, cap: i % 3 === 1 ? 1.5 : 2.5 + r() * 2.2, water: base, round: i % 2 ? 0.68 : 0.45, flat: i === 4, seed: seed + 100 + i * 17 };
     });
     // stones half sunk off the west sides, in the open water
     for (const [a, bs, sw, sh] of [[-0.3, 0.08, 13, 5], [-0.27, 0.36, 9, 4], [-0.36, 0.84, 16, 6]] as const) {

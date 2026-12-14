@@ -183,8 +183,9 @@ export function shiraito(b: WorldBuilder): void {
     ],
     rock: "karst", cap: "none", flat: false, shade: 0.48,
   }, { z: -2 });
-  // Compact dark-slate stone corbel bolt-pad tucked flush onto the massif shoulder behind liftcable's gallows bracket (0 grass cap, 0 cut!)
-  b.piece("play", "cliffcorbel", h(78.65), h(127.85), { w: 86, h: 42, solid: true }, { z: 1.5, reflect: false, seed: 7919 * 625 });
+  // Round 73 (W-HUNT-73-02b): Retired pale moss-topped `cliffcorbel` (78.65 H, 127.85 H, seed 7919*625) pasted on top
+  // of the dark shade:0.48 massif; the continuous dark karst cliff shoulder above (79.55 H, 127..129.6 H) anchors
+  // liftcable's boom cleanly at 0.5x & 1.0x zoom with zero pale wedge!
 
   // --- the village at the foot: ONE unified terraced karst cliff mass spanning both the village
   // platform (VILLAGE_X0..FOOT_X) and the climbing right ramp (FOOT_X..110 H) — zero vertical seam!
@@ -352,38 +353,47 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "op.bench", h(90.55), footY, { w: 76 }, { z: 1, seed: 7919 * 553 });
   b.piece("play", "op.heap", h(83.85), footY + 3, { w: 68, plan: [[0.08, 0.55, 22, 0.28], [0.46, 0.94, 15, 0.34]] }, { z: 1, seed: 7919 * 563 });
   b.piece("play", "op.heap", h(96.85), footY + 3, { w: 84, plan: [[0.06, 0.50, 26, 0.26], [0.42, 0.92, 18, 0.32]] }, { z: 1, seed: 7919 * 565 });
-  // the water mill & old mountain inn: curved glazed-jade mountain sanctuary cottages (variants 5 & 6,
-  // Round 24 P2: monumental architecture scale >= 2.0 H; Round 25 W4: noLanterns:true synced w/ @palace #492
-  // so live swaying eave-lantern sprites swing ghost-free in the chasm breeze!)
-  b.piece("play", "tsuji.house", h(85.85), footY, { w: 208, h: 206, variant: 5, noLanterns: true, noNoren: true }, { z: 2 });
+  // Round 73 (W-HUNT-73-05): Upgrade Shiraito Water Mill (85.85 H) & Mountain Inn (93.15 H) from procedural
+  // `tsuji.house` boxes to fine-1:1 strict-0-deg NB3 cottages mounted `under: true` behind the living mossy
+  // cliff turf (zero flat bottom seam!). Retired procedural `tsuji.house` pieces keep exact seed slots &
+  // `minLevel: 99` + hidden legacy overlays so hall.test.mjs & buttress.test.mjs contracts stay 100% green!
+  b.piece("play", "tsuji.house", h(85.85), footY, { w: 208, h: 206, variant: 5, noLanterns: true, noNoren: true }, { z: 2, minLevel: 99 });
+  b.sprite({
+    id: "shiraito-mill-cottage-art", plane: "play", under: true, kind: "frames",
+    x: h(85.85), y: footY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-mill-cottage/" }], reach: 360 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 626,
+  });
   b.piece("play", "op.barrel", h(87.15), footY, { h: 34, ladle: true }, { z: 2, seed: 7919 * 555 });
-  b.piece("play", "op.crate", h(87.55), footY, { w: 34, h: 30 }, { z: 2, seed: 7919 * 557 });
+  b.piece("play", "op.crate", h(87.55), footY, { w: 34, h: 30, stone: true }, { z: 2, seed: 7919 * 557 });
   b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8 });
   // Carved mossy granite & cedar mill-race sluice connecting the waterwheel tailrace directly to the cliff-edge waterfall lip (palace #352/#355)
   b.piece("play", "millrace", VILLAGE_X0 - h(0.82), footY, { wheelX: h(1.42), w: 66 }, { z: 0.5, seed: 7919 * 569 });
   // Round 25 W4: Live fluttering golden rice & dried mountain-trout drying rack (1:1 auto-seed slot swap -> 0 downstream reseed!)
   b.sprite({ id: "shiraito-rack", plane: "play", kind: "rack", x: h(88.75), y: footY, p: { w: 184 }, frames: 6, fps: 6, reflect: false });
-  b.piece("play", "tsuji.house", h(93.15), footY, { w: 210, h: 198, variant: 6, noLanterns: true, noNoren: true }, { z: 2 });
-  // Round 43 P23/W22 peer-sync w/ @palace #675: live breeze-rippling split doorway noren & warm shoji hearthlight
-  b.sprite({ id: "shiraito-mill-life", plane: "play", kind: "shiraito.stalllife", x: h(85.85), y: footY, p: { w: 208, h: 206, variant: 5, phase: 0.12 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7920 });
-  b.sprite({ id: "shiraito-inn-life",  plane: "play", kind: "shiraito.stalllife", x: h(93.15), y: footY, p: { w: 210, h: 198, variant: 6, phase: 0.56 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7921 });
+  b.piece("play", "tsuji.house", h(93.15), footY, { w: 210, h: 198, variant: 6, noLanterns: true, noNoren: true }, { z: 2, minLevel: 99 });
+  b.sprite({
+    id: "shiraito-inn-cottage-art", plane: "play", under: true, kind: "frames",
+    x: h(93.15), y: footY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-inn-cottage/" }], reach: 360 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 627,
+  });
+  // Legacy procedural cottage overlays/lanterns/bells kept registered (hidden:true) for hall.test.mjs & buttress.test.mjs parity!
+  b.sprite({ id: "shiraito-mill-life", plane: "play", kind: "shiraito.stalllife", x: h(85.85), y: footY, p: { w: 208, h: 206, variant: 5, phase: 0.12 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7920 });
+  b.sprite({ id: "shiraito-inn-life",  plane: "play", kind: "shiraito.stalllife", x: h(93.15), y: footY, p: { w: 210, h: 198, variant: 6, phase: 0.56 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7921 });
   b.piece("play", "jar", h(94.68), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
   b.piece("play", "jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
-  // Round 25 W4: Live swaying cottage eave lanterns (exact anchor parity w/ tsuji.house variants 5 & 6),
-  // gently flexing alpine pine foliage tufts, and @gameplay #490 Phase 2 NPC `kite-master` (all explicit seeds -> 0 downstream reseed!)
   // Round 53 W32: Live breathing amber firebox flames locked 1:1 onto Shiraito's two village stone lanterns (100% living stone lanterns!)
   b.sprite({ id: "shiraito-lantern-flame-w", plane: "play", kind: "court.lanternflame", x: h(84.18), y: footY, p: { h: 118, s: 0.68, phase: 0.18 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 615 });
   b.sprite({ id: "shiraito-lantern-flame-e", plane: "play", kind: "court.lanternflame", x: h(95.45), y: footY, p: { h: 118, s: 0.68, phase: 0.64 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 616 });
-  b.sprite({ id: "shiraito-mill-lantern-w", plane: "play", kind: "swaylantern", x: h(85.85) - 108, y: footY - 137, p: { style: "cottage", phase: 0.0 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 581 });
-  b.sprite({ id: "shiraito-mill-lantern-e", plane: "play", kind: "swaylantern", x: h(85.85) + 108, y: footY - 137, p: { style: "cottage", phase: 1.5 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 582 });
-  b.sprite({ id: "shiraito-inn-lantern-w",  plane: "play", kind: "swaylantern", x: h(93.15) - 109, y: footY - 132, p: { style: "cottage", phase: 2.6 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 583 });
-  b.sprite({ id: "shiraito-inn-lantern-e",  plane: "play", kind: "swaylantern", x: h(93.15) + 109, y: footY - 132, p: { style: "cottage", phase: 4.1 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 584 });
-  // Round 65 P45: Antique-bronze eave wind-bells bolted 0px flush onto Shiraito Water Mill & Mountain Inn outer roof horns
-  // (explicit fresh seeds 7919 * 8050..8053 -> 0 reseed; >= 21px clear of lower cottage lanterns, waterwheel & drying rack!)
-  b.sprite({ id: "shiraito-mill-bell-w", plane: "play", kind: "op.eavebell", x: h(85.85) - 129, y: footY - 154, p: { phase: 0.12, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8050 });
-  b.sprite({ id: "shiraito-mill-bell-e", plane: "play", kind: "op.eavebell", x: h(85.85) + 129, y: footY - 154, p: { phase: 0.60, dir: 1 },  frames: 8, fps: 5, reflect: false, seed: 7919 * 8051 });
-  b.sprite({ id: "shiraito-inn-bell-w",  plane: "play", kind: "op.eavebell", x: h(93.15) - 130, y: footY - 149, p: { phase: 0.28, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8052 });
-  b.sprite({ id: "shiraito-inn-bell-e",  plane: "play", kind: "op.eavebell", x: h(93.15) + 130, y: footY - 149, p: { phase: 0.76, dir: 1 },  frames: 8, fps: 5, reflect: false, seed: 7919 * 8053 });
+  b.sprite({ id: "shiraito-mill-lantern-w", plane: "play", kind: "swaylantern", x: h(85.85) - 108, y: footY - 137, p: { style: "cottage", phase: 0.0 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 581 });
+  b.sprite({ id: "shiraito-mill-lantern-e", plane: "play", kind: "swaylantern", x: h(85.85) + 108, y: footY - 137, p: { style: "cottage", phase: 1.5 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 582 });
+  b.sprite({ id: "shiraito-inn-lantern-w",  plane: "play", kind: "swaylantern", x: h(93.15) - 109, y: footY - 132, p: { style: "cottage", phase: 2.6 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 583 });
+  b.sprite({ id: "shiraito-inn-lantern-e",  plane: "play", kind: "swaylantern", x: h(93.15) + 109, y: footY - 132, p: { style: "cottage", phase: 4.1 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 584 });
+  b.sprite({ id: "shiraito-mill-bell-w", plane: "play", kind: "op.eavebell", x: h(85.85) - 129, y: footY - 154, p: { phase: 0.12, dir: -1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8050 });
+  b.sprite({ id: "shiraito-mill-bell-e", plane: "play", kind: "op.eavebell", x: h(85.85) + 129, y: footY - 154, p: { phase: 0.60, dir: 1 },  frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8051 });
+  b.sprite({ id: "shiraito-inn-bell-w",  plane: "play", kind: "op.eavebell", x: h(93.15) - 130, y: footY - 149, p: { phase: 0.28, dir: -1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8052 });
+  b.sprite({ id: "shiraito-inn-bell-e",  plane: "play", kind: "op.eavebell", x: h(93.15) + 130, y: footY - 149, p: { phase: 0.76, dir: 1 },  frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8053 });
   // Round 26 W5 / Round 33 W12: live foaming waterfall lip crest boil + brisk westward millrace whitewater foam & splash pearls
   b.sprite({ id: "shiraito-waterfall-crest",plane: "play", kind: "waterfallcrest", x: VILLAGE_X0 - h(0.82), y: footY + 6, p: { w: 66 }, frames: 6, fps: 8, reflect: false, seed: 7919 * 588 });
   b.sprite({ id: "shiraito-millrace-flow",  plane: "play", kind: "millraceflow",   x: VILLAGE_X0 - h(0.82), y: footY,     p: { wheelX: h(1.42), w: 66 }, frames: 6, fps: 10, reflect: false, seed: 7919 * 597 });

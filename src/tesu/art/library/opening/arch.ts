@@ -191,15 +191,14 @@ export const arch = definePainter<ArchP>("op.arch", {
 
         if (aboveSpring && rPx >= effSoffit - 1 && rPx < ring + 18) {
           const ang = Math.atan2(-ey, ex); // 0 (right) .. PI (left)
-          // Subtle hand-wobbly radial mortar joints
-          const angWobble = (vnoise(lx / 11, ly / 11, seed + 15) - 0.5) * (0.045 / Math.max(1, nV / 21));
+          // Round 73 (W-HUNT-73-04 #2): Crisp fine-1:1 dressed limestone voussoirs (replaces chunky cartoon jigsaw!)
+          const angWobble = (vnoise(lx / 9, ly / 9, seed + 15) - 0.5) * (0.018 / Math.max(1, nV / 21));
           const vf = ((ang + angWobble) / Math.PI) * nV;
           const vi = clamp(Math.floor(vf), 0, nV - 1);
           const vLocal = vf - vi;
           const isKeystone = vi === ((nV - 1) >> 1);
-          // Irregular interlocked extrados teeth (some blocks reach further into spandrel like real masonry)
-          const blockStep = isKeystone ? 11 : ((hash1(vi, seed + 16) - 0.48) * 14);
-          const chipEdge = (vnoise1(ang * 26 + vi, seed + 17) - 0.5) * 4.2;
+          const blockStep = isKeystone ? 6 : ((hash1(vi, seed + 16) - 0.48) * 5.2);
+          const chipEdge = (vnoise1(ang * 32 + vi, seed + 17) - 0.5) * 1.4;
           const outerR = ring + blockStep + chipEdge;
 
           if (rPx < outerR) {
@@ -208,58 +207,55 @@ export const arch = definePainter<ArchP>("op.arch", {
             const vWarm = hash1(vi, seed + 12);
             const rNorm = clamp((rPx - effSoffit) / Math.max(1, outerR - effSoffit), 0, 1);
             const grain = sampleStoneGrain(lx, ly, vi + 7, 13, seed);
+            const microGrain = (vnoise(lx / 2.8, ly / 2.8, seed + 41) - 0.5) * 0.10;
             // Sunlight from upper-left: crown & left extrados catch crisp light, east springer cools naturally
-            const sun = -0.11 * Math.cos(ang - 0.88);
-            // Round 28 P8: Harmonized cool-limestone value range (0.30..0.64) matching Gate Road op.rock & op.terrace!
-            t = 0.41 + (vTone - 0.5) * 0.20 + sun + abutShadow * 0.52 + roadShadow * 0.36 + dripStr * 0.28 + grain * 0.20;
+            const sun = -0.10 * Math.cos(ang - 0.88);
+            // Round 73: Unified cool weathered slate-limestone register matching op.rock & wpass-hero-crag-pine!
+            t = 0.40 + (vTone - 0.5) * 0.13 + sun + abutShadow * 0.48 + roadShadow * 0.34 + dripStr * 0.24 + grain * 0.24 + microGrain;
 
             // Occasional split two-course voussoir seam on taller blocks
-            const hasMidSplit = !isKeystone && vTone > 0.62 && Math.abs(rNorm - 0.54 - (vnoise1(lx / 14, seed + 19) - 0.5) * 0.08) < 0.045;
+            const hasMidSplit = !isKeystone && vTone > 0.68 && Math.abs(rNorm - 0.54 - (vnoise1(lx / 14, seed + 19) - 0.5) * 0.04) < 0.032;
 
-            // Weathered radial mortar joints & chipped stone arris bevels (crisp slate-karst joints, never heavy ink-black outlines)
+            // Fine 1px weathered radial mortar joints & chiseled arris bevels
             const vArc = Math.PI * (avgR + rPx) / nV;
             const jointPx = Math.min(vLocal, 1 - vLocal) * vArc;
-            const isJoint = jointPx < Math.max(1.5, px * 0.88) || hasMidSplit;
-            const isExtrados = outerR - rPx < Math.max(1.9, px * 1.0);
-            const isIntradosLip = rPx - effSoffit < Math.max(1.8, px * 0.95);
+            const isJoint = jointPx < Math.max(1.05, px * 0.72) || hasMidSplit;
+            const isExtrados = outerR - rPx < Math.max(1.3, px * 0.80);
+            const isIntradosLip = rPx - effSoffit < Math.max(1.4, px * 0.82);
 
             if (isJoint || isExtrados) {
-              t = Math.max(t + 0.26, 0.78);
+              t = Math.max(t + 0.22, 0.74);
             } else if (isIntradosLip) {
-              // Shaded underside edge of the voussoir overhanging the recessed barrel vault soffit
-              t += 0.16;
+              t += 0.15;
             } else {
-              // Directional chiseled bevels inside each block (crisp sunlit top/left vs cool shadow right)
-              if (vLocal < 0.15 && ang > 0.25) t -= 0.13;
-              if (vLocal > 0.85) t += 0.11;
-              if (outerR - rPx < 6.5 && ang > 0.32 && ang < Math.PI - 0.32) t -= 0.10;
-              // Occasional diagonal weathering fissure across a voussoir face
+              if (vLocal < 0.12 && ang > 0.25) t -= 0.10;
+              if (vLocal > 0.88) t += 0.09;
+              if (outerR - rPx < 5.0 && ang > 0.32 && ang < Math.PI - 0.32) t -= 0.08;
               if (d >= 0.5) {
-                const cr = Math.abs(vnoise(lx / 7, ly / 6, seed + 37 + vi) - 0.5);
-                if (cr < 0.020 && vTone < 0.42) t += 0.22;
+                const cr = Math.abs(vnoise(lx / 6, ly / 5, seed + 37 + vi) - 0.5);
+                if (cr < 0.016 && vTone < 0.40) t += 0.18;
               }
             }
 
-            // Round 28 P8: Cool karst limestone dominant (~66%) matching Gate Road cliff & road kerb,
-            // with pale sunlit dressed P.stone accents (~34%, strictly sunlit t < 0.56 -> zero murky brown blocks!)
+            // Unified cool weathered P.karst limestone across the entire arch ring (zero tan-vs-grey jigsaw checkerboard!)
             if (isJoint || isExtrados || abutShadow > 0.14) {
               mat = "karst";
-            } else if (vWarm > 0.66 && t < 0.56) {
+            } else if (vWarm > 0.88 && t < 0.44) {
               mat = "stone";
-              t = clamp(t - 0.02, 0.18, 0.72);
+              t = clamp(t + 0.02, 0.22, 0.64);
             } else {
               mat = "karst";
             }
 
-            // Creeping dark moss nestled in the extrados groove & damp radial mortar crevices
+            // Round 73: Muted deep olive-pine crevice moss only (zero neon-green crack wedges!)
             if (veg > 0.1) {
-              const mN = vnoise(lx / 13, ly / 11, seed + 71);
-              const inGroove = outerR - rPx < 7.5 && mN > 0.68 - veg * 0.24;
-              const inSeam = jointPx < 4.0 && mN > 0.74 - veg * 0.22;
+              const mN = vnoise(lx / 11, ly / 10, seed + 71);
+              const mFine = vnoise(lx / 3.8, ly / 3.8, seed + 72);
+              const inGroove = outerR - rPx < 5.5 && mN > 0.76 - veg * 0.16 && mFine > 0.42;
+              const inSeam = jointPx < 2.6 && mN > 0.80 - veg * 0.14 && mFine > 0.46;
               if (inGroove || inSeam) {
-                const sunlitRim = outerR - rPx < 3.5 && ang > 0.5 && ang < Math.PI - 0.4 && mN > 0.62;
-                mat = sunlitRim ? "moss" : (mN > 0.68 ? "moss" : "pine");
-                t = clamp(0.46 + (1 - rNorm) * 0.24 + abutShadow * 0.5 + (sunlitRim ? -0.14 : 0.12), 0.26, 0.92);
+                mat = (mN > 0.84 && mFine > 0.62) ? "moss" : "pine";
+                t = clamp(0.56 + (1 - rNorm) * 0.18 + abutShadow * 0.4, 0.44, 0.90);
               }
             }
           }
@@ -338,26 +334,25 @@ export const arch = definePainter<ArchP>("op.arch", {
 
           if (isMortar || abutShadow > 0.16) {
             mat = "karst";
-          } else if (bWarm > 0.65 && t < 0.56) {
+          } else if (bWarm > 0.88 && t < 0.44) {
             mat = "stone";
-            t = clamp(t - 0.02, 0.18, 0.68);
+            t = clamp(t + 0.02, 0.22, 0.64);
           } else {
             mat = "karst";
           }
 
-          // Organic creeping dark moss & hanging cliff tendrils from road overhang & sparse clustered bedrock crevices
+          // Round 73: Muted deep olive-pine moss tucked into damp spandrel crevices (zero neon lime smears!)
           if (veg > 0.1) {
-            const mNoise = vnoise(lx / 14, ly / 12, seed + 81);
-            const mFine = vnoise(lx / 5, ly / 5, seed + 84);
+            const mNoise = vnoise(lx / 12, ly / 10, seed + 81);
+            const mFine = vnoise(lx / 4.2, ly / 4.2, seed + 84);
             const mCluster = vnoise(lx / 46, ly / 38, seed + 85);
-            const lipHang = depth < hangDepth && (mNoise * 0.72 + mFine * 0.28) > 0.62 - veg * 0.22;
+            const lipHang = depth < hangDepth * 0.75 && (mNoise * 0.68 + mFine * 0.32) > 0.68 - veg * 0.16;
             const seamMoss = aboveSpring
-              ? (ryIn < 4.5 && mNoise > 0.73 - veg * 0.22 && depth < 240)
-              : (ryIn < 3.6 && mCluster > 0.66 && mNoise > 0.58);
+              ? (ryIn < 3.2 && mNoise > 0.79 - veg * 0.16 && mFine > 0.44 && depth < 240)
+              : (ryIn < 2.8 && mCluster > 0.68 && mNoise > 0.64 && mFine > 0.44);
             if (lipHang || seamMoss) {
-              const topLit = (lipHang && depth < 10) || (seamMoss && ryIn < 2.2);
-              mat = topLit && mFine > 0.45 ? "moss" : "pine";
-              t = clamp(0.42 + (depth / Math.max(12, hangDepth)) * 0.20 + roadShadow * 0.35 + abutShadow * 0.35 + (topLit ? -0.14 : 0.12), 0.22, 0.88);
+              mat = (mNoise > 0.84 && mFine > 0.62) ? "moss" : "pine";
+              t = clamp(0.52 + (depth / Math.max(12, hangDepth)) * 0.20 + roadShadow * 0.32 + abutShadow * 0.32, 0.38, 0.90);
             }
           }
         }
