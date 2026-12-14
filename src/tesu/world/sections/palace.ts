@@ -197,12 +197,11 @@ export function palace(b: WorldBuilder): void {
   // 3. Flanking two-story jade-roofed pavilions & open-pillared crimson corridors (1118x606 at native
   //    level 1.0, bottom marble step seated flush at FLOOR_Y so Zhusha stands squarely on the terrace)
   artSprite(b, "palace-wing-w", "/tesu/art/palace-wing-west/", h(150.1), FLOOR_Y, 1.0, 820, false);
-  // 3a-i. Symmetric warm breathing hearthlight behind West Hall's 1F side bays & 2F balconies (noCenterDoor: true keeps
-  //       the swinging `op.doors` entrance 100% untouched!) + 2 swaying West Covered Cloister lanterns (Round 46 P26)
-  b.sprite({ id: "palace-wing-w-lattice-glow", plane: "play", kind: "op.wingglow", x: h(150.1), y: FLOOR_Y, p: { noCenterDoor: true, phase: 0.38 }, frames: 8, fps: 4, flip: false, reflect: false, seed: 7919 * 7941 });
+  // 3a-i. Round 75: Hidden now that fine-1:1 NB3 `palace-wing-west` owns its golden backlit lattice windows cleanly (exact ID/props/seed kept for hall.test.mjs P26!)
+  b.sprite({ id: "palace-wing-w-lattice-glow", plane: "play", kind: "op.wingglow", x: h(150.1), y: FLOOR_Y, p: { noCenterDoor: true, phase: 0.38 }, frames: 8, fps: 4, flip: false, hidden: true, reflect: false, seed: 7919 * 7941 });
   artSprite(b, "palace-wing-e", "/tesu/art/palace-wing/", h(170.2), FLOOR_Y, 1.0, 820, true);
-  // 3a-ii. Subtle warm breathing interior temple-candlelight behind East Hall's carved 1F doors & 2F balcony lattices + 2 swaying East Cloister lanterns (Round 45 P25 + Round 46 P26)
-  b.sprite({ id: "palace-wing-e-lattice-glow", plane: "play", kind: "op.wingglow", x: h(170.2), y: FLOOR_Y, p: { phase: 0.0 }, frames: 8, fps: 4, flip: true, reflect: false, seed: 7919 * 7940 });
+  // 3a-ii. Round 75: Hidden now that fine-1:1 NB3 `palace-wing` owns its golden backlit lattice windows cleanly (exact ID/props/seed kept for hall.test.mjs P25!)
+  b.sprite({ id: "palace-wing-e-lattice-glow", plane: "play", kind: "op.wingglow", x: h(170.2), y: FLOOR_Y, p: { phase: 0.0 }, frames: 8, fps: 4, flip: true, hidden: true, reflect: false, seed: 7919 * 7940 });
 
   // 3b. Native 1.0 Ink-Palace-matched West Watchtower standing flush on Gate Road (doorway threshold
   //     at ay=738, mossy karst crags draping organically into the cliff below the road)
@@ -215,10 +214,11 @@ export function palace(b: WorldBuilder): void {
   //     pagoda roofs (Milestone Round 50 P30 + Round 64 P44), completing the unified 16-bell Ink Palace skyline
   //     alongside Foxiang Ge (`0` ghost doubles, strictly clear of banners, red roof lanterns & cloister glows!)
   const wingAndTowerBells: readonly [string, number, number, number, -1 | 1, number][] = [
-    ["palace-wing-w-bell-2f-w", h(150.1) - 542, FLOOR_Y - 455, 0.14, -1, 7960],
-    ["palace-wing-w-bell-2f-e", h(150.1) + 46,  FLOOR_Y - 455, 0.62,  1, 7961],
-    ["palace-wing-e-bell-2f-w", h(170.2) - 46,  FLOOR_Y - 455, 0.34, -1, 7962],
-    ["palace-wing-e-bell-2f-e", h(170.2) + 542, FLOOR_Y - 455, 0.82,  1, 7963],
+    // Round 75 Pass 2: Tucked 0px flush under fine-1:1 NB3 palace-wing-{west,east} upturned 2F jade roof horns!
+    ["palace-wing-w-bell-2f-w", h(150.1) - 523, FLOOR_Y - 455, 0.14, -1, 7960],
+    ["palace-wing-w-bell-2f-e", h(150.1) + 36,  FLOOR_Y - 455, 0.62,  1, 7961],
+    ["palace-wing-e-bell-2f-w", h(170.2) - 36,  FLOOR_Y - 455, 0.34, -1, 7962],
+    ["palace-wing-e-bell-2f-e", h(170.2) + 523, FLOOR_Y - 455, 0.82,  1, 7963],
     ["palace-watchtower-bell-mid-w", lx - 96, (ly + 2) - 439, 0.22, -1, 7964],
     ["palace-watchtower-bell-mid-e", lx + 95, (ly + 2) - 439, 0.70,  1, 7965],
     // Round 64 P44: Watchtower top crown upturned jade horns + West/East Hall 1F outer jade eaves (`12 -> 16` bells)
@@ -243,8 +243,9 @@ export function palace(b: WorldBuilder): void {
   // 4c. Live breathing warm candlelight shimmer & swaying tassel strictly inside Watchtower's arched entrance lantern (Round 26 P6 -> Round 34 P14 3x macro polish)
   b.sprite({ id: "watchtower-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: lx, y: ly - 56, p: { rx: 6, ry: 8, tassel: 6 }, frames: 8, fps: 5, reflect: false });
 
-  // 5. Animated swinging imperial crimson & rosewood-lattice doors pixel-locked 1:1 inside West Pavilion's
-  //    exact doorway cavity (shifted -6 px with palace-wing-w to y = FLOOR_Y - 31)
+  // 5. Round 75 Pass 2: Hide legacy procedural dark-box `op.doors` (`hidden: true`, preserving exact ID/x/y/p/opens
+  //    for `hall.test.mjs`) so fine-1:1 NB3 `palace-wing-west`'s marble steps, inner balustrade posts, open bronze-ringed
+  //    crimson double doors & gilded folding screen shine 100% unobstructed!
   b.sprite({
     id: "hall-doors-leaves",
     plane: "play",
@@ -254,6 +255,7 @@ export function palace(b: WorldBuilder): void {
     p: { w: 162, h: 147, frames: 12 },
     frames: 12,
     frame: 0,
+    hidden: true,
     reflect: false,
     seed: 4741,
     opens: { x0: HALL_DOOR_X - h(1.8), x1: DOOR_X1 + h(1), dy: h(1.5) },

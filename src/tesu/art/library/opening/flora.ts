@@ -813,7 +813,7 @@ export interface TerraceP {
  */
 export const terrace = definePainter<TerraceP>("op.terrace", {
   bounds(p) {
-    return [-30, -4, p.w + 30, p.depth + 46];
+    return [-30, -4, p.w + 60, p.depth + 46];
   },
   paint(c, p) {
     const b = c.buf, d = c.d, seed = c.seed;
@@ -824,11 +824,11 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
     {
       let x = -24;
       let i = 0;
-      while (x < W + 20) {
+      while (x < W + 52) {
         const bw = 60 + r() * 110;
         const mid = clamp(1 - Math.abs((x + bw / 2) / W - 0.5) * 2, 0, 1);
         const top = 14 + (D - 22) * Math.pow(mid, 0.7) * (0.75 + 0.3 * r());
-        rocks.push({ x0: x, x1: Math.min(W + 26, x + bw), top, foot: Math.min(D + 34, top + 44 + r() * 24), tilt: (r() - 0.5) * 0.06, z: 0.62 + 0.20 * r(), cap: r() < 0.65 ? 2.5 : 0, shade: 0.16, seed: seed + 40 + i * 7 });
+        rocks.push({ x0: x, x1: Math.min(W + 56, x + bw), top, foot: Math.min(D + 34, top + 44 + r() * 24), tilt: (r() - 0.5) * 0.06, z: 0.62 + 0.20 * r(), cap: r() < 0.65 ? 2.5 : 0, shade: 0.16, seed: seed + 40 + i * 7 });
         x += bw - 2;
         i++;
       }
@@ -838,30 +838,35 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
       for (const q of rocks) if (lx >= q.x0 && lx <= q.x1) y = Math.min(y, chunkTop(q, lx));
       return y;
     };
-    // Round 73 (W-HUNT-73-02c): Replace flat-bottomed dark-grey `limeChunk` rectangle stickers beneath the
-    // retaining wall with a continuous ragged, moss-rimmed weathered karst footing apron that breaks into
-    // irregular crag teeth seamlessly over Gate Road's cliff rock (zero flat horizontal slab cuts, zero 4x4 Bayer!).
+    // Round 75 (W-HUNT-75-04 #2): Replace smooth grey toothpaste footing aprons with chiseled, horizontally
+    // stratified cool-slate limestone bedrock courses (diagonal cleavage cracks + horizontal bedding seams,
+    // ZERO smooth grey paste blobs, ZERO 4x4 Bayer!), extending east to W+52 to seal the 129.5 H sky hole!
     {
-      const fx0 = Math.max(b.ox, Math.floor(c.X(-26))), fx1 = Math.min(b.x1, Math.ceil(c.X(W + 26)));
+      const fx0 = Math.max(b.ox, Math.floor(c.X(-26))), fx1 = Math.min(b.x1, Math.ceil(c.X(W + 54)));
       for (let x = fx0; x < fx1; x++) {
         const lx = LX(c, x);
-        const topF = footAt(lx) - 2;
-        const env = clamp(Math.min((lx + 26) / 14, (W + 26 - lx) / 14), 0, 1);
-        const teeth = (12 + 16 * vnoise1(lx / 22, seed + 51) + 7 * vnoise1(lx / 7, seed + 52)) * Math.pow(env, 0.65);
+        const topF = footAt(lx) - 1;
+        const env = clamp(Math.min((lx + 26) / 14, (W + 54 - lx) / 14), 0, 1);
+        const stepOff = Math.floor(lx / 18) * 18;
+        const teeth = (10 + 10 * hash1(stepOff, seed + 51) + 5 * vnoise1(lx / 6, seed + 52)) * Math.pow(env, 0.60);
         const botF = topF + teeth;
         const y0 = Math.max(b.oy, Math.floor(c.Y(topF))), y1 = Math.min(b.y1, Math.ceil(c.Y(botF)));
         for (let y = y0; y < y1; y++) {
           const ly = LY(c, y);
           if (ly < topF || ly > botF) continue;
           const v = (ly - topF) / Math.max(1, botF - topF);
-          const n1 = vnoise(lx / 7, ly / 5, seed + 53);
-          const n2 = vnoise(lx / 2.6, ly / 2.6, seed + 54);
-          if (v < 0.22 && n1 > 0.36) {
-            b.set(x, y, tone(P.moss, clamp(0.46 + v * 1.1 + (n2 - 0.5) * 0.22, 0.32, 0.88), x, y, 0.14));
+          // Stratified horizontal limestone bedding planes + diagonal cleavage fracture lines
+          const strata = ((ly + lx * 0.12) % 9 + 9) % 9;
+          const crack = Math.abs(((lx - ly * 0.55) % 27 + 27) % 27 - 13) < 1.1;
+          const n1 = vnoise(lx / 5.5, ly / 4.2, seed + 53);
+          if (v < 0.16 && n1 > 0.52) {
+            b.set(x, y, n1 > 0.70 ? P.moss[4]! : P.pine[3]!);
+          } else if (strata < 1.2 || crack) {
+            b.set(x, y, P.karst[8]!);
           } else {
-            let kt = 0.34 + v * 0.36 + (n1 - 0.5) * 0.22 + (n2 - 0.5) * 0.10;
-            if (v > 0.82) kt += 0.14;
-            b.set(x, y, tone(P.karst, clamp(kt, 0.22, 0.86), x, y, 0.12));
+            let kt = 0.28 + (strata < 2.8 ? -0.10 : strata > 7.2 ? 0.14 : 0) + v * 0.30 + (n1 - 0.5) * 0.22;
+            if (v > 0.85) kt += 0.14;
+            b.set(x, y, tone(P.karst, clamp(kt, 0.18, 0.88), x, y, 0));
           }
         }
       }
@@ -870,16 +875,16 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
     const courses: number[] = [10];
     while (courses[courses.length - 1]! < D + 40) courses.push(courses[courses.length - 1]! + 10 + Math.floor(r() * 7));
     const sx = W * 0.62;
-    const X0 = Math.max(b.ox, Math.floor(c.X(-20))), X1 = Math.min(b.x1, Math.ceil(c.X(W + 20)));
+    const X0 = Math.max(b.ox, Math.floor(c.X(-20))), X1 = Math.min(b.x1, Math.ceil(c.X(W + 52)));
     for (let x = X0; x < X1; x++) {
       const lx = LX(c, x);
       const foot = footAt(lx) - 0.5;
       for (let y = Math.max(b.oy, Math.floor(c.Y(-2))); y < Math.min(b.y1, Math.ceil(c.Y(foot))); y++) {
         const ly = LY(c, y);
         if (ly > foot) continue;
-        // the wall's ends: built into the rock, each course stopping at its own place
+        // the wall's ends: built into the rock, each course stopping at its own place (extended east to W+48 to seal 129.5 H gap!)
         const ci = courses.findIndex((v) => v > ly) - 1;
-        const endL = -14 + (ci >= 0 ? 9 * hash1(ci, seed + 6) : -6), endR = W + 24 - (ci >= 0 ? 7 * hash1(ci, seed + 7) : -6);
+        const endL = -14 + (ci >= 0 ? 9 * hash1(ci, seed + 6) : -6), endR = W + 48 - (ci >= 0 ? 7 * hash1(ci, seed + 7) : -6);
         if (lx < endL || lx > endR) continue;
         if (ly < 1.3 / d) { b.set(x, y, P.karst[1]!); continue; }
         // the coping: cool weathered slate-limestone slabs (zero warm tan clash!)
@@ -960,36 +965,37 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
       }
       if (r() < 0.4 && d >= 0.3) for (let k = 0; k < 3; k++) grass(c, lx + (r() - 0.5) * 4, f + 0.5, 3 + r() * 6, (r() - 0.5) * 1.1, (r() - 0.4) * 1.2, r());
     }
-    // Round 73 (W-HUNT-73-02c): Organic tapered karst shoulder haunches at both terrace ends (zero flat bottom cuts!)
-    for (const [ex0, ex1, sideSeed] of [[-28, -6, seed + 30], [W + 2, W + 28, seed + 31]] as const) {
+    // Round 75 (W-HUNT-75-04 #2): Stratified cool-slate karst shoulder haunches sealing both terrace ends cleanly
+    // (extended east to W+56 to eliminate the 18x14px cyan sky hole under 129.5 H plank; zero floating dark-green blobs!)
+    for (const [ex0, ex1, sideSeed] of [[-28, -6, seed + 30], [W + 18, W + 56, seed + 31]] as const) {
       const rx0 = Math.max(b.ox, Math.floor(c.X(ex0))), rx1 = Math.min(b.x1, Math.ceil(c.X(ex1)));
       const span = Math.max(1, ex1 - ex0);
       for (let x = rx0; x < rx1; x++) {
         const lx = LX(c, x);
         const u = clamp((lx - ex0) / span, 0, 1);
         const inner = ex0 < 0 ? u : 1 - u;
-        const topE = 8 + (1 - inner) * 8 + (vnoise1(lx / 8, sideSeed) - 0.5) * 4;
-        const botE = topE + (14 + 14 * inner) * (0.65 + 0.35 * vnoise1(lx / 11, sideSeed + 2));
+        const topE = 8 + (1 - inner) * 6 + (vnoise1(lx / 8, sideSeed) - 0.5) * 3;
+        const botE = topE + (16 + 16 * inner) * (0.68 + 0.32 * vnoise1(lx / 11, sideSeed + 2));
         const y0 = Math.max(b.oy, Math.floor(c.Y(topE))), y1 = Math.min(b.y1, Math.ceil(c.Y(botE)));
         for (let y = y0; y < y1; y++) {
           const ly = LY(c, y);
           if (ly < topE || ly > botE) continue;
           const v = (ly - topE) / Math.max(1, botE - topE);
-          const n1 = vnoise(lx / 6, ly / 5, sideSeed + 3);
-          if (v < 0.20 && n1 > 0.38) {
-            b.set(x, y, tone(P.moss, clamp(0.44 + v * 1.1, 0.30, 0.86), x, y, 0.14));
+          const strata = ((ly + lx * 0.14) % 8 + 8) % 8;
+          const n1 = vnoise(lx / 5.5, ly / 4.5, sideSeed + 3);
+          if (strata < 1.1) {
+            b.set(x, y, P.karst[8]!);
           } else {
-            b.set(x, y, tone(P.karst, clamp(0.32 + v * 0.38 + (n1 - 0.5) * 0.20, 0.20, 0.86), x, y, 0.12));
+            b.set(x, y, tone(P.karst, clamp(0.30 + v * 0.36 + (strata < 2.6 ? -0.09 : 0) + (n1 - 0.5) * 0.20, 0.18, 0.86), x, y, 0));
           }
         }
       }
     }
     for (const [ex, dir] of [[-6, 1], [W + 2, -1]] as const) {
-      for (let k = 0; k < 8; k++) {
-        const gx = ex + dir * r() * 6;
-        if (d >= 0.3) grass(c, gx, 8 + r() * 14, 4 + r() * 8, dir * (0.2 + 0.5 * r()), dir * 0.6, r());
+      for (let k = 0; k < 5; k++) {
+        const gx = ex + dir * r() * 5;
+        if (d >= 0.3) grass(c, gx, 8 + r() * 10, 3 + r() * 6, dir * (0.2 + 0.4 * r()), dir * 0.5, r());
       }
-      for (let oy = 0; oy < 10; oy += 0.5) for (let ox = 0; ox < 6 - oy * 0.5; ox += 0.5) dot(c, ex + dir * ox, 12 + oy + 8 * hash1(Math.round(ex), seed + 32), oy < 1 ? P.moss[4]! : P.earth[5]!);
     }
     // carved weathered limestone drainage scupper seated flush below the coping overhang (replaces
     // the old pasted grey block + 1px pure-white vertical line that read as a wall seam at 2K)

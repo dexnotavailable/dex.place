@@ -25,9 +25,16 @@ export function kagamiIslets(b: WorldBuilder): void {
     p: { sets: [{ level: 1.0, base: "/art/parts/kagami-reed-lantern-islet/" }], reach: 260 },
     frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3104,
   });
-  // a ruined pile field: old posts of different heights, one broken, a fallen beam (play-walker,
-  // in front of the Walker's reflection; the postcard's left edge)
-  bg(b, "back", 4420, "op.islet", { kind: "piles", w: 150, h: 12 }, LAKE_Y, 1, 7919 * 3101);
+  // Round 75 (W-HUNT-75-04 #1): Replace procedural `piles` islet (74.3 H) with fine-1:1 NB3 `kagami-pilings-reef-islet`,
+  // completing 4/4 fine-1:1 NB3 islets across Kagami Mirror-Lake! (Keep legacy piece minLevel:99, seed 7919*3101 -> 0 reseed!)
+  const pi = bg(b, "back", 4420, "op.islet", { kind: "piles", w: 150, h: 12 }, LAKE_Y, 1, 7919 * 3101);
+  pi.minLevel = 99;
+  b.sprite({
+    id: "kagami-pilings-reef-islet", plane: "back", kind: "frames",
+    x: 4420 / r3, y: LAKE_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/kagami-pilings-reef-islet/" }], reach: 240 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3105,
+  });
   // Round 71 (W-HUNT-71-03b): Replace play-dough egg + clipped stick-pine `crag` islet & MS-Paint stick-grid `torii`
   // islet with crisp 1:1 NB3 `kagami-crag-pine-islet` & `kagami-water-torii-islet` (`reflect: true` on `back` plane!)
   b.sprite({

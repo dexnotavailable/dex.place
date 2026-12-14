@@ -547,7 +547,7 @@ export const pillar = definePainter<PillarP>("pillar", {
                 const jt = Math.abs(((lx + seedOff) % 26) - 13) < 1.2;
                 const wear = (vnoise1(lx / 8.5, seed + 39) - 0.5) * 0.16;
                 const ct = depth < 1.6 ? 0.14 + wear : depth > slabBot - 1.3 ? 0.80 : (jt ? 0.82 : 0.26 + u * 0.32 + wear);
-                pxBuf[rowOff + x] = tone(P.stone, clamp(ct, 0.08, 0.94), x, y, 0.14);
+                pxBuf[rowOff + x] = tone(P.karst, clamp(ct, 0.08, 0.94), x, y, 0);
                 continue;
               }
               // Irregular organic corbel shadow & creeping moss pockets directly under the hop-stone slab
@@ -575,7 +575,7 @@ export const pillar = definePainter<PillarP>("pillar", {
                 const jt = Math.abs(((lx + seedOff) % 24) - 12) < 1.1;
                 const wear = (vnoise1(lx / 8.0, seed + 44) - 0.5) * 0.14;
                 const ct = depth < 1.5 ? 0.14 + wear : depth > slabBot - 1.2 ? 0.78 : (jt ? 0.80 : 0.26 + u * 0.34 + wear);
-                pxBuf[rowOff + x] = tone(P.stone, clamp(ct, 0.08, 0.94), x, y, 0.14);
+                pxBuf[rowOff + x] = tone(P.karst, clamp(ct, 0.08, 0.94), x, y, 0);
                 continue;
               }
               if (depth < slabBot + 2.8 + 2.4 * vnoise1(lx / 7.0, seed + 43)) {
@@ -587,7 +587,7 @@ export const pillar = definePainter<PillarP>("pillar", {
               // Carved weathered stone bearing capital on wider structural piers
               const jt = Math.abs(((lx + seedOff) % 24) - 12) < 1.1;
               const ct = depth < 1.5 ? 0.14 : depth > 5.6 ? 0.78 : (jt ? 0.80 : 0.26 + u * 0.34);
-              pxBuf[rowOff + x] = tone(P.stone, clamp(ct, 0, 1), x, y, 0.14);
+              pxBuf[rowOff + x] = tone(P.karst, clamp(ct, 0, 1), x, y, 0);
               continue;
             }
           }

@@ -9,7 +9,7 @@ import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { HALL_LIGHT } from "./lights.ts";
 import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, lathe, mt, poly, rect, tn, type At, type Ramp } from "./kit.ts";
-import { amberLut, lut, tint } from "./tint.ts";
+import { amberLut, tint } from "./tint.ts";
 import { hanzi, hanziSize, scrawl } from "./signs.ts";
 
 const H = 96;
@@ -1028,7 +1028,8 @@ export const frame = definePainter<FrameP>("hall.frame", {
       // (round 5: killed olive/khaki stains under frames & red bleed beside frames) the brass picture lamp
       // casts a tight, warm amber pool purely from the hood down the upper wall around the frame (stopping cleanly
       // above the frame's bottom edge so lower dado wood is never tinted olive), with a crisp drop shadow underneath
-      const amb1 = amberLut(1), dark = lut("night", 2);
+      // Round 75 (W-HUNT-75-02): Sleek warm-umber 2px drop shadow (replaces cold navy `lut("night", 2)` block on 2F GALLERY_SCREENS)
+      const amb1 = amberLut(1);
       const hy0 = y0 - 0.2 * H + 4, hw0 = Math.min(0.32 * H, p.w * 0.22);
       const reach = Math.max(12, y1 - hy0 - 6);
       tint(c, x0 - 0.34 * H, hy0, x1 + 0.34 * H, y1 - 4, (_X, _Y, lx, ly) => {
@@ -1040,7 +1041,7 @@ export const frame = definePainter<FrameP>("hall.frame", {
         const q = (1 - u * u) * (1 - down) ** 1.45;
         return q > 0.22 ? amb1 : null;
       });
-      tint(c, x0 + 2, y0 + 4, x1 + 5, y1 + 6, (_X, _Y, lx, ly) => (lx > x1 || ly > y1 ? dark : null));
+      rect(c, x0 + 2, y0 + 2, x1 + 2.5, y1 + 2.8, (_X, _Y, lx, ly) => (lx > x1 || ly > y1 ? P.umber[5]! : 0));
       // a nail and a cord
       cord(c, x0 + 10, y0 + 2, 0, y0 - 0.28 * H, 0, P.red[4]!);
       cord(c, x1 - 10, y0 + 2, 0, y0 - 0.28 * H, 0, P.red[4]!);

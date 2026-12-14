@@ -529,13 +529,16 @@ export interface JarP {
 export const jarOp = definePainter<JarP>("op.jar", {
   bounds(p) {
     const h = p.h ?? 34;
-    return [-h * 0.45 - 2, -h - 5, Math.max(h * 0.45 + 3, h * 0.42 * 0.6 + shadowReach(h * 0.5) + 2), 9];
+    const r = h * 0.42;
+    return [-h * 0.45 - 2, -h - 5, Math.max(h * 0.45 + 3, r * 0.65 + 12), 4];
   },
   paint(c, p) {
     const h = p.h ?? 34, d = c.d;
     const ramp = p.glaze === "ink" ? P.lacquer : p.glaze === "celadon" ? P.jade : P.earth;
     const r = h * 0.42;
-    footShadow(c, -r * 0.6, r * 0.6);
+    // Round 75 (W-HUNT-75-04 #3): Subtle horizontal cool-stone contact shadow (ry <= 2px at y = 0)
+    // instead of 8px warm brown `footShadow` dirt-diamond polygons bleeding over Prize Court & Shiraito stone!
+    contact(c, -r * 0.65, r * 0.65, 0);
     // Round 71 (W-HUNT-71-09): Keep shoulder wide into neck (`(t + 0.1) / 1.04`) so cloth cap never floats detached at t=0.74!
     const half = (t: number): number => (t > 0.84 ? r * 0.42 : t > 0.74 ? r * (0.42 + (0.84 - t) * 2.6) : r * Math.pow(Math.sin(Math.min(0.92, (t + 0.1) / 1.04) * Math.PI), 0.62));
     fill(c, -r - 1, -h, r + 1, 0, (x, y, _u, v) => {
@@ -553,7 +556,8 @@ export const jarOp = definePainter<JarP>("op.jar", {
       }
       if (Math.abs(lx) > hw - 1.1) return ramp[ramp.length - 1]!;
       const lit = (-lx / Math.max(1, hw)) * 0.6 - (v - 0.5) * 0.8;
-      if (p.glaze !== "clay" && p.glaze !== undefined && lit > 0.55 && bayer4(x, y) > 0.3) return P.paper[0]!;
+      // Crisp 1:1 crescent glaze specular (zero Bayer checkerboard dots on celadon/ink ceramics)
+      if (p.glaze !== "clay" && p.glaze !== undefined && lit > 0.62 && lx < -hw * 0.12 && t > 0.34 && t < 0.72) return P.paper[0]!;
       let tt = 0.45 - lit * 0.35;
       // dust and wear toward the foot
       if (t < 0.12) tt += 0.15;

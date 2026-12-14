@@ -244,6 +244,7 @@
   --magenta-t: #ffeaf0;
   --cyan-t: #e8f4fc;
   --indigo-t: #eef2ff;
+  --indigo-fill: #a5b4fc;
   --yellow-d: #8a5a00;
   --mint-d: #0b7258;
   --magenta-d: var(--scarlet);
@@ -347,9 +348,9 @@ body { background: #000; color: var(--fg); }
 :is(.nav__link, .nav__ind, .menu__link)[data-tone="magenta"] { --ind-tone: var(--rose); --ind-bg: var(--magenta-t); }
 :is(.nav__link, .nav__ind, .menu__link)[data-tone="indigo"] { --ind-tone: var(--indigo); --ind-bg: var(--indigo-t); }
 .nav__link[aria-current], .nav__ind {
-  background: color-mix(in srgb, var(--sec-tone, var(--ind-tone, var(--gold))) 18%, transparent);
+  background: color-mix(in srgb, var(--ind-tone, var(--sec-tone, var(--gold))) 18%, transparent);
   border: 0;
-  box-shadow: inset 0 -3px 0 var(--sec-tone, var(--ind-tone, var(--gold)));
+  box-shadow: inset 0 -3px 0 var(--ind-tone, var(--sec-tone, var(--gold)));
 }
 .nav[data-ind] .nav__link[aria-current] { background: transparent; box-shadow: none; }
 .btn--ink { --btn-bg: var(--ink); --btn-fg: #fff; --btn-edge: transparent; --px-a: var(--gold); }

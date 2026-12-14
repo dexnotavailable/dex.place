@@ -11,8 +11,7 @@ import { P } from "../../palette.ts";
 import { HALL, HALL_LIGHT, SHAFT } from "./lights.ts";
 import { shaftCore } from "./hall-light.ts";
 import { iceBar, iceRay } from "./bay.ts";
-import { bayer4 } from "../../raster.ts";
-import { M, SCREEN, LitField, clamp, colBase, colLight, cyl, face, fbm, grain, hash, keep, lathe, lum, mt, poly, rect, tn, vnoise, type At } from "./kit.ts";
+import { M, SCREEN, LitField, clamp, colBase, colLight, cyl, face, fbm, grain, hash, lathe, lum, mt, poly, rect, tn, vnoise, type At } from "./kit.ts";
 import { cloudScroll, plumCrest } from "./signs.ts";
 import { ruyi } from "./roof.ts";
 
@@ -751,7 +750,7 @@ function screenWall(c: PaintCtx, w0: number, w1: number, top: number, s: number,
       const ridge = 0.3 + 0.18 * Math.abs(Math.sin(su * 6.3 + 1.1)) + 0.08 * Math.sin(su * 19);
       const far = 0.55 + 0.1 * Math.sin(su * 9 + 2);
       if (sv < ridge) return mt(M.paper, 0.15 + lum(l) * 0.35 - (ridge - sv) * 0.5 - dim, X, Y, 0.3, 1);
-      if (sv > far && sv < far + 0.08 && keep(X, Y, 0.5)) return mt(M.paper, 0.2 + lum(l) * 0.6 - dim, X, Y, 0.2, 1);
+      if (sv > far && sv < far + 0.06) return mt(M.paper, 0.25 + lum(l) * 0.62 - dim, X, Y, 0.2, 1);
       return mt(M.paper, 0.3 + lum(l) * 0.7 - dim - sv * 0.08, X, Y, 0.15, 1);
     }
     const board = (((lx - f0) % (0.3 * H)) + 0.3 * H) % (0.3 * H) < 1.2;
@@ -1060,7 +1059,7 @@ export const balustrade = definePainter<RailP>("hall.balustrade", {
       const postW = 9;
       if (k < postW || lx > p.w - postW) return mt(M.verm, lum(l, k < postW / 2 ? -0.6 : 0.5, 0) * 0.9, X, Y, 0.15, 1);
       if (v < 0.05) {
-        const s2 = sh(lx, ly) * 1.6 + (bayer4(X, Y) - 0.5) * 0.3;
+        const s2 = sh(lx, ly) * 1.6 + (vnoise(lx * 0.14, ly * 0.14, 97) - 0.5) * 0.22;
         if (s2 > 0.15) return mt(M.verm, lum(l, 0, -0.9) * 1.0 + Math.min(0.22, s2 * 0.3), X, Y, 0.1, 1);
       }
       if (v < 0.12) return mt(M.verm, lum(l, 0, v < 0.05 ? -0.9 : 0.2) * 1.0, X, Y, 0.15, 1);
@@ -1097,4 +1096,4 @@ function colBaseAt(c: PaintCtx, cx: number, fy: number, r: number, top: number, 
   colBase(shifted as PaintCtx, cx, r, top, k, side, seed);
 }
 
-export { P, hash, keep, tn };
+export { P, hash, tn };

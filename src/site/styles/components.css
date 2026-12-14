@@ -92,7 +92,7 @@
 .btn--m.btn--icon { width: 46px; }
 
 /* Accent keys: crisp flat solid fills, zero black outline boxes. */
-.btn--yellow, .btn--mint, .btn--magenta, .btn--cyan {
+.btn--yellow, .btn--mint, .btn--magenta, .btn--cyan, .btn--indigo {
   --btn-fg: var(--on-accent);
   --btn-edge: transparent;
   --pop-hi: var(--fg);
@@ -102,8 +102,9 @@
 .btn--mint { --btn-bg: var(--mint); }
 .btn--magenta { --btn-bg: var(--magenta); }
 .btn--cyan { --btn-bg: var(--cyan); }
+.btn--indigo { --btn-bg: var(--indigo-fill, var(--indigo)); }
 @media (hover: hover) {
-  .btn--yellow:hover, .btn--mint:hover, .btn--magenta:hover, .btn--cyan:hover { --btn-edge: transparent; }
+  .btn--yellow:hover, .btn--mint:hover, .btn--magenta:hover, .btn--cyan:hover, .btn--indigo:hover { --btn-edge: transparent; }
 }
 /* The World key: clean ink fill, gold glyph. */
 .btn--ink { --btn-bg: var(--sunk); --btn-fg: var(--fg); --btn-edge: transparent; --px-a: var(--yellow); }

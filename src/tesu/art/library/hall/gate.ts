@@ -527,6 +527,15 @@ export function gateView(c: PaintCtx, g: GateGeo, frame = -1): void {
     const chip = fbm(lx * 0.3, ly * 0.5, 4319, 2) > 0.72;
     return chip ? P.lacquer[1]! : f < 3 ? P.lacquer[2]! : bayer4(X, Y) < 0.25 ? P.lacquer[2]! : P.lacquer[3]!;
   });
+  // Round 75 (W-HUNT-75-02): Keep the outer 7.5px bezel-seam ring (outside NB3 `hall-moongate-diorama-flat`'s r<147.5 at cy=CY+7)
+  // completely free of red rail/banner/brown pole pixels so ZERO bright-red scar or specks peek past the 7:30 stone bezel
+  // while keeping `hall.gate` === `hall.gateview(frame=-1)` pixel-for-pixel identical (`gateview.test.mjs`)!
+  const seamR = R - 7.5;
+  rect(c, -R, top, R, G + 1, (_X, _Y, lx, ly) => {
+    if (!inView(lx, ly)) return 0;
+    if (Math.hypot(lx, ly - (CY + 7)) < seamR) return 0;
+    return ly < HZ ? P.cloud[2]! : P.stone[1]!;
+  });
 }
 
 // ===========================================================================
@@ -542,7 +551,7 @@ export function gateRim(c: PaintCtx, g: GateGeo, lfg: LitField): void {
   // shadow, lighter toward the court where the day reaches in, its court-side arris a bright line
   const TH = 6, DROP = 7;
   const far = (lx: number, ly: number): number => Math.hypot(lx, ly - CY - DROP) - (R - TH);
-  rect(c, -R, CY - R, R, -SILL, (X, Y, lx, ly) => {
+  rect(c, -R, CY - R, R, -SILL, (_X, _Y, lx, ly) => {
     const d = Math.hypot(lx, ly - CY);
     if (d >= R || ly > -SILL) return 0;
     const f = far(lx, ly);
@@ -554,7 +563,7 @@ export function gateRim(c: PaintCtx, g: GateGeo, lfg: LitField): void {
     const t = f / span; // 0 at the court side .. 1 at our side
     let v = 1.4 + up * 2.4 + t * 1.4; // the soffit darkest, deeper toward us
     if (up < -0.2) v = 1 + t; // the lower curve faces the sky: light
-    return REVEAL[clamp(Math.round(v + (bayer4(X, Y) - 0.5) * 0.5), 0, REVEAL.length - 1)]!;
+    return REVEAL[clamp(Math.round(v + (vnoise(lx * 0.14, ly * 0.14, 4391) - 0.5) * 0.35), 0, REVEAL.length - 1)]!;
   });
 
   // --- the voussoirs, the moulding round them and the inner arris

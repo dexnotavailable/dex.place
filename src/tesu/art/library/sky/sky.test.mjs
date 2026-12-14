@@ -5741,3 +5741,33 @@ test("Round 74 A14: West Shore eliminates 180px horizontal shore bar & puffballs
   for (const v of dryBuf.px) if (v !== 0) dryBarPx++;
   assert.equal(dryBarPx, 0, `op.shore must paint 0 horizontal bar pixels across dry Western Pass cliff lx=-150..-40 (got ${dryBarPx})`);
 });
+
+test("Round 75 A15: op.jar replaces 8px brown dirt-diamond shadow with cool-stone contact shadow (ry<=2px) & op.spring eliminates 4x4 Bayer spray disks", async () => {
+  const propsSrc = readFileSync(new URL("../opening/props.ts", import.meta.url), "utf8");
+  const springSrc = readFileSync(new URL("../opening/spring.ts", import.meta.url), "utf8");
+  const jarSlice = propsSrc.slice(propsSrc.indexOf("export const jarOp ="), propsSrc.indexOf("export interface NetP"));
+  assert.ok(!jarSlice.includes("footShadow("), "op.jar must not call warm 8px dirt-diamond footShadow()");
+  assert.ok(jarSlice.includes("contact(c, -r * 0.65, r * 0.65, 0)"), "op.jar uses subtle cool-stone contact() shadow at y=0");
+  assert.ok(!jarSlice.includes("bayer4("), "op.jar glaze specular uses crisp 1:1 highlight with zero Bayer4 dots");
+  assert.ok(!springSrc.includes("bayer4"), "opening/spring.ts eliminates all 4x4 Bayer4 spray disks in favor of fine 1:1 fbm mist puffs");
+  assert.ok(springSrc.includes("const crestCurl ="), "opening/spring.ts enriches cascade lip crest with 1:1 sunlit foam curls");
+  // Paint op.jar directly and verify 0 pixels below y=2, 0 brown timber/umber pixels at y>=0, and cool P.karst contact shadow at y=0..1
+  await import("../opening/index.ts");
+  const jarBuf = new IdxBuf(48, 52, -24, -40, 1);
+  painter("op.jar").paint(ctxFor(jarBuf, 1, 0, 0, 7919 * 75), { h: 28, glaze: "celadon" });
+  const warmShadow = new Set([...P.timber, ...P.umber]);
+  const coolStone = new Set(P.karst);
+  let belowY2 = 0, brownUnder = 0, coolContact = 0;
+  for (let y = 0; y < 12; y++) {
+    for (let x = -24; x < 24; x++) {
+      const v = jarBuf.get(x, y);
+      if (!v) continue;
+      if (y >= 2) belowY2++;
+      if (warmShadow.has(v)) brownUnder++;
+      if (coolStone.has(v)) coolContact++;
+    }
+  }
+  assert.equal(belowY2, 0, `op.jar shadow must stay strictly within ry<=2px (got ${belowY2}px at y>=2)`);
+  assert.equal(brownUnder, 0, `op.jar shadow must paint 0 brown timber/umber dirt-diamond pixels below y=0 (got ${brownUnder})`);
+  assert.ok(coolContact >= 12, `op.jar must paint subtle cool-stone P.karst contact shadow at y=0..1 (got ${coolContact}px)`);
+});

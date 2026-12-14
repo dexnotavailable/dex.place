@@ -44,7 +44,7 @@ export const STUBS: readonly Stub[] = [
     until: { line: "The world itself is open at the top of this page; how to move around it is in its doc.", href: "/docs/world/", label: "The World: controls and saving" },
   },
   {
-    id: "forums", title: "Forums", href: "/forums/", icon: "window", tone: "cyan", line: "A place to talk with other visitors.", place: "the Teahouse, upstairs, shuttered for now",
+    id: "forums", title: "Forums", href: "/forums/", icon: "window", tone: "indigo", line: "A place to talk with other visitors.", place: "the Teahouse, upstairs, shuttered for now",
     until: { line: "Dex's own posts are on the blog, with an RSS feed.", href: "/blog/", label: "Blog" },
   },
   { id: "commissions", title: "Commissions", href: "/gallery/#commissions", icon: "frame", tone: "magenta", line: "Ask Dex for a piece of your own.", place: "a corner of the Long Gallery" },

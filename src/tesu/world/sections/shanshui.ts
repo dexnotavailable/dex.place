@@ -77,9 +77,11 @@ export const SILK_CABLE = bezier([SILK_LOW_X, QUAY_Y - SILK_HANG, h(223), h(164)
 export function shanshui(b: WorldBuilder): void {
   // --- the Silk Line: the cable, its two cars (one waits at each station)
   b.piece("play", "ropecable", 0, 0, { pts: SILK_CABLE }, { z: 6 });
+  // Round 75 (W-HUNT-75-03 #4): Upgrade Silk Line sky gondolas to 2.5D split fine-1:1 NB3 `silk-ropecar-back` (play)
+  // + `silk-ropecar-front` (front balustrade in front of Zhusha!), brass twin-wheel sheaves gripping cable at ay=12!
   for (const id of ["silk-car-a", "silk-car-b"]) {
-    b.sprite({ id, plane: "play", kind: "ropecar", x: SILK_LOW_X, y: QUAY_Y - SILK_HANG, p: {}, frames: 8, fps: 5, reflect: true });
-    b.sprite({ id: `${id}:front`, plane: "front", kind: "ropecar", x: SILK_LOW_X, y: QUAY_Y - SILK_HANG, p: { part: "front" }, frames: 8, fps: 5, reflect: true });
+    b.sprite({ id, plane: "play", kind: "frames", x: SILK_LOW_X, y: QUAY_Y - SILK_HANG, p: { sets: [{ level: 1.0, base: "/art/parts/silk-ropecar-back/" }], reach: 220 }, frames: 8, fps: 5, reflect: true });
+    b.sprite({ id: `${id}:front`, plane: "front", kind: "frames", x: SILK_LOW_X, y: QUAY_Y - SILK_HANG, p: { sets: [{ level: 1.0, base: "/art/parts/silk-ropecar-front/" }], reach: 220, part: "front" }, frames: 8, fps: 5, reflect: true });
   }
   b.ride({
     id: "silk-line", pts: SILK_CABLE, secs: 40, cars: ["silk-car-a", "silk-car-b"], hang: SILK_HANG,

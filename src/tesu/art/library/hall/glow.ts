@@ -424,7 +424,7 @@ export const picLamp = definePainter<PicLampP>("hall.piclamp", {
     const glintX = Math.sin(ph) * hw * 0.36;
 
     // 1. Live polished brass hood glint & breathing warm bulb filament mouth (zero noisy wall scatter!)
-    rect(c, -hw, hy - 1, hw, hy + 6, (X, Y, lx, ly) => {
+    rect(c, -hw, hy - 1, hw, hy + 6, (_X, _Y, lx, ly) => {
       const u = lx / Math.max(1, hw);
       const hoodHalf = 1 - Math.max(0, hy + 4 - ly) * 0.04;
       if (ly <= hy + 4) {
@@ -445,17 +445,17 @@ export const picLamp = definePainter<PicLampP>("hall.piclamp", {
       const dy = ly - (hy + 4);
       const halfRim = hw * (0.72 + pulse * 0.14 - dy * 0.14);
       if (Math.abs(lx) > halfRim) return 0;
-      return dy < 1.1 ? (Math.abs(lx) < halfRim * 0.55 ? P.ember[1]! : P.gold[2]!) : (Math.abs(lx) < halfRim * 0.6 && ((X + Y + f) & 1) === 0 ? P.gold[3]! : 0);
+      return dy < 1.1 ? (Math.abs(lx) < halfRim * 0.55 ? P.ember[1]! : P.gold[2]!) : (Math.abs(lx) < halfRim * 0.42 ? P.gold[3]! : 0);
     });
 
     // 2. Warm museum specular catch breathing along the golden top frame bead directly under the lamp
     const catchW = hw * (1.05 + pulse * 0.38);
-    rect(c, -catchW, y0 + 1.4, catchW, y0 + 3.4, (X, Y, lx) => {
+    rect(c, -catchW, y0 + 1.4, catchW, y0 + 3.4, (_X, _Y, lx) => {
       const u = Math.abs(lx) / Math.max(1, catchW);
       if (u > 1) return 0;
       if (u < 0.38 + pulse * 0.16) return pulse > 0.52 ? P.gold[0]! : P.gold[1]!;
       if (u < 0.78) return P.gold[1]!;
-      return ((X + Y) & 1) === 0 ? P.gold[2]! : 0;
+      return u < 0.92 ? P.gold[2]! : 0;
     });
 
     // 3. Two delicate warm gold motes drifting lazily in the gap between brass hood and frame top
@@ -472,12 +472,12 @@ export const picLamp = definePainter<PicLampP>("hall.piclamp", {
     const x0 = -p.w / 2 - 10, x1 = p.w / 2 + 10, y1 = 10;
     const lipSpan = Math.max(12, p.w * 0.38);
     const lipGx = Math.sin(ph - 0.65) * lipSpan;
-    rect(c, lipGx - 14, 0.5, lipGx + 14, 2.5, (X, Y, lx) => {
+    rect(c, lipGx - 14, 0.5, lipGx + 14, 2.5, (_X, _Y, lx) => {
       if (lx < -p.w / 2 - 2 || lx > p.w / 2 + 2) return 0;
       const d = Math.abs(lx - lipGx);
       if (d < 3.2 && pulse > 0.45) return P.paper[0]!;
       if (d < 8.5) return P.gold[0]!;
-      return d < 13.5 && ((X + Y) & 1) === 0 ? P.gold[1]! : 0;
+      return d < 12.0 ? P.gold[1]! : 0;
     });
     // Subtle slow specular glint alternating across top-left & bottom-right outer gold corner beads
     const corners: readonly [number, number, number][] = [

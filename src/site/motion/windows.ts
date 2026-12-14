@@ -104,9 +104,9 @@ const GORGE_LAKE: Rgb[] = [[160, 218, 236], [122, 192, 220], [84, 162, 200], [52
 const MIST_LAKE: Rgb[] = [[218, 240, 248], [172, 218, 236], [122, 186, 216], [78, 148, 188], [46, 110, 156]];
 
 const ART = {
-  cloudMain: "/art/parts/sky-cumulus-hero/00.webp",
-  cloudEast: "/art/parts/sky-cumulus-east/00.webp",
-  cloudWest: "/art/parts/sky-cumulus-west/00.webp",
+  cloudMain: "/art/site/sky-cumulus-hero-fine/00.webp",
+  cloudEast: "/art/site/sky-cumulus-east-fine/00.webp",
+  cloudWest: "/art/site/sky-cumulus-west-fine/00.webp",
   cirrusEast: "/art/parts/sky-cirrus-east/00.webp",
   cirrusWest: "/art/parts/sky-cirrus-west/00.webp",
   storrWest: "/art/parts/rock-storr-west/00.webp",
@@ -139,7 +139,7 @@ const ART = {
 export const SCENES: Readonly<Record<SceneId, Scene>> = {
   // 1. The Giant Walker wading knee-deep through layered Shinkai billowing clouds beneath cirrus & Bell Sky Palace
   sky: {
-    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.44, x: 0.56, y: 1.06, sway: 10, speed: 0.05, seed: 71 }],
+    fore: [{ kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.44, x: 0.56, y: 1.06, sway: 10, speed: 0.05, seed: 71 }],
     entry: "sky",
     sky: HIGH,
     water: { y: 0.77, tones: MIST_LAKE },
@@ -147,8 +147,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     walker: { fit: 0.46, x: 0.42, y: 0.85, haze: 0.22, before: 5 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.64, y: 0.35, sway: 16, speed: 0.04, seed: 1, haze: 0.26 },
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.58, x: 0.24, y: 0.79, sway: 14, speed: 0.07, seed: 5, haze: 0.08, reflect: true },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.44, x: 0.84, y: 0.79, sway: 16, speed: 0.06, seed: 7, haze: 0.18, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.58, x: 0.24, y: 0.79, sway: 14, speed: 0.07, seed: 5, haze: 0.08, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.44, x: 0.84, y: 0.79, sway: 16, speed: 0.06, seed: 7, haze: 0.18, reflect: true },
       // Bell Sky Palace cleanly framed in upper-right open sky (clears #projects strip border & Walker nose on 390..2560)
       { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.20, x: 0.82, y: 0.36, ay: 0.03, z: 0.25, bob: 2, speed: 0.22, haze: 0.20, seed: 2 },
       { kind: "op.islet", p: {}, img: ART.bellTop, scale: 1, fit: 0.11, x: 0.82, y: 0.36, ay: 0.99, z: 0.25, bob: 2, speed: 0.22, haze: 0.20, seed: 2 },
@@ -167,8 +167,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     mist: { y: 0.785, h: 0.16, before: 6, dens: 0.36 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.36, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
-      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
+      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 1, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
       { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 13 },
       { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, clipY: 0.875, seed: 14 },
       { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 18 },
@@ -186,8 +186,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       mist: { y: 0.785, h: 0.16, before: 10, dens: 0.36 },
       pieces: [
         { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.34, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
-        { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.40, x: 0.18, y: 0.58, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
+        { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 1, fit: 0.40, x: 0.18, y: 0.58, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
         { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -468, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 9 },
         { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -312, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 12 },
         { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.46, dx: -156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 13 },
@@ -215,8 +215,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     mist: { y: 0.75, h: 0.06, before: 4, dens: 0.24, alpha: 0.48, tint: [142, 206, 232] },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.72, y: 0.14, sway: 14, speed: 0.04, seed: 16, haze: 0.22 },
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.26, y: 0.46, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.88, y: 0.56, sway: 12, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.46, x: 0.26, y: 0.46, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.88, y: 0.56, sway: 12, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
       // Unified NB3 Guilin limestone range framed strictly inside the stone viaduct arch (87px tall at 0.5x: zero parapet poke on 390..2560)
       { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.30, x: 0.50, y: 0.81, ay: 1.0, haze: 0.34, reflect: true, clipWater: true, seed: 19 },
       // Scaled 0.5x & elevated in clear upper sky clear of bridge parapets & right rock spire on 390..2560
@@ -236,8 +236,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         // Sweeping upper Shinkai cirrus, floating Bell Sky Palace (y=0.34 clears #gallery strip hem!) & sunlit cumulus banks
         { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.22, x: 0.89, y: 0.29, sway: 12, speed: 0.035, seed: 14, haze: 0.24 },
         { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.20, x: 0.77, y: 0.43, sway: 14, speed: 0.04, seed: 16, haze: 0.22 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.40, x: 0.91, y: 0.63, sway: 13, speed: 0.055, seed: 15, haze: 0.16, reflect: true },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.46, x: 0.74, y: 0.71, sway: 14, speed: 0.06, seed: 17, haze: 0.10, reflect: true },
         { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.30, x: 0.54, y: 0.81, ay: 1.0, haze: 0.34, reflect: true, clipWater: true, seed: 19 },
         { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 0.5, fit: 0.18, x: 0.84, y: 0.34, ay: 0.03, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 2, alpha: 0.18 }, seed: 26 },
         { kind: "op.islet", p: {}, img: ART.bellTop, scale: 0.5, fit: 0.10, x: 0.84, y: 0.34, ay: 0.99, z: 0.28, bob: 2, speed: 0.23, haze: 0.12, depthShadow: { dx: 2, dy: 1, alpha: 0.14 }, seed: 26 },
@@ -257,8 +257,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     mist: { y: 0.62, h: 0.08, before: 9, dens: 0.36, alpha: 0.52, tint: [196, 228, 244] },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.46, y: 0.24, sway: 14, speed: 0.04, seed: 36, haze: 0.24 },
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.26, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.12, reflect: true },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.48, x: 0.26, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.12, reflect: true },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
       // Distant NB3 Guilin limestone ranges framing the outer shore horizon clear of both floating Sky Palaces
       { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.24, x: 0.15, y: 0.67, ay: 0.96, haze: 0.46, reflect: true, clipWater: true, seed: 41 },
       { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.26, x: 0.89, y: 0.68, ay: 0.96, haze: 0.48, reflect: true, clipWater: true, seed: 42 },
@@ -274,8 +274,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       mist: { y: 0.62, h: 0.08, before: 9, dens: 0.36, alpha: 0.52, tint: [196, 228, 244] },
       pieces: [
         { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.52, y: 0.34, sway: 14, speed: 0.04, seed: 36, haze: 0.24 },
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.48, x: 0.22, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.12, reflect: true },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.48, x: 0.22, y: 0.62, sway: 14, speed: 0.06, seed: 37, haze: 0.12, reflect: true },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.80, y: 0.62, sway: 12, speed: 0.07, seed: 39, haze: 0.18, reflect: true },
         { kind: "op.farkarst", p: {}, img: ART.karstFar, scale: 0.5, fit: 0.24, x: 0.14, y: 0.67, ay: 0.96, haze: 0.46, reflect: true, clipWater: true, seed: 41 },
         { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.26, x: 0.90, y: 0.68, ay: 0.96, haze: 0.48, reflect: true, clipWater: true, seed: 42 },
         { kind: "op.isle", p: {}, img: ART.bellRoot, scale: 1, fit: 0.21, x: 0.36, y: 0.315, ay: 0.03, z: 0.25, bob: 2, speed: 0.24, haze: 0.04, depthShadow: { dx: 2, dy: 2, alpha: 0.20 }, seed: 40 },
@@ -294,8 +294,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     mist: { y: 0.835, h: 0.10, before: 5, dens: 0.26 },
     pieces: [
       { kind: "op.cloud", p: {}, img: ART.cirrusEast, scale: 0.5, fit: 0.22, x: 0.52, y: 0.36, sway: 12, speed: 0.04, seed: 45, haze: 0.60 },
-      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 0.5, fit: 0.42, x: 0.30, y: 0.74, sway: 12, speed: 0.06, seed: 46, haze: 0.52 },
-      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.80, y: 0.68, sway: 14, speed: 0.05, seed: 47, haze: 0.56 },
+      { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 1, fit: 0.42, x: 0.30, y: 0.74, sway: 12, speed: 0.06, seed: 46, haze: 0.52 },
+      { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.80, y: 0.68, sway: 14, speed: 0.05, seed: 47, haze: 0.56 },
       { kind: "op.farkarst", p: {}, img: ART.karstSpires, scale: 0.5, fit: 0.34, x: 0.74, y: 0.88, ay: 1.0, clipY: 0.868, haze: 0.58, seed: 49 },
       { kind: "op.pine", p: {}, img: ART.duskPine, scale: 1, fit: 0.68, x: 0, ax: 0, y: 0.99, ay: 0.95, clipY: 0.885, depthShadow: { dx: 2, dy: 2, alpha: 0.26 }, seed: 53 },
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.24, x: 0.08, y: 0.91, ay: 0.74, flip: true, sway: 6, speed: 0.032, seed: 58, haze: 0.72 },
@@ -312,7 +312,7 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     sky: MIST,
     mist: { y: 0.798, h: 0.10, before: 4, dens: 0.24 },
     pieces: [
-      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.44, x: 0.50, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
+      { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.44, x: 0.50, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
       { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 62 },
       { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.02, seed: 64 },
       { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 65 },
@@ -327,8 +327,8 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
     wide: {
       mist: { y: 0.798, h: 0.10, before: 7, dens: 0.24 },
       pieces: [
-        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 0.5, fit: 0.42, x: 0.30, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
-        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 0.5, fit: 0.38, x: 0.76, y: 0.52, sway: 10, speed: 0.04, seed: 62, haze: 0.50 },
+        { kind: "op.cloud", p: {}, img: ART.cloudMain, scale: 1, fit: 0.42, x: 0.30, y: 0.50, sway: 10, speed: 0.04, seed: 61, haze: 0.50 },
+        { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.76, y: 0.52, sway: 10, speed: 0.04, seed: 62, haze: 0.50 },
         { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -492, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 68 },
         { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.25, fit: 0.18, x: 0.50, dx: -246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 65 },
         { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.02, seed: 63 },
@@ -1268,8 +1268,10 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       const wk = win.scene.walker;
       const { W, H } = win;
       const applyWalker = (img: HTMLImageElement): void => {
-        // one pixel size: a whole-number scale (or divisor), his feet placed from the manifest's anchor
-        const s = walkerScale(wk.fit, W, H, img.naturalWidth, img.naturalHeight);
+        // one pixel size: a whole-number scale (or divisor), his feet placed from the manifest's anchor.
+        // Cap desktop Walker to 1:1 native pixel density (H <= 780) so 2560x1440 never upscales to 2x mixels beside 1:1 clouds/bellTop.
+        const rawS = walkerScale(wk.fit, W, H, img.naturalWidth, img.naturalHeight);
+        const s = H <= 780 && rawS > 1 ? 1 : rawS;
         const c = document.createElement("canvas");
         c.width = s >= 1 ? img.naturalWidth * s : Math.ceil(img.naturalWidth * s);
         c.height = s >= 1 ? img.naturalHeight * s : Math.ceil(img.naturalHeight * s);
@@ -1909,13 +1911,21 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   schedulePrewarm();
 
   let wakeTimer = 0;
+  let wakeRaf = 0;
   let wakeLastY = window.scrollY;
   let wakeStillSince = performance.now();
+  let wakeCalmFrames = 0;
+  let wakeLastRaf = 0;
+  const WAKE_STILL_MS = 130;
+  const WAKE_CALM_FRAMES = 3;
+  const WAKE_MAX_FRAME_MS = 80;
   const noteWakeScroll = (): void => {
     const y = window.scrollY;
     if (y !== wakeLastY) {
       wakeLastY = y;
       wakeStillSince = performance.now();
+      wakeCalmFrames = 0;
+      wakeLastRaf = 0;
     }
   };
   window.addEventListener("scroll", noteWakeScroll, { passive: true });
@@ -1935,17 +1945,52 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
     };
     requestAnimationFrame(step);
   };
+  // Require BOTH >=130ms unchanged scrollY AND >=3 consecutive non-stalled (<=80ms) rAF frames so a single
+  // mid-wheel stall never false-triggers a 2K palace-* decode burst while stationary jumps still wake in ~150ms.
   const scheduleVisibleWake = (): void => {
-    if (wakeTimer) return;
+    if (wakeTimer || wakeRaf) return;
     noteWakeScroll();
-    const left = 130 - (performance.now() - wakeStillSince);
-    wakeTimer = window.setTimeout(() => {
-      wakeTimer = 0;
-      if (!wins.some((w) => w.visible && !w.seen)) return;
-      noteWakeScroll();
-      if (performance.now() - wakeStillSince >= 130) flushVisibleStaggered();
-      else scheduleVisibleWake();
-    }, Math.max(24, Math.ceil(left)));
+    const tick = (): void => {
+      wakeRaf = 0;
+      if (!wins.some((w) => w.visible && !w.seen)) {
+        wakeCalmFrames = 0;
+        wakeLastRaf = 0;
+        return;
+      }
+      const now = performance.now();
+      const dt = wakeLastRaf > 0 ? now - wakeLastRaf : 16;
+      wakeLastRaf = now;
+      const y = window.scrollY;
+      if (y !== wakeLastY) {
+        wakeLastY = y;
+        wakeStillSince = now;
+        wakeCalmFrames = 0;
+      } else if (dt > WAKE_MAX_FRAME_MS) {
+        wakeCalmFrames = 0;
+      } else {
+        wakeCalmFrames++;
+      }
+      if (now - wakeStillSince >= WAKE_STILL_MS && wakeCalmFrames >= WAKE_CALM_FRAMES) {
+        wakeCalmFrames = 0;
+        wakeLastRaf = 0;
+        flushVisibleStaggered();
+        return;
+      }
+      wakeRaf = requestAnimationFrame(tick);
+    };
+    const left = WAKE_STILL_MS - (performance.now() - wakeStillSince);
+    if (left > 32) {
+      wakeTimer = window.setTimeout(() => {
+        wakeTimer = 0;
+        if (!wins.some((w) => w.visible && !w.seen)) return;
+        noteWakeScroll();
+        wakeLastRaf = performance.now();
+        wakeRaf = requestAnimationFrame(tick);
+      }, Math.min(left, 90));
+    } else {
+      wakeLastRaf = performance.now();
+      wakeRaf = requestAnimationFrame(tick);
+    }
   };
   const deferUnseenVisible = (win: Win): void => {
     if (win.seen) return;
@@ -1966,7 +2011,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       void heroWarmPromise.then(() => {
         if (!win.visible || win.seen || !bandImgsReady(win)) return;
         noteWakeScroll();
-        if (performance.now() - wakeStillSince < 130) {
+        if (document.documentElement.hasAttribute("data-moving") || performance.now() - wakeStillSince < WAKE_STILL_MS) {
           scheduleVisibleWake();
           return;
         }

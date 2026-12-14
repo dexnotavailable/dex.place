@@ -158,7 +158,6 @@ export function dressHall(b: WorldBuilder): void {
   // cupboard and crates in the low end; the handrail and balusters on the front plane
   // (round 3, W1-1) a steep upper flight, a deep landing, a gentle OPEN lower flight: the spandrel wall stops at the
   // landing's east post; under the lower flight the back wall shows, one carriage post, the Crane Desk in its lee
-  const ds0 = sv("docs-shelf");
   const stP = st.pts;
   const landE = stP[4]! - sx0, footL = stP[6]! - sx0;
   const stairP = {
@@ -166,7 +165,7 @@ export function dressHall(b: WorldBuilder): void {
     floor: FY - sy0,
     wall0: X(23.6) + h(0.19) - sx0,
     posts: [X(24.22) - sx0],
-    shelf: [ds0.x0 - sx0, ds0.x0 + h(1.75) - sx0, h(1.9)] as [number, number, number],
+    // Round 75 (W-HUNT-75-02): Omit legacy floating wall-plank `shelf` above `hall-docs-shelf` now that fine-1:1 NB3 `hall-docs-shelf-art` owns the bay!
     open: [landE - 8, footL + 2] as [number, number],
     openPosts: [X(31.35) - sx0],
     crates: [X(31.6) - sx0, X(32.3) - sx0] as [number, number],
@@ -371,7 +370,8 @@ export function dressHall(b: WorldBuilder): void {
     const underGallery = l.y < 7 && x > GX0 && x < GX1 + h(0.6);
     const hook = underGallery ? soffit : FY - BEAM;
     const lanternTop = FY - h(l.y) - Math.round(12 * l.r);
-    b.sprite({ id: `hall-lantern-${i}`, plane: l.plane, kind: "hall.lantern", x, y: hook, p: { kind: l.kind, s: l.r * 2.1, cord: lanternTop - hook, phase: (i * 0.37) % 1, lit: 1 }, frames: 12, fps: 4, reflect: false });
+    // Round 75 (W-HUNT-75-02): Hide `hall-lantern-4` (o=4.95, 135.0 H) which overlapped fine-1:1 NB3 `hall-teahouse-2f`'s right roof horn (keep registered for hall.test.mjs & warm light pool!)
+    b.sprite({ id: `hall-lantern-${i}`, plane: l.plane, kind: "hall.lantern", x, y: hook, p: { kind: l.kind, s: l.r * 2.1, cord: lanternTop - hook, phase: (i * 0.37) % 1, lit: 1 }, frames: 12, fps: 4, hidden: i === 4 ? true : undefined, reflect: false });
   });
   BACK_LANTERNS.forEach((l, i) => {
     const hook = FY - h(6.4);

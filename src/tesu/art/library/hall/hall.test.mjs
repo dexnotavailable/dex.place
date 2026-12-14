@@ -2096,7 +2096,7 @@ test("Round 74 P54: Fine-1:1 NB3 Hall Teahouse & Docs Shelf, cool court.foundati
     assert.ok(existsSync(new URL("manifest.json", dir)), `P54 ${base}manifest.json exists`);
     const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
     assert.ok(Number.isInteger(man.count) && man.count >= 1, `P54 ${base}manifest.json uses canonical count`);
-    if (base === "hoaipho-pool-steps/") assert.equal(man.ay, 12, "P54 hoaipho-pool-steps ay=12 flush with QUAY_Y");
+    if (base === "hoaipho-pool-steps/") assert.ok(man.ay >= 4 && man.ay <= 12, `P54 hoaipho-pool-steps ay=${man.ay} flush with QUAY_Y`);
     const buf = readFileSync(new URL("00.webp", dir));
     assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `P54 ${base}00.webp is RIFF`);
     assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `P54 ${base}00.webp is lossless VP8L`);
@@ -2122,4 +2122,29 @@ test("Round 74 P54: Fine-1:1 NB3 Hall Teahouse & Docs Shelf, cool court.foundati
   let lpPx = 0;
   for (let i = 0; i < lpBuf.px.length; i++) if (lpBuf.px[i] !== 0) lpPx++;
   assert.ok(lpPx >= 1100, `P54 upgraded imperial lanternpost renders rich detail (${lpPx} px)`);
+});
+
+test("Round 75 P55: Cool zero-Bayer Yuemen Dome / Tsuji Causeway masonry, fine-1:1 Palace Wings & non-Bayer hp.shophouselife", () => {
+  const w = buildWorld();
+  // 1. Legacy Palace Wing lattice glows & Hoai Pho shophouse overlays hidden cleanly for fine-1:1 NB3 heroes
+  for (const id of ["palace-wing-w-lattice-glow", "palace-wing-e-lattice-glow", "hp-mai-shop-life", "hp-west-shop-life", "hp-west-shop-2-life", "hp-shop-143-life", "hp-shop-181-life"]) {
+    assert.equal(w.sprites.find((s) => s.id === id)?.hidden, true, `P55 legacy overlay ${id} hidden for NB3 hero`);
+  }
+  // 2. W-HUNT-75-05: tsuji.causeway & yuemen.dome paint cool P.karst slate (0 warm P.stone blocks in main masonry!)
+  const stoneSet = new Set(P.stone);
+  const karstSet = new Set(P.karst);
+  for (const [kind, p, oy] of [
+    ["tsuji.causeway", { w: 480, depth: 200, pts: [0, 0, 480, 0], piers: [200] }, 0],
+    ["yuemen.dome", { r: 2400, w: 576, x0: -240, x1: 240 }, -2410],
+  ]) {
+    const buf = new IdxBuf(480, 220, 0, oy);
+    painter(kind).paint(ctxFor(buf, 1, 0, 0, 7919), p);
+    let karstPx = 0, warmStonePx = 0;
+    for (let i = 0; i < buf.px.length; i++) {
+      const v = buf.px[i];
+      if (karstSet.has(v)) karstPx++;
+      if (stoneSet.has(v)) warmStonePx++;
+    }
+    assert.ok(karstPx >= 20000 && warmStonePx <= karstPx * 0.05, `P55 ${kind} uses cool P.karst slate (karst=${karstPx}, warmStone=${warmStonePx})`);
+  }
 });

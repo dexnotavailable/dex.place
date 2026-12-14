@@ -191,9 +191,9 @@ export function initJetty(reduced: MediaQueryList): void {
   // Full-bleed Kagami vista matching Tesu's upgraded pixel art: sunlit cumulus banks, distant karst spires,
   // floating Bell Sky Palace, mossy far shore, and true mirrored lake reflections under the dithered summer sky.
   const JETTY_ART = {
-    cloudMain: "/art/parts/sky-cumulus-hero/00.webp",
-    cloudEast: "/art/parts/sky-cumulus-east/00.webp",
-    cloudWest: "/art/parts/sky-cumulus-west/00.webp",
+    cloudMain: "/art/site/sky-cumulus-hero-fine/00.webp",
+    cloudEast: "/art/site/sky-cumulus-east-fine/00.webp",
+    cloudWest: "/art/site/sky-cumulus-west-fine/00.webp",
     cirrusEast: "/art/parts/sky-cirrus-east/00.webp",
     storr: "/art/parts/bg-karst-spires-a/00.webp",
     bellTop: "/tesu/art/skyisle-bell-top/00.webp",
@@ -444,15 +444,16 @@ export function initJetty(reduced: MediaQueryList): void {
       ctx.restore();
     };
 
-    const cloudScale = W >= 500 ? 0.5 : 0.25;
+    const cirrusScale = W >= 500 ? 0.5 : 0.25;
+    const cumulusScale = W >= 500 ? 1 : 0.5;
     const cDrift = reduced.matches ? 0 : Math.round(Math.sin(animPhase * 0.45) * 6);
     const cDrift2 = reduced.matches ? 0 : Math.round(Math.cos(animPhase * 0.35) * 5);
     const isleBob = reduced.matches ? 0 : Math.round(Math.sin(animPhase * 1.1) * 2);
-    drawHorizonSprite(loaded.cirrusEast, W * 0.48 + cDrift2, horizon * 0.34, cloudScale, 0.08, 0);
+    drawHorizonSprite(loaded.cirrusEast, W * 0.48 + cDrift2, horizon * 0.34, cirrusScale, 0.08, 0);
     // Seat cumulus banks deeper (+22px, clipped flush at horizon) so dark cloud underside cutouts never peek between pier pilings
-    drawHorizonSprite(loaded.cloudWest, W * 0.14 + cDrift, horizon + 22, cloudScale, 0.10, 0.20);
-    drawHorizonSprite(loaded.cloudMain, W * 0.34 + cDrift, horizon + 22, cloudScale, 0.04, 0.22);
-    drawHorizonSprite(loaded.cloudEast, W * 0.78 - cDrift2, horizon + 22, cloudScale, 0.08, 0.18);
+    drawHorizonSprite(loaded.cloudWest, W * 0.14 + cDrift, horizon + 22, cumulusScale, 0.10, 0.20);
+    drawHorizonSprite(loaded.cloudMain, W * 0.34 + cDrift, horizon + 22, cumulusScale, 0.04, 0.22);
+    drawHorizonSprite(loaded.cloudEast, W * 0.78 - cDrift2, horizon + 22, cumulusScale, 0.08, 0.18);
 
     // Distant hazy NB3 Guilin karst spires + floating Bell & Drum Sky Palaces (clean 0.5x / 1x integer scales: zero mixels!)
     // On stacked mobile portrait (390x844), omit storr behind the wooden pier head so no pine sprouts out of pier planks.

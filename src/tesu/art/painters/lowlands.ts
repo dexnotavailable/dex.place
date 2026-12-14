@@ -845,7 +845,7 @@ export const hpShophouseLife = definePainter<HpBuildingLifeP>("hp.shophouselife"
     const t0 = (f / 8) + (p.phase ?? 0);
     const ph = t0 * Math.PI * 2;
 
-    // 1. Subtle warm breathing amber-gold candlelight inside the 2F shoji lattice windows (soft warm gold/ember, never stark white over mullions!)
+    // 1. Subtle warm breathing amber-gold candlelight inside the 2F shoji lattice windows (Round 75 W-HUNT-75-03: smooth radial core, ZERO 4x4 Bayer checkerboard!)
     const windows: [number, number, number, number, number][] = [
       [-167, -250, -149, -222, 0.12], // 2F left gable bay window
       [-105, -252,  -71, -225, 0.45], // 2F left arcade lattice
@@ -854,34 +854,33 @@ export const hpShophouseLife = definePainter<HpBuildingLifeP>("hp.shophouselife"
     for (const [x0, y0, x1, y1, wOff] of windows) {
       const pulse = 0.5 + 0.5 * Math.sin(ph + wOff * Math.PI * 2);
       if (pulse < 0.28) continue;
+      const radMax = 0.24 + (pulse - 0.28) * 0.85;
       rect(c, x0, y0, x1, y1, (x, y, u, v) => {
         const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
         // Keep central wooden stile gaps clean
         const gx = (((lx - x0) % 10) + 10) % 10;
         const gy = (((ly - y0) % 12) + 12) % 12;
         if (gx < 2.6 || gy < 2.2) return 0;
-        const center = 1 - Math.hypot((u - 0.5) * 1.45, (v - 0.52) * 1.25);
-        const k = clamp(center, 0, 1) * (pulse - 0.24) * 0.46;
-        if (bayer4(x, y) >= k) return 0;
-        return center > 0.52 && pulse > 0.68 ? P.gold[0]! : P.ember[0]!;
+        const dist = Math.hypot((u - 0.5) * 1.45, (v - 0.52) * 1.25);
+        if (dist >= radMax) return 0;
+        return dist < radMax * 0.48 && pulse > 0.62 ? P.gold[0]! : P.ember[0]!;
       });
     }
 
-    // 2. Soft breathing amber lantern-shop doorway hearth radiance (1F center open shop)
+    // 2. Soft breathing amber lantern-shop doorway hearth radiance (1F center open shop, smooth warm core, ZERO 4x4 Bayer grid!)
     {
       const pulse = 0.5 + 0.5 * Math.sin(ph + 1.4);
-      if (pulse > 0.28) {
-        rect(c, -12, -102, 14, -56, (x, y, u, v) => {
-          const d = Math.hypot((u - 0.50) * 1.5, (v - 0.45) * 1.35);
-          if (d > 1) return 0;
-          const k = (1 - d) * (pulse - 0.25) * 0.44;
-          if (bayer4(x, y) >= k) return 0;
-          return d < 0.40 && pulse > 0.68 ? P.gold[0]! : P.ember[0]!;
+      if (pulse > 0.34) {
+        const radMax = 0.18 + (pulse - 0.34) * 0.72;
+        rect(c, -10, -98, 12, -62, (_x, _y, u, v) => {
+          const d = Math.hypot((u - 0.50) * 1.55, (v - 0.48) * 1.40);
+          if (d >= radMax) return 0;
+          return d < radMax * 0.44 && pulse > 0.68 ? P.gold[0]! : P.ember[0]!;
         });
       }
     }
 
-    // 3. Rhythmic warm candle-core breathing strictly inside existing exterior & display lantern bellies (zero displacement -> zero doubles!)
+    // 3. Rhythmic warm candle-core breathing strictly inside existing exterior & display lantern bellies (smooth solid candle core, ZERO 4x4 Bayer!)
     const staticLanterns: [number, number, number, number, boolean, number][] = [
       // Exterior eave lanterns (left 1F crimson, right 2F crimson, right 1F inner crimson & outer gold)
       [-230, -131, 4.2, 5.4, false, 0.05],
@@ -904,14 +903,13 @@ export const hpShophouseLife = definePainter<HpBuildingLifeP>("hp.shophouselife"
     for (const [lx0, ly0, rx, ry, isGold, lOff] of staticLanterns) {
       const pulse = 0.5 + 0.5 * Math.sin(ph + lOff * Math.PI * 2);
       if (pulse < 0.26) continue;
+      const r2Max = 0.14 + (pulse - 0.26) * 0.62;
       rect(c, lx0 - rx, ly0 - ry, lx0 + rx, ly0 + ry, (x, y) => {
         const dx = (c.lx(x + 0.5) - lx0) / rx, dy = (c.ly(y + 0.5) - ly0) / ry;
         const d2 = dx * dx + dy * dy;
-        if (d2 > 0.72) return 0;
-        const k = (1 - d2 / 0.72) * (pulse - 0.22) * 0.72;
-        if (bayer4(x, y) >= k) return 0;
-        if (isGold) return d2 < 0.28 && pulse > 0.62 ? P.paper[0]! : P.gold[0]!;
-        return d2 < 0.28 && pulse > 0.62 ? P.gold[0]! : P.ember[0]!;
+        if (d2 >= r2Max) return 0;
+        if (isGold) return d2 < r2Max * 0.36 && pulse > 0.60 ? P.paper[0]! : P.gold[0]!;
+        return d2 < r2Max * 0.36 && pulse > 0.60 ? P.gold[0]! : P.ember[0]!;
       });
     }
 

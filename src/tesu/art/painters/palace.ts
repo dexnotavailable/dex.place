@@ -317,8 +317,8 @@ export const yuemenKerb = definePainter<YuemenKerbP>("yuemen.kerb", {
           }
           const shift = (hash(blkI, 1, 703) - 0.5) * 0.14;
           const rough = (hash(Math.floor(s / 3), Math.floor(depth / 2), 705) - 0.5) * 0.10;
-          const lit = depth < 1.8 ? 0.10 : depth < 5.5 ? 0.34 : 0.56;
-          c.buf.set(x, y, tone(P.stone, clamp(lit + shift + rough, 0.04, 0.92), x, y, 0.22));
+          const lit = depth < 1.8 ? 0.12 : depth < 5.5 ? 0.32 : 0.52;
+          c.buf.set(x, y, tone(P.karst, clamp(lit + shift + rough, 0.08, 0.90), x, y, 0));
           continue;
         }
         // stepped lower ashlar apron blending down into the ring face
@@ -337,7 +337,7 @@ export const yuemenKerb = definePainter<YuemenKerbP>("yuemen.kerb", {
         const shift = (hash(blkI, row + 5, 711) - 0.5) * 0.18;
         const grain = (hash(Math.floor(s / 3), Math.floor(depth / 3), 713) - 0.5) * 0.10;
         const base = (row === 0 ? 0.44 : 0.52) + (inR < 2.2 ? -0.10 : 0) + shift + grain;
-        c.buf.set(x, y, tone(P.karst, clamp(base, 0.16, 0.92), x, y, 0.22));
+        c.buf.set(x, y, tone(P.karst, clamp(base, 0.16, 0.92), x, y, 0));
       }
     }
   },
@@ -824,8 +824,9 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
   paint(c, p) {
     const rOut = p.r, rIn = p.r - p.w;
     const xMin = p.x0 ?? -rOut, xMax = p.x1 ?? rOut;
-    const WARM_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.stone[5]!, P.stone[6]!];
-    const COOL_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
+    // Round 75 (W-HUNT-75-05): Unified cool weathered P.karst slate-limestone across Yuemen Dome (ZERO warm tan/4x4 Bayer!)
+    const WARM_STONE = [P.karst[0]!, P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!];
+    const COOL_STONE = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
     // 7 deeply recessed vaulted stone tunnel niches carved into the upper arch masonry
     const niches = [-1080, -760, -420, 0, 420, 760, 1080].map((nx, ni) => {
       const topY = -Math.sqrt(Math.max(0, rOut * rOut - nx * nx));
@@ -876,7 +877,7 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
           // Deep under-kerb overhang cast shadow along outer voussoir ring lip (Round 30 P10)
           const kerbOver = inD < 15 ? 0.24 * (1 - inD / 15) : 0;
           const grain = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 811) - 0.5) * 0.10;
-          c.buf.set(x, y, tone(ramp, clamp(0.40 + bTone + bev + kerbOver + grain + macroSun, 0.08, 0.96), x, y, 0.18));
+          c.buf.set(x, y, tone(ramp, clamp(0.40 + bTone + bev + kerbOver + grain + macroSun, 0.08, 0.96), x, y, 0));
           continue;
         }
 
@@ -884,7 +885,7 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
         if (depth < 126) {
           const fv = (depth - 66) / 60;
           if (fv < 0.07 || fv > 0.93) {
-            c.buf.set(x, y, fv < 0.07 ? P.stone[1]! : P.karst[7]!);
+            c.buf.set(x, y, fv < 0.07 ? P.karst[1]! : P.karst[7]!);
             continue;
           }
           if (fv < 0.13 || fv > 0.87) {
@@ -898,7 +899,7 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
           if (pDist < 15) {
             if (pDist > 13.4) { c.buf.set(x, y, P.karst[7]!); continue; }
             const lit = inP < 15 ? -0.08 : 0.10;
-            c.buf.set(x, y, tone(COOL_STONE, clamp(0.38 + lit + macroSun, 0.12, 0.92), x, y, 0.20));
+            c.buf.set(x, y, tone(COOL_STONE, clamp(0.38 + lit + macroSun, 0.12, 0.92), x, y, 0));
             continue;
           }
           // central bronze lunar seal medallion in each frieze bay
@@ -907,13 +908,13 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
           if (mR < 19) {
             if (mR > 17.2) { c.buf.set(x, y, P.karst[7]!); continue; }
             if (mR > 13.5) {
-              c.buf.set(x, y, tone(P.bronze, clamp(0.32 + (mDx + mDy) / 38 + macroSun * 0.5, 0.12, 0.88), x, y, 0.20));
+              c.buf.set(x, y, tone(P.bronze, clamp(0.32 + (mDx + mDy) / 38 + macroSun * 0.5, 0.12, 0.88), x, y, 0));
               continue;
             }
             // crescent moon emblem inside recessed dark lacquer disc
             const cres = Math.hypot(mDx - 3.5, mDy + 1.5);
             if (mR < 10.5 && cres > 7.8) {
-              c.buf.set(x, y, tone(P.gold, clamp(0.24 + mDy / 24, 0.08, 0.78), x, y, 0.20));
+              c.buf.set(x, y, tone(P.gold, clamp(0.24 + mDy / 24, 0.08, 0.78), x, y, 0));
               continue;
             }
             c.buf.set(x, y, P.lacquer[3]!);
@@ -926,7 +927,7 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
           const ridge = Math.abs(wd - 18) < 1.8 || Math.abs(wd - 11) < 1.6;
           const under = Math.abs(wd - 19.6) < 1.3 || Math.abs(wd - 12.6) < 1.2;
           const sh = (fv < 0.22 ? 0.16 : 0) + (ridge ? -0.16 : under ? 0.18 : 0);
-          c.buf.set(x, y, tone(COOL_STONE, clamp(0.54 + sh + macroSun, 0.16, 0.94), x, y, 0.20));
+          c.buf.set(x, y, tone(COOL_STONE, clamp(0.54 + sh + macroSun, 0.16, 0.94), x, y, 0));
           continue;
         }
 
@@ -942,7 +943,7 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
           }
           const bTone = (hash(vi, 13, 817) - 0.5) * 0.20;
           const soffitSh = clamp((inD / 46) * 0.26, 0, 0.26);
-          c.buf.set(x, y, tone(COOL_STONE, clamp(0.46 + bTone + soffitSh + macroSun, 0.16, 0.96), x, y, 0.20));
+          c.buf.set(x, y, tone(COOL_STONE, clamp(0.46 + bTone + soffitSh + macroSun, 0.16, 0.96), x, y, 0));
           continue;
         }
 
@@ -1109,7 +1110,7 @@ export const yuemenDome = definePainter<YuemenDomeP>("yuemen.dome", {
         const grain = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 847) - 0.5) * 0.10;
         const drip = vnoise(lx * 0.08, 11, 851) > 0.74 && depth < 260 ? 0.12 : 0;
         const friezeSh = depth < 134 ? 0.16 : 0;
-        c.buf.set(x, y, tone(ramp, clamp(0.46 + bTone + bev + grain + drip + friezeSh + macroSun, 0.14, 0.95), x, y, 0.20));
+        c.buf.set(x, y, tone(ramp, clamp(0.46 + bTone + bev + grain + drip + friezeSh + macroSun, 0.14, 0.95), x, y, 0));
       }
     }
   },
@@ -2051,8 +2052,9 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
   },
   paint(c, p) {
     const W = p.w, D = p.depth;
-    const WARM_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.stone[5]!, P.stone[6]!];
-    const COOL_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.karst[3]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
+    // Round 75 (W-HUNT-75-05): Unified cool weathered P.karst slate-limestone across Kumoji & Tsuji viaducts (ZERO warm tan/4x4 Bayer!)
+    const WARM_STONE = [P.karst[0]!, P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!];
+    const COOL_STONE = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!];
     const piers = p.piers ?? [];
     const pts = p.pts;
     const topAt = (lx: number): number => {
@@ -2153,19 +2155,19 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
       if (ly < 0 || ly > D + 58) return 0;
       // 2a. Beveled limestone flagstone coping (0..14)
       if (ly < COPE) {
-        if (ly < 2.0) return P.stone[0]!;
+        if (ly < 2.0) return P.karst[0]!;
         if (ly > COPE - 1.5) return P.karst[7]!;
         const bi = Math.floor(lx / 54);
         const inB = ((lx % 54) + 54) % 54;
         if (inB < 1.3) return P.karst[6]!;
         const shift = (hash(bi, 1, 911) - 0.5) * 0.14;
         const rough = (hash(Math.floor(lx / 3), Math.floor(ly / 2), 913) - 0.5) * 0.10;
-        return tone(COOL_STONE, clamp((ly < 6 ? 0.22 : 0.44) + shift + rough, 0.08, 0.90), x, y, 0.20);
+        return tone(COOL_STONE, clamp((ly < 6 ? 0.22 : 0.44) + shift + rough, 0.08, 0.90), x, y, 0);
       }
       // 2b. Carved imperial stone frieze band (14..58)
       if (ly < FRIEZE_END) {
         const fv = (ly - COPE) / (FRIEZE_END - COPE);
-        if (fv < 0.08 || fv > 0.92) return fv < 0.08 ? P.karst[7]! : P.stone[2]!;
+        if (fv < 0.08 || fv > 0.92) return fv < 0.08 ? P.karst[7]! : P.karst[2]!;
         // projecting carved fluted stone pilasters every 224 px (crisp bevels, ZERO checkerboard dither!)
         const pilPer = 224;
         const inP = ((lx % pilPer) + pilPer) % pilPer;
@@ -2173,10 +2175,10 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         if (pDist < 14) {
           if (pDist > 12.6) return P.karst[7]!;
           const relP = inP < 14 ? inP : inP - pilPer; // -14..+14
-          if (relP < -10.5) return P.stone[1]!; // sunlit west bevel
-          if (relP > 10.5) return P.stone[4]!;  // shadowed east bevel
-          if (Math.abs(Math.abs(relP) - 4.5) < 1.3 && fv > 0.16 && fv < 0.84) return P.stone[3]!; // carved vertical flute
-          return P.stone[2]!;
+          if (relP < -10.5) return P.karst[1]!; // sunlit west bevel
+          if (relP > 10.5) return P.karst[4]!;  // shadowed east bevel
+          if (Math.abs(Math.abs(relP) - 4.5) < 1.3 && fv > 0.16 && fv < 0.84) return P.karst[3]!; // carved vertical flute
+          return P.karst[2]!;
         }
         // carved stone seigaiha waves alternating with stepped key-fret medallions per panel
         const panelI = Math.floor(lx / pilPer);
@@ -2196,7 +2198,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
           else if (Math.abs(dia - 13.5) < 1.2) relief = 0.16;
         }
         const overhang = ly < COPE + 7 ? 0.16 : 0;
-        return tone(COOL_STONE, clamp(0.52 + relief + overhang, 0.16, 0.94), x, y, 0.20);
+        return tone(COOL_STONE, clamp(0.52 + relief + overhang, 0.16, 0.94), x, y, 0);
       }
       // 2b2. Kumoji Station west cantilevered CONCAVE quarter-arch stone vault sweeping organically
       //      straight onto the top abacus capital of the west monolith abutment (clean stone intrados + vines, ZERO stray diagonal stick!)
@@ -2283,7 +2285,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
           const bVar = (hash(hBi, hRi, 937 + seedOff) - 0.5) * 0.22;
           const bev = inHY < 2.8 ? -0.08 : 0;
           const warmH = (hBi + hRi) % 2 === 0;
-          return tone(warmH ? WARM_STONE : COOL_STONE, clamp(0.44 + dt * 0.16 + sideLit + bVar + bev, 0.14, 0.94), x, y, 0.14);
+          return tone(warmH ? WARM_STONE : COOL_STONE, clamp(0.44 + dt * 0.16 + sideLit + bVar + bev, 0.14, 0.94), x, y, 0);
         };
         for (const px of piers) {
           const colH = renderPierHaunch(px, 42, 76, 62, Math.round(px) % 97);
@@ -2428,7 +2430,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
           const vRamp = vIdx % 2 === 0 ? WARM_STONE : COOL_STONE;
           const intradosSh = perpDist < 5.0 ? 0.16 : perpDist > 11.5 ? -0.09 : 0;
           const sunShift = u < 0.5 ? -0.06 : 0.09;
-          return tone(vRamp, clamp(0.44 + intradosSh + sunShift + (hash(vIdx, 7, 985) - 0.5) * 0.14, 0.14, 0.94), x, y, 0.14);
+          return tone(vRamp, clamp(0.44 + intradosSh + sunShift + (hash(vIdx, 7, 985) - 0.5) * 0.14, 0.14, 0.94), x, y, 0);
         }
         // Graduated open Zhaozhou spandrel relief archways resting cleanly ON TOP OF the main arch extrados!
         if (clearW >= 680) {
@@ -2529,7 +2531,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
           const depthSeam = Math.abs(vaultProgress - 0.52) < 0.07;
           if (ribJoint || depthSeam) return P.ink[1]!;
           const soffitVal = clamp(0.68 + (1 - vaultProgress) * 0.24 + (ly < springY ? 0.06 : 0), 0.56, 0.98);
-          return tone(COOL_STONE, soffitVal, x, y, 0.20);
+          return tone(COOL_STONE, soffitVal, x, y, 0);
         }
         // Carved radial sandstone & limestone arch voussoirs surrounding the open portal
         if (dA < archR + 11.5 && ly < BOT_MOLD) {
@@ -2539,13 +2541,13 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
           if (vj || dA > archR + 10.1 || dA < archR + 1.4) return P.karst[7]!;
           const vWarm = (vIdx + archIdx) % 2 === 0;
           const bShift = (hash(vIdx, archIdx, 977) - 0.5) * 0.16;
-          return tone(vWarm ? WARM_STONE : COOL_STONE, clamp(0.40 + (adx < 0 ? -0.09 : 0.13) + bShift, 0.12, 0.92), x, y, 0.20);
+          return tone(vWarm ? WARM_STONE : COOL_STONE, clamp(0.40 + (adx < 0 ? -0.09 : 0.13) + bShift, 0.12, 0.92), x, y, 0);
         }
       }
       // 2d. Bottom chamfered stone cornice molding strictly on SOLID spandrel piers & abutment walls (never across open sky or wide Zhaozhou spans!)
       if (!wsp && ly >= BOT_MOLD) {
         const bv = (ly - BOT_MOLD) / 14;
-        if (bv < 0.12) return P.stone[1]!;
+        if (bv < 0.12) return P.karst[1]!;
         if (bv < 0.22 || bv > 0.88) return P.karst[7]!;
         const bi = Math.floor(lx / 46);
         const inB = ((lx % 46) + 46) % 46;
@@ -2553,7 +2555,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         const dent = (((lx + 200) % 24) + 24) % 24;
         const dentSh = bv > 0.52 && dent < 10 ? (dent < 2 ? 0.14 : -0.10) : 0;
         const bShift = (hash(bi, 3, 917) - 0.5) * 0.14;
-        return tone(COOL_STONE, clamp((bv < 0.48 ? 0.36 : 0.64) + dentSh + bShift, 0.14, 0.94), x, y, 0.14);
+        return tone(COOL_STONE, clamp((bv < 0.48 ? 0.36 : 0.64) + dentSh + bShift, 0.14, 0.94), x, y, 0);
       }
       // 2e. Harmonized coursed weathered-stone pier buttresses lining up with support monoliths
       //     (staggered multi-block ashlar & edge quoins matching surrounding viaduct — ZERO zebra horizontal stripes!)
@@ -2579,7 +2581,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
           const gr = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 923) - 0.5) * 0.10;
           // natural weathered mix matching the surrounding viaduct wall (subtle warm blocks scattered per block, never full-width stripes!)
           const isWarm = hash(qRow * 7 + blockId, Math.round(px) + 3, 925) > 0.62;
-          return tone(isWarm ? WARM_STONE : COOL_STONE, clamp(0.45 + litP + bev + bTone + gr, 0.14, 0.94), x, y, 0.14);
+          return tone(isWarm ? WARM_STONE : COOL_STONE, clamp(0.45 + litP + bev + bTone + gr, 0.14, 0.94), x, y, 0);
         }
         if (pdx >= 42 && pdx < 46) return P.karst[7]!;
       }
@@ -2608,7 +2610,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
       const bev = inY < 2.8 ? -0.09 : inX < 2.6 ? -0.06 : inX > bw - 2.6 ? 0.09 : 0;
       const grain = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 961) - 0.5) * 0.10;
       const depthSh = clamp((ly - FRIEZE_END) / (D - FRIEZE_END) * 0.16, 0, 0.16);
-      return tone(warmBlock ? WARM_STONE : COOL_STONE, clamp(0.46 + bTone + bev + grain + depthSh, 0.14, 0.94), x, y, 0.20);
+      return tone(warmBlock ? WARM_STONE : COOL_STONE, clamp(0.46 + bTone + bev + grain + depthSh, 0.14, 0.94), x, y, 0);
     });
 
     // 3. Kumoji Station West Cantilevered Timber-and-Wrought-Iron Hoist & Bridge-Cradle Pulley Bracket!

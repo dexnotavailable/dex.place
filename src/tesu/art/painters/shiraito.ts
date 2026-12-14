@@ -1374,18 +1374,18 @@ export const waterfallcrest = definePainter<WaterfallCrestP>("waterfallcrest", {
       if (v > 0.56) return n > 0.54 ? P.cloud[1]! : P.jade[1]!;
       return n > 0.46 ? P.cloud[1]! : P.jade[0]!;
     });
-    // 2. Gentle Bayer-feathered misty spray puffs clinging to both cliff-lip shoulders
+    // 2. Round 75 (W-HUNT-75-04 #3): Fine 1:1 fbm sunlit mist puffs clinging to both cliff-lip shoulders (ZERO 4x4 Bayer disks!)
     fill(c, -hw - 16, -10, hw + 16, 26, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const u = Math.abs(lx) / Math.max(1, hw);
       if (u < 0.58 || u > 1.38) return 0;
       const ny = (ly - 5) / 14;
       const env = Math.max(0, 1 - Math.hypot((u - 0.96) / 0.42, ny));
-      if (env < 0.14) return 0;
-      const n = vnoise((lx + Math.sin(ang) * 4) / 7.5, (ly - f * 2.0) / 7.0, c.seed + 43);
-      const cov = env * (0.45 + 0.72 * n);
-      if (cov < 0.44 || bayer4(x, y) > (cov - 0.36) * 1.4) return 0;
-      return cov > 0.70 ? P.cloud[1]! : P.jade[0]!;
+      if (env < 0.16) return 0;
+      const n = fbm((lx + Math.sin(ang) * 4) / 6.5, (ly - f * 2.0) / 6.0, c.seed + 43, 3);
+      const cov = env * (0.42 + 0.78 * n);
+      if (cov < 0.52) return 0;
+      return cov > 0.72 ? P.cloud[0]! : cov > 0.60 ? P.cloud[1]! : P.jade[0]!;
     });
     // 3. 18 crisp sparkling arcing splash pearls lifting & trailing off the turbulent western mill-drop crest
     for (let k = 0; k < 18; k++) {
@@ -1518,11 +1518,12 @@ export const plungeplume = definePainter<PlungePlumeP>("plungeplume", {
       // Keep center stream airy so whitewater texture reads through while flanks billow brightly into cliff shadow
       const centerAtten = isCloud ? (0.72 + 0.28 * Math.min(1, Math.abs(nx) * 1.4)) : (0.50 + 0.50 * Math.min(1, Math.abs(nx) * 1.6));
       const cov = env * centerAtten * (0.34 + 0.98 * billow);
-      if (cov < 0.36) return 0;
-      if (cov > 0.72 && bayer4(x, y) < 0.72) return P.cloud[0]!;
-      if (cov > 0.56 && bayer4(x, y) < 0.62) return P.cloud[1]!;
-      if (cov > 0.44 && ((x + y) & 1) === 0) return P.jade[0]!;
-      return ((x + y * 2) & 3) === 0 ? P.jade[1]! : 0;
+      const fine = vnoise((lx - dir * pfA * 10) / 3.2, (ly + pfA * 12) / 3.2, c.seed + 61);
+      const v = cov + (fine - 0.5) * 0.20;
+      if (v < 0.48) return 0;
+      if (v > 0.76) return P.cloud[0]!;
+      if (v > 0.62) return P.cloud[1]!;
+      return v > 0.54 ? P.jade[0]! : P.jade[1]!;
     });
 
     // 2. Sparkling parabolic mist & spray droplets kicking cleanly outward into the canyon air

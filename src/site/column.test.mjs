@@ -949,7 +949,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(keysSrc, /if \(\(e\.key === "Home" \|\| e\.key === "End"\) && document\.querySelector\("\.page--piece"\)\)/);
   assert.match(tocSrc, /const mobileLinks = Array\.from\(document\.querySelectorAll<HTMLAnchorElement>\('\.jump--toc \.toc-list a\[href\^="#"\]'\)\);/);
   assert.match(tocSrc, /mobileLinks\[i\]\?\.setAttribute\("aria-current", "location"\);/);
-  assert.match(docsCss, /\.jump__panel \.toc-list a\[aria-current\] \{\s*background: var\(--yellow-t\);\s*box-shadow: inset 3px 0 0 var\(--gold\);\s*color: var\(--ink\);\s*font-weight: 700;\s*\}/);
+  assert.match(docsCss, /\.jump__panel \.toc-list a\[aria-current\] \{\s*background: var\(--doc-tone-t, var\(--indigo-t\)\);\s*box-shadow: inset 3px 0 0 var\(--doc-tone, var\(--indigo\)\);\s*color: var\(--ink\);\s*font-weight: 700;\s*\}/);
   // Round 49 guards: ST28 Donate live VietQR slider change aria-live announcement, Gallery piece-page Home/End
   // keyboard legend, and 844x390 landscape >=44px Gallery & Blog RSS touch-target parity
   const donateSrc = readFileSync(new URL("./motion/donate.ts", import.meta.url), "utf8");
@@ -1945,10 +1945,10 @@ test("Round 74 ST59: stationary-scrollY window wake (quiet.ts stall guard, chore
   const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
 
   // S-HUNT-74-01: stall guard only during initial settle; choreo never re-asserts data-moving when stationary; 130ms stationary-scrollY wake & visible rasterQueue drain
-  assert.match(quietTs, /dt > STALL_FRAME_MS && \(quietFrames < QUIET_FRAMES_NEEDED \|\| now - lastScrollAt < 180\)/);
+  assert.match(quietTs, /dt > STALL_FRAME_MS && now - lastScrollAt < 180/);
   assert.match(choreoTs, /const scrollingNow = dy !== 0 \|\| performance\.now\(\) - lastMoveAt < 260 \|\| \(moving && isScrolling\(260\)\);/);
   assert.match(winTs, /const scheduleVisibleWake = \(\): void =>/);
-  assert.match(winTs, /performance\.now\(\) - wakeStillSince >= 130/);
+  assert.match(winTs, /now - wakeStillSince >= WAKE_STILL_MS && wakeCalmFrames >= WAKE_CALM_FRAMES/);
   assert.match(winTs, /if \(rasterQueue\.some\(\(q\) => q\.win\.visible\) \|\| \(rasterQueue\.length && !moving\)\) scheduleRaster\(\);/);
 
   // S-HUNT-74-03: sway & bob phase keyed by (pc.seed ?? i) so paired [root, top] Sky Palaces move rigidly; min 2px ayShare overlap
@@ -1966,7 +1966,7 @@ test("Round 74 ST60: subpage active navbar & mobile menu per-section tones, cool
   // S-HUNT-74-04: nav.ts mirrors target.dataset.tone onto ind.dataset.tone; v2.css maps all 5 section tones onto .nav__ind, .nav__link[aria-current] & .menu__link[aria-current]
   assert.match(navTs, /if \(target\.dataset\.tone\) ind\.dataset\.tone = target\.dataset\.tone;/);
   assert.match(v2Css, /:is\(\.nav__link, \.nav__ind, \.menu__link\)\[data-tone="indigo"\] \{ --ind-tone: var\(--indigo\); --ind-bg: var\(--indigo-t\); \}/);
-  assert.match(v2Css, /var\(--sec-tone, var\(--ind-tone, var\(--gold\)\)\)/);
+  assert.match(v2Css, /var\(--ind-tone, var\(--sec-tone, var\(--gold\)\)\)/);
   assert.match(v2Css, /\.menu__link\[aria-current\] \{ background: var\(--ind-bg, var\(--yellow-t\)\);/);
 
   // S-HUNT-74-05: 390x844 SCENES.palace outer mistbank domes positioned cleanly for 132px fine cloudbank & outer terraceW/E dx tucked on H < 240
@@ -1986,4 +1986,87 @@ test("Round 74 ST60: subpage active navbar & mobile menu per-section tones, cool
   assert.ok(SCENES.isles.pieces.some((p) => p.img === "/art/site/rock-gorge-shoulder/00.webp"));
   assert.ok(SCENES.isles.pieces.some((p) => p.img === "/art/site/rock-gorge-pillar/00.webp"));
   assert.ok(SCENES.sky.pieces.some((p) => p.img === "/art/site/mist-cloudbank-fine/00.webp"));
+});
+
+test("Round 75 ST61: full 5-section indigo body chrome (blog date blocks, featured CTA, older posts, doc group-toned sidebar/TOC, forums stub, 5-stop prose hr) & home navbar hover-glide parity", async () => {
+  const v2Css = readFileSync(new URL("./styles/v2.css", import.meta.url), "utf8");
+  const compCss = readFileSync(new URL("./styles/components.css", import.meta.url), "utf8");
+  const docsCss = readFileSync(new URL("./styles/docs.css", import.meta.url), "utf8");
+  const pagesV2 = readFileSync(new URL("./styles/pages-v2.css", import.meta.url), "utf8");
+  const docsTs = readFileSync(new URL("./render/docs.ts", import.meta.url), "utf8");
+  const { STUBS } = await import("./render/stubs.ts");
+
+  // S-HUNT-75-01: indigo tokens & button fill
+  assert.match(v2Css, /--indigo-fill: #a5b4fc;/);
+  assert.match(compCss, /\.btn--indigo \{ --btn-bg: var\(--indigo-fill, var\(--indigo\)\); \}/);
+  assert.match(docsTs, /function dateBlock\(e: Entry, tone: "indigo" \| "cyan" \| "paper" = "indigo"\)/);
+  assert.match(docsTs, /class="btn btn--indigo btn--m bfeat__go"/);
+  assert.match(docsCss, /\.dblock \{[\s\S]*?background: var\(--indigo-fill, var\(--indigo\)\);/);
+  assert.match(docsCss, /\.bmore\[open\] \.bmore__sum \{ background: var\(--indigo-fill, var\(--indigo\)\);/);
+  assert.match(docsCss, /\.bmore__link:hover \{ background: var\(--indigo-t\); \}/);
+  assert.match(docsCss, /\.prose hr \{[^}]*background: var\(--spectrum/);
+  assert.match(pagesV2, /\.bfeat__top \{[\s\S]*?background: var\(--indigo-t\);/);
+  assert.match(pagesV2, /\.dh__date \.dblock \{ background: var\(--indigo-fill\);/);
+
+  // Doc sidebar & TOC inherit parent group tone (never hardcoded Projects amber)
+  assert.match(docsTs, /<div class="dside__group" data-tone="\$\{group\.tone\}">/);
+  assert.match(docsTs, /<div class="page page--doc" data-tone="\$\{group\.tone\}">/);
+  assert.match(pagesV2, /:is\(\.page--doc, \.dside__group\)\[data-tone="cyan"\] \{ --doc-tone: var\(--lagoon\); --doc-tone-t: var\(--cyan-t\); \}/);
+  assert.match(pagesV2, /\.dside__link\[aria-current="page"\] \{ background: var\(--doc-tone-t, var\(--indigo-t\)\);/);
+  assert.match(pagesV2, /\.dtoc__ind \{ background: var\(--doc-tone-t, var\(--indigo-t\)\);/);
+
+  // Footer OPENS LATER forums uses 5th indigo tone; home navbar hover-glide prioritizes --ind-tone over --sec-tone
+  assert.equal(STUBS.find((s) => s.id === "forums")?.tone, "indigo");
+  assert.match(v2Css, /\.nav__link\[aria-current\], \.nav__ind \{\s*background: color-mix\(in srgb, var\(--ind-tone, var\(--sec-tone, var\(--gold\)\)\) 18%, transparent\);/);
+});
+
+test("Round 75 ST62: mid-wheel 3-calm-frame scheduleVisibleWake guard, instant calm initChoreo, quiet.ts 300ms floor, desktop H<=780 1:1 Walker cap & 3 fine-1:1 Shinkai sky cumulus banks", async () => {
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const mainTs = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  const quietTs = readFileSync(new URL("./motion/quiet.ts", import.meta.url), "utf8");
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  const { SCENES } = await import("./motion/windows.ts");
+  const { existsSync } = await import("node:fs");
+
+  // S-HUNT-75-02: 3 consecutive non-stalled rAF frames + 130ms still scrollY guard, instant calm initChoreo, quiet.ts 300ms floor
+  assert.match(winTs, /const WAKE_STILL_MS = 130;/);
+  assert.match(winTs, /const WAKE_CALM_FRAMES = 3;/);
+  assert.match(winTs, /const WAKE_MAX_FRAME_MS = 80;/);
+  assert.match(winTs, /else if \(dt > WAKE_MAX_FRAME_MS\) \{\s*wakeCalmFrames = 0;/);
+  assert.match(mainTs, /if \(!isScrolling\(260\) && !root\.hasAttribute\("data-moving"\)\) m\.initChoreo\(fine\);/);
+  assert.match(quietTs, /if \(quietFrames >= QUIET_FRAMES_NEEDED && now - lastScrollAt >= 300\)/);
+
+  // S-HUNT-75-05: cap desktop Giant Walker to 1:1 native pixel density (H <= 780)
+  assert.match(winTs, /const s = H <= 780 && rawS > 1 \? 1 : rawS;/);
+
+  // S-HUNT-75-04: 3 fine-1:1 Shinkai sky cumulus banks — site 1:1 under /art/site/*-fine/ AND full-height TESU under /art/parts/* (VP8L, zero EXIF)
+  for (const name of ["sky-cumulus-hero", "sky-cumulus-east", "sky-cumulus-west"]) {
+    const su = new URL(`../../public/art/site/${name}-fine/00.webp`, import.meta.url);
+    const smu = new URL(`../../public/art/site/${name}-fine/manifest.json`, import.meta.url);
+    assert.ok(existsSync(su) && existsSync(smu), `${name}-fine site asset & manifest exist`);
+    const sb = readFileSync(su);
+    assert.equal(sb.subarray(12, 16).toString("ascii"), "VP8L", `${name}-fine is lossless VP8L`);
+    for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!sb.includes(Buffer.from(tag)), `${name}-fine has 0 ${tag}`);
+    const sman = JSON.parse(readFileSync(smu, "utf8"));
+    assert.equal(sman.count, 1);
+    assert.ok(sman.w <= 460 && sman.h <= 220, `${name}-fine native 1:1 dimensions (${sman.w}x${sman.h})`);
+
+    const pu = new URL(`../../public/art/parts/${name}/00.webp`, import.meta.url);
+    const pmu = new URL(`../../public/art/parts/${name}/manifest.json`, import.meta.url);
+    assert.ok(existsSync(pu) && existsSync(pmu), `${name} TESU asset & manifest exist`);
+    const pb = readFileSync(pu);
+    assert.equal(pb.subarray(12, 16).toString("ascii"), "VP8L", `${name} TESU is lossless VP8L`);
+    for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!pb.includes(Buffer.from(tag)), `${name} TESU has 0 ${tag}`);
+    const pman = JSON.parse(readFileSync(pmu, "utf8"));
+    assert.equal(pman.count, 1);
+    if (name === "sky-cumulus-hero") assert.ok(pman.h >= 490 && pman.ay >= 440, `TESU hero stays full height (${pman.w}x${pman.h}, ay=${pman.ay})`);
+  }
+  for (const sc of Object.values(SCENES)) {
+    for (const p of [...sc.pieces, ...(sc.wide?.pieces ?? []), ...(sc.fore ?? [])]) {
+      if (p.img?.includes("sky-cumulus-")) {
+        assert.equal(p.scale, 1, `cumulus piece ${p.img} renders at native 1:1 scale`);
+      }
+    }
+  }
+  assert.match(skyTs, /const cumulusScale = W >= 500 \? 1 : 0\.5;/);
 });

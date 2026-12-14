@@ -12,11 +12,10 @@
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { iceBar, iceRay } from "./bay.ts";
 import { cloudRun } from "./roof.ts";
-import { bayer4 } from "../../raster.ts";
 import { P } from "../../palette.ts";
 import { HALL_LIGHT } from "./lights.ts";
 import { upperWall } from "./upper.ts";
-import { M, LitField, clamp, colBase, colLight, cyl, fbm, grain, hash, keep, lathe, lum, mt, rect, tn, vnoise, type At } from "./kit.ts";
+import { M, LitField, clamp, colBase, colLight, cyl, fbm, grain, hash, lathe, lum, mt, rect, tn, vnoise, type At } from "./kit.ts";
 
 /** A bay of the back wall between two columns, in local plane px. */
 export interface Bay {
@@ -253,7 +252,7 @@ function screenDoor(c: PaintCtx, p: BackWallP, x0: number, y0: number, x1: numbe
     const cu = hash(seed, 11, 97) < 0.5 ? 0.18 : 0.8, cwid = 0.16 + 0.1 * hash(seed, 12, 97);
     const cab = clamp((cwid - Math.abs(u - cu)) / 0.06, 0, 1) * clamp((v - 0.22) / 0.08, 0, 1);
     const tab = clamp((0.05 - Math.abs(v - 0.8)) / 0.04, 0, 1) * clamp((0.3 - Math.abs(u - 0.5)) / 0.06, 0, 1);
-    g -= 0.28 * Math.max(cab, tab) * (0.6 + 0.4 * bayer4(X, Y));
+    g -= 0.24 * Math.max(cab, tab);
     const lampU = cu < 0.5 ? 0.62 : 0.4;
     const lamp = Math.hypot((u - lampU) / 0.12, (v - 0.55) / 0.08);
     if (lamp < 1) g += 0.16 * (1 - lamp);
@@ -334,7 +333,7 @@ function banner(c: PaintCtx, x0: number, y0: number, x1: number, y1: number, lf:
       const x = sx + lean;
       const sw = 0.045 + (1 - pv) * 0.012;
       const node = Math.abs(((pv - top) * 9) % 1 - 0.5) > 0.46;
-      if (Math.abs(pu - x) < sw && !(node && Math.abs(pu - x) < sw * 0.6 && keep(X, Y, 0.5))) return tn(M.ink, clamp(ink + (node ? -0.1 : 0) + (pu < x ? 0.1 : 0), 0, 1), X, Y, 0.3);
+      if (Math.abs(pu - x) < sw && !(node && Math.abs(pu - x) < sw * 0.45)) return tn(M.ink, clamp(ink + (node ? -0.1 : 0) + (pu < x ? 0.1 : 0), 0, 1), X, Y, 0.3);
       // leaves: narrow blades drooping off the upper nodes, two or three to a spray
       for (let j = 0; j < 3; j++) {
         const ny = top + 0.08 + j * 0.13 + hash(seed, 41 + j) * 0.04;
@@ -469,7 +468,7 @@ function highBay(c: PaintCtx, p: BackWallP, b: Bay, lf: LitField): void {
       const ridge = 0.75 - 0.35 * fbm((u - 0.08) * 3.2, 0.5, b.seed, 3) - 0.18 * Math.max(0, Math.sin(u * 7 + b.seed));
       const far = 0.42 - 0.2 * fbm((u - 0.08) * 5, 1.5, b.seed + 5, 3);
       if (v > ridge) return mt(M.paper, lum(l) * 0.4 - (v - ridge) * 0.6, X, Y, 0.3, 1);
-      if (v > far && v < far + 0.2 && keep(X, Y, 0.55)) return mt(M.paper, lum(l) * 0.6, X, Y, 0.2, 1);
+      if (v > far && v < far + 0.16) return mt(M.paper, lum(l) * 0.68, X, Y, 0.2, 1);
       return mt(M.paper, lum(l) * 0.95, X, Y, 0.1, 1);
     });
   }

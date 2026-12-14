@@ -21,7 +21,6 @@
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4 } from "../../raster.ts";
 import { SCREEN, LitField, clamp, fbm, grain, hash, rect, tn, vnoise, type Ramp } from "./kit.ts";
 import type { BackWallP, Bay } from "./backwall.ts";
 import { cloudRun, ruyi } from "./roof.ts";
@@ -734,7 +733,7 @@ function clerestory(c: PaintCtx, b: Bay, x0: number, x1: number, fy: number, cy:
       }
       const glowSide = moonL ? 1 - u : u;
       const bayTone = (hash(b.seed + wi * 7, 84) - 0.5) * 0.7;
-      const n = 5.65 + bayTone - v * 0.85 - glowSide * 0.75 + (vnoise(lx * 0.05, ly * 0.05, b.seed + wi) - 0.5) * 0.55 + (bayer4(X, Y) - 0.5) * 0.45;
+      const n = 5.65 + bayTone - v * 0.85 - glowSide * 0.75 + (vnoise(lx * 0.05, ly * 0.05, b.seed + wi) - 0.5) * 0.65;
       return P.range[clamp(Math.round(n), 4, 6)]!;
     });
   });

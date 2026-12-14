@@ -146,7 +146,10 @@ const steps: [string, () => void][] = [
       started = true;
       intents.forEach((t) => window.removeEventListener(t, start));
       if (ev && (ev.type === "wheel" || ev.type === "touchstart")) noteScrollIntent();
-      whenScrollIdle(260).then(() => import("./motion/choreo.ts")).then((m) => whenScrollIdle(260).then(() => m.initChoreo(fine)), failed("choreo"));
+      whenScrollIdle(260).then(() => import("./motion/choreo.ts")).then((m) => {
+        if (!isScrolling(260) && !root.hasAttribute("data-moving")) m.initChoreo(fine);
+        else void whenScrollIdle(260).then(() => m.initChoreo(fine));
+      }, failed("choreo"));
     };
     const intents = ["wheel", "touchstart", "keydown"] as const;
     intents.forEach((t) => window.addEventListener(t, start, { once: true, passive: true }));

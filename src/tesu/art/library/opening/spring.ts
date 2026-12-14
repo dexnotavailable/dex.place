@@ -11,7 +11,7 @@
 
 import { definePainter } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4, clamp, fbm, hash1, vnoise1 } from "../../raster.ts";
+import { clamp, fbm, hash1, vnoise1 } from "../../raster.ts";
 
 export interface SpringP {
   /** Mouth width and height, px. */
@@ -277,11 +277,14 @@ export const spring = definePainter<SpringP>("op.spring", {
           }
           const mist = fbm(lx / 14, absY / 16, seed + 61, 2);
           // Soft rounded rocky-crest lip at the top so the cascade spills naturally over mossy rock
-          // (zero ruler-flat horizontal top cutoff!) + lacy fade-out at the bottom plunge
+          // (zero ruler-flat horizontal top cutoff!) + fine 1:1 sunlit crest spray foam curls & lacy bottom plunge
           const crestStart = -1 + 11 * u * u + (mist - 0.5) * 6;
           const topFade = ly < crestStart + 10 ? clamp((ly - crestStart) / 10, 0, 1) : 1;
-          const crestFoam = ly >= crestStart - 2 && ly < crestStart + 14
-            ? Math.max(0, 1 - Math.abs(ly - (crestStart + 5)) / 9) * Math.max(0, 1 - Math.abs(u) / 1.12) * (0.65 + 0.55 * mist)
+          const crestCurl = ly >= crestStart - 3 && ly < crestStart + 20
+            ? fbm(lx / 6.5, (ly - crestStart) / 5.5, seed + 63, 3)
+            : 0;
+          const crestFoam = ly >= crestStart - 3 && ly < crestStart + 18
+            ? Math.max(0, 1 - Math.abs(ly - (crestStart + 5)) / 10) * Math.max(0, 1 - Math.abs(u) / 1.18) * (0.52 + 0.72 * crestCurl)
             : 0;
           const botFade = ly > end - 14 ? clamp(1 - (ly - (end - 14)) / (26 + 18 * mist), 0, 1) : 1;
           // Rising billowing mist/foam clouds near the splash base + multi-lobe spray plumes above quay parapet
@@ -368,17 +371,26 @@ export const spring = definePainter<SpringP>("op.spring", {
         const flow = f >= 0
           ? wA * fbm((lx - cx) / 3.4, (ly - pfA * 38) / 14, seed + 83, 3) + (1 - wA) * fbm((lx - cx) / 3.4, (ly - pfB * 38) / 14, seed + 83 + FLOW_B, 3)
           : fbm((lx - cx) / 3.4, ly / 14, seed + 83, 3);
+        // Round 75 (W-HUNT-75-04 #3): Fine 1:1 multi-octave organic sunlit spray foam & mist puffs (0 Bayer4 disks!)
+        const puff = f >= 0
+          ? wA * fbm((lx - cx) / 5.8, (ly - pfA * 26) / 6.4, seed + 97, 3) + (1 - wA) * fbm((lx - cx) / 5.8, (ly - pfB * 26) / 6.4, seed + 97 + FLOW_B, 3)
+          : fbm((lx - cx) / 5.8, ly / 6.4, seed + 97, 3);
         if (Math.abs(u) > 1) {
-          // Organic turbulent spray mist billowing off the lower fall (replaces uniform Bayer dots)
-          if (k > 0.45 && Math.abs(u) < 1.85) {
-            const sprayEnv = (k - 0.45) * 0.95 * (1.85 - Math.abs(u));
-            if (flow * sprayEnv > 0.36 && bayer4(x, y) < sprayEnv * 0.85) b.set(x, y, flow > 0.62 ? C[0]! : C[1]!);
+          // Organic sunlit mist puffs & fine 1px spray pearls billowing off the lower fall (zero 4x4 Bayer grid!)
+          if (k > 0.42 && Math.abs(u) < 1.85) {
+            const sprayEnv = clamp((k - 0.42) * 1.15, 0, 1) * clamp((1.85 - Math.abs(u)) / 0.85, 0, 1);
+            const mistCov = sprayEnv * (0.44 + 0.82 * puff);
+            if (mistCov > 0.50) {
+              b.set(x, y, mistCov > 0.72 && flow > 0.54 ? C[0]! : mistCov > 0.60 ? C[1]! : C[2]!);
+            } else if (mistCov > 0.36 && flow > 0.66 && hash1(Math.floor(lx * 2) * 17 + Math.floor(ly * 2), seed + 109 + Math.max(0, f)) > 0.72) {
+              b.set(x, y, C[0]!);
+            }
           }
           continue;
         }
-        const edgeBreak = keep + (1 - Math.abs(u)) * 0.14 + (flow - 0.5) * 0.24;
-        if (bayer4(x, y) >= edgeBreak) {
-          if (k > 0.52 && flow > 0.52 && bayer4(x + 1, y) < 0.40) b.set(x, y, C[2]!);
+        const edgeBreak = keep + (1 - Math.abs(u)) * 0.18 + (flow - 0.5) * 0.32 + (puff - 0.5) * 0.24;
+        if (edgeBreak < 0.52) {
+          if (k > 0.48 && edgeBreak > 0.34 && puff > 0.54) b.set(x, y, puff > 0.68 ? C[1]! : C[2]!);
           continue;
         }
         let col: number;

@@ -28,7 +28,7 @@ function dateParts(date: string): { y: string; m: string; d: string; long: strin
 }
 
 /** Calendar block: day over month, or a dashed "Draft" block when undated. */
-function dateBlock(e: Entry, tone: "cyan" | "paper" = "cyan"): string {
+function dateBlock(e: Entry, tone: "indigo" | "cyan" | "paper" = "indigo"): string {
   if (!e.date) {
     return `<span class="dblock dblock--draft" aria-hidden="true"><span class="dblock__m">Draft</span></span>`;
   }
@@ -166,7 +166,7 @@ function featuredPost(e: Entry): string {
     `<h2 class="bfeat__title" id="bfeat-title"><a class="bfeat__link" href="${e.url}">${esc(e.title)}</a></h2>` +
     (e.nsfw || e.placeholder ? `<p class="bfeat__tags">${e.nsfw ? nsfwTag() : ""}${e.placeholder ? placeholderTag() : ""}</p>` : "") +
     (e.summary ? `<p class="bfeat__sum">${esc(e.summary)}</p>` : "") +
-    `<span class="btn btn--cyan btn--m bfeat__go" aria-hidden="true"><span class="btn__label">Read the post</span><span class="btn__ic">${icon("arrow", 2)}</span></span>` +
+    `<span class="btn btn--indigo btn--m bfeat__go" aria-hidden="true"><span class="btn__label">Read the post</span><span class="btn__ic">${icon("arrow", 2)}</span></span>` +
     `</article>`
   );
 }
@@ -268,7 +268,7 @@ function pagerLink(e: Entry | undefined, dir: "prev" | "next", label: string): s
 function docSidebar(content: SiteContent, current: Entry): string {
   return groupedDocs(content.docs)
     .map(({ group, docs }) =>
-      `<div class="dside__group">` +
+      `<div class="dside__group" data-tone="${group.tone}">` +
       `<p class="dside__label">${tile(group.icon, group.tone, "s")}<span>${esc(group.label)}</span></p>` +
       `<ul class="dside__list">` +
       docs
@@ -288,7 +288,7 @@ export function docPage(content: SiteContent, e: Entry): string {
   const tags = (e.nsfw ? nsfwTag() : "") + (e.placeholder ? placeholderTag() : "");
   return (
     readbar() +
-    `<div class="page page--doc">` +
+    `<div class="page page--doc" data-tone="${group.tone}">` +
     `<div class="wrap wrap--doc">` +
     // the head (render/deep.ts): the way back as the kicker, the title, its line, a window onto Kagami's lake
     deepHead({

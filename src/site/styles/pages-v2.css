@@ -139,15 +139,20 @@
 }
 
 /* ------------------------------------------------------------------ doc pages */
+:is(.page--doc, .dside__group)[data-tone="yellow"] { --doc-tone: var(--amber); --doc-tone-t: var(--yellow-t); }
+:is(.page--doc, .dside__group)[data-tone="mint"] { --doc-tone: var(--jade); --doc-tone-t: var(--mint-t); }
+:is(.page--doc, .dside__group)[data-tone="cyan"] { --doc-tone: var(--lagoon); --doc-tone-t: var(--cyan-t); }
+:is(.page--doc, .dside__group)[data-tone="magenta"] { --doc-tone: var(--rose); --doc-tone-t: var(--magenta-t); }
+:is(.page--doc, .dside__group)[data-tone="indigo"] { --doc-tone: var(--indigo); --doc-tone-t: var(--indigo-t); }
 .doc { margin-top: 0; }
 .dside, .dtoc { top: calc(var(--hdr-h) + 28px); }
 .dside__label { font-weight: 400; }
-.dside__link[aria-current="page"] { background: var(--yellow-t); border: 0; box-shadow: inset 3px 0 0 var(--gold); color: var(--ink); font-weight: 400; }
+.dside__link[aria-current="page"] { background: var(--doc-tone-t, var(--indigo-t)); border: 0; box-shadow: inset 3px 0 0 var(--doc-tone, var(--indigo)); color: var(--ink); font-weight: 400; }
 .toc-list a[aria-current] { font-weight: 400; }
-.dtoc__ind { background: var(--yellow-t); border: 0; box-shadow: none; }
-.dtoc[data-ready] .dtoc__ind::before { background: var(--gold); }
+.dtoc__ind { background: var(--doc-tone-t, var(--indigo-t)); border: 0; box-shadow: none; }
+.dtoc[data-ready] .dtoc__ind::before { background: var(--doc-tone, var(--indigo)); }
 .toc-list a:hover { text-decoration-color: var(--scarlet); }
-.jump[open] .jump__sum { background: var(--yellow-t); border: 0; box-shadow: inset 0 -2px 0 var(--gold); }
+.jump[open] .jump__sum { background: var(--doc-tone-t, var(--indigo-t)); border: 0; box-shadow: inset 0 -2px 0 var(--doc-tone, var(--indigo)); }
 .apager__link { border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
 .apager__title { font-weight: 400; }
 
@@ -179,7 +184,7 @@
 .post__end { position: relative; display: flex; align-items: center; gap: 14px; margin-top: var(--s-8); color: var(--scarlet); }
 .post__rule { flex: 1; height: 2px; background: var(--line); }
 .post__end .hanko { position: relative; top: auto; right: auto; flex: none; width: 40px; height: 40px; margin-left: 6px; }
-.dh__date .dblock { background: var(--cyan); border: 0; box-shadow: none; }
+.dh__date .dblock { background: var(--indigo-fill); border: 0; box-shadow: none; }
 .dh__date .dblock__d { font-size: 2rem; }
 
 /* ------------------------------------------------------------------ reading: prose on white */
@@ -386,14 +391,14 @@
   margin: 0 calc(var(--s-6) * -1);
   padding: 12px var(--s-6);
   padding-right: 64px;
-  background: var(--cyan-t);
+  background: var(--indigo-t);
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
   font: 400 var(--fs-12) / 1.4 var(--f-label);
   color: var(--fg-2);
 }
 .bfeat__new { padding: 3px 8px; background: var(--ink); color: #fff; letter-spacing: 0.04em; text-transform: uppercase; }
 .bfeat__title { margin: 8px 0 0; font: 400 2rem / 1.25 var(--f-px); text-wrap: balance; }
-.bfeat__title::after { content: ""; display: block; width: 40px; height: 5px; margin-top: 14px; background: var(--azure); }
+.bfeat__title::after { content: ""; display: block; width: 40px; height: 5px; margin-top: 14px; background: var(--indigo-d); }
 .bfeat__link { color: var(--ink); text-decoration: none; }
 /* the whole card is the link */
 .bfeat__link::after { content: ""; position: absolute; inset: 0; z-index: 1; }

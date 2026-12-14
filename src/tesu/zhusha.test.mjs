@@ -2706,3 +2706,51 @@ test("Round 74 pixel-ui: Hall 1F/2F zero Bayer checkerboard lighting & fine-1:1 
   assert.ok(donBlock.includes("BOARD_STONE") && donBlock.includes("BOARD_VERM"), "hall.donation 2F pedestal uses cool-limestone lotus plinth & oxblood lacquer chest");
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
+
+test("Round 75 pixel-ui: Hall 1F/2F surgical fixes — zero Moon Gate 7:30 red bezel scar, zero orphaned docs wall-plank shelf, hidden 135H teahouse-horn lantern & zero Bayer on 2F frames/screens/backwall (W-HUNT-75-02)", async () => {
+  const { buildWorld } = await import("./world/index.ts");
+  await import("./art/library/hall/index.ts");
+  const { ctxFor, painter } = await import("./art/painter.ts");
+  const { IdxBuf } = await import("./art/raster.ts");
+  const { paletteRGBA } = await import("./art/palette.ts");
+  const w = buildWorld();
+
+  // 1. Orphaned upper wall-plank shelf omitted from hall.stair above NB3 hall-docs-shelf
+  const stairPc = w.pieces.find((p) => p.kind === "hall.stair" && !p.p.rail);
+  assert.ok(stairPc && stairPc.p.shelf === undefined, "hall.stair omits legacy floating wall-plank shelf above NB3 hall-docs-shelf");
+
+  // 2. hall.gate paints ZERO bright-red or dark-brown legacy banner/rail pixels in the 7:30 Moon Gate bezel seam (outside NB3 diorama r<147.5 at cy=-149)
+  const gatePc = w.pieces.find((p) => p.kind === "hall.gate");
+  assert.ok(gatePc, "hall.gate piece present");
+  const buf = new IdxBuf(110, 100, -160, -110);
+  painter("hall.gate").paint(ctxFor(buf, 1, 0, 0, gatePc.seed), gatePc.p);
+  const RGBA = paletteRGBA();
+  const R = gatePc.p.rad, CY = -gatePc.p.cy;
+  let seamRedHits = 0;
+  for (let y = -110; y < -10; y++) {
+    for (let x = -160; x < -50; x++) {
+      // Only test inside the open aperture's outer bezel-seam ring (outside NB3 diorama r=146.5 at cy=CY+7)
+      if (Math.hypot(x + 0.5, y + 0.5 - CY) >= R) continue;
+      if (Math.hypot(x + 0.5, y + 0.5 - (CY + 7)) < R - 7.5) continue;
+      const idx = buf.get(x, y);
+      if (!idx) continue;
+      const r = RGBA[idx * 4], g = RGBA[idx * 4 + 1], b = RGBA[idx * 4 + 2];
+      if (r > 150 && r - g > 60 && r - b > 60) seamRedHits++;
+    }
+  }
+  assert.equal(seamRedHits, 0, `hall.gate paints 0 bright-red legacy rail/banner pixels in the 7:30 Moon Gate bezel seam (got ${seamRedHits})`);
+
+  // 3. 135.0 H S-squiggle lantern (hall-lantern-4) hidden over NB3 hall-teahouse-2f right roof horn while staying registered
+  const lan4 = w.sprites.find((s) => s.id === "hall-lantern-4");
+  assert.ok(lan4 && lan4.hidden === true, "hall-lantern-4 (135.0 H) is hidden so it does not overlap hall-teahouse-2f's right roof horn");
+
+  // 4. Zero bayer4 / keep() across backwall.ts, upper.ts, room.ts, hall-light.ts, furniture.ts, services.ts & zero cold navy lut("night", 2) frame shadow
+  const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  for (const rel of ["art/library/hall/backwall.ts", "art/library/hall/upper.ts", "art/library/hall/room.ts", "art/library/hall/hall-light.ts"]) {
+    const src = stripComments(readFileSync(join(import.meta.dirname, rel), "utf8"));
+    assert.ok(!src.includes("bayer4") && !src.includes("keep("), `${rel} has zero bayer4 / keep() checkerboard dither`);
+  }
+  const furnSrc = stripComments(readFileSync(join(import.meta.dirname, "art/library/hall/furniture.ts"), "utf8"));
+  assert.ok(!furnSrc.includes('lut("night", 2)'), "hall.frame replaces cold navy lut('night', 2) drop-shadow block with sleek warm-umber bevel shadow");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});

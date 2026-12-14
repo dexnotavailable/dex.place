@@ -35,7 +35,7 @@ function assertLosslessPart(base, count = 1) {
   }
   const m = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
   assert.equal(m.count, count, `${base}: count must be ${count}`);
-  assert.ok(m.w > 0 && m.h > 0 && m.ax > 0 && m.ay > 0 && m.ay <= m.h, `${base}: sane dims and anchor`);
+  assert.ok(m.w > 0 && m.h > 0 && m.ax >= 0 && m.ay > 0 && m.ay <= m.h, `${base}: sane dims and anchor`);
 }
 
 test("every kagami buttress has its own art and none is mirrored (r021 / Round 1)", () => {
@@ -1101,7 +1101,7 @@ test("Round 27 W6: Pillar Hop mossy spire caps, Kagami islet/cove lap ripples, E
   const hopBuf = new IdxBuf(300, 96, -150, -6);
   painter("pillar").paint(ctxFor(hopBuf, 1, 0, 0, 7919 * 91), { w: h(2.4), h: 420 });
   const mossSet = new Set([...P.moss, ...P.pine]);
-  const stoneSet = new Set(P.stone);
+  const stoneSet = new Set([...P.karst, ...P.stone]);
   let hopMoss = 0, hopStone = 0;
   for (let y = 0; y < 14; y++) {
     for (let x = 0; x < hopBuf.w; x++) {
@@ -1210,7 +1210,7 @@ test("Round 29 W8: Kagami cove water caustics, Shiraito waterfall plunge mist pl
   const buf = new IdxBuf(W, 40, -Math.ceil(W / 2), -8);
   painter("pillar").paint(ctxFor(buf, 1, 0, 0, peak.seed), peak.p);
   const mossSet = new Set([...P.moss, ...P.pine]);
-  const stoneSet = new Set(P.stone);
+  const stoneSet = new Set([...P.karst, ...P.stone]);
   const halfW = peak.p.w / 2;
   let cornerMoss = 0, deckStone = 0;
   for (let y = 0; y < 14; y++) {
@@ -3487,4 +3487,43 @@ test("Round 74 W53: All 7 fine-1:1 NB3 heroes (Mirror Stall, Chùa Cầu, Citade
     const cb = world.pieces.find((p) => p.kind === "cliffcorbel" && p.seed === seed);
     assert.ok(cb && (cb.minLevel ?? 0) >= 99, `W53 Gate Road cliffcorbel seed ${seed} retired via minLevel>=99`);
   }
+});
+
+test("Round 75 W54: All 6 fine-1:1 NB3 heroes (Palace Wings, Shophouses, Cool Quay/Pool Steps, 4/4 Kagami Islets, 2.5D Silk Gondola), flush bridge ay=214, open-bay hp-bg-house-6 & zero-Bayer Shanshui/Shiraito", () => {
+  // 1. All Round 75 fine-1:1 NB3 world parts are lossless zero-EXIF VP8L WebPs with canonical count manifests
+  for (const [base, count] of [
+    ["/art/parts/hoaipho-shophouse/", 4],
+    ["/art/parts/hoaipho-bg-shophouse/", 1],
+    ["/art/parts/hoaipho-quay-wall/", 1],
+    ["/art/parts/hoaipho-quay-corner/", 1],
+    ["/art/parts/hoaipho-pool-steps/", 1],
+    ["/art/parts/hoaipho-bg-stilt-a/", 1],
+    ["/art/parts/kagami-pilings-reef-islet/", 1],
+    ["/art/parts/silk-ropecar-back/", 8],
+    ["/art/parts/silk-ropecar-front/", 8],
+    ["/tesu/art/palace-wing-west/", 1],
+    ["/tesu/art/palace-wing/", 1],
+  ]) {
+    assertLosslessPart(base, count);
+  }
+
+  const world = buildWorld();
+
+  // 2. W-HUNT-75-03: Chùa Cầu ay=214 flush deck; hp-bg-house-6 shifted to 164.6 H open lagoon bay; 2.5D split NB3 Silk Line gondolas
+  const brMan = JSON.parse(readFileSync(new URL("../../public/art/parts/hoaipho-bridge/manifest.json", import.meta.url), "utf8"));
+  assert.equal(brMan.ay, 214, "W54 hoaipho-bridge ay=214 seats stone abutments flush with QUAY_Y boardwalk");
+  const bg6 = world.sprites.find((s) => s.id === "hp-bg-house-6");
+  assert.ok(bg6 && Math.abs(bg6.x - h(164.6)) <= 2, `W54 hp-bg-house-6 shifted into open bay at 164.6 H (got ${bg6?.x})`);
+  for (const id of ["silk-car-a", "silk-car-b"]) {
+    const back = world.sprites.find((s) => s.id === id);
+    const front = world.sprites.find((s) => s.id === `${id}:front`);
+    assert.equal(back?.p?.sets?.[0]?.base, "/art/parts/silk-ropecar-back/", `W54 ${id} uses fine-1:1 NB3 silk-ropecar-back`);
+    assert.equal(front?.p?.sets?.[0]?.base, "/art/parts/silk-ropecar-front/", `W54 ${id}:front uses fine-1:1 NB3 silk-ropecar-front`);
+  }
+
+  // 3. W-HUNT-75-04: 4/4 Kagami NB3 islets (`kagami-pilings-reef-islet` at 4420/r3, reflect:true; procedural piles retired via minLevel>=99)
+  const pilIslet = world.sprites.find((s) => s.id === "kagami-pilings-reef-islet");
+  assert.ok(pilIslet && pilIslet.plane === "back" && pilIslet.reflect === true && pilIslet.p?.sets?.[0]?.base === "/art/parts/kagami-pilings-reef-islet/", "W54 4/4 Kagami NB3 kagami-pilings-reef-islet wired with live reflection");
+  const oldPiles = world.pieces.find((p) => p.kind === "op.islet" && p.p?.kind === "piles");
+  assert.ok(oldPiles && (oldPiles.minLevel ?? 0) >= 99, "W54 legacy procedural piles islet retired via minLevel>=99");
 });

@@ -105,14 +105,18 @@ function tickQuiet(): void {
     lastScrollAt = now;
     quietFrames = 0;
     quietSince = -Infinity;
-  } else if (dt > STALL_FRAME_MS && (quietFrames < QUIET_FRAMES_NEEDED || now - lastScrollAt < 180)) {
+  } else if (dt > STALL_FRAME_MS && now - lastScrollAt < 180) {
     // Only discount stalled frames during the initial post-scroll settle; once scrollY has genuinely held
-    // stationary for >=3 frames and >=180ms, background /tesu/ warming must never pretend the user scrolled again.
+    // stationary for >=180ms, background /tesu/ warming must never pretend the user scrolled again.
     quietFrames = 0;
     quietSince = -Infinity;
   } else {
-    if (quietFrames === 0) quietSince = now;
+    if (quietFrames === 0 || quietSince === -Infinity) quietSince = now;
     quietFrames++;
+    // Floor quietSince once scrollY has held unchanged >=300ms across >=3 frames so html[data-moving] always clears
+    if (quietFrames >= QUIET_FRAMES_NEEDED && now - lastScrollAt >= 300) {
+      quietSince = Math.min(quietSince, lastScrollAt);
+    }
   }
   if (now - lastScrollAt >= 260 && hasQuietClock(now, 260)) {
     clearMovingIfCalm();
