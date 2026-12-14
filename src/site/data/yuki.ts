@@ -85,12 +85,12 @@ export const YUKI_SHOTS: readonly YukiShot[] = [
   },
   {
     id: "cube",
-    src: "/site/yuki/hero-1280.webp",
-    w: 1280,
-    h: 800,
+    src: "/site/yuki/cube-closeup.webp",
+    w: 960,
+    h: 600,
     label: "Studio cube",
-    caption: "Official Blender snow-cube artwork for YUKI for Windows and YUKI on the web.",
-    alt: "Official wide 3D Blender snow-cube render displaying Yuki's portrait in sunlit winter snow.",
+    caption: "Close-up of the frosted Blender snow-cube portrait rendered for YUKI.",
+    alt: "Close-up detail of the frosted 3D Blender snow-cube displaying Yuki's portrait glowing onto winter snow.",
   },
 ];
 

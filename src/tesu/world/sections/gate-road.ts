@@ -229,11 +229,20 @@ export function gateRoad(b: WorldBuilder): void {
   // Round 56 W35: Antique-bronze eave wind-bells bolted 0px flush onto Gate Road Scarlet Paifang upper central emerald-jade horns (twin lower lanterns at ±31px / dy=-227..-199 100% clear!)
   b.sprite({ id: "gate-paifang-bell-w", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! - 69, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.16, dir: -1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6135 });
   b.sprite({ id: "gate-paifang-bell-e", plane: "front", kind: "op.eavebell", x: GATE_XS[1]! + 68, y: yOn(ROAD, GATE_XS[1]!) + 2 - 280, p: { phase: 0.64, dir: 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6136 });
-  // Round 51 W30 + Round 68: Anchor Gate Road's far-left pine firmly into solid weathered limestone bedrock
-  // below the climbing road lip & off the bridge rail (zero trunk clipping or hanging roots; registered BEFORE gate-garland!)
-  b.sprite({ id: "gate-pine-west", plane: "play", kind: "peakpine", x: h(111.52), y: yOn(ROAD, h(111.52)) + 22, p: { h: 230, dir: -1, roots: 28, grip: 26, sway: 0.95, phase: 1.1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 6128 });
-  // Round 69 (W-HUNT-69-10): Shift gate-pine-terrace firmly east onto solid tunnel bedrock (130.65 H) so zero roots overhang Pilgrims' Leap chasm!
-  b.sprite({ id: "gate-pine-terrace", plane: "play", kind: "peakpine", x: h(130.65), y: yOn(ROAD, h(130.65)) + 16, p: { h: 255, dir: 1, roots: 16, grip: 20, sway: 1.0, phase: 2.6 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 6129 });
+  // Round 70 (W-HUNT-70-05): Replace BOTH procedural stick pines with 1:1 NB3 pixel-art `gateroad-cliff-pine`
+  // matching `kagami-great-east-pine` (0 Bayer dither rootpads, seated flush into limestone corbels; registered BEFORE gate-garland!)
+  b.sprite({
+    id: "gate-pine-west", plane: "play", kind: "frames",
+    x: h(111.52), y: yOn(ROAD, h(111.52)) + 16,
+    p: { sets: [{ level: 1.0, base: "/art/parts/gateroad-cliff-pine/" }], reach: 380 },
+    frames: 1, fps: 1, frame: 0, flip: false, reflect: false, seed: 7919 * 6128,
+  });
+  b.sprite({
+    id: "gate-pine-terrace", plane: "play", kind: "frames",
+    x: h(130.65), y: yOn(ROAD, h(130.65)) + 12,
+    p: { sets: [{ level: 1.0, base: "/art/parts/gateroad-cliff-pine/" }], reach: 380 },
+    frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 6129,
+  });
   // (the tunnel's gates tied into one way through by live 8-frame swaying paper lantern garlands & live pillar lanterns!)
   TUNNEL_GATE_XS.forEach((x, i) => {
     const next = TUNNEL_GATE_XS[i + 1];

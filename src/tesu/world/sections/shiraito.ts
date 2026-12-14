@@ -294,7 +294,8 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "mass", 0, 0, {
     top: [VILLAGE_X0 - h(0.1), footY, ...rampTop],
     bottom: unifiedBottom,
-    rock: "karst", cap: "moss", flat: false, shade: 0.06, vines: true,
+    // Round 70 Pass 2 (W-HUNT-70-10): Disable procedural 1px barcode `vines: true` on bluff underside; organic animated `swayvine` clusters below own the bluff foliage!
+    rock: "karst", cap: "moss", flat: false, shade: 0.06, vines: false,
     flags: [VILLAGE_X0 + h(1.3), FOOT_X - h(0.3)],
   }, { z: -1 });
   // Round 43 W22: Cool wet-limestone moisture ribs, clinging alpine moss cushions & swaying crag-tooth vines
@@ -381,6 +382,9 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-wheel-mist",     plane: "play", kind: "cascadespray",   x: VILLAGE_X0 - h(0.32), y: footY + 14,     p: { w: 58,  h: 68, phase: 1.6, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 620 });
   b.sprite({ id: "shiraito-bluff-vines-w",  plane: "play", kind: "swayvine",       x: h(86.2),  y: footY + h(4.35), p: { w: 120, h: 64, count: 4, phase: 0.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 589 });
   b.sprite({ id: "shiraito-bluff-vines-e",  plane: "play", kind: "swayvine",       x: h(91.8),  y: footY + h(3.95), p: { w: 130, h: 58, count: 4, phase: 2.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 590 });
+  // Round 70 Pass 2 (W-HUNT-70-10): Extra organic tapered vine clusters across mid/east bluff underside replacing 1px barcode vines (explicit seeds 7919 * 623..624!)
+  b.sprite({ id: "shiraito-bluff-vines-c",  plane: "play", kind: "swayvine",       x: h(88.9),  y: footY + h(4.55), p: { w: 112, h: 56, count: 3, phase: 1.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 623 });
+  b.sprite({ id: "shiraito-bluff-vines-e2", plane: "play", kind: "swayvine",       x: h(95.6),  y: footY + h(3.65), p: { w: 108, h: 52, count: 3, phase: 3.7 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 624 });
   // Round 66 W45: Subtle swaying alpine vines draping off Shiraito's western cliff overhang & ramp boulder ledge
   // (strictly below walk line & clear of waterfalls, waterwheel & lanterns; explicit seeds 7919 * 621..622 -> 0 reseed!)
   b.sprite({ id: "shiraito-west-overhang-vines", plane: "play", kind: "swayvine", x: h(83.65), y: footY + h(1.35), p: { w: 68, h: 44, count: 3, phase: 1.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 621 });

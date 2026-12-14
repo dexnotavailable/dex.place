@@ -346,7 +346,7 @@
   text-decoration: none;
 }
 @media (hover: hover) {
-  .ftr__kofi:hover { box-shadow: 0 6px 18px rgb(214 48 110 / 0.24); }
+  .ftr__kofi:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--ink); }
 }
 .ftr__sleepy { color: var(--yellow); --px-period: 2.4s; filter: none; }
 .ftr__base { padding-block: 20px 28px; border-top: var(--bw-1) solid var(--line); color: var(--muted); font-size: var(--fs-14); }

@@ -207,17 +207,17 @@
   margin-inline: auto;
   background: linear-gradient(90deg, var(--scarlet) 0 6px, transparent 6px 15px, var(--gold) 15px 21px, transparent 21px 30px, var(--azure) 30px);
 }
-.prose img { border: 0; box-shadow: 0 4px 18px rgb(31 23 41 / 0.08); }
-.prose .table { border: 0; box-shadow: 0 2px 14px rgb(31 23 41 / 0.05); }
+.prose img { border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
+.prose .table { border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
 /* Lock prose tables and table <kbd>/<code> cells onto DotGothic16 (16px) & Departure Mono (11px) whole-pixel grids */
 .prose table { font-size: 1rem; }
 .prose th, .prose td { font-size: 1rem; }
 .prose th { border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); }
 .prose .code pre, .prose .table { touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
-.callout { border: 0; border-left: 4px solid var(--tone); }
+.callout { border: 2px solid var(--ink); border-left: 6px solid var(--tone); box-shadow: 4px 4px 0 var(--ink); }
 
 /* code: ink on the pale well (the dark site's light text was nearly invisible on it) */
-.prose .code { border: 0; box-shadow: 0 3px 16px rgb(31 23 41 / 0.06); }
+.prose .code { border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
 .code__bar { background: color-mix(in srgb, var(--ink) 3%, #fff); border-bottom: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
 .code__dots i { background: var(--scarlet); }
 .code__dots i:nth-child(2) { background: var(--gold); }

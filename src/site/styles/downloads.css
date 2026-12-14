@@ -96,8 +96,8 @@
 .spec__link:focus-visible { outline: none; }
 .spec__sha:has(.spec__link:hover),
 .spec__sha:has(.spec__link:focus-visible) {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgb(31 23 41 / 0.10);
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 var(--ink);
   border-color: var(--mint-d, var(--mint));
 }
 .spec__sha:has(.spec__link:focus-visible) { outline: 2px solid var(--azure); outline-offset: 3px; }
@@ -259,12 +259,12 @@
   gap: 12px;
   padding: 20px 20px 22px;
   background: var(--panel);
-  border: 0;
-  box-shadow: 0 3px 14px rgb(31 23 41 / 0.06);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
   transition: transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out);
 }
 @media (hover: hover) {
-  .step:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgb(31 23 41 / 0.10); }
+  .step:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 var(--ink); }
 }
 .step__no {
   position: absolute;

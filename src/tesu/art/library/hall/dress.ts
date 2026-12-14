@@ -454,11 +454,16 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // palace-terrace-e's vertical right edge (176.00 H) so the Ink Palace terrace flows seamlessly into Prize Court!
   b.piece("front", "court.foundation", CX0 - h(0.3), Y, { ...foundP, seamOnly: true }, { z: 0, reflect: false });
 
-  // --- the gatehouse porch against the hall's east wall + live swaying imperial eave lanterns (Round 33 P13)
+  // --- the gatehouse porch (Round 70 W-HUNT-70-06: upgraded to 1:1 NB3 imperial crimson double doors & jade roof!)
   const cd = usable(b, "court-doors");
   const ghX = cd.x0 - h(0.25), ghW = cd.x1 - cd.x0 + h(0.5), ghH = Y - cd.y0;
-  b.piece("play", "court.gatehouse", ghX, Y, { w: ghW, h: ghH }, { z: 3 });
-  b.sprite({ id: "court-gatehouse-lanterns", plane: "play", kind: "court.gatehouselanterns", x: ghX, y: Y, p: { w: ghW, h: ghH }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7760 });
+  b.piece("play", "court.gatehouse", ghX, Y, { w: ghW, h: ghH, artReplaced: true }, { z: 3 });
+  b.sprite({
+    id: "court-gatehouse-doors-art", plane: "play", kind: "frames", x: Math.round(ghX + ghW / 2 + 4), y: Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/court-gatehouse-doors/" }], reach: 460 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8082,
+  });
+  b.sprite({ id: "court-gatehouse-lanterns", plane: "play", kind: "court.gatehouselanterns", x: ghX, y: Y, p: { w: ghW, h: ghH }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7760 });
 
   // --- the Prize Board (Round 69 W-HUNT-69-09: upgraded to 1:1 pixel-snapped NB3 jade-roofed imperial board!)
   const pb = usable(b, "prize-board");
@@ -498,9 +503,11 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // stand at the frame's edges in a bout (P5, play zoom only)
   // (round 3, W1-2) the ring runs over the stair's mouth now: no newel stands in it (its posts mark its ends), and the
   // east lantern pillar gave way to the breakable lantern post at the ring's east end (sections/court.ts)
+  // Round 70 (W-HUNT-70-06): Relocate west court.lanternpillar cleanly out of NB3 Prize Board's right roof horn & bell
+  // onto the far-east Prow overlook (192.22 H, beside court.bench — 0px collision with Board, Gong Tower, Bao, Ring, or post!)
   const inRing = (x: number): boolean => !!o.ring && x > o.ring[0] - h(0.6) && x < o.ring[1] + h(1.2);
   let lpIdx = 0;
-  for (const x of [MID - h(1.7), WELL1 + h(0.9)]) if (!inRing(x)) {
+  for (const x of [CX1 - h(0.38)]) if (!inRing(x)) {
     b.piece("play", "court.lanternpillar", x, Y, { h: h(2.2), lit: true }, { z: 2 });
     // Round 51 P31: Living breathing amber candle flame & sill catchlight locked 1:1 inside stone firebox
     b.sprite({ id: `court-lantern-flame-${lpIdx}`, plane: "play", kind: "court.lanternflame", x, y: Y, p: { h: h(2.2), phase: (lpIdx * 0.43) % 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7970 + lpIdx) });
@@ -545,8 +552,11 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     const sx0 = h(176), sy0 = ay + ((by - ay) * (sx0 - ax)) / (bx - ax);
     const rx1 = bx - sx0, ry1 = by - sy0, head = 112, masonry = Y - sy0;
     b.piece("play", "court.stairrun", sx0, sy0, { x1: rx1, y1: ry1, head, masonry, found: h(2.7), grate: [WELL0 - sx0 - h(0.1), WELL1 - sx0 + h(0.1)], noLanterns: true }, { z: 2 });
+    // Round 70 (W-HUNT-70-07 / Dex #957 2.5D Depth): Front cutaway solid spandrel + iron-barred cellar window (strictly y >= FLOOR_Y + 4)
+    // so descending Zhusha walks genuinely INSIDE the vaulted stair behind the barred cellar window!
+    b.piece("front", "court.stairrun", sx0, sy0, { x1: rx1, y1: ry1, head, masonry, found: h(2.7), grate: [WELL0 - sx0 - h(0.1), WELL1 - sx0 + h(0.1)], noLanterns: true, frontSolidOnly: true }, { z: 1, reflect: false, seed: 7919 * 8032 });
     // Round 59 P39: Live warm breathing amber hearthlight behind the sunken Prow-Stair barred cavern window (0px masonry bleed!)
-    b.sprite({ id: "court-prow-cavern-life", plane: "play", kind: "court.prowcavernlife", x: sx0, y: sy0, p: { x1: rx1, y1: ry1, head, masonry, found: h(2.7) }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8006 });
+    b.sprite({ id: "court-prow-cavern-life", plane: "front", kind: "court.prowcavernlife", x: sx0, y: sy0, p: { x1: rx1, y1: ry1, head, masonry, found: h(2.7) }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8006 });
     // Live 8-frame swaying & flickering Prow Stair cavern arch lanterns (zero ghost doubles, synced to exact ceiling hooks!) (Round 32 P12)
     for (let lx = 70 + 0.57 * H, li = 0; lx < rx1 - 40; lx += 2 * 1.15 * H) {
       const cy = (lx * ry1) / rx1 - head + 4;

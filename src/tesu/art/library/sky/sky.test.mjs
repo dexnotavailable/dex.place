@@ -5459,10 +5459,10 @@ test("Round 69 A3: Zero camera-dashing water lines (strict 1-art-px horizontal g
   // 2. Open-span jetty deck reflection smear suppression (pilings & actors spared) + multi-octave shore contour wobble
   for (const token of [
     "float dPlayW = dPlay / max(0.25, uZ * uLens);",
-    "float warmDeck = smoothstep(0.05, 0.16, refl.r - refl.b);",
-    "vec3 underShade = mix(body, uDeep * vec3(0.80, 0.90, 0.98), 0.34);",
+    "float warmDeck = smoothstep(0.03, 0.13, max(rawRefl.r, rawRefl.g * 0.92) - rawRefl.b);",
+    "vec3 underShade = mix(body, uDeep * vec3(0.80, 0.90, 0.98), 0.30);",
     "float dEndW = dEnd + 18.0 * (vnoise(vec2(zz / 6.0, 2.1)) - 0.5)",
-    "quant(shallowBelt * mix(0.36, 0.78, wideAmt), 8.0, dpc)",
+    "quant(shallowBelt * mix(0.08, 0.74, wideAmt), 8.0, dpc)",
   ]) {
     assert.ok(atmosSrc.includes(token), `atmos.ts missing R69 jetty/shore water contract: ${token}`);
   }
@@ -5524,4 +5524,72 @@ test("Round 69 A4: IRL-inspired curl-advected mountain valley mist & fog physics
   assert.ok(atmosSrc.includes("gl.uniform1f(u.uTime!, (time * getMotionScale()) % 4096);"), "drawMist scales time by getMotionScale() for reduced-motion");
   const spritesSrc = readFileSync(new URL("../../../render/sprites.ts", import.meta.url), "utf8");
   assert.ok(spritesSrc.includes('cam.cx > 15840 && (def.id.startsWith("walker") || def.kind === "op.wade")'), "sprites.ts culls Kagami Walker/wade/skirts east of 165 H (Prize Court)");
+});
+
+test("Round 70 A5: Western Pass open sea replaces stretched cyan ovals with crisp 1px horizontal sunlit wavelets", async () => {
+  await import("../opening/sea.ts");
+  const seaSrc = readFileSync(new URL("../opening/sea.ts", import.meta.url), "utf8");
+  assert.ok(seaSrc.includes("if (!westEdge)") && seaSrc.includes("const row = Math.floor(ly);"), "sea.ts confines mist blobs off Western Pass open water and steps glints on integer 1px rows");
+  assert.ok(!seaSrc.includes("Math.floor(ly * 0.9)"), "sea.ts must not double-row glints with ly * 0.9");
+  // Paint Western Pass open water band (ly = 40..160) and confirm ZERO stretched cyan P.fallsky[0] oval blobs
+  const openBuf = new IdxBuf(480, 120, 400, 40, 1);
+  painter("op.sea").paint(ctxFor(openBuf, 1, 0, 0, 7919 * 3), {
+    w: 3600, depth: 260, swell: 10, ends: 200, west: 120, floorWest: 0, floorEast: 180,
+    wetFloor: 240, wetFrom: 1620, veilTo: 680, bankTo: 1440, torn: 0.44,
+  });
+  let sky0 = 0, sky2 = 0, sky3 = 0;
+  for (const v of openBuf.px) {
+    if (v === P.fallsky[0]) sky0++;
+    else if (v === P.fallsky[2]) sky2++;
+    else if (v === P.fallsky[3]) sky3++;
+  }
+  assert.equal(sky0, 0, `Western Pass open sea must have 0 stretched P.fallsky[0] cyan oval blobs (got ${sky0})`);
+  assert.ok(sky3 > openBuf.px.length * 0.85 && sky2 > 80, `Western Pass open sea keeps calm P.fallsky[3] mirror base + sparse 1px P.fallsky[2] wavelets (sky3=${sky3}, sky2=${sky2})`);
+  // Deep westSea (ly = 240..258 past wetFloor) must stay calm open water (0 white P.cloud band under NB3 headland!)
+  const deepBuf = new IdxBuf(240, 20, 400, 240, 1);
+  painter("op.sea").paint(ctxFor(deepBuf, 1, 0, 0, 7919 * 3), {
+    w: 3600, depth: 260, swell: 10, ends: 200, west: 120, floorWest: 0, floorEast: 180,
+    wetFloor: 240, wetFrom: 1620, veilTo: 680, bankTo: 1440, torn: 0.44,
+  });
+  const cloudSet = new Set(P.cloud);
+  let deepCloud = 0;
+  for (const v of deepBuf.px) if (cloudSet.has(v)) deepCloud++;
+  assert.equal(deepCloud, 0, `westSea deep band (ly >= 240) must paint 0 white P.cloud pixels (got ${deepCloud})`);
+  // Back-plane op.sea beneath wpass-forested-headland (bankFrom=8630, lx=3400..4170, ly=0..100) must paint calm water + rippled reflection (0 P.cloud!)
+  const backHeadBuf = new IdxBuf(320, 90, 3500, 0, 1);
+  painter("op.sea").paint(ctxFor(backHeadBuf, 1, 0, 0, 7919 * 9), {
+    w: 12500, depth: 1400, swell: 16, ends: 80, west: 160, torn: 0.3, bankFrom: 8630, floorWest: 0, floorEast: 320,
+  });
+  let backCloud = 0, backRefl = 0, backWater = 0;
+  for (const v of backHeadBuf.px) {
+    if (cloudSet.has(v)) backCloud++;
+    if (v === P.jade[3] || v === P.jade[5] || v === P.fallsky[4]) backRefl++;
+    if (v === P.fallsky[3] || v === P.fallsky[2]) backWater++;
+  }
+  assert.equal(backCloud, 0, `backSea under wpass-forested-headland must paint 0 white P.cloud pixels (got ${backCloud})`);
+  assert.ok(backRefl > 1200 && backWater > 4000, `backSea under headland paints rippled reflection + calm water (refl=${backRefl}, water=${backWater})`);
+  // ly = 0..2 across open Kagami lake (lx = 4250..4400) must stay transparent (0) so no 1px seam shows between water slices
+  const seamBuf = new IdxBuf(150, 3, 4250, 0, 1);
+  painter("op.sea").paint(ctxFor(seamBuf, 1, 0, 0, 7919 * 9), {
+    w: 12500, depth: 1400, swell: 16, ends: 80, west: 160, torn: 0.3, bankFrom: 8630, floorWest: 0, floorEast: 320,
+  });
+  let seamPx = 0;
+  for (const v of seamBuf.px) if (v !== 0) seamPx++;
+  assert.equal(seamPx, 0, `backSea ly=0..2 over open lake must stay transparent (got ${seamPx} px)`);
+});
+
+test("Round 70 A6: East Cove hold cutout hole eliminated, 2x Catch pre-tint jetty smear suppressed & west-shore diagonal wedge dissolved", () => {
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  for (const token of [
+    "float holdX = (i > 0 && uHold[0].y < uHold[0].z) ? max(hd.x, uHold[0].x) : hd.x;",
+    "float holdYFade = smoothstep(-4.0 * uCell, 22.0 * uCell, dHoldY",
+    "vec3 rawRefl = refl;",
+    "float openSpanDeck = 0.0;",
+    "max(rawRefl.r, rawRefl.g * 0.92) - rawRefl.b",
+    "float warmSmear = smoothstep(0.025, 0.12, max(refl.r, refl.g * 0.92) - refl.b);",
+    "quant(shallowBelt * mix(0.08, 0.74, wideAmt), 8.0, dpc)",
+    "if (uStill > 0.8 && r < 0.98 && westDist < 420.0)",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R70 water/reflection fix: ${token}`);
+  }
 });

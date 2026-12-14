@@ -727,9 +727,9 @@ export function torii(c: PaintCtx, x: number, y: number, o: ToriiO): void {
   });
   // Tie the lantern garland directly into the carved nuki beam height so the rope anchors structurally!
   if (o.garland && !o.noGarland) garland(v, x, y + nukiY + nukiH * 0.42, o.garland, seed);
-  // Round 69 (W-HUNT-69-01): Keep all ground columns/plinths on `play` behind Zhusha and ONLY draw
-  // overhead lintels/eaves above head height (`ly < -149`, ~1.55 H) on `front` so she walks cleanly through!
-  D.out(c, o.part === "front" ? (z, ly) => z < 0 && ly < -149 : () => true);
+  // Round 70 (Dex #956/#957 2.5D Layer Depth Doctrine): Restore full per-pixel `z < 0` near-pillar / near-leg /
+  // near-beam front split so Zhusha genuinely walks THROUGH every Ryōbu Torii, Myōjin Torii, Paifang & Tunnel Gate!
+  D.out(c, o.part === "front" ? (z) => z < 0 : () => true);
 }
 
 /**
@@ -957,9 +957,9 @@ function paifang(c: PaintCtx, p: GateP, s: number, pw: number, seed: number): vo
   }
   brackets(v, 0, -half * 0.36 - 26, half * 0.36 + 26, -h + 30, pw * 1.7, 20, pw * 0.5);
   roofEnd(v, 0, -half * 0.36 - 34, half * 0.36 + 34, -h + 30, 52, pw * 2.9, seed + 7);
-  // Round 69 (W-HUNT-69-01): Keep all ground columns/plinths on `play` behind Zhusha and ONLY draw
-  // overhead lintels/eaves above head height (`ly < -149`, ~1.55 H) on `front` so she walks cleanly through!
-  D.out(c, p.part === "front" ? (z, ly) => z < 0 && ly < -149 : () => true);
+  // Round 70 (Dex #956/#957 2.5D Layer Depth Doctrine): Restore full per-pixel `z < 0` near-pillar / near-strut /
+  // near-lintel front split so Zhusha genuinely walks THROUGH the Scarlet Paifang!
+  D.out(c, p.part === "front" ? (z) => z < 0 : () => true);
 }
 
 /** The turn off side-on for a gate (its key's; a sliver of the far side showing west). */

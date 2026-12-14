@@ -30,6 +30,8 @@ export interface StairRunP {
   grate: [number, number];
   /** Skip static hanging corridor lanterns so live swaying `court.stairlantern` sprites replace them with zero ghost doubles (Round 32 P12). */
   noLanterns?: boolean;
+  /** Round 70 (W-HUNT-70-07 / Dex #957): Paint ONLY the exterior solid stone spandrel & iron-barred cellar window on `front` (`ly >= m0 + 4`) so descending Zhusha walks inside the vaulted cliff! */
+  frontSolidOnly?: boolean;
 }
 
 export const stairRun = definePainter<StairRunP>("court.stairrun", {
@@ -67,7 +69,7 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
     rect(c, 0, p.y1 - p.head - 4, p.x1 + 10, 14, (X, Y, lx, ly) => {
       if (ly < m0 + 1) return 0; // nothing above the floor line: the mouth opens there
       // Seal tiny east well-lip gap directly under the top step & grate's east apron (m0+6..m0+18)
-      if (lx >= p.x1 - 14 && lx <= p.x1 + 10 && ly >= m0 + 6 && ly <= m0 + 18) {
+      if (!p.frontSolidOnly && lx >= p.x1 - 14 && lx <= p.x1 + 10 && ly >= m0 + 6 && ly <= m0 + 18) {
         return mt(M.stone, ly < m0 + 9 ? 0.36 : 0.62 + (fbm(lx * 0.16, ly * 0.16, 327, 2) - 0.5) * 0.14, X, Y, 0.15, 1);
       }
       const ty = stepTop(lx), line = yAt(lx);
@@ -78,6 +80,30 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       const foot = ty + 10 + (fbm(lx * 0.08, 7.3, 19, 2) - 0.3) * 10;
       if (ly < top - 3 || ly > foot + (rough > 0 ? rough * 0.4 : 0)) return 0;
       const inMasonry = ly < m1;
+      if (p.frontSolidOnly) {
+        if (ly < m0 + 4 || !inMasonry || ly > ty) return 0;
+        const [b0, b1, solid] = bayAt(lx);
+        if (!solid) return 0;
+        const k = lx - b0, BAY = b1 - b0;
+        const wx = (b0 + b1) / 2, wy = yAt(wx) - p.head * 0.55;
+        const ex = Math.abs(lx - wx), ey = ly - wy, WW = 0.15 * H, WH = 0.19 * H;
+        if (ex < WW + 3 && Math.abs(ey) < WH + 3) {
+          if (ey >= WH && ey < WH + 3) return mt(M.stone, face(0.95, SIDE, 0, ey < WH + 1.5 ? -0.9 : 0.4) * 0.95, X, Y, 0.1, 1);
+          if (ex >= WW || Math.abs(ey) >= WH) return mt(M.stone, ey < -WH ? 0.5 : 0.36, X, Y, 0.2, 1);
+          if (Math.abs(((lx - wx + 100) % 6) - 3) < 1) return mt(M.stone, 0.22, X, Y, 0.3, 1);
+          return tn(M.glow, clamp(0.62 - (ey + WH) / (2 * WH) * 0.3, 0, 1), X, Y, 0.4);
+        }
+        const course = Math.floor((ly - m0) / 16);
+        const inY = (((ly - m0) % 16) + 16) % 16;
+        const bx = Math.floor((lx + (course % 2) * 22) / 44);
+        const inX = (((lx + (course % 2) * 22) % 44) + 44) % 44;
+        const joint = inY < 1.2 || inX < 1.2;
+        const bTone = (hash(bx, course, 309) - 0.5) * 0.22;
+        const rough = (fbm(lx * 0.14, ly * 0.14, 313, 2) - 0.5) * 0.14;
+        const damp = clamp((ly - (m1 - 0.7 * H)) / (0.7 * H), 0, 1) * 0.14;
+        if (joint) return mt(M.stone, 0.34 - damp * 0.4, X, Y, 0.18, 1);
+        return mt(M.stone, face(0.95, SIDE, k < 2 ? -0.7 : BAY - k < 2 ? 0.7 : 0, inY < 2.4 ? -0.45 : 0) * 0.86 + bTone + rough - damp, X, Y, 0.08, 1);
+      }
       // in the masonry the gallery's outer face is an arcade stepping down with the stair:
       // piers between arched openings, so the cut reads as built, not hacked through
       if (inMasonry && ly <= ty) {
@@ -228,14 +254,16 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
         rect(c, lx - 1, cy + 31, lx + 1, cy + 36, (X, Y) => tn(P.red, 0.72, X, Y, 0));
       }
     }
-    const [g0, g1] = p.grate;
-    rect(c, g0, p.y1 - 2, g1, p.y1 + 9, (X, Y, lx, ly) => {
-      const k = (((lx - g0) % 12) + 12) % 12;
-      const strap = Math.abs(lx - g0 - (g1 - g0) * 0.25) < 1.5 || Math.abs(lx - g0 - (g1 - g0) * 0.75) < 1.5;
-      if (strap) return tn(M.dark, 0.5, X, Y, 0);
-      if (k < 2) return ly > p.y1 + 1 ? tn(M.glow, 0.45, X, Y, 0) : 0;
-      return mt(M.wood, face(0.92, SIDE, 0, ly < p.y1 ? -0.8 : 0.3) * 0.9 + grain(lx, ly, 3, false) * 0.08, X, Y, 0.1, 1);
-    });
+    if (!p.frontSolidOnly) {
+      const [g0, g1] = p.grate;
+      rect(c, g0, p.y1 - 2, g1, p.y1 + 9, (X, Y, lx, ly) => {
+        const k = (((lx - g0) % 12) + 12) % 12;
+        const strap = Math.abs(lx - g0 - (g1 - g0) * 0.25) < 1.5 || Math.abs(lx - g0 - (g1 - g0) * 0.75) < 1.5;
+        if (strap) return tn(M.dark, 0.5, X, Y, 0);
+        if (k < 2) return ly > p.y1 + 1 ? tn(M.glow, 0.45, X, Y, 0) : 0;
+        return mt(M.wood, face(0.92, SIDE, 0, ly < p.y1 ? -0.8 : 0.3) * 0.9 + grain(lx, ly, 3, false) * 0.08, X, Y, 0.1, 1);
+      });
+    }
   },
 });
 

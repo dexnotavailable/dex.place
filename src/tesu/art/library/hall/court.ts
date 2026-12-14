@@ -105,6 +105,8 @@ export interface GateP {
   /** Width of the porch and the height of its doors (px); the anchor is its west end on the floor. */
   w: number;
   h: number;
+  /** Round 70 (W-HUNT-70-06): Skip procedural gatehouse paint when replaced by 1:1 NB3 `court-gatehouse-doors` sprite. */
+  artReplaced?: boolean;
 }
 
 export const gatehouse = definePainter<GateP>("court.gatehouse", {
@@ -112,6 +114,7 @@ export const gatehouse = definePainter<GateP>("court.gatehouse", {
     return [-0.55 * p.w - 18, -p.h - 1.68 * H, 1.55 * p.w + 18, 4];
   },
   paint(c, p) {
+    if (p.artReplaced) return;
     const W = p.w, D = p.h;
     const lf = new LitField(COURT_LIGHT, undefined, 16);
     void lf;

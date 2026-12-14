@@ -1415,8 +1415,9 @@ test("Round 59 P39: Prize Court Gong/Board bronze wind-bells, 9/9 illuminated Ha
   assert.ok(pic07 && art07 && pic07.x === art07.x && pic07.y === art07.y && pic07.seed === 7919 * 8005, `hall-piclamp-07 anchored 1:1 on downstairs art-07 (seed=${pic07?.seed})`);
 
   // 3. Prize Court sunken Prow-Stair barred cavern window hearthlight (`court-prow-cavern-life`, 8f @ 5fps, 0px masonry/bar bleed!)
+  // Round 70 (W-HUNT-70-07): Layered on `front` plane with cutaway spandrel wall so descending Zhusha walks INSIDE the vaulted cliff stair!
   const cavSp = w.sprites.find((s) => s.id === "court-prow-cavern-life" && s.kind === "court.prowcavernlife");
-  assert.ok(cavSp && cavSp.plane === "play" && cavSp.frames === 8 && cavSp.fps === 5 && cavSp.reflect === false && cavSp.seed === 7919 * 8006, `court-prow-cavern-life live (${cavSp?.frames}f @ ${cavSp?.fps}fps)`);
+  assert.ok(cavSp && cavSp.plane === "front" && cavSp.frames === 8 && cavSp.fps === 5 && cavSp.reflect === false && cavSp.seed === 7919 * 8006, `court-prow-cavern-life live (${cavSp?.frames}f @ ${cavSp?.fps}fps)`);
   {
     const [bx0, by0, bx1, by1] = painter("court.prowcavernlife").bounds(cavSp.p);
     const bw = Math.ceil(bx1 - bx0) + 16, bh = Math.ceil(by1 - by0) + 16;
@@ -1910,4 +1911,70 @@ test("Round 69 P49: NB3 Prize Court Gong Tower (+ 12f Swinging Gong) & Prize Boa
   assert.ok(frontRing && Array.isArray(frontRing.p.well), "P49 front court.ring leaves Prow Stair well opening clear");
   const bal = w.pieces.find((p) => p.kind === "hall.balustrade");
   assert.ok(bal && Number(bal.p.h) <= 44, `P49 Hall 2F balustrade lowered for waist-up readability (h=${bal?.p.h})`);
+});
+
+test("Round 70 P50: NB3 Prize Court Gatehouse, lantern clearance, Prow Stair cutaway depth mask & Hall Moon Gate jade Gong Tower vista", () => {
+  const w = buildWorld();
+  const H = 96;
+
+  // 1. NB3 Prize Court Gatehouse Doors lossless zero-EXIF VP8L + artReplaced procedural gatehouse
+  const dir = new URL("../../../../../public/art/parts/court-gatehouse-doors/", import.meta.url);
+  assert.ok(existsSync(new URL("manifest.json", dir)), "P50 court-gatehouse-doors manifest.json exists");
+  const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+  assert.equal(man.count, 1, `P50 court-gatehouse-doors manifest count=1 (got ${man.count})`);
+  const buf = readFileSync(new URL("00.webp", dir));
+  assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", "P50 court-gatehouse-doors: RIFF");
+  assert.equal(buf.subarray(8, 12).toString("ascii"), "WEBP", "P50 court-gatehouse-doors: WEBP");
+  assert.ok(buf.includes(Buffer.from("VP8L")), "P50 court-gatehouse-doors: lossless VP8L");
+  for (const bad of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(bad)), `P50 court-gatehouse-doors: zero ${bad}`);
+
+  const ghArt = w.sprites.find((s) => s.id === "court-gatehouse-doors-art" && s.kind === "frames");
+  const ghPc = w.pieces.find((p) => p.kind === "court.gatehouse");
+  assert.ok(ghArt && ghArt.plane === "play" && ghPc?.p.artReplaced === true, "P50 NB3 court-gatehouse-doors-art placed & procedural gatehouse suppressed");
+
+  // 2. Relocated Prize Court stone lantern pillar clear of NB3 Prize Board right horn (W-HUNT-70-06)
+  const lp = w.pieces.find((p) => p.kind === "court.lanternpillar" && p.x > 170 * H);
+  assert.ok(lp && lp.x >= 191.5 * H, `P50 court.lanternpillar relocated east clear of NB3 Prize Board (x=${(lp?.x / H).toFixed(2)}H)`);
+
+  // 3. Prow Stair front-plane solid stone spandrel cutaway (W-HUNT-70-07): paints strictly below FLOOR_Y + 4 (ly >= 4)
+  const frontStair = w.pieces.find((p) => p.plane === "front" && p.kind === "court.stairrun" && p.p.frontSolidOnly === true);
+  assert.ok(frontStair, "P50 front-plane court.stairrun cutaway mask placed");
+  {
+    const pt = painter("court.stairrun");
+    const bb = pt.bounds(frontStair.p);
+    const sb = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    pt.paint(ctxFor(sb, 1, 0, 0, frontStair.seed), frontStair.p);
+    let aboveFloorPx = 0, belowFloorPx = 0;
+    const floorLipY = Number(frontStair.p.y1) + 4;
+    for (let y = 0; y < sb.h; y++) {
+      const ly = sb.oy + y + 0.5;
+      for (let x = 0; x < sb.w; x++) {
+        if (!sb.px[y * sb.w + x]) continue;
+        if (ly < floorLipY) aboveFloorPx++;
+        else belowFloorPx++;
+      }
+    }
+    assert.equal(aboveFloorPx, 0, `P50 frontSolidOnly paints 0px above court floor lip (got ${aboveFloorPx})`);
+    assert.ok(belowFloorPx > 2500, `P50 frontSolidOnly paints solid stone spandrel & barred window (${belowFloorPx}px)`);
+  }
+
+  // 4. Hall 1F Moon Gate (`hall.gateview`) unified with Prize Court jade Gong Tower & waving banners (W-HUNT-70-08)
+  const gv = w.sprites.find((s) => s.kind === "hall.gateview");
+  assert.ok(gv, "P50 hall.gateview sprite present");
+  {
+    const pt = painter("hall.gateview");
+    const bb = pt.bounds(gv.p);
+    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
+    const f4 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
+    pt.paint(ctxFor(f0, 1, 0, 0, gv.seed), { ...gv.p, frame: 0 });
+    pt.paint(ctxFor(f4, 1, 0, 0, gv.seed), { ...gv.p, frame: 4 });
+    let diff = 0, jadePx = 0;
+    const jadeSet = new Set(P.jade);
+    for (let i = 0; i < f0.px.length; i++) {
+      if (f0.px[i] !== f4.px[i]) diff++;
+      if (jadeSet.has(f0.px[i])) jadePx++;
+    }
+    assert.ok(diff > 200, `P50 hall.gateview animates clouds & banners smoothly (diff=${diff}px)`);
+    assert.ok(jadePx > 120, `P50 hall.gateview shows sunlit 2-tier jade Gong Tower roofline (${jadePx}px)`);
+  }
 });

@@ -380,7 +380,7 @@ test("Round 16 W1-W4: Shiraito rock ledges/ramp/millrace, Chasm wet basalt contr
     `cliffwall tier spray must be translucent aqua/mist, not snow-white cotton balls (${(brightCottonPx * 100 / Math.max(1, waterishPx)).toFixed(1)}%)`);
 
   // W1c: Shiraito Village climbing right ramp breaks stiff green strip with exposed weathered granite & has 0 steep-ramp underside vines
-  const vilMass = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "mass" && pc.p.vines && pc.p.flags);
+  const vilMass = world.pieces.find((pc) => pc.plane === "play" && pc.kind === "mass" && Array.isArray(pc.p.flags));
   assert.ok(vilMass, "Shiraito unified village+ramp mass exists");
   // Sample along steep right ramp surface (101..107 H, y ~ 117..125 H)
   const rampBuf = new IdxBuf(580, 560, Math.floor(h(101)), Math.floor(h(117.5)));
@@ -2292,7 +2292,7 @@ test("Round 51 W30: Mirrored Kagami Crag Islet Pine & Gate Road Cliffside Pines 
     assert.ok(canopyDiff >= 800, `W30 islet-crag-pine boughs & needle pads sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
   }
 
-  // 2. Both Gate Road cliffside pines live 8f @ 4fps peakpine sprites registered BEFORE gate-garland-0 (0 static op.pine ghost doubles!)
+  // 2. Both Gate Road cliffside pines upgraded to 1:1 NB3 `gateroad-cliff-pine` sprites registered BEFORE gate-garland-0 (0 static op.pine ghost doubles!)
   const staticGatePines = world.pieces.filter((p) => p.kind === "op.pine" && p.x >= 110 * 96 && p.x <= 132 * 96);
   assert.equal(staticGatePines.length, 0, `W30 zero static op.pine ghost doubles remain on Gate Road (got ${staticGatePines.length})`);
   const garlandIdx = world.sprites.findIndex((s) => s.id === "gate-garland-0");
@@ -2301,27 +2301,7 @@ test("Round 51 W30: Mirrored Kagami Crag Islet Pine & Gate Road Cliffside Pines 
     const idx = world.sprites.findIndex((s) => s.id === id);
     assert.ok(idx >= 0 && idx < garlandIdx, `W30 ${id} registered BEFORE gate-garland-0 (${idx} < ${garlandIdx})`);
     const sp = world.sprites[idx];
-    assert.ok(sp.plane === "play" && sp.kind === "peakpine" && sp.frames === 8 && sp.fps === 4 && sp.reflect === false, `W30 ${id} configured cleanly`);
-    const bb = painter("peakpine").bounds(sp.p);
-    const f0 = new IdxBuf(Math.ceil(bb[2] - bb[0]) + 4, Math.ceil(bb[3] - bb[1]) + 4, Math.floor(bb[0]) - 2, Math.floor(bb[1]) - 2);
-    const f2 = new IdxBuf(f0.w, f0.h, f0.ox, f0.oy);
-    painter("peakpine").paint(ctxFor(f0, 1, 0, 0, sp.seed), { ...sp.p, frame: 0 });
-    painter("peakpine").paint(ctxFor(f2, 1, 0, 0, sp.seed), { ...sp.p, frame: 2 });
-    let canopyDiff = 0, rootDiff = 0, inkPx = 0;
-    for (let y = 0; y < f0.h; y++) {
-      const ly = f0.oy + y + 0.5;
-      for (let x = 0; x < f0.w; x++) {
-        const v0 = f0.px[y * f0.w + x], v2 = f2.px[y * f0.w + x];
-        if (v0 === P.ink || v2 === P.ink) inkPx++;
-        if (v0 !== v2) {
-          if (ly >= -8) rootDiff++;
-          else canopyDiff++;
-        }
-      }
-    }
-    assert.equal(inkPx, 0, `W30 ${id} paints 0 P.ink (got ${inkPx})`);
-    assert.equal(rootDiff, 0, `W30 ${id} trunk roots stay 0px locked (rootDiff=${rootDiff})`);
-    assert.ok(canopyDiff >= 3000, `W30 ${id} canopy boughs sway smoothly f0->f2 (canopyDiff=${canopyDiff}px)`);
+    assert.ok(sp.plane === "play" && sp.kind === "frames" && sp.p?.sets?.[0]?.base === "/art/parts/gateroad-cliff-pine/" && sp.reflect === false, `W30/R70 ${id} uses 1:1 NB3 gateroad-cliff-pine`);
   }
 });
 
@@ -2811,10 +2791,10 @@ test("Milestone Round 60 W39: 100% Highland Alpine Meadow coverage across Ink Pa
     assert.ok(typeof sp.p.slope === "number" && Math.abs(sp.p.slope) <= 0.6, `W39 ${id} carries ring tangent slope`);
   }
 
-  // 3. Global Milestone Round 60 Lock: 100% highland alpine meadow coverage across all 7 outdoor mountain realms (27 tufts!)
-  const allMeadows = world.sprites.filter((s) => s.kind === "alpinegrass");
-  assert.equal(allMeadows.length, 27, `W39 all 27 alpinegrass tufts registered across all 7 outdoor mountain realms (got ${allMeadows.length})`);
-  assert.ok(allMeadows.every((s) => s.plane === "play" && s.under === true && s.reflect === false), "W39 every alpinegrass tuft is play/under:true/reflect:false");
+  // 3. Global Milestone Round 60 Lock: 100% highland alpine meadow coverage across all 7 outdoor mountain realms (27 play-plane tufts!)
+  const allMeadows = world.sprites.filter((s) => s.kind === "alpinegrass" && s.plane === "play");
+  assert.equal(allMeadows.length, 27, `W39 all 27 play-plane alpinegrass tufts registered across all 7 outdoor mountain realms (got ${allMeadows.length})`);
+  assert.ok(allMeadows.every((s) => s.plane === "play" && s.under === true && s.reflect === false), "W39 every play-plane alpinegrass tuft is play/under:true/reflect:false");
 });
 
 test("Round 61 W40: Hoai Pho quiet quay-corner reeds & Shiraito waterwheel tailrace cliff-lip mist", () => {
@@ -3252,7 +3232,8 @@ test("Round 69 W48: Player Z-layering sweep, unified NB3 karst cliffs, East Cove
 
   const world = buildWorld();
 
-  // 2. Player Z-layering: Gate Road op.gate front-part paints 0px at player body height (ly >= -140), op.rail on play, East Cove rocks on play w/ reflect:true
+  // 2. Player Z-layering (Dex #956/#957 2.5D Layer Depth Doctrine): Gate Road op.gate front-part restores true z < 0
+  // near-pillar walk-through split (bodyPx > 1000 AND overheadPx > 1000), while op.rail stays on play & East Cove rocks cast reflections!
   const frontRails = world.pieces.filter((p) => p.plane === "front" && p.kind === "op.rail");
   assert.equal(frontRails.length, 0, `W48 zero front-plane op.rail blocking Zhusha on Gate Road (got ${frontRails.length})`);
   const gatePt = painter("op.gate");
@@ -3272,7 +3253,7 @@ test("Round 69 W48: Player Z-layering sweep, unified NB3 karst cliffs, East Cove
         else overheadPx++;
       }
     }
-    assert.equal(bodyPx, 0, `W48 ${gp.kind} part:front paints 0px at Zhusha body height (got ${bodyPx})`);
+    assert.ok(bodyPx > 1000, `W48/R70 ${gp.kind} part:front restores z < 0 near-pillar depth so Zhusha walks THROUGH gate (${bodyPx}px)`);
     assert.ok(overheadPx > 1000, `W48 ${gp.kind} part:front still frames overhead eaves cleanly (${overheadPx}px)`);
   }
   const coveRocks = world.sprites.find((s) => s.id === "kagami-east-cove-rocks");
@@ -3294,4 +3275,58 @@ test("Round 69 W48: Player Z-layering sweep, unified NB3 karst cliffs, East Cove
   assert.ok(hpBank0 && hpBank0.x <= h(79.0), `W48 hp-near-bank-0 clear of 81.58 H waterfall splash (x=${(hpBank0?.x / 96).toFixed(2)}H)`);
   const hpHouse9 = world.sprites.find((s) => s.id === "hp-bg-house-9");
   assert.ok(hpHouse9 && hpHouse9.x >= h(200.0), `W48 hp-bg-house-9 shifted clear of Splash Pool (x=${(hpHouse9?.x / 96).toFixed(2)}H)`);
+});
+
+test("Round 70 W49: 5 NB3 world heroes, sculpted karst peak, Western Pass void closure, foreground meadow tufts & Gate Road / Hoai Pho fixes", () => {
+  // 1. All 5 new Round 70 NB3 assets + sculpted bg-karst-massif-peak are lossless zero-EXIF VP8L
+  for (const base of [
+    "/art/parts/wpass-forested-headland/",
+    "/art/parts/bg-karst-waterfall-citadel/",
+    "/art/parts/wpass-hero-crag-pine/",
+    "/art/parts/gateroad-cliff-pine/",
+    "/art/parts/court-gatehouse-doors/",
+    "/art/parts/bg-karst-massif-peak/",
+  ]) {
+    assertLosslessPart(base, 1);
+  }
+
+  const world = buildWorld();
+
+  // 2. Western Pass white void closed (op.rock extended <= h(-8)), NB3 headland & hero crag pine placed, ankle-height front meadow tufts
+  const wpassRock = world.pieces.find((p) => p.plane === "play" && p.kind === "op.rock" && Array.isArray(p.p.top) && p.p.top[0] <= 0);
+  assert.ok(wpassRock && wpassRock.p.top[0] <= h(-8), `W49 Western Pass op.rock extends cleanly past 5 H camera left edge (x0=${(wpassRock?.p.top?.[0] / 96).toFixed(1)}H)`);
+  const headland = world.sprites.find((s) => s.id === "wpass-forested-headland-art" && s.plane === "back" && s.reflect === true);
+  assert.ok(headland, "W49 NB3 wpass-forested-headland-art replaces procedural op.headland on back plane with lake reflection");
+  assert.equal(world.pieces.filter((p) => p.kind === "op.headland").length, 0, "W49 zero procedural op.headland broccoli silhouettes remain");
+  const heroCrag = world.sprites.find((s) => s.id === "wpass-hero-crag-pine" && s.plane === "play");
+  assert.ok(heroCrag && heroCrag.x >= h(13) && heroCrag.x <= h(16), "W49 NB3 wpass-hero-crag-pine anchors Western Pass Screen 1");
+  const fgGrass = world.sprites.filter((s) => s.id.startsWith("wpass-fg-grass-") && s.plane === "front");
+  assert.equal(fgGrass.length, 5, `W49 5 subtle ankle-height front-plane grass tufts along Western Pass (got ${fgGrass.length})`);
+  for (const g of fgGrass) assert.ok(Number(g.p.h) <= 16, `W49 ${g.id} stays strictly ankle-height (h=${g.p.h})`);
+
+  // 3. Kagami backdrop: lake mid karsts omit fadeFoot, cloud-sea court peaks & far karsts carry soft fadeFoot, NB3 waterfall citadel + aligned cascade, westSea extended depth 440, mid plain trimmed <= 6600 w/ fadeEnd 0
+  const citadel = world.sprites.find((s) => s.id === "bg-karst-citadel" && s.plane === "mid" && s.reflect === true);
+  const citadelFall = world.sprites.find((s) => s.id === "kagami-citadel-cascade" && s.plane === "mid" && s.reflect === true);
+  assert.ok(citadel && citadelFall, "W49 NB3 bg-karst-citadel & live kagami-citadel-cascade placed cleanly on mid plane");
+  const lakeMidKarsts = world.sprites.filter((s) => s.plane === "mid" && s.kind === "frames" && String(s.p?.sets?.[0]?.base ?? "").includes("bg-karst-") && !s.id.startsWith("bg-karst-court-"));
+  for (const s of lakeMidKarsts) assert.equal(s.p.fadeFoot, undefined, `W49 lake-edge ${s.id} omits Bayer fadeFoot band`);
+  const courtCloudKarsts = world.sprites.filter((s) => s.id === "bg-karst-court-c" || s.id === "bg-karst-court-d");
+  assert.equal(courtCloudKarsts.length, 2, "W49 both cloud-sea court peaks exist");
+  for (const s of courtCloudKarsts) assert.ok(Array.isArray(s.p.fadeFoot), `W49 cloud-sea ${s.id} feathers softly into Prow clouds`);
+  const farKarstAll = world.sprites.filter((s) => s.id.startsWith("bg-karst-far-"));
+  for (const s of farKarstAll) assert.ok(Array.isArray(s.p.fadeFoot), `W49 far-plane ${s.id} feathers softly into upper clouds`);
+  const westSea = world.pieces.find((p) => p.plane === "mid" && p.kind === "op.sea" && p.p.wetFrom !== undefined);
+  assert.ok(westSea && Number(westSea.p.depth) >= 440 && Number(westSea.p.wetFloor) >= 440, `W49 westSea reaches depth>=440 behind headland (depth=${westSea?.p.depth}, wetFloor=${westSea?.p.wetFloor})`);
+  const midPlain = world.pieces.find((p) => p.plane === "mid" && p.kind === "plain");
+  assert.ok(midPlain && Number(midPlain.p.w) <= 6600 && Number(midPlain.p.fadeEnd) === 0, `W49 mid plain stops behind MID_SEA with fadeEnd:0 (w=${midPlain?.p.w}, fadeEnd=${midPlain?.p.fadeEnd})`);
+  const coveHeap = world.pieces.find((p) => p.plane === "back" && p.kind === "op.heap" && Math.abs(p.x - 6418 / 0.62) < 20);
+  assert.ok(coveHeap && Number(coveHeap.p.w) >= 240, `W49 Cove Waterfall foot boulders widened to cover 110 H waterfall plunge (w=${coveHeap?.p.w})`);
+
+  // 4. Hoai Pho liftcable timber booms (exact liftboom.test.mjs bounds) & Shiraito organic bluff vines (zero 1px barcode)
+  const lift = world.pieces.find((p) => p.kind === "liftcable");
+  assert.ok(lift && Array.isArray(lift.p.booms) && lift.p.booms[1] <= h(86.5) && lift.p.booms[2] <= h(78.5), `W49 liftcable timber booms anchored cleanly inside massif rock (${lift?.p.booms?.map((v) => (v / 96).toFixed(2) + "H").join(", ")})`);
+  const shiraitoBluff = world.pieces.find((p) => p.plane === "play" && p.kind === "mass" && p.z === -1 && Array.isArray(p.p.flags));
+  assert.ok(shiraitoBluff && shiraitoBluff.p.vines === false, "W49 Shiraito village bluff disables 1px vertical barcode vines");
+  const bluffVines = world.sprites.filter((s) => s.id.startsWith("shiraito-bluff-vines-") && s.kind === "swayvine");
+  assert.equal(bluffVines.length, 4, `W49 Shiraito bluff uses 4 organic animated swayvine clusters (got ${bluffVines.length})`);
 });

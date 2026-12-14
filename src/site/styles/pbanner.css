@@ -101,7 +101,11 @@
   bottom: 0;
   width: var(--hero-w);
   height: calc(100% + var(--ban-h) * 0.08);
-  filter: drop-shadow(-4px 4px 0 rgb(15 11 24 / 0.55));
+  filter:
+    drop-shadow(-2px 0 0 var(--ink))
+    drop-shadow(2px 0 0 var(--ink))
+    drop-shadow(0 -2px 0 var(--ink))
+    drop-shadow(-4px 4px 0 rgb(15 11 24 / 0.55));
   transition: translate 350ms var(--ease-out);
 }
 .pban__hplate { display: none; }
@@ -222,13 +226,6 @@
 .pban[data-pcard="yuki"] .pban__b { background: var(--yk-page); color: var(--yk-snow); }
 .pban[data-pcard="yuki"] .pban__hfloat,
 .pban[data-pcard="yuki"] .pban__hero .cart { background: #d8e5f3; }
-.pban[data-pcard="yuki"] .pban__hero {
-  filter:
-    drop-shadow(-2px 0 0 var(--ink))
-    drop-shadow(2px 0 0 var(--ink))
-    drop-shadow(0 -2px 0 var(--ink))
-    drop-shadow(-4px 4px 0 rgb(15 11 24 / 0.55));
-}
 .pban[data-pcard="yuki"] .pban__num {
   right: calc(var(--hero-r) + var(--hero-w) - 5cqw);
   opacity: 0.34;

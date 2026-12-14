@@ -36,7 +36,9 @@ export function kagamiRock(b: WorldBuilder): void {
   // just below the waterline, so the wide frames show the plateau's cliff below the near shore
   // (never a cross-section of water). The east face drops into Shiraito's valley mist.
   // (The top's points from h(0) to h(43.6) are the walk line of kagami.ts: keep them exact.)
+  // Round 70 (W-HUNT-70-03 #1): Extend plateau rock west to h(-10) so walking toward 2.2 H never exposes a white void triangle!
   const top = [
+    h(-10), h(59.4), h(-4), h(59.3),
     h(0), h(59.2), h(5), h(59.0), h(9), h(58.6), h(14), h(58.5), h(19), h(59.0), h(25), h(59.9),
     h(31), h(60.9), h(36), h(61.6), h(40), h(62.1), h(43.6), h(62.25),
     // the shore shelves under the water, the plateau's rim just below the lake, the east lip
@@ -47,7 +49,7 @@ export function kagamiRock(b: WorldBuilder): void {
   const bottom = [
     h(110.8), h(63.6), h(110.3), h(66.4), h(109.8), h(69.2), h(110.3), h(72.0), h(110.1), h(75.6), h(108.4), h(78.2), h(105.2), h(81.0),
     h(97), h(92), h(90.4), h(106), h(83), h(120),
-    h(76), h(134), h(72.4), h(160), h(70.4), h(190), h(8), h(190), h(12), h(150), h(8), h(110), h(4), h(80), h(0), h(66),
+    h(76), h(134), h(72.4), h(160), h(70.4), h(190), h(-10), h(190), h(-10), h(150), h(-10), h(110), h(-10), h(80), h(-10), h(68),
   ];
   b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(71.6), fadeH: h(8.5), water: h(62.6) - h(0), joinL: h(1), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
   // the west shore where the jetty leaves it (play-west): limestone steps going down from the
@@ -55,11 +57,17 @@ export function kagamiRock(b: WorldBuilder): void {
   // the walk line itself is the rock's and stays exact)
   const wl = (x: number, y: number): number[] => [x - h(39), LAKE_Y - y];
   b.piece("play", "op.shore", h(39), LAKE_Y, { w: h(8.2), end: h(6.9), walk: [...wl(h(31), h(60.9)), ...wl(h(36), h(61.6)), ...wl(h(40), h(62.1)), ...wl(h(44.1), h(62.25)), ...wl(h(46), h(62.6))] }, { z: 1, seed: 7919 * 3010 });
-  // past the water's west end, the far shore (P3): the massif's wooded foot shelving into the lake
-  bg(b, "back", 1300, "op.headland", { w: 1100, h: 300 }, LAKE_Y, 1, 7919 * 3011);
+  // Round 70 (W-HUNT-70-02 #1): Replace 900px procedural broccoli `op.headland` with 1:1 NB3 `wpass-forested-headland`
+  // (natural tapering wooded ridge on both sides, 0 90-deg left cut, crisp live lake reflection!)
+  const r3W = PLANES.back.rate;
+  b.sprite({
+    id: "wpass-forested-headland-art", plane: "back", kind: "frames",
+    x: 1780 / r3W, y: LAKE_Y + 4 / r3W,
+    p: { sets: [{ level: 1.0, base: "/art/parts/wpass-forested-headland/" }], reach: 860 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3011,
+  });
   // Round 46 W25: Delicate translucent sky-jade waterline meniscus & capillary trough hugging Western Pass's
   // far-west wooded headland shelf (back plane, 0 chalk-white blobs, explicit seeds -> 0 downstream reseed!)
-  const r3W = PLANES.back.rate;
   b.sprite({ id: "wpass-headland-wet-w", plane: "back", kind: "lagoonwetbase", x: 1640 / r3W, y: LAKE_Y + 1 / r3W, p: { w: 220, kind: "stilt", phase: 0.4 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 3040 });
   b.sprite({ id: "wpass-headland-wet-e", plane: "back", kind: "lagoonwetbase", x: 2120 / r3W, y: LAKE_Y + 1 / r3W, p: { w: 220, kind: "stilt", phase: 2.3 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 3041 });
   // Round 46 W25: Chiseled mossy karst cliff corbels (`cliffcorbel`, 0 P.ink, 0 waterline cyan) & swaying
@@ -111,6 +119,33 @@ export function kagamiRock(b: WorldBuilder): void {
       frames: 8, fps: 5, reflect: false, seed: 7919 * (3057 + i),
     });
   });
+  // Round 70 (W-HUNT-70-03 #2): Western Pass Screen 1 hero landmark — NB3 coastal crag boulders, gnarled alpine pine
+  // & shimenawa-wrapped stone waymarker seated cleanly into op.rock's meadow slope behind Zhusha (12 H spawn)!
+  b.sprite({
+    id: "wpass-hero-crag-pine", plane: "play", kind: "frames",
+    x: h(14.3), y: yOn(top, h(14.3)) + 8,
+    p: { sets: [{ level: 1.0, base: "/art/parts/wpass-hero-crag-pine/" }], reach: 420 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3075,
+  });
+  // Round 70 (Dex #957 2.5D Layer Depth Doctrine): Delicate ankle-height foreground grass & wildflower blades
+  // (`plane: "front"`, h <= 14px) brushing lightly across the very bottom of Zhusha's boots so she feels grounded in the meadow!
+  const fgGrass: [number, number, number, number, number, number][] = [
+    [11.4, 58, 13, 12, 2, 0.4],
+    [16.8, 52, 12, 10, 1, 1.9],
+    [24.4, 60, 14, 12, 2, 3.3],
+    [34.2, 54, 13, 11, 1, 4.7],
+    [40.8, 48, 12, 10, 1, 5.8],
+  ];
+  fgGrass.forEach(([xH, w, hh, blades, flowers, phase], i) => {
+    const mx = h(xH);
+    const my = yOn(top, mx) + 2;
+    const slope = (yOn(top, mx + 24) - yOn(top, mx - 24)) / 48;
+    b.sprite({
+      id: `wpass-fg-grass-${i}`, plane: "front", kind: "alpinegrass",
+      x: mx, y: my, p: { w, h: hh, blades, slope, flowers, phase },
+      frames: 8, fps: 5, reflect: false, seed: 7919 * (3070 + i),
+    });
+  });
   // where the lake runs out against the east lip (front plane, in front of the near water): fallen
   // blocks heaped in the shallows, spreading toward the camera, so the water's end never shows
   // as a ruled edge in front of the rock (pullback, jetty-6s, play-catch, play-east); P5's east
@@ -120,16 +155,16 @@ export function kagamiRock(b: WorldBuilder): void {
   b.piece("front", "op.scree", SCREE.x, LAKE_Y, { w: SCREE.w, deep: SCREE.deep, h: SCREE.h }, { z: 0, seed: 7919 * 3020 });
   // (round 5 + Round 1, Dex bug_01; Round 68: trimmed to h(3.95) so pool water never peeks as a 2px white sliver on Gate Road's dry cliff face!)
   b.piece("play", "op.pool", h(107.0), LAKE_Y, { w: h(3.95), h: 196 }, { z: -1, seed: 7919 * 3022 });
-  // (round 6 + Round 1) at the foot of Shiraito's wall where it meets the lake (back plane, in front
-  // of the wall's west end and behind its falls' spray): overlapping mossy karst boulders & plumes
+  // (round 6 + Round 1 + Round 70 Pass 2 W-HUNT-70-04 #2) at the foot of Shiraito's wall where it meets the lake:
+  // grounded mossy karst shoreline talus & wide foaming splash plumes covering the 110 H Cove Waterfall foot cleanly (zero grey rock arch punching through the waterfall!)
   bg(b, "back", 6418, "op.heap", {
-    w: 225,
+    w: 248,
     plan: [
-      [0.6, 1.08, 86, 0.3], [0.28, 0.64, 56, 0.4], [-0.02, 0.32, 42, 0.36], [0.84, 1.2, 68, 0.44],
-      [0.66, 0.98, 46, 0.78], [0.4, 0.7, 32, 0.86], [0.14, 0.44, 22, 0.9], [-0.1, 0.17, 14, 0.84],
-      [-0.3, -0.16, 8, 0.9],
+      [0.6, 1.02, 74, 0.3], [0.28, 0.64, 56, 0.4], [-0.02, 0.32, 42, 0.36],
+      [0.66, 0.96, 44, 0.78], [0.4, 0.7, 32, 0.86], [0.14, 0.44, 22, 0.9], [-0.1, 0.17, 14, 0.84],
+      [-0.3, -0.16, 8, 0.9], [0.92, 1.18, 18, 0.76], [1.10, 1.32, 12, 0.82],
     ],
-    spray: [[0.86, 30, 38]],
+    spray: [[0.88, 22, 50], [1.06, 20, 44]],
     haze: 0.24,
   }, LAKE_Y, 2.5, 7919 * 3024);
   // Kagami's spring: the lake drains through the karst and bursts from the cliff below it

@@ -195,7 +195,7 @@ export function initJetty(reduced: MediaQueryList): void {
     cloudEast: "/art/parts/sky-cumulus-east/00.webp",
     cloudWest: "/art/parts/sky-cumulus-west/00.webp",
     cirrusEast: "/art/parts/sky-cirrus-east/00.webp",
-    storr: "/art/parts/rock-storr-east/00.webp",
+    storr: "/art/parts/bg-karst-spires-a/00.webp",
     bellTop: "/tesu/art/skyisle-bell-top/00.webp",
     bellRoot: "/tesu/art/skyisle-root-bell/00.webp",
     drumTop: "/tesu/art/skyisle-drum-top/00.webp",
@@ -453,9 +453,9 @@ export function initJetty(reduced: MediaQueryList): void {
     drawHorizonSprite(loaded.cloudMain, W * 0.34 + cDrift, horizon + 8, cloudScale, 0.04, 0.22);
     drawHorizonSprite(loaded.cloudEast, W * 0.78 - cDrift2, horizon + 12, cloudScale, 0.08, 0.18);
 
-    // Distant hazy karst ridge + floating Bell & Drum Sky Palaces (clean 0.5x / 1x integer scales: zero mixels!)
+    // Distant hazy NB3 Guilin karst spires + floating Bell & Drum Sky Palaces (clean 0.5x / 1x integer scales: zero mixels!)
     const peakScale = W >= 500 ? 0.5 : 0.25;
-    drawHorizonSprite(loaded.storr, W * 0.66, horizon + Math.round(30 * peakScale), peakScale, 0.40, 0.18);
+    drawHorizonSprite(loaded.storr, W * 0.68, horizon + Math.round(14 * peakScale), peakScale, 0.36, 0.18);
     if (loaded.drumTop && loaded.drumRoot && !stacked) {
       const dScale = 0.5;
       const dtw = Math.max(14, Math.round(loaded.drumTop.naturalWidth * dScale));
@@ -607,15 +607,42 @@ export function initJetty(reduced: MediaQueryList): void {
     const artLeft = x0 - art.ax;
     const cutRow = Math.max(0, Math.min(art.img.height - 1, horizon - artTop));
 
-    // Rippled mirror-lake reflection of all above-water jetty rows (pilings, underside, ropes, planks)
+    // Collect vertical piling spans touching the waterline at cutRow so mirror reflections render ONLY real water-piercing pilings
+    // (suppressing elevated open-span horizontal deck plank railroad bars 35px below horizon, matching TESU WATER_FS #942).
+    const pilingSpans: [number, number][] = [];
+    if (cutRow >= 0 && cutRow < art.h) {
+      let spanStart = -1;
+      for (let px = 0; px <= art.w; px++) {
+        const hit = px < art.w && art.rgba[(cutRow * art.w + px) * 4 + 3]! >= 200;
+        if (hit && spanStart < 0) spanStart = px;
+        else if (!hit && spanStart >= 0) {
+          pilingSpans.push([spanStart, px]);
+          spanStart = -1;
+        }
+      }
+    }
+
+    // Soft cool under-pier water shade beneath the elevated span + crisp rippled reflections strictly on vertical pilings
+    const pierRight = Math.min(W, artLeft + art.w);
+    if (pierRight > 0) {
+      ctx.fillStyle = "rgba(24, 68, 108, 0.14)";
+      ctx.fillRect(Math.max(0, artLeft), horizon + 1, pierRight - Math.max(0, artLeft), 4);
+      ctx.fillStyle = "rgba(24, 68, 108, 0.07)";
+      ctx.fillRect(Math.max(0, artLeft), horizon + 5, pierRight - Math.max(0, artLeft), 5);
+    }
     ctx.save();
-    for (let y = 0; y <= cutRow; y++) {
-      const dist = cutRow - y;
-      const ry = horizon + 1 + dist;
-      if (ry >= H || (dist > 2 && dist % 5 === 4)) continue;
-      const sway = dist < 2 ? 0 : Math.round(Math.sin(dist * 0.45) * Math.min(2, dist * 0.06));
-      ctx.globalAlpha = 0.36 * Math.max(0.28, 1 - dist / Math.max(24, lakeH * 0.95));
-      ctx.drawImage(art.img, 0, y, art.img.width, 1, artLeft + sway, ry, art.img.width, 1);
+    for (const [p0, p1] of pilingSpans) {
+      const sx = Math.max(0, p0 - 4);
+      const sw = Math.min(art.w, p1 + 4) - sx;
+      if (sw <= 0) continue;
+      for (let y = Math.max(0, cutRow - 34); y <= cutRow; y++) {
+        const dist = cutRow - y;
+        const ry = horizon + 1 + dist;
+        if (ry >= H || (dist > 2 && dist % 5 === 4)) continue;
+        const sway = dist < 2 ? 0 : Math.round(Math.sin(dist * 0.45) * Math.min(2, dist * 0.06));
+        ctx.globalAlpha = 0.36 * Math.max(0.24, 1 - dist / Math.max(24, lakeH * 0.95));
+        ctx.drawImage(art.img, sx, y, sw, 1, artLeft + sx + sway, ry, sw, 1);
+      }
     }
     ctx.restore();
 
@@ -628,22 +655,13 @@ export function initJetty(reduced: MediaQueryList): void {
     ctx.restore();
 
     // Delicate 1px waterline meniscus & foam collar right at y = horizon where each piling pierces the lake
-    if (cutRow >= 0 && cutRow < art.h) {
-      let spanStart = -1;
-      for (let px = 0; px <= art.w; px++) {
-        const hit = px < art.w && art.rgba[(cutRow * art.w + px) * 4 + 3]! >= 200;
-        if (hit && spanStart < 0) {
-          spanStart = px;
-        } else if (!hit && spanStart >= 0) {
-          const sx = artLeft + spanStart;
-          const sw = px - spanStart;
-          ctx.fillStyle = "rgba(238, 251, 255, 0.72)";
-          ctx.fillRect(sx - 2, horizon, sw + 4, 1);
-          ctx.fillStyle = "rgba(196, 236, 248, 0.44)";
-          ctx.fillRect(sx - 4, horizon + 1, sw + 8, 1);
-          spanStart = -1;
-        }
-      }
+    for (const [p0, p1] of pilingSpans) {
+      const sx = artLeft + p0;
+      const sw = p1 - p0;
+      ctx.fillStyle = "rgba(238, 251, 255, 0.72)";
+      ctx.fillRect(sx - 2, horizon, sw + 4, 1);
+      ctx.fillStyle = "rgba(196, 236, 248, 0.44)";
+      ctx.fillRect(sx - 4, horizon + 1, sw + 8, 1);
     }
     // Ground Zhusha flush onto the actual top opaque wood plank at her exact X using the raw worker RGBA buffer
     // (0.001 ms direct array read instead of a 125 ms D3D11 GPU getImageData pipeline stall!)

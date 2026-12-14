@@ -97,6 +97,9 @@ function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0):
     const cool = clamp(ly / Math.max(1, p.depth), 0, 1);
     for (let x = X0; x < X1; x++) {
       const lx = c.lx(x + 0.5);
+      // (Round 70 #971) Back-plane op.sea beneath Western Pass / wpass-forested-headland (back x = 1100..2720 -> lx = 3100..4720):
+      // paint calm open lake water + rippled headland reflection down to ly = 165 so zero white P.cloud band shows under the headland!
+      const backWestWater = from > 4000 && lx >= 3100 && lx < 4720 && ly >= 0 && ly < 165;
       if (open && lx < from) continue;
       // the torn west end: the floor thins out cleanly into organic wisps
       if (west > 0 && lx < west) {
@@ -128,7 +131,40 @@ function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0):
       const k = Math.floor(i);
       const fr = i - k;
       const col = C[Math.min(4, k + (fr > 0.79 ? 1 : 0))]!;
-      if (wf > 0 && ly < wf * (1.3 + 0.5 * vnoise1(lx / (sw * 6), seed + 32))) {
+      if (backWestWater) {
+        const eastFade = lx > 4580 ? (lx - 4580) / 140 + (vnoise(lx / 24, ly / 8, seed + 61) - 0.5) * 0.45 : 0;
+        const botFade = ly > 140 ? (ly - 140) / 25 + (vnoise(lx / 28, ly / 6, seed + 62) - 0.5) * 0.45 : 0;
+        if (eastFade < 0.85 && botFade < 0.85) {
+          const row = Math.floor(ly);
+          const rowActive = hash1(row, seed + 45) > 0.54;
+          const rl = 18 + 34 * hash1(row, seed + 46);
+          const uRun = (lx + 61 * hash1(row, seed + 49)) / rl;
+          const run = Math.floor(uRun);
+          const rFrac = uRun - run;
+          const hRun = hash1(run, seed + 47 + row);
+          const dashLen = 0.14 + 0.22 * hash1(run, seed + 50 + row);
+          let wCol = rowActive && hRun > 0.82 && rFrac > 0.12 && rFrac < 0.12 + dashLen ? P.fallsky[2]! : P.fallsky[3]!;
+          // Soft horizontally-rippled pine & rock reflection directly beneath wpass-forested-headland (lx = 3395..4175)
+          if (lx >= 3395 && lx <= 4175 && ly < 78) {
+            const rip = Math.sin(ly * 0.52 + lx * 0.045) * 3.5 + (vnoise(lx / 18, ly / 3.5, seed + 64) - 0.5) * 7.5;
+            const uR = clamp((lx + rip - 3395) / (4175 - 3395), 0, 1);
+            const dome = Math.sin(uR * Math.PI) * (0.70 + 0.42 * Math.sin(uR * Math.PI * 0.82 + 0.55));
+            const peakH = (12 + 58 * dome) * (0.82 + 0.26 * vnoise1((lx + rip) / 22, seed + 63));
+            if (ly < peakH) {
+              const df = ly / Math.max(1, peakH);
+              const shimmer = Math.sin(ly * 0.85 + lx * 0.03 + vnoise(lx / 26, ly / 5, seed + 65) * 3.2);
+              const keep = shimmer > -0.45 + df * 0.95;
+              if (keep) {
+                const darkPine = vnoise((lx + rip) / 15, ly / 8, seed + 66) > 0.44 + df * 0.18;
+                wCol = ly < 3.5 ? P.jade[5]! : darkPine && df < 0.72 ? P.jade[3]! : P.fallsky[4]!;
+              }
+            }
+          }
+          b.set(x, y, wCol);
+          continue;
+        }
+      }
+      if (wf > 0 && (p.wetFrom !== undefined || ly < wf * (1.3 + 0.5 * vnoise1(lx / (sw * 6), seed + 32)))) {
         // the floor's top near the lake: the lake running on under low mist. Its water in the
         // lake's own tone, deepening toward the viewer like the lake beside it, so the shore
         // the water's edge draws never shows; over it torn lobes of mist lying on the water, ever
@@ -141,7 +177,6 @@ function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0):
         const past = Math.max(0, lx - (p.wetTo ?? Infinity), effFrom - lx);
         const dens = clamp(past / (p.veilTo ?? 340), 0, 1);
         const topThin = westEdge ? 1.35 : 1.2;
-        const topRamp = westEdge ? clamp((ly - 2) / 34, 0, 1) : 1;
         // (no lobe is cut by the line: right under it they thin away, so none of them rules it)
         const at = (yy: number): number => {
           const yr = westEdge ? clamp((yy - 2) / 34, 0, 1) : 1;
@@ -168,46 +203,55 @@ function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0):
             continue;
           }
         }
-        if (m > 0.95 && (!westEdge || topRamp > 0.15)) {
-          if (westEdge) {
-            // Soft atmospheric sky-mist veil floating over Kagami's west bay (zero harsh blinding white zebra spots!)
-            const litEdge = at(ly - 1.6 / c.d) <= 0.95;
-            b.set(x, y, litEdge ? P.fallsky[0]! : m > 1.16 ? P.fallsky[0]! : P.fallsky[1]!);
-          } else {
+        // (Round 70 W-HUNT-70-03 #2) On Western Pass's open sea (`westEdge`), keep mist lobes confined to the
+        // distant horizon apron (ly < 24) so ZERO stretched MS-Paint cyan ovals float across the blue water!
+        if (!westEdge) {
+          if (m > 0.95) {
             // a lobe: lit along its top, its underside in its own shadow
             b.set(x, y, at(ly - 1.6 / c.d) <= 0.95 ? C[0]! : at(ly + 1.6 / c.d) <= 0.95 ? C[3]! : C[1]!);
+            continue;
           }
-          continue;
-        }
-        // (loop r017) the lobe's soft rim: one solid lighter layer, its edge wavy, not dithered
-        if (m > 0.86 + (vnoise1(lx / 120, seed + 48) - 0.5) * 0.05 && (!westEdge || topRamp > 0.08)) {
-          b.set(x, y, westEdge ? P.fallsky[1]! : C[2]!);
-          continue;
+          // (loop r017) the lobe's soft rim: one solid lighter layer, its edge wavy, not dithered
+          if (m > 0.86 + (vnoise1(lx / 120, seed + 48) - 0.5) * 0.05) {
+            b.set(x, y, C[2]!);
+            continue;
+          }
         }
         if (westEdge) {
-          // Silky calm mirror-matched Kagami sky-blue water: zero dark-blue zebra bars next to
-          // b.water's smooth mirror surface so the transition dissolves cleanly at 4x zoom.
-          const swell = (fbm(lx / 160, ly / 28, seed + 42, 2) - 0.5) * 0.34;
-          const wt = ly / 125 + swell;
-          if (wt < 0.24) {
-            b.set(x, y, wt + (vnoise(lx / 42, ly / 6, seed + 44) - 0.5) * 0.14 < 0.14 ? P.fallsky[1]! : P.fallsky[2]!);
-          } else {
-            // Very sparse, long silky surface glints on pure P.fallsky[3] matching Kagami's mirror blue
-            const row = Math.floor(ly * 0.9);
-            const rl = 34 + 54 * hash1(row, seed + 45);
-            const run = Math.floor((lx + 47 * hash1(row, seed + 46)) / rl);
-            const hRun = hash1(run, seed + 47 + row);
-            b.set(x, y, hRun > 0.88 && wt < 0.62 ? P.fallsky[2]! : P.fallsky[3]!);
-            if (glints && hRun <= 0.88) {
-              // short glints along the row, longer and more of them toward the viewer, each lit two frames of the
-              // loop at its own phase (a blink, so the loop closes without anything sliding)
-              const gl = 3 + Math.floor(ly / 40);
-              const cell = Math.floor((lx + 23 * hash1(row, seed + 56)) / (gl * 4));
-              const hg = hash1(cell, seed + 57 + row);
-              const at0 = (lx + 23 * hash1(row, seed + 56)) - cell * gl * 4;
-              const ph = Math.floor(hash1(cell, seed + 58 + row) * GLINT_FRAMES);
-              const on = (gf - ph + GLINT_FRAMES) % GLINT_FRAMES;
-              if (hg > 0.72 - Math.min(0.16, ly / 900) && at0 < gl - (on === 1 ? 1 : 0) && on < 2) glints.set(x, y, on === 0 ? P.fallsky[1]! : P.fallsky[2]!);
+          // (Round 70 W-HUNT-70-03 #2) Crisp Kagami-matched open mountain sea: calm P.fallsky[3] mirror water
+          // with subtle 1px-tall horizontal sunlit breeze wavelets (zero stretched cyan ovals or 2px clunky bars).
+          const row = Math.floor(ly);
+          const horizonSoft = ly < 22 ? clamp(1 - ly / 22, 0, 1) : 0;
+          const hzWisp = horizonSoft > 0
+            ? (vnoise(lx / 46, ly / 4.5, seed + 44) * 0.65 + vnoise(lx / 14, ly / 2.2, seed + 48) * 0.35) * horizonSoft
+            : 0;
+          if (hzWisp > 0.58) {
+            b.set(x, y, hzWisp > 0.78 ? P.fallsky[1]! : P.fallsky[2]!);
+            continue;
+          }
+          // Sparse 1px-tall horizontal breeze ripples on select rows (never stacked vertically into oval blobs)
+          const rowActive = hash1(row, seed + 45) > 0.52;
+          const rl = 18 + 34 * hash1(row, seed + 46);
+          const uRun = (lx + 61 * hash1(row, seed + 49)) / rl;
+          const run = Math.floor(uRun);
+          const rFrac = uRun - run;
+          const hRun = hash1(run, seed + 47 + row);
+          const dashLen = 0.14 + 0.24 * hash1(run, seed + 50 + row);
+          const isWavelet = rowActive && hRun > 0.80 && rFrac > 0.12 && rFrac < 0.12 + dashLen;
+          b.set(x, y, isWavelet ? P.fallsky[2]! : P.fallsky[3]!);
+          if (glints && !isWavelet && (row & 1) === 0) {
+            // Crisp 1px-tall horizontal sunlit water sparkles (2..5px wide) on even rows only so glints never
+            // stack vertically; blinks smoothly across GLINT_FRAMES strictly over open P.fallsky[3] water.
+            const gl = 2 + Math.min(3, Math.floor(ly / 55));
+            const pitch = gl * 5;
+            const uG = lx + 37 * hash1(row, seed + 56);
+            const cell = Math.floor(uG / pitch);
+            const hg = hash1(cell, seed + 57 + row);
+            const at0 = uG - cell * pitch;
+            const ph = Math.floor(hash1(cell, seed + 58 + row) * GLINT_FRAMES);
+            const on = (gf - ph + GLINT_FRAMES) % GLINT_FRAMES;
+            if (hg > 0.64 - Math.min(0.16, ly / 780) && at0 < gl - (on === 1 ? 1 : 0) && on < 2) {
+              glints.set(x, y, on === 0 ? P.fallsky[1]! : P.fallsky[2]!);
             }
           }
           continue;

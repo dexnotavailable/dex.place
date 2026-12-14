@@ -662,6 +662,15 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
   .band--donate .kofi__cup { width: 80px; height: 64px; margin-top: 16px; }
   .band--donate .kofi__cta { width: auto; }
 }
+/* 2560x1440 ultrawides: panel exceeds 1300px, so restore balanced 2-column Ko-fi + VietQR editorial spread */
+@media (min-width: 2100px) {
+  .band--donate .donate { grid-template-columns: minmax(300px, 4fr) minmax(0, 8fr); align-items: stretch; gap: 28px; }
+  .band--donate .kofi { display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 22px; }
+  .band--donate .kofi__stage { width: 100%; height: 200px; }
+  .band--donate .kofi__stage::after { top: calc(50% + 88px); }
+  .band--donate .kofi__cup { width: auto; height: auto; margin-top: 48px; }
+  .band--donate .kofi__cta { width: 100%; }
+}
 
 /* clean frameless gallery collage inside the panel (zero heavy double offset slab) */
 @media (min-width: 700px) {
@@ -727,8 +736,8 @@ html:has(.sheet--home) { scroll-padding-top: var(--hdr-h); }
 @media (hover: hover) {
   .pstat:hover {
     background: color-mix(in srgb, var(--tone) 18%, #fff);
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgb(31 23 41 / 0.08);
+    transform: translate(-2px, -2px);
+    box-shadow: 3px 3px 0 var(--ink);
   }
 }
 .pstat:active { transform: translateY(1px) scale(0.98); box-shadow: none; transition-duration: var(--d-press); }

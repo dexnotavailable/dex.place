@@ -84,8 +84,8 @@ html:not(.js) .film__link img[data-defer] { display: none; }
   height: 32px;
   background: var(--yellow);
   color: var(--on-accent);
-  border: 0;
-  box-shadow: 0 2px 8px rgb(31 23 41 / 0.25);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
   scale: 0;
   pointer-events: none;
   transition: scale 160ms steps(3, end);
@@ -108,7 +108,7 @@ html:not(.js) .film__link img[data-defer] { display: none; }
 .art[data-lift] { z-index: 3; }
 @media (hover: hover) and (pointer: fine) {
   .art:hover { z-index: 3; }
-  .art:hover .art__link { border-color: var(--fg); box-shadow: 0 8px 22px rgb(31 23 41 / 0.22); }
+  .art:hover .art__link { border-color: var(--ink); box-shadow: 4px 4px 0 var(--gold); }
   .art:hover .art__open { scale: 1; }
 }
 /* Without the JS field: hover grows the piece and settles the rest. */
@@ -160,7 +160,7 @@ dialog.viewer :focus-visible,
 .viewer__bg {
   position: absolute;
   inset: 0;
-  background-color: rgb(14 11 20 / 0.99);
+  background-color: #0e0b14;
   background-image: radial-gradient(rgb(255 255 255 / 0.08) 1px, transparent 1px);
   background-size: 32px 32px;
   opacity: 0;
@@ -175,8 +175,8 @@ dialog.viewer :focus-visible,
   margin: 0;
   padding: 0;
   background: var(--panel);
-  border: 0;
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.65);
+  border: 2px solid var(--gold);
+  box-shadow: 6px 6px 0 #000;
   cursor: default;
   transform-origin: 50% 50%;
   will-change: transform;
@@ -212,24 +212,27 @@ dialog.viewer :focus-visible,
   align-items: center;
   min-height: 46px;
   padding: 0 14px;
-  background: rgb(255 255 255 / 0.12);
-  border: 0;
-  box-shadow: none;
-  color: rgb(246 238 233 / 0.72);
+  background: #181322;
+  border: 2px solid rgb(255 255 255 / 0.28);
+  box-shadow: 3px 3px 0 #000;
+  color: rgb(246 238 233 / 0.78);
 }
 .viewer__count b { color: #fff; }
-/* Sleek frosted dark-glass floating controls over the near-black gallery scrim (replaces stark white stickers). */
+/* Crisp stepped dark-lacquer pixel controls over the opaque gallery scrim (0 Gaussian blur). */
 .viewer .btn {
-  --btn-bg: rgb(255 255 255 / 0.12);
+  --btn-bg: #181322;
   --btn-fg: #f6eee9;
   --px-a: #f6eee9;
+  border: 2px solid rgb(255 255 255 / 0.28);
+  box-shadow: 3px 3px 0 #000;
 }
 @media (hover: hover) {
   .viewer .btn:hover {
-    --btn-bg: rgb(255 255 255 / 0.24);
+    --btn-bg: #241d33;
     --btn-fg: #fff;
-    --px-a: #fff;
-    box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+    --px-a: var(--gold);
+    border-color: var(--gold);
+    box-shadow: 3px 3px 0 var(--gold);
   }
 }
 .viewer .btn:active { transform: translateY(1px) scale(0.95); box-shadow: none; }
@@ -237,7 +240,7 @@ dialog.viewer :focus-visible,
 .viewer__nav--prev { left: 24px; }
 .viewer__nav--next { right: 24px; }
 @media (max-width: 699px) {
-  .viewer__frame { box-shadow: 0 12px 32px rgb(0 0 0 / 0.65); }
+  .viewer__frame { box-shadow: 4px 4px 0 #000; }
   .viewer__nav { top: auto; bottom: 20px; margin-top: 0; }
   .viewer__nav--prev { left: calc(50% - 62px); }
   .viewer__nav--next { right: calc(50% - 62px); }
@@ -278,8 +281,8 @@ dialog.viewer :focus-visible,
   max-width: 100%;
   padding: 13px;
   background: var(--panel);
-  border: 0;
-  box-shadow: 0 10px 34px rgb(31 23 41 / 0.12);
+  border: 2px solid var(--ink);
+  box-shadow: 6px 6px 0 var(--ink);
 }
 .piece__pic { display: contents; }
 /* The background is the piece's smallest copy (set inline), fitted like the
@@ -309,22 +312,22 @@ dialog.viewer :focus-visible,
 .film__link {
   display: block;
   height: 50px;
-  border: 0;
-  box-shadow: 0 2px 8px rgb(31 23 41 / 0.12);
+  border: 2px solid transparent;
+  box-shadow: 2px 2px 0 rgb(31 23 41 / 0.22);
   opacity: 0.72;
   transition: opacity var(--d-hover) var(--ease-std), transform var(--d-pop) var(--ease-spring), box-shadow var(--d-pop) var(--ease-out);
 }
 .film__link img { width: auto; height: 100%; }
-.film__link:hover { opacity: 1; transform: translateY(-2px) scale(1.04); box-shadow: 0 4px 10px rgb(31 23 41 / 0.16); }
+.film__link:hover { opacity: 1; transform: translateY(-2px) scale(1.04); box-shadow: 3px 3px 0 var(--ink); }
 .film__link:active { transform: scale(0.95); box-shadow: none; transition-duration: var(--d-press); }
-.film__link.is-here { opacity: 1; border: 2px solid var(--scarlet); transform: translateY(-3px); box-shadow: 0 4px 12px rgb(31 23 41 / 0.16); }
+.film__link.is-here { opacity: 1; border: 2px solid var(--scarlet); transform: translateY(-3px); box-shadow: 3px 3px 0 var(--ink); }
 @media (max-width: 699px) {
   .page--piece .piece__top .btn, .page--piece .piece__full .btn { min-height: 44px; padding: 0 16px; }
   .piece__pager { flex-wrap: wrap; }
   .film { order: 3; width: 100%; justify-content: flex-start; gap: 8px; touch-action: pan-x pan-y; -webkit-overflow-scrolling: touch; }
   .film__link { display: inline-flex; justify-content: center; min-width: 44px; height: 54px; background: var(--panel-2); }
   .piece__img { max-height: calc(100svh - 260px); }
-  .piece__frame { box-shadow: 0 6px 20px rgb(31 23 41 / 0.10); }
+  .piece__frame { box-shadow: 4px 4px 0 var(--ink); }
 }
 @media (max-height: 520px) {
   .page--piece .piece__top .btn, .page--piece .piece__full .btn { min-height: 44px; padding: 0 16px; }

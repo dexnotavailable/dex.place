@@ -463,7 +463,7 @@ void main() {
   // (round 7) in the rows a land in front holds, the water runs on under that land and ends at the
   // land's own column, behind it: its end never shows as a line of water against the cliff face
   // behind (the near water's depths slide past each other, so a 3D end there drew a ruled diagonal)
-  float shelfW = 0.0, dEnd = 1e6;
+  float shelfW = 0.0, dEnd = 1e6, dHoldY = 1e6;
   bool held = false;
   // (kagami9 r1, the critic's W1-2) where one hold hands over to the next (the scree's foot to the
   // near limestone's top) the row wanders along the shore, so the water past the nearer land's
@@ -485,8 +485,13 @@ void main() {
     }
     if (hd.y < hd.z && p.y >= hd.y && p.y < hd.z) {
       held = true;
+      // (Round 70 W-HUNT-70-04 #1) Never let a nearer foreground hold (i > 0, e.g. sloping EAST_P5 rock)
+      // pull the water discard edge WEST of uHold[0].x and carve a pale rectangular hole into open cove water;
+      // the near plane draws opaque over the water anyway!
+      float holdX = (i > 0 && uHold[0].y < uHold[0].z) ? max(hd.x, uHold[0].x) : hd.x;
       // (how far short of the end, 3D px at this row's own depth)
-      dEnd = (hd.x - q.x) / s;
+      dEnd = (holdX - q.x) / s;
+      dHoldY = p.y - hd.y;
       shelfW = hd.w;
       break;
     }
@@ -626,6 +631,25 @@ void main() {
       }
     }
   }
+  // (Round 70 W-HUNT-70-04 #4) Capture untinted rawRefl BEFORE uNear.y streaking & waterTint so detached
+  // open-span jetty deck planks + hanging moss are caught reliably at BOTH 1x and 2x Catch zoom!
+  vec3 rawRefl = refl;
+  float openSpanDeck = 0.0;
+  if (uLip.y > 0.0 && !isActor && !atPlayPiling && a0 > 0.5 && dPlay > 0.0 && wideK < 0.8) {
+    float dPlayW = dPlay / max(0.25, uZ * uLens);
+    if (dPlayW >= 30.0 && dPlayW <= 88.0) {
+      float yN1 = clamp(wlPlay + 6.0 * uCell, 0.0, uRes.y - 1.0);
+      float yN2 = clamp(wlPlay + 18.0 * uCell, 0.0, uRes.y - 1.0);
+      float aN1 = texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN1), 0).a;
+      float aN2 = texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN2), 0).a;
+      if (aN1 < 0.5 && aN2 < 0.5) {
+        // Warm timber planks (r > b) or hanging olive-green deck moss (g*0.92 > b) — never blue/hazed distant mountains
+        float warmDeck = smoothstep(0.03, 0.13, max(rawRefl.r, rawRefl.g * 0.92) - rawRefl.b);
+        float spanEnv = smoothstep(30.0, 40.0, dPlayW) * smoothstep(88.0, 74.0, dPlayW);
+        openSpanDeck = warmDeck * spanEnv * (1.0 - wideK);
+      }
+    }
+  }
   if (uLook.z > 0.0 && r > 0.4 && a0 < 0.5 && !isActor) {
     float G = uCell * floor(26.0 * clamp(s / max(0.2, uZ), 0.5, 2.5) / uCell + 0.5);
     float upL = 0.0;
@@ -720,6 +744,20 @@ void main() {
       }
     }
   }
+  // (Round 70 W-HUNT-70-04 #4) Also catch any olive deck-plank streak smeared downward by uNear.y right before waterTint
+  if (openSpanDeck < 0.99 && uLip.y > 0.0 && !isActor && !atPlayPiling && dPlay > 0.0 && wideK < 0.8) {
+    float dPlayW2 = dPlay / max(0.25, uZ * uLens);
+    if (dPlayW2 >= 30.0 && dPlayW2 <= 104.0) {
+      float yN1 = clamp(wlPlay + 6.0 * uCell, 0.0, uRes.y - 1.0);
+      float yN2 = clamp(wlPlay + 18.0 * uCell, 0.0, uRes.y - 1.0);
+      if (texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN1), 0).a < 0.5
+       && texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN2), 0).a < 0.5) {
+        float warmSmear = smoothstep(0.025, 0.12, max(refl.r, refl.g * 0.92) - refl.b);
+        float spanEnv2 = smoothstep(30.0, 40.0, dPlayW2) * smoothstep(104.0, 82.0, dPlayW2);
+        openSpanDeck = max(openSpanDeck, warmSmear * spanEnv2 * (1.0 - wideK));
+      }
+    }
+  }
   refl *= uMirrorTint;
   // the water's own colour: pale at the horizon, deep jade near
   // (r011) wide: the depth ramp compressed, so the near strip lands about at the body, not the deep
@@ -746,27 +784,12 @@ void main() {
     float tintAmt = depthFade * mix(0.40, 0.52, 1.0 - uStill) * (isActor ? 0.60 : 1.0);
     refl = mix(refl, mix(refl * vec3(0.84, 0.93, 1.0), waterTint, 0.52), quant(tintAmt, 4.0, dpc));
   }
-  // (Round 69 W-HUNT-69-04 #4) Suppress detached muddy-olive open-span jetty deck reflection between pilings:
-  // Pilings, actors, boats, reeds & shorelines touch wlPlay and stay 100% crisp; open air spans between pilings
-  // dissolve warm timber planks into a soft cool under-pier lake shadow instead of a 58px muddy brown stripe.
-  if (uLip.y > 0.0 && !isActor && !atPlayPiling && a0 > 0.5 && dPlay > 0.0 && wideK < 0.8) {
-    float dPlayW = dPlay / max(0.25, uZ * uLens);
-    if (dPlayW >= 32.0 && dPlayW <= 86.0) {
-      float yN1 = clamp(wlPlay + 6.0 * uCell, 0.0, uRes.y - 1.0);
-      float yN2 = clamp(wlPlay + 18.0 * uCell, 0.0, uRes.y - 1.0);
-      float aN1 = texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN1), 0).a;
-      float aN2 = texelFetch(uRefl, ivec2(clamp(p.x, 0.0, uRes.x - 1.0), uRes.y - 1.0 - yN2), 0).a;
-      if (aN1 < 0.5 && aN2 < 0.5) {
-        float warmDeck = smoothstep(0.05, 0.16, refl.r - refl.b);
-        float spanEnv = smoothstep(32.0, 42.0, dPlayW) * smoothstep(86.0, 74.0, dPlayW);
-        float deckMask = warmDeck * spanEnv * (1.0 - wideK);
-        if (deckMask > 0.02) {
-          vec3 underShade = mix(body, uDeep * vec3(0.80, 0.90, 0.98), 0.34);
-          refl = mix(refl, underShade, deckMask * 0.86);
-          rs *= 1.0 - deckMask * 0.48;
-        }
-      }
-    }
+  // (Round 69+70 W-HUNT-70-04 #4) Suppress detached muddy-olive open-span jetty deck reflection between pilings
+  // at BOTH 1x and 2x Catch zoom (using pre-tint openSpanDeck mask; pilings, actors, boats & shores stay 100% crisp!)
+  if (openSpanDeck > 0.02) {
+    vec3 underShade = mix(body, uDeep * vec3(0.80, 0.90, 0.98), 0.30);
+    refl = mix(refl, underShade, openSpanDeck * 0.90);
+    rs *= 1.0 - openSpanDeck * 0.58;
   }
   float gap;
   if (uLook.w > 0.0) {
@@ -891,9 +914,10 @@ void main() {
     c = mix(c, c * vec3(0.56, 0.64, 0.7), quant(sh, 3.0, dpc));
   }
   if (ledge > 0.0) {
-    // pale, warm stone seen through the shallows, the inner step paler
+    // pale, warm stone seen through the shallows, feathered softly across hold hand-overs (0 rectangular seam!)
+    float holdYFade = smoothstep(-4.0 * uCell, 22.0 * uCell, dHoldY + (vnoise(vec2(x3 / 28.0, 5.4)) - 0.5) * 14.0 * uCell);
     vec3 stone = mix(uShallow, vec3(0.74, 0.71, 0.58), uShore.z);
-    c = mix(c, stone, uShore.x * (ledge > 1.5 ? 0.3 : 0.14));
+    c = mix(c, stone, uShore.x * holdYFade * (ledge > 1.5 ? 0.22 : 0.11));
   }
   // lapping lines: short, thin, broken, drifting in toward the land, on the shelf and a little out
   if (shelfW > 0.0 && uShore.y > 0.0 && dEnd < w2 * 1.3) {
@@ -972,13 +996,13 @@ void main() {
   float wideAmt = 1.0 - smoothstep(0.10, 0.44, uZ);
   {
     float shoreDist = min(westDist, eastDist);
-    // (Round 69 W-HUNT-69-04 #2) Multi-octave depth-undulating shoreline contour wobble so azure/emerald never rules a diagonal polygon edge
-    float coveWob = 280.0 * (vnoise(vec2(x3 / 320.0, zz * 0.018 + 1.4)) - 0.5)
-                  + 130.0 * (vnoise(vec2(x3 / 110.0, zz * 0.055 + 6.2)) - 0.5)
-                  + 48.0  * (vnoise(vec2(x3 / 36.0,  zz * 0.14  + 2.9)) - 0.5);
-    float shallowBelt = (1.0 - smoothstep(0.0, 960.0, shoreDist + coveWob)) * smoothstep(0.16, 0.72, r);
-    vec3 emeraldShallow = mix(uShallow, vec3(0.36, 0.84, 0.82), 0.38);
-    c = mix(c, mix(c, emeraldShallow, 0.42), quant(shallowBelt * mix(0.36, 0.78, wideAmt), 8.0, dpc));
+    // (Round 69+70 W-HUNT-70-04 #2) Broad organic depth-undulating shoreline contour transition — zero close-zoom diagonal wedge!
+    float coveWob = 360.0 * (vnoise(vec2(x3 / 320.0, zz * 0.018 + 1.4)) - 0.5)
+                  + 160.0 * (vnoise(vec2(x3 / 110.0, zz * 0.055 + 6.2)) - 0.5)
+                  + 56.0  * (vnoise(vec2(x3 / 36.0,  zz * 0.14  + 2.9)) - 0.5);
+    float shallowBelt = (1.0 - smoothstep(0.0, 1550.0, shoreDist + coveWob)) * smoothstep(0.16, 0.72, r);
+    vec3 emeraldShallow = mix(uShallow, vec3(0.36, 0.84, 0.82), 0.36);
+    c = mix(c, mix(c, emeraldShallow, 0.38), quant(shallowBelt * mix(0.08, 0.74, wideAmt), 8.0, dpc));
     // soft feathered shoreline lap & foam near the east rocky cove so water never cuts off flat
     float eastWob = 36.0 * (vnoise(vec2(r * 11.0 + t * 0.08, 6.3)) - 0.5);
     float eastLap = (1.0 - smoothstep(0.0, 140.0, eastDist + eastWob)) * smoothstep(0.28, 0.9, r);
@@ -1060,13 +1084,13 @@ void main() {
     fog = min(1.0, fog + 0.22 * under * (1.0 - smoothstep(0.05, 0.6, r)));
   }
   c = mix(c, haze, quant(fog * (1.0 - 0.6 * foot), 6.0, dpc));
-  // (Round 4, Western Pass seam) pixel-stepped organic mist feather along the lake's far-west shore
-  // (westDist < 260 px, r < 0.98) so Kagami's mirror water dissolves seamlessly into Western Pass's mid mist sea
+  // (Round 4 + Round 70, Western Pass seam) broad organic horizontal-tongue feather along Kagami's far-west shore
+  // (westDist < 420 px, r < 0.98) so mirror water dissolves invisibly into Western Pass's sea without a diagonal edge
   float wa = 1.0;
-  if (uStill > 0.8 && r < 0.98 && westDist < 260.0) {
-    float wNoise = (vnoise(vec2(x3 / 38.0, r * 16.0)) - 0.5) * 96.0 + (vnoise(vec2(x3 / 12.0, r * 38.0)) - 0.5) * 28.0;
-    float wf = clamp((westDist + wNoise) / 220.0, 0.0, 1.0);
-    wa = quant(wf * wf * (3.0 - 2.0 * wf), 5.0, dpc);
+  if (uStill > 0.8 && r < 0.98 && westDist < 420.0) {
+    float wNoise = (vnoise(vec2(x3 / 64.0, r * 9.5)) - 0.5) * 165.0 + (vnoise(vec2(x3 / 18.0, r * 28.0)) - 0.5) * 44.0;
+    float wf = clamp((westDist + wNoise) / 360.0, 0.0, 1.0);
+    wa = quant(wf * wf * (3.0 - 2.0 * wf), 6.0, dpc);
     if (wa <= 0.01) discard;
   }
   o = vec4(c * wa, wa);

@@ -326,15 +326,6 @@ function clipPaint(c: PaintCtx, kind: string, ax: number, ay: number, p: Record<
  *  S 0.15; now a deep blue at the top, so the view holds four value steps: the deep sky, the pale horizon and
  *  mist, the court's mid stone, the dark kerb at the sill) */
 const SKY: Ramp = [P.blue[1]!, P.fallsky[3]!, P.blue[0]!, P.fallsky[1]!, P.cloud[3]!, P.cloud[1]!];
-/** The crowd in the stands (round 3, W2-9: a wedge of identical dark pegs): people in festival robes, each its own
- *  colour and build, [lit, body] pairs; the far tiers take the air's haze over theirs. */
-const ROBES: [number, number][] = [
-  [P.red[2]!, P.red[3]!], [P.red[3]!, P.red[4]!], [P.gold[2]!, P.gold[3]!], [P.blue[1]!, P.blue[2]!], [P.blue[2]!, P.blue[3]!],
-  [P.jade[3]!, P.jade[4]!], [P.paper[2]!, P.paper[3]!], [P.tile[2]!, P.tile[3]!], [P.timber[2]!, P.timber[3]!], [P.mauve[0]!, P.mauve[1]!],
-  [P.lacquer[0]!, P.lacquer[1]!], [P.tile[1]!, P.tile[2]!], [P.umber[0]!, P.umber[1]!], [P.paper[1]!, P.paper[2]!],
-];
-const HAIR: number[] = [P.ink[0]!, P.ink[1]!, P.umber[3]!, P.lacquer[3]!, P.timber[4]!, P.ink[1]!];
-const ACCENT: Ramp = [P.red[3]!, P.gold[3]!, P.blue[2]!, P.red[2]!, P.jade[4]!, P.paper[2]!];
 
 export function gateView(c: PaintCtx, g: GateGeo, frame = -1): void {
   const { R, CY, SILL } = g;
@@ -380,53 +371,56 @@ export function gateView(c: PaintCtx, g: GateGeo, frame = -1): void {
     return t < roll + 4 ? P.cloud[1]! : P.cloud[2]!;
   });
 
-  // --- 4. the court: stands stepping up to the left, a crowd on them, banners on poles, the paving
-  const TIER = 12, NT = 6;
-  const tierTop = (i: number): number => G - 8 - i * TIER;
-  const tierEnd = (i: number): number => 0.26 * R - i * 0.12 * R;
-  // risers: stone in the sun, the shadow of each step's nose under it, hazier the further back
-  rect(c, -R, tierTop(NT), 0.3 * R + 2, G - 8, (_X, _Y, lx, ly) => {
+  // --- 4. (Round 70 W-HUNT-70-08) the Prize Court terrace seen through the Moon Gate:
+  // sunlit imperial stone parapet & distant courtyard steps (replacing the legacy 4px Atari stick-crowd),
+  // waving crimson/gold festival banners, and the sunlit paving leading out into daylight
+  const parTop = G - 34;
+  // Distant carved stone terrace balustrade & red-lacquer court rail along the cliff edge
+  rect(c, -R, parTop, 0.34 * R, G - 8, (X, Y, lx, ly) => {
     if (!inView(lx, ly)) return 0;
-    const i = Math.floor((G - 8 - ly) / TIER); // the riser of tier i (between tierTop(i) and tierTop(i - 1))
-    if (i < 0 || i >= NT || lx > tierEnd(i)) return 0;
-    const f = (G - 8 - ly) - i * TIER; // 0 at its foot .. TIER at its top
-    const S: Ramp = i >= 3 ? [P.range[1]!, P.range[3]!, P.range[4]!] : [P.stone[1]!, P.stone[3]!, P.stone[5]!];
-    if (f > TIER - 1.2) return S[0]!; // the nose, lit
-    if (f > TIER - 3) return S[2]!; // its shadow
-    return S[1]!;
+    const f = ly - parTop;
+    // top coping rail (sunlit limestone)
+    if (f < 2) return P.stone[0]!;
+    if (f < 4) return P.stone[2]!;
+    if (f < 5.5) return P.stone[4]!;
+    // warm crimson lacquer rail band & rhythm of carved stone balusters
+    if (f < 14) {
+      const col = ((((lx + 600) % 14) + 14) % 14);
+      if (col < 3.5) return col < 1.2 ? P.stone[1]! : P.stone[3]!;
+      if (f > 7 && f < 10) return P.red[3]!;
+      return 0; // open gaps show distant Guilin karst mist behind the rail
+    }
+    // lower stone plinth wall with dressed ashlar courses
+    if (f < 16) return P.stone[1]!;
+    const joint = ((((lx + 604) % 24) + 24) % 24) < 1;
+    return joint ? P.stone[5]! : f < 21 ? (bayer4(X, Y) < 0.3 ? P.stone[2]! : P.stone[3]!) : P.stone[4]!;
   });
-  // the stands' ends: a stepped stone flank in shade (the sun is on the other side)
-  rect(c, -R, tierTop(NT), 0.3 * R + 3, G - 8, (_X, _Y, lx, ly) => {
+  // Carved stone corner newel post with glowing lantern cap at the end of the courtyard rail
+  rect(c, 0.32 * R, parTop - 8, 0.38 * R, G - 8, (_X, _Y, lx, ly) => {
     if (!inView(lx, ly)) return 0;
-    const i = Math.floor((G - 8 - ly) / TIER);
-    if (i < 0 || i >= NT) return 0;
-    const e = tierEnd(i);
-    return lx > e && lx < e + 2.5 ? (i >= 3 ? P.range[3]! : P.stone[4]!) : 0;
+    if (ly < parTop - 4) return P.gold[2]!;
+    return lx < 0.34 * R ? P.stone[1]! : lx > 0.365 * R ? P.stone[5]! : P.stone[3]!;
   });
-  // the crowd: knots of people with gaps, sitting and standing, arms up, a flag, a parasol, a child on
-  // shoulders, a vendor's tray; lit along their left side; the back tiers paler in the air
-  for (let i = 0; i < NT; i++) crowdRow(c, g, -R, tierEnd(i) - 2, tierTop(i), i, inView, live ? fr : -1);
-  // banners on tall poles among the stands, and a string of pennants to the gong frame
-  for (const [bx, bh, col, ph] of [[-0.72 * R, 0.78 * R, 0, 0.4], [-0.38 * R, 0.92 * R, 1, 1.9], [0.06 * R, 0.7 * R, 0, 2.8]] as const) {
-    const foot = tierTop(Math.max(0, Math.min(NT - 1, Math.floor((tierEnd(0) - bx) / (0.13 * R))))) ;
+  // Tall crimson & gold festival banners waving in the sunlit mountain breeze (animated over fr 0..7)
+  for (const [bx, bh, col, ph] of [[-0.68 * R, 0.72 * R, 0, 0.4], [-0.34 * R, 0.86 * R, 1, 1.9], [0.04 * R, 0.68 * R, 0, 2.8]] as const) {
+    const foot = parTop + 14;
     const ptop = foot - bh;
-    rect(c, bx - 0.5, ptop, bx + 1, foot, (_X, _Y, lx, ly) => (inView(lx, ly) ? (lx < bx + 0.25 ? P.timber[3]! : P.timber[5]!) : 0));
-    const bw = 8, bl = bh * 0.5;
+    rect(c, bx - 0.5, ptop, bx + 1.5, foot, (_X, _Y, lx, ly) => (inView(lx, ly) ? (lx < bx + 0.4 ? P.timber[3]! : P.timber[5]!) : 0));
+    const bw = 9, bl = bh * 0.52;
     const run = ph + fr * (Math.PI / 4); // the wave runs down the cloth over the eight frames
-    rect(c, bx + 1, ptop + 2, bx + 1 + bw + 3, ptop + 2 + bl, (_X, _Y, lx, ly) => {
+    rect(c, bx + 1.5, ptop + 2, bx + 1.5 + bw + 3, ptop + 2 + bl, (_X, _Y, lx, ly) => {
       if (!inView(lx, ly)) return 0;
       const v = (ly - ptop - 2) / bl;
-      const wave = Math.sin(v * 5.5 + run) * 1.5 * v;
-      const u = lx - bx - 1 - wave;
+      const wave = Math.sin(v * 5.5 + run) * 1.8 * v;
+      const u = lx - bx - 1.5 - wave;
       if (u < 0 || u > bw - v * 1.5) return 0;
       if (v > 0.94 && Math.abs(u - bw / 2) > 2) return 0;
       const fold = Math.sin(v * 5.5 + run + 1.2) > 0.45;
-      if (u > bw - v * 1.5 - 1.2) return P.gold[3]!;
-      return col === 0 ? (fold ? P.red[4]! : P.red[3]!) : fold ? P.gold[4]! : P.gold[3]!;
+      if (u > bw - v * 1.5 - 1.2) return P.gold[2]!;
+      return col === 0 ? (fold ? P.red[4]! : P.red[2]!) : fold ? P.gold[4]! : P.gold[2]!;
     });
   }
-  // the paving: a thin lit strip at the stands' foot (side-on: its edge, never a receding top), and
-  // right outside the gate the shade of the hall's own wall lying across the threshold
+  // the paving: a thin sunlit limestone strip across the Prize Court floor
   rect(c, -R, G - 8, R, G + 1, (X, Y, lx, ly) => {
     if (!inView(lx, ly)) return 0;
     const f = ly - (G - 8);
@@ -435,45 +429,88 @@ export function gateView(c: PaintCtx, g: GateGeo, frame = -1): void {
     if (f < 4.5) return bayer4(X, Y) < 0.5 ? P.stone[3]! : P.tile[2]!;
     return f > 7 ? P.tile[4]! : P.tile[3]!;
   });
-  // a few people on the court: nearer, darker, taller than the crowd
-  for (const [px, ph, kind] of [[-0.55 * R, 13, 0], [-0.47 * R, 11, 1], [0.2 * R, 12, 2]] as const) figure(c, px, G - 8, ph, kind, P.lacquer[2]!, P.lacquer[3]!, inView);
 
-  // --- 5. nearest: the gong frame in dark lacquer, sharp, a gold band and cap on each post, the gong
-  // lit on its sunward rim; their shadows thrown to the right across the paving
-  const pxs = [0.4 * R, 0.82 * R];
-  const beamY = CY - 0.12 * R, beam2 = CY + 0.1 * R;
+  // --- 5. nearest: sunlit 2-tier emerald-jade tiled Gong Tower (matching NB3 Prize Court architecture, W-HUNT-70-08 + Pass 2)
+  const pxs = [0.40 * R, 0.84 * R];
+  const gcx = (pxs[0]! + pxs[1]!) / 2;
+  const eave1Y = CY - 0.12 * R, eave2Y = CY - 0.50 * R, beam2 = CY + 0.08 * R;
+  // Upper recessed crimson-and-gold lattice gallery between lower & upper pagoda roofs
+  rect(c, pxs[0]! + 1, eave2Y + 2, pxs[1]! - 1, eave1Y - 6, (_X, _Y, lx, ly) => {
+    if (!inView(lx, ly)) return 0;
+    const post = Math.abs(lx - pxs[0]!) < 4 || Math.abs(lx - pxs[1]!) < 4 || Math.abs(lx - gcx) < 2.2;
+    if (post) return lx < gcx ? P.red[3]! : P.lacquer[3]!;
+    const barY = ((((ly + 400) % 7) + 7) % 7) < 1.5;
+    const barX = ((((lx + 400) % 7) + 7) % 7) < 1.5;
+    if (barY || barX) return P.gold[3]!;
+    return P.lacquer[4]!;
+  });
+  // Sturdy crimson lacquered tower columns with gold collars & carved limestone bases
   for (const px of pxs) {
-    rect(c, px + 3, G - 8, px + 11, G - 4.5, (_X, _Y, lx, ly) => (inView(lx, ly) ? P.stone[3]! : 0));
-    rect(c, px - 3, top, px + 3, G - 6, (_X, _Y, lx, ly) => {
+    rect(c, px + 4, G - 8, px + 12, G - 4.5, (_X, _Y, lx, ly) => (inView(lx, ly) ? P.stone[3]! : 0));
+    rect(c, px - 4.5, eave1Y, px + 4.5, G - 6, (_X, _Y, lx, ly) => {
       if (!inView(lx, ly)) return 0;
       const u = lx - px;
-      const band = Math.abs(ly - (G - 0.62 * R)) < 1.5 || Math.abs(ly - beam2) < 1;
-      if (band) return u < -1.5 ? P.gold[2]! : P.gold[4]!;
-      return u < -1.8 ? P.lacquer[1]! : u > 1.5 ? P.lacquer[4]! : P.lacquer[3]!;
+      const band = Math.abs(ly - (G - 0.56 * R)) < 1.8 || Math.abs(ly - beam2) < 1.8 || Math.abs(ly - (eave1Y + 8)) < 1.6;
+      if (band) return u < -1.5 ? P.gold[1]! : P.gold[3]!;
+      return u < -2.2 ? P.red[2]! : u > 2.2 ? P.lacquer[4]! : u > 0.5 ? P.red[4]! : P.red[3]!;
     });
-    // the stone base
-    rect(c, px - 5.5, G - 10, px + 5.5, G - 4, (_X, _Y, lx, ly) => (inView(lx, ly) ? (ly < G - 9 ? P.stone[2]! : lx < px - 2 ? P.stone[3]! : P.stone[5]!) : 0));
+    rect(c, px - 6.5, G - 11, px + 6.5, G - 4, (_X, _Y, lx, ly) => (inView(lx, ly) ? (ly < G - 9.5 ? P.stone[1]! : lx < px - 2 ? P.stone[2]! : P.stone[5]!) : 0));
   }
-  // the beams: a top one with upturned ends, a lower tie the gong hangs from
-  rect(c, pxs[0]! - 14, beamY - 4, pxs[1]! + 14, beamY + 3, (_X, _Y, lx, ly) => {
-    if (!inView(lx, ly)) return 0;
-    const e = Math.min(lx - (pxs[0]! - 14), pxs[1]! + 14 - lx);
-    if (e < 6 && ly > beamY - 4 + (6 - e) * 0.9) return 0;
-    return ly < beamY - 2.5 ? P.lacquer[1]! : ly > beamY + 1.5 ? P.lacquer[4]! : P.lacquer[3]!;
-  });
-  rect(c, pxs[0]! - 3, beam2 - 1.5, pxs[1]! + 3, beam2 + 1.5, (_X, _Y, lx, ly) => (inView(lx, ly) ? (ly < beam2 - 0.5 ? P.lacquer[2]! : P.lacquer[3]!) : 0));
-  const gx = (pxs[0]! + pxs[1]!) / 2, gcy = CY + 0.4 * R, gr = 0.14 * R;
-  for (const s of [-1, 1]) rect(c, gx + s * gr * 0.5, beam2 + 1, gx + s * gr * 0.5 + 1, gcy - gr * 0.85, (_X, _Y, lx, ly) => (inView(lx, ly) ? P.lacquer[3]! : 0));
+  // 2-tier concave sweeping upturned dark-jade pagoda roofs with dark-timber bracket cornice & golden ridge finials
+  for (const [ry, halfW, ridgeW, rise] of [
+    [eave1Y, 0.36 * R, 0.14 * R, 0.20 * R],
+    [eave2Y, 0.28 * R, 0.08 * R, 0.17 * R],
+  ] as const) {
+    // Dark lacquered timber bracket cornice band tucked directly under the roof soffit
+    rect(c, gcx - halfW * 0.78, ry + 1, gcx + halfW * 0.78, ry + 7.5, (_X, _Y, lx, ly) => {
+      if (!inView(lx, ly)) return 0;
+      const f = ly - (ry + 1);
+      if (f < 1.8) return P.lacquer[4]!;
+      const br = ((((lx + 600) % 6) + 6) % 6) < 2.2;
+      if (f < 4.5) return br ? P.red[3]! : P.lacquer[3]!;
+      return P.gold[3]!;
+    });
+    // Concave sweeping emerald/pine-jade tiled pagoda slope with upturned outer horns
+    rect(c, gcx - halfW - 8, ry - rise - 7, gcx + halfW + 8, ry + 4, (_X, _Y, lx, ly) => {
+      if (!inView(lx, ly)) return 0;
+      const dx = Math.abs(lx - gcx);
+      if (dx > halfW + 4) return 0;
+      // Central crown finial on top tier
+      if (ridgeW < 0.1 * R && dx < 2.6 && ly >= ry - rise - 6 && ly <= ry - rise) {
+        return lx < gcx ? P.gold[0]! : P.gold[2]!;
+      }
+      // Concave pagoda profile: flat ridge across |dx| <= ridgeW, then fast drop flattening out and sweeping UP at outer tips!
+      const s = clamp((dx - ridgeW) / Math.max(1, halfW - ridgeW), 0, 1);
+      const concaveDrop = rise * (1 - Math.pow(1 - s, 1.85));
+      const hornLift = s > 0.72 ? Math.pow((s - 0.72) / 0.28, 1.7) * 9.5 : 0;
+      const roofTop = ry - rise + concaveDrop - hornLift;
+      const eaveLift = s > 0.68 ? Math.pow((s - 0.68) / 0.32, 1.6) * 8.5 : 0;
+      const roofBot = ry + 2.5 - eaveLift;
+      if (ly < roofTop || ly > roofBot) return 0;
+      // Gilded top ridge & upturned corner ornaments
+      if (ly < roofTop + 2.2) return (dx <= ridgeW + 2 || s > 0.82) ? (lx < gcx ? P.gold[1]! : P.gold[3]!) : P.pine[1]!;
+      if (ly > roofBot - 2.0) return P.lacquer[4]!;
+      // Dark-jade glazed barrel tiles with shadowed vertical ribs
+      const rib = ((((lx + 600) % 4) + 4) % 4) < 1.2;
+      const shadeSide = lx > gcx + 2;
+      if (rib) return shadeSide ? P.pine[3]! : P.jade[2]!;
+      return shadeSide ? P.pine[4]! : P.jade[4]!;
+    });
+  }
+  // hanging crimson crossbeam & gleaming embossed bronze gong
+  rect(c, pxs[0]! - 3, beam2 - 2, pxs[1]! + 3, beam2 + 2, (_X, _Y, lx, ly) => (inView(lx, ly) ? (ly < beam2 - 0.5 ? P.red[2]! : P.lacquer[3]!) : 0));
+  const gx = gcx, gcy = CY + 0.38 * R, gr = 0.15 * R;
+  for (const s of [-1, 1]) rect(c, gx + s * gr * 0.5, beam2 + 1, gx + s * gr * 0.5 + 1.2, gcy - gr * 0.85, (_X, _Y, lx, ly) => (inView(lx, ly) ? P.gold[3]! : 0));
   rect(c, gx - gr - 1, gcy - gr - 1, gx + gr + 1, gcy + gr + 1, (_X, _Y, lx, ly) => {
     if (!inView(lx, ly)) return 0;
     const dx = lx - gx, dy = ly - gcy, d = Math.hypot(dx, dy) / gr;
     if (d > 1) return 0;
     const lit = -(dx * 0.62 + dy * 0.78) / gr; // toward the sun, up and left
-    if (d > 0.84) return lit > 0.35 ? P.bronze[0]! : lit > -0.2 ? P.bronze[2]! : P.bronze[4]!;
+    if (d > 0.84) return lit > 0.35 ? P.gold[1]! : lit > -0.2 ? P.bronze[2]! : P.bronze[4]!;
     if (d > 0.74) return P.bronze[4]!; // the groove inside the rim
-    if (d < 0.2) return lit > 0 ? P.bronze[1]! : P.bronze[3]!; // the boss
-    if (d < 0.27) return P.bronze[4]!;
-    return lit > 0.3 ? P.bronze[1]! : lit > -0.25 ? P.bronze[2]! : P.bronze[3]!;
+    if (d < 0.22) return lit > 0 ? P.gold[0]! : P.bronze[2]!; // the sunlit boss
+    if (d < 0.29) return P.bronze[4]!;
+    return lit > 0.3 ? P.gold[2]! : lit > -0.25 ? P.bronze[2]! : P.bronze[3]!;
   });
   // --- 6. (round 3, W2-9) nearest of all: the court's kerb right outside the gate, in the hall's own shade: the
   // darkest, sharpest plane in the view, hiding the near feet beyond it; its top arris catching the day, its
@@ -487,92 +524,6 @@ export function gateView(c: PaintCtx, g: GateGeo, frame = -1): void {
     if (joint) return P.lacquer[4]!;
     const chip = fbm(lx * 0.3, ly * 0.5, 4319, 2) > 0.72;
     return chip ? P.lacquer[1]! : f < 3 ? P.lacquer[2]! : bayer4(X, Y) < 0.25 ? P.lacquer[2]! : P.lacquer[3]!;
-  });
-}
-
-/** One row of the crowd on a tier: knots of 1-5 people, gaps between, each with its own shape. */
-function crowdRow(c: PaintCtx, g: GateGeo, x0: number, x1: number, foot: number, tier: number, inView: (lx: number, ly: number) => boolean, frame = -1): void {
-  const far = tier >= 3;
-  const haze = far ? lut("haze", tier >= 5 ? 2 : 1) : null;
-  let x = x0 + hash(tier, 1, 4201) * 4;
-  let n = 0;
-  while (x < x1 - 2) {
-    const knot = 1 + Math.floor(hash(tier, n, 4203) * 5);
-    for (let j = 0; j < knot && x < x1 - 2; j++, n++) {
-      const r = hash(n, tier, 4207);
-      const hgt = (far ? 8 : 9) + (hash(n, tier, 4209) < 0.3 ? -1 : hash(n, tier, 4209) > 0.8 ? 1 : 0);
-      const robe = ROBES[Math.floor(hash(n, tier, 4211) * ROBES.length)]!;
-      let kind = r < 0.1 ? 3 : r < 0.17 ? 4 : r < 0.24 ? 5 : r < 0.3 ? 6 : r < 0.42 ? 1 : r < 0.5 ? 7 : 0;
-      // a cheer that runs along the stands: some who stand throw an arm up for three frames in eight, each knot in
-      // its own beat (pure hashes: nobody else's look changes)
-      if (frame >= 0 && kind === 0 && hash(n, tier, 4231) < 0.3 && ((frame + Math.floor(hash(tier, n - j, 4233) * 8)) & 7) < 3) kind = 3;
-      const wide = hash(n, tier, 4223) < 0.3 ? 1 : 0;
-      person(c, x + 1.5, foot, hgt, kind, robe, HAIR[Math.floor(hash(n, tier, 4227) * HAIR.length)]!, ACCENT[Math.floor(hash(n, tier, 4213) * ACCENT.length)]!, wide, haze, inView, frame >= 0 ? (frame + n) & 1 : 0);
-      x += 4 + wide + (hash(n, tier, 4215) < 0.3 ? 1 : 0) - (hash(n, tier, 4219) < 0.25 ? 1 : 0);
-    }
-    // a gap between knots
-    x += hash(tier, n, 4217) < 0.55 ? 1 : 3 + Math.floor(hash(tier, n, 4221) * 6);
-  }
-  void g;
-}
-
-/**
- * A spectator a few px tall, its feet at `foot`: 0 standing, 1 sitting (shorter), 3 an arm up, 4 a flag,
- * 5 a parasol, 6 a child on the shoulders, 7 a straw hat. Hair over a face lit on the sun's side (left), a robe
- * of its own colour lit down its left edge, dark legs.
- */
-function person(c: PaintCtx, x: number, foot: number, h: number, kind: number, robe: [number, number], hair: number, acc: number, wide: number, haze: Uint8Array | null, inView: (lx: number, ly: number) => boolean, flap = 0): void {
-  const hh = kind === 1 ? h - 2 : h;
-  const set = (lx: number, ly: number, v: number): void => {
-    if (!inView(lx + 0.5, ly + 0.5)) return;
-    const X = Math.round(c.X(lx)), Y = Math.round(c.Y(ly));
-    c.buf.set(X, Y, haze ? haze[v]! : v);
-  };
-  const [lit, body] = robe;
-  const skin = P.skin[2]!, skinLit = P.skin[1]!;
-  const bx = Math.round(x) - 1, top = Math.round(foot - hh);
-  // the head: hair on top, the face under it (the sun on its left)
-  set(bx, top, hair); set(bx + 1, top, hair);
-  set(bx, top + 1, skinLit); set(bx + 1, top + 1, kind === 1 ? skin : hair);
-  if (kind === 7) for (let i = -1; i <= 2; i++) set(bx + i, top, i < 0 ? P.timber[1]! : P.timber[2]!);
-  // the shoulders and the robe, a px wider for some
-  const w0 = -1, w1 = 2 + wide;
-  for (let y = top + 2; y < foot - 2; y++) for (let i = w0; i <= w1; i++) {
-    if (y === top + 2 && (i === w0 || i === w1) && wide === 0) continue;
-    set(bx + i, y, i === w0 ? lit : body);
-  }
-  // the legs (a robe's hem for the sitting)
-  for (let y = Math.max(top + 3, foot - 2); y < foot; y++) {
-    if (kind === 1) { for (let i = w0; i <= w1; i++) set(bx + i, y, body); continue; }
-    set(bx, y, P.lacquer[2]!); set(bx + 1 + wide, y, P.lacquer[3]!);
-  }
-  if (kind === 3) { set(bx - 1, top + 1, lit); set(bx - 1, top, lit); set(bx - 2, top - 1, skinLit); }
-  if (kind === 4) {
-    for (let y = top - 4; y < top + 2; y++) set(bx + 3 + wide, y, P.timber[4]!);
-    // the little flag, its tail flicking up and down
-    set(bx + 4 + wide, top - 4, acc); set(bx + 5 + wide, top - 4, acc); set(bx + 4 + wide, top - 3, acc); set(bx + 5 + wide, top - 3, acc); set(bx + 6 + wide, top - 4 + flap, acc);
-  }
-  if (kind === 5) {
-    for (let y = top - 2; y < top + 2; y++) set(bx + 3, y, P.timber[4]!);
-    for (let i = -1; i <= 5; i++) set(bx + i, top - 3, acc);
-    for (let i = 0; i <= 4; i++) set(bx + i, top - 4, i === 0 ? P.paper[1]! : acc);
-  }
-  if (kind === 6 && !haze) { set(bx, top - 1, ROBES[0]![1]); set(bx + 1, top - 1, ROBES[0]![1]); set(bx, top - 2, skinLit); set(bx + 1, top - 2, hair); set(bx, top - 3, hair); }
-}
-
-/** A person on the court: a taller silhouette, 0 walking, 1 carrying a tray on the shoulder, 2 a stick. */
-function figure(c: PaintCtx, x: number, foot: number, h: number, kind: number, col: number, dark: number, inView: (lx: number, ly: number) => boolean): void {
-  rect(c, x - 3, foot - h - 4, x + 5, foot, (_X, _Y, lx, ly) => {
-    if (!inView(lx, ly)) return 0;
-    const v = (foot - ly) / h; // 0 feet .. 1 top
-    const u = lx - x;
-    if (v > 1.0) return kind === 1 && u > -2 && u < 4 && v < 1.18 ? P.timber[3]! : 0;
-    if (v > 0.8) return Math.abs(u - 0.5) < 1.2 ? (u < 0 ? P.tile[2]! : col) : 0;
-    if (v < 0.35) return (Math.abs(u + 0.8) < 0.7 || Math.abs(u - 1.8) < 0.7) ? dark : 0;
-    const half = 1.7 + (v < 0.55 ? 0.6 : 0);
-    if (Math.abs(u - 0.5) < half) return u < -0.6 ? P.tile[2]! : col;
-    if (kind === 2 && u > 2.5 && u < 3.5 && v < 0.75) return P.timber[4]!;
-    return 0;
   });
 }
 

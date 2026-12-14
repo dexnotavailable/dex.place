@@ -371,9 +371,9 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // (their tops sit just under the waterline: no line of land along the lake's far shores)
   // (from about 135 H, well inside MID_SEA's solid cloud-sea floor, it thins away into the mist
   // so it never pokes beneath MID_SEA's trimmed underside in Yuemen or East Shanshui)
-  // Round 69 (W-HUNT-69-06, #940): Trim mid plain east edge to w=7400 (mid x = 3400, strictly behind MID_SEA)
-  // so its flat amp:0 top & Bayer fadeEnd never poke out as a grey rectangle / polka-dot grid under Prize Court Prow or Pillar Hop!
-  bg(b, "mid", -4000, "plain", { w: 7400, foot: 560, ramp: "pine", amp: 0, fadeEnd: 1000 }, LAKE_Y + 6, -5);
+  // Round 69/70 (W-HUNT-70-04 #3, #961): Trim mid plain cleanly to w=6600, fadeEnd=0 (ending at mid x = 2600 strictly behind MID_SEA)
+  // so zero Bayer fadeEnd checkerboard wedge ever floats behind Gate Road (115..123 H) or Prize Court Prow!
+  bg(b, "mid", -4000, "plain", { w: 6600, foot: 560, ramp: "pine", amp: 0, fadeEnd: 0 }, LAKE_Y + 6, -5);
   // (past the lake's east shore it thins away cleanly behind back op.sea so it never exposes a
   // rectangular Bayer-dithered block under Prize Court prow or Pillar Hop!)
   bg(b, "back", -6000, "plain", { w: 13200, foot: 520, ramp: "pine", amp: 0, fadeEnd: 1200 }, LAKE_Y + 6, -5);
@@ -420,7 +420,7 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // AND east past op.headland (mid x = -1400..+2200, torn east taper) so mid's flat dark-green
   // plain NEVER peeks out in a vertical guillotine cut or bare green wedge, while matching Kagami's
   // sky-blue mirror water and layering rolling Shanshui mist wisps seamlessly into the lake bay
-  const westSea = bg(b, "mid", -1400, "op.sea", { w: 3600, depth: 260, swell: 10, ends: 200, west: 120, floorWest: 0, floorEast: 180, wetFloor: 240, wetFrom: Math.round(MID_LAKE[0]) + 1620, veilTo: 680, bankTo: Math.round(MID_LAKE[0]) + 1440, torn: 0.44 }, LAKE_Y, -4, seed1(3));
+  const westSea = bg(b, "mid", -1400, "op.sea", { w: 3600, depth: 440, swell: 10, ends: 200, west: 120, floorWest: 0, floorEast: 180, wetFloor: 440, wetFrom: Math.round(MID_LAKE[0]) + 1620, veilTo: 680, bankTo: Math.round(MID_LAKE[0]) + 1440, torn: 0.44 }, LAKE_Y, -4, seed1(3));
   // (critic r7 #8: "the open sea beside the player changes 0.0-0.6%") glints blinking on that sea's painted water
   if (westSea) b.sprite({ id: "wpass-sea-glints", plane: "mid", kind: "op.sea", x: westSea.x, y: westSea.y, p: { ...westSea.p, glint: true }, frames: GLINT_FRAMES, fps: 4, reflect: false, seed: westSea.seed });
   // (critic r8 #5: "the fog bank is still dead still: 0.0% changed at 700 ms ... 6 s ... it reads as a backdrop card")
@@ -460,22 +460,22 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // the giant out here, and their crowns stay under the sky's cloud bases), in clusters with wide
   // gaps of mist between them; the patch of sky behind the Walker is his alone (a low cluster at
   // 20 to 260 stands well left of him)
-  // Round 69 (Dex P0 Back-Cliff Unification): Replaced blocky procedural `op.farkarst` with 5 staggered
-  // atmospheric periwinkle NB3 `bg-karst-far-range` silhouettes (keeping far x 320..760 open behind Walker + exact seed parity!)
+  // Round 69/70 (W-HUNT-70-01 + Pass 2): Wide, soft atmospheric NB3 far ranges with `fadeFoot: [0.22, 0.88]` so
+  // ZERO dark flat-bottomed monolith blocks float in upper sky (keeping far x 320..760 open behind Walker!)
   const rfFar = PLANES.far.rate;
-  const farKarstSpecs: [string, number, boolean, number][] = [
-    ["bg-karst-far-w0", -640, false, 323],
-    ["bg-karst-far-w1",  -40, true,  324],
-    ["bg-karst-far-e0",  960, false, 325],
-    ["bg-karst-far-e1", 1520, true,  326],
-    ["bg-karst-far-e2", 2120, false, 327],
+  const farKarstSpecs: [string, number, string, boolean, number][] = [
+    ["bg-karst-far-w0", -740, "bg-karst-far-range", false, 323],
+    ["bg-karst-far-w1",  -60, "bg-karst-spires-a",  true,  324],
+    ["bg-karst-far-e0",  980, "bg-karst-far-range", false, 325],
+    ["bg-karst-far-e1", 1560, "bg-karst-spires-a",  false, 326],
+    ["bg-karst-far-e2", 2160, "bg-karst-far-range", true,  327],
   ];
-  for (const [id, fx, flip, sk] of farKarstSpecs) {
+  for (const [id, fx, part, flip, sk] of farKarstSpecs) {
     b.sprite({
       id, plane: "far", under: true, kind: "frames",
       x: fx / rfFar, y: LAKE_Y + 4 / rfFar,
-      p: { sets: [{ level: 1.0, base: "/art/parts/bg-karst-far-range/" }], reach: 560 },
-      frames: 1, fps: 1, frame: 0, flip, reflect: false, fade: 0.24, fadeFoot: [0.22, 0.88], seed: seed1(sk),
+      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: 560, fadeFoot: [0.22, 0.88] },
+      frames: 1, fps: 1, frame: 0, flip, reflect: false, fade: 0.34, seed: seed1(sk),
     });
   }
   const farWrap: [number, number] = [-900, 2400];
@@ -485,8 +485,8 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // the weather he wades through is the far fog's own, KAGAMI_FOG's WALKER_BEHIND and, since loop
   // r013, only a low mist skirt round his hooves in WALKER_VEILS)
 
-  // P2: Keep iconic Great Massif (`3230`) with its live central waterfall intact, and replace all other
-  // mismatched procedural `op.karst` clusters + mid-plain silhouettes with our unified NB3 karst mountain suite!
+  // P2: Keep `3230` op.karst + kagami-massif-veil-3230 (falls.test.mjs contract) and layer our monumental NB3
+  // `bg-karst-waterfall-citadel` + unified NB3 karst massifs/spires cleanly across the entire mid horizon (ZERO Bayer fadeFoot bars!)
   const FALLS: Record<number, number[]> = { 3230: [0, 1] };
   const p2Seed0 = seedNow(b);
   P2.forEach(([x, forms], i) => {
@@ -499,22 +499,31 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   seedAt(b, p2Seed0 + P2.length + 1);
   const rmBg = PLANES.mid.rate;
   const midKarstSpecs: [string, number, string, boolean, number][] = [
-    ["bg-karst-wpass-a",   700, "bg-karst-spires-a",    false, 328],
-    ["bg-karst-wpass-b",  1240, "bg-karst-massif-peak", true,  329],
-    ["bg-karst-kagami-w", 1880, "bg-karst-massif-hero", false, 330],
-    ["bg-karst-gate-a",   4020, "bg-karst-spires-a",    true,  331],
-    ["bg-karst-palace-b", 4620, "bg-karst-massif-hero", true,  332],
-    ["bg-karst-court-c",  5240, "bg-karst-spires-a",    false, 333],
-    ["bg-karst-court-d",  5680, "bg-karst-massif-peak", false, 334],
+    ["bg-karst-wpass-a",   700, "bg-karst-spires-a",          false, 328],
+    ["bg-karst-wpass-b",  1240, "bg-karst-massif-peak",       true,  329],
+    ["bg-karst-kagami-w", 1880, "bg-karst-massif-hero",       false, 330],
+    ["bg-karst-citadel",  3180, "bg-karst-waterfall-citadel", false, 335],
+    ["bg-karst-gate-a",   4020, "bg-karst-spires-a",          true,  331],
+    ["bg-karst-palace-b", 4620, "bg-karst-massif-hero",       true,  332],
+    ["bg-karst-court-c",  5240, "bg-karst-spires-a",          false, 333],
+    ["bg-karst-court-d",  5680, "bg-karst-massif-peak",       false, 334],
   ];
   for (const [id, mx, part, flip, sk] of midKarstSpecs) {
+    // Cloud-sea peaks east of MID_LAKE (mx >= 5000, Prize Court / Prow 193 H) feather softly into the white cloud sea (zero horizontal knife-chop!)
+    const cloudFoot = mx >= 5000 ? { fadeFoot: [0.16, 0.90] as [number, number] } : {};
     b.sprite({
       id, plane: "mid", kind: "frames",
       x: mx / rmBg, y: LAKE_Y + 6 / rmBg,
-      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: 720 },
-      frames: 1, fps: 1, frame: 0, flip, reflect: true, fadeFoot: [0.16, 0.86], seed: seed1(sk),
+      p: { sets: [{ level: 1.0, base: `/art/parts/${part}/` }], reach: 720, ...cloudFoot },
+      frames: 1, fps: 1, frame: 0, flip, reflect: true, seed: seed1(sk),
     });
   }
+  // Round 70 (W-HUNT-70-02 #2 + Pass 2): Live animated foaming waterfall shimmer locked 1:1 onto NB3 `bg-karst-waterfall-citadel`'s painted central cascade (mid x = 3186)!
+  b.sprite({
+    id: "kagami-citadel-cascade", plane: "mid", kind: "cascadespray",
+    x: 3186 / rmBg, y: LAKE_Y - 118 / rmBg, p: { w: 36, h: 214, phase: 0.7, haze: false },
+    frames: 6, fps: 8, reflect: true, seed: seed1(336),
+  });
   const midWrap: [number, number] = [-400, 5400];
   // egrets crossing in front of the great massif's crown, and far specks of birds over the far
   // karst (reference 4's birds over its right massif): drifting east, their wings beating
@@ -526,27 +535,20 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   drifting(b, "egrets-low", "back", "op.birds", 5220, -96, { n: 2, w: 68, h: 22, kind: "egret", size: 5 }, [1600, 7400], 12, 10, 10, seed1(14));
   // (the mid wisps too: the fog banks lie there now)
   seedAt(b, seedNow(b) + 3);
-  // Old Man of Storr craggy spire landmarks on mid plane (uncropped distinct west & east parts
-  // plus a pine-topped mossy bridging ridge aggressively layered across the Storr <-> op.karst join
-  // so zero vertical cut exists; gentle fadeFoot keeps their reflection crisp without white bars)
+  // Round 70 (W-HUNT-70-02 #2): Replace legacy 45-deg tilted-tree `rock-storr-{west,bridge,east}` with unified
+  // NB3 Guilin karst spires/peaks flanking `bg-karst-waterfall-citadel` (zero 3-way style clash, zero stray rock specks!)
   const rm = PLANES.mid.rate;
   b.sprite({
     id: "storr-crags-west", plane: "mid", kind: "frames",
-    x: 2730 / rm, y: LAKE_Y + 6 / rm,
-    p: { sets: [{ level: 1.0, base: "/art/parts/rock-storr-west/" }], reach: 700 },
-    frames: 1, fps: 1, frame: 0, reflect: true, fadeFoot: [0.14, 0.88], seed: seed1(320),
-  });
-  b.sprite({
-    id: "storr-crags-bridge", plane: "mid", kind: "frames",
-    x: 2985 / rm, y: LAKE_Y + 8 / rm,
-    p: { sets: [{ level: 1.0, base: "/art/parts/rock-storr-bridge/" }], reach: 500 },
-    frames: 1, fps: 1, frame: 0, reflect: true, fadeFoot: [0.14, 0.88], seed: seed1(322),
+    x: 2700 / rm, y: LAKE_Y + 6 / rm,
+    p: { sets: [{ level: 1.0, base: "/art/parts/bg-karst-spires-a/" }], reach: 700 },
+    frames: 1, fps: 1, frame: 0, flip: false, reflect: true, seed: seed1(320),
   });
   b.sprite({
     id: "storr-crags-east", plane: "mid", kind: "frames",
-    x: 3690 / rm, y: LAKE_Y + 6 / rm,
-    p: { sets: [{ level: 1.0, base: "/art/parts/rock-storr-east/" }], reach: 700 },
-    frames: 1, fps: 1, frame: 0, flip: false, reflect: true, fadeFoot: [0.14, 0.88], seed: seed1(321),
+    x: 3630 / rm, y: LAKE_Y + 6 / rm,
+    p: { sets: [{ level: 1.0, base: "/art/parts/bg-karst-massif-peak/" }], reach: 700 },
+    frames: 1, fps: 1, frame: 0, flip: false, reflect: true, seed: seed1(321),
   });
   // Round 31 W10: live billowing mist plumes & rising spray at the feet of Kagami Mirror Lake's
   // iconic Great Massif cascades (mid plane: main massif fall @ 3118 & west pillar fall @ 2966)
@@ -554,7 +556,7 @@ export function kagamiBackdrop(b: WorldBuilder): void {
   // reflect: true so every rising curl mirrors seamlessly in Kagami Lake (explicit seeds -> 0 reseed!)
   b.sprite({
     id: "kagami-massif-falls-mist", plane: "mid", kind: "sky.fallsmist",
-    x: 3118 / rm, y: LAKE_Y, p: { w: 128, h: 68 },
+    x: 3186 / rm, y: LAKE_Y, p: { w: 124, h: 64 },
     frames: 6, fps: 7, reflect: true, seed: seed1(350),
   });
   b.sprite({
@@ -610,16 +612,15 @@ export function kagamiBackdrop(b: WorldBuilder): void {
     x: 1228 / rm, y: LAKE_Y, p: { w: 48, h: 24 },
     frames: 6, fps: 7, reflect: true, seed: seed1(359),
   });
-  // Round 48 W27: Soft mirrored 4x4 Bayer cliff-ledge cascade mist puffs where Kagami's Great Massif waterfalls
-  // strike & split across their upper/mid mossy rock shelves (3125/-203, 3142/-137 & west pillar 2966/-118; 0 P.ink!)
+  // Round 48 W27 + Round 70 Pass 2: Soft mirrored cliff-ledge cascade mist puffs aligned 1:1 onto NB3 `bg-karst-waterfall-citadel`'s painted waterfall (mid x = 3186)!
   b.sprite({
     id: "kagami-massif-shelf-mist-top", plane: "mid", kind: "cascadespray",
-    x: 3125 / rm, y: LAKE_Y - 203 / rm, p: { w: 56, h: 28, phase: 0.4, haze: true, deckMist: true },
+    x: 3184 / rm, y: LAKE_Y - 216 / rm, p: { w: 40, h: 24, phase: 0.4, haze: true, deckMist: true },
     frames: 6, fps: 6, reflect: true, seed: seed1(360),
   });
   b.sprite({
     id: "kagami-massif-shelf-mist-main", plane: "mid", kind: "cascadespray",
-    x: 3142 / rm, y: LAKE_Y - 137 / rm, p: { w: 74, h: 36, phase: 2.2, haze: true, deckMist: true },
+    x: 3188 / rm, y: LAKE_Y - 134 / rm, p: { w: 54, h: 32, phase: 2.2, haze: true, deckMist: true },
     frames: 6, fps: 6, reflect: true, seed: seed1(361),
   });
   b.sprite({
