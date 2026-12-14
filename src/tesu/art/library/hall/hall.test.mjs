@@ -2088,3 +2088,38 @@ test("Round 73 P53: Fine-1:1 Hall Hanko 2.5D curio+counter split, Moon Gate kars
     assert.ok(px >= 1200, `P53 upgraded ${kind} paints rich detail (${px} px)`);
   }
 });
+
+test("Round 74 P54: Fine-1:1 NB3 Hall Teahouse & Docs Shelf, cool court.foundation (0 Bayer overhang), upgraded Prize Court jars & lantern standard", () => {
+  const partsRoot = new URL("../../../../../public/art/parts/", import.meta.url);
+  for (const base of ["hall-teahouse-2f/", "hall-docs-shelf/", "hoaipho-pool-steps/"]) {
+    const dir = new URL(base, partsRoot);
+    assert.ok(existsSync(new URL("manifest.json", dir)), `P54 ${base}manifest.json exists`);
+    const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+    assert.ok(Number.isInteger(man.count) && man.count >= 1, `P54 ${base}manifest.json uses canonical count`);
+    if (base === "hoaipho-pool-steps/") assert.equal(man.ay, 12, "P54 hoaipho-pool-steps ay=12 flush with QUAY_Y");
+    const buf = readFileSync(new URL("00.webp", dir));
+    assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `P54 ${base}00.webp is RIFF`);
+    assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `P54 ${base}00.webp is lossless VP8L`);
+    assert.equal(buf.includes(Buffer.from("EXIF")), false, `P54 ${base}00.webp has 0 EXIF`);
+  }
+
+  const w = buildWorld();
+  // 1. Hall 2F Teahouse & 1F Docs Shelf replaced cleanly by NB3 heroes with artReplaced suppression
+  assert.equal(w.pieces.find((p) => p.kind === "hall.teahouse")?.p.artReplaced, true, "P54 procedural hall.teahouse suppressed via artReplaced");
+  assert.equal(w.pieces.find((p) => p.kind === "hall.shelf")?.p.artReplaced, true, "P54 procedural hall.shelf suppressed via artReplaced");
+  assert.equal(w.sprites.find((s) => s.id === "hall-teahouse-2f-art")?.p?.sets?.[0]?.base, "/art/parts/hall-teahouse-2f/", "P54 NB3 hall-teahouse-2f-art wired");
+  assert.equal(w.sprites.find((s) => s.id === "hall-docs-shelf-art")?.p?.sets?.[0]?.base, "/art/parts/hall-docs-shelf/", "P54 NB3 hall-docs-shelf-art wired");
+  for (const id of ["hall-teahouse-life", "hall-teahouse-lantern-w", "hall-teahouse-lantern-e"]) {
+    assert.equal(w.sprites.find((s) => s.id === id)?.hidden, true, `P54 legacy overlay ${id} hidden for NB3 Teahouse`);
+  }
+
+  // 2. W-HUNT-74-06: Prize Court ceramic jars upgraded from cartoon jar -> op.jar; lanternpost upgraded
+  for (const id of ["court-jar-1", "court-jar-2"]) {
+    assert.equal(w.props.find((s) => s.id === id)?.kind, "op.jar", `P54 ${id} upgraded to op.jar`);
+  }
+  const lpBuf = new IdxBuf(120, 220);
+  painter("lanternpost").paint(ctxFor(lpBuf, 1, 60, 200, 7919), { h: 170, lit: true });
+  let lpPx = 0;
+  for (let i = 0; i < lpBuf.px.length; i++) if (lpBuf.px[i] !== 0) lpPx++;
+  assert.ok(lpPx >= 1100, `P54 upgraded imperial lanternpost renders rich detail (${lpPx} px)`);
+});

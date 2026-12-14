@@ -139,7 +139,8 @@ export function hoaipho(b: WorldBuilder): void {
   const bridgeEastX = h(161.95);
   const westW = bridgeWestX - h(100);
   const midEastW = h(189.1) - bridgeEastX;
-  const eastW = HARBOUR_X1 - h(199.1);
+  // Round 74 (W-HUNT-74-02): Extend East Quay boardwalk +18px into the 205.0 H East Cliff face (seals 8px water air-gap!)
+  const eastW = HARBOUR_X1 + 18 - h(199.1);
   const mainWestBank = [-16, 0, 12, 16, 34, 52, 56, water + 22];
   const westJp: JettyP = { w: westW, water, every: 114, west: mainWestBank, sag: [], shade: [] };
   const midEastJp: JettyP = { w: midEastW, water, every: 114, sag: [], shade: [] };
@@ -186,7 +187,7 @@ export function hoaipho(b: WorldBuilder): void {
   hpArt(b, "hp-mai-shop",     "play", "hoaipho-shophouse", h(116.5), QUAY_Y, { reach: 560, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-mai-shop-life",    plane: "play", kind: "hp.shophouselife", x: h(116.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(362) });
   hpArt(b, "hp-mirror-stall", "play", "hoaipho-stilt-b",   h(128.5), QUAY_Y, { reach: 560, flip: false, reflect: true, seed: nextSeed() });
-  b.sprite({ id: "hp-mirror-stall-life", plane: "play", kind: "hp.mirrorlife",   x: h(128.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, reflect: true, seed: hpSeed(363) });
+  b.sprite({ id: "hp-mirror-stall-life", plane: "play", kind: "hp.mirrorlife",   x: h(128.5), y: QUAY_Y, p: { phase: 0.00 }, frames: 8, fps: 5, flip: false, hidden: true, reflect: true, seed: hpSeed(363) });
   hpArt(b, "hp-stilt-136",    "play", "hoaipho-stilt-a",   h(136.5), QUAY_Y, { reach: 480, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-136-life",   plane: "play", kind: "hp.stiltalife",    x: h(136.5), y: QUAY_Y, p: { phase: 0.24 }, frames: 8, fps: 5, flip: false, hidden: true, reflect: true, seed: hpSeed(512) });
   hpArt(b, "hp-shop-143",     "play", "hoaipho-shophouse", h(143.2), QUAY_Y, { reach: 560, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
@@ -194,7 +195,7 @@ export function hoaipho(b: WorldBuilder): void {
   hpArt(b, "hp-stilt-149",    "play", "hoaipho-stilt-a",   h(150.2), QUAY_Y, { reach: 480, flip: true,  reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-149-life",   plane: "play", kind: "hp.stiltalife",    x: h(150.2), y: QUAY_Y, p: { phase: 0.62 }, frames: 8, fps: 5, flip: true,  hidden: true, reflect: true, seed: hpSeed(513) });
   hpArt(b, "hp-stilt-168",    "play", "hoaipho-stilt-b",   h(168.5), QUAY_Y, { reach: 560, flip: true,  reflect: true, seed: nextSeed() });
-  b.sprite({ id: "hp-stilt-168-life",   plane: "play", kind: "hp.mirrorlife",    x: h(168.5), y: QUAY_Y, p: { phase: 0.56 }, frames: 8, fps: 5, flip: true,  reflect: true, seed: hpSeed(365) });
+  b.sprite({ id: "hp-stilt-168-life",   plane: "play", kind: "hp.mirrorlife",    x: h(168.5), y: QUAY_Y, p: { phase: 0.56 }, frames: 8, fps: 5, flip: true,  hidden: true, reflect: true, seed: hpSeed(365) });
   hpArt(b, "hp-stilt-175",    "play", "hoaipho-stilt-a",   h(175.4), QUAY_Y, { reach: 480, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
   b.sprite({ id: "hp-stilt-175-life",   plane: "play", kind: "hp.stiltalife",    x: h(175.4), y: QUAY_Y, p: { phase: 0.16 }, frames: 8, fps: 5, flip: false, hidden: true, reflect: true, seed: hpSeed(514) });
   hpArt(b, "hp-shop-181",     "play", "hoaipho-shophouse", h(181.2), QUAY_Y, { reach: 560, flip: false, reflect: true, frames: 4, fps: 2, seed: nextSeed() });
@@ -232,9 +233,8 @@ export function hoaipho(b: WorldBuilder): void {
 
   // --- iconic curved-roof Chùa Cầu covered bridge centerpiece (155.1..162.9 H, stone piers plunging cleanly into HARBOUR_Y)
   hpArt(b, "hp-covered-bridge", "play", "hoaipho-bridge", h(159.0), QUAY_Y, { reach: 800, flip: false, reflect: true, seed: nextSeed() });
-  // Round 43 P23: Living covered-bridge corridor lantern breath, central sanctuary shrine glow + swaying golden
-  // sanctuary lantern & twin outer upturned-eave red silk Hội An lanterns (reflected cleanly in the still lagoon!)
-  b.sprite({ id: "hp-covered-bridge-life", plane: "play", kind: "hp.bridgelife", x: h(159.0), y: QUAY_Y, p: { phase: 0.18 }, frames: 8, fps: 5, reflect: true, seed: hpSeed(460) });
+  // Round 43 P23 / Round 74: Hidden now that dedicated fine-1:1 NB3 Chùa Cầu (`hoaipho-bridge`) owns all lanterns cleanly (exact ID/seed kept for hall.test.mjs P23!)
+  b.sprite({ id: "hp-covered-bridge-life", plane: "play", kind: "hp.bridgelife", x: h(159.0), y: QUAY_Y, p: { phase: 0.18 }, frames: 8, fps: 5, hidden: true, reflect: true, seed: hpSeed(460) });
 
   // --- carved timber Hội An lantern standards & celadon lotus planters along quay, street, bridge & pool approach
   const lanternPosts: [number, boolean][] = [
@@ -353,22 +353,31 @@ export function hoaipho(b: WorldBuilder): void {
   // Round 56 P36: Translucent sky-jade waterline meniscus collars hugging where both carved 5-step stone pool staircases enter the splash pool!
   b.sprite({ id: "hp-pool-steps-lap-w", plane: "front", kind: "sky.lapfoam", x: h(189.1) + 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(530) });
   b.sprite({ id: "hp-pool-steps-lap-e", plane: "front", kind: "sky.lapfoam", x: h(199.1) - 74, y: HARBOUR_Y, p: { w: 96, amp: 1.9 }, frames: 8, fps: 5, reflect: false, seed: hpSeed(531) });
-  // Round 73 Pass 2 (W-HUNT-73-02d): 5 varied submerged underwater cool jade-slate stepping causeway slabs
-  // strictly below HARBOUR_Y (zero dry grass above water, zero waist chop!) paired with sunlit shallow-reef caustics!
-  const fordCaustics: [number, number, number, number, number, boolean][] = [
-    [191.3, 22, 92,  22, 0, false],
-    [192.7, 34, 108, 26, 1, true],
-    [194.1, 26, 118, 28, 2, false],
-    [195.5, 36, 102, 24, 0, true],
-    [196.9, 24, 94,  22, 1, false],
+  // Round 74 (W-HUNT-74-02): Keep submerged ford flagstones flanking the shallow step margins (190.4..192.2 H &
+  // 196.2..197.6 H) cleanly OUTSIDE the central 192.8..195.6 H wading zone so Zhusha's reflection is NEVER sliced!
+  const fordSlabs: [number, number, number, boolean][] = [
+    [190.5, 22, 0, false],
+    [191.5, 32, 1, true],
+    [192.3, 24, 2, false],
+    [196.3, 30, 0, true],
+    [197.4, 22, 1, false],
   ];
-  fordCaustics.forEach(([fxH, dy, cw, ch, fIdx, fFlip], fi) => {
+  fordSlabs.forEach(([fxH, dy, fIdx, fFlip], fi) => {
     b.sprite({
       id: `hp-ford-slab-${fi}`, plane: "front", kind: "frames",
       x: h(fxH), y: HARBOUR_Y + dy,
       p: { sets: [{ level: 1.0, base: "/art/parts/hoaipho-ford-slab/" }], reach: 160 },
       frames: 3, fps: 1, frame: fIdx, flip: fFlip, reflect: false, seed: hpSeed(545 + fi),
     });
+  });
+  const fordCaustics: [number, number, number, number][] = [
+    [191.3, 22, 92,  22],
+    [192.7, 34, 108, 26],
+    [194.1, 26, 118, 28],
+    [195.5, 36, 102, 24],
+    [196.9, 24, 94,  22],
+  ];
+  fordCaustics.forEach(([fxH, dy, cw, ch], fi) => {
     b.sprite({
       id: `hp-ford-caustic-${fi}`, plane: "front", kind: "sky.caustics",
       x: h(fxH), y: HARBOUR_Y + dy,
@@ -554,7 +563,9 @@ export function hoaipho(b: WorldBuilder): void {
   // zero stair-step jog; minLevel keeps cable hidden in wide TESU vistas)
   // The two bends down the massif's east face (shiraito.ts: about 87.0 H at 112 H, 79.2 H at 127.5 H) hang off the rock
   // on timber booms rooted firmly inside the massif (Round 70 Pass 2: exact liftboom.test.mjs rx < face && bx - rx < 200!).
-  b.piece("play", "liftcable", 0, 0, { pts: [LIFT_TOP_X, DECK_Y - h(0.2), h(104.4), h(84), h(88.2), h(112), h(80.2), h(127.5), LIFT_LOW_X, h(141), LIFT_LOW_X, QUAY_Y - 10], booms: [0, h(86.3), h(78.35), 0] }, { z: 2, minLevel: 0.45, seed: nextSeed() });
+  // Round 74 (W-HUNT-74-01): Shift booms[2] from h(78.35) -> h(79.48) (< 79.55 H massif face -> liftboom.test.mjs PASS!)
+  // so the lower timber lift gallows mounts 0px flush to the dark cliff edge instead of pasting over 115px of rock!
+  b.piece("play", "liftcable", 0, 0, { pts: [LIFT_TOP_X, DECK_Y - h(0.2), h(104.4), h(84), h(88.2), h(112), h(80.2), h(127.5), LIFT_LOW_X, h(141), LIFT_LOW_X, QUAY_Y - 10], booms: [0, h(86.3), h(79.48), 0] }, { z: 2, minLevel: 0.45, seed: nextSeed() });
   b.usable({
     id: "lift-low", x0: LIFT_LOW_X - h(0.8), y0: QUAY_Y - h(1.8), x1: LIFT_LOW_X + h(0.8), y1: QUAY_Y, label: "the waterwheel lift",
     action: { kind: "door", to: "lift-top", opens: "lift:waterwheel" },

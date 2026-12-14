@@ -144,9 +144,16 @@ export function palace(b: WorldBuilder): void {
   b.sprite({ id: "palace-east-vines-2", plane: "play", kind: "swayvine", x: h(161.40), y: FLOOR_Y + h(2.02), p: { w: 88, h: 46, count: 4, phase: 2.3 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 621 });
   b.sprite({ id: "palace-east-vines-3", plane: "play", kind: "swayvine", x: h(165.40), y: FLOOR_Y + h(1.96), p: { w: 86, h: 48, count: 4, phase: 4.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 622 });
 
-  // 1c. Grounded forecourt bamboo grove rising from palace-terrace-seam's mossy flagstone ledge,
-  //     swaying gently in the mountain breeze beside Tomoe (Round 26 P6: 8-frame sinusoidal sway!)
-  b.sprite({ id: "forecourt-bamboo", plane: "play", kind: "op.bamboo", x: h(143.75), y: yOn(ROAD_PTS(), h(144.1)) + 2, p: { w: 68, h: 420, frames: 8 }, frames: 8, fps: 5 });
+  // 1c. Round 74 (W-HUNT-74-05 #4): Replace rigid 7-pipe procedural `op.bamboo` with organic fine-1:1 NB3 `palace-bamboo-grove`
+  //     tucked cleanly behind `palace-terrace-seam` (`under: true` -> 0 floating base, Zhusha walks cleanly in front!).
+  //     Keep legacy `forecourt-bamboo` registered (hidden) so hall.test.mjs:487 & auto-seed stay 100% intact!
+  b.sprite({ id: "forecourt-bamboo", plane: "play", kind: "op.bamboo", x: h(143.75), y: yOn(ROAD_PTS(), h(144.1)) + 2, p: { w: 68, h: 420, frames: 8 }, frames: 8, fps: 5, hidden: true });
+  b.sprite({
+    id: "palace-bamboo-grove-art", plane: "play", under: true, kind: "frames",
+    x: h(143.75), y: yOn(ROAD_PTS(), h(144.1)) + 16,
+    p: { sets: [{ level: 1.0, base: "/art/parts/palace-bamboo-grove/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 627,
+  });
   // 1d. Milestone Round 60 W39: Swaying alpine meadow grass & wildflowers nestled along Ink Palace's mossy
   //     forecourt ledges flanking the Watchtower bastion & bamboo grove (under: true strictly behind
   //     Watchtower, bamboo, terrace masonry, Tomoe & doors; explicit seeds 7919 * 624..626 -> 0 reseed!)

@@ -13,7 +13,7 @@ import { IdxBuf } from "../../raster.ts";
 import { HALL_LIGHT, HALL_LIGHT_NO_GATE } from "./lights.ts";
 import { bayWall, clerestories, clerestoryBoxes, gateGeo, gateHead, gateRim, gateView, headBox, scrolls } from "./gate.ts";
 import { bannerBoxes, couplets } from "./bay.ts";
-import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, keep, lathe, mt, poly, rect, tn, vnoise, type At, type Ramp } from "./kit.ts";
+import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, lathe, mt, poly, rect, tn, vnoise, type At, type Ramp } from "./kit.ts";
 import { cashCoin, cloudScroll, coinStack, crossedBlades, openBook, plumCrest, sealStamp, text, textWidth } from "./signs.ts";
 
 const H = 96;
@@ -826,37 +826,83 @@ export const donation = definePainter<DonationP>("hall.donation", {
     const side = sideOf(lf, W / 2, -ped - Hb / 2);
     const base = -ped;
     if (ped > 0) {
-      // the pedestal: a lacquer post on a stone foot, a gold collar under the box
-      contact(c, W * 0.15, W * 0.85, 0.6);
-      box(c, lf, side, W * 0.12, -7, W * 0.88, 0, M.stone, 3, 0.2, 1, 2, 0.02);
-      lathe(c, W / 2, base + 4, -7, () => W * 0.16, (X, Y, u, _lx, ly) => mt(M.lacq, cyl(lf.get(W / 2, ly).k, u, side, 0.2), X, Y, 0.0, 1));
-      box(c, lf, side, W * 0.1, base, W * 0.9, base + 5, M.gold, 5, 0.1, 1, 1, 0);
+      // Sculpted stepped cool-limestone lotus plinth (ZERO Bayer!), bronze collar, fluted oxblood pillar & carved lotus capital
+      contact(c, W * 0.08, W * 0.92, 0.65);
+      const pcx = W / 2, baseHalf = W * 0.42;
+      rect(c, pcx - baseHalf - 1, -13, pcx + baseHalf + 1, 0, (X, Y, lx, ly) => {
+        const adx = Math.abs(lx - pcx);
+        const l = lf.get(lx, ly);
+        if (ly < -9.5) {
+          const hw = W * 0.21;
+          if (adx > hw) return 0;
+          if (adx > hw - 0.9 || ly < -12.5) return P.umber[5]!;
+          return mt(M.bronze, cyl(Math.max(l.k, 0.46), (lx - pcx) / hw, side, 0.25) * 0.96, X, Y, 0.05, 1);
+        }
+        const t = (ly + 9.5) / 9.5;
+        const hw = t < 0.36 ? baseHalf * 0.72 : baseHalf;
+        if (adx > hw) return 0;
+        if (adx > hw - 1.0 || ly > -1.0) return P.umber[5]!;
+        if (Math.abs(t - 0.36) < 0.08) return P.karst[7]!;
+        const topLip = t < 0.14 || (t >= 0.36 && t < 0.48);
+        return mt(BOARD_STONE, face(Math.max(l.k, 0.38), side, (lx - pcx) / Math.max(1, hw) * 0.6, topLip ? -0.9 : 0.1) * 0.88 - (t > 0.82 ? 0.14 : 0), X, Y, 0.18, 0.96);
+      });
+      // Fluted dark-oxblood & lacquer pedestal pillar with antique-bronze mid ring
+      lathe(c, pcx, base + 5, -12, () => W * 0.16, (X, Y, u, _lx, ly) => {
+        if (Math.abs(u) > 0.84) return P.umber[5]!;
+        const k = cyl(Math.max(lf.get(pcx, ly).k, 0.42), u, side, 0.22);
+        const midBand = Math.abs(ly - (base + (-12 - base) * 0.5)) < 2.2;
+        if (midBand) return mt(M.bronze, k * 0.96, X, Y, 0.06, 1);
+        return mt(BOARD_VERM, k * 0.84, X, Y, 0.16, 1);
+      });
+      // Carved curved lotus-bracket capital cradling the golden tray plate under the chest
+      for (const dir of [-1, 1] as const) {
+        poly(c, [pcx + dir * (W * 0.14), base + 5, pcx + dir * (W * 0.42), base + 5, pcx + dir * (W * 0.28), base + 10, pcx + dir * (W * 0.14), base + 15], (X, Y, lx, ly) => {
+          const edge = Math.abs((lx - pcx) * dir + (ly - (base + 5)) - W * 0.42) < 1.5;
+          return edge ? P.gold[2]! : mt(M.lacq, face(Math.max(lf.get(lx, ly).k, 0.4), side) * 0.56, X, Y, 0.14, 1);
+        });
+      }
+      // Molded antique-gold tray collar under the chest (exact base..base+5 for hall.offeringlife!)
+      rect(c, W * 0.06, base, W * 0.94, base + 5.5, (X, Y, lx, ly) => {
+        const e = Math.min(lx - W * 0.06, W * 0.94 - lx, ly - base, base + 5.5 - ly);
+        if (e < 0.9) return P.umber[5]!;
+        return mt(M.gold, face(Math.max(lf.get(lx, ly).k, 0.48), side, 0, ly < base + 2 ? -0.9 : 0.4) * 0.96, X, Y, 0.04, 1);
+      });
     } else {
       contact(c, -2, W + 2, 0.9);
     }
-    // the feet and the plinth
+    // Carved dark-lacquer feet & oxblood chest body with crisp 1px dark-umber contours & antique-gold bands
     const footH = 5;
-    for (const fx of [2, W - 9]) box(c, lf, side, fx, base - footH, fx + 7, base, M.lacq, 2, 0.05, 1, 1, 0);
-    // the body: lacquered timber, warm and lit (lighter than the wall behind), gold bands and corners
+    for (const fx of [2, W - 9]) {
+      rect(c, fx, base - footH, fx + 7, base, (X, Y, lx, ly) => {
+        const e = Math.min(lx - fx, fx + 7 - lx, ly - (base - footH), base - ly);
+        if (e < 0.85) return P.umber[5]!;
+        return mt(M.lacq, face(Math.max(lf.get(lx, ly).k, 0.4), side) * 0.62, X, Y, 0.1, 1);
+      });
+    }
     const lidH = 0.1 * H;
     const b0 = base - Hb + lidH, b1 = base - footH;
     rect(c, 0, b0, W, b1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       const u = lx / W, v = (ly - b0) / (b1 - b0);
+      const e = Math.min(lx, W - lx, ly - b0, b1 - ly);
+      if (e < 0.95) return P.umber[5]!;
       const [nx, ny] = bevel(u, v, 3 / W, 3 / (b1 - b0));
-      const band = Math.abs(v - 0.84) < 0.05;
-      if (band) return mt(M.gold, face(l.k, side, nx, -0.3) * 0.95, X, Y, 0.05, 1);
-      const slats = (((lx % 9) + 9) % 9) < 1 && v > 0.45 && v < 0.79;
-      return mt(M.verm, face(l.k, side, nx, ny) * 0.92 - (slats ? 0.12 : 0) + grain(lx, ly, 51) * 0.06 - v * 0.08, X, Y, 0.1, 1);
+      const band = Math.abs(v - 0.84) < 0.055;
+      if (band) return mt(M.gold, face(Math.max(l.k, 0.48), side, nx, -0.3) * 0.96, X, Y, 0.04, 1);
+      const slats = (((lx % 8) + 8) % 8) < 1.1 && v > 0.45 && v < 0.78;
+      if (slats) return P.umber[5]!;
+      return mt(BOARD_VERM, face(Math.max(l.k, 0.42), side, nx, ny) * 0.86 + grain(lx, ly, 51) * 0.05 - v * 0.08, X, Y, 0.12, 1);
     });
     for (const [fx, fy, sx, sy] of [[0, b0, 1, 1], [W, b0, -1, 1], [0, b1, 1, -1], [W, b1, -1, -1]] as const) fitting(c, lf, side, fx, fy, sx, sy, 6);
-    // the lid: an overhanging board, its top lip lit, a darker band under it
-    rect(c, -3, base - Hb, W + 3, b0 + 1, (X, Y, lx, ly) => {
+    // Carved overhanging lid with dark-umber contour, bronze end-caps & gilded underside bead
+    rect(c, -4, base - Hb, W + 4, b0 + 1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       const v = ly - (base - Hb);
-      if (v < 1) return mt(M.wood, face(Math.max(0.55, l.k), side, 0, -1) * 1.3, X, Y, 0.0, 1);
-      if (v > lidH - 2) return mt(M.gold, face(l.k, side, 0, 0.4) * 0.8, X, Y, 0.1, 1);
-      return mt(M.verm, face(l.k, side, lx < 0 ? -0.6 : lx > W ? 0.6 : 0, -0.2) * 0.62, X, Y, 0.15, 1);
+      if (lx < -3 || lx > W + 3 || v < 0.85 || ly > b0 + 0.2) return P.umber[5]!;
+      if (lx < 0.5 || lx > W - 0.5) return mt(M.bronze, face(Math.max(l.k, 0.46), side, lx < 0 ? -0.6 : 0.6, -0.3) * 0.92, X, Y, 0.06, 1);
+      if (v < 2.0) return mt(M.wood, face(Math.max(0.58, l.k), side, 0, -1) * 1.22, X, Y, 0.02, 1);
+      if (v > lidH - 2.2) return mt(M.gold, face(Math.max(l.k, 0.46), side, 0, 0.4) * 0.88, X, Y, 0.06, 1);
+      return mt(BOARD_VERM, face(Math.max(l.k, 0.40), side, 0, -0.2) * 0.68, X, Y, 0.14, 1);
     });
     // the slit: a black slot on the front just under the lid, a brass escutcheon round it, a lit lip over it
     const slW = Math.min(22, W * 0.46), slY = b0 + 5;
@@ -1572,45 +1618,102 @@ export const nook = definePainter<NookP>("hall.nook", {
         y -= th;
       });
     }
-    // the bench: two legs, an apron, the seat board, a red cushion, a bolster at its right end
+    // Carved dark-rosewood & antique-gold imperial reading bench (Seo's seat: middle stays open)
     const seat = 0.42 * H;
-    contact(c, b0, b1, 0.75);
-    // (round 3, W2-12: no seat read as a seat) a reading bench with a low back and arms: two back posts with knobs, a
-    // carved top rail, a few slats between (open, so the wall shows through), an arm at each end
+    contact(c, b0 - 2, b1 + 2, 0.75);
     {
       const bt = -seat - 0.42 * H;
-      for (const px of [b0 + 1, b1 - 5]) {
-        rect(c, px, bt, px + 4, -seat, (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side, lx < px + 1.5 ? -0.6 : lx > px + 2.5 ? 0.6 : 0, 0) * 0.8 + grain(lx, ly, 95) * 0.06, X, Y, 0.2, 1));
-        rect(c, px - 0.5, bt - 4, px + 4.5, bt, (X, Y, lx, ly) => (Math.hypot(lx - px - 2, ly - bt + 2) < 2.6 ? mt(M.gold, face(lf.get(lx, ly).k, side, (lx - px - 2) / 2.5, -0.5) * 0.9, X, Y, 0.1, 1) : 0));
+      for (const px of [b0 + 1, b1 - 5.5]) {
+        rect(c, px, bt, px + 4.5, -seat, (X, Y, lx, ly) => {
+          const u = (lx - px) / 4.5;
+          if (u < 0.18 || u > 0.82) return P.umber[5]!;
+          return mt(M.wood, face(Math.max(lf.get(lx, ly).k, 0.4), side, (u - 0.5) * 1.4, 0) * 0.8 + grain(lx, ly, 95) * 0.06, X, Y, 0.18, 1);
+        });
+        // Carved antique-gold lotus finial atop each back post
+        rect(c, px - 0.8, bt - 5, px + 5.3, bt, (X, Y, lx, ly) => {
+          const d = Math.hypot((lx - (px + 2.25)) / 2.8, (ly - (bt - 2.3)) / 2.6);
+          if (d > 1) return 0;
+          if (d > 0.78) return P.umber[5]!;
+          return mt(M.gold, face(Math.max(lf.get(lx, ly).k, 0.48), side, (lx - px - 2.25) / 2.5, -0.6) * 0.96, X, Y, 0.04, 1);
+        });
       }
-      rect(c, b0 + 1, bt + 1, b1 - 1, bt + 6, (X, Y, lx, ly) => {
+      // Carved yoke top rail with recessed antique-gold key-fret line & crisp dark contour
+      rect(c, b0 + 1, bt + 1, b1 - 1, bt + 7.5, (X, Y, lx, ly) => {
         const l = lf.get(lx, ly);
-        const carve = Math.sin((lx - b0) * 0.35) * Math.cos((ly - bt) * 0.9) > 0.5;
-        return mt(M.wood, face(l.k, side, 0, ly < bt + 2 ? -0.8 : 0.3) * (carve ? 0.62 : 0.85), X, Y, 0.2, 1);
+        const dy = ly - (bt + 1);
+        if (dy < 1.0 || dy > 5.6) return P.umber[5]!;
+        if (Math.abs(dy - 3.2) < 0.8 && (((lx - b0) % 10) + 10) % 10 < 6) {
+          return mt(M.gold, face(Math.max(l.k, 0.44), side) * 0.82, X, Y, 0.08, 1);
+        }
+        return mt(M.lacq, face(Math.max(l.k, 0.4), side, 0, dy < 2.2 ? -0.8 : 0.3) * 0.66, X, Y, 0.14, 1);
       });
-      for (let sx = b0 + 10; sx < b1 - 8; sx += 9) rect(c, sx, bt + 6, sx + 2, -seat - 6, (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side) * 0.62, X, Y, 0.3, 1));
-      for (const [ax, dir] of [[b0 - 2, 1], [b1 + 2, -1]] as const) {
-        rect(c, Math.min(ax, ax + dir * 8), -seat - 0.2 * H, Math.max(ax, ax + dir * 8), -seat - 0.2 * H + 3, (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side, 0, -0.8) * 0.9, X, Y, 0.2, 1));
-        rect(c, ax - 1, -seat - 0.2 * H + 3, ax + 2, -seat, (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side) * 0.7, X, Y, 0.2, 1));
+      // Contoured vertical rosewood backrest spindles with central bronze ring
+      for (let sx = b0 + 10; sx < b1 - 8; sx += 9) {
+        rect(c, sx - 0.5, bt + 7, sx + 2.8, -seat - 6, (X, Y, lx, ly) => {
+          if (lx < sx + 0.1 || lx > sx + 2.2) return P.umber[5]!;
+          if (Math.abs(ly - (bt + (-seat - 6 - bt) * 0.5)) < 1.6) return P.bronze[2]!;
+          return mt(M.wood, face(Math.max(lf.get(lx, ly).k, 0.38), side) * 0.70, X, Y, 0.22, 1);
+        });
+      }
+      // Carved overhanging scroll armrests with gilded end-caps
+      for (const [ax, dir] of [[b0 - 2.5, 1], [b1 + 2.5, -1]] as const) {
+        const ax0 = Math.min(ax, ax + dir * 9), ax1 = Math.max(ax, ax + dir * 9);
+        rect(c, ax0, -seat - 0.2 * H, ax1, -seat - 0.2 * H + 3.8, (X, Y, lx, ly) => {
+          if (ly < -seat - 0.2 * H + 0.8 || ly > -seat - 0.2 * H + 3.0) return P.umber[5]!;
+          if (Math.abs(lx - ax) < 2.0) return mt(M.bronze, 0.88, X, Y, 0.08, 1);
+          return mt(M.wood, face(Math.max(lf.get(lx, ly).k, 0.42), side, 0, -0.7) * 0.88, X, Y, 0.16, 1);
+        });
+        rect(c, ax - 1.2, -seat - 0.2 * H + 3.5, ax + 2.2, -seat, (X, Y, lx, ly) => {
+          if (lx < ax - 0.4 || lx > ax + 1.4) return P.umber[5]!;
+          return mt(M.wood, face(Math.max(lf.get(lx, ly).k, 0.38), side) * 0.72, X, Y, 0.2, 1);
+        });
       }
     }
-    for (const lx0 of [b0 + 3, b1 - 9]) box(c, lf, side, lx0, -seat + 6, lx0 + 6, -3, M.wood, 87, 0.3, 1, 1);
-    box(c, lf, side, b0 + 2, -seat + 6, b1 - 2, -seat + 12, M.wood, 89, 0.25, 1, 1);
-    rect(c, b0 - 3, -seat, b1 + 3, -seat + 6, (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side, 0, ly < -seat + 1.5 ? -1 : 0.3) * (ly < -seat + 1.5 ? 1.15 : 0.8), X, Y, 0.1, 1));
-    rect(c, b0 + 1, -seat - 6, b1 - 1, -seat, (X, Y, lx, ly) => {
+    // Carved legs w/ dark-lacquer feet, bronze ankle collars & arched cloud apron under the seat
+    for (const [idx, lx0] of ([b0 + 3, b1 - 9.5] as const).entries()) {
+      rect(c, lx0, -seat + 6, lx0 + 6.5, -2.5, (X, Y, lx, ly) => {
+        const u = (lx - lx0) / 6.5;
+        if (u < 0.14 || u > 0.86 || ly > -3.3) return P.umber[5]!;
+        if (ly > -7.5 && ly < -4.2) return mt(M.bronze, face(Math.max(lf.get(lx, ly).k, 0.44), side, (u - 0.5) * 1.4, 0) * 0.94, X, Y, 0.06, 1);
+        return mt(M.wood, face(Math.max(lf.get(lx, ly).k, 0.38), side, (u - 0.5) * 1.2, 0) * 0.78 + grain(lx, ly, 87 + idx, true) * 0.06, X, Y, 0.18, 1);
+      });
+    }
+    rect(c, b0 + 3, -seat + 6, b1 - 3, -seat + 13.5, (X, Y, lx, ly) => {
+      const u = (lx - (b0 + 3)) / Math.max(1, (b1 - 3) - (b0 + 3));
+      const v = (ly - (-seat + 6)) / 7.5;
+      const arch = 0.55 + 0.45 * Math.pow(Math.abs(u - 0.5) * 2, 2.4);
+      if (v > arch) return 0;
+      if (v > arch - 0.16) return P.umber[5]!;
+      if (Math.abs(v - 0.24) < 0.12) return mt(M.gold, face(Math.max(lf.get(lx, ly).k, 0.44), side) * 0.82, X, Y, 0.08, 1);
+      return mt(M.lacq, face(Math.max(lf.get(lx, ly).k, 0.38), side) * 0.56, X, Y, 0.16, 1);
+    });
+    // Molded seat rail with bronze front trim & crisp dark outline
+    rect(c, b0 - 3, -seat, b1 + 3, -seat + 6, (X, Y, lx, ly) => {
+      const v = ly + seat;
+      if (lx < b0 - 2.1 || lx > b1 + 2.1 || v > 5.1) return P.umber[5]!;
+      if (v < 1.6) return mt(M.wood, face(Math.max(lf.get(lx, ly).k, 0.48), side, 0, -1) * 1.15, X, Y, 0.06, 1);
+      if (v < 2.8) return mt(M.bronze, face(Math.max(lf.get(lx, ly).k, 0.44), side) * 0.86, X, Y, 0.08, 1);
+      return mt(M.lacq, face(Math.max(lf.get(lx, ly).k, 0.38), side, 0, 0.3) * 0.62, X, Y, 0.14, 1);
+    });
+    // Plush tufted oxblood-crimson brocade cushion with antique-gold piping
+    rect(c, b0 + 1, -seat - 6.5, b1 - 1, -seat, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
-      const u = (lx - b0) / (b1 - b0), v = (ly + seat + 6) / 6;
-      if ((u < 0.03 || u > 0.97) && v < 0.3) return 0;
-      const tuft = Math.abs(((u * 4) % 1) - 0.5) < 0.04 && v > 0.3 && v < 0.6;
-      return mt(M.verm, face(l.k, side, 0, v < 0.3 ? -0.8 : 0.3) * (tuft ? 0.7 : 0.95), X, Y, 0.05, 1);
+      const u = (lx - b0) / (b1 - b0), v = (ly + seat + 6.5) / 6.5;
+      if ((u < 0.03 || u > 0.97) && v < 0.28) return 0;
+      if (u < 0.025 || u > 0.975 || v < 0.14) return P.umber[5]!;
+      if (v > 0.82) return P.gold[2]!;
+      const tuft = Math.abs(((u * 4) % 1) - 0.5) < 0.04 && v > 0.3 && v < 0.65;
+      return mt(BOARD_VERM, face(Math.max(l.k, 0.42), side, 0, v < 0.32 ? -0.8 : 0.3) * (tuft ? 0.68 : 0.94), X, Y, 0.08, 1);
     });
     {
       const bx = b1 - 9, by = -seat - 6;
       rect(c, bx - 8, by - 14, bx + 8, by, (X, Y, lx, ly) => {
         const u = (lx - bx) / 8, v = (ly - by + 7) / 7;
-        if (Math.hypot(Math.max(0, Math.abs(u) - 0.55) / 0.45, v) > 1) return 0;
-        const band = Math.abs(Math.abs(u) - 0.72) < 0.07;
-        return band ? tn(M.gold, 0.35, X, Y, 0) : mt(SAGE_SILK, face(lf.get(lx, ly).k, side, u * 0.5, v * 0.7) * 0.84, X, Y, 0.12, 1);
+        const d = Math.hypot(Math.max(0, Math.abs(u) - 0.55) / 0.45, v);
+        if (d > 1) return 0;
+        if (d > 0.85) return P.umber[5]!;
+        const band = Math.abs(Math.abs(u) - 0.72) < 0.08;
+        return band ? P.gold[2]! : mt(SAGE_SILK, face(Math.max(lf.get(lx, ly).k, 0.42), side, u * 0.5, v * 0.7) * 0.86, X, Y, 0.12, 1);
       });
     }
     // sculpted carved rosewood & dark-lacquer scholar tea table: molded tabletop lip, curved corner apron
@@ -1691,9 +1794,9 @@ export const nook = definePainter<NookP>("hall.nook", {
         return mt(SONG_CELADON, cyl(Math.max(0.55, lf.get(px, ly).k), u, side) * 0.78, X, Y, 0.2, 0.96);
       });
       rect(c, px + 2.5, top - 6.5, px + 5.2, top - 4.5, (_X, _Y, lx, ly) => (Math.abs((ly - (top - 5.2)) + (lx - (px + 2.5)) * 0.6) < 0.85 ? P.pine[1]! : 0));
-      for (let i = 0; i < 8; i++) {
-        const sy = top - 8 - i * 1.6, sx = cx + Math.sin(i * 0.85) * 1.3;
-        rect(c, sx, sy, sx + 1, sy + 1, (X, Y) => (keep(X, Y, 0.45 - i * 0.04) ? P.stone[1]! : 0));
+      for (let i = 0; i < 6; i++) {
+        const sy = top - 8 - i * 1.8, sx = cx + Math.sin(i * 0.95) * 1.3;
+        if (i % 2 === 0 || i < 3) rect(c, sx, sy, sx + 1, sy + 1, () => (i < 2 ? P.paper[1]! : P.stone[2]!));
       }
     }
   },

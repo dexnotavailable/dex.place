@@ -105,8 +105,9 @@ function tickQuiet(): void {
     lastScrollAt = now;
     quietFrames = 0;
     quietSince = -Infinity;
-  } else if (dt > STALL_FRAME_MS) {
-    // A stalled GPU/main-thread frame NEVER counts as quiet scroll-idle time!
+  } else if (dt > STALL_FRAME_MS && (quietFrames < QUIET_FRAMES_NEEDED || now - lastScrollAt < 180)) {
+    // Only discount stalled frames during the initial post-scroll settle; once scrollY has genuinely held
+    // stationary for >=3 frames and >=180ms, background /tesu/ warming must never pretend the user scrolled again.
     quietFrames = 0;
     quietSince = -Infinity;
   } else {

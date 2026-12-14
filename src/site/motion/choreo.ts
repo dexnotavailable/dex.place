@@ -143,9 +143,9 @@ export function initChoreo(fine: MediaQueryList): void {
         toN(s);
       }
       const n = Math.round(speed.n * 200) / 200;
-      // the idle loops rest while the page moves (styles/choreo.css [data-moving]): release ~260 ms after actual scroll
-      // stops so single-frame hiccups never drop data-moving mid-scroll while Way-4 & side-window life resume cleanly
-      const scrollingNow = dy !== 0 || performance.now() - lastMoveAt < 260 || isScrolling(260);
+      // the idle loops rest while the page moves: release ~260 ms after actual scroll stops, and never re-assert
+      // data-moving on a stationary page (dy === 0 && !moving) when background warming stalls a frame.
+      const scrollingNow = dy !== 0 || performance.now() - lastMoveAt < 260 || (moving && isScrolling(260));
       if (scrollingNow !== moving) { moving = scrollingNow; root.toggleAttribute("data-moving", scrollingNow); }
       const going = scrollingNow || n !== 0;
       const px = ptr ? ptr.x : 0, py = ptr ? ptr.y : 0;

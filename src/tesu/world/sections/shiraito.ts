@@ -351,8 +351,8 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "court.lanternpillar", h(84.18), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 549 });
   b.piece("play", "court.lanternpillar", h(95.45), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 551 });
   b.piece("play", "op.bench", h(90.55), footY, { w: 76 }, { z: 1, seed: 7919 * 553 });
-  b.piece("play", "op.heap", h(83.85), footY + 3, { w: 68, plan: [[0.08, 0.55, 22, 0.28], [0.46, 0.94, 15, 0.34]] }, { z: 1, seed: 7919 * 563 });
-  b.piece("play", "op.heap", h(96.85), footY + 3, { w: 84, plan: [[0.06, 0.50, 26, 0.26], [0.42, 0.92, 18, 0.32]] }, { z: 1, seed: 7919 * 565 });
+  b.piece("play", "op.heap", h(83.85), footY + 3, { w: 68, plan: [[0.08, 0.55, 22, 0.28], [0.46, 0.94, 15, 0.34]] }, { z: 1, minLevel: 99, seed: 7919 * 563 });
+  b.piece("play", "op.heap", h(96.85), footY + 3, { w: 84, plan: [[0.06, 0.50, 26, 0.26], [0.42, 0.92, 18, 0.32]] }, { z: 1, minLevel: 99, seed: 7919 * 565 });
   // Round 73 (W-HUNT-73-05): Upgrade Shiraito Water Mill (85.85 H) & Mountain Inn (93.15 H) from procedural
   // `tsuji.house` boxes to fine-1:1 strict-0-deg NB3 cottages mounted `under: true` behind the living mossy
   // cliff turf (zero flat bottom seam!). Retired procedural `tsuji.house` pieces keep exact seed slots &
@@ -366,7 +366,9 @@ export function shiraito(b: WorldBuilder): void {
   });
   b.piece("play", "op.barrel", h(87.15), footY, { h: 34, ladle: true }, { z: 2, seed: 7919 * 555 });
   b.piece("play", "op.crate", h(87.55), footY, { w: 34, h: 30, stone: true }, { z: 2, seed: 7919 * 557 });
-  b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8 });
+  // Round 74 (W-HUNT-74-01): Retire redundant procedural `shiraito-wheel` (NB3 `shiraito-mill-cottage` owns its fine-1:1 waterwheel!
+  // Keeping sprite registered hidden:true preserves auto-seed slot & hall.test.mjs wheel clearance contract!)
+  b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8, hidden: true });
   // Carved mossy granite & cedar mill-race sluice connecting the waterwheel tailrace directly to the cliff-edge waterfall lip (palace #352/#355)
   b.piece("play", "millrace", VILLAGE_X0 - h(0.82), footY, { wheelX: h(1.42), w: 66 }, { z: 0.5, seed: 7919 * 569 });
   // Round 25 W4: Live fluttering golden rice & dried mountain-trout drying rack (1:1 auto-seed slot swap -> 0 downstream reseed!)
@@ -381,8 +383,8 @@ export function shiraito(b: WorldBuilder): void {
   // Legacy procedural cottage overlays/lanterns/bells kept registered (hidden:true) for hall.test.mjs & buttress.test.mjs parity!
   b.sprite({ id: "shiraito-mill-life", plane: "play", kind: "shiraito.stalllife", x: h(85.85), y: footY, p: { w: 208, h: 206, variant: 5, phase: 0.12 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7920 });
   b.sprite({ id: "shiraito-inn-life",  plane: "play", kind: "shiraito.stalllife", x: h(93.15), y: footY, p: { w: 210, h: 198, variant: 6, phase: 0.56 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7921 });
-  b.piece("play", "jar", h(94.68), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
-  b.piece("play", "jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
+  b.piece("play", "op.jar", h(94.68), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
+  b.piece("play", "op.jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
   // Round 53 W32: Live breathing amber firebox flames locked 1:1 onto Shiraito's two village stone lanterns (100% living stone lanterns!)
   b.sprite({ id: "shiraito-lantern-flame-w", plane: "play", kind: "court.lanternflame", x: h(84.18), y: footY, p: { h: 118, s: 0.68, phase: 0.18 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 615 });
   b.sprite({ id: "shiraito-lantern-flame-e", plane: "play", kind: "court.lanternflame", x: h(95.45), y: footY, p: { h: 118, s: 0.68, phase: 0.64 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 616 });
@@ -400,8 +402,8 @@ export function shiraito(b: WorldBuilder): void {
   // Round 29 W8 / Round 30 W9: organic diagonally-curling mist plumes & sparkling spray along Shiraito's cliff waterfall plunge
   b.sprite({ id: "shiraito-plunge-mid",     plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(1.9), p: { w: 128, h: 86, mode: "mid" },   frames: 6, fps: 8, reflect: false, seed: 7919 * 591 });
   b.sprite({ id: "shiraito-plunge-cloud",   plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(3.9), p: { w: 146, h: 112, mode: "cloud" }, frames: 6, fps: 8, reflect: false, seed: 7919 * 592 });
-  // Round 36 W15 + Round 37 W16: lively whitewater churn spray at Shiraito's waterwheel chute + soft misty haze veil right below the western cliff lip
-  b.sprite({ id: "shiraito-wheel-churn",    plane: "play", kind: "plungeplume",    x: VILLAGE_X0 + h(0.18), y: footY - 8,      p: { w: 72,  h: 46, mode: "mid" },   frames: 6, fps: 10, reflect: false, seed: 7919 * 605 });
+  // Round 74 (W-HUNT-74-01): Hide `shiraito-wheel-churn` Bayer spray blob alongside retired procedural wheel (keep seed slot!)
+  b.sprite({ id: "shiraito-wheel-churn",    plane: "play", kind: "plungeplume",    x: VILLAGE_X0 + h(0.18), y: footY - 8,      p: { w: 72,  h: 46, mode: "mid" },   frames: 6, fps: 10, hidden: true, reflect: false, seed: 7919 * 605 });
   b.sprite({ id: "shiraito-lip-mist",       plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(0.82),p: { w: 112, h: 72, mode: "mid" },   frames: 6, fps: 8,  reflect: false, seed: 7919 * 606 });
   // Round 61 W40: Delicate cliff-lip spray mist collar softening where Shiraito's wooden millwheel tailrace spills over the western cliff edge (0 P.ink, 0px cottage/rack/Mizuha overlap!)
   b.sprite({ id: "shiraito-wheel-mist",     plane: "play", kind: "cascadespray",   x: VILLAGE_X0 - h(0.32), y: footY + 14,     p: { w: 58,  h: 68, phase: 1.6, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 620 });

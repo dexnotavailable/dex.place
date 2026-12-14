@@ -1202,9 +1202,17 @@ export const shore = definePainter<ShoreP>("op.shore", {
         }
       }
     }
-    // (round 3) its skin: crowns of leaf clusters (warmer than the far woods: P4), never balls
+    // (round 3 + Round 74 W-HUNT-74-05 #3) organic multi-scale alpine scrub crowns (`soft = 0.72` kills concentric
+    // puffball domes, replacing round ball-shading halos with jagged layered leaf blotches & dark pockets!)
     const TH = [P.moss[2]!, P.moss[3]!, P.moss[4]!, P.moss[5]!, P.pine[1]!, P.pine[2]!, P.pine[3]!];
-    for (const [x, y, R, v] of th) if (v > 0.55) crown(c, x, y, R * 1.1, seed + Math.round(x * 13 + y * 7), TH, 2.4 + (1 - v) * 1.5);
+    for (const [x, y, R, v] of th) if (v > 0.55) crown(c, x, y, R * 1.05, seed + Math.round(x * 13 + y * 7), TH, 2.3 + (1 - v) * 1.4, Infinity, 0.72);
+    if (d >= 0.3) {
+      for (let i = 0; i < 24; i++) {
+        const sx = 24 + r() * 150, H = heapH(sx);
+        if (H < 18) continue;
+        grass(c, sx, -walkAt(sx) - H * (0.72 + 0.22 * r()) + 2, 5 + r() * 9, (r() - 0.5) * 1.2, (r() - 0.45) * 1.4, r());
+      }
+    }
     // (art loop round 3) the shore itself: limestone chunks stepping down into the water at
     // different heights and depths (Dex's chunk sketch; the top half of round-3/gen/g4): the bank's
     // back blocks carry the walk line on their tops under a cap of turf, nearer and lower blocks
@@ -1241,7 +1249,9 @@ export const shore = definePainter<ShoreP>("op.shore", {
     }
     // the bank's blocks, carrying the walk line on their tops under a cap of turf: each its own
     // block (a joint, a notch where they meet), the nearer, lower ones standing in front
-    const A1: LimeChunk = { x0: -170, x1: e * 0.15, top: top(0), foot: 6, topAt: (x) => top(x) + 0.6 + Math.max(0, x - e * 0.12) * 0.25, z: 0.4, cap: 3, water: 0, shade: 0.07, seed: seed + 41 };
+    // (Round 74 W-HUNT-74-05 #3) Keep A1 strictly where the west shore meets the lake (x0 = -28, water: undefined)
+    // so NO 180px ruler-straight dark horizontal bar or cyan waterline ticks paste across dry op.rock cliff at 37.8 H!
+    const A1: LimeChunk = { x0: -28, x1: e * 0.15, top: top(0), foot: 6, topAt: (x) => top(x) + 0.6 + Math.max(0, x - e * 0.12) * 0.25, z: 0.4, cap: 3, shade: 0.05, seed: seed + 41 };
     const A2: LimeChunk = { x0: e * 0.145, x1: e * 0.4, top: top(e * 0.3), foot: 6, topAt: (x) => top(x) + 0.6 + Math.max(0, e * 0.17 - x) * 0.3, z: 0.24, cap: 3, water: 0, shade: 0.07, seed: seed + 43 };
     const A3: LimeChunk = { x0: e * 0.395, x1: e * 0.71, top: top(e * 0.5), foot: 6, topAt: (x) => top(x) + 1.2, z: 0.34, cap: 3, water: 0, shade: 0.07, seed: seed + 44 };
     // (round 5, the critic: "loaves on one ruled base") B tips hard toward the water
@@ -1363,7 +1373,8 @@ export const shore = definePainter<ShoreP>("op.shore", {
         for (let k = 0; k < n; k++) grass(c, gx + (r() - 0.5) * 5, -H + 1, 4 + r() * 12, (r() - 0.5) * 0.6, (r() - 0.45) * 1.1, r() * 0.7);
       }
     };
-    shelf(-120, e * 0.1, 12 + 4 * r(), seed + 71);
+    // (Round 74 W-HUNT-74-05 #3) Start western toe shelf at x = -14 (not -120) so dry cliff rock stays clean
+    shelf(-14, e * 0.1, 12 + 4 * r(), seed + 71);
     shelf(e * 0.22, e * 0.42, 17 + 4 * r(), seed + 72);
     shelf(e * 0.5, e * 0.61, 8 + 3 * r(), seed + 73);
     // stones half sunk in front, in a loose group: each a small chunk with its wet band and line
@@ -1585,7 +1596,7 @@ export const scree = definePainter<ScreeP>("op.scree", {
     ];
     const ks: LimeChunk[] = plan.map(([a, q, bs, hs, tl, z, sh], i) => {
       const base = D * bs, x0 = W * a + (r() - 0.5) * 6, x1 = W * q + (r() - 0.5) * 6;
-      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh + 0.06, cap: i % 3 === 1 ? 1.5 : 2.5 + r() * 2.2, water: base, round: i % 2 ? 0.68 : 0.45, flat: i === 4, seed: seed + 100 + i * 17 };
+      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh * 0.45 + 0.02, cap: i % 3 === 1 ? 1.5 : 2.5 + r() * 2.2, water: base, round: i % 2 ? 0.68 : 0.45, flat: i === 4, seed: seed + 100 + i * 17 };
     });
     // stones half sunk off the west sides, in the open water
     for (const [a, bs, sw, sh] of [[-0.3, 0.08, 13, 5], [-0.27, 0.36, 9, 4], [-0.36, 0.84, 16, 6]] as const) {
@@ -1604,7 +1615,7 @@ export const scree = definePainter<ScreeP>("op.scree", {
     ];
     const tk: LimeChunk[] = tplan.map(([a2, q2, bs, hh, tl], i) => {
       const base = D * bs, x0 = W * a2 + (r() - 0.5) * 4, x1 = W * q2 + (r() - 0.5) * 4;
-      return { x0, x1, top: base - hh * (0.85 + 0.3 * r()), foot: base + 3, tilt: tl, z: 0.3 + 0.1 * (i % 2), shade: 0.26, cap: i % 2 === 0 ? 1 + r() * 1.5 : 0, water: base, round: 0.55, seed: seed + 300 + i * 13 };
+      return { x0, x1, top: base - hh * (0.85 + 0.3 * r()), foot: base + 3, tilt: tl, z: 0.3 + 0.1 * (i % 2), shade: 0.10, cap: i % 2 === 0 ? 1 + r() * 1.5 : 0, water: base, round: 0.55, seed: seed + 300 + i * 13 };
     });
     // (round 7) the talus they lie in, under everything; the blocks standing on it are dry at the
     // foot (a crevice of shadow there), the ones out in the water keep their wet band and reflection
@@ -1835,7 +1846,7 @@ export const heap = definePainter<HeapP>("op.heap", {
     const C = P.cloud;
     const ks: LimeChunk[] = p.plan.map(([a, q, t, z], i) => {
       const x0 = W * a + (r() - 0.5) * 4, x1 = W * q + (r() - 0.5) * 4;
-      return { x0, x1, top: -t * (0.94 + 0.12 * r()), foot: 3, tilt: (r() - 0.5) * 0.22, z, shade: z < 0.6 ? 0.16 : 0.08, cap: z < 0.6 ? 4 + 3 * r() : 2.5 + 2.5 * r(), water: 0, round: 0.65, haze: clamp(hz * (1.2 - z * 0.8), 0, 0.45), seed: seed + 100 + i * 17 };
+      return { x0, x1, top: -t * (0.94 + 0.12 * r()), foot: 3, tilt: (r() - 0.5) * 0.22, z, shade: z < 0.6 ? 0.08 : 0.04, cap: z < 0.6 ? 4 + 3 * r() : 2.5 + 2.5 * r(), water: 0, round: 0.65, haze: clamp(hz * (1.2 - z * 0.8), 0, 0.45), seed: seed + 100 + i * 17 };
     });
     // back to front by how far forward each stands, each casting on the ones behind it
     const order = ks.map((_, i) => i).sort((i, j) => ks[i]!.z - ks[j]!.z);
@@ -1871,7 +1882,11 @@ export const heap = definePainter<HeapP>("op.heap", {
         const gx = k.x0 + (k.x1 - k.x0) * (0.1 + 0.8 * rr());
         for (let q = 0, nq = 3 + Math.floor(rr() * 4); q < nq; q++) grass(c, gx + (rr() - 0.5) * 4, chunkTop(k, gx) + 1.2, 2 + rr() * 4, (rr() - 0.5) * 1.3, (rr() - 0.4) * 1.2, rr());
       }
-      if (rr() < 0.35 && k.x1 - k.x0 > 14) bush(c, k.x0 + (k.x1 - k.x0) * (0.2 + 0.6 * rr()), chunkTop(k, (k.x0 + k.x1) / 2) + 1, 3 + rr() * 4, k.seed + 9);
+      // (Round 74 W-HUNT-74-05 #3) Replace tiny lollipop bush stamp with seam-hugging alpine grass tufts
+      if (rr() < 0.35 && k.x1 - k.x0 > 14) {
+        const bx = k.x0 + (k.x1 - k.x0) * (0.2 + 0.6 * rr()), by = chunkTop(k, (k.x0 + k.x1) / 2) + 1;
+        for (let b2 = 0; b2 < 4; b2++) grass(c, bx + (b2 - 1.5) * 1.6, by, 2.5 + rr() * 4.5, (b2 - 1.5) * 0.28, (rr() - 0.45) * 0.9, rr());
+      }
     }
   },
 });

@@ -1013,16 +1013,16 @@ export function limeChunk(c: PaintCtx, k: LimeChunk, casters: LimeChunk[] = []):
         b.set(x, y, mDepth > 0.72 ? P.pine[2]! : mDepth > 0.52 ? P.moss[6]! : mDepth > 0.34 ? P.moss[5]! : P.moss[4]!);
         continue;
       }
-      // (Round 73 W-HUNT-73-04) Unified 1:1 stratified cool-limestone grain matching op.rock & wpass-hero-crag-pine
-      // (replaces hard 1px black box outlines & coarse slab rectangles with diagonal cleavage planes!)
-      const strata = face(lx * 1.08 + s0 * 1.3, ly * 1.08, Math.max(0, s), { col: 15, bed: 26, veg: 0.28, shade: 0.04 }, s0, c.d);
+      // (Round 73+74 W-HUNT-74-05 #3) Unified 1:1 stratified cool-limestone grain matching op.rock & wpass-hero-crag-pine
+      // (higher strata & cleavage contrast keeps East Cove scree/heap columns crisply striated instead of flat #3c4545 slabs!)
+      const strata = face(lx * 1.08 + s0 * 1.3, ly * 1.08, Math.max(0, s), { col: 15, bed: 26, veg: 0.28, shade: 0.03 }, s0, c.d);
       const tex = sampleSlabGrain(lx * 1.25, ly * 1.25, s0 & 31, (s0 >> 5) & 31, s0, c.d);
-      const diagStrata = (vnoise((lx * 0.86 + ly * 0.52) / 13, (ly * 0.86 - lx * 0.38) / 6.5, s0 + 29) - 0.48) * 0.28;
+      const diagStrata = (vnoise((lx * 0.86 + ly * 0.52) / 13, (ly * 0.86 - lx * 0.38) / 6.5, s0 + 29) - 0.48) * 0.34;
       // (the sun stands beyond the lake: a face toward us is in its own shade, its top and its
       // upper-left rim catch the light)
-      let t = 0.66 - 0.32 * k.z + (k.shade ?? 0) + (strata.t - 0.48) * 0.52 + (tex.t - 0.50) * 0.22 + diagStrata;
+      let t = 0.58 - 0.30 * k.z + (k.shade ?? 0) + (strata.t - 0.48) * 0.62 + (tex.t - 0.50) * 0.20 + diagStrata;
       // Soft natural right/bottom stone turn instead of stamped 1px black box outline
-      if (sb - lx < 1.35 || (k.water === undefined && F - ly < 1.15)) t += 0.26;
+      if (sb - lx < 1.35 || (k.water === undefined && F - ly < 1.15)) t += 0.22;
       // deep crevice shadow tucked beneath the draping moss overhang, then sunlit stone bevel below
       if (cap > 0 && s < hem + 1.8) t = Math.max(t + 0.24, 0.78);
       else if (s < hem + (cap > 0 ? 3.4 : 2.0)) t -= 0.34;

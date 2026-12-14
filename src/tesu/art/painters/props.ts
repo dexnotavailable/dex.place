@@ -155,53 +155,62 @@ export interface PostP {
 /** A weathered timber lantern post on a carved stone plinth, with curved knee brace, bronze collars & iron hook. */
 export const lanternpost = definePainter<PostP>("lanternpost", {
   bounds(p) {
-    return [-14, -p.h - 10, (p.arm ?? 40) + 10, 2];
+    return [-16, -p.h - 16, (p.arm ?? 40) + 14, 2];
   },
   paint(c, p) {
+    // Round 74 (W-HUNT-74-06): Carved vermilion-lacquer & bronze imperial temple lantern standard on tiered cool-slate drum plinth!
     const arm = p.arm ?? 40;
-    // chamfered weathered stone plinth base with subtle dark moss
-    fill(c, -12, -16, 12, 0, (x, y, u, v) => {
-      if (v < 0.18 && (u < 0.12 || u > 0.88)) return 0;
-      if (u < 0.06 || u > 0.94 || v > 0.92) return P.karst[7]!;
-      if (v < 0.22) return u < 0.55 ? P.stone[1]! : P.stone[3]!;
-      if (v > 0.72 && ((hash(Math.floor(x / 2), Math.floor(y / 2), c.seed + 5) > 0.62))) return P.pine[3]!;
-      const grain = (hash(Math.floor(x / 3), Math.floor(y / 3), c.seed + 3) - 0.5) * 0.16;
-      return tone(P.stone, Math.min(0.92, Math.max(0.22, (u < 0.35 ? 0.36 : u < 0.72 ? 0.54 : 0.74) + grain)), x, y, 0.22);
+    // 1. Two-tier chamfered cool-granite octagonal drum plinth with mossy base & bronze collar socket
+    fill(c, -14, -20, 14, 0, (x, y, u, v) => {
+      const tier = v < 0.45 ? 0 : 1;
+      const pad = tier === 0 ? 0.16 : 0.0;
+      if (u < pad || u > 1 - pad) return 0;
+      const tu = (u - pad) / Math.max(0.1, 1 - 2 * pad);
+      if (tu < 0.08 || tu > 0.92 || v > 0.92 || Math.abs(v - 0.45) < 0.06) return P.karst[8]!;
+      if (v < 0.12 || (v > 0.48 && v < 0.56)) return tu < 0.55 ? P.karst[1]! : P.karst[3]!;
+      if (v > 0.74 && hash(Math.floor(x / 2), Math.floor(y / 2), c.seed + 5) > 0.64) return P.pine[3]!;
+      const grain = (hash(Math.floor(x / 3), Math.floor(y / 3), c.seed + 3) - 0.5) * 0.14;
+      return tone(P.karst, Math.min(0.88, Math.max(0.22, (tu < 0.34 ? 0.34 : tu < 0.70 ? 0.52 : 0.72) + grain)), x, y, 0);
     });
-    // vertical weathered cedar shaft with dark contour, grain & bronze strap bands
-    fill(c, -6, -p.h - 4, 6, -15, (x, y, u, v) => {
+    // 2. Sculpted crimson-lacquered shaft with forged bronze base/mid/head collar bands & subtle gold bead trim
+    fill(c, -6.5, -p.h - 4, 6.5, -19, (x, y, u, v) => {
       if (u < 0.12 || u > 0.88) return P.umber[5]!;
       const ly = c.ly(y + 0.5);
-      // antique bronze mounting collars near base and top arm joint
-      if (Math.abs(ly + 24) < 2.2 || Math.abs(ly + p.h - 10) < 2.2) {
-        return tone(P.bronze, u < 0.4 ? 0.24 : u < 0.75 ? 0.52 : 0.78, x, y, 0.22);
+      const isCollar = Math.abs(ly + 25) < 3.0 || Math.abs(ly + p.h * 0.5) < 2.6 || Math.abs(ly + p.h - 10) < 3.0;
+      if (isCollar) {
+        if (Math.abs(ly + 25) > 2.2 || Math.abs(ly + p.h - 10) > 2.2) return P.gold[1]!;
+        return tone(P.bronze, u < 0.38 ? 0.22 : u < 0.72 ? 0.50 : 0.78, x, y, 0);
       }
-      const grain = (hash(Math.floor(x / 2), Math.floor(y / 6), c.seed + 9) - 0.5) * 0.14;
-      const eaveShade = v < 0.08 ? 0.18 : 0;
-      return tone(P.timber, Math.min(0.95, Math.max(0.22, (u < 0.38 ? 0.34 : u < 0.72 ? 0.54 : 0.76) + grain + eaveShade)), x, y, 0.22);
+      const grain = (hash(Math.floor(x / 2), Math.floor(y / 6), c.seed + 9) - 0.5) * 0.12;
+      const eaveShade = v < 0.08 ? 0.16 : 0;
+      return tone(P.red, Math.min(0.95, Math.max(0.18, (u < 0.36 ? 0.26 : u < 0.70 ? 0.48 : 0.74) + grain + eaveShade)), x, y, 0);
     });
-    // small sloped timber cap atop the post
-    fill(c, -9, -p.h - 9, 9, -p.h - 3, (x, y, u, v) => {
-      if (v < 0.35 && (u < 0.18 || u > 0.82)) return 0;
-      if (u < 0.08 || u > 0.92 || v > 0.82) return P.umber[5]!;
-      return tone(P.lacquer, v < 0.4 ? 0.34 : 0.64, x, y, 0.22);
+    // 3. Upturned jade-tile & gold-lotus finial cap atop the lantern post
+    fill(c, -11, -p.h - 14, 11, -p.h - 3, (x, y, u, v) => {
+      const arch = Math.abs(u - 0.5) * 2;
+      if (v < 0.30 && arch > 0.28) return 0;
+      if (v < 0.55 && arch > 0.65) return 0;
+      if (v < 0.30) return P.gold[arch < 0.12 ? 0 : 2]!;
+      if (v > 0.84 || arch > 0.90) return P.umber[5]!;
+      return tone(P.jade, v < 0.58 ? 0.30 + arch * 0.24 : 0.56 + arch * 0.20, x, y, 0);
     });
-    // carved curved timber knee brace cradling the horizontal arm
-    const bLen = Math.min(22, arm * 0.55);
-    fill(c, 5, -p.h, 5 + bLen, -p.h + bLen, (x, y, u, v) => {
-      const diag = u + v;
-      if (diag < 0.76 || diag > 1.18) return 0;
-      if (diag < 0.84 || diag > 1.10) return P.umber[5]!;
-      return tone(P.timber, diag < 0.98 ? 0.40 : 0.68, x, y, 0.22);
+    // 4. Carved curved bronze-inlaid cloud-scroll knee brace supporting the horizontal arm
+    const bLen = Math.min(24, arm * 0.58);
+    fill(c, 5.5, -p.h, 5.5 + bLen, -p.h + bLen, (x, y, u, v) => {
+      const curve = u * u + v * v;
+      if (curve < 0.48 || curve > 0.88) return 0;
+      if (curve < 0.55 || curve > 0.81) return P.umber[5]!;
+      return tone(P.bronze, curve < 0.68 ? 0.32 : 0.62, x, y, 0);
     });
-    // horizontal timber arm with upturned carved tip & wrought-iron hanging ring
-    fill(c, -5, -p.h - 6, arm + 6, -p.h, (x, y, u, v) => {
-      if (v < 0.14 || v > 0.86 || u > 0.94) return P.umber[5]!;
-      if (u > 0.84) return tone(P.bronze, v < 0.45 ? 0.28 : 0.62, x, y, 0.22);
-      const grain = (hash(Math.floor(x / 5), Math.floor(y / 2), c.seed + 11) - 0.5) * 0.12;
-      return tone(P.timber, Math.min(0.95, Math.max(0.18, (v < 0.36 ? 0.28 : v < 0.72 ? 0.50 : 0.72) + grain)), x, y, 0.22);
+    // 5. Carved crimson-and-bronze horizontal crane arm with upturned scroll tip & wrought-iron hanging ring
+    fill(c, -5, -p.h - 6.5, arm + 8, -p.h + 0.5, (x, y, u, v) => {
+      if (u > 0.92 && v > 0.55) return 0;
+      if (v < 0.14 || v > 0.86 || u > 0.95) return P.umber[5]!;
+      if (u > 0.82) return tone(P.gold, v < 0.45 ? 0.24 : 0.58, x, y, 0);
+      const grain = (hash(Math.floor(x / 5), Math.floor(y / 2), c.seed + 11) - 0.5) * 0.10;
+      return tone(P.red, Math.min(0.92, Math.max(0.18, (v < 0.34 ? 0.26 : v < 0.70 ? 0.48 : 0.72) + grain)), x, y, 0);
     });
-    fill(c, arm - 1.5, -p.h, arm + 1.5, -p.h + 9, (_x, _y, u) => (u < 0.5 ? P.lacquer[2]! : P.ink[0]!));
+    fill(c, arm - 1.5, -p.h, arm + 1.5, -p.h + 9, (_x, _y, u) => (u < 0.5 ? P.gold[2]! : P.ink[0]!));
   },
 });
 

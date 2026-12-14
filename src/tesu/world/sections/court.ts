@@ -45,8 +45,8 @@ export function court(b: WorldBuilder): void {
   // from the arm (break the post and the lantern falls: the support rule)
   // (hall loop round 3, W1-2: the ring runs on to 189.2 H now, so they stand past its east end, the post where the
   // stone lantern pillar stood, the jars by the bench; they stood in the ring's east end, 185.7-190.2 H)
-  b.prop({ id: "court-jar-1", kind: "jar", p: { h: 30, glaze: "ink" }, x: h(190.72), y: Y, cls: "cosmetic", material: "clay" });
-  b.prop({ id: "court-jar-2", kind: "jar", p: { h: 24, glaze: "celadon" }, x: h(191.02), y: Y, cls: "cosmetic", material: "clay", pieces: 3 });
+  b.prop({ id: "court-jar-1", kind: "op.jar", p: { h: 30, glaze: "ink" }, x: h(190.72), y: Y, cls: "cosmetic", material: "clay" });
+  b.prop({ id: "court-jar-2", kind: "op.jar", p: { h: 24, glaze: "celadon" }, x: h(191.02), y: Y, cls: "cosmetic", material: "clay", pieces: 3 });
   b.prop({ id: "court-post", kind: "lanternpost", p: { h: 190, arm: 44 }, x: h(190.3) - 22, y: Y, cls: "cosmetic", material: "wood", hp: 2, pieces: 5 });
   b.prop({ id: "court-lantern", kind: "paperlantern", p: { r: 15 }, x: h(190.3) + 22, y: Y - 190, cls: "cosmetic", material: "paper", on: "court-post", hangs: true, pieces: 3 });
 

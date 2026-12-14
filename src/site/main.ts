@@ -95,7 +95,15 @@ const steps: [string, () => void][] = [
     checkEarlyCovered();
     window.addEventListener("scroll", checkEarlyCovered, { passive: true });
     void afterMark().then(() => window.removeEventListener("scroll", checkEarlyCovered));
-    afterMark().then(() => import("./motion/sky.ts")).then((m) => m.initSky(reduced), failed("sky"));
+    const anyWinInView = (): boolean => {
+      const vh = window.innerHeight || 1;
+      for (const el of document.querySelectorAll<HTMLElement>("[data-window]")) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom > 0 && r.top < vh) return true;
+      }
+      return false;
+    };
+    afterMark().then(() => import("./motion/sky.ts")).then((m) => (isScrolling(180) && !anyWinInView() ? whenScrollIdle(180).then(() => m.initSky(reduced)) : m.initSky(reduced)), failed("sky"));
     const decodeShots = (): void => {
       // Pre-decode eager home hero/card/banner WebPs off-thread while calm so Chromium's GPU image decode cache never stalls scroll
       for (const im of document.querySelectorAll<HTMLImageElement>(".dlf__shot, .cart__shot, .pban__img, .pban__back")) {

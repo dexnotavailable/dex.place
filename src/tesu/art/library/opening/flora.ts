@@ -879,17 +879,17 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         if (ly > foot) continue;
         // the wall's ends: built into the rock, each course stopping at its own place
         const ci = courses.findIndex((v) => v > ly) - 1;
-        const endL = -14 + (ci >= 0 ? 9 * hash1(ci, seed + 6) : -6), endR = W + 14 - (ci >= 0 ? 9 * hash1(ci, seed + 7) : -6);
+        const endL = -14 + (ci >= 0 ? 9 * hash1(ci, seed + 6) : -6), endR = W + 24 - (ci >= 0 ? 7 * hash1(ci, seed + 7) : -6);
         if (lx < endL || lx > endR) continue;
-        if (ly < 1.3 / d) { b.set(x, y, P.stone[0]!); continue; }
-        // the coping: a heavy course of long slabs, its lip lit, a shadow under its overhang
+        if (ly < 1.3 / d) { b.set(x, y, P.karst[1]!); continue; }
+        // the coping: cool weathered slate-limestone slabs (zero warm tan clash!)
         if (ly < 7) {
           const k = Math.floor((lx + 3) / 34 + hash1(Math.floor((lx + 3) / 34), seed + 2) * 0.3);
           const joint = ((lx + 3) % 34 + 34) % 34 < 1.1 / d;
-          b.set(x, y, joint ? P.stone[5]! : tone(P.stone, ly < 3 ? 0.1 : 0.34 + 0.1 * hash1(k, seed), x, y, 0));
+          b.set(x, y, joint ? P.karst[7]! : tone(P.karst, ly < 3 ? 0.16 : 0.34 + 0.1 * hash1(k, seed), x, y, 0));
           continue;
         }
-        if (ly < 10) { b.set(x, y, ly < 8.2 ? P.stone[6]! : P.stone[5]!); continue; }
+        if (ly < 10) { b.set(x, y, ly < 8.2 ? P.karst[8]! : P.karst[7]!); continue; }
         const c0 = courses[Math.max(0, ci)]!, c1 = courses[Math.max(0, ci) + 1] ?? c0 + 14;
         const ch = c1 - c0, sy = ly - c0;
         // a footing course of bigger, rougher stones just above the rock
@@ -939,9 +939,12 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         // moss where water sits: in the joints near the foot, and along the joint under the coping
         const nearFoot = foot - ly < 20 + 10 * vnoise1(lx / 21, seed + 15);
         if ((hj || vj) && (nearFoot || ci === 0) && vnoise(lx / 5, ly / 3, seed + 16) > (nearFoot ? 0.36 : 0.58)) { b.set(x, y, nearFoot ? P.pine[3]! : P.moss[5]!); continue; }
-        // Unified weathered warm-neutral limestone (P.stone + subtle cool P.karst weathering; ZERO P.earth brown checkerboard!)
-        const ramp = (hj || vj) ? P.karst : (sk < 0.22 && t > 0.46 ? P.karst : P.stone);
-        b.set(x, y, tone(ramp, clamp(t, 0.16, 0.97), x, y, 0.16));
+        // Round 74 (W-HUNT-74-05 #2): Unified cool weathered slate-limestone ashlar with crisp solid 1px mortar seams (ZERO 4x4 black Bayer mortar squares!)
+        if (hj || vj) {
+          b.set(x, y, P.karst[8]!);
+          continue;
+        }
+        b.set(x, y, tone(P.karst, clamp(t, 0.16, 0.88), x, y, 0));
       }
     }
     // where masonry meets rock: a wedge of rubble and soil along the foot, moss and grass on it

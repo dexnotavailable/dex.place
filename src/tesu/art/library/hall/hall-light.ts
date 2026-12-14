@@ -16,7 +16,6 @@
 import { definePainter } from "../../painter.ts";
 import { BACK_LANTERNS, HALL, HALL_LANTERNS, HALL_LIGHT, SERVICE_LAMPS, SHAFT } from "./lights.ts";
 import { clamp, hash, vnoise, type At } from "./kit.ts";
-import { bayer4 } from "../../raster.ts";
 import { amberLut, chain2, dayLut, lut, lutChain, poolLut, tint } from "./tint.ts";
 import { BAY as ROOF_BAY } from "./roof.ts";
 import { UP, UPPER_KINDS, loftLampFrac, loftOpening } from "./upper.ts";
@@ -171,11 +170,10 @@ export const hallLight = definePainter<HallLightP>("hall.light", {
       }
       // --- the room: the shell sinks into the cool dark, the lights' pools lift it
       let shade = 0;
-      // (round 5, W2-j) long organic feathering across the height steps (1.5 H span + slow noise) so no ruled
-      // horizontal cut-off ever appears across the end shells or columns at y ~380
-      const sd = (bayer4(X, Y) - 0.5) * 1.4 * H + (vnoise(wx * 0.015, wy * 0.015, 13) - 0.5) * 0.6 * H;
-      if (wy < FY - 10.6 * H + sd) shade = 1;
-      if (wy < FY - 13.2 * H + sd) shade = 2;
+      // Round 74 (W-HUNT-74-04): Organic multi-octave noise height steps lifted cleanly above 2F Gallery art frames (ZERO 4x4 Bayer checkerboard!)
+      const sd = (vnoise(wx * 0.015, wy * 0.015, 13) - 0.5) * 0.72 * H + (vnoise(wx * 0.055, wy * 0.04, 29) - 0.5) * 0.18 * H;
+      if (wy < FY - 11.8 * H + sd) shade = 1;
+      if (wy < FY - 14.2 * H + sd) shade = 2;
       // the roof over the tie beam: the coffers and rafters fall away into the dark
       // (the skylight's well stays as bright as the day in it)
       // (integration, round 1: graded, so the coffers just over the beam still read as the roof falling
@@ -204,18 +202,17 @@ export const hallLight = definePainter<HallLightP>("hall.light", {
       // occlusion beneath 1F services & 2F display screens!
       if (p.play && wy <= FY + 1) {
         const soffitY = p.gallery + 0.62 * H;
-        // 1. Overhang cast shadow directly beneath the Long Gallery floor beam onto 1F wall & service tops
-        if (wx > HALL.x0 + 2.6 * H && wx < HALL.x0 + 23.8 * H && wy > soffitY && wy < soffitY + 0.34 * H) {
-          const ov = (wy - soffitY) / (0.34 * H);
-          if (ov < 0.58 || bayer4(X, Y) < (1 - ov) / 0.42) shade = Math.max(shade, 1);
+        // 1. Overhang cast shadow directly beneath the Long Gallery floor beam onto 1F wall & service tops (ZERO 4x4 Bayer!)
+        if (wx > HALL.x0 + 2.6 * H && wx < HALL.x0 + 23.8 * H && wy > soffitY && wy < soffitY + 0.30 * H) {
+          const ov = (wy - soffitY) / (0.30 * H);
+          if (ov < 0.72 + (vnoise(wx * 0.08, 1, 31) - 0.5) * 0.16) shade = Math.max(shade, 1);
         }
-        // 2. Cast occlusion shadow trailing east behind the 4 foreground red gallery columns onto back walls/shelves
+        // 2. Crisp narrow architectural cast shadow trailing east behind the 4 foreground red gallery columns (ZERO 4x4 Bayer dado strip!)
         if (wy > soffitY && wy <= FY) {
           for (const po of [3.55, 6.8, 11.95, 23.6]) {
             const dx = wx - (HALL.x0 + po * H);
-            if (dx > 0.14 * H && dx < 0.31 * H) {
-              const cf = (dx - 0.14 * H) / (0.17 * H);
-              if (cf < 0.56 || bayer4(X, Y) < (1 - cf) / 0.44) shade = Math.max(shade, 1);
+            if (dx > 0.14 * H && dx < 0.24 * H) {
+              shade = Math.max(shade, 1);
             }
           }
         }
@@ -354,9 +351,9 @@ export function shaftSteps(wx: number, wy: number, FY: number, X = 0, Y = 0): nu
   }
   // the landing: the air just over the floor holds the most dust and light
   if (tt < 0.1) s += 0.1 * (1 - tt / 0.1) * core;
-  // (round 3, W2-4: the body ended on a ruled edge either side, a lit box) every band's edge is dithered over a wide
-  // run: the shaft's sides fade out over 8-16 px
-  s += (bayer4(X, Y) - 0.5) * 0.3;
+  // Organic wandering dust-air noise along shaft edges (ZERO 4x4 Bayer polka-dots!)
+  void X; void Y;
+  s += (vnoise(wx * 0.045, wy * 0.045, 41) - 0.5) * 0.14;
   return s > 0.8 ? 3 : s > 0.48 ? 2 : s > 0.16 ? 1 : 0;
 }
 

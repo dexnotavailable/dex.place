@@ -8,7 +8,7 @@
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { HALL_LIGHT } from "./lights.ts";
-import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, keep, lathe, mt, poly, rect, tn, type At, type Ramp } from "./kit.ts";
+import { M, SCREEN, LitField, bevel, clamp, cord, cyl, face, fbm, grain, hash, lathe, mt, poly, rect, tn, type At, type Ramp } from "./kit.ts";
 import { amberLut, lut, tint } from "./tint.ts";
 import { hanzi, hanziSize, scrawl } from "./signs.ts";
 
@@ -23,6 +23,8 @@ export interface FurnP {
   noTags?: boolean;
   /** Skip static hero folded crane (index 1) on `hall.cranedesk` so live `hall.cranelife` breathes its wings with zero ghost doubles (Round 58 P38). */
   liveCrane?: boolean;
+  /** Suppress procedural geometry when a strict 0-deg fine-1:1 NB3 sprite owns this piece (Round 74 W-HUNT-74-04). */
+  artReplaced?: boolean;
 }
 
 /** Light side for a piece (where its light comes from, -1 left .. 1 right). */
@@ -513,7 +515,8 @@ export function tileRoof(c: PaintCtx, lf: LitField, side: number, x0: number, x1
 }
 
 // ---------------------------------------------------------------------------
-// The Crane Desk: a writing desk under the skylight, folded cranes on it, a cushioned stool
+// The Crane Desk: fine-1:1 carved rosewood & oxblood-lacquer scholar's origami
+// writing desk with bronze fittings, cushioned brocade stool, inkstone & cranes.
 // ---------------------------------------------------------------------------
 export const craneDesk = definePainter<FurnP>("hall.cranedesk", {
   bounds(p) {
@@ -524,70 +527,135 @@ export const craneDesk = definePainter<FurnP>("hall.cranedesk", {
     const side = sideOf(lf, p.w / 2, -p.h / 2);
     const W = p.w, Ht = p.h;
     contact(c, 0, W, 0.7);
-    // the stool, in front-left of the desk (on the walkway), a red cushion on it
+
+    // 1. Carved dark-rosewood cushioned scholar stool (front-left of desk) with bronze leg collars & brocade cushion
     const sx0 = -0.42 * H, sx1 = 0.18 * H, sTop = -0.46 * H;
-    contact(c, sx0, sx1, 0.5);
-    for (const lx0 of [sx0 + 2, sx1 - 7]) woodBox(c, lf, side, lx0, sTop + 4, lx0 + 5, 0, M.wood, 3, 0.3, 1, 1);
-    rect(c, sx0 + 3, -0.18 * H, sx1 - 3, -0.18 * H + 3, (X, Y, lx, ly) => mt(M.wood, face(lf.get(lx, ly).k, side), X, Y, 0.3, 1));
-    woodBox(c, lf, side, sx0, sTop, sx1, sTop + 5, M.wood, 5, 0.2, 1, 1);
-    rect(c, sx0 + 1, sTop - 7, sx1 - 1, sTop, (X, Y, lx, ly) => {
-      const v = (ly - sTop + 7) / 7;
-      return mt(M.verm, face(lf.get(lx, ly).k, side, 0, v < 0.4 ? -0.8 : 0.2) * 0.95 + (Math.sin(lx * 0.9) > 0.8 ? 0.08 : 0), X, Y, 0.1, 1);
+    contact(c, sx0 - 1, sx1 + 1, 0.5);
+    for (const [idx, lx0] of ([sx0 + 2, sx1 - 7.5] as const).entries()) {
+      rect(c, lx0, sTop + 4, lx0 + 5.5, 0, (X, Y, lx, ly) => {
+        const u = (lx - lx0) / 5.5;
+        if (u < 0.16 || u > 0.84 || ly > -1.0) return P.umber[5]!;
+        const l = lf.get(lx, ly);
+        if (ly > -6 && ly < -2) return mt(M.bronze, face(Math.max(l.k, 0.44), side, (u - 0.5) * 1.4, 0) * 0.96, X, Y, 0.06, 1);
+        return mt(M.wood, face(Math.max(l.k, 0.38), side, (u - 0.5) * 1.2, 0) * 0.78 + grain(lx, ly, 3 + idx, true) * 0.06, X, Y, 0.18, 1);
+      });
+    }
+    rect(c, sx0 + 6, -0.18 * H, sx1 - 6, -0.18 * H + 3.5, (X, Y, lx, ly) => {
+      if (ly < -0.18 * H + 0.8 || ly > -0.18 * H + 2.7) return P.umber[5]!;
+      return mt(M.wood, face(Math.max(lf.get(lx, ly).k, 0.36), side, 0, -0.4) * 0.72, X, Y, 0.2, 1);
     });
-    // the desk: legs, an apron with a drawer and a gold pull, the top
+    rect(c, sx0, sTop, sx1, sTop + 6, (X, Y, lx, ly) => {
+      const e = Math.min(lx - sx0, sx1 - lx, ly - sTop, sTop + 6 - ly);
+      if (e < 0.9) return P.umber[5]!;
+      if (Math.abs(ly - (sTop + 3.5)) < 0.8) return mt(M.gold, face(Math.max(lf.get(lx, ly).k, 0.44), side) * 0.82, X, Y, 0.08, 1);
+      return mt(M.lacq, face(Math.max(lf.get(lx, ly).k, 0.38), side, 0, ly < sTop + 2 ? -0.7 : 0.3) * 0.68, X, Y, 0.14, 1);
+    });
+    rect(c, sx0 + 1, sTop - 7.5, sx1 - 1, sTop, (X, Y, lx, ly) => {
+      const u = (lx - (sx0 + 1)) / (sx1 - sx0 - 2), v = (ly - (sTop - 7.5)) / 7.5;
+      if ((u < 0.04 || u > 0.96) && v < 0.28) return 0;
+      if (u < 0.03 || u > 0.97 || v < 0.12) return P.umber[5]!;
+      if (v > 0.82) return P.gold[2]!;
+      const tuft = Math.abs(((u * 3) % 1) - 0.5) < 0.05 && v > 0.32 && v < 0.68;
+      const l = lf.get(lx, ly);
+      return mt(NOTICE_VERM, face(Math.max(l.k, 0.42), side, 0, v < 0.35 ? -0.8 : 0.25) * (tuft ? 0.65 : 0.94), X, Y, 0.10, 1);
+    });
+
+    // 2. Carved rosewood & dark-lacquer scholar desk: contoured legs w/ bronze feet, curved knee-braces, ornate central drawer & gilded top
     const top = -Ht;
-    for (const lx0 of [4, W - 12]) woodBox(c, lf, side, lx0, top + 8, lx0 + 8, 0, M.wood, 7, 0.15, 1, 2);
-    woodBox(c, lf, side, 2, top + 6, W - 2, top + 22, M.wood, 9, 0.2, 1, 2);
-    rect(c, W * 0.3, top + 9, W * 0.7, top + 19, (X, Y, lx, ly) => {
-      const u = (lx - W * 0.3) / (W * 0.4), v = (ly - top - 9) / 10;
-      const [nx, ny] = bevel(u, v, 0.05, 0.15);
-      return mt(M.wood, face(lf.get(lx, ly).k, side, nx, ny) * 0.85, X, Y, 0.2, 1);
+    for (const [idx, lx0] of ([4, W - 12.5] as const).entries()) {
+      rect(c, lx0, top + 7, lx0 + 8.5, 0, (X, Y, lx, ly) => {
+        const u = (lx - lx0) / 8.5;
+        if (u < 0.12 || u > 0.88 || ly > -1.0) return P.umber[5]!;
+        const l = lf.get(lx, ly);
+        if (ly > -7.5 && ly < -1.5) return mt(M.bronze, face(Math.max(l.k, 0.44), side, (u - 0.5) * 1.4, 0) * 0.94, X, Y, 0.06, 1);
+        if (ly > top + 20 && ly < top + 23.5) return mt(M.bronze, face(Math.max(l.k, 0.42), side, (u - 0.5) * 1.2, 0) * 0.88, X, Y, 0.08, 1);
+        const flute = Math.abs(u - 0.5) < 0.12 ? -0.10 : 0;
+        return mt(M.wood, face(Math.max(l.k, 0.38), side, (u - 0.5) * 1.2, 0) * 0.78 + flute + grain(lx, ly, 7 + idx, true) * 0.08, X, Y, 0.18, 1);
+      });
+      const dir = idx === 0 ? 1 : -1;
+      const bx = idx === 0 ? lx0 + 8 : lx0;
+      poly(c, [bx, top + 21, bx + dir * 16, top + 21, bx + dir * 9, top + 27, bx, top + 34], (X, Y, lx, ly) => {
+        const edge = Math.abs((lx - bx) * dir + (ly - (top + 21)) - 15) < 1.5;
+        return edge ? mt(M.gold, face(Math.max(lf.get(lx, ly).k, 0.42), side) * 0.82, X, Y, 0.08, 1) : mt(M.lacq, face(Math.max(lf.get(lx, ly).k, 0.36), side) * 0.54, X, Y, 0.16, 1);
+      });
+    }
+    rect(c, 2, top + 6, W - 2, top + 22, (X, Y, lx, ly) => {
+      const l = lf.get(lx, ly);
+      const e = Math.min(lx - 2, W - 2 - lx, ly - (top + 6), top + 22 - ly);
+      if (e < 1.0) return P.umber[5]!;
+      if (ly > top + 19.8) return mt(M.gold, face(Math.max(l.k, 0.42), side, 0, 0.5) * 0.78, X, Y, 0.10, 1);
+      for (const [px0, px1] of [[13, W * 0.27], [W * 0.73, W - 13]] as const) {
+        if (lx >= px0 && lx <= px1 && ly >= top + 9.5 && ly <= top + 18.5) {
+          const pe = Math.min(lx - px0, px1 - lx, ly - (top + 9.5), top + 18.5 - ly);
+          if (pe < 1.1) return mt(M.gold, face(Math.max(l.k, 0.42), side) * 0.68, X, Y, 0.14, 1);
+          return mt(M.lacq, face(Math.max(l.k, 0.36), side) * 0.48, X, Y, 0.18, 1);
+        }
+      }
+      return mt(M.wood, face(Math.max(l.k, 0.38), side, 0, ly < top + 9 ? -0.5 : 0.2) * 0.72 + grain(lx, ly, 9, false) * 0.07, X, Y, 0.2, 1);
     });
-    rect(c, W / 2 - 3, top + 13, W / 2 + 3, top + 15, (X, Y) => tn(M.gold, 0.3, X, Y, 0));
-    woodBox(c, lf, side, -4, top, W + 4, top + 7, M.wood, 11, 0.05, 1, 2);
+    rect(c, W * 0.29, top + 8.5, W * 0.71, top + 19.5, (X, Y, lx, ly) => {
+      const l = lf.get(lx, ly);
+      const e = Math.min(lx - W * 0.29, W * 0.71 - lx, ly - (top + 8.5), top + 19.5 - ly);
+      if (e < 1.0) return P.umber[5]!;
+      if (e < 2.0) return mt(M.gold, face(Math.max(l.k, 0.46), side, 0, ly < top + 11 ? -0.8 : 0.4) * 0.88, X, Y, 0.06, 1);
+      return mt(NOTICE_VERM, face(Math.max(l.k, 0.40), side, 0, 0) * 0.72 + grain(lx, ly, 13, false) * 0.05, X, Y, 0.16, 1);
+    });
+    rect(c, W / 2 - 5, top + 12, W / 2 + 5, top + 16, (_X, _Y, lx, ly) => {
+      const dx = Math.abs(lx - W / 2), dy = Math.abs(ly - (top + 14));
+      if (dx > 4.2 || (dx > 2.5 && dy > 1.0)) return 0;
+      return dy < 0.7 && dx < 2.2 ? P.gold[0]! : P.bronze[1]!;
+    });
+    rect(c, -4, top, W + 4, top + 7, (X, Y, lx, ly) => {
+      const l = lf.get(lx, ly);
+      const v = ly - top;
+      if (lx < -3 || lx > W + 3 || v > 6.1) return P.umber[5]!;
+      if (v < 1.6) return mt(M.wood, face(Math.max(l.k, 0.56), side, 0, -1) * 1.18, X, Y, 0.02, 1);
+      if (v < 3.0) return mt(M.bronze, face(Math.max(l.k, 0.46), side, 0, -0.3) * 0.86, X, Y, 0.08, 1);
+      return mt(M.lacq, face(Math.max(l.k, 0.38), side, 0, 0.4) * 0.60 + grain(lx, ly, 11, false) * 0.06, X, Y, 0.12, 1);
+    });
     for (const [fx, sx] of [[-4, 1], [W + 4, -1]] as const) fitting(c, lf, side, fx, top, sx, 1, 6);
-    // Warm golden candlelight pool cast onto the east folding workspace by the scholar's table lamp
+
+    // 3. Warm golden candlelight pool cast onto the east folding workspace by the scholar's table lamp
     const lampX = W * 0.77;
     rect(c, W * 0.52, top, W + 3, top + 3.5, (X, Y, lx, ly) => {
       const g = clamp(1 - Math.abs(lx - lampX) / (W * 0.34), 0, 1);
       if (g < 0.18 || ly > top + 2.2) return 0;
       return mt(M.wood, clamp(0.74 + g * 0.36 - (ly - top) * 0.14, 0.25, 1), X, Y, 0.02, 0.92, 0.14);
     });
-    // Left-center: carved dark-lacquer inkstone, brush pot & upright bamboo brush (cleanly clear of the artisan!)
-    woodBox(c, lf, side, W * 0.35, top - 4.5, W * 0.45, top, M.lacq, 2, 0.1, 1, 1);
-    lathe(c, W * 0.48, top - 13, top, () => 3.2, (X, Y, u, _lx, ly) => mt(M.lacq, cyl(lf.get(W * 0.48, ly).k, u, side, 0.2), X, Y, 0.0, 1));
+    rect(c, W * 0.35, top - 4.5, W * 0.45, top, (X, Y, lx, ly) => {
+      const e = Math.min(lx - W * 0.35, W * 0.45 - lx, ly - (top - 4.5));
+      if (e < 0.9) return P.umber[5]!;
+      return mt(M.lacq, face(Math.max(lf.get(lx, ly).k, 0.42), side, 0, ly < top - 3 ? -0.8 : 0.2) * 0.72, X, Y, 0.1, 1);
+    });
+    lathe(c, W * 0.48, top - 13, top, () => 3.4, (X, Y, u, _lx, ly) => {
+      if (Math.abs(u) > 0.85) return P.umber[5]!;
+      if (ly < top - 11.2 || ly > top - 1.8) return mt(M.bronze, cyl(0.7, u, side, 0.2), X, Y, 0.08, 1);
+      return mt(M.lacq, cyl(Math.max(lf.get(W * 0.48, ly).k, 0.4), u, side, 0.25), X, Y, 0.0, 1);
+    });
     rect(c, W * 0.48 - 0.5, top - 25, W * 0.48 + 1, top - 13, (X, Y, lx, ly) => (ly < top - 21 ? tn(M.ink, 0.1, X, Y, 0) : mt(M.wood, face(lf.get(lx, ly).k, side), X, Y, 0.1, 1)));
-    // East folding workspace: crisp ivory origami folding mat & square paper sheets under the table lamp
     rect(c, W * 0.54, top - 2.2, W * 0.98, top, (X, Y, lx, ly) => {
       const g = clamp(1 - Math.abs(lx - lampX) / (W * 0.32), 0, 1);
       const sheetEdge = Math.abs(lx - W * 0.87) < 0.7;
       if (sheetEdge) return P.umber[3]!;
       return mt(M.paper, clamp(face(lf.get(lx, ly).k, side, 0, -1) * 0.82 + g * 0.38, 0.2, 1.05), X, Y, 0.0, 0.74);
     });
-    // Petite antique-bronze & warm-silk scholar's table lamp casting golden rim-light onto the crane artisan
     {
       const lxC = lampX;
-      // turned bronze base plinth & slender stem
       lathe(c, lxC, top - 6.5, top, (ly) => (ly > top - 2.4 ? 5.2 : ly > top - 4.2 ? 3.4 : 1.7), (X, Y, u, _lx, ly) => {
         return mt(M.bronze, clamp(cyl(0.85, u, -0.4, 0.22) + (ly < top - 4 ? 0.12 : 0), 0.12, 1), X, Y, 0.06, 0.96, 0.12);
       });
-      // glowing hexagonal oiled-paper shade with slender dark-lacquer corner ribs & warm candle core
       rect(c, lxC - 6.2, top - 21.5, lxC + 6.2, top - 6.2, (X, Y, lx, ly) => {
         const u = (lx - lxC) / 5.6;
-        const v = (ly - (top - 21.5)) / 15.3; // 0 finial .. 1 bottom lip
+        const v = (ly - (top - 21.5)) / 15.3;
         if (v < 0.14) {
-          // stepped antique-bronze cap finial
           const cw = 0.25 + v * 4.2;
           if (Math.abs(u) > cw) return 0;
           return mt(M.bronze, clamp(0.82 - u * 0.35 - v * 0.6, 0.15, 0.98), X, Y, 0.05, 0.95, 0.12);
         }
         const half = 0.76 + Math.sin(clamp((v - 0.14) / 0.86, 0, 1) * Math.PI) * 0.24;
         if (Math.abs(u) > half) return 0;
-        // top & bottom dark lacquer frame collars
         if (v < 0.22 || v > 0.91) return Math.abs(u) > half - 0.16 ? P.umber[5]! : mt(M.lacq, 0.52 - u * 0.18, X, Y, 0.1, 0.95, 0.12);
-        // slender vertical wooden ribs framing the glowing paper panes
         if (Math.abs(u) > half - 0.15 || Math.abs(Math.abs(u) - 0.34) < 0.08) return P.umber[4]!;
-        // warm golden-amber flame core brightest near lower-center of the paper shade
         const dCore = Math.hypot(u * 0.95, (v - 0.60) * 1.35);
         return tn(SCREEN, clamp(0.02 + dCore * 0.56, 0.0, 0.84), X, Y, 0.22);
       });
@@ -600,7 +668,7 @@ export const craneDesk = definePainter<FurnP>("hall.cranedesk", {
   },
 });
 
-/** A folded paper crane, side-on: body, raised wings, the neck and tail points. */
+/** A folded paper crane, side-on: crisp faceted origami silhouette with dark fold creases & sunlit wing tips. */
 export function crane(c: PaintCtx, lf: LitField, side: number, x: number, y: number, s: number, red: boolean, flip: boolean): void {
   const f = flip ? -1 : 1;
   const pts = [
@@ -616,15 +684,18 @@ export function crane(c: PaintCtx, lf: LitField, side: number, x: number, y: num
   ];
   poly(c, pts, (X, Y, lx, ly) => {
     const l = lf.get(lx, ly);
-    const fold = Math.abs((lx - x) * f) < 1 || (ly < y - 4 * s && Math.abs((lx - x) * f - 2 * s) < 1);
-    const v = (y - ly) / (13 * s);
-    const lit = face(l.k, side, 0, -v) * (fold ? 0.75 : 1);
-    return red ? mt(M.verm, lit, X, Y, 0.1, 1) : mt(M.paper, lit * 1.05, X, Y, 0, 0.8);
+    const rx = (lx - x) * f, ry = y - ly;
+    const isCrease = Math.abs(rx) < 0.9 || (ry > 3.5 * s && Math.abs(rx - 2.2 * s) < 0.85) || ry < 1.0;
+    const v = clamp(ry / (13 * s), 0, 1);
+    const backWing = rx < 0 && ry > 3 * s;
+    const lit = clamp(face(Math.max(l.k, 0.45), side, backWing ? -0.35 : 0.25, -v) * (isCrease ? 0.62 : backWing ? 0.84 : 1.06), 0.12, 1.05);
+    return red ? mt(M.verm, clamp(lit * 1.08, 0.2, 1.05), X, Y, 0.04, 0.94) : mt(M.paper, lit, X, Y, 0.0, 0.78);
   });
 }
 
 // ---------------------------------------------------------------------------
-// The Request Board: a slatted board on two posts, brass hooks, one slip pinned
+// The Request Board (2F Long Gallery): carved oxblood-lacquer & gold ema board
+// on stepped cool-limestone drum plinths (ZERO Bayer!) with bronze hooks & scroll slip.
 // ---------------------------------------------------------------------------
 export const reqBoard = definePainter<FurnP>("hall.reqboard", {
   bounds(p) {
@@ -634,76 +705,120 @@ export const reqBoard = definePainter<FurnP>("hall.reqboard", {
     const lf = new LitField(HALL_LIGHT, p.at, 10);
     const side = sideOf(lf, p.w / 2, -p.h / 2);
     const W = p.w, Ht = p.h;
-    contact(c, 0, W, 0.6);
-    for (const fx of [0.1 * W, 0.9 * W]) {
-      // stepped carved sandstone foot plinths with beveled upper collar & antique bronze post shoe
-      rect(c, fx - 0.16 * H, -0.22 * H, fx + 0.16 * H, 0, (X, Y, lx, ly) => {
-        const dx = Math.abs(lx - fx);
-        const topTier = ly < -0.14 * H;
-        const hw = topTier ? 0.125 * H : 0.16 * H;
-        if (dx > hw) return 0;
-        if (dx > hw - 1.2 || ly < -0.22 * H + 1.1 || Math.abs(ly + 0.14 * H) < 1.0) return P.umber[4]!;
+    contact(c, -2, W + 2, 0.6);
+
+    // 1. Sculpted stepped cool-limestone drum plinths (ZERO Bayer!), bronze post shoes & fluted oxblood posts
+    const plinthTop = -0.22 * H;
+    for (const [idx, fx] of ([0.1 * W, 0.9 * W] as const).entries()) {
+      const baseHalf = 0.16 * H;
+      rect(c, fx - baseHalf - 1, plinthTop - 5, fx + baseHalf + 1, 0, (X, Y, lx, ly) => {
         const l = lf.get(lx, ly);
-        const rough = (fbm(lx * 0.28, ly * 0.28, 37, 2) - 0.5) * 0.16;
-        const nx = lx < fx - hw * 0.65 ? -0.7 : lx > fx + hw * 0.65 ? 0.7 : 0;
-        const ny = topTier && ly < -0.19 * H ? -0.8 : !topTier && ly < -0.11 * H ? -0.7 : 0;
-        return mt(M.stone, face(l.k, side, nx, ny) * 0.78 + rough - (ly > -3 ? 0.10 : 0), X, Y, 0.24, 1);
+        const adx = Math.abs(lx - fx);
+        if (ly < plinthTop) {
+          const hw = 0.085 * H;
+          if (adx > hw) return 0;
+          if (adx > hw - 1.0 || ly < plinthTop - 4.2) return P.umber[5]!;
+          return mt(M.bronze, cyl(Math.max(l.k, 0.44), (lx - fx) / hw, side, 0.22) * 0.96, X, Y, 0.06, 1);
+        }
+        const t = (ly - plinthTop) / Math.max(1, -plinthTop);
+        const hw = t < 0.34 ? baseHalf * 0.76 : t < 0.62 ? baseHalf * 0.70 : baseHalf;
+        if (adx > hw) return 0;
+        if (adx > hw - 1.1 || ly > -1.0) return P.umber[5]!;
+        if (Math.abs(t - 0.34) < 0.07 || Math.abs(t - 0.62) < 0.06) return P.karst[7]!;
+        const topLip = t < 0.12 || (t >= 0.62 && t < 0.72);
+        const u = (lx - fx) / Math.max(1, hw);
+        const strata = (fbm(lx * 0.28, ly * 0.36, 37 + idx * 7, 2) - 0.5) * 0.12;
+        return mt(NOTICE_STONE, face(Math.max(l.k, 0.36), side, u * 0.65, topLip ? -0.9 : 0.1) * 0.88 + strata - (t > 0.84 ? 0.14 : 0), X, Y, 0.18, 0.96);
       });
-      woodBox(c, lf, side, fx - 0.07 * H, -Ht * 0.62, fx + 0.07 * H, -0.22 * H, M.wood, 5, 0.3, 1, 2);
-      rect(c, fx - 0.085 * H, -0.25 * H, fx + 0.085 * H, -0.21 * H, (X, Y, lx, ly) => mt(M.bronze, face(lf.get(lx, ly).k, side, (lx - fx) / (0.09 * H), -0.3) * 0.85, X, Y, 0.12, 1));
+      lathe(c, fx, -Ht * 0.62, plinthTop - 4, () => 0.07 * H, (X, Y, u, lx, ly) => {
+        if (Math.abs(u) > 0.84) return P.umber[5]!;
+        return mt(NOTICE_VERM, cyl(Math.max(lf.get(lx, ly).k, 0.38), u, side, 0.14) * 0.84 + grain(lx, ly, 5 + idx, true) * 0.06, X, Y, 0.16, 1);
+      });
     }
+
+    // 2. Carved dark-lacquer outer frame with antique-gold inner fillet, 4 corner L-fittings & dark walnut slats
     const by0 = -Ht, by1 = -Ht * 0.36;
-    woodBox(c, lf, side, 0, by0, W, by1, M.wood, 7, 0.25, 1, 4);
-    rect(c, 6, by0 + 8, W - 6, by1 - 6, (X, Y, lx, ly) => {
+    rect(c, 0, by0, W, by1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
+      const e = Math.min(lx, W - lx, ly - by0, by1 - ly);
+      if (e < 1.1) return P.umber[5]!;
+      if (e >= 4.4 && e <= 5.6) return mt(M.gold, face(Math.max(l.k, 0.44), side) * 0.88, X, Y, 0.06, 1);
+      if (e < 6.0) return mt(M.lacq, face(Math.max(l.k, 0.38), side, lx < 6 ? -0.5 : lx > W - 6 ? 0.5 : 0, ly < by0 + 6 ? -0.6 : 0.4) * 0.64 + grain(lx, ly, 7, false) * 0.06, X, Y, 0.14, 1);
       const k = ((lx - 6) % 13 + 13) % 13;
-      const gap = k < 1.4;
-      return mt(M.wood, face(Math.max(l.k, 0.45), side, k < 3 ? -0.4 : k > 11 ? 0.4 : 0) * (gap ? 0.45 : 1.0) + grain(lx, ly, 9) * 0.1, X, Y, 0.15, 1);
+      if (k < 1.3) return P.umber[5]!;
+      const topSh = ly < by0 + 9.5 ? -0.14 : 0;
+      return mt(M.wood, face(Math.max(l.k, 0.42), side, k < 3 ? -0.35 : k > 11 ? 0.35 : 0) * 0.68 + topSh + grain(lx, ly, 9) * 0.08, X, Y, 0.22, 1);
     });
-    // sculpted dark-lacquer cap rail with antique-gold fillet & corner fittings
-    woodBox(c, lf, side, -7, by0 - 8, W + 7, by0, M.lacq, 11, 0.15, 1, 2);
-    rect(c, -6, by0 - 2.5, W + 6, by0 - 1, (X, Y, lx, ly) => mt(M.gold, face(lf.get(lx, ly).k, side, 0, -0.4) * 0.88, X, Y, 0.08, 1));
-    for (const kx of [-7, W + 7]) fitting(c, lf, side, kx, by0 - 8, kx < 0 ? 1 : -1, 1, 6);
-    // forged antique-bronze hooks with tiny circular rosette plates; outer hooks carry blank cedar ema tags
+    for (const [fx, fy, sx, sy] of [[1, by0 + 1, 1, 1], [W - 1, by0 + 1, -1, 1], [1, by1 - 1, 1, -1], [W - 1, by1 - 1, -1, -1]] as const) {
+      fitting(c, lf, side, fx, fy, sx, sy, 6);
+    }
+
+    // 3. Sculpted upturned-eave dark-lacquer & antique-bronze crown rail + twin crimson silk tassels
+    rect(c, -9, by0 - 11, W + 9, by0, (X, Y, lx, ly) => {
+      const cx = W / 2, adx = Math.abs(lx - cx), span = W / 2 + 7;
+      const lift = adx > span - 8 ? Math.pow((adx - (span - 8)) / 8, 1.8) * 3.2 : 0;
+      const topY = by0 - 8.5 - lift;
+      const botY = by0 - lift * 0.45;
+      if (ly < topY - 1 || ly > botY || adx > span + 1) return 0;
+      if (ly < topY || ly > botY - 1.0 || adx > span) return P.umber[5]!;
+      const l = lf.get(lx, ly);
+      if (adx > span - 3.8 || ly < topY + 1.5) return mt(M.bronze, face(Math.max(l.k, 0.46), side, Math.sign(lx - cx) * 0.4, -0.7) * 0.96, X, Y, 0.04, 1);
+      if (ly > botY - 2.6) return mt(M.gold, face(Math.max(l.k, 0.44), side) * 0.86, X, Y, 0.08, 1);
+      return mt(M.lacq, face(Math.max(l.k, 0.38), side, 0, -0.2) * 0.58, X, Y, 0.14, 1);
+    });
+    for (const tx of [-5, W + 5]) {
+      rect(c, tx - 1.5, by0, tx + 1.5, by0 + 12, (_X, _Y, lx, ly) => {
+        const dy = ly - by0;
+        if (dy < 2.8) return Math.abs(lx - tx) < 1.3 ? P.gold[1]! : 0;
+        return Math.abs(lx - tx) < 1.1 ? (dy > 8.5 ? P.red[5]! : P.red[3]!) : 0;
+      });
+    }
+
+    // 4. Forged antique-bronze rosette hooks (exact coords for hall.reqboardlife!)
     const n = 5;
     for (let i = 0; i < n; i++) {
       const hx = 12 + i * ((W - 24) / (n - 1)), hy = by0 + 16;
       rect(c, hx - 2.5, hy - 2.5, hx + 2.5, hy + 2.5, (X, Y, lx, ly) => {
         const d = Math.hypot(lx - hx, ly - hy);
         if (d > 2.4) return 0;
-        return d < 1.1 ? P.umber[5]! : mt(M.bronze, face(lf.get(lx, ly).k, side, (lx - hx) / 2.4, (ly - hy) / 2.4) * 0.95, X, Y, 0.05, 1);
+        return d < 1.1 ? P.umber[5]! : mt(M.bronze, face(Math.max(lf.get(lx, ly).k, 0.45), side, (lx - hx) / 2.4, (ly - hy) / 2.4) * 0.96, X, Y, 0.05, 1);
       });
       rect(c, hx - 1, hy + 1.5, hx + 2.2, hy + 6.5, (X, Y, lx, ly) => {
         if (ly < hy + 4.8 && lx > hx + 1) return 0;
-        return mt(M.gold, face(lf.get(lx, ly).k, side, 0, ly > hy + 4.8 ? 0.4 : -0.4) * 0.85, X, Y, 0.08, 1);
+        return mt(M.gold, face(Math.max(lf.get(lx, ly).k, 0.45), side, 0, ly > hy + 4.8 ? 0.4 : -0.4) * 0.88, X, Y, 0.06, 1);
       });
-      // small uninscribed weathered cedar request tags hanging quietly on outer pegs 0 & 4 (skipped when live `hall.reqboardlife` owns them!)
       if (!p.noTags && (i === 0 || i === n - 1)) {
         const tw = 11, th = 15, ty0 = hy + 9;
-        rect(c, hx - 0.6, hy + 5, hx + 0.6, ty0 + 1, (X, Y) => tn(M.verm, 0.45, X, Y, 0));
+        rect(c, hx - 0.6, hy + 5, hx + 0.6, ty0 + 1, (X, Y) => tn(M.verm, 0.42, X, Y, 0));
         rect(c, hx - tw / 2, ty0, hx + tw / 2 + 1.5, ty0 + th + 1.5, (X, Y, lx, ly) => {
           const u = (lx - (hx - tw / 2)) / tw, v = (ly - ty0) / th;
-          if (u > 1 || v > 1) return keep(X, Y, 0.45) ? P.umber[4]! : 0;
-          if (v < 0.22 && Math.abs(u - 0.5) > 0.26 + v * 1.1) return 0; // pitched ema pentagon crown
+          if (u > 1 || v > 1) return P.umber[5]!;
+          if (v < 0.22 && Math.abs(u - 0.5) > 0.26 + v * 1.1) return 0;
           const e = Math.min(u, 1 - u, 1 - v);
-          if (e < 0.11) return P.umber[4]!;
+          if (e < 0.11) return P.umber[5]!;
           const l = lf.get(lx, ly);
           return mt(M.wood, face(Math.max(l.k, 0.45), side, (u - 0.5) * 0.5, 0) * 0.95 + grain(lx, ly, 31 + i) * 0.08, X, Y, 0.12, 0.92);
         });
       }
     }
-    // the one slip ("requests open later"), hung on the middle hook, gently curled with brass tack & vermilion seal
+
+    // 5. Crisp silk-bordered parchment notice slip on center hook (ZERO Bayer shadow!) with crimson rule & seal chop
     const sx = W / 2, sy0 = by0 + 22, sw = 0.34 * H, sh = 0.62 * H;
     rect(c, sx - sw / 2, sy0, sx + sw / 2 + 2, sy0 + sh + 2, (X, Y, lx, ly) => {
       const u = (lx - sx + sw / 2) / sw, v = (ly - sy0) / sh;
-      if (u > 1 || v > 1) return keep(X, Y, 0.5) && u < 1.08 && v < 1.04 ? P.umber[4]! : 0;
+      if (u > 1 || v > 1) return u < 1.07 && v < 1.04 ? P.umber[5]! : 0;
       const l = lf.get(lx, ly);
       const edge = Math.min(u, 1 - u, v, 1 - v);
-      const curlSh = v > 0.86 ? -0.14 * ((v - 0.86) / 0.14) : 0;
-      return mt(M.paper, face(l.k, side, (u - 0.5) * 0.6, 0) * (edge < 0.04 ? 0.82 : 1.0) + curlSh, X, Y, 0, 0.84);
+      if (v < 0.06 || v > 0.94) return P.red[4]!;
+      if (edge < 0.04) return P.umber[4]!;
+      const curlSh = v > 0.85 ? -0.14 * ((v - 0.85) / 0.15) : 0;
+      return mt(M.paper, face(Math.max(l.k, 0.45), side, (u - 0.5) * 0.5, 0) + curlSh, X, Y, 0, 0.82);
     });
-    scrawl(c, sx - sw / 2 + 5, sy0 + 6, sx + sw / 2 - 4, sy0 + sh - 8, 41, (X, Y) => tn(M.ink, 0.28, X, Y, 0));
-    rect(c, sx - sw / 2 + 4, sy0 + sh - 9, sx - sw / 2 + 9, sy0 + sh - 4, (X, Y) => tn(P.red, 0.35, X, Y, 0));
+    scrawl(c, sx - sw / 2 + 5, sy0 + 7, sx + sw / 2 - 4, sy0 + sh - 10, 41, (X, Y) => tn(M.ink, 0.24, X, Y, 0));
+    rect(c, sx - sw / 2 + 4, sy0 + sh - 10, sx - sw / 2 + 9, sy0 + sh - 5, (_X, _Y, lx, ly) => {
+      const ix = Math.floor(lx - (sx - sw / 2 + 4)), iy = Math.floor(ly - (sy0 + sh - 10));
+      return (ix === 0 || ix === 4 || iy === 0 || iy === 4 || ((ix + iy) & 1) === 0) ? P.red[4]! : P.paper[1]!;
+    });
   },
 });
 
@@ -716,6 +831,10 @@ export const shelf = definePainter<FurnP>("hall.shelf", {
     return [-10, -p.h - 20, p.w + 10, 6];
   },
   paint(c, p) {
+    if (p.artReplaced) {
+      contact(c, -2, p.w + 2, 0.75);
+      return;
+    }
     const lf = new LitField(HALL_LIGHT, p.at, 10);
     const side = sideOf(lf, p.w / 2, -p.h / 2);
     const W = p.w, Ht = p.h;
@@ -789,29 +908,74 @@ export const shelf = definePainter<FurnP>("hall.shelf", {
   },
 });
 
-/** The nook's standing lamp: a lacquer post on a foot, a lit paper box at the top. */
+/** The nook's standing floor lantern: sculpted cool-limestone & bronze lotus base, fluted rosewood shaft, pagoda cap & tassels. */
 export const lamp = definePainter<FurnP>("hall.lamp", {
   bounds(p) {
-    return [-p.w * 1.8, -p.h - 8, p.w * 1.8, 6];
+    return [-p.w * 1.8, -p.h - 12, p.w * 1.8, 6];
   },
   paint(c, p) {
     const lf = new LitField(HALL_LIGHT, p.at, 8);
     const W = p.w, Ht = p.h;
     const side = sideOf(lf, 0, -Ht / 2);
-    contact(c, -W * 0.5, W * 0.5, 0.6);
-    // (hall loop round 1) its light is painted where it lands (hall-light.ts), not as a dither disc
-    woodBox(c, lf, side, -W * 0.45, -6, W * 0.45, 0, M.lacq, 3, 0.1, 1, 2);
-    lathe(c, 0, -Ht + W * 1.4, -6, () => 2.5, (X, Y, u, _lx, ly) => mt(M.lacq, cyl(lf.get(0, ly).k, u, side, 0.2), X, Y, 0.0, 1));
-    // the shade: a lacquer frame with a lattice over glowing paper
+    contact(c, -W * 0.55, W * 0.55, 0.6);
+    const baseHalf = W * 0.48 + 1;
+    rect(c, -baseHalf - 1, -11, baseHalf + 1, 0, (X, Y, lx, ly) => {
+      const adx = Math.abs(lx);
+      const l = lf.get(lx, ly);
+      if (ly < -7.5) {
+        const hw = 4.2;
+        if (adx > hw) return 0;
+        if (adx > hw - 0.9 || ly < -10.5) return P.umber[5]!;
+        return mt(M.bronze, cyl(Math.max(l.k, 0.46), lx / hw, side, 0.25) * 0.96, X, Y, 0.05, 1);
+      }
+      const hw = ly < -4.2 ? baseHalf * 0.74 : baseHalf;
+      if (adx > hw) return 0;
+      if (adx > hw - 1.0 || ly > -1.0) return P.umber[5]!;
+      if (ly < -4.2) return mt(M.lacq, face(Math.max(l.k, 0.42), side, lx / hw * 0.6, -0.5) * 0.68, X, Y, 0.12, 1);
+      return mt(NOTICE_STONE, face(Math.max(l.k, 0.38), side, lx / hw * 0.6, ly < -2.8 ? -0.8 : 0.1) * 0.88, X, Y, 0.18, 0.96);
+    });
     const s0 = -Ht, s1 = -Ht + W * 1.5;
+    lathe(c, 0, s1, -10, () => 2.8, (X, Y, u, _lx, ly) => {
+      if (Math.abs(u) > 0.82) return P.umber[5]!;
+      const k = cyl(Math.max(lf.get(0, ly).k, 0.4), u, side, 0.22);
+      const band = Math.abs(ly - (s1 + 5)) < 2.2 || Math.abs(ly - (s1 + (0 - s1) * 0.5)) < 2.0;
+      if (band) return mt(M.bronze, k * 0.96, X, Y, 0.06, 1);
+      return mt(M.lacq, k * 0.84, X, Y, 0.08, 1);
+    });
+    for (const dir of [-1, 1] as const) {
+      poly(c, [dir * 2.5, s1, dir * (W * 0.44), s1, dir * (W * 0.28), s1 + 5, dir * 2.5, s1 + 10], (X, Y, lx, ly) => {
+        const edge = Math.abs(lx * dir + (ly - s1) - W * 0.44) < 1.5;
+        return edge ? P.gold[2]! : mt(M.lacq, face(Math.max(lf.get(lx, ly).k, 0.4), side) * 0.56, X, Y, 0.14, 1);
+      });
+    }
     rect(c, -W / 2, s0, W / 2, s1, (X, Y, lx, ly) => {
       const u = lx / W + 0.5, v = (ly - s0) / (s1 - s0);
-      if (u < 0.1 || u > 0.9 || v < 0.08 || v > 0.92) return mt(M.lacq, 0.45, X, Y, 0.1, 1);
+      if (u < 0.04 || u > 0.96 || v < 0.04 || v > 0.96) return P.umber[5]!;
+      if (u < 0.1 || u > 0.9 || v < 0.08 || v > 0.92) {
+        const corner = (u < 0.16 || u > 0.84) && (v < 0.14 || v > 0.86);
+        return corner ? P.gold[2]! : mt(M.lacq, 0.48, X, Y, 0.1, 1);
+      }
       const lat = Math.abs(u - 0.5) < 0.05 || Math.abs(v - 0.5) < 0.04 || (Math.abs(Math.abs(u - 0.5) - 0.22) < 0.04 && Math.abs(v - 0.5) < 0.22);
-      if (lat) return tn(M.wood, 0.55, X, Y, 0);
-      return tn(SCREEN, clamp(0.05 + Math.hypot(u - 0.5, v - 0.55) * 0.9, 0, 1), X, Y, 0.5);
+      if (lat) return tn(M.wood, 0.52, X, Y, 0);
+      return tn(SCREEN, clamp(0.05 + Math.hypot(u - 0.5, v - 0.55) * 0.9, 0, 1), X, Y, 0.45);
     });
-    rect(c, -W / 2 - 2, s0 - 4, W / 2 + 2, s0, (X, Y) => tn(M.lacq, 0.4, X, Y, 0));
+    rect(c, -W / 2 - 4, s0 - 9, W / 2 + 4, s0, (X, Y, lx, ly) => {
+      const adx = Math.abs(lx), half = W / 2 + 3.5;
+      const dy = s0 - ly;
+      if (dy > 5.5) {
+        const d = Math.hypot(lx / 2.6, (dy - 7.0) / 2.0);
+        if (d > 1) return 0;
+        return d > 0.72 ? P.umber[5]! : P.gold[1]!;
+      }
+      const capW = half * (1 - 0.36 * (dy / 5.5)) + (dy < 1.8 ? (1.8 - dy) * 0.8 : 0);
+      if (adx > capW) return 0;
+      if (adx > capW - 1.1 || dy > 4.6) return P.umber[5]!;
+      if (adx > capW - 2.6 || dy < 1.3) return mt(M.bronze, 0.88, X, Y, 0.06, 1);
+      return mt(M.lacq, 0.55 - dy * 0.04, X, Y, 0.1, 1);
+    });
+    for (const tx of [-W / 2 - 1.5, W / 2 + 1.5]) {
+      rect(c, tx - 1, s0, tx + 1, s0 + 7, (_X, _Y, _lx, ly) => (ly < s0 + 2 ? P.gold[1]! : P.red[3]!));
+    }
   },
 });
 
@@ -923,6 +1087,10 @@ export const teahouse = definePainter<FurnP>("hall.teahouse", {
     return [-0.5 * H, -p.h - 0.9 * H, p.w + 0.5 * H, 6];
   },
   paint(c, p) {
+    if (p.artReplaced) {
+      contact(c, -0.15 * H, p.w + 0.15 * H, 0.6);
+      return;
+    }
     const lf = new LitField(HALL_LIGHT, p.at, 10);
     const side = sideOf(lf, p.w / 2, -p.h / 2);
     const W = p.w, Ht = p.h;
@@ -956,7 +1124,7 @@ export const teahouse = definePainter<FurnP>("hall.teahouse", {
     rect(c, nx0, ny0, nx1 + 2, ny1 + 2, (X, Y, lx, ly) => {
       const u = (lx - nx0) / (nx1 - nx0), v = (ly - ny0) / (ny1 - ny0);
       if (u > 0.85 && v > 0.8 && u + v > 1.7) return 0;
-      if (u > 1 || v > 1) return keep(X, Y, 0.5) ? P.umber[4]! : 0;
+      if (u > 1 || v > 1) return P.umber[5]!;
       return mt(M.paper, face(lf.get(lx, ly).k, side, (u - 0.5) * 0.4, 0) * (v < 0.06 || u < 0.04 ? 0.88 : 1.0), X, Y, 0, 0.82);
     });
     {

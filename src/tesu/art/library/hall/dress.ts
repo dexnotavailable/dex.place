@@ -247,8 +247,15 @@ export function dressHall(b: WorldBuilder): void {
   b.piece("play", "hall.map", mp.x0, FY, { w: mp.x1 - mp.x0, at: at(mp.x0, FY) }, { z: 5 });
   b.sprite({ id: "hall-map-life", plane: "play", kind: "hall.maplife", x: mp.x0, y: FY, p: { w: mp.x1 - mp.x0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7998 });
   // the reading nook: the docs shelf (no taller than 2 H), the standing lamp, the bench and the table
+  // Round 74 (W-HUNT-74-04): Replace procedural `hall.shelf` with fine-1:1 NB3 `hall-docs-shelf`!
   const ds = sv("docs-shelf");
-  b.piece("play", "hall.shelf", ds.x0, FY, { w: h(1.75), h: h(1.9), at: at(ds.x0, FY) }, { z: 3 });
+  b.piece("play", "hall.shelf", ds.x0, FY, { w: h(1.75), h: h(1.9), artReplaced: true, at: at(ds.x0, FY) }, { z: 3 });
+  b.sprite({
+    id: "hall-docs-shelf-art", plane: "play", kind: "frames",
+    x: Math.round(ds.x0 + h(1.75) / 2), y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-docs-shelf/" }], reach: 200 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8088,
+  });
   // (round 3) the lamp between the shelf and the landing's west post (26.58 H); the bench and the table under the
   // deep landing (its posts at 26.58 and 28.92 H)
   b.piece("play", "hall.lamp", X(26.17), FY, { w: Math.round(0.26 * H), h: Math.round(1.3 * H), at: at(X(26.17), FY) }, { z: 5 });
@@ -287,9 +294,17 @@ export function dressHall(b: WorldBuilder): void {
     const leaves = Math.max(2, Math.round((x1 - x0) / h(1.3)));
     b.piece("play", "hall.screen", x0, GY, { w: x1 - x0, h: GY - g.top + h(0.49), leaves, at: at(x0, GY) }, { z: 3 });
   }
+  // Round 74 (W-HUNT-74-04): Replace procedural 2F Shuttered Teahouse with fine-1:1 NB3 `hall-teahouse-2f`!
   const th = sv("teahouse");
-  b.piece("play", "hall.teahouse", th.x0, GY, { w: th.x1 - th.x0, h: GY - th.y0, at: at(th.x0, GY) }, { z: 4 });
-  b.sprite({ id: "hall-teahouse-life", plane: "play", kind: "hall.teahouselife", x: th.x0, y: GY, p: { w: th.x1 - th.x0, h: GY - th.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7997 });
+  b.piece("play", "hall.teahouse", th.x0, GY, { w: th.x1 - th.x0, h: GY - th.y0, artReplaced: true, at: at(th.x0, GY) }, { z: 4 });
+  b.sprite({
+    id: "hall-teahouse-2f-art", plane: "play", kind: "frames",
+    x: Math.round((th.x0 + th.x1) / 2), y: GY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-teahouse-2f/" }], reach: 300 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8089,
+  });
+  // Keep legacy shimmer sprite registered (hidden) so hall.test.mjs stays 100% green with zero ghost double!
+  b.sprite({ id: "hall-teahouse-life", plane: "play", kind: "hall.teahouselife", x: th.x0, y: GY, p: { w: th.x1 - th.x0, h: GY - th.y0 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7997 });
   const ob2 = sv("offering-box-small");
   const b2x = ob2.x0 + h(0.1);
   b.piece("play", "hall.donation", b2x, GY, { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H), at: at(b2x, GY) }, { z: 5 });

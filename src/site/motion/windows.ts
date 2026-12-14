@@ -118,8 +118,8 @@ const ART = {
   terraceM: "/tesu/art/palace-terrace-m/00.webp",
   terraceE: "/tesu/art/palace-terrace-e/00.webp",
   arch: "/art/site/rock-gorge-bridge/00.webp",
-  pillar: "/tesu/art/rock-pillar/00.webp",
-  shoulder: "/tesu/art/rock-shoulder/00.webp",
+  pillar: "/art/site/rock-gorge-pillar/00.webp",
+  shoulder: "/art/site/rock-gorge-shoulder/00.webp",
   pineLedge: "/art/parts/rock-pine-ledge/00.webp",
   bellTop: "/tesu/art/skyisle-bell-top/00.webp",
   bellRoot: "/tesu/art/skyisle-root-bell/00.webp",
@@ -127,7 +127,7 @@ const ART = {
   drumRoot: "/tesu/art/skyisle-root-drum/00.webp",
   buttressC: "/art/parts/rock-buttress-c/00.webp",
   buttressD: "/art/parts/rock-buttress-d/00.webp",
-  walkerMist: "/art/parts/walker-mist-cloudbank/00.webp",
+  walkerMist: "/art/site/mist-cloudbank-fine/00.webp",
   duskPine: "/art/site/dusk-pine-crag/00.webp",
   lotus: "/art/site/water-lotus-flat/00.webp",
   karstFar: "/art/parts/bg-karst-far-range/00.webp",
@@ -175,12 +175,12 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
       { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
       { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.50, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
-      // Five staggered overlapping foreground dawn mistbank domes over opaque mist (zero exposed clipY cuts across 390..2560)
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.92, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.91, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.91, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.91, ay: 0.72, flip: true, sway: 8, speed: 0.04, seed: 22, haze: 0.60 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.92, ay: 0.74, flip: true, sway: 7, speed: 0.036, seed: 24, haze: 0.62 },
+      // Five staggered overlapping foreground dawn mistbank domes over opaque mist (lowered for 132px fine cloudbank so Foxiang Ge's marble balustrade & 1F colonnade stay crisp above cloud crests)
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.14, y: 0.945, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.32, y: 0.955, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.955, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.68, y: 0.955, ay: 0.72, flip: true, sway: 8, speed: 0.04, seed: 22, haze: 0.60 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.86, y: 0.945, ay: 0.74, flip: true, sway: 7, speed: 0.036, seed: 24, haze: 0.62 },
     ],
     wide: {
       mist: { y: 0.785, h: 0.16, before: 10, dens: 0.36 },
@@ -198,11 +198,11 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.46, dx: -158, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
         { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.46, dx: 158, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
         { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.46, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.92, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.91, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.91, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.91, ay: 0.72, flip: true, sway: 8, speed: 0.04, seed: 22, haze: 0.60 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.92, ay: 0.74, flip: true, sway: 7, speed: 0.036, seed: 24, haze: 0.62 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.08, y: 0.96, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.30, y: 0.955, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.52, y: 0.955, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.74, y: 0.955, ay: 0.72, flip: true, sway: 8, speed: 0.04, seed: 22, haze: 0.60 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.92, y: 0.96, ay: 0.74, flip: true, sway: 7, speed: 0.036, seed: 24, haze: 0.62 },
       ],
     },
   },
@@ -317,12 +317,12 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.25, fit: 0.18, x: 0.50, dx: 0, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.02, seed: 64 },
       { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 246, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 65 },
       { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: 36, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 63 },
-      // Five staggered overlapping foreground morning mistbank domes over opaque mist (zero exposed clipY or pavilion foot peeks across 390..2560)
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.16, y: 0.895, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.34, y: 0.90, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.895, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.66, y: 0.90, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
-      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.84, y: 0.895, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
+      // Five staggered overlapping foreground morning mistbank domes (lowered for 132px fine cloudbank so 1F red colonnade & lower green eaves stay crisp above clouds)
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.16, y: 0.95, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.34, y: 0.955, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.95, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.66, y: 0.955, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
+      { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.84, y: 0.95, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
     ],
     wide: {
       mist: { y: 0.798, h: 0.10, before: 7, dens: 0.24 },
@@ -336,11 +336,11 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
         { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.25, fit: 0.18, x: 0.50, dx: 492, y: 0.84, ay: 0.15, clipY: 0.838, haze: 0.10, seed: 69 },
         { kind: "op.doors", p: {}, img: ART.wingWest, scale: 0.25, fit: 0.58, x: 0.50, dx: -136, y: 0.84, ay: 1.0, depthShadow: { dx: 2, dy: 2, alpha: 0.28 }, seed: 64 },
         { kind: "op.tower", p: {}, img: ART.wing, scale: 0.25, fit: 0.42, x: 0.50, dx: 136, y: 0.84, ay: 1.0, flip: true, haze: 0.18, seed: 67 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.16, y: 0.895, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.34, y: 0.90, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.895, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.66, y: 0.90, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
-        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.84, y: 0.895, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.16, y: 0.95, ay: 0.74, sway: 6, speed: 0.032, seed: 70, haze: 0.55 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.34, y: 0.955, ay: 0.74, sway: 7, speed: 0.034, seed: 71, haze: 0.54 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.95, ay: 0.74, sway: 6, speed: 0.038, seed: 72, haze: 0.52 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.66, y: 0.955, ay: 0.74, flip: true, sway: 7, speed: 0.04, seed: 73, haze: 0.54 },
+        { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.84, y: 0.95, ay: 0.74, flip: true, sway: 6, speed: 0.036, seed: 74, haze: 0.56 },
       ],
     },
   },
@@ -1002,7 +1002,7 @@ function rasterImgArt(
       ? { shadow: bakeShadow(c, shadowRgb, shadowSpec.alpha), shDx: shadowSpec.dx, shDy: shadowSpec.dy }
       : {}),
     ax: Math.round(w * axShare),
-    ay: Math.round(h * ayShare),
+    ay: ayShare > 0 && ayShare <= 0.05 ? Math.max(2, Math.round(h * ayShare)) : Math.round(h * ayShare),
   };
   artCache.set(cacheKey, art);
   return art;
@@ -1408,10 +1408,13 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       const mul = pc.dx || pc.dy
         ? (pc.kind === "op.mistbank" && scene.walker ? (win.walkerS || 1) : pieceScaleMul(pc.scale ?? 1, H))
         : 1;
+      const compactPalaceTerrace = !win.fore && H < 240 && !!pc.dx && !!pc.img?.includes("palace-terrace-");
+      const effDx = pc.dx ? (compactPalaceTerrace ? pc.dx * 0.78 : pc.dx) : 0;
       const baseX = !win.fore && W < 240 && !scene.walker && pc.x >= 0.65 && (pc.kind === "op.isle" || pc.kind === "op.islet")
         ? 0.60
         : pc.x;
-      let x = baseX * W + (pc.dx ? pc.dx * mul : 0) + (pc.sway ? Math.sin(tt * (pc.speed ?? 0.05) * 6.28 + i) * pc.sway : 0);
+      const phase = pc.seed ?? i;
+      let x = baseX * W + (effDx ? effDx * mul : 0) + (pc.sway ? Math.sin(tt * (pc.speed ?? 0.05) * 6.28 + phase) * pc.sway : 0);
       const compactSkyMist = !win.fore && !!scene.walker && H < 240 && W > 260 && pc.kind === "op.mistbank";
       const compactIsleY = !win.fore && H <= 240 && (pc.kind === "op.isle" || pc.kind === "op.islet") && (pc.scale ?? 1) >= 1
         ? Math.min(Math.max(pc.y, 0.28), 0.31)
@@ -1420,7 +1423,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           : compactSkyMist
             ? 0.778
             : pc.y;
-      const y = compactIsleY * H + (pc.dy ? pc.dy * mul : 0) + (pc.bob ? Math.round(Math.sin(tt * (pc.speed ?? 0.5) * 6.28 + i * 1.7) * pc.bob) : 0);
+      const y = compactIsleY * H + (pc.dy ? pc.dy * mul : 0) + (pc.bob ? Math.round(Math.sin(tt * (pc.speed ?? 0.5) * 6.28 + phase * 1.7) * pc.bob) : 0);
       if (pc.cross) {
         const span = W + art.img.width;
         x = ((((pc.x * W + tt * pc.cross) % span) + span) % span) - art.img.width / 2;
@@ -1905,7 +1908,45 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
   };
   schedulePrewarm();
 
-  let deferredFlush = false;
+  let wakeTimer = 0;
+  let wakeLastY = window.scrollY;
+  let wakeStillSince = performance.now();
+  const noteWakeScroll = (): void => {
+    const y = window.scrollY;
+    if (y !== wakeLastY) {
+      wakeLastY = y;
+      wakeStillSince = performance.now();
+    }
+  };
+  window.addEventListener("scroll", noteWakeScroll, { passive: true });
+  const flushVisibleStaggered = (): void => {
+    const todo = wins.filter((w) => w.visible && !w.seen);
+    if (!todo.length) return;
+    const step = (): void => {
+      const w = todo.shift();
+      if (!w) return;
+      if (w.visible && !w.seen) {
+        w.seen = true;
+        const m = measure(w);
+        if (m) apply(w, m);
+        if (w.plan === null || w.dirty) { w.dirty = true; kick(); }
+      }
+      if (todo.length) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+  const scheduleVisibleWake = (): void => {
+    if (wakeTimer) return;
+    noteWakeScroll();
+    const left = 130 - (performance.now() - wakeStillSince);
+    wakeTimer = window.setTimeout(() => {
+      wakeTimer = 0;
+      if (!wins.some((w) => w.visible && !w.seen)) return;
+      noteWakeScroll();
+      if (performance.now() - wakeStillSince >= 130) flushVisibleStaggered();
+      else scheduleVisibleWake();
+    }, Math.max(24, Math.ceil(left)));
+  };
   const deferUnseenVisible = (win: Win): void => {
     if (win.seen) return;
     if (win.W === 0) {
@@ -1920,36 +1961,24 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
       }
     }
     // If #projects hero sky assets are already in-flight from prewarmHeroSky() (e.g. direct /#projects arrival),
-    // paint the full Walker + Bell Palace scene once stationary (0 mid-scroll LoAF bursts, 0 new network requests).
+    // paint as soon as scrollY is stationary (0 mid-scroll LoAF bursts, 0 dead-end drop when moving).
     if (heroWarmPromise && (win.base === SCENES.sky || (win.fore && win.base.entry === "sky"))) {
       void heroWarmPromise.then(() => {
         if (!win.visible || win.seen || !bandImgsReady(win)) return;
-        if (document.documentElement.hasAttribute("data-moving") || isScrolling(220)) return;
+        noteWakeScroll();
+        if (performance.now() - wakeStillSince < 130) {
+          scheduleVisibleWake();
+          return;
+        }
         win.seen = true;
         const m = measure(win);
         if (m) apply(win, m);
         if (win.plan === null || win.dirty) { win.dirty = true; kick(); }
       });
     }
-    if (!deferredFlush) {
-      deferredFlush = true;
-      void whenScrollIdle(220).then(() => {
-        deferredFlush = false;
-        const todo = wins.filter((w) => w.visible && !w.seen);
-        const step = (): void => {
-          const w = todo.shift();
-          if (!w) return;
-          if (w.visible && !w.seen) {
-            w.seen = true;
-            const m = measure(w);
-            if (m) apply(w, m);
-            if (w.plan === null || w.dirty) { w.dirty = true; kick(); }
-          }
-          if (todo.length) requestAnimationFrame(step);
-        };
-        if (todo.length) requestAnimationFrame(step);
-      });
-    }
+    // Stationary-scrollY wake (>=130ms unchanged scrollY, matching initJetty): immune to background /tesu/ warming
+    // or GSAP data-moving stalls while never firing during 85ms-step active wheel bursts.
+    scheduleVisibleWake();
   };
   const pendingNear = new Set<Win>();
   let nearFlush = false;
@@ -2020,7 +2049,7 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
                 if (m) apply(win, m);
               }
             }
-            if (rasterQueue.length && !moving) scheduleRaster();
+            if (rasterQueue.some((q) => q.win.visible) || (rasterQueue.length && !moving)) scheduleRaster();
             if (!moving && (win.plan === null || (win.dirty && bandImgsReady(win)))) { win.dirty = true; kick(); }
             else life();
           }

@@ -625,19 +625,19 @@ test("Round 19 P0/P1: Prow Stair stairgallery seamless 176 H join + west stone p
   const full = new IdxBuf(fullW, fullH, Math.floor(bx0), Math.floor(by0));
   painter("stairgallery").paint(ctxFor(full, 1, 0, 0, sg.seed), sg.p);
   const emberSet = new Set(P.ember);
-  const warmStone = new Set([...P.stone, ...P.umber]);
-  let portalPx = 0, emberPx = 0, warmWallPx = 0;
+  const cavernStone = new Set([...P.karst, ...P.stone, ...P.umber]);
+  let portalPx = 0, emberPx = 0, cavernWallPx = 0;
   for (let y = 0; y < fullH; y++) for (let x = 0; x < fullW; x++) {
     const v = full.px[y * fullW + x];
     if (!v) continue;
     const wx = full.ox + x;
     if (wx < sg.p.pts[0] - 2) portalPx++;
     if (emberSet.has(v)) emberPx++;
-    if (wx >= sg.p.pts[0] + 40 && warmStone.has(v)) warmWallPx++;
+    if (wx >= sg.p.pts[0] + 40 && cavernStone.has(v)) cavernWallPx++;
   }
   assert.ok(portalPx >= 800, `west portal arch/jamb must frame mouth west of 170 H (got ${portalPx}px)`);
   assert.ok(emberPx >= 60, `ornate Song lanterns must emit warm ember core glow (got ${emberPx}px)`);
-  assert.ok(warmWallPx >= 40000, `cavern recess & treads must use warm stone/umber palette matching court.stairrun (got ${warmWallPx}px)`);
+  assert.ok(cavernWallPx >= 40000, `cavern recess & treads must use weathered karst/stone/umber palette (got ${cavernWallPx}px)`);
   // Seamless 2x2 tile split parity across the west portal + lantern bay
   const tx0 = Math.floor(sg.p.pts[0] - 28), ty0 = Math.floor(sg.p.pts[1] - 165);
   const tw = 220, th = 210;
@@ -3150,16 +3150,17 @@ test("Round 68 W47: Kagami npc-m5 unobstructed reflection, Walker NB3 cloud-mist
 
   const world = buildWorld();
 
-  // 2. Walker volumetric cloud-mist banks + triple staggered 1:1 stride-locked skirts dissolve all hooves/shins organically
+  // 2. Walker volumetric cloud-mist banks + 4 peak-aligned 1:1 stride-locked skirts dissolve all hooves/shins organically
   const walker = world.sprites.find((s) => s.id === "walker-kagami");
   const cloudBank = world.sprites.find((s) => s.id === "walker-cloudbank");
   const skirtW = world.sprites.find((s) => s.id === "walker-mist-skirt-w");
   const skirtM = world.sprites.find((s) => s.id === "walker-mist-skirt-m");
+  const skirtHL = world.sprites.find((s) => s.id === "walker-mist-skirt-hl");
   const skirtE = world.sprites.find((s) => s.id === "walker-mist-skirt-e");
   const mistBanks = world.sprites.filter((s) => /^walker-mist-bank-\d+$/.test(s.id));
   assert.ok(walker && cloudBank && cloudBank.kind === "op.cloudbank", "W47 walker-kagami & op.cloudbank preserved");
   assert.equal(mistBanks.length, 5, `W47 5 overlapping horizon walker-mist-bank sprites placed (got ${mistBanks.length})`);
-  for (const [label, sp] of [["walker-mist-skirt-w", skirtW], ["walker-mist-skirt-m", skirtM], ["walker-mist-skirt-e", skirtE]]) {
+  for (const [label, sp] of [["walker-mist-skirt-w", skirtW], ["walker-mist-skirt-m", skirtM], ["walker-mist-skirt-hl", skirtHL], ["walker-mist-skirt-e", skirtE]]) {
     assert.ok(
       sp && sp.plane === "far" && sp.kind === "frames" &&
       sp.speed === walker.speed && sp.stepMove === walker.stepMove &&
@@ -3167,8 +3168,8 @@ test("Round 68 W47: Kagami npc-m5 unobstructed reflection, Walker NB3 cloud-mist
       `W47 ${label} tracks walker-kagami in 1:1 lockstep with clean bottom fadeFoot`,
     );
   }
-  assert.ok(skirtW.y >= walker.y && skirtM.y >= walker.y && skirtE.y >= walker.y, "W47/R69 all 3 lockstep skirts extend past Walker hoof depth");
-  assert.ok(skirtM.x < walker.x && skirtW.x > walker.x && skirtE.x > skirtW.x, "W47 triple skirts span rear, center & front leg zones cleanly");
+  assert.ok(skirtE.y >= walker.y && skirtW.y > skirtM.y && skirtM.y < walker.y && skirtHL.y < walker.y, "W47/R74 4-dome lockstep skirts step cleanly from raised rear/inner domes (-28/-22) to lower hoof seals (+8/+12)");
+  assert.ok(skirtM.flip === true && skirtM.x < skirtW.x && skirtW.x < skirtHL.x && skirtHL.x < skirtE.x, "W47/R74 4 peak-aligned skirts span far-left rear thigh, lower base, inner hind-leg & front flank cleanly");
 
   // 3. Solitary Kagami opening (Dex #944: npc-m5 removed) + shifted mud spit & lapfoam intact
   const npcm5 = world.sprites.find((s) => s.id === "npc-m5");
@@ -3301,7 +3302,7 @@ test("Round 70 W49: 5 NB3 world heroes, sculpted karst peak, Western Pass void c
 
   // 4. Hoai Pho liftcable timber booms (exact liftboom.test.mjs bounds) & Shiraito organic bluff vines (zero 1px barcode)
   const lift = world.pieces.find((p) => p.kind === "liftcable");
-  assert.ok(lift && Array.isArray(lift.p.booms) && lift.p.booms[1] <= h(86.5) && lift.p.booms[2] <= h(78.5), `W49 liftcable timber booms anchored cleanly inside massif rock (${lift?.p.booms?.map((v) => (v / 96).toFixed(2) + "H").join(", ")})`);
+  assert.ok(lift && Array.isArray(lift.p.booms) && lift.p.booms[1] <= h(86.5) && lift.p.booms[2] <= h(79.52), `W49/R74 liftcable timber booms anchored cleanly flush to massif rock (${lift?.p.booms?.map((v) => (v / 96).toFixed(2) + "H").join(", ")})`);
   const shiraitoBluff = world.pieces.find((p) => p.plane === "play" && p.kind === "mass" && p.z === -1 && Array.isArray(p.p.flags));
   assert.ok(shiraitoBluff && shiraitoBluff.p.vines === false, "W49 Shiraito village bluff disables 1px vertical barcode vines");
   const bluffVines = world.sprites.filter((s) => s.id.startsWith("shiraito-bluff-vines-") && s.kind === "swayvine");
@@ -3440,4 +3441,50 @@ test("Round 73 W52: Fine-1:1 strict-0-deg NB3 Shiraito cottages (under:true), Ho
   const retiredHouses = world.pieces.filter((p) => p.kind === "tsuji.house" && (p.p.variant === 5 || p.p.variant === 6));
   assert.equal(retiredHouses.length, 2, "W52 2 retired Shiraito tsuji.house pieces keep exact seed slots");
   for (const rh of retiredHouses) assert.ok((rh.minLevel ?? 0) >= 99, `W52 procedural tsuji.house v${rh.p.variant} suppressed via minLevel>=99`);
+});
+
+test("Round 74 W53: All 7 fine-1:1 NB3 heroes (Mirror Stall, Chùa Cầu, Citadel, Bamboo Grove, Reed Lantern Islet, Hall Teahouse & Docs Shelf), lift-boom flush, ford flanks, retired wheel/corbels", () => {
+  // 1. All 7 Round 74 fine-1:1 NB3 assets are lossless zero-EXIF VP8L WebPs with canonical count manifests
+  for (const [base, count] of [
+    ["/art/parts/hoaipho-stilt-b/", 1],
+    ["/art/parts/hoaipho-bridge/", 1],
+    ["/art/parts/bg-karst-waterfall-citadel/", 1],
+    ["/art/parts/palace-bamboo-grove/", 1],
+    ["/art/parts/kagami-reed-lantern-islet/", 1],
+    ["/art/parts/hall-teahouse-2f/", 1],
+    ["/art/parts/hall-docs-shelf/", 1],
+  ]) {
+    assertLosslessPart(base, count);
+  }
+
+  const world = buildWorld();
+
+  // 2. W-HUNT-74-01: Shiraito redundant waterwheel & spray churn retired; Hoai Pho lift boom[2] flush to dark cliff (79.48 H)
+  assert.equal(world.sprites.find((s) => s.id === "shiraito-wheel")?.hidden, true, "W53 redundant shiraito-wheel retired");
+  assert.equal(world.sprites.find((s) => s.id === "shiraito-wheel-churn")?.hidden, true, "W53 Bayer shiraito-wheel-churn retired");
+  const cable = world.pieces.find((p) => p.kind === "liftcable");
+  assert.ok(cable && Math.abs(cable.p.booms[2] - h(79.48)) <= 2, `W53 liftcable boom[2] flush at 79.48 H (got ${cable?.p?.booms?.[2]})`);
+
+  // 3. W-HUNT-74-02: East Quay boardwalk seals East Cliff; ford slabs flank central reflection; Mirror Stall & Bridge legacy overlays hidden
+  const eastJetty = world.pieces.find((p) => p.plane === "play" && p.kind === "op.jetty" && Math.abs(p.x - h(199.1)) <= 2);
+  assert.ok(eastJetty && eastJetty.x + eastJetty.p.w >= h(205.0) + 12, "W53 East Quay boardwalk seals into East Cliff with 0px air-gap");
+  const fordSlabs = world.sprites.filter((s) => s.id.startsWith("hp-ford-slab-"));
+  assert.equal(fordSlabs.length, 5, "W53 5 ford slabs present");
+  for (const s of fordSlabs) {
+    assert.ok(s.x < h(192.6) || s.x > h(196.0), `W53 ${s.id} at ${(s.x / 96).toFixed(2)} H leaves central wading reflection unobstructed`);
+  }
+  for (const id of ["hp-mirror-stall-life", "hp-stilt-168-life", "hp-covered-bridge-life"]) {
+    assert.equal(world.sprites.find((s) => s.id === id)?.hidden, true, `W53 legacy overlay ${id} hidden for NB3 hero`);
+  }
+
+  // 4. W-HUNT-74-05: NB3 Kagami Reed Lantern Islet (back, reflect:true) & Ink Palace Bamboo Grove (under:true); Gate Road zig-zag corbels retired
+  const reedIslet = world.sprites.find((s) => s.id === "kagami-reed-lantern-islet");
+  assert.ok(reedIslet && reedIslet.plane === "back" && reedIslet.reflect === true && reedIslet.p?.sets?.[0]?.base === "/art/parts/kagami-reed-lantern-islet/", "W53 NB3 kagami-reed-lantern-islet wired with live reflection");
+  const bamboo = world.sprites.find((s) => s.id === "palace-bamboo-grove-art");
+  assert.ok(bamboo && bamboo.plane === "play" && bamboo.under === true && bamboo.p?.sets?.[0]?.base === "/art/parts/palace-bamboo-grove/", "W53 NB3 palace-bamboo-grove-art wired under:true");
+  assert.equal(world.sprites.find((s) => s.id === "forecourt-bamboo")?.hidden, true, "W53 rigid forecourt-bamboo retired");
+  for (const seed of [7919 * 6130, 7919 * 6131]) {
+    const cb = world.pieces.find((p) => p.kind === "cliffcorbel" && p.seed === seed);
+    assert.ok(cb && (cb.minLevel ?? 0) >= 99, `W53 Gate Road cliffcorbel seed ${seed} retired via minLevel>=99`);
+  }
 });

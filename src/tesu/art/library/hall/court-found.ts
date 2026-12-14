@@ -14,13 +14,14 @@
 import type { PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
 import { M, clamp, face, fbm, hash, mt, rect, tn, vnoise } from "./kit.ts";
-import { bayer4 } from "../../raster.ts";
 import { crossedBlades } from "./signs.ts";
 import { blockAt } from "./court-stone.ts";
 import { face as karstFace } from "../opening/face.ts";
 
 const H = 96;
 const SIDE = -1;
+/** Cool weathered slate-limestone matching harmonized `palace-terrace-e` & `op.rock` (Round 74 W-HUNT-74-03, zero warm-khaki cut at 176 H!). */
+const COOL_STONE = [P.karst[0]!, P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.karst[8]!];
 /** Stone darkened and greened by the damp out of the rock (round 3). */
 const GREEN_STONE = [P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.pine[4]!];
 
@@ -217,7 +218,7 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
         const endC = -0.36 * H + (vnoise(ly * 0.25, 3, 371) - 0.5) * 4;
         if (lx < endC) return 0;
         const westBevel = lx < endC + 3 ? -0.18 : 0;
-        return mt(M.stone, face(0.95, SIDE, westBevel ? -0.7 : 0, ly < 4 ? -0.7 : 0.4) - 0.14 + westBevel, X, Y, 0.08, 1);
+        return mt(COOL_STONE, face(0.95, SIDE, westBevel ? -0.7 : 0, ly < 4 ? -0.7 : 0.4) - 0.14 + westBevel, X, Y, 0.08, 1, 0);
       }
       // overhanging ivy draping across the masonry corner right at the palace-terrace transition
       if (lx > -0.45 * H && ly < F1 + 0.65 * H) {
@@ -234,7 +235,7 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
         if (lx < stepOut + wob) return 0;
         const joint = Math.abs(ly - (COPE + FRIEZE * 0.48)) < 1.5;
         const shade = -0.18 - (lx < stepOut + wob + 4 ? 0.12 : 0);
-        return mt(M.stone, (joint ? 0.36 : 0.64) + shade + (fbm(lx * 0.15, ly * 0.15, 375, 2) - 0.5) * 0.1, X, Y, 0.15, 1);
+        return mt(COOL_STONE, (joint ? 0.36 : 0.64) + shade + (fbm(lx * 0.15, ly * 0.15, 375, 2) - 0.5) * 0.1, X, Y, 0.15, 1, 0);
       }
       // cliff karst outcrop climbing up the western edge to bridge solidly into the palace cliff (fractured karstFace, zero flat grey wall!)
       let riW = 0;
@@ -253,10 +254,10 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
       if (lx < -tooth || ly > F1 + 0.72 * H) return 0;
       const inYW = ly - wr0;
       const westEdge = lx < -tooth + 2.5;
-      if (inYW < 1.6 || westEdge) return mt(M.stone, 0.34, X, Y, 0.2, 1);
+      if (inYW < 1.6 || westEdge) return mt(COOL_STONE, 0.34, X, Y, 0.2, 1, 0);
       const qTone = (hash(riW, 9, 391) - 0.5) * 0.24 - 0.14;
       const bevW = inYW < 3 ? 0.09 : wr1 - ly < 3 ? -0.08 : 0;
-      return mt(M.stone, 0.68 + qTone + bevW + (fbm(lx * 0.14, ly * 0.14, 393, 2) - 0.5) * 0.1, X, Y, 0.12, 1);
+      return mt(COOL_STONE, 0.68 + qTone + bevW + (fbm(lx * 0.14, ly * 0.14, 393, 2) - 0.5) * 0.1, X, Y, 0.12, 1, 0);
     }
     const f = foot(lx);
     if (ly > f) {
@@ -285,41 +286,41 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     }
     if (ly < COPE) {
       // the coping: a lit top, a rounded nose, worn smooth along the front, chipped here and there
-      if (ly < 2) return mt(M.stone, 1.1 + westShadow * 0.5, X, Y, 0.0, 1);
+      if (ly < 2) return mt(COOL_STONE, 1.02 + westShadow * 0.5, X, Y, 0.0, 1, 0);
       const chip = fbm(lx * 0.12, 1, 61, 2) > 0.72 && ly > 9 ? -0.16 : 0;
-      return mt(M.stone, face(0.95, SIDE, 0, ly < 6 ? -0.6 : 0.5) - (vnoise(lx * 0.2, 1, 3) > 0.7 ? 0.08 : 0) + chip + westShadow * 0.6, X, Y, 0.0, 1);
+      return mt(COOL_STONE, face(0.95, SIDE, 0, ly < 6 ? -0.6 : 0.5) - (vnoise(lx * 0.2, 1, 3) > 0.7 ? 0.08 : 0) + chip + westShadow * 0.6, X, Y, 0.0, 1, 0);
     }
     const along = 0.82 + 0.28 * vnoise(lx / (2.6 * H), 9, 77);
-    // --- the frieze
+    // --- the frieze (Round 74 W-HUNT-74-03: cool weathered slate-limestone + crisp solid overhang shadow, ZERO 4x4 Bayer strip!)
     if (ly < F1) {
       const v = (ly - COPE) / FRIEZE;
-      const overhang = ly < COPE + 5 ? -0.36 : ly < COPE + 7 && bayer4(X, Y) < 0.5 ? -0.36 : 0;
+      const overhang = ly < COPE + 5 ? -0.34 : ly < COPE + 7 ? -0.16 : 0;
       const drip = vnoise(lx * 0.15, 11, 325) > 0.72 && v < 0.2 + 0.7 * vnoise(lx * 0.04, 12, 327) ? -0.09 : 0;
-      if (v < 0.08 || v > 0.92) return mt(M.stone, face(0.9, SIDE, 0, v < 0.08 ? -0.6 : 0.6) * 0.85 * along + overhang + westShadow, X, Y, 0.1, 1);
+      if (v < 0.08 || v > 0.92) return mt(COOL_STONE, face(0.9, SIDE, 0, v < 0.08 ? -0.6 : 0.6) * 0.85 * along + overhang + westShadow, X, Y, 0.1, 1, 0);
       // the pilasters' heads: a plain block with a carved lotus boss, worn
       const pc = pils.find((x) => Math.abs(lx - x) < PILW);
       if (pc !== undefined) {
         const e = Math.abs(lx - pc);
-        if (e > PILW - 2) return mt(M.stone, (lx < pc ? 0.95 : 0.42) + westShadow, X, Y, 0.1, 1);
+        if (e > PILW - 2) return mt(COOL_STONE, (lx < pc ? 0.95 : 0.42) + westShadow, X, Y, 0.1, 1, 0);
         const d = Math.hypot(lx - pc, (v - 0.5) * FRIEZE);
         const petal = d < 0.11 * H && Math.sin(Math.atan2((v - 0.5) * FRIEZE, lx - pc) * 6 + hash(Math.round(pc), 1, 3) * 3) > 0.1;
         const worn = fbm(lx * 0.2, ly * 0.2, 13, 2) > 0.62;
-        if (petal && !worn) return mt(M.stone, face(0.92, SIDE, (lx - pc) / (0.12 * H), (v - 0.5) * 2) * 0.95 * along + westShadow, X, Y, 0.0, 1);
-        return mt(M.stone, 0.66 * along + overhang + drip + westShadow, X, Y, 0.1, 1);
+        if (petal && !worn) return mt(COOL_STONE, face(0.92, SIDE, (lx - pc) / (0.12 * H), (v - 0.5) * 2) * 0.95 * along + westShadow, X, Y, 0.0, 1, 0);
+        return mt(COOL_STONE, 0.66 * along + overhang + drip + westShadow, X, Y, 0.1, 1, 0);
       }
       const pn = panels.find((q) => lx >= q.x0 && lx < q.x1);
-      if (!pn) return mt(M.stone, 0.62 * along + overhang + westShadow, X, Y, 0.1, 1);
+      if (!pn) return mt(COOL_STONE, 0.62 * along + overhang + westShadow, X, Y, 0.1, 1, 0);
       const pw = pn.x1 - pn.x0, u = lx - pn.x0;
       const vy = (v - 0.5) * FRIEZE;
       const inner = Math.min(u - (pils.includes(pn.x0) ? PILW : 6), pw - u - (pils.includes(pn.x1) ? PILW : 6), FRIEZE * 0.4 - Math.abs(vy));
-      if (inner < 0) return mt(M.stone, 0.62 * along + overhang + drip + westShadow, X, Y, 0.1, 1);
+      if (inner < 0) return mt(COOL_STONE, 0.62 * along + overhang + drip + westShadow, X, Y, 0.1, 1, 0);
       if (pn.kind === "repair") {
-        if (inner < 1.5) return mt(M.stone, 0.48 + westShadow, X, Y, 0.1, 1);
-        return mt(M.stone, 0.9 + (fbm(lx * 0.1, ly * 0.1, 329, 2) - 0.5) * 0.07 + overhang + westShadow, X, Y, 0.0, 1);
+        if (inner < 1.5) return mt(COOL_STONE, 0.48 + westShadow, X, Y, 0.1, 1, 0);
+        return mt(COOL_STONE, 0.9 + (fbm(lx * 0.1, ly * 0.1, 329, 2) - 0.5) * 0.07 + overhang + westShadow, X, Y, 0.0, 1, 0);
       }
-      if (inner < 2) return mt(M.stone, 0.46 * along + westShadow, X, Y, 0.1, 1);
+      if (inner < 2) return mt(COOL_STONE, 0.46 * along + westShadow, X, Y, 0.1, 1, 0);
       const sun = pn.kind === "sun";
-      if (sun && Math.hypot(lx - centre, vy) < 0.27 * H) return mt(M.stone, 0.5 * along + overhang, X, Y, 0.05, 1);
+      if (sun && Math.hypot(lx - centre, vy) < 0.27 * H) return mt(COOL_STONE, 0.5 * along + overhang, X, Y, 0.05, 1, 0);
       // distinct carved relief per panel kind (clouds, sea-waves, stepped key-fret, weathered cracked stone)
       let k = 0;
       if (sun) k = carvedCloud(Math.abs(lx - centre) - 0.3 * H, vy, FRIEZE * 0.36, 351);
@@ -328,23 +329,23 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
       else if (pn.kind === "lost") {
         // weathered panel: half its carved clouds flaked away, vertical fissure through the stone
         const fissure = Math.abs(u - pw * 0.44 - Math.sin(vy * 0.25) * 2.5) < 1.1;
-        if (fissure) return mt(M.stone, 0.28 * along + overhang + westShadow, X, Y, 0.1, 1);
+        if (fissure) return mt(COOL_STONE, 0.28 * along + overhang + westShadow, X, Y, 0.1, 1, 0);
         k = fbm(lx * 0.05, ly * 0.07, 349 + pn.seed, 2) > 0.52 ? 0 : carvedCloud(u + 19, vy, FRIEZE * 0.34, 361 + pn.seed);
       } else {
         k = carvedCloud(u + hash(pn.seed, 6, 335) * 0.6 * H, vy, FRIEZE * 0.34, 361 + pn.seed);
       }
       const worn = fbm(lx * 0.3, ly * 0.3, 331, 2) > 0.74 ? -0.09 : 0;
-      if (k === 2) return mt(M.stone, 0.98 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1);
-      if (k === 1) return mt(M.stone, 0.74 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1);
-      if (k === 3) return mt(M.stone, 0.34 * along + overhang + westShadow, X, Y, 0.05, 1);
-      return mt(M.stone, 0.54 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1);
+      if (k === 2) return mt(COOL_STONE, 0.98 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1, 0);
+      if (k === 1) return mt(COOL_STONE, 0.74 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1, 0);
+      if (k === 3) return mt(COOL_STONE, 0.34 * along + overhang + westShadow, X, Y, 0.05, 1, 0);
+      return mt(COOL_STONE, 0.54 * along + overhang + drip + worn + westShadow, X, Y, 0.05, 1, 0);
     }
     // --- the spouts: a stone dragon's head under the frieze, its mouth dark, lit on top
     for (const sx of spouts) {
       const dx = lx - sx, dy = ly - F1;
       if (dy >= 0 && dy < 0.2 * H && Math.abs(dx) < 0.13 * H - dy * 0.25) {
         if (dy > 0.13 * H && Math.abs(dx) < 3) return tn(P.ink, 0.5, X, Y, 0);
-        return mt(M.stone, face(0.95, SIDE, dx / (0.13 * H), dy < 3 ? -0.7 : 0.3) * 0.9, X, Y, 0.0, 1);
+        return mt(COOL_STONE, face(0.95, SIDE, dx / (0.13 * H), dy < 3 ? -0.7 : 0.3) * 0.9, X, Y, 0.0, 1, 0);
       }
     }
     const w = wet(lx, ly);
@@ -379,8 +380,8 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     const pc = !base ? pils.find((x) => Math.abs(lx - x) < PILW + 6) : undefined;
     if (pc !== undefined && !quoin) {
       const e = lx - pc;
-      if (Math.abs(Math.abs(e) - PILW) < 1.5) return mt(M.stone, e < 0 ? 0.95 : 0.4, X, Y, 0.2, 1);
-      if (e > PILW && e < PILW + 5) return mt(M.stone, 0.48, X, Y, 0.2, 1);
+      if (Math.abs(Math.abs(e) - PILW) < 1.5) return mt(COOL_STONE, e < 0 ? 0.95 : 0.4, X, Y, 0.2, 1, 0);
+      if (e > PILW && e < PILW + 5) return mt(COOL_STONE, 0.48, X, Y, 0.2, 1, 0);
     }
     const patch = !base && !quoin && patchAt(lx, ly);
     const bw = base ? 1.3 * H : patch ? 0.34 * H : (r1 - r0 > 0.33 * H ? 0.9 : 0.58) * H + 0.3 * H * hash(ri, 2, 23);
@@ -390,8 +391,8 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     // skip the vertical mortar line right at lx = 0 so western toothed quoins bridge continuously across x = 0
     const seamBreak = lx < 2 && quoin !== null;
     if ((!seamBreak && blk.inX < (quoin ? 2 : 1.5)) || subY < 1.5 || (base && blk.inX < 2.5)) {
-      if (w > 0.25) return tn(P.pine, 0.46, X, Y, 0.24);
-      return mt(M.stone, 0.28 - (base ? 0.06 : 0) - w * 0.12 + westShadow * 0.5, X, Y, 0.14, 1);
+      if (w > 0.25) return tn(P.pine, 0.46, X, Y, 0.16);
+      return mt(COOL_STONE, 0.28 - (base ? 0.06 : 0) - w * 0.12 + westShadow * 0.5, X, Y, 0.14, 1, 0);
     }
     // bolder course-to-course and block-to-block tonal steps with stronger sunlit top bevel & crevice contrast
     const courseShift = (hash(ri, 7, 13) - 0.5) * 0.14;
@@ -400,20 +401,20 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     const edge = subY < bev ? 0.17 : (!seamBreak && blk.inX < bev) ? 0.10 : blk.w - blk.inX < bev ? -0.12 : r1 - ly < bev ? -0.11 : 0;
     const rough = base ? (fbm(lx * 0.09, ly * 0.12, 47, 3) - 0.5) * 0.32 : (fbm(lx * 0.15, ly * 0.15, 43, 2) - 0.5) * 0.12;
     const chipped = (base ? fbm(lx * 0.3, ly * 0.3, 53, 2) > 0.74 : fbm(lx * 0.3, ly * 0.3, 343, 2) > 0.78) ? -0.18 : 0;
-    if (hash(blk.j, ri, 345) > 0.85 && Math.abs(blk.inX - blk.w * 0.5 - Math.sin(inY * 0.3) * 3 - inY * 0.3) < 0.85) return mt(M.stone, 0.22, X, Y, 0.14, 1);
+    if (hash(blk.j, ri, 345) > 0.85 && Math.abs(blk.inX - blk.w * 0.5 - Math.sin(inY * 0.3) * 3 - inY * 0.3) < 0.85) return mt(COOL_STONE, 0.22, X, Y, 0.14, 1, 0);
     const ledgeShade = ly < F1 + 5 + 3 * hash(blk.j, 5, 3) ? -0.22 : 0;
     const damp = Math.max(0, 1 - (f - ly) / (0.65 * H)) * (0.14 + 0.14 * fbm(lx * 0.05, ly * 0.08, 59, 2));
     if (base && inY < 9) {
       const mm = clump(lx, 3, 1.4 * H, 71);
-      if (mm > 0 && inY < mm * 0.7) return tn(P.pine, 0.26 + (inY / (mm * 0.7)) * 0.46, X, Y, 0.24);
+      if (mm > 0 && inY < mm * 0.7) return tn(P.pine, 0.26 + (inY / (mm * 0.7)) * 0.46, X, Y, 0.18);
     }
-    if (w > 0.5 && fbm(lx * 0.2, ly * 0.2, 347, 2) > 0.42) return tn(P.pine, 0.44 + (1 - w) * 0.36, X, Y, 0.24);
-    if (damp > 0.14 && fbm(lx * 0.14, ly * 0.14, 67, 2) > 0.58) return tn(P.pine, 0.48 + damp, X, Y, 0.26);
+    if (w > 0.5 && fbm(lx * 0.2, ly * 0.2, 347, 2) > 0.42) return tn(P.pine, 0.44 + (1 - w) * 0.36, X, Y, 0.18);
+    if (damp > 0.14 && fbm(lx * 0.14, ly * 0.14, 67, 2) > 0.58) return tn(P.pine, 0.48 + damp, X, Y, 0.18);
     const wetBand = ly - F1 < 0.22 * H + 0.08 * H * vnoise(lx * 0.05, 3, 357) && vnoise(lx * 0.12, ly * 0.02, 359) > 0.3 ? 0.18 : 0;
     const low = clamp((ly - (baseTop - 0.95 * H)) / (0.95 * H), 0, 1);
     const v0 = 0.71 + tone + edge + rough + chipped + ledgeShade + westShadow - w * 0.36 - damp - wetBand - ((ly - F1) / H) * 0.03;
-    if (low > 0.15 && fbm(lx * 0.06, ly * 0.09, 361, 3) < low * 0.84) return mt(GREEN_STONE, v0 - low * 0.14, X, Y, 0.05, 1, 0.15);
-    return mt(M.stone, v0, X, Y, 0.05, 1, 0.15);
+    if (low > 0.15 && fbm(lx * 0.06, ly * 0.09, 361, 3) < low * 0.84) return mt(GREEN_STONE, v0 - low * 0.14, X, Y, 0.05, 1, 0.08);
+    return mt(COOL_STONE, v0, X, Y, 0.05, 1, 0.08);
   });
   // (round 3, W2-10) the court's crest at the frieze's middle: crossed blades in a gold ring on the old lacquer
   {
@@ -441,8 +442,8 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
  */
 function paintSeamBridge(c: PaintCtx, p: FoundationArgs, COPE: number, _FRIEZE: number, F1: number): void {
   const seamX = 0.10 * H; // exact world junction (176.00 H) where palace-terrace-e meets court.foundation
-  // Shared imperial limestone ramps harmonizing palace-terrace-e (#d8d0c0..#45413b) and court.foundation (M.stone)
-  const PALACE_STONE = [P.stone[0]!, P.stone[1]!, P.stone[2]!, P.stone[3]!, P.stone[4]!, P.stone[5]!, P.stone[6]!];
+  // Shared cool weathered slate-limestone unifying palace-terrace-e and court.foundation seamlessly across 176.0 H!
+  const PALACE_STONE = COOL_STONE;
   // 9 refined coursed ashlar / staggered corner-bonding rows bridging palace-terrace-e's fine courses into court.foundation
   // [y0, y1, westEdge, eastEdge, courseH]
   const qRows: [number, number, number, number][] = [
@@ -463,10 +464,10 @@ function paintSeamBridge(c: PaintCtx, p: FoundationArgs, COPE: number, _FRIEZE: 
       if (lx < -0.34 * H || lx > 0.36 * H) return 0;
       const e = Math.min(lx + 0.34 * H, 0.36 * H - lx);
       const j = Math.abs(lx - (seamX - 0.14 * H)) < 0.9 || Math.abs(lx - (seamX + 0.12 * H)) < 0.9;
-      if (e < 1.3 || j) return mt(M.stone, 0.38, X, Y, 0.15, 1, 0.10);
-      if (ly < 3.5) return mt(PALACE_STONE, 0.96, X, Y, 0.0, 1, 0.08);
+      if (e < 1.3 || j) return mt(COOL_STONE, 0.38, X, Y, 0.15, 1, 0);
+      if (ly < 3.5) return mt(PALACE_STONE, 0.96, X, Y, 0.0, 1, 0);
       const chip = fbm(lx * 0.16, ly * 0.20, 411, 2) > 0.72 ? -0.12 : 0;
-      return mt(PALACE_STONE, face(0.95, SIDE, 0, ly < 6 ? -0.6 : 0.45) - 0.04 + chip, X, Y, 0.06, 1, 0.10);
+      return mt(PALACE_STONE, face(0.95, SIDE, 0, ly < 6 ? -0.6 : 0.45) - 0.04 + chip, X, Y, 0.06, 1, 0);
     }
     // subtle horizontal carved stone string-course band at ly = F1 aligning cleanly with Prize Court's frieze bottom
     if (ly >= F1 - 3 && ly < F1 + 5 && lx >= -0.02 * H && lx <= 0.34 * H) {
@@ -474,7 +475,7 @@ function paintSeamBridge(c: PaintCtx, p: FoundationArgs, COPE: number, _FRIEZE: 
       if (inB < 1.3 || inB > 6.6 || lx < -0.01 * H || lx > 0.32 * H) return P.karst[7]!;
       const lit = inB < 3.2 ? 0.14 : -0.10;
       const rough = (fbm(lx * 0.18, ly * 0.18, 415, 2) - 0.5) * 0.10;
-      return mt(M.stone, clamp(0.70 + lit + rough, 0.24, 0.96), X, Y, 0.08, 1, 0.10);
+      return mt(COOL_STONE, clamp(0.70 + lit + rough, 0.24, 0.96), X, Y, 0.08, 1, 0);
     }
     // finely coursed weathered ashlar & staggered corner-bonding stones transitioning smoothly from Palace -> Court
     for (let i = 0; i < qRows.length; i++) {
@@ -482,7 +483,7 @@ function paintSeamBridge(c: PaintCtx, p: FoundationArgs, COPE: number, _FRIEZE: 
       if (ly < y0 || ly >= y1) continue;
       // soft cast shadow eastward onto Prize Court wall edge from stepped corner pilaster
       if (lx >= x1 && lx < x1 + 4 && ly > y0 + 2) {
-        return mt(M.stone, 0.44, X, Y, 0.2, 1, 0.08);
+        return mt(COOL_STONE, 0.44, X, Y, 0.2, 1, 0);
       }
       if (lx < x0 || lx > x1) break;
       // subdivide each course into 2-3 Palace-proportioned weathered blocks (never one huge smooth slab!)
@@ -494,10 +495,10 @@ function paintSeamBridge(c: PaintCtx, p: FoundationArgs, COPE: number, _FRIEZE: 
       const isMortar = inT < 1.3 || inL < 1.3 || inR < 1.3 || inX < 1.25;
       const damp = clamp((ly - (F1 + 36)) / 78, 0, 1);
       if (isMortar) {
-        if (damp > 0.35 && fbm(lx * 0.22, ly * 0.22, 417 + i, 2) > 0.52) return tn(P.pine, 0.40 + damp * 0.24, X, Y, 0.22);
-        return P.stone[6]!;
+        if (damp > 0.35 && fbm(lx * 0.22, ly * 0.22, 417 + i, 2) > 0.52) return tn(P.pine, 0.40 + damp * 0.24, X, Y, 0.14);
+        return P.karst[8]!;
       }
-      // gentle horizontal weather transition: warm sunlit limestone west -> slightly cooler damp limestone east/low
+      // gentle horizontal weather transition: sunlit cool slate west -> slightly cooler damp slate east/low
       const eastT = clamp((lx - x0) / Math.max(1, x1 - x0), 0, 1);
       const bev = inT < 2.6 ? 0.11 : inL < 2.4 || inX < 2.4 ? 0.07 : inR < 2.4 ? -0.10 : inB < 2.2 ? -0.08 : 0;
       const bTone = (hash(i * 7 + bi, 5, 419) - 0.5) * 0.26;
@@ -505,9 +506,9 @@ function paintSeamBridge(c: PaintCtx, p: FoundationArgs, COPE: number, _FRIEZE: 
       const chip = fbm(lx * 0.34, ly * 0.34, 423 + i, 2) > 0.74 ? -0.16 : 0;
       const v0 = 0.68 + bTone + bev + rough + chip - damp * 0.18 - eastT * 0.04;
       if (damp > 0.28 && fbm(lx * 0.08, ly * 0.10, 427 + i, 2) < damp * 0.78) {
-        return mt(GREEN_STONE, v0 - 0.04, X, Y, 0.08, 1, 0.12);
+        return mt(GREEN_STONE, v0 - 0.04, X, Y, 0.08, 1, 0.08);
       }
-      return mt(eastT < 0.55 ? PALACE_STONE : M.stone, v0, X, Y, 0.08, 1, 0.12);
+      return mt(COOL_STONE, v0, X, Y, 0.08, 1, 0.08);
     }
     return 0;
   });

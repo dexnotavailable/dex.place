@@ -669,12 +669,17 @@ export function kagamiWade(b: WorldBuilder): void {
       frames: 1, fps: 1, flip, path: [160 / rf, 2440 / rf], drift: 1.25, fade: 0.16, fadeFoot: [0.22, 0.78], reflect: false, seed: seed1(sk),
     });
   }
-  // Round 69 (W-HUNT-69-07): Extend all 3 lockstep skirts cleanly past WALKER.y (+8.06/rf + bob.ay -> dy = 13, 14, 15)
-  // so ZERO dark front-right hoof triangle ever peeks underneath the cloud skirt at ?at=terrace (125.6 H)!
+  // Round 69 (W-HUNT-69-07) + Round 74 Pass 2 (W-HUNT-74-05 #1): Align the tall cumulus domes of
+  // `walker-mist-cloudbank` (twin-peaked at local dx = ±132, ay = 100) directly onto the Giant Walker's
+  // far-left rear thigh (`walker-mist-skirt-m` at dx=+14, dy=-28, flip=true -> dome at dx=-118, top=+115px)
+  // and inner hind-leg/belly gap (`walker-mist-skirt-hl` at dx=+92, dy=-22, flip=false -> dome at dx=-40, top=+121px)
+  // so both Kagami (60 H) & Viewing Terrace (0.5x) veil the rear-left leg seamlessly with ZERO horizontal sky cut,
+  // while `walker-mist-skirt-w` (`dy=8`) & `walker-mist-skirt-e` (`dy=12`) seal past WALKER.y (+8.06/rf) with 0 hoof peek!
   const lockstepSkirts: [string, number, number, boolean, number, number][] = [
-    ["walker-mist-skirt-w",   45, 13, false, 0.7, 396],
-    ["walker-mist-skirt-m", -110, 14, true,  2.9, 397],
-    ["walker-mist-skirt-e",  198, 15, false, 4.8, 398],
+    ["walker-mist-skirt-w",   38,   8, false, 0.7, 396],
+    ["walker-mist-skirt-m",   14, -28, true,  2.9, 397],
+    ["walker-mist-skirt-hl",  92, -22, false, 1.8, 399],
+    ["walker-mist-skirt-e",  185,  12, false, 4.8, 398],
   ];
   for (const [id, dx, dy, flip, ph, sk] of lockstepSkirts) {
     b.sprite({

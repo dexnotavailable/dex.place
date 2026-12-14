@@ -5702,3 +5702,42 @@ test("Round 73 A12: op.bank shelf/outcrop, limeChunk & op.shore/op.scree match 1
   assert.equal(neonJade, 0, `op.shore apron must paint 0 neon P.jade[1] horizontal stripes (got ${neonJade})`);
   assert.ok(karstPx > 2400, `op.shore apron must paint rich 1:1 cool P.karst limestone strata & cobbles (got ${karstPx})`);
 });
+
+test("Round 74 A13: Walker hind-leg cloud veil covers 0.5x vista & 60 H leg cut with twin peak-aligned domes & op.bucket uses strict 0-deg flat rim + iron ears", async () => {
+  const backdropSrc = readFileSync(new URL("../../../world/sections/kagami-backdrop.ts", import.meta.url), "utf8");
+  const propsSrc = readFileSync(new URL("../opening/props.ts", import.meta.url), "utf8");
+  assert.ok(backdropSrc.includes('["walker-mist-skirt-m",   14, -28, true,'), "kagami-backdrop.ts aligns walker-mist-skirt-m dome onto far-left rear leg (dx=-118, top=+115px)");
+  assert.ok(backdropSrc.includes('["walker-mist-skirt-hl",  92, -22, false,'), "kagami-backdrop.ts aligns walker-mist-skirt-hl dome onto inner hind-leg/belly gap (dx=-40, top=+121px)");
+  assert.ok(backdropSrc.includes('["walker-mist-skirt-w",   38,   8, false,'), "kagami-backdrop.ts bridges lower base seal cleanly past WALKER.y (+8.06/rf)");
+  assert.ok(backdropSrc.includes('["walker-mist-skirt-e",  185,  12, false,'), "kagami-backdrop.ts seals east flank cleanly past WALKER.y (+8.06/rf)");
+  assert.ok(propsSrc.includes("Strict 0-deg flat horizontal top rim lip + dark under-rim crease"), "op.bucket renders strict 0-deg flat rim lip");
+  assert.ok(propsSrc.includes("const earX = hh * 0.54;"), "op.bucket renders 0-deg side-profile iron handle lug ears");
+  await import("../opening/index.ts");
+  const buf = new IdxBuf(40, 40, -20, -34, 1);
+  painter("op.bucket").paint(ctxFor(buf, 1, 0, 0, 7919 * 44), { h: 20 });
+  let rimPx = 0;
+  for (let x = -9; x <= 9; x++) if (buf.get(x, -20) > 0) rimPx++;
+  assert.ok(rimPx >= 17, `op.bucket top rim must form a continuous flat horizontal 0-deg edge (got ${rimPx}px)`);
+});
+
+test("Round 74 A14: West Shore eliminates 180px horizontal shore bar & puffballs, East Cove stratifies scree/heap, Hoai Pho East Cliff tapers cleanly", async () => {
+  const rockSrc = readFileSync(new URL("../opening/rock.ts", import.meta.url), "utf8");
+  const faceSrc = readFileSync(new URL("../opening/face.ts", import.meta.url), "utf8");
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  assert.ok(rockSrc.includes("const A1: LimeChunk = { x0: -28, x1: e * 0.15"), "op.shore trims A1 away from dry Western Pass cliff at 37.8 H");
+  assert.ok(rockSrc.includes("shelf(-14, e * 0.1,"), "op.shore trims western toe shelf off dry cliff rock");
+  assert.ok(rockSrc.includes("crown(c, x, y, R * 1.05, seed + Math.round(x * 13 + y * 7), TH, 2.3 + (1 - v) * 1.4, Infinity, 0.72)"), "op.shore thicket uses soft=0.72 to kill concentric puffball domes");
+  assert.ok(!rockSrc.slice(rockSrc.indexOf("export const heap =")).includes("bush(c,"), "op.heap replaces lollipop bush stamp with grass tufts");
+  assert.ok(faceSrc.includes("let t = 0.58 - 0.30 * k.z"), "face.ts limeChunk keeps cool-slate strata contrast clear of #3c4545 crush");
+  assert.ok(atmosSrc.includes("float ecMen = (1.0 - smoothstep(0.0, ecReach, dPlay)) * ecMask;"), "atmos.ts adds organic dark-slate shoreline taper on Hoai Pho 205 H East Cliff");
+  assert.ok(atmosSrc.includes("if (uLip.y > 0.0 && eastLap > 0.01)"), "atmos.ts keeps bright eastLap off Hoai Pho East Cliff");
+  // Verify op.shore paints 0 dark horizontal bar pixels on dry Western Pass cliff (lx = -150..-40, ly = -2..5)
+  await import("../opening/index.ts");
+  const dryBuf = new IdxBuf(110, 8, -150, -2, 1);
+  painter("op.shore").paint(ctxFor(dryBuf, 1, 0, 0, 7919 * 3010), {
+    w: 787, end: 662, walk: [-768, 163, -288, 96, 96, 48, 490, 34, 672, 0],
+  });
+  let dryBarPx = 0;
+  for (const v of dryBuf.px) if (v !== 0) dryBarPx++;
+  assert.equal(dryBarPx, 0, `op.shore must paint 0 horizontal bar pixels across dry Western Pass cliff lx=-150..-40 (got ${dryBarPx})`);
+});

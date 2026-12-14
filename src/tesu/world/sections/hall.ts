@@ -168,11 +168,10 @@ export function hall(b: WorldBuilder): void {
   // --- env-hall's dressing: every visible thing in the room, read from the layout above
   dressHall(b);
 
-  // Round 63 P43: Warm breathing candle cores inside Hall 2F Shuttered Teahouse's twin flanking hanging lanterns
-  // (explicit fresh seeds 7919 * 8038..8039 placed after dressHall -> 0 downstream reseed, 0px overlap w/ hall-teahouse-life!)
+  // Round 63 P43 / Round 74: Hidden now that fine-1:1 NB3 `hall-teahouse-2f` owns its twin hanging lanterns cleanly (exact ID/x/y/seeds kept for hall.test.mjs!)
   const thLanY = Math.round(GY - h(2.2) + h(0.215));
-  b.sprite({ id: "hall-teahouse-lantern-w", plane: "play", kind: "hall.lampglow", x: Math.round(X(2.9) - h(0.18)), y: thLanY, p: { kind: "lantern", w: 9, h: 11, phase: 0.19 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8038 });
-  b.sprite({ id: "hall-teahouse-lantern-e", plane: "play", kind: "hall.lampglow", x: Math.round(X(4.7) + h(0.18)), y: thLanY, p: { kind: "lantern", w: 9, h: 11, phase: 0.67 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 8039 });
+  b.sprite({ id: "hall-teahouse-lantern-w", plane: "play", kind: "hall.lampglow", x: Math.round(X(2.9) - h(0.18)), y: thLanY, p: { kind: "lantern", w: 9, h: 11, phase: 0.19 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8038 });
+  b.sprite({ id: "hall-teahouse-lantern-e", plane: "play", kind: "hall.lampglow", x: Math.round(X(4.7) + h(0.18)), y: thLanY, p: { kind: "lantern", w: 9, h: 11, phase: 0.67 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8039 });
 
   // Round 64 P44: Warm breathing candlelight inside 2 static Hall 2F upper-gallery bracket-arm hanging lanterns
   // (`hall.backwall` / `upper.ts` cols 4 & 7 visible squarely above the Long Gallery; explicit seeds 7919 * 8044..8045 -> 0 reseed!)

@@ -1569,7 +1569,7 @@ test("Round 68 ST47: full-VH home bands, trimmed 02 overhang, bright YUKI media 
   assert.match(bandsCss, /\.band--projects \{ --ban-over: 24px; --ban-gap: 28px; --ban-step: 0px; \}/);
   assert.match(bandsCss, /\.band--projects \{ --ban-over: 36px; --ban-gap: 36px; --ban-step: 0px; \}/);
   assert.match(bandsCss, /\.band--projects \.pbans > \.pban--minor:nth-child\(n\) \{ margin-inline-end: calc\(var\(--edge-in\) \+ var\(--ban-over\)\); \}/);
-  assert.ok(SCENES.sky.pieces.some((p) => p.kind === "op.mistbank" && p.img?.includes("walker-mist-cloudbank")), "SCENES.sky seats Walker knees in sideFramed op.mistbank cloudbank");
+  assert.ok(SCENES.sky.pieces.some((p) => p.kind === "op.mistbank" && p.img?.includes("mist-cloudbank-fine")), "SCENES.sky seats Walker knees in fine-1:1 op.mistbank cloudbank");
   assert.ok(SCENES.sky.pieces.some((p) => p.img?.includes("skyisle-bell-top") && p.y >= 0.35), "SCENES.sky Bell Sky Palace clears #projects strip border");
 
   // Bright YUKI media across /, /projects/, /downloads/
@@ -1825,7 +1825,7 @@ test("Round 72 ST55: pure-GPU rasterImgArt (0 getImageData), scroll-deferred nea
   assert.match(winTs, /if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(Math\.max\(260, procGap\)\)\) \{\s*void whenScrollIdle\(procGap\)\.then\(sendProcedural\);/, "sendProcedural defers painterWorker() while scrolling");
   assert.match(winTs, /const pendingNear = new Set<Win>\(\);/, "below-the-fold near(150%) defers apply/paint while scrolling");
   assert.match(mainTs, /void import\("\.\/motion\/sky\.ts"\)\.catch\(\(\) => undefined\);/, "main.ts pre-imports sky.ts calmly after load");
-  assert.match(mainTs, /afterMark\(\)\.then\(\(\) => import\("\.\/motion\/sky\.ts"\)\)\.then\(\(m\) => m\.initSky\(reduced\), failed\("sky"\)\);/, "main.ts mounts initSky immediately so deferUnseenVisible paints <0.3ms backdrops with 0 blank windows during scroll");
+  assert.match(mainTs, /isScrolling\(180\) && !anyWinInView\(\) \? whenScrollIdle\(180\)\.then\(\(\) => m\.initSky\(reduced\)\) : m\.initSky\(reduced\)/, "main.ts mounts initSky immediately when a window is in view, and defers tick-1 world scroll behind idle");
   assert.match(winTs, /if \(win\.seen && mist && scene\.mist && i === scene\.mist\.before\)/, "deferUnseenVisible skips heavy mistMask CPU loop while flying past");
   assert.match(winTs, /if \(win\.seen && !win\.edgeless\) ctx\.drawImage\(edge\(win\), 0, 0\);/, "deferUnseenVisible skips holeMask edge loop while flying past");
   assert.match(winTs, /if \(!win\.seen\) \{\s*if \(moving\) \{\s*deferUnseenVisible\(win\);/, "onScreen always defers unseen bands behind <0.3ms backdrop while moving");
@@ -1888,7 +1888,7 @@ test("Round 73 ST57: immediate initSky + .pban__img/.pban__back pre-decode (0 bl
   const { SCENES } = await import("./motion/windows.ts");
 
   // S-HUNT-73-01: immediate initSky (routes through <0.3ms deferUnseenVisible while moving) + pre-decode .pban__img/.pban__back
-  assert.match(mainTs, /afterMark\(\)\.then\(\(\) => import\("\.\/motion\/sky\.ts"\)\)\.then\(\(m\) => m\.initSky\(reduced\), failed\("sky"\)\);/);
+  assert.match(mainTs, /const anyWinInView = \(\): boolean =>/);
   assert.match(mainTs, /\.dlf__shot, \.cart__shot, \.pban__img, \.pban__back/);
 
   // S-HUNT-73-02: compactSkyMist flank tiling runs inside the post-ripples pass where SCENES.sky op.mistbank actually draws, raised to 0.778
@@ -1903,7 +1903,7 @@ test("Round 73 ST57: immediate initSky + .pban__img/.pban__back pre-decode (0 bl
   assert.ok(existsSync(bridgeUrl), "public/art/site/rock-gorge-bridge/00.webp exists");
   assert.equal(readFileSync(bridgeUrl).subarray(12, 16).toString("ascii"), "VP8L");
   assert.ok(SCENES.isles.wide?.pieces.some((p) => p.img === "/art/site/rock-gorge-bridge/00.webp" && p.x === 0.54), "SCENES.isles.wide harmonized arch shifted to x=0.54");
-  assert.ok(SCENES.isles.wide?.pieces.some((p) => p.img?.includes("rock-pillar") && p.x === 0.54 && p.dx === 172), "SCENES.isles.wide pillar shifted to x=0.54, dx=172");
+  assert.ok(SCENES.isles.wide?.pieces.some((p) => p.img?.includes("rock-gorge-pillar") && p.x === 0.54 && p.dx === 172), "SCENES.isles.wide pillar shifted to x=0.54, dx=172");
 
   // S-HUNT-73-07: pure-GPU area downsample + 3x alpha stamp covers 0.5x fine <=520w assets (drumTop, karstFar, karstSpires)
   assert.match(winTs, /if \(\(s < 0\.45 \|\| \(s <= 0\.5 && nw <= 520\)\) && \(w < nw \|\| h < nh\)\)/);
@@ -1937,4 +1937,53 @@ test("Round 73 ST58: SCENES.pine lowered mist (y=0.835) + H<=210 narrowPine, tig
   assert.match(compCss, /\.tile--indigo \{ --tile-bg: var\(--indigo\); color: #fff; \}/);
   assert.match(pagesV2, /\.dh--indigo \{ --tone: var\(--indigo\); --tone-d: var\(--indigo-d\);/);
   assert.match(bandsCss, /\.ftr__chip:has\(\.tile--indigo\)/);
+});
+
+test("Round 74 ST59: stationary-scrollY window wake (quiet.ts stall guard, choreo.ts no false data-moving, 130ms windows.ts wake + visible rasterQueue) & synchronized Sky Palace bob phase", async () => {
+  const quietTs = readFileSync(new URL("./motion/quiet.ts", import.meta.url), "utf8");
+  const choreoTs = readFileSync(new URL("./motion/choreo.ts", import.meta.url), "utf8");
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+
+  // S-HUNT-74-01: stall guard only during initial settle; choreo never re-asserts data-moving when stationary; 130ms stationary-scrollY wake & visible rasterQueue drain
+  assert.match(quietTs, /dt > STALL_FRAME_MS && \(quietFrames < QUIET_FRAMES_NEEDED \|\| now - lastScrollAt < 180\)/);
+  assert.match(choreoTs, /const scrollingNow = dy !== 0 \|\| performance\.now\(\) - lastMoveAt < 260 \|\| \(moving && isScrolling\(260\)\);/);
+  assert.match(winTs, /const scheduleVisibleWake = \(\): void =>/);
+  assert.match(winTs, /performance\.now\(\) - wakeStillSince >= 130/);
+  assert.match(winTs, /if \(rasterQueue\.some\(\(q\) => q\.win\.visible\) \|\| \(rasterQueue\.length && !moving\)\) scheduleRaster\(\);/);
+
+  // S-HUNT-74-03: sway & bob phase keyed by (pc.seed ?? i) so paired [root, top] Sky Palaces move rigidly; min 2px ayShare overlap
+  assert.match(winTs, /const phase = pc\.seed \?\? i;/);
+  assert.match(winTs, /Math\.sin\(tt \* \(pc\.speed \?\? 0\.5\) \* 6\.28 \+ phase \* 1\.7\) \* pc\.bob/);
+  assert.match(winTs, /ayShare > 0 && ayShare <= 0\.05 \? Math\.max\(2, Math\.round\(h \* ayShare\)\)/);
+});
+
+test("Round 74 ST60: subpage active navbar & mobile menu per-section tones, cool-limestone synced /tesu/art/palace-* & 390x844 SCENES.palace terrace tuck", async () => {
+  const navTs = readFileSync(new URL("./motion/nav.ts", import.meta.url), "utf8");
+  const v2Css = readFileSync(new URL("./styles/v2.css", import.meta.url), "utf8");
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const { SCENES } = await import("./motion/windows.ts");
+
+  // S-HUNT-74-04: nav.ts mirrors target.dataset.tone onto ind.dataset.tone; v2.css maps all 5 section tones onto .nav__ind, .nav__link[aria-current] & .menu__link[aria-current]
+  assert.match(navTs, /if \(target\.dataset\.tone\) ind\.dataset\.tone = target\.dataset\.tone;/);
+  assert.match(v2Css, /:is\(\.nav__link, \.nav__ind, \.menu__link\)\[data-tone="indigo"\] \{ --ind-tone: var\(--indigo\); --ind-bg: var\(--indigo-t\); \}/);
+  assert.match(v2Css, /var\(--sec-tone, var\(--ind-tone, var\(--gold\)\)\)/);
+  assert.match(v2Css, /\.menu__link\[aria-current\] \{ background: var\(--ind-bg, var\(--yellow-t\)\);/);
+
+  // S-HUNT-74-05: 390x844 SCENES.palace outer mistbank domes positioned cleanly for 132px fine cloudbank & outer terraceW/E dx tucked on H < 240
+  assert.ok(SCENES.palace.pieces.some((p) => p.kind === "op.mistbank" && p.x === 0.14 && p.y === 0.945));
+  assert.ok(SCENES.door.pieces.some((p) => p.kind === "op.mistbank" && p.x === 0.16 && p.y === 0.95));
+  assert.match(winTs, /const compactPalaceTerrace = !win\.fore && H < 240 && !!pc\.dx && !!pc\.img\?\.includes\("palace-terrace-"\);/);
+
+  // S-HUNT-74-06: website-private fine-1:1 gorge abutments & Shinkai mist cloudbank (VP8L, zero EXIF)
+  const { existsSync } = await import("node:fs");
+  for (const name of ["rock-gorge-shoulder", "rock-gorge-pillar", "mist-cloudbank-fine"]) {
+    const u = new URL(`../../public/art/site/${name}/00.webp`, import.meta.url);
+    assert.ok(existsSync(u), `public/art/site/${name}/00.webp exists`);
+    const b = readFileSync(u);
+    assert.equal(b.subarray(12, 16).toString("ascii"), "VP8L", `${name} is lossless VP8L`);
+    for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!b.includes(Buffer.from(tag)), `${name} has 0 ${tag}`);
+  }
+  assert.ok(SCENES.isles.pieces.some((p) => p.img === "/art/site/rock-gorge-shoulder/00.webp"));
+  assert.ok(SCENES.isles.pieces.some((p) => p.img === "/art/site/rock-gorge-pillar/00.webp"));
+  assert.ok(SCENES.sky.pieces.some((p) => p.img === "/art/site/mist-cloudbank-fine/00.webp"));
 });

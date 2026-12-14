@@ -174,21 +174,16 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
     const x1 = p.pts[p.pts.length - 2]!, y1 = p.pts[p.pts.length - 1]!;
     const slope = (y1 - y0) / Math.max(1, x1 - x0);
     const RUN = 15;
-    // Exact material ramps & Bayer-dithered tone helper matching hall/prow.ts `court.stairrun` at 176 H!
-    const STONE_RAMP = [...P.stone, P.umber[4]!];
+    // Round 74 (W-HUNT-74-05 #4): Cool weathered slate-limestone cavern rock with ZERO 4x4 Bayer wall dither!
+    const STONE_RAMP = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.karst[8]!];
     const GLOW_RAMP = [P.ember[0]!, P.ember[1]!, P.ember[2]!, P.ember[3]!, P.ember[4]!, P.umber[1]!, P.umber[3]!];
-    const tnR = (ramp: readonly number[], t: number, x: number, y: number, band = 0.45): number => {
+    const tnR = (ramp: readonly number[], t: number, _x: number, _y: number, _band = 0): number => {
       const n = ramp.length;
       const pos = clamp(t, 0, 1) * (n - 1);
-      let i = Math.floor(pos);
-      const f = pos - i;
-      const lo = 0.5 - band * 0.5;
-      const k = (f - lo) / Math.max(1e-6, band);
-      if (k >= 1 || (k > 0 && bayer4(x, y) < k)) i++;
-      return ramp[clamp(i, 0, n - 1)]!;
+      return ramp[clamp(Math.round(pos), 0, n - 1)]!;
     };
-    const mtR = (ramp: readonly number[], lit: number, x: number, y: number, lo = 0, hi = 1, band = 0.45): number =>
-      tnR(ramp, lo + (hi - lo) * (1 - clamp(lit, 0, 1)), x, y, band);
+    const mtR = (ramp: readonly number[], lit: number, x: number, y: number, lo = 0, hi = 1, _band = 0): number =>
+      tnR(ramp, lo + (hi - lo) * (1 - clamp(lit, 0, 1)), x, y, 0);
 
     // Coordinate bridge: rlx = lx - x1, rly = ly - y1 matches court.stairrun's local (0, 0) at x1 = 176 H bit-for-bit!
     const lineAt = (rlx: number): number => y1 + rlx * slope;
@@ -408,14 +403,14 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
             const outerJ = dx + jambW;
             if (outerJ < 0) continue;
             const jTone = (hash1(ri, 751) - 0.5) * 0.22;
-            if (inY < 1.3 || dx > 0.2) { b.set(X, Y, P.umber[5]!); continue; }
-            // Mossy rock-bonded outer quoin edge blending straight into cliff karst!
-            if (outerJ < 2.6) {
-              b.set(X, Y, vnoise(lx / 4, ly / 4, 749) > 0.62 ? P.pine[3]! : P.karst[6]!);
+            if (inY < 1.3 || dx > 0.2) { b.set(X, Y, P.karst[8]!); continue; }
+            // Organic mossy rock-bonded outer quoin edge tapering smoothly into cliff karst (zero Lego block slice!)
+            if (outerJ < 3.6) {
+              b.set(X, Y, vnoise(lx / 4, ly / 4, 749) > 0.58 ? P.pine[3]! : P.karst[6]!);
               continue;
             }
             const lit = clamp(0.64 - (outerJ / Math.max(8, jambW)) * 0.28 + (inY < 2.6 ? 0.12 : 0) + jTone, 0.18, 0.90);
-            b.set(X, Y, outerJ < 6 && ri % 2 === 0 ? tone(P.karst, clamp(0.86 - lit * 0.52, 0.22, 0.88), X, Y, 0.16) : mtR(STONE_RAMP, lit, X, Y, 0.14, 1));
+            b.set(X, Y, tone(P.karst, clamp(0.86 - lit * 0.56, 0.18, 0.88), X, Y, 0));
             continue;
           }
           // 2c. Grounded stone threshold plinth seamlessly catching cliffpath's top steps at the portal mouth (dx = -18 .. +14)

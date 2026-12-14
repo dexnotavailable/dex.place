@@ -2682,3 +2682,27 @@ test("Round 73 pixel-ui: Hall 1F fine-1:1 carved-lacquer Notice Wall, Sponsors R
   assert.ok(mapBlock.includes("karstFarY") && mapBlock.includes("karstMidY") && mapBlock.includes("karstNearY") && mapBlock.includes("BOARD_STONE"), "hall.map paints layered Guilin karst spires & carved stand with lotus stone feet");
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
+
+test("Round 74 pixel-ui: Hall 1F/2F zero Bayer checkerboard lighting & fine-1:1 furniture/services overhaul (W-HUNT-74-04(2)+(3))", () => {
+  const lightSrc = readFileSync(join(import.meta.dirname, "art/library/hall/hall-light.ts"), "utf8");
+  const furnSrc = readFileSync(join(import.meta.dirname, "art/library/hall/furniture.ts"), "utf8");
+  const servSrc = readFileSync(join(import.meta.dirname, "art/library/hall/services.ts"), "utf8");
+  const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+  // 1. Zero bayer4 calls in hall-light.ts & zero keep() Bayer calls in furniture.ts / services.ts
+  assert.ok(!stripComments(lightSrc).includes("bayer4"), "hall-light.ts eliminates ALL 4x4 bayer4 checkerboard dither across columns, dado, overhang & skylight shafts");
+  assert.ok(!stripComments(furnSrc).includes("keep("), "furniture.ts eliminates ALL keep() Bayer dither (zero Bayer on reqBoard/teahouse/nook)");
+  assert.ok(!stripComments(servSrc).includes("keep("), "services.ts eliminates ALL keep() Bayer dither (zero Bayer steam or drop shadows)");
+  // 2. Clean NB3 replacement suppression hooks on hall.shelf & hall.teahouse
+  const shelfBlock = furnSrc.slice(furnSrc.indexOf('export const shelf = definePainter'), furnSrc.indexOf('export const lamp = definePainter'));
+  const teaBlock = furnSrc.slice(furnSrc.indexOf('export const teahouse = definePainter'));
+  assert.ok(shelfBlock.includes("if (p.artReplaced) return;") || shelfBlock.includes("if (p.artReplaced) {"), "hall.shelf supports clean artReplaced suppression for fine-1:1 NB3 hall-docs-shelf-fine");
+  assert.ok(teaBlock.includes("if (p.artReplaced) return;") || teaBlock.includes("if (p.artReplaced) {"), "hall.teahouse supports clean artReplaced suppression for fine-1:1 NB3 hall-teahouse-2f-fine");
+  // 3. Cool-limestone drum/lotus plinths & carved lacquer/bronze craft on 2F reqBoard, standing lamp & 2F small donation pedestal
+  const reqBlock = furnSrc.slice(furnSrc.indexOf('export const reqBoard = definePainter'), furnSrc.indexOf('export const shelf = definePainter'));
+  const lampBlock = furnSrc.slice(furnSrc.indexOf('export const lamp = definePainter'), furnSrc.indexOf('export interface FrameP'));
+  const donBlock = servSrc.slice(servSrc.indexOf('export const donation = definePainter'), servSrc.indexOf('export const ranking = definePainter'));
+  assert.ok(reqBlock.includes("NOTICE_STONE") && reqBlock.includes("fitting("), "hall.reqboard uses cool-limestone drum plinths & antique-gold corner fittings");
+  assert.ok(lampBlock.includes("NOTICE_STONE") && lampBlock.includes("M.bronze"), "hall.lamp uses cool-limestone foot plinth & carved lacquer/bronze pagoda cap");
+  assert.ok(donBlock.includes("BOARD_STONE") && donBlock.includes("BOARD_VERM"), "hall.donation 2F pedestal uses cool-limestone lotus plinth & oxblood lacquer chest");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});

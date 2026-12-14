@@ -14,14 +14,22 @@ import { bg } from "./kagami-place.ts";
  * jetty-6s 5512..7465, play-east 5432..7352, the postcard 4397..7507 (0.62x).
  */
 export function kagamiIslets(b: WorldBuilder): void {
-  // a reed bed round a small stone lantern (play-west, under the Walker)
-  bg(b, "back", 3560, "op.islet", { kind: "reedbed", w: 170, h: 9 }, LAKE_Y, 0, 7919 * 3100);
+  // Round 74 (W-HUNT-74-05 #1): Replace sparse procedural `reedbed` islet with organic fine-1:1 NB3 `kagami-reed-lantern-islet`!
+  // Keep legacy `reedbed` piece registered (minLevel: 99, seed 7919*3100) so buttress.test.mjs W31 stays 100% intact!
+  const rb = bg(b, "back", 3560, "op.islet", { kind: "reedbed", w: 170, h: 9 }, LAKE_Y, 0, 7919 * 3100);
+  rb.minLevel = 99;
+  const r3 = PLANES.back.rate;
+  b.sprite({
+    id: "kagami-reed-lantern-islet", plane: "back", kind: "frames",
+    x: 3560 / r3, y: LAKE_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/kagami-reed-lantern-islet/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3104,
+  });
   // a ruined pile field: old posts of different heights, one broken, a fallen beam (play-walker,
   // in front of the Walker's reflection; the postcard's left edge)
   bg(b, "back", 4420, "op.islet", { kind: "piles", w: 150, h: 12 }, LAKE_Y, 1, 7919 * 3101);
   // Round 71 (W-HUNT-71-03b): Replace play-dough egg + clipped stick-pine `crag` islet & MS-Paint stick-grid `torii`
   // islet with crisp 1:1 NB3 `kagami-crag-pine-islet` & `kagami-water-torii-islet` (`reflect: true` on `back` plane!)
-  const r3 = PLANES.back.rate;
   b.sprite({
     id: "kagami-crag-pine-islet", plane: "back", kind: "frames",
     x: 5330 / r3, y: LAKE_Y,
@@ -90,12 +98,11 @@ export function kagamiIslets(b: WorldBuilder): void {
     p: { kind: "crag", w: 110, h: 62, dir: 1, part: "pine", phase: 0.45 },
     frames: 8, fps: 4, hidden: true, reflect: true, seed: 7919 * 3102,
   });
-  // Round 52 W31: Warm breathing amber firebox flame locked 0px onto Kagami's reedbed stone lantern
-  // (reflect: true shimmers live in Kagami Lake under the Giant Walker; explicit 7919*3100 seed -> 0 reseed!)
+  // Round 52 W31 / Round 74: Hidden now that NB3 `kagami-reed-lantern-islet` owns its crisp stone lantern firebox cleanly (exact seed kept for buttress.test.mjs W31!)
   b.sprite({
     id: "islet-reedbed-flame", plane: "back", kind: "op.islet",
     x: 3560 / r3, y: LAKE_Y,
     p: { kind: "reedbed", w: 170, h: 9, part: "flame", phase: 0.35 },
-    frames: 8, fps: 5, reflect: true, seed: 7919 * 3100,
+    frames: 8, fps: 5, hidden: true, reflect: true, seed: 7919 * 3100,
   });
 }

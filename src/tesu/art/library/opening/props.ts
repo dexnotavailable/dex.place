@@ -695,7 +695,7 @@ export interface BucketP {
   h?: number;
 }
 
-/** A wooden bucket with a rope handle: staves, two iron hoops, a wet dark ring on the deck under it. */
+/** A strict 0-deg side-elevation wooden bucket with flat stave rim, iron lug ears, two iron hoops & upright bail handle. */
 export const bucket = definePainter<BucketP>("op.bucket", {
   bounds(p) {
     const hh = p.h ?? 20;
@@ -709,19 +709,31 @@ export const bucket = definePainter<BucketP>("op.bucket", {
       const lx = c.lx(x + 0.5);
       if (Math.abs(lx) > half) return 0;
       const u = (lx + half) / (2 * half);
-      if (Math.abs(v - 0.25) < 0.07 || Math.abs(v - 0.78) < 0.07) return u < 0.3 ? P.lacquer[1]! : u > 0.8 ? P.ink[1]! : P.ink[1]!;
+      // Strict 0-deg flat horizontal top rim lip + dark under-rim crease (zero 3/4 elliptical open top!)
+      if (v < 0.08) return wood(x, y, u < 0.35 ? 0.06 : u < 0.72 ? 0.18 : 0.36, true);
+      if (v < 0.13) return wood(x, y, u < 0.4 ? 0.52 : 0.72, false);
+      if (Math.abs(v - 0.28) < 0.065 || Math.abs(v - 0.78) < 0.065) return u < 0.28 ? P.karst[6]! : P.ink[1]!;
       // staves, each its own tone, seams between
       const st = Math.floor(u * 6);
-      let t = (u < 0.2 ? 0.1 : u < 0.6 ? 0.3 : 0.6) + (hash1(st, seed) - 0.5) * 0.14;
+      let t = (u < 0.2 ? 0.14 : u < 0.6 ? 0.32 : 0.6) + (hash1(st, seed) - 0.5) * 0.14;
       if (d >= 1 && Math.abs(u * 6 - Math.round(u * 6)) < 0.08) t += 0.2;
       // wet and dark toward the foot
       if (v > 0.86) t += 0.2;
-      if (v < 0.06) t = 0.02;
       return wood(x, y, clamp(t, 0, 1), v < 0.8);
     });
-    // the handle: a rope arc
-    for (let a = 0; a <= Math.PI; a += 0.05 / Math.max(1, d)) {
-      c.buf.set(Math.round(c.X(Math.cos(a) * hh * 0.5)), Math.round(c.Y(-hh - Math.sin(a) * hh * 0.6)), P.earth[2]!);
+    // Strict 0-deg side-profile iron handle ears at rim corners + upright bail wire & wooden center grip
+    const earX = hh * 0.54;
+    for (const sx of [-earX, earX]) {
+      for (let oy = -2; oy <= 1; oy += 0.5 / Math.max(1, d)) {
+        c.buf.set(Math.round(c.X(sx)), Math.round(c.Y(-hh + oy)), P.ink[1]!);
+      }
+    }
+    for (let a = 0.06; a <= Math.PI - 0.06; a += 0.04 / Math.max(1, d)) {
+      const gx = Math.cos(a) * earX;
+      const gy = -hh - 1.2 - Math.sin(a) * hh * 0.44;
+      const atGrip = Math.abs(a - Math.PI * 0.5) < 0.38;
+      c.buf.set(Math.round(c.X(gx)), Math.round(c.Y(gy)), atGrip ? P.timber[2]! : P.karst[7]!);
+      if (atGrip) c.buf.set(Math.round(c.X(gx)), Math.round(c.Y(gy + 0.8)), P.timber[5]!);
     }
   },
 });

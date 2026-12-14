@@ -56,6 +56,8 @@ export function initNav(): void {
     if (snap) ind.style.transition = "none";
     ind.style.setProperty("--x", `${box.x}px`);
     ind.style.setProperty("--w", `${box.w}px`);
+    if (target.dataset.tone) ind.dataset.tone = target.dataset.tone;
+    else delete ind.dataset.tone;
     ind.style.opacity = "1";
     // The indicator now marks the current section; drop the static highlight.
     nav.setAttribute("data-ind", "");

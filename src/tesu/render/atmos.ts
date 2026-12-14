@@ -846,6 +846,20 @@ void main() {
     float subMask = subEnv * subWave * (1.0 - smoothstep(0.46, 0.68, subLum)) * (1.0 - wideK);
     c = mix(c, mix(uShallow, vec3(0.52, 0.84, 0.88), 0.45), subMask * 0.22);
   }
+  // (Round 74 W-HUNT-74-05 #3) Hoai Pho 205.0 H East Cliff dark-slate shoreline taper & cool cliff reflection:
+  // breaks up the dead-horizontal bright-cliff waterline scissor cut with an organic wet-slate contact shadow!
+  if (uLip.y <= 0.0 && !isActor && dPlay >= 0.0 && eastDist < 220.0 && wideK < 0.6) {
+    float ecMask = (1.0 - smoothstep(85.0, 220.0, eastDist + (vnoise(vec2(x3 / 18.0, zz * 0.14)) - 0.5) * 42.0)) * (1.0 - wideK);
+    float ecReach = (6.0 + 7.5 * vnoise(vec2(x3 / 12.0 + t * 0.03, 4.7)) + 3.0 * vnoise(vec2(x3 / 4.2, 8.1))) * uCell;
+    float ecMen = (1.0 - smoothstep(0.0, ecReach, dPlay)) * ecMask;
+    if (ecMen > 0.01) {
+      c = mix(c, uDeep * vec3(0.38, 0.50, 0.60), quant(ecMen * 0.72, 4.0, dpc));
+    }
+    if (a0 > 0.5 && ecMask > 0.02) {
+      float ecReflShade = ecMask * (1.0 - smoothstep(14.0 * uCell, 128.0 * uCell, dPlay)) * 0.34;
+      c = mix(c, c * vec3(0.68, 0.78, 0.88), quant(ecReflShade, 4.0, dpc));
+    }
+  }
   // (kagami9 r1, the critic's W1-8; reference 4's foreground water) the broken reflections of the
   // near foliage overhanging the water beyond the frame's top: fade out cleanly as the camera pulls
   // back into the sky so zoomed-out water stays clear of sub-pixel canopy specks
@@ -1029,10 +1043,10 @@ void main() {
       vec3 emeraldShallow = mix(uShallow, vec3(0.36, 0.84, 0.82), 0.36);
       c = mix(c, mix(c, emeraldShallow, 0.38), quant(shallowBelt * 0.74 * wideAmt, 8.0, dpc));
     }
-    // soft feathered shoreline lap & foam near the east rocky cove so water never cuts off flat
+    // soft feathered shoreline lap & foam near Kagami's east rocky cove (sparing Hoai Pho East Cliff dark-slate taper!)
     float eastWob = 36.0 * (vnoise(vec2(r * 11.0 + t * 0.08, 6.3)) - 0.5);
     float eastLap = (1.0 - smoothstep(0.0, 140.0, eastDist + eastWob)) * smoothstep(0.28, 0.9, r);
-    if (eastLap > 0.01) {
+    if (uLip.y > 0.0 && eastLap > 0.01) {
       float foamBand = smoothstep(0.52, 0.88, eastLap) * step(0.42, vnoise(vec2(x3 / 38.0 + t * 0.14, r * 14.0)));
       c = mix(c, mix(uDeep * vec3(0.76, 0.88, 0.92), uShallow, 0.35), quant(eastLap * 0.42, 3.0, dpc));
       c = mix(c, mix(uShallow, uGlint, 0.65), foamBand * 0.48);

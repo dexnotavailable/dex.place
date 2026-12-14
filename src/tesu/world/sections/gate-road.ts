@@ -291,9 +291,11 @@ export function gateRoad(b: WorldBuilder): void {
   // Round 51 W30 + Round 68: Ground both Gate Road cliffside pines onto solid weathered limestone cliff corbels
   // & mossy root-cradling karst boulders (0px floating roots, 0px bridge-rail clash; exact seedAt parity preserved!)
   // Round 51 W30 + Round 68 + Round 71 (W-HUNT-71-02): `solid: true` strips the 4x4 black Bayer checkerboard root skirt!
+  // Round 74 (W-HUNT-74-05 #2): Both NB3 cliffside pines are mounted `under: true` deeply tucked into `op.rock`'s
+  // real bedrock — retire polygonal `cliffcorbel` stickers via `minLevel: 99` (keeps exact seeds & buttress.test.mjs W47/W50 green!)
   const gatePineSeed0 = seedNow(b);
-  b.piece("play", "cliffcorbel", h(111.50), yOn(ROAD, h(111.50)) + 28, { w: 122, h: 38, solid: true }, { z: 1.5, seed: 7919 * 6130 });
-  b.piece("play", "cliffcorbel", h(131.65), yOn(ROAD, h(131.65)) + 24, { w: 104, h: 32, solid: true }, { z: 1.5, seed: 7919 * 6131 });
+  b.piece("play", "cliffcorbel", h(111.50), yOn(ROAD, h(111.50)) + 28, { w: 122, h: 38, solid: true }, { z: 1.5, minLevel: 99, seed: 7919 * 6130 });
+  b.piece("play", "cliffcorbel", h(131.65), yOn(ROAD, h(131.65)) + 24, { w: 104, h: 32, solid: true }, { z: 1.5, minLevel: 99, seed: 7919 * 6131 });
   seedAt(b, gatePineSeed0 + 2);
   // (loop r028, Dex bug_01) wet limestone between the rope posts and behind the east pine's roots,
   // so the west veil's foot ends on stone and spray, never a straight edge of lake
