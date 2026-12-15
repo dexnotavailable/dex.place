@@ -170,6 +170,20 @@ export function shiraito(b: WorldBuilder): void {
   }
   // (Round 1, @gameplay #15) dy -4 keeps both boots visually planted across the steep ~1.1 diagonal slope
   b.piece("play", "boardwalk", 0, 0, { pts: along(h(108), h(150), -4) }, { z: 2 });
+  // Round 86 (W-HUNT-86-05): Rising cascade mist blooms where Shiraito's cliff waterfalls cross directly behind
+  // the 126 H timber boardwalk (under: true so walkway planks, railings & Zhusha stay 100% crisp in front!)
+  for (const [id, xH, w, hh, phase, sk] of [
+    ["shiraito-bw-spray-w", 122.4, 78, 72, 0.5, 646],
+    ["shiraito-bw-spray-c", 125.0, 96, 84, 2.3, 647],
+    ["shiraito-bw-spray-e", 131.6, 86, 76, 4.1, 648],
+  ] as const) {
+    b.sprite({
+      id, plane: "play", under: true, kind: "cascadespray",
+      x: h(xH), y: yOn(DIAG, h(xH)) + 4,
+      p: { w, h: hh, phase, haze: true, deckMist: true },
+      frames: 6, fps: 8, reflect: false, seed: 7919 * sk,
+    });
+  }
   // (critic r6 #4: "every diagonal strut hangs off its underside and ends in empty air") the walk's brackets bolt back
   // into rock: a band of the cliff's face under the walk, its foot broken off in blocks, that the struts land in. At
   // play zoom only, like the upper ledge's solid rock: from the widest frames it would be a slab across the massif.
@@ -264,13 +278,19 @@ export function shiraito(b: WorldBuilder): void {
     p: { mw: 0, mh: 0, w: 66, drop: h(2.8), canalSpill: true, quayH: HARBOUR_Y - QUAY_Y, outletX: 6 },
     frames: 4, fps: 10, reflect: false, seed: 7919 * 539,
   });
-  // Round 85 Pass 2 (W-HUNT-85-07): Billowing live plunge-splash mist plumes where Shiraito's cascade strikes Hoai Pho's 78 H quay
-  // (play plane, centered 22px above QUAY_Y so mist rises behind the sandstone quay wall, lantern & planter — 0 front-face clip!).
+  // Round 85/86 (W-HUNT-86-06): Multi-layered billowing live plunge-splash mist clouds rising 42-56px above
+  // Hoai Pho's 78 H stone quay coping across the full cascade impact (play plane -> cleanly behind lantern & planter!).
   b.sprite({
     id: "hp-quay-cascade-spray", plane: "play", kind: "plungeplume",
-    x: VILLAGE_X0 - h(0.82), y: QUAY_Y - 22,
-    p: { w: 122, h: 52, mode: "mid" },
+    x: VILLAGE_X0 - h(0.82), y: QUAY_Y - 24,
+    p: { w: 146, h: 66, mode: "mid" },
     frames: 6, fps: 9, reflect: false, seed: 7919 * 645,
+  });
+  b.sprite({
+    id: "hp-quay-cascade-cloud", plane: "play", kind: "plungeplume",
+    x: VILLAGE_X0 - h(0.82), y: QUAY_Y - 40,
+    p: { w: 168, h: 94, mode: "cloud" },
+    frames: 6, fps: 8, reflect: false, seed: 7919 * 649,
   });
   // Round 72 (W-HUNT-72-08 #1): Render mossy stone catch-basin boulders as a `b.sprite` AFTER `shiraito-cascade-foot-flow`
   // so they draw cleanly IN FRONT of the roaring 81.6 H waterfall base behind Hoài Phố's sandstone quay curb (explicit seed -> 0 reseed!)
@@ -488,8 +508,9 @@ export function shiraito(b: WorldBuilder): void {
   // Round 74 (W-HUNT-74-01): Hide `shiraito-wheel-churn` Bayer spray blob alongside retired procedural wheel (keep seed slot!)
   b.sprite({ id: "shiraito-wheel-churn",    plane: "play", kind: "plungeplume",    x: VILLAGE_X0 + h(0.18), y: footY - 8,      p: { w: 72,  h: 46, mode: "mid" },   frames: 6, fps: 10, hidden: true, reflect: false, seed: 7919 * 605 });
   b.sprite({ id: "shiraito-lip-mist",       plane: "play", kind: "plungeplume",    x: VILLAGE_X0 - h(0.82), y: footY + h(0.82),p: { w: 112, h: 72, mode: "mid" },   frames: 6, fps: 8,  reflect: false, seed: 7919 * 606 });
-  // Round 61 W40: Delicate cliff-lip spray mist collar softening where Shiraito's wooden millwheel tailrace spills over the western cliff edge (0 P.ink, 0px cottage/rack/Mizuha overlap!)
-  b.sprite({ id: "shiraito-wheel-mist",     plane: "play", kind: "cascadespray",   x: VILLAGE_X0 - h(0.32), y: footY + 14,     p: { w: 58,  h: 68, phase: 1.6, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 620 });
+  // Round 61 W40 / Round 86 Pass 2 (W-HUNT-86-05): Keep `shiraito-wheel-mist` hidden (preserves exact sprite ID & seed!)
+  // now that crisp fine-1:1 NB3 `shiraito-sluice-lip` owns the western cliff lip without opaque white foam clumps burying it!
+  b.sprite({ id: "shiraito-wheel-mist",     plane: "play", kind: "cascadespray",   x: VILLAGE_X0 - h(0.32), y: footY + 14,     p: { w: 58,  h: 68, phase: 1.6, haze: true, deckMist: true }, frames: 6, fps: 8, hidden: true, reflect: false, seed: 7919 * 620 });
   b.sprite({ id: "shiraito-bluff-vines-w",  plane: "play", kind: "swayvine",       x: h(86.2),  y: footY + h(4.35), p: { w: 120, h: 64, count: 4, phase: 0.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 589 });
   b.sprite({ id: "shiraito-bluff-vines-e",  plane: "play", kind: "swayvine",       x: h(91.8),  y: footY + h(3.95), p: { w: 130, h: 58, count: 4, phase: 2.5 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 590 });
   // Round 70 Pass 2 (W-HUNT-70-10): Extra organic tapered vine clusters across mid/east bluff underside replacing 1px barcode vines (explicit seeds 7919 * 623..624!)

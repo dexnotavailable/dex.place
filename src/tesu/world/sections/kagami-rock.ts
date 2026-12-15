@@ -197,9 +197,11 @@ export function kagamiRock(b: WorldBuilder): void {
   }, LAKE_Y, 2.5, 7919 * 3024);
   // Kagami's spring: the lake drains through the karst and bursts from the cliff below it
   b.piece("play", "op.spring", h(97), h(65.4), { mw: 80, mh: 50, w: 44, drop: h(11) }, { z: 1, reflect: false });
-  // its flow (12 fps over four frames) + Round 85 (W-HUNT-85-01): mossy karst crest mist veil softening spring lip
+  // its flow (12 fps over four frames) + Round 85/86 (W-HUNT-86-01): mossy NB3 cascade lip rock + wider mist plume
+  // so at 0.25x wide zoom (01g) the spring bursts organically out of mossy karst rock instead of a bare white drop!
   b.sprite({ id: "kagami-spring-flow", plane: "play", kind: "op.spring", x: h(97), y: h(65.4), p: { mw: 80, mh: 50, w: 44, drop: h(11), fallOnly: true }, frames: 4, fps: 12, reflect: false });
-  b.sprite({ id: "kagami-spring-crest-spray", plane: "play", kind: "cascadespray", x: h(97), y: h(65.7), p: { w: 62, h: 48, phase: 1.4, haze: false }, frames: 6, fps: 8, reflect: false, seed: 7919 * 3085 });
+  b.sprite({ id: "kagami-spring-lip-rock", plane: "play", kind: "frames", x: h(97.0), y: h(65.58), p: { sets: [{ level: 1.0, base: "/art/parts/eastcove-cascade-lip/" }], reach: 220 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3086 });
+  b.sprite({ id: "kagami-spring-crest-spray", plane: "play", kind: "cascadespray", x: h(97), y: h(65.9), p: { w: 94, h: 72, phase: 1.4, haze: false }, frames: 6, fps: 8, reflect: false, seed: 7919 * 3085 });
   kagamiButtresses(b);
   // recessed background karst flank bridging Kagami's east cliff into Shiraito's wall (back plane,
   // behind op.wall at z 2 and strictly below LAKE_Y so lake views and reflections stay untouched;

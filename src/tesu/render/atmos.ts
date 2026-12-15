@@ -440,6 +440,12 @@ void main() {
     if (eR < lift) discard;
   }
   float x0 = mix(uExt.x, uExt.z, u), x1 = mix(uExt.y, uExt.w, u);
+  // (Round 86 W-HUNT-86-02) Extend Kagami lake's west shoreline smoothly behind Western Pass's cliff (r < 0.96,
+  // strictly behind play-plane op.rock) so wpass-forested-headland-art (24 H, back r=0.62) sits over real mirror
+  // water and renders its full live pine & limestone reflection with zero front-of-cliff water bleed!
+  if (uExt.z < -2000.0 && r < 0.96) {
+    x0 -= 2200.0 * (1.0 - smoothstep(0.58, 0.96, r));
+  }
   // an irregular shore: coves and points, more of them the further away
   float span = x1 - x0;
   x0 += ((vnoise(vec2(u * 24.0, 3.1)) - 0.5) * 0.3 + (vnoise(vec2(u * 85.0, 7.7)) - 0.5) * 0.1) * span * u;
@@ -496,10 +502,11 @@ void main() {
       if (i > 0 && uHold[0].y < uHold[0].z && hd.x > uRes.x) {
         holdX = uHold[0].x + 16.0 * (vnoise(vec2(r * 9.0, 4.7)) - 0.5);
       }
-      // (Round 83/84 W-HUNT-84-01) At 0.5x vista zoom, gently curve the eastern lake cutoff into Arch 1's pier
-      // using low-frequency smooth rock shoreline drift (zero high-frequency jagged comb teeth!).
+      // (Round 86 W-HUNT-86-01) At 0.5x / 0.25x vista zoom, pull holdX slightly WEST inside op.scree's rocky
+      // cove pier (eliminating the right-angled blue water rectangle overhanging onto Gate Road's sunlit arch!)
       if (uZ < 0.72) {
-        holdX += 8.0 * (vnoise(vec2(r * 6.5, 4.7)) - 0.5) + 34.0 * smoothstep(0.12, 0.94, r);
+        float vistaK = 1.0 - smoothstep(0.48, 0.72, uZ);
+        holdX += 6.0 * (vnoise(vec2(r * 6.5, 4.7)) - 0.5) - (26.0 * vistaK) * smoothstep(0.06, 0.85, r);
       }
       // (how far short of the end, 3D px at this row's own depth)
       dEnd = (holdX - q.x) / s;

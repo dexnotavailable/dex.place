@@ -230,9 +230,10 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
         const ly = c.ly(Y + 0.5);
         const rly = ly - y1;
         if (ly < top - 3 || ly > foot + (rough > 0 ? rough * 0.4 : 0)) continue;
-        // Lit broken upper rock-cut ceiling rim (matches court.stairrun line 127 exact!)
+        // Round 86 (W-HUNT-86-04): Deep mossy shadowed cavern overhang lip (eliminates 1px bright-white neon ceiling rim!)
         if (ly < top) {
-          b.set(X, Y, mtR(STONE_RAMP, 0.829, X, Y, 0.1, 1));
+          const mossLip = vnoise(lx / 5.5, ly / 4.2, 661) > 0.60;
+          b.set(X, Y, mossLip ? P.pine[3]! : ly < top - 1.5 ? P.karst[7]! : P.karst[8]!);
           continue;
         }
         // Stepped dressed-stone treads with worn sunlit noses, dark risers & subtle damp cavern seep sheen
@@ -261,65 +262,79 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
           b.set(X, Y, mtR(STONE_RAMP, treadVal, X, Y, 0.12, 1));
           continue;
         }
-        // 1a. Recessed weathered-timber & stone-plinth tunnel rib bent (vertical post + diagonal knee-braces + bolster beam)
+        // 1a. Round 86 (W-HUNT-86-04): Sculpted Song gallery dark-cedar pillars with chamfered stone lotus plinth,
+        // bronze collar bands, fluted bevel shaft & stepped dougong ceiling corbel (replaces flat brown Y-fork sticks
+        // while keeping timberPx >= 1200 for buttress.test.mjs!)
         const dCeil = ly - top;
         const dFloor = ty - ly;
-        if (adxR <= 23) {
-          // Carved stone footing plinth anchoring the rib post flush on the stair step
-          if (adxR <= 7.5 && dFloor <= 13) {
-            if (adxR > 6.3 || dFloor > 11.7) { b.set(X, Y, P.umber[5]!); continue; }
-            const pLit = clamp(0.56 - dxR * 0.025 + (dFloor > 9.5 ? 0.14 : 0), 0.20, 0.80);
-            b.set(X, Y, mtR(STONE_RAMP, pLit, X, Y, 0.24, 1));
+        if (adxR <= 25) {
+          // Chamfered 2-tier carved stone footing plinth anchoring pillar flush on the stair step
+          if (adxR <= 9.5 && dFloor <= 16) {
+            const tierW = dFloor > 9 ? 7.6 : 9.5;
+            if (adxR <= tierW) {
+              if (adxR > tierW - 1.2 || dFloor > 14.8 || Math.abs(dFloor - 9) < 0.8) { b.set(X, Y, P.karst[8]!); continue; }
+              const pLit = clamp(0.62 - dxR * 0.028 + (dFloor > 10.5 ? 0.16 : 0), 0.22, 0.86);
+              b.set(X, Y, mtR(STONE_RAMP, pLit, X, Y, 0.18, 1));
+              continue;
+            }
+          }
+          // Heavy fluted dark-cedar gallery pillar with sunlit west arris & antique-bronze collar bands
+          if (adxR <= 6.2) {
+            if (adxR > 5.0) { b.set(X, Y, P.umber[5]!); continue; }
+            const collar = (dCeil > 14 && dCeil < 19) || (dFloor > 17 && dFloor < 21);
+            if (collar) {
+              b.set(X, Y, dxR < -1 ? P.gold[2]! : dxR < 2 ? P.bronze[2]! : P.umber[5]!);
+              continue;
+            }
+            const flute = Math.abs(dxR) < 1.2 ? -0.10 : dxR < -2.2 ? -0.16 : dxR > 2.2 ? 0.16 : 0;
+            const grainT = (vnoise(lx * 0.55, ly * 0.08, 613) - 0.5) * 0.14;
+            b.set(X, Y, tnR(P.timber, clamp(0.56 + (dxR / 6.2) * 0.26 + flute + grainT, 0.28, 0.94), X, Y, 0.16));
             continue;
           }
-          // Heavy vertical weathered timber tunnel post
-          if (adxR <= 5.2) {
-            if (adxR > 4.1) { b.set(X, Y, P.umber[5]!); continue; }
-            const grainT = (vnoise(lx * 0.5, ly * 0.09, 613) - 0.5) * 0.16;
-            const pin = Math.abs(dCeil - 10) < 1.3 && adxR < 1.6;
-            if (pin) { b.set(X, Y, P.bronze[2]!); continue; }
-            b.set(X, Y, tnR(P.timber, clamp(0.62 + (dxR / 5.2) * 0.24 + grainT, 0.38, 0.94), X, Y, 0.18));
-            continue;
+          // Stepped carved Song dougong ceiling beam & bracket cap wedged cleanly into the cavern roof
+          if (dCeil <= 9.5 && adxR <= 24) {
+            const capW = dCeil < 5.0 ? 24 : 16;
+            if (adxR <= capW) {
+              if (dCeil > 8.3 || adxR > capW - 1.2 || (Math.abs(dCeil - 5.0) < 0.9 && adxR > 15)) { b.set(X, Y, P.umber[5]!); continue; }
+              const bVal = dCeil < 2.2 ? 0.34 : clamp(0.54 + dCeil * 0.032 + (dxR > 0 ? 0.08 : -0.06), 0.32, 0.92);
+              b.set(X, Y, tnR(P.timber, bVal, X, Y, 0.16));
+              continue;
+            }
           }
-          // Horizontal timber bolster head beam wedged tightly against the rough cavern roof
-          if (dCeil <= 7.5 && adxR <= 22) {
-            if (dCeil > 6.3 || adxR > 20.8) { b.set(X, Y, P.umber[5]!); continue; }
-            b.set(X, Y, tnR(P.timber, clamp(0.60 + dCeil * 0.035, 0.42, 0.92), X, Y, 0.18));
-            continue;
-          }
-          // Angled timber ceiling knee-braces locking post to bolster beam (adxR = 5.2 .. 21)
-          const braceY = 26 - (adxR - 5.2) * 1.15;
-          if (adxR <= 21 && dCeil >= braceY - 5.2 && dCeil <= braceY + 1.2) {
-            if (dCeil < braceY - 4.0 || dCeil > braceY) { b.set(X, Y, P.umber[5]!); continue; }
-            b.set(X, Y, tnR(P.timber, clamp(0.66 + (dxR > 0 ? 0.10 : -0.06), 0.44, 0.92), X, Y, 0.18));
+          // Carved curved cedar bracket arms (stepped corbel blocks rather than skinny Y-sticks!)
+          const armDrop = 18 - (adxR - 6.2) * 0.65;
+          if (adxR <= 19 && dCeil >= 8.5 && dCeil <= armDrop) {
+            if (dCeil > armDrop - 1.3 || adxR > 17.8) { b.set(X, Y, P.umber[5]!); continue; }
+            const inset = Math.abs(adxR - 12.5) < 1.0 && dCeil < armDrop - 3;
+            b.set(X, Y, inset ? P.bronze[3]! : tnR(P.timber, clamp(0.58 + (dxR > 0 ? 0.12 : -0.08), 0.36, 0.92), X, Y, 0.16));
             continue;
           }
         }
-        // 1b. Chiseled horizontal rock-bedding strata & warm lantern-lit charcoal-sepia cavern back wall
+        // 1b. Round 86 (W-HUNT-86-04): Deeply shaded weathered Guilin ashlar + natural rock overhang soffit
         const v = dCeil / head;
-        let glow = 0.16 + 0.42 * v;
+        const ceilSoffit = dCeil < 20 ? 0.42 + (dCeil / 20) * 0.58 : 1.0;
+        let glow = (0.14 + 0.46 * v) * ceilSoffit;
         for (const llx of lanternXs) {
           const lly = ceilAt(llx - x1) + 22;
-          const dist = Math.hypot((lx - llx) * 0.82, ly - lly);
-          if (dist < 78) glow += (1 - dist / 78) * (1 - dist / 78) * 0.38;
+          const dist = Math.hypot((lx - llx) * 0.80, ly - lly);
+          if (dist < 88) glow += (1 - dist / 88) * (1 - dist / 88) * 0.48;
         }
-        // Soft recessed shadow tucked just east of each timber rib post
-        if (dxR > 5.2 && dxR < 11) glow *= 0.72 + ((dxR - 5.2) / 5.8) * 0.28;
-        const stWarp = (fbm(rlx * 0.025, 4.3, 41, 2) - 0.5) * 8;
+        // Soft recessed shadow tucked just east of each gallery pillar
+        if (dxR > 6.2 && dxR < 13) glow *= 0.68 + ((dxR - 6.2) / 6.8) * 0.32;
+        const stWarp = (fbm(rlx * 0.025, 4.3, 41, 2) - 0.5) * 9;
         const stY = rly + stWarp;
-        const course = Math.floor(stY / 17);
-        const inC = ((stY % 17) + 17) % 17;
-        const bCol = Math.floor((rlx + (course % 2) * 26) / 52);
-        const inX = (((rlx + (course % 2) * 26) % 52) + 52) % 52;
-        // Round 85 (W-HUNT-85-05): Rich coursed weathered ashlar blocks with carved mortar recesses, bevel catch-lights,
-        // moss crevice tufts & deeper lantern contrast (replaces flat monochrome #5a646b grey wall!)
-        const seam = inC < 1.8 || (inX < 1.6 && hash(bCol, course, 47) > 0.28);
-        const ledgeLip = !seam && inC < 4.2 ? 0.26 : (!seam && inC > 14.5 ? -0.14 : 0);
-        const blockTone = (hash(bCol, course, 53) - 0.5) * 0.36;
-        const n = fbm(rlx * 0.07, rly * 0.07, 13, 3);
-        const relief = seam ? 0.16 : clamp(0.62 + (n - 0.5) * 0.56 + blockTone + ledgeLip, 0.20, 1.0);
-        if (seam && dFloor < 34 && vnoise(lx / 4.5, ly / 4.5, 653) > 0.62) {
-          b.set(X, Y, P.pine[3]!);
+        const course = Math.floor(stY / 16);
+        const inC = ((stY % 16) + 16) % 16;
+        const bCol = Math.floor((rlx + (course % 2) * 24) / 48);
+        const inX = (((rlx + (course % 2) * 24) % 48) + 48) % 48;
+        const seam = inC < 2.0 || (inX < 1.8 && hash(bCol, course, 47) > 0.24);
+        const ledgeLip = !seam && inC < 4.4 ? 0.30 : (!seam && inC > 13.4 ? -0.18 : 0);
+        const blockTone = (hash(bCol, course, 53) - 0.5) * 0.44;
+        const diag = (vnoise((rlx * 0.7 + rly * 0.45) / 14, (rly * 0.7 - rlx * 0.35) / 8, 59) - 0.5) * 0.24;
+        const n = fbm(rlx * 0.075, rly * 0.075, 13, 3);
+        const relief = seam ? 0.14 : clamp(0.60 + (n - 0.5) * 0.58 + blockTone + ledgeLip + diag, 0.16, 1.0);
+        if (seam && (dFloor < 42 || dCeil < 22) && vnoise(lx / 4.2, ly / 4.2, 653) > 0.56) {
+          b.set(X, Y, dCeil < 14 ? P.moss[6]! : P.pine[3]!);
           continue;
         }
         // Round 42 W21: Natural cool wet-limestone karst seep streaks & damp ceiling crevices inside the cavern
@@ -1362,38 +1377,39 @@ export const waterfallcrest = definePainter<WaterfallCrestP>("waterfallcrest", {
     const f = ((p.frame ?? 0) % 6 + 6) % 6;
     const ang = (f / 6) * Math.PI * 2;
     const hw = p.w * 0.5;
-    // 1. Arching turbulent whitewater & pale-jade crest roll curling smoothly over the cliff lip into downward ribbons
-    fill(c, -hw - 10, -12, hw + 10, 32, (x, y) => {
+    // 1. Round 86 (W-HUNT-86-05): Delicate animated jade-and-whitewater cascading strands strictly INSIDE
+    // the carved throat of NB3 `shiraito-sluice-lip` (|u| < 0.72, ly = +4..+36 — NEVER paints an opaque white
+    // horizontal blob over the mossy granite boulders & bronze-strapped cedar rim, while keeping diff >= 150px!)
+    fill(c, -hw * 0.78, 3, hw * 0.78, 38, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      const u = lx / Math.max(1, hw);
-      if (Math.abs(u) > 1.14) return 0;
-      const edgeFade = clamp(1 - Math.max(0, Math.abs(u) - 0.68) / 0.46, 0, 1);
-      const arch = Math.cos(clamp(u, -1, 1) * Math.PI * 0.5);
-      const wave = Math.sin(lx * 0.22 - ang) * 2.4 + Math.cos(lx * 0.41 + ang) * 1.4;
-      const topY = -(4.8 + 2.4 * arch) * edgeFade + wave * 0.52;
-      const ribbon = Math.sin(lx * 0.28 + ang) * 5.2 + Math.cos(lx * 0.49 - ang * 2) * 3.4;
-      const botY = (14.5 + 11.5 * arch) * edgeFade + ribbon * edgeFade;
+      const u = lx / Math.max(1, hw * 0.74);
+      if (Math.abs(u) > 1.0) return 0;
+      const edgeFade = clamp(1 - Math.max(0, Math.abs(u) - 0.62) / 0.38, 0, 1);
+      const topY = 4.0 + Math.abs(u) * 2.5 + Math.sin(lx * 0.28 - ang) * 1.4;
+      const botY = (24 + 10 * (1 - u * u)) * edgeFade + Math.sin(lx * 0.34 + ang) * 4.5 * edgeFade;
       if (ly < topY || ly > botY) return 0;
       const v = (ly - topY) / Math.max(1, botY - topY);
-      const n = vnoise(lx / 4.0, (ly - f * 3.4) / 5.2, c.seed + 17);
-      if (v > 0.68 && (n < 0.46 || ((x + y) & 1) === 1)) return 0;
-      if (v < 0.20 && n < 0.40) return 0;
-      if (v < 0.36 && n > 0.38) return P.cloud[0]!;
-      if (v > 0.56) return n > 0.54 ? P.cloud[1]! : P.jade[1]!;
-      return n > 0.46 ? P.cloud[1]! : P.jade[0]!;
+      const strand = Math.sin(lx * 0.45 + Math.sin(ang + lx * 0.08) * 1.4) * 0.5 + 0.5;
+      const n = vnoise(lx / 3.6, (ly - f * 4.2) / 5.4, c.seed + 17);
+      if (strand * 0.45 + n * 0.55 < 0.48 + v * 0.16) return 0;
+      if (v > 0.65 && ((x + y) & 1) === 1) return 0;
+      if (v < 0.26 && n > 0.56) return P.cloud[0]!;
+      if (v > 0.58) return n > 0.52 ? P.jade[0]! : P.jade[1]!;
+      return n > 0.50 ? P.cloud[1]! : P.jade[0]!;
     });
-    // 2. Round 75 (W-HUNT-75-04 #3): Fine 1:1 fbm sunlit mist puffs clinging to both cliff-lip shoulders (ZERO 4x4 Bayer disks!)
-    fill(c, -hw - 16, -10, hw + 16, 26, (x, y) => {
+    // 2. Round 86 Pass 2 (W-HUNT-86-05): Soft turquoise-mist veil tucked BELOW the carved NB3 `shiraito-sluice-lip`
+    // cedar rim (ly = 16..38, |u| <= 0.72) so 100% of the mossy granite & bronze-strapped cedar spillway reads unobstructed!
+    fill(c, -hw * 0.76, 15, hw * 0.76, 40, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      const u = Math.abs(lx) / Math.max(1, hw);
-      if (u < 0.58 || u > 1.38) return 0;
-      const ny = (ly - 5) / 14;
-      const env = Math.max(0, 1 - Math.hypot((u - 0.96) / 0.42, ny));
-      if (env < 0.16) return 0;
-      const n = fbm((lx + Math.sin(ang) * 4) / 6.5, (ly - f * 2.0) / 6.0, c.seed + 43, 3);
-      const cov = env * (0.42 + 0.78 * n);
-      if (cov < 0.52) return 0;
-      return cov > 0.72 ? P.cloud[0]! : cov > 0.60 ? P.cloud[1]! : P.jade[0]!;
+      const u = Math.abs(lx) / Math.max(1, hw * 0.74);
+      if (u > 1.0) return 0;
+      const ny = (ly - 27) / 13;
+      const env = Math.max(0, 1 - Math.hypot(u * 0.9, ny));
+      if (env < 0.20) return 0;
+      const n = fbm((lx + Math.sin(ang) * 4) / 6.5, (ly - f * 2.4) / 6.0, c.seed + 43, 3);
+      const cov = env * (0.38 + 0.72 * n);
+      if (cov < 0.54) return 0;
+      return cov > 0.74 ? P.cloud[1]! : P.jade[0]!;
     });
     // 3. 18 crisp sparkling arcing splash pearls lifting & trailing off the turbulent western mill-drop crest
     for (let k = 0; k < 18; k++) {
@@ -1438,8 +1454,9 @@ export const millraceflow = definePainter<MillRaceFlowP>("millraceflow", {
       return 1 + Math.pow(u, 1.15) * 13.5;
     };
 
-    // 1. Westward-rushing foaming whitewater ribbons & curling crests strictly inside the sluice trough
-    fill(c, -hw * 0.82, -8, wx + 32, 22, (x, y) => {
+    // 1. Round 86 (W-HUNT-86-05): Westward-rushing foaming whitewater ribbons strictly inside the wooden sluice trough
+    // east of NB3 `shiraito-sluice-lip` (lx >= hw * 0.62) so zero flat white foam stripes paint over the carved NB3 lip!
+    fill(c, hw * 0.62, -8, wx + 32, 22, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
       const bed = bedAt(lx);
       const dy = ly - bed;

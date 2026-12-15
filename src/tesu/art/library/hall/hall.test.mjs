@@ -2481,3 +2481,39 @@ test("Round 85 P65: Watchtower under:true behind terrace/road, zero background v
   assert.ok(w.sprites.find((s) => s.id === "east-pav-deck-spray-1f" && s.under === true), "P65 East Pavilion 1F waterfall deck spray mounted");
   assert.ok(w.sprites.find((s) => s.id === "kagami-spring-crest-spray"), "P65 Kagami spring crest mist veil mounted");
 });
+
+test("Round 86 P66: Kagami 0.5x water hold pullback & 24H headland reflection, Prow Stair overhang/pillars, Shiraito boardwalk mist, Hoai Pho cloud & rounded ford slabs, Tsuji Inn C & 4-tier East Pav mist", () => {
+  const w = buildWorld();
+
+  // 1. atmos.ts WATER_FS: Kagami 24H west reflection extension (strictly behind play r < 0.96) + 0.5x/0.25x East Cove holdX pullback
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  assert.ok(atmosSrc.includes("if (uExt.z < -2000.0 && r < 0.96)"), "P66 WATER_FS extends Kagami x0 west behind play plane for 24H headland live reflection");
+  assert.ok(atmosSrc.includes("float vistaK = 1.0 - smoothstep(0.48, 0.72, uZ);"), "P66 WATER_FS pulls 0.5x/0.25x East Cove holdX west behind op.scree");
+
+  // 2. Kagami spring NB3 mossy lip rock, Shiraito 126H boardwalk mist blooms, Hoai Pho 78H rising plunge cloud & East Pavilion 1F-4F deck mist
+  assert.ok(w.sprites.find((s) => s.id === "kagami-spring-lip-rock" && s.p?.sets?.[0]?.base === "/art/parts/eastcove-cascade-lip/"), "P66 Kagami 0.25x spring NB3 mossy lip rock mounted");
+  for (const id of ["shiraito-bw-spray-w", "shiraito-bw-spray-c", "shiraito-bw-spray-e"]) {
+    assert.ok(w.sprites.find((s) => s.id === id && s.under === true), `P66 Shiraito boardwalk waterfall mist ${id} mounted`);
+  }
+  assert.ok(w.sprites.find((s) => s.id === "hp-quay-cascade-cloud" && s.plane === "play" && s.kind === "plungeplume"), "P66 Hoai Pho 78H rising plunge mist cloud mounted behind coping");
+  for (const id of ["east-pav-deck-spray-1f", "east-pav-deck-spray-2f", "east-pav-deck-spray-3f", "east-pav-deck-spray-4f"]) {
+    assert.ok(w.sprites.find((s) => s.id === id && s.under === true && s.kind === "plungeplume"), `P66 East Pavilion 4-tier waterfall deck mist ${id} mounted`);
+  }
+
+  // 3. Tsuji Inn C distinct facade & sculpted Hoai Pho rounded river stepping stones are pure lossless VP8L with 0 EXIF/XMP/ICCP
+  const partsRoot = new URL("../../../../../public/art/parts/", import.meta.url);
+  for (const [base, count] of [["tsuji-tea-inn-c/", 1], ["hoaipho-ford-slab/", 3]]) {
+    const dir = new URL(base, partsRoot);
+    assert.ok(existsSync(new URL("manifest.json", dir)), `P66 ${base}manifest.json exists`);
+    const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+    assert.equal(man.count, count, `P66 ${base} count=${count}`);
+    for (let i = 0; i < count; i++) {
+      const f = `${String(i).padStart(2, "0")}.webp`;
+      const buf = readFileSync(new URL(f, dir));
+      assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `P66 ${base}${f} RIFF`);
+      assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `P66 ${base}${f} pure VP8L`);
+      for (const bad of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(bad)), `P66 ${base}${f} zero ${bad}`);
+    }
+  }
+  assert.ok(w.sprites.find((s) => s.id === "tsuji-tea-inn-art-2" && s.p?.sets?.[0]?.base === "/art/parts/tsuji-tea-inn-c/"), "P66 Tsuji slot 2 wired to distinct tsuji-tea-inn-c");
+});

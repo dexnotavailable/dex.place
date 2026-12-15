@@ -5709,49 +5709,77 @@ export const flumeHead = definePainter<FlumeHeadP>("yuemen.flumehead", {
       });
     };
 
-    // 1. the knee-brace: from a bolt plate in the bridge's masonry (its face runs ~115 px below the deck here) out to
-    //    the trough's underside
+    // 1. Round 86 (W-HUNT-86-07): Heavy twin-chord braced Song cedar knee-corbel + riveted iron masonry anchor plates
+    // (replaces the thin single horizontal stick strut at Tsuji 387 H!)
     const tb = 98;
     const bx1 = ux * tb + under[0]! * (H + 0.5), by1 = uy * tb + under[1]! * (H + 0.5);
-    const bx0 = bx1 - 50, by0 = Math.min(by1 + 8, 102);
-    beam(bx0, by0, bx1, by1, 3.2);
-    plate(bx0, by0, 9, 11);
+    const bx0 = bx1 - 52, by0 = Math.min(by1 + 10, 104);
+    beam(bx0, by0, bx1, by1, 4.4);
+    beam(bx0, by0 - 24, bx1 - ux * 32, by1 - uy * 32, 3.6);
+    beam(bx0 + 18, by0 - 16, bx1 - ux * 12, by1 - uy * 12, 2.8);
+    plate(bx0, by0, 11, 14);
+    plate(bx0, by0 - 24, 10, 12);
 
-    // 2. the iron strap round the trough below the cornice, and its hanger to a bolt plate on the cornice
+    // 2. Forged iron collar strap round the aqueduct chute + twin riveted anchor brackets onto viaduct cornice
     const ts = 30;
-    fill(c, -40, -4, 50, 60, (x, y) => {
+    fill(c, -40, -4, 52, 62, (x, y) => {
       const [s, n] = along(c.lx(x + 0.5), c.ly(y + 0.5));
-      if (Math.abs(s - ts) > 1.6 || Math.abs(n) > H + 1) return 0;
-      return Math.abs(s - ts) > 0.9 || Math.abs(n) > H ? P.umber[5]! : n * under[1]! < 0 ? P.bronze[1]! : P.lacquer[3]!;
+      if (Math.abs(s - ts) > 2.2 || Math.abs(n) > H + 1.5) return 0;
+      return Math.abs(s - ts) > 1.2 || Math.abs(n) > H + 0.4 ? P.umber[5]! : n * under[1]! < 0 ? P.bronze[1]! : P.lacquer[3]!;
     });
     const hx = ux * ts + under[0]! * (H + 1), hy = uy * ts + under[1]! * (H + 1);
-    const px = hx - 12, py = 9;
-    plate(px, py, 8, 9);
-    fill(c, Math.min(px, hx) - 2, py - 2, Math.max(px, hx) + 2, hy + 2, (x, y) => {
-      const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      const sl = Math.hypot(hx - px, hy - py), tx = (hx - px) / sl, ty = (hy - py) / sl;
-      const s = (lx - px) * tx + (ly - py) * ty, n = (lx - px) * -ty + (ly - py) * tx;
-      if (s < 3 || s > sl || Math.abs(n) > 1.1) return 0;
-      return Math.abs(n) > 0.5 ? P.umber[5]! : P.lacquer[2]!;
-    });
+    const px = hx - 14, py = 9;
+    plate(px, py, 10, 11);
+    beam(px, py, hx, hy, 2.2);
 
-    // 3. the intake box on the deck over the mouth: corner posts, three boards, an iron band, the water brimming at its lip
-    const X0 = -38, X1 = Math.ceil(ux * 4 + H / Math.max(0.3, uy)) + 6, Y0 = -26, Y1 = 6;
-    fill(c, X0, Y0 - 6, X1, Y1, (x, y) => {
+    // 3. Round 86 (W-HUNT-86-07): Carved cool-granite & bronze-strapped dark-cedar Song aqueduct sluice headgate
+    // seated flush into Tsuji's stone bridge balustrade (replaces the tiny flat tan #c29b58 box!)
+    const X0 = -42, X1 = Math.ceil(ux * 4 + H / Math.max(0.3, uy)) + 10, Y0 = -30, Y1 = 10;
+    fill(c, X0 - 4, Y0 - 12, X1 + 4, Y1 + 2, (x, y) => {
       const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
-      const post = lx < X0 + 4 || lx > X1 - 4;
-      if (ly < Y0 && !post) return 0;
-      if (lx < X0 + 0.9 || lx > X1 - 0.9 || ly < Y0 - 6 + 0.9 || ly > Y1 - 0.9) return P.umber[5]!;
-      if (post) {
-        if (Math.abs(lx - (lx < 0 ? X0 + 4 : X1 - 4)) < 0.9) return P.umber[5]!;
-        return tone(P.timber, lx < 0 ? 0.3 : 0.5, x, y, 0.2);
+      // Flanking dressed-granite cheek piers with carved cloud caps anchoring the sluice gate to the balustrade
+      const leftPier = lx >= X0 - 4 && lx <= X0 + 9;
+      const rightPier = lx >= X1 - 9 && lx <= X1 + 4;
+      if ((leftPier || rightPier) && ly >= Y0 - 10 && ly <= Y1 + 1) {
+        const px0 = leftPier ? X0 - 4 : X1 - 9;
+        const px1 = leftPier ? X0 + 9 : X1 + 4;
+        const cap = ly < Y0 - 4;
+        if (cap && (lx < px0 + 1 || lx > px1 - 1)) return 0;
+        const edge = lx < px0 + 1.1 || lx > px1 - 1.1 || ly < Y0 - 9.0 || ly > Y1 - 0.2;
+        if (edge) return P.karst[8]!;
+        if (Math.abs(ly - (Y0 - 4)) < 1.1) return P.karst[7]!;
+        const courseY = ((ly - Y0) % 10 + 10) % 10;
+        if (!cap && courseY < 1.1) return P.karst[7]!;
+        const u = (lx - px0) / Math.max(1, px1 - px0);
+        const lit = clamp(0.24 + u * 0.30 + (cap ? -0.10 : 0) + (hash(Math.floor(ly / 10), leftPier ? 1 : 2, 623) - 0.5) * 0.14, 0.10, 0.78);
+        return tone(P.stone, lit, x, y, 0.14);
       }
-      if (ly < Y0 + 2.2) return ly < Y0 + 1 ? P.paper[0]! : P.jade[1]!;
-      if (Math.abs(ly - (Y0 + 13)) < 1.4) return Math.abs(ly - (Y0 + 13)) < 0.6 ? P.bronze[1]! : P.lacquer[3]!;
-      const board = Math.floor((ly - Y0 - 2.2) / 9.5);
-      const inB = ly - Y0 - 2.2 - board * 9.5;
-      if (inB < 0.9) return P.umber[4]!;
-      return tone(P.timber, clamp(0.28 + board * 0.12 + (hash(board, Math.floor(lx / 11), 619) - 0.5) * 0.12, 0.14, 0.9), x, y, 0.2);
+      if (lx < X0 + 9 || lx > X1 - 9 || ly < Y0 - 3 || ly > Y1) return 0;
+      // Overhead sculpted bronze-capped timber gate lintel & sluice wheel-rod
+      if (ly < Y0 + 1) {
+        if (ly < Y0 - 1.8) return P.umber[5]!;
+        return lx < (X0 + X1) * 0.5 ? P.timber[2]! : P.timber[3]!;
+      }
+      if (ly > Y1 - 1.2) return P.umber[5]!;
+      // Shimmering foaming jade water spilling smoothly over the bronze-lipped weir notch into the chute!
+      const weirX = lx > X0 + 14 && lx < X1 - 14;
+      if (weirX && ly >= Y0 + 1 && ly < Y0 + 7) {
+        const wN = vnoise(lx * 0.35, ly * 0.45, 629);
+        if (ly < Y0 + 2.5) return wN > 0.45 ? P.cloud[0]! : P.cloud[1]!;
+        return wN > 0.52 ? P.jade[0]! : P.jade[1]!;
+      }
+      // Heavy forged-iron horizontal cinch strap with bronze rivets
+      if (Math.abs(ly - (Y0 + 16)) < 2.1 || Math.abs(ly - (Y0 + 28)) < 1.8) {
+        if (Math.abs(ly - (Y0 + 16)) > 1.3 && Math.abs(ly - (Y0 + 28)) > 1.1) return P.umber[5]!;
+        const riv = (((lx + 100) % 12) + 12) % 12;
+        return riv < 2.2 ? P.gold[1]! : P.lacquer[3]!;
+      }
+      // Deep weathered dark-cedar horizontal sluice gate boards with plank grooves & wood grain
+      const board = Math.floor((ly - (Y0 + 1)) / 8.5);
+      const inB = (ly - (Y0 + 1)) - board * 8.5;
+      if (inB < 1.1) return P.umber[5]!;
+      const grainW = (vnoise(lx * 0.22, ly * 0.7, 631 + board) - 0.5) * 0.18;
+      return tone(P.timber, clamp(0.42 + board * 0.09 + grainW, 0.22, 0.88), x, y, 0.16);
     });
   },
 });

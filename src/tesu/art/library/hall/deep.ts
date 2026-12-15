@@ -34,11 +34,11 @@ export const deep = definePainter<DeepP>("hall.deep", {
         const gleam = k > 0.25 * bay && k < 0.75 * bay ? 0.25 * (1 - ly / (2 * U)) : 0;
         return mt(M.wood, 0.2 + gleam + vnoise(lx * 0.05, ly * 0.2, seed) * 0.1, X, Y, 0.3, 1);
       }
-      // far columns, red in the warm air, lit along one edge
+      // Round 86 Pass 2 (W-HUNT-86-03): Warm antique dark-rosewood far columns (eliminates harsh flat crimson mullions behind 2F arches!)
       if (k < 0.34 * U) {
         if (hgt < 0.5) return mt(M.stone, 0.35, X, Y, 0.3, 1);
         const u = k / (0.34 * U);
-        return mt(M.verm, 0.25 + air * 0.35 + (u > 0.7 ? 0.25 : 0), X, Y, 0.3, 1);
+        return mt(M.wood, 0.24 + air * 0.32 + (u > 0.7 ? 0.22 : 0), X, Y, 0.32, 1);
       }
       // tall windows between them: lattice over bright paper, the source of the hall's warm air
       const wx0 = 0.75 * U, wx1 = bay - 0.4 * U;
@@ -51,7 +51,7 @@ export const deep = definePainter<DeepP>("hall.deep", {
       }
       // a gallery band at mid height with a rail
       if (hgt > 9.6 && hgt < 10.2) return mt(M.lacq, 0.3 + air * 0.2, X, Y, 0.3, 1);
-      if (hgt > 10.2 && hgt < 10.7) return ((lx % (0.5 * U)) < 0.08 * U || hgt > 10.6) ? mt(M.verm, 0.35, X, Y, 0.3, 1) : mt(M.lacq, 0.25 + air * 0.2, X, Y, 0.3, 1);
+      if (hgt > 10.2 && hgt < 10.7) return ((lx % (0.5 * U)) < 0.08 * U || hgt > 10.6) ? mt(M.wood, 0.36, X, Y, 0.32, 1) : mt(M.lacq, 0.25 + air * 0.2, X, Y, 0.3, 1);
       // the roof: beams and dark
       if (hgt > 14) {
         const beam = ((((hgt - 14) * U) % (1.4 * U)) + 1.4 * U) % (1.4 * U) < 0.35 * U;

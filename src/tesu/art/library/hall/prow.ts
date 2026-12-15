@@ -147,16 +147,21 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
           // inside that is brighter low down
           const wx = (b0 + b1) / 2 + 6, wy = yAt(wx) - p.head * 0.46;
           const ex = Math.abs(lx - wx), ey = ly - wy, WW = 0.15 * H, WH = 0.19 * H;
-          if (ex < WW + 3.5 && Math.abs(ey) < WH + 3.5) {
-            if (ey >= WH && ey < WH + 3.5) return mt(M.stone, face(0.95, SIDE, 0, ey < WH + 1.5 ? -0.9 : 0.4) * 0.95, X, Y, 0.1, 1);
-            if (ex >= WW || Math.abs(ey) >= WH) return mt(M.stone, ey < -WH ? 0.54 : 0.34, X, Y, 0.2, 1);
-            // Round 85 (W-HUNT-85-05): Carved Song wooden lattice cross-mullions & recessed inner wood frame over warm lamp glow!
-            const frameIn = ex > WW - 2.2 || Math.abs(ey) > WH - 2.2;
-            const vMul = Math.abs(((lx - wx + 100) % 7) - 3.5) < 1.1;
-            const hMul = Math.abs(((ly - wy + 100) % 8) - 4.0) < 1.0;
-            if (frameIn || vMul || hMul) return mt(M.wood, frameIn ? 0.24 : 0.30, X, Y, 0.25, 1);
-            const warm = clamp(0.72 - (ey + WH) / (2 * WH) * 0.34 - (ex / WW) * 0.14, 0.18, 0.85);
-            return tn(M.glow, warm, X, Y, 0.35);
+          // Round 86 (W-HUNT-86-04): Arched carved stone embrasure with warm muted shoji lattice (no stark flat orange box!)
+          const archR = WW;
+          const archDy = ey + WH - archR * 0.65;
+          const inArch = archDy < 0 ? Math.hypot(ex, archDy) < archR : ex < WW && ey < WH;
+          const inFrame = archDy < 0 ? Math.hypot(ex, archDy) < archR + 3.8 : ex < WW + 3.8 && ey < WH + 3.8;
+          if (inFrame) {
+            if (ey >= WH && ey < WH + 3.8 && ex < WW + 3.8) return mt(M.stone, face(0.95, SIDE, 0, ey < WH + 1.6 ? -0.9 : 0.4) * 0.92, X, Y, 0.12, 1);
+            if (!inArch) return mt(M.stone, ey < 0 ? 0.56 : 0.34, X, Y, 0.2, 1);
+            const innerRim = archDy < 0 ? Math.hypot(ex, archDy) > archR - 2.2 : ex > WW - 2.2 || ey > WH - 2.2;
+            const vMul = Math.abs(((lx - wx + 100) % 6.5) - 3.25) < 1.15;
+            const hMul = Math.abs(((ly - wy + 100) % 7.5) - 3.75) < 1.05;
+            if (innerRim || vMul || hMul) return mt(M.wood, innerRim ? 0.20 : 0.28, X, Y, 0.28, 1);
+            const core = Math.hypot((ex / WW) * 0.85, ((ey - WH * 0.15) / WH) * 0.9);
+            const warm = clamp(0.68 - core * 0.42, 0.16, 0.72);
+            return tn(M.glow, warm, X, Y, 0.32);
           }
           const course = Math.floor((ly - m0) / 16);
           const inY = (((ly - m0) % 16) + 16) % 16;

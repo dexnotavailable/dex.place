@@ -282,9 +282,26 @@ export const plank = definePainter<PlankP>("plank", {
         }
       }
 
+      // Round 86 (W-HUNT-86-07): Thicker architectural cedar handrail + spaced balusters along stair spans
+      for (let pi = 0; pi < postXs.length - 1; pi++) {
+        const ax = postXs[pi]!, bx = postXs[pi + 1]!;
+        const nBal = Math.max(2, Math.round((bx - ax) / 28) - 1);
+        for (let bi = 1; bi <= nBal; bi++) {
+          const lx = ax + ((bx - ax) * bi) / (nBal + 1);
+          const py = yAt(lx);
+          const X = Math.round(c.X(lx));
+          const bTop = Math.round(c.Y(py - postH + 4)), bBot = Math.round(c.Y(py + 2));
+          for (let yy = bTop; yy <= bBot; yy++) {
+            b.set(X - 1, yy, P.umber[5]!);
+            b.set(X, yy, P.timber[3]!);
+            b.set(X + 1, yy, P.umber[5]!);
+          }
+        }
+      }
       // 3. Sturdy normal-compensated carved cedar double-stringer beam + crisp horizontal notched wooden treads
       //    (top lip clamped flush to landing/summit coping so ZERO brown triangle pokes above the terrace!)
       const treadW = 16;
+      const thickDepth = beamDepth + 3.5;
       const minY = Math.min(0, Yend);
       for (let i = 0; i <= steps; i++) {
         const lx = (i / steps) * W;
@@ -297,7 +314,7 @@ export const plank = definePainter<PlankP>("plank", {
         const boltCyc = ((lx % 34) + 34) % 34;
         const isBolt = boltCyc > 14 && boltCyc < 18;
         const X = Math.round(c.X(lx));
-        const Y0 = Math.round(c.Y(treadTop - 1.5)), Y1 = Math.round(c.Y(sy + beamDepth));
+        const Y0 = Math.round(c.Y(treadTop - 1.5)), Y1 = Math.round(c.Y(sy + thickDepth));
         for (let yy = Y0; yy <= Y1; yy++) {
           const ly = c.ly(yy + 0.5);
           if (ly < treadTop - 0.8 || ly < minY + 1.2) continue;
@@ -306,11 +323,11 @@ export const plank = definePainter<PlankP>("plank", {
           if (ly < treadTop + 0.6) col = P.umber[5]!; // crisp dark tread top contour
           else if (ly < treadTop + 2.6) col = P.timber[1]!; // bright sunlit stepped tread nosing
           else if (ly < sy + 2.5 && isRiserEdge) col = P.umber[5]!; // crisp dark step riser edge
-          else if (off > beamDepth - 1.5) col = P.umber[5]!; // dark bottom beam contour
-          else if (Math.abs(off - 3.6) < 0.85 || Math.abs(off - (beamDepth - 5.2)) < 0.85) col = P.umber[5]!; // double-stringer plank grooves
-          else if (isBolt && Math.abs(off - (beamDepth * 0.52)) < 1.8) col = Math.abs(boltCyc - 16) < 0.9 ? P.gold[1]! : P.bronze[3]!;
-          else if (off > beamDepth - 5.2) col = tone(P.timber, clamp(0.62 + (off - (beamDepth - 5.2)) * 0.05, 0.48, 0.94), X, yy, 0.18);
-          else col = tone(P.timber, clamp(0.28 + off * 0.030 + (hash(stepIdx, 3, c.seed) - 0.5) * 0.16, 0.12, 0.88), X, yy, 0.18);
+          else if (off > thickDepth - 1.5) col = P.umber[5]!; // dark bottom beam contour
+          else if (Math.abs(off - 4.0) < 0.85 || Math.abs(off - (thickDepth - 5.6)) < 0.85) col = P.umber[5]!; // double-stringer plank grooves
+          else if (isBolt && Math.abs(off - (thickDepth * 0.52)) < 1.8) col = Math.abs(boltCyc - 16) < 0.9 ? P.gold[1]! : P.bronze[3]!;
+          else if (off > thickDepth - 5.6) col = tone(P.timber, clamp(0.62 + (off - (thickDepth - 5.6)) * 0.05, 0.48, 0.94), X, yy, 0.18);
+          else col = tone(P.timber, clamp(0.28 + off * 0.028 + (hash(stepIdx, 3, c.seed) - 0.5) * 0.16, 0.12, 0.88), X, yy, 0.18);
           b.set(X, yy, col);
         }
       }

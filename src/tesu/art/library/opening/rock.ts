@@ -1614,17 +1614,17 @@ export const scree = definePainter<ScreeP>("op.scree", {
       // different depths (Dex's sketch): a tall block fallen upright against the lip, a broad slab
       // fallen aslant behind a small one, a squat cube, the nearest a long low ledge and a narrow
       // stone; green only on the top ledges, each casting its shadow down and to the right
-      // (Round 73 W-HUNT-73-04) Natural battered limestone talus proportions (eliminates tall vertical 8-bit dominoes!)
-      [0.44, 0.88, 0.02, 1.85, -0.06, 0.4, 0.04],
-      [-0.06, 0.62, 0.12, 0.85, 0.17, 0.52, 0.06],
-      [0.64, 1.08, 0.24, 1.15, -0.14, 0.62, 0.1],
-      [-0.08, 0.42, 0.46, 1.32, 0.08, 0.78, 0.12],
-      [-0.2, 0.6, 0.8, 0.96, 0.03, 0.9, 0.2],
-      [0.48, 0.70, 0.94, 0.98, -0.16, 0.95, 0.24],
+      // (Round 73/86 W-HUNT-86-02) Organic battered Guilin limestone talus proportions (eliminates tall vertical domino stacks!)
+      [0.40, 0.90, 0.02, 1.48, -0.09, 0.4, 0.04],
+      [-0.08, 0.64, 0.12, 0.82, 0.18, 0.52, 0.06],
+      [0.60, 1.10, 0.24, 1.04, -0.16, 0.62, 0.08],
+      [-0.10, 0.46, 0.46, 1.12, 0.12, 0.78, 0.10],
+      [-0.22, 0.62, 0.8, 0.92, 0.05, 0.9, 0.16],
+      [0.46, 0.72, 0.94, 0.90, -0.18, 0.95, 0.18],
     ];
     const ks: LimeChunk[] = plan.map(([a, q, bs, hs, tl, z, sh], i) => {
       const base = D * bs, x0 = W * a + (r() - 0.5) * 6, x1 = W * q + (r() - 0.5) * 6;
-      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh * 0.22, cap: i % 3 === 1 ? 1.5 : 2.5 + r() * 2.2, water: base, round: i % 2 ? 0.68 : 0.45, flat: i === 4, seed: seed + 100 + i * 17 };
+      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh * 0.20, cap: i % 3 === 1 ? 1.5 : 2.5 + r() * 2.2, water: base, round: 0.76, flat: false, seed: seed + 100 + i * 17 };
     });
     // stones half sunk off the west sides, in the open water
     for (const [a, bs, sw, sh] of [[-0.3, 0.08, 13, 5], [-0.27, 0.36, 9, 4], [-0.36, 0.84, 16, 6]] as const) {

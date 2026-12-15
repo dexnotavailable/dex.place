@@ -200,33 +200,31 @@ export function bayWall(c: PaintCtx, g: GateGeo): void {
       const bounce = clamp((ly - py0) / Math.max(1, py1 - py0), 0, 1) * 0.1;
       return mt(M.wood, face(k, -0.6) * (bjoint ? 0.26 : 0.5) + btone + bounce - shade + grain(lx, ly, 299) * 0.09, X, Y, 0.38, 1, 0.2);
     }
-    // Round 85 (W-HUNT-85-04): Refine Moon Gate indigo lime-plaster grain (eliminate chunky 2-tone cloud blotches!)
-    const mot = fbm(lx * 0.022, ly * 0.026, 229, 3) - 0.5;
-    const fine = (vnoise(lx * 0.09, ly * 0.09, 231) - 0.5) * 0.055;
-    const lath = Math.sin(ly * 0.24 + vnoise(lx * 0.02, 1, 237) * 1.5) * 0.022;
+    // Round 86 (W-HUNT-86-03): Smooth fine-grained architectural Song lime-plaster behind Moon Gate
+    // (replaces low-frequency fbm(0.022) + horizontal sin(ly*0.24) blotches that quantized into flat indigo squiggles!)
+    const fine = (vnoise(lx * 0.16, ly * 0.06, 231) - 0.5) * 0.028;
+    const silk = (vnoise(lx * 0.42, ly * 0.42, 235) - 0.5) * 0.018;
     const low = clamp((ly + 1.1 * H) / (0.6 * H), 0, 1);
-    const stain = low * (0.04 + 0.045 * fbm(lx * 0.04, ly * 0.02, 233, 2));
+    const stain = low * 0.035;
     // recessed panel molding: dark shadow under top & left stile, subtle warm bounce lip at bottom & right, plus an
     // inner recessed plaster frame step 9 px inside each panel so tall bays carry layered architectural value steps
     const outerShadow = inT < 3.5 || inL < 3 ? -0.14 : inT < 6 ? -0.06 : 0;
     const outerBounce = (inB < 2.2 || inR < 2) && !(inT < 3.5 || inL < 3) ? 0.08 : 0;
     const innerStep = inL > 9 && inR > 9 && inT > 9 && inB > 9;
     const innerEdge = innerStep ? (inL < 10.6 || inT < 10.6 ? -0.09 : inR < 10.6 || inB < 10.6 ? 0.07 : 0) : 0;
-    // ambient bounce from the gate & lanterns lifts lower bands subtly and creates warm-to-cool panel value hierarchy
-    const panelTone = (hash(si, band, 281) - 0.5) * 0.14 + (innerStep ? 0.045 : -0.02) + (band === 1 ? 0.07 : 0.02);
-    const vGrad = clamp((ly - py0) / Math.max(1, py1 - py0), 0, 1) * 0.1;
+    // quiet architectural tone hierarchy without threshold-crossing horizontal cloud blobs
+    const panelTone = (hash(si, band, 281) - 0.5) * 0.06 + (innerStep ? 0.04 : -0.02) + (band === 1 ? 0.05 : 0.01);
+    const vGrad = clamp((ly - py0) / Math.max(1, py1 - py0), 0, 1) * 0.07;
     let damp = 0;
     for (const [x0, , x1, y1] of cls) {
       if (lx < x0 + 3 || lx > x1 - 3 || ly < SR1) continue;
-      const len = (0.28 + 0.65 * vnoise(lx * 0.07, 1, 283) * vnoise(lx * 0.21, 2, 283)) * H;
+      const len = (0.22 + 0.42 * vnoise(lx * 0.09, 1, 283)) * H;
       const t = (ly - SR1) / len;
-      const streak = vnoise(lx * 0.16, 3, 287) > 0.46 || (lx - x0 < 10 || x1 - lx < 10);
-      if (t < 1 && streak) damp = Math.max(damp, Math.pow(1 - t, 0.8) * (0.11 + 0.05 * vnoise(lx * 0.4, ly * 0.05, 289)));
-      else if (t >= 1 && t < 1 + 2 / len && streak) damp = -0.03;
+      if (t < 1 && (lx - x0 < 9 || x1 - lx < 9)) damp = Math.max(damp, Math.pow(1 - t, 1.1) * 0.06);
       void y1;
     }
-    const v = face(k, -0.6) * 0.8 + 0.08 + mot * 0.085 + fine + lath + panelTone + vGrad + outerShadow + outerBounce + innerEdge - stain - damp - shade;
-    return mt(PLASTER, v, X, Y, 0.0, 1, 0.14);
+    const v = face(k, -0.6) * 0.8 + 0.08 + fine + silk + panelTone + vGrad + outerShadow + outerBounce + innerEdge - stain - damp - shade;
+    return mt(PLASTER, v, X, Y, 0.0, 1, 0.24);
   });
 }
 

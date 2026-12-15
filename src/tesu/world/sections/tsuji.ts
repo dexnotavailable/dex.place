@@ -91,8 +91,8 @@ export function tsuji(b: WorldBuilder): void {
     b.sprite({
       id: `tsuji-tea-inn-art-${i}`, plane: "play", under: true, kind: "frames",
       x: ix, y: iy,
-      p: { sets: [{ level: 1.0, base: i % 2 === 0 ? "/art/parts/tsuji-tea-inn-a/" : "/art/parts/tsuji-tea-inn-b/" }], reach: 300 },
-      frames: 1, fps: 1, frame: 0, flip: i % 2 === 1, reflect: false, seed: 7919 * (7750 + i),
+      p: { sets: [{ level: 1.0, base: i === 2 ? "/art/parts/tsuji-tea-inn-c/" : i % 2 === 0 ? "/art/parts/tsuji-tea-inn-a/" : "/art/parts/tsuji-tea-inn-b/" }], reach: 300 },
+      frames: 1, fps: 1, frame: 0, flip: i === 1, reflect: false, seed: 7919 * (7750 + i),
     });
     b.sprite({ id: `tsuji-shoji-${i}`, plane: "play", kind: "tsuji.shojiglow", x: ix, y: iy, p: { w, h: hh, variant, phase: (i * 0.27) % 1 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * (7700 + i) });
     const [[dxW, dyW, dirW], [dxE, dyE, dirE]] = tsujiInnBells[i]!;
@@ -309,10 +309,12 @@ function eastward(b: WorldBuilder): void {
     p: { ...epPillar.p, flowOnly: true, fx0: EP_FALL_SPAN[0], fx1: EP_FALL_SPAN[1] },
     frames: FALL_FRAMES, fps: 12, reflect: false, seed: epPillar.seed,
   });
-  // Round 85 Pass 2 (W-HUNT-85-07): Rising misty cascade spray veils centered directly on East Pavilion's EP_FALL_SPAN
-  // waterfall column (~459.5 H = pillar center 458.4 H + 106 px) where it plunges past the 1F & 2F cantilevered cedar decks!
-  b.sprite({ id: "east-pav-deck-spray-1f", plane: "play", under: true, kind: "cascadespray", x: h(459.60), y: PAV_Y + 6, p: { w: 78, h: 66, phase: 0.4, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6291 });
-  b.sprite({ id: "east-pav-deck-spray-2f", plane: "play", under: true, kind: "cascadespray", x: h(459.50), y: floors[1]! + 4, p: { w: 72, h: 60, phase: 2.8, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6292 });
+  // Round 85/86 (W-HUNT-86-07): Clearly readable billowing plunge-mist plumes at ALL 4 East Pavilion cantilevered
+  // deck waterfall crossings (1F-4F at 459.5 H, under: true so decks, NPCs & Kite Line stay 100% crisp in front!).
+  b.sprite({ id: "east-pav-deck-spray-1f", plane: "play", under: true, kind: "plungeplume", x: h(459.60), y: PAV_Y - 6,      p: { w: 124, h: 72, mode: "mid" },   frames: 6, fps: 8, reflect: false, seed: 7919 * 6291 });
+  b.sprite({ id: "east-pav-deck-spray-2f", plane: "play", under: true, kind: "plungeplume", x: h(459.50), y: floors[1]! - 6, p: { w: 118, h: 68, mode: "mid" },   frames: 6, fps: 8, reflect: false, seed: 7919 * 6292 });
+  b.sprite({ id: "east-pav-deck-spray-3f", plane: "play", under: true, kind: "plungeplume", x: h(459.55), y: floors[2]! - 6, p: { w: 112, h: 66, mode: "mid" },   frames: 6, fps: 8, reflect: false, seed: 7919 * 6293 });
+  b.sprite({ id: "east-pav-deck-spray-4f", plane: "play", under: true, kind: "plungeplume", x: h(459.50), y: floors[3]! - 6, p: { w: 128, h: 76, mode: "cloud" }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6294 });
   b.sprite({ id: "east-pav-crown-pines", plane: "play", kind: "pillar", x: (PAV_X0 + PAV_X1) / 2, y: crown, p: { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, crownPinesOnly: true, phase: 0.7 }, frames: 8, fps: 4, reflect: false, seed: epPillar.seed });
   // Round 59 W38: Windswept alpine meadow grass atop East Pavilion's grassy monolith cap flanking its swaying summit pines (under: true -> roots tuck 0px flush behind crown dome; explicit seeds 7919 * 6287..6288!)
   b.sprite({ id: "east-pav-crown-meadow-0", plane: "play", under: true, kind: "alpinegrass", x: (PAV_X0 + PAV_X1) / 2 - 168, y: crown - 22, p: { w: 72, h: 19, blades: 18, slope: -0.20, flowers: 2, phase: 1.1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6287 });

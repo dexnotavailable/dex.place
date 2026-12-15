@@ -518,8 +518,8 @@ export function hoaipho(b: WorldBuilder): void {
   let bgStiltIdx = 0;
   backVillage.forEach(([x, part, flip], i) => {
     // Cool atmospheric aerial recession (fade: 0.28) separates far-shore lagoon stilt houses behind
-    // crisp high-contrast foreground quay buildings, lanterns & anime locals (Round 29 Directive 3)
-    hpArt(b, `hp-bg-house-${i}`, "back", part, x, HARBOUR_Y, { reach: 420, flip, reflect: true, fade: 0.28, seed: nextSeed() });
+    // crisp high-contrast foreground quay buildings, lanterns & anime locals (Round 29 Directive 3; Round 86 +4px waterline seat!)
+    hpArt(b, `hp-bg-house-${i}`, "back", part, x, HARBOUR_Y + 4, { reach: 420, flip, reflect: true, fade: 0.28, seed: nextSeed() });
     // Round 55-56 (P35-P36): 100% living distant lagoon village — every distant shophouse & stilt house breathes softly in the twilight lagoon!
     if (part === "hoaipho-bg-shophouse") {
       b.sprite({

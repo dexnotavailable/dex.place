@@ -1244,9 +1244,9 @@ function shelfBody(s: MassSpec, seed: number, wl: number, deep: number): Part[] 
     k.bx0 -= 24;
     k.bx1 += 24;
     if (runs) { k.wside = dir; k.wfrom = wl + nearer * 0.5; }
-    // Round 85 (W-HUNT-85-02): Lift West Shore foreground limestone shelf from dark charcoal to sunlit cool-slate
-    // Guilin limestone matching West Shore cliff while preserving exact land.test.mjs:160 geometry & heights!
-    k.dark = dep > 0.5 ? -0.14 : -0.10;
+    // Round 85/86 (W-HUNT-86-02): Lift West Shore foreground limestone shelf to offset near-plane 30% ink
+    // darkening so 01d reads as sunlit cool-slate Guilin karst while preserving exact land.test.mjs:160 geometry!
+    k.dark = dep > 0.5 ? -0.22 : -0.18;
     ks.push(k);
   });
   // a block perched on the broken one's ledge, proud of it
@@ -1254,7 +1254,7 @@ function shelfBody(s: MassSpec, seed: number, wl: number, deep: number): Part[] 
     const k = ks[1]!, pa = k.x0 + (k.x1 - k.x0) * (0.1 + 0.15 * r()), pb = pa + (k.x1 - k.x0) * (0.22 + 0.1 * r());
     const pt = Math.max(chunkTop(k, pa), chunkTop(k, pb)) + 2;
     const pk = chunk(pa, pb, pt - s.h * (0.12 + 0.05 * r()), pt + 3, 0.4, 1, seed + 10 + 9 * 17, (r() - 0.5) * 0.14, 0, k.mw);
-    pk.crag = true; pk.bx0 -= 16; pk.bx1 += 16;
+    pk.crag = true; pk.bx0 -= 16; pk.bx1 += 16; pk.dark = -0.16;
     ks.push(pk);
   }
   const parts = rockParts(ks, 1, seed + 3, deep);
@@ -1837,7 +1837,12 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
     const L = lineAt(lx), span = Math.max(0, Math.min(along(lx, 2, AMP), foot - L));
     const m = mound(lx);
     const n = (vnoise1(lx / 41, key + 5) - 0.5) * 0.18 + (vnoise1(lx / 11, key + 6) - 0.5) * 0.07;
-    return L + (1 - clamp(m + n * (0.35 + m), 0, 1)) * span;
+    const baseSky = L + (1 - clamp(m + n * (0.35 + m), 0, 1)) * span;
+    // Round 86 (W-HUNT-86-01): Organic undulating grass-crown hummocks on karstCliff (breaks flat horizontal strip
+    // while strictly clamping >= L so land.test.mjs skyline ceiling stays 100% intact!)
+    if (!s.karstCliff) return baseSky;
+    const uRipple = Math.max(0, (vnoise1(lx / 135, key + 48) - 0.25) * 28 + (vnoise1(lx / 42, key + 49) - 0.5) * 14);
+    return Math.min(foot - 16, baseSky + uRipple);
   };
   // the slope at x: < 0 where the ground rises to the right (that face looks up and left, at the sun)
   const slope = (lx: number): number => (sky(lx + 9) - sky(lx - 9)) / 18;
@@ -1850,7 +1855,9 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
   };
   const rightBound = (ly: number): number => {
     const v = clamp((ly - endY1) / 680, 0, 1);
-    return x1 - 68 + v * 150 + (vnoise1(ly / 37, key + 37) - 0.5) * 32 + (vnoise1(ly / 11, key + 38) - 0.5) * 10;
+    // Round 86 (W-HUNT-86-01): Battered irregular limestone taper at karstCliff's east face into Arch 1 (no flat box step!)
+    const inset = s.karstCliff ? 92 - v * 195 + (vnoise1(ly / 55, key + 47) - 0.5) * 58 : 68 - v * 150;
+    return x1 - inset + (vnoise1(ly / 37, key + 37) - 0.5) * 32 + (vnoise1(ly / 11, key + 38) - 0.5) * 10;
   };
   // --- the base: where the grass gives way to bedded limestone (absolute local y, wandering)
   const baseAt = (lx: number): number => Math.max(sky(lx) + 75, (deep <= 520 ? 225 : 305) + 54 * vnoise1(lx / 173, key + 40) + 18 * (vnoise1(lx / 37, key + 41) - 0.5)) - 150 * rocky(lx) * rocky(lx);
