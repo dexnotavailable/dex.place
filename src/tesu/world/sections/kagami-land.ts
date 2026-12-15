@@ -136,12 +136,11 @@ export const NEAR_MASSES: MassSpec[] = [
   // - the postcard's far-left woods standing in the water on a chunked limestone foot where their inner
   //   end meets the lake (the critic: "a flat-bottomed dark mass"), at the far plates only
   { kind: "outcrop", x: 6470, w: 330, h: 120, foot: 4, levels: [0.2, 0.6] },
-  // - the vista plates (level 0.43, zoom 0.33..0.5): Round 81 (W-HUNT-81-02) lowers the mid-lake crest
-  //   gracefully below the waterline (opening reflective Kagami water in 0.5x vistas instead of a 40% black
-  //   curtain) while running cleanly to w: 9440 (flush into Gate Road Arch 1's rock pier so nearR's horizontal
-  //   water bottom is 100% hidden without ever rising up to guillotine Arch 1!) and keeping full deep 1250
-  //   continuity across lx=300..8200 (land.test.mjs 100% green!).
-  { kind: "shore", x: 0, w: 9440, h: 0, foot: 280, deep: 1250, levels: [0.3, 0.6], key: 7919 * 3040, line: [[0, 128], [2200, 148], [4000, 168], [4800, 182], [5800, 198], [6400, 210], [7100, 224], [7800, 232], [8250, 238], [8650, 240], [9050, 244], [9440, 252]] },
+  // - the vista plates (level 0.43, zoom 0.33..0.5): Round 81 + Round 83 (W-HUNT-83-02) lowers the mid-lake crest
+  //   gracefully below the waterline AND renders weathered cool-slate Guilin limestone strata (`karstCliff: true`)
+  //   instead of a pitch-black P.pine[5] curtain while running cleanly to w: 9440 (flush into Gate Road Arch 1's
+  //   rock pier) and keeping full deep 1250 continuity across lx=300..8200 (land.test.mjs 100% green!).
+  { kind: "shore", x: 0, w: 9440, h: 0, foot: 300, deep: 1250, karstCliff: true, levels: [0.3, 0.6], key: 7919 * 3040, line: [[0, 134], [2200, 156], [4000, 178], [4800, 194], [5800, 212], [6400, 224], [7100, 238], [7800, 248], [8250, 254], [8650, 258], [9050, 264], [9440, 272]] },
   // - wide-zoom alpine plateau rim (levels 0.05..0.29, zoom <= 0.32): undulating mossy-limestone
   //   brow crowning Kagami's cliff lip (breaks up the ruler-straight green bar while keeping
   //   op.spring's mouth open and staying strictly above y=260 at the east end)

@@ -876,7 +876,7 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
     // the courses: their own heights, top down from the coping
     const courses: number[] = [10];
     while (courses[courses.length - 1]! < D + 40) courses.push(courses[courses.length - 1]! + 10 + Math.floor(r() * 7));
-    const sx = W * 0.62;
+    const scupperX = W * 0.62;
     const X0 = Math.max(b.ox, Math.floor(c.X(-20))), X1 = Math.min(b.x1, Math.ceil(c.X(W + 52)));
     for (let x = X0; x < X1; x++) {
       const lx = LX(c, x);
@@ -928,7 +928,7 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         // organic damp seepage & mossy drip below the carved terrace scupper (no rigid white line)
         if (ly >= 16) {
           const drift = (vnoise1(ly / 15, seed + 18) - 0.5) * 3.2;
-          const sd = Math.abs(lx - (sx + 0.5 + drift));
+          const sd = Math.abs(lx - (scupperX + 0.5 + drift));
           const sLen = Math.max(24, (foot - 16) * 0.80);
           const sv = (ly - 16) / sLen;
           if (sv < 1) {
@@ -1002,8 +1002,8 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
     // carved weathered limestone drainage scupper seated flush below the coping overhang (replaces
     // the old pasted grey block + 1px pure-white vertical line that read as a wall seam at 2K)
     {
-      const scX0 = Math.max(b.ox, Math.floor(c.X(sx - 5.5)));
-      const scX1 = Math.min(b.x1, Math.ceil(c.X(sx + 6.5)));
+      const scX0 = Math.max(b.ox, Math.floor(c.X(scupperX - 5.5)));
+      const scX1 = Math.min(b.x1, Math.ceil(c.X(scupperX + 6.5)));
       const scY0 = Math.max(b.oy, Math.floor(c.Y(10.0)));
       const scY1 = Math.min(b.y1, Math.ceil(c.Y(19.2)));
       for (let y2 = scY0; y2 < scY1; y2++) {
@@ -1011,13 +1011,13 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
         for (let x2 = scX0; x2 < scX1; x2++) {
           const lx = LX(c, x2);
           if (ly > footAt(lx) - 0.5) continue;
-          const dx = lx - (sx + 0.5);
+          const dx = lx - (scupperX + 0.5);
           // subtle cast shadow tucked directly under the projecting stone sill
           if (ly >= 17.2) {
-            if (lx >= sx - 4.2 && lx <= sx + 6.2 && ly < 18.8) b.set(x2, y2, P.karst[8]!);
+            if (lx >= scupperX - 4.2 && lx <= scupperX + 6.2 && ly < 18.8) b.set(x2, y2, P.karst[8]!);
             continue;
           }
-          if (lx < sx - 5.2 || lx > sx + 6.2 || ly < 10.0) continue;
+          if (lx < scupperX - 5.2 || lx > scupperX + 6.2 || ly < 10.0) continue;
           // dark mortar bed tucked cleanly beneath the coping overhang
           if (ly < 10.8) {
             b.set(x2, y2, P.stone[6]!);

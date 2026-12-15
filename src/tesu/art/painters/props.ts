@@ -183,7 +183,8 @@ export const lanternpost = definePainter<PostP>("lanternpost", {
       }
       const grain = (hash(Math.floor(x / 2), Math.floor(y / 6), c.seed + 9) - 0.5) * 0.12;
       const eaveShade = v < 0.08 ? 0.16 : 0;
-      return tone(P.red, Math.min(0.95, Math.max(0.18, (u < 0.36 ? 0.26 : u < 0.70 ? 0.48 : 0.74) + grain + eaveShade)), x, y, 0);
+      // Round 83 (W-HUNT-83-04): Aged dark oxblood-lacquer timber matching NB3 `court-lantern-post` (used for break shards!).
+      return tone(P.red, Math.min(0.98, Math.max(0.42, (u < 0.36 ? 0.46 : u < 0.70 ? 0.64 : 0.84) + grain + eaveShade)), x, y, 0);
     });
     // 3. Upturned jade-tile & gold-lotus finial cap atop the lantern post
     fill(c, -11, -p.h - 14, 11, -p.h - 3, (x, y, u, v) => {
@@ -208,7 +209,7 @@ export const lanternpost = definePainter<PostP>("lanternpost", {
       if (v < 0.14 || v > 0.86 || u > 0.95) return P.umber[5]!;
       if (u > 0.82) return tone(P.gold, v < 0.45 ? 0.24 : 0.58, x, y, 0);
       const grain = (hash(Math.floor(x / 5), Math.floor(y / 2), c.seed + 11) - 0.5) * 0.10;
-      return tone(P.red, Math.min(0.92, Math.max(0.18, (v < 0.34 ? 0.26 : v < 0.70 ? 0.48 : 0.72) + grain)), x, y, 0);
+      return tone(P.red, Math.min(0.96, Math.max(0.42, (v < 0.34 ? 0.46 : v < 0.70 ? 0.64 : 0.82) + grain)), x, y, 0);
     });
     fill(c, arm - 1.5, -p.h, arm + 1.5, -p.h + 9, (_x, _y, u) => (u < 0.5 ? P.gold[2]! : P.ink[0]!));
   },

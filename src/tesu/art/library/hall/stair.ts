@@ -330,12 +330,31 @@ export const stair = definePainter<StairP>("hall.stair", {
         if (d > 0 && d < 2.5) return mt(M.lacq, V(l, base * 0.5) - ao, X, Y, 0.1, 1);
       }
       if (fromFloor < 0.16) return mt(M.lacq, V(l, fromFloor < 0.14 && fromFloor > 0.12 ? 0.55 : 0.4), X, Y, 0.0, 1);
+      // Round 83 (W-HUNT-83-05): Coffered dark-rosewood & antique-gold wainscot panels along bands 1 & 2
+      // (replaces monotonous vertical-plank spandrel under the upper flight & landing with imperial joinery!)
+      const shM = shadeAt(lx, ly);
+      if ((band === 1 || band === 2) && ly > u + 12) {
+        const bLo = band === 1 ? BANDS[0]! : BANDS[1]!;
+        const bHi = band === 1 ? BANDS[1]! : BANDS[2]!;
+        const panW = 0.88 * H;
+        const px0 = ((lx - wx0) % panW + panW) % panW;
+        const py0 = (fromFloor - bLo) / (bHi - bLo); // 0 bottom .. 1 top of band
+        const inPan = px0 > 8 && px0 < panW - 8 && py0 > 0.11 && py0 < 0.89;
+        if (inPan) {
+          const eX = Math.min(px0 - 8, panW - 8 - px0);
+          const eY = Math.min(py0 - 0.11, 0.89 - py0) * (bHi - bLo) * H;
+          const eMin = Math.min(eX, eY);
+          if (eMin < 1.6) return mt(M.lacq, V(l, base * 0.42, 0, 0, bandGain[band]! * shM) - ao, X, Y, 0.15, 1);
+          if (eMin < 3.0) return mt(M.gold, V(l, base * 0.85, 0, -0.4, bandGain[band]! * shM * 0.8) - ao, X, Y, 0.25, 1);
+          return mt(M.lacq, V(l, base * 0.68, 0, 0, bandGain[band]! * shM) + grain(lx, ly, 31) * 0.05 - ao, X, Y, 0.25, 1);
+        }
+      }
       const bw = 0.24 * H;
       const k = ((lx - wx0) % bw + bw) % bw;
       const joint = k < 1.2;
       const lit = k > bw - 1.5 ? 0.05 : 0;
       const knot = vnoise(lx * 0.25, ly * 0.08, 29) > 0.83 ? 0.06 : 0;
-      return mt(M.wood, V(l, joint ? base - 0.16 : base + lit, 0, 0, bandGain[band]! * shadeAt(lx, ly)) + grain(lx, ly, 27) * 0.06 - knot - ao, X, Y, 0.3, 1);
+      return mt(M.wood, V(l, joint ? base - 0.16 : base + lit, 0, 0, bandGain[band]! * shM) + grain(lx, ly, 27) * 0.06 - knot - ao, X, Y, 0.3, 1);
     });
 
     // --- the posts and braces carrying the upper flight (the bay's own post stands just west of wall0)
@@ -660,7 +679,7 @@ function paintRail(c: PaintCtx, lf: LitField, g: StairGeo, newels: number[]): vo
       if (!landB && (t < 0.07 || t > 0.91 || Math.abs(t - 0.62) < 0.04)) {
         return mt(M.bronze, cyl(0.45 + l.k * 0.75, u, sd) * 0.88, X, Y, 0.12, 1);
       }
-      return mt(railRamp(bx), cyl(0.42 + l.k * 0.85, u, sd) * (landB ? 0.84 : 0.78), X, Y, landB ? 0.16 : 0.22, 1);
+      return mt(railRamp(bx), cyl(0.42 + l.k * 0.85, u, sd) * (landB ? 0.66 : 0.78), X, Y, landB ? 0.24 : 0.22, 1);
     });
   }
   // the rail itself: sculpted molded bar with sunlit top arris bevel, carved mid-bead & deep underside shadow
@@ -670,9 +689,11 @@ function paintRail(c: PaintCtx, lf: LitField, g: StairGeo, newels: number[]): vo
     if (v < 0 || v >= 6.8 || onNewel(lx)) return 0;
     const l: Lit = lf.get(lx, ly);
     if (onLanding(lx)) {
-      if (v < 1.4) return mt(M.verm, V(l, 0.90, 0, -0.9), X, Y, 0.0, 1);
-      if (v > 5.2) return mt(M.verm, V(l, 0.26, 0, 0.9), X, Y, 0.2, 1);
-      return mt(M.verm, V(l, 0.64), X, Y, 0.1, 1);
+      // Round 83 (W-HUNT-83-05): Rich aged imperial oxblood-lacquer landing rail w/ antique-bronze mid bead (no bright flat red!)
+      if (v < 1.4) return mt(M.verm, V(l, 0.68, 0, -0.9), X, Y, 0.12, 1);
+      if (Math.abs(v - 3.3) < 0.65) return mt(M.bronze, V(l, 0.58, 0, -0.3), X, Y, 0.22, 1);
+      if (v > 5.2) return mt(M.lacq, V(l, 0.20, 0, 0.9), X, Y, 0.28, 1);
+      return mt(M.verm, V(l, 0.46) + grain(lx, ly, 643, false) * 0.06, X, Y, 0.22, 1);
     }
     if (v < 1.5) return mt(M.wood, V(l, 0.94, 0, -0.95), X, Y, 0.08, 1);
     if (Math.abs(v - 3.3) < 0.65) return mt(M.bronze, V(l, 0.62, 0, -0.3), X, Y, 0.22, 1);

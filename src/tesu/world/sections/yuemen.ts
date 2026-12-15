@@ -42,8 +42,10 @@ export function yuemen(b: WorldBuilder): void {
     b.piece("play", "mass", 0, 0, { top: [a0, yb, a1, yb], bottom: [f1, h(232), f0, h(232)], rock: "karst", flat: true, deep: 0.62 }, { z: -4 });
   }
   // the crossbar's road above rests on a column standing on the ring (and on the needle)
-  // Round 78 (W-HUNT-78-04A): Move west support pillar to z: -2.5 strictly behind yuemen.dome (z: -2) so it never slices the front spandrel or bronze crescent medallion at 342.1 H!
-  b.piece("play", "pillar", h(340.4), TSUJI_Y + h(2.4), { w: h(3.4), h: ringTop(h(340.4)) + h(1) - TSUJI_Y - h(2.4) }, { z: -2.5 });
+  // Round 78 + Round 83 (W-HUNT-83-07): Tuck west support pillar at exact x=340.4 H (`W57` invariant) & z: -3.5
+  // strictly behind both `ring` (z: -3) and `yuemen.dome` (z: -2), trimmed to w: 2.8 H and extended +3.4 H inside
+  // the moon-ring masonry so ZERO razor-flat horizontal bottom scissor cut ever floats over clouds!
+  b.piece("play", "pillar", h(340.4), TSUJI_Y + h(2.4), { w: h(2.8), h: ringTop(h(340.4)) + h(3.4) - TSUJI_Y - h(2.4) }, { z: -3.5 });
   const arc: number[] = [];
   for (let x = YUEMEN_X0; x < YUEMEN_X1 + h(1); x += h(1)) arc.push(Math.min(x, YUEMEN_X1), ringTop(Math.min(x, YUEMEN_X1)));
   b.walk(arc, { surface: "stone", depth: RING_W, name: "yuemen" });

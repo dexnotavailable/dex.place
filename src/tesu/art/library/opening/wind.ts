@@ -203,40 +203,64 @@ export interface FlagsP {
 
 export const flags = definePainter<FlagsP>("op.flags", {
   bounds(p) {
-    return [Math.min(0, p.dx) - 14, -p.h - 8, Math.max(0, p.dx) + 14, Math.max(0, -p.h + p.dy) + 40];
+    return [Math.min(0, p.dx) - 16, -p.h - 14, Math.max(0, p.dx) + 16, Math.max(0, -p.h + p.dy) + 42];
   },
   paint(c, p) {
     const d = c.d, seed = c.seed;
     const f = p.frame ?? 0;
-    // the pole: a bamboo cane with nodes, its foot lashed to the plank
+    // Round 83 (W-HUNT-83-03): Weathered dark-cedar & bronze-bound prayer mast (replaces neon-green bamboo stick!)
     for (let ly = 0; ly > -p.h; ly -= 0.5 / d) {
-      const node = Math.abs(((-ly / 22) % 1) - 0.5) > 0.46;
-      for (let o = -1.5; o <= 1.5; o += 0.5 / d) c.buf.set(Math.round(c.X(o)), Math.round(c.Y(ly)), node ? P.bamboo[4]! : o < -0.5 ? P.bamboo[1]! : o < 0.6 ? P.bamboo[2]! : P.bamboo[3]!);
+      const collar = Math.abs(ly + 10) < 2.2 || Math.abs(ly + p.h * 0.52) < 2.0 || Math.abs(ly + p.h - 6) < 2.2;
+      for (let o = -2.2; o <= 2.2; o += 0.5 / d) {
+        const X = Math.round(c.X(o)), Y = Math.round(c.Y(ly));
+        if (Math.abs(o) > 1.7) { c.buf.set(X, Y, P.umber[5]!); continue; }
+        if (collar) c.buf.set(X, Y, o < -0.2 ? P.gold[2]! : P.bronze[2]!);
+        else c.buf.set(X, Y, o < -0.6 ? P.timber[3]! : o < 0.6 ? P.timber[5]! : P.umber[3]!);
+      }
+    }
+    // Forged bronze lotus finial atop the cedar mast
+    for (let ly = -p.h - 8; ly <= -p.h; ly += 0.5 / d) {
+      const vt = (-p.h - ly) / 8;
+      const hw = vt < 0.3 ? 3.2 : Math.max(0.8, 3.0 * Math.sin(vt * Math.PI));
+      for (let o = -hw; o <= hw; o += 0.5 / d) {
+        c.buf.set(Math.round(c.X(o)), Math.round(c.Y(ly)), Math.abs(o) > hw - 0.8 ? P.umber[5]! : o < 0 ? P.gold[1]! : P.bronze[2]!);
+      }
     }
     const n = p.n ?? 9;
     const at = (t: number): [number, number] => [p.dx * t, -p.h + p.dy * t + Math.sin(t * Math.PI) * Math.abs(p.dx) * 0.08];
     for (let lt = 0; lt <= 1; lt += 0.4 / Math.max(1, Math.hypot(p.dx, p.dy) * d)) {
       const [x, y] = at(lt);
-      c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.earth[3]!);
+      c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y)), P.umber[3]!);
+      c.buf.set(Math.round(c.X(x)), Math.round(c.Y(y + 1)), P.umber[5]!);
     }
-    const cols = [P.paper, P.blue, P.paper, P.moss, P.paper, P.red, P.blue, P.paper, P.gold];
+    // Weathered temple silk prayer pennants (aged parchment, deep oxblood, indigo-slate, antique gold, muted pine)
+    const FLAG_RED = [P.red[3]!, P.red[4]!, P.red[5]!, P.umber[4]!];
+    const FLAG_INDIGO = [P.dusk[1]!, P.dusk[2]!, P.dusk[3]!, P.dusk[4]!];
+    const FLAG_GOLD = [P.gold[2]!, P.gold[3]!, P.bronze[2]!, P.umber[3]!];
+    const FLAG_SAGE = [P.pine[1]!, P.pine[2]!, P.pine[3]!, P.pine[4]!];
+    const FLAG_PARCH = [P.paper[2]!, P.paper[3]!, P.paper[4]!, P.stone[5]!];
+    const cols = [FLAG_PARCH, FLAG_INDIGO, FLAG_RED, FLAG_GOLD, FLAG_SAGE, FLAG_PARCH, FLAG_RED, FLAG_INDIGO, FLAG_GOLD];
     for (let i = 0; i < n; i++) {
       const t = (i + 0.6) / (n + 0.4);
       const [fx, fy] = at(t);
       const ramp = cols[(i + Math.floor(hash1(1, seed) * 9)) % cols.length]!;
-      // each flag lifts and swings in the wind, the far ones a little later
       const ph = (f / 4) * Math.PI * 2 - i * 0.7;
-      const lift = 0.35 + 0.25 * Math.sin(ph);
-      const fw = 9, fh = 14;
+      const lift = 0.28 + 0.22 * Math.sin(ph);
+      const fw = 10, fh = 15;
+      // Small brass tie ring on the halyard
+      c.buf.set(Math.round(c.X(fx)), Math.round(c.Y(fy)), P.gold[1]!);
       for (let v = 0; v < fh; v += 0.5 / d) {
         const k = v / fh;
-        const off = lift * k * fh * 0.9;
+        const off = lift * k * fh * 0.85;
         for (let u = 0; u < fw; u += 0.5 / d) {
-          const X = Math.round(c.X(fx - fw / 2 + u + off)), Y = Math.round(c.Y(fy + 1 + v * (1 - lift * 0.5)));
           const uu = u / fw;
-          // a ragged hem at the bottom
-          if (k > 0.85 && hash1(Math.floor(u), seed + i) < 0.4) continue;
-          c.buf.set(X, Y, tone(ramp, uu < 0.3 ? 0.1 : uu < 0.75 ? 0.3 : 0.55, X, Y, 0.3));
+          // Swallowtail V-notch at bottom hem
+          if (k > 0.78 && Math.abs(uu - 0.5) < (k - 0.78) * 1.4) continue;
+          const X = Math.round(c.X(fx - fw / 2 + u + off)), Y = Math.round(c.Y(fy + 1 + v * (1 - lift * 0.45)));
+          const border = uu < 0.11 || uu > 0.89 || k < 0.08;
+          if (border) { c.buf.set(X, Y, P.umber[5]!); continue; }
+          const fold = Math.sin(k * 4.5 - ph) * 0.12;
+          c.buf.set(X, Y, tone(ramp, clamp(0.18 + uu * 0.48 + k * 0.16 + fold, 0, 1), X, Y, 0.22));
         }
       }
     }

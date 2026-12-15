@@ -45,10 +45,26 @@ export function court(b: WorldBuilder): void {
   // from the arm (break the post and the lantern falls: the support rule)
   // (hall loop round 3, W1-2: the ring runs on to 189.2 H now, so they stand past its east end, the post where the
   // stone lantern pillar stood, the jars by the bench; they stood in the ring's east end, 185.7-190.2 H)
+  // Round 83 (W-HUNT-83-04): Upgrade Prize Court's breakable jars, imperial lantern post & hanging paper lantern
+  // to crisp fine-1:1 NB3 sprites (measured hook offset +50, -147 locks lantern ring 0px flush onto post iron hook!)
+  // while preserving breakable Props physics, shatter chunks & support-rule fall!
   b.prop({ id: "court-jar-1", kind: "op.jar", p: { h: 30, glaze: "ink" }, x: h(190.72), y: Y, cls: "cosmetic", material: "clay" });
   b.prop({ id: "court-jar-2", kind: "op.jar", p: { h: 24, glaze: "celadon" }, x: h(191.02), y: Y, cls: "cosmetic", material: "clay", pieces: 3 });
   b.prop({ id: "court-post", kind: "lanternpost", p: { h: 190, arm: 44 }, x: h(190.3) - 22, y: Y, cls: "cosmetic", material: "wood", hp: 2, pieces: 5 });
-  b.prop({ id: "court-lantern", kind: "paperlantern", p: { r: 15 }, x: h(190.3) + 22, y: Y - 190, cls: "cosmetic", material: "paper", on: "court-post", hangs: true, pieces: 3 });
+  b.prop({ id: "court-lantern", kind: "paperlantern", p: { r: 15 }, x: h(190.3) - 22 + 50, y: Y - 147, cls: "cosmetic", material: "paper", on: "court-post", hangs: true, pieces: 3 });
+  for (const [pid, base, reach, flip] of [
+    ["court-jar-1", "/art/parts/terrace-celadon-jar/", 64, false],
+    ["court-jar-2", "/art/parts/terrace-celadon-jar/", 64, true],
+    ["court-post", "/art/parts/court-lantern-post/", 240, false],
+    ["court-lantern", "/art/parts/court-paper-lantern/", 80, false],
+  ] as const) {
+    const sp = b.def.sprites.find((s) => s.id === `prop:${pid}`);
+    if (sp) {
+      sp.kind = "frames";
+      sp.p = { sets: [{ level: 1.0, base }], reach };
+      if (flip) sp.flip = true;
+    }
+  }
 
   // beyond the tip the land falls away into mist
   b.mist({ x0: COURT_X1 - h(6), x1: COURT_X1 + h(30), y: Y + h(16), half: h(13), rate: 0.62, after: "back", density: 0.95 });

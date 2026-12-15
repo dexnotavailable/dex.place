@@ -677,12 +677,13 @@ export class TileStore {
     return true;
   }
 
-  /** Round 81 (W-HUNT-81-01): Drop unstarted non-firm offscreen queue entries on place() teleports so newly visible tiles dispatch immediately (0 350ms holes!). */
+  /** Round 81 + Round 83 Pass 2 (W-HUNT-83-01): Purge ALL unstarted queue entries (including stale `firm` tiles
+   *  from the pre-warp viewport!) on place() teleports so newly visible tiles dispatch immediately with 0 queue lag! */
   dropStaleQueue(): void {
     if (!this.queue.size) return;
     for (const [k] of this.queue) {
-      if (this.firm.has(k)) continue;
       this.queue.delete(k);
+      this.firm.delete(k);
       const e = this.entries.get(k);
       if (e && e.layer === -1) this.entries.delete(k);
     }
@@ -693,7 +694,7 @@ export class TileStore {
   pump(budgetMs = 6, maxUploads = 16): void {
     this.watchdog();
     if (this.paused) return;
-    this.drainUploads(maxUploads, maxUploads <= 4 ? 3 : Math.min(6, budgetMs));
+    this.drainUploads(maxUploads, maxUploads <= 4 ? 3 : Math.min(12, budgetMs));
     // drop requests nobody has looked at for a while (the camera moved on); amortized every 30 frames
     if (this.queue.size && (this.sync || this.frame - this.lastPrune >= 30)) {
       this.lastPrune = this.frame;

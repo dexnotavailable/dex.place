@@ -2310,3 +2310,45 @@ test("Round 82 P62: Play-plane East/West Court pines (0 cloud float), seamless 1
   const gameSrc = readFileSync(new URL("../../../game.ts", import.meta.url), "utf8");
   assert.ok(gameSrc.includes("this.warpBurst === 0"), "P62 post-teleport warpBurst suppresses off-screen prefetch until visible tiles paint");
 });
+
+test("Round 83 P63: NB3 Terrace/Court/Hall props & banners, Kagami karstCliff vista shore, warp reflection skipQueue, 158H cliffpath depth & Yuemen west pillar tuck", () => {
+  const w = buildWorld();
+  // 1. All 8 Gate Road Terrace & Prize Court breakable props upgraded to fine-1:1 NB3 sprites while keeping Props defs intact
+  const propMap = [
+    ["terrace-barrel-1", "/art/parts/terrace-supply-barrel/"],
+    ["terrace-barrel-2", "/art/parts/terrace-supply-barrel/"],
+    ["terrace-crate", "/art/parts/terrace-supply-crate/"],
+    ["terrace-jar", "/art/parts/terrace-celadon-jar/"],
+    ["court-jar-1", "/art/parts/terrace-celadon-jar/"],
+    ["court-jar-2", "/art/parts/terrace-celadon-jar/"],
+    ["court-post", "/art/parts/court-lantern-post/"],
+    ["court-lantern", "/art/parts/court-paper-lantern/"],
+  ];
+  for (const [pid, base] of propMap) {
+    assert.ok(w.props.find((p) => p.id === pid), `P63 breakable prop ${pid} registered`);
+    const sp = w.sprites.find((s) => s.id === `prop:${pid}`);
+    assert.ok(sp && sp.kind === "frames" && sp.p?.sets?.[0]?.base === base, `P63 prop:${pid} uses fine-1:1 NB3 sprite ${base}`);
+  }
+  // 2. Prize Court NB3 ring posts & 4-frame NB3 imperial banners behind stands
+  assert.ok(w.sprites.find((s) => s.id === "court-ring-post-w" && s.p?.sets?.[0]?.base === "/art/parts/court-ring-post/"), "P63 NB3 court-ring-post-w wired");
+  assert.ok(w.sprites.find((s) => s.id === "court-ring-post-e" && s.p?.sets?.[0]?.base === "/art/parts/court-ring-post/"), "P63 NB3 court-ring-post-e wired");
+  const ringBack = w.pieces.find((p) => p.kind === "court.ring" && p.plane === "play");
+  assert.equal(ringBack?.p.noPosts, true, "P63 back court.ring suppresses procedural posts in favor of NB3 court-ring-post");
+  for (let i = 0; i < 4; i++) {
+    const bSp = w.sprites.find((s) => s.id === `court-banner-${i}`);
+    assert.ok(bSp && bSp.kind === "frames" && bSp.frames === 4 && bSp.p?.sets?.[0]?.base === "/art/parts/court-imperial-banner/", `P63 court-banner-${i} uses 4f NB3 court-imperial-banner`);
+  }
+  // 3. Hall 1F NB3 foreground bronze brazier & 4-frame NB3 indigo-gold bay banners
+  assert.ok(w.sprites.find((s) => s.id === "hall-nearfoot-brazier-art" && s.plane === "near"), "P63 NB3 hall-nearfoot-brazier-art wired on near plane");
+  assert.equal(w.pieces.find((p) => p.kind === "hall.nearfoot" && p.p.kind === "brazier")?.p.artReplaced, true, "P63 procedural flat-polygon hall.nearfoot brazier retired");
+  for (const i of [0, 1]) {
+    assert.ok(w.sprites.find((s) => s.id === `hall-bay-banner-nb3-${i}` && s.frames === 4 && s.p?.sets?.[0]?.base === "/art/parts/hall-bay-banner/"), `P63 NB3 hall-bay-banner-nb3-${i} wired`);
+  }
+  // 4. Kagami 0.5x karstCliff limestone strata, fast-warp reflection skipQueue & Yuemen west pillar tuck behind dome/ring
+  const kagamiSrc = readFileSync(new URL("../../../world/sections/kagami-land.ts", import.meta.url), "utf8");
+  assert.ok(kagamiSrc.includes("karstCliff: true"), "P63 Kagami 0.5x vista shore renders stepped karstCliff limestone strata instead of pitch-black P.pine[5]");
+  const gameSrc = readFileSync(new URL("../../../game.ts", import.meta.url), "utf8");
+  assert.ok(gameSrc.includes("skipQueue = false") && gameSrc.includes("this.warpBurst > 0 && !allComplete"), "P63 fast-warp skips queuing competing reflection tiles until visible direct tiles finish");
+  const yuemenSrc = readFileSync(new URL("../../../world/sections/yuemen.ts", import.meta.url), "utf8");
+  assert.ok(yuemenSrc.includes("z: -3.5"), "P63 Yuemen west pillar tucks cleanly behind moon-ring (z:-3.5)");
+});

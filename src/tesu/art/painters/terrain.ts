@@ -316,10 +316,12 @@ export const mass = definePainter<MassP>("mass", {
               }
             }
             if (capKind === "moss") {
-              // Rich shaded multi-tone alpine moss (never a flat bright neon-lime horizontal bar)
-              const mt = 0.28 + u * 0.52 + (0.5 - mn) * 0.28 + (0.5 - clCol![ix]!) * 0.16;
-              if (depth < 2.0 / d && mn > 0.52) { b.set(x, y, P.moss[2]!); continue; }
-              b.set(x, y, mt > 0.74 ? P.pine[2]! : mt > 0.54 ? P.moss[5]! : mt > 0.36 ? P.moss[4]! : P.moss[3]!);
+              // Round 83 (W-HUNT-83-06): Mute steep-slope alpine cliff moss (Shiraito 96 H ramp) into weathered dark pine-moss
+              // so zero flat neon-lime blotches fight fine-1:1 NB3 stone lanterns & pine foliage!
+              const steepRamp = (slopeCol ? slopeCol[ix]! : 0) > 0.24;
+              const mt = 0.28 + u * 0.52 + (0.5 - mn) * 0.28 + (0.5 - clCol![ix]!) * 0.16 + (steepRamp ? 0.22 : 0);
+              if (!steepRamp && depth < 2.0 / d && mn > 0.52) { b.set(x, y, P.moss[2]!); continue; }
+              b.set(x, y, mt > 0.76 ? P.pine[3]! : mt > 0.58 ? P.pine[2]! : mt > 0.42 ? P.moss[5]! : P.moss[4]!);
             } else {
               const t = clamp(0.18 + u * 0.55 + (0.5 - mn) * 0.18, 0.1, 0.92);
               b.set(x, y, tone(cap, t, x, y, 0.14));

@@ -847,8 +847,8 @@ export const flags = definePainter<{ w: number; h: number; n: number; frame?: nu
     const ph = (f / 8) * Math.PI * 2;
     const xEnd = p.w * 0.86;
     const hEnd = Math.round(p.h * 0.56);
-    // Round 73 (W-HUNT-73-08): Carved crimson-lacquered temple masts with stepped bronze-collared base pedestals,
-    // mid-shaft bronze binding bands & sculpted lotus-bud gold finials!
+    // Round 83 (W-HUNT-83-04): Aged dark-cedar & antique-bronze temple prayer masts harmonizing with NB3
+    // `court-leap-deck` (replacing bright tomato-red poles) + carved stepped bronze collars & lotus finials!
     for (const [mx, mh, baseR, shaftR] of [[0, p.h, 6.2, 3.8], [xEnd, hEnd, 5.2, 3.2]] as const) {
       lathe(c, mx, -mh, 0, (ly) => {
         if (ly > -7) return baseR;
@@ -858,22 +858,22 @@ export const flags = definePainter<{ w: number; h: number; n: number; frame?: nu
       }, (X, Y, u, _lx, ly) => {
         if (Math.abs(u) > 0.84) return P.umber[5]!;
         if (ly > -14 || Math.abs(ly + mh * 0.48) < 3.5) {
-          return mt(M.bronze, cyl(0.92, u, SIDE, 0.24), X, Y, 0.08, 1);
+          return mt(M.bronze, cyl(0.86, u, SIDE, 0.24), X, Y, 0.08, 1);
         }
-        return mt(M.verm, cyl(0.84, u, SIDE, 0.20), X, Y, 0.08, 1);
+        return mt(M.wood, cyl(0.76, u, SIDE, 0.20) + grain(_lx, ly, 43) * 0.08, X, Y, 0.12, 1);
       });
       // Sculpted tiered lotus gold finial cap
       lathe(c, mx, -mh - 9, -mh, (ly) => {
         const vt = (-mh - ly) / 9; // 0 bottom .. 1 tip
         return vt < 0.25 ? shaftR + 1.4 : Math.max(1.2, (shaftR + 0.8) * Math.sin(vt * Math.PI));
-      }, (X, Y, u) => mt(M.gold, cyl(0.94, u, SIDE), X, Y, 0.05, 1));
+      }, (X, Y, u) => mt(M.gold, cyl(0.88, u, SIDE), X, Y, 0.08, 1));
     }
 
-    // Twin crimson-and-gold brocade masthead streamers whipping eastward off both mast finials in the alpine gale
-    const FLAG_CRIMSON: Ramp = [P.red[1]!, P.red[2]!, P.red[3]!, P.red[4]!, P.umber[4]!];
-    const FLAG_JADE: Ramp = [P.jade[1]!, P.jade[2]!, P.jade[3]!, P.jade[4]!, P.pine[4]!];
-    const FLAG_GOLD: Ramp = [P.gold[0]!, P.gold[1]!, P.gold[2]!, P.bronze[2]!, P.umber[3]!];
-    const FLAG_INDIGO: Ramp = [P.dusk[1]!, P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.ink[1]!];
+    // Twin aged-oxblood & antique-gold brocade masthead streamers whipping eastward off both mast finials
+    const FLAG_CRIMSON: Ramp = [P.red[2]!, P.red[3]!, P.red[4]!, P.umber[3]!, P.umber[5]!];
+    const FLAG_JADE: Ramp = [P.jade[3]!, P.jade[4]!, P.jade[5]!, P.pine[3]!, P.pine[5]!];
+    const FLAG_GOLD: Ramp = [P.gold[1]!, P.gold[2]!, P.bronze[1]!, P.bronze[3]!, P.umber[4]!];
+    const FLAG_INDIGO: Ramp = [P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.dusk[5]!, P.ink[1]!];
     for (const [si, mx, my, sLen] of [[0, 2, -p.h + 1, 22], [1, xEnd + 2, -hEnd + 1, 18]] as const) {
       const sPh = ph + si * 1.5;
       rect(c, mx, my - 7, mx + sLen + 2, my + 9, (X, Y, lx, ly) => {

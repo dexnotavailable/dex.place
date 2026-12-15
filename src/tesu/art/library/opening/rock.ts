@@ -351,7 +351,9 @@ function build(p: RockP, seed: number): Built {
       if (p.water !== undefined && y > p.water + 6) continue;
       // nor where a fall spills over the lip
       if (p.bare) { let wet = false; for (let i = 0; i + 1 < p.bare.length; i += 2) if (x >= p.bare[i]! && x <= p.bare[i + 1]!) wet = true; if (wet) continue; }
-      // Round 73 (W-HUNT-73-02a): Keep paved `cap === "path"` road lips clean of crushed green broccoli balls under gate plinths!
+      // Round 73 (W-HUNT-73-02a) + Round 83 (W-HUNT-83-02): Keep paved road lips clean of broccoli balls, and
+      // never spawn lip bushes or moss strands below fadeY (prevents detached floating green strands in 0.25x mist!).
+      if (p.fadeY !== undefined && y > p.fadeY - 24) continue;
       if (k < 0.34 * veg && patch > 0.5) {
         if ((p.cap ?? "grass") !== "path") plants.push({ kind: "bush", x, y: y + capH * 0.5, r: (4 + rr * 12 * rich) * (0.5 + (patch - 0.5) * 2), seed: sd });
       } else if (k < 0.6 && patch > 0.3) plants.push({ kind: "strand", x, y: y + capH * 0.6, r: 6 + rr * 34 * rich * rich, seed: sd });
@@ -414,9 +416,12 @@ function build(p: RockP, seed: number): Built {
       if (rich < 0.45) continue;
       const fy = fd + (fbm1(x / 260, seed + 93 + Math.round(fd), 3) - 0.5) * 150 + (vnoise1(x / 60, seed + 94) - 0.5) * 30;
       const rr = (7 + r() * 14) * (0.6 + rich * 0.6), sd = Math.floor(r() * 1e6);
-      // (round 3) green only on a chunk's top ledge: the forest stands on the nearest ledge inside the rock
+      // (round 3 + Round 83 W-HUNT-83-02) green only on a chunk's top ledge strictly above valley-mist fadeY,
+      // rendered as natural low seam-hugging alpine tufts (kills detached 0.25x mist moss & 24 H neon moss balls!)
       const L = nextLedge(x, yAt(top, x) + fy - 40, p, seed);
-      if (L && Math.abs(L.y - (yAt(top, x) + fy)) < 70 && inOutline(Math.floor(x), Math.floor(L.y + 3))) plants.push({ kind: "bush", x, y: L.y + 1, r: rr, seed: sd });
+      if (L && (p.fadeY === undefined || L.y < p.fadeY - 28) && Math.abs(L.y - (yAt(top, x) + fy)) < 70 && inOutline(Math.floor(x), Math.floor(L.y + 3))) {
+        plants.push({ kind: "tuft", x, y: L.y + 1, r: Math.min(5.5, 2.4 + rr * 0.22), seed: sd });
+      }
     }
   }
   return { outline, grid, box, plants, road };
@@ -613,9 +618,13 @@ export function paintRock(c: PaintCtx, p: RockP): void {
                     t = depth < 1.2 / d ? 0.1 : ramp === P.earth ? 0.3 + 0.3 * u + (hash(x >> 1, y, seed) < 0.07 ? 0.25 : 0) : 0.5 + 0.3 * u;
                   } else {
                     if (hz > 0.08) {
-                      // Round 82 (W-HUNT-82-04): Muted cool-sage distant wall grass lip (kills harsh flat lime bar on op.wall!)
-                      ramp = u > 0.28 ? P.pine : P.moss;
-                      t = depth < 1.2 / dcLip ? 0.56 + hz * 0.20 : u < 0.28 ? 0.66 + hz * 0.16 : 0.34 + u * 0.24 + hz * 0.16;
+                      // Round 82 + Round 83 (W-HUNT-83-02/03): Weathered rocky olive-pine lip on distant op.wall
+                      // with natural karst rock breakthroughs (kills flat bright lime-green bar in 01l & 02d!)
+                      const rockBreak = vnoise(lx / 11, ly / 6, seed + 17) > 0.68 && u > 0.22;
+                      ramp = rockBreak ? K : P.pine;
+                      t = rockBreak
+                        ? 0.44 + u * 0.24
+                        : depth < 1.2 / dcLip ? 0.24 + hz * 0.24 : 0.28 + u * 0.36 + hz * 0.18;
                     } else {
                       t = depth < 1.2 / dcLip ? 0.16 : u < 0.3 ? 0.28 : u < 0.62 ? 0.46 : 0.68;
                       if (d >= 0.5 && u > 0.3 && hash(x, Math.floor(y / 2), seed + 7) < 0.12) t -= 0.14;
@@ -856,8 +865,9 @@ export function bush(c: PaintCtx, x: number, y: number, r: number, seed: number,
   }
   parts.sort((a, b) => a[1] - b[1]);
   for (const [px, py, pr, i] of parts) {
-    // Round 82 (W-HUNT-82-02): Muted alpine moss & pine tones on op.rock ledge bushes (kills neon-lime broccoli puffs at 24 H!)
-    clump(c, px, py, pr, P.moss.slice(3, 7), P.pine.slice(2), 0.46 + (py - (y - r)) / (r * 4), seed + i * 13, 0.78);
+    // Round 82 + Round 83 Pass 2 (W-HUNT-83-02): Low wind-sculpted alpine scrub tufts (0.46 flat aspect in weathered
+    // pine/moss tones, killing the 3 rounded green bowling-ball puffs at West Pass 24 H!)
+    clump(c, px, py + pr * 0.22, pr * 0.92, P.moss.slice(4, 7), P.pine.slice(2), 0.54 + (py - (y - r)) / (r * 4), seed + i * 13, 0.46);
   }
 }
 
@@ -1236,23 +1246,26 @@ export const shore = definePainter<ShoreP>("op.shore", {
     };
     // behind the path the ground rises in a few blocks of its own (darker, cooler, simpler): they
     // break the long walk line into an irregular skyline (the path meets their feet)
+    // Round 83 (W-HUNT-83-02): Skip boxy procedural `back` step cubes when NB3 `west-shore-water-rocks` owns the shore!
     const back: LimeChunk[] = [];
     for (const [fx0, fx1, up, z] of [[0.33, 0.45, 15, 0.2], [0.56, 0.67, 24, 0.14]] as const) {
       const x0 = e * fx0 + (r() - 0.5) * 6, x1 = e * fx1 + (r() - 0.5) * 6;
       back.push({ x0, x1, top: top(x0) - up * (0.8 + 0.4 * r()), foot: top((x0 + x1) / 2) + 3, tilt: (r() - 0.5) * 0.1, z, cap: 3 + r() * 3, shade: 0.08, seed: seed + 50 + Math.round(fx0 * 100) });
     }
-    for (const q of back) limeChunk(c, q);
-    for (const q of back) {
-      // shrubs and grass on their tops
-      const n = 4 + Math.floor(r() * 6);
-      for (let k = 0; k < n; k++) {
-        const gx = q.x0 + 3 + r() * (q.x1 - q.x0 - 6), ln = 3 + r() * 9;
-        if (d >= 0.3) grass(c, gx, chunkTop(q, gx) + 1.5, ln, (r() - 0.45) * 0.9, (r() - 0.4) * 1.1, r());
-      }
-      // (Round 73 W-HUNT-73-04) Soft alpine moss-grass spray instead of flat-bottomed round green ovals
-      if (r() < 0.6 && d >= 0.3) {
-        const tx = q.x0 + (q.x1 - q.x0) * (0.2 + 0.6 * r()), ty = chunkTop(q, (q.x0 + q.x1) / 2) + 1;
-        for (let b2 = 0; b2 < 5; b2++) grass(c, tx + (b2 - 2) * 1.8, ty, 3.5 + r() * 5.5, (b2 - 2) * 0.22 + (r() - 0.5) * 0.3, (r() - 0.45) * 0.8, r());
+    if (!p.noFrontRocks) {
+      for (const q of back) limeChunk(c, q);
+      for (const q of back) {
+        // shrubs and grass on their tops
+        const n = 4 + Math.floor(r() * 6);
+        for (let k = 0; k < n; k++) {
+          const gx = q.x0 + 3 + r() * (q.x1 - q.x0 - 6), ln = 3 + r() * 9;
+          if (d >= 0.3) grass(c, gx, chunkTop(q, gx) + 1.5, ln, (r() - 0.45) * 0.9, (r() - 0.4) * 1.1, r());
+        }
+        // (Round 73 W-HUNT-73-04) Soft alpine moss-grass spray instead of flat-bottomed round green ovals
+        if (r() < 0.6 && d >= 0.3) {
+          const tx = q.x0 + (q.x1 - q.x0) * (0.2 + 0.6 * r()), ty = chunkTop(q, (q.x0 + q.x1) / 2) + 1;
+          for (let b2 = 0; b2 < 5; b2++) grass(c, tx + (b2 - 2) * 1.8, ty, 3.5 + r() * 5.5, (b2 - 2) * 0.22 + (r() - 0.5) * 0.3, (r() - 0.45) * 0.8, r());
+        }
       }
     }
     // the bank's blocks, carrying the walk line on their tops under a cap of turf: each its own

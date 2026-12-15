@@ -72,6 +72,8 @@ export interface GateP {
   at?: At;
   /** (critic r7 #12) The bay banners' frame (hall.baybanner repaints the plate round each one, swinging). */
   bannerFrame?: number;
+  /** (Round 83 W-HUNT-83-05) Skip procedural flat banners when crisp fine-1:1 NB3 `hall-bay-banner` sprites own them! */
+  noBanners?: boolean;
 }
 
 export const gate = definePainter<GateP>("hall.gate", {
@@ -91,7 +93,7 @@ export const gate = definePainter<GateP>("hall.gate", {
     gateRim(c, g, lfg);
     scrolls(c, g, lf);
     // (round 3, W2-5) a pair of couplet boards high on the wall, flanking the clerestories
-    couplets(c, headBox(g).cw, clerestoryBoxes(g)[0]![1], lf, p.bannerFrame ?? -1);
+    couplets(c, headBox(g).cw, clerestoryBoxes(g)[0]![1], lf, p.noBanners ? -2 : (p.bannerFrame ?? -1));
 
     // --- over the ring: the plaque ("the Prize Court", gold strokes on red lacquer in a gold frame) under
     // a small tiled canopy on two carved corbels, so the gate reads as the hall's gate from across the room
@@ -1918,6 +1920,8 @@ export interface NearFootP {
   rim?: "warm" | "cool";
   /** Skip static rising sparks on "brazier" when live `hall.brazierglow` owns them (zero ghost doubles, Round 42 P22). */
   noSparks?: boolean;
+  /** (Round 83 W-HUNT-83-05) Retire procedural flat-polygon silhouette when fine-1:1 NB3 sprite replaces it. */
+  artReplaced?: boolean;
 }
 
 /** The near foot's dark: warm near-black, a rim of lamplight on top edges. */
@@ -1935,6 +1939,7 @@ export const nearFoot = definePainter<NearFootP>("hall.nearfoot", {
     return [-half, -p.top - 0.9 * H, half, 0.9 * H];
   },
   paint(c, p) {
+    if (p.artReplaced) return;
     const T = -p.top;
     // the body sinks below the frame: everything runs on down to 0.9 H under the anchor
     const B = 0.9 * H;
@@ -2183,6 +2188,8 @@ export interface RingP {
   part?: "back" | "front";
   /** (Round 69 W-HUNT-69-02) Optional [x0, x1] Prow Stair well opening skipped by front curb so descending Zhusha never gets neck-sliced. */
   well?: [number, number];
+  /** (Round 83 W-HUNT-83-04) Skip procedural corner posts when crisp fine-1:1 NB3 `court-ring-post` sprites own them! */
+  noPosts?: boolean;
 }
 
 export const ring = definePainter<RingP>("court.ring", {
@@ -2212,13 +2219,13 @@ export const ring = definePainter<RingP>("court.ring", {
       rect(c, ax - 0.1 * H, fy0, bx + 0.1 * H, fy1, (X, Y, lx, ly) => {
         if (inWell(lx)) return 0;
         const v = (ly - fy0) / (fy1 - fy0);
-        if (v < 0.16) return mt(M.verm, face(SUN, SIDE, 0, -0.9) * 1.05, X, Y, 0.0, 1);
-        if (v > 0.84) return mt(M.lacqDay, 0.3, X, Y, 0.1, 1);
+        if (v < 0.16) return mt(M.verm, face(SUN, SIDE, 0, -0.9) * 0.86, X, Y, 0.08, 1);
+        if (v > 0.84) return mt(M.lacqDay, 0.26, X, Y, 0.12, 1);
         const stud = Math.abs((((lx - ax) % (0.6 * H)) + 0.6 * H) % (0.6 * H) - 0.3 * H) < 2.2 && Math.abs(v - 0.5) < 0.22;
-        if (stud) return mt(M.gold, face(SUN, SIDE, 0, (v - 0.5) * 2) * 1.0, X, Y, 0.05, 1);
-        return mt(M.verm, 0.62 - v * 0.2 + (fbm(lx * 0.08, ly * 0.4, 119, 2) - 0.5) * 0.1, X, Y, 0.1, 1);
+        if (stud) return mt(M.gold, face(SUN, SIDE, 0, (v - 0.5) * 2) * 0.92, X, Y, 0.06, 1);
+        return mt(M.verm, 0.50 - v * 0.18 + (fbm(lx * 0.08, ly * 0.4, 119, 2) - 0.5) * 0.1, X, Y, 0.14, 1);
       });
-      // Sleek low braided crimson silk foreground ring rope spanning the two foreground stone newels
+      // Sleek low braided aged-oxblood silk foreground ring rope spanning the two foreground stone newels
       const rx0 = ax + 0.16 * H, rx1 = bx - 0.16 * H;
       const fry = -0.37 * H, fsag = 0.18 * H;
       const fRopeY = (x: number): number => {
@@ -2230,11 +2237,11 @@ export const ring = definePainter<RingP>("court.ring", {
         const d = ly - cy;
         const thick = 3.2;
         if (Math.abs(d) > thick) return 0;
-        if (Math.abs(d) > thick - 0.85 && d > 0) return P.umber[5]!;
+        if (Math.abs(d) > thick - 0.9) return P.umber[5]!;
         const ph = (((lx * 0.72 + d * 1.4) % 8) + 8) % 8;
-        const shoulder = ph < 2.0 ? 0.16 : ph > 6.0 ? -0.22 : 0;
-        const shade = d < -thick + 1.0 ? 0.14 : 0;
-        return mt(M.verm, face(SUN, SIDE, 0, d / thick) * 0.72 + shoulder + shade, X, Y, 0.10, 1, 0.18);
+        const shoulder = ph < 2.0 ? 0.14 : ph > 6.0 ? -0.22 : 0;
+        const shade = d < -thick + 1.1 ? 0.12 : 0;
+        return mt(M.verm, face(SUN, SIDE, 0, d / thick) * 0.60 + shoulder + shade, X, Y, 0.14, 1, 0.16);
       });
       // Antique bronze rope-ring clasps & compact gold-and-crimson tie knots anchoring the front rope onto both front stone newels!
       for (const [kx, dir] of [[rx0, 1], [rx1, -1]] as const) {
@@ -2286,9 +2293,10 @@ export const ring = definePainter<RingP>("court.ring", {
         return mt(M.stone, face(SUN, SIDE, nx, ny) * (carve ? 0.75 : 0.95) + (fbm(lx * 0.3, ly * 0.3, 103, 2) - 0.5) * 0.14, X, Y, 0.0, 1);
       });
     }
-    // --- the posts and low bronze court braziers at the ring ends (Round 71 W-HUNT-71-01: stepped carved stone drum plinths & deep crimson/gold collars matching NB3 court-gong-tower!)
+    // --- the posts and low bronze court braziers at the ring ends (Round 83 W-HUNT-83-04: skip procedural posts when NB3 `court-ring-post` owns them!)
     for (const [i, px] of posts.entries()) {
       const out = i === 0 ? -1 : 1;
+      if (!p.noPosts) {
       rect(c, px - 0.18 * H, -1.5, px + 0.20 * H, 2.2, (_X, _Y, lx, ly) => (Math.abs(lx - (px + 1)) > 0.15 * H && ly > 0.8 ? P.karst[7]! : P.karst[8]!));
       // Two-step carved stone drum base with dark lacquer plinth moulding
       rect(c, px - 0.16 * H, -0.27 * H, px + 0.16 * H, 0, (X, Y, lx, ly) => {
@@ -2314,6 +2322,7 @@ export const ring = definePainter<RingP>("court.ring", {
         if (Math.abs(u) > 0.88) return P.umber[5]!;
         return t > 0.72 ? mt(P.jade, cyl(SUN, u, SIDE, 0.2) * 0.72, X, Y, 0.1, 1) : mt(M.gold, cyl(SUN, u, SIDE, 0.32) * 1.02, X, Y, 0.02, 1);
       });
+      }
       // (round 5: replaced the saturated red right-edge ring banner that pulled focus away from the fighters in court-bout
       // with a calm, low carved stone plinth & dark bronze court brazier / finial marker well below head height)
       if (p.poles && !p.poles[i]) continue;
@@ -2352,12 +2361,13 @@ export const ring = definePainter<RingP>("court.ring", {
     rect(c, ax, ry - 8, bx, ry + sag + 8, (X, Y, lx, ly) => {
       const cy = ropeY(lx);
       const d = ly - cy;
-      const thick = 5.4;
+      const thick = 5.0;
       if (Math.abs(d) > thick) return 0;
+      if (Math.abs(d) > thick - 1.1) return P.umber[5]!;
       const ph = (((lx * 0.62 + d * 1.25) % 10) + 10) % 10; // 0..10 across one strand
-      const shoulder = ph < 2.2 ? 0.16 : ph > 7.6 ? -0.2 : 0;
-      const shade = d > thick - 1.6 ? -0.32 : d < -thick + 1.4 ? 0.12 : 0;
-      return mt(M.verm, face(SUN, SIDE, 0, d / thick) * 0.72 + shoulder + shade, X, Y, 0.12, 1, 0.25);
+      const shoulder = ph < 2.2 ? 0.14 : ph > 7.6 ? -0.20 : 0;
+      const shade = d > thick - 1.8 ? -0.28 : d < -thick + 1.5 ? 0.10 : 0;
+      return mt(M.verm, face(SUN, SIDE, 0, d / thick) * 0.60 + shoulder + shade, X, Y, 0.16, 1, 0.22);
     });
     for (const [tx, dir] of [[ax + 0.12 * H, 1], [bx - 0.12 * H, -1]] as const) {
       const ty = ropeY(tx) + 4;

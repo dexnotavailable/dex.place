@@ -112,7 +112,7 @@ export function shiraito(b: WorldBuilder): void {
       // (Round 21 W1: cap:"bare" -> stepped flagstones painted by `cliffpath` at z=1.8;
       //  Round 25 W3: joinL: 96 dampens rough/teeth to 0px at the west rock toe so nothing pokes below the stringer!)
       const rock = { top, bottom, cap: "bare", rough: 10, teeth: 0.4, veg: 0.55, shade: 0.26, joinL: 96 };
-      b.piece("play", "op.rock", 0, 0, { ...rock, fadeY: h(72), fadeH: h(9) }, { z: 1, seed: 31337, minLevel: 0.45 });
+      b.piece("play", "op.rock", 0, 0, { ...rock, fadeY: h(77), fadeH: h(13) }, { z: 1, seed: 31337, minLevel: 0.45 });
       b.piece("play", "op.rock", 0, 0, rock, { z: 0, seed: 31337, minLevel: 0.9 });
     } else b.piece("play", "mass", 0, 0, { top, bottom, rock: "karst", cap: "moss", flat: false, shade: 0.14 }, { z: 1 });
   };

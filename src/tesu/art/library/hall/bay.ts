@@ -417,7 +417,7 @@ export function couplets(c: PaintCtx, cw: number, clY0: number, lf: LitField, ba
       rect(c, sx, sy, sx + 6, sy + 6, (X, Y, lx, ly) => (Math.abs(lx - sx - 3) < 1 && Math.abs(ly - sy - 3) < 1.6 ? P.red[1]! : mt(P.red, 0.45, X, Y, 0, 1, 0)));
     }
   });
-  bayBanners(c, cw, clY0, lf, bannerFrame);
+  if (bannerFrame !== -2) bayBanners(c, cw, clY0, lf, bannerFrame);
 }
 
 /**

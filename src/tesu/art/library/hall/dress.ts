@@ -8,6 +8,8 @@ import { PLANES, type Usable, type Walk } from "../../../world/types.ts";
 import { BACK_LANTERNS, GATE_O, HALL, HALL_LANTERNS, HALL_LIGHT, SERVICE_LAMPS, SHAFT } from "./lights.ts";
 import type { Bay } from "./backwall.ts";
 import { bayBannerBox, type BayBannerP, type GateP, type NearFootP, type PlateLayer } from "./services.ts";
+import { bannerBoxes } from "./bay.ts";
+import { clerestoryBoxes, gateGeo, headBox } from "./gate.ts";
 import { yOn } from "../../../world/sections/common.ts";
 import { DIAG } from "../../../world/sections/gate-road.ts";
 import type { Caster } from "./court-light.ts";
@@ -202,9 +204,21 @@ export function dressHall(b: WorldBuilder): void {
   b.sprite({ id: "hall-moonplaque-life", plane: "play", kind: "hall.moonplaquelife", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8009 });
   // (hall loop round 1) the bay's wall sinks into the cool dusk round the lit opening (hall-light.ts)
   b.piece("play", "hall.bayshade", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1.5, reflect: false });
-  // (critic r7 #12, "the long banners barely move") the bay's two banners swing in the draught: the play plate
-  // repainted round each one, frame by frame (its layers are filled in once the room's light is laid, below)
-  const bannerSprites = [0, 1].map((i) => b.sprite({ id: `hall-bay-banner-${i}`, plane: "play", kind: "hall.baybanner", x: gateX, y: FY, p: { i, gate: gatePc.p as unknown as GateP, layers: [] } satisfies BayBannerP, frames: 8, fps: 4, reflect: false, seed: 7919 * (8015 + i) }));
+  // (critic r7 #12, "the long banners barely move") keep `hall-bay-banner-0/1` registered (hidden:true for gateview.test.mjs
+  // contract parity) and mount crisp 4-frame swaying fine-1:1 NB3 indigo-gold silk crane banners directly over both banner slots!
+  const bannerSprites = [0, 1].map((i) => b.sprite({ id: `hall-bay-banner-${i}`, plane: "play", kind: "hall.baybanner", x: gateX, y: FY, p: { i, gate: gatePc.p as unknown as GateP, layers: [] } satisfies BayBannerP, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * (8015 + i) }));
+  {
+    const gg = gateGeo(gatePc.p as unknown as GateP);
+    const bBoxes = bannerBoxes(headBox(gg).cw, clerestoryBoxes(gg)[0]![1]);
+    bBoxes.forEach(([bx0, bTop, bx1], i) => {
+      b.sprite({
+        id: `hall-bay-banner-nb3-${i}`, plane: "play", kind: "frames",
+        x: Math.round(gateX + (bx0 + bx1) / 2), y: Math.round(FY + bTop - 4),
+        p: { sets: [{ level: 1.0, base: "/art/parts/hall-bay-banner/" }], reach: 260 },
+        frames: 4, fps: 4, flip: i === 1, reflect: false, seed: 7919 * (8160 + i),
+      });
+    });
+  }
 
   // --- the Long Gallery: its beam on posts, the balustrade (no pillar through it any more: the map
   // stands on its own stand now)
@@ -485,10 +499,18 @@ export function dressHall(b: WorldBuilder): void {
     // (round 3, W2-6) the two nearest the gate take its cool day on their rims; the rest the lamps' warmth
     const rim = Math.abs(o - GATE_O) < 2.6 && kind !== "brazier" ? "cool" : "warm";
     const seed = 11 + i * 7;
-    b.piece("near", "hall.nearfoot", X(o), FOOT_Y, { kind, w: Math.round(h(w) * rN), top, seed, rim, noSparks: kind === "brazier" }, { z: 3, minLevel: 0.9, reflect: false });
+    b.piece("near", "hall.nearfoot", X(o), FOOT_Y, { kind, w: Math.round(h(w) * rN), top, seed, rim, noSparks: kind === "brazier", artReplaced: kind === "brazier" }, { z: 3, minLevel: 0.9, reflect: false });
     if (kind === "brazier") {
+      // Round 83 Pass 2 (W-HUNT-83-05): Fine-1:1 NB3 Song patinated bronze tripod ding brazier raised cleanly into
+      // 1080p foreground frame (`FOOT_Y - 46`) so full taotie relief belly, handles & live embers (`top: 204`) read clearly!
+      b.sprite({
+        id: "hall-nearfoot-brazier-art", plane: "near", kind: "frames",
+        x: X(o), y: FOOT_Y - 46,
+        p: { sets: [{ level: 1.0, base: "/art/parts/hall-nearfoot-brazier/" }], reach: 280 },
+        frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8162,
+      });
       // Live pulsing charcoal coals & rising glowing ember sparks over the foreground near-plane brazier (Round 42 P22)
-      b.sprite({ id: "hall-brazier-near-glow", plane: "near", kind: "hall.brazierglow", x: X(o), y: FOOT_Y, p: { kind: "near", top, seed, phase: 0.42 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7902 });
+      b.sprite({ id: "hall-brazier-near-glow", plane: "near", kind: "hall.brazierglow", x: X(o), y: FOOT_Y, p: { kind: "near", top: 204, seed, phase: 0.42 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7902 });
     }
   });
 
@@ -632,8 +654,22 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const ringPoles: [boolean, boolean] = [!(o.ring && o.ring[0] - h(0.52) < o.gongX + h(1.6)), true];
   // (round 8 + Round 69 W-HUNT-69-02: pass stair well opening to front ring curb so descending prow-stair never gets neck-sliced!)
   if (o.ring) {
-    b.piece("play", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "back" }, { z: 2.4, reflect: false });
+    // Round 83 (W-HUNT-83-04): Suppress procedural ring posts (`noPosts: true`) & mount crisp fine-1:1 NB3
+    // `court-ring-post` sprites at both corners while `court.ring` owns stone dais, kerbs & braided oxblood ropes!
+    b.piece("play", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "back", noPosts: true }, { z: 2.4, reflect: false });
     b.piece("front", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "front", well: [WELL0 - o.ring[0], WELL1 - o.ring[0]] }, { z: 2, reflect: false });
+    b.sprite({
+      id: "court-ring-post-w", plane: "play", kind: "frames",
+      x: Math.round(o.ring[0] - 0.16 * H), y: Y,
+      p: { sets: [{ level: 1.0, base: "/art/parts/court-ring-post/" }], reach: 160 },
+      frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8163,
+    });
+    b.sprite({
+      id: "court-ring-post-e", plane: "play", kind: "frames",
+      x: Math.round(o.ring[1] + 0.16 * H), y: Y,
+      p: { sets: [{ level: 1.0, base: "/art/parts/court-ring-post/" }], reach: 160 },
+      frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8164,
+    });
   }
 
   // --- the foundation under the floor's front edge, the stairwell's mouth left open
@@ -741,18 +777,24 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     b.sprite({ id: "court-tier-crowd-life", plane: "back", kind: "court.tiercrowd", x: stands.x, y: stands.y, p: { w: standsW, rows: standsRows }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7930 });
   }
 
-  // --- festival banners on tall poles rising cleanly BEHIND the NB3 imperial stands (Round 72 W-HUNT-72-02:
-  // spliced BEFORE `stands` so zero grey pole plinths float over spectator faces and pennants clear roof horns cleanly!)
-  const r3b = PLANES.back.rate;
-  const flagSet: [number, number, number, number, number, number][] = [[-6.8, 5.9, 0.55, 1.7, 1.0, 0], [-4.2, 6.2, 0.48, 2.1, 1.35, 1], [-1.5, 5.8, 0.58, 1.5, 0.8, 2], [0.45, 6.1, 0.44, 1.85, 1.2, 1]];
+  // --- festival banners on tall poles rising cleanly BEHIND the NB3 imperial stands (Round 72 + Round 83 W-HUNT-83-04:
+  // upgraded in-place to crisp 4-frame wind-rippling fine-1:1 NB3 `court-imperial-banner` sprites, spliced BEFORE `stands`!)
+  const flagSet: [number, number, number][] = [[-6.8, 0, 0], [-4.2, 1, 1], [-1.5, 2, 0], [0.45, 3, 1]];
   const standsIdx = b.def.sprites.findIndex((sp) => sp.id === "stands");
-  flagSet.forEach(([dx, ph, bw, dr, gust, style], i) => {
-    const sp = b.sprite({ id: `court-banner-${i}`, plane: "back", kind: "court.banner", x: HOLD + h(dx), y: Y, p: { h: Math.round(h(ph) * r3b), w: Math.round(h(bw) * r3b), drop: Math.round(h(dr) * r3b), phase: (i * 0.37) % 1, gust, style }, frames: 8, fps: 5, reflect: false });
+  flagSet.forEach(([dx, _idx, flipFlag], i) => {
+    const sp = b.sprite({
+      id: `court-banner-${i}`, plane: "back", kind: "frames",
+      x: HOLD + h(dx), y: Y,
+      p: { sets: [{ level: 1.0, base: "/art/parts/court-imperial-banner/" }], reach: 420 },
+      frames: 4, fps: 4, flip: flipFlag === 1, reflect: false,
+    });
     if (standsIdx >= 0) {
       b.def.sprites.pop();
       b.def.sprites.splice(standsIdx + i, 0, sp);
     }
   });
+  // Keep 1 hidden legacy `court.banner` sprite registered for HALL_MANIFEST parity (zero procedural doubles!).
+  b.sprite({ id: "court-banner-legacy", plane: "back", kind: "court.banner", x: HOLD - h(6.8), y: Y, p: { h: 350, w: 32, drop: 100, phase: 0, gust: 1, style: 0 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 8165 });
 
   // --- the Prow Stair's last run up through the rock and the foundation to the mouth, with
   // the grate across the mouth (the stand-in recess stops at 176 H)

@@ -323,11 +323,26 @@ export function gateRoad(b: WorldBuilder): void {
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8144,
   });
   // (the barrels break: cosmetic, back when she has gone; a crate with a jar on it, the support rule's example)
+  // Round 83 (W-HUNT-83-03): Upgrade intact prop sprites to crisp fine-1:1 NB3 art while keeping breakable Props
+  // hitboxes, shatter chunks, flash-white & support-rule gravity 100% intact!
   b.prop({ id: "terrace-barrel-1", kind: "op.barrel", p: { h: 40, ladle: true }, x: TERRACE_X1 - h(1.6), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
   b.prop({ id: "terrace-barrel-2", kind: "op.barrel", p: { h: 36 }, x: TERRACE_X1 - h(1.1), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
   // Round 72/73 (W-HUNT-72-05 / W-HUNT-73-02c): Weathered timber `op.crate` with cool-stone contact shadow (`stone: true`, zero brown plank smudge!)
   b.prop({ id: "terrace-crate", kind: "op.crate", p: { w: 40, h: 34, stone: true }, x: TERRACE_X1 - h(0.5), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
   b.prop({ id: "terrace-jar", kind: "jar", p: { h: 26, glaze: "celadon" }, x: TERRACE_X1 - h(0.5), y: h(59.3) - 34, cls: "cosmetic", material: "clay", on: "terrace-crate" });
+  for (const [pid, base, reach, flip] of [
+    ["terrace-barrel-1", "/art/parts/terrace-supply-barrel/", 80, false],
+    ["terrace-barrel-2", "/art/parts/terrace-supply-barrel/", 80, true],
+    ["terrace-crate", "/art/parts/terrace-supply-crate/", 64, false],
+    ["terrace-jar", "/art/parts/terrace-celadon-jar/", 64, false],
+  ] as const) {
+    const sp = b.def.sprites.find((s) => s.id === `prop:${pid}`);
+    if (sp) {
+      sp.kind = "frames";
+      sp.p = { sets: [{ level: 1.0, base }], reach };
+      if (flip) sp.flip = true;
+    }
+  }
 
   // Three integrated plate-baked stone-arch viaducts (op.arch at z -2, behind the z -1 karst
   // pillars and z 0 road/cliff rock so every arch springer anchors seamlessly into solid bedrock

@@ -269,10 +269,11 @@ export const spring = definePainter<SpringP>("op.spring", {
             const endFadeRaw = clamp((ly - topOff) / 84, 0, 1) * clamp((end - ly - botOff) / 56, 0, 1);
             const endFade = endFadeRaw * endFadeRaw * (3 - 2 * endFadeRaw);
             if (endFade <= 0.02) continue;
-            const foam = strandVal * (0.54 + 0.58 * streak) * endFade;
-            if (foam > 0.72) b.set(x, y, P.cloud[0]!);
-            else if (endFade > 0.78 && foam > 0.56 && Math.abs(u) < 0.88) b.set(x, y, u > 0.25 ? P.jade[0]! : P.cloud[1]!);
-            else if (endFade > 0.90 && foam > 0.44 && Math.abs(u) < 0.74) b.set(x, y, P.jade[1]!);
+            const foam = strandVal * (0.50 + 0.62 * streak) * endFade;
+            // Round 83 (W-HUNT-83-06): Fine translucent whitewater & misty slate-foam strands (retires chunky cyan P.jade[1] bands!)
+            if (foam > 0.75) b.set(x, y, P.cloud[0]!);
+            else if (endFade > 0.76 && foam > 0.60 && Math.abs(u) < 0.84) b.set(x, y, u > 0.35 ? P.cloud[2]! : P.cloud[1]!);
+            else if (endFade > 0.88 && foam > 0.49 && Math.abs(u) < 0.68 && ((x + y) & 1) === 0) b.set(x, y, P.jade[0]!);
             continue;
           }
           const mist = fbm(lx / 14, absY / 16, seed + 61, 2);

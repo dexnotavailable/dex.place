@@ -106,6 +106,9 @@ export interface MassSpec {
   /** (kagami9 round 1) A "shore": the seed its features are hashed from (default its own), so two shores
    *  painted at different levels show the same things where their lines agree. */
   key?: number;
+  /** (Round 83 W-HUNT-83-02) Render deep vista shore face as weathered stepped Guilin karst limestone strata
+   *  instead of pitch-black P.pine[5] theatre curtain while keeping 100% opaque coverage down to `deep`. */
+  karstCliff?: boolean;
 }
 
 export interface BankP {
@@ -1865,7 +1868,22 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
         const under = ba + 28 + 26 * vnoise1(lx / 47, key + 34);
         if (ly > under) return 0;
       }
-      if (ly > ba + 12) return vnoise(lx / 6, ly / 9, key + 33) > 0.64 ? P.pine[4]! : P.pine[5]!;
+      if (ly > ba + 12) {
+        if (s.karstCliff) {
+          // Round 83 (W-HUNT-83-02): Sculpted weathered cool-slate Guilin limestone strata & mossy crevices
+          // replacing the pitch-black P.pine[5] curtain in 0.5x Kagami vistas (100% opaque for land.test.mjs!).
+          const strata = Math.floor((ly - ba + 14 * vnoise1(lx / 95, key + 42)) / 34);
+          const inRow = ((ly - ba + 14 * vnoise1(lx / 95, key + 42)) % 34 + 34) % 34;
+          const colJ = vnoise(lx / 44, strata * 1.7, key + 43);
+          const fine = vnoise(lx / 11, ly / 15, key + 44);
+          if (inRow < 3.2 && fine > 0.42) return P.karst[6]!;
+          if (inRow < 6.5 && colJ > 0.64 && ly < ba + 190) return fine > 0.56 ? P.moss[6]! : P.pine[3]!;
+          const depthDark = clamp((ly - ba) / 520, 0, 0.24);
+          const rockT = clamp(0.36 + (strata % 3) * 0.08 + (colJ - 0.5) * 0.22 + (fine - 0.5) * 0.14 + depthDark, 0.20, 0.86);
+          return step(c, [P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!], rockT, x, y, 0.16);
+        }
+        return vnoise(lx / 6, ly / 9, key + 33) > 0.64 ? P.pine[4]! : P.pine[5]!;
+      }
       const v = ly - T;
       const g = vnoise(lx / 27, ly / 13, key + 31), g2 = vnoise(lx / 7, ly / 5, key + 32);
       if (v < 16 && g2 > 0.74 && slope(lx) < 0) return P.moss[5]!;
@@ -1875,7 +1893,8 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
   });
   // --- the base: two rows of bedded blocks, each its own width, the front row lower and nearer
   const base: Chunk[] = [];
-  for (const [row, BW, dep, dk, drop] of [[0, 210, 0.6, deep <= 520 ? 0.04 : 0.5, 0], [1, 150, 0.35, deep <= 520 ? -0.02 : 0.42, 24]] as const) {
+  const litKarst = deep <= 520 || !!s.karstCliff;
+  for (const [row, BW, dep, dk, drop] of [[0, 210, 0.6, litKarst ? 0.06 : 0.5, 0], [1, 150, 0.35, litKarst ? -0.02 : 0.42, 24]] as const) {
     const i0 = Math.floor((x0 - 200) / BW), i1 = Math.ceil((x1 + 200) / BW);
     for (let i = i0; i <= i1; i++) {
       const h1 = hash1(i, key + 50 + row * 10), h2 = hash1(i, key + 51 + row * 10), h3 = hash1(i, key + 52 + row * 10);
@@ -1883,14 +1902,15 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
       const a = (i + (h1 - 0.5) * 0.5) * BW, w = BW * (0.55 + 0.9 * h2);
       // (kagami9 round 1, worker 2: every block that reached past the end was cut at one x, so the bank
       // ended on one dark vertical against the cliff) keep blocks well inside the sloping sides
-      const b = Math.min(x1 - 54 - 46 * hash1(i, key + 55 + row * 10), a + w);
-      const a1 = Math.max(a, x0 + 54 + 46 * hash1(i, key + 56 + row * 10));
+      const endInset = s.karstCliff ? 18 : 54;
+      const b = Math.min(x1 - endInset - 40 * hash1(i, key + 55 + row * 10), a + w);
+      const a1 = Math.max(a, x0 + endInset + 40 * hash1(i, key + 56 + row * 10));
       if (b - a1 < 30) continue;
       const mid = (a + b) / 2;
       const top = baseAt(mid) + drop + (h3 - 0.5) * 34;
-      // Vista/cliff band (deep <= 520): blocks step down organically chunk-by-chunk onto op.rock
-      // beneath, matching its cool-slate value (zero straight black horizontal knife-cut at z=0.28!)
-      const bot = deep > 520 ? Infinity : Math.min(deep - 8, top + 66 + 96 * hash1(i, key + 53 + row * 10) * hash1(i, key + 54 + row * 10) - (row === 1 ? 18 : 0));
+      // Vista/cliff band (deep <= 520 or karstCliff): blocks step down organically chunk-by-chunk onto stratified
+      // limestone cliff face beneath (zero straight black knife-cut AND zero vertical organ-pipe pillar stripes!)
+      const bot = (deep > 520 && !s.karstCliff) ? Infinity : Math.min(deep - 8, top + 62 + 86 * hash1(i, key + 53 + row * 10) * hash1(i, key + 54 + row * 10) - (row === 1 ? 18 : 0));
       if (top >= deep - 12 || (bot !== Infinity && bot - top < 22)) continue;
       const k = chunk(a1, b, top, bot, dep, 0.5 + 0.5 * h1, key + 600 + row * 7919 + i * 31, (h2 - 0.5) * 0.1, (h3 - 0.5) * 0.04, Infinity);
       k.dark = dk + 0.08 * h3;

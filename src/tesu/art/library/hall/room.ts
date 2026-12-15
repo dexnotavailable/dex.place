@@ -107,10 +107,11 @@ export const hallFloor = definePainter<FloorP>("hall.floor", {
       const seamH = rowFrac < 0.055 + row * 0.008;
       const seamV = pu < 1.3 + row * 0.35;
       const joint = seamH || seamV;
-      // crisp upper bevel catch-light just below each horizontal plank seam
-      const bevelCatch = !joint && rowFrac < 0.14 + row * 0.01 ? 0.075 : 0;
-      const plankTone = (hash(row, pIdx, 19) - 0.5) * 0.13;
-      const woodGrain = grain(lx, ly * (1.2 - Math.min(0.4, depth * 0.25)), 29 + (row % 5), false) * 0.075;
+      // crisp upper bevel catch-light just below each horizontal plank seam + subtle staggered brass floor pegs
+      const bevelCatch = !joint && rowFrac < 0.15 + row * 0.01 ? 0.095 : 0;
+      const plankTone = (hash(row, pIdx, 19) - 0.5) * 0.19;
+      const woodGrain = grain(lx, ly * (1.2 - Math.min(0.4, depth * 0.25)), 29 + (row % 5), false) * 0.115;
+      const isPeg = !joint && pu > 3.5 && pu < 6.2 && Math.abs(rowFrac - 0.5) < 0.12 && depth < 1.1;
       const lf2 = lf.get(lx, -24);
       // deep recess shadow immediately beneath the walkway fascia
       const underLip = ly < FACE + 3 ? -0.26 : ly < FACE + 8 ? -0.14 * (1 - (ly - FACE - 3) / 5) : 0;
@@ -154,10 +155,13 @@ export const hallFloor = definePainter<FloorP>("hall.floor", {
         const idx = v > 0.46 ? 0 : v > 0.34 ? 1 : v > 0.24 ? 2 : 3;
         return REFL_WARM[idx]!;
       }
-      const nearLift = clamp(1 - depth / 1.35, 0, 1) * 0.12;
-      const roomBounce = lum({ ...lf2, k: Math.min(lf2.k, 0.52) }) * (0.34 - Math.min(0.18, depth * 0.1));
-      const lit = 0.14 + nearLift + roomBounce + plankTone + woodGrain + bevelCatch + underLip - capShadow * 0.14 - (joint ? 0.18 : 0) - depth * 0.055;
-      return mt(M.wood, lit, X, Y, 0.42, 1, 0.12);
+      if (isPeg) return mt(M.bronze, 0.38 - depth * 0.15, X, Y, 0.25, 1, 0.08);
+      // Round 83 (W-HUNT-83-05): Rich inlaid timber floor grain, crisp plank joints & subtle depth vignette
+      // (eliminates monotone flat-brown slab across Hall 1F foreground while preserving warm candlelight pools!)
+      const nearLift = clamp(1 - depth / 1.35, 0, 1) * 0.14;
+      const roomBounce = lum({ ...lf2, k: Math.min(lf2.k, 0.56) }) * (0.36 - Math.min(0.18, depth * 0.1));
+      const lit = 0.13 + nearLift + roomBounce + plankTone + woodGrain + bevelCatch + underLip - capShadow * 0.16 - (joint ? 0.22 : 0) - depth * 0.065;
+      return mt(M.wood, lit, X, Y, 0.36, 1, 0.10);
     });
   },
 });

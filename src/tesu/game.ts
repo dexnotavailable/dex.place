@@ -835,7 +835,9 @@ export class TesuGame {
 
   /** Puts her at world x (y = the ground there) and settles the camera. */
   place(x: number, y?: number): void {
-    this.warpBurst = 24;
+    // Round 83 (W-HUNT-83-01): Sustained post-teleport burst (clears early once allComplete) so 100% of visible
+    // direct tiles (incl. left-edge `tx=-3` `mid`/`back`/`near`) land well inside 350ms before reflection fills compete.
+    this.warpBurst = 56;
     this.store.dropStaleQueue();
     const g = this.collision.groundBelow(x, y ?? -1e9);
     this.spawnAt({ id: "place", x, y: y ?? g?.y ?? 0, facing: this.player.facing as 1 | -1 });
@@ -2383,7 +2385,7 @@ export class TesuGame {
         }
       }
     }
-    if (!this.manual && !this.isScrollPaused()) this.store.pump(6, 24);
+    if (!this.manual && !this.isScrollPaused()) this.store.pump(this.warpBurst > 0 ? 12 : 6, 24);
   }
 
   /**
@@ -2863,7 +2865,7 @@ export class TesuGame {
     return tileSpanOf(cam, id, lv, ya, yb);
   }
 
-  private planeQuads(cam: CamState, id: PlaneId, ya: number, yb: number, a: AtmosDef, prefetch: boolean, motion?: PrefetchMotion, reflecting = false): PlaneDraw {
+  private planeQuads(cam: CamState, id: PlaneId, ya: number, yb: number, a: AtmosDef, prefetch: boolean, motion?: PrefetchMotion, reflecting = false, skipQueue = false): PlaneDraw {
     const rate = PLANES[id].rate;
     const xf = planeXfInto(cam, rate, this.xfQuadsBuf);
     // (round 6, the critic's E3/S9) at the catch's 2x the sky's, far and mid planes' plates sit on
@@ -2922,7 +2924,8 @@ export class TesuGame {
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
           const pri = planePri + Math.hypot(tx - cxT, ty - cyT) * 0.25 + (mark ? 0 : 10);
-          const layer = mark ? this.store.get(id, lv, tx, ty, pri) : this.peek(id, lv, tx, ty);
+          const doQueue = mark && !skipQueue;
+          const layer = doQueue ? this.store.get(id, lv, tx, ty, pri) : this.peek(id, lv, tx, ty);
           if (layer === -1 && mark) complete = false;
           if (layer < 0) continue;
           // (engine 10-18) zoomed out between levels the plate is reduced onto the frame's grid, a footprint reaching
@@ -3037,11 +3040,12 @@ export class TesuGame {
     const draws = this.planeDraws;
     let allComplete = true;
     for (const id of PLANE_IDS) {
-      // Round 82 (W-HUNT-82-02): Suppress off-screen prefetch during post-teleport warpBurst so all workers
-      // finish 100% of visible on-screen tiles (incl. left-edge `mid` mist tx=-3) inside 350ms!
+      // Round 82/83 (W-HUNT-82-02 / W-HUNT-83-01): Suppress off-screen prefetch during post-teleport warpBurst so all workers
+      // finish 100% of visible on-screen tiles (incl. left-edge `mid`/`back`/`near` tx=-3) inside 350ms!
       const pd = this.planeQuads(cam, id, 0, Hf, a, !this.manual && this.warpBurst === 0, motion, false);
       if (!pd.complete) allComplete = false;
     }
+    if (allComplete && this.warpBurst > 0) this.warpBurst = 0;
     this.warmSpritesAhead(cam, motion);
     // Pre-warm Kagami & Hoai Pho boardwalk sprites at active zoom so planks never starve behind tiles.
     if (!this.holding && (this.tick % 12 === 0 || !this.shown)) this.warmJettyWalkwaySprites(cam);
@@ -3081,7 +3085,9 @@ export class TesuGame {
           if (id === "near") continue;
           const m = rowOf(cam, PLANES[id].rate, water.y);
           if (m >= Hf + 2) continue;
-          const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false, undefined, true);
+          // Round 83 (W-HUNT-83-01): While post-warp direct visible tiles are still painting, draw already-cached
+        // reflection tiles (`peek`) without queuing new reflection jobs that starve direct `mid`/`back`/`near` workers!
+        const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false, undefined, true, this.warpBurst > 0 && !allComplete);
           this.planeSprites(id, true, cam, m);
           this.sprites.draw(this.spUnder, cam, pd.look, this.time, m, false, true);
           this.sprites.draw(this.spOver, cam, pd.look, this.time, m, false, true);
@@ -3145,7 +3151,9 @@ export class TesuGame {
         if (id === "near") continue;
         const m = rowOf(cam, PLANES[id].rate, water.y);
         if (m >= Hf + 2) continue;
-        const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false, undefined, true);
+        // Round 83 (W-HUNT-83-01): While post-warp direct visible tiles are still painting, draw already-cached
+        // reflection tiles (`peek`) without queuing new reflection jobs that starve direct `mid`/`back`/`near` workers!
+        const pd = this.planeQuads(cam, id, Math.max(-Hf * 3, 2 * m - Hf), m + 1, a, false, undefined, true, this.warpBurst > 0 && !allComplete);
         fogOn(id, true, true);
         // (loop r002) `under` sprites before the plate, so its opaque art hides them (the Walker behind the far karst)
         this.planeSprites(id, true, cam, m);

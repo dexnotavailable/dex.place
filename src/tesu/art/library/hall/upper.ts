@@ -55,10 +55,12 @@ export function loftLampFrac(seed: number): number {
 // ---------------------------------------------------------------------------------------------------
 // Ramps (light to dark)
 // ---------------------------------------------------------------------------------------------------
-const TEAL: Ramp = [P.jade[4]!, P.jade[5]!, P.jade[6]!, P.jade[7]!, P.dusk[4]!, P.dusk[5]!];
+// Round 83 (W-HUNT-83-05): Harmonize 3F dougong brackets & loft ceramics with R82's dark-lacquer & antique-gold
+// 3F frieze (replace loud cyan/teal/sky-blue blocks with muted dark bronze-slate & weathered indigo lacquer!).
+const TEAL: Ramp = [P.pine[4]!, P.pine[5]!, P.dusk[4]!, P.dusk[5]!, P.umber[4]!, P.umber[5]!];
 /** Unified muted Song Longquan sage-celadon ceramic glaze matching 1F/2F Hall stoneware (zero bright cyan/mint pop). */
 const CELADON_JAR: Ramp = [P.pine[2]!, P.pine[3]!, P.pine[4]!, P.pine[5]!, P.dusk[4]!, P.umber[4]!];
-const BLUE: Ramp = [P.blue[2]!, P.blue[3]!, P.blue[4]!, P.dusk[3]!, P.dusk[4]!, P.dusk[5]!];
+const BLUE: Ramp = [P.dusk[3]!, P.dusk[4]!, P.dusk[5]!, P.umber[3]!, P.umber[4]!, P.umber[5]!];
 const RED: Ramp = [P.red[4]!, P.red[5]!, P.umber[2]!, P.umber[3]!, P.umber[4]!, P.umber[5]!];
 const GOLD: Ramp = [P.gold[3]!, P.gold[4]!, P.gold[5]!, P.umber[2]!, P.umber[3]!, P.umber[4]!];
 const WOOD: Ramp = [P.timber[2]!, P.timber[3]!, P.timber[4]!, P.timber[5]!, P.timber[6]!, P.umber[5]!];
@@ -508,8 +510,9 @@ function loft(c: PaintCtx, b: Bay, x0: number, x1: number, fy: number, cy: numbe
         const bh = 0.45 + 0.35 * hash(bi, rIdx + b.seed, 2047);
         if (rv > 0.84 - bh * 0.82) {
           const bk = hash(bi, rIdx + b.seed, 2049);
-          const ramp = bk < 0.3 ? RED : bk < 0.6 ? BLUE : bk < 0.8 ? GOLD : WOOD;
-          return st(ramp, 0.52 - g * 0.45 + (su * 10 - bi > 0.78 ? 0.18 : 0), X, Y);
+          // Round 83 (W-HUNT-83-05): Muted archival lacquer/leather/parchment bindings instead of bright rainbow stripes!
+          const ramp = bk < 0.25 ? RED : bk < 0.50 ? WALL : bk < 0.72 ? GOLD : WOOD;
+          return st(ramp, 0.58 - g * 0.42 + (su * 10 - bi > 0.78 ? 0.16 : 0), X, Y);
         }
         return tone(0.88 - g * 0.25, X, Y);
       }
@@ -551,9 +554,9 @@ function loft(c: PaintCtx, b: Bay, x0: number, x1: number, fy: number, cy: numbe
           const jv = (v - jTop) / jh;
           const prof = jv < 0.18 ? 0.18 : 0.44 * Math.sin(Math.min(1, (jv - 0.1) * 1.15) * Math.PI);
           if (Math.abs(ju - 0.5) < prof) {
-            const ramp = ji === 1 ? CELADON_JAR : ji === 0 ? BLUE : (P.stone.slice(2) as Ramp);
+            const ramp = ji === 1 ? CELADON_JAR : ji === 0 ? WALL : (P.stone.slice(3) as Ramp);
             const lip = jv < 0.09 ? 0.16 : 0;
-            return st(ramp, clamp(0.46 + (ju - 0.5) * 0.65 - g * 0.28 + lip, 0.10, 0.96), X, Y);
+            return st(ramp, clamp(0.48 + (ju - 0.5) * 0.65 - g * 0.28 + lip, 0.12, 0.96), X, Y);
           }
         }
       }
@@ -590,7 +593,7 @@ function loft(c: PaintCtx, b: Bay, x0: number, x1: number, fy: number, cy: numbe
           const ju = su * 2 % 1, jv = sv;
           const prof = 0.46 * Math.sin(Math.min(1, jv * 1.05 + 0.1) * Math.PI);
           if (jv < 0.35 || Math.abs(ju - 0.5) > prof) return tone(0.9 - g * 0.3, X, Y);
-          return st(hash(si, 3, b.seed) < 0.5 ? BLUE : P.stone.slice(2) as Ramp, 0.55 + (ju - 0.5) * 0.7 - g * 0.55, X, Y);
+          return st(hash(si, 3, b.seed) < 0.5 ? CELADON_JAR : P.stone.slice(3) as Ramp, 0.56 + (ju - 0.5) * 0.7 - g * 0.52, X, Y);
         }
         if (sv > 0.4 && Math.abs(su - 0.5) < 0.06 && sv < 0.52) return st(GOLD, 0.45 - g * 0.4, X, Y);
         return st(RED, 0.62 + sideLit - g * 0.55, X, Y);

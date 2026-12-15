@@ -65,7 +65,8 @@ function lipOf(p: WallP): number[] {
 
 /** Veils leaving the lip east of here start right at it (west of it they are tucked behind Gate Road's parapet). */
 const NOTCH_X = 1420;
-const NOTCH_D = 13;
+// Round 83 (W-HUNT-83-03): Shallow, organically eroded spillway channel (kills abrupt square box notches in 02d!).
+const NOTCH_D = 7;
 
 /**
  * (critic r7 #18: "the three short cliff spouts still look like glass rods: rounded caps in the middle of the dirt
@@ -86,8 +87,11 @@ function notchedLip(p: WallP, all: Thread[]): number[] {
     for (const x of [...xs].sort((a, b) => a - b)) {
       let dip = 0;
       for (const [vx, hw] of leads) {
-        const u = Math.abs(x - vx) / hw;
-        if (u < 1) dip = Math.max(dip, NOTCH_D * (1 - Math.pow(u, 6)));
+        const u = Math.abs(x - vx) / (hw * 1.35);
+        if (u < 1) {
+          const rockJit = 0.82 + 0.36 * vnoise1(x / 5.5, 41);
+          dip = Math.max(dip, NOTCH_D * Math.pow(1 - u * u, 1.35) * rockJit);
+        }
       }
       out.push(x, yAt(base, x) + dip);
     }
@@ -308,9 +312,13 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
           col = (density > 0.54 && foamCrest) ? C[1]! : C[2]!;
         } else if (ledgeFoam > 0.28 || nearLand > 0.45) {
           col = (foamCrest && Math.abs(u) < 0.72) ? C[0]! : midCrest ? C[1]! : J[0]!;
-        } else if (below - startBelow < 7) {
-          // Tumbling lip spillover: bright crest blending smoothly into cool jade water
-          col = foamCrest ? C[0]! : uVeil > 0.30 ? J[2]! : C[1]!;
+        } else if (below - startBelow < 14) {
+          // Round 83 (W-HUNT-83-02): Broken rocky cascade crest (cool jade-slate channels between foam strands —
+          // kills stark flat white rectangle on East Cove cascade in 01l!)
+          const strandBreak = vnoise1(lx / 3.4, t.seed + 23);
+          col = (foamCrest && strandBreak > 0.48 && Math.abs(u) < 0.65) ? C[0]!
+            : (midCrest && strandBreak > 0.34) ? C[1]!
+            : uVeil > 0.15 ? J[2]! : J[1]!;
         } else if (Math.abs(u) > 0.78) {
           // Soft translucent turquoise-mist spray along ribbon margin
           col = (uVeil > 0.20 && u > 0) ? J[3]! : mistN > 0.54 ? C[2]! : J[1]!;

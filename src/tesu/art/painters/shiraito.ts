@@ -702,11 +702,10 @@ export const cliffpath = definePainter<CliffPathP>("cliffpath", {
       const taperLRaw = clamp((lx - x0) / 108, 0, 1);
       const taperL = taperLRaw * taperLRaw * (3 - 2 * taperLRaw);
       const taperR = clamp((x1 - lx) / 14, 0, 1);
-      // Substantial 3-4 course mossy dry-stone retaining masonry (~38..56px deep along steep DIAG slope)
-      // stepping organically into bedrock with buttress thickenings every ~140px; smoothly corbels from
-      // 8px tucked completely behind boardwalk's 18px timber stringer at x0 (149.2 H) — ZERO blunt cliff chop!
-      const pierSwell = Math.pow(0.5 + 0.5 * Math.cos((lx - x1 + 65) / 45), 3) * 14;
-      const fullWallD = 38 + pierSwell + (fbm1(lx * 0.042, 811, 3) - 0.38) * 20 + (vnoise1(lx / 9.5, 817) - 0.5) * 6;
+      // Round 83 (W-HUNT-83-06): Deepened 4-5 course mossy dry-stone retaining masonry & buttress piers (~52..76px deep)
+      // anchoring Shiraito's stepped 158 H cliffpath solidly into the palace rock massif with zero floating steps!
+      const pierSwell = Math.pow(0.5 + 0.5 * Math.cos((lx - x1 + 58) / 38), 2.5) * 24;
+      const fullWallD = 50 + pierSwell + (fbm1(lx * 0.042, 811, 3) - 0.38) * 22 + (vnoise1(lx / 9.5, 817) - 0.5) * 6;
       const wallD = 8 + (fullWallD - 8) * taperL;
       const shadD = (12 + 6 * vnoise1(lx / 14, 823)) * taperL * (0.55 + 0.45 * taperR);
       const yLim0 = Math.max(b.oy, Math.floor(c.Y(ty - 7)));
@@ -1515,15 +1514,16 @@ export const plungeplume = definePainter<PlungePlumeP>("plungeplume", {
       const nA = fbm((lx - dir * pfA * 18) / 14, (ly + pfA * 22) / 9, c.seed + 19, 2);
       const nB = fbm((lx - dir * pfB * 18) / 14, (ly + pfB * 22) / 9, c.seed + 19, 2);
       const billow = wA * nA + (1 - wA) * nB;
-      // Keep center stream airy so whitewater texture reads through while flanks billow brightly into cliff shadow
-      const centerAtten = isCloud ? (0.72 + 0.28 * Math.min(1, Math.abs(nx) * 1.4)) : (0.50 + 0.50 * Math.min(1, Math.abs(nx) * 1.6));
-      const cov = env * centerAtten * (0.34 + 0.98 * billow);
-      const fine = vnoise((lx - dir * pfA * 10) / 3.2, (ly + pfA * 12) / 3.2, c.seed + 61);
-      const v = cov + (fine - 0.5) * 0.20;
-      if (v < 0.48) return 0;
-      if (v > 0.76) return P.cloud[0]!;
-      if (v > 0.62) return P.cloud[1]!;
-      return v > 0.54 ? P.jade[0]! : P.jade[1]!;
+      // Round 83 (W-HUNT-83-06): Fine wispy feathery spray mist beside Shiraito's cliff cascade (eliminates cartoon
+      // round white puff clouds beside the NB3 pulley while preserving lively waterwheel churn & airborne spray!)
+      const centerAtten = isCloud ? (0.62 + 0.36 * Math.min(1, Math.abs(nx) * 1.45)) : (0.48 + 0.50 * Math.min(1, Math.abs(nx) * 1.65));
+      const cov = env * centerAtten * (0.28 + 0.96 * billow);
+      const fine = vnoise((lx - dir * pfA * 10) / 2.6, (ly + pfA * 12) / 2.6, c.seed + 61);
+      const v = cov + (fine - 0.5) * 0.26;
+      if (v < 0.50) return 0;
+      if (v > 0.80) return P.cloud[0]!;
+      if (v > 0.64) return P.cloud[1]!;
+      return bayer4(x, y) > 0.28 ? P.cloud[2]! : 0;
     });
 
     // 2. Sparkling parabolic mist & spray droplets kicking cleanly outward into the canyon air

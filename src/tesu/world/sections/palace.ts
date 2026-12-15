@@ -66,13 +66,15 @@ export function palace(b: WorldBuilder): void {
     h(144.6), h(59.8),
     h(144.2), FLOOR_Y + h(1.4),
   ];
-  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 7, rough: 18, teeth: 0.48, veg: 0.58, shade: 0.30, topShade: 0.92, fadeY: h(71), fadeH: h(9.5), joinR: h(3) }, { z: -1 });
+  // Round 83 (W-HUNT-83-06): Lower & widen cliff mist fade (`fadeY: h(76.5), fadeH: h(14.5)`) so Shiraito's 158 H
+  // stepped cliffpath sits solidly against sculpted mountain bedrock instead of a hard horizontal y=555 white cut!
+  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 7, rough: 18, teeth: 0.48, veg: 0.58, shade: 0.30, topShade: 0.92, fadeY: h(76.5), fadeH: h(14.5), joinR: h(3) }, { z: -1 });
   // --- env-hall's block: the prow rock east of the seam (176 H) to the tip. Stand-in params in
   // the opening's rock; env-hall restyles or moves this block (lanes/ENV-OPENING-STATE.md).
   {
     const top = [h(175.8), FLOOR_Y + h(0.5), h(192.4), FLOOR_Y + h(0.5), h(193.3), FLOOR_Y + h(1.3)];
     const bottom = [h(193.7), FLOOR_Y + h(2.4), h(193.2), h(61.5), h(191.4), h(65.5), h(188.6), h(70), h(184), h(74.5), h(179), h(78.5), h(175.6), h(79.5)];
-    b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "bare", rough: 12, teeth: 0.5, veg: 0.6, shade: 0.3, fadeY: h(71), fadeH: h(9.5), joinL: h(3) }, { z: -1 });
+    b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "bare", rough: 12, teeth: 0.5, veg: 0.6, shade: 0.3, fadeY: h(76.5), fadeH: h(14.5), joinL: h(3) }, { z: -1 });
   }
   // --- end of env-hall's block
 

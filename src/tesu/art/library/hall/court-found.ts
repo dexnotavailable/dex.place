@@ -278,9 +278,9 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
         return tn(P.pine, clamp(0.22 + (ly - COPE) / Math.max(12, dropLen) * 0.56, 0.14, 0.94), X, Y, 0.24);
       }
     }
-    // Round 80 + Round 82 (W-HUNT-82-04): Deeper, wider weathered cool-slate & mossy transition across the western
-    // 2.2 H join so dark mossy NB3 `palace-terrace-e` blends seamlessly into `court.foundation` at 176.6 H!
-    const westShadow = lx < 2.2 * H ? -0.42 * Math.pow(1 - lx / (2.2 * H), 1.35) - 0.12 : -0.12;
+    // Round 80 + Round 82 + Round 83 (W-HUNT-83-04): Deeper, wider weathered cool-slate & mossy transition across
+    // the western 3.6 H join + lower global stone albedo so dark mossy NB3 `palace-terrace-e` blends seamlessly into `court.foundation`!
+    const westShadow = lx < 3.6 * H ? -0.34 * Math.pow(1 - lx / (3.6 * H), 1.25) - 0.14 : -0.14;
     // Round 69 (W-HUNT-69-09): Subtle weathered stone-joint lichen tucked tightly along coping seam (zero green pizza-triangle wedges!)
     if (ly >= COPE - 1 && ly < COPE + 3 && vnoise(lx * 0.14, 1, 51) > 0.72 && hash(X, Y, 8) > 0.45) {
       return tn(P.pine, 0.48 + (ly - COPE + 1) * 0.10, X, Y, 0.24);
@@ -413,7 +413,7 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
     if (damp > 0.14 && fbm(lx * 0.14, ly * 0.14, 67, 2) > 0.58) return tn(P.pine, 0.48 + damp, X, Y, 0.18);
     const wetBand = ly - F1 < 0.22 * H + 0.08 * H * vnoise(lx * 0.05, 3, 357) && vnoise(lx * 0.12, ly * 0.02, 359) > 0.3 ? 0.18 : 0;
     const low = clamp((ly - (baseTop - 0.95 * H)) / (0.95 * H), 0, 1);
-    const v0 = 0.71 + tone + edge + rough + chipped + ledgeShade + westShadow - w * 0.36 - damp - wetBand - ((ly - F1) / H) * 0.03;
+    const v0 = 0.59 + tone + edge + rough + chipped + ledgeShade + westShadow - w * 0.36 - damp - wetBand - ((ly - F1) / H) * 0.03;
     if (low > 0.15 && fbm(lx * 0.06, ly * 0.09, 361, 3) < low * 0.84) return mt(GREEN_STONE, v0 - low * 0.14, X, Y, 0.05, 1, 0.08);
     return mt(COOL_STONE, v0, X, Y, 0.05, 1, 0.08);
   });
