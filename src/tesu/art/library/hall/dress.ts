@@ -713,7 +713,8 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
     if (ringPoles[1]) {
       b.sprite({
         id: "court-ring-brazier-post-e", plane: "play", kind: "frames",
-        x: Math.round(o.ring[1] + 0.58 * H), y: Y,
+        // Round 85 (W-HUNT-85-05): Nudge east brazier post cleanly west (+0.34 H vs +0.58 H) so it breathes clearly from court-post!
+        x: Math.round(o.ring[1] + 0.34 * H), y: Y,
         p: { sets: [{ level: 1.0, base: "/art/parts/court-ring-brazier-post/" }], reach: 160 },
         frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8213,
       });

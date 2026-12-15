@@ -35,7 +35,7 @@ export function bobOffset(b: Bob, time: number, rate: number, scale = 1): [numbe
   const organic = b.py >= 10 || (b.px ?? 0) >= 14;
   const wy = (2 * Math.PI * time) / b.py + ph;
   const yWave = organic ? 0.72 * Math.sin(wy) + 0.28 * Math.sin(wy * PHI_INV + ph * 1.37) : Math.sin(wy);
-  const sy = Math.round(b.ay * k * yWave);
+  const sy = b.ay ? Math.round(b.ay * k * yWave) : 0;
   let sx = 0;
   if (b.ax && b.px) {
     const wx = (2 * Math.PI * time) / b.px + ph * 0.7;

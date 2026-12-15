@@ -101,9 +101,12 @@ export function planeXfInto(c: CamState, rate: number, out: PlaneXf): PlaneXf {
   }
   out.s = s;
   out.g = s / rate;
-  // whole-pixel offsets so slow planes never shimmer (exact at whole scales)
-  out.offX = Math.round(offX);
-  out.offY = Math.round(offY);
+  // Whole-pixel offsets on play/front/near planes (rate >= 1) keep play-plane pan & screenCam integer-locked.
+  // On background planes (rate < 1: sky, far, mid, back), keep exact unrounded offX/offY so `-eye * s` and
+  // `+def.y * s` cancel exactly during smooth zoom/horizon easing (Round 85 Dex fix: eliminates ±1..2px
+  // vertical up-and-down jitter on distant karsts, mountains, clouds & water reflection mirror axes!).
+  out.offX = rate >= 1 ? Math.round(offX) : offX;
+  out.offY = rate >= 1 ? Math.round(offY) : offY;
   return out;
 }
 

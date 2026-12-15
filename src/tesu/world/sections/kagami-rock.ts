@@ -87,7 +87,7 @@ export function kagamiRock(b: WorldBuilder): void {
   const r3W = PLANES.back.rate;
   b.sprite({
     id: "wpass-forested-headland-art", plane: "back", kind: "frames",
-    x: 1780 / r3W, y: LAKE_Y + 4 / r3W,
+    x: 1780 / r3W, y: LAKE_Y + 1 / r3W,
     p: { sets: [{ level: 1.0, base: "/art/parts/wpass-forested-headland/" }], reach: 860 },
     frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3011,
   });
@@ -178,10 +178,9 @@ export function kagamiRock(b: WorldBuilder): void {
   // (round 5: the chain runs further toward the camera, so the cliff face under the lake's end never
   // shows as a pale wedge with a ruled side below the blocks)
   b.piece("front", "op.scree", SCREE.x, LAKE_Y, { w: SCREE.w, deep: SCREE.deep, h: SCREE.h }, { z: 0, seed: 7919 * 3020 });
-  // Round 80 Pass 2 (W-HUNT-80-02): Continue the mossy shoreline scree boulders down to the bottom of
-  // play-catch (100.0 H, zoom=1 only via minLevel:0.9) so uHold[0].x stays 100% masked by organic karst
-  // rock all the way to y=1080 (zero straight vertical water-to-cliff cut below SCREE.deep=128!).
-  b.piece("front", "op.scree", SCREE.x + 6, LAKE_Y + 124, { w: 108, deep: 172, h: 32 }, { z: 0.1, minLevel: 0.9, seed: 7919 * 3082 });
+  // Round 80/85 (W-HUNT-85-01): Keep the mossy lower scree boulders active down to `minLevel: 0.35` (0.5x vista!)
+  // so East Cove `01k` (`zoom=0.5`) masks `uHold[0]` organically instead of exposing a right-angled blue water rectangle!
+  b.piece("front", "op.scree", SCREE.x + 6, LAKE_Y + 124, { w: 108, deep: 172, h: 32 }, { z: 0.1, minLevel: 0.35, seed: 7919 * 3082 });
   // (round 5 + Round 1, Dex bug_01; Round 68: trimmed to h(3.95) so pool water never peeks as a 2px white sliver on Gate Road's dry cliff face!)
   b.piece("play", "op.pool", h(107.0), LAKE_Y, { w: h(3.95), h: 196 }, { z: -1, seed: 7919 * 3022 });
   // (round 6 + Round 1 + Round 70 Pass 2 W-HUNT-70-04 #2) at the foot of Shiraito's wall where it meets the lake:
@@ -198,8 +197,9 @@ export function kagamiRock(b: WorldBuilder): void {
   }, LAKE_Y, 2.5, 7919 * 3024);
   // Kagami's spring: the lake drains through the karst and bursts from the cliff below it
   b.piece("play", "op.spring", h(97), h(65.4), { mw: 80, mh: 50, w: 44, drop: h(11) }, { z: 1, reflect: false });
-  // its flow (12 fps over four frames)
+  // its flow (12 fps over four frames) + Round 85 (W-HUNT-85-01): mossy karst crest mist veil softening spring lip
   b.sprite({ id: "kagami-spring-flow", plane: "play", kind: "op.spring", x: h(97), y: h(65.4), p: { mw: 80, mh: 50, w: 44, drop: h(11), fallOnly: true }, frames: 4, fps: 12, reflect: false });
+  b.sprite({ id: "kagami-spring-crest-spray", plane: "play", kind: "cascadespray", x: h(97), y: h(65.7), p: { w: 62, h: 48, phase: 1.4, haze: false }, frames: 6, fps: 8, reflect: false, seed: 7919 * 3085 });
   kagamiButtresses(b);
   // recessed background karst flank bridging Kagami's east cliff into Shiraito's wall (back plane,
   // behind op.wall at z 2 and strictly below LAKE_Y so lake views and reflections stay untouched;

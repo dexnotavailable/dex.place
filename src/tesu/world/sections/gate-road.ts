@@ -212,6 +212,9 @@ export function gateRoad(b: WorldBuilder): void {
   // feet of the road's pillars, the palace massif and the plateau's cliff (masses dissolve cleanly)
   b.mist({ x0: h(96), x1: h(200), y: h(73), half: h(6.5), rate: 0.66, after: "back", density: 0.92 });
   b.mist({ x0: h(40), x1: h(200), y: h(79), half: h(8.5), rate: 1, after: "play", density: 0.9 });
+  // Round 85 (W-HUNT-85-01): Extend luminous Unkai valley mist floor cleanly beneath Kagami 0.25x vista (y=86.5 H,
+  // strictly above Shiraito village 126 H!) so 01g's bottom 55px dissolves organically instead of clipping cliffwall!
+  b.mist({ x0: h(30), x1: h(122), y: h(86.5), half: h(10.5), rate: 1, after: "play", density: 0.94 });
 
   // --- the gates (torii-1021, Dex 10-21: "make the tori gates more sparse"; common.ts ROAD_GATE_XS):
   // two framed gates, then three tied by lantern ropes. Seen side-on (they stand across the road):

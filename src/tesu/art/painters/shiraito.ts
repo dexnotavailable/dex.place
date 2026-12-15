@@ -255,7 +255,10 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
               continue;
             }
           }
-          b.set(X, Y, mtR(STONE_RAMP, nose ? 0.94 + worn : riser ? 0.36 : 0.52 - (ly - ty) * 0.025 + grainS, X, Y, 0.1, 1));
+          // Round 85 (W-HUNT-85-05): Sculpted shaded stone treads & risers (eliminate harsh 1px white step lines!)
+          const underNose = ly - ty >= 2.2 && ly - ty < 4.0;
+          const treadVal = nose ? 0.78 + worn : riser ? 0.28 : underNose ? 0.38 : 0.54 - (ly - ty) * 0.025 + grainS;
+          b.set(X, Y, mtR(STONE_RAMP, treadVal, X, Y, 0.12, 1));
           continue;
         }
         // 1a. Recessed weathered-timber & stone-plinth tunnel rib bent (vertical post + diagonal knee-braces + bolster beam)
@@ -308,11 +311,17 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
         const inC = ((stY % 17) + 17) % 17;
         const bCol = Math.floor((rlx + (course % 2) * 26) / 52);
         const inX = (((rlx + (course % 2) * 26) % 52) + 52) % 52;
-        const seam = inC < 1.6 || (inX < 1.4 && hash(bCol, course, 47) > 0.35);
-        const ledgeLip = !seam && inC < 3.8 ? 0.22 : 0;
-        const blockTone = (hash(bCol, course, 53) - 0.5) * 0.26;
-        const n = fbm(rlx * 0.06, rly * 0.06, 13, 3);
-        const relief = seam ? 0.22 : clamp(0.60 + (n - 0.5) * 0.48 + blockTone + ledgeLip, 0.24, 1.0);
+        // Round 85 (W-HUNT-85-05): Rich coursed weathered ashlar blocks with carved mortar recesses, bevel catch-lights,
+        // moss crevice tufts & deeper lantern contrast (replaces flat monochrome #5a646b grey wall!)
+        const seam = inC < 1.8 || (inX < 1.6 && hash(bCol, course, 47) > 0.28);
+        const ledgeLip = !seam && inC < 4.2 ? 0.26 : (!seam && inC > 14.5 ? -0.14 : 0);
+        const blockTone = (hash(bCol, course, 53) - 0.5) * 0.36;
+        const n = fbm(rlx * 0.07, rly * 0.07, 13, 3);
+        const relief = seam ? 0.16 : clamp(0.62 + (n - 0.5) * 0.56 + blockTone + ledgeLip, 0.20, 1.0);
+        if (seam && dFloor < 34 && vnoise(lx / 4.5, ly / 4.5, 653) > 0.62) {
+          b.set(X, Y, P.pine[3]!);
+          continue;
+        }
         // Round 42 W21: Natural cool wet-limestone karst seep streaks & damp ceiling crevices inside the cavern
         // (unified P.karst[5..8] + subtle P.pine[3] ceiling crevice moss, 0 P.ink, 0 cyan paint stripes, fading smoothly to 0 before 176 H join!)
         const seepJoin = clamp((-rlx - 18) / 36, 0, 1);
@@ -339,7 +348,7 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
             }
           }
         }
-        b.set(X, Y, mtR(STONE_RAMP, glow * relief, X, Y, 0.34, 1));
+        b.set(X, Y, mtR(STONE_RAMP, glow * relief, X, Y, 0.22, 1));
       }
     }
 

@@ -75,12 +75,16 @@ export const hallFloor = definePainter<FloorP>("hall.floor", {
           const line = !worn && !chip && (Math.abs(u - 12) < 1 || Math.abs(u - (pw - 12)) < 1 || Math.abs(ly - NOSE - 10) < 0.7 || Math.abs(ly - FACE + 10) < 0.7);
           if (line) return mt(M.gold, lum(l) * 0.5 - shadow, X, Y, 0.3, 1);
         } else if (pi.style === 1) {
-          // a carved plate: a run of ruyi clouds cut in relief in the lacquer, only their outlines once gilt (the gilt
-          // mostly worn off)
-          const rv = ruyi(u + pi.x0 * 0.37, (pv - 0.5) * (FACE - NOSE - 12), (FACE - NOSE - 12) * 0.5, 4711 + Math.floor(pi.x0));
-          if (rv === 2) return !worn && !chip ? mt(M.gold, lum(l, 0, -0.4) * 0.48 - shadow, X, Y, 0.3, 1) : mt(M.lacq, lum(l) * 0.85 - shadow, X, Y, 0.1, 1);
-          if (rv === 1) return mt(M.lacq, lum(l, 0, pv < 0.5 ? -0.5 : 0.3) * 0.78 - shadow + tone, X, Y, 0.1, 1);
-          return mt(M.lacq, lum(l) * 0.4 - shadow + tone, X, Y, 0.15, 1);
+          // Round 85 (W-HUNT-85-04): Crisp double-beaded recessed lacquer architectural wainscot panel
+          // with corner antique-bronze studs (replaces messy 1px gold ruyi squiggle streaks!).
+          const outerBead = Math.abs(u - 10) < 1.1 || Math.abs(u - (pw - 10)) < 1.1 || Math.abs(ly - NOSE - 9) < 0.9 || Math.abs(ly - FACE + 9) < 0.9;
+          const innerBead = u > 15 && u < pw - 15 && ly > NOSE + 12 && ly < FACE - 12 && (Math.abs(u - 16) < 0.9 || Math.abs(u - (pw - 16)) < 0.9 || Math.abs(ly - NOSE - 13) < 0.8 || Math.abs(ly - FACE + 13) < 0.8);
+          const stud = (Math.abs(u - 13) < 1.5 || Math.abs(u - (pw - 13)) < 1.5) && (Math.abs(ly - NOSE - 11) < 1.3 || Math.abs(ly - FACE + 11) < 1.3);
+          if (stud) return mt(M.bronze, lum(l) * 0.82 - shadow, X, Y, 0.15, 1);
+          if (outerBead) return mt(M.wood, lum(l, 0, ly < NOSE + 12 ? -0.6 : 0.4) * 0.72 - shadow, X, Y, 0.2, 1);
+          if (innerBead && !worn && !chip) return mt(M.gold, lum(l) * 0.44 - shadow, X, Y, 0.3, 1);
+          const inRecess = u > 16 && u < pw - 16 && ly > NOSE + 13 && ly < FACE - 13;
+          return mt(M.lacq, lum(l) * (inRecess ? 0.42 : 0.56) - shadow + tone + grain(lx, ly, 5, false) * 0.06, X, Y, 0.12, 1);
         } else if (pi.style === 2) {
           const e = Math.min(0.34 * pw - Math.abs(mu), (0.36 - Math.abs(pv - 0.5)) * 24);
           if (e > 0) {
@@ -156,12 +160,11 @@ export const hallFloor = definePainter<FloorP>("hall.floor", {
         return REFL_WARM[idx]!;
       }
       if (isPeg) return mt(M.bronze, 0.38 - depth * 0.15, X, Y, 0.25, 1, 0.08);
-      // Round 83 (W-HUNT-83-05): Rich inlaid timber floor grain, crisp plank joints & subtle depth vignette
-      // (eliminates monotone flat-brown slab across Hall 1F foreground while preserving warm candlelight pools!)
-      const nearLift = clamp(1 - depth / 1.35, 0, 1) * 0.14;
-      const roomBounce = lum({ ...lf2, k: Math.min(lf2.k, 0.56) }) * (0.36 - Math.min(0.18, depth * 0.1));
-      const lit = 0.13 + nearLift + roomBounce + plankTone + woodGrain + bevelCatch + underLip - capShadow * 0.16 - (joint ? 0.22 : 0) - depth * 0.065;
-      return mt(M.wood, lit, X, Y, 0.36, 1, 0.10);
+      // Round 83/85 (W-HUNT-85-04): Rich deep-lacquered wide hardwood floorboards, crisp plank bevels & depth vignette
+      const nearLift = clamp(1 - depth / 1.35, 0, 1) * 0.12;
+      const roomBounce = lum({ ...lf2, k: Math.min(lf2.k, 0.52) }) * (0.30 - Math.min(0.16, depth * 0.1));
+      const lit = 0.09 + nearLift + roomBounce + plankTone * 1.15 + woodGrain * 1.15 + bevelCatch * 1.1 + underLip - capShadow * 0.18 - (joint ? 0.25 : 0) - depth * 0.07;
+      return mt(M.lacq, lit, X, Y, 0.30, 1, 0.09);
     });
   },
 });

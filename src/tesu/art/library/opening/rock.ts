@@ -1624,7 +1624,7 @@ export const scree = definePainter<ScreeP>("op.scree", {
     ];
     const ks: LimeChunk[] = plan.map(([a, q, bs, hs, tl, z, sh], i) => {
       const base = D * bs, x0 = W * a + (r() - 0.5) * 6, x1 = W * q + (r() - 0.5) * 6;
-      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh * 0.45 + 0.02, cap: i % 3 === 1 ? 1.5 : 2.5 + r() * 2.2, water: base, round: i % 2 ? 0.68 : 0.45, flat: i === 4, seed: seed + 100 + i * 17 };
+      return { x0, x1, top: base - H * hs * (0.9 + 0.2 * r()) - Math.max(0, -tl) * (q - a) * W, foot: base + 3, tilt: tl, z, shade: sh * 0.22, cap: i % 3 === 1 ? 1.5 : 2.5 + r() * 2.2, water: base, round: i % 2 ? 0.68 : 0.45, flat: i === 4, seed: seed + 100 + i * 17 };
     });
     // stones half sunk off the west sides, in the open water
     for (const [a, bs, sw, sh] of [[-0.3, 0.08, 13, 5], [-0.27, 0.36, 9, 4], [-0.36, 0.84, 16, 6]] as const) {
@@ -1643,7 +1643,7 @@ export const scree = definePainter<ScreeP>("op.scree", {
     ];
     const tk: LimeChunk[] = tplan.map(([a2, q2, bs, hh, tl], i) => {
       const base = D * bs, x0 = W * a2 + (r() - 0.5) * 4, x1 = W * q2 + (r() - 0.5) * 4;
-      return { x0, x1, top: base - hh * (0.85 + 0.3 * r()), foot: base + 3, tilt: tl, z: 0.3 + 0.1 * (i % 2), shade: 0.10, cap: i % 2 === 0 ? 1 + r() * 1.5 : 0, water: base, round: 0.55, seed: seed + 300 + i * 13 };
+      return { x0, x1, top: base - hh * (0.85 + 0.3 * r()), foot: base + 3, tilt: tl, z: 0.3 + 0.1 * (i % 2), shade: 0.04, cap: i % 2 === 0 ? 1 + r() * 1.5 : 0, water: base, round: 0.55, seed: seed + 300 + i * 13 };
     });
     // (round 7) the talus they lie in, under everything; the blocks standing on it are dry at the
     // foot (a crevice of shadow there), the ones out in the water keep their wet band and reflection

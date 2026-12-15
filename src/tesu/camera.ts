@@ -311,7 +311,9 @@ export class Camera {
     }
     this.atLevel = ZOOMS.some((z) => Math.abs(z - this.zoom) < 1e-4);
     this.anchor += (eff.anchor - this.anchor) * 0.06;
+    if (Math.abs(eff.anchor - this.anchor) < 1e-5) this.anchor = eff.anchor;
     this.horizon += (eff.horizon - this.horizon) * 0.06;
+    if (Math.abs(eff.horizon - this.horizon) < 1e-5) this.horizon = eff.horizon;
     // follow: a look-ahead toward her facing that grows at a run
     const zEff = Math.min(1, this.zoom);
     const lead = (eff.lead * facing + 0.03 * Math.max(-1, Math.min(1, vx / 3.2))) * this.W / zEff;
@@ -328,6 +330,7 @@ export class Camera {
     // (far behind, in a long drop, it catches up harder so she never leaves the frame)
     else if (Math.abs(dy) > dz) this.cy += (dy - Math.sign(dy) * dz) * (Math.abs(dy) > 3 * H ? 0.3 : 0.12);
     else this.cy += dy * 0.01;
+    if (Math.abs(ty - this.cy) < 0.05) this.cy = ty;
     // shake and punch
     if (this.shakeT > 0) {
       this.shakeT -= dt;

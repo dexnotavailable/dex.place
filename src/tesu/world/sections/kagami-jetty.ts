@@ -207,19 +207,18 @@ export function kagamiJetty(b: WorldBuilder): void {
   // builder's crate (a jar on it) and bucket
   // (round 6, the critic's P6: its reflection floated under the deck band) not mirrored: the deck's
   // own reflection stands where its image would be
-  b.sprite({ id: "jetty-coil", plane: "play", kind: "op.coil", x: CATCH_X + h(2.6), y: DECK_Y, p: { r: 13, hang: 10 }, frames: 1, reflect: false, seed: seed() });
-  // (round 2: grouped into one corner round the crate, so it reads at play zoom: the net heaped
-  // against the crate's west side and draped over the deck's edge, the creel between the crate
-  // and the bucket)
-  // (kagami9 round 1: not mirrored either, as the coil: their images floated under the deck's band)
-  b.sprite({ id: "jetty-net", plane: "play", kind: "op.net", x: h(96.2), y: DECK_Y, p: { w: 38, h: 13, drape: 22 }, frames: 1, reflect: false, seed: seed() });
-  b.sprite({ id: "jetty-basket", plane: "play", kind: "op.basket", x: h(97.12), y: DECK_Y, p: { h: 15 }, frames: 1, reflect: false, seed: seed() });
-  b.prop({ id: "jetty-barrel", kind: "op.bucket", p: { h: 20 }, x: h(97.4), y: DECK_Y, cls: "cosmetic", material: "wood" });
+  // Round 85 (W-HUNT-85-03): Upgrade ALL 4 remaining Catch Jetty Fisher's Corner procedural props (`op.coil`, `op.net`,
+  // `op.basket`, `op.bucket`) to crisp fine-1:1 NB3 sprites while keeping exact IDs, seeds, `reflect: false`, and
+  // breakable `prop:jetty-barrel` / `prop:jetty-crate` / `prop:jetty-jar` physics intact!
+  b.sprite({ id: "jetty-coil", plane: "play", kind: "frames", x: CATCH_X + h(2.6), y: DECK_Y, p: { sets: [{ level: 1.0, base: "/art/parts/jetty-rope-coil/" }], reach: 80 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: seed() });
+  b.sprite({ id: "jetty-net", plane: "play", kind: "frames", x: h(96.15), y: DECK_Y, p: { sets: [{ level: 1.0, base: "/art/parts/jetty-fishing-net/" }], reach: 100 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: seed() });
+  b.sprite({ id: "jetty-basket", plane: "play", kind: "frames", x: h(97.12), y: DECK_Y, p: { sets: [{ level: 1.0, base: "/art/parts/jetty-creel-basket/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: seed() });
+  b.prop({ id: "jetty-barrel", kind: "op.bucket", p: { h: 20 }, x: h(97.48), y: DECK_Y, cls: "cosmetic", material: "wood" });
   b.prop({ id: "jetty-crate", kind: "op.crate", p: { w: 30, h: 26 }, x: h(96.6), y: DECK_Y, cls: "cosmetic", material: "wood" });
-  b.prop({ id: "jetty-jar", kind: "op.jar", p: { h: 20, glaze: "clay" }, x: h(96.6), y: DECK_Y - 35, cls: "cosmetic", material: "clay", on: "jetty-crate", pieces: 3 });
-  // Round 84 (W-HUNT-84-06): Upgrade jetty crate & jar sprites to crisp fine-1:1 NB3 art (matching Gate Road terrace!)
-  // while keeping breakable Props hitboxes, gravity & shatter chunks intact and `reflect = false`!
+  b.prop({ id: "jetty-jar", kind: "op.jar", p: { h: 20, glaze: "clay" }, x: h(96.6) + 2, y: DECK_Y - 34, cls: "cosmetic", material: "clay", on: "jetty-crate", pieces: 3 });
+  // Round 84/85 (W-HUNT-85-03): Upgrade jetty bucket, crate & jar prop sprites to crisp fine-1:1 NB3 art!
   for (const [pid, base, reach] of [
+    ["jetty-barrel", "/art/parts/jetty-cedar-bucket/", 64],
     ["jetty-crate", "/art/parts/terrace-supply-crate/", 64],
     ["jetty-jar", "/art/parts/terrace-celadon-jar/", 64],
   ] as const) {

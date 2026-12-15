@@ -147,11 +147,16 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
           // inside that is brighter low down
           const wx = (b0 + b1) / 2 + 6, wy = yAt(wx) - p.head * 0.46;
           const ex = Math.abs(lx - wx), ey = ly - wy, WW = 0.15 * H, WH = 0.19 * H;
-          if (ex < WW + 3 && Math.abs(ey) < WH + 3) {
-            if (ey >= WH && ey < WH + 3) return mt(M.stone, face(0.95, SIDE, 0, ey < WH + 1.5 ? -0.9 : 0.4) * 0.95, X, Y, 0.1, 1);
-            if (ex >= WW || Math.abs(ey) >= WH) return mt(M.stone, ey < -WH ? 0.5 : 0.36, X, Y, 0.2, 1);
-            if (Math.abs(((lx - wx + 100) % 6) - 3) < 1) return mt(M.stone, 0.22, X, Y, 0.3, 1);
-            return tn(M.glow, clamp(0.62 - (ey + WH) / (2 * WH) * 0.3, 0, 1), X, Y, 0.4);
+          if (ex < WW + 3.5 && Math.abs(ey) < WH + 3.5) {
+            if (ey >= WH && ey < WH + 3.5) return mt(M.stone, face(0.95, SIDE, 0, ey < WH + 1.5 ? -0.9 : 0.4) * 0.95, X, Y, 0.1, 1);
+            if (ex >= WW || Math.abs(ey) >= WH) return mt(M.stone, ey < -WH ? 0.54 : 0.34, X, Y, 0.2, 1);
+            // Round 85 (W-HUNT-85-05): Carved Song wooden lattice cross-mullions & recessed inner wood frame over warm lamp glow!
+            const frameIn = ex > WW - 2.2 || Math.abs(ey) > WH - 2.2;
+            const vMul = Math.abs(((lx - wx + 100) % 7) - 3.5) < 1.1;
+            const hMul = Math.abs(((ly - wy + 100) % 8) - 4.0) < 1.0;
+            if (frameIn || vMul || hMul) return mt(M.wood, frameIn ? 0.24 : 0.30, X, Y, 0.25, 1);
+            const warm = clamp(0.72 - (ey + WH) / (2 * WH) * 0.34 - (ex / WW) * 0.14, 0.18, 0.85);
+            return tn(M.glow, warm, X, Y, 0.35);
           }
           const course = Math.floor((ly - m0) / 16);
           const inY = (((ly - m0) % 16) + 16) % 16;
@@ -208,15 +213,28 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       const v = dCeil / p.head;
       let glow = 0.16 + 0.42 * v;
       if (inMasonry) {
-        const [b0] = bayAt(lx);
+        // Round 85 (W-HUNT-85-05): Deep recessed vaulted stone arch interiors with curved soffit shadow,
+        // subtle shadowed interior descending stair treads & recessed coursed masonry (eliminates flat grey cutout!)
+        const [b0, b1] = bayAt(lx);
+        const BAY = b1 - b0;
         const pw = PIER * (1 + (ly - m0) / Math.max(1, p.found) * 0.5);
+        const openW = Math.max(8, BAY - pw);
+        const uOpen = clamp((lx - (b0 + pw)) / openW, 0, 1);
         const bayTop = Math.max(m0 + 16, yAt(b0 + pw) - p.head + 4);
-        const levelV = clamp((ly - bayTop) / Math.max(1, p.head * 0.85), 0, 1);
-        const flatGlow = 0.18 + 0.38 * levelV;
-        const course = Math.floor((ly - m0) / 18);
-        const joint = ((((ly - m0) % 18) + 18) % 18) < 1.2 || ((((lx + (course % 2) * 26) % 52) + 52) % 52) < 1.2;
-        const bt = (hash(Math.floor(lx / 52), course, 323) - 0.5) * 0.14;
-        return mt(M.stone, (flatGlow + bt) * (joint ? 0.42 : 0.62), X, Y, 0.42, 1);
+        const arch = Math.max(0, (ly - bayTop) / (0.22 * H));
+        const ax = (uOpen - 0.5) * 2;
+        const archRim = arch < 1 ? Math.hypot(ax, 1 - arch) : Math.abs(ax);
+        const soffitShade = archRim > 0.78 ? (1 - clamp((archRim - 0.78) / 0.22, 0, 1)) * 0.55 + 0.45 : 1;
+        const levelV = clamp((ly - bayTop) / Math.max(1, p.head * 0.88), 0, 1);
+        // Subtle recessed inner vault stair silhouette stepping downward behind the arch opening
+        const stepDiag = (ty - ly) - (1 - uOpen) * 18;
+        const inInnerStep = stepDiag < 16 && stepDiag > 0;
+        const stepEdge = inInnerStep && (((lx + 1000) % 14) < 1.5 || (((ty - ly) + 1000) % 8) < 1.4);
+        const flatGlow = (0.12 + 0.32 * levelV + (inInnerStep ? 0.08 : 0)) * soffitShade;
+        const course = Math.floor((ly - m0) / 16);
+        const joint = ((((ly - m0) % 16) + 16) % 16) < 1.3 || ((((lx + (course % 2) * 22) % 44) + 44) % 44) < 1.3;
+        const bt = (hash(Math.floor(lx / 44), course, 323) - 0.5) * 0.16;
+        return mt(M.stone, (flatGlow + bt) * (stepEdge ? 0.85 : joint ? 0.36 : 0.64), X, Y, 0.44, 1);
       }
       // Rock-cut cavern section (ly >= m1): bit-matched to painters/shiraito.ts `stairgallery` across 176 H!
       let nearRib = -1e9;

@@ -694,7 +694,8 @@ export function kagamiWade(b: WorldBuilder): void {
       frames: 1, fps: WALKER.fps, flip,
       path: [WALKER.path[0] + dx / rf, WALKER.path[1] + dx / rf],
       speed: WALKER.speed, stepMove: WALKER.stepMove,
-      bob: { ay: 1.2, py: 8.8, ax: 2.5, px: 13.4, ph },
+      // Round 85 Dex fix: horizontal billow drift only (`ay: 0`) so Walker mist skirts never tick up/down at 6 Hz!
+      bob: { ay: 0, py: 8.8, ax: 2.5, px: 13.4, ph },
       fade: 0.14, fadeFoot: [0.22, 0.78], reflect: false, seed: seed1(sk),
     });
   }

@@ -658,11 +658,12 @@ export const millrace = definePainter<MillRaceP>("millrace", {
         return tone(P.timber, clamp(0.56 + (off + backH) * 0.04, 0.36, 0.88), x, y, 0.16);
       }
       // 2b. Rushing foaming jade mill-race stream speeding westward & plunging smoothly over the cliff lip (horizontal streamlines!)
+      // Round 85 (W-HUNT-85-06): Natural shaded jade-aqua millstream (eliminates flat opaque pure-white horizontal slab under NB3 shiraito-sluice-lip!)
       if (off >= -1.8 && off <= 3.6) {
         const flow = vnoise(lx * 0.075, (off + 4) * 0.72, c.seed + 37) * 0.68 + vnoise(lx * 0.22, (off + 4) * 1.15, c.seed + 39) * 0.32;
-        const nearSpill = lx < 22;
-        if ((flow > 0.60 && off < 1.8) || (nearSpill && off < 1.2 && flow > 0.46)) return P.cloud[0]!;
-        if (flow > 0.46 || (nearSpill && flow > 0.36)) return P.cloud[1]!;
+        const nearSpill = lx < 16;
+        if (flow > 0.74 && off < 1.2) return P.cloud[1]!;
+        if (flow > 0.56 || (nearSpill && flow > 0.46 && off < 1.4)) return P.jade[0]!;
         return off < 1.4 ? P.jade[1]! : P.jade[3]!;
       }
       // 2c. Front heavy planked cedar sluice wall + forged bronze U-yoke straps (off in [3.6 .. 12.2])

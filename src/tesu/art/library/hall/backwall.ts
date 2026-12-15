@@ -157,51 +157,86 @@ function lowBay(c: PaintCtx, p: BackWallP, b: Bay, lf: LitField): void {
       return 0;
     });
   } else if (b.low === "archive") {
-    // the Hall of Works' archive: pigeonholes of rolled scrolls and lacquer boxes, floor to lintel
+    // Round 85 (W-HUNT-85-04): Carved rosewood archive pigeonholes with beveled shelves, warm top catch-light,
+    // recessed interior shadows, rolled parchment/crimson scroll ends, gilded-clasp lacquer boxes & 2-tone ladder!
     rect(c, x0, y0, x1, y1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
-      const cw = 0.62 * U, ch = 0.62 * U;
+      const cw = 0.68 * U, ch = 0.66 * U;
       const ci = Math.floor((lx - x0) / cw), cj = Math.floor((ly - y0) / ch);
       const u = (lx - x0) - ci * cw, v = (ly - y0) - cj * ch;
-      const shelf = v > ch - 0.1 * U, side = u < 0.07 * U;
-      if (shelf) return mt(M.wood, lum(l, 0, v > ch - 0.07 * U ? 0 : -0.6) * 0.9, X, Y, 0.2, 1);
-      if (side) return mt(M.wood, lum(l, 0.6, 0) * 0.55, X, Y, 0.3, 1);
-      // what the hole holds: scroll ends (rings), boxes, or nothing (dark)
+      const shelfH = 0.12 * U, stileW = 0.09 * U;
+      const shelf = v > ch - shelfH, side = u < stileW;
+      const gr = grain(lx, ly, 81 + ci, false) * 0.08;
+      if (shelf) {
+        const topLip = v < ch - shelfH + 0.035 * U;
+        const botRim = v > ch - 0.025 * U;
+        return mt(M.wood, lum(l, 0, topLip ? -0.7 : botRim ? 0.5 : -0.15) * (topLip ? 0.96 : botRim ? 0.42 : 0.72) + gr, X, Y, 0.22, 1);
+      }
+      if (side) {
+        const edgeHi = u < 0.03 * U;
+        return mt(M.wood, lum(l, edgeHi ? -0.5 : 0.5, 0) * (edgeHi ? 0.74 : 0.44) + gr, X, Y, 0.26, 1);
+      }
+      // recessed shadow cast beneath the shelf above and beside the left stile
+      const topCast = v < 0.11 * U ? 0.45 + (v / (0.11 * U)) * 0.55 : 1;
+      const leftCast = u < stileW + 0.07 * U ? 0.65 + ((u - stileW) / (0.07 * U)) * 0.35 : 1;
+      const ao = topCast * leftCast;
       const what = hash(ci, cj, 77 + Math.floor(b.seed));
-      const inner = clamp(1 - Math.abs(v / (ch - 0.1 * U) - 0.55) * 1.2, 0, 1);
-      if (what < 0.5) {
-        // a stack of scroll ends: discs in rows
-        const sr = 0.085 * U;
-        const gx = ((u - 0.1 * U) % (sr * 2.1) + sr * 2.1) % (sr * 2.1) - sr * 1.05;
-        const gy = ((ch - 0.1 * U - v) % (sr * 2.0) + sr * 2.0) % (sr * 2.0) - sr;
-        const d = Math.hypot(gx, gy) / sr;
-        if (v < 0.22 * U) return mt(M.lacq, lum(l) * 0.2, X, Y, 0.4, 1);
-        if (d < 0.45) return mt(M.lacq, lum(l) * 0.3, X, Y, 0.3, 1);
-        if (d < 1) {
-          const tint = hash(Math.floor((u - 0.1 * U) / (sr * 2.1)), Math.floor(v / (sr * 2)), ci * 31 + cj);
-          return mt(tint < 0.3 ? M.verm : M.paper, lum(l, gx / sr * 0.5, gy / sr * 0.5) * 0.35 * inner, X, Y, 0.5, 1);
+      const inner = clamp(0.85 - Math.abs(v / (ch - shelfH) - 0.58) * 0.65, 0.35, 1) * ao;
+      if (what < 0.52) {
+        // neatly stacked rolled parchment & silk-bound scroll ends with dark hollow cores & brass end-caps
+        const sr = 0.095 * U;
+        const uIn = u - stileW - 0.03 * U;
+        const vBot = (ch - shelfH) - v;
+        const col = Math.floor(uIn / (sr * 2.15));
+        const row = Math.floor(vBot / (sr * 2.05));
+        if (vBot < 0 || row > 1 || uIn < 0 || uIn > cw - stileW - 0.05 * U) {
+          return mt(M.lacq, lum(l) * 0.14 * ao, X, Y, 0.45, 1);
         }
-        return mt(M.lacq, lum(l) * 0.25, X, Y, 0.3, 1);
+        const gx = (uIn - col * sr * 2.15) - sr * 1.05;
+        const gy = (vBot - row * sr * 2.05) - sr;
+        const d = Math.hypot(gx, gy) / sr;
+        if (d < 0.34) return mt(M.lacq, lum(l) * 0.18 * ao, X, Y, 0.35, 1);
+        if (d < 0.96) {
+          const tint = hash(col + row * 7, ci * 31 + cj, 91);
+          const shade = lum(l, gx / sr * 0.55, -gy / sr * 0.55) * inner;
+          if (d > 0.78) return mt(tint < 0.34 ? M.verm : M.wood, shade * 0.68, X, Y, 0.35, 1);
+          return mt(M.paper, shade * 0.62 + 0.08, X, Y, 0.38, 1);
+        }
+        return mt(M.lacq, lum(l) * 0.16 * ao, X, Y, 0.4, 1);
       }
-      if (what < 0.8) {
-        // lacquer boxes, a gold clasp each
-        const bh = 0.24 * U;
-        const row = Math.floor((ch - 0.1 * U - v) / bh);
-        if (row > 1) return mt(M.lacq, lum(l) * 0.2, X, Y, 0.4, 1);
-        const vb = (ch - 0.1 * U - v) - row * bh;
-        if (vb < 1 / c.d) return mt(M.lacq, 0, X, Y, 0.8, 1);
-        if (Math.abs(u - cw / 2) < 0.04 * U && Math.abs(vb - bh / 2) < 0.04 * U) return mt(M.gold, lum(l) * 1.1, X, Y, 0.1, 1);
-        return mt(row ? M.verm : M.lacq, lum(l, 0, vb > bh - 2 ? -0.6 : 0) * 0.9 * inner + 0.05, X, Y, 0.35, 1);
+      if (what < 0.84) {
+        // stacked imperial lacquer document boxes with beveled lids & twin gold clasps
+        const bh = 0.23 * U;
+        const vBot = (ch - shelfH) - v;
+        const row = Math.floor(vBot / bh);
+        if (row > 1 || vBot < 0) return mt(M.lacq, lum(l) * 0.14 * ao, X, Y, 0.45, 1);
+        const vb = vBot - row * bh;
+        if (vb < 1.3 / c.d || u < stileW + 0.04 * U || u > cw - 0.04 * U) return mt(M.lacq, lum(l) * 0.12, X, Y, 0.6, 1);
+        const cxBox = stileW + (cw - stileW) * 0.5;
+        if (Math.abs(u - cxBox) < 0.055 * U && Math.abs(vb - bh * 0.55) < 0.045 * U) {
+          return mt(M.gold, lum(l) * 1.05 * ao, X, Y, 0.08, 1);
+        }
+        const lidSeam = Math.abs(vb - bh * 0.72) < 1.1 / c.d;
+        const lidHi = vb > bh * 0.84 ? 0.16 : 0;
+        const mat = row === 1 ? M.verm : M.lacq;
+        return mt(mat, lum(l, 0, lidHi ? -0.6 : 0) * (lidSeam ? 0.35 : 0.84) * inner + lidHi + 0.04, X, Y, 0.3, 1);
       }
-      return mt(M.lacq, lum(l) * 0.12, X, Y, 0.5, 1);
+      return mt(M.lacq, lum(l) * 0.11 * ao, X, Y, 0.5, 1);
     });
-    // a rolling ladder leaning on the shelves
+    // solid shaded rolling rosewood library ladder with brass rail pins
     const lx0 = x0 + (x1 - x0) * (0.25 + 0.5 * hash(b.seed, 4));
-    for (const s of [0, 0.42 * U]) {
-      rect(c, lx0 + s, y0 + 0.3 * U, lx0 + s + 0.07 * U, y1, (X, Y, lx, ly) => mt(M.wood, lum(lf.get(lx, ly), -0.6, 0) * 0.9, X, Y, 0.1, 1));
+    for (const s of [0, 0.44 * U]) {
+      rect(c, lx0 + s, y0 + 0.28 * U, lx0 + s + 0.085 * U, y1, (X, Y, lx, ly) => {
+        const edge = (lx - (lx0 + s)) / (0.085 * U);
+        const rim = edge < 0.25 ? 0.14 : edge > 0.78 ? -0.22 : 0;
+        return mt(M.wood, lum(lf.get(lx, ly), -0.5, 0) * 0.84 + rim, X, Y, 0.14, 1);
+      });
     }
-    for (let ly = y0 + 0.6 * U; ly < y1 - 0.2 * U; ly += 0.45 * U) {
-      rect(c, lx0, ly, lx0 + 0.49 * U, ly + 0.05 * U, (X, Y, lx, ly2) => mt(M.wood, lum(lf.get(lx, ly2), 0, -0.7) * 0.9, X, Y, 0.1, 1));
+    for (let ly = y0 + 0.58 * U; ly < y1 - 0.2 * U; ly += 0.44 * U) {
+      rect(c, lx0, ly, lx0 + 0.525 * U, ly + 0.06 * U, (X, Y, lx, ly2) => {
+        const tR = (ly2 - ly) / (0.06 * U);
+        return mt(M.wood, lum(lf.get(lx, ly2), 0, tR < 0.4 ? -0.7 : 0.3) * (tR < 0.4 ? 0.92 : 0.54), X, Y, 0.14, 1);
+      });
     }
   } else {
     // a long brush banner on dark panelling
@@ -442,20 +477,38 @@ function highBay(c: PaintCtx, p: BackWallP, b: Bay, lf: LitField): void {
       return 0;
     });
   } else {
-    // a big hanging painting-scroll (mountains in ink), the hall's own collection
-    const cx = (x0 + x1) / 2, sw = 1.45 * U;
-    const sy0 = y0 + 0.5 * U, sy1 = y1 + 0.2 * U;
-    rect(c, cx - sw / 2 - 0.12 * U, sy0 - 0.1 * U, cx + sw / 2 + 0.12 * U, sy0, (X, Y, lx, ly) => mt(M.wood, lum(lf.get(lx, ly), 0, -0.6), X, Y, 0.15, 1));
+    // Round 85 (W-HUNT-85-04): Layered Song Shanshui misty silk ink-wash scroll (replaces jagged 2-tone maroon triangles!)
+    const cx = (x0 + x1) / 2, sw = 1.48 * U;
+    const sy0 = y0 + 0.48 * U, sy1 = y1 + 0.22 * U;
+    rect(c, cx - sw / 2 - 0.14 * U, sy0 - 0.1 * U, cx + sw / 2 + 0.14 * U, sy0, (X, Y, lx, ly) => mt(M.wood, lum(lf.get(lx, ly), 0, -0.6) * 0.9, X, Y, 0.15, 1));
+    rect(c, cx - sw / 2 - 0.14 * U, sy1, cx + sw / 2 + 0.14 * U, sy1 + 0.09 * U, (X, Y, lx, ly) => mt(M.wood, lum(lf.get(lx, ly), 0, 0.4) * 0.72, X, Y, 0.2, 1));
     rect(c, cx - sw / 2, sy0, cx + sw / 2, sy1, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       const u = (lx - cx + sw / 2) / sw, v = (ly - sy0) / (sy1 - sy0);
-      if (u < 0.08 || u > 0.92 || v < 0.1 || v > 0.92) return mt(M.lacq, lum(l) * 0.9 + 0.1, X, Y, 0.0, 0.7);
-      // ink mountains: ridges from noise, mist bands between, lighter far up
-      const ridge = 0.75 - 0.35 * fbm((u - 0.08) * 3.2, 0.5, b.seed, 3) - 0.18 * Math.max(0, Math.sin(u * 7 + b.seed));
-      const far = 0.42 - 0.2 * fbm((u - 0.08) * 5, 1.5, b.seed + 5, 3);
-      if (v > ridge) return mt(M.paper, lum(l) * 0.4 - (v - ridge) * 0.6, X, Y, 0.3, 1);
-      if (v > far && v < far + 0.16) return mt(M.paper, lum(l) * 0.68, X, Y, 0.2, 1);
-      return mt(M.paper, lum(l) * 0.95, X, Y, 0.1, 1);
+      // Brocade silk border + fine gold inner mount line
+      if (u < 0.07 || u > 0.93 || v < 0.09 || v > 0.93) return mt(M.lacq, lum(l) * 0.72 + 0.06, X, Y, 0.08, 0.85);
+      if (u < 0.09 || u > 0.91 || v < 0.11 || v > 0.91) return mt(M.gold, lum(l) * 0.65, X, Y, 0.15, 1);
+      // Small vermilion scholar's chop seal in the upper-right sky
+      if (u > 0.77 && u < 0.85 && v > 0.17 && v < 0.25) return mt(M.verm, lum(l) * 0.82, X, Y, 0.15, 1);
+      const su = (u - 0.09) / 0.82;
+      // 3 smooth receding Shanshui peaks dissolving downward into luminous silk mist bands
+      const farPeak = 0.44 - 0.15 * Math.sin(su * Math.PI) - 0.09 * fbm(su * 2.4, 0.6, b.seed + 5, 2);
+      const midPeak = 0.61 - 0.14 * Math.sin((su + 0.22) * Math.PI * 1.15) - 0.10 * fbm(su * 2.8, 1.4, b.seed, 2);
+      const nearCrag = 0.80 - 0.10 * Math.cos(su * Math.PI * 1.4) - 0.07 * fbm(su * 3.4, 2.3, b.seed + 11, 2);
+      const silkTex = (vnoise(lx * 0.18, ly * 0.18, 97) - 0.5) * 0.04;
+      if (v > nearCrag) {
+        const d = clamp((v - nearCrag) / 0.14, 0, 1);
+        return mt(M.paper, lum(l) * (0.36 + 0.16 * d) + silkTex, X, Y, 0.28, 1);
+      }
+      if (v > midPeak) {
+        const mistFade = clamp((v - midPeak) / 0.22, 0, 1);
+        return mt(M.paper, lum(l) * (0.50 + 0.34 * mistFade) + silkTex, X, Y, 0.2, 1);
+      }
+      if (v > farPeak) {
+        const mistFade = clamp((v - farPeak) / 0.18, 0, 1);
+        return mt(M.paper, lum(l) * (0.68 + 0.24 * mistFade) + silkTex, X, Y, 0.14, 1);
+      }
+      return mt(M.paper, lum(l) * (0.94 - v * 0.08) + silkTex, X, Y, 0.08, 1);
     });
   }
 }

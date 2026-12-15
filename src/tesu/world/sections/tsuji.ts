@@ -309,6 +309,10 @@ function eastward(b: WorldBuilder): void {
     p: { ...epPillar.p, flowOnly: true, fx0: EP_FALL_SPAN[0], fx1: EP_FALL_SPAN[1] },
     frames: FALL_FRAMES, fps: 12, reflect: false, seed: epPillar.seed,
   });
+  // Round 85 Pass 2 (W-HUNT-85-07): Rising misty cascade spray veils centered directly on East Pavilion's EP_FALL_SPAN
+  // waterfall column (~459.5 H = pillar center 458.4 H + 106 px) where it plunges past the 1F & 2F cantilevered cedar decks!
+  b.sprite({ id: "east-pav-deck-spray-1f", plane: "play", under: true, kind: "cascadespray", x: h(459.60), y: PAV_Y + 6, p: { w: 78, h: 66, phase: 0.4, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6291 });
+  b.sprite({ id: "east-pav-deck-spray-2f", plane: "play", under: true, kind: "cascadespray", x: h(459.50), y: floors[1]! + 4, p: { w: 72, h: 60, phase: 2.8, haze: true, deckMist: true }, frames: 6, fps: 8, reflect: false, seed: 7919 * 6292 });
   b.sprite({ id: "east-pav-crown-pines", plane: "play", kind: "pillar", x: (PAV_X0 + PAV_X1) / 2, y: crown, p: { w: PAV_X1 - PAV_X0 - h(1.4), h: h(226) - crown, crown: true, crownPinesOnly: true, phase: 0.7 }, frames: 8, fps: 4, reflect: false, seed: epPillar.seed });
   // Round 59 W38: Windswept alpine meadow grass atop East Pavilion's grassy monolith cap flanking its swaying summit pines (under: true -> roots tuck 0px flush behind crown dome; explicit seeds 7919 * 6287..6288!)
   b.sprite({ id: "east-pav-crown-meadow-0", plane: "play", under: true, kind: "alpinegrass", x: (PAV_X0 + PAV_X1) / 2 - 168, y: crown - 22, p: { w: 72, h: 19, blades: 18, slope: -0.20, flowers: 2, phase: 1.1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6287 });

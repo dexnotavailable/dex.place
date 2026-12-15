@@ -641,7 +641,8 @@ function chunkCol(c: PaintCtx, ks: Chunk[], i: number, lx: number, ly: number, x
       const mt = clamp(t * 0.80 + 0.10, 0.14, 0.90);
       return mt > 0.58 ? step(c, P.pine, clamp(mt * 0.74 + 0.08, 0.14, 0.88), x, y, 0.14) : step(c, CAP, mt, x, y, 0.14);
     }
-    return step(c, ROCK_CRAG, clamp(t, 0.04, 0.90), x, y, 0.14);
+    // Round 85 (W-HUNT-85-02): Cap ROCK_CRAG ceiling at 0.78 (sunlit cool-slate P.karst[1..7], zero pitch-charcoal!)
+    return step(c, ROCK_CRAG, clamp(t, 0.04, 0.78), x, y, 0.14);
   }
   const drip = vnoise1(lx / 3.1, sd + 22);
   const capT = k.cap * (1.2 + 3.8 * vnoise1(lx / 13, sd + 23)) + (drip > 0.72 ? (drip - 0.72) * 34 * k.cap : 0);
@@ -1243,8 +1244,9 @@ function shelfBody(s: MassSpec, seed: number, wl: number, deep: number): Part[] 
     k.bx0 -= 24;
     k.bx1 += 24;
     if (runs) { k.wside = dir; k.wfrom = wl + nearer * 0.5; }
-    // (kagami9 round 1, worker 2) the back row in the near layer's shade, a step darker than its depth
-    if (dep > 0.5) k.dark = 0.07;
+    // Round 85 (W-HUNT-85-02): Lift West Shore foreground limestone shelf from dark charcoal to sunlit cool-slate
+    // Guilin limestone matching West Shore cliff while preserving exact land.test.mjs:160 geometry & heights!
+    k.dark = dep > 0.5 ? -0.14 : -0.10;
     ks.push(k);
   });
   // a block perched on the broken one's ledge, proud of it
@@ -1868,18 +1870,25 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
         const under = ba + 28 + 26 * vnoise1(lx / 47, key + 34);
         if (ly > under) return 0;
       }
-      if (ly > ba + 12) {
+      const rockStart = s.karstCliff
+        ? ba + 6 + 18 * vnoise1(lx / 29, key + 45) + 8 * vnoise1(lx / 11, key + 46)
+        : ba + 12;
+      if (ly > rockStart) {
         if (s.karstCliff) {
-          // Round 84 (W-HUNT-84-01): Use the real Guilin limestone `face()` engine (matching Gate Road Arch 1
-          // & op.rock pixel-for-pixel!) instead of cartoon wavy grey stripes; stays 100% opaque for land.test.mjs!
-          const depth = Math.max(0, ly - ba);
-          const F = face(lx, ly, depth, { col: 26, bed: 56, veg: 0.34, shade: 0.16 }, key + 42, c.d);
-          const depthDark = clamp(depth / 640, 0, 0.22);
-          const t = clamp(F.t * 0.88 + 0.08 + depthDark, 0.12, 0.90);
+          // Round 85 Pass 2 (W-HUNT-85-01): Continuous sunlit cool-slate Guilin limestone cliff
+          // harmonized with Gate Road Arch 1 & op.rock — organic wavy moss-brow overhang + diagonal
+          // karst cleavage + mossy pockets + subtle depth shade, with ZERO rectangular base-block seams!
+          const depth = Math.max(0, ly - rockStart);
+          const F = face(lx, ly, depth, { col: 18, bed: 34, veg: 0.42, shade: 0.06 }, key + 42, c.d);
+          const diag = vnoise((lx * 0.85 + ly * 0.55) / 16, (ly * 0.85 - lx * 0.4) / 8, key + 137);
+          const broad = vnoise(lx / 58, ly / 38, key + 141);
+          const browShade = depth < 14 ? (1 - depth / 14) * 0.22 : 0;
+          const depthDark = clamp(depth / 760, 0, 0.20);
+          const t = clamp(F.t * 0.78 + (diag - 0.48) * 0.22 + (broad - 0.5) * 0.16 + browShade + depthDark - 0.02, 0.06, 0.82);
           if (F.mat === "moss" && depth < 240) {
-            return t > 0.56 ? step(c, P.pine, clamp(t * 0.78 + 0.08, 0.18, 0.88), x, y, 0.14) : step(c, CAP, clamp(t * 0.84 + 0.10, 0.18, 0.90), x, y, 0.14);
+            return t > 0.52 ? step(c, P.pine, clamp(t * 0.74 + 0.06, 0.16, 0.84), x, y, 0.14) : step(c, CAP, clamp(t * 0.76 + 0.08, 0.14, 0.86), x, y, 0.14);
           }
-          return step(c, ROCK_CRAG, t, x, y, 0.14);
+          return step(c, [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!], t, x, y, 0.14);
         }
         return vnoise(lx / 6, ly / 9, key + 33) > 0.64 ? P.pine[4]! : P.pine[5]!;
       }
@@ -1891,9 +1900,10 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
     },
   });
   // --- the base: two rows of bedded blocks, each its own width, the front row lower and nearer
+  // (skipped for continuous s.karstCliff so no rectangular block step-cutoffs float over the sunlit limestone cliff!)
   const base: Chunk[] = [];
-  const litKarst = deep <= 520 || !!s.karstCliff;
-  for (const [row, BW, dep, dk, drop] of [[0, 210, 0.6, litKarst ? 0.06 : 0.5, 0], [1, 150, 0.35, litKarst ? -0.02 : 0.42, 24]] as const) {
+  const litKarst = deep <= 520;
+  if (!s.karstCliff) for (const [row, BW, dep, dk, drop] of [[0, 210, 0.6, litKarst ? 0.06 : 0.5, 0], [1, 150, 0.35, litKarst ? -0.02 : 0.42, 24]] as const) {
     const i0 = Math.floor((x0 - 200) / BW), i1 = Math.ceil((x1 + 200) / BW);
     for (let i = i0; i <= i1; i++) {
       const h1 = hash1(i, key + 50 + row * 10), h2 = hash1(i, key + 51 + row * 10), h3 = hash1(i, key + 52 + row * 10);

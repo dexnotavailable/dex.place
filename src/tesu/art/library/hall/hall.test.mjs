@@ -2399,3 +2399,85 @@ test("Round 84 P64: Kagami real face() karstCliff without black columns, 8-worke
   const storeSrc = readFileSync(new URL("../../../plates/store.ts", import.meta.url), "utf8");
   assert.ok(storeSrc.includes("Math.min(8,"), "P64 TileStore/startPlateWorkers supports up to 8 plate workers for fast-warp");
 });
+
+test("Round 85 P65: Watchtower under:true behind terrace/road, zero background vertical jitter (planeXf/clouds/mist), 8 NB3 assets (Jetty/Bench/Prow/Shiraito/HoaiPho) & Kagami/Hall/Prow polish", async () => {
+  const w = buildWorld();
+  const { planeXf } = await import("../../../render/view.ts");
+  const H = 96;
+
+  // 1. Dex Fix #1: palace-watchtower & stay-wires tuck cleanly BEHIND Gate Road & palace-terrace-seam (under:true, op.tower minLevel>=99!)
+  const wt = w.sprites.find((s) => s.id === "palace-watchtower");
+  const stayTop = w.sprites.find((s) => s.id === "watchtower-stay-top");
+  const stayMid = w.sprites.find((s) => s.id === "watchtower-stay-mid");
+  const towerPc = w.pieces.find((p) => p.kind === "op.tower");
+  assert.ok(wt && wt.under === true, "P65 palace-watchtower renders under:true behind op.road & palace-terrace-seam");
+  assert.ok(stayTop?.under === true && stayMid?.under === true, "P65 watchtower stay-wires tuck under:true behind watchtower & road");
+  assert.ok((towerPc?.minLevel ?? 0) >= 99, "P65 legacy procedural op.tower retired via minLevel>=99");
+
+  // 2. Dex Fix #2: Zero vertical ±1px phase-beat reversals on background planes during smooth 1.0 -> 0.5 zoom easing + zero vertical cloud/skirt bob ticking!
+  for (const [label, rate, defY] of [["back", 0.5, 62.6 * H], ["mid", 0.25, 62.6 * H], ["far", 0.08, 62.6 * H], ["sky", 0.02, 62.6 * H - 120 / 0.02]]) {
+    const ys = [];
+    for (let i = 0; i < 120; i++) {
+      const t = i / 119;
+      const zoom = Math.exp(Math.log(1.0) + (Math.log(0.5) - Math.log(1.0)) * t);
+      const xf = planeXf({ cx: 70 * H, cy: 62 * H, zoom, anchor: 0.66, horizon: 0.44, W: 1920, H: 1080 }, rate);
+      ys.push(Math.round(defY * rate * xf.g + xf.offY - 200 * xf.g));
+    }
+    const diffs = [];
+    for (let i = 1; i < ys.length; i++) if (ys[i] !== ys[i - 1]) diffs.push(ys[i] - ys[i - 1]);
+    let rev = 0;
+    for (let i = 1; i < diffs.length; i++) if (diffs[i] * diffs[i - 1] < 0) rev++;
+    assert.equal(rev, 0, `P65 ${label} plane has 0 vertical ±1px jitter reversals across 1.0->0.5 zoom (got ${rev})`);
+  }
+  for (const sp of w.sprites) {
+    if (sp.id.startsWith("sky-cirrus-") || sp.id.startsWith("sky-horizon-") || sp.id.startsWith("sky-mid-") || sp.id.startsWith("walker-mist-skirt-")) {
+      assert.equal(sp.bob?.ay ?? 0, 0, `P65 ${sp.id} has 0 vertical bob ticking (ay=0)`);
+    }
+  }
+  // Bell & Drum floating sky palaces preserve intentional gentle bob!
+  assert.ok((w.sprites.find((s) => s.id === "sky-isle-veil-bell")?.bob?.ay ?? 0) > 0, "P65 Bell sky palace retains intentional bob");
+
+  // 3. All Round 85 NB3 sprites wired & pure lossless VP8L with 0 EXIF/XMP/ICCP
+  const partsRoot = new URL("../../../../../public/art/parts/", import.meta.url);
+  for (const [base, count] of [
+    ["jetty-fishing-net/", 1],
+    ["jetty-creel-basket/", 1],
+    ["jetty-cedar-bucket/", 1],
+    ["jetty-rope-coil/", 1],
+    ["terrace-stone-bench/", 1],
+    ["terrace-stone-bench-sm/", 1],
+    ["prow-stair-lantern-post/", 1],
+    ["shiraito-sluice-lip/", 1],
+    ["hoaipho-ford-slab/", 3],
+    ["hoaipho-pool-steps/", 1],
+  ]) {
+    const dir = new URL(base, partsRoot);
+    assert.ok(existsSync(new URL("manifest.json", dir)), `P65 ${base}manifest.json exists`);
+    const man = JSON.parse(readFileSync(new URL("manifest.json", dir), "utf8"));
+    assert.equal(man.count, count, `P65 ${base} count=${count}`);
+    for (let i = 0; i < count; i++) {
+      const f = `${String(i).padStart(2, "0")}.webp`;
+      const buf = readFileSync(new URL(f, dir));
+      assert.equal(buf.subarray(0, 4).toString("ascii"), "RIFF", `P65 ${base}${f} RIFF`);
+      assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `P65 ${base}${f} pure VP8L`);
+      for (const bad of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(bad)), `P65 ${base}${f} zero ${bad}`);
+    }
+  }
+  for (const [id, base] of [
+    ["jetty-coil", "/art/parts/jetty-rope-coil/"],
+    ["jetty-net", "/art/parts/jetty-fishing-net/"],
+    ["jetty-basket", "/art/parts/jetty-creel-basket/"],
+    ["prop:jetty-barrel", "/art/parts/jetty-cedar-bucket/"],
+    ["prow-stair-lantern-portal", "/art/parts/prow-stair-lantern-post/"],
+    ["shiraito-sluice-lip-art", "/art/parts/shiraito-sluice-lip/"],
+  ]) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === "frames" && sp.p?.sets?.[0]?.base === base, `P65 ${id} wired to ${base}`);
+  }
+  assert.equal(w.sprites.find((s) => s.id === "prop:jetty-barrel")?.reflect, false, "P65 jetty-barrel keeps reflect:false");
+
+  // 4. Kagami 0.5x scree & retired ledge, Hoai Pho quay splash & East Pavilion waterfall deck spray
+  assert.ok(w.sprites.find((s) => s.id === "hp-quay-cascade-spray"), "P65 Hoai Pho 78H quay waterfall plunge mist mounted");
+  assert.ok(w.sprites.find((s) => s.id === "east-pav-deck-spray-1f" && s.under === true), "P65 East Pavilion 1F waterfall deck spray mounted");
+  assert.ok(w.sprites.find((s) => s.id === "kagami-spring-crest-spray"), "P65 Kagami spring crest mist veil mounted");
+});

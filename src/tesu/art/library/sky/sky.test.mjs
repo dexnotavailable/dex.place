@@ -5394,26 +5394,23 @@ test("Round 68 A2: Dynamic multi-layer drifting clouds (0 static openingSky clou
   assert.ok(dCirrus >= 1.4 && dHorizon > dCirrus + 0.6 && dMid > dHorizon + 0.9,
     `expected distinct 3-tier cloud drift shear: cirrus=${dCirrus.toFixed(2)} < horizon=${dHorizon.toFixed(2)} < mid=${dMid.toFixed(2)}`);
 
-  // 3. Organic multi-harmonic cloud bob stays bounded inside [-ax..+ax, -ay..+ay] & calms at scale=0.25
+  // 3. Round 85 Dex fix: smooth horizontal wind-shear drift & bounded horizontal sway (`ay === 0`, zero vertical ±1..3px jitter!)
   const midCloud = sprites.find((s) => s.id === "sky-mid-west");
   const farCloud = sprites.find((s) => s.id === "sky-yuemen-crest-c");
-  assert.ok(midCloud?.bob && farCloud?.bob, "both sky-plane and far-plane clouds must define bob");
-  const ys = new Set();
+  assert.ok((midCloud?.drift ?? 0) > 0 && Array.isArray(midCloud?.path), "sky-mid-west drifts smoothly horizontally");
+  assert.ok(farCloud?.bob && (farCloud.bob.ax ?? 0) > 0 && farCloud.bob.ay === 0, "far-plane clouds sway horizontally with ay=0");
   const xs = new Set();
   for (let t = 0; t <= 40; t += 1.5) {
-    const [, dy] = bobOffset(midCloud.bob, t, PLANES.sky.rate, 1);
     const [dxF, dyF] = bobOffset(farCloud.bob, t, PLANES.far.rate, 1);
-    const sy = Math.round(dy * PLANES.sky.rate);
     const sxF = Math.round(dxF * PLANES.far.rate);
     const syF = Math.round(dyF * PLANES.far.rate);
-    assert.ok(Math.abs(sy) <= midCloud.bob.ay, `sky-mid-west bob exceeded ay (${sy})`);
-    assert.ok(Math.abs(sxF) <= (farCloud.bob.ax ?? 0) && Math.abs(syF) <= farCloud.bob.ay, `far cloud bob exceeded bounds (${sxF},${syF})`);
-    ys.add(sy);
+    assert.equal(Math.abs(syF), 0, `far cloud has zero vertical bob jitter (${syF})`);
+    assert.ok(Math.abs(sxF) <= (farCloud.bob.ax ?? 0), `far cloud horizontal sway bounded (${sxF})`);
     xs.add(sxF);
     const [rdxF] = bobOffset(farCloud.bob, t, PLANES.far.rate, 0.25);
     assert.ok(Math.abs(Math.round(rdxF * PLANES.far.rate)) <= Math.ceil((farCloud.bob.ax ?? 0) * 0.25) + 1, "reducedMotion must calm cloud sway");
   }
-  assert.ok(ys.size >= 4 && xs.size >= 8, `clouds must animate smoothly across multiple positions (ys=${ys.size}, xs=${xs.size})`);
+  assert.ok(xs.size >= 8, `clouds must animate smoothly across multiple horizontal positions (xs=${xs.size})`);
 
   // 4. Natural noise water simulation: sky.fallsmist 6 distinct frames (0 identical-seed 3f repeat!), 0 P.ink in ripple/lapfoam/fallsmist, op.spring 4 distinct flow frames
   const inkSet = new Set(P.ink);

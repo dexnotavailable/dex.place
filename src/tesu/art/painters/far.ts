@@ -878,7 +878,8 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
         const wetK = wetChute > 0.02
           ? clamp(wetChute * 0.94 + (F.t - 0.48) * 0.42 + (vnoise(lx / 14, ly / 18, seed + 221) - 0.5) * 0.38, 0, 1)
           : 0;
-        if (wetK > 0.15) t += wetK * 0.22;
+        // Round 85 (W-HUNT-85-06): Soften heavy dark charcoal waterfall chute borders (`0.22 -> 0.09`) into natural wet limestone
+        if (wetK > 0.15) t += wetK * 0.09;
         const airMist = Math.max(totalMist, depthHaze * 0.36);
         if (airMist > 0.04) {
           t = t * (1 - airMist * 0.64) + 0.06 * airMist;

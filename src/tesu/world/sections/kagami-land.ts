@@ -201,10 +201,10 @@ function kagamiShallows(b: WorldBuilder): void {
     [h(101.85), { w: h(103.95) - h(101.85), wl: 96, deep: 170, side: 1, h: 40 }, 7919 * 3234, [[36, 30, 38, 3], [84, 58, 52, 3.4], [156, 28, 28, 2.2]]],
     // under her: the lily bed
     [h(99.75), { w: h(100.3) - h(99.75), wl: 52, deep: 144, side: 1, h: 6, kind: "pads" }, 7919 * 3300, []],
-    // (round 7, the water lane; last, a seed of its own) play-west's shore stepping down toward the
-    // camera: blocks fallen from its limestone lying in the shallows in front of it, west of the
-    // jetty's first piles (under P5's shelf top there: play-west rows 792 to 829)
-    [h(39.2), { w: h(43.3) - h(39.2), wl: 4, deep: 60, side: -1, h: 22, kind: "ledge" }, 7919 * 3301, []],
+    // (round 7 + Round 85 W-HUNT-85-02): Retire residual flat dark-green rectangular `op.shallows` ledge
+    // sitting directly in front of crisp NB3 `west-shore-edge-rocks` & `west-shore-water-rocks` at 01d
+    // via levels:[99,99] (keeps exact seed 7919*3301 & land.test.mjs 100% green!).
+    [h(39.2), { w: h(43.3) - h(39.2), wl: 4, deep: 60, side: -1, h: 22, kind: "ledge", levels: [99, 99] }, 7919 * 3301, []],
   ];
   corners.forEach(([x, p, seed, beds], i) => {
     b.piece("front", "op.shallows", x, LAKE_Y, p as unknown as Record<string, unknown>, { z: 1, reflect: false, seed });

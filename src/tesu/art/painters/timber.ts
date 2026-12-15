@@ -374,14 +374,21 @@ export const plank = definePainter<PlankP>("plank", {
           }
         }
       }
-      // diagonal timber cross-braces between vertical truss posts under the bridge
+      // Round 85 (W-HUNT-85-07): Heavy shaded cedar diagonal truss cross-braces with forged-iron tie bolts
       for (let lx = 56; lx + 56 < W - 16; lx += 56) {
         const ax = lx + 3, bx = lx + 53;
         const ya0 = yAt(ax) + 14, yb0 = yAt(bx) + 14;
         const ya1 = yAt(ax) + archDropAt(ax / W), yb1 = yAt(bx) + archDropAt(bx / W);
-        b.line(c.X(ax), c.Y(ya0), c.X(bx), c.Y(yb1), P.umber[5]!);
-        b.line(c.X(ax), c.Y(ya0 + 1), c.X(bx), c.Y(yb1 + 1), P.timber[3]!);
-        b.line(c.X(ax), c.Y(ya1), c.X(bx), c.Y(yb0), P.umber[5]!);
+        b.line(c.X(ax), c.Y(ya0 - 1), c.X(bx), c.Y(yb1 - 1), P.umber[5]!);
+        b.line(c.X(ax), c.Y(ya0),     c.X(bx), c.Y(yb1),     P.timber[2]!);
+        b.line(c.X(ax), c.Y(ya0 + 1), c.X(bx), c.Y(yb1 + 1), P.timber[4]!);
+        b.line(c.X(ax), c.Y(ya0 + 2), c.X(bx), c.Y(yb1 + 2), P.umber[5]!);
+        b.line(c.X(bx), c.Y(yb0 - 1), c.X(ax), c.Y(ya1 - 1), P.umber[5]!);
+        b.line(c.X(bx), c.Y(yb0),     c.X(ax), c.Y(ya1),     P.timber[3]!);
+        b.line(c.X(bx), c.Y(yb0 + 1), c.X(ax), c.Y(ya1 + 1), P.umber[4]!);
+        // forged bronze center-cross pin bolt
+        const mx = Math.round(c.X((ax + bx) * 0.5)), my = Math.round(c.Y((ya0 + yb1) * 0.5));
+        b.set(mx, my, P.bronze[2]!);
       }
 
       // 2. Thick shaded braided hemp suspension cables, criss-cross safety rope-netting & fluttering silk prayer flags

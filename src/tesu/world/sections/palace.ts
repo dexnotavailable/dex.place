@@ -110,10 +110,11 @@ export function palace(b: WorldBuilder): void {
   const stay2P = { dx: stay2EndX - stayMidX, dy: yOn(ROAD_PTS(), stay2EndX) - 1 - stayMidY };
   b.piece("play", "op.stay", stayTopX, stayTopY, { ...stay1P, anchorOnly: true }, { z: 6 });
   b.piece("play", "op.stay", stayMidX, stayMidY, { ...stay2P, anchorOnly: true }, { z: 6 });
-  b.sprite({ id: "watchtower-stay-top", plane: "play", kind: "op.staylive", x: stayTopX, y: stayTopY, p: { ...stay1P, phase: 0.25 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7780 });
-  b.sprite({ id: "watchtower-stay-mid", plane: "play", kind: "op.staylive", x: stayMidX, y: stayMidY, p: { ...stay2P, phase: 1.85 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7781 });
-  // Tucked procedural fallback strictly inside palace-watchtower's stone bastion & shaft (0 poking px)
-  b.piece("play", "op.tower", lx, ly + 2, { h: h(4.4), w: 42 }, { z: 7 });
+  b.sprite({ id: "watchtower-stay-top", plane: "play", under: true, kind: "op.staylive", x: stayTopX, y: stayTopY, p: { ...stay1P, phase: 0.25 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7780 });
+  b.sprite({ id: "watchtower-stay-mid", plane: "play", under: true, kind: "op.staylive", x: stayMidX, y: stayMidY, p: { ...stay2P, phase: 1.85 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7781 });
+  // Tucked procedural fallback strictly inside palace-watchtower's stone bastion & shaft (Round 85: retired via
+  // minLevel:99 like op.palace so under:true palace-watchtower tucks cleanly behind Gate Road & palace-terrace-seam!)
+  b.piece("play", "op.tower", lx, ly + 2, { h: h(4.4), w: 42 }, { z: 7, minLevel: 99 });
 
   // --- Modular Foxiang Ge 佛香阁 Imperial Citadel ("frames" sprites on play plane, native level 1.0) ---
   // 1b-ii. Round 43 W22: Weathered mossy karst boulder embankment & draping cliff vines softening the lower
@@ -219,8 +220,24 @@ export function palace(b: WorldBuilder): void {
   artSprite(b, "palace-terrace-e", "/art/parts/palace-terrace-e/", h(170.75), FLOOR_Y - 1, 1.0, 800, false);
   artSprite(b, "palace-terrace-seam", "/art/parts/palace-terrace-seam/", h(144.80), FLOOR_Y - 1, 1.0, 420, false);
 
-  // 3b. Native 1.0 fine-1:1 NB3 West Watchtower standing flush on Gate Road (doorway threshold at ay=608, mossy karst cliff skirt)
-  artSprite(b, "palace-watchtower", "/art/parts/palace-watchtower/", lx, ly + 2, 1.0, 900, false);
+  // 3b. Native 1.0 fine-1:1 NB3 West Watchtower standing flush BEHIND Gate Road (`op.rock` roadbed) & `palace-terrace-seam`
+  //     (`under: true` after `watchtower-stay-*` and `palace-bamboo-grove-art` -> Round 85 Dex direct fix: dark stone bastion
+  //     & cliff skirt tuck cleanly behind the walkable stone road curb and sloping palace terrace wall, while the glowing
+  //     arched doorway, marble parapet, roofs, bells & doorway lantern glow remain 100% unobstructed!)
+  b.sprite({
+    id: "palace-watchtower",
+    plane: "play",
+    under: true,
+    kind: "frames",
+    x: lx,
+    y: ly + 2,
+    p: { sets: [{ level: 1.0, base: "/art/parts/palace-watchtower/" }], reach: 900 },
+    frames: 1,
+    fps: 1,
+    frame: 0,
+    flip: false,
+    reflect: false,
+  });
   b.sprite({ id: "watchtower-lattice-glow", plane: "play", kind: "op.watchtowerglow", x: lx, y: ly + 2, p: {}, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7750 });
 
   // 3d. Ten staggered antique-bronze imperial corner eave wind-bells (*fūrin*) bolted 0px flush onto the

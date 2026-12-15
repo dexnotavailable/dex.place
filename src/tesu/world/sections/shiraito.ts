@@ -57,6 +57,20 @@ export function shiraito(b: WorldBuilder): void {
       frames: 8, fps: 8, reflect: false, seed: 7919 * (604 + i),
     });
   }
+  // Round 85 (W-HUNT-85-05): Mount fine-1:1 NB3 Song carved timber & amber lantern posts framing the Prow Stair
+  // west portal threshold (169.25 H) and upper stepped cliffpath approach (162.85 H; explicit seeds -> 0 reseed!).
+  b.sprite({
+    id: "prow-stair-lantern-portal", plane: "play", kind: "frames",
+    x: h(169.25), y: yOn(DIAG, h(169.25)) + 2,
+    p: { sets: [{ level: 1.0, base: "/art/parts/prow-stair-lantern-post/" }], reach: 160 },
+    frames: 1, fps: 1, frame: 0, flip: false, reflect: false, seed: 7919 * 8220,
+  });
+  b.sprite({
+    id: "prow-stair-lantern-approach", plane: "play", kind: "frames",
+    x: h(162.85), y: yOn(DIAG, h(162.85)) + 2,
+    p: { sets: [{ level: 1.0, base: "/art/parts/prow-stair-lantern-post/" }], reach: 160 },
+    frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8221,
+  });
   // (Round 20 W1c) Irregular fractured karst cliff rib spanning directly over the 176 H palace-to-prow
   // op.rock strata join (strictly below court.foundation at FLOOR_Y+2.6 H, z=-0.5 behind the stair tunnel,
   // explicit seed 7919*573 -> 0 downstream reseed) so zero vertical strata seam shows above or below the tunnel!
@@ -250,6 +264,14 @@ export function shiraito(b: WorldBuilder): void {
     p: { mw: 0, mh: 0, w: 66, drop: h(2.8), canalSpill: true, quayH: HARBOUR_Y - QUAY_Y, outletX: 6 },
     frames: 4, fps: 10, reflect: false, seed: 7919 * 539,
   });
+  // Round 85 Pass 2 (W-HUNT-85-07): Billowing live plunge-splash mist plumes where Shiraito's cascade strikes Hoai Pho's 78 H quay
+  // (play plane, centered 22px above QUAY_Y so mist rises behind the sandstone quay wall, lantern & planter — 0 front-face clip!).
+  b.sprite({
+    id: "hp-quay-cascade-spray", plane: "play", kind: "plungeplume",
+    x: VILLAGE_X0 - h(0.82), y: QUAY_Y - 22,
+    p: { w: 122, h: 52, mode: "mid" },
+    frames: 6, fps: 9, reflect: false, seed: 7919 * 645,
+  });
   // Round 72 (W-HUNT-72-08 #1): Render mossy stone catch-basin boulders as a `b.sprite` AFTER `shiraito-cascade-foot-flow`
   // so they draw cleanly IN FRONT of the roaring 81.6 H waterfall base behind Hoài Phố's sandstone quay curb (explicit seed -> 0 reseed!)
   b.sprite({
@@ -415,6 +437,14 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8, hidden: true });
   // Carved mossy granite & cedar mill-race sluice connecting the waterwheel tailrace directly to the cliff-edge waterfall lip (palace #352/#355)
   b.piece("play", "millrace", VILLAGE_X0 - h(0.82), footY, { wheelX: h(1.42), w: 66 }, { z: 0.5, seed: 7919 * 569 });
+  // Round 85 (W-HUNT-85-06): Mount fine-1:1 NB3 `shiraito-sluice-lip` mossy granite & bronze-strapped cedar spillway crest
+  // directly over the cliff waterfall lip (replaces flat opaque white horizontal slab with organic cascading foam & boulders!).
+  b.sprite({
+    id: "shiraito-sluice-lip-art", plane: "play", kind: "frames",
+    x: VILLAGE_X0 - h(0.82), y: footY + 4,
+    p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-sluice-lip/" }], reach: 180 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8222,
+  });
   // Round 25 W4 / Round 81 (W-HUNT-81-06): Keep legacy `shiraito-rack` hidden for buttress/hall.test.mjs contract parity;
   // mount fine-1:1 NB3 rustic cedar & bamboo rice/trout drying rack `shiraito-drying-rack-art`!
   b.sprite({ id: "shiraito-rack", plane: "play", kind: "rack", x: h(88.75), y: footY, p: { w: 184 }, frames: 6, fps: 6, hidden: true, reflect: false });
