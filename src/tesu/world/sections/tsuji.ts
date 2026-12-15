@@ -137,7 +137,14 @@ export function tsuji(b: WorldBuilder): void {
   b.piece("play", "crate", h(395.3), TSUJI_Y, { w: 36, h: 32 }, { z: 1 });
   b.piece("play", "jar", h(395.8), TSUJI_Y, { h: 28, glaze: "celadon" }, { z: 1 });
   b.piece("play", "jar", h(396.15), TSUJI_Y, { h: 22, glaze: "ink" }, { z: 1 });
-  b.piece("play", "op.bench", h(399.5), TSUJI_Y, { w: 86 }, { z: 1 });
+  // Round 81 (W-HUNT-81-05): Upgrade Tsuji Crossroads bench to fine-1:1 NB3 `terrace-stone-bench-sm`!
+  b.piece("play", "op.bench", h(399.5), TSUJI_Y, { w: 86 }, { z: 1, minLevel: 99 });
+  b.sprite({
+    id: "tsuji-bench-nb3", plane: "play", kind: "frames",
+    x: Math.round(h(399.5) + 43), y: TSUJI_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/terrace-stone-bench-sm/" }], reach: 140 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8147,
+  });
   // the bamboo flume's mouth: the way down to Yuemen, one way (sections/yuemen.ts)
   b.usable({ id: "tsuji-flume", x0: h(378.8), y0: TSUJI_Y - h(1.4), x1: h(380.4), y1: TSUJI_Y, label: "ride the flume down", action: { kind: "ride", ride: "flume", dir: 1 } });
   // Round 76 (W-HUNT-76-02 #1): Replace procedural Sky Well lift headhouse with fine-1:1 NB3 `tsuji-headhouse-pavilion`!
@@ -258,7 +265,14 @@ function chainStair(b: WorldBuilder): void {
   b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0, minLevel: 99 });
   b.sprite({ id: "peak-lantern-nb3", plane: "play", kind: "frames", x: h(369.5), y: PEAK_Y, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-md/" }], reach: 220 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8129 });
   b.sprite({ id: "peak-lantern-flame", plane: "play", kind: "court.lanternflame", x: h(369.5), y: PEAK_Y, p: { h: 148, s: 0.82, phase: 0.68 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7975 });
-  b.piece("play", "op.bench", h(373.0), PEAK_Y, { w: 74 }, { z: 1 });
+  // Round 81 (W-HUNT-81-05): Upgrade Peak summit bench to fine-1:1 NB3 `terrace-stone-bench-sm`!
+  b.piece("play", "op.bench", h(373.0), PEAK_Y, { w: 74 }, { z: 1, minLevel: 99 });
+  b.sprite({
+    id: "peak-bench-nb3", plane: "play", kind: "frames",
+    x: Math.round(h(373.0) + 37), y: PEAK_Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/terrace-stone-bench-sm/" }], reach: 140 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8148,
+  });
   b.usable({ id: "peak-shrine", x0: h(366.6), y0: PEAK_Y - h(1.4), x1: h(368.0), y1: PEAK_Y, label: "the summit shrine", action: { kind: "say", text: "The summit shrine on the needle: a bell rope, a bowl of coins, the whole land below. Beside it the Kite Line's post, its line strung down to the East Pavilion." } });
   b.spawn({ id: "the-peak", x: h(367.6), y: PEAK_Y, facing: 1 });
   b.place({ id: "the-peak", name: "The Peak", x0: h(366), x1: h(378), y0: h(25), y1: h(36), title: "place", spawn: "the-peak" });

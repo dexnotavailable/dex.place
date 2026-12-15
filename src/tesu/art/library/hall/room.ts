@@ -11,7 +11,7 @@ import { P } from "../../palette.ts";
 import { HALL, HALL_LIGHT, SHAFT } from "./lights.ts";
 import { shaftCore } from "./hall-light.ts";
 import { iceBar, iceRay } from "./bay.ts";
-import { M, SCREEN, LitField, clamp, colBase, colLight, cyl, face, fbm, grain, hash, lathe, lum, mt, poly, rect, tn, vnoise, type At } from "./kit.ts";
+import { M, LitField, clamp, colBase, colLight, cyl, face, fbm, grain, hash, lathe, lum, mt, poly, rect, tn, vnoise, type At } from "./kit.ts";
 import { cloudScroll, plumCrest } from "./signs.ts";
 import { ruyi } from "./roof.ts";
 
@@ -235,9 +235,6 @@ export interface EndWallP {
   at?: At;
 }
 
-/** The transom's paper in the day outside, a step under the window over it (round 3: no orange). */
-const TRANSOM = [P.paper[2]!, P.paper[3]!, P.paper[4]!, P.stone[4]!, P.stone[5]!, P.umber[2]!];
-
 /** Lime plaster on the end wall in the room's light (round 3). */
 const PLASTER_W = [P.stone[3]!, P.stone[4]!, P.stone[5]!, P.umber[1]!, P.umber[2]!, P.umber[3]!, P.umber[4]!];
 
@@ -418,9 +415,11 @@ export const endWall = definePainter<EndWallP>("hall.endwall", {
       }
       // a rail at the boards' foot, then plaster
       if (up < BOARD0) return mt(M.wood, lum(l, 0, -0.7) * 0.8, X, Y, 0.25, 1);
-      const pt = fbm(lx * 0.03, ly * 0.03, 55, 2) - 0.5;
+      // Round 81 (W-HUNT-81-04): Replace flat pale grey PLASTER_W box above West Exit Doors with rich dark-lacquered
+      // vertical wainscoting planks matching the carved NB3 rosewood doorway below!
+      const slat = (((lx - w0) % (0.32 * H)) + 0.32 * H) % (0.32 * H) < 1.5;
       const recess = up > BEAM0 - 4 ? -0.1 : 0;
-      return mt(PLASTER_W, lum(l) * 0.62 + 0.1 + pt * 0.1 + recess, X, Y, 0.0, 1, 0.25);
+      return mt(M.lacq, lum(l) * 0.56 + 0.08 - (slat ? 0.09 : 0) + recess + grain(lx, ly, 55) * 0.06, X, Y, 0.2, 1);
     });
     // the carved board over the transom: black lacquer, a gold bead, clouds carved and gilded along it, a plum crest
     // in its middle
@@ -614,21 +613,19 @@ function doorway(c: PaintCtx, p: EndWallP, dx0: number, dx1: number, sr: number,
     const l = lf.get(lx, ly);
     return mt(M.stone, lum(l, 0, ly < -0.11 * H ? -0.9 : 0) * (ly < -0.11 * H ? 1.25 : 0.85), X, Y, 0.15, 1);
   });
-  // the transom over the lintel: crisp timber mullions over subdued day-lit paper (round 5: dimmed a notch so it never competes with the moon gate)
+  // Round 81 Pass 2: Replace pale grey TRANSOM box peeking above NB3 West Exit Doors (`hall-west-exit-doors-art`)
+  // with recessed dark-lacquered wainscot paneling framed in warm timber & antique gold bead molding!
   const ty0 = ly0 - 0.62 * H, ty1 = ly0;
   const tw = dx1 - dx0 + 2 * sr, th = ty1 - ty0;
-  const tseg = iceRay(tw * 0.94 - 3, th * 0.84 - 3, 6421, 0.085 * H * H);
   rect(c, dx0 - sr, ty0, dx1 + sr, ty1, (X, Y, lx, ly) => {
     const l = lf.get(lx, ly);
     const u = (lx - dx0 + sr) / tw, v = (ly - ty0) / th;
-    if (u < 0.03 || u > 0.97 || v < 0.08 || v > 0.92) return mt(M.wood, lum(l) * 0.8, X, Y, 0.2, 1);
-    const gx = lx - (dx0 - sr) - tw * 0.03 - 1.5;
-    const gy = ly - ty0 - th * 0.08 - 1.5;
-    if (gx < 0 || gx > tw * 0.94 - 3 || gy < 0 || gy > th * 0.84 - 3) return mt(M.lacq, 0.38, X, Y, 0.3, 1);
-    const bar = iceBar(tseg, gx, gy, 1.75);
-    if (bar) return bar === 1 ? mt(M.wood, 0.48 + lum(l) * 0.3, X, Y, 0.5, 1, 0) : bar === 2 ? P.umber[3]! : P.umber[5]!;
-    const glow = 0.14 * p.day + 0.22 * Math.sin(u * Math.PI);
-    return tn(TRANSOM, clamp(1.2 - glow, 0, 1), X, Y, 0.45);
+    if (u < 0.03 || u > 0.97 || v < 0.1 || v > 0.9) return mt(M.wood, lum(l, 0, v < 0.1 ? -0.6 : 0.4) * 0.78, X, Y, 0.2, 1);
+    const pu = (u * 3) % 1;
+    const ex = Math.min(pu, 1 - pu) * (tw / 3), ey = Math.min(v - 0.1, 0.9 - v) * th;
+    if (ex < 3.5 || ey < 3.5) return mt(M.wood, lum(l) * 0.68, X, Y, 0.25, 1);
+    if (Math.abs(Math.min(ex, ey) - 6.5) < 1.1) return mt(M.gold, lum(l) * 0.62, X, Y, 0.3, 1);
+    return mt(M.lacq, lum(l) * 0.76 + grain(lx, ly, 19, false) * 0.08, X, Y, 0.12, 1);
   });
 }
 
@@ -646,9 +643,6 @@ function screenWall(c: PaintCtx, w0: number, w1: number, top: number, s: number,
   const f0 = s > 0 ? w0 + POSTW : w0, f1 = s > 0 ? w1 : w1 - POSTW;
   const FW = f1 - f0;
   const SCR0 = 1.12, SCR1 = 3.35, SHELF = 3.42, BEAM0 = 6.95, BEAM1 = 7.25, WIN0 = 7.6, WIN1 = 9.15;
-  const leaves = 3, lw = FW / leaves;
-  const open = Math.round(0.09 * H); // the middle leaf slid this far
-  const lampU = 0.62, lampUp = 1.9; // the lamp in the passage behind
   rect(c, Math.min(w0, pin), -top, Math.max(w1, pin + POSTW), 0, (X, Y, lx, ly) => {
     const l = lf.get(lx, ly);
     const up = -ly / H;
@@ -673,40 +667,14 @@ function screenWall(c: PaintCtx, w0: number, w1: number, top: number, s: number,
       if (Math.abs(Math.min(e, ev) - 7) < 1) return mt(M.gold, lum(l) * 0.7, X, Y, 0.3, 1);
       return mt(M.lacq, lum(l) * 0.75 + grain(lx, ly, 19, false) * 0.06, X, Y, 0.1, 1);
     }
-    // --- the screens
+    // --- the screens: Round 81 Pass 2 leaves a clean framed opening so the fine-1:1 NB3 backlit rosewood kumiko
+    // shoji screen (`hall-east-endwall-shoji-art`, under: true at X(32.51)) shines directly behind the red corner
+    // post, lacquer dado, celadon vase shelf & East Stair with ZERO orange procedural screen blobs!
     if (up < SCR1) {
-      const li = Math.min(leaves - 1, Math.floor(fu * leaves));
-      let lu = (lx - f0 - li * lw) / lw; // 0..1 across the leaf
-      // the middle leaf slid toward the west: a gap at its east side shows the passage's warm light
-      if (li === 1) {
-        if (lu * lw > lw - open) {
-          const gv = (up - SCR0) / (SCR1 - SCR0);
-          return tn(M.glow, clamp(0.3 + Math.abs(gv - 0.35) * 0.9, 0, 1), X, Y, 0.4);
-        }
-        lu = (lu * lw) / (lw - open);
-      }
-      const ex = Math.min(lu, 1 - lu) * lw, vv = (up - SCR0) / (SCR1 - SCR0);
-      const ey = Math.min(vv, 1 - vv) * (SCR1 - SCR0) * H;
-      // the seam between two leaves: the light leaking through a 1 px gap
-      if ((li === 2 && lu * lw < 1) || (li === 0 && (1 - lu) * lw < 1)) return P.ember[1]!;
-      if (ex < 4 || ey < 4) return mt(M.wood, lum(l, 0, ey < 4 && vv > 0.5 ? -0.6 : 0) * 0.8 - dim, X, Y, 0.25, 1);
-      // the kick panel low on each leaf
-      if (vv < 0.16) return mt(M.lacq, lum(l) * 0.7, X, Y, 0.15, 1);
-      if (Math.abs(vv - 0.16) * (SCR1 - SCR0) * H < 2) return mt(M.wood, lum(l) * 0.8, X, Y, 0.25, 1);
-      // thin lattice bars over the paper
-      const bx = (ex - 4) % (0.19 * H), by = (ey - 4) % (0.24 * H);
-      if (bx < 1.6 || by < 1.6) return mt(M.wood, 0.32, X, Y, 0.3, 1);
-      // the paper, lit from behind: a bloom round the lamp's place, dimmer up and at the ends
-      const gu = fu - lampU, gv = up - lampUp;
-      const bloom = Math.exp(-(gu * gu) / 0.09 - (gv * gv) / 1.1);
-      // someone in the passage between the lamp and the east leaf: a soft shadow on the paper
-      if (li === 2) {
-        const hx = (lu - 0.45) * lw, hy = (up - 2.55) * H;
-        const head = Math.hypot(hx, hy) < 0.12 * H;
-        const body = hy < -0.08 * H && hy > -1.3 * H && Math.abs(hx + hy * 0.05) < 0.13 * H + (-hy - 0.1 * H) * 0.18;
-        if (head || body) return tn(SCREEN, clamp(0.97 - bloom * 0.25, 0, 1), X, Y, 0.3);
-      }
-      return tn(SCREEN, clamp(0.9 - bloom * 0.42 - (vnoise(lx * 0.04, ly * 0.04, 23) - 0.5) * 0.08, 0, 1), X, Y, 0.45);
+      const ex = Math.min(lx - f0, f1 - lx);
+      const ey = Math.min((up - SCR0) * H, (SCR1 - up) * H);
+      if (ex < 4 || ey < 4) return mt(M.wood, lum(l, 0, ey < 4 && up > (SCR0 + SCR1) * 0.5 ? -0.6 : 0) * 0.8 - dim, X, Y, 0.25, 1);
+      return 0;
     }
     // --- the shelf's rail
     if (up < SHELF) return mt(M.wood, lum(l, 0, up > SHELF - 0.025 ? -0.8 : 0.3) * 0.85, X, Y, 0.2, 1);

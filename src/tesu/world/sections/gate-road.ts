@@ -314,8 +314,14 @@ export function gateRoad(b: WorldBuilder): void {
   }, { z: 0.5, minLevel: 99, seed: 7919 * 3061 });
   // (forecourt-bamboo moved to sections/palace.ts right after palace-terrace-seam so its grounded
   // mossy roots rest cleanly on the flagstone ledge while tucked behind palace-wing-w's eaves)
-  // the viewing terrace: a stone bench and two water barrels, Zhusha small at the rail
-  b.piece("play", "op.bench", TERRACE_X0 + h(0.6), h(59.3), { w: h(1.5) }, { z: 3 });
+  // Round 81 (W-HUNT-81-05): Retire procedural `op.bench` via minLevel:99 & mount fine-1:1 NB3 `terrace-stone-bench`!
+  b.piece("play", "op.bench", TERRACE_X0 + h(0.6), h(59.3), { w: h(1.5) }, { z: 3, minLevel: 99 });
+  b.sprite({
+    id: "gateroad-terrace-bench-nb3", plane: "play", kind: "frames",
+    x: Math.round(TERRACE_X0 + h(0.6) + h(0.75)), y: h(59.3),
+    p: { sets: [{ level: 1.0, base: "/art/parts/terrace-stone-bench/" }], reach: 180 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8144,
+  });
   // (the barrels break: cosmetic, back when she has gone; a crate with a jar on it, the support rule's example)
   b.prop({ id: "terrace-barrel-1", kind: "op.barrel", p: { h: 40, ladle: true }, x: TERRACE_X1 - h(1.6), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });
   b.prop({ id: "terrace-barrel-2", kind: "op.barrel", p: { h: 36 }, x: TERRACE_X1 - h(1.1), y: h(59.3), cls: "cosmetic", material: "wood", pieces: 5 });

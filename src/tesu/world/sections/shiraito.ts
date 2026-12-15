@@ -384,7 +384,14 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "court.lanternpillar", h(95.45), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, minLevel: 99, seed: 7919 * 551 });
   b.sprite({ id: "shiraito-lantern-nb3-w", plane: "play", kind: "frames", x: h(84.18), y: footY, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-sm/" }], reach: 180 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8121 });
   b.sprite({ id: "shiraito-lantern-nb3-e", plane: "play", kind: "frames", x: h(95.45), y: footY, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-sm/" }], reach: 180 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8122 });
-  b.piece("play", "op.bench", h(90.55), footY, { w: 76 }, { z: 1, seed: 7919 * 553 });
+  // Round 81 (W-HUNT-81-05): Upgrade Shiraito village bench to fine-1:1 NB3 `terrace-stone-bench-sm`!
+  b.piece("play", "op.bench", h(90.55), footY, { w: 76 }, { z: 1, minLevel: 99, seed: 7919 * 553 });
+  b.sprite({
+    id: "shiraito-bench-nb3", plane: "play", kind: "frames",
+    x: Math.round(h(90.55) + 38), y: footY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/terrace-stone-bench-sm/" }], reach: 140 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8145,
+  });
   b.piece("play", "op.heap", h(83.85), footY + 3, { w: 68, plan: [[0.08, 0.55, 22, 0.28], [0.46, 0.94, 15, 0.34]] }, { z: 1, minLevel: 99, seed: 7919 * 563 });
   b.piece("play", "op.heap", h(96.85), footY + 3, { w: 84, plan: [[0.06, 0.50, 26, 0.26], [0.42, 0.92, 18, 0.32]] }, { z: 1, minLevel: 99, seed: 7919 * 565 });
   // Round 73 (W-HUNT-73-05): Upgrade Shiraito Water Mill (85.85 H) & Mountain Inn (93.15 H) from procedural
@@ -405,8 +412,15 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8, hidden: true });
   // Carved mossy granite & cedar mill-race sluice connecting the waterwheel tailrace directly to the cliff-edge waterfall lip (palace #352/#355)
   b.piece("play", "millrace", VILLAGE_X0 - h(0.82), footY, { wheelX: h(1.42), w: 66 }, { z: 0.5, seed: 7919 * 569 });
-  // Round 25 W4: Live fluttering golden rice & dried mountain-trout drying rack (1:1 auto-seed slot swap -> 0 downstream reseed!)
-  b.sprite({ id: "shiraito-rack", plane: "play", kind: "rack", x: h(88.75), y: footY, p: { w: 184 }, frames: 6, fps: 6, reflect: false });
+  // Round 25 W4 / Round 81 (W-HUNT-81-06): Keep legacy `shiraito-rack` hidden for buttress/hall.test.mjs contract parity;
+  // mount fine-1:1 NB3 rustic cedar & bamboo rice/trout drying rack `shiraito-drying-rack-art`!
+  b.sprite({ id: "shiraito-rack", plane: "play", kind: "rack", x: h(88.75), y: footY, p: { w: 184 }, frames: 6, fps: 6, hidden: true, reflect: false });
+  b.sprite({
+    id: "shiraito-drying-rack-art", plane: "play", kind: "frames",
+    x: h(88.75), y: footY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-drying-rack/" }], reach: 240 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8146,
+  });
   b.piece("play", "tsuji.house", h(93.15), footY, { w: 210, h: 198, variant: 6, noLanterns: true, noNoren: true }, { z: 2, minLevel: 99 });
   b.sprite({
     id: "shiraito-inn-cottage-art", plane: "play", under: true, kind: "frames",

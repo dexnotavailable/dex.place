@@ -51,7 +51,9 @@ export function kagamiRock(b: WorldBuilder): void {
     h(97), h(92), h(90.4), h(106), h(83), h(120),
     h(76), h(134), h(72.4), h(160), h(70.4), h(190), h(-10), h(190), h(-10), h(150), h(-10), h(110), h(-10), h(80), h(-10), h(68),
   ];
-  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(71.6), fadeH: h(8.5), water: h(62.6) - h(0), joinL: h(1), joinR: h(0.8), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
+  // Round 81 (W-HUNT-81-02): Align plateau op.rock valley-mist fadeY/fadeH (69.5 H / 6.5 H) with the 7 karst buttresses'
+  // fadeFoot so op.rock dissolves into mist AT THE SAME DEPTH (eliminating white buttress mist floating in front of dark rock!).
+  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(69.5), fadeH: h(6.5), water: h(62.6) - h(0), joinL: h(1), joinR: h(0.8), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
   // the west shore where the jetty leaves it (play-west): limestone steps going down from the
   // walk line to the water, mud and pebbles, sunk stones, a fallen trunk (in front of the rock;
   // the walk line itself is the rock's and stays exact)
@@ -274,13 +276,13 @@ function kagamiButtresses(b: WorldBuilder): void {
   };
   // The tops sit tucked up under the lake's near lip & rim, staggered so the lake and rim hide every
   // top edge and every buttress grows organically out of op.rock into the valley mist with zero flat bar.
-  // depth 2 (behind, lightly hazed): twin-fluted pillar pair, three-lobed ledge, leaning spire, cleft massif, sweeping lip
-  part("kagami-buttress-w", "rock-buttress-d", h(45), 72, { fade: 0.16, foot: [0.42, 0.90] }, 7919 * 3030);
-  part("kagami-buttress-west", "rock-buttress-f", h(66.5), 80, { fade: 0.16, foot: [0.40, 0.88] }, 7919 * 3031);
-  part("kagami-buttress-mid", "rock-buttress-e", h(78), 66, { fade: 0.16, foot: [0.44, 0.92] }, 7919 * 3032);
-  part("kagami-buttress-east", "rock-buttress-g", h(90), 76, { fade: 0.16, foot: [0.46, 0.91] }, 7919 * 3033);
-  part("kagami-buttress-lip", "rock-buttress-c", h(103.6), 78, { fade: 0.14, foot: [0.42, 0.90] }, 7919 * 3036);
-  // depth 1 (nearest): wide fluted massif shoulder, tall narrow angled spire
-  part("kagami-buttress-shoulder", "rock-buttress-a", h(56), 68, { foot: [0.36, 0.90] }, 7919 * 3034);
-  part("kagami-buttress-ledge", "rock-buttress-b", h(84.5), 74, { foot: [0.38, 0.88] }, 7919 * 3035);
+  // depth 2 (behind, lightly hazed): organically staggered crowns & aligned valley-mist fadeFoot (Round 81 W-HUNT-81-02)
+  part("kagami-buttress-w", "rock-buttress-d", h(45), 64, { fade: 0.16, foot: [0.50, 0.94] }, 7919 * 3030);
+  part("kagami-buttress-west", "rock-buttress-f", h(66.5), 88, { fade: 0.16, foot: [0.48, 0.92] }, 7919 * 3031);
+  part("kagami-buttress-mid", "rock-buttress-e", h(78), 58, { fade: 0.16, foot: [0.52, 0.95] }, 7919 * 3032);
+  part("kagami-buttress-east", "rock-buttress-g", h(90), 82, { fade: 0.16, foot: [0.54, 0.94] }, 7919 * 3033);
+  part("kagami-buttress-lip", "rock-buttress-c", h(103.6), 72, { fade: 0.14, foot: [0.50, 0.94] }, 7919 * 3036);
+  // depth 1 (nearest): wide fluted massif shoulder, tall narrow angled spire (aligned valley-mist fadeFoot!)
+  part("kagami-buttress-shoulder", "rock-buttress-a", h(56), 66, { foot: [0.46, 0.94] }, 7919 * 3034);
+  part("kagami-buttress-ledge", "rock-buttress-b", h(84.5), 76, { foot: [0.48, 0.94] }, 7919 * 3035);
 }

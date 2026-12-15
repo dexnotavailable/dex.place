@@ -36,7 +36,9 @@ export const NEAR_MASSES: MassSpec[] = [
   { kind: "reeds", x: 2300, w: 120, h: 10, reed: 82, dense: 2.6 },
   // seen while walking: a reed and cattail bed on a mud bank, then a grassy knoll with a twig
   { kind: "reeds", x: 3000, w: 250, h: 30, reed: 112, dense: 3 },
-  { kind: "knoll", x: 4120, w: 360, h: 92, peak: 0.55 },
+  // Round 81 (W-HUNT-81-03): Retire flat dark-green procedural `knoll` blob via levels:[99,99] (keeps exact NEAR_MASSES seed slot!);
+  // fine-1:1 NB3 `midlake-moss-islet` renders in its place on P5 below!
+  { kind: "knoll", x: 4120, w: 360, h: 92, peak: 0.55, levels: [99, 99] },
   // play-walker's bottom-left (0..417): a chunked limestone outcrop standing in the water
   { kind: "outcrop", x: 5120, w: 455, h: 160 },
   // play-walker's open water (the Walker's reflection runs here): a lily-pad bed, a half-sunk stone
@@ -127,10 +129,12 @@ export const NEAR_MASSES: MassSpec[] = [
   // - the postcard's far-left woods standing in the water on a chunked limestone foot where their inner
   //   end meets the lake (the critic: "a flat-bottomed dark mass"), at the far plates only
   { kind: "outcrop", x: 6470, w: 330, h: 120, foot: 4, levels: [0.2, 0.6] },
-  // - the vista plates (level 0.43, zoom 0.33..0.5): full deep 1250 keeps postcard & zoom-out
-  //   continuity hole-free (land.test.mjs); below zoom 0.32 (z04 at 0.28, open_06 at 0.125)
-  //   levelOfPlane hands off to the alpine plateau rim below (matching atmos.ts:382)
-  { kind: "shore", x: 0, w: 9520, h: 0, foot: 215, deep: 1250, levels: [0.3, 0.6], key: 7919 * 3040, line: [[0, 45], [2200, 52], [4000, 12], [4800, -40], [5779, -36], [6000, -24], [6200, 4], [6420, 38], [6700, 72], [7100, 96], [7500, 108], [7800, 134], [8000, 140], [8250, 140], [8450, 112], [8750, 80], [9020, 64], [9240, 82], [9400, 132], [9520, 205]] },
+  // - the vista plates (level 0.43, zoom 0.33..0.5): Round 81 (W-HUNT-81-02) lowers the mid-lake crest
+  //   gracefully below the waterline (opening reflective Kagami water in 0.5x vistas instead of a 40% black
+  //   curtain) while running cleanly to w: 9440 (flush into Gate Road Arch 1's rock pier so nearR's horizontal
+  //   water bottom is 100% hidden without ever rising up to guillotine Arch 1!) and keeping full deep 1250
+  //   continuity across lx=300..8200 (land.test.mjs 100% green!).
+  { kind: "shore", x: 0, w: 9440, h: 0, foot: 280, deep: 1250, levels: [0.3, 0.6], key: 7919 * 3040, line: [[0, 128], [2200, 148], [4000, 168], [4800, 182], [5800, 198], [6400, 210], [7100, 224], [7800, 232], [8250, 238], [8650, 240], [9050, 244], [9440, 252]] },
   // - wide-zoom alpine plateau rim (levels 0.05..0.29, zoom <= 0.32): undulating mossy-limestone
   //   brow crowning Kagami's cliff lip (breaks up the ruler-straight green bar while keeping
   //   op.spring's mouth open and staying strictly above y=260 at the east end)
@@ -147,6 +151,13 @@ export function kagamiNear(b: WorldBuilder): void {
     const ground: number[] = [];
     for (let gx = 0; gx <= w; gx += 8) ground.push(Math.max(0, Math.round(bankTopAt(bankP, bank.seed, x + gx) - 3)));
     b.sprite({ id: `bank-reeds-${i}`, plane: "near", kind: "op.reeds", x: h(38) + x / PLANES.near.rate, y: LAKE_Y + 1 / PLANES.near.rate, p: { w: Math.round(w), h: Math.round(hh), density: dense, ox: Math.round(x), ground, loop: 8, refl: 0.3 }, frames: 8, fps: 6, reflect: false, seed: 7919 * (3200 + i) });
+  });
+  // Round 81 (W-HUNT-81-03): Mount fine-1:1 NB3 mossy cool-slate limestone boulder islet replacing procedural `knoll` at x=4120!
+  b.sprite({
+    id: "midlake-moss-islet-art", plane: "near", kind: "frames",
+    x: h(38) + 4290 / PLANES.near.rate, y: LAKE_Y + 4 / PLANES.near.rate,
+    p: { sets: [{ level: 1.0, base: "/art/parts/midlake-moss-islet/" }], reach: 340 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3440,
   });
   kagamiShallows(b);
 }

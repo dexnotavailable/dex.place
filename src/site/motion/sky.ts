@@ -313,13 +313,22 @@ export function initJetty(reduced: MediaQueryList): void {
       ),
     ).then(scheduleDraw);
   };
-  const LAKE: readonly [number, number, number][] = [
+  // Round 81 (S-HUNT-81-01): Interpolate Kagami lake water into a smooth 48-step ramp (matching the 100-step sky ramp!)
+  // so ZERO coarse 5-stop Bayer4 checkerboard zebra stripes band across the Home CTA water!
+  const LAKE_STOPS: readonly [number, number, number][] = [
     [206, 238, 246],
     [152, 214, 228],
     [104, 186, 206],
     [68, 152, 182],
     [42, 114, 152],
   ];
+  const LAKE: [number, number, number][] = Array.from({ length: 48 }, (_, i) => {
+    const t = (i / 47) * (LAKE_STOPS.length - 1);
+    const k = Math.min(LAKE_STOPS.length - 2, Math.floor(t));
+    const f = t - k;
+    const a = LAKE_STOPS[k]!, b = LAKE_STOPS[k + 1]!;
+    return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)];
+  });
   const draw = (): void => {
     const dpr = window.devicePixelRatio || 1;
     const r = scene.getBoundingClientRect();

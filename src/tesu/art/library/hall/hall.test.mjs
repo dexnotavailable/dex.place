@@ -2260,3 +2260,28 @@ test("Round 80 P60: NB3 Hall 1F exit doors & shoji alcove, 5 imperial stone lant
   assert.equal(w.sprites.filter((s) => s.id.startsWith("shiraito-falls-plunge-mist-")).length, 4, "P60 all 4 Shiraito background waterfalls have plunge mist banks");
   assert.equal(w.sprites.filter((s) => s.id.startsWith("hp-lagoon-spit-")).length, 4, "P60 Hoai Pho 4K->1:1 lagoon horizon spits wired");
 });
+
+test("Round 81 P61: Hall East Endwall shoji, Moon Gate NB3 transoms, 5 NB3 benches, Shiraito pulley/rack, Mid-Lake islet & warp queue flush", async () => {
+  const w = buildWorld();
+  // 1. Hall 1F East Endwall shoji & twin Moon Gate NB3 transoms
+  assert.ok(w.sprites.find((s) => s.id === "hall-east-endwall-shoji-art" && s.under === true), "P61 Hall 1F NB3 east endwall shoji sits cleanly behind screenWall frame & East Stair");
+  assert.ok(w.sprites.find((s) => s.id === "hall-moongate-transom-w" && s.p?.sets?.[0]?.base === "/art/parts/hall-moongate-transom/"), "P61 Hall 1F west Moon Gate NB3 transom wired");
+  assert.ok(w.sprites.find((s) => s.id === "hall-moongate-transom-e" && s.p?.sets?.[0]?.base === "/art/parts/hall-moongate-transom/"), "P61 Hall 1F east Moon Gate NB3 transom wired");
+  // 2. All 5 world benches retired via minLevel>=99 & replaced by fine-1:1 NB3 temple benches
+  for (const id of ["gateroad-terrace-bench-nb3", "court-bench-nb3", "shiraito-bench-nb3", "tsuji-bench-nb3", "peak-bench-nb3"]) {
+    assert.ok(w.sprites.find((s) => s.id === id), `P61 ${id} wired`);
+  }
+  for (const bp of w.pieces.filter((p) => p.kind === "op.bench" || p.kind === "court.bench")) {
+    assert.ok((bp.minLevel ?? 0) >= 99, `P61 legacy ${bp.kind} retired via minLevel>=99`);
+  }
+  // 3. Shiraito NB3 pulley brackets & cedar drying rack + Mid-Lake NB3 mossy boulder islet
+  assert.equal(w.sprites.find((s) => s.id === "shiraito-rack")?.hidden, true, "P61 legacy neon-yellow shiraito-rack hidden");
+  assert.ok(w.sprites.find((s) => s.id === "shiraito-drying-rack-art" && s.p?.sets?.[0]?.base === "/art/parts/shiraito-drying-rack/"), "P61 NB3 Shiraito cedar drying rack wired");
+  assert.ok(w.sprites.find((s) => s.id === "shiraito-lift-pulley-low" && s.p?.sets?.[0]?.base === "/art/parts/shiraito-lift-pulley/"), "P61 NB3 Shiraito lower lift pulley wired");
+  assert.ok(w.sprites.find((s) => s.id === "midlake-moss-islet-art" && s.plane === "near"), "P61 NB3 Mid-Lake mossy boulder islet wired");
+  // 4. TileStore warp queue flush & 48-step smooth Home CTA lake ramp
+  const storeSrc = readFileSync(new URL("../../../plates/store.ts", import.meta.url), "utf8");
+  assert.ok(storeSrc.includes("dropStaleQueue("), "P61 TileStore exposes dropStaleQueue() for zero-hole teleports");
+  const skySrc = readFileSync(new URL("../../../../site/motion/sky.ts", import.meta.url), "utf8");
+  assert.ok(skySrc.includes("length: 48"), "P61 Home CTA lake uses smooth 48-step ramp (zero coarse 5-stop Bayer stripes)");
+});

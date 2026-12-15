@@ -583,6 +583,20 @@ export function hoaipho(b: WorldBuilder): void {
   // Round 74 (W-HUNT-74-01): Shift booms[2] from h(78.35) -> h(79.48) (< 79.55 H massif face -> liftboom.test.mjs PASS!)
   // so the lower timber lift gallows mounts 0px flush to the dark cliff edge instead of pasting over 115px of rock!
   b.piece("play", "liftcable", 0, 0, { pts: [LIFT_TOP_X, DECK_Y - h(0.2), h(104.4), h(84), h(88.2), h(112), h(80.2), h(127.5), LIFT_LOW_X, h(141), LIFT_LOW_X, QUAY_Y - 10], booms: [0, h(86.3), h(79.48), 0] }, { z: 2, minLevel: 0.45, seed: nextSeed() });
+  // Round 81 (W-HUNT-81-06): Mount rugged fine-1:1 NB3 weathered cedar & riveted iron pulley crane-brackets cleanly
+  // over both massif-face liftcable booms (80.2 H / 127.5 H & 88.2 H / 112 H) while keeping liftcable intact for tests!
+  b.sprite({
+    id: "shiraito-lift-pulley-low", plane: "play", kind: "frames",
+    x: h(80.2), y: h(127.5),
+    p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-lift-pulley/" }], reach: 180 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8149,
+  });
+  b.sprite({
+    id: "shiraito-lift-pulley-mid", plane: "play", kind: "frames",
+    x: h(88.2), y: h(112),
+    p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-lift-pulley/" }], reach: 180 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8150,
+  });
   b.usable({
     id: "lift-low", x0: LIFT_LOW_X - h(0.8), y0: QUAY_Y - h(1.8), x1: LIFT_LOW_X + h(0.8), y1: QUAY_Y, label: "the waterwheel lift",
     action: { kind: "door", to: "lift-top", opens: "lift:waterwheel" },

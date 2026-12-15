@@ -341,9 +341,11 @@ export const spring = definePainter<SpringP>("op.spring", {
           const ly = c.ly(y + 0.5);
           const up = -ly;
           if (up > arch + 2.5) continue;
-          if (up > arch - 0.5) { b.set(x, y, P.moss[up > arch + 1 ? 3 : 5]!); continue; }
+          if (up > arch - 0.5) { b.set(x, y, P.moss[up > arch + 1 ? 4 : 5]!); continue; }
+          // Round 81 (W-HUNT-81-02): Recessed cool-slate wet karst cleft shadow instead of flat pitch-black cartoon mouse-hole!
           const k = up / Math.max(1, arch);
-          b.set(x, y, k > 0.75 ? P.karst[7]! : P.ink[k > 0.3 ? 0 : 1]!);
+          const crag = fbm(lx / 4.5, ly / 3.5, seed + 17, 2);
+          b.set(x, y, k > 0.72 ? P.karst[6]! : (k > 0.36 || crag > 0.54) ? P.karst[7]! : P.karst[8]!);
         }
       }
     }

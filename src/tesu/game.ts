@@ -836,6 +836,7 @@ export class TesuGame {
   /** Puts her at world x (y = the ground there) and settles the camera. */
   place(x: number, y?: number): void {
     this.warpBurst = 24;
+    this.store.dropStaleQueue();
     const g = this.collision.groundBelow(x, y ?? -1e9);
     this.spawnAt({ id: "place", x, y: y ?? g?.y ?? 0, facing: this.player.facing as 1 | -1 });
   }
@@ -3057,8 +3058,8 @@ export class TesuGame {
           this.prefetchCam(landCam, false, 6, ["play", "back"]);
         }
       }
-      // Dispatch newly queued visible tiles on the exact same frame (eliminating 1-frame worker idle delay).
-      if (this.store.pending > 0) this.store.pump(6, uploadCap);
+      // Dispatch newly queued visible tiles on the exact same frame (Round 81 W-HUNT-81-01: honor maxBusy during warpBurst!).
+      if (this.store.pending > 0) this.store.pump(maxBusy, uploadCap);
     }
     // the world shows once its plates are in and its rendered giants have a frame to show
     const wasLoading = this.loading;

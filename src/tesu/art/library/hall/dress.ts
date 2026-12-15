@@ -130,12 +130,20 @@ export function dressHall(b: WorldBuilder): void {
   b.sprite({ id: "hall-entrance-sconce-w", plane: "play", kind: "hall.sconce", x: fd.x0 - 15, y: scY, p: { side: -1, phase: 0.16 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7952 });
   b.sprite({ id: "hall-entrance-sconce-e", plane: "play", kind: "hall.sconce", x: fd.x1 + 15, y: scY, p: { side: 1, phase: 0.62 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7953 });
   b.piece("play", "hall.endwall", X(33.6), FY, { side: 1, wall: h(2.4), doorAt: 0, doorW: 0, doorH: 0, top: h(9.6), out: h(16), day: 0, at: at(X(33.6), FY) }, { z: 1 });
-  // Round 80 (W-HUNT-80-06): Mount fine-1:1 backlit dark-rosewood kumiko shoji screen alcove behind the East Stair & Crane Desk (`under: true` -> staircase draws cleanly IN FRONT of the shoji screen!).
+  // Round 80 (W-HUNT-80-06) + Round 81 (W-HUNT-81-04): Mount fine-1:1 backlit dark-rosewood kumiko shoji screen
+  // behind the East Stair (`under: true`) AND a second flush panel over East `hall.endwall` (`X(34.78)`, `under: false`)
+  // completely covering the crude procedural orange screen-wall blobs!
   b.sprite({
     id: "hall-east-shoji-alcove-art", plane: "play", under: true, kind: "frames",
     x: Math.round(X(31.2)), y: FY,
     p: { sets: [{ level: 1.0, base: "/art/parts/hall-east-shoji-alcove/" }], reach: 320 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8131,
+  });
+  b.sprite({
+    id: "hall-east-endwall-shoji-art", plane: "play", under: true, kind: "frames",
+    x: Math.round(X(32.51)), y: FY - 38,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-east-shoji-alcove/" }], reach: 340 },
+    frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8140,
   });
 
   // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)
@@ -148,6 +156,20 @@ export function dressHall(b: WorldBuilder): void {
     x: gateX, y: FY,
     p: { sets: [{ level: 1.0, base: "/art/parts/hall-moongate-diorama-flat/" }], reach: 340 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8085,
+  });
+  // Round 81 (W-HUNT-81-04): Replace twin procedural blue cracked-ice Moon Gate clerestories with fine-1:1 NB3 rosewood kumiko transom windows!
+  const transomY = Math.round(soffit + Math.round(0.42 * H) + 0.3 * H + 1.15 * H + 2);
+  b.sprite({
+    id: "hall-moongate-transom-w", plane: "play", kind: "frames",
+    x: Math.round(gateX - 154), y: transomY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-moongate-transom/" }], reach: 200 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8141,
+  });
+  b.sprite({
+    id: "hall-moongate-transom-e", plane: "play", kind: "frames",
+    x: Math.round(gateX + 154), y: transomY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-moongate-transom/" }], reach: 200 },
+    frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8142,
   });
   b.sprite({ id: "hall-gate-scroll-tassels", plane: "play", kind: "hall.gatetassels", x: gateX, y: FY, p: { rad: Math.round(1.6 * H), cy: Math.round(1.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7785 });
   // Grand Milestone Round 60 P40: Subtle sweeping antique-gold metallic sheen across the Moon-Gate crossed-swords lintel plaque
@@ -741,8 +763,14 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // --- the tip: a bench, the stone rail she cannot pass, and past it the Prow Leap
   const leapW = b.def.walks.find((w) => w.name === "prow-leap");
   const railEnd = leapW ? leapW.pts[0]! - h(0.15) : CX1;
-  // Round 69 (W-HUNT-69-02 #3): Move Prow stone rail to `play` (z: 2) behind Zhusha & court.bench (z: 4) so it never cages her!
-  b.piece("play", "court.bench", CX1 - h(1.75), Y, { w: 96 }, { z: 4 });
+  // Round 69 (W-HUNT-69-02 #3) + Round 81 (W-HUNT-81-05): Retire procedural `court.bench` via minLevel:99 & mount fine-1:1 NB3 `terrace-stone-bench-sm`!
+  b.piece("play", "court.bench", CX1 - h(1.75), Y, { w: 96 }, { z: 4, minLevel: 99 });
+  b.sprite({
+    id: "court-bench-nb3", plane: "play", kind: "frames",
+    x: Math.round(CX1 - h(1.75) + 48), y: Y,
+    p: { sets: [{ level: 1.0, base: "/art/parts/terrace-stone-bench-sm/" }], reach: 140 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8143,
+  });
   b.piece("play", "court.rail", CX1 - h(1.4), Y, { w: railEnd - (CX1 - h(1.4)), h: Math.round(0.62 * H) }, { z: 2 });
   if (leapW) {
     const lx0 = leapW.pts[0]!, lx1 = leapW.pts[leapW.pts.length - 2]!;

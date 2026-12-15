@@ -677,6 +677,18 @@ export class TileStore {
     return true;
   }
 
+  /** Round 81 (W-HUNT-81-01): Drop unstarted non-firm offscreen queue entries on place() teleports so newly visible tiles dispatch immediately (0 350ms holes!). */
+  dropStaleQueue(): void {
+    if (!this.queue.size) return;
+    for (const [k] of this.queue) {
+      if (this.firm.has(k)) continue;
+      this.queue.delete(k);
+      const e = this.entries.get(k);
+      if (e && e.layer === -1) this.entries.delete(k);
+    }
+    this.sortedDirty = true;
+  }
+
   /** Sends queued jobs to idle workers (or paints within a budget on the main thread) and drains budgeted GPU uploads. */
   pump(budgetMs = 6, maxUploads = 16): void {
     this.watchdog();

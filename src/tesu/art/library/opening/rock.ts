@@ -1300,7 +1300,7 @@ export const shore = definePainter<ShoreP>("op.shore", {
           const nStrata = vnoise((lx * 0.85 + ly * 0.45) / 10, ly / 3.2, seed + 36);
           let col: number;
           if (ly > 0.5) col = P.karst[8]!;
-          else if (ly > -0.5) col = vnoise1(lx / 5.5, seed + 34) > 0.58 ? P.jade[3]! : P.karst[8]!;
+          else if (ly > -0.5) col = vnoise1(lx / 5.5, seed + 34) > 0.72 ? P.karst[6]! : P.karst[8]!;
           else if (s < 1.2) col = nStrata > 0.56 ? P.moss[4]! : P.karst[4]!;
           else if (-ly < 2.2 + 1.5 * vnoise1(lx / 6, seed + 35)) col = P.karst[7]!;
           else col = nStrata > 0.62 ? P.karst[5]! : nStrata < 0.28 ? P.pine[3]! : P.karst[6]!;
@@ -1361,7 +1361,7 @@ export const shore = definePainter<ShoreP>("op.shore", {
           // (Round 73 W-HUNT-73-04) Stratified cool weathered limestone toe ledges & soft moss cushions
           // matching op.rock & wpass-hero-crag-pine (replaces warm mud bars & neon P.jade[1] horizontal stripes!)
           const sn = vnoise((lx * 0.85 + ly * 0.45) / 8.5, ly / 2.8, sd + 8);
-          if (ly > -0.5) col = vnoise1(lx / 5.5, sd + 4) > 0.62 ? P.jade[3]! : P.karst[8]!;
+          if (ly > -0.5) col = vnoise1(lx / 5.5, sd + 4) > 0.74 ? P.karst[6]! : P.karst[8]!;
           else if (sdp < 1.2) col = lip || vnoise1(lx / 6, sd + 5) > 0.48 ? P.moss[3]! : P.karst[3]!;
           else if (sdp < 2.8 && vnoise1(lx / 3.4, sd + 6) > 0.42) col = vnoise1(lx / 7, sd + 9) > 0.5 ? P.moss[4]! : P.moss[5]!;
           else if (-ly < 2 + 1.5 * vnoise1(lx / 6, sd + 7)) col = P.karst[8]!;
