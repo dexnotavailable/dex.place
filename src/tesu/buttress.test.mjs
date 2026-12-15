@@ -577,23 +577,14 @@ test("Round 18 W1-W2: Kumoji P2 spires clear Bell/Drum Sky Palaces, 266 H corner
     assert.ok(rMax >= 64, `Kumoji spur at ${(sp.x / 96).toFixed(2)} H must flare >= +64px at ly=22 to catch 3D inner vault wall (got ${rMax})`);
   }
 
-  // W2: Kagami Start Spawn bottom-left foreground rise (near x=7130) embeds weathered cool-slate karst rock ledges & moss highlights
+  // W2 / Round 82 (W-HUNT-82-02): Kagami Catch 100H bottom-left foreground rise (near x=7130) upgraded from procedural
+  // `op.bank` mound (`levels: [99, 99]` preserves seed slot!) to fine-1:1 NB3 `catch-fore-moss-spit-art` w/ P5 reflection!
   const bank = world.pieces.find((pc) => pc.plane === "near" && pc.kind === "op.bank");
   assert.ok(bank, "Kagami near op.bank exists");
   const leftRise = bank.p.masses.find((m) => m.kind === "rise" && m.x === 7130);
-  assert.ok(leftRise && leftRise.rocks === true, "Kagami Start Spawn bottom-left rise enables rocks:true");
-  const shoreBuf = new IdxBuf(480, 280, 7256, -170, 1);
-  painter("op.bank").paint(ctxFor(shoreBuf, 1, 0, 0, bank.seed), bank.p);
-  const rockCol = new Set([P.karst[2], P.karst[3], P.karst[4], P.karst[5], P.karst[6], P.karst[7]]);
-  const mossLit = new Set([P.moss[2], P.moss[3], P.moss[4], P.moss[5]]);
-  let rockPx = 0, mossPx = 0;
-  for (let i = 0; i < shoreBuf.px.length; i++) {
-    const v = shoreBuf.px[i];
-    if (rockCol.has(v)) rockPx++;
-    if (mossLit.has(v)) mossPx++;
-  }
-  assert.ok(rockPx >= 10000, `Kagami bottom-left foreground bank must embed rich weathered karst rock detail (got ${rockPx}px)`);
-  assert.ok(mossPx >= 2500, `Kagami bottom-left foreground bank must carry sunlit moss/fern relief (got ${mossPx}px)`);
+  assert.ok(leftRise && leftRise.levels?.[0] >= 99, "Kagami Catch bottom-left procedural rise cleanly retired via levels:[99,99]");
+  const nb3Spit = world.sprites.find((sp) => sp.id === "catch-fore-moss-spit-art" && sp.plane === "near");
+  assert.ok(nb3Spit && nb3Spit.p?.sets?.[0]?.base === "/art/parts/catch-fore-moss-spit/", "Kagami Catch bottom-left NB3 mossy limestone spit wired");
 });
 
 test("Round 19 P0/P1: Prow Stair stairgallery seamless 176 H join + west stone portal & Walker low hoof mist skirt", () => {

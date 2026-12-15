@@ -94,14 +94,17 @@ export function court(b: WorldBuilder): void {
       p: { h: Number(ep.p.h), lean: Number(ep.p.lean), seed: Number(ep.p.seed ?? 7), phase: 0.9 },
       frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 6290,
     });
+    // Round 82 (W-HUNT-82-03): Anchor NB3 gnarled cliff black-pine & its mossy limestone pocket cradle solidly
+    // onto `plane: "play"` on the East Prow cliff rock (never `plane: "near"`, which tore the pine off the cliff
+    // into empty white clouds via 1.35x parallax whenever viewing Prize Court / Prow Stair at 185 H!).
     b.sprite({
-      id: "court-east-launch-pine-art", plane: "near", kind: "frames",
-      x: ep.x - 104, y: ep.y - 16,
+      id: "court-east-launch-pine-art", plane: "play", kind: "frames",
+      x: Math.round(COURT_X1 - 92), y: Math.round(Y + 312),
       p: { sets: [{ level: 1.0, base: "/art/parts/court-east-launch-pine/" }], reach: 420 },
       frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8127,
     });
     // Mossy limestone cliff-pocket cradle seating the gnarled pine roots organically into the prow crag (zero flat root line!).
-    b.piece("near", "op.heap", ep.x - 168, ep.y - 12, {
+    b.piece("play", "op.heap", Math.round(COURT_X1 - 150), Math.round(Y + 314), {
       w: 118,
       plan: [[0.04, 0.44, 34, 0.30], [0.28, 0.72, 42, 0.24], [0.58, 0.98, 28, 0.32]],
     }, { z: 3.1, minLevel: 0.9, reflect: false, seed: 7919 * 8135 });

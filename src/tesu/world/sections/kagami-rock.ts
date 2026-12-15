@@ -51,20 +51,28 @@ export function kagamiRock(b: WorldBuilder): void {
     h(97), h(92), h(90.4), h(106), h(83), h(120),
     h(76), h(134), h(72.4), h(160), h(70.4), h(190), h(-10), h(190), h(-10), h(150), h(-10), h(110), h(-10), h(80), h(-10), h(68),
   ];
-  // Round 81 (W-HUNT-81-02): Align plateau op.rock valley-mist fadeY/fadeH (69.5 H / 6.5 H) with the 7 karst buttresses'
-  // fadeFoot so op.rock dissolves into mist AT THE SAME DEPTH (eliminating white buttress mist floating in front of dark rock!).
-  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(69.5), fadeH: h(6.5), water: h(62.6) - h(0), joinL: h(1), joinR: h(0.8), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
+  // Round 81 + Round 82 (W-HUNT-82-01): Align plateau op.rock valley-mist fadeY/fadeH (66.2 H / 5.2 H) ABOVE
+  // the 7 karst buttresses' white mist feet so dark op.rock NEVER pokes out beneath white foreground mist at 0.25x!
+  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(66.2), fadeH: h(5.2), water: h(62.6) - h(0), joinL: h(1), joinR: h(0.8), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
   // the west shore where the jetty leaves it (play-west): limestone steps going down from the
   // walk line to the water, mud and pebbles, sunk stones, a fallen trunk (in front of the rock;
   // the walk line itself is the rock's and stays exact)
   const wl = (x: number, y: number): number[] => [x - h(39), LAKE_Y - y];
-  b.piece("play", "op.shore", h(39), LAKE_Y, { w: h(8.2), end: h(6.9), noBush: true, walk: [...wl(h(31), h(60.9)), ...wl(h(36), h(61.6)), ...wl(h(40), h(62.1)), ...wl(h(44.1), h(62.25)), ...wl(h(46), h(62.6))] }, { z: 1, seed: 7919 * 3010 });
+  b.piece("play", "op.shore", h(39), LAKE_Y, { w: h(8.2), end: h(6.9), noBush: true, noFrontRocks: true, walk: [...wl(h(31), h(60.9)), ...wl(h(36), h(61.6)), ...wl(h(40), h(62.1)), ...wl(h(44.1), h(62.25)), ...wl(h(46), h(62.6))] }, { z: 1, seed: 7919 * 3010 });
   // Round 80 (W-HUNT-80-04): Replace procedural 3-shade flat-green op.shore blob bush at West Shore spawn with fine-1:1 NB3 coastal pine-and-fern thicket!
   b.sprite({
     id: "west-shore-thicket-art", plane: "play", kind: "frames",
     x: h(40.15), y: h(62.12),
     p: { sets: [{ level: 1.0, base: "/art/parts/west-shore-thicket/" }], reach: 260 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3048,
+  });
+  // Round 82 (W-HUNT-82-02): Replace boxy procedural op.shore water boulders & 4x4 white Bayer dots beneath
+  // West Shore thicket with fine-1:1 NB3 mossy cool-slate Guilin water rocks (reflect: true -> live mirror reflection!).
+  b.sprite({
+    id: "west-shore-water-rocks-art", plane: "play", kind: "frames",
+    x: h(40.70), y: LAKE_Y + 6,
+    p: { sets: [{ level: 1.0, base: "/art/parts/west-shore-water-rocks/" }], reach: 380 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3049,
   });
   // Round 70 (W-HUNT-70-02 #1): Replace 900px procedural broccoli `op.headland` with 1:1 NB3 `wpass-forested-headland`
   // (natural tapering wooded ridge on both sides, 0 90-deg left cut, crisp live lake reflection!)

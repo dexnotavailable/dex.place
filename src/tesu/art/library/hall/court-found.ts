@@ -278,9 +278,9 @@ export function paintFoundation(c: PaintCtx, p: FoundationArgs): void {
         return tn(P.pine, clamp(0.22 + (ly - COPE) / Math.max(12, dropLen) * 0.56, 0.14, 0.94), X, Y, 0.24);
       }
     }
-    // Round 80 (W-HUNT-80-05): Deeper weathered slate-and-moss transition across the western 1.4 H join
-    // so dark mossy NB3 `palace-terrace-e` blends smoothly into `court.foundation` at 176.6 H (zero stark pale cliff!)
-    const westShadow = lx < 1.45 * H ? -0.34 * Math.pow(1 - lx / (1.45 * H), 1.25) - 0.08 : -0.08;
+    // Round 80 + Round 82 (W-HUNT-82-04): Deeper, wider weathered cool-slate & mossy transition across the western
+    // 2.2 H join so dark mossy NB3 `palace-terrace-e` blends seamlessly into `court.foundation` at 176.6 H!
+    const westShadow = lx < 2.2 * H ? -0.42 * Math.pow(1 - lx / (2.2 * H), 1.35) - 0.12 : -0.12;
     // Round 69 (W-HUNT-69-09): Subtle weathered stone-joint lichen tucked tightly along coping seam (zero green pizza-triangle wedges!)
     if (ly >= COPE - 1 && ly < COPE + 3 && vnoise(lx * 0.14, 1, 51) > 0.72 && hash(X, Y, 8) > 0.45) {
       return tn(P.pine, 0.48 + (ly - COPE + 1) * 0.10, X, Y, 0.24);

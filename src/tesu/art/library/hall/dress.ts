@@ -126,6 +126,18 @@ export function dressHall(b: WorldBuilder): void {
     p: { sets: [{ level: 1.0, base: "/art/parts/hall-west-exit-doors/" }], reach: 300 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8130,
   });
+  // Round 82 (W-HUNT-82-05): Mount fine-1:1 NB3 Song carved rosewood kumiko window over West 1F procedural cracked-ice window!
+  {
+    const doorH = FY - fd.y0;
+    const win0 = doorH + 0.38 * 1.4 * H + 0.62 * H + 0.08 * H + 0.55 * H + 0.45 * H;
+    const win1 = Math.min(FY - GY + h(0.2) - 0.7 * H, win0 + 1.75 * H);
+    b.sprite({
+      id: "hall-endwall-kumiko-win-w", plane: "play", kind: "frames",
+      x: Math.round((fd.x0 + fd.x1) / 2), y: Math.round(FY - (win0 + win1) * 0.5),
+      p: { sets: [{ level: 1.0, base: "/art/parts/hall-endwall-kumiko-win/" }], reach: 200 },
+      frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8151,
+    });
+  }
   const scY = FY - Math.round((FY - fd.y0) * 0.72);
   b.sprite({ id: "hall-entrance-sconce-w", plane: "play", kind: "hall.sconce", x: fd.x0 - 15, y: scY, p: { side: -1, phase: 0.16 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7952 });
   b.sprite({ id: "hall-entrance-sconce-e", plane: "play", kind: "hall.sconce", x: fd.x1 + 15, y: scY, p: { side: 1, phase: 0.62 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7953 });
@@ -144,6 +156,20 @@ export function dressHall(b: WorldBuilder): void {
     x: Math.round(X(32.51)), y: FY - 38,
     p: { sets: [{ level: 1.0, base: "/art/parts/hall-east-shoji-alcove/" }], reach: 340 },
     frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8140,
+  });
+  // Round 82 (W-HUNT-82-05): Mount fine-1:1 NB3 Song Shanshui ink hanging scroll & upper rosewood kumiko
+  // clerestory window over East Endwall's blank tan scroll slot & procedural cracked-ice window (04c + 04f)!
+  b.sprite({
+    id: "hall-east-ink-scroll-art", plane: "play", kind: "frames",
+    x: Math.round(X(32.51)), y: Math.round(FY - 5.175 * H),
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-east-ink-scroll/" }], reach: 300 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8152,
+  });
+  b.sprite({
+    id: "hall-endwall-kumiko-win-e", plane: "play", kind: "frames",
+    x: Math.round(X(32.51)), y: Math.round(FY - 8.375 * H),
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-endwall-kumiko-win-e/" }], reach: 200 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8153,
   });
 
   // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)
@@ -689,7 +715,16 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   // the prow; their crowns top out just below the floor line, so they never cover her or a
   // service (GDK A.1: P5 never hides what matters). The bout's sides are framed by the hall's
   // wall on the left and the drop on the right.
-  b.piece("near", "court.nearpine", HOLD - h(6.8), Y + h(4.2), { h: h(4.85), lean: 0.6, seed: 3 }, { z: 3, minLevel: 0.9, reflect: false });
+  // Round 82 (W-HUNT-82-03): Retire giant procedural west `court.nearpine` on `near` (minLevel: 99 keeps exact
+  // piece/seed slot!) and mount crisp fine-1:1 NB3 gnarled cliff black-pine `court-west-cliff-pine-art` on
+  // `plane: "play"` rooted firmly into Prize Court's west cliff crag (zero parallax slide over Prow Stair mouth!).
+  b.piece("near", "court.nearpine", HOLD - h(6.8), Y + h(4.2), { h: h(4.85), lean: 0.6, seed: 3 }, { z: 3, minLevel: 99, reflect: false });
+  b.sprite({
+    id: "court-west-cliff-pine-art", plane: "play", kind: "frames",
+    x: Math.round(CX0 + h(0.75)), y: Math.round(Y + h(4.05)),
+    p: { sets: [{ level: 1.0, base: "/art/parts/court-west-cliff-pine/" }], reach: 380 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8154,
+  });
   b.piece("near", "court.nearpine", HOLD + h(6.0), Y + h(4.4), { h: h(5.05), lean: -0.7, seed: 7 }, { z: 3, minLevel: 0.9, reflect: false });
 
   // --- the spectators' tiers under the stands sprite (Round 71 W-HUNT-71-01: upgraded to 4-frame live NB3 imperial tribune!)
@@ -774,7 +809,15 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   b.piece("play", "court.rail", CX1 - h(1.4), Y, { w: railEnd - (CX1 - h(1.4)), h: Math.round(0.62 * H) }, { z: 2 });
   if (leapW) {
     const lx0 = leapW.pts[0]!, lx1 = leapW.pts[leapW.pts.length - 2]!;
-    b.piece("play", "court.leap", lx0 - h(0.1), Y, { w: lx1 - lx0 + h(0.1) }, { z: 3 });
+    // Round 82 (W-HUNT-82-04): Retire thin stick `court.leap` via minLevel:99 & mount fine-1:1 NB3 cantilevered
+    // carved cedar & bronze launch deck `court-leap-deck-art` flush along `Y` (0px boot lock!).
+    b.piece("play", "court.leap", lx0 - h(0.1), Y, { w: lx1 - lx0 + h(0.1) }, { z: 3, minLevel: 99 });
+    b.sprite({
+      id: "court-leap-deck-art", plane: "play", kind: "frames",
+      x: Math.round(lx0 - 6), y: Y,
+      p: { sets: [{ level: 1.0, base: "/art/parts/court-leap-deck/" }], reach: 220 },
+      frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8155,
+    });
     b.sprite({ id: "court-flags", plane: "play", kind: "court.flags", x: lx0 + h(0.05), y: Y, p: { w: lx1 - lx0, h: Math.round(1.9 * H), n: 6 }, frames: 8, fps: 6, reflect: false });
   }
 

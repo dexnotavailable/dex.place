@@ -3037,7 +3037,9 @@ export class TesuGame {
     const draws = this.planeDraws;
     let allComplete = true;
     for (const id of PLANE_IDS) {
-      const pd = this.planeQuads(cam, id, 0, Hf, a, !this.manual, motion, false);
+      // Round 82 (W-HUNT-82-02): Suppress off-screen prefetch during post-teleport warpBurst so all workers
+      // finish 100% of visible on-screen tiles (incl. left-edge `mid` mist tx=-3) inside 350ms!
+      const pd = this.planeQuads(cam, id, 0, Hf, a, !this.manual && this.warpBurst === 0, motion, false);
       if (!pd.complete) allComplete = false;
     }
     this.warmSpritesAhead(cam, motion);

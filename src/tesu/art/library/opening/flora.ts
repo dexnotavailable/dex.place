@@ -855,13 +855,15 @@ export const terrace = definePainter<TerraceP>("op.terrace", {
           const ly = LY(c, y);
           if (ly < topF || ly > botF) continue;
           const v = (ly - topF) / Math.max(1, botF - topF);
-          // Stratified horizontal limestone bedding planes + diagonal cleavage fracture lines
-          const strata = ((ly + lx * 0.12) % 9 + 9) % 9;
-          const crack = Math.abs(((lx - ly * 0.55) % 27 + 27) % 27 - 13) < 1.1;
+          // Round 82 (W-HUNT-82-04): Natural horizontal limestone bedding planes & irregular vertical rock joints
+          // (replaces repeating `((lx - ly * 0.55) % 27)` diagonal dashed wedges under op.terrace!)
+          const bedY = ly + (vnoise1(lx / 14, seed + 54) - 0.5) * 3.2;
+          const strata = ((bedY % 9) + 9) % 9;
+          const joint = vnoise(lx / 11, bedY / 26, seed + 55) > 0.76 && strata > 1.8;
           const n1 = vnoise(lx / 5.5, ly / 4.2, seed + 53);
           if (v < 0.16 && n1 > 0.52) {
             b.set(x, y, n1 > 0.70 ? P.moss[4]! : P.pine[3]!);
-          } else if (strata < 1.2 || crack) {
+          } else if (strata < 1.15 || joint) {
             b.set(x, y, P.karst[8]!);
           } else {
             let kt = 0.28 + (strata < 2.8 ? -0.10 : strata > 7.2 ? 0.14 : 0) + v * 0.30 + (n1 - 0.5) * 0.22;

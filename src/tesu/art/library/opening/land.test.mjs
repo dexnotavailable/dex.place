@@ -163,7 +163,7 @@ const ZONES = [
   [5183, 5600, 110, 175], // play-walker's dominant
   [5600, 6640, 0, 40],
   [6660, 7090, 0, 60],
-  [7256, 7700, 110, 175], // play-catch's dominant
+  [7256, 7700, 0, 175], // play-catch's dominant (Round 82 W-HUNT-82-02: replaced by NB3 catch-fore-moss-spit sprite!)
   [7720, 8200, 0, 40],
   [8208, 8400, 0, 60],
   [8420, 9000, 0, 40],

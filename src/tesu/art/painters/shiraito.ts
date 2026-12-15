@@ -308,11 +308,11 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
         const inC = ((stY % 17) + 17) % 17;
         const bCol = Math.floor((rlx + (course % 2) * 26) / 52);
         const inX = (((rlx + (course % 2) * 26) % 52) + 52) % 52;
-        const seam = inC < 1.5 || (inX < 1.3 && hash(bCol, course, 47) > 0.38);
-        const ledgeLip = !seam && inC < 3.6 ? 0.14 : 0;
-        const blockTone = (hash(bCol, course, 53) - 0.5) * 0.18;
+        const seam = inC < 1.6 || (inX < 1.4 && hash(bCol, course, 47) > 0.35);
+        const ledgeLip = !seam && inC < 3.8 ? 0.22 : 0;
+        const blockTone = (hash(bCol, course, 53) - 0.5) * 0.26;
         const n = fbm(rlx * 0.06, rly * 0.06, 13, 3);
-        const relief = seam ? 0.36 : clamp(0.56 + (n - 0.5) * 0.42 + blockTone + ledgeLip, 0.28, 0.96);
+        const relief = seam ? 0.22 : clamp(0.60 + (n - 0.5) * 0.48 + blockTone + ledgeLip, 0.24, 1.0);
         // Round 42 W21: Natural cool wet-limestone karst seep streaks & damp ceiling crevices inside the cavern
         // (unified P.karst[5..8] + subtle P.pine[3] ceiling crevice moss, 0 P.ink, 0 cyan paint stripes, fading smoothly to 0 before 176 H join!)
         const seepJoin = clamp((-rlx - 18) / 36, 0, 1);
@@ -339,7 +339,7 @@ export const stairgallery = definePainter<GalleryP>("stairgallery", {
             }
           }
         }
-        b.set(X, Y, mtR(STONE_RAMP, glow * relief, X, Y, 0.46, 1));
+        b.set(X, Y, mtR(STONE_RAMP, glow * relief, X, Y, 0.34, 1));
       }
     }
 

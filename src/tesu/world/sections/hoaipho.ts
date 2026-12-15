@@ -503,7 +503,8 @@ export function hoaipho(b: WorldBuilder): void {
     [h(95.6),  "hoaipho-bg-shophouse", true],
     [h(101.8), "hoaipho-bg-stilt-a",   true],
     [h(122.4), "hoaipho-bg-shophouse", true],
-    [h(132.4), "hoaipho-bg-stilt-a",   false],
+    // Round 82 (W-HUNT-82-07): Shift hp-bg-house-4 into open lagoon bay (132.4 -> 139.6 H) between hp-stilt-136 & hp-shop-143 so ZERO 15px ghost house overlaps behind hp-stilt-136 at 140 H!
+    [h(139.6), "hoaipho-bg-stilt-a",   false],
     [h(147.2), "hoaipho-bg-shophouse", false],
     // Round 75 (W-HUNT-75-03): Shift hp-bg-house-6 into open lagoon bay between Chùa Cầu (162.9 H) & hp-stilt-168 (168.5 H) -> 0 eclipsed roof sliver!
     [h(164.6), "hoaipho-bg-stilt-a",   true],

@@ -240,18 +240,19 @@ function tieBeam(X: number, Y: number, lx: number, v: number, k: number, depth: 
       return mt(M.lacq, 0.26 + face(k, 0) * 0.22 + grain(lx, v * depth, 5129 + bay, false) * 0.05, X, Y, 0.2, 1, 0);
     }
   }
-  // cohesive teal-and-gilt cloud scroll cartouche across every bay (and flanking the carved plaque)
+  // Round 82 (W-HUNT-82-05): Cohesive imperial dark-lacquer & carved antique-gold cloud scroll frieze across
+  // every 3F tieBeam bay (kills flat MS-Paint cyan P.jade clouds so 3F matches the carved gilded lotus plaques!).
   const e = Math.min((w - 0.095) * BAY * H, (0.31 - Math.abs(v - 0.5)) * depth);
   if (e > 0) {
     if (e < 1.6) return bv < 0 ? mt(M.gold, 0.3 + face(k, 0) * 0.45, X, Y, 0.25, 1, 0) : mt(M.lacq, 0.2, X, Y, 0.3, 1, 0);
     const cl = cloudRun(bu + bay * 79, bv, 0.27 * depth, bay + 17);
     const up = cloudRun(bu + bay * 79, bv + 1.4, 0.27 * depth, bay + 17);
-    if (cl === 2) return up ? mt(M.gold, 0.32 + face(k, 0, 0, -0.4) * 0.48, X, Y, 0.25, 1, 0) : tn(P.jade, clamp(0.92 + (1 - k) * 0.06, 0, 1), X, Y, 0);
+    if (cl === 2) return up ? mt(M.gold, 0.32 + face(k, 0, 0, -0.4) * 0.48, X, Y, 0.25, 1, 0) : mt(M.lacq, 0.22, X, Y, 0.3, 1, 0);
     if (cl === 1) {
-      const shade = ((bay % 2) === 0 ? 0.52 : 0.58) + (1 - k) * 0.1 + (bv > 0 ? 0.1 : -0.04);
-      return tn(P.jade, clamp(shade, 0, 1), X, Y, 0);
+      const shade = 0.32 + face(k, 0, 0, bv > 0 ? 0.25 : -0.35) * 0.36 + ((bay % 2) === 0 ? 0.04 : -0.02);
+      return mt(M.wood, clamp(shade, 0.16, 0.84), X, Y, 0.25, 1, 0);
     }
-    return tn(P.jade, clamp(0.86 + (1 - k) * 0.1 + (bv < -0.18 * depth ? 0.06 : 0), 0, 1), X, Y, 0);
+    return mt(M.lacq, 0.24 + face(k, 0) * 0.18 + (bv < -0.18 * depth ? -0.05 : 0), X, Y, 0.22, 1, 0);
   }
   return mt(M.lacq, face(k, 0) * 0.42 + grain(lx, v * depth, 5121, false) * 0.06, X, Y, 0.15, 1, 0);
 }

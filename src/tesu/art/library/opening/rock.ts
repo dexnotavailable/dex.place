@@ -613,8 +613,9 @@ export function paintRock(c: PaintCtx, p: RockP): void {
                     t = depth < 1.2 / d ? 0.1 : ramp === P.earth ? 0.3 + 0.3 * u + (hash(x >> 1, y, seed) < 0.07 ? 0.25 : 0) : 0.5 + 0.3 * u;
                   } else {
                     if (hz > 0.08) {
-                      ramp = u > 0.62 ? P.pine : P.moss;
-                      t = depth < 1.2 / dcLip ? 0.34 + hz * 0.22 : u < 0.35 ? 0.44 + hz * 0.18 : u < 0.62 ? 0.58 + hz * 0.14 : 0.24 + hz * 0.2;
+                      // Round 82 (W-HUNT-82-04): Muted cool-sage distant wall grass lip (kills harsh flat lime bar on op.wall!)
+                      ramp = u > 0.28 ? P.pine : P.moss;
+                      t = depth < 1.2 / dcLip ? 0.56 + hz * 0.20 : u < 0.28 ? 0.66 + hz * 0.16 : 0.34 + u * 0.24 + hz * 0.16;
                     } else {
                       t = depth < 1.2 / dcLip ? 0.16 : u < 0.3 ? 0.28 : u < 0.62 ? 0.46 : 0.68;
                       if (d >= 0.5 && u > 0.3 && hash(x, Math.floor(y / 2), seed + 7) < 0.12) t -= 0.14;
@@ -855,7 +856,8 @@ export function bush(c: PaintCtx, x: number, y: number, r: number, seed: number,
   }
   parts.sort((a, b) => a[1] - b[1]);
   for (const [px, py, pr, i] of parts) {
-    clump(c, px, py, pr, P.moss.slice(1, 6), P.pine.slice(2), 0.34 + (py - (y - r)) / (r * 4), seed + i * 13, 0.78);
+    // Round 82 (W-HUNT-82-02): Muted alpine moss & pine tones on op.rock ledge bushes (kills neon-lime broccoli puffs at 24 H!)
+    clump(c, px, py, pr, P.moss.slice(3, 7), P.pine.slice(2), 0.46 + (py - (y - r)) / (r * 4), seed + i * 13, 0.78);
   }
 }
 
@@ -1148,6 +1150,8 @@ export interface ShoreP {
   end: number;
   /** Round 80 (W-HUNT-80-04): Skip procedural 3-shade blob bush when fine-1:1 NB3 west-shore-thicket replaces it. */
   noBush?: boolean;
+  /** Round 82 (W-HUNT-82-02): Omit blocky procedural front water chunks when NB3 `west-shore-water-rocks` replaces them. */
+  noFrontRocks?: boolean;
 }
 
 export const shore = definePainter<ShoreP>("op.shore", {
@@ -1323,10 +1327,12 @@ export const shore = definePainter<ShoreP>("op.shore", {
         }
       }
     }
-    // the nearer blocks standing in the water in front of the bank
-    limeChunk(c, B);
-    limeChunk(c, B2, [B]);
-    limeChunk(c, C);
+    // the nearer blocks standing in the water in front of the bank (skipped when NB3 `west-shore-water-rocks` replaces them!)
+    if (!p.noFrontRocks) {
+      limeChunk(c, B);
+      limeChunk(c, B2, [B]);
+      limeChunk(c, C);
+    }
     // (round 5, the critic: "loaves on one ruled base at y about 787") the blocks meet the water at
     // different heights: mud shelves heaped against their feet, each its own height and its own lit
     // lip, stepping down into the water, two of the blocks buried in them to well up their faces,
@@ -1378,16 +1384,18 @@ export const shore = definePainter<ShoreP>("op.shore", {
       }
     };
     // (Round 74 W-HUNT-74-05 #3) Start western toe shelf at x = -14 (not -120) so dry cliff rock stays clean
-    shelf(-14, e * 0.1, 12 + 4 * r(), seed + 71);
-    shelf(e * 0.22, e * 0.42, 17 + 4 * r(), seed + 72);
-    shelf(e * 0.5, e * 0.61, 8 + 3 * r(), seed + 73);
-    // stones half sunk in front, in a loose group: each a small chunk with its wet band and line
-    const stones: LimeChunk[] = [];
-    for (const [fx, fw, fh] of [[0.9, 15, 5], [0.97, 24, 7], [1.06, 9, 3], [1.13, 13, 4]] as const) {
-      const x0 = e * fx + (r() - 0.5) * 10;
-      stones.push({ x0, x1: x0 + fw * (0.8 + 0.4 * r()), top: -fh * (0.8 + 0.4 * r()), foot: 3, tilt: (r() - 0.5) * 0.12, z: 0.62 + 0.3 * r(), cap: r() < 0.5 ? 1.5 : 0, water: 0, seed: seed + 60 + Math.round(fx * 100) });
+    if (!p.noFrontRocks) {
+      shelf(-14, e * 0.1, 12 + 4 * r(), seed + 71);
+      shelf(e * 0.22, e * 0.42, 17 + 4 * r(), seed + 72);
+      shelf(e * 0.5, e * 0.61, 8 + 3 * r(), seed + 73);
+      // stones half sunk in front, in a loose group: each a small chunk with its wet band and line
+      const stones: LimeChunk[] = [];
+      for (const [fx, fw, fh] of [[0.9, 15, 5], [0.97, 24, 7], [1.06, 9, 3], [1.13, 13, 4]] as const) {
+        const x0 = e * fx + (r() - 0.5) * 10;
+        stones.push({ x0, x1: x0 + fw * (0.8 + 0.4 * r()), top: -fh * (0.8 + 0.4 * r()), foot: 3, tilt: (r() - 0.5) * 0.12, z: 0.62 + 0.3 * r(), cap: r() < 0.5 ? 1.5 : 0, water: 0, seed: seed + 60 + Math.round(fx * 100) });
+      }
+      for (const q of stones) limeChunk(c, q);
     }
-    for (const q of stones) limeChunk(c, q);
     // a branch of driftwood washed up against the near block: kinked, tapering, silvered on top,
     // its far end in the water; its shadow on the mud under it
     {

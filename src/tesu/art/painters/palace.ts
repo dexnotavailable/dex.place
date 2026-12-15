@@ -2249,10 +2249,11 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         const ct = clamp((ly - FRIEZE_END) / Math.max(1, BOT_MOLD - 6 - FRIEZE_END), 0, 1);
         const curveX = westCurveX(ct);
         if (lx < curveX) {
-          // draped dark-pine cliff vines hanging down from the concave stone arch soffit into open mist
+          // Round 82 (W-HUNT-82-07): Soft compact mossy leaf tufts tucked cleanly under concave stone arch soffit
+          // (replaces rigid vertical 1px-3px barcode icicle vines!)
           const vWave = vnoise(lx * 0.14, 17, 943);
-          const vLen = vWave > 0.58 && lx > 10 && lx < 154 ? (vWave - 0.58) * 92 : 0;
-          if (vLen > 5) {
+          const vLen = vWave > 0.64 && lx > 14 && lx < 150 ? (vWave - 0.64) * 38 : 0;
+          if (vLen > 4) {
             let lo = 0, hi = 1;
             for (let it = 0; it < 7; it++) {
               const mid = (lo + hi) * 0.5;
@@ -2261,8 +2262,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
             const archRimY = FRIEZE_END + ((lo + hi) * 0.5) * (BOT_MOLD - 6 - FRIEZE_END);
             if (ly > archRimY && ly < archRimY + vLen) {
               const prog = (ly - archRimY) / vLen;
-              const stem = Math.sin((lx + Math.sin(ly * 0.12) * 1.3) * 0.44);
-              if (stem > 0.26 + prog * 0.56) return vnoise(lx * 0.25, ly * 0.25, 949) > 0.58 ? P.pine[2]! : P.pine[4]!;
+              if (vnoise(lx * 0.24, ly * 0.22, 949) > 0.42 + prog * 0.42) return vnoise(lx * 0.25, ly * 0.25, 949) > 0.58 ? P.pine[2]! : P.pine[4]!;
             }
           }
           return 0;
@@ -2418,11 +2418,10 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         const underOpenArch = isArchOpen(aIdxM) && Math.abs(adxM - 15) < archR - 1;
         if (!underOpenArch && !isGroundedSpandrel) {
           const uMoss = vnoise(lx * 0.15, 29, 963);
-          const uLen = uMoss > 0.61 ? (uMoss - 0.61) * 52 : 0;
+          const uLen = uMoss > 0.66 ? (uMoss - 0.66) * 24 : 0;
           if (uLen > 3 && ly < D + uLen) {
             const prog = (ly - D) / uLen;
-            const stem = Math.sin((lx + Math.sin(ly * 0.15) * 1.1) * 0.48);
-            if (stem > 0.28 + prog * 0.58) return vnoise(lx * 0.28, ly * 0.28, 965) > 0.56 ? P.pine[2]! : P.pine[4]!;
+            if (vnoise(lx * 0.24, ly * 0.24, 965) > 0.44 + prog * 0.40) return vnoise(lx * 0.28, ly * 0.28, 965) > 0.56 ? P.pine[2]! : P.pine[4]!;
           }
         }
         return 0;
@@ -2438,28 +2437,27 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         const u = (lx - aL) / clearW;
         const archY = mainArchY(u);
         if (ly > archY) {
-          // Graceful alpine pine vines draping gently from the sweeping main stone arch soffit into open clouds
+          // Round 82 (W-HUNT-82-07): Compact organic moss clusters hugging arch soffit (kills rigid 1px barcode vines!)
           const vWave = vnoise(lx * 0.13, 31, 981);
-          const vLen = vWave > 0.60 ? (vWave - 0.60) * 86 : 0;
-          if (vLen > 5 && ly < archY + vLen) {
+          const vLen = vWave > 0.66 ? (vWave - 0.66) * 32 : 0;
+          if (vLen > 4 && ly < archY + vLen) {
             const prog = (ly - archY) / vLen;
-            const stem = Math.sin((lx + Math.sin(ly * 0.12) * 1.3) * 0.44);
-            if (stem > 0.28 + prog * 0.56) return vnoise(lx * 0.26, ly * 0.26, 983) > 0.58 ? P.pine[2]! : P.pine[4]!;
+            if (vnoise(lx * 0.22, ly * 0.22, 983) > 0.42 + prog * 0.44) return vnoise(lx * 0.26, ly * 0.26, 983) > 0.58 ? P.pine[2]! : P.pine[4]!;
           }
           return 0;
         }
         const dydx = (mainArchY(Math.min(0.999, u + 0.004)) - mainArchY(Math.max(0.001, u - 0.004))) / (0.008 * clearW);
         const normalScale = Math.max(0.50, 1 / Math.hypot(1, dydx));
         const perpDist = (archY - ly) * normalScale;
-        // Sculpted protruding trapezoidal keystone crowning the mid-span apex of the main bridge arch
+        // Round 82 (W-HUNT-82-07): Flush weathered cool-slate keystone strictly inside arch intrados (ly <= archY - 1.5,
+        // kills the stray bright-white triangular tooth hanging off the causeway arch underside at 405 H!)
         const midDx = Math.abs(lx - (aL + aR) * 0.5);
-        if (midDx < 12 && ly >= archY - 22 && ly <= archY + 2) {
-          const kt = clamp((ly - (archY - 22)) / 24, 0, 1);
-          const kw = 11.5 - kt * 2.6;
+        if (midDx < 11 && ly >= archY - 19 && ly <= archY - 1.5) {
+          const kt = clamp((ly - (archY - 19)) / 17.5, 0, 1);
+          const kw = 10.5 - kt * 2.2;
           if (midDx < kw) {
-            if (midDx > kw - 1.4 || ly < archY - 20.6 || ly > archY + 0.4) return P.karst[7]!;
-            if (ly < archY - 18.2) return P.stone[0]!;
-            return tone(WARM_STONE, clamp(0.30 + ((lx - (aL + aR) * 0.5) / kw) * 0.16 + kt * 0.14, 0.12, 0.90), x, y, 0.16);
+            if (midDx > kw - 1.4 || ly < archY - 17.6 || ly > archY - 2.8) return P.karst[7]!;
+            return tone(COOL_STONE, clamp(0.38 + ((lx - (aL + aR) * 0.5) / kw) * 0.14 + kt * 0.14, 0.22, 0.88), x, y, 0);
           }
         }
         // Continuous radial carved sandstone & limestone main arch voussoir ring (16px thick!)
@@ -2522,14 +2520,13 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
       const springY = archTop + archR;
       if (!nearPier && ly > archTop - 16 && ly < D && Math.abs(adx) < archR + 18) {
         const dA = ly < springY ? Math.hypot(adx, ly - springY) : Math.abs(adx);
-        // Sculpted protruding trapezoidal keystone crowning the top of each arch
-        if (ly >= archTop - 15 && ly <= archTop + 3) {
-          const kt = clamp((ly - (archTop - 15)) / 18, 0, 1);
-          const kw = 10.5 - kt * 2.4;
+        // Round 82 (W-HUNT-82-07): Flush cool-slate keystone strictly above archTop - 1 (kills bright white arch tooth!)
+        if (ly >= archTop - 14 && ly <= archTop - 1) {
+          const kt = clamp((ly - (archTop - 14)) / 13, 0, 1);
+          const kw = 10.0 - kt * 2.0;
           if (Math.abs(adx) < kw) {
-            if (Math.abs(adx) > kw - 1.3 || ly < archTop - 13.6 || ly > archTop + 1.6) return P.karst[7]!;
-            if (ly < archTop - 11.4) return P.stone[0]!;
-            return tone(WARM_STONE, clamp(0.32 + (adx / kw) * 0.18 + kt * 0.12, 0.12, 0.88), x, y, 0.20);
+            if (Math.abs(adx) > kw - 1.3 || ly < archTop - 12.6 || ly > archTop - 2.2) return P.karst[7]!;
+            return tone(COOL_STONE, clamp(0.38 + (adx / kw) * 0.14 + kt * 0.12, 0.22, 0.88), x, y, 0);
           }
         }
         // Carved projecting stone impost capitals on both piers at the arch springing line
@@ -2542,16 +2539,13 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         if (dA < archR) {
           const backDx = adx - 15, backSpringY = springY + 11, backR = archR - 1;
           const dBack = ly < backSpringY ? Math.hypot(backDx, ly - backSpringY) : Math.abs(backDx);
-          // Hanging dark-pine cliff ivy & moss tendrils draping continuously from the vault crown into open sky!
+          // Round 82 (W-HUNT-82-07): Compact organic moss clusters hugging arch vault crown (kills 1px barcode vines!)
           const vWave = vnoise((lx + archIdx * 37) * 0.16, 13, 967);
           const archCeilingY = Math.abs(adx) < archR ? springY - Math.sqrt(Math.max(0, archR * archR - adx * adx)) : springY;
-          const drapeLen = vWave > 0.56 ? (vWave - 0.56) * 82 : 0;
+          const drapeLen = vWave > 0.65 ? (vWave - 0.65) * 28 : 0;
           if (drapeLen > 4 && ly > archCeilingY && ly < archCeilingY + drapeLen) {
             const prog = (ly - archCeilingY) / drapeLen;
-            const sway = Math.sin(ly * 0.13 + archIdx) * 1.4;
-            const stem = Math.sin((lx + sway) * 0.42);
-            const widthThr = 0.24 + prog * 0.58;
-            if (stem > widthThr) {
+            if (vnoise(lx * 0.24, ly * 0.24, 971) > 0.42 + prog * 0.44) {
               const leaf = vnoise(lx * 0.26, ly * 0.26, 971);
               return leaf > 0.68 ? P.pine[2]! : leaf > 0.42 ? P.pine[3]! : P.pine[5]!;
             }

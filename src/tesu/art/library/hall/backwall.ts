@@ -479,7 +479,8 @@ function lintel(c: PaintCtx, p: BackWallP, lf: LitField): void {
       const ring = Math.floor(d / (0.11 * U));
       if (d < 0.07 * U) return mt(M.verm, lum(l) * 0.5, X, Y, 0.35, 1);
       if (ring % 2 === 0 && d < 0.5 * U) return mt(M.gold, lum(l) * 0.45, X, Y, 0.4, 1);
-      return tn(P.jade, clamp(0.8 + (1 - lum(l)) * 0.2, 0, 1), X, Y, 0.45);
+      // Round 82 (W-HUNT-82-05): Replace bright flat cyan P.jade 3F lintel fills with refined dark lacquer & wood
+      return mt(M.lacq, lum(l) * 0.55 + 0.08, X, Y, 0.25, 1);
     }
     // (hall loop round 1) each bay's panel its own: a long cartouche, a pair of small ones, a
     // painted cloud band, or a banner hung over it; the paint flaked off in places
@@ -502,8 +503,8 @@ function lintel(c: PaintCtx, p: BackWallP, lf: LitField): void {
       const bx = (k - cc) * 4.25 * U, by = (v - 0.5) * (y1 - y0);
       if (style < 0.4) {
         const cl = cloudRun(bx + 997, by, 0.2 * (y1 - y0), bi + 37);
-        if (cl === 2) return mt(M.gold, lum(l) * 0.85 + 0.15, X, Y, 0.15, 1);
-        if (cl === 1) return tn(P.jade, clamp(0.7 + (1 - lum(l)) * 0.14, 0, 1), X, Y, 0.45);
+        if (cl === 2) return mt(M.gold, lum(l) * 0.78 + 0.12, X, Y, 0.2, 1);
+        if (cl === 1) return mt(M.wood, lum(l) * 0.54 + 0.08, X, Y, 0.25, 1);
       } else {
         const d = Math.hypot(bx, by), a = Math.atan2(by, bx);
         const R = 0.22 * (y1 - y0);
@@ -519,10 +520,10 @@ function lintel(c: PaintCtx, p: BackWallP, lf: LitField): void {
     if (style >= 0.62 && k > 0.17 && k < 0.83) {
       const cl = cloudRun(lx, (v - 0.5) * (y1 - y0), 0.27 * (y1 - y0), bi + 31);
       if (cl === 2) return mt(M.gold, lum(l) * 0.55, X, Y, 0.3, 1);
-      if (cl === 1) return tn(P.jade, clamp(0.66 + (1 - lum(l)) * 0.14, 0, 1), X, Y, 0.45);
+      if (cl === 1) return mt(M.wood, lum(l) * 0.48 + 0.06, X, Y, 0.28, 1);
     }
     const worn = v > 0.78 && fbm(lx * 0.08, ly * 0.3, 83, 2) > 0.62;
-    return tn(P.jade, clamp(0.86 + (1 - lum(l)) * 0.14 + (worn ? 0.08 : 0), 0, 1), X, Y, 0.45);
+    return mt(M.lacq, lum(l) * 0.48 + 0.06 - (worn ? 0.06 : 0), X, Y, 0.25, 1);
   });
 }
 

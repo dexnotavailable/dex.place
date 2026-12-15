@@ -10,6 +10,9 @@ import { face as karstFace } from "../opening/face.ts";
 
 const H = 96;
 const SIDE = -1;
+/** Round 82 (W-HUNT-82-03): Exact cool weathered slate-limestone cavern ramp shared bit-for-bit with
+ *  `painters/shiraito.ts` `stairgallery` so ZERO grey-vs-brown vertical guillotine cuts across 176.0 H! */
+const KARST_CAVERN: Ramp = [P.karst[1]!, P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!, P.karst[8]!];
 
 // ---------------------------------------------------------------------------
 // The stair's last run (play): a recess cut along the stair, lined in ashlar where it passes the
@@ -189,7 +192,7 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
           return mt(M.stone, face(0.95, SIDE, edge ? (k < 2.2 ? -0.75 : 0.75) : 0, inY < 2.5 ? -0.5 : 0) * 0.86 + bTone + rough - damp, X, Y, 0.08, 1);
         }
       }
-      if (ly < top) return mt(M.stone, face(0.95, SIDE, 0, -0.8) * 0.85, X, Y, 0.1, 1);
+      if (ly < top) return mt(inMasonry ? M.stone : KARST_CAVERN, face(0.95, SIDE, 0, -0.8) * 0.85, X, Y, 0.1, 1, 0);
       if (ly > ty) {
         const k = ((lx % RUN) + RUN) % RUN;
         // the tread's lit nose along its top, the riser at its east end a step darker, wear on the tread's middle
@@ -197,7 +200,7 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
         const riser = k > RUN - 2.2;
         const worn = nose && k > 4 && k < 10 && fbm(lx * 0.4, 1.7, 23, 1) > 0.6 ? -0.12 : 0;
         const grainS = (fbm(lx * 0.2, ly * 0.2, 29, 2) - 0.5) * 0.14;
-        return mt(M.stone, nose ? 0.94 + worn : riser ? 0.36 : 0.52 - (ly - ty) * 0.025 + grainS, X, Y, 0.1, 1);
+        return mt(inMasonry ? M.stone : KARST_CAVERN, nose ? 0.94 + worn : riser ? 0.36 : 0.52 - (ly - ty) * 0.025 + grainS, X, Y, 0.1, 1, 0);
       }
       // inside: the back wall lit warm by the lanterns, darker toward the top
       const dCeil = ly - top;
@@ -260,12 +263,12 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       const inC = ((stY % 17) + 17) % 17;
       const bCol = Math.floor((lx + (course % 2) * 26) / 52);
       const inX = (((lx + (course % 2) * 26) % 52) + 52) % 52;
-      const seam = inC < 1.5 || (inX < 1.3 && hash(bCol, course, 47) > 0.38);
-      const ledgeLip = !seam && inC < 3.6 ? 0.14 : 0;
-      const blockTone = (hash(bCol, course, 53) - 0.5) * 0.18;
+      const seam = inC < 1.6 || (inX < 1.4 && hash(bCol, course, 47) > 0.35);
+      const ledgeLip = !seam && inC < 3.8 ? 0.22 : 0;
+      const blockTone = (hash(bCol, course, 53) - 0.5) * 0.26;
       const n = fbm(lx * 0.06, ly * 0.06, 13, 3);
-      const relief = seam ? 0.36 : clamp(0.56 + (n - 0.5) * 0.42 + blockTone + ledgeLip, 0.28, 0.96);
-      return mt(M.stone, glow * relief, X, Y, 0.46, 1);
+      const relief = seam ? 0.22 : clamp(0.60 + (n - 0.5) * 0.48 + blockTone + ledgeLip, 0.24, 1.0);
+      return mt(KARST_CAVERN, glow * relief, X, Y, 0.34, 1, 0);
     });
     // Sculpted timber-and-paper corridor hanging lanterns (skipped when live `court.stairlantern` sprites own them!)
     if (!p.noLanterns) {

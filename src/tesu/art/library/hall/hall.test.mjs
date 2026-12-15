@@ -2251,7 +2251,7 @@ test("Round 80 P60: NB3 Hall 1F exit doors & shoji alcove, 5 imperial stone lant
   }
   // 3. East Prow NB3 launch pine, West Shore NB3 thicket, Watchtower stay-wires east of 3rd Tunnel Torii (140.0 H), Shiraito falls plunge mist & Hoai Pho 4K lagoon spit
   assert.equal(w.sprites.find((s) => s.id === "court-east-launch-pine")?.hidden, true, "P60 legacy noodle-pine hidden");
-  assert.ok(w.sprites.find((s) => s.id === "court-east-launch-pine-art" && s.plane === "near"), "P60 NB3 East Prow launch pine wired");
+  assert.ok(w.sprites.find((s) => s.id === "court-east-launch-pine-art" && s.plane === "play"), "P60/P62 NB3 East Prow launch pine wired solidly on play plane");
   assert.ok(w.sprites.find((s) => s.id === "west-shore-thicket-art" && s.plane === "play"), "P60 NB3 West Shore thicket wired");
   const stayTop = w.sprites.find((s) => s.id === "watchtower-stay-top");
   const stayMid = w.sprites.find((s) => s.id === "watchtower-stay-mid");
@@ -2284,4 +2284,29 @@ test("Round 81 P61: Hall East Endwall shoji, Moon Gate NB3 transoms, 5 NB3 bench
   assert.ok(storeSrc.includes("dropStaleQueue("), "P61 TileStore exposes dropStaleQueue() for zero-hole teleports");
   const skySrc = readFileSync(new URL("../../../../site/motion/sky.ts", import.meta.url), "utf8");
   assert.ok(skySrc.includes("length: 48"), "P61 Home CTA lake uses smooth 48-step ramp (zero coarse 5-stop Bayer stripes)");
+});
+
+test("Round 82 P62: Play-plane East/West Court pines (0 cloud float), seamless 176H Prow Stair, NB3 Hall endwall windows/scroll, NB3 Kagami shore/spit, NB3 Prow Leap deck & warp prefetch guard", () => {
+  const w = buildWorld();
+  // 1. Both East Launch Pine & West Cliff Pine live on plane:'play' (zero 1.35x near-plane cloud detachment!)
+  const eastPine = w.sprites.find((s) => s.id === "court-east-launch-pine-art");
+  const westPine = w.sprites.find((s) => s.id === "court-west-cliff-pine-art");
+  assert.ok(eastPine && eastPine.plane === "play", "P62 court-east-launch-pine-art anchored solidly on play plane");
+  assert.ok(westPine && westPine.plane === "play" && westPine.p?.sets?.[0]?.base === "/art/parts/court-west-cliff-pine/", "P62 court-west-cliff-pine-art mounted on play plane");
+  for (const np of w.pieces.filter((p) => p.kind === "court.nearpine")) {
+    assert.ok((np.minLevel ?? 0) >= 99, "P62 legacy procedural court.nearpine retired via minLevel>=99");
+  }
+  // 2. NB3 Hall endwall kumiko windows (west + east), east Song Shanshui scroll & NB3 Prow Leap launch deck
+  assert.ok(w.sprites.find((s) => s.id === "hall-endwall-kumiko-win-w" && s.p?.sets?.[0]?.base === "/art/parts/hall-endwall-kumiko-win/"), "P62 Hall 1F west NB3 kumiko window wired");
+  assert.ok(w.sprites.find((s) => s.id === "hall-endwall-kumiko-win-e" && s.p?.sets?.[0]?.base === "/art/parts/hall-endwall-kumiko-win-e/"), "P62 Hall 1F/2F east NB3 kumiko window wired");
+  assert.ok(w.sprites.find((s) => s.id === "hall-east-ink-scroll-art" && s.p?.sets?.[0]?.base === "/art/parts/hall-east-ink-scroll/"), "P62 Hall 1F east NB3 Song Shanshui scroll wired");
+  assert.ok(w.sprites.find((s) => s.id === "court-leap-deck-art" && s.p?.sets?.[0]?.base === "/art/parts/court-leap-deck/"), "P62 Prize Court NB3 cantilevered launch deck wired");
+  assert.ok((w.pieces.find((p) => p.kind === "court.leap")?.minLevel ?? 0) >= 99, "P62 legacy procedural court.leap retired");
+  // 3. Kagami NB3 West Shore water rocks & Catch 100H mossy limestone spit + unified KARST_CAVERN & warpBurst guard
+  assert.ok(w.sprites.find((s) => s.id === "west-shore-water-rocks-art" && s.reflect === true), "P62 NB3 West Shore water rocks wired w/ live mirror reflection");
+  assert.ok(w.sprites.find((s) => s.id === "catch-fore-moss-spit-art" && s.plane === "near"), "P62 NB3 Catch foreground mossy limestone spit wired");
+  const prowSrc = readFileSync(new URL("./prow.ts", import.meta.url), "utf8");
+  assert.ok(prowSrc.includes("KARST_CAVERN"), "P62 court.stairrun shares cool KARST_CAVERN ramp across 176.0 H seam");
+  const gameSrc = readFileSync(new URL("../../../game.ts", import.meta.url), "utf8");
+  assert.ok(gameSrc.includes("this.warpBurst === 0"), "P62 post-teleport warpBurst suppresses off-screen prefetch until visible tiles paint");
 });

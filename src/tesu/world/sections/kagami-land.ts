@@ -32,7 +32,9 @@ export const NEAR_MASSES: MassSpec[] = [
   // play-west's bottom-right (1583..1920): a driftwood snag leaning out of a mud bar
   // (kagami9 round 1, the critic's W2-11: its mud bar read as one more raft, the stamp of the catch's
   // spit) lying half sunk in the shallows instead, no bar under it
-  { kind: "snag", x: 2150, w: 250, h: 88, lean: 0.55, sunk: true },
+  // Round 82 (W-HUNT-82-02): Retire procedural `snag` via levels:[99,99] (keeps exact NEAR_MASSES seed slot!)
+  // so Zhusha's mirror-lake reflection at Spawn 55.5 H stays 100% unobstructed!
+  { kind: "snag", x: 2150, w: 250, h: 88, lean: 0.55, sunk: true, levels: [99, 99] },
   { kind: "reeds", x: 2300, w: 120, h: 10, reed: 82, dense: 2.6 },
   // seen while walking: a reed and cattail bed on a mud bank, then a grassy knoll with a twig
   { kind: "reeds", x: 3000, w: 250, h: 30, reed: 112, dense: 3 },
@@ -55,7 +57,10 @@ export const NEAR_MASSES: MassSpec[] = [
   // (Round 11 G2 + Round 18 W2: shade 0.28, leaves 10 & embedded weathered cool-slate karst rock ledges/boulders
   // (`rocks: true`) give the bottom-left foreground bank rich striated limestone, sunlit moss relief & fern detail
   // matching Kagami's textured right shore while keeping its zone height & open-water bottom-edge share exact!)
-  { kind: "rise", x: 7130, w: 570, h: 168, peak: 0.42, bank: 0.42, levels: [0.9, 9], shade: 0.28, closed: true, leaves: 10, rocks: true },
+  // Round 82 (W-HUNT-82-02): Retire coarse procedural foreground `rise` at Catch 100 H via levels:[99,99]
+  // (keeps exact NEAR_MASSES seed slot!); crisp fine-1:1 NB3 `catch-fore-moss-spit` (with baked rippled P5
+  // cobalt-slate reflection!) mounts in its place below!
+  { kind: "rise", x: 7130, w: 570, h: 168, peak: 0.42, bank: 0.42, levels: [99, 99], shade: 0.28, closed: true, leaves: 10, rocks: true },
   // at the rise's inner foot, the pull-back's left (0..149), play-catch 434..654: a reed bed in the
   // water on a mud lump
   // (round 6, the critic's "reed bar": barely any mud under it, reeds standing in the shallows at
@@ -115,7 +120,9 @@ export const NEAR_MASSES: MassSpec[] = [
   // (kagami9 round 1, W2-1: its bank ran down only to the plate's 290 px and stopped on a flat bottom
   // across the postcard, y ~1040; now it runs off the bottom. Not at the TESU frame's 1/8, where it was a
   // dark blob on the waterline: the near shore below takes that frame's bottom.)
-  { kind: "rise", x: 5600, w: 1180, h: 195, peak: 0.1, bank: 0, crown: [0.5, 0.5], closed: true, shade: 0.3, levels: [0.3, 0.6], deep: 360 },
+  // Round 82 (W-HUNT-82-01): Retire giant flat dark-green 0.5x vista `rise` blob covering the jetty & open
+  // Kagami mirror lake via levels:[99,99] (keeps exact NEAR_MASSES seed slot!).
+  { kind: "rise", x: 5600, w: 1180, h: 195, peak: 0.1, bank: 0, crown: [0.5, 0.5], closed: true, shade: 0.3, levels: [99, 99], deep: 360 },
   // (kagami9 round 1, the critic's W2-1, the postcard tray: in the far frames the lake's surface ended
   // on one ruled line over the plateau's grey blocks, postcard y 994, x 160..1430; the descent at 0.54x
   // the same, y ~1005) the lake's nearest shore across that edge, a dark bank of bedded chunks with grass
@@ -158,6 +165,14 @@ export function kagamiNear(b: WorldBuilder): void {
     x: h(38) + 4290 / PLANES.near.rate, y: LAKE_Y + 4 / PLANES.near.rate,
     p: { sets: [{ level: 1.0, base: "/art/parts/midlake-moss-islet/" }], reach: 340 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3440,
+  });
+  // Round 82 (W-HUNT-82-02): Mount fine-1:1 NB3 mossy limestone & fern spit (w/ baked rippled P5 cobalt-slate
+  // reflection!) replacing coarse procedural Catch 100 H foreground `rise` at x=7130!
+  b.sprite({
+    id: "catch-fore-moss-spit-art", plane: "near", kind: "frames",
+    x: h(38) + 7380 / PLANES.near.rate, y: LAKE_Y + 26 / PLANES.near.rate,
+    p: { sets: [{ level: 1.0, base: "/art/parts/catch-fore-moss-spit/" }], reach: 480 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3441,
   });
   kagamiShallows(b);
 }
