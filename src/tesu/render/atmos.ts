@@ -540,13 +540,13 @@ void main() {
   float sBack = 1.0 / (2.0 + 1.0 / uZ - 1.0);
   float wlBack = uFeet.x > 0.0 ? uFeet.x : (uFocus.y + (uHz + denom * sBack - uFocus.y) * uLens);
   float sMid = 1.0 / (4.0 + 1.0 / uZ - 1.0);
-  float wlMid = uFocus.y + (uHz + denom * sMid - uFocus.y) * uLens;
+  float wlMid = uFeet.y > 0.0 ? uFeet.y : (uFocus.y + (uHz + denom * sMid - uFocus.y) * uLens);
   float activeWl = dPlay >= 0.0 ? wlPlay : (p.y >= wlBack ? wlBack : (p.y >= wlMid ? wlMid : uHz));
   float dLocal = max(0.0, p.y - activeWl);
-  // (Round 68) Multi-frequency natural noise-rippled water displacement: calm & crisp right at y = waterY,
-  // organically growing with distance below the waterline into horizontal pixel-quantized wave shimmer bands
-  float depthWave = mix(0.18, 1.0, smoothstep(2.0 * uCell, 34.0 * uCell, dLocal))
-                  * (1.0 + 0.44 * smoothstep(34.0 * uCell, 128.0 * uCell, dLocal));
+  // (Round 78 #1124) Zero vertical reflection jitter + smooth horizontal-only ripple shear starting at 0 at dLocal = 0:
+  // Keeps island/karst/piling reflections locked 0px solidly to their rock bases with ZERO up-and-down jumping.
+  float depthWave = smoothstep(1.0 * uCell, 32.0 * uCell, dLocal)
+                  * (1.0 + 0.42 * smoothstep(32.0 * uCell, 128.0 * uCell, dLocal));
   float nLow = vnoise(vec2(x3 * 0.011 + t * 0.045, zz * 0.055 - t * 0.03));
   float nMid = vnoise(vec2(x3 * 0.036 - t * 0.075, zz * 0.19 + t * 0.06));
   float nCap = vnoise(vec2(x3 * 0.095 + t * 0.14,  zz * 0.48 - t * 0.18)) - 0.5;
@@ -555,18 +555,11 @@ void main() {
   float wave2 = sin(zz * 0.56 - x3 * 0.058 + t * 1.62 + nMid * 4.2);
   float wave3 = sin(ph * 1.35 + nMid * 2.6) * 0.45 + nCap * 1.15;
   float waveMix = wave1 * 0.46 + wave2 * 0.34 + wave3 * 0.20;
-  float baseAmp = mix(1.55, 4.6, pow(k, 0.85)) * mix(1.28, 0.82, uStill);
+  float baseAmp = mix(1.45, 4.4, pow(k, 0.85)) * mix(1.24, 0.80, uStill);
   float amp = baseAmp * depthWave * (0.68 + 0.55 * ruff) * (1.0 + 0.45 * band) * mix(0.28, 1.0, zSoft) * mix(0.38, 1.0, rippleVis);
   float dx = floor(waveMix * amp / uCell + 0.5) * uCell;
-  float dyCalm = smoothstep(1.5 * uCell, 10.0 * uCell, dLocal);
-  float dy = floor((sin(zz * 0.28 - x3 * 0.02 + t * 1.05 + nLow * 2.5) * 0.28 * amp * dyCalm) / uCell + 0.5) * uCell;
-  // (kagami9 r1) the mirror wavers up and down too, in long soft swells fixed on the water, so a
-  // level edge in the mirror (a deck, a ledge) bends and breaks into the ripples instead of ruling a
-  // line across the lake; damped smoothly to 0 right at the waterline so objects never detach
-  if (uLook.y > 0.0) {
-    float sw = vnoise(vec2(x3 / 46.0 + t * 0.02, zz / 9.0)) * 0.65 + vnoise(vec2(x3 / 13.0 - t * 0.03, zz / 4.0)) * 0.35;
-    dy += floor((sw - 0.5) * 2.0 * uLook.y * smoothstep(0.35, 1.2, r) * (1.0 + band) * smoothstep(0.18, 0.55, uZ) * rippleVis * dyCalm + 0.5) * uCell;
-  }
+  // Lock vertical offset to 0.0 so calm/near-shore reflections NEVER jitter vertically while horizontal ripples shimmer smoothly.
+  float dy = 0.0;
   // (round 7) the contact: just under a background plane's waterline what stands on it holds its
   // reflection crisp (the ripples are smallest at the shore), to its own depth along the shore, so
   // where rock meets the water no ruled line of pale water runs under every block
@@ -826,16 +819,23 @@ void main() {
   }
   float rl = foot > 0.0 ? 1.0 : quant(rs, 5.0, dpc);
   vec3 c = mix(body, refl, rl);
-  // (Round 68 + Round 73 W-HUNT-73-04) Crisp shoreline capillary occlusion meniscus & sunlit sky-jade contact glint
-  // right at y = waterY where reflected islets (kagami-crag-pine-islet), pilings & rocks meet the water surface,
-  // plus subtle cool-jade underwater refraction caustics over Hoai Pho submerged causeway ford slabs.
-  if (dLocal < 4.5 * uCell && activeWl > uHz + 0.5 && a0 > 0.5 && wideK < 0.85) {
-    float menNoise = 0.62 + 0.38 * vnoise(vec2(x3 / 11.0 + t * 0.04, activeWl * 0.05));
-    float menAmt = (1.0 - smoothstep(0.0, 4.0 * uCell, dLocal)) * menNoise * (1.0 - wideK) * mix(0.38, 0.28, uStill);
-    vec3 menCol = mix(c * vec3(0.62, 0.72, 0.80), uDeep * 0.72, 0.35);
-    c = mix(c, menCol, quant(menAmt, 3.0, dpc));
+  // (Round 68 + Round 73 + Round 78 #1124) Smooth liquid shoreline entry: organically wobbling wet-rock
+  // submerged contact gradient (dLocal = 0..8.6 * uCell) + delicate translucent water-lap ripple highlight
+  // across back, mid & play planes so islands, karsts & pilings physically enter translucent water without a ruled cut.
+  if (dLocal < 9.5 * uCell && activeWl > uHz + 0.5 && a0 > 0.5 && wideK < 0.85) {
+    float menWobble = vnoise(vec2(x3 / 18.0 + t * 0.05, activeWl * 0.05)) * 0.62
+                    + vnoise(vec2(x3 / 6.5 - t * 0.09, activeWl * 0.11 + 2.3)) * 0.38;
+    float menReach = (3.8 + 4.8 * menWobble) * uCell;
+    float menAmt = (1.0 - smoothstep(0.0, menReach, dLocal)) * (0.68 + 0.32 * menWobble) * (1.0 - wideK) * mix(0.46, 0.36, uStill);
+    vec3 menCol = mix(c * vec3(0.56, 0.69, 0.79), uDeep * 0.68, 0.38);
+    c = mix(c, menCol, quant(menAmt, 5.0, dpc));
+    float lapY = (1.1 + 2.4 * menWobble) * uCell;
+    float lapBand = (1.0 - smoothstep(0.0, 1.9 * uCell, abs(dLocal - lapY)))
+                  * smoothstep(0.38, 0.78, vnoise(vec2(x3 / 12.0 + t * 0.11, activeWl * 0.09 + 6.1)))
+                  * (1.0 - wideK);
+    c = mix(c, mix(uShallow, uGlint, 0.52), lapBand * 0.24);
     if (dLocal < 1.8 * uCell) {
-      float menGlint = (1.0 - smoothstep(0.0, 1.8 * uCell, dLocal)) * smoothstep(0.62, 0.86, vnoise(vec2(x3 / 16.0 - t * 0.08, activeWl * 0.12 + 3.7))) * (1.0 - wideK);
+      float menGlint = (1.0 - smoothstep(0.0, 1.8 * uCell, dLocal)) * smoothstep(0.54, 0.84, vnoise(vec2(x3 / 15.0 - t * 0.08, activeWl * 0.12 + 3.7))) * (1.0 - wideK);
       c = mix(c, mix(uShallow, uGlint, 0.45), menGlint * 0.28);
     }
   }

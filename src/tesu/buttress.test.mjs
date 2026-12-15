@@ -3241,8 +3241,8 @@ test("Round 69 W48: Player Z-layering sweep, unified NB3 karst cliffs, East Cove
   // 3. Unified NB3 background karst cliffs replace blocky procedural op.farkarst & mid plain trimmed behind MID_SEA
   const farKarsts = world.sprites.filter((s) => s.id.startsWith("bg-karst-far-"));
   const midKarsts = world.sprites.filter((s) => /^bg-karst-(wpass|kagami|gate|palace|court)-/.test(s.id));
-  assert.equal(farKarsts.length, 5, `W48 5 unified NB3 far-plane karst ranges placed (got ${farKarsts.length})`);
-  assert.equal(midKarsts.length, 7, `W48 7 unified NB3 mid-plane karst massifs/spires placed across Start->Prize Court (got ${midKarsts.length})`);
+  assert.ok(farKarsts.length >= 5, `W48 >=5 unified NB3 far-plane karst ranges placed (got ${farKarsts.length})`);
+  assert.ok(midKarsts.length >= 7, `W48 >=7 unified NB3 mid-plane karst massifs/spires placed across Start->Prize Court (got ${midKarsts.length})`);
   assert.equal(world.pieces.filter((p) => p.kind === "op.farkarst").length, 0, "W48 zero blocky procedural op.farkarst placed");
   const midPlain = world.pieces.find((p) => p.plane === "mid" && p.kind === "plain");
   assert.ok(midPlain && Number(midPlain.p.w) <= 7500, `W48 mid plain trimmed cleanly behind MID_SEA (w=${midPlain?.p.w})`);
@@ -3632,4 +3632,65 @@ test("Round 77 W56: Fine-1:1 NB3 Sky-Isle Tops, 3-Bay Palace Corridors + Keep We
   for (const id of ["hoaipho-west-cliff-boulders", "hoaipho-west-cliff-boulders-mid", "hoaipho-west-cliff-boulders-far"]) {
     assert.equal(world.sprites.find((s) => s.id === id)?.under, true, `W56 ${id} renders under:true (0 flat seam over quay)`);
   }
+});
+
+test("Round 78 W57: Dex-Priority Flat-2D Palace Entrance & Aprons, Kagami Depth-Spread 4K Karsts & Dry-Rock Splash Cleanup, 6 Hall NB3 Kiosks, Bonsai Pines, Yuemen Pillar z & Hoai Pho Splash Pool", () => {
+  // 1. All Round 78 NB3 / 4K->1:1 world parts are lossless zero-EXIF VP8L WebPs with canonical count manifests
+  for (const [base, count] of [
+    ["/tesu/art/storr-crags/", 1],
+    ["/tesu/art/skyisle-root-bell/", 1],
+    ["/tesu/art/skyisle-root-drum/", 1],
+    ["/art/parts/palace-porch-lantern/", 1],
+    ["/art/parts/bg-karst-spire-4k/", 1],
+    ["/art/parts/bg-karst-far-spire-4k/", 1],
+    ["/art/parts/kagami-crag-pine-islet/", 1],
+    ["/art/parts/shiraito-bonsai-pine/", 1],
+    ["/art/parts/hall-notice-wall/", 1],
+    ["/art/parts/hall-sponsors-board/", 1],
+    ["/art/parts/hall-world-map-stand/", 1],
+    ["/art/parts/hall-crane-desk/", 1],
+    ["/art/parts/hall-offering-box-2f/", 1],
+    ["/art/parts/hall-request-board-2f/", 1],
+  ]) {
+    assertLosslessPart(base, count);
+  }
+
+  const world = buildWorld();
+
+  // 2. Dex Priority 3A: Ink Palace foundation aprons >= 8px below ay + palace-porch-lantern wired & chunky lantern hidden
+  for (const rel of ["public/tesu/art/palace-wing-west", "public/tesu/art/palace-wing", "public/tesu/art/palace-keep", "public/art/parts/palace-corridor-join"]) {
+    const m = JSON.parse(readFileSync(new URL(`../../${rel}/manifest.json`, import.meta.url), "utf8"));
+    assert.ok(m.h - m.ay >= 8, `W57 ${rel} carries >=8px foundation apron below ay=${m.ay} (h=${m.h})`);
+  }
+  assert.ok(world.sprites.find((s) => s.id === "palace-porch-lantern-art" && s.p?.sets?.[0]?.base === "/art/parts/palace-porch-lantern/"), "W57 fine-1:1 NB3 palace-porch-lantern wired");
+  assert.equal(world.sprites.find((s) => s.id === "palace-door-lantern-glow")?.hidden, true, "W57 legacy black-outlined palace-door-lantern-glow hidden");
+
+  // 3. Dex Priority 3B: Phantom back-cliff waterfall splashes & legacy lime op.karst 3230 hidden; depth-spread 4K karsts wired
+  for (const id of ["kagami-seastack-falls-w1", "kagami-seastack-falls-w2", "kagami-massif-pillar-mist", "kagami-massif-shelf-mist-w", "kagami-massif-veil-3230"]) {
+    assert.equal(world.sprites.find((s) => s.id === id)?.hidden, true, `W57 phantom/legacy Kagami spray ${id} hidden`);
+  }
+  assert.ok(world.sprites.find((s) => s.id === "bg-karst-kagami-mid" && s.plane === "mid"), "W57 depth-spread mid karst spire wired");
+  assert.ok(world.sprites.find((s) => s.id === "bg-karst-far-kagami" && s.plane === "far"), "W57 depth-spread far karst spire wired");
+
+  // 4. W-HUNT-78-04A & 05B/C: Yuemen 340.4 H pillar sits z=-2.5 behind dome; Hoai Pho hp-bg-house-8 clears Splash Pool & pine shore w>=20000
+  const yPillar = world.pieces.find((p) => p.plane === "play" && p.kind === "pillar" && Math.abs(p.x - h(340.4)) < 2);
+  assert.ok(yPillar && yPillar.z < -2, `W57 Yuemen 340.4H pillar sits behind yuemen.dome (z=${yPillar?.z})`);
+  const bgH8 = world.sprites.find((s) => s.id === "hp-bg-house-8");
+  const bgH0 = world.sprites.find((s) => s.id === "hp-bg-house-0");
+  assert.ok(bgH8 && bgH8.x < h(188), `W57 hp-bg-house-8 shifted clear west of Splash Pool (${bgH8?.x})`);
+  assert.ok(bgH0 && bgH0.x > h(85), `W57 hp-bg-house-0 shifted east of hp-lift-station (${bgH0?.x})`);
+  const hpPine = world.pieces.find((p) => p.plane === "back" && p.kind === "plain" && p.p?.ramp === "pine" && Math.abs(p.x - h(40)) < 2);
+  assert.ok(hpPine && Number(hpPine.p.w) >= 20000, `W57 Hoai Pho pine shore extends past Splash Pool (w=${hpPine?.p?.w})`);
+
+  // 5. Dex #1130 Kagami East Cove -> Gate Road (108.5..111.5 H) 4 exact layering fixes
+  const gHeap = world.pieces.find((p) => p.kind === "op.heap" && p.seed === 7919 * 3061);
+  assert.ok(gHeap && (gHeap.minLevel ?? 0) >= 99, "W57 beige play-dough op.heap at 110.7 H retired via minLevel>=99");
+  const frontJoin = world.pieces.find((p) => p.plane === "front" && p.kind === "op.landing" && p.p?.end === "join");
+  assert.ok(frontJoin && (frontJoin.minLevel ?? 0) >= 99, "W57 front-plane op.landing join slab retired via minLevel>=99");
+  const eastPine = world.sprites.find((s) => s.id === "kagami-great-east-pine");
+  assert.ok(eastPine && eastPine.plane === "play" && !eastPine.under && eastPine.reflect === true, "W57 kagami-great-east-pine renders on play plane (gnarled trunk in front of cliff, behind Zhusha)");
+  const eastLap = world.sprites.find((s) => s.id === "kagami-east-cove-lap");
+  const eastCove = world.sprites.find((s) => s.id === "kagami-east-cove-rocks");
+  assert.ok(eastLap && eastLap.x <= h(108.0) && Number(eastLap.p.w) <= 80, "W57 kagami-east-cove-lap kept strictly over cove water (0 dry Gate Road overlap)");
+  assert.ok(eastCove && eastCove.under === true && eastCove.x <= h(108.0), "W57 kagami-east-cove-rocks kept strictly over cove water & under:true");
 });

@@ -49,9 +49,11 @@ export function initOpening(opts: { reduced: MediaQueryList; world: () => Playab
   let track: Track1 | null = null;
   let trackIn = false;
   let breathTimer = 0;
+  let repeatCached: boolean | null = null;
   const wakeNow = (): void => {
     clearTimeout(breathTimer);
     breathTimer = 0;
+    if (repeatCached === null) repeatCached = readOpeningNote().seen > 0;
     if (audio || trackIn) return;
     audio = makeAudio();
     track = audio ? new Track1(audio, audio.destination) : null;
@@ -94,13 +96,14 @@ export function initOpening(opts: { reduced: MediaQueryList; world: () => Playab
     const way = (e as CustomEvent<EnterDetail>).detail?.way ?? "continue";
     const paperFrom = (e as CustomEvent<EnterDetail>).detail?.paper ?? null;
     if (audio && audio.state === "suspended") void audio.resume();
-    const c = new Conductor(audio, track, { doc: document, reduced: opts.reduced.matches, repeat: readOpeningNote().seen > 0, way, paperFrom });
+    const repeat = repeatCached ?? (readOpeningNote().seen > 0);
+    const c = new Conductor(audio, track, { doc: document, reduced: opts.reduced.matches, repeat, way, paperFrom });
     conductor = c;
     // (tools and checks read the running opening and the way in here)
     Object.assign(window, { __dexOpening: c, __dexWay: way });
+    root.classList.add("op-run", "op-cine");
     c.start();
     opts.world()?.play?.(c);
-    root.classList.add("op-run", "op-cine");
     c.onFrame = (T) => {
       if (T >= BEATS.her.drop1) root.classList.remove("op-cine");
     };

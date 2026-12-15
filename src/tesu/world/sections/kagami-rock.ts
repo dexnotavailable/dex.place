@@ -9,8 +9,8 @@ import { LAKE_Y, yOn } from "./common.ts";
 import { bg } from "./kagami-place.ts";
 import { PLANES, type Water, type WaterHold } from "../types.ts";
 
-/** Where the lake runs out against the east lip, the fallen blocks heaped in its shallows (front plane). */
-export const SCREE = { x: h(109.25), w: 140, deep: 128, h: 30 };
+/** Where the lake runs out against the east lip, the fallen blocks heaped in its shallows (front plane, kept strictly west of dry sloping Gate Road kerb!). */
+export const SCREE = { x: h(108.05), w: 92, deep: 128, h: 28 };
 /** The P5 limestone at the lake's east end (kagami-land.ts NEAR_MASSES, the low block at 9186): near art px of its west side. */
 const EAST_P5_WEST = h(38) * PLANES.near.rate + 9186;
 
@@ -51,7 +51,7 @@ export function kagamiRock(b: WorldBuilder): void {
     h(97), h(92), h(90.4), h(106), h(83), h(120),
     h(76), h(134), h(72.4), h(160), h(70.4), h(190), h(-10), h(190), h(-10), h(150), h(-10), h(110), h(-10), h(80), h(-10), h(68),
   ];
-  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(71.6), fadeH: h(8.5), water: h(62.6) - h(0), joinL: h(1), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
+  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(71.6), fadeH: h(8.5), water: h(62.6) - h(0), joinL: h(1), joinR: h(0.8), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
   // the west shore where the jetty leaves it (play-west): limestone steps going down from the
   // walk line to the water, mud and pebbles, sunk stones, a fallen trunk (in front of the rock;
   // the walk line itself is the rock's and stays exact)
@@ -186,19 +186,19 @@ export function kagamiRock(b: WorldBuilder): void {
   // stepped mossy shoreline boulders & ferns right at Kagami's east shore (front plane, side-view
   // cool-slate matching op.rock; zero baked water or vertical edge cuts; stays below road level so
   // Zhusha stays 100% visible walking onto Gate Road)
-  // Round 69 (W-HUNT-69-03 #1 + Dex #944): Move east cove boulders to `play` plane seated cleanly on LAKE_Y
-  // with `reflect: true` so Zhusha's boots stay unobstructed AND the entire mossy rock mound reflects cleanly in Kagami Lake!
+  // Round 69 (W-HUNT-69-03 #1) + Round 78 (#1130 item 3): Keep `kagami-east-cove-rocks` strictly WEST over actual cove water (`107.85 H`, `under: true`)
+  // and `kagami-east-cove-lap` (`107.90 H, w: 72`) over water only -> ZERO flat charcoal bar or cyan lap dashes on dry sloping Gate Road kerb/cliff!
   b.sprite({
-    id: "kagami-east-cove-rocks", plane: "play", kind: "frames",
-    x: h(108.65), y: LAKE_Y + 12,
+    id: "kagami-east-cove-rocks", plane: "play", under: true, kind: "frames",
+    x: h(107.85), y: LAKE_Y + 8,
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 450 },
     frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3029,
   });
-  // Round 55 W34: delicate translucent waterline meniscus softly hugging op.scree & east-cove boulders (0 chalk ovals, explicit seed -> 0 reseed!)
+  // Round 55 W34 + Round 78 (#1130 item 3): delicate translucent waterline meniscus strictly over east-cove water (0 dashes over dry Gate Road!)
   b.sprite({
     id: "kagami-east-cove-lap", plane: "front", kind: "sky.lapfoam",
-    x: h(109.20), y: LAKE_Y + 1,
-    p: { w: 112, amp: 2.0, cycle: 8 },
+    x: h(107.90), y: LAKE_Y + 1,
+    p: { w: 72, amp: 2.0, cycle: 8 },
     frames: 8, fps: 5, reflect: false, seed: 7919 * 3048,
   });
   // Round 63 W42: delicate translucent waterline meniscus softly hugging Kagami's submerged west-shore limestone steps (0 chalk ovals, explicit seed 7919 * 3059 -> 0 reseed!)

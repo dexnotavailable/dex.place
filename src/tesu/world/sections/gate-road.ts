@@ -102,9 +102,11 @@ export function gateRoad(b: WorldBuilder): void {
       bottom.push(x, y);
     }
     bottom.push(x0, yOn(pts, x0) + h(0.8));
-    b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "path", capH: 9, rough: 11, teeth: 0.45, veg: 0.65, fadeY: h(70), fadeH: h(8) }, { z: 0 });
+    // Round 78 (#1130 item 4 / Pass 3): Keep `{ z: 0 }` (arch-seam.test.mjs invariant) + `joinL: h(0.8)` & start roadA at JETTY_X1 + h(0.05) so brown cap never pokes under wooden jetty!
+    const isWestJoin = x0 < leap0;
+    b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "path", capH: 9, rough: 11, teeth: 0.45, veg: 0.65, fadeY: h(70), fadeH: h(8), ...(isWestJoin ? { joinL: h(0.8) } : {}) }, { z: 0 });
   };
-  band(roadA, JETTY_X1 - h(0.2), leap0);
+  band(roadA, JETTY_X1 + h(0.05), leap0);
   band(roadC, leap1, HALL_DOOR_X + h(0.4));
   // the leap's plank (its prayer-flag pole comes with the terrace furniture)
   b.piece("play", "op.plank", leap0 - h(0.3), yL, { w: leap1 - leap0 + h(0.6) }, { z: 2 });
@@ -297,11 +299,11 @@ export function gateRoad(b: WorldBuilder): void {
   b.piece("play", "cliffcorbel", h(111.50), yOn(ROAD, h(111.50)) + 28, { w: 122, h: 38, solid: true }, { z: 1.5, minLevel: 99, seed: 7919 * 6130 });
   b.piece("play", "cliffcorbel", h(131.65), yOn(ROAD, h(131.65)) + 24, { w: 104, h: 32, solid: true }, { z: 1.5, minLevel: 99, seed: 7919 * 6131 });
   seedAt(b, gatePineSeed0 + 2);
-  // (loop r028, Dex bug_01) wet limestone between the rope posts and behind the east pine's roots,
-  // so the west veil's foot ends on stone and spray, never a straight edge of lake
+  // Round 78 (#1130 item 1): Retire pale beige play-dough op.heap blobs (`minLevel: 99`, exact seed 7919 * 3061 preserved)
+  // that washed over Zhusha's boots, Great East Pine roots & Gate Road paving at 110.7 H!
   b.piece("play", "op.heap", h(110.7), yOn(ROAD, h(111.05)) + 5, {
     w: 70, plan: [[0, 0.3, 13, 0.35], [0.22, 0.6, 22, 0.55], [0.52, 0.84, 10, 0.8], [0.76, 1.04, 17, 0.45]], haze: 0.15,
-  }, { z: 0.5, seed: 7919 * 3061 });
+  }, { z: 0.5, minLevel: 99, seed: 7919 * 3061 });
   // (forecourt-bamboo moved to sections/palace.ts right after palace-terrace-seam so its grounded
   // mossy roots rest cleanly on the flagstone ledge while tucked behind palace-wing-w's eaves)
   // the viewing terrace: a stone bench and two water barrels, Zhusha small at the rail

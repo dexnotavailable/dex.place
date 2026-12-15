@@ -2153,52 +2153,95 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
       const lx = c.lx(x + 0.5);
       const ly = c.ly(y + 0.5) - topAt(lx);
       if (ly < 0 || ly > D + 58) return 0;
-      // 2a. Beveled limestone flagstone coping (0..14)
+      // 2a. Beveled weathered cool-slate flagstone coping (0..14) with chiseled arris & moss seams
       if (ly < COPE) {
-        if (ly < 2.0) return P.karst[0]!;
-        if (ly > COPE - 1.5) return P.karst[7]!;
+        if (ly < 1.8) return (hash(Math.floor(lx / 4), 1, 909) > 0.82) ? P.karst[1]! : P.karst[0]!;
+        if (ly > COPE - 1.5) return P.karst[8]!;
         const bi = Math.floor(lx / 54);
         const inB = ((lx % 54) + 54) % 54;
-        if (inB < 1.3) return P.karst[6]!;
-        const shift = (hash(bi, 1, 911) - 0.5) * 0.14;
-        const rough = (hash(Math.floor(lx / 3), Math.floor(ly / 2), 913) - 0.5) * 0.10;
-        return tone(COOL_STONE, clamp((ly < 6 ? 0.22 : 0.44) + shift + rough, 0.08, 0.90), x, y, 0);
+        if (inB < 1.4) return hash(bi, 2, 910) > 0.78 ? P.pine[4]! : P.karst[7]!;
+        const shift = (hash(bi, 1, 911) - 0.5) * 0.18;
+        const strata = (vnoise(lx * 0.09, ly * 0.28, 912) - 0.5) * 0.14;
+        const rough = (hash(Math.floor(lx / 2), Math.floor(ly / 2), 913) - 0.5) * 0.10;
+        const arris = inB < 3.0 ? -0.09 : inB > 51.5 ? 0.10 : 0;
+        return tone(COOL_STONE, clamp((ly < 5.5 ? 0.22 : 0.44) + shift + strata + rough + arris, 0.08, 0.92), x, y, 0);
       }
-      // 2b. Carved imperial stone frieze band (14..58)
+      // 2b. Round 78 (W-HUNT-78-06A): Sculpted high-relief imperial stone frieze band (14..58) matching `court-found.ts`
+      //     (beveled pilasters w/ capitals & plinths, recessed weathered panels, sunlit/undercut 3D seigaiha & lozenge medallions!)
       if (ly < FRIEZE_END) {
         const fv = (ly - COPE) / (FRIEZE_END - COPE);
-        if (fv < 0.08 || fv > 0.92) return fv < 0.08 ? P.karst[7]! : P.karst[2]!;
-        // projecting carved fluted stone pilasters every 224 px (crisp bevels, ZERO checkerboard dither!)
+        if (fv < 0.06) return P.karst[8]!; // crisp coping overhang shadow line
+        if (fv > 0.93) return P.karst[7]!;
+        if (fv > 0.86) return P.karst[1]!; // sunlit lower frieze sill lip
         const pilPer = 224;
         const inP = ((lx % pilPer) + pilPer) % pilPer;
         const pDist = Math.min(inP, pilPer - inP);
-        if (pDist < 14) {
-          if (pDist > 12.6) return P.karst[7]!;
-          const relP = inP < 14 ? inP : inP - pilPer; // -14..+14
-          if (relP < -10.5) return P.karst[1]!; // sunlit west bevel
-          if (relP > 10.5) return P.karst[4]!;  // shadowed east bevel
-          if (Math.abs(Math.abs(relP) - 4.5) < 1.3 && fv > 0.16 && fv < 0.84) return P.karst[3]!; // carved vertical flute
-          return P.karst[2]!;
+        const pGran = (vnoise(lx * 0.16, ly * 0.24, 914) - 0.5) * 0.14 + (hash(Math.floor(lx / 2), Math.floor(ly / 2), 915) - 0.5) * 0.08;
+        // Projecting carved fluted stone pilasters every 224 px w/ stepped abacus capital, plinth foot & weathered grain
+        if (pDist < 14.5) {
+          const relP = inP < 14.5 ? inP : inP - pilPer; // -14.5..+14.5
+          if (pDist > 13.0) return relP > 0 ? P.karst[8]! : P.karst[6]!;
+          if (fv < 0.20 || fv > 0.78) {
+            if (Math.abs(fv - 0.20) < 0.035 || Math.abs(fv - 0.78) < 0.035) return P.karst[7]!;
+            const capLit = (fv < 0.13 || fv > 0.82 ? -0.10 : 0.08) + (relP / 14.5) * 0.18;
+            return tone(COOL_STONE, clamp(0.32 + capLit + pGran, 0.10, 0.88), x, y, 0);
+          }
+          const fluteDist = Math.abs(Math.abs(relP) - 4.8);
+          if (fluteDist < 1.8) return relP < 0 ? (fluteDist < 0.8 ? P.karst[6]! : P.karst[4]!) : (fluteDist < 0.8 ? P.karst[5]! : P.karst[2]!);
+          const pilLit = relP < -9.5 ? -0.16 : relP > 9.5 ? 0.18 : (relP / 14.5) * 0.10;
+          return tone(COOL_STONE, clamp(0.34 + pilLit + pGran, 0.10, 0.90), x, y, 0);
         }
-        // carved stone seigaiha waves alternating with stepped key-fret medallions per panel
+        // Cast shadow trailing right of each pilaster & recessed carved panel molding frame
+        if (inP >= 14.5 && inP < 19.0) return tone(COOL_STONE, clamp(0.68 + pGran * 0.6, 0.48, 0.94), x, y, 0);
         const panelI = Math.floor(lx / pilPer);
-        const vy = (fv - 0.5) * (FRIEZE_END - COPE);
+        const panMarginX = Math.min(inP - 14.5, pilPer - 14.5 - inP);
+        const panMarginY = Math.min(ly - (COPE + 3), (FRIEZE_END - 6) - ly);
+        const inRecess = panMarginX > 5.5 && panMarginY > 4.2;
+        if (!inRecess) {
+          const isTopLeftLip = (inP - 14.5 <= 5.5) || (ly - (COPE + 3) <= 4.2);
+          const frameSh = isTopLeftLip ? 0.12 : -0.14;
+          return tone(COOL_STONE, clamp(0.44 + frameSh + pGran, 0.14, 0.90), x, y, 0);
+        }
+        // Subtle inner shadow along recessed frame edge
+        const frameShadow = (inP - 14.5 < 7.6 || ly - (COPE + 3) < 6.4) ? 0.16 : (pilPer - 14.5 - inP < 7.2 || (FRIEZE_END - 6) - ly < 5.8) ? -0.10 : 0;
+        const panelVar = (hash(panelI, 4, 916) - 0.5) * 0.12;
+        const vy = (fv - 0.47) * (FRIEZE_END - COPE);
         let relief = 0;
         if (panelI % 2 === 0) {
-          const wp = 34;
-          const wx = (((inP - 14) % wp) + wp) % wp - wp * 0.5;
-          const wd = Math.hypot(wx, vy - 10);
-          if (Math.abs(wd - 16) < 1.7 || Math.abs(wd - 10) < 1.5) relief = -0.18;
-          else if (Math.abs(wd - 17.6) < 1.2 || Math.abs(wd - 11.5) < 1.1) relief = 0.16;
+          // High-relief sculpted stone cloud-wave (`seigaiha`) medallions w/ sunlit upper-left bevel, shaded undercut & center pearl
+          const wp = 36;
+          const wx = (((inP - 18) % wp) + wp) % wp - wp * 0.5;
+          const wd = Math.hypot(wx, vy - 8.5);
+          const dirLit = (wx * 0.62 + (vy - 8.5) * 0.78) / Math.max(2, wd); // -1 sunlit top-left .. +1 shaded bot-right
+          if (wd < 3.4) {
+            relief = dirLit < 0 ? -0.24 : 0.20;
+          } else if (Math.abs(wd - 9.2) < 2.1 || Math.abs(wd - 15.6) < 2.2) {
+            const ringOff = Math.abs(wd - 9.2) < 2.1 ? wd - 9.2 : wd - 15.6;
+            relief = ringOff < -0.5 ? -0.22 + dirLit * 0.08 : ringOff > 0.6 ? 0.24 : dirLit * 0.16;
+          } else if (Math.abs(wd - 12.4) < 1.2 || Math.abs(wd - 18.2) < 1.1) {
+            relief = 0.22; // carved recessed shadow groove
+          }
         } else {
-          const fp = 38;
-          const fx = Math.abs((((inP - 14) % fp) + fp) % fp - fp * 0.5);
-          const dia = fx + Math.abs(vy);
-          if (Math.abs(dia - 12) < 1.6 || (Math.abs(vy) < 1.4 && fx > 12)) relief = -0.18;
-          else if (Math.abs(dia - 13.5) < 1.2) relief = 0.16;
+          // High-relief beveled 4-facet stone lozenge/ruyi medallions w/ sunlit upper-left facet, shaded lower-right facet & boss
+          const fp = 40;
+          const sx = (((inP - 18) % fp) + fp) % fp - fp * 0.5;
+          const fx = Math.abs(sx);
+          const dia = fx * 0.92 + Math.abs(vy) * 1.12;
+          if (dia < 5.5) {
+            relief = (sx + vy < 0) ? -0.26 : 0.22;
+          } else if (dia < 11.8) {
+            if (dia > 9.8) relief = (sx + vy < 0) ? -0.20 : 0.24;
+            else relief = (sx * 0.55 + vy * 0.85 < 0) ? -0.14 : 0.14;
+          } else if (dia < 14.0) {
+            relief = 0.26; // deep carved outer groove around medallion
+          } else if (Math.abs(vy) < 1.7 && fx > 13.5) {
+            relief = vy < 0 ? -0.18 : 0.20; // carved horizontal tie bar linking medallions
+          }
         }
-        const overhang = ly < COPE + 7 ? 0.16 : 0;
-        return tone(COOL_STONE, clamp(0.52 + relief + overhang, 0.16, 0.94), x, y, 0);
+        const overhang = ly < COPE + 8 ? 0.14 : 0;
+        const mossF = (ly < COPE + 7 || ly > FRIEZE_END - 9) && vnoise(lx * 0.24, ly * 0.24, 918) > 0.74;
+        if (mossF) return P.pine[4]!;
+        return tone(COOL_STONE, clamp(0.54 + relief + frameShadow + panelVar + overhang + pGran, 0.12, 0.96), x, y, 0);
       }
       // 2b2. Kumoji Station west cantilevered CONCAVE quarter-arch stone vault sweeping organically
       //      straight onto the top abacus capital of the west monolith abutment (clean stone intrados + vines, ZERO stray diagonal stick!)
@@ -2585,7 +2628,7 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
         }
         if (pdx >= 42 && pdx < 46) return P.karst[7]!;
       }
-      // 2f. Coursed weathered sandstone & cool karst ashlar wall + creeping dark-pine vines
+      // 2f. Round 78 (W-HUNT-78-06A): Weathered cool-slate imperial ashlar wall w/ stratified cleavage, chiseled pillow bevels & moss
       const vine = vnoise(lx * 0.018, 5, 929);
       if (vine > 0.64 && ly < FRIEZE_END + (vine - 0.64) * 320) {
         const strand = Math.sin(lx * 0.36 + Math.sin(ly * 0.08) * 1.5) > 0.34;
@@ -2604,13 +2647,23 @@ export const tsujiCauseway = definePainter<TsujiCausewayP>("tsuji.causeway", {
       const ox = (ri % 2) * (bw * 0.5);
       const bi = Math.floor((lx + ox) / bw);
       const inX = (((lx + ox) % bw) + bw) % bw;
-      if (inY < 1.5 || inX < 1.5) return hash(bi, ri, 941) > 0.75 ? P.pine[4]! : P.karst[7]!;
+      // Weathered stone mortar joints w/ organic chip variation & corner moss tufts (breaks rigid ruler grid!)
+      const chipJ = (vnoise(lx * 0.32, ly * 0.32, 939) - 0.5) * 0.65;
+      if (inY < 1.35 + chipJ || inX < 1.35 + chipJ) {
+        const nearCorner = inY < 5 && inX < 5;
+        if ((nearCorner && hash(bi, ri, 941) > 0.56) || hash(bi, ri, 941) > 0.78) return P.pine[4]!;
+        return hash(Math.floor(lx / 3), Math.floor(ly / 3), 942) > 0.52 ? P.karst[7]! : P.karst[6]!;
+      }
       const warmBlock = vnoise(bi * 0.45, ri * 0.55, 947) > 0.54;
-      const bTone = (hash(bi, ri, 953) - 0.5) * 0.26 + (hash(ri, 7, 955) - 0.5) * 0.12;
-      const bev = inY < 2.8 ? -0.09 : inX < 2.6 ? -0.06 : inX > bw - 2.6 ? 0.09 : 0;
-      const grain = (hash(Math.floor(lx / 3), Math.floor(ly / 3), 961) - 0.5) * 0.10;
+      const bTone = (hash(bi, ri, 953) - 0.5) * 0.28 + (hash(ri, 7, 955) - 0.5) * 0.12;
+      // Chiseled 3D pillow bevel (sunlit top & west arris, shaded bottom & east undercut)
+      const bev = inY < 3.0 ? -0.14 : inY > rowH - 2.6 ? 0.15 : inX < 2.8 ? -0.10 : inX > bw - 2.8 ? 0.14 : 0;
+      // Stratified horizontal karst cleavage + fine chisel micro-grain + occasional weathered hairline crack
+      const strata = (vnoise((lx + bi * 13) * 0.08, (ly + ri * 7) * 0.26, 959) - 0.5) * 0.16;
+      const chisel = (hash(Math.floor(lx / 2), Math.floor(ly / 2), 961) - 0.5) * 0.11;
+      const underFrieze = relY < 5.5 ? (5.5 - relY) * 0.04 : 0;
       const depthSh = clamp((ly - FRIEZE_END) / (D - FRIEZE_END) * 0.16, 0, 0.16);
-      return tone(warmBlock ? WARM_STONE : COOL_STONE, clamp(0.46 + bTone + bev + grain + depthSh, 0.14, 0.94), x, y, 0);
+      return tone(warmBlock ? WARM_STONE : COOL_STONE, clamp(0.46 + bTone + bev + strata + chisel + underFrieze + depthSh, 0.12, 0.96), x, y, 0);
     });
 
     // 3. Kumoji Station West Cantilevered Timber-and-Wrought-Iron Hoist & Bridge-Cradle Pulley Bracket!

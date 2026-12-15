@@ -292,6 +292,39 @@ export function nearStrip(src: PaperTexture, n = 3, seed = 29): PaperTexture {
 /** The whole paper up close (15 x 60): STRIP at 3x its detail (nearStrip), dissolved in while the lens has it. */
 export const STRIP_NEAR = nearStrip(STRIP, 3, 29);
 
+/** Pre-allocated scratch buffers for WorldPaper.draw() (zero per-frame array/tuple GC during the Ofuda fall). */
+const F_BUF: [number, number, number][] = Array.from({ length: 12 }, () => [0, 0, 0]);
+const ROW_W_BUF = new Float64Array(6);
+const SPINE_BUF: [number, number][] = Array.from({ length: 6 }, () => [0, 0]);
+const NRM_BUF: [number, number][] = Array.from({ length: 6 }, () => [0, 0]);
+const PROJ_BUF = new Float64Array(6);
+const INSET_BUF: [number, number][] = Array.from({ length: 6 }, () => [0, 0]);
+const ORDER_BUF = [0, 1, 2, 3, 4];
+const MID_BUF: [number, number] = [0, 0];
+const ORIGIN_BUF: [number, number] = [0, 0];
+const TI_A = [0, 0], TI_B = [1, 0], TI_C = [1, 0], TI_D = [0, 0];
+
+let paperWarmed = false;
+
+/**
+ * Eagerly warms STRIP_NEAR, V8 JIT paths for WorldPaper.draw()/tri()/quadShift(), and OUT Map capacity
+ * during boot/warm BEFORE openingSet() reports ready — eliminating any lazy first-frame spike on Continue click.
+ */
+export function warmPaper(): boolean {
+  if (paperWarmed) return true;
+  paperWarmed = true;
+  // Touch STRIP_NEAR texels so the 15x60 close-up texture is guaranteed resident.
+  if (STRIP_NEAR.front.length === 0) return false;
+  const wp = new WorldPaper(4);
+  wp.startFall();
+  wp.toWhole();
+  wp.turn(1);
+  const pose = wp.fall(0, 0, { x: -40, gust: 0.3 }, 1 / 60);
+  WorldPaper.draw(pose, (x, y) => [x + 320, y + 180], 0.5, false, () => {}, { h: 180, w: 1 }, 0);
+  OUT.clear();
+  return true;
+}
+
 type RGB = [number, number, number];
 
 const RGB01: RGB[] = COLORS.map((c) => [c[0] / 255, c[1] / 255, c[2] / 255]);
@@ -652,7 +685,15 @@ export class WorldPaper {
   static draw(pose: PaperPose, toFrame: (x: number, y: number) => [number, number], glint: number | null, reduced: boolean, put: (x: number, y: number, c: RGB, size: number) => void, lens?: { h: number; w: number }, flat = 0): void {
     // flat 0..1: its lit and shaded sides go to the texture's own colours (the clip's paper is flat; Dex 12-09)
     SHIFT_K = 1 - Math.max(0, Math.min(1, flat));
-    const F = pose.pts.map((q) => { const f = toFrame(q[0], q[1]); return [f[0], f[1], q[2]] as [number, number, number]; });
+    const F = F_BUF;
+    for (let i = 0; i < 12; i++) {
+      const q = pose.pts[i]!;
+      const f = toFrame(q[0], q[1]);
+      const dst = F[i]!;
+      dst[0] = f[0];
+      dst[1] = f[1];
+      dst[2] = q[2];
+    }
     // how many frame px an art px is here (small: a few frame px, its shaded side darkened so it reads as paper)
     const len0 = Math.hypot(F[10]![0] + F[11]![0] - F[0]![0] - F[1]![0], F[10]![1] + F[11]![1] - F[0]![1] - F[1]![1]) / 2;
     const T = pose.tex;
@@ -679,9 +720,16 @@ export class WorldPaper {
     // comes in with the turn rather than all at once after it. Past halfway the sun's rim light comes in the same way.
     const near = lensOn ? smooth01((effLens!.w - NEAR_FROM) / NEAR_OVER) : 0;
     const close = near > 0 && T === STRIP ? { to: STRIP_NEAR, share: near, rim: Math.max(0, (near - 0.5) / 0.5) } : undefined;
-    const m = F.reduce<[number, number]>((a, q) => [a[0] + q[0] / F.length, a[1] + q[1] / F.length], [0, 0]);
-    const o: [number, number] = B > 1 ? [Math.floor(m[0]), Math.floor(m[1])] : [0, 0];
-    for (const q of F) {
+    const m = MID_BUF;
+    let mx = 0, my = 0;
+    for (let i = 0; i < 12; i++) { mx += F[i]![0]; my += F[i]![1]; }
+    m[0] = mx / 12;
+    m[1] = my / 12;
+    const o = ORIGIN_BUF;
+    o[0] = B > 1 ? Math.floor(m[0]) : 0;
+    o[1] = B > 1 ? Math.floor(m[1]) : 0;
+    for (let i = 0; i < 12; i++) {
+      const q = F[i]!;
       q[0] = (m[0] + (q[0] - m[0]) * g - o[0]) / B;
       q[1] = (m[1] + (q[1] - m[1]) * g - o[1]) / B;
     }
@@ -693,16 +741,24 @@ export class WorldPaper {
     // the spine & edge-on ribbon floor: up close, whenever any segment turns edge-on or twists through zero width,
     // keep a continuous >= 2.6-cell (~8 screen px at B=3) solid 4-connected warm ivory+gold folded paper ribbon
     // (zero 1px dotted lines, zero bow-tie pinches, zero random dark dots at grazing angles!)
-    const midPt = (r: number): [number, number] => [(F[r * 2]![0] + F[r * 2 + 1]![0]) / 2, (F[r * 2]![1] + F[r * 2 + 1]![1]) / 2];
-    const rowW = Array.from({ length: SEG + 1 }, (_, r) => Math.hypot(F[r * 2 + 1]![0] - F[r * 2]![0], F[r * 2 + 1]![1] - F[r * 2]![1]));
-    const spinePts: [number, number][] = Array.from({ length: SEG + 1 }, (_, r) => midPt(r));
+    const rowW = ROW_W_BUF;
+    const spinePts = SPINE_BUF;
+    for (let r = 0; r <= SEG; r++) {
+      const a = F[r * 2]!, b = F[r * 2 + 1]!;
+      rowW[r] = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      spinePts[r]![0] = (a[0] + b[0]) * 0.5;
+      spinePts[r]![1] = (a[1] + b[1]) * 0.5;
+    }
     if (close) {
-      const nrm: [number, number][] = spinePts.map((_, r) => {
+      const nrm = NRM_BUF;
+      const proj = PROJ_BUF;
+      for (let r = 0; r <= SEG; r++) {
         const p0 = spinePts[Math.max(0, r - 1)]!, p1 = spinePts[Math.min(SEG, r + 1)]!;
         const tx = p1[0] - p0[0], ty = p1[1] - p0[1], tl = Math.hypot(tx, ty) || 1;
-        return [-ty / tl, tx / tl];
-      });
-      const proj = Array.from({ length: SEG + 1 }, (_, r) => (F[r * 2 + 1]![0] - F[r * 2]![0]) * nrm[r]![0] + (F[r * 2 + 1]![1] - F[r * 2]![1]) * nrm[r]![1]);
+        nrm[r]![0] = -ty / tl;
+        nrm[r]![1] = tx / tl;
+        proj[r] = (F[r * 2 + 1]![0] - F[r * 2]![0]) * nrm[r]![0] + (F[r * 2 + 1]![1] - F[r * 2]![1]) * nrm[r]![1];
+      }
       // continuous ~3-cell-wide (~9 screen px at B=3) warm ivory+gold+cinnabar ribbon wherever a segment is edge-on or twists
       const EDGE_HALF = 1.45;
       const chordX = spinePts[SEG]![0] - spinePts[0]![0], chordY = spinePts[SEG]![1] - spinePts[0]![1];
@@ -743,9 +799,15 @@ export class WorldPaper {
         }
       }
       // quiet interior 1px spine backup for wide segments (inset at tie/tip so 0 rogue pixels ever poke out)
-      const inset: [number, number][] = spinePts.map((pt) => [pt[0], pt[1]]);
-      inset[0] = [inset[0]![0] + (inset[1]![0] - inset[0]![0]) * 0.15, inset[0]![1] + (inset[1]![1] - inset[0]![1]) * 0.15];
-      inset[SEG] = [inset[SEG]![0] + (inset[SEG - 1]![0] - inset[SEG]![0]) * 0.15, inset[SEG]![1] + (inset[SEG - 1]![1] - inset[SEG]![1]) * 0.15];
+      const inset = INSET_BUF;
+      for (let r = 0; r <= SEG; r++) {
+        inset[r]![0] = spinePts[r]![0];
+        inset[r]![1] = spinePts[r]![1];
+      }
+      inset[0]![0] += (inset[1]![0] - inset[0]![0]) * 0.15;
+      inset[0]![1] += (inset[1]![1] - inset[0]![1]) * 0.15;
+      inset[SEG]![0] += (inset[SEG - 1]![0] - inset[SEG]![0]) * 0.15;
+      inset[SEG]![1] += (inset[SEG - 1]![1] - inset[SEG]![1]) * 0.15;
       let px = NaN, py = NaN;
       for (let r = 0; r <= SEG; r++) {
         const mx = Math.floor(inset[r]![0]), my = Math.floor(inset[r]![1]);
@@ -760,8 +822,11 @@ export class WorldPaper {
         px = mx; py = my;
       }
     }
-    const order = Array.from({ length: SEG }, (_, r) => r).sort((ra, rb) => zOf(F, ra) - zOf(F, rb));
-    for (const r of order) {
+    const order = ORDER_BUF;
+    for (let r = 0; r < SEG; r++) order[r] = r;
+    order.sort((ra, rb) => zOf(F, ra) - zOf(F, rb));
+    for (let oi = 0; oi < SEG; oi++) {
+      const r = order[oi]!;
       const a = r * 2, b = a + 1, c = a + 2, d = a + 3;
       const va = r / SEG, vc = (r + 1) / SEG;
       const segW = Math.max(rowW[r]!, rowW[r + 1]!);
@@ -771,8 +836,9 @@ export class WorldPaper {
       // unified per-quad lighting normal so the two triangles of a fluttering segment never split into a diagonal seam
       const qShift = quadShift(F, a, b, d, c, k);
       const borderBoost = !!close && segW < 13.8;
-      tri(F, a, b, d, [0, va], [1, va], [1, vc], k, T, set, pose.into, close, qShift, borderBoost);
-      tri(F, a, d, c, [0, va], [1, vc], [0, vc], k, T, set, pose.into, close, qShift, borderBoost);
+      TI_A[1] = va; TI_B[1] = va; TI_C[1] = vc; TI_D[1] = vc;
+      tri(F, a, b, d, TI_A, TI_B, TI_C, k, T, set, pose.into, close, qShift, borderBoost);
+      tri(F, a, d, c, TI_A, TI_C, TI_D, k, T, set, pose.into, close, qShift, borderBoost);
     }
     // the rim light: a texel of its silhouette's sunward side (nothing above it or to its left) two light steps up,
     // lit from inside its edge (nothing drawn outside it, no line art)

@@ -5,8 +5,10 @@
 // "tap for sound" chip. Reduced motion: the bars fade instead of sliding. It brings its own styles, so it
 // works in any document.
 
+import { BEATS } from "./beats.ts";
+
 const CSS = `
-.op { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+.op { position: fixed; inset: 0; z-index: 45; pointer-events: none; contain: layout style; }
 .op-bar { position: absolute; left: 0; right: 0; height: VAR_BARvh; background: #0c0912; will-change: transform; }
 .op-top { top: 0; border-bottom: 2px solid #8a5e14; }
 .op-bot { bottom: 0; display: flex; align-items: center; justify-content: center; border-top: 2px solid #8a5e14; }
@@ -32,6 +34,23 @@ const CSS = `
 }
 `;
 
+/**
+ * Pre-injects the opening overlay stylesheet once so clicking Continue never appends a <style> tag
+ * into document.head (which would force a full-document stylesheet recalc on the click frame).
+ */
+export function ensureOverlayStyle(doc: Document, barVh: number = BEATS.ui.bars.vh): void {
+  if (doc.getElementById("op-style") || !doc.head) return;
+  const st = doc.createElement("style");
+  st.id = "op-style";
+  st.textContent = CSS.replace("VAR_BAR", String(barVh));
+  doc.head.append(st);
+}
+
+if (typeof document !== "undefined") {
+  if (document.head) ensureOverlayStyle(document, BEATS.ui.bars.vh);
+  else document.addEventListener("DOMContentLoaded", () => ensureOverlayStyle(document, BEATS.ui.bars.vh), { once: true });
+}
+
 export class Overlay {
   readonly root: HTMLDivElement;
   private top: HTMLDivElement;
@@ -50,12 +69,7 @@ export class Overlay {
 
   constructor(doc: Document, opts: { reduced: boolean; barVh: number }) {
     this.reduced = opts.reduced;
-    if (!doc.getElementById("op-style")) {
-      const st = doc.createElement("style");
-      st.id = "op-style";
-      st.textContent = CSS.replace("VAR_BAR", String(opts.barVh));
-      doc.head.append(st);
-    }
+    ensureOverlayStyle(doc, opts.barVh);
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string): HTMLElementTagNameMap[K] => {
       const e = doc.createElement(tag);
       e.className = cls;

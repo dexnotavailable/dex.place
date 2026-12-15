@@ -69,53 +69,38 @@ export const canopy = definePainter<CanopyP>("canopy", {
       const rockR = p.pillarSpan ? p.pillarSpan[1] : p.w * 0.86;
       const drawStrut = (ax: number, ay: number, bx: number, by: number, rad: number): void => {
         const dx = bx - ax, dy = by - ay, l2 = Math.max(1, dx * dx + dy * dy);
-        // 1. Heavy Xuankong-Si diagonal weathered-cedar strut with forged bronze tie-straps
+        const dir = bx > ax ? 1 : -1;
+        // 1. Round 78 (W-HUNT-78-04B): Tight architectural wrought-iron & bronze cliff-mortise shoe hugging the strut
+        //    axis (zero floating pale-grey horizontal plate overhang, zero round-eye silhouette!)
+        const shW = Math.round(rad * 1.45 + 3), shH = Math.round(rad * 1.65 + 4);
+        rect(c, bx - shW - 2, by - shH - 2, bx + shW + 2, by + shH + 2, (x, y) => {
+          const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
+          const rx = (lx - bx) * dir, ry = ly - by;
+          // Recessed shadowed dark-slate rock pocket strictly along the embedded side (rx >= -rad*0.55)
+          const loX = -rad * 0.55 - (ry > 0 ? Math.min(2.2, ry * 0.25) : 0);
+          const hiX = rad * 1.15 - Math.abs(ry) * 0.22;
+          const halfY = rad * 1.25 - Math.max(0, -rx) * 0.28;
+          if (rx < loX || rx > hiX || Math.abs(ry) > halfY) return 0;
+          if (rx < loX + 1.3 || rx > hiX - 1.3 || Math.abs(ry) > halfY - 1.3) return P.karst[8]!;
+          // Forged dark-lacquer anchor collar strap w/ twin antique-bronze bolt heads securing the strut foot
+          if (rx > -1.0 && rx < 4.2 && Math.abs(ry) < halfY - 1.3) {
+            if (Math.abs(rx - 1.6) < 1.3 && Math.abs(Math.abs(ry) - rad * 0.65) < 1.3) return P.bronze[1]!;
+            return ry < 0 ? P.lacquer[2]! : P.lacquer[4]!;
+          }
+          return rx < 0 ? P.umber[5]! : P.karst[7]!;
+        });
+        // 2. Heavy Xuankong-Si diagonal weathered-cedar strut extending cleanly (t <= 0.99) into the rock socket
         rect(c, Math.min(ax, bx) - rad - 2, Math.min(ay, by) - rad - 2, Math.max(ax, bx) + rad + 2, Math.max(ay, by) + rad + 2, (x, y) => {
           const lx = c.lx(x + 0.5), ly = c.ly(y + 0.5);
           const t = clamp(((lx - ax) * dx + (ly - ay) * dy) / l2, 0, 1);
-          if (t > 0.94) return 0; // flat-cut foot slots cleanly inside the carved stone cliff corbel!
+          if (t > 0.99) return 0;
           const px = ax + dx * t, py = ay + dy * t;
           const dist = Math.hypot(lx - px, ly - py);
           if (dist > rad) return 0;
-          if (dist > rad - 1.45) return P.umber[5]!;
-          if (t < 0.11 || (t > 0.45 && t < 0.52) || t > 0.84) return dist < rad * 0.42 ? P.gold[1]! : P.bronze[2]!;
+          if (dist > rad - 1.45 || t > 0.95) return P.umber[5]!;
+          if (t < 0.11 || (t > 0.45 && t < 0.52) || t > 0.85) return dist < rad * 0.42 ? P.gold[1]! : P.bronze[2]!;
           const gr = (hash(Math.floor(t * 26), Math.floor(dist * 2), 639) - 0.5) * 0.14;
           return tone(P.timber, clamp((ly < py ? 0.28 : 0.64) + gr, 0.14, 0.92), x, y, 0.18);
-        });
-        // 2. Sculpted tapered Ogee stone-and-bronze cliff corbel console seated seamlessly into the karst rock wall
-        //    (curved stepped console tapering to a fractured rocky point below — ZERO boxy pale grey rectangle!)
-        const dir = bx > ax ? 1 : -1; // +1 west wing anchoring rightward, -1 east wing anchoring leftward
-        const corbelW = Math.round(rad * 2.1 + 7), corbelH = Math.round(rad * 3.1 + 12);
-        const sx = bx + dir * 2, sy = by - Math.round(rad * 0.8);
-        rect(c, sx - corbelW, sy - 4, sx + corbelW, sy + corbelH + 4, (x, y) => {
-          const lx = c.lx(x + 0.5) - sx, ly = c.ly(y + 0.5) - sy;
-          const v = ly / Math.max(1, corbelH);
-          if (v < 0 || v > 1) return 0;
-          // asymmetric carved corbel bracket silhouette: wide top stone cap & bronze clamp, stepped S-curve console narrowing into cliff rock
-          const backEdge = dir > 0 ? corbelW * (0.62 - v * 0.22) : -corbelW * (0.62 - v * 0.22);
-          const frontReach = v < 0.22 ? corbelW * 0.82 : v < 0.48 ? corbelW * (0.82 - (v - 0.22) * 1.45) : corbelW * Math.max(0.06, 0.44 * (1 - (v - 0.48) / 0.52));
-          const frontEdge = -dir * frontReach;
-          const xMin = Math.min(frontEdge, backEdge), xMax = Math.max(frontEdge, backEdge);
-          // organic feathered cliff-rock edge along the embedded back/bottom side so it fuses into the karst wall!
-          const wob = (hash(Math.floor(ly / 3), dir > 0 ? 1 : 2, 647) - 0.5) * 3.2;
-          const lo = xMin + (dir < 0 ? wob : 0), hi = xMax + (dir > 0 ? wob : 0);
-          if (lx < lo || lx > hi) return 0;
-          // open recessed mortise pocket on the upper front face so the cedar strut literally slots into stone
-          const distFront = dir > 0 ? lx - lo : hi - lx;
-          const distBack = dir > 0 ? hi - lx : lx - lo;
-          if (v > 0.14 && v < 0.42 && distFront < 5.5) return P.karst[8]!;
-          // crisp dark weathered outline on the projecting front profile; soft karst fade into rock on the embedded back
-          if (distFront < 1.35 || v < 0.06 || v > 0.94) return P.karst[8]!;
-          if (distBack < 1.8) return P.karst[7]!;
-          // carved bronze bolt strap & sunlit stone cornice molding crowning the corbel head
-          if (v < 0.16) return distFront < 4 ? P.stone[2]! : tone(P.karst, 0.36 + (dir > 0 ? 0.10 : -0.06), x, y, 0.18);
-          if (v >= 0.16 && v < 0.25 && distFront > 4.5 && distFront < 10.5) return distFront < 7.2 ? P.bronze[2]! : P.lacquer[4]!;
-          // recessed carved console step shadow at mid-corbel
-          if (Math.abs(v - 0.48) < 0.05) return P.karst[7]!;
-          if (v > 0.58 && hash(Math.floor(x / 2), Math.floor(y / 2), 641) > 0.54) return P.pine[3]!;
-          const gr = (hash(Math.floor(x / 2), Math.floor(y / 2), 643) - 0.5) * 0.20;
-          const sideLit = (dir > 0 ? -0.06 : 0.12) + (distFront / Math.max(4, hi - lo)) * 0.24;
-          return tone(P.karst, clamp(0.46 + sideLit + v * 0.28 + gr, 0.24, 0.94), x, y, 0.18);
         });
       };
       // heavy cantilevered Xuankong-Si diagonal cliff struts pinning west & east gallery wings solidly into the rock monolith

@@ -2178,3 +2178,21 @@ test("Round 77 P57: Ink Palace op.palace retired, corridor-join welds, shrine be
   const shSumMan = JSON.parse(readFileSync(fileURLToPath(new URL("../../../../../public/art/parts/tsuji-bell-shrine-summit/manifest.json", import.meta.url)), "utf8"));
   assert.ok(shSumMan.h - shSumMan.ay >= 80, `P57 tsuji-bell-shrine-summit carries >=80px cantilevered corbel arch below ay=${shSumMan.ay} (h=${shSumMan.h})`);
 });
+
+test("Round 78 P58: All 6 Hall 1F/2F NB3 Service Kiosks wired & legacy procedural kiosks retired cleanly", () => {
+  const w = buildWorld();
+  for (const [id, base] of [
+    ["hall-notice-wall-art", "/art/parts/hall-notice-wall/"],
+    ["hall-sponsors-board-art", "/art/parts/hall-sponsors-board/"],
+    ["hall-world-map-stand-art", "/art/parts/hall-world-map-stand/"],
+    ["hall-crane-desk-art", "/art/parts/hall-crane-desk/"],
+    ["hall-offering-box-2f-art", "/art/parts/hall-offering-box-2f/"],
+    ["hall-request-board-2f-art", "/art/parts/hall-request-board-2f/"],
+  ]) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.p?.sets?.[0]?.base === base, `P58 ${id} wired to ${base}`);
+  }
+  for (const id of ["hall-notice-life", "hall-ranking-life", "hall-map-life", "hall-crane-life", "hall-lamp-crane-glow", "hall-offering-2f-life", "hall-reqboard-life"]) {
+    assert.equal(w.sprites.find((s) => s.id === id)?.hidden, true, `P58 legacy overlay ${id} hidden for NB3 Hall kiosk`);
+  }
+});

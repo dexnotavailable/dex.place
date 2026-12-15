@@ -175,8 +175,12 @@ export class Conductor implements OpeningLink {
     if (this.started) return;
     this.started = true;
     this.pressAt = performance.now();
-    const n = readOpeningNote();
-    writeOpeningNote({ seen: n.seen + 1, completed: false });
+    // Defer synchronous localStorage read/write well past the Click-to-Ofuda transition so frames stay <16ms.
+    this.win.setTimeout(() => {
+      if (this.finished) return;
+      const n = readOpeningNote();
+      writeOpeningNote({ seen: n.seen + 1, completed: false });
+    }, 2500);
     const ctx = this.ctx, track = this.track;
     if (ctx && track?.a && !track.failed) {
       if (ctx.state !== "running") void ctx.resume();
@@ -184,7 +188,8 @@ export class Conductor implements OpeningLink {
       track.play(t0, this.from);
       this.duckUnderVoice(t0, this.from);
       this.clock.anchor(t0, this.from);
-      void track.loadB();
+      // Track 1 Part B is not needed until ~25+ s in: defer its multi-MB fetch + decodeAudioData well past the fall start.
+      this.win.setTimeout(() => { if (!this.finished && !this.overlayDone) void track.loadB(); }, 5000);
       // the context refuses to run: the page clock, and a chip to allow sound
       this.win.setTimeout(() => {
         if (ctx.state === "running" || this.finished || this.clock.mode === "page") return;

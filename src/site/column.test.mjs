@@ -564,7 +564,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(defer, /if \(visible\.length\)/);
   const sky = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
   assert.match(sky, /skyRamp\(120\)\.slice\(20\)/);
-  assert.match(sky, /export \{ prewarmHeroSky \}/);
+  assert.match(sky, /export \{ premountWindowBackdrops, prewarmHeroSky \}/);
   // Round 9 guards: instant #projects hero sky prewarm + synchronous RAM paint (0 mid-scroll fetches),
   // 2560p Gallery upper-sky Shinkai cirrus/cumulus banks, and urgent #world mount on Navbar/Projects clicks
   const mainSrc = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
@@ -747,7 +747,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   assert.match(winSrc, /arch: "\/art\/site\/rock-gorge-bridge\/00\.webp"/);
   assert.match(winSrc, /function pieceScaleMul\(/);
   assert.match(winSrc, /img: ART\.terraceW, scale: 0\.16, fit: 0\.14, x: 0\.46, dx: -156/);
-  assert.match(winSrc, /img: ART\.terraceE, scale: 0\.25, fit: 0\.18, x: 0\.50, dx: 246/);
+  assert.match(winSrc, /img: ART\.terraceE, scale: 0\.16, fit: 0\.14, x: 0\.50, dx: 156/);
   assert.match(pl, /const LIGHT_COLORS:/);
   assert.match(col, /const onLight = inSlot && !drift;/);
   const compCss = readFileSync(new URL("./styles/components.css", import.meta.url), "utf8");
@@ -1770,11 +1770,9 @@ test("Round 71 ST53: clipped palace/door terraces, Math.min Walker hooves, isles
   const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
   const { SCENES, framed } = await import("./motion/windows.ts");
 
-  // S-HUNT-71-02: palace & door terraces clip cleanly inside mistbanks (zero mossy V-teeth)
-  for (const id of ["palace", "door"]) {
-    const terraces = [...SCENES[id].pieces, ...(SCENES[id].wide?.pieces ?? [])].filter((p) => p.img?.includes("palace-terrace-"));
-    assert.ok(terraces.length >= 6 && terraces.every((t) => typeof t.clipY === "number" && t.clipY < 0.90), `SCENES.${id} terraces define clipY < 0.90`);
-  }
+  // S-HUNT-71-02 -> S-HUNT-78-03: palace terraces clip cleanly inside mistbanks (SCENES.door now uses standalone palace-door-pavilion-fine without vestigial terraces)
+  const terraces = [...SCENES.palace.pieces, ...(SCENES.palace.wide?.pieces ?? [])].filter((p) => p.img?.includes("palace-terrace-"));
+  assert.ok(terraces.length >= 6 && terraces.every((t) => typeof t.clipY === "number" && t.clipY < 0.90), "SCENES.palace terraces define clipY < 0.90");
 
   // S-HUNT-71-03 & S-HUNT-71-04: lake translucent mist + compactIsle<=240 clamped 0.28..0.31; isles wide Bell y=0.34 + centered subpage framed()
   assert.equal(SCENES.lake.mist?.alpha, 0.52, "SCENES.lake mist uses translucent 0.52 alpha");
@@ -1843,8 +1841,8 @@ test("Round 72 ST55: pure-GPU rasterImgArt (0 getImageData), scroll-deferred nea
   // S-HUNT-72-04: opaque mistBand layered AFTER terraces & duskPine + clipY on pine karstSpires + 5 overlapping mistbanks
   assert.equal(SCENES.palace.mist?.before, 6, "SCENES.palace mist draws over tall terraces");
   assert.equal(SCENES.palace.wide?.mist?.before, 10, "SCENES.palace.wide mist draws over all 7 terraces");
-  assert.equal(SCENES.door.mist?.before, 4, "SCENES.door mist draws over tall terraces");
-  assert.equal(SCENES.door.wide?.mist?.before, 7, "SCENES.door.wide mist draws over all 5 terraces");
+  assert.equal(SCENES.door.mist?.before, 1, "SCENES.door mist draws directly behind standalone pavilion");
+  assert.equal(SCENES.door.wide?.mist?.before, 2, "SCENES.door.wide mist draws directly behind standalone pavilion");
   assert.equal(SCENES.pine.mist?.before, 5, "SCENES.pine mist draws over karstSpires & duskPine");
   assert.ok((SCENES.pine.pieces.find((p) => p.img?.includes("bg-karst-spires-a"))?.clipY ?? 1) <= 0.87, "SCENES.pine karstSpires clips 3px bottom bar");
   assert.equal(SCENES.palace.wide?.pieces.filter((p) => p.kind === "op.mistbank").length, 5);
@@ -2173,12 +2171,13 @@ test("Round 77 ST66: Sky-Isle top/root overlap alignment (ay 0.84 over 0.06 & sk
     for (const pcs of [sc.pieces, sc.wide?.pieces ?? []]) {
       for (const p of pcs) {
         if (p.img?.includes("skyisle-root-")) assert.equal(p.ay, 0.06, `${p.img} ay=0.06`);
-        if (p.img?.includes("skyisle-bell-top") || p.img?.includes("skyisle-drum-top")) assert.equal(p.ay, 0.84, `${p.img} ay=0.84`);
+        if (p.img?.includes("skyisle-bell-top")) assert.equal(p.ay, 0.78, `${p.img} ay=0.78`);
+        if (p.img?.includes("skyisle-drum-top")) assert.equal(p.ay, 0.84, `${p.img} ay=0.84`);
       }
     }
   }
   assert.match(skyTs, /dy - dTopC\.height \+ Math\.round\(12 \* dScale\)/);
-  assert.match(skyTs, /iy - topC\.height \+ Math\.round\(12 \* bScale\)/);
+  assert.match(skyTs, /iy - topC\.height \+ Math\.round\(16 \* bScale\)/);
 
   // S-HUNT-77-05: moving frame() never full-paints unseen windows; unseen backdrop skips reflection canvas; startWarmArt pauses while wheeling
   assert.match(winTs, /const needPaint = live\.filter\(\(w\) => w\.plan === null \|\| \(w\.seen && w\.dirty\)\);/);
@@ -2190,9 +2189,93 @@ test("Round 77 ST66: Sky-Isle top/root overlap alignment (ay 0.84 over 0.06 & sk
   const kag = projects.find((p) => p.id === "dex-place")?.art.backdrop;
   assert.equal(kag?.w, 1600);
   assert.equal(kag?.h, 900);
-  assert.equal(kag?.pos, "50% 30%");
+  assert.equal(kag?.pos, "46% 4%");
   const kagBuf = readFileSync(new URL("../../public/site/cards/dex-place/kagami-shot.webp", import.meta.url));
   assert.ok(kagBuf.length <= 240 * 1024, `kagami-shot.webp ${Math.round(kagBuf.length / 1024)} KiB exceeds 240 KiB`);
   assert.equal(kagBuf.subarray(12, 16).toString("ascii"), "VP8 ");
   for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!kagBuf.includes(Buffer.from(tag)), `kagami-shot.webp has 0 ${tag}`);
+});
+
+test("Round 78 ST67: Bell Sky Palace ay=0.78 / +16px tuck, SCENES.door vestigial terrace removal (0 ghost wires) & kagami-shot pos 46% 4% full Sky Palace + Walker framing", async () => {
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  const { SCENES } = await import("./motion/windows.ts");
+  const { projects } = await import("./data/projects.ts");
+
+  // S-HUNT-78-02: Bell Sky Palace tucked to ay=0.78 in windows.ts & +16px in sky.ts
+  for (const sc of [SCENES.sky, SCENES.isles, SCENES.lake]) {
+    for (const pcs of [sc.pieces, sc.wide?.pieces ?? []]) {
+      for (const p of pcs) {
+        if (p.img?.includes("skyisle-bell-top")) assert.equal(p.ay, 0.78);
+      }
+    }
+  }
+  assert.match(skyTs, /iy - topC\.height \+ Math\.round\(16 \* bScale\)/);
+
+  // S-HUNT-78-03: SCENES.door & .wide drop all vestigial palace-terrace-* pieces behind palace-door-pavilion-fine
+  for (const pcs of [SCENES.door.pieces, SCENES.door.wide?.pieces ?? []]) {
+    assert.ok(!pcs.some((p) => p.img?.includes("palace-terrace-")), "SCENES.door has 0 vestigial palace-terrace-* pieces");
+  }
+  assert.equal(SCENES.door.mist?.before, 1);
+  assert.equal(SCENES.door.wide?.mist?.before, 2);
+
+  // S-HUNT-78-04: kagami-shot.webp pos frames open sky above Sky Palaces & full Giant Walker bonsai crown
+  assert.equal(projects.find((p) => p.id === "dex-place")?.art.backdrop?.pos, "46% 4%");
+});
+
+test("Round 78 ST68: retiredDocPage project-tone parity (/docs/dexcode/ yellow+window, /docs/installing-dexclient/ mint+download) & calm premountWindowBackdrops at y=0", async () => {
+  const mainTs = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+  const { retiredDocPage } = await import("./render/docs.ts");
+  const { RETIRED_DOCS } = await import("./data/docs.ts");
+
+  // S-HUNT-78-05A: retired doc stubs inherit their retired project's tone & icon from DOC_GROUPS
+  const emptyContent = { docs: [], posts: [], gallery: [] };
+  const dcHtml = retiredDocPage(emptyContent, RETIRED_DOCS.find((r) => r.slug === "dexcode"));
+  const clHtml = retiredDocPage(emptyContent, RETIRED_DOCS.find((r) => r.slug === "installing-dexclient"));
+  assert.match(dcHtml, /sh--yellow[\s\S]*?tile--yellow/);
+  assert.match(clHtml, /sh--mint[\s\S]*?tile--mint/);
+
+  // S-HUNT-78-05B: calm hidden backdrop canvas premount at y=0 reused cleanly by initWindows (0 duplicate canvases, scroll-guarded)
+  assert.match(winTs, /export function premountWindowBackdrops\(\): void \{\s*if \(document\.documentElement\.hasAttribute\("data-moving"\) \|\| isScrolling\(260\)\) return;/);
+  assert.match(winTs, /const cv = el\.querySelector<HTMLCanvasElement>\(":scope > canvas"\) \?\? document\.createElement\("canvas"\);/);
+  assert.match(skyTs, /export \{ premountWindowBackdrops, prewarmHeroSky \};/);
+  assert.match(mainTs, /const runPremount = \(\): void => \{\s*if \(isScrolling\(260\) \|\| root\.hasAttribute\("data-moving"\)\) \{\s*void whenScrollIdle\(300\)\.then\(runPremount\);/);
+  assert.match(mainTs, /m\.premountWindowBackdrops\(\)/);
+});
+
+test("Round 78 Pivot ST69: zero-reflow Click-to-Continue -> Falling Ofuda transition (no WebGL2 iframe resize on op-run, compositor-only hides, zero-GC PaperOfuda)", () => {
+  const colCss = readFileSync(new URL("./styles/column.css", import.meta.url), "utf8");
+  const enterTs = readFileSync(new URL("./motion/enter.ts", import.meta.url), "utf8");
+  const colTs = readFileSync(new URL("./motion/column.ts", import.meta.url), "utf8");
+  const loaderTs = readFileSync(new URL("./motion/pixel-loader.ts", import.meta.url), "utf8");
+  const worldTs = readFileSync(new URL("./motion/world.ts", import.meta.url), "utf8");
+
+  // Held column iframes already start at top:0 height:100% so adding op-run never resizes the live TESU WebGL2 iframe
+  assert.match(colCss, /\.world\[data-world-hold\] \.world__frame \{ top: 0; height: 100%; \}/);
+  // op-run hides .world__bars via visibility:hidden (never display:none layout teardown)
+  assert.match(colCss, /html\.op-run \.world__bars \{ visibility: hidden; pointer-events: none; \}/);
+  assert.doesNotMatch(colCss, /html\.op-run \.world__bars \{ display: none;/);
+  // Layout containment on .gs-title & .world__bars plus pre-promoted .dex-intro canvas
+  assert.match(colCss, /\.gs-title \{[^}]*contain: layout style;/);
+  assert.match(colCss, /\.world__bars \{[^}]*contain: layout style;/);
+  assert.match(colCss, /\.gs-title > \.dex-intro \{ contain: layout style paint; will-change: transform, opacity; \}/);
+
+  // enter.ts caches repeat before click and sets op-run/op-cine BEFORE world.play(c)
+  assert.match(enterTs, /if \(repeatCached === null\) repeatCached = readOpeningNote\(\)\.seen > 0;/);
+  assert.ok(enterTs.indexOf('root.classList.add("op-run", "op-cine")') < enterTs.indexOf("opts.world()?.play?.(c)"));
+
+  // column.ts hides .ofuda-layer via visibility (never display:none), skips redundant handoff uploads, and defers offscreen #jetty updates
+  assert.match(colTs, /cv\.style\.visibility = "hidden";/);
+  assert.doesNotMatch(colTs, /cv\.style\.display = "none";/);
+  assert.match(colTs, /\(parked && scrolling \|\| handAt >= 0\) && drawn/);
+  assert.match(colTs, /if \(s === "ingame" && !jettyNear\) window\.setTimeout\(syncJetty, 0\);/);
+
+  // pixel-loader.ts pre-computes CSS color LUTs & reuses PaperOfuda scratch buffers (zero per-step GC arrays)
+  assert.match(loaderTs, /const COLORS_CSS: readonly string\[\] = COLORS\.map/);
+  assert.match(loaderTs, /private acc: Float64Array = new Float64Array\(NODES \* 3\);/);
+  assert.match(loaderTs, /private snapBuf: Float64Array = new Float64Array\(NODES \* 3\);/);
+
+  // world.ts avoids redundant cross-frame focus sync when iframe is already active
+  assert.match(worldTs, /if \(!stage\.contains\(document\.activeElement\)\) handle\.focus\(\);/);
 });

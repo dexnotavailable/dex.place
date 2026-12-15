@@ -12,11 +12,16 @@
 .gs-cover { position: absolute; inset: 0; z-index: 2; background: #000; pointer-events: none; }
 .world[data-entered] .gs-cover { visibility: hidden; }
 .world__frame { z-index: 1; }
-.world__bars { z-index: 3; }
+/* Keep held column iframes at full 100% viewport size from mount (covered by .gs-cover & .world__bars)
+   so clicking Continue or opening Way 4 never resizes the live WebGL2 canvas or triggers a resize stall. */
+.world[data-world-hold] .world__frame { top: 0; height: 100%; }
+.world__bars { z-index: 3; contain: layout style; }
 .world__cue { z-index: 4; }
 .world[data-entered] .gs-title { pointer-events: none; }
 
-.gs-title { position: absolute; inset: 0; z-index: 3; }
+.gs-title { position: absolute; inset: 0; z-index: 3; contain: layout style; }
+/* Pre-promote the "dex" intro canvas so waking intro.release() on Continue click never stalls layer promotion. */
+.gs-title > .dex-intro { contain: layout style paint; will-change: transform, opacity; }
 .gs-title__name { margin: 0; }
 /* without scripts the mark is plain text (the canvas writes it with them) */
 .gs-title__still { position: absolute; left: 50%; top: 40%; translate: -50% -50%; color: #f6eee9; }
@@ -59,7 +64,7 @@ html.world-window .sheet { z-index: auto; isolation: auto; }
 html.world-window .jetty__paper { z-index: 31; }
 /* (the header now stands in the page's own layer: the ofuda's layer stays over it, as over the whole sheet before) */
 html.world-window .ofuda-layer { z-index: 42; }
-html.op-run .world__bars { display: none; }
+html.op-run .world__bars { visibility: hidden; pointer-events: none; }
 html.op-run .world__frame { top: 0; height: 100%; }
 html.op-cine .world__cue { visibility: hidden; }
 

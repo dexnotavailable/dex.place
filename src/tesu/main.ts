@@ -155,7 +155,7 @@ async function boot(): Promise<void> {
       void Fx.load(r).then((fx) => { game.fx = fx; });
     }, 250);
   };
-  if (!embedded) loadFx();
+  if (!embedded) window.setTimeout(loadFx, 400);
   // the opening's inputs: in the cinematic Esc skips (the chip's key) and any other input shows the chip;
   // the page's conductor owns both, the world only tells it
   const link = (): OpeningLink | null => (game.opening.state === "cine" ? game.opening.link : null);
@@ -359,7 +359,7 @@ async function boot(): Promise<void> {
       flag: (f: string, on = true) => (on ? game.flags.add(f) : game.flags.delete(f)),
       use: () => game.use(),
       /** The press (PLAY or "continue"): the opening starts on the link's clock (the page's conductor); no link: silent, on the world's own time (tools). */
-      play: (l?: OpeningLink, way?: "continue" | "corner" | "top" | "bottom") => { loadFx(); game.play(l, l?.way ?? way); },
+      play: (l?: OpeningLink, way?: "continue" | "corner" | "top" | "bottom") => { game.play(l, l?.way ?? way); window.setTimeout(loadFx, 400); },
       audio: (ctx: AudioContext) => game.sound.start(ctx),
       /** The opening set (what the opening needs), for the page's loader: plates along the camera's path, her drawings, the title face, the ofuda. */
       openingSet: () => ({ plates: game.warmProgress(), close: game.closeReady, font: titleIn, ofuda: ofudaIn, warming: game.warming }),
@@ -420,12 +420,13 @@ function standalonePress(game: TesuGame, parts: () => boolean): void {
   let shownAt = Infinity;
   const go = (): void => {
     if (!game.awaitingPress || performance.now() - shownAt < 300) return;
-    btn.remove();
+    btn.hidden = true;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const c = new Conductor(ctx, track, { doc: document, reduced, repeat: readOpeningNote().seen > 0 });
     c.start();
     game.play(c);
-    (document.getElementById("view") as HTMLCanvasElement | null)?.focus();
+    (document.getElementById("view") as HTMLCanvasElement | null)?.focus({ preventScroll: true });
+    window.setTimeout(() => btn.remove(), 50);
   };
   btn.addEventListener("click", go);
   stage?.addEventListener("click", (e) => {

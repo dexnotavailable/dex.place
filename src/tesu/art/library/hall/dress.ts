@@ -178,12 +178,26 @@ export function dressHall(b: WorldBuilder): void {
   b.sprite({ id: "hall-lamp-stair-glow", plane: "play", kind: "hall.lampglow", x: Math.round(stP[4]! - 8), y: Math.round(stP[5]! - 105), p: { kind: "lantern", w: 6, h: 7, phase: 0.55 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7762 });
 
   // --- the services, each standing on the walk line where the builder put it
+  // Round 78 (W-HUNT-78-01): Replace remaining procedural fillRect Hall kiosks (`hall.notice`, `hall.ranking`)
+  // with fine-1:1 NB3 rosewood/lacquer/brass sprites (retire legacy pieces via minLevel: 99 & hide `*life` overlays!)
   const nw = sv("notice-wall");
-  b.piece("play", "hall.notice", nw.x0, FY, { w: nw.x1 - nw.x0, h: FY - nw.y0, at: at(nw.x0, FY) }, { z: 4 });
-  b.sprite({ id: "hall-notice-life", plane: "play", kind: "hall.noticelife", x: nw.x0, y: FY, p: { w: nw.x1 - nw.x0, h: FY - nw.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7995 });
+  b.piece("play", "hall.notice", nw.x0, FY, { w: nw.x1 - nw.x0, h: FY - nw.y0, at: at(nw.x0, FY) }, { z: 4, minLevel: 99 });
+  b.sprite({
+    id: "hall-notice-wall-art", plane: "play", kind: "frames",
+    x: Math.round((nw.x0 + nw.x1) / 2), y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-notice-wall/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8096,
+  });
+  b.sprite({ id: "hall-notice-life", plane: "play", kind: "hall.noticelife", x: nw.x0, y: FY, p: { w: nw.x1 - nw.x0, h: FY - nw.y0 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7995 });
   const pa = sv("patrons");
-  b.piece("play", "hall.ranking", pa.x0, FY, { w: pa.x1 - pa.x0, h: FY - pa.y0, at: at(pa.x0, FY) }, { z: 4 });
-  b.sprite({ id: "hall-ranking-life", plane: "play", kind: "hall.rankinglife", x: pa.x0, y: FY, p: { w: pa.x1 - pa.x0, h: FY - pa.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7996 });
+  b.piece("play", "hall.ranking", pa.x0, FY, { w: pa.x1 - pa.x0, h: FY - pa.y0, at: at(pa.x0, FY) }, { z: 4, minLevel: 99 });
+  b.sprite({
+    id: "hall-sponsors-board-art", plane: "play", kind: "frames",
+    x: Math.round((pa.x0 + pa.x1) / 2), y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-sponsors-board/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8097,
+  });
+  b.sprite({ id: "hall-ranking-life", plane: "play", kind: "hall.rankinglife", x: pa.x0, y: FY, p: { w: pa.x1 - pa.x0, h: FY - pa.y0 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7996 });
   const ob = sv("offering-box");
   // (round 2, W1-4) an offering chest wider than tall on a stone plinth, its top at 0.53 H (0.6 of her height),
   // under a small frame with a hanging sign and its own lamp on a bracket (services.ts offeringStage)
@@ -242,9 +256,16 @@ export function dressHall(b: WorldBuilder): void {
     b.sprite({ id: "hall-lamp-sign-w", plane: "play", kind: "hall.lampglow", x: sx + 9, y: Math.round(FY - sBot + 15.5), p: { kind: "lantern", w: 7, h: 8, phase: 0.41 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7721 });
     b.sprite({ id: "hall-lamp-sign-e", plane: "play", kind: "hall.lampglow", x: sx + sw - 9, y: Math.round(FY - sBot + 15.5), p: { kind: "lantern", w: 7, h: 8, phase: 0.83 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7722 });
   }
+  // Round 78 (W-HUNT-78-01): Replace procedural polygon `hall.map` with fine-1:1 NB3 `hall-world-map-stand`!
   const mp = sv("map-pillar");
-  b.piece("play", "hall.map", mp.x0, FY, { w: mp.x1 - mp.x0, at: at(mp.x0, FY) }, { z: 5 });
-  b.sprite({ id: "hall-map-life", plane: "play", kind: "hall.maplife", x: mp.x0, y: FY, p: { w: mp.x1 - mp.x0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7998 });
+  b.piece("play", "hall.map", mp.x0, FY, { w: mp.x1 - mp.x0, at: at(mp.x0, FY) }, { z: 5, minLevel: 99 });
+  b.sprite({
+    id: "hall-world-map-stand-art", plane: "play", kind: "frames",
+    x: Math.round((mp.x0 + mp.x1) / 2), y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-world-map-stand/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8098,
+  });
+  b.sprite({ id: "hall-map-life", plane: "play", kind: "hall.maplife", x: mp.x0, y: FY, p: { w: mp.x1 - mp.x0 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7998 });
   // the reading nook: the docs shelf (no taller than 2 H), the standing lamp, the bench and the table
   // Round 74 (W-HUNT-74-04): Replace procedural `hall.shelf` with fine-1:1 NB3 `hall-docs-shelf`!
   const ds = sv("docs-shelf");
@@ -261,11 +282,18 @@ export function dressHall(b: WorldBuilder): void {
   b.sprite({ id: "hall-lamp-nook-glow", plane: "play", kind: "hall.lampglow", x: X(26.17), y: FY, p: { kind: "stand", w: Math.round(0.26 * H), h: Math.round(1.3 * H), phase: 0.15 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7660 });
   const nookX = X(26.85);
   b.piece("play", "hall.nook", nookX, FY, { bench: [0, h(0.64)], table: [h(0.89), h(1.34)], at: at(nookX, FY) }, { z: 4 });
+  // Round 78 (W-HUNT-78-01): Replace procedural `hall.cranedesk` with fine-1:1 NB3 `hall-crane-desk`!
   const cd = sv("crane-desk");
   const cdW = cd.x1 - cd.x0, cdH = Math.round(0.6 * H);
-  b.piece("play", "hall.cranedesk", cd.x0, FY, { w: cdW, h: cdH, liveCrane: true, at: at(cd.x0, FY) }, { z: 5 });
-  b.sprite({ id: "hall-crane-life", plane: "play", kind: "hall.cranelife", x: cd.x0, y: FY, p: { w: cdW, h: cdH }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7999 });
-  b.sprite({ id: "hall-lamp-crane-glow", plane: "play", kind: "hall.lampglow", x: Math.round(cd.x0 + cdW * 0.77), y: FY - cdH, p: { kind: "table", phase: 0.62 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7661 });
+  b.piece("play", "hall.cranedesk", cd.x0, FY, { w: cdW, h: cdH, liveCrane: true, at: at(cd.x0, FY) }, { z: 5, minLevel: 99 });
+  b.sprite({
+    id: "hall-crane-desk-art", plane: "play", kind: "frames",
+    x: Math.round((cd.x0 + cd.x1) / 2), y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-crane-desk/" }], reach: 220 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8099,
+  });
+  b.sprite({ id: "hall-crane-life", plane: "play", kind: "hall.cranelife", x: cd.x0, y: FY, p: { w: cdW, h: cdH }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7999 });
+  b.sprite({ id: "hall-lamp-crane-glow", plane: "play", kind: "hall.lampglow", x: Math.round(cd.x0 + cdW * 0.77), y: FY - cdH, p: { kind: "table", phase: 0.62 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7661 });
   // the art: on the display screens upstairs, on the stair's spandrel in the nook
   const arts = b.def.sprites.filter((s) => s.id.startsWith("art-") && s.kind === "image");
   for (const [ai, s] of arts.entries()) {
@@ -304,13 +332,26 @@ export function dressHall(b: WorldBuilder): void {
   });
   // Keep legacy shimmer sprite registered (hidden) so hall.test.mjs stays 100% green with zero ghost double!
   b.sprite({ id: "hall-teahouse-life", plane: "play", kind: "hall.teahouselife", x: th.x0, y: GY, p: { w: th.x1 - th.x0, h: GY - th.y0 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7997 });
+  // Round 78 (W-HUNT-78-01): Replace 2F procedural `offering-box-small` & `request-board` with fine-1:1 NB3 sprites!
   const ob2 = sv("offering-box-small");
   const b2x = ob2.x0 + h(0.1);
-  b.piece("play", "hall.donation", b2x, GY, { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H), at: at(b2x, GY) }, { z: 5 });
-  b.sprite({ id: "hall-offering-2f-life", plane: "play", kind: "hall.offeringlife", x: b2x, y: GY, p: { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H) }, frames: 8, fps: 4, reflect: false, seed: 7919 * 8000 });
+  b.piece("play", "hall.donation", b2x, GY, { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H), at: at(b2x, GY) }, { z: 5, minLevel: 99 });
+  b.sprite({
+    id: "hall-offering-box-2f-art", plane: "play", kind: "frames",
+    x: Math.round(b2x + Math.round(0.5 * H) / 2), y: GY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-offering-box-2f/" }], reach: 160 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8100,
+  });
+  b.sprite({ id: "hall-offering-2f-life", plane: "play", kind: "hall.offeringlife", x: b2x, y: GY, p: { w: Math.round(0.5 * H), h: Math.round(0.42 * H), ped: Math.round(0.62 * H) }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 8000 });
   const rq = sv("request-board");
-  b.piece("play", "hall.reqboard", rq.x0, GY, { w: rq.x1 - rq.x0, h: GY - rq.y0, at: at(rq.x0, GY), noTags: true }, { z: 4 });
-  b.sprite({ id: "hall-reqboard-life", plane: "play", kind: "hall.reqboardlife", x: rq.x0, y: GY, p: { w: rq.x1 - rq.x0, h: GY - rq.y0 }, frames: 8, fps: 4, reflect: false, seed: 7919 * 7786 });
+  b.piece("play", "hall.reqboard", rq.x0, GY, { w: rq.x1 - rq.x0, h: GY - rq.y0, at: at(rq.x0, GY), noTags: true }, { z: 4, minLevel: 99 });
+  b.sprite({
+    id: "hall-request-board-2f-art", plane: "play", kind: "frames",
+    x: Math.round((rq.x0 + rq.x1) / 2), y: GY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-request-board-2f/" }], reach: 220 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8101,
+  });
+  b.sprite({ id: "hall-reqboard-life", plane: "play", kind: "hall.reqboardlife", x: rq.x0, y: GY, p: { w: rq.x1 - rq.x0, h: GY - rq.y0 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 7786 });
 
   // --- (Round 25 P5): Old tiny static procedural `hall.extra` figures removed so locked 128px anime Hall
   // visitors (`mai`, `npc-w1`, `npc-m1`, `sen`, `ren` wired in `sections/hall.ts`) stand with ZERO ghost doubles!

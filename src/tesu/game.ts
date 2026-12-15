@@ -42,7 +42,7 @@ import { drawFlumeRibbon, drawFlumeWake, drawKiteWind } from "./render/ride-art.
 import { SpriteRenderer } from "./render/sprites.ts";
 import { Opening } from "./opening.ts";
 import { SilentLink, type OpeningLink, type PaperFrom } from "./opening/conductor.ts";
-import { WorldPaper, type PaperPose } from "./opening/paper.ts";
+import { WorldPaper, warmPaper, type PaperPose } from "./opening/paper.ts";
 import { BEATS, CLIP_END, HANDOFF_T, barsAt, ceilingRow, clamp01, keysAt, mixShot, paperAirAt, paperBlendAt, paperLensAt, paperScreenAt, setStartZoom, smooth, startT, type Shot } from "./opening/timeline.ts";
 import { Veils, fallAir, fallHaze } from "./opening/sky.ts";
 import { FallSky, fallSkyOf } from "./opening/fall-sky.ts";
@@ -536,6 +536,8 @@ export class TesuGame {
       gl.deleteFramebuffer(this.refl.fbo);
       gl.deleteTexture(this.refl.color.tex);
       this.refl = makeTarget(gl, r.iw, r.ih, false);
+      this.openingGpuSize = "";
+      this.openingGpuStep = 0;
     };
     for (const id of PLANE_IDS) this.levels.set(id, planeLevels(PLANES[id].rate));
     this.input = input;
@@ -757,6 +759,7 @@ export class TesuGame {
     const p = this.player;
     this.sound.follow({ state: p.state, phase: p.ultPhase, ult: p.ultForm }, spaceFor(themes.playing, inside), ((b.x - cam.cx) * planeXf(cam, 1).s) / Math.max(1, cam.W / 2));
     if (this.tick % 30 !== 0) return;
+    if (this.opening.active && this.opening.T < 2.5) return;
     this.sound.setBed(inside ? "hall" : b.x < 109 * H ? "lake" : "heights");
   }
 
@@ -784,7 +787,7 @@ export class TesuGame {
     }
   }
 
-  spawnAt(s: Spawn, keepCut = false): void {
+  spawnAt(s: Spawn, keepCut = false, skipPrefetch = false): void {
     const b = this.player.body;
     if (this.rides.active) {
       this.flags.delete(`ride:${this.rides.active.def.id}`);
@@ -818,7 +821,9 @@ export class TesuGame {
     this.prevCam = [this.camera.cx, this.camera.cy];
     this.camVel = [0, 0];
     // Post-boot warps/spawns/doors: immediately queue & dispatch visible tiles before the next RAF.
-    if (this.shown && !this.holding) this.prefetchCam(this.camera.state(), true, 0);
+    // Skip during opening startup (play() -> spawnAt -> opening.start) so click-to-Ofuda never fires
+    // redundant ground-level tile prefetches & 24-tile GPU uploads before the sky camera is even set.
+    if (this.shown && !this.holding && !skipPrefetch && !this.opening.active) this.prefetchCam(this.camera.state(), true, 0);
   }
 
   /** Puts her at world x (y = the ground there) and settles the camera. */
@@ -1031,8 +1036,11 @@ export class TesuGame {
     this.paperFrom = link?.paperFrom ?? null;
     this.pageK = this.paperFrom?.k ?? null;
     this.paperShown = false;
+    this.paperFrameRect = null;
+    // Finish any uncompleted opening GPU warmup steps only if Continue was clicked before calm prewarm completed.
+    if (this.openingGpuStep < 3) this.warmOpeningGpu(true);
     // (from the jetty's window she already stands at the catch, in its frame: moving her would cut the camera)
-    if (!fromWindow) this.spawnAt(this.world.spawns.find((s) => s.id === "catch")!);
+    if (!fromWindow) this.spawnAt(this.world.spawns.find((s) => s.id === "catch")!, false, true);
     this.opening.start(link ?? new SilentLink(() => this.time, this.feel.reducedMotion, way));
     // (from the jetty's window: its own frame, held; the camera eases from it in realTick)
     const shot = this.heldShot ?? this.opening.camera(this.player.body.x);
@@ -1423,16 +1431,28 @@ export class TesuGame {
         this.paperOff = [0, 0];
       }
       // where the page's paper hangs, against the flight's first point: an offset that fades out as it falls (measured
-      // until it drops, so the world window's own layout for the opening, a frame or two late, is the one it sits in)
+      // until it drops, avoiding repeated cross-frame getBoundingClientRect() forced parent reflows once settled)
       {
         const pf = this.paperFrom;
         // (held still in place: until it drops (ways 1-3), or while the jetty's window opens over it (way 4))
         if (pf && (fresh || T < startT(o.way) + (o.way === "bottom" ? 0.9 : 0.3))) {
           const dpr = window.devicePixelRatio || 1, pr = this.r.presenter.rect, s0 = this.paper.middleOf(pf.nodes);
-          // the page's viewport to this frame (the world window's place on the page, as laid out for the opening)
-          const fe = (window.frameElement as HTMLElement | null)?.getBoundingClientRect() ?? { left: 0, top: 0 };
-          const fx = ((pf.x - fe.left) * dpr - pr.x) / pr.scale + s0[0] * (pf.k / pr.scale);
-          const fy = ((pf.y - fe.top) * dpr - pr.y) / pr.scale + s0[1] * (pf.k / pr.scale);
+          const feEl = window.frameElement as HTMLElement | null;
+          let cached = this.paperFrameRect;
+          const sizeChanged = !cached || cached.iw !== this.r.iw || cached.ih !== this.r.ih;
+          // Only read frameElement.getBoundingClientRect() when actually needed (fresh, resize, or animated way-4
+          // jetty window), stopping once ways 1-3 settle at fullscreen (0, 0) so parent layout never reflows per tick!
+          if (!feEl) {
+            cached = { left: 0, top: 0, iw: this.r.iw, ih: this.r.ih, settled: true };
+            this.paperFrameRect = cached;
+          } else if (!cached || fresh || o.way === "bottom" || (!cached.settled && sizeChanged)) {
+            const rect = feEl.getBoundingClientRect();
+            const settled = o.way !== "bottom" && Math.abs(rect.left) < 0.5 && Math.abs(rect.top) < 0.5;
+            cached = { left: rect.left, top: rect.top, iw: this.r.iw, ih: this.r.ih, settled };
+            this.paperFrameRect = cached;
+          }
+          const fx = ((pf.x - cached.left) * dpr - pr.x) / pr.scale + s0[0] * (pf.k / pr.scale);
+          const fy = ((pf.y - cached.top) * dpr - pr.y) / pr.scale + s0[1] * (pf.k / pr.scale);
           const p0 = paperScreenAt(startT(o.way), o.way) ?? sp;
           this.paperOff = [fx - p0[0] * cam.W, fy - p0[1] * cam.H];
         }
@@ -1495,8 +1515,27 @@ export class TesuGame {
   /** The website's ofuda at the press (conductor.ts PaperFrom), and its offset from the flight's first point (frame px). */
   private paperFrom: PaperFrom | null = null;
   private paperOff: [number, number] = [0, 0];
+  /** Cached parent iframe offset to avoid repeated cross-frame getBoundingClientRect() layout flushes in paperTick(). */
+  private paperFrameRect: { left: number; top: number; iw: number; ih: number; settled: boolean } | null = null;
+  /** Last frame dimensions & micro-step (0..3) where opening GPU shaders/FBOs & paper JIT were pre-warmed. */
+  private openingGpuSize = "";
+  private openingGpuStep = 0;
+  private openingGpuAt = -Infinity;
   /** The world has drawn the paper since the press (the page stops drawing its own then). */
   private paperShown = false;
+  /** Reusable frame-projection tuple & callbacks for drawOfuda (zero per-frame closure alloc). */
+  private readonly ofudaFrameBuf: [number, number] = [0, 0];
+  private ofudaXfS = 1;
+  private ofudaXfOffX = 0;
+  private ofudaXfOffY = 0;
+  private readonly ofudaToFrame = (x: number, y: number): [number, number] => {
+    this.ofudaFrameBuf[0] = x * this.ofudaXfS + this.ofudaXfOffX;
+    this.ofudaFrameBuf[1] = y * this.ofudaXfS + this.ofudaXfOffY;
+    return this.ofudaFrameBuf;
+  };
+  private readonly ofudaPut = (x: number, y: number, c: [number, number, number], s: number): void => {
+    this.r.rect(x, y, s, s, c, 1, 1, true);
+  };
 
   /**
    * The black loading screen as a slab above everything (beats.ts ceiling): drawn over the world where the camera is
@@ -1555,7 +1594,10 @@ export class TesuGame {
     // (Dex 12-09: "a soft shade around it which gives away when the cut happens") over its last moments the paper
     // drops its lit/shaded sides to the clip's flat paper colours, so the drawing takes over the same flat paper
     const flat = o.active && o.T < HANDOFF_T ? clamp01((o.T - (HANDOFF_T - 0.7)) / 0.5) : 0;
-    WorldPaper.draw(p, (x, y) => [x * xf.s + xf.offX, y * xf.s + xf.offY], glint, this.feel.reducedMotion, (x, y, c, s) => r.rect(x, y, s, s, c, 1, 1, true), lens, flat);
+    this.ofudaXfS = xf.s;
+    this.ofudaXfOffX = xf.offX;
+    this.ofudaXfOffY = xf.offY;
+    WorldPaper.draw(p, this.ofudaToFrame, glint, this.feel.reducedMotion, this.ofudaPut, lens, flat);
   }
 
   /**
@@ -1632,9 +1674,9 @@ export class TesuGame {
 
   private warm: { plan: WarmTile[]; gate: number; gateMax: number; done: number; size: string; budget: number } | null = null;
 
-  /** Plates of the opening set are still coming in. */
+  /** Plates of the opening set (or calm opening GPU prewarm micro-steps) are still coming in. */
   get warming(): boolean {
-    return !!this.warm && this.warm.done < this.warm.gate;
+    return !!this.warm && (this.warm.done < this.warm.gate || this.openingGpuStep < 3);
   }
 
   /** The opening's plan of plates for the frame as it is now (its size and reduced motion). */
@@ -1768,8 +1810,52 @@ export class TesuGame {
   }
   private kagamiSkyDefs: SpriteDef[] | null = null;
 
+  /**
+   * Pre-warms opening-only GPU pipelines & FBOs (FallSky, Veils copy/skyCopy FBOs + veils/haze PSOs)
+   * and WorldPaper/STRIP_NEAR JIT BEFORE openingSet() reports ready so clicking Continue triggers ZERO
+   * lazy shader links, ZERO full-screen FBO allocations, and ZERO first-frame paper JIT stalls.
+   * Scroll-guarded and split into 3 calm micro-steps (0: warmPaper, 1: fallSky, 2: veils) so active wheel
+   * scrolling on 2560x1440 never sees a mid-scroll GPU LoAF burst!
+   */
+  private warmOpeningGpu(force = false): void {
+    if (!force && this.isScrollPaused()) return;
+    const key = `${this.r.iw}x${this.r.ih}`;
+    if (this.openingGpuSize !== key) {
+      this.openingGpuSize = key;
+      this.openingGpuStep = 0;
+    }
+    if (this.openingGpuStep >= 3) return;
+    const now = performance.now();
+    if (!force && now - this.openingGpuAt < 32) return;
+    const runStep = (step: number): void => {
+      if (step === 0) {
+        warmPaper();
+        return;
+      }
+      try {
+        const W = Math.max(1, this.r.iw), Hf = Math.max(1, this.r.ih);
+        this.r.bindTarget(this.r.main, false);
+        if (step === 1) this.fallSky.prewarm(W, Hf);
+        else if (step === 2) this.veils.prewarm(this.r.main, W, Hf);
+        this.r.bindTarget(this.r.main, false);
+      } catch { /* mocked/headless GL */ }
+    };
+    if (force) {
+      while (this.openingGpuStep < 3) {
+        runStep(this.openingGpuStep);
+        this.openingGpuStep++;
+      }
+      this.openingGpuAt = now;
+      return;
+    }
+    runStep(this.openingGpuStep);
+    this.openingGpuStep++;
+    this.openingGpuAt = now;
+  }
+
   startWarm(): void {
     if (this.isScrollPaused()) return;
+    this.warmOpeningGpu();
     const [fw, fh] = this.openingFrame();
     const size = `${fw}x${fh}${this.feel.reducedMotion ? "r" : ""}`;
     if (this.warm?.size === size) return;
@@ -1784,6 +1870,7 @@ export class TesuGame {
   }
 
   private warmPump(): void {
+    if (!this.loading && !this.isScrollPaused()) this.warmOpeningGpu();
     this.store.pump(6, 4);
   }
 
@@ -1795,6 +1882,7 @@ export class TesuGame {
     const w = this.warm;
     if (!w) return 0;
     const now = performance.now();
+    if (!this.loading && !this.isScrollPaused(now)) this.warmOpeningGpu();
     if (now - this.warmProgAt < 100 && this.warmProgVal < 1) return this.warmProgVal;
     this.warmProgAt = now;
     const st = this.store;
@@ -1834,6 +1922,9 @@ export class TesuGame {
     }
     const T = o.T;
     st.keepT = T;
+    // The opening's first 12 s of tiles are already locked in the store by warmPlan(): keep the first 0.4 s
+    // after clicking Continue 100% free of mid-fall prefetch scans and extra worker dispatches.
+    if (T < startT(o.way) + 0.4) return;
     // (Dex 12-09, pop-in: "during cutscenes") the frame a second and a half ahead is asked for too, every plane: the
     // plan leaves out the near plane when the shot is close (openingTiles), and her own x can run off the sampled path;
     // measured 12-09: the near and back planes drew holes for a few frames as the walk began (T 23-24.5)
@@ -3020,8 +3111,11 @@ export class TesuGame {
     if (this.opening.active && this.opening.T < BEATS.her.walkFrom) {
       const lift = ((cam.anchor - 0.5) * Hf) / cam.zoom / H;
       this.fallSky.draw(W, Hf, fallSkyOf(lift, hz, sky0, sky1, sky2, sunPx, glow ? [glow.radius, glow.strength, 0] : [Hf * 0.26, 0.5, 0], glow?.colour ?? [1, 0.945, 0.847]));
-      // (fall loop r1, integration) the sky alone, kept for the fall's air: its wind tails lie only on open sky
-      this.veils.skyShot(r.main);
+      // (fall loop r1, integration) only snapshot skyCopy once fallAir() actually renders (T >= 0.28, non-way-4, full motion)
+      // — saves a wasted full-screen framebuffer blit on every frame of the Click-to-Ofuda transition!
+      if (this.opening.way !== "bottom" && !this.feel.reducedMotion && this.opening.T >= 0.28) {
+        this.veils.skyShot(r.main);
+      }
     }
     const eye = eyeY(cam);
     // the lake is a flat plane: each band of its rows sits between two planes' waterlines,

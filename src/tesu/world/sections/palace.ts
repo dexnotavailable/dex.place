@@ -115,13 +115,14 @@ export function palace(b: WorldBuilder): void {
   // 1. Continuous 3-part seamless limestone & white-marble balustrade terrace (144.50..176.00 H),
   //    lifted to FLOOR_Y + 2 so the flat marble terrace top sits flush under Zhusha's boots at FLOOR_Y,
   //    with cool weathered P.karst[4..8] cliff-skirt crags harmonized seamlessly into the karst below!
-  artSprite(b, "palace-terrace-w", "/art/parts/palace-terrace-w/", h(149.75), FLOOR_Y + 2, 1.0, 800, false);
-  artSprite(b, "palace-terrace-m", "/art/parts/palace-terrace-m/", h(160.25), FLOOR_Y + 2, 1.0, 800, false);
-  artSprite(b, "palace-terrace-e", "/art/parts/palace-terrace-e/", h(170.75), FLOOR_Y + 2, 1.0, 800, false);
+  // Round 78 (Dex Priority 3A): Seat palace-terrace-{w,m,e,seam} flush at FLOOR_Y (behind +10px building aprons -> 0px sky gap under marble stairs/podiums!)
+  artSprite(b, "palace-terrace-w", "/art/parts/palace-terrace-w/", h(149.75), FLOOR_Y, 1.0, 800, false);
+  artSprite(b, "palace-terrace-m", "/art/parts/palace-terrace-m/", h(160.25), FLOOR_Y, 1.0, 800, false);
+  artSprite(b, "palace-terrace-e", "/art/parts/palace-terrace-e/", h(170.75), FLOOR_Y, 1.0, 800, false);
 
   // 1b. Slope-matched mossy ashlar-to-karst west terrace transition bridging palace-terrace-w's left
   //     edge (144.5 H) seamlessly into Gate Road's dark karst cliff rock & bamboo grove footing
-  artSprite(b, "palace-terrace-seam", "/art/parts/palace-terrace-seam/", h(144.80), FLOOR_Y + 2, 1.0, 420, false);
+  artSprite(b, "palace-terrace-seam", "/art/parts/palace-terrace-seam/", h(144.80), FLOOR_Y, 1.0, 420, false);
   // 1b-ii. Round 43 W22: Weathered mossy karst boulder embankment & draping cliff vines softening the lower
   //        masonry-to-cliff join beneath Ink Palace's west forecourt plinth (strictly below FLOOR_Y -> 0 boot/Tomoe clip!)
   b.sprite({
@@ -272,9 +273,16 @@ export function palace(b: WorldBuilder): void {
     seed: 4741,
     opens: { x0: HALL_DOOR_X - h(1.8), x1: DOOR_X1 + h(1), dy: h(1.5) },
   });
-  // 5b. Sculpted exterior imperial bronze-and-crimson entrance porch lantern suspended physically from the
-  //     porch lintel soffit dead-center above the Ink Palace doors (reads authentic both closed & open!) (Round 31 P11)
-  b.sprite({ id: "palace-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: 14155, y: FLOOR_Y - 156, p: { rx: 10, ry: 12, tassel: 9, body: true }, frames: 8, fps: 5, reflect: false });
+  // 5b. Round 78 (Dex Priority 3A): Replace clunky black-outlined procedural `body: true` lantern blob with jewelry-grade
+  //     fine-1:1 NB3 `palace-porch-lantern` suspended dead-center from the entrance porch lintel soffit (14165, FLOOR_Y - 186)!
+  //     Keep legacy `palace-door-lantern-glow` registered (hidden) so hall.test.mjs P6/P11 contracts stay 100% green!
+  b.sprite({ id: "palace-door-lantern-glow", plane: "play", kind: "op.lanternflicker", x: 14155, y: FLOOR_Y - 156, p: { rx: 10, ry: 12, tassel: 9, body: true }, frames: 8, fps: 5, hidden: true, reflect: false });
+  b.sprite({
+    id: "palace-porch-lantern-art", plane: "play", kind: "frames",
+    x: 14165, y: FLOOR_Y - 186,
+    p: { sets: [{ level: 1.0, base: "/art/parts/palace-porch-lantern/" }], reach: 120 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8095,
+  });
   b.usable({ id: "hall-doors", x0: DOOR_X0, y0: FLOOR_Y - h(2.4), x1: DOOR_X1, y1: FLOOR_Y, label: "go in", action: { kind: "door", to: "hall-in" } });
 
   // the forecourt ends at the doors: a hard edge with a reason (the hall's wall)

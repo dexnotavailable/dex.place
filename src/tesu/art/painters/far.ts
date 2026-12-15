@@ -603,7 +603,7 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
             const needTierNoise = nearTier > 0;
             let flow = 0;
             if (strand > 0 || mistK > 0.48) {
-              const fxN = lx / 3.8;
+              const fxN = lx / 2.2;
               flow = (hasA ? wA * ((sampleRowNoise(rnFA0, fxN, f.fseed + 7) * 0.5 + sampleRowNoise(rnFA1, fxN * 2.03, f.fseed + 108) * 0.25) / 0.75) : 0)
                 + (hasB ? wB * ((sampleRowNoise(rnFB0, fxN, f.fseed + 7 + FLOW_B) * 0.5 + sampleRowNoise(rnFB1, fxN * 2.03, f.fseed + 108 + FLOW_B) * 0.25) / 0.75) : 0);
             }
@@ -627,23 +627,21 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
             } else if (tierMist > strand * 0.68 && nearTier > 0.25) {
               col = (cov > 0.76 && fineWisp > 0.68 && u < 0.72) ? P.cloud[1]! : cov > 0.54 ? P.jade[1]! : P.jade[2]!;
             } else if (cov < 0.50) {
-              col = su > 0.14 ? P.range[1]! : P.jade[2]!;
-            } else if (su > 0.36 && flow < 0.60) {
-              col = flow < 0.40 ? P.jade[3]! : P.jade[2]!;
+              col = su > 0.14 ? P.range[1]! : P.cloud[3]!;
+            } else if (su > 0.34 && flow < 0.60) {
+              col = flow < 0.40 ? P.range[1]! : P.cloud[3]!;
             } else {
-              col = (flow > 0.78 && su < -0.15 && mistK < 0.45)
+              // Round 78 (W-HUNT-78-06C): Atmospheric fine-1:1 Shinkai mist-silk strands receding behind NB3 cottages (zero chunky 3x3 neon-cyan blocks!)
+              col = (flow > 0.74 && su < -0.10 && mistK < 0.48)
                 ? P.cloud[0]!
-                : flow > 0.58 ? P.cloud[1]!
-                : flow > 0.46 ? P.cloud[2]!
-                : flow > 0.34 ? P.jade[1]! : P.jade[2]!;
-              // (Dex 12-09: "some are hard and not animated") foam dashes running down the strands: the ribbons are
-              // long vertical streaks, which look the same moved down, so the crossfade alone read as a flicker. Each
-              // 1.5 px column along the fall's own line has its own phase and length; 8 px a frame, a 32 px loop
-              const ck = Math.floor(rx / 1.5) + 4096;
+                : flow > 0.54 ? P.cloud[1]!
+                : flow > 0.42 ? P.cloud[2]!
+                : flow > 0.30 ? P.cloud[3]! : P.jade[1]!;
+              const ck = Math.floor(rx / 1.2) + 4096;
               if (hash1(ck, f.fseed + 91) >= 0.3) {
-                const len = 2 + Math.floor(hash1(ck, f.fseed + 92) * 4);
+                const len = 2 + Math.floor(hash1(ck, f.fseed + 92) * 3);
                 const t = (((dropY - fIdx * 8 + hash1(ck, f.fseed + 93) * 32) % 32) + 32) % 32;
-                if (t < len) col = col === P.cloud[0] ? P.jade[0]! : col === P.cloud[1] || col === P.cloud[2] ? P.cloud[0]! : P.cloud[1]!;
+                if (t < len) col = col === P.cloud[0] ? P.cloud[2]! : col === P.cloud[1] || col === P.cloud[2] ? P.cloud[0]! : P.cloud[1]!;
               }
             }
             b.set(x, y, col);
@@ -824,7 +822,7 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
             strand = Math.pow(Math.max(0, 1 - u / 1.05), 0.72);
           }
           if (strand === 0 && nearTier === 0) continue;
-          const flow = strand > 0 ? fbm(lx / 3.8, ly / 26, f.fseed + 7, 2) : 0;
+          const flow = strand > 0 ? fbm(lx / 2.2, ly / 24, f.fseed + 7, 2) : 0;
           let tierMist = 0, fineWisp = 0;
           if (nearTier > 0) {
             const billow = fbm(lx / 6.2, ly / 6.5, f.fseed + 8, 2);
@@ -836,17 +834,17 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
           const cov = Math.max(strand * (0.50 + 0.52 * flow), tierMist) * startFade * (1 - fray * 0.76);
           if (cov < 0.38) continue;
           if (tierMist > strand * 0.68 && nearTier > 0.25) {
-            waterCol = (cov > 0.76 && fineWisp > 0.68 && u < 0.72) ? P.cloud[1]! : cov > 0.54 ? P.jade[1]! : P.jade[2]!;
+            waterCol = (cov > 0.76 && fineWisp > 0.68 && u < 0.72) ? P.cloud[1]! : cov > 0.54 ? P.cloud[2]! : P.cloud[3]!;
           } else if (cov < 0.50) {
-            waterCol = su > 0.14 ? P.range[1]! : P.jade[2]!;
-          } else if (su > 0.36 && flow < 0.60) {
-            waterCol = flow < 0.40 ? P.jade[3]! : P.jade[2]!;
+            waterCol = su > 0.14 ? P.range[1]! : P.cloud[3]!;
+          } else if (su > 0.34 && flow < 0.60) {
+            waterCol = flow < 0.40 ? P.range[1]! : P.cloud[3]!;
           } else {
-            waterCol = (flow > 0.78 && su < -0.15 && vFrac < 0.62)
+            waterCol = (flow > 0.74 && su < -0.10 && vFrac < 0.62)
               ? P.cloud[0]!
-              : flow > 0.58 ? P.cloud[1]!
-              : flow > 0.46 ? P.cloud[2]!
-              : flow > 0.34 ? P.jade[1]! : P.jade[2]!;
+              : flow > 0.54 ? P.cloud[1]!
+              : flow > 0.42 ? P.cloud[2]!
+              : flow > 0.30 ? P.cloud[3]! : P.jade[1]!;
           }
           break;
         }
@@ -884,13 +882,15 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
         const wetK = wetChute > 0.02
           ? clamp(wetChute * 0.94 + (F.t - 0.48) * 0.42 + (vnoise(lx / 14, ly / 18, seed + 221) - 0.5) * 0.38, 0, 1)
           : 0;
-        if (wetK > 0.15) t += wetK * 0.32;
+        if (wetK > 0.15) t += wetK * 0.22;
         const airMist = Math.max(totalMist, depthHaze * 0.36);
         if (airMist > 0.04) {
           t = t * (1 - airMist * 0.64) + 0.06 * airMist;
         }
-        if (wetK > 0.72 && totalMist < 0.52) {
-          b.set(x, y, tone(P.karst, clamp(t + 0.14, 0.44, 0.94), x, y, 0.12));
+        // Round 78 (W-HUNT-78-06C): Zero 4x4 Bayer black checkerboard cleft fringes beside Shiraito waterfalls!
+        // Keep distant recessed wet clefts smooth cool blue-slate (P.karst[5..7], dither=0, never crushing to black P.karst[8]).
+        if (wetK > 0.70 && totalMist < 0.52) {
+          b.set(x, y, tone(P.karst, clamp(t + 0.08, 0.44, 0.80), x, y, 0));
           continue;
         }
         const shelfMoss = F.mat === "moss" || (F.t < 0.44 && sampleRowNoise(rnMoss, lx / 40, seed + 241) > 0.74);
@@ -971,9 +971,9 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
         }
         if (shelfMoss && totalMist < 0.45 && wetK < 0.50) {
           const mt = clamp(0.46 + t * 0.38, 0.34, 0.88);
-          b.set(x, y, mt < 0.54 ? P.moss[5]! : tone(P.pine, clamp(mt - 0.18, 0.22, 0.78), x, y, 0.12));
+          b.set(x, y, mt < 0.54 ? P.moss[5]! : tone(P.pine, clamp(mt - 0.18, 0.22, 0.78), x, y, 0));
         } else {
-          b.set(x, y, tone(P.range, clamp(t * 0.94 + 0.02, 0.06, 0.96), x, y, 0.12));
+          b.set(x, y, tone(P.range, clamp(t * 0.94 + 0.02, 0.06, 0.96), x, y, 0));
         }
       }
     }

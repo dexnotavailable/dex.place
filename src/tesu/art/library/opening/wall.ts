@@ -12,7 +12,7 @@
 
 import { definePainter, type PaintCtx } from "../../painter.ts";
 import { P } from "../../palette.ts";
-import { bayer4, clamp, fbm, hash, hash1, rng, vnoise, vnoise1 } from "../../raster.ts";
+import { clamp, fbm, hash, hash1, rng, vnoise, vnoise1 } from "../../raster.ts";
 import { cached, yAt } from "./kit.ts";
 import { paintRock, type RockP } from "./rock.ts";
 
@@ -300,9 +300,9 @@ export function paintThreads(c: PaintCtx, p: WallP, threads: Thread[], frame = -
         const vJit = archVault ? (mistN - 0.5) * 26 + uVeil * uVeil * 14 : 0;
         const vaultSh = archVault && below < 138 ? clamp(1 - Math.max(0, below - 46 + vJit) / 68, 0, 1) : 0;
         let col: number;
-        if (vaultSh > 0.42 + (bayer4(x, y) - 0.5) * 0.24) {
+        if (vaultSh > 0.42 + (mistN - 0.5) * 0.24) {
           col = foamCrest ? J[2]! : midCrest ? J[3]! : (uVeil > 0.20 ? J[5]! : J[4]!);
-        } else if (vaultSh > 0.14 + (bayer4(x, y) - 0.5) * 0.22) {
+        } else if (vaultSh > 0.14 + (mistN - 0.5) * 0.22) {
           col = foamCrest ? C[2]! : midCrest ? J[1]! : J[3]!;
         } else if (tailMix > 0.35) {
           col = (density > 0.54 && foamCrest) ? C[1]! : C[2]!;
@@ -405,11 +405,11 @@ function paintVeilBody(c: PaintCtx, t: Thread, top: number, end: number, ledges:
       // Round 40 W19: organic noise-feathered stone-arch culvert shadow cast across Span 2 waterfall emergence (zero horizontal line!)
       const vJit = archVault ? (flow - 0.5) * 26 + (billow - 0.5) * 14 + u * u * 14 : 0;
       const vaultSh = archVault && below < 138 ? clamp(1 - Math.max(0, below - 46 + vJit) / 68, 0, 1) : 0;
-      if (vaultSh > 0.42 + (bayer4(x, y) - 0.5) * 0.24) {
+      if (vaultSh > 0.42 + (billow - 0.5) * 0.24) {
         b.set(x, y, flow > 0.64 && braid > 0.50 ? J[2]! : flow > 0.42 ? J[3]! : su > 0.20 ? J[5]! : J[4]!);
         continue;
       }
-      if (vaultSh > 0.14 + (bayer4(x, y) - 0.5) * 0.22) {
+      if (vaultSh > 0.14 + (billow - 0.5) * 0.22) {
         b.set(x, y, flow > 0.68 && braid > 0.55 ? C[2]! : flow > 0.46 ? J[1]! : flow > 0.28 ? J[2]! : J[3]!);
         continue;
       }
@@ -534,8 +534,8 @@ export interface SprayP {
   chunks?: [number, number];
 }
 
-/** One cell of ordered dither (two screen px at the catch's 2x). */
-const bayK = (x: number, y: number, k: number): number => bayer4(Math.floor(x / k), Math.floor(y / k));
+/** Organic noise-feathered edge threshold (zero 4x4 Bayer checkerboard grid). */
+const edgeN = (x: number, y: number, k: number): number => vnoise(x / (k * 1.8 + 0.5), y / (k * 1.8 + 0.5), 4099);
 
 /**
  * A heap of fallen limestone chunks: blocks of very different sizes, hand-wobbly, the nearer
@@ -569,8 +569,8 @@ function rubble(c: PaintCtx, x0: number, x1: number, top: (lx: number) => number
       else col = inB < 1.8 / d + 0.4 ? P.karst[5]! : tone > 0.6 ? P.karst[6]! : P.karst[7]!;
       // wet and darker toward the water; algae in the wettest cracks
       if (wet(ly) > 0.5 && col !== P.karst[8]) col = vnoise(lx / 2, ly / 4, seed + 5) > 0.7 ? P.moss[6]! : P.karst[7]!;
-      // (its outline: one cell of dither where it meets what is behind it)
-      if ((ly - t0) * d < K && bayK(x, y, K) >= 0.5) continue;
+      // (its outline: organic noise-feathered 1px edge where it meets what is behind it)
+      if ((ly - t0) * d < K && edgeN(x, y, K) >= 0.52) continue;
       b.set(x, y, col);
     }
   }
@@ -638,7 +638,7 @@ export const spray = definePainter<SprayP>("op.spray", {
         const fh = (0.6 + 2.6 * (0.5 + 0.5 * Math.sin(lx * 0.42 + ang + vnoise1(lx / 7, seed + 25) * 3))) * (hgt(lx) > 0 ? 0.7 : 1.2);
         for (let y = Math.max(b.oy, Math.floor(c.Y(-fh))); y < Math.min(b.y1, Math.ceil(c.Y(0.2))); y++) {
           const a = -c.ly(y + 0.5);
-          if (a > fh - 1 / d && bayK(x, y, K) >= 0.5) continue;
+          if (a > fh - 1 / d && edgeN(x, y, K) >= 0.52) continue;
           b.set(x, y, a > fh * 0.5 ? C[0]! : C[1]!);
         }
       }

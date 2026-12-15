@@ -367,10 +367,11 @@ export function entryPage(content: SiteContent, e: Entry): string {
 /** A retired doc's old address (data/docs.ts RETIRED_DOCS): says so, and links the doc that replaces it. */
 export function retiredDocPage(content: SiteContent, r: RetiredDoc): string {
   const to = content.docs.find((d) => d.slug === r.to);
+  const g = DOC_GROUPS.find((x) => x.label === r.project);
   return (
     `<div class="page page--retired">` +
     `<div class="wrap">` +
-    pageHead({ kicker: "docs", title: r.title, tone: "indigo", icon: "page" }) +
+    pageHead({ kicker: "docs", title: r.title, tone: g?.tone ?? "indigo", icon: g?.icon ?? "page" }) +
     `<p class="retired retired--page"><span class="retired__tag">Retired</span><span>${esc(r.project)} is retired. YUKI replaces it.</span></p>` +
     `<p class="retired__go">${button({ href: to ? to.url : "/docs/", label: to ? to.title : "Docs", icon: "arrow", size: "m" })}</p>` +
     `</div></div>`

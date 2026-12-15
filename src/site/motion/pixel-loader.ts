@@ -82,6 +82,8 @@ const LIGHT_COLORS: readonly (readonly [number, number, number])[] = [
   hex(LIGHT_HEAD_HEX),
   ...COLORS.slice(O0),
 ];
+const COLORS_CSS: readonly string[] = COLORS.map(([r, g, b]) => `rgb(${r},${g},${b})`);
+const LIGHT_COLORS_CSS: readonly string[] = LIGHT_COLORS.map(([r, g, b]) => `rgb(${r},${g},${b})`);
 const isPaper = (c: number): boolean => c >= P0 && c < P0 + PN;
 const isOfuda = (c: number): boolean => c >= O0 && c < O0 + ON * NL;
 /** The ofuda colour `i` (into OFUDA_HEX) at light step `s` (0 = exact). */
@@ -209,15 +211,14 @@ function paint(ctx: CanvasRenderingContext2D, idx: Uint8Array, w: number, h: num
       }
     }
   }
-  const pal = onLight ? LIGHT_COLORS : COLORS;
+  const pal = onLight ? LIGHT_COLORS_CSS : COLORS_CSS;
   let last = -1;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const c = idx[y * w + x]!;
       if (!c) continue;
       if (c !== last) {
-        const [r, g, b] = pal[c]!;
-        ctx.fillStyle = `rgb(${r},${g},${b})`;
+        ctx.fillStyle = pal[c]!;
         last = c;
       }
       ctx.fillRect(ox + x * k, oy + y * k, k, k);
@@ -253,6 +254,9 @@ export class PaperOfuda {
   /** Node positions (art px; z toward the viewer) and their previous positions (verlet). */
   readonly p: Float64Array = new Float64Array(NODES * 3);
   private q: Float64Array = new Float64Array(NODES * 3);
+  private acc: Float64Array = new Float64Array(NODES * 3);
+  private snapBuf: Float64Array = new Float64Array(NODES * 3);
+  private facetOrder: number[] = Array.from({ length: SEG }, (_, r) => r);
   private links: Link[] = [];
   /** Pinned at the tie, or free (drifting). */
   pinned = true;
@@ -349,83 +353,81 @@ export class PaperOfuda {
     return { x: (this.p[0]! + this.p[3]!) / 2, y: (this.p[1]! + this.p[4]!) / 2 };
   }
 
-  /** The air at a row at time t: the wind plus gusts that travel down the paper. */
-  private air(row: number, t: number): [number, number, number] {
-    const g = this.gust * (16 + 0.6 * Math.abs(this.wind.x) + 0.4 * Math.abs(this.wind.z));
-    const ph = this.phase + row * 0.45;
-    return [
-      this.wind.x + g * (0.6 * Math.sin(2.3 * t + ph) + 0.4 * Math.sin(5.7 * t + 1.7 * ph)),
-      this.wind.y + g * 0.25 * Math.sin(3.3 * t + 2.1 * ph),
-      this.wind.z + g * (0.45 * Math.sin(1.9 * t + 0.6 * ph) + 0.3 * Math.sin(4.3 * t + ph)),
-    ];
-  }
-
   step(dt: number): void {
     dt = Math.max(0, Math.min(dt, 0.05));
     if (dt === 0) return;
     const n = Math.max(1, Math.ceil(dt / (1 / 240)));
     const h = dt / n;
-    const p = this.p, q = this.q;
-    const acc = new Float64Array(NODES * 3);
+    const invH = 1 / h;
+    const h2 = h * h;
+    const half = Math.hypot(this.W, this.L) / 2;
+    const p = this.p, q = this.q, acc = this.acc;
     for (let s = 0; s < n; s++) {
       this.t += h;
       acc.fill(0);
       for (let i = 0; i < NODES; i++) acc[i * 3 + 1] = this.gravity;
       // air on each facet: velocity of the facet against the air, split along its normal and its surface
       for (let r = 0; r < SEG; r++) {
-        const a = r * 2, b = a + 1, c = a + 2, d = a + 3;
-        const e1 = [p[d * 3]! - p[a * 3]!, p[d * 3 + 1]! - p[a * 3 + 1]!, p[d * 3 + 2]! - p[a * 3 + 2]!];
-        const e2 = [p[b * 3]! - p[c * 3]!, p[b * 3 + 1]! - p[c * 3 + 1]!, p[b * 3 + 2]! - p[c * 3 + 2]!];
-        const nx = e1[1]! * e2[2]! - e1[2]! * e2[1]!, ny = e1[2]! * e2[0]! - e1[0]! * e2[2]!, nz = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
+        const a3 = r * 6, b3 = a3 + 3, c3 = a3 + 6, d3 = a3 + 9;
+        const pa0 = p[a3]!, pa1 = p[a3 + 1]!, pa2 = p[a3 + 2]!;
+        const pb0 = p[b3]!, pb1 = p[b3 + 1]!, pb2 = p[b3 + 2]!;
+        const pc0 = p[c3]!, pc1 = p[c3 + 1]!, pc2 = p[c3 + 2]!;
+        const pd0 = p[d3]!, pd1 = p[d3 + 1]!, pd2 = p[d3 + 2]!;
+        const e1x = pd0 - pa0, e1y = pd1 - pa1, e1z = pd2 - pa2;
+        const e2x = pb0 - pc0, e2y = pb1 - pc1, e2z = pb2 - pc2;
+        const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
         const len = Math.hypot(nx, ny, nz) || 1;
-        const area = len / 2;
+        const area = len * 0.5;
         const ux = nx / len, uy = ny / len, uz = nz / len;
-        const [ax, ay, az] = this.air(r + 0.5, this.t);
-        let vx = 0, vy = 0, vz = 0;
-        for (const k of [a, b, c, d]) {
-          vx += (p[k * 3]! - q[k * 3]!) / h;
-          vy += (p[k * 3 + 1]! - q[k * 3 + 1]!) / h;
-          vz += (p[k * 3 + 2]! - q[k * 3 + 2]!) / h;
-        }
-        vx = vx / 4 - ax; vy = vy / 4 - ay; vz = vz / 4 - az;
+        const g = this.gust * (16 + 0.6 * Math.abs(this.wind.x) + 0.4 * Math.abs(this.wind.z));
+        const ph = this.phase + (r + 0.5) * 0.45;
+        const ax = this.wind.x + g * (0.6 * Math.sin(2.3 * this.t + ph) + 0.4 * Math.sin(5.7 * this.t + 1.7 * ph));
+        const ay = this.wind.y + g * 0.25 * Math.sin(3.3 * this.t + 2.1 * ph);
+        const az = this.wind.z + g * (0.45 * Math.sin(1.9 * this.t + 0.6 * ph) + 0.3 * Math.sin(4.3 * this.t + ph));
+        const vx = ((pa0 - q[a3]!) + (pb0 - q[b3]!) + (pc0 - q[c3]!) + (pd0 - q[d3]!)) * invH * 0.25 - ax;
+        const vy = ((pa1 - q[a3 + 1]!) + (pb1 - q[b3 + 1]!) + (pc1 - q[c3 + 1]!) + (pd1 - q[d3 + 1]!)) * invH * 0.25 - ay;
+        const vz = ((pa2 - q[a3 + 2]!) + (pb2 - q[b3 + 2]!) + (pc2 - q[c3 + 2]!) + (pd2 - q[d3 + 2]!)) * invH * 0.25 - az;
         const vn = vx * ux + vy * uy + vz * uz;
         // the push along the normal lands nearer the leading edge (the centre of pressure of a tilted plate)
-        const sp = Math.hypot(vx, vy, vz) || 1;
-        const cx = (p[a * 3]! + p[b * 3]! + p[c * 3]! + p[d * 3]!) / 4;
-        const cy = (p[a * 3 + 1]! + p[b * 3 + 1]! + p[c * 3 + 1]! + p[d * 3 + 1]!) / 4;
-        const cz = (p[a * 3 + 2]! + p[b * 3 + 2]! + p[c * 3 + 2]! + p[d * 3 + 2]!) / 4;
-        const half = Math.hypot(this.W, this.L) / 2;
+        const invSpHalf = this.lead / ((Math.hypot(vx, vy, vz) || 1) * half);
+        const cx = (pa0 + pb0 + pc0 + pd0) * 0.25;
+        const cy = (pa1 + pb1 + pc1 + pd1) * 0.25;
+        const cz = (pa2 + pb2 + pc2 + pd2) * 0.25;
         const nfx = -this.dragN * vn * ux * area, nfy = -this.dragN * vn * uy * area, nfz = -this.dragN * vn * uz * area;
-        const tfx = -this.dragT * (vx - vn * ux) * area / 4, tfy = -this.dragT * (vy - vn * uy) * area / 4;
-        const tfz = -this.dragT * (vz - vn * uz) * area / 4;
-        const ws = [a, b, c, d].map((k) => Math.max(0.15, 1 + this.lead * ((p[k * 3]! - cx) * vx + (p[k * 3 + 1]! - cy) * vy
-          + (p[k * 3 + 2]! - cz) * vz) / (sp * half)));
-        const wsum = ws[0]! + ws[1]! + ws[2]! + ws[3]!;
-        [a, b, c, d].forEach((k, i) => {
-          const wk = ws[i]! / wsum;
-          add(acc, k * 3, nfx * wk + tfx);
-          add(acc, k * 3 + 1, nfy * wk + tfy);
-          add(acc, k * 3 + 2, (nfz * wk + tfz) * this.depth);
-        });
+        const tfx = -this.dragT * (vx - vn * ux) * area * 0.25, tfy = -this.dragT * (vy - vn * uy) * area * 0.25;
+        const tfz = -this.dragT * (vz - vn * uz) * area * 0.25;
+        const wa = Math.max(0.15, 1 + ((pa0 - cx) * vx + (pa1 - cy) * vy + (pa2 - cz) * vz) * invSpHalf);
+        const wb = Math.max(0.15, 1 + ((pb0 - cx) * vx + (pb1 - cy) * vy + (pb2 - cz) * vz) * invSpHalf);
+        const wc = Math.max(0.15, 1 + ((pc0 - cx) * vx + (pc1 - cy) * vy + (pc2 - cz) * vz) * invSpHalf);
+        const wd = Math.max(0.15, 1 + ((pd0 - cx) * vx + (pd1 - cy) * vy + (pd2 - cz) * vz) * invSpHalf);
+        const invWsum = 1 / (wa + wb + wc + wd);
+        const wka = wa * invWsum, wkb = wb * invWsum, wkc = wc * invWsum, wkd = wd * invWsum;
+        acc[a3] = acc[a3]! + nfx * wka + tfx; acc[a3 + 1] = acc[a3 + 1]! + nfy * wka + tfy; acc[a3 + 2] = acc[a3 + 2]! + (nfz * wka + tfz) * this.depth;
+        acc[b3] = acc[b3]! + nfx * wkb + tfx; acc[b3 + 1] = acc[b3 + 1]! + nfy * wkb + tfy; acc[b3 + 2] = acc[b3 + 2]! + (nfz * wkb + tfz) * this.depth;
+        acc[c3] = acc[c3]! + nfx * wkc + tfx; acc[c3 + 1] = acc[c3 + 1]! + nfy * wkc + tfy; acc[c3 + 2] = acc[c3 + 2]! + (nfz * wkc + tfz) * this.depth;
+        acc[d3] = acc[d3]! + nfx * wkd + tfx; acc[d3 + 1] = acc[d3 + 1]! + nfy * wkd + tfy; acc[d3 + 2] = acc[d3 + 2]! + (nfz * wkd + tfz) * this.depth;
       }
       for (let i = 0; i < NODES * 3; i++) {
         const x = p[i]!;
-        p[i] = x + (x - q[i]!) * 0.998 + acc[i]! * h * h;
+        p[i] = x + (x - q[i]!) * 0.998 + acc[i]! * h2;
         q[i] = x;
       }
+      const fixedTop = this.pinned && this.hold === "edge";
       for (let it = 0; it < 6; it++) {
         if (this.pinned) this.holdTie();
-        for (const [a, b, rest, k] of this.links) {
-          const dx = p[b * 3]! - p[a * 3]!, dy = p[b * 3 + 1]! - p[a * 3 + 1]!, dz = p[b * 3 + 2]! - p[a * 3 + 2]!;
+        for (let li = 0; li < this.links.length; li++) {
+          const link = this.links[li]!;
+          const a = link[0], b = link[1], rest = link[2], k = link[3];
+          const a3 = a * 3, b3 = b * 3;
+          const dx = p[b3]! - p[a3]!, dy = p[b3 + 1]! - p[a3 + 1]!, dz = p[b3 + 2]! - p[a3 + 2]!;
           const dd = Math.hypot(dx, dy, dz) || 1e-9;
           const f = ((dd - rest) / dd) * 0.5 * k;
-          const fixedTop = this.pinned && this.hold === "edge";
           const wa = fixedTop && a < 2 ? 0 : 1, wb = fixedTop && b < 2 ? 0 : 1;
           const sum = wa + wb;
           if (!sum) continue;
           const ka = (2 * wa) / sum, kb = (2 * wb) / sum;
-          add(p, a * 3, dx * f * ka); add(p, a * 3 + 1, dy * f * ka); add(p, a * 3 + 2, dz * f * ka);
-          add(p, b * 3, -dx * f * kb); add(p, b * 3 + 1, -dy * f * kb); add(p, b * 3 + 2, -dz * f * kb);
+          p[a3] = p[a3]! + dx * f * ka; p[a3 + 1] = p[a3 + 1]! + dy * f * ka; p[a3 + 2] = p[a3 + 2]! + dz * f * ka;
+          p[b3] = p[b3]! - dx * f * kb; p[b3 + 1] = p[b3 + 1]! - dy * f * kb; p[b3 + 2] = p[b3 + 2]! - dz * f * kb;
         }
       }
       if (this.pinned) this.holdTie();
@@ -468,7 +470,8 @@ export class PaperOfuda {
   render(): { x0: number; y0: number; w: number; h: number; idx: Uint8Array } {
     // drawn on a grid that keeps the sprite's texels whole: its top-left corner snapped to a whole art px (a shift of
     // under half a pixel; the sim is untouched), so hanging flat it is exactly the sprite
-    const p = this.p.slice();
+    const p = this.snapBuf;
+    p.set(this.p);
     const snapX = Math.round(p[0]!) - p[0]!, snapY = Math.round(p[1]!) - p[1]!;
     for (let i = 0; i < NODES; i++) { p[i * 3] = p[i * 3]! + snapX; p[i * 3 + 1] = p[i * 3 + 1]! + snapY; }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -496,12 +499,15 @@ export class PaperOfuda {
       px = x; py = y;
     }
     // the facets, back to front
-    const order = Array.from({ length: SEG }, (_, r) => r).sort((ra, rb) => this.zOf(ra) - this.zOf(rb));
-    for (const r of order) {
+    const order = this.facetOrder;
+    for (let r = 0; r < SEG; r++) order[r] = r;
+    order.sort((ra, rb) => this.zOf(ra) - this.zOf(rb));
+    for (let oi = 0; oi < SEG; oi++) {
+      const r = order[oi]!;
       const a = r * 2, b = a + 1, c = a + 2, d = a + 3;
       const va = r / SEG, vc = (r + 1) / SEG;
-      this.tri(p, a, b, d, [0, va], [1, va], [1, vc], put);
-      this.tri(p, a, d, c, [0, va], [1, vc], [0, vc], put);
+      this.tri(p, a, b, d, 0, va, 1, va, 1, vc, put);
+      this.tri(p, a, d, c, 0, va, 1, vc, 0, vc, put);
     }
     return { x0: bx, y0: by, w, h, idx };
   }
@@ -513,15 +519,17 @@ export class PaperOfuda {
     return z;
   }
 
-  private tri(p: Float64Array, i: number, j: number, k: number, ti: number[], tj: number[], tk: number[],
+  private tri(p: Float64Array, i: number, j: number, k: number,
+    ti0: number, ti1: number, tj0: number, tj1: number, tk0: number, tk1: number,
     put: (x: number, y: number, c: number) => void): void {
     const ax = p[i * 3]!, ay = p[i * 3 + 1]!, bx = p[j * 3]!, by = p[j * 3 + 1]!, cx = p[k * 3]!, cy = p[k * 3 + 1]!;
     const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(area) < 1e-6) return;
     const front = area > 0;
     // the lit side's normal and how it faces the light, against facing it flat (the drawing's own light)
-    const e1 = [bx - ax, by - ay, p[j * 3 + 2]! - p[i * 3 + 2]!], e2 = [cx - ax, cy - ay, p[k * 3 + 2]! - p[i * 3 + 2]!];
-    let nx = e1[1]! * e2[2]! - e1[2]! * e2[1]!, ny = e1[2]! * e2[0]! - e1[0]! * e2[2]!, nz = e1[0]! * e2[1]! - e1[1]! * e2[0]!;
+    const e1x = bx - ax, e1y = by - ay, e1z = p[j * 3 + 2]! - p[i * 3 + 2]!;
+    const e2x = cx - ax, e2y = cy - ay, e2z = p[k * 3 + 2]! - p[i * 3 + 2]!;
+    let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
     const nl = Math.hypot(nx, ny, nz) || 1;
     nx /= nl; ny /= nl; nz /= nl;
     if (nz < 0) { nx = -nx; ny = -ny; nz = -nz; }
@@ -531,15 +539,17 @@ export class PaperOfuda {
     const minX = Math.floor(Math.min(ax, bx, cx)), maxX = Math.ceil(Math.max(ax, bx, cx));
     const minY = Math.floor(Math.min(ay, by, cy)), maxY = Math.ceil(Math.max(ay, by, cy));
     const eps = 1e-7;
+    const invArea = 1 / area;
     for (let y = minY; y <= maxY; y++) {
+      const sy = y + 0.5;
       for (let x = minX; x <= maxX; x++) {
-        const sx = x + 0.5, sy = y + 0.5;
-        const w0 = ((bx - sx) * (cy - sy) - (by - sy) * (cx - sx)) / area;
-        const w1 = ((cx - sx) * (ay - sy) - (cy - sy) * (ax - sx)) / area;
+        const sx = x + 0.5;
+        const w0 = ((bx - sx) * (cy - sy) - (by - sy) * (cx - sx)) * invArea;
+        const w1 = ((cx - sx) * (ay - sy) - (cy - sy) * (ax - sx)) * invArea;
         const w2 = 1 - w0 - w1;
         if (w0 < -eps || w1 < -eps || w2 < -eps) continue;
-        const u = w0 * ti[0]! + w1 * tj[0]! + w2 * tk[0]!;
-        const v = w0 * ti[1]! + w1 * tj[1]! + w2 * tk[1]!;
+        const u = w0 * ti0 + w1 * tj0 + w2 * tk0;
+        const v = w0 * ti1 + w1 * tj1 + w2 * tk1;
         let tx = Math.min(OFUDA_W - 1, Math.max(0, Math.floor(u * OFUDA_W)));
         const ty = Math.min(OFUDA_H - 1, Math.max(0, Math.floor(v * OFUDA_H)));
         if (!front) tx = OFUDA_W - 1 - tx;
@@ -554,10 +564,6 @@ export class PaperOfuda {
     const r = this.render();
     paint(ctx, r.idx, r.w, r.h, ox + r.x0 * k, oy + r.y0 * k, k, onLight);
   }
-}
-
-function add(a: Float64Array, i: number, v: number): void {
-  a[i] = a[i]! + v;
 }
 
 function line(x0: number, y0: number, x1: number, y1: number, put: (x: number, y: number) => void): void {

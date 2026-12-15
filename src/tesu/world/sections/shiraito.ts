@@ -329,10 +329,23 @@ export function shiraito(b: WorldBuilder): void {
   // `under: true` so they render strictly BEHIND all play-plane cottages, stone lanterns, bench, drying rack,
   // boulders & ramp cliff rock while swaying organically in front of the `back`-plane waterfall chasm
   // (0px overlap over cottages/lanterns/NPCs, 0 ghost doubles, 0 P.ink, exact seeds 7919 * 541..547 -> 0 reseed!)
-  b.sprite({ id: "shiraito-pine-w",    plane: "play", kind: "peakpine", x: h(84.78), y: footY + 4, p: { h: 172, dir: -1, bend: 0.58, armsFrom: 0.46, roots: 36, grip: 22, sway: 0.95, phase: 0.3 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 541 });
-  b.sprite({ id: "shiraito-pine-mid",  plane: "play", kind: "peakpine", x: h(91.15), y: footY + 4, p: { h: 186, dir: -1, arm: [122, 0.58], bend: 0.62, armsFrom: 0.42, roots: 40, grip: 26, sway: 1.0, phase: 2.0 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 543 });
-  b.sprite({ id: "shiraito-pine-e",    plane: "play", kind: "peakpine", x: h(96.6),  y: footY + 4, p: { h: 168, dir: -1, bend: 0.82, armsFrom: 0.40, roots: 38, grip: 24, sway: 0.95, phase: 3.8 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 545 });
+  // Round 53 W32 / Round 78 (W-HUNT-78-06C): Upgrade Shiraito's 3 village stick pines to fine-1:1 NB3 `shiraito-bonsai-pine`
+  // (`under: true` behind cottages & lanterns; legacy `peakpine` sprites kept hidden with exact seeds 7919 * 541..547 -> 0 reseed!)
+  b.sprite({ id: "shiraito-pine-w",    plane: "play", kind: "peakpine", x: h(84.78), y: footY + 4, p: { h: 172, dir: -1, bend: 0.58, armsFrom: 0.46, roots: 36, grip: 22, sway: 0.95, phase: 0.3 }, frames: 8, fps: 4, hidden: true, reflect: false, under: true, seed: 7919 * 541 });
+  b.sprite({ id: "shiraito-pine-mid",  plane: "play", kind: "peakpine", x: h(91.15), y: footY + 4, p: { h: 186, dir: -1, arm: [122, 0.58], bend: 0.62, armsFrom: 0.42, roots: 40, grip: 26, sway: 1.0, phase: 2.0 }, frames: 8, fps: 4, hidden: true, reflect: false, under: true, seed: 7919 * 543 });
+  b.sprite({ id: "shiraito-pine-e",    plane: "play", kind: "peakpine", x: h(96.6),  y: footY + 4, p: { h: 168, dir: -1, bend: 0.82, armsFrom: 0.40, roots: 38, grip: 24, sway: 0.95, phase: 3.8 }, frames: 8, fps: 4, hidden: true, reflect: false, under: true, seed: 7919 * 545 });
   b.sprite({ id: "shiraito-pine-ramp", plane: "play", kind: "peakpine", x: h(103.05), y: yOn(DIAG, h(103.05)) + 26, p: { h: 138, dir: -1, bend: 0.82, armsFrom: 0.34, roots: 14, grip: 12, sway: 0.9, phase: 5.1 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 547 });
+  for (const [id, x, flip, sk] of [
+    ["shiraito-bonsai-pine-w",   h(84.78), true,  8102],
+    ["shiraito-bonsai-pine-mid", h(91.15), false, 8103],
+    ["shiraito-bonsai-pine-e",   h(96.60), true,  8104],
+  ] as const) {
+    b.sprite({
+      id, plane: "play", under: true, kind: "frames", x, y: footY + 2,
+      p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-bonsai-pine/" }], reach: 260 },
+      frames: 1, fps: 1, frame: 0, flip, reflect: false, seed: 7919 * sk,
+    });
+  }
   // Round 59 W38: Swaying alpine meadow grass & wildflowers along Shiraito's mossy green sanctuary ledge
   // (3 organic staggered tufts, plane: "play", under: true strictly behind cottages, drying rack, stone
   // lanterns, bench & NPCs; explicit seeds 7919 * 617..619 -> 0 downstream reseed!)

@@ -498,7 +498,8 @@ export function hoaipho(b: WorldBuilder): void {
   // double-stacked ghost reflections underneath foreground pier houses!), plus lush wooded far shore (w: 14500)
   // and misty Guilin karst peaks (P2)
   const backVillage: [number, string, boolean][] = [
-    [h(81.0),  "hoaipho-bg-shophouse", true],
+    // Round 78 (W-HUNT-78-05B): Shift hp-bg-house-0 east into open harbour bay (81.0 -> 88.2 H) so it never piggybacks over hp-lift-station's roof!
+    [h(88.2),  "hoaipho-bg-shophouse", true],
     [h(95.6),  "hoaipho-bg-shophouse", true],
     [h(101.8), "hoaipho-bg-stilt-a",   true],
     [h(122.4), "hoaipho-bg-shophouse", true],
@@ -507,7 +508,8 @@ export function hoaipho(b: WorldBuilder): void {
     // Round 75 (W-HUNT-75-03): Shift hp-bg-house-6 into open lagoon bay between Chùa Cầu (162.9 H) & hp-stilt-168 (168.5 H) -> 0 eclipsed roof sliver!
     [h(164.6), "hoaipho-bg-stilt-a",   true],
     [h(178.4), "hoaipho-bg-stilt-b",   false],
-    [h(190.4), "hoaipho-bg-stilt-a",   false],
+    // Round 78 (W-HUNT-78-05B): Shift hp-bg-house-8 west clear of Splash Pool (190.4 -> 184.2 H) so no giant upside-down building reflects across wading ford slabs!
+    [h(184.2), "hoaipho-bg-stilt-a",   false],
     // Round 69 (W-HUNT-69-05 #1): Shift east-most back shophouse clear of Splash Pool (190.6..197.6 H) so it never reflects through wading water!
     [h(201.4), "hoaipho-bg-shophouse", false],
   ];
@@ -541,7 +543,8 @@ export function hoaipho(b: WorldBuilder): void {
       frames: 8, fps: 5, fade: 0.28, reflect: false, seed: hpSeed(470 + i),
     });
   });
-  b.piece("back", "plain", h(40), HARBOUR_Y, { w: 14500, foot: 400, ramp: "pine", amp: 6, fadeEnd: 600 }, { z: 0, seed: nextSeed() });
+  // Round 78 (W-HUNT-78-05C): Extend back pine shoreline well past Splash Pool (14500 -> 22000) so eastTaper Bayer fade never breaks inside 191..196 H!
+  b.piece("back", "plain", h(40), HARBOUR_Y, { w: 22000, foot: 400, ramp: "pine", amp: 6, fadeEnd: 600 }, { z: 0, seed: nextSeed() });
   b.piece("mid", "plain", h(20), HARBOUR_Y, { w: 7000, foot: 400, ramp: "range", amp: 18 }, { z: 0, seed: nextSeed() });
   b.piece("far", "plain", h(-400), HARBOUR_Y, { w: 9000, foot: 900, ramp: "range", amp: 4 }, { z: 0, seed: nextSeed() });
   // (back-plane harbour mist now lives in mirrored HOAIPHO_FOG in kagami-backdrop.ts — no unmirrored y=74% cut!)

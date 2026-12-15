@@ -208,8 +208,16 @@ export function initColumn(reduced: MediaQueryList): void {
     state = s;
     root.dataset.flow = s;
     const b = bottomView(s);
-    jetty?.toggleAttribute("data-her", b.zhusha);
-    if (jettyGo) jettyGo.hidden = !b.button && !(s === "loading" && isWay4Ready());
+    const syncJetty = (): void => {
+      jetty?.toggleAttribute("data-her", b.zhusha);
+      if (jettyGo) {
+        const nextHidden = !b.button && !(state === "loading" && isWay4Ready());
+        if (jettyGo.hidden !== nextHidden) jettyGo.hidden = nextHidden;
+      }
+    };
+    // Avoid dirtying offscreen #jetty layout on the exact Continue click frame at y=0
+    if (s === "ingame" && !jettyNear) window.setTimeout(syncJetty, 0);
+    else syncJetty();
   };
   root.dataset.flow = state;
   setState("loading");
@@ -246,8 +254,8 @@ export function initColumn(reduced: MediaQueryList): void {
     intro?.release();
     if (w !== "bottom" || liveBottom) handAt = performance.now();
     gs.setAttribute("data-entered", "");
-    cont.hidden = true;
-    corner.hidden = true;
+    if (!cont.hidden) cont.hidden = true;
+    if (!corner.hidden) corner.hidden = true;
     document.dispatchEvent(new CustomEvent<EnterDetail>(ENTER_EVENT, { detail: { way: w, paper: from } }));
   };
   // (way 4 live: not before the window has opened over the paper's place)
@@ -755,13 +763,13 @@ export function initColumn(reduced: MediaQueryList): void {
         staticDrawKey = "";
       }
       if (!cvHidden) {
-        cv.style.display = "none";
+        cv.style.visibility = "hidden";
         cvHidden = true;
       }
       stepAcc = 0;
     } else {
       if (cvHidden) {
-        cv.style.display = "";
+        cv.style.visibility = "";
         cvHidden = false;
       }
       const orgX = Math.round((pos.x * dpr) / k) * k - 32 * k;
@@ -781,8 +789,8 @@ export function initColumn(reduced: MediaQueryList): void {
       stepAcc = Math.min(0.05, stepAcc + frameDt);
       let shouldDraw: boolean;
       let nextStaticKey = "";
-      if (parked && scrolling && drawn && !paperFresh && !movedCanvas && !jumped) {
-        // Pause corner loader/talisman redraws while actively scrolling: zero 2D canvas uploads during scroll!
+      if ((parked && scrolling || handAt >= 0) && drawn && !paperFresh && !movedCanvas && !jumped) {
+        // Pause corner redraws during scroll & skip redundant static uploads while frozen during dex:paperworld handoff
         shouldDraw = false;
         stepAcc = 0;
       } else if (reduced.matches && drawn && !paperFresh) {

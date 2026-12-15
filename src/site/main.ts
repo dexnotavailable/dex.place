@@ -72,7 +72,20 @@ const steps: [string, () => void][] = [
     if (document.querySelector('[data-window="sky"]')) {
       const warmHero = (): void => {
         if (window.scrollY > 100 || (!isScrolling(260) && !root.hasAttribute("data-moving"))) {
-          void import("./motion/sky.ts").then((m) => m.prewarmHeroSky()).catch(() => undefined);
+          void import("./motion/sky.ts").then((m) => {
+            m.prewarmHeroSky();
+            // Calmly pre-mount hidden backdrop <canvas> nodes at y=0 (zero landmark draws or workers) so cold 1080p
+            // wheel tick-1 never hits a 280ms GPU canvas-backing allocation LoAF — strictly deferred if scrolling starts.
+            const runPremount = (): void => {
+              if (isScrolling(260) || root.hasAttribute("data-moving")) {
+                void whenScrollIdle(300).then(runPremount);
+                return;
+              }
+              m.premountWindowBackdrops();
+            };
+            if (typeof requestIdleCallback === "function") requestIdleCallback(runPremount, { timeout: 600 });
+            else setTimeout(runPremount, 120);
+          }).catch(() => undefined);
         }
       };
       warmHero();

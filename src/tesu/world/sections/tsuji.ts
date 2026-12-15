@@ -229,10 +229,22 @@ function chainStair(b: WorldBuilder): void {
   b.piece("play", "cliffcorbel", h(371.40), PEAK_Y + 28, { w: 108, h: 28 }, { z: 2, seed: 7919 * 6281 });
   b.piece("play", "cliffcorbel", h(375.55), PEAK_Y + 28, { w: 112, h: 28 }, { z: 2, seed: 7919 * 6282 });
   b.sprite({ id: "peak-east-cliff-vines", plane: "play", kind: "swayvine", x: h(376.05), y: PEAK_Y + 24, p: { w: 78, h: 46, count: 3, phase: 1.4 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 6283 });
-  // Round 49 W28: Live wind-swaying Huangshan summit pines (8f @ 4fps, registered BEFORE master-tie so Master Tie stands
-  // cleanly in front of the central pine's swaying boughs; replaces static op.pine pieces -> 0 ghost doubles!)
-  b.sprite({ id: "peak-pine-center", plane: "play", kind: "peakpine", x: h(371.4), y: PEAK_Y + 10, p: { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32, sway: 1.0, phase: 0.2 }, frames: 8, fps: 4, reflect: false, seed: 711 });
-  b.sprite({ id: "peak-pine-east", plane: "play", kind: "peakpine", x: h(375.5), y: PEAK_Y + 12, p: { h: 214, dir: 1, arm: [148, 0.56], bend: 1.05, armsFrom: 0.36, roots: 58, grip: 38, sway: 1.15, phase: 1.85 }, frames: 8, fps: 4, reflect: false, seed: 719 });
+  // Round 49 W28 / Round 78 (W-HUNT-78-06C): Upgrade Peak Summit's 2 polygon stick pines (whose wire roots drew over front rock)
+  // to fine-1:1 NB3 `shiraito-bonsai-pine` (`under: true` behind Master Tie & bench; legacy `peakpine` sprites kept hidden for tests!)
+  b.sprite({ id: "peak-pine-center", plane: "play", kind: "peakpine", x: h(371.4), y: PEAK_Y + 10, p: { h: 174, dir: 1, bend: 0.72, armsFrom: 0.44, roots: 50, grip: 32, sway: 1.0, phase: 0.2 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 711 });
+  b.sprite({ id: "peak-pine-east", plane: "play", kind: "peakpine", x: h(375.5), y: PEAK_Y + 12, p: { h: 214, dir: 1, arm: [148, 0.56], bend: 1.05, armsFrom: 0.36, roots: 58, grip: 38, sway: 1.15, phase: 1.85 }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 719 });
+  b.sprite({
+    id: "peak-bonsai-pine-center", plane: "play", under: true, kind: "frames",
+    x: h(371.4), y: PEAK_Y + 2,
+    p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-bonsai-pine/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, flip: false, reflect: false, seed: 7919 * 8105,
+  });
+  b.sprite({
+    id: "peak-bonsai-pine-east", plane: "play", under: true, kind: "frames",
+    x: h(375.3), y: PEAK_Y + 2,
+    p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-bonsai-pine/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8106,
+  });
   // Round 59 W38: Windswept alpine meadow grass & wildflowers along The Peak's open summit terrace (under: true behind Master Tie, bench & lantern; explicit seeds 7919 * 6285..6286 -> 0 reseed!)
   b.sprite({ id: "peak-meadow-0", plane: "play", under: true, kind: "alpinegrass", x: h(370.5), y: PEAK_Y, p: { w: 76, h: 18, blades: 19, slope: 0, flowers: 2, phase: 0.8 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6285 });
   b.sprite({ id: "peak-meadow-1", plane: "play", under: true, kind: "alpinegrass", x: h(374.2), y: PEAK_Y, p: { w: 74, h: 18, blades: 19, slope: 0, flowers: 2, phase: 3.3 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 6286 });

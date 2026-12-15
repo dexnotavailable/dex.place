@@ -7,8 +7,8 @@ import { warmPainters } from "./painters.ts";
 import { FIGURE, HER_ART, HOLDING, WAITING, loadFirst, loadHer, ofudaOnHat, type Her } from "./her.ts";
 import { rampIndex, skyRamp } from "./sky-plan.ts";
 import { isScrolling, whenScrollIdle } from "./quiet.ts";
-import { initWindows, prewarmHeroSky } from "./windows.ts";
-export { prewarmHeroSky };
+import { initWindows, premountWindowBackdrops, prewarmHeroSky } from "./windows.ts";
+export { premountWindowBackdrops, prewarmHeroSky };
 
 /**
  * The bottom of the website (Dex 10-16: "the jetty scene, on the left"): Kagami's jetty painted by the world's
@@ -448,7 +448,7 @@ export function initJetty(reduced: MediaQueryList): void {
       const minY = topC.height + 16;
       const iy = Math.max(minY, Math.round(horizon * 0.48)) + isleBob;
       ctx.drawImage(rootC, ix - Math.round(rootC.width / 2), iy - Math.round(4 * bScale));
-      ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(12 * bScale));
+      ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(16 * bScale));
     }
 
     // Horizon atmospheric mist sheen softening the sky-to-lake join

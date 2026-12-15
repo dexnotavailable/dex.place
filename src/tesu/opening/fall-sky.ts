@@ -152,15 +152,46 @@ void main() {
 
 /** Draws the fall's sky over the world's sky (opaque where its share keeps it; before every plane). */
 export class FallSky {
+  private static readonly STOPS_F32 = new Float32Array(STOPS);
+  private static readonly WARM_COLS = new Float32Array(STOPS.length * 3);
   private prog: ShaderProgram;
   private gl: WebGL2RenderingContext;
   private vao: WebGLVertexArrayObject;
+  private warmed = false;
 
   constructor(gl: WebGL2RenderingContext, vao: WebGLVertexArrayObject) {
     this.gl = gl;
     this.vao = vao;
     // (a driver that refuses the shader keeps the world's own sky)
     this.prog = beginCompile(gl, FULL_VS, FS, "tesu-fall-sky", { optional: true });
+  }
+
+  /** Pre-links the shader and compiles its GPU PSO off-screen (1x1 masked draw) before Continue appears. */
+  prewarm(W: number, Hf: number): void {
+    if (this.warmed) return;
+    const p = this.prog.use();
+    if (!p) return;
+    this.warmed = true;
+    const gl = this.gl, u = this.prog.u;
+    gl.useProgram(p);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, 1, 1);
+    gl.colorMask(false, false, false, false);
+    gl.uniform2f(u.uRes!, Math.max(1, W), Math.max(1, Hf));
+    gl.uniform1f(u.uHz!, Hf * 1.2);
+    gl.uniform1f(u.uKeep!, 1.01);
+    gl.uniform1fv(u.uStops!, FallSky.STOPS_F32);
+    gl.uniform3fv(u.uCols!, FallSky.WARM_COLS);
+    gl.uniform3f(u.uSun!, 0, 0, 0);
+    gl.uniform3f(u.uGlow!, 1, 0, 0);
+    gl.uniform3f(u.uGlowCol!, 1, 1, 1);
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.colorMask(true, true, true, true);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
   draw(W: number, Hf: number, s: FallSkyDraw): void {
@@ -173,7 +204,7 @@ export class FallSky {
     gl.uniform2f(u.uRes!, W, Hf);
     gl.uniform1f(u.uHz!, s.hz);
     gl.uniform1f(u.uKeep!, s.share >= 0.12 ? 1.01 : s.share / 0.12);
-    gl.uniform1fv(u.uStops!, new Float32Array(STOPS));
+    gl.uniform1fv(u.uStops!, FallSky.STOPS_F32);
     gl.uniform3fv(u.uCols!, s.cols);
     gl.uniform3f(u.uSun!, s.sun[0], s.sun[1], s.sun[2]);
     gl.uniform3f(u.uGlow!, s.glow[0], s.glow[1], s.glow[2]);

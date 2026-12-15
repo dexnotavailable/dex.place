@@ -50,8 +50,7 @@ export function kagamiJetty(b: WorldBuilder): void {
   const shade: [number, number][] = [shadeAt(h(96.2), 38, 4), shadeAt(h(96.6), 30, 9), shadeAt(h(97.12), 14, 5), shadeAt(h(97.4), 16, 6), shadeAt(CATCH_X + h(2.6), 26, 6), [h(107.25) - JETTY_X0, h(107.75) - JETTY_X0]];
   const jp: JettyP = { w: W, water, west, east, gap: [LIFT_X - 88 - JETTY_X0, LIFT_X + 19 - JETTY_X0], sag: [[880, 1.5], [2240, 1.2], [3420, 1.6], [4660, 1.3], [5244, 1.4]], shade };
 
-  // Round 69 (W-HUNT-69-10): Replace old procedural 530px worm-trunk pine with crisp 1:1 NB3 pixel-art
-  // `kagami-great-east-pine` leaning gracefully over Kagami East Cove with live lake reflection! (Keep seed() parity!)
+  // Round 69 (W-HUNT-69-10) + Round 78 Pass 3: Standard `plane: "play"` draws gnarled bonsai trunk in front of cliff rock while staying 100% BEHIND Zhusha & `jetty-face-*`!
   const greatPineSeed = seed();
   b.sprite({
     id: "kagami-great-east-pine", plane: "play", kind: "frames",
@@ -67,9 +66,9 @@ export function kagamiJetty(b: WorldBuilder): void {
   const feet = (x0: number, x1: number, dx: number): [number, number][] => plan.piles.filter((q) => !q.back && q.x > x0 && q.x < x1 && q.foot < water + 20).map((q) => [q.x - dx, q.hw]);
   b.piece("play", "op.landing", JETTY_X0, DECK_Y, { end: "west", ground: west, water, feet: feet(-10, 220, 0) }, { z: 3, seed: seed() });
   b.piece("play", "op.landing", JETTY_X1, DECK_Y, { end: "east", ground: east.map((v, i) => (i % 2 ? v : v - W)), water, feet: feet(W - 200, W, W), roots: [h(108.72) - JETTY_X1, 46] }, { z: 3, seed: seed() });
-  // (kagami9 round 1, the critic's W2-7: the deck stopped at the rock with no landing) the rock the deck
-  // runs into, on the front plane in front of its last span (west of its end only: past it is the vista's)
-  b.piece("front", "op.landing", JETTY_X1, DECK_Y, { end: "join", ground: [], water }, { z: 2, reflect: false, seed: fresh(5) });
+  // Round 78 (#1130 item 2): Retire `plane: "front"` mossy grey rock slab (`minLevel: 99`, exact seed fresh(5) preserved)
+  // that sliced vertically across wooden jetty planks & Zhusha's heels (`end: "east"` on `plane: "play", z: 3` closes the landing cleanly behind Zhusha!).
+  b.piece("front", "op.landing", JETTY_X1, DECK_Y, { end: "join", ground: [], water }, { z: 2, minLevel: 99, reflect: false, seed: fresh(5) });
   // (Round 69 W-HUNT-69-10: old procedural `kagami-great-pine-canopy` replaced above by 1:1 NB3 `kagami-great-east-pine`)
   // its lit face, in sprites the lake does not mirror (+4px overlap eliminates 1px seams at fractional zoom)
   for (let i = 0, x = -4; x < W; i++, x += 800) {

@@ -2809,3 +2809,64 @@ test("Round 77 pixel-ui: Sculpted concave glazed-jade `wadang` barrel-tile roofs
   assert.ok(jadePx > 250 && pinePx > 120 && goldPx > 30, `court.lanternpillar cap paints rich emerald-jade (${jadePx}), deep pine troughs (${pinePx}) & bronze/gold finials (${goldPx})`);
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });
+
+test("Round 78 pixel-ui: East Pavilion tight cliff-mortise strut shoes (`canopy`, zero pale overhang) & high-relief carved `tsuji.causeway` viaduct masonry (`palace.ts`) (W-HUNT-78-04B, W-HUNT-78-06A)", async () => {
+  await import("./art/painters/index.ts");
+  const { ctxFor, painter } = await import("./art/painter.ts");
+  const { IdxBuf } = await import("./art/raster.ts");
+  const { P } = await import("./art/palette.ts");
+  const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+
+  // 1. East Pavilion diagonal strut sockets (lowlands.ts): extended to t<=0.99, zero P.stone[2] horizontal overhang plate
+  const lowSrc = readFileSync(join(import.meta.dirname, "art/painters/lowlands.ts"), "utf8");
+  const strutBlock = stripComments(lowSrc.slice(lowSrc.indexOf("const drawStrut ="), lowSrc.indexOf("drawStrut(8, 16")));
+  assert.ok(strutBlock.includes("if (t > 0.99) return 0;") && !strutBlock.includes("P.stone[2]"), "canopy drawStrut drives struts cleanly to t<=0.99 into dark cliff-mortise shoes with zero pale P.stone[2] overhang");
+  const epBuf = new IdxBuf(120, 70, 230, 50);
+  painter("canopy").paint(ctxFor(epBuf, 1, 0, 0, 7919), { w: 420, h: 120, jade: true, deck: true, pillarSpan: [75, 345] });
+  let palePlatePx = 0;
+  for (const px of epBuf.px) if (px === P.stone[2]) palePlatePx++;
+  assert.equal(palePlatePx, 0, `East Pavilion strut cliff socket paints 0 pale P.stone[2] overhang pixels (got ${palePlatePx})`);
+
+  // 2. tsuji.causeway viaduct frieze & ashlar (palace.ts): recessed relief frames, beveled lozenge/seigaiha medallions & stratified weathered ashlar
+  const palSrc = readFileSync(join(import.meta.dirname, "art/painters/palace.ts"), "utf8");
+  const friezeBlock = stripComments(palSrc.slice(palSrc.indexOf("const pilPer = 224"), palSrc.indexOf("// 2b2. Kumoji Station")));
+  const ashlarBlock = stripComments(palSrc.slice(palSrc.indexOf("const rowHs = [22, 30"), palSrc.indexOf("// 3. Kumoji Station")));
+  assert.ok(friezeBlock.includes("inRecess") && friezeBlock.includes("dirLit") && friezeBlock.includes("frameShadow"), "tsuji.causeway frieze paints recessed carved frames & 3D sunlit/undercut medallions");
+  assert.ok(ashlarBlock.includes("chipJ") && ashlarBlock.includes("strata") && ashlarBlock.includes("underFrieze"), "tsuji.causeway ashlar paints stratified weathered cool-slate blocks & organic joints");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 78 pixel-ui P0: Zero-jank Click-to-Continue -> Ofuda transition (eager STRIP_NEAR/warmPaper, opening GPU prewarm, deferred SFX/VoiceBus/loadFx, zero double-prefetch & zero per-tick reflow)", async () => {
+  const { STRIP_NEAR, warmPaper } = await import("./opening/paper.ts");
+  assert.equal(STRIP_NEAR.w, 15, "STRIP_NEAR is eagerly built at module init (w=15)");
+  assert.equal(STRIP_NEAR.h, 60, "STRIP_NEAR is eagerly built at module init (h=60)");
+  assert.equal(warmPaper(), true, "warmPaper() succeeds and warms WorldPaper.draw()/OUT before click");
+
+  const mainSrc = readFileSync(join(import.meta.dirname, "main.ts"), "utf8");
+  assert.match(mainSrc, /play:\s*\([^)]*\)\s*=>\s*\{\s*game\.play\(l,\s*l\?\.way \?\? way\);\s*window\.setTimeout\(loadFx,\s*400\);/, "main.ts defers loadFx() off the __tesu.play() click tick");
+  assert.ok(mainSrc.includes("focus({ preventScroll: true })"), "standalonePress focuses canvas with preventScroll: true");
+
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(gameSrc.includes("private warmOpeningGpu(force = false): void") && gameSrc.includes("if (!force && this.isScrollPaused()) return;") && gameSrc.includes("this.openingGpuStep") && gameSrc.includes("this.fallSky.prewarm(") && gameSrc.includes("this.veils.prewarm("), "TesuGame scroll-guards & micro-steps FallSky/Veils/warmPaper GPU prewarm before openingSet() reports ready");
+  assert.ok(gameSrc.includes("if (this.opening.active && this.opening.T < 2.5) return;"), "scoreTick() defers ambient lake bed fetch/decode past the first 2.5 s of the Falling Ofuda");
+  assert.ok(gameSrc.includes("if (this.shown && !this.holding && !skipPrefetch && !this.opening.active) this.prefetchCam("), "spawnAt() skips redundant ground-level prefetchCam bursts during opening play() startup");
+  assert.ok(gameSrc.includes("this.paperFrameRect") && gameSrc.includes("const settled = o.way !== \"bottom\""), "paperTick() caches parent frameElement rect once settled so ways 1-3 never force per-tick cross-frame reflows");
+  assert.ok(gameSrc.includes("if (T < startT(o.way) + 0.4) return;"), "warmStream() skips the first 0.4 s of Click-to-Ofuda frames (first 12 s already locked in store)");
+  assert.ok(gameSrc.includes("this.opening.T >= 0.28"), "render() skips wasted skyShot full-screen framebuffer blits before fallAir() begins");
+
+  const soundSrc = readFileSync(join(import.meta.dirname, "sound.ts"), "utf8");
+  assert.ok(soundSrc.includes("setTimeout(() => this.ensureVoiceBus(), 6000)") && soundSrc.includes("await pause(60);"), "Sound.start() defers VoiceBus to 6000 ms and staggers each ConvolverNode IR FFT build 1 per 60 ms tick");
+  assert.ok(soundSrc.includes("await pause(2200)") && soundSrc.includes("await pause(70);"), "Sound.start() defers background SFX preload to 2200 ms and paces 1 file per 70 ms");
+  const batchesSlice = soundSrc.slice(soundSrc.indexOf("const batches = ["), soundSrc.indexOf("void (async () => {"));
+  assert.ok(batchesSlice.indexOf("files(/^op\\./)") < batchesSlice.indexOf("files(/^(swing|"), "Sound.start() prioritizes opening SFX ahead of combat SFX");
+
+  const fallSkySrc = readFileSync(join(import.meta.dirname, "opening/fall-sky.ts"), "utf8");
+  assert.ok(fallSkySrc.includes("prewarm(") && fallSkySrc.includes("STOPS_F32"), "FallSky provides PSO prewarm() and zero-alloc STOPS_F32");
+  const skySrc = readFileSync(join(import.meta.dirname, "opening/sky.ts"), "utf8");
+  assert.ok(skySrc.includes("prewarm(target: Target") && skySrc.includes("uL0Buf") && skySrc.includes("uRibBuf"), "Veils provides FBO+PSO prewarm() and zero-alloc uniform buffers");
+  const overlaySrc = readFileSync(join(import.meta.dirname, "opening/overlay.ts"), "utf8");
+  assert.ok(overlaySrc.includes("export function ensureOverlayStyle(") && overlaySrc.includes("contain: layout style;"), "overlay.ts eagerly pre-injects #op-style at module load and isolates layout/style containment");
+  const condSrc = readFileSync(join(import.meta.dirname, "opening/conductor.ts"), "utf8");
+  assert.ok(condSrc.includes("writeOpeningNote({ seen: n.seen + 1, completed: false });\n    }, 2500)") && condSrc.includes("void track.loadB(); }, 5000)"), "conductor.ts defers localStorage note write (2500 ms) & Track 1 Part B fetch/decode (5000 ms) well past the Click-to-Ofuda window");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});

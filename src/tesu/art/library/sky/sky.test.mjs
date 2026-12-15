@@ -5835,3 +5835,64 @@ test("Round 77 A17: water-hoaipho-lotus upgraded to fine 1:1 VP8L & Fisher's Cor
   assert.equal(belowY3, 0, `op.basket deckContact shadow must stay strictly above y=3 (got ${belowY3}px)`);
   assert.ok(darkCoils >= 12, `op.basket renders crisp 1:1 dark bamboo weave crevices & collar (got ${darkCoils}px)`);
 });
+
+test("Round 78 A18: WATER_FS zero-vertical-jitter + liquid waterline entry, aligned isleGlow, Bayer-free cliffwall/op.wall & 17 crisp 1:1 Shinkai cloud/veil WebPs", () => {
+  const atmosSrc = readFileSync(new URL("../../../render/atmos.ts", import.meta.url), "utf8");
+  for (const token of [
+    "float wlMid = uFeet.y > 0.0 ? uFeet.y :",
+    "float depthWave = smoothstep(1.0 * uCell, 32.0 * uCell, dLocal)",
+    "float dy = 0.0;",
+    "float menWobble =",
+    "float menReach = (3.8 + 4.8 * menWobble) * uCell;",
+    "float lapY = (1.1 + 2.4 * menWobble) * uCell;",
+    "float lapBand =",
+  ]) {
+    assert.ok(atmosSrc.includes(token), `atmos.ts missing R78 reflection/waterline contract: ${token}`);
+  }
+  assert.ok(!atmosSrc.includes("if (uLook.y > 0.0)"), "WATER_FS must not apply vertical uLook.y reflection jump");
+
+  const lifeSrc = readFileSync(new URL("./life.ts", import.meta.url), "utf8");
+  assert.ok(lifeSrc.includes("paintEaveLantern(-29, -35,") && lifeSrc.includes("paintEaveLantern(27, -35,"), "isleGlow Bell roof-horn lanterns aligned 0px to R77 NB3");
+  assert.ok(lifeSrc.includes("paintEaveLantern(-25, -51,") && lifeSrc.includes("paintEaveLantern(27, -51,") && lifeSrc.includes("paintEaveLantern(-32, -30,") && lifeSrc.includes("paintEaveLantern(34, -30,"), "isleGlow Drum 1F/2F roof-horn lanterns aligned 0px to R77 NB3");
+
+  const farSrc = readFileSync(new URL("../../painters/far.ts", import.meta.url), "utf8");
+  const cliffSrc = farSrc.slice(farSrc.indexOf("export const cliffwall = definePainter"));
+  assert.ok(cliffSrc.includes("tone(P.karst, clamp(t + 0.08, 0.44, 0.80), x, y, 0)"), "far.cliffwall cleft shading uses smooth Bayer-free tone(..., 0)");
+  const wallSrc = readFileSync(new URL("../opening/wall.ts", import.meta.url), "utf8");
+  assert.ok(!wallSrc.includes("bayer4("), "op.wall uses smooth noise vault transitions with 0 bayer4 checkerboard calls");
+
+  const pubRoot = fileURLToPath(new URL("../../../../../public", import.meta.url));
+  const r78Sprites = [
+    ["art/parts/sky-cumulus-hero", 1300, 498, 40000],
+    ["art/parts/sky-cumulus-east", 821, 378, 20000],
+    ["art/parts/sky-cumulus-west", 906, 377, 25000],
+    ["art/parts/sky-hoaipho-tower", 791, 404, 24000],
+    ["art/parts/sky-fall-deck-l", 1093, 450, 30000],
+    ["art/parts/sky-fall-deck-m", 1058, 522, 35000],
+    ["art/parts/sky-fall-deck-s", 726, 298, 16000],
+    ["art/parts/sky-fall-heap", 927, 421, 25000],
+    ["art/parts/sky-fall-puff-l", 405, 205, 8000],
+    ["art/parts/sky-fall-puff-m", 300, 151, 4500],
+    ["art/parts/sky-fall-puff-s", 199, 100, 2500],
+    ["tesu/art/cloud-main", 926, 516, 30000],
+    ["tesu/art/cloud-east", 901, 491, 24000],
+    ["art/parts/water-gorge-veil-a", 335, 129, 3500],
+    ["art/parts/water-gorge-veil-b", 367, 109, 3500],
+    ["art/parts/water-gorge-veil-c", 403, 113, 4000],
+    ["art/parts/walker-mist-cloudbank", 520, 112, 7000],
+  ];
+  for (const [rel, expW, expH, minBytes] of r78Sprites) {
+    const dir = join(pubRoot, rel);
+    const man = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    assert.equal(man.count, 1, `${rel} manifest.count === 1`);
+    assert.equal(man.w, expW, `${rel} manifest.w preserved (${man.w})`);
+    assert.equal(man.h, expH, `${rel} manifest.h preserved (${man.h})`);
+    const raw = readFileSync(join(dir, "00.webp"));
+    assert.equal(raw.subarray(0, 4).toString("ascii"), "RIFF", `${rel} RIFF header`);
+    assert.equal(raw.subarray(8, 16).toString("ascii"), "WEBPVP8L", `${rel} pure lossless VP8L`);
+    for (const tag of ["EXIF", "XMP ", "ICCP"]) {
+      assert.equal(raw.indexOf(Buffer.from(tag, "ascii")), -1, `${rel} zero ${tag} metadata`);
+    }
+    assert.ok(raw.length >= minBytes, `${rel} carries crisp 1:1 Shinkai detail (${raw.length} >= ${minBytes} bytes)`);
+  }
+});

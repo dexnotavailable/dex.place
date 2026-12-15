@@ -95,7 +95,11 @@ export function initWorld(_reduced: MediaQueryList): void {
   let tries = 0;
   const land = (): void => {
     if (!pending || covered) return;
-    if (entered && handle?.focus) { handle.focus(); pending = false; return; }
+    if (entered && handle?.focus) {
+      if (!stage.contains(document.activeElement)) handle.focus();
+      pending = false;
+      return;
+    }
     world.focus({ preventScroll: true });
     if (document.activeElement === world || (tries += 1) > 8) pending = false;
     else requestAnimationFrame(land);

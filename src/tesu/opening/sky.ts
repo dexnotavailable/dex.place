@@ -1081,6 +1081,17 @@ export class Veils {
   private skyCopy: { fbo: WebGLFramebuffer; tex: WebGLTexture; w: number; h: number } | null = null;
   private skyFresh = false;
   private hazeProg: ShaderProgram;
+  private warmedSize = "";
+  /** Reusable uniform upload buffers (zero per-frame Float32Array GC during the opening fall). */
+  private readonly hazeA = new Float32Array(24);
+  private readonly hazeB = new Float32Array(24);
+  private readonly uL0Buf = new Float32Array(VEIL_MAX * 4);
+  private readonly uL1Buf = new Float32Array(VEIL_MAX * 4);
+  private readonly uL2Buf = new Float32Array(VEIL_MAX * 4);
+  private readonly uL3Buf = new Float32Array(VEIL_MAX * 4);
+  private readonly uRibBuf = new Float32Array(RIBBONS * RIBBON_PTS * 4);
+  private readonly uLeafBuf = new Float32Array(LEAVES * 8);
+  private readonly uStreakBuf = new Float32Array(STREAKS * 8);
 
   constructor(gl: WebGL2RenderingContext, vao: WebGLVertexArrayObject) {
     this.gl = gl;
@@ -1088,6 +1099,70 @@ export class Veils {
     // (a driver that refuses the shader loses the fog, never the world)
     this.prog = beginCompile(gl, FULL_VS, FS, "tesu-opening-veils", { optional: true });
     this.hazeProg = beginCompile(gl, FULL_VS, HAZE_FS, "tesu-opening-haze", { optional: true });
+  }
+
+  /**
+   * Pre-links both opening shaders (veils + haze), pre-allocates full-frame copy/skyCopy FBOs,
+   * and triggers 1x1 masked warmup draws BEFORE Continue appears — eliminating Frame-1/T=0.3s GPU stalls.
+   */
+  prewarm(target: Target, W: number, Hf: number): void {
+    const tw = Math.max(1, target.color.w), th = Math.max(1, target.color.h);
+    const key = `${tw}x${th}`;
+    if (this.warmedSize === key) return;
+    this.warmedSize = key;
+    const gl = this.gl;
+    const copy = this.copyOf(tw, th, "copy");
+    const sky = this.copyOf(tw, th, "skyCopy");
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
+    gl.viewport(0, 0, tw, th);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, 1, 1);
+    gl.colorMask(false, false, false, false);
+    const hp = this.hazeProg.use();
+    if (hp) {
+      const hu = this.hazeProg.u;
+      gl.useProgram(hp);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.uniform2f(hu.uRes!, Math.max(1, W), Math.max(1, Hf));
+      this.hazeA.fill(0);
+      this.hazeB.fill(0);
+      gl.uniform4fv(hu.uH!, this.hazeA);
+      gl.uniform4fv(hu.uH2!, this.hazeB);
+      gl.uniform1i(hu.uHN!, 0);
+      gl.uniform2f(hu.uSun!, 0.2 * W, 0.11 * Hf);
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    const p = this.prog.use();
+    if (p && copy && sky) {
+      const u = this.prog.u;
+      gl.useProgram(p);
+      gl.disable(gl.BLEND);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, copy.tex);
+      gl.uniform1i(u.uSrc!, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, sky.tex);
+      if (u.uSky) gl.uniform1i(u.uSky, 1);
+      if (u.uSkyOn) gl.uniform1f(u.uSkyOn, 1);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform2f(u.uRes!, Math.max(1, W), Math.max(1, Hf));
+      gl.uniform1i(u.uN!, 0);
+      gl.uniform4f(u.uPaper!, 0, 0, 0, 0);
+      gl.uniform4f(u.uSun!, 0, 0, 0, 0);
+      if (u.uNR) gl.uniform1i(u.uNR, 0);
+      if (u.uNL) gl.uniform1i(u.uNL, 0);
+      if (u.uNS) gl.uniform1i(u.uNS, 0);
+      if (u.uShaft) gl.uniform4f(u.uShaft, 0, 0, 0, 0);
+      if (u.uPocket) gl.uniform4f(u.uPocket, 0, 0, 0, 0);
+      gl.bindVertexArray(this.vao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.colorMask(true, true, true, true);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
   /** Draws haze layers at their depth (premultiplied over what is drawn so far; the plane loop calls it). */
@@ -1100,14 +1175,19 @@ export class Veils {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(u.uRes!, W, Hf);
-    const A = new Float32Array(24), B = new Float32Array(24);
-    bands.slice(0, 6).forEach((b, i) => {
-      A.set([b.row, Math.max(1, b.height), b.density, b.x], i * 4);
-      B.set([b.seed, b.kind, 0, 0], i * 4);
-    });
+    const A = this.hazeA, B = this.hazeB;
+    A.fill(0);
+    B.fill(0);
+    const bn = Math.min(6, bands.length);
+    for (let i = 0; i < bn; i++) {
+      const b = bands[i]!;
+      const o = i * 4;
+      A[o] = b.row; A[o + 1] = Math.max(1, b.height); A[o + 2] = b.density; A[o + 3] = b.x;
+      B[o] = b.seed; B[o + 1] = b.kind;
+    }
     gl.uniform4fv(u.uH!, A);
     gl.uniform4fv(u.uH2!, B);
-    gl.uniform1i(u.uHN!, Math.min(6, bands.length));
+    gl.uniform1i(u.uHN!, bn);
     gl.uniform2f(u.uSun!, sun && sun[0] ? sun[0] : 0.2 * W, sun && sun[1] ? sun[1] : 0.11 * Hf);
     gl.bindVertexArray(this.vao);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -1185,36 +1265,62 @@ export class Veils {
     if (u.uSkyOn) gl.uniform1f(u.uSkyOn, sky ? 1 : 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.uniform2f(u.uRes!, W, Hf);
-    const L0 = new Float32Array(VEIL_MAX * 4), L1 = new Float32Array(VEIL_MAX * 4), L2 = new Float32Array(VEIL_MAX * 4), L3 = new Float32Array(VEIL_MAX * 4);
-    const vs = air.veils.slice(0, VEIL_MAX);
-    vs.forEach((v, i) => {
-      L0.set([v.cx, v.cy, Math.max(1e-3, v.g), v.alpha], i * 4);
-      L1.set([Math.max(1, v.hw), Math.max(1, v.hh), v.seed, v.tone], i * 4);
-      L2.set([v.churn, v.gust, v.soft, v.tear], i * 4);
-      L3.set([v.tail, v.edge, 0, 0], i * 4);
-    });
+    const L0 = this.uL0Buf, L1 = this.uL1Buf, L2 = this.uL2Buf, L3 = this.uL3Buf;
+    L0.fill(0); L1.fill(0); L2.fill(0); L3.fill(0);
+    const vn = Math.min(VEIL_MAX, air.veils.length);
+    for (let i = 0; i < vn; i++) {
+      const v = air.veils[i]!, o = i * 4;
+      L0[o] = v.cx; L0[o + 1] = v.cy; L0[o + 2] = Math.max(1e-3, v.g); L0[o + 3] = v.alpha;
+      L1[o] = Math.max(1, v.hw); L1[o + 1] = Math.max(1, v.hh); L1[o + 2] = v.seed; L1[o + 3] = v.tone;
+      L2[o] = v.churn; L2[o + 1] = v.gust; L2[o + 2] = v.soft; L2[o + 3] = v.tear;
+      L3[o] = v.tail; L3[o + 1] = v.edge;
+    }
     if (u.uL0) gl.uniform4fv(u.uL0, L0);
     if (u.uL1) gl.uniform4fv(u.uL1, L1);
     if (u.uL2) gl.uniform4fv(u.uL2, L2);
     if (u.uL3) gl.uniform4fv(u.uL3, L3);
-    gl.uniform1i(u.uN!, vs.length);
+    gl.uniform1i(u.uN!, vn);
     gl.uniform4f(u.uPaper!, air.paper?.[0] ?? 0, air.paper?.[1] ?? 0, air.paper ? 1 : 0, 0);
     gl.uniform4f(u.uSun!, air.sun[0], air.sun[1], 0, 0);
-    const R = new Float32Array(RIBBONS * RIBBON_PTS * 4);
-    const rs = air.ribbons.slice(0, RIBBONS);
-    rs.forEach((pts, r) => pts.slice(0, RIBBON_PTS).forEach((p, j) => R.set(p, (r * RIBBON_PTS + j) * 4)));
-    if (u.uRib) gl.uniform4fv(u.uRib, R);
-    if (u.uNR) gl.uniform1i(u.uNR, rs.length);
-    const Lf = new Float32Array(LEAVES * 8);
-    const ls = air.leaves.slice(0, LEAVES);
-    ls.forEach((l, i) => Lf.set([l[0]!, l[1]!, l[2]!, l[3]!, l[4]!, l[5]!, l[6]!, 0], i * 8));
-    if (u.uLeaf) gl.uniform4fv(u.uLeaf, Lf);
-    if (u.uNL) gl.uniform1i(u.uNL, ls.length);
-    const S = new Float32Array(STREAKS * 8);
-    const ss = air.streaks.slice(0, STREAKS);
-    ss.forEach((q, i) => S.set([q[0]!, q[1]!, q[2]!, q[3]!, q[4]!, q[5]!, q[6]!, 0], i * 8));
-    if (u.uStreak) gl.uniform4fv(u.uStreak, S);
-    if (u.uNS) gl.uniform1i(u.uNS, ss.length);
+    const R = this.uRibBuf;
+    const rn = Math.min(RIBBONS, air.ribbons.length);
+    if (rn > 0) {
+      R.fill(0);
+      for (let r = 0; r < rn; r++) {
+        const pts = air.ribbons[r]!;
+        const pn = Math.min(RIBBON_PTS, pts.length);
+        for (let j = 0; j < pn; j++) {
+          const pt = pts[j]!, o = (r * RIBBON_PTS + j) * 4;
+          R[o] = pt[0]!; R[o + 1] = pt[1]!; R[o + 2] = pt[2]!; R[o + 3] = pt[3]!;
+        }
+      }
+      if (u.uRib) gl.uniform4fv(u.uRib, R);
+    }
+    if (u.uNR) gl.uniform1i(u.uNR, rn);
+    const Lf = this.uLeafBuf;
+    const ln = Math.min(LEAVES, air.leaves.length);
+    if (ln > 0) {
+      Lf.fill(0);
+      for (let i = 0; i < ln; i++) {
+        const l = air.leaves[i]!, o = i * 8;
+        Lf[o] = l[0]!; Lf[o + 1] = l[1]!; Lf[o + 2] = l[2]!; Lf[o + 3] = l[3]!;
+        Lf[o + 4] = l[4]!; Lf[o + 5] = l[5]!; Lf[o + 6] = l[6]!;
+      }
+      if (u.uLeaf) gl.uniform4fv(u.uLeaf, Lf);
+    }
+    if (u.uNL) gl.uniform1i(u.uNL, ln);
+    const S = this.uStreakBuf;
+    const sn = Math.min(STREAKS, air.streaks.length);
+    if (sn > 0) {
+      S.fill(0);
+      for (let i = 0; i < sn; i++) {
+        const q = air.streaks[i]!, o = i * 8;
+        S[o] = q[0]!; S[o + 1] = q[1]!; S[o + 2] = q[2]!; S[o + 3] = q[3]!;
+        S[o + 4] = q[4]!; S[o + 5] = q[5]!; S[o + 6] = q[6]!;
+      }
+      if (u.uStreak) gl.uniform4fv(u.uStreak, S);
+    }
+    if (u.uNS) gl.uniform1i(u.uNS, sn);
     if (u.uShaft) gl.uniform4f(u.uShaft, air.shafts, air.shaftTime ?? 0, 0, 0);
     if (u.uPocket) gl.uniform4f(u.uPocket, air.pocket, 0, 0, 0);
     gl.bindVertexArray(this.vao);

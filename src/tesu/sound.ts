@@ -397,29 +397,58 @@ export class Sound {
       this[k] = g;
     }
     this.regions.attach(ctx, this.musicDuck.node, this.ext);
-    // her voice: the bus has no reverb until its impulse responses are in (a moment after the first press)
-    const bus = new VoiceBus(ctx, this.master, {});
-    this.voiceBus = bus;
-    bus.setDry(this.mix === "dry");
-    void Promise.all([...SPACES, "ult"].map(async (k) => [k, await this.load(`${AUDIO}ir/${k}.${this.ext}`)] as const)).then((got) => {
-      bus.setIrs(Object.fromEntries(got) as Partial<Record<Space | "ult", AudioBuffer | null>>);
-    });
-    if (this.wantBed) this.setBed(this.wantBed);
-    // decoded in order of need, a batch at a time (all at once, the first hits would wait behind the voice lines):
-    // her strikes, their layers and the big hits, the opening's sounds, her steps and moves, the voice, then the
-    // world's. (A cue missing from every batch loads on first use and may come too late for its first play.)
+    // Defer VoiceBus construction (WaveShaper tanh curves + 4 ConvolverNodes) & staggered IR FFT builds off the
+    // Click-to-Ofuda window by 6000 ms (op.speech routes via sfxBus, not voiceBus; combat voice lines never play
+    // before T=28.5 s, and voice() still calls ensureVoiceBus() synchronously on demand if invoked earlier).
+    setTimeout(() => this.ensureVoiceBus(), 6000);
+    if (this.wantBed) {
+      const want = this.wantBed;
+      setTimeout(() => { if (this.wantBed === want && !this.bed) this.setBed(want); }, 2500);
+    }
+    // decoded in order of need, opening cues first, deferred 2200 ms past the Click-to-Ofuda transition and
+    // paced 1 file per 70 ms so decodeAudioData callbacks NEVER produce a LoAF during the first 2+ s of the fall.
+    // (Immediate T=0/T=0.3 s cues — op.gust and pre-decoded op.speech — still load/start instantaneously via sfx().)
     const ids = Object.keys(CUES);
     const files = (re: RegExp): string[] => ids.filter((id) => re.test(id)).flatMap((id) => CUES[id]!.files.map((f) => this.urlOf(f)));
     const batches = [
-      files(/^(swing|windup|hit|slam|wave|ult|sub\.|r\.|uf\.)/),
       files(/^op\./),
+      files(/^(swing|windup|hit|slam|wave|ult|sub\.|r\.|uf\.)/),
       files(/^(step\.|dash|skid|jump|djump|land|hurt)/),
       Object.values(VOICE).flatMap((v) => [...v.normal, ...v.ult]).map((t) => this.urlOf(`voice/${t}`)),
       files(/^(wood|clay|paper)\.break$|^(gong|poof|cheer|tink|shrine\.bell)$/),
     ];
     void (async () => {
-      for (const b of batches) await Promise.all([...new Set(b)].map((u) => this.load(u)));
+      const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+      await pause(2200);
+      for (const b of batches) {
+        const uniq = [...new Set(b)];
+        for (let i = 0; i < uniq.length; i++) {
+          await this.load(uniq[i]!);
+          await pause(70);
+        }
+      }
     })();
+  }
+
+  /** Lazily initializes VoiceBus & staggers each ConvolverNode IR FFT build across separate 60 ms ticks (0 LoAFs). */
+  private ensureVoiceBus(): VoiceBus | null {
+    if (this.voiceBus) return this.voiceBus;
+    const ctx = this.ctx, master = this.master;
+    if (!ctx || !master) return null;
+    const bus = new VoiceBus(ctx, master, {});
+    this.voiceBus = bus;
+    bus.setDry(this.mix === "dry");
+    bus.setSpace(this.space, 0);
+    const spaces: readonly (Space | "ult")[] = [...SPACES, "ult"];
+    void (async () => {
+      const pause = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+      for (const k of spaces) {
+        const buf = await this.load(`${AUDIO}ir/${k}.${this.ext}`);
+        await pause(60);
+        if (buf && this.voiceBus === bus) bus.setIrs({ [k]: buf });
+      }
+    })();
+    return bus;
   }
 
   /** The URL of a cue file (the encoded pairs take the codec the browser plays). */
@@ -573,7 +602,7 @@ export class Sound {
   /** Her voice for a moment (VOICE), on the voice bus, the music ducked under it. */
   voice(kind: string, ult: boolean, rnd: () => number = Math.random): void {
     const m = VOICE[kind];
-    const ctx = this.ctx, bus = this.voiceBus;
+    const ctx = this.ctx, bus = this.ensureVoiceBus();
     if (!m || !ctx || !bus || ctx.state !== "running") return;
     const now = ctx.currentTime;
     if (!m.prio && now < this.voiceUntil) return;
