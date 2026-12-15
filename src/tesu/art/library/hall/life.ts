@@ -19,7 +19,13 @@ export interface LifeP {
   frame?: number;
 }
 
-const CLOTH: Ramp[] = [M.verm, P.blue, M.gold, P.jade, P.paper];
+// Round 84 (W-HUNT-84-04): Refined antique Song gallery silk ramps (deep oxblood, muted indigo-dusk,
+// burnished antique gold, deep pine-celadon, warm parchment silk) harmonizing with NB3 `hall-bay-banner`!
+const SILK_INDIGO: Ramp = [P.blue[3]!, P.blue[4]!, P.dusk[2]!, P.dusk[4]!, P.dusk[6]!];
+const SILK_GOLD: Ramp = [P.gold[2]!, P.bronze[1]!, P.bronze[2]!, P.bronze[3]!, P.umber[4]!];
+const SILK_JADE: Ramp = [P.pine[2]!, P.pine[3]!, P.pine[4]!, P.dusk[4]!, P.dusk[6]!];
+const SILK_IVORY: Ramp = [P.paper[2]!, P.paper[3]!, P.earth[2]!, P.umber[2]!, P.umber[4]!];
+const CLOTH: Ramp[] = [M.verm, SILK_INDIGO, SILK_GOLD, SILK_JADE, SILK_IVORY];
 
 export const life = definePainter<LifeP>("hall.life", {
   bounds(p) {
@@ -63,13 +69,18 @@ export const life = definePainter<LifeP>("hall.life", {
           const hw = 0.6 + 0.4 * Math.abs(twist);
           if (Math.abs(u) > hw) return 0;
           if (t > 0.94 && Math.abs(u) < (t - 0.94) * 8 * hw) return 0;
-          const k = clamp(lf.get(lx, ly).k, 0.25, 1.1);
-          const back = twist < 0 ? 0.28 : 0;
-          const edge = Math.abs(u) > hw - 0.18 ? 0.1 : 0;
-          const band = Math.abs(((t * 5) % 1) - 0.5) < 0.04 ? -0.15 : 0;
-          return mt(col, face(k, -1, u * 0.5, 0) * (0.85 - back) - edge - band + vnoise(lx * 0.3, ly * 0.1, sd) * 0.05, X, Y, 0.05, 0.9);
+          const k = clamp(lf.get(lx, ly).k, 0.25, 1.05);
+          // Crisp 1px dark silk contour & antique-gold brocade trim band replacing flat bright ribbons
+          if (Math.abs(u) > hw - 0.11 || (t > 0.91 && t <= 0.95 && Math.abs(u) < hw * 0.7)) return P.umber[5]!;
+          const border = Math.abs(u) > hw - 0.22;
+          if (border) return mt(SILK_GOLD, face(k, -1, u * 0.4, 0) * 0.68, X, Y, 0.12, 0.88);
+          const back = twist < 0 ? 0.26 : 0;
+          const pleat = Math.sin(u * 4.5 + t * 2.2) * 0.08;
+          const band = Math.abs(((t * 4) % 1) - 0.5) < 0.045;
+          if (band && col !== SILK_GOLD) return mt(SILK_GOLD, face(k, -1, u * 0.4, 0) * 0.72 - back * 0.5, X, Y, 0.10, 0.88);
+          return mt(col, clamp(face(k, -1, u * 0.5, 0) * (0.76 - back) + pleat + vnoise(lx * 0.3, ly * 0.1, sd) * 0.05, 0.16, 0.88), X, Y, 0.08, 0.88);
         });
-        rect(c, x - w - 1, -2, x + w + 1, 3, (X, Y) => tn(M.gold, 0.45, X, Y, 0));
+        rect(c, x - w - 1, -2, x + w + 1, 3, (X, Y) => tn(SILK_GOLD, 0.52, X, Y, 0));
       }
     }
   },

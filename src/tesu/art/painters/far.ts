@@ -755,33 +755,29 @@ export const cliffwall = definePainter<CliffWallP>("cliffwall", {
             + (below > tierPx ? (hash1(f.fseed, 73) - 0.5) * 9 : 0);
           const dyT1 = below - tierPx, dyT2 = below - tierPx2;
           const isBroad = f.w > 18;
-          // Sculpted protruding wet dark-slate karst rock shelf jutting beneath each major waterfall deflection
+          // Round 84 (W-HUNT-84-07): Subtle recessed misty limestone deflection lip instead of protruding dark-black
+          // rock-smudge wedges cutting bluntly across Shiraito's waterfalls (stays atmospheric behind water spray!).
           if (isBroad) {
             const shelfDy = Math.abs(dyT1) < Math.abs(dyT2) ? dyT1 : dyT2;
             const shelfIdx = Math.abs(dyT1) < Math.abs(dyT2) ? 0 : 1;
-            if (shelfDy > -10 && shelfDy < 34) {
+            if (shelfDy > -4 && shelfDy < 18) {
               const stepDir = (hash1(f.fseed, 73) - 0.5) >= 0 ? -1 : 1;
-              const shelfCx = f.x + sway + stepDir * f.w * 0.22;
-              const shelfHW = f.w * 1.25 + 24;
+              const shelfCx = f.x + sway + stepDir * f.w * 0.16;
+              const shelfHW = f.w * 0.72 + 10;
               const lsx = (lx - shelfCx) / shelfHW;
-              if (Math.abs(lsx) < 1.15) {
-                const cragTop = -4.5 + 5.0 * vnoise1(lx / 9.5, f.fseed + 83 + shelfIdx * 11) + lsx * lsx * 8.5;
-                const cragBot = 17.5 + 7.5 * vnoise1(lx / 12, f.fseed + 89 + shelfIdx * 11) - lsx * lsx * 11.0;
-                const underSh = cragBot + 7.5 + 4.0 * vnoise1(lx / 8, f.fseed + 97);
+              if (Math.abs(lsx) < 1.0) {
+                const cragTop = -1.5 + 3.0 * vnoise1(lx / 9.5, f.fseed + 83 + shelfIdx * 11) + lsx * lsx * 5.5;
+                const cragBot = 9.5 + 4.0 * vnoise1(lx / 12, f.fseed + 89 + shelfIdx * 11) - lsx * lsx * 6.5;
                 if (shelfDy >= cragTop && shelfDy <= cragBot) {
                   const sFrac = (shelfDy - cragTop) / Math.max(1, cragBot - cragTop);
                   const rockN = vnoise(lx / 5.5, ly / 4.5, f.fseed + 101);
-                  if (sFrac < 0.24 && Math.abs(lsx) > 0.56 && rockN > 0.40) {
-                    ledgeCol = rockN > 0.64 ? P.pine[2]! : P.pine[3]!;
-                  } else if (sFrac < 0.26 && lsx < 0.35) {
-                    ledgeCol = rockN > 0.48 ? P.karst[4]! : P.karst[5]!;
-                  } else if (sFrac > 0.68) {
-                    ledgeCol = rockN > 0.54 ? P.karst[7]! : P.karst[8]!;
+                  if (sFrac < 0.28 && Math.abs(lsx) > 0.58 && rockN > 0.48) {
+                    ledgeCol = P.pine[2]!;
+                  } else if (sFrac < 0.35) {
+                    ledgeCol = rockN > 0.45 ? P.karst[3]! : P.karst[4]!;
                   } else {
-                    ledgeCol = rockN > 0.60 ? P.karst[5]! : rockN > 0.32 ? P.karst[6]! : P.karst[7]!;
+                    ledgeCol = rockN > 0.54 ? P.karst[4]! : P.karst[5]!;
                   }
-                } else if (shelfDy > cragBot && shelfDy <= underSh && Math.abs(lsx) < 0.96) {
-                  ledgeCol = P.karst[8]!;
                 }
               }
             }

@@ -124,11 +124,17 @@ export function yuemen(b: WorldBuilder): void {
   b.sprite({ id: "hp-mai", plane: "play", kind: "seo", x: h(354.6), y: ringTop(h(354.6)), p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7527 });
   b.sprite({ id: "black-lotus", plane: "play", kind: "seo", x: h(358.9), y: ringTop(h(358.9)), p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7525 });
   // folded-market crates, barrels & glazed jars seated cleanly into the stone coping beside the stalls
-  b.piece("play", "op.barrel", h(346.1), ringTop(h(346.1)) + 6, { h: 34 }, { z: 1 });
-  b.piece("play", "crate", h(351.35), ringTop(h(351.35)) + 5, { w: 34, h: 30 }, { z: 1 });
-  b.piece("play", "jar", h(356.95), ringTop(h(356.95)) + 2, { h: 28, glaze: "celadon" }, { z: 1 });
-  b.piece("play", "jar", h(357.28), ringTop(h(357.28)) + 2, { h: 22, glaze: "ink" }, { z: 1 });
-  b.piece("play", "op.barrel", h(362.55), ringTop(h(362.55)) + 6, { h: 32, ladle: true }, { z: 1 });
+  // Round 84 (W-HUNT-84-06): Cross-world free propagation of R83 fine-1:1 NB3 cedar barrels, crate & celadon jars (minLevel: 99 keeps exact seed slots!)
+  b.piece("play", "op.barrel", h(346.1), ringTop(h(346.1)) + 6, { h: 34 }, { z: 1, minLevel: 99 });
+  b.piece("play", "crate", h(351.35), ringTop(h(351.35)) + 5, { w: 34, h: 30 }, { z: 1, minLevel: 99 });
+  b.piece("play", "jar", h(356.95), ringTop(h(356.95)) + 2, { h: 28, glaze: "celadon" }, { z: 1, minLevel: 99 });
+  b.piece("play", "jar", h(357.28), ringTop(h(357.28)) + 2, { h: 22, glaze: "ink" }, { z: 1, minLevel: 99 });
+  b.piece("play", "op.barrel", h(362.55), ringTop(h(362.55)) + 6, { h: 32, ladle: true }, { z: 1, minLevel: 99 });
+  b.sprite({ id: "yuemen-barrel-w-nb3", plane: "play", kind: "frames", x: h(346.1), y: ringTop(h(346.1)) + 9, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-supply-barrel/" }], reach: 80 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8188 });
+  b.sprite({ id: "yuemen-crate-nb3", plane: "play", kind: "frames", x: h(351.35), y: ringTop(h(351.35)) + 7, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-supply-crate/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8189 });
+  b.sprite({ id: "yuemen-jar-w-nb3", plane: "play", kind: "frames", x: h(356.95), y: ringTop(h(356.95)) + 6, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-celadon-jar/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8190 });
+  b.sprite({ id: "yuemen-jar-e-nb3", plane: "play", kind: "frames", x: h(357.32), y: ringTop(h(357.32)) + 8, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-celadon-jar/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8191 });
+  b.sprite({ id: "yuemen-barrel-e-nb3", plane: "play", kind: "frames", x: h(362.55), y: ringTop(h(362.55)) + 9, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-supply-barrel/" }], reach: 80 }, frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8192 });
   b.usable({ id: "yuemen-market", x0: h(349), y0: ringTop(h(349.8)) - h(1.6), x1: h(350.6), y1: ringTop(h(349.8)), label: "the night market", action: { kind: "say", text: "A night market folded away for the day: awnings rolled, lantern poles bare, crates stacked under cloths. It opens at dusk." } });
   b.usable({ id: "yuemen-leg-stair", x0: YUEMEN_X0, y0: ringTop(YUEMEN_X0) - h(1.6), x1: YUEMEN_X0 + h(1.4), y1: ringTop(YUEMEN_X0), label: "the stair down the leg", action: { kind: "say", text: "A stair cut down the ring's leg toward the Sky Well, roped off. It opens later." } });
   // the needle's door: its inner stair up to Tsuji's street, and the same stair down

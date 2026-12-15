@@ -870,9 +870,11 @@ export const flags = definePainter<{ w: number; h: number; n: number; frame?: nu
     }
 
     // Twin aged-oxblood & antique-gold brocade masthead streamers whipping eastward off both mast finials
-    const FLAG_CRIMSON: Ramp = [P.red[2]!, P.red[3]!, P.red[4]!, P.umber[3]!, P.umber[5]!];
-    const FLAG_JADE: Ramp = [P.jade[3]!, P.jade[4]!, P.jade[5]!, P.pine[3]!, P.pine[5]!];
-    const FLAG_GOLD: Ramp = [P.gold[1]!, P.gold[2]!, P.bronze[1]!, P.bronze[3]!, P.umber[4]!];
+    // Round 84 (W-HUNT-84-05): Weathered imperial Song silk pennant ramps (deep oxblood, aged celadon-pine,
+    // burnished bronze-gold, deep slate-indigo — retires bright primary toy colors to match NB3 court banners!)
+    const FLAG_CRIMSON: Ramp = [P.red[3]!, P.red[4]!, P.red[5]!, P.umber[3]!, P.umber[5]!];
+    const FLAG_JADE: Ramp = [P.pine[2]!, P.pine[3]!, P.pine[4]!, P.dusk[4]!, P.dusk[6]!];
+    const FLAG_GOLD: Ramp = [P.gold[2]!, P.bronze[1]!, P.bronze[2]!, P.bronze[3]!, P.umber[4]!];
     const FLAG_INDIGO: Ramp = [P.dusk[2]!, P.dusk[3]!, P.dusk[4]!, P.dusk[5]!, P.ink[1]!];
     for (const [si, mx, my, sLen] of [[0, 2, -p.h + 1, 22], [1, xEnd + 2, -hEnd + 1, 18]] as const) {
       const sPh = ph + si * 1.5;
@@ -938,17 +940,17 @@ export const flags = definePainter<{ w: number; h: number; n: number; frame?: nu
         // Crisp 1px dark lacquer outer contour & swallowtail notch outline
         const nearNotch = notch > 0 && centerDist < notch + 0.16;
         if (u < 0.08 || u > 0.92 || v < 0.06 || nearNotch || (v > 0.94 && centerDist >= notch)) return P.umber[5]!;
-        // Gold-piped silk brocade top header & side borders (crimson trim on gold pennants)
+        // Gold-piped silk brocade top header & side borders (oxblood trim on gold pennants)
         if (v < 0.16 || u < 0.17 || u > 0.83) {
-          return isGold ? (u < 0.5 ? P.red[2]! : P.red[4]!) : (u < 0.5 ? P.gold[1]! : P.bronze[2]!);
+          return isGold ? (u < 0.5 ? P.red[3]! : P.red[5]!) : (u < 0.5 ? P.bronze[1]! : P.bronze[3]!);
         }
         // Woven central diamond-cloud brocade motif
         const emblem = Math.abs(u - 0.5) * 2.4 + Math.abs(v - 0.44) * 2.6;
         if (emblem < 0.42 && emblem > 0.16) {
-          return isGold ? P.red[3]! : P.gold[1]!;
+          return isGold ? P.red[4]! : P.gold[2]!;
         }
-        const fold = Math.cos(v * 4.2 - kPh + u * 1.6) * 0.20;
-        return mt(ramp, clamp(0.84 - fold - u * 0.14 - v * 0.08, 0.22, 0.98), X, Y, 0.06, 0.90);
+        const fold = Math.cos(v * 4.2 - kPh + u * 1.6) * 0.22;
+        return mt(ramp, clamp(0.74 - fold - u * 0.16 - v * 0.10, 0.18, 0.88), X, Y, 0.08, 0.86);
       });
     }
   },

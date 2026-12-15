@@ -337,14 +337,15 @@ function frame(X: number, Y: number, fx: number, hgt: number, haze: number, day:
     const coreHw = tier === 0 ? 0.16 * sc : [0.16, 0.28, 0.46][tier]! * sc;
     const block = a < coreHw || tv > 0.46;
     if (!block) return 0;
-    if (tv > 0.88) return wood(haze, 0.92, X, Y);
+    if (tv > 0.88 || tv < 0.08) return wood(haze, 0.92, X, Y);
     const end = a > hw - 0.07;
-    // subdued imperial mineral-jade / oxblood / dark-timber attic patina matching lower woodwork
+    // Round 84 (W-HUNT-84-04): Cohesive dark antique-lacquer, patinated bronze & subtle gilt-lip dougong
+    // brackets harmonizing with the dark 3F carved frieze (kills bright flat cyan P.jade & bright ochre slabs!)
     const paint = Math.floor(hash(bay, mid ? 7 : 5, 5141) * 3);
-    if (paint === 2) return tv < 0.62 && !end ? mt(M.gold, 0.28 + day * 0.26, X, Y, 0.45, 1, 0) : wood(haze, (end ? 0.42 : 0.56) - day * 0.22, X, Y);
-    if (end) return paint === 1 ? tn(P.jade, clamp(0.84 - day * 0.14, 0.68, 1), X, Y, 0) : mt(M.gold, 0.30 + day * 0.26 + (mid ? 0.08 : 0), X, Y, 0.40, 1, 0);
-    if (paint === 1) return mt(M.verm, 0.26 + day * 0.22 - (mid ? 0.06 : 0) + (tv < 0.68 ? 0.04 : -0.04), X, Y, 0.50, 1, 0);
-    return tn(P.jade, clamp(0.86 - day * 0.14 + (mid ? 0.04 : 0) + (tv < 0.68 ? -0.04 : 0.04), 0.70, 1), X, Y, 0);
+    if (end) return tv < 0.52 ? mt(M.gold, 0.20 + day * 0.18, X, Y, 0.48, 1, 0) : wood(haze, 0.74 - day * 0.16, X, Y);
+    if (paint === 2) return wood(haze, (tv < 0.52 ? 0.48 : 0.66) - day * 0.18, X, Y);
+    if (paint === 1) return mt(M.lacq, clamp(0.24 + day * 0.16 + (tv < 0.55 ? 0.06 : -0.04), 0.12, 0.54), X, Y, 0.45, 1, 0);
+    return wood(haze, clamp(0.54 - day * 0.18 + (tv < 0.55 ? -0.06 : 0.08) + (a < coreHw ? 0.06 : 0), 0.26, 0.88), X, Y);
   }
   // subtle vertical stub-post tying mid-bay brackets up from the first purlin into the second purlin (17.04..18.15 H)
   if (mid) {

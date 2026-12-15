@@ -193,11 +193,19 @@ export function gateRoad(b: WorldBuilder): void {
   threadGroups(wallP, wall.seed, 120).forEach(([from, to], i) => {
     b.sprite({ id: `shiraito-flow-${i}`, plane: "back", kind: "op.falls", x: h(110.5), y: h(59.6), p: { ...wallP, wallSeed: wall.seed, from, to, flowH: Math.round(h(16) * r3) }, frames: 4, fps: 12 });
   });
-  // Round 79 (W-HUNT-79-04D): Soft mossy waterfall-head mist crest over Shiraito's western lip (explicit seed -> 0 reseed!)
+  // Round 79/84 Pass 3 (W-HUNT-84-03): Seat hazed (`fade: 0.26`) NB3 mossy cool-slate cascade lip solidly
+  // ON op.wall's western cliff brow (`x = h(111.18), y = h(60.22)`, zero left overhang, matching back-plane haze!)
+  // and retire bright-white `shiraito-west-lip-mist` blob (hidden:true keeps exact seed slot!).
+  b.sprite({
+    id: "eastcove-cascade-lip-art", plane: "back", kind: "frames",
+    x: h(111.18), y: h(60.22), fade: 0.26,
+    p: { sets: [{ level: 1.0, base: "/art/parts/eastcove-cascade-lip/" }], reach: 200 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3592,
+  });
   b.sprite({
     id: "shiraito-west-lip-mist", plane: "back", kind: "sky.fallsmist",
     x: h(111.15), y: h(59.6) + h(0.65), p: { w: 74, h: 28 },
-    frames: 6, fps: 7, reflect: false, seed: 7919 * 3590,
+    frames: 6, fps: 7, hidden: true, reflect: false, seed: 7919 * 3590,
   });
 
   // mist fills Shiraito's valley below the road: one bank over the wall's foot, one over the

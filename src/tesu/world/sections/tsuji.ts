@@ -133,10 +133,15 @@ export function tsuji(b: WorldBuilder): void {
   b.sprite({ id: "tsuji-lantern-nb3", plane: "play", kind: "frames", x: h(384.9), y: TSUJI_Y, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-md/" }], reach: 220 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8128 });
   // Kept hidden for hall.test.mjs P31 flame-contract parity while NB3 lantern owns its firebox glow!
   b.sprite({ id: "tsuji-lantern-flame", plane: "play", kind: "court.lanternflame", x: h(384.9), y: TSUJI_Y, p: { h: 168, s: 0.88, phase: 0.24 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7974 });
-  b.piece("play", "op.barrel", h(383.35), TSUJI_Y, { h: 36, ladle: true }, { z: 1 });
-  b.piece("play", "crate", h(395.3), TSUJI_Y, { w: 36, h: 32 }, { z: 1 });
-  b.piece("play", "jar", h(395.8), TSUJI_Y, { h: 28, glaze: "celadon" }, { z: 1 });
-  b.piece("play", "jar", h(396.15), TSUJI_Y, { h: 22, glaze: "ink" }, { z: 1 });
+  // Round 84 (W-HUNT-84-06): Cross-world free propagation of R83 fine-1:1 NB3 cedar barrel, crate & celadon jars (minLevel: 99 keeps exact seed slots!)
+  b.piece("play", "op.barrel", h(383.35), TSUJI_Y, { h: 36, ladle: true }, { z: 1, minLevel: 99 });
+  b.piece("play", "crate", h(395.3), TSUJI_Y, { w: 36, h: 32 }, { z: 1, minLevel: 99 });
+  b.piece("play", "jar", h(395.8), TSUJI_Y, { h: 28, glaze: "celadon" }, { z: 1, minLevel: 99 });
+  b.piece("play", "jar", h(396.15), TSUJI_Y, { h: 22, glaze: "ink" }, { z: 1, minLevel: 99 });
+  b.sprite({ id: "tsuji-barrel-nb3", plane: "play", kind: "frames", x: h(383.35), y: TSUJI_Y, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-supply-barrel/" }], reach: 80 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8184 });
+  b.sprite({ id: "tsuji-crate-nb3", plane: "play", kind: "frames", x: h(395.3), y: TSUJI_Y, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-supply-crate/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8185 });
+  b.sprite({ id: "tsuji-jar-w-nb3", plane: "play", kind: "frames", x: h(395.8), y: TSUJI_Y, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-celadon-jar/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8186 });
+  b.sprite({ id: "tsuji-jar-e-nb3", plane: "play", kind: "frames", x: h(396.18), y: TSUJI_Y + 4, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-celadon-jar/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8187 });
   // Round 81 (W-HUNT-81-05): Upgrade Tsuji Crossroads bench to fine-1:1 NB3 `terrace-stone-bench-sm`!
   b.piece("play", "op.bench", h(399.5), TSUJI_Y, { w: 86 }, { z: 1, minLevel: 99 });
   b.sprite({

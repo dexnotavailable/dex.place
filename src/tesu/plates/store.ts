@@ -68,7 +68,7 @@ export interface PlatePool {
   bakeCheck?: boolean;
 }
 
-export function startPlateWorkers(n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1)), bake: BakeInfo | null = null): PlatePool {
+export function startPlateWorkers(n = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)), bake: BakeInfo | null = null): PlatePool {
   const workers: Worker[] = [];
   try {
     if (typeof Worker === "undefined") throw new Error("no workers");
@@ -193,7 +193,7 @@ export class TileStore {
     this.planes = planes;
     this.byLayer = new Array(planes.layers).fill(null);
     for (let i = planes.layers - 1; i >= 0; i--) this.free.push(i);
-    const n = opts.workers ?? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+    const n = opts.workers ?? Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1));
     const spawned = opts.pool?.workers.length ? opts.pool.workers : null;
     this.sync = !!opts.sync || (!spawned && typeof Worker === "undefined");
     if (!this.sync) {

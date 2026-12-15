@@ -216,7 +216,19 @@ export function kagamiJetty(b: WorldBuilder): void {
   b.sprite({ id: "jetty-basket", plane: "play", kind: "op.basket", x: h(97.12), y: DECK_Y, p: { h: 15 }, frames: 1, reflect: false, seed: seed() });
   b.prop({ id: "jetty-barrel", kind: "op.bucket", p: { h: 20 }, x: h(97.4), y: DECK_Y, cls: "cosmetic", material: "wood" });
   b.prop({ id: "jetty-crate", kind: "op.crate", p: { w: 30, h: 26 }, x: h(96.6), y: DECK_Y, cls: "cosmetic", material: "wood" });
-  b.prop({ id: "jetty-jar", kind: "op.jar", p: { h: 20, glaze: "clay" }, x: h(96.6), y: DECK_Y - 26, cls: "cosmetic", material: "clay", on: "jetty-crate", pieces: 3 });
+  b.prop({ id: "jetty-jar", kind: "op.jar", p: { h: 20, glaze: "clay" }, x: h(96.6), y: DECK_Y - 35, cls: "cosmetic", material: "clay", on: "jetty-crate", pieces: 3 });
+  // Round 84 (W-HUNT-84-06): Upgrade jetty crate & jar sprites to crisp fine-1:1 NB3 art (matching Gate Road terrace!)
+  // while keeping breakable Props hitboxes, gravity & shatter chunks intact and `reflect = false`!
+  for (const [pid, base, reach] of [
+    ["jetty-crate", "/art/parts/terrace-supply-crate/", 64],
+    ["jetty-jar", "/art/parts/terrace-celadon-jar/", 64],
+  ] as const) {
+    const sp = b.def.sprites.find((s) => s.id === `prop:${pid}`);
+    if (sp) {
+      sp.kind = "frames";
+      sp.p = { sets: [{ level: 1.0, base }], reach };
+    }
+  }
   // (kagami9 round 1) as the coil and the net: their mirror images floated under the deck's own
   // reflection band in play-catch (x 450..600, y ~845) once the catch's near corner no longer stood
   // over them at play zoom; the deck's reflection stands where their images would be

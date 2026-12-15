@@ -819,8 +819,10 @@ export const gallery = definePainter<GalleryP>("hall.gallery", {
     rect(c, 0, 0, p.w, D, (X, Y, lx, ly) => {
       const l = lf.get(lx, ly);
       if (Math.abs(lx - p.pillar[0]) < p.pillar[1] - 2) return 0;
-      if (ly < 3) return mt(M.wood, lum(l, 0, -1) * 1.15, X, Y, 0.05, 1);
-      if (ly < 9) return mt(M.verm, lum(l) * 0.75, X, Y, 0.3, 1);
+      if (ly < 3) return mt(M.wood, Math.min(0.86, lum(l, 0, -1) * 1.04), X, Y, 0.08, 1);
+      // Round 84 (W-HUNT-84-04): Clamp skylight peak on the upper fascia lacquer trim so zero glaring
+      // flat neon-red horizontal streak cuts across the 2F beam under the skylight shaft!
+      if (ly < 9) return ly < 4.2 ? mt(M.lacq, Math.min(0.54, lum(l) * 0.48), X, Y, 0.28, 1) : mt(M.verm, Math.min(0.46, lum(l) * 0.46), X, Y, 0.32, 1);
       if (ly > D - 6) return mt(M.lacq, lum(l) * 0.35, X, Y, 0.3, 1);
       // (hall loop round 2, W2-8: one medallion and swag every 1.65 H read as one repeat at play zoom) the beam is
       // made of lengths of different work, each 1.4 .. 3.2 H long and its own: a run of medallions on a vine, a

@@ -1162,6 +1162,8 @@ export interface ShoreP {
   noBush?: boolean;
   /** Round 82 (W-HUNT-82-02): Omit blocky procedural front water chunks when NB3 `west-shore-water-rocks` replaces them. */
   noFrontRocks?: boolean;
+  /** Round 84 (W-HUNT-84-03): Omit residual boxy A1..A3 shoreline loaf blocks & flat pale cobble ramp under NB3 shore rocks. */
+  noLedge?: boolean;
 }
 
 export const shore = definePainter<ShoreP>("op.shore", {
@@ -1283,10 +1285,12 @@ export const shore = definePainter<ShoreP>("op.shore", {
     const B: LimeChunk = { x0: e * 0.1, x1: e * 0.23, top: -23 - 3 * r(), foot: 5, tilt: 0.12, z: 0.86, cap: 3, water: 0, flat: true, seed: seed + 45 };
     const B2: LimeChunk = { x0: e * 0.245, x1: e * 0.36, top: -13 - 3 * r(), foot: 5, tilt: -0.05, z: 0.74, cap: 2, water: 0, flat: true, seed: seed + 46 };
     const C: LimeChunk = { x0: e * 0.55, x1: e * 0.63, top: -7 - 2 * r(), foot: 5, tilt: 0.1, z: 0.96, cap: 1.5, water: 0, seed: seed + 47 };
-    // the back blocks first, the nearer ones' shadows on them
-    limeChunk(c, A1, [B]);
-    limeChunk(c, A2, [B, B2]);
-    limeChunk(c, A3, [C]);
+    // the back blocks first, the nearer ones' shadows on them (skipped when NB3 West Shore rocks own the entire bank edge!)
+    if (!p.noLedge) {
+      limeChunk(c, A1, [B]);
+      limeChunk(c, A2, [B, B2]);
+      limeChunk(c, A3, [C]);
+    }
     // the turf on the bank: blades standing up out of the walk line in clumps with gaps, so its
     // edge is never ruled; a few strands hanging over the stone face
     for (let x = -165; x < e * 0.7; x += 4 + r() * r() * 26) {
@@ -1300,9 +1304,8 @@ export const shore = definePainter<ShoreP>("op.shore", {
         for (let s = 0; s < ln; s += 0.5) dot(c, sx + Math.sin(s / 3 + x) * 0.8, top(sx) + 5 + s, s < ln * 0.5 ? P.moss[5]! : P.moss[6]!);
       }
     }
-    // (Round 73 W-HUNT-73-04) Cool weathered limestone shingle & damp mossy rock apron under the jetty's first
-    // piles: replaces warm brown mud + 1px TV-static gravel with crisp 1:1 faceted limestone cobbles (P.karst)!
-    {
+    // (Round 73 W-HUNT-73-04 + Round 84 W-HUNT-84-03) Skip flat pale procedural cobble ramp when NB3 `west-shore-edge-rocks` owns it!
+    if (!p.noLedge) {
       const b = c.buf;
       const X0 = Math.max(b.ox, Math.floor(c.X(e * 0.4))), X1 = Math.min(b.x1, Math.ceil(c.X(e * 1.08)));
       for (let x = X0; x < X1; x++) {

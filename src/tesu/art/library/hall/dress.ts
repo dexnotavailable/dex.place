@@ -175,7 +175,21 @@ export function dressHall(b: WorldBuilder): void {
   });
 
   // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)
-  const gatePc = b.piece("play", "hall.gate", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1 });
+  // Round 84 (W-HUNT-84-04): Suppress procedural flat side scrolls (`noScrolls: true`) & mount crisp fine-1:1 NB3
+  // Song silk plum-blossom (`hall-moongate-scroll-w`) and sumi-e bamboo (`hall-moongate-scroll-e`) scrolls!
+  const gatePc = b.piece("play", "hall.gate", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), noScrolls: true, at: at(gateX, FY) }, { z: 1 });
+  b.sprite({
+    id: "hall-moongate-scroll-w-art", plane: "play", kind: "frames",
+    x: Math.round(gateX - 222), y: Math.round(FY - 106),
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-moongate-scroll-w/" }], reach: 240 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8196,
+  });
+  b.sprite({
+    id: "hall-moongate-scroll-e-art", plane: "play", kind: "frames",
+    x: Math.round(gateX + 222), y: Math.round(FY - 106),
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-moongate-scroll-e/" }], reach: 240 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8197,
+  });
   // Round 72 (W-HUNT-72-04): Upgrade Moon Gate vista to strict 0-deg flat-2D NB3 diorama matching real NB3 Gong Tower & Guilin karsts
   // (masked strictly to court-side reveal aperture so stone reveal, voussoirs, keystone & sill stay 100% crisp!). Keep hall-gate-view registered (hidden) for hall.test.mjs!
   b.sprite({ id: "hall-gate-view", plane: "play", kind: "hall.gateview", x: gateX, y: FY, p: { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 8013 });
@@ -495,22 +509,40 @@ export function dressHall(b: WorldBuilder): void {
     [27.0, "stanchion", 1.2, 156], [28.4, "pine", 0, 196],
     [33.0, "planter", 0, 210],
   ];
+  const nearFootArt: Record<NearFootP["kind"], { base: string; lift: number; reach: number }> = {
+    brazier:   { base: "/art/parts/hall-nearfoot-brazier/",   lift: 46, reach: 280 },
+    bench:     { base: "/art/parts/hall-nearfoot-bench/",     lift: 38, reach: 300 },
+    pine:      { base: "/art/parts/hall-nearfoot-pine/",      lift: 40, reach: 260 },
+    planter:   { base: "/art/parts/hall-nearfoot-planter/",   lift: 38, reach: 240 },
+    stanchion: { base: "/art/parts/hall-nearfoot-stanchion/", lift: 38, reach: 260 },
+    rail:      { base: "/art/parts/hall-nearfoot-stanchion/", lift: 38, reach: 260 },
+    jar:       { base: "/art/parts/hall-nearfoot-jar/",       lift: 28, reach: 200 },
+  };
   foot.forEach(([o, kind, w, top], i) => {
     // (round 3, W2-6) the two nearest the gate take its cool day on their rims; the rest the lamps' warmth
     const rim = Math.abs(o - GATE_O) < 2.6 && kind !== "brazier" ? "cool" : "warm";
     const seed = 11 + i * 7;
-    b.piece("near", "hall.nearfoot", X(o), FOOT_Y, { kind, w: Math.round(h(w) * rN), top, seed, rim, noSparks: kind === "brazier", artReplaced: kind === "brazier" }, { z: 3, minLevel: 0.9, reflect: false });
+    // Round 83/84 (W-HUNT-84-04): Replace ALL 11 flat-polygon procedural `hall.nearfoot` foreground silhouettes
+    // with fine-1:1 NB3 Song gallery furniture (carved bench, bonsai pine, celadon lotus planter, silk-rope
+    // stanchion, celadon jar & patinated bronze tripod brazier) while preserving exact seeds & `noSparks` contract!
+    b.piece("near", "hall.nearfoot", X(o), FOOT_Y, { kind, w: Math.round(h(w) * rN), top, seed, rim, noSparks: kind === "brazier", artReplaced: true }, { z: 3, minLevel: 0.9, reflect: false });
+    const spec = nearFootArt[kind];
     if (kind === "brazier") {
-      // Round 83 Pass 2 (W-HUNT-83-05): Fine-1:1 NB3 Song patinated bronze tripod ding brazier raised cleanly into
-      // 1080p foreground frame (`FOOT_Y - 46`) so full taotie relief belly, handles & live embers (`top: 204`) read clearly!
       b.sprite({
         id: "hall-nearfoot-brazier-art", plane: "near", kind: "frames",
-        x: X(o), y: FOOT_Y - 46,
-        p: { sets: [{ level: 1.0, base: "/art/parts/hall-nearfoot-brazier/" }], reach: 280 },
+        x: X(o), y: FOOT_Y - spec.lift,
+        p: { sets: [{ level: 1.0, base: spec.base }], reach: spec.reach },
         frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8162,
       });
       // Live pulsing charcoal coals & rising glowing ember sparks over the foreground near-plane brazier (Round 42 P22)
       b.sprite({ id: "hall-brazier-near-glow", plane: "near", kind: "hall.brazierglow", x: X(o), y: FOOT_Y, p: { kind: "near", top: 204, seed, phase: 0.42 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 7902 });
+    } else {
+      b.sprite({
+        id: `hall-nearfoot-art-${i}-${kind}`, plane: "near", kind: "frames",
+        x: X(o), y: FOOT_Y - spec.lift,
+        p: { sets: [{ level: 1.0, base: spec.base }], reach: spec.reach },
+        frames: 1, fps: 1, frame: 0, flip: (kind === "pine" || kind === "planter" || kind === "jar") && i >= 6, reflect: false, seed: 7919 * (8200 + i),
+      });
     }
   });
 
@@ -654,9 +686,9 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const ringPoles: [boolean, boolean] = [!(o.ring && o.ring[0] - h(0.52) < o.gongX + h(1.6)), true];
   // (round 8 + Round 69 W-HUNT-69-02: pass stair well opening to front ring curb so descending prow-stair never gets neck-sliced!)
   if (o.ring) {
-    // Round 83 (W-HUNT-83-04): Suppress procedural ring posts (`noPosts: true`) & mount crisp fine-1:1 NB3
-    // `court-ring-post` sprites at both corners while `court.ring` owns stone dais, kerbs & braided oxblood ropes!
-    b.piece("play", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "back", noPosts: true }, { z: 2.4, reflect: false });
+    // Round 83/84 (W-HUNT-84-05): Suppress procedural ring posts (`noPosts: true`) AND neon-yellow chess-pawn
+    // brazier poles (`noBrazierPoles: true`); mount crisp fine-1:1 NB3 `court-ring-post` & `court-ring-brazier-post`!
+    b.piece("play", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "back", noPosts: true, noBrazierPoles: true }, { z: 2.4, reflect: false });
     b.piece("front", "court.ring", o.ring[0], Y, { w: o.ring[1] - o.ring[0], band, poles: ringPoles, part: "front", well: [WELL0 - o.ring[0], WELL1 - o.ring[0]] }, { z: 2, reflect: false });
     b.sprite({
       id: "court-ring-post-w", plane: "play", kind: "frames",
@@ -670,6 +702,22 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
       p: { sets: [{ level: 1.0, base: "/art/parts/court-ring-post/" }], reach: 160 },
       frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8164,
     });
+    if (ringPoles[0]) {
+      b.sprite({
+        id: "court-ring-brazier-post-w", plane: "play", kind: "frames",
+        x: Math.round(o.ring[0] - 0.58 * H), y: Y,
+        p: { sets: [{ level: 1.0, base: "/art/parts/court-ring-brazier-post/" }], reach: 160 },
+        frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8212,
+      });
+    }
+    if (ringPoles[1]) {
+      b.sprite({
+        id: "court-ring-brazier-post-e", plane: "play", kind: "frames",
+        x: Math.round(o.ring[1] + 0.58 * H), y: Y,
+        p: { sets: [{ level: 1.0, base: "/art/parts/court-ring-brazier-post/" }], reach: 160 },
+        frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8213,
+      });
+    }
   }
 
   // --- the foundation under the floor's front edge, the stairwell's mouth left open

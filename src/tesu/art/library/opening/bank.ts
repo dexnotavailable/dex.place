@@ -1870,17 +1870,16 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
       }
       if (ly > ba + 12) {
         if (s.karstCliff) {
-          // Round 83 (W-HUNT-83-02): Sculpted weathered cool-slate Guilin limestone strata & mossy crevices
-          // replacing the pitch-black P.pine[5] curtain in 0.5x Kagami vistas (100% opaque for land.test.mjs!).
-          const strata = Math.floor((ly - ba + 14 * vnoise1(lx / 95, key + 42)) / 34);
-          const inRow = ((ly - ba + 14 * vnoise1(lx / 95, key + 42)) % 34 + 34) % 34;
-          const colJ = vnoise(lx / 44, strata * 1.7, key + 43);
-          const fine = vnoise(lx / 11, ly / 15, key + 44);
-          if (inRow < 3.2 && fine > 0.42) return P.karst[6]!;
-          if (inRow < 6.5 && colJ > 0.64 && ly < ba + 190) return fine > 0.56 ? P.moss[6]! : P.pine[3]!;
-          const depthDark = clamp((ly - ba) / 520, 0, 0.24);
-          const rockT = clamp(0.36 + (strata % 3) * 0.08 + (colJ - 0.5) * 0.22 + (fine - 0.5) * 0.14 + depthDark, 0.20, 0.86);
-          return step(c, [P.karst[2]!, P.karst[3]!, P.karst[4]!, P.karst[5]!, P.karst[6]!, P.karst[7]!], rockT, x, y, 0.16);
+          // Round 84 (W-HUNT-84-01): Use the real Guilin limestone `face()` engine (matching Gate Road Arch 1
+          // & op.rock pixel-for-pixel!) instead of cartoon wavy grey stripes; stays 100% opaque for land.test.mjs!
+          const depth = Math.max(0, ly - ba);
+          const F = face(lx, ly, depth, { col: 26, bed: 56, veg: 0.34, shade: 0.16 }, key + 42, c.d);
+          const depthDark = clamp(depth / 640, 0, 0.22);
+          const t = clamp(F.t * 0.88 + 0.08 + depthDark, 0.12, 0.90);
+          if (F.mat === "moss" && depth < 240) {
+            return t > 0.56 ? step(c, P.pine, clamp(t * 0.78 + 0.08, 0.18, 0.88), x, y, 0.14) : step(c, CAP, clamp(t * 0.84 + 0.10, 0.18, 0.90), x, y, 0.14);
+          }
+          return step(c, ROCK_CRAG, t, x, y, 0.14);
         }
         return vnoise(lx / 6, ly / 9, key + 33) > 0.64 ? P.pine[4]! : P.pine[5]!;
       }
@@ -1914,6 +1913,7 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
       if (top >= deep - 12 || (bot !== Infinity && bot - top < 22)) continue;
       const k = chunk(a1, b, top, bot, dep, 0.5 + 0.5 * h1, key + 600 + row * 7919 + i * 31, (h2 - 0.5) * 0.1, (h3 - 0.5) * 0.04, Infinity);
       k.dark = dk + 0.08 * h3;
+      if (s.karstCliff) k.crag = true;
       base.push(k);
     }
   }
@@ -1956,8 +1956,9 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
         const bot = Math.min(deep - 4, baseAt(mid) + 55 + 50 * r());
         if (bot - top < 18) continue;
         const k = chunk(xa, xb, top, bot, 0.18 + 0.07 * j, 0.65 + 0.35 * r(), key + 1300 + (end + 1) * 50 + j * 13, end * (0.1 + 0.12 * r()), (r() - 0.5) * 0.04, Infinity);
-        // gentler shade on the outer blocks so they harmonize with the grey cliff limestone
-        k.dark = 0.16 + 0.03 * j;
+        // gentler shade on the outer blocks so they harmonize with the grey cliff limestone (Round 84: zero 90-deg dark chop!)
+        k.dark = s.karstCliff ? 0.04 + 0.02 * j : 0.16 + 0.03 * j;
+        if (s.karstCliff) k.crag = true;
         crag.push(k);
         at -= end * w * (0.48 + 0.32 * r());
       }
@@ -1976,7 +1977,8 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
           const xb = Math.min(x1 + 110, end < 0 ? inner : out);
           if (xb - xa < 32) continue;
           const k = chunk(xa, xb, top, Infinity, 0.14 + 0.06 * m, 0.5 + 0.4 * r2(), key + 1400 + (end + 1) * 50 + m * 13, end * (0.12 + 0.08 * r2()), -end * (0.015 + 0.025 * r2()), Infinity);
-          k.dark = 0.22 + 0.05 * m;
+          k.dark = s.karstCliff ? 0.05 + 0.03 * m : 0.22 + 0.05 * m;
+          if (s.karstCliff) k.crag = true;
           crag.push(k);
           top += 105 + 75 * r2();
         }
@@ -2074,8 +2076,9 @@ function shoreBody(s: MassSpec, seed: number, deep: number): Part[] {
   }
   // --- the nearest things: a few masses of grass and broad leaves coming up from the bottom of the
   // frame in front of the base, the darkest darks in the frame under a crown lit by the sun (ref 04's
-  // near ground is lit on top); not at the TESU frame's 1/10, where they would be specks on the base
-  {
+  // near ground is lit on top); skipped on 0.5x `karstCliff` vistas (Round 84 W-HUNT-84-01) so zero
+  // pitch-black vertical P.pine[5] elevator-shaft columns ever slice through the Guilin limestone cliff!
+  if (!s.karstCliff) {
     const FW = 820;
     const i0 = Math.floor(x0 / FW), i1 = Math.ceil(x1 / FW);
     for (let i = i0; i <= i1; i++) {

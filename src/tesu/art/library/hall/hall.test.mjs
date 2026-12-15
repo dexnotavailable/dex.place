@@ -2352,3 +2352,50 @@ test("Round 83 P63: NB3 Terrace/Court/Hall props & banners, Kagami karstCliff vi
   const yuemenSrc = readFileSync(new URL("../../../world/sections/yuemen.ts", import.meta.url), "utf8");
   assert.ok(yuemenSrc.includes("z: -3.5"), "P63 Yuemen west pillar tucks cleanly behind moon-ring (z:-3.5)");
 });
+
+test("Round 84 P64: Kagami real face() karstCliff without black columns, 8-worker warpBurst, West Shore/East Cove/Hall/Court NB3 overhaul & cross-world NB3 props", () => {
+  const w = buildWorld();
+  // 1. All 11 Hall 1F foreground nearfoot slots retired to fine-1:1 NB3 furniture + Moon Gate NB3 Plum/Bamboo scrolls
+  const nfPieces = w.pieces.filter((p) => p.kind === "hall.nearfoot");
+  assert.equal(nfPieces.length, 11, "P64 keeps all 11 hall.nearfoot seed slots intact");
+  assert.ok(nfPieces.every((p) => p.p.artReplaced === true), "P64 retires all 11 flat-polygon procedural hall.nearfoot silhouettes");
+  assert.equal(w.pieces.find((p) => p.kind === "hall.gate")?.p.noScrolls, true, "P64 hall.gate suppresses procedural side scrolls");
+  assert.ok(w.sprites.find((s) => s.id === "hall-moongate-scroll-w-art" && s.p?.sets?.[0]?.base === "/art/parts/hall-moongate-scroll-w/"), "P64 NB3 plum-blossom scroll wired");
+  assert.ok(w.sprites.find((s) => s.id === "hall-moongate-scroll-e-art" && s.p?.sets?.[0]?.base === "/art/parts/hall-moongate-scroll-e/"), "P64 NB3 sumi-e bamboo scroll wired");
+
+  // 2. Prize Court retires neon-yellow chess-pawn brazier pole in favor of NB3 court-ring-brazier-post
+  const ringBack = w.pieces.find((p) => p.kind === "court.ring" && p.plane === "play");
+  assert.equal(ringBack?.p.noBrazierPoles, true, "P64 court.ring suppresses procedural brazier pole");
+  assert.ok(w.sprites.find((s) => s.id === "court-ring-brazier-post-e" && s.p?.sets?.[0]?.base === "/art/parts/court-ring-brazier-post/"), "P64 NB3 court-ring-brazier-post-e wired");
+
+  // 3. West Shore NB3 stepping limestone edge rocks + op.shore noLedge, East Cove NB3 mossy cascade lip
+  assert.equal(w.pieces.find((p) => p.kind === "op.shore")?.p.noLedge, true, "P64 op.shore suppresses residual dark cubes & flat pale ramp");
+  assert.ok(w.sprites.find((s) => s.id === "west-shore-edge-rocks-art" && s.reflect === true), "P64 NB3 west-shore-edge-rocks wired w/ live mirror reflection");
+  assert.ok(w.sprites.find((s) => s.id === "eastcove-cascade-lip-art" && s.plane === "back"), "P64 NB3 eastcove-cascade-lip wired on back plane");
+
+  // 4. Cross-world free NB3 prop propagation (Kagami Jetty, Shiraito, Tsuji, Yuemen)
+  for (const [id, base] of [
+    ["prop:jetty-crate", "/art/parts/terrace-supply-crate/"],
+    ["prop:jetty-jar", "/art/parts/terrace-celadon-jar/"],
+    ["shiraito-barrel-nb3", "/art/parts/terrace-supply-barrel/"],
+    ["shiraito-crate-nb3", "/art/parts/terrace-supply-crate/"],
+    ["shiraito-jar-w-nb3", "/art/parts/terrace-celadon-jar/"],
+    ["tsuji-barrel-nb3", "/art/parts/terrace-supply-barrel/"],
+    ["tsuji-crate-nb3", "/art/parts/terrace-supply-crate/"],
+    ["tsuji-jar-w-nb3", "/art/parts/terrace-celadon-jar/"],
+    ["yuemen-barrel-w-nb3", "/art/parts/terrace-supply-barrel/"],
+    ["yuemen-crate-nb3", "/art/parts/terrace-supply-crate/"],
+    ["yuemen-jar-w-nb3", "/art/parts/terrace-celadon-jar/"],
+  ]) {
+    const sp = w.sprites.find((s) => s.id === id);
+    assert.ok(sp && sp.kind === "frames" && sp.p?.sets?.[0]?.base === base, `P64 cross-world NB3 prop ${id} -> ${base}`);
+  }
+  assert.equal(w.sprites.find((s) => s.id === "prop:jetty-crate")?.reflect, false, "P64 jetty-crate keeps reflect:false");
+  assert.equal(w.sprites.find((s) => s.id === "prop:jetty-jar")?.reflect, false, "P64 jetty-jar keeps reflect:false");
+
+  // 5. Kagami bank.ts skips FW=820 black foreground mounds on karstCliff & uses real face(), store.ts raises workers to 8
+  const bankSrc = readFileSync(new URL("../opening/bank.ts", import.meta.url), "utf8");
+  assert.ok(bankSrc.includes("if (!s.karstCliff) {") && bankSrc.includes("face(lx, ly, depth"), "P64 bank.ts uses real face() Guilin geology and skips black columns on karstCliff");
+  const storeSrc = readFileSync(new URL("../../../plates/store.ts", import.meta.url), "utf8");
+  assert.ok(storeSrc.includes("Math.min(8,"), "P64 TileStore/startPlateWorkers supports up to 8 plate workers for fast-warp");
+});

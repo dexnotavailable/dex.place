@@ -51,14 +51,14 @@ export function kagamiRock(b: WorldBuilder): void {
     h(97), h(92), h(90.4), h(106), h(83), h(120),
     h(76), h(134), h(72.4), h(160), h(70.4), h(190), h(-10), h(190), h(-10), h(150), h(-10), h(110), h(-10), h(80), h(-10), h(68),
   ];
-  // Round 81 + Round 82 (W-HUNT-82-01): Align plateau op.rock valley-mist fadeY/fadeH (66.2 H / 5.2 H) ABOVE
-  // the 7 karst buttresses' white mist feet so dark op.rock NEVER pokes out beneath white foreground mist at 0.25x!
-  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(66.2), fadeH: h(5.2), water: h(62.6) - h(0), joinL: h(1), joinR: h(0.8), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
+  // Round 81/82/84 (W-HUNT-84-01): Align plateau op.rock valley-mist fadeY/fadeH (65.8 H / 4.8 H) ABOVE
+  // the 7 karst buttresses' white mist feet so zero straight dark shadow edge peeks beneath rightmost buttress at 0.25x!
+  b.piece("play", "op.rock", 0, 0, { top, bottom, cap: "grass", capH: 12, rough: 22, teeth: 0.5, veg: 0.72, shade: 0.22, fadeY: h(65.8), fadeH: h(4.8), water: h(62.6) - h(0), joinL: h(1), joinR: h(0.8), giant: h(13), forest: [h(3.2), h(7.5)] }, { z: 0 });
   // the west shore where the jetty leaves it (play-west): limestone steps going down from the
   // walk line to the water, mud and pebbles, sunk stones, a fallen trunk (in front of the rock;
   // the walk line itself is the rock's and stays exact)
   const wl = (x: number, y: number): number[] => [x - h(39), LAKE_Y - y];
-  b.piece("play", "op.shore", h(39), LAKE_Y, { w: h(8.2), end: h(6.9), noBush: true, noFrontRocks: true, walk: [...wl(h(31), h(60.9)), ...wl(h(36), h(61.6)), ...wl(h(40), h(62.1)), ...wl(h(44.1), h(62.25)), ...wl(h(46), h(62.6))] }, { z: 1, seed: 7919 * 3010 });
+  b.piece("play", "op.shore", h(39), LAKE_Y, { w: h(8.2), end: h(6.9), noBush: true, noFrontRocks: true, noLedge: true, walk: [...wl(h(31), h(60.9)), ...wl(h(36), h(61.6)), ...wl(h(40), h(62.1)), ...wl(h(44.1), h(62.25)), ...wl(h(46), h(62.6))] }, { z: 1, seed: 7919 * 3010 });
   // Round 80 (W-HUNT-80-04): Replace procedural 3-shade flat-green op.shore blob bush at West Shore spawn with fine-1:1 NB3 coastal pine-and-fern thicket!
   b.sprite({
     id: "west-shore-thicket-art", plane: "play", kind: "frames",
@@ -73,6 +73,14 @@ export function kagamiRock(b: WorldBuilder): void {
     x: h(40.70), y: LAKE_Y + 6,
     p: { sets: [{ level: 1.0, base: "/art/parts/west-shore-water-rocks/" }], reach: 380 },
     frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3049,
+  });
+  // Round 84 (W-HUNT-84-03): Mount crisp fine-1:1 NB3 stepping limestone edge rocks bridging West Shore bank
+  // down into the lake beneath the jetty's first piles (retires residual op.shore dark cubes & flat pale ramp!).
+  b.sprite({
+    id: "west-shore-edge-rocks-art", plane: "play", kind: "frames",
+    x: h(43.25), y: LAKE_Y + 6,
+    p: { sets: [{ level: 1.0, base: "/art/parts/west-shore-edge-rocks/" }], reach: 320 },
+    frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3082,
   });
   // Round 70 (W-HUNT-70-02 #1): Replace 900px procedural broccoli `op.headland` with 1:1 NB3 `wpass-forested-headland`
   // (natural tapering wooded ridge on both sides, 0 90-deg left cut, crisp live lake reflection!)
@@ -289,7 +297,7 @@ function kagamiButtresses(b: WorldBuilder): void {
   part("kagami-buttress-west", "rock-buttress-f", h(66.5), 88, { fade: 0.16, foot: [0.48, 0.92] }, 7919 * 3031);
   part("kagami-buttress-mid", "rock-buttress-e", h(78), 58, { fade: 0.16, foot: [0.52, 0.95] }, 7919 * 3032);
   part("kagami-buttress-east", "rock-buttress-g", h(90), 82, { fade: 0.16, foot: [0.54, 0.94] }, 7919 * 3033);
-  part("kagami-buttress-lip", "rock-buttress-c", h(103.6), 72, { fade: 0.14, foot: [0.50, 0.94] }, 7919 * 3036);
+  part("kagami-buttress-lip", "rock-buttress-c", h(103.6), 72, { fade: 0.14, foot: [0.42, 0.88] }, 7919 * 3036);
   // depth 1 (nearest): wide fluted massif shoulder, tall narrow angled spire (aligned valley-mist fadeFoot!)
   part("kagami-buttress-shoulder", "rock-buttress-a", h(56), 66, { foot: [0.46, 0.94] }, 7919 * 3034);
   part("kagami-buttress-ledge", "rock-buttress-b", h(84.5), 76, { foot: [0.48, 0.94] }, 7919 * 3035);

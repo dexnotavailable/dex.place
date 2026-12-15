@@ -496,10 +496,10 @@ void main() {
       if (i > 0 && uHold[0].y < uHold[0].z && hd.x > uRes.x) {
         holdX = uHold[0].x + 16.0 * (vnoise(vec2(r * 9.0, 4.7)) - 0.5);
       }
-      // (Round 83 W-HUNT-83-02) At 0.5x vista zoom, soften the constant-x eastern lake cutoff (uHold[0] at x=1178)
-      // with an organic rocky limestone shoreline taper so open Kagami water curves naturally into Arch 1's pier!
+      // (Round 83/84 W-HUNT-84-01) At 0.5x vista zoom, gently curve the eastern lake cutoff into Arch 1's pier
+      // using low-frequency smooth rock shoreline drift (zero high-frequency jagged comb teeth!).
       if (uZ < 0.72) {
-        holdX += 20.0 * (vnoise(vec2(r * 11.0, 4.7)) - 0.5) + 12.0 * (vnoise(vec2(r * 27.0, 1.9)) - 0.5) + 26.0 * smoothstep(0.18, 0.96, r);
+        holdX += 8.0 * (vnoise(vec2(r * 6.5, 4.7)) - 0.5) + 34.0 * smoothstep(0.12, 0.94, r);
       }
       // (how far short of the end, 3D px at this row's own depth)
       dEnd = (holdX - q.x) / s;

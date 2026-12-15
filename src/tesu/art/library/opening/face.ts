@@ -292,20 +292,21 @@ export function faceCached(fc: FaceCache, ix: number, lx: number, ly: number, de
   } else {
     let col = Math.floor(sx / rw);
     const ly32 = ly / 32 + row * 5.3;
-    xl = (col + (fhash(row, col, seed + 316) - 0.5) * 0.52) * rw + (fvnoise1(ly32 + col * 2.9, seed + 317) - 0.5) * 14;
-    xr = (col + 1 + (fhash(row, col + 1, seed + 316) - 0.5) * 0.52) * rw + (fvnoise1(ly32 + (col + 1) * 2.9, seed + 317) - 0.5) * 14;
+    // Round 84 (W-HUNT-84-07): Wider irregular slab spacing + sparser natural fractures kills ~260px periodic joint rhythm at 158 H!
+    xl = (col + (fhash(row, col, seed + 316) - 0.5) * 0.68) * rw + (fvnoise1(ly32 + col * 2.9, seed + 317) - 0.5) * 20;
+    xr = (col + 1 + (fhash(row, col + 1, seed + 316) - 0.5) * 0.68) * rw + (fvnoise1(ly32 + (col + 1) * 2.9, seed + 317) - 0.5) * 20;
     if (sx < xl) {
       xr = xl; col--;
-      xl = (col + (fhash(row, col, seed + 316) - 0.5) * 0.52) * rw + (fvnoise1(ly32 + col * 2.9, seed + 317) - 0.5) * 14;
+      xl = (col + (fhash(row, col, seed + 316) - 0.5) * 0.68) * rw + (fvnoise1(ly32 + col * 2.9, seed + 317) - 0.5) * 20;
     } else if (sx >= xr) {
       xl = xr; col++;
-      xr = (col + 1 + (fhash(row, col + 1, seed + 316) - 0.5) * 0.52) * rw + (fvnoise1(ly32 + (col + 1) * 2.9, seed + 317) - 0.5) * 14;
+      xr = (col + 1 + (fhash(row, col + 1, seed + 316) - 0.5) * 0.68) * rw + (fvnoise1(ly32 + (col + 1) * 2.9, seed + 317) - 0.5) * 20;
     }
-    hasLeftCrack = fhash(row, col, seed + 318) > 0.38;
+    hasLeftCrack = fhash(row, col, seed + 318) > 0.54;
     sid = col;
     if (!hasLeftCrack) {
       sid--;
-      if (fhash(row, sid, seed + 318) <= 0.38) sid--;
+      if (fhash(row, sid, seed + 318) <= 0.54) sid--;
     }
     fc.sCol = col; fc.sXl = xl; fc.sXr = xr; fc.sHasLeftCrack = hasLeftCrack; fc.sSid = sid;
   }
@@ -417,7 +418,7 @@ export function faceCached(fc: FaceCache, ix: number, lx: number, ly: number, de
             const edgeShadow = dyTop > mossReach - 1.6 ? 0.16 : 0;
             const mt = clamp(0.46 + rel * 0.34 + edgeShadow + (0.5 - mz) * 0.18 + fc.shade * 0.26 + topLipShadow * 0.6, 0.30, 0.96);
             if (fc.haze > 0.05) {
-              FACE_OUT.t = clamp(mt * (1 - fc.haze * 0.35) + 0.44 * fc.haze, 0.32, 0.92);
+              FACE_OUT.t = clamp(mt * (1 - fc.haze * 0.35) + 0.44 * fc.haze, fc.haze > 0.2 ? 0.64 : 0.32, 0.92);
               FACE_OUT.mat = fc.haze > 0.38 && patch < 0.62 ? "rock" : "moss";
             } else {
               FACE_OUT.t = mt;
@@ -635,17 +636,17 @@ export function face(lx: number, ly: number, depth: number, o: FaceOpts, seed: n
   const rPhase = hash1(row, seed + 315) * rw * 4.7;
   const sx = lx + rPhase;
   const crackAt = (c: number): number =>
-    (c + (hash(row, c, seed + 316) - 0.5) * 0.52) * rw +
-    (vnoise1(ly / 32 + c * 2.9 + row * 5.3, seed + 317) - 0.5) * 14;
+    (c + (hash(row, c, seed + 316) - 0.5) * 0.68) * rw +
+    (vnoise1(ly / 32 + c * 2.9 + row * 5.3, seed + 317) - 0.5) * 20;
   let col = Math.floor(sx / rw);
   let xl = crackAt(col), xr = crackAt(col + 1);
   if (sx < xl) { xr = xl; col--; xl = crackAt(col); }
   else if (sx >= xr) { xl = xr; col++; xr = crackAt(col + 1); }
-  const hasLeftCrack = hash(row, col, seed + 318) > 0.38;
+  const hasLeftCrack = hash(row, col, seed + 318) > 0.54;
   let sid = col;
   if (!hasLeftCrack) {
     sid--;
-    if (hash(row, sid, seed + 318) <= 0.38) sid--;
+    if (hash(row, sid, seed + 318) <= 0.54) sid--;
   }
 
   // 3. Macro mountain buttresses + per-slab relief + per-slab randomized micro-grain (zero tiling!)
@@ -689,7 +690,7 @@ export function face(lx: number, ly: number, depth: number, o: FaceOpts, seed: n
             const edgeShadow = dyTop > mossReach - 1.6 ? 0.16 : 0;
             const mt = clamp(0.46 + rel * 0.34 + edgeShadow + (0.5 - mz) * 0.18 + shade * 0.26 + topLipShadow * 0.6, 0.30, 0.96);
             if (haze > 0.05) {
-              return { t: clamp(mt * (1 - haze * 0.35) + 0.44 * haze, 0.32, 0.92), mat: haze > 0.38 && patch < 0.62 ? "rock" : "moss" };
+              return { t: clamp(mt * (1 - haze * 0.35) + 0.44 * haze, haze > 0.2 ? 0.64 : 0.32, 0.92), mat: haze > 0.38 && patch < 0.62 ? "rock" : "moss" };
             }
             return { t: mt, mat: "moss" };
           }

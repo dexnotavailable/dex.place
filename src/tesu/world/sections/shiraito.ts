@@ -405,8 +405,11 @@ export function shiraito(b: WorldBuilder): void {
     p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-mill-cottage/" }], reach: 360 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 626,
   });
-  b.piece("play", "op.barrel", h(87.15), footY, { h: 34, ladle: true }, { z: 2, seed: 7919 * 555 });
-  b.piece("play", "op.crate", h(87.55), footY, { w: 34, h: 30, stone: true }, { z: 2, seed: 7919 * 557 });
+  // Round 84 (W-HUNT-84-06): Cross-world free propagation of R83 fine-1:1 NB3 cedar barrel, crate & celadon jars (minLevel: 99 keeps exact seed slots!)
+  b.piece("play", "op.barrel", h(87.15), footY, { h: 34, ladle: true }, { z: 2, minLevel: 99, seed: 7919 * 555 });
+  b.piece("play", "op.crate", h(87.55), footY, { w: 34, h: 30, stone: true }, { z: 2, minLevel: 99, seed: 7919 * 557 });
+  b.sprite({ id: "shiraito-barrel-nb3", plane: "play", kind: "frames", x: h(87.15), y: footY, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-supply-barrel/" }], reach: 80 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8180 });
+  b.sprite({ id: "shiraito-crate-nb3", plane: "play", kind: "frames", x: h(87.55), y: footY, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-supply-crate/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8181 });
   // Round 74 (W-HUNT-74-01): Retire redundant procedural `shiraito-wheel` (NB3 `shiraito-mill-cottage` owns its fine-1:1 waterwheel!
   // Keeping sprite registered hidden:true preserves auto-seed slot & hall.test.mjs wheel clearance contract!)
   b.sprite({ id: "shiraito-wheel", plane: "play", kind: "millwheel", x: VILLAGE_X0 + h(0.6), y: footY - h(0.9), p: { r: 82 }, frames: 8, fps: 8, hidden: true });
@@ -431,8 +434,10 @@ export function shiraito(b: WorldBuilder): void {
   // Legacy procedural cottage overlays/lanterns/bells kept registered (hidden:true) for hall.test.mjs & buttress.test.mjs parity!
   b.sprite({ id: "shiraito-mill-life", plane: "play", kind: "shiraito.stalllife", x: h(85.85), y: footY, p: { w: 208, h: 206, variant: 5, phase: 0.12 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7920 });
   b.sprite({ id: "shiraito-inn-life",  plane: "play", kind: "shiraito.stalllife", x: h(93.15), y: footY, p: { w: 210, h: 198, variant: 6, phase: 0.56 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7921 });
-  b.piece("play", "op.jar", h(94.68), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
-  b.piece("play", "op.jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
+  b.piece("play", "op.jar", h(94.68), footY, { h: 28, glaze: "celadon" }, { z: 2, minLevel: 99, seed: 7919 * 559 });
+  b.piece("play", "op.jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, minLevel: 99, seed: 7919 * 561 });
+  b.sprite({ id: "shiraito-jar-w-nb3", plane: "play", kind: "frames", x: h(94.68), y: footY, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-celadon-jar/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8182 });
+  b.sprite({ id: "shiraito-jar-e-nb3", plane: "play", kind: "frames", x: h(95.02), y: footY + 4, p: { sets: [{ level: 1.0, base: "/art/parts/terrace-celadon-jar/" }], reach: 64 }, frames: 1, fps: 1, frame: 0, flip: true, reflect: false, seed: 7919 * 8183 });
   // Round 53 W32 / Round 80: Kept hidden now that fine-1:1 NB3 `imperial-lantern-pillar-sm` owns its firebox glow!
   b.sprite({ id: "shiraito-lantern-flame-w", plane: "play", kind: "court.lanternflame", x: h(84.18), y: footY, p: { h: 118, s: 0.68, phase: 0.18 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 615 });
   b.sprite({ id: "shiraito-lantern-flame-e", plane: "play", kind: "court.lanternflame", x: h(95.45), y: footY, p: { h: 118, s: 0.68, phase: 0.64 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 616 });

@@ -74,6 +74,8 @@ export interface GateP {
   bannerFrame?: number;
   /** (Round 83 W-HUNT-83-05) Skip procedural flat banners when crisp fine-1:1 NB3 `hall-bay-banner` sprites own them! */
   noBanners?: boolean;
+  /** (Round 84 W-HUNT-84-04) Skip procedural side scrolls when crisp fine-1:1 NB3 `hall-moongate-scroll-w/e` own them! */
+  noScrolls?: boolean;
 }
 
 export const gate = definePainter<GateP>("hall.gate", {
@@ -91,7 +93,7 @@ export const gate = definePainter<GateP>("hall.gate", {
     bayWall(c, g);
     gateView(c, g);
     gateRim(c, g, lfg);
-    scrolls(c, g, lf);
+    if (!p.noScrolls) scrolls(c, g, lf);
     // (round 3, W2-5) a pair of couplet boards high on the wall, flanking the clerestories
     couplets(c, headBox(g).cw, clerestoryBoxes(g)[0]![1], lf, p.noBanners ? -2 : (p.bannerFrame ?? -1));
 
@@ -2190,6 +2192,8 @@ export interface RingP {
   well?: [number, number];
   /** (Round 83 W-HUNT-83-04) Skip procedural corner posts when crisp fine-1:1 NB3 `court-ring-post` sprites own them! */
   noPosts?: boolean;
+  /** (Round 84 W-HUNT-84-05) Skip procedural chess-pawn brazier poles when NB3 `court-ring-brazier-post` owns them! */
+  noBrazierPoles?: boolean;
 }
 
 export const ring = definePainter<RingP>("court.ring", {
@@ -2235,13 +2239,17 @@ export const ring = definePainter<RingP>("court.ring", {
       rect(c, rx0, fry - 5, rx1, fry + fsag + 6, (X, Y, lx, ly) => {
         const cy = fRopeY(lx);
         const d = ly - cy;
-        const thick = 3.2;
+        const thick = 3.4;
         if (Math.abs(d) > thick) return 0;
         if (Math.abs(d) > thick - 0.9) return P.umber[5]!;
-        const ph = (((lx * 0.72 + d * 1.4) % 8) + 8) % 8;
-        const shoulder = ph < 2.0 ? 0.14 : ph > 6.0 ? -0.22 : 0;
-        const shade = d < -thick + 1.1 ? 0.12 : 0;
-        return mt(M.verm, face(SUN, SIDE, 0, d / thick) * 0.60 + shoulder + shade, X, Y, 0.14, 1, 0.16);
+        // Round 84 (W-HUNT-84-05): Crisp 3-strand diagonal braided silk cord with recessed dark umber valleys & sunlit crown sheen
+        const ph = (((lx * 0.82 + d * 1.55) % 9) + 9) % 9;
+        if (ph > 7.6 && Math.abs(d) < thick - 1.1) return P.umber[4]!;
+        const strandCrown = ph < 2.4 && d < 0.6 ? 0.24 : ph < 4.5 ? 0.08 : ph > 6.4 ? -0.26 : -0.04;
+        const goldThread = ph > 1.8 && ph < 2.6 && d < -0.5 && d > -1.8;
+        if (goldThread) return P.bronze[1]!;
+        const shade = d > thick - 1.5 ? -0.26 : d < -thick + 1.4 ? 0.14 : 0;
+        return mt(M.verm, clamp(face(SUN, SIDE, 0, d / thick) * 0.58 + strandCrown + shade, 0.14, 0.94), X, Y, 0.10, 1, 0.12);
       });
       // Antique bronze rope-ring clasps & compact gold-and-crimson tie knots anchoring the front rope onto both front stone newels!
       for (const [kx, dir] of [[rx0, 1], [rx1, -1]] as const) {
@@ -2323,9 +2331,8 @@ export const ring = definePainter<RingP>("court.ring", {
         return t > 0.72 ? mt(P.jade, cyl(SUN, u, SIDE, 0.2) * 0.72, X, Y, 0.1, 1) : mt(M.gold, cyl(SUN, u, SIDE, 0.32) * 1.02, X, Y, 0.02, 1);
       });
       }
-      // (round 5: replaced the saturated red right-edge ring banner that pulled focus away from the fighters in court-bout
-      // with a calm, low carved stone plinth & dark bronze court brazier / finial marker well below head height)
-      if (p.poles && !p.poles[i]) continue;
+      // (round 5 + Round 84 W-HUNT-84-05): Skip procedural neon-yellow chess-pawn brazier pole when NB3 `court-ring-brazier-post` owns it!
+      if ((p.poles && !p.poles[i]) || p.noBrazierPoles) continue;
       const qx = px + out * 0.42 * H;
       // carved stepped stone pedestal with crisp grounded contact AO (Round 30 P10)
       rect(c, qx - 15, -1.5, qx + 17, 2.2, (_X, _Y, lx, ly) => (Math.abs(lx - (qx + 1)) > 13.5 && ly > 0.8 ? P.karst[7]! : P.karst[8]!));
@@ -2361,13 +2368,17 @@ export const ring = definePainter<RingP>("court.ring", {
     rect(c, ax, ry - 8, bx, ry + sag + 8, (X, Y, lx, ly) => {
       const cy = ropeY(lx);
       const d = ly - cy;
-      const thick = 5.0;
+      const thick = 5.2;
       if (Math.abs(d) > thick) return 0;
       if (Math.abs(d) > thick - 1.1) return P.umber[5]!;
-      const ph = (((lx * 0.62 + d * 1.25) % 10) + 10) % 10; // 0..10 across one strand
-      const shoulder = ph < 2.2 ? 0.14 : ph > 7.6 ? -0.20 : 0;
-      const shade = d > thick - 1.8 ? -0.28 : d < -thick + 1.5 ? 0.10 : 0;
-      return mt(M.verm, face(SUN, SIDE, 0, d / thick) * 0.60 + shoulder + shade, X, Y, 0.16, 1, 0.22);
+      // Round 84 (W-HUNT-84-05): Rich 3-strand diagonal braided imperial silk hawser with deep twist grooves & muted antique-gold filament glint
+      const ph = (((lx * 0.76 + d * 1.48) % 11) + 11) % 11;
+      if (ph > 9.4 && Math.abs(d) < thick - 1.3) return P.umber[4]!;
+      const strandCrown = ph < 2.8 && d < 1.0 ? 0.24 : ph < 5.4 ? 0.08 : ph > 7.8 ? -0.28 : -0.06;
+      const goldGlint = ph > 2.2 && ph < 3.1 && d < -0.6 && d > -2.5;
+      if (goldGlint) return P.bronze[1]!;
+      const shade = d > thick - 2.0 ? -0.32 : d < -thick + 1.8 ? 0.14 : 0;
+      return mt(M.verm, clamp(face(SUN, SIDE, 0, d / thick) * 0.56 + strandCrown + shade, 0.12, 0.94), X, Y, 0.12, 1, 0.14);
     });
     for (const [tx, dir] of [[ax + 0.12 * H, 1], [bx - 0.12 * H, -1]] as const) {
       const ty = ropeY(tx) + 4;

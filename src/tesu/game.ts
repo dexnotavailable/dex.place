@@ -835,9 +835,9 @@ export class TesuGame {
 
   /** Puts her at world x (y = the ground there) and settles the camera. */
   place(x: number, y?: number): void {
-    // Round 83 (W-HUNT-83-01): Sustained post-teleport burst (clears early once allComplete) so 100% of visible
-    // direct tiles (incl. left-edge `tx=-3` `mid`/`back`/`near`) land well inside 350ms before reflection fills compete.
-    this.warpBurst = 56;
+    // Round 83/84 (W-HUNT-84-02): Sustained post-teleport burst (clears early once allComplete) paired with
+    // 8-worker pool (`maxBusy = 16`) so 100% of visible direct tiles (`tx=-3` `mid`/`back`/`near`) land well inside 350ms.
+    this.warpBurst = 90;
     this.store.dropStaleQueue();
     const g = this.collision.groundBelow(x, y ?? -1e9);
     this.spawnAt({ id: "place", x, y: y ?? g?.y ?? 0, facing: this.player.facing as 1 | -1 });
@@ -2385,7 +2385,7 @@ export class TesuGame {
         }
       }
     }
-    if (!this.manual && !this.isScrollPaused()) this.store.pump(this.warpBurst > 0 ? 12 : 6, 24);
+    if (!this.manual && !this.isScrollPaused()) this.store.pump(this.warpBurst > 0 ? 16 : 6, 24);
   }
 
   /**
@@ -3006,7 +3006,7 @@ export class TesuGame {
     const uploadCap = this.holding && this.warming && !this.isScrollPaused()
       ? 12
       : tileUploadCap(this.loading || this.warpBurst > 0, !!this.cut, !!this.rides.active, motion.fastMove);
-    const maxBusy = this.loading || this.warpBurst > 0 ? 12 : this.holding && this.warming ? 8 : 6;
+    const maxBusy = this.loading || this.warpBurst > 0 ? 16 : this.holding && this.warming ? 8 : 6;
     if (this.warpBurst > 0) this.warpBurst--;
     if (this.manual) this.store.drain();
     else if (!this.isScrollPaused()) this.store.pump(maxBusy, uploadCap);
