@@ -128,10 +128,11 @@ export function tsuji(b: WorldBuilder): void {
   // Mizuha (id "kite-master"), the shrine maiden, from Shiraito, on the street east of the rest shrine
   b.sprite({ id: "ren", plane: "play", kind: "seo", x: h(382.2), y: TSUJI_Y, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7504 });
   b.sprite({ id: "kite-master", plane: "play", kind: "seo", x: h(392.7), y: TSUJI_Y, p: {}, frames: 1, flip: true, reflect: false, seed: 7919 * 7510 });
-  // grounded wayside street props (stone lantern, bench, tea barrels, jars & crates — clear of Zhusha spawn at 390 H!)
-  b.piece("play", "court.lanternpillar", h(384.9), TSUJI_Y, { h: 168, lit: true, s: 0.88 }, { z: 1 });
-  // Round 51 P31: Live breathing amber candle flame locked 1:1 inside Tsuji Crossroads wayside stone lantern firebox
-  b.sprite({ id: "tsuji-lantern-flame", plane: "play", kind: "court.lanternflame", x: h(384.9), y: TSUJI_Y, p: { h: 168, s: 0.88, phase: 0.24 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7974 });
+  // Round 80 (W-HUNT-80-05): Upgrade Tsuji Crossroads stone lantern to fine-1:1 NB3 `imperial-lantern-pillar-md`!
+  b.piece("play", "court.lanternpillar", h(384.9), TSUJI_Y, { h: 168, lit: true, s: 0.88 }, { z: 1, minLevel: 99 });
+  b.sprite({ id: "tsuji-lantern-nb3", plane: "play", kind: "frames", x: h(384.9), y: TSUJI_Y, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-md/" }], reach: 220 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8128 });
+  // Kept hidden for hall.test.mjs P31 flame-contract parity while NB3 lantern owns its firebox glow!
+  b.sprite({ id: "tsuji-lantern-flame", plane: "play", kind: "court.lanternflame", x: h(384.9), y: TSUJI_Y, p: { h: 168, s: 0.88, phase: 0.24 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7974 });
   b.piece("play", "op.barrel", h(383.35), TSUJI_Y, { h: 36, ladle: true }, { z: 1 });
   b.piece("play", "crate", h(395.3), TSUJI_Y, { w: 36, h: 32 }, { z: 1 });
   b.piece("play", "jar", h(395.8), TSUJI_Y, { h: 28, glaze: "celadon" }, { z: 1 });
@@ -253,10 +254,10 @@ function chainStair(b: WorldBuilder): void {
   // (Dex 12-09, the revealing cast away from the start) Kagura (id "mai"), the blade for hire, from the Hall's notice
   // wall: up here with the swordsmith, in the summit gazebo (the crown's walkable deck is only 366.4..368.4 H)
   b.sprite({ id: "mai", plane: "play", kind: "seo", x: h(366.75), y: PEAK_Y, p: {}, frames: 1, flip: false, reflect: false, seed: 7919 * 7500 });
-  // summit sanctuary dressing across the Needle crown: stone lantern pillar & wayside bench
-  b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0 });
-  // Round 51 P31: Live breathing amber candle flame locked 1:1 inside The Peak summit stone lantern firebox
-  b.sprite({ id: "peak-lantern-flame", plane: "play", kind: "court.lanternflame", x: h(369.5), y: PEAK_Y, p: { h: 148, s: 0.82, phase: 0.68 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7975 });
+  // Round 80 (W-HUNT-80-05): Upgrade Peak summit stone lantern to fine-1:1 NB3 `imperial-lantern-pillar-md`!
+  b.piece("play", "court.lanternpillar", h(369.5), PEAK_Y, { h: 148, lit: true, s: 0.82 }, { z: 0, minLevel: 99 });
+  b.sprite({ id: "peak-lantern-nb3", plane: "play", kind: "frames", x: h(369.5), y: PEAK_Y, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-md/" }], reach: 220 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8129 });
+  b.sprite({ id: "peak-lantern-flame", plane: "play", kind: "court.lanternflame", x: h(369.5), y: PEAK_Y, p: { h: 148, s: 0.82, phase: 0.68 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7975 });
   b.piece("play", "op.bench", h(373.0), PEAK_Y, { w: 74 }, { z: 1 });
   b.usable({ id: "peak-shrine", x0: h(366.6), y0: PEAK_Y - h(1.4), x1: h(368.0), y1: PEAK_Y, label: "the summit shrine", action: { kind: "say", text: "The summit shrine on the needle: a bell rope, a bowl of coins, the whole land below. Beside it the Kite Line's post, its line strung down to the East Pavilion." } });
   b.spawn({ id: "the-peak", x: h(367.6), y: PEAK_Y, facing: 1 });

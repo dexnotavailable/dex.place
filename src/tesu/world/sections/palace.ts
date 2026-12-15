@@ -100,8 +100,10 @@ export function palace(b: WorldBuilder): void {
   const stayTopY = ly - 370;
   const stayMidX = lx - 114;
   const stayMidY = ly - 269;
-  const stay1EndX = lx - 44 - h(3.7);
-  const stay2EndX = lx - 44 - h(2.2);
+  // Round 80 (W-HUNT-80-04): Anchor watchtower stay-wire bases strictly east of the 3rd Tunnel Torii (140.0 H)
+  // so zero diagonal ropes or prayer pennants slice through the red torii pillar (keeping stayTopX/stayMidX exact!).
+  const stay1EndX = h(140.55);
+  const stay2EndX = h(141.15);
   const stay1P = { dx: stay1EndX - stayTopX, dy: yOn(ROAD_PTS(), stay1EndX) - 1 - stayTopY };
   const stay2P = { dx: stay2EndX - stayMidX, dy: yOn(ROAD_PTS(), stay2EndX) - 1 - stayMidY };
   b.piece("play", "op.stay", stayTopX, stayTopY, { ...stay1P, anchorOnly: true }, { z: 6 });

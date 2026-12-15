@@ -1059,8 +1059,9 @@ export const balustrade = definePainter<RailP>("hall.balustrade", {
       const postW = 9;
       if (k < postW || lx > p.w - postW) return mt(M.verm, lum(l, k < postW / 2 ? -0.6 : 0.5, 0) * 0.9, X, Y, 0.15, 1);
       if (v < 0.05) {
-        const s2 = sh(lx, ly) * 1.6 + (vnoise(lx * 0.14, ly * 0.14, 97) - 0.5) * 0.22;
-        if (s2 > 0.15) return mt(M.verm, lum(l, 0, -0.9) * 1.0 + Math.min(0.22, s2 * 0.3), X, Y, 0.1, 1);
+        // Round 80 (W-HUNT-80-03): Subtle warm timber top-rail sheen under skylight shaft (kills neon-red streak at 146.5 H!)
+        const s2 = sh(lx, ly) * 1.1 + (vnoise(lx * 0.14, ly * 0.14, 97) - 0.5) * 0.18;
+        if (s2 > 0.25) return mt(M.verm, lum(l, 0, -0.45) * 0.88 + Math.min(0.08, s2 * 0.08), X, Y, 0.1, 1);
       }
       if (v < 0.12) return mt(M.verm, lum(l, 0, v < 0.05 ? -0.9 : 0.2) * 1.0, X, Y, 0.15, 1);
       if (v > 0.38 && v < 0.46) return mt(M.verm, lum(l) * 0.8, X, Y, 0.25, 1);

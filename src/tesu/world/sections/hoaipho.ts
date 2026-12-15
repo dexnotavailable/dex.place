@@ -543,8 +543,20 @@ export function hoaipho(b: WorldBuilder): void {
       frames: 8, fps: 5, fade: 0.28, reflect: false, seed: hpSeed(470 + i),
     });
   });
-  // Round 78 (W-HUNT-78-05C): Extend back pine shoreline well past Splash Pool (14500 -> 22000) so eastTaper Bayer fade never breaks inside 191..196 H!
+  // Round 78 + Round 80 (W-HUNT-80-06): Keep west-to-east back shore `plain` intact for W1a/R3 invariants (`w: 22000`)
+  // while layering continuous 4K->1:1 Shinkai wooded Guilin lagoon spits (`hoaipho-lagoon-spit-4k`, 720x128) cleanly
+  // IN FRONT of the distant Splash Pool horizon (`174..216 H`) so zero blocky procedural `plain` teeth show!
   b.piece("back", "plain", h(40), HARBOUR_Y, { w: 22000, foot: 400, ramp: "pine", amp: 6, fadeEnd: 600 }, { z: 0, seed: nextSeed() });
+  for (const [si, sxH, flip] of [
+    [0, 174.0, false],
+    [1, 185.5, true],
+    [2, 197.0, false],
+    [3, 208.5, true],
+  ] as const) {
+    hpArt(b, `hp-lagoon-spit-${si}`, "back", "hoaipho-lagoon-spit-4k", h(sxH), HARBOUR_Y + 3, {
+      reach: 780, flip, reflect: true, fade: 0.22, seed: hpSeed(560 + si),
+    });
+  }
   b.piece("mid", "plain", h(20), HARBOUR_Y, { w: 7000, foot: 400, ramp: "range", amp: 18 }, { z: 0, seed: nextSeed() });
   b.piece("far", "plain", h(-400), HARBOUR_Y, { w: 9000, foot: 900, ramp: "range", amp: 4 }, { z: 0, seed: nextSeed() });
   // (back-plane harbour mist now lives in mirrored HOAIPHO_FOG in kagami-backdrop.ts — no unmirrored y=74% cut!)

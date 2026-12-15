@@ -489,6 +489,13 @@ void main() {
       // pull the water discard edge WEST of uHold[0].x and carve a pale rectangular hole into open cove water;
       // the near plane draws opaque over the water anyway!
       float holdX = (i > 0 && uHold[0].y < uHold[0].z) ? max(hd.x, uHold[0].x) : hd.x;
+      // (Round 80 W-HUNT-80-02) Conversely, when uHold[1].x (near-plane P5 rock) is still OFF-SCREEN right
+      // (e.g. exact at=catch 100.0 H), no near-plane rock covers Gate Road's dry play-plane cliff & arch,
+      // so clamp holdX back to uHold[0].x (East Cove shore) with subtle craggy rock-shore variation -> ZERO
+      // sawtooth blue water-over-cliff bleed and ZERO razor-straight vertical seam!
+      if (i > 0 && uHold[0].y < uHold[0].z && hd.x > uRes.x) {
+        holdX = uHold[0].x + 16.0 * (vnoise(vec2(r * 9.0, 4.7)) - 0.5);
+      }
       // (how far short of the end, 3D px at this row's own depth)
       dEnd = (holdX - q.x) / s;
       dHoldY = p.y - hd.y;

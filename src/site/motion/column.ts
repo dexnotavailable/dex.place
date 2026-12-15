@@ -591,12 +591,12 @@ export function initColumn(reduced: MediaQueryList): void {
     const h = gsH || vh;
     const cover = coverOf();
     const p = (now - t0) / 1000;
-    if (cover < 0.98) startMark();
+    if (cover < 0.98) { if (cover < 0.02) startMark(); }
     // opened covered (a deep link, a restored scroll): no mark now, so nothing waits for one
     else if (!intro) quietDone();
-    // Release world & windows as soon as the user begins scrolling off y=0 (cover >= 0.02) so #projects paints
-    // immediately from prewarmed RAM before rising into view (kills the 255ms mid-wheel burst at 50% scroll).
-    if (cover >= 0.02 && !markDone) { markDone = true; quietDone(); }
+    // Release world & windows as soon as the user begins scrolling off y=0 (cover >= 0.02) via macrotask yield
+    // (Round 80 S-HUNT-80-01: avoids blocking the first cold wheel rAF callback with a 70ms synchronous mount burst!).
+    if (cover >= 0.02 && !markDone) { markDone = true; window.setTimeout(() => quietDone(), 0); }
     // eager background world warm-up once near Way-4 (#jetty) AND scroll has genuinely settled (>= 650 ms uninterrupted
     // quiet frames), so brief bottom bounces (e.g. scrollWarmGpu turnaround) never trigger a mid-scroll /tesu/ WebGL
     // mount while real Way-4 arrivals still warm promptly right after landing.

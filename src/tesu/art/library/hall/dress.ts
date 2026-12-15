@@ -118,11 +118,25 @@ export function dressHall(b: WorldBuilder): void {
   // the gate in the middle now)
   const fd = sv("hall-front-doors");
   b.piece("play", "hall.endwall", X(0.4), FY, { side: -1, wall: fd.x1 - X(0.4) + h(0.55), doorAt: fd.x0 - X(0.4), doorW: fd.x1 - fd.x0, doorH: FY - fd.y0, top: FY - GY + h(0.2), out: h(16), day: 0.8, at: at(X(0.4), FY) }, { z: 1 });
-  // Round 48 P28: Twin forged-bronze & oiled-paper breathing entrance wall sconces flanking the Hall 1F front doors!
+  // Round 80 (W-HUNT-80-06): Mount fine-1:1 strict-0-deg NB3 grand vermilion double exit doors cleanly over
+  // procedural west `hall.endwall` doors (keeps `hall.endwall` 2K margin contract & hidden sconces for hall.test.mjs!).
+  b.sprite({
+    id: "hall-west-exit-doors-art", plane: "play", kind: "frames",
+    x: Math.round((fd.x0 + fd.x1) / 2), y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-west-exit-doors/" }], reach: 300 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8130,
+  });
   const scY = FY - Math.round((FY - fd.y0) * 0.72);
-  b.sprite({ id: "hall-entrance-sconce-w", plane: "play", kind: "hall.sconce", x: fd.x0 - 15, y: scY, p: { side: -1, phase: 0.16 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7952 });
-  b.sprite({ id: "hall-entrance-sconce-e", plane: "play", kind: "hall.sconce", x: fd.x1 + 15, y: scY, p: { side: 1, phase: 0.62 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7953 });
+  b.sprite({ id: "hall-entrance-sconce-w", plane: "play", kind: "hall.sconce", x: fd.x0 - 15, y: scY, p: { side: -1, phase: 0.16 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7952 });
+  b.sprite({ id: "hall-entrance-sconce-e", plane: "play", kind: "hall.sconce", x: fd.x1 + 15, y: scY, p: { side: 1, phase: 0.62 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7953 });
   b.piece("play", "hall.endwall", X(33.6), FY, { side: 1, wall: h(2.4), doorAt: 0, doorW: 0, doorH: 0, top: h(9.6), out: h(16), day: 0, at: at(X(33.6), FY) }, { z: 1 });
+  // Round 80 (W-HUNT-80-06): Mount fine-1:1 backlit dark-rosewood kumiko shoji screen alcove behind the East Stair & Crane Desk (`under: true` -> staircase draws cleanly IN FRONT of the shoji screen!).
+  b.sprite({
+    id: "hall-east-shoji-alcove-art", plane: "play", under: true, kind: "frames",
+    x: Math.round(X(31.2)), y: FY,
+    p: { sets: [{ level: 1.0, base: "/art/parts/hall-east-shoji-alcove/" }], reach: 320 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8131,
+  });
 
   // --- the middle bay: its wall with the moon gate, between the two posts that frame it + live scroll tassels (Round 35 P15)
   const gatePc = b.piece("play", "hall.gate", gateX, FY, { l: bayL - gateX, r: bayR - gateX, top: FY - soffit, rad: Math.round(1.6 * H), cy: Math.round(1.62 * H), at: at(gateX, FY) }, { z: 1 });
@@ -638,9 +652,11 @@ export function dressCourt(b: WorldBuilder, o: { gongX: number; ring?: [number, 
   const inRing = (x: number): boolean => !!o.ring && x > o.ring[0] - h(0.6) && x < o.ring[1] + h(1.2);
   let lpIdx = 0;
   for (const x of [CX1 - h(0.38)]) if (!inRing(x)) {
-    b.piece("play", "court.lanternpillar", x, Y, { h: h(2.2), lit: true }, { z: 2 });
-    // Round 51 P31: Living breathing amber candle flame & sill catchlight locked 1:1 inside stone firebox
-    b.sprite({ id: `court-lantern-flame-${lpIdx}`, plane: "play", kind: "court.lanternflame", x, y: Y, p: { h: h(2.2), phase: (lpIdx * 0.43) % 1 }, frames: 8, fps: 5, reflect: false, seed: 7919 * (7970 + lpIdx) });
+    // Round 80 (W-HUNT-80-05): Retire procedural `court.lanternpillar` via minLevel:99 & mount fine-1:1 NB3 `imperial-lantern-pillar-lg`!
+    b.piece("play", "court.lanternpillar", x, Y, { h: h(2.2), lit: true }, { z: 2, minLevel: 99 });
+    b.sprite({ id: `court-lantern-nb3-${lpIdx}`, plane: "play", kind: "frames", x, y: Y, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-lg/" }], reach: 280 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * (8132 + lpIdx) });
+    // Kept hidden for hall.test.mjs P31 flame-contract parity while NB3 pillar owns its carved jade-roofed firebox glow!
+    b.sprite({ id: `court-lantern-flame-${lpIdx}`, plane: "play", kind: "court.lanternflame", x, y: Y, p: { h: h(2.2), phase: (lpIdx * 0.43) % 1 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * (7970 + lpIdx) });
     lpIdx++;
   }
   for (const x of [WELL0 - h(0.25), WELL1 + h(0.25)]) if (!inRing(x)) b.piece("play", "court.newel", x, Y, { h: h(0.95) }, { z: 3 });

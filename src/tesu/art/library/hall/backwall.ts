@@ -220,8 +220,8 @@ function lowBay(c: PaintCtx, p: BackWallP, b: Bay, lf: LitField): void {
   }
 }
 
-/** Paper lit from behind for the shoji/ice-ray screens (round 5): serene warm cream-parchment to tan, calm contrast behind dark timber mullions. */
-const PAPER_LIT = [P.ember[1]!, P.paper[2]!, P.paper[3]!, P.paper[4]!, P.timber[2]!, P.umber[0]!, P.umber[1]!, P.umber[2]!];
+/** Paper lit from behind for the shoji/ice-ray screens (Round 80 W-HUNT-80-06): serene warm cream-parchment to deep umber, zero jarring neon-orange ember blobs. */
+const PAPER_LIT = [P.paper[2]!, P.paper[3]!, P.paper[4]!, P.timber[2]!, P.timber[3]!, P.umber[0]!, P.umber[1]!, P.umber[2]!];
 
 /** One screen door: a frame, a lattice over glowing paper, a kick panel below. */
 function screenDoor(c: PaintCtx, p: BackWallP, x0: number, y0: number, x1: number, y1: number, pat: number, seed: number, lf: LitField, glowK: number): void {
@@ -245,29 +245,15 @@ function screenDoor(c: PaintCtx, p: BackWallP, x0: number, y0: number, x1: numbe
       // crisp dark timber mullions against the warm parchment; lit top arris, deep body and lower shadow edge
       return bar === 1 ? mt(M.wood, 0.42 + lum(l) * 0.36, X, Y, 0.45, 1, 0) : mt(M.wood, lum(l) * (bar === 3 ? 0.1 : 0.28), X, Y, 0.52, 1);
     }
-    // paper lit from behind by a lamp low in the corridor: a soft warm bloom, darker edges
-    const bloom = Math.exp(-(((u - 0.5) / 0.55) ** 2 + ((v - 0.62) / 0.6) ** 2));
-    let g = glowK * (0.35 + 0.65 * bloom) - (vnoise(lx * 0.05, ly * 0.05, seed) > 0.8 ? 0.1 : 0);
-    // soft room silhouettes behind the diffused paper: cupboard, table, lamp
-    const cu = hash(seed, 11, 97) < 0.5 ? 0.18 : 0.8, cwid = 0.16 + 0.1 * hash(seed, 12, 97);
-    const cab = clamp((cwid - Math.abs(u - cu)) / 0.06, 0, 1) * clamp((v - 0.22) / 0.08, 0, 1);
-    const tab = clamp((0.05 - Math.abs(v - 0.8)) / 0.04, 0, 1) * clamp((0.3 - Math.abs(u - 0.5)) / 0.06, 0, 1);
-    g -= 0.24 * Math.max(cab, tab);
-    const lampU = cu < 0.5 ? 0.62 : 0.4;
-    const lamp = Math.hypot((u - lampU) / 0.12, (v - 0.55) / 0.08);
-    if (lamp < 1) g += 0.16 * (1 - lamp);
-    if (pat === 1) return tn(PAPER_LIT, clamp(1.04 - g * 1.18, 0, 1), X, Y, 0.4);
-    // someone in the corridor between the lamp and the screen
-    if (hash(seed, 5, 97) > 0.62) {
-      const fx = 0.3 + 0.4 * hash(seed, 6, 97), fh = 0.55 + 0.25 * hash(seed, 7, 97);
-      const hx = (u - fx) * (x1 - x0), hy = (v - (1 - fh)) * (kick - y0);
-      const headR = 0.13 * U;
-      const head = Math.hypot(hx, hy - headR) < headR;
-      const body = hy > headR * 1.6 && Math.abs(hx) < headR * (1.2 + Math.min(1, (hy - headR * 1.6) / (0.3 * U)) * 0.9);
-      const sleeve = hash(seed, 8, 97) > 0.5 && hy > headR * 2 && hy < headR * 3.2 && hx > headR && hx < headR * 3.4;
-      if (head || body || sleeve) return tn(PAPER_LIT, clamp(1.04 - g * 0.6, 0, 1), X, Y, 0.28);
-    }
-    return tn(PAPER_LIT, clamp(1.04 - g * 1.18, 0, 1), X, Y, 0.4);
+    // Round 80 (W-HUNT-80-06): calm warm-amber backlit washi paper with subtle slender bamboo reed shadows
+    // (kills the giant flat-orange egg & cartoon corridor blob silhouettes behind Hall 1F Crane Desk!).
+    const bloom = Math.exp(-(((u - 0.5) / 0.62) ** 2 + ((v - 0.54) / 0.66) ** 2));
+    let g = glowK * (0.28 + 0.54 * bloom) - (vnoise(lx * 0.05, ly * 0.05, seed) > 0.82 ? 0.08 : 0);
+    // Subtle vertical bamboo stalk silhouettes behind translucent paper
+    const stalk1 = Math.abs(u - (0.24 + 0.14 * hash(seed, 11, 97)) - (1 - v) * 0.06) < 0.024;
+    const stalk2 = Math.abs(u - (0.68 + 0.12 * hash(seed, 12, 97)) + (1 - v) * 0.05) < 0.020;
+    if (stalk1 || stalk2) g -= 0.16;
+    return tn(PAPER_LIT, clamp(1.02 - g * 0.92, 0.12, 1), X, Y, 0.25);
   });
 }
 

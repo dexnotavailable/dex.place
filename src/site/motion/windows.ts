@@ -170,13 +170,13 @@ export const SCENES: Readonly<Record<SceneId, Scene>> = {
       { kind: "op.cloud", p: {}, img: ART.cirrusWest, scale: 0.5, fit: 0.20, x: 0.36, y: 0.37, sway: 14, speed: 0.04, seed: 8, haze: 0.26 },
       { kind: "op.cloud", p: {}, img: ART.cloudWest, scale: 1, fit: 0.40, x: 0.22, y: 0.60, sway: 14, speed: 0.06, seed: 10, haze: 0.18 },
       { kind: "op.cloud", p: {}, img: ART.cloudEast, scale: 1, fit: 0.38, x: 0.80, y: 0.58, sway: 12, speed: 0.07, seed: 11, haze: 0.20 },
-      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 13 },
-      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, clipY: 0.875, seed: 14 },
-      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, clipY: 0.875, haze: 0.08, seed: 18 },
+      { kind: "op.rock", p: {}, img: ART.terraceW, scale: 0.16, fit: 0.14, x: 0.50, dx: -156, y: 0.82, ay: 0.14, clipY: 0.858, haze: 0.08, seed: 13 },
+      { kind: "op.rock", p: {}, img: ART.terraceM, scale: 0.16, fit: 0.14, x: 0.50, dx: 0, y: 0.82, ay: 0.14, clipY: 0.858, seed: 14 },
+      { kind: "op.rock", p: {}, img: ART.terraceE, scale: 0.16, fit: 0.14, x: 0.50, dx: 156, y: 0.82, ay: 0.14, clipY: 0.858, haze: 0.08, seed: 18 },
       { kind: "op.tower", p: {}, img: ART.wingWest, scale: 0.16, fit: 0.22, x: 0.50, dx: -138, y: 0.82, ay: 1.0, haze: 0.16, seed: 16 },
       { kind: "op.tower", p: {}, img: ART.wing, scale: 0.16, fit: 0.22, x: 0.50, dx: 138, y: 0.82, ay: 1.0, flip: true, haze: 0.16, seed: 17 },
       { kind: "op.palace", p: {}, img: ART.keep, scale: 0.16, fit: 0.54, x: 0.50, dx: 0, y: 0.82, ay: 1.0, depthShadow: { dx: 3, dy: 2, alpha: 0.30 }, seed: 15 },
-      // Five staggered overlapping foreground dawn mistbank domes over opaque mist (lowered for 132px fine cloudbank so Foxiang Ge's marble balustrade & 1F colonnade stay crisp above cloud crests)
+      // Five staggered overlapping foreground dawn mistbank domes over opaque mist (keeps ST60 y=0.945 lock while terrace clipY=0.858 hides outer corner stubs!)
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.14, y: 0.945, ay: 0.72, sway: 7, speed: 0.032, seed: 20, haze: 0.60 },
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.32, y: 0.955, ay: 0.72, sway: 8, speed: 0.035, seed: 21, haze: 0.58 },
       { kind: "op.mistbank", p: {}, img: ART.walkerMist, scale: 1, fit: 0.22, x: 0.50, y: 0.955, ay: 0.72, sway: 7, speed: 0.038, seed: 23, haze: 0.56 },
@@ -1720,6 +1720,40 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           }
         }
       });
+      // Round 80 (S-HUNT-80-02): Soft atmospheric shoreline water-lap collar for distant hazed karsts (0.25 <= haze <= 0.55)
+      scene.pieces.forEach((pc, i) => {
+        const hz = pc.haze ?? 0;
+        if (!pc.clipWater || hz < 0.25 || hz > 0.55) return;
+        const art = win.art[i], p = at[i];
+        if (!art || !p) return;
+        const row = waterY - p[1];
+        if (row < 0 || row >= art.img.height) return;
+        if (art.contactRow !== row || !art.contactSpans) {
+          const spans: [number, number][] = [];
+          const g = art.img.getContext("2d", { willReadFrequently: true });
+          if (g) {
+            const d = g.getImageData(0, row, art.img.width, 1).data;
+            let start = -1;
+            for (let x = 0; x <= art.img.width; x++) {
+              const hit = x < art.img.width && d[x * 4 + 3]! >= 180;
+              if (hit && start < 0) start = x;
+              else if (!hit && start >= 0) {
+                if (x - start >= 3) spans.push([start, x]);
+                start = -1;
+              }
+            }
+          }
+          art.contactRow = row;
+          art.contactSpans = spans;
+        }
+        for (const [s0, s1] of art.contactSpans) {
+          const sx = p[0] + s0, sw = s1 - s0;
+          ctx.fillStyle = "rgba(136,178,204,0.28)";
+          ctx.fillRect(sx, waterY - 1, sw, 2);
+          ctx.fillStyle = "rgba(182,218,236,0.22)";
+          ctx.fillRect(sx + 2, waterY + 1, Math.max(0, sw - 4), 1);
+        }
+      });
     }
     if (scene.water) ripples(win, tt, bo ? bo[1] : 0);
     // Foreground water floaters (e.g. lotus) render AFTER ripples() so white water glints never stripe across opaque leaves,
@@ -1753,6 +1787,40 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           } else if ((pc.dx ?? 0) > 80) {
             for (let fx = p[0] + step; fx < W; fx += step) ctx.drawImage(art.img, fx, p[1]);
           }
+        }
+      });
+      // Round 80 (S-HUNT-80-02): Soft atmospheric shoreline water-lap collar for distant hazed karsts (0.25 <= haze <= 0.55)
+      scene.pieces.forEach((pc, i) => {
+        const hz = pc.haze ?? 0;
+        if (!pc.clipWater || hz < 0.25 || hz > 0.55) return;
+        const art = win.art[i], p = at[i];
+        if (!art || !p) return;
+        const row = waterY - p[1];
+        if (row < 0 || row >= art.img.height) return;
+        if (art.contactRow !== row || !art.contactSpans) {
+          const spans: [number, number][] = [];
+          const g = art.img.getContext("2d", { willReadFrequently: true });
+          if (g) {
+            const d = g.getImageData(0, row, art.img.width, 1).data;
+            let start = -1;
+            for (let x = 0; x <= art.img.width; x++) {
+              const hit = x < art.img.width && d[x * 4 + 3]! >= 180;
+              if (hit && start < 0) start = x;
+              else if (!hit && start >= 0) {
+                if (x - start >= 3) spans.push([start, x]);
+                start = -1;
+              }
+            }
+          }
+          art.contactRow = row;
+          art.contactSpans = spans;
+        }
+        for (const [s0, s1] of art.contactSpans) {
+          const sx = p[0] + s0, sw = s1 - s0;
+          ctx.fillStyle = "rgba(136,178,204,0.28)";
+          ctx.fillRect(sx, waterY - 1, sw, 2);
+          ctx.fillStyle = "rgba(182,218,236,0.22)";
+          ctx.fillRect(sx + 2, waterY + 1, Math.max(0, sw - 4), 1);
         }
       });
     }

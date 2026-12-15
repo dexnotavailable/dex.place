@@ -325,6 +325,21 @@ export function shiraito(b: WorldBuilder): void {
   b.piece("play", "rampwetrib", 0, 0, { pts: rampTop, bot: rampBotAsc }, { z: -0.6, seed: 7919 * 610 });
   b.sprite({ id: "shiraito-ramp-vines-w", plane: "play", kind: "swayvine", x: h(100.05), y: yOn(DIAG, h(100.05)) + h(2.45), p: { w: 52, h: 48, count: 3, phase: 0.9 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 611 });
   b.sprite({ id: "shiraito-ramp-vines-e", plane: "play", kind: "swayvine", x: h(104.95), y: yOn(DIAG, h(104.95)) + h(1.95), p: { w: 48, h: 44, count: 3, phase: 3.1 }, frames: 6, fps: 6, reflect: false, seed: 7919 * 612 });
+  // Round 80 Pass 2 (W-HUNT-80-02): Billowing animated `sky.fallsmist` plunge mist banks on `play` plane
+  // (`under: true`, registered BEFORE village pines/meadows/cottages -> strictly IN FRONT OF `back`-plane
+  // waterfalls and STRICTLY BEHIND Shiraito's grass ledge, cottages, lanterns, bonsai pines & Zhusha!).
+  for (const [id, xH, yPos, w, hh, sk] of [
+    ["shiraito-falls-plunge-mist-1",  85.50, footY + 4, 240, 128, 8123],
+    ["shiraito-falls-plunge-mist-2",  90.10, footY + 4, 232, 124, 8124],
+    ["shiraito-falls-plunge-mist-3",  93.60, footY + 4, 242, 130, 8125],
+    ["shiraito-falls-plunge-mist-4",  97.95, footY + 4, 224, 122, 8126],
+  ] as const) {
+    b.sprite({
+      id, plane: "play", under: true, kind: "sky.fallsmist",
+      x: h(xH), y: yPos, p: { w, h: hh },
+      frames: 6, fps: 7, reflect: false, seed: 7919 * sk,
+    });
+  }
   // Round 53 W32: Shiraito's 4 village & ramp cliff pines animated via live 8f @ 4fps `peakpine` sprites with
   // `under: true` so they render strictly BEHIND all play-plane cottages, stone lanterns, bench, drying rack,
   // boulders & ramp cliff rock while swaying organically in front of the `back`-plane waterfall chasm
@@ -334,14 +349,15 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-pine-w",    plane: "play", kind: "peakpine", x: h(84.78), y: footY + 4, p: { h: 172, dir: -1, bend: 0.58, armsFrom: 0.46, roots: 36, grip: 22, sway: 0.95, phase: 0.3 }, frames: 8, fps: 4, hidden: true, reflect: false, under: true, seed: 7919 * 541 });
   b.sprite({ id: "shiraito-pine-mid",  plane: "play", kind: "peakpine", x: h(91.15), y: footY + 4, p: { h: 186, dir: -1, arm: [122, 0.58], bend: 0.62, armsFrom: 0.42, roots: 40, grip: 26, sway: 1.0, phase: 2.0 }, frames: 8, fps: 4, hidden: true, reflect: false, under: true, seed: 7919 * 543 });
   b.sprite({ id: "shiraito-pine-e",    plane: "play", kind: "peakpine", x: h(96.6),  y: footY + 4, p: { h: 168, dir: -1, bend: 0.82, armsFrom: 0.40, roots: 38, grip: 24, sway: 0.95, phase: 3.8 }, frames: 8, fps: 4, hidden: true, reflect: false, under: true, seed: 7919 * 545 });
-  b.sprite({ id: "shiraito-pine-ramp", plane: "play", kind: "peakpine", x: h(103.05), y: yOn(DIAG, h(103.05)) + 26, p: { h: 138, dir: -1, bend: 0.82, armsFrom: 0.34, roots: 14, grip: 12, sway: 0.9, phase: 5.1 }, frames: 8, fps: 4, reflect: false, under: true, seed: 7919 * 547 });
-  for (const [id, x, flip, sk] of [
-    ["shiraito-bonsai-pine-w",   h(84.78), true,  8102],
-    ["shiraito-bonsai-pine-mid", h(91.15), false, 8103],
-    ["shiraito-bonsai-pine-e",   h(96.60), true,  8104],
+  b.sprite({ id: "shiraito-pine-ramp", plane: "play", kind: "peakpine", x: h(103.05), y: yOn(DIAG, h(103.05)) + 26, p: { h: 138, dir: -1, bend: 0.82, armsFrom: 0.34, roots: 14, grip: 12, sway: 0.9, phase: 5.1 }, frames: 8, fps: 4, hidden: true, reflect: false, under: true, seed: 7919 * 547 });
+  for (const [id, x, y, flip, sk] of [
+    ["shiraito-bonsai-pine-w",    h(84.78),  footY + 2,                     true,  8102],
+    ["shiraito-bonsai-pine-mid",  h(91.15),  footY + 2,                     false, 8103],
+    ["shiraito-bonsai-pine-e",    h(96.60),  footY + 2,                     true,  8104],
+    ["shiraito-bonsai-pine-ramp", h(103.05), yOn(DIAG, h(103.05)) + 16,     true,  8120],
   ] as const) {
     b.sprite({
-      id, plane: "play", under: true, kind: "frames", x, y: footY + 2,
+      id, plane: "play", under: true, kind: "frames", x, y,
       p: { sets: [{ level: 1.0, base: "/art/parts/shiraito-bonsai-pine/" }], reach: 260 },
       frames: 1, fps: 1, frame: 0, flip, reflect: false, seed: 7919 * sk,
     });
@@ -362,8 +378,12 @@ export function shiraito(b: WorldBuilder): void {
     });
   });
   b.piece("play", "op.heap", h(102.95), yOn(DIAG, h(102.95)) + 34, { w: 86, plan: [[0.08, 0.56, 34, 0.24], [0.46, 0.94, 24, 0.30]] }, { z: -1.2, seed: 7919 * 567 });
-  b.piece("play", "court.lanternpillar", h(84.18), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 549 });
-  b.piece("play", "court.lanternpillar", h(95.45), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, seed: 7919 * 551 });
+  // Round 80 (W-HUNT-80-05): Upgrade Shiraito's 2 village stone lanterns to fine-1:1 NB3 `imperial-lantern-pillar-sm`
+  // (retiring procedural `court.lanternpillar` via minLevel:99 & hiding legacy flame overlays -> 0 reseed!)
+  b.piece("play", "court.lanternpillar", h(84.18), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, minLevel: 99, seed: 7919 * 549 });
+  b.piece("play", "court.lanternpillar", h(95.45), footY, { h: 118, lit: true, s: 0.68 }, { z: 1, minLevel: 99, seed: 7919 * 551 });
+  b.sprite({ id: "shiraito-lantern-nb3-w", plane: "play", kind: "frames", x: h(84.18), y: footY, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-sm/" }], reach: 180 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8121 });
+  b.sprite({ id: "shiraito-lantern-nb3-e", plane: "play", kind: "frames", x: h(95.45), y: footY, p: { sets: [{ level: 1.0, base: "/art/parts/imperial-lantern-pillar-sm/" }], reach: 180 }, frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8122 });
   b.piece("play", "op.bench", h(90.55), footY, { w: 76 }, { z: 1, seed: 7919 * 553 });
   b.piece("play", "op.heap", h(83.85), footY + 3, { w: 68, plan: [[0.08, 0.55, 22, 0.28], [0.46, 0.94, 15, 0.34]] }, { z: 1, minLevel: 99, seed: 7919 * 563 });
   b.piece("play", "op.heap", h(96.85), footY + 3, { w: 84, plan: [[0.06, 0.50, 26, 0.26], [0.42, 0.92, 18, 0.32]] }, { z: 1, minLevel: 99, seed: 7919 * 565 });
@@ -399,9 +419,9 @@ export function shiraito(b: WorldBuilder): void {
   b.sprite({ id: "shiraito-inn-life",  plane: "play", kind: "shiraito.stalllife", x: h(93.15), y: footY, p: { w: 210, h: 198, variant: 6, phase: 0.56 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7921 });
   b.piece("play", "op.jar", h(94.68), footY, { h: 28, glaze: "celadon" }, { z: 2, seed: 7919 * 559 });
   b.piece("play", "op.jar", h(94.98), footY, { h: 22, glaze: "ink" }, { z: 2, seed: 7919 * 561 });
-  // Round 53 W32: Live breathing amber firebox flames locked 1:1 onto Shiraito's two village stone lanterns (100% living stone lanterns!)
-  b.sprite({ id: "shiraito-lantern-flame-w", plane: "play", kind: "court.lanternflame", x: h(84.18), y: footY, p: { h: 118, s: 0.68, phase: 0.18 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 615 });
-  b.sprite({ id: "shiraito-lantern-flame-e", plane: "play", kind: "court.lanternflame", x: h(95.45), y: footY, p: { h: 118, s: 0.68, phase: 0.64 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 616 });
+  // Round 53 W32 / Round 80: Kept hidden now that fine-1:1 NB3 `imperial-lantern-pillar-sm` owns its firebox glow!
+  b.sprite({ id: "shiraito-lantern-flame-w", plane: "play", kind: "court.lanternflame", x: h(84.18), y: footY, p: { h: 118, s: 0.68, phase: 0.18 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 615 });
+  b.sprite({ id: "shiraito-lantern-flame-e", plane: "play", kind: "court.lanternflame", x: h(95.45), y: footY, p: { h: 118, s: 0.68, phase: 0.64 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 616 });
   b.sprite({ id: "shiraito-mill-lantern-w", plane: "play", kind: "swaylantern", x: h(85.85) - 108, y: footY - 137, p: { style: "cottage", phase: 0.0 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 581 });
   b.sprite({ id: "shiraito-mill-lantern-e", plane: "play", kind: "swaylantern", x: h(85.85) + 108, y: footY - 137, p: { style: "cottage", phase: 1.5 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 582 });
   b.sprite({ id: "shiraito-inn-lantern-w",  plane: "play", kind: "swaylantern", x: h(93.15) - 109, y: footY - 132, p: { style: "cottage", phase: 2.6 }, frames: 8, fps: 6, hidden: true, reflect: false, seed: 7919 * 583 });

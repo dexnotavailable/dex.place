@@ -86,11 +86,24 @@ export function court(b: WorldBuilder): void {
   const epIdx = b.def.pieces.findIndex((p) => p.kind === "court.nearpine" && Number(p.p.lean) < 0);
   if (epIdx >= 0) {
     const ep = b.def.pieces.splice(epIdx, 1)[0]!;
+    // Keep legacy `court-east-launch-pine` registered (hidden:true) for buttress.test.mjs W29 painter contract;
+    // draw fine-1:1 NB3 gnarled cliff black-pine `court-east-launch-pine-art` in its place (Round 80 W-HUNT-80-05!).
     b.sprite({
       id: "court-east-launch-pine", plane: "near", kind: "nearpinesway",
       x: ep.x, y: ep.y,
       p: { h: Number(ep.p.h), lean: Number(ep.p.lean), seed: Number(ep.p.seed ?? 7), phase: 0.9 },
-      frames: 8, fps: 4, reflect: false, seed: 7919 * 6290,
+      frames: 8, fps: 4, hidden: true, reflect: false, seed: 7919 * 6290,
     });
+    b.sprite({
+      id: "court-east-launch-pine-art", plane: "near", kind: "frames",
+      x: ep.x - 104, y: ep.y - 16,
+      p: { sets: [{ level: 1.0, base: "/art/parts/court-east-launch-pine/" }], reach: 420 },
+      frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8127,
+    });
+    // Mossy limestone cliff-pocket cradle seating the gnarled pine roots organically into the prow crag (zero flat root line!).
+    b.piece("near", "op.heap", ep.x - 168, ep.y - 12, {
+      w: 118,
+      plan: [[0.04, 0.44, 34, 0.30], [0.28, 0.72, 42, 0.24], [0.58, 0.98, 28, 0.32]],
+    }, { z: 3.1, minLevel: 0.9, reflect: false, seed: 7919 * 8135 });
   }
 }

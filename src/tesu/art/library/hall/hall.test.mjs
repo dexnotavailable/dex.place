@@ -2229,3 +2229,34 @@ test("Round 79 P59: Fine-1:1 NB3 Hall 2F Rosewood & Brocade Display Screens + 1F
     assert.equal(w.sprites[idx].p?.sets?.[0]?.base, base, `P59 ${id} points to ${base}`);
   }
 });
+
+test("Round 80 P60: NB3 Hall 1F exit doors & shoji alcove, 5 imperial stone lanterns across 4 zones, East Prow pine, West Shore thicket, watchtower stay clearance & Hoai Pho 4K lagoon spit", () => {
+  const w = buildWorld();
+  const Hpx = 96;
+  // 1. Hall 1F NB3 West Exit Doors & East Shoji Alcove
+  assert.ok(w.sprites.find((s) => s.id === "hall-west-exit-doors-art" && s.p?.sets?.[0]?.base === "/art/parts/hall-west-exit-doors/"), "P60 Hall 1F NB3 west exit doors wired");
+  assert.ok(w.sprites.find((s) => s.id === "hall-east-shoji-alcove-art" && s.under === true && s.p?.sets?.[0]?.base === "/art/parts/hall-east-shoji-alcove/"), "P60 Hall 1F NB3 east shoji alcove wired behind staircase");
+  // 2. All 5 court.lanternpillar pieces retired via minLevel>=99 & replaced by native 1:1 NB3 imperial-lantern-pillar-{lg,md,sm}
+  const lps = w.pieces.filter((p) => p.kind === "court.lanternpillar");
+  assert.equal(lps.length, 5, "P60 all 5 legacy court.lanternpillar pieces kept for structural invariants");
+  for (const lp of lps) assert.ok((lp.minLevel ?? 0) >= 99, `P60 court.lanternpillar at x=${(lp.x / Hpx).toFixed(1)}H retired via minLevel>=99`);
+  for (const [id, base] of [
+    ["court-lantern-nb3-0", "/art/parts/imperial-lantern-pillar-lg/"],
+    ["tsuji-lantern-nb3", "/art/parts/imperial-lantern-pillar-md/"],
+    ["peak-lantern-nb3", "/art/parts/imperial-lantern-pillar-md/"],
+    ["shiraito-lantern-nb3-w", "/art/parts/imperial-lantern-pillar-sm/"],
+    ["shiraito-lantern-nb3-e", "/art/parts/imperial-lantern-pillar-sm/"],
+  ]) {
+    assert.ok(w.sprites.find((s) => s.id === id && s.p?.sets?.[0]?.base === base), `P60 ${id} wired to ${base}`);
+  }
+  // 3. East Prow NB3 launch pine, West Shore NB3 thicket, Watchtower stay-wires east of 3rd Tunnel Torii (140.0 H), Shiraito falls plunge mist & Hoai Pho 4K lagoon spit
+  assert.equal(w.sprites.find((s) => s.id === "court-east-launch-pine")?.hidden, true, "P60 legacy noodle-pine hidden");
+  assert.ok(w.sprites.find((s) => s.id === "court-east-launch-pine-art" && s.plane === "near"), "P60 NB3 East Prow launch pine wired");
+  assert.ok(w.sprites.find((s) => s.id === "west-shore-thicket-art" && s.plane === "play"), "P60 NB3 West Shore thicket wired");
+  const stayTop = w.sprites.find((s) => s.id === "watchtower-stay-top");
+  const stayMid = w.sprites.find((s) => s.id === "watchtower-stay-mid");
+  assert.ok(stayTop && stayTop.x + Number(stayTop.p.dx) > 140.0 * Hpx, "P60 watchtower-stay-top lands strictly east of 3rd Tunnel Torii (140.0 H)");
+  assert.ok(stayMid && stayMid.x + Number(stayMid.p.dx) > 140.0 * Hpx, "P60 watchtower-stay-mid lands strictly east of 3rd Tunnel Torii (140.0 H)");
+  assert.equal(w.sprites.filter((s) => s.id.startsWith("shiraito-falls-plunge-mist-")).length, 4, "P60 all 4 Shiraito background waterfalls have plunge mist banks");
+  assert.equal(w.sprites.filter((s) => s.id.startsWith("hp-lagoon-spit-")).length, 4, "P60 Hoai Pho 4K->1:1 lagoon horizon spits wired");
+});

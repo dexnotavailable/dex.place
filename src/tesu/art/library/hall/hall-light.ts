@@ -305,8 +305,10 @@ export const hallLight = definePainter<HallLightP>("hall.light", {
         // box) light falling from above lands on their tops: only the top few px of each take it, a step more
         const beamTop = FY - 16.42 * H, beamBot = FY - 15.5 * H;
         const fas0 = p.gallery - 2, fas1 = p.gallery + 0.62 * H + 2;
-        if (wy > beamTop - 1 && wy < beamBot + 1) n = wy < beamTop + 4 && n > 0 ? Math.min(3, n + 1) : 0;
-        else if (wy > fas0 && wy < fas1) n = wy < fas0 + 5 && n > 0 ? Math.min(3, n + 1) : 0;
+        if (wy > beamTop - 1 && wy < beamBot + 1) n = wy < beamTop + 4 && n > 0 ? Math.min(2, n) : 0;
+        // Round 80 (W-HUNT-80-03): Cap 2F gallery top nosing shaft lift to gentle ["air", 1] so zero pure-white
+        // glaring bar cuts between Hall 2F's NB3 crimson brocade screens at 146.5 H!
+        else if (wy > fas0 && wy < fas1) n = wy < fas0 + 4 && n > 0 ? Math.min(1, n) : 0;
         // (round 4, W2-f: across the gallery storey the shaft lit only the play plane's art screens, so its west side
         // ran down the screen group's own west edge as a lit glass column, the back wall beside it unlit) the gallery
         // storey takes no shaft body: the light shows there only where it lands, on the gallery floor's top and (the

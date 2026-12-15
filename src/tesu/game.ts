@@ -830,8 +830,12 @@ export class TesuGame {
     }
   }
 
+  /** Round 80 (W-HUNT-80-03): Short post-teleport tile upload burst so `place()` / door warps fill `mid`/`far` horizon tiles on frame 1 (0 `tx=-3` seam!). */
+  private warpBurst = 0;
+
   /** Puts her at world x (y = the ground there) and settles the camera. */
   place(x: number, y?: number): void {
+    this.warpBurst = 24;
     const g = this.collision.groundBelow(x, y ?? -1e9);
     this.spawnAt({ id: "place", x, y: y ?? g?.y ?? 0, facing: this.player.facing as 1 | -1 });
   }
@@ -2916,7 +2920,7 @@ export class TesuGame {
       const planePri = planePriority(id);
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {
-          const pri = planePri + Math.hypot(tx - cxT, ty - cyT) * 0.5 + (mark ? 0 : 10);
+          const pri = planePri + Math.hypot(tx - cxT, ty - cyT) * 0.25 + (mark ? 0 : 10);
           const layer = mark ? this.store.get(id, lv, tx, ty, pri) : this.peek(id, lv, tx, ty);
           if (layer === -1 && mark) complete = false;
           if (layer < 0) continue;
@@ -2997,9 +3001,11 @@ export class TesuGame {
     const motion = prefetchMotion(this.rides.direction(), pb.vx, pb.vy, pb.grounded, this.cloudDrop, this.cloudSpeed, this.camVel[0], this.camVel[1]);
     const uploadCap = this.holding && this.warming && !this.isScrollPaused()
       ? 12
-      : tileUploadCap(this.loading, !!this.cut, !!this.rides.active, motion.fastMove);
+      : tileUploadCap(this.loading || this.warpBurst > 0, !!this.cut, !!this.rides.active, motion.fastMove);
+    const maxBusy = this.loading || this.warpBurst > 0 ? 12 : this.holding && this.warming ? 8 : 6;
+    if (this.warpBurst > 0) this.warpBurst--;
     if (this.manual) this.store.drain();
-    else if (!this.isScrollPaused()) this.store.pump(this.holding && this.warming ? 8 : 6, uploadCap);
+    else if (!this.isScrollPaused()) this.store.pump(maxBusy, uploadCap);
     this.sprites.newFrame();
     this.store.frame++;
     const W = cam.W, Hf = cam.H;

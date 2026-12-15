@@ -56,7 +56,14 @@ export function kagamiRock(b: WorldBuilder): void {
   // walk line to the water, mud and pebbles, sunk stones, a fallen trunk (in front of the rock;
   // the walk line itself is the rock's and stays exact)
   const wl = (x: number, y: number): number[] => [x - h(39), LAKE_Y - y];
-  b.piece("play", "op.shore", h(39), LAKE_Y, { w: h(8.2), end: h(6.9), walk: [...wl(h(31), h(60.9)), ...wl(h(36), h(61.6)), ...wl(h(40), h(62.1)), ...wl(h(44.1), h(62.25)), ...wl(h(46), h(62.6))] }, { z: 1, seed: 7919 * 3010 });
+  b.piece("play", "op.shore", h(39), LAKE_Y, { w: h(8.2), end: h(6.9), noBush: true, walk: [...wl(h(31), h(60.9)), ...wl(h(36), h(61.6)), ...wl(h(40), h(62.1)), ...wl(h(44.1), h(62.25)), ...wl(h(46), h(62.6))] }, { z: 1, seed: 7919 * 3010 });
+  // Round 80 (W-HUNT-80-04): Replace procedural 3-shade flat-green op.shore blob bush at West Shore spawn with fine-1:1 NB3 coastal pine-and-fern thicket!
+  b.sprite({
+    id: "west-shore-thicket-art", plane: "play", kind: "frames",
+    x: h(40.15), y: h(62.12),
+    p: { sets: [{ level: 1.0, base: "/art/parts/west-shore-thicket/" }], reach: 260 },
+    frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 3048,
+  });
   // Round 70 (W-HUNT-70-02 #1): Replace 900px procedural broccoli `op.headland` with 1:1 NB3 `wpass-forested-headland`
   // (natural tapering wooded ridge on both sides, 0 90-deg left cut, crisp live lake reflection!)
   const r3W = PLANES.back.rate;
@@ -153,6 +160,10 @@ export function kagamiRock(b: WorldBuilder): void {
   // (round 5: the chain runs further toward the camera, so the cliff face under the lake's end never
   // shows as a pale wedge with a ruled side below the blocks)
   b.piece("front", "op.scree", SCREE.x, LAKE_Y, { w: SCREE.w, deep: SCREE.deep, h: SCREE.h }, { z: 0, seed: 7919 * 3020 });
+  // Round 80 Pass 2 (W-HUNT-80-02): Continue the mossy shoreline scree boulders down to the bottom of
+  // play-catch (100.0 H, zoom=1 only via minLevel:0.9) so uHold[0].x stays 100% masked by organic karst
+  // rock all the way to y=1080 (zero straight vertical water-to-cliff cut below SCREE.deep=128!).
+  b.piece("front", "op.scree", SCREE.x + 6, LAKE_Y + 124, { w: 108, deep: 172, h: 32 }, { z: 0.1, minLevel: 0.9, seed: 7919 * 3082 });
   // (round 5 + Round 1, Dex bug_01; Round 68: trimmed to h(3.95) so pool water never peeks as a 2px white sliver on Gate Road's dry cliff face!)
   b.piece("play", "op.pool", h(107.0), LAKE_Y, { w: h(3.95), h: 196 }, { z: -1, seed: 7919 * 3022 });
   // (round 6 + Round 1 + Round 70 Pass 2 W-HUNT-70-04 #2) at the foot of Shiraito's wall where it meets the lake:

@@ -65,7 +65,9 @@ export function prefetchMotion(
  * never wait behind outer corner tiles before appearing.
  */
 export function planePriority(id: PlaneId): number {
-  return id === "play" ? 0 : id === "front" || id === "back" ? 0.5 : 2;
+  // Round 80 (W-HUNT-80-03): Keep on-screen `mid`/`far` horizon tiles (pri 0.85 vs 2) close behind
+  // `play`/`back`/`front` so fast spawn/teleport frames never show a 350ms blank `tx=-3` vertical seam!
+  return id === "play" ? 0 : id === "front" || id === "back" ? 0.5 : 0.85;
 }
 
 /**

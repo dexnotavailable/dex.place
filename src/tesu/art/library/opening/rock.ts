@@ -1146,6 +1146,8 @@ export interface ShoreP {
   walk: number[];
   /** Where the shore runs out under the water (local x). */
   end: number;
+  /** Round 80 (W-HUNT-80-04): Skip procedural 3-shade blob bush when fine-1:1 NB3 west-shore-thicket replaces it. */
+  noBush?: boolean;
 }
 
 export const shore = definePainter<ShoreP>("op.shore", {
@@ -1163,54 +1165,56 @@ export const shore = definePainter<ShoreP>("op.shore", {
     // front; the dark left edge of the play-west view
     // (a heap of small leaf clusters inside a lopsided mound, so its edge is lumpy at every
     // scale; darker deeper in and lower down, the upper left catching the light)
-    const th: [number, number, number, number][] = [];
-    const heapH = (x: number): number => {
-      const u = (x - 10) / 180;
-      if (u <= 0 || u >= 1) return 0;
-      // Round 71 (W-HUNT-71-04 #1): Smooth sin(u*PI) rise from 0px at u=0 (kills the razor-sharp 90-deg left vertical wall at 39.7 H!)
-      return 126 * Math.pow(1 - u, 0.55) * Math.pow(Math.sin(u * Math.PI), 0.78) * (0.82 + 0.36 * vnoise1(x / 37, seed + 11));
-    };
-    for (let i = 0; i < 70; i++) {
-      const x = 10 + r() * 180;
-      const H = heapH(x);
-      if (H < 10) continue;
-      const v = Math.pow(r(), 0.7);
-      // (clusters of very different sizes: a few big heads, many small; clamp R >= 5.5 so zero detached 2px pixels float!)
-      const R = Math.max(5.5, 4 + Math.pow(r(), 2.2) * 18 * (1 - v * 0.3));
-      th.push([x, -walkAt(x) - H * v * 0.88 + R * 0.35, R, v]);
-    }
-    th.sort((q, w) => q[1] - w[1]);
-    // its body: leaf clusters filling the mound, darker deeper in; then the clusters on its skin
-    {
-      const b = c.buf;
-      const X0 = Math.max(b.ox, Math.floor(c.X(10))), X1 = Math.min(b.x1, Math.ceil(c.X(190)));
-      for (let x = X0; x < X1; x++) {
-        const lx = LX(c, x);
-        const H = heapH(lx) * 0.82 + (vnoise1(lx / 9, seed + 12) - 0.5) * 10;
-        if (H < 4) continue;
-        const wk = walkAt(lx);
-        const Y0 = Math.max(b.oy, Math.floor(c.Y(-wk - H) - 1)), Y1 = Math.min(b.y1, Math.ceil(c.Y(-wk + 3)));
-        for (let y = Y0; y < Y1; y++) {
-          const ly = LY(c, y);
-          const inD = ly + wk + H;
-          if (inD < 0 || ly > -wk + 3) continue;
-          // big masses of leaves and small clusters in them (two sizes of cell, never one grid)
-          const L = leafCell(lx, ly, seed + 13, 26), L2 = leafCell(lx, ly, seed + 14, 8);
-          const t = 0.42 - (L.lit > 0.35 ? 0.22 : L.lit > -0.2 ? 0 : -0.18) - L2.lit * 0.1 + clamp(inD / 70, 0, 1) * 0.5 + (L.q > 0.85 && L.lit < 0 ? 0.24 : 0);
-          const i = clamp(Math.round(t * 4), 0, 4);
-          b.set(x, y, [P.moss[3]!, P.moss[4]!, P.moss[5]!, P.pine[2]!, P.pine[3]!][i]!);
+    if (!p.noBush) {
+      const th: [number, number, number, number][] = [];
+      const heapH = (x: number): number => {
+        const u = (x - 10) / 180;
+        if (u <= 0 || u >= 1) return 0;
+        // Round 71 (W-HUNT-71-04 #1): Smooth sin(u*PI) rise from 0px at u=0 (kills the razor-sharp 90-deg left vertical wall at 39.7 H!)
+        return 126 * Math.pow(1 - u, 0.55) * Math.pow(Math.sin(u * Math.PI), 0.78) * (0.82 + 0.36 * vnoise1(x / 37, seed + 11));
+      };
+      for (let i = 0; i < 70; i++) {
+        const x = 10 + r() * 180;
+        const H = heapH(x);
+        if (H < 10) continue;
+        const v = Math.pow(r(), 0.7);
+        // (clusters of very different sizes: a few big heads, many small; clamp R >= 5.5 so zero detached 2px pixels float!)
+        const R = Math.max(5.5, 4 + Math.pow(r(), 2.2) * 18 * (1 - v * 0.3));
+        th.push([x, -walkAt(x) - H * v * 0.88 + R * 0.35, R, v]);
+      }
+      th.sort((q, w) => q[1] - w[1]);
+      // its body: leaf clusters filling the mound, darker deeper in; then the clusters on its skin
+      {
+        const b = c.buf;
+        const X0 = Math.max(b.ox, Math.floor(c.X(10))), X1 = Math.min(b.x1, Math.ceil(c.X(190)));
+        for (let x = X0; x < X1; x++) {
+          const lx = LX(c, x);
+          const H = heapH(lx) * 0.82 + (vnoise1(lx / 9, seed + 12) - 0.5) * 10;
+          if (H < 4) continue;
+          const wk = walkAt(lx);
+          const Y0 = Math.max(b.oy, Math.floor(c.Y(-wk - H) - 1)), Y1 = Math.min(b.y1, Math.ceil(c.Y(-wk + 3)));
+          for (let y = Y0; y < Y1; y++) {
+            const ly = LY(c, y);
+            const inD = ly + wk + H;
+            if (inD < 0 || ly > -wk + 3) continue;
+            // big masses of leaves and small clusters in them (two sizes of cell, never one grid)
+            const L = leafCell(lx, ly, seed + 13, 26), L2 = leafCell(lx, ly, seed + 14, 8);
+            const t = 0.42 - (L.lit > 0.35 ? 0.22 : L.lit > -0.2 ? 0 : -0.18) - L2.lit * 0.1 + clamp(inD / 70, 0, 1) * 0.5 + (L.q > 0.85 && L.lit < 0 ? 0.24 : 0);
+            const i = clamp(Math.round(t * 4), 0, 4);
+            b.set(x, y, [P.moss[3]!, P.moss[4]!, P.moss[5]!, P.pine[2]!, P.pine[3]!][i]!);
+          }
         }
       }
-    }
-    // (round 3 + Round 74 W-HUNT-74-05 #3) organic multi-scale alpine scrub crowns (`soft = 0.72` kills concentric
-    // puffball domes, replacing round ball-shading halos with jagged layered leaf blotches & dark pockets!)
-    const TH = [P.moss[2]!, P.moss[3]!, P.moss[4]!, P.moss[5]!, P.pine[1]!, P.pine[2]!, P.pine[3]!];
-    for (const [x, y, R, v] of th) if (v > 0.55) crown(c, x, y, R * 1.05, seed + Math.round(x * 13 + y * 7), TH, 2.3 + (1 - v) * 1.4, Infinity, 0.72);
-    if (d >= 0.3) {
-      for (let i = 0; i < 24; i++) {
-        const sx = 24 + r() * 150, H = heapH(sx);
-        if (H < 18) continue;
-        grass(c, sx, -walkAt(sx) - H * (0.72 + 0.22 * r()) + 2, 5 + r() * 9, (r() - 0.5) * 1.2, (r() - 0.45) * 1.4, r());
+      // (round 3 + Round 74 W-HUNT-74-05 #3) organic multi-scale alpine scrub crowns (`soft = 0.72` kills concentric
+      // puffball domes, replacing round ball-shading halos with jagged layered leaf blotches & dark pockets!)
+      const TH = [P.moss[2]!, P.moss[3]!, P.moss[4]!, P.moss[5]!, P.pine[1]!, P.pine[2]!, P.pine[3]!];
+      for (const [x, y, R, v] of th) if (v > 0.55) crown(c, x, y, R * 1.05, seed + Math.round(x * 13 + y * 7), TH, 2.3 + (1 - v) * 1.4, Infinity, 0.72);
+      if (d >= 0.3) {
+        for (let i = 0; i < 24; i++) {
+          const sx = 24 + r() * 150, H = heapH(sx);
+          if (H < 18) continue;
+          grass(c, sx, -walkAt(sx) - H * (0.72 + 0.22 * r()) + 2, 5 + r() * 9, (r() - 0.5) * 1.2, (r() - 0.45) * 1.4, r());
+        }
       }
     }
     // (art loop round 3) the shore itself: limestone chunks stepping down into the water at
