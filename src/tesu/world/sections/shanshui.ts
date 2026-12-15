@@ -228,7 +228,9 @@ export function shanshui(b: WorldBuilder): void {
   // top MID_FALL_CUT px down into the mist: the plate leaves it out there and a flow layer drawn under the plate paints
   // the same water with foam dashes running down, as at the East Pavilion
   for (const [x, w, top] of P2) {
-    const pp: Record<string, unknown> = { w: Math.round(h(w) * r2), h: Math.round((h(236) - h(top)) * r2), crown: true, haze: 0.56 };
+    // Round 79 (W-HUNT-79-05B): Extend P2 mid-plane spires cleanly down to h(295) so ZERO pillars
+    // terminate in mid-air on a ruler-straight horizontal cut in Silk Line Gorge (235 H)!
+    const pp: Record<string, unknown> = { w: Math.round(h(w) * r2), h: Math.round((h(295) - h(top)) * r2), crown: true, haze: 0.56 };
     const pc = b.piece("mid", "pillar", h(x), h(top), pp, { z: 1 });
     if (!pillarHasFall(pp as unknown as PillarP, pc.seed)) continue;
     pp.fallCut = [0, Math.min(pp.h as number, MID_FALL_CUT)];
@@ -237,6 +239,8 @@ export function shanshui(b: WorldBuilder): void {
   // the pillars rise out of layered volumetric mist: their trunks dissolve cleanly behind strict depth-ordered fog
   b.mist({ x0: h(222), x1: h(475), y: h(94), half: h(16), rate: r2, after: "mid", density: 0.58 });
   b.mist({ x0: h(220), x1: h(480), y: h(112), half: h(24), rate: r2, after: "mid", density: 0.88 });
+  // Lower Silk Line chasm mid-plane mist dissolve (strictly east of Hoai Pho 205 H) so P2 pillar feet fade gently into mist
+  b.mist({ x0: h(216), x1: h(276), y: h(192), half: h(26), rate: r2, after: "mid", density: 0.68 });
   b.mist({ x0: h(205), x1: h(480), y: h(152), half: h(28), rate: r3, after: "back", density: 0.86 });
   // Gentle lower-gorge depth veil (strictly east of Hoai Pho's 205 H harbour!) so back pillars &
   // waterfall bases softly recede into luminous mountain air behind foreground play spires during Silk Line climb

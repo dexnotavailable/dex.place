@@ -1259,38 +1259,129 @@ export interface HpBarP {
   frame?: number;
 }
 
-/** The champion's HP: carved imperial scroll plaque bar with gilded rollers, vermilion seal-ink & segment ticks. */
+/**
+ * The champion's HP (W-HUNT-79-06B): crisp 1:1 imperial antique-bronze & vermilion-lacquer pixel plaque
+ * with curled dragon-cloud end finials, central carved diamond crest, deep recessed trough & 20 clean HP notches.
+ */
 export const hpbar = definePainter<HpBarP>("hpbar", {
   bounds() {
-    return [-76, -18, 76, 2];
+    return [-90, -24, 90, 6];
   },
   paint(c, p) {
     const k = clamp((p.frame ?? 20) / 20, 0, 1);
     const sliver = k <= 0.05;
-    // Carved gilded scroll end-roller finials at left & right ends
-    for (const sx of [-72, 72] as const) {
-      fill(c, sx - 3.5, -17, sx + 3.5, 1, (x, y, u, v) => {
-        if (v < 0.06 || v > 0.94 || u < 0.12 || u > 0.88) return P.umber[5]!;
-        if (v < 0.20 || v > 0.80) return u < 0.5 ? P.gold[0]! : P.bronze[2]!;
-        return tone(P.lacquer, clamp(0.38 + u * 0.36, 0.22, 0.88), x, y, 0.14);
+    const enraged = k > 0.05 && k < 0.55;
+
+    // 1. Subtle 2px hard pixel drop-shadow beneath the main frame & scroll rollers
+    fill(c, -74, -1, 76, 3, () => P.umber[5]!);
+
+    // 2. Symmetrical curled dragon-cloud antique-bronze finials & turned vermilion-lacquer scroll rollers
+    for (const dir of [-1, 1] as const) {
+      // Turned lacquer scroll cylinder at x = ±73..±79, y = -20..+1
+      const rx0 = dir < 0 ? -79 : 73;
+      const rx1 = dir < 0 ? -73 : 79;
+      fill(c, rx0, -20, rx1, 1, (_x, _y, u, v) => {
+        const uu = dir < 0 ? u : 1 - u;
+        if (v < 0.05 || v > 0.95 || uu < 0.14 || uu > 0.86) return P.umber[5]!;
+        if (v < 0.16 || v > 0.84) return uu < 0.52 ? P.gold[0]! : P.bronze[2]!;
+        if (v < 0.24 || v > 0.76) return P.bronze[3]!;
+        // Central antique-gold rivet boss on cylinder mid
+        if (v > 0.42 && v < 0.58 && uu > 0.34 && uu < 0.66) return P.gold[0]!;
+        return uu < 0.44 ? P.red[3]! : uu < 0.72 ? P.red[4]! : P.umber[4]!;
+      });
+      // Upturned curled dragon-cloud bronze horn finial outside each roller (x = ±79..±89, y = -22..+1)
+      const hx0 = dir < 0 ? -89 : 79;
+      const hx1 = dir < 0 ? -79 : 89;
+      fill(c, hx0, -22, hx1, 1, (_x, _y, u, v) => {
+        const out = dir < 0 ? 1 - u : u; // 0 at roller .. 1 at outer tip
+        const px = out * 10;
+        const py = v * 23; // 0 top (-22) .. 23 bottom (+1)
+        // Stepped dragon-cloud spiral silhouette: upper horn curl + central wing scroll + lower stepped foot
+        const inUpperCurl = (px >= 1 && px <= 8 && py >= 1 && py <= 6) || (px >= 4 && px <= 9.2 && py >= 0 && py <= 4);
+        const inMidWing = px >= 0 && px <= 7.2 && py >= 6 && py <= 16;
+        const inTipBead = px >= 6.5 && px <= 9.5 && py >= 8 && py <= 13;
+        const inLowerCurl = (px >= 1 && px <= 7.5 && py >= 16 && py <= 21) || (px >= 4 && px <= 8.5 && py >= 18 && py <= 22);
+        const inside = inUpperCurl || inMidWing || inTipBead || inLowerCurl;
+        if (!inside) return 0;
+        // Crisp 1px dark-umber ink outline on exposed silhouette pixels
+        const nearTop = py < 1.2 || (inMidWing && !inUpperCurl && py < 7.2);
+        const nearBot = py > 20.8 || (inLowerCurl && py > 19.8 && px > 5) || (inMidWing && !inLowerCurl && py > 15.0);
+        const nearOut = px > 8.2 || (inMidWing && !inTipBead && px > 6.2);
+        if (nearTop || nearBot || nearOut) return P.umber[5]!;
+        // Inner carved crimson-lacquer jewel recess in the scroll wing
+        if (px >= 1.5 && px <= 4.5 && py >= 9 && py <= 13.5) return py < 11 ? P.red[1]! : P.red[3]!;
+        // Sculpted gold crest on upper faces, deep antique bronze on lower curves
+        if (py < 5 || (py >= 7.5 && py < 10.5)) return P.gold[0]!;
+        if (py < 15.5) return P.gold[1]!;
+        return P.bronze[2]!;
       });
     }
-    // Main framed vermilion-and-parchment HP bar
-    fill(c, -69, -15, 69, -1, (x, y, u, v) => {
-      if (v < 0.10 || v > 0.90 || u < 0.01 || u > 0.99) return P.umber[5]!;
-      if (v < 0.24 || v > 0.76 || u < 0.025 || u > 0.975) {
-        return sliver ? (v < 0.5 ? P.gold[0]! : P.gold[1]!) : (v < 0.5 ? P.gold[1]! : P.bronze[3]!);
+
+    // 3. Main carved antique-bronze & dark-lacquer horizontal frame (x = -73..+73, y = -20..+1)
+    const x0 = -73, x1 = 73, y0 = -20, y1 = 1;
+    fill(c, x0, y0, x1, y1, (_x, _y, u, v) => {
+      const lx = x0 + u * (x1 - x0);
+      const ly = y0 + v * (y1 - y0);
+      // 1px outer dark-umber ink outline
+      if (ly < -19 || ly >= 0 || lx < -72 || lx >= 72) return P.umber[5]!;
+      // Top & bottom sculpted antique-gold / bronze stepped molding rails (y = -19..-17 and -3..0)
+      if (ly < -17) {
+        if (ly < -18) return sliver ? P.gold[0]! : P.gold[1]!;
+        return enraged ? P.gold[0]! : P.bronze[2]!;
       }
-      const fu = (u - 0.025) / 0.95;
-      // subtle quarter-HP gold tick marks along the top edge
-      if (v < 0.36 && (Math.abs(fu - 0.25) < 0.008 || Math.abs(fu - 0.50) < 0.008 || Math.abs(fu - 0.75) < 0.008)) {
-        return P.bronze[3]!;
+      if (ly >= -3) {
+        if (ly < -2) return P.bronze[2]!;
+        if (ly < -1) return P.bronze[3]!;
+        return P.bronze[4]!;
       }
+      // Left & right inner bronze jambs (x = -72..-70 and +70..+72)
+      if (lx < -70 || lx >= 70) {
+        return lx < -71 || lx >= 71 ? P.bronze[3]! : P.gold[1]!;
+      }
+      // Inner 1px recessed lacquer groove ringing the 140px HP channel (-70..+70, -17..-3)
+      if (ly < -16 || ly >= -4) return P.umber[5]!;
+
+      // Live 20-notch HP channel: x in [-70..+70) (140px = 20 segments x 7px each), y in [-16..-4) (12px tall)
+      const relX = lx + 70; // 0..140
+      const seg = Math.floor(relX / 7); // 0..19
+      const inSeg = relX - seg * 7; // 0..7
+      const fu = relX / 140;
+      const isQuarterTick = seg > 0 && seg % 5 === 0 && inSeg < 1.15;
+      const isNotchTick = seg > 0 && inSeg < 1.0 && (ly < -13.5 || ly >= -6.2);
+
+      // Gilded quarter-HP dividers (25%, 50%, 75%)
+      if (isQuarterTick && (ly < -12.5 || ly >= -7.2)) {
+        return ly < -10 ? P.gold[0]! : P.bronze[3]!;
+      }
+
       if (fu < k) {
-        if (Math.abs(fu - k) < 0.012 && k < 0.99) return P.gold[0]!; // gleaming leading edge
-        return v < 0.42 ? P.red[1]! : v < 0.62 ? P.red[2]! : tone(P.red, 0.54, x, y, 0.14);
+        // Gleaming leading-edge spark when damaged
+        if (k < 0.99 && Math.abs(fu - k) < 0.011) return P.gold[0]!;
+        if (isNotchTick) return P.red[4]!;
+        // Sculpted crimson-vermilion lacquer fill (enraged <55% glows slightly brighter gold-crimson at top rim)
+        if (ly < -14.5) return (sliver || enraged) ? P.gold[0]! : P.red[0]!;
+        if (ly < -12.0) return P.red[1]!;
+        if (ly < -8.0) return P.red[2]!;
+        if (ly < -5.5) return P.red[3]!;
+        return P.red[4]!;
       }
-      return v < 0.40 ? P.paper[2]! : tone(P.paper, 0.30, x, y, 0.14);
+
+      // Deep recessed dark-lacquer empty trough with subtle bronze notch ticks (zero 1px checker!)
+      if (isNotchTick) return P.bronze[4]!;
+      if (ly < -14.5) return P.umber[5]!;
+      if (ly < -10.5) return P.umber[4]!;
+      return P.lacquer[4]!;
+    });
+
+    // 4. Centered imperial diamond crest medallion crowning the top frame (x = -8..+8, y = -24..-17)
+    fill(c, -8, -24, 8, -17, (_x, _y, u, v) => {
+      const dx = Math.abs((u - 0.5) * 16);
+      const dy = Math.abs((v - 0.5) * 7);
+      const d = dx / 7.5 + dy / 3.4;
+      if (d > 1.0) return 0;
+      if (d > 0.78) return P.umber[5]!;
+      if (dx < 2.2 && dy < 1.3) return sliver ? P.gold[0]! : P.red[1]!;
+      return v < 0.5 ? P.gold[0]! : P.bronze[2]!;
     });
   },
 });

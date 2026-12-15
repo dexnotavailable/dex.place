@@ -654,7 +654,7 @@ test("held hero keeps iframe stage inert until dex:enter so Tab 1 always lands o
   // world.ts & enter.ts, 5.5s wade backfill, 5.8s painter prewarm, 650ms settled Way-4 warm-up past 72%)
   assert.match(sky, /if \(loaded\.cove && !stacked\)/);
   assert.match(sky, /const cutRow = Math\.max\(0, Math\.min\(art\.img\.height - 1, horizon - artTop\)\);/);
-  assert.match(sky, /ctx\.fillRect\(sx - 2, horizon, sw \+ 4, 1\);/);
+  assert.match(sky, /ctx\.fillRect\(sx, horizon - 2, sw, 2\);/);
   assert.match(world, /window\.scrollY < docMaxY \* 0\.72/);
   assert.match(world, /const breathMs = covered \|\| deep \? 6500 : 400;/);
   assert.match(col, /!isScrolling\(650\) && \(!lastScrollAt \|\| now - lastScrollAt >= 650\)/);
@@ -2278,4 +2278,33 @@ test("Round 78 Pivot ST69: zero-reflow Click-to-Continue -> Falling Ofuda transi
 
   // world.ts avoids redundant cross-frame focus sync when iframe is already active
   assert.match(worldTs, /if \(!stage\.contains\(document\.activeElement\)\) handle\.focus\(\);/);
+});
+
+test("Round 79 ST70: flat-2D palace-door-pavilion-fine + 4K->1:1 Shinkai site clouds + liquid shoreline collar + zero-worker 1:1 crane silhouettes", () => {
+  const winTs = readFileSync(new URL("./motion/windows.ts", import.meta.url), "utf8");
+  const skyTs = readFileSync(new URL("./motion/sky.ts", import.meta.url), "utf8");
+
+  // S-HUNT-79-02 & S-HUNT-79-03: all 5 rebuilt site art WebPs are lossless VP8L with 0 EXIF/XMP/ICCP
+  for (const rel of [
+    "../../public/art/site/palace-door-pavilion-fine/00.webp",
+    "../../public/art/site/sky-cumulus-hero-fine/00.webp",
+    "../../public/art/site/sky-cumulus-east-fine/00.webp",
+    "../../public/art/site/sky-cumulus-west-fine/00.webp",
+    "../../public/art/site/mist-cloudbank-fine/00.webp",
+  ]) {
+    const buf = readFileSync(new URL(rel, import.meta.url));
+    assert.equal(buf.subarray(12, 16).toString("ascii"), "VP8L", `${rel} is lossless VP8L`);
+    for (const tag of ["EXIF", "XMP ", "ICCP"]) assert.ok(!buf.includes(Buffer.from(tag)), `${rel} has 0 ${tag}`);
+  }
+
+  // S-HUNT-79-04A: liquid wet-rock shoreline collar + broken water-lap glints (no ruled edge-to-edge white line)
+  assert.match(winTs, /Liquid shoreline water-entry collar matching TESU WATER_FS/);
+  assert.doesNotMatch(winTs, /ctx\.fillStyle = "rgba\(224,248,255,0\.52\)";\s*ctx\.fillRect\(sx - 1, waterY, sw \+ 2, 1\);/);
+  assert.match(skyTs, /Soft atmospheric horizon mist kiss/);
+  assert.match(skyTs, /Wet-wood piling collar \+ broken water-lap contact glints/);
+
+  // S-HUNT-79-04B: crisp 1:1 curved-wing crane/egret silhouettes replace procedural op.birds (0 painterWorker startup)
+  assert.match(winTs, /function rasterBirdsArt\(pc: ScenePiece, sky: readonly Rgb\[\]\): Art/);
+  assert.match(winTs, /if \(pc\.kind === "op\.birds"\) \{\s*win\.art\[i\] = rasterBirdsArt\(pc, win\.scene\.sky\);/);
+  assert.doesNotMatch(skyTs, /warmPainters\(/, "sky.ts never pre-spawns painterWorker");
 });

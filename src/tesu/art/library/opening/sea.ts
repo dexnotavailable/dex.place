@@ -190,19 +190,19 @@ function paintFloor(c: PaintCtx, p: SeaP, glints: IdxBuf | null = null, gf = 0):
         };
         const m = at(ly);
         if (westEdge && ly < 30) {
-          // (critic r7 #8: "the fog plane ends on a ruler-straight line across the whole width") the bank standing on
-          // this line lies out over the water in long low tongues of itself, flat underneath and tapering at their
-          // ends, with a few thin streaks lying further out, so its foot is broken instead of ruled along the horizon
-          const reach = clamp((fbm(lx / 150, 0.5, seed + 49, 2) - 0.44) / 0.22, 0, 1);
-          // (critic r8 #5: "a faint 1 px bright line also still runs across it at y=585") only the tongues hang: where
-          // none reaches out the water runs up to the bank (a floor of 0.8 px, and the part row over the line the floor
-          // starts on, ruled the floor's whole first row)
-          const hang = -0.2 + 10 * reach * reach * (3 - 2 * reach) + (vnoise1(lx / 7, seed + 51) - 0.5) * 1.4;
-          const streak = clamp((fbm(lx / 90, 2.5, seed + 53, 2) - 0.56) / 0.16, 0, 1);
-          const sy = 13 + 6 * vnoise1(lx / 260, seed + 54);
-          if ((ly >= 0 && ly < hang) || Math.abs(ly - sy) < streak * 1.6) {
-            b.set(x, y, vnoise(lx / 11, ly / 3, seed + 52) > 0.64 ? C[2]! : C[3]!);
-            continue;
+          // (critic r7 #8 + Round 79 W-HUNT-79-02A) Taper hanging horizon mist tongues smoothly at both the west
+          // end and bankTo so low mist dissolves organically into open Kagami water with zero abrupt vertical cutoff.
+          const bankEnd = p.bankTo ?? p.w;
+          const bankEnv = clamp((bankEnd - lx) / 240, 0, 1) * clamp(lx / 240, 0, 1);
+          if (bankEnv > 0.01) {
+            const reach = clamp((fbm(lx / 150, 0.5, seed + 49, 2) - 0.44) / 0.22, 0, 1) * bankEnv;
+            const hang = -0.2 + 10 * reach * reach * (3 - 2 * reach) + (vnoise1(lx / 7, seed + 51) - 0.5) * 1.4 * bankEnv;
+            const streak = clamp((fbm(lx / 90, 2.5, seed + 53, 2) - 0.56) / 0.16, 0, 1) * bankEnv;
+            const sy = 13 + 6 * vnoise1(lx / 260, seed + 54);
+            if ((ly >= 0 && ly < hang) || Math.abs(ly - sy) < streak * 1.6) {
+              b.set(x, y, vnoise(lx / 11, ly / 3, seed + 52) > 0.64 ? C[2]! : C[3]!);
+              continue;
+            }
           }
         }
         // (Round 70 W-HUNT-70-03 #2) On Western Pass's open sea (`westEdge`), keep mist lobes confined to the

@@ -2196,3 +2196,36 @@ test("Round 78 P58: All 6 Hall 1F/2F NB3 Service Kiosks wired & legacy procedura
     assert.equal(w.sprites.find((s) => s.id === id)?.hidden, true, `P58 legacy overlay ${id} hidden for NB3 Hall kiosk`);
   }
 });
+
+test("Round 79 P59: Fine-1:1 NB3 Hall 2F Rosewood & Brocade Display Screens + 1F Reading Nook Set wired behind artworks & Seo", () => {
+  const w = buildWorld();
+  // 1. Legacy procedural hall.screen, hall.lamp, hall.nook retired via minLevel>=99 & hall-lamp-nook-glow hidden
+  const screens = w.pieces.filter((p) => p.kind === "hall.screen");
+  assert.equal(screens.length, 3, "P59 all 3 legacy hall.screen pieces kept for structural invariants");
+  for (const sc of screens) assert.ok((sc.minLevel ?? 0) >= 99, "P59 legacy hall.screen retired via minLevel>=99");
+  assert.ok((w.pieces.find((p) => p.kind === "hall.lamp")?.minLevel ?? 0) >= 99, "P59 legacy hall.lamp retired via minLevel>=99");
+  assert.ok((w.pieces.find((p) => p.kind === "hall.nook")?.minLevel ?? 0) >= 99, "P59 legacy hall.nook retired via minLevel>=99");
+  assert.equal(w.sprites.find((s) => s.id === "hall-lamp-nook-glow")?.hidden, true, "P59 legacy hall-lamp-nook-glow hidden");
+
+  // 2. All 3 modular NB3 2F display screens wired & spliced BEFORE art-* so all 8 upstairs artworks render in front!
+  const firstArtIdx = w.sprites.findIndex((s) => s.id.startsWith("art-") && s.kind === "image");
+  assert.ok(firstArtIdx >= 0, "P59 art-* sprites exist");
+  for (const i of [0, 1, 2]) {
+    const idx = w.sprites.findIndex((s) => s.id === `hall-screen-2f-art-${i}`);
+    assert.ok(idx >= 0 && idx < firstArtIdx, `P59 hall-screen-2f-art-${i} spliced BEFORE art-* (${idx} < ${firstArtIdx})`);
+    assert.equal(w.sprites[idx].p?.sets?.[0]?.base, `/art/parts/hall-screen-2f-${i}/`, `P59 screen ${i} points to NB3 part`);
+  }
+
+  // 3. All 3 NB3 1F Reading Nook props wired & spliced BEFORE seo / hall-cat!
+  const seoIdx = w.sprites.findIndex((s) => s.id === "seo");
+  assert.ok(seoIdx >= 0, "P59 seo sprite exists");
+  for (const [id, base] of [
+    ["hall-nook-lamp-art", "/art/parts/hall-nook-lamp/"],
+    ["hall-nook-bench-art", "/art/parts/hall-nook-bench/"],
+    ["hall-nook-table-art", "/art/parts/hall-nook-table/"],
+  ]) {
+    const idx = w.sprites.findIndex((s) => s.id === id);
+    assert.ok(idx >= 0 && idx < seoIdx, `P59 ${id} spliced BEFORE seo (${idx} < ${seoIdx})`);
+    assert.equal(w.sprites[idx].p?.sets?.[0]?.base, base, `P59 ${id} points to ${base}`);
+  }
+});

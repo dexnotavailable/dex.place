@@ -162,19 +162,22 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
           return mt(M.stone, face(0.95, SIDE, k < 2 ? -0.7 : BAY - k < 2 ? 0.7 : 0, inY < 2.4 ? -0.45 : 0) * 0.86 + bTone + rough - damp, X, Y, 0.08, 1);
         }
         const pier = k < pw;
-        const arch = Math.max(0, (ly - top) / (0.24 * H));
         const openW = Math.max(8, BAY - pw);
+        // W-HUNT-79-06B: Strict 0-deg level arch crown per bay (`bayTop` constant across the bay, >= sloping `top`),
+        // flattening the sheared diagonal 3D grey soffit triangles into clean flat-2D symmetrical semicircular vaults!
+        const bayTop = Math.max(m0 + 16, yAt(b0 + pw) - p.head + 4);
+        const arch = Math.max(0, (ly - bayTop) / (0.22 * H));
         const ax = (k - pw - openW / 2) / (openW / 2);
         const archDist = !pier && arch < 1 ? Math.hypot(ax, 1 - arch) : 0;
-        const shoulder = !pier && arch < 1 && archDist > 1;
+        const shoulder = !pier && (ly < bayTop + 2 || (arch < 1 && archDist > 1));
         if (pier || shoulder || ly < top + 2) {
-          // coursed weathered ashlar blocks + carved arch voussoirs matching court.foundation!
+          // coursed weathered ashlar blocks + level symmetrical carved arch voussoirs matching court.foundation!
           const course = Math.floor((ly - m0) / 18);
           const inY = (((ly - m0) % 18) + 18) % 18;
           const bw = 34 + (course % 2) * 10;
           const bx = Math.floor((lx + (course % 2) * 17) / bw);
           const inX = (((lx + (course % 2) * 17) % bw) + bw) % bw;
-          const isVous = shoulder && archDist < 1.24;
+          const isVous = !pier && ly >= bayTop - 5 && arch < 1 && archDist >= 1 && archDist < 1.24;
           const vousJoint = isVous && Math.abs((((Math.atan2(1 - arch, ax) * 6) % 1) + 1) % 1 - 0.5) > 0.42;
           const joint = isVous ? (vousJoint || archDist < 1.04) : (inY < 1.3 || inX < 1.3);
           const bTone = (hash(bx, course, 311) - 0.5) * 0.24;
@@ -202,10 +205,15 @@ export const stairRun = definePainter<StairRunP>("court.stairrun", {
       const v = dCeil / p.head;
       let glow = 0.16 + 0.42 * v;
       if (inMasonry) {
+        const [b0] = bayAt(lx);
+        const pw = PIER * (1 + (ly - m0) / Math.max(1, p.found) * 0.5);
+        const bayTop = Math.max(m0 + 16, yAt(b0 + pw) - p.head + 4);
+        const levelV = clamp((ly - bayTop) / Math.max(1, p.head * 0.85), 0, 1);
+        const flatGlow = 0.18 + 0.38 * levelV;
         const course = Math.floor((ly - m0) / 18);
         const joint = ((((ly - m0) % 18) + 18) % 18) < 1.2 || ((((lx + (course % 2) * 26) % 52) + 52) % 52) < 1.2;
         const bt = (hash(Math.floor(lx / 52), course, 323) - 0.5) * 0.14;
-        return mt(M.stone, (glow + bt) * (joint ? 0.42 : 0.62), X, Y, 0.42, 1);
+        return mt(M.stone, (flatGlow + bt) * (joint ? 0.42 : 0.62), X, Y, 0.42, 1);
       }
       // Rock-cut cavern section (ly >= m1): bit-matched to painters/shiraito.ts `stairgallery` across 176 H!
       let nearRib = -1e9;

@@ -406,8 +406,10 @@ export class TileStore {
     const maxSpr = urgent ? Math.max(1, Math.floor(this.workers.length / 2)) : this.workers.length;
     if (urgent) {
       while (slot.busy < 2) {
-        if (this.feed(slot)) continue;
+        // Dispatch bounded concurrent sprites (maxSpr) BEFORE refilling tiles so sprQueue (e.g. jetty-face-0..7)
+        // is NEVER starved to 0 painted sprites during large tile bursts while 75%+ worker capacity still paints tiles!
         if (this.sprQueue.length && this.sprInFlight < maxSpr && this.dispatchSprite(slot)) continue;
+        if (this.feed(slot)) continue;
         break;
       }
       return;
@@ -568,7 +570,10 @@ export class TileStore {
    */
   paintSprite(job: SpriteJob, done: (r: SpriteDone | null) => void): boolean {
     if (this.sync || !this.workers.length) return false;
-    this.sprQueue.push({ job, done });
+    // Structural walkway/deck sprites (`op.jetty`: jetty-face-0..7, hp-jetty-face-*) jump to the front of sprQueue
+    // ahead of multi-frame ambient ripples/birds/mist so walkable wooden planks paint immediately!
+    if (job.kind === "op.jetty") this.sprQueue.unshift({ job, done });
+    else this.sprQueue.push({ job, done });
     return true;
   }
 

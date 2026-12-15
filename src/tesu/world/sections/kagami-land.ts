@@ -216,8 +216,9 @@ function kagamiShallows(b: WorldBuilder): void {
   b.sprite({ id: "kagami-caustics-east-b", plane: "front", kind: "sky.caustics", x: h(105.4), y: LAKE_Y + 10, p: { w: 120, h: 16, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3426 });
   b.sprite({ id: "kagami-caustics-rise",   plane: "front", kind: "sky.caustics", x: h(95.6),  y: LAKE_Y + 12, p: { w: 116, h: 16, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3427 });
   b.sprite({ id: "kagami-caustics-west",   plane: "front", kind: "sky.caustics", x: h(44.6),  y: LAKE_Y + 10, p: { w: 110, h: 16, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3428 });
-  // Round 38 W17: subtle animated waterline lap-foam meniscus hugging Kagami's shoreline limestone scree & steps
-  b.sprite({ id: "kagami-scree-lap",      plane: "front", kind: "sky.lapfoam", x: h(109.75), y: LAKE_Y + 26, p: { w: 96,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3430 });
+  // Round 38 W17 + Round 79 (W-HUNT-79-04C): Keep `kagami-scree-lap` strictly over cove water (`107.6 H, LAKE_Y + 2`,
+  // zero floating cyan ripples over dry Gate Road cliff face!)
+  b.sprite({ id: "kagami-scree-lap",      plane: "front", kind: "sky.lapfoam", x: h(107.6),  y: LAKE_Y + 2,  p: { w: 88,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3430 });
   b.sprite({ id: "kagami-west-ledge-lap", plane: "front", kind: "sky.lapfoam", x: h(45.2),   y: LAKE_Y + 4,  p: { w: 92,  amp: 2.2, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3431 });
   b.sprite({ id: "kagami-catch-spit-lap", plane: "front", kind: "sky.lapfoam", x: h(102.9),  y: LAKE_Y + 95, p: { w: 72,  amp: 2.0, cycle: 8 }, frames: 8, fps: 6, reflect: false, seed: 7919 * 3432 });
   // Round 46 W25: Western Pass far-west shore wet-limestone tide darkening, shoreline lap-foam meniscus & swaying marsh reeds

@@ -181,7 +181,9 @@ export function gateRoad(b: WorldBuilder): void {
     w: h(90) * r3, h: h(90) * r3, falls: 1.7, fadeY: h(80) * r3, fadeH: h(10) * r3,
     // (east of the hall its top sinks away under the prow, out of the court's frames; it reaches
     // down to Shiraito's terraces, the valley's mist lying across it in the opening's frames)
-    lip: [0, h(1.2) * r3, h(10) * r3, h(0.4) * r3, h(30) * r3, -h(0.4) * r3, h(50) * r3, 0, h(62) * r3, h(6) * r3, h(75) * r3, h(30) * r3, h(90) * r3, h(60) * r3],
+    // Round 79 (W-HUNT-79-04D): Raise west lip start (`h(0.45) * r3`) so Shiraito's western cascade crest emerges
+    // from a mossy cliff rim instead of a sharp mid-air horizontal cut!
+    lip: [0, h(0.45) * r3, h(10) * r3, h(0.4) * r3, h(30) * r3, -h(0.4) * r3, h(50) * r3, 0, h(62) * r3, h(6) * r3, h(75) * r3, h(30) * r3, h(90) * r3, h(60) * r3],
     // (loop r028, Dex bug_01) the west veil lands in Kagami's surface
     land: [0, h(1.25) * r3, Math.round(h(3) * r3) + 1],
   };
@@ -190,6 +192,12 @@ export function gateRoad(b: WorldBuilder): void {
   // (animated over the upper part, where the frames look; lower down the plate's threads go on)
   threadGroups(wallP, wall.seed, 120).forEach(([from, to], i) => {
     b.sprite({ id: `shiraito-flow-${i}`, plane: "back", kind: "op.falls", x: h(110.5), y: h(59.6), p: { ...wallP, wallSeed: wall.seed, from, to, flowH: Math.round(h(16) * r3) }, frames: 4, fps: 12 });
+  });
+  // Round 79 (W-HUNT-79-04D): Soft mossy waterfall-head mist crest over Shiraito's western lip (explicit seed -> 0 reseed!)
+  b.sprite({
+    id: "shiraito-west-lip-mist", plane: "back", kind: "sky.fallsmist",
+    x: h(111.15), y: h(59.6) + h(0.65), p: { w: 74, h: 28 },
+    frames: 6, fps: 7, reflect: false, seed: 7919 * 3590,
   });
 
   // mist fills Shiraito's valley below the road: one bank over the wall's foot, one over the

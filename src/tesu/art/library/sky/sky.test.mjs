@@ -5896,3 +5896,37 @@ test("Round 78 A18: WATER_FS zero-vertical-jitter + liquid waterline entry, alig
     assert.ok(raw.length >= minBytes, `${rel} carries crisp 1:1 Shinkai detail (${raw.length} >= ${minBytes} bytes)`);
   }
 });
+
+test("Round 79 A19: Silk Line P2 pillars extend cleanly to h(295) with lower mid mist dissolve, westSea hang tapers cleanly & 7 Unkai/horizon cloud decks upgraded to crisp 1:1 VP8L", () => {
+  const shanshuiSrc = readFileSync(new URL("../../../world/sections/shanshui.ts", import.meta.url), "utf8");
+  assert.ok(shanshuiSrc.includes("h: Math.round((h(295) - h(top)) * r2)"), "shanshui.ts extends P2 mid-plane spires down to h(295) (0 mid-air cut in Silk Line 235 H)");
+  assert.ok(shanshuiSrc.includes('b.mist({ x0: h(216), x1: h(276), y: h(192), half: h(26), rate: r2, after: "mid", density: 0.68 })'), "shanshui.ts adds lower chasm mid-plane mist dissolve");
+
+  const seaSrc = readFileSync(new URL("../opening/sea.ts", import.meta.url), "utf8");
+  assert.ok(seaSrc.includes("const bankEnv = clamp((bankEnd - lx) / 240, 0, 1) * clamp(lx / 240, 0, 1);"), "opening/sea.ts tapers westEdge hang mist tongues smoothly at west & bankTo");
+
+  const partsRoot = fileURLToPath(new URL("../../../../../public/art/parts", import.meta.url));
+  const r79Clouds = [
+    ["sky-unkai-crest", 820, 307, 40000],
+    ["sky-unkai-swirl", 819, 324, 42000],
+    ["sky-unkai-deep", 740, 391, 42000],
+    ["sky-yuemen-crest", 673, 226, 25000],
+    ["sky-hoaipho-bank", 698, 239, 20000],
+    ["sky-horizon-west", 798, 272, 25000],
+    ["sky-horizon-east", 781, 285, 25000],
+  ];
+  for (const [name, expW, expH, minBytes] of r79Clouds) {
+    const dir = join(partsRoot, name);
+    const man = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    assert.equal(man.count, 1, `${name} manifest.count === 1`);
+    assert.equal(man.w, expW, `${name} manifest.w preserved (${man.w})`);
+    assert.equal(man.h, expH, `${name} manifest.h preserved (${man.h})`);
+    const raw = readFileSync(join(dir, "00.webp"));
+    assert.equal(raw.subarray(0, 4).toString("ascii"), "RIFF", `${name} RIFF header`);
+    assert.equal(raw.subarray(8, 16).toString("ascii"), "WEBPVP8L", `${name} pure lossless VP8L`);
+    for (const tag of ["EXIF", "XMP ", "ICCP"]) {
+      assert.equal(raw.indexOf(Buffer.from(tag, "ascii")), -1, `${name} zero ${tag} metadata`);
+    }
+    assert.ok(raw.length >= minBytes, `${name} carries crisp 4K->1:1 Shinkai detail (${raw.length} >= ${minBytes} bytes)`);
+  }
+});

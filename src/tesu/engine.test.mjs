@@ -720,3 +720,43 @@ test("sky isles float: a whole-sky-px bob, root and top together, Bell and Drum 
   }
   assert.notEqual(sprites.get("isle-bell").bob.py, sprites.get("isle-drum").bob.py, "Bell and Drum keep different periods");
 });
+
+test("Round 79 W-HUNT-79-01: TileStore never starves sprQueue under urgent tile bursts & prioritizes op.jetty walkways ahead of ambient sprites", async () => {
+  const { TileStore } = await import("./plates/store.ts");
+  const dispatched = [];
+  const makeFakeWorker = () => {
+    const w = {
+      onmessage: null,
+      onerror: null,
+      postMessage(msg) {
+        dispatched.push(msg);
+      },
+    };
+    return w;
+  };
+  const workers = [makeFakeWorker(), makeFakeWorker(), makeFakeWorker(), makeFakeWorker()];
+  const fakePlanes = { layers: 128, upload() {} };
+  const store = new TileStore(fakePlanes, {
+    pool: { workers, up: Promise.resolve(), world: Promise.resolve(null), bounds: Promise.resolve(null), bakeIndex: null },
+  });
+
+  // Queue 60 urgent on-screen tiles (pri < 10)
+  for (let i = 0; i < 60; i++) store.get("play", 1, i, 0, 1 + i * 0.01);
+  // Queue ambient sprites first, then structural op.jetty walkway sprites
+  for (let i = 0; i < 8; i++) {
+    store.paintSprite({ key: `ripple-${i}`, kind: "sky.ripple", p: {}, seed: i, frame: 0, level: 1 }, () => {});
+  }
+  store.paintSprite({ key: "jetty-face-0|0|1", kind: "op.jetty", p: {}, seed: 101, frame: 0, level: 1 }, () => {});
+  store.paintSprite({ key: "jetty-face-1|0|1", kind: "op.jetty", p: {}, seed: 102, frame: 0, level: 1 }, () => {});
+
+  store.pump(6, 16);
+  // Simulate a worker completing one tile while 50+ urgent tiles remain queued
+  const firstTile = dispatched.find((m) => !m.sprite);
+  assert.ok(firstTile, "urgent tiles were dispatched");
+  workers[0].onmessage({ data: { key: firstTile.key, px: null, ms: 1 } });
+
+  const sentSprites = dispatched.filter((m) => m.sprite);
+  assert.ok(sentSprites.length >= 2, `sprQueue must dispatch concurrently during urgent tile bursts (got ${sentSprites.length})`);
+  assert.equal(sentSprites[0].kind, "op.jetty", "structural op.jetty jumps ahead of ambient sky.ripple");
+  assert.equal(sentSprites[1].kind, "op.jetty", "second op.jetty also jumps ahead of ambient sky.ripple");
+});

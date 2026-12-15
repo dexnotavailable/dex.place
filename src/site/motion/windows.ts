@@ -1000,6 +1000,93 @@ function rasterImgArt(
   return art;
 }
 
+/** Crisp 1:1 curved-wing crane/egret pixel templates (soaring V-arc, wide M-glide, sweeping downstroke).
+ *  '.' = transparent, 'w' = sunlit ivory plumage, 's' = soft sky-shadow underwing, 't' = charcoal wingtip. */
+const CRANE_NEAR: readonly (readonly string[])[] = [
+  [
+    "t..........t.",
+    ".w........w..",
+    "..ww....ww...",
+    "...wswwsw....",
+    "....sswws....",
+    "......ss.....",
+  ],
+  [
+    "..www.....www..",
+    "twwsww...wwswwt",
+    ".s..wswwwsw..s.",
+    ".....sswws.....",
+    ".......ss......",
+  ],
+  [
+    "....wwwww....",
+    "..wwswwwsww..",
+    ".ws..sss..sw.",
+    "t...........t",
+  ],
+];
+const CRANE_FAR: readonly (readonly string[])[] = [
+  [
+    "t.......t",
+    ".ww...ww.",
+    "..wswws..",
+    "....ss...",
+  ],
+  [
+    ".ww...ww.",
+    "twsw.wswt",
+    "..sswss..",
+    "....s....",
+  ],
+];
+
+/** Render crisp 1:1 curved-wing crane/egret flocks directly on canvas (replaces boxy 5px procedural op.birds
+ *  and eliminates painterWorker startup across all 31 website routes). */
+function rasterBirdsArt(pc: ScenePiece, sky: readonly Rgb[]): Art {
+  const n = Math.max(1, Math.min(6, Number(pc.p.n) || 3));
+  const w = Math.max(48, Math.round(Number(pc.p.w) || 96));
+  const h = Math.max(24, Math.round(Number(pc.p.h) || 32));
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d")!;
+  const seed = pc.seed ?? 7;
+  const horizon = sky[sky.length - 1] ?? [206, 232, 248];
+  const warmSky = horizon[0] > horizon[2] + 12;
+  const haze = Math.max(0, Math.min(0.6, pc.haze ?? 0));
+  const mixTone = (base: readonly [number, number, number]): string => {
+    const r = Math.round(base[0] + (horizon[0] - base[0]) * haze);
+    const gr = Math.round(base[1] + (horizon[1] - base[1]) * haze);
+    const b = Math.round(base[2] + (horizon[2] - base[2]) * haze);
+    return `rgb(${r},${gr},${b})`;
+  };
+  const colW = mixTone(warmSky ? [255, 246, 236] : [252, 253, 255]);
+  const colS = mixTone(warmSky ? [214, 176, 168] : [164, 194, 220]);
+  const colT = mixTone(warmSky ? [96, 68, 78] : [60, 78, 104]);
+  const slotW = Math.max(16, Math.floor((w - 16) / n));
+  for (let j = 0; j < n; j++) {
+    const far = n >= 3 && j % 2 === 1;
+    const bank = far ? CRANE_FAR : CRANE_NEAR;
+    const rows = bank[Math.floor(hash(j, seed, 11) * bank.length) % bank.length]!;
+    const bw = rows[0]!.length;
+    const bh = rows.length;
+    const bx = Math.max(0, Math.min(w - bw, Math.round(j * slotW + hash(j, seed, 23) * Math.max(2, slotW - bw))));
+    // Gentle echelon diagonal arc across the flock box
+    const arcY = Math.round(((j / Math.max(1, n - 1)) - 0.5) * (h * 0.45) + (hash(j, seed, 37) - 0.5) * 6);
+    const by = Math.max(0, Math.min(h - bh, Math.round((h - bh) / 2 + arcY)));
+    for (let y = 0; y < bh; y++) {
+      const row = rows[y]!;
+      for (let x = 0; x < bw; x++) {
+        const ch = row[x]!;
+        if (ch === ".") continue;
+        g.fillStyle = ch === "w" ? colW : ch === "s" ? colS : colT;
+        g.fillRect(bx + x, by + y, 1, 1);
+      }
+    }
+  }
+  return { img: c, ax: Math.round(w / 2), ay: Math.round(h / 2) };
+}
+
 /** The windows as they were before the looks: a frame every 160 ms of life, nothing else. */
 const STILL: WindowMotion = { fps: 6.25 };
 const ARRIVE = 0.3;
@@ -1260,7 +1347,12 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
         });
         return;
       }
-      const procGap = pc.kind === "op.birds" ? 450 : 300;
+      if (pc.kind === "op.birds") {
+        win.art[i] = rasterBirdsArt(pc, win.scene.sky);
+        win.dirty = true;
+        return;
+      }
+      const procGap = 300;
       const sendProcedural = (): void => {
         if (gen !== win.gen) return;
         // Never spawn a fresh painterWorker() or post procedural jobs mid-scroll: wait for scroll idle (0 wheel LoAF stalls)
@@ -1589,13 +1681,43 @@ export function initWindows(reduced: MediaQueryList, motion: WindowMotion = LOOK
           art.contactRow = row;
           art.contactSpans = spans;
         }
+        const seed = pc.seed ?? i;
         for (const [s0, s1] of art.contactSpans) {
           const sx = p[0] + s0;
           const sw = s1 - s0;
-          ctx.fillStyle = "rgba(224,248,255,0.52)";
-          ctx.fillRect(sx - 1, waterY, sw + 2, 1);
-          ctx.fillStyle = "rgba(28,88,138,0.34)";
-          ctx.fillRect(sx - 2, waterY + 1, sw + 4, 1);
+          // Liquid shoreline water-entry collar matching TESU WATER_FS: darkened organic wet-rock tidemark above
+          // waterY + broken translucent water-lap ripple glints (zero ruled 1px edge-to-edge white cut!)
+          ctx.fillStyle = "rgba(18,44,76,0.34)";
+          ctx.fillRect(sx, waterY - 1, sw, 1);
+          ctx.fillStyle = "rgba(16,46,82,0.40)";
+          ctx.fillRect(sx, waterY, sw, 1);
+          ctx.fillStyle = "rgba(24,78,124,0.28)";
+          ctx.fillRect(sx, waterY + 1, sw, 1);
+          // Organic 1px-stepped upper damp rock shoulder (waterY - 2)
+          ctx.fillStyle = "rgba(20,44,72,0.20)";
+          for (let rx = 0; rx < sw; rx += 5) {
+            if (hash(rx + s0, seed, 5) > 0.32) {
+              ctx.fillRect(sx + rx, waterY - 2, Math.min(4, sw - rx), 1);
+            }
+          }
+          // Broken water-lap shoreline glints with subtle gentle horizontal drift
+          const lapDrift = animated ? Math.round(Math.sin(tt * 1.6 + seed) * 1) : 0;
+          let gx = 0;
+          while (gx < sw) {
+            const dash = 3 + Math.floor(hash(gx + s0, seed, 13) * 5);
+            const gap = 4 + Math.floor(hash(gx + s0, seed, 29) * 6);
+            const dx0 = sx + gx + lapDrift;
+            const dw = Math.min(dash, sx + sw - dx0);
+            if (dw >= 2 && dx0 >= sx - 1) {
+              ctx.fillStyle = "rgba(228,249,255,0.46)";
+              ctx.fillRect(dx0, waterY, dw, 1);
+              if (dw >= 3) {
+                ctx.fillStyle = "rgba(182,230,246,0.28)";
+                ctx.fillRect(dx0 + 1, waterY + 1, dw - 1, 1);
+              }
+            }
+            gx += dash + gap;
+          }
         }
       });
     }

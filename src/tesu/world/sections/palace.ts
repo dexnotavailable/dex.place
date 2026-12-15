@@ -112,17 +112,6 @@ export function palace(b: WorldBuilder): void {
   b.piece("play", "op.tower", lx, ly + 2, { h: h(4.4), w: 42 }, { z: 7 });
 
   // --- Modular Foxiang Ge 佛香阁 Imperial Citadel ("frames" sprites on play plane, native level 1.0) ---
-  // 1. Continuous 3-part seamless limestone & white-marble balustrade terrace (144.50..176.00 H),
-  //    lifted to FLOOR_Y + 2 so the flat marble terrace top sits flush under Zhusha's boots at FLOOR_Y,
-  //    with cool weathered P.karst[4..8] cliff-skirt crags harmonized seamlessly into the karst below!
-  // Round 78 (Dex Priority 3A): Seat palace-terrace-{w,m,e,seam} flush at FLOOR_Y (behind +10px building aprons -> 0px sky gap under marble stairs/podiums!)
-  artSprite(b, "palace-terrace-w", "/art/parts/palace-terrace-w/", h(149.75), FLOOR_Y, 1.0, 800, false);
-  artSprite(b, "palace-terrace-m", "/art/parts/palace-terrace-m/", h(160.25), FLOOR_Y, 1.0, 800, false);
-  artSprite(b, "palace-terrace-e", "/art/parts/palace-terrace-e/", h(170.75), FLOOR_Y, 1.0, 800, false);
-
-  // 1b. Slope-matched mossy ashlar-to-karst west terrace transition bridging palace-terrace-w's left
-  //     edge (144.5 H) seamlessly into Gate Road's dark karst cliff rock & bamboo grove footing
-  artSprite(b, "palace-terrace-seam", "/art/parts/palace-terrace-seam/", h(144.80), FLOOR_Y, 1.0, 420, false);
   // 1b-ii. Round 43 W22: Weathered mossy karst boulder embankment & draping cliff vines softening the lower
   //        masonry-to-cliff join beneath Ink Palace's west forecourt plinth (strictly below FLOOR_Y -> 0 boot/Tomoe clip!)
   b.sprite({
@@ -217,6 +206,14 @@ export function palace(b: WorldBuilder): void {
   artSprite(b, "palace-wing-e", "/tesu/art/palace-wing/", h(170.2), FLOOR_Y, 1.0, 820, true);
   // 3a-ii. Round 75: Hidden now that fine-1:1 NB3 `palace-wing` owns its golden backlit lattice windows cleanly (exact ID/props/seed kept for hall.test.mjs P25!)
   b.sprite({ id: "palace-wing-e-lattice-glow", plane: "play", kind: "op.wingglow", x: h(170.2), y: FLOOR_Y, p: { phase: 0.0 }, frames: 8, fps: 4, flip: true, hidden: true, reflect: false, seed: 7919 * 7940 });
+
+  // 3a-iii. Round 79 (W-HUNT-79-03): Continuous 3-part limestone & marble terrace + west seam registered AFTER
+  //         palace-keep / palace-wing-{w,e} at FLOOR_Y - 1 (still strictly before Tomoe, Zhusha & banners!) so
+  //         crisp weathered terrace coping locks 0px flush over building stairs/podiums -> ZERO dark trench, ZERO sky gap!
+  artSprite(b, "palace-terrace-w", "/art/parts/palace-terrace-w/", h(149.75), FLOOR_Y - 1, 1.0, 800, false);
+  artSprite(b, "palace-terrace-m", "/art/parts/palace-terrace-m/", h(160.25), FLOOR_Y - 1, 1.0, 800, false);
+  artSprite(b, "palace-terrace-e", "/art/parts/palace-terrace-e/", h(170.75), FLOOR_Y - 1, 1.0, 800, false);
+  artSprite(b, "palace-terrace-seam", "/art/parts/palace-terrace-seam/", h(144.80), FLOOR_Y - 1, 1.0, 420, false);
 
   // 3b. Native 1.0 fine-1:1 NB3 West Watchtower standing flush on Gate Road (doorway threshold at ay=608, mossy karst cliff skirt)
   artSprite(b, "palace-watchtower", "/art/parts/palace-watchtower/", lx, ly + 2, 1.0, 900, false);

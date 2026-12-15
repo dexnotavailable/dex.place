@@ -2849,7 +2849,7 @@ test("Round 78 pixel-ui P0: Zero-jank Click-to-Continue -> Ofuda transition (eag
   const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
   assert.ok(gameSrc.includes("private warmOpeningGpu(force = false): void") && gameSrc.includes("if (!force && this.isScrollPaused()) return;") && gameSrc.includes("this.openingGpuStep") && gameSrc.includes("this.fallSky.prewarm(") && gameSrc.includes("this.veils.prewarm("), "TesuGame scroll-guards & micro-steps FallSky/Veils/warmPaper GPU prewarm before openingSet() reports ready");
   assert.ok(gameSrc.includes("if (this.opening.active && this.opening.T < 2.5) return;"), "scoreTick() defers ambient lake bed fetch/decode past the first 2.5 s of the Falling Ofuda");
-  assert.ok(gameSrc.includes("if (this.shown && !this.holding && !skipPrefetch && !this.opening.active) this.prefetchCam("), "spawnAt() skips redundant ground-level prefetchCam bursts during opening play() startup");
+  assert.ok(gameSrc.includes("if (this.shown && !this.holding && !skipPrefetch && !this.opening.active)") && gameSrc.includes("this.prefetchCam(cam, true, 0);"), "spawnAt() skips redundant ground-level prefetchCam bursts during opening play() startup");
   assert.ok(gameSrc.includes("this.paperFrameRect") && gameSrc.includes("const settled = o.way !== \"bottom\""), "paperTick() caches parent frameElement rect once settled so ways 1-3 never force per-tick cross-frame reflows");
   assert.ok(gameSrc.includes("if (T < startT(o.way) + 0.4) return;"), "warmStream() skips the first 0.4 s of Click-to-Ofuda frames (first 12 s already locked in store)");
   assert.ok(gameSrc.includes("this.opening.T >= 0.28"), "render() skips wasted skyShot full-screen framebuffer blits before fallAir() begins");
@@ -2868,5 +2868,45 @@ test("Round 78 pixel-ui P0: Zero-jank Click-to-Continue -> Ofuda transition (eag
   assert.ok(overlaySrc.includes("export function ensureOverlayStyle(") && overlaySrc.includes("contain: layout style;"), "overlay.ts eagerly pre-injects #op-style at module load and isolates layout/style containment");
   const condSrc = readFileSync(join(import.meta.dirname, "opening/conductor.ts"), "utf8");
   assert.ok(condSrc.includes("writeOpeningNote({ seen: n.seen + 1, completed: false });\n    }, 2500)") && condSrc.includes("void track.loadB(); }, 5000)"), "conductor.ts defers localStorage note write (2500 ms) & Track 1 Part B fetch/decode (5000 ms) well past the Click-to-Ofuda window");
+  assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
+});
+
+test("Round 79 pixel-ui: Spawn boardwalk op.jetty priority & prewarm (W-HUNT-79-01), faster cold Continue gate (S-HUNT-79-05), & Imperial HP plaque + flat-2D prow vaults (W-HUNT-79-06B)", async () => {
+  await import("./art/painters/index.ts");
+  const { ctxFor, painter } = await import("./art/painter.ts");
+  const { IdxBuf } = await import("./art/raster.ts");
+  const { P } = await import("./art/palette.ts");
+
+  // 1. store.ts feedSlot dispatches bounded sprites before refilling tiles & paintSprite unshifts op.jetty
+  const storeSrc = readFileSync(join(import.meta.dirname, "plates/store.ts"), "utf8");
+  const urgentBlock = storeSrc.slice(storeSrc.indexOf("if (urgent) {"), storeSrc.indexOf("private feedAll(): void"));
+  assert.ok(urgentBlock.indexOf("this.dispatchSprite(slot)") < urgentBlock.indexOf("this.feed(slot)"), "feedSlot dispatches bounded concurrent sprites before refilling tiles so sprQueue never starves");
+  assert.ok(storeSrc.includes('if (job.kind === "op.jetty")') && storeSrc.includes("this.sprQueue.unshift("), "paintSprite unshifts structural op.jetty walkways to front of sprQueue");
+
+  // 2. game.ts pre-warms Kagami & Hoai Pho op.jetty walkways & gates Continue on rank <= 1 (T < 12.6s + widest) with scroll-guarded calm upload budget
+  const gameSrc = readFileSync(join(import.meta.dirname, "game.ts"), "utf8");
+  assert.ok(gameSrc.includes("private warmJettyWalkwaySprites(") && gameSrc.includes('s.kind === "op.jetty"'), "TesuGame pre-warms jetty-face-0..7 & hp-jetty-face-* walkways");
+  assert.ok(gameSrc.includes("const gateMax = plan.findIndex((t) => t.rank > 1);"), "warmPlan gates Continue strictly on rank <= 1 (fall + widest), streaming rank 2 behind Continue");
+  assert.ok(gameSrc.includes("this.holding ? 12 : 4") && gameSrc.includes("if (!this.isScrollPaused())"), "warmPump raises calm pre-click upload cap to 12 while remaining strictly scroll-guarded");
+
+  // 3. hpbar imperial antique-bronze & vermilion-lacquer dragon-cloud plaque (180x30 bounds, rich gold/bronze/red/umber pixels)
+  const hpFull = new IdxBuf(184, 34, -92, -26);
+  const hpHalf = new IdxBuf(184, 34, -92, -26);
+  painter("hpbar").paint(ctxFor(hpFull, 1, 0, 0, 1), { frame: 20 });
+  painter("hpbar").paint(ctxFor(hpHalf, 1, 0, 0, 1), { frame: 10 });
+  const goldBronze = new Set([...P.gold, ...P.bronze]);
+  let gbPx = 0, redFull = 0, redHalf = 0;
+  const redSet = new Set(P.red);
+  for (let i = 0; i < hpFull.px.length; i++) {
+    if (goldBronze.has(hpFull.px[i])) gbPx++;
+    if (redSet.has(hpFull.px[i])) redFull++;
+    if (redSet.has(hpHalf.px[i])) redHalf++;
+  }
+  assert.ok(gbPx > 600, `hpbar paints ornate antique-bronze/gold dragon-cloud frame & finials (got ${gbPx}px)`);
+  assert.ok(redFull > redHalf + 500, `hpbar HP fill tracks damage cleanly across 20 notches (full=${redFull}, half=${redHalf})`);
+
+  // 4. prow.ts court.stairrun flattens diagonal 3D soffit triangles with strict horizontal level bayTop arches
+  const prowSrc = readFileSync(join(import.meta.dirname, "art/library/hall/prow.ts"), "utf8");
+  assert.ok(prowSrc.includes("const bayTop = Math.max(m0 + 16, yAt(b0 + pw) - p.head + 4);"), "court.stairrun uses level horizontal bayTop arch crowns (zero diagonal 3D soffit wedges)");
   assert.equal(FEEL.ult.enabled, false, "FEEL.ult.enabled stays locked false");
 });

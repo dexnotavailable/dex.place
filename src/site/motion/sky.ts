@@ -3,7 +3,6 @@
 // the world's own painters in the worker its place needs (motion/painters.ts). Whole pixels only: one art px is `k`
 // device px.
 
-import { warmPainters } from "./painters.ts";
 import { FIGURE, HER_ART, HOLDING, WAITING, loadFirst, loadHer, ofudaOnHat, type Her } from "./her.ts";
 import { rampIndex, skyRamp } from "./sky-plan.ts";
 import { isScrolling, whenScrollIdle } from "./quiet.ts";
@@ -451,11 +450,11 @@ export function initJetty(reduced: MediaQueryList): void {
       ctx.drawImage(topC, ix - Math.round(topC.width / 2), iy - topC.height + Math.round(16 * bScale));
     }
 
-    // Horizon atmospheric mist sheen softening the sky-to-lake join
-    ctx.fillStyle = "rgba(232, 246, 252, 0.42)";
-    ctx.fillRect(0, horizon - 2, W, 3);
-    ctx.fillStyle = "rgba(242, 251, 255, 0.25)";
-    ctx.fillRect(0, horizon + 1, W, 4);
+    // Soft atmospheric horizon mist kiss (zero ruled bright white cut across lake & karsts)
+    ctx.fillStyle = "rgba(218, 240, 250, 0.20)";
+    ctx.fillRect(0, horizon - 2, W, 2);
+    ctx.fillStyle = "rgba(196, 232, 246, 0.16)";
+    ctx.fillRect(0, horizon + 1, W, 3);
 
     // Sunlit strictly-horizontal 1px mirror-lake wavelets (zero vertical/diagonal camera-dashing lines, gentle sideways shimmer)
     let seed = 17;
@@ -499,6 +498,17 @@ export function initJetty(reduced: MediaQueryList): void {
       ctx.clip();
       ctx.drawImage(cc, cx, cy);
       ctx.restore();
+      // Subtle wet-slate headland waterline collar + broken water-lap glints (zero hard white line)
+      const cLeft = Math.max(0, cx + 6);
+      const cSpan = Math.max(0, Math.min(W, cx + cw) - cLeft);
+      if (cSpan > 8) {
+        ctx.fillStyle = "rgba(22, 50, 82, 0.26)";
+        ctx.fillRect(cLeft, coveWaterY - 1, cSpan, 2);
+        for (let gx = 0; gx < cSpan; gx += 13) {
+          ctx.fillStyle = "rgba(224, 246, 255, 0.36)";
+          ctx.fillRect(cLeft + gx, coveWaterY, Math.min(5, cSpan - gx), 1);
+        }
+      }
     }
 
     if (loaded.lotus && lakeH >= 24) {
@@ -622,14 +632,17 @@ export function initJetty(reduced: MediaQueryList): void {
     ctx.drawImage(art.img, artLeft, artTop);
     ctx.restore();
 
-    // Delicate 1px waterline meniscus & foam collar right at y = horizon where each piling pierces the lake
+    // Wet-wood piling collar + broken water-lap contact glints right at y = horizon where each piling pierces the lake
     for (const [p0, p1] of pilingSpans) {
       const sx = artLeft + p0;
       const sw = p1 - p0;
-      ctx.fillStyle = "rgba(238, 251, 255, 0.72)";
-      ctx.fillRect(sx - 2, horizon, sw + 4, 1);
-      ctx.fillStyle = "rgba(196, 236, 248, 0.44)";
-      ctx.fillRect(sx - 4, horizon + 1, sw + 8, 1);
+      ctx.fillStyle = "rgba(24, 18, 14, 0.34)";
+      ctx.fillRect(sx, horizon - 2, sw, 2);
+      ctx.fillStyle = "rgba(226, 248, 255, 0.54)";
+      ctx.fillRect(sx - 1, horizon, Math.max(2, Math.floor(sw * 0.65)), 1);
+      ctx.fillRect(sx + Math.ceil(sw * 0.72), horizon, Math.max(2, sw - Math.ceil(sw * 0.72) + 1), 1);
+      ctx.fillStyle = "rgba(176, 224, 242, 0.34)";
+      ctx.fillRect(sx - 3, horizon + 1, sw + 5, 1);
     }
     // Ground Zhusha flush onto the actual top opaque wood plank at her exact X using the raw worker RGBA buffer
     // (0.001 ms direct array read instead of a 125 ms D3D11 GPU getImageData pipeline stall!)
@@ -677,13 +690,11 @@ export function initJetty(reduced: MediaQueryList): void {
 const HER_H = Math.ceil((FIGURE + 16 + 9) * HER_ART) + 2;
 
 /** The world's pieces on the website: mount side-window canvases + <0.3ms backdrop immediately (0 blank windows),
- *  and defer jetty + painter worker warming behind idle when actively wheeling (0 Tick-1 LoAF). */
+ *  and defer jetty behind idle when actively wheeling (0 Tick-1 LoAF, 0 painterWorker startup across all 31 routes). */
 export function initSky(reduced: MediaQueryList): void {
-  if (typeof Worker === "undefined") return;
   initWindows(reduced);
   const bootRest = (): void => {
     initJetty(reduced);
-    warmPainters();
   };
   if (document.documentElement.hasAttribute("data-moving") || isScrolling(180)) {
     void whenScrollIdle(220).then(bootRest);

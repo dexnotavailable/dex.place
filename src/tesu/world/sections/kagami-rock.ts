@@ -186,11 +186,11 @@ export function kagamiRock(b: WorldBuilder): void {
   // stepped mossy shoreline boulders & ferns right at Kagami's east shore (front plane, side-view
   // cool-slate matching op.rock; zero baked water or vertical edge cuts; stays below road level so
   // Zhusha stays 100% visible walking onto Gate Road)
-  // Round 69 (W-HUNT-69-03 #1) + Round 78 (#1130 item 3): Keep `kagami-east-cove-rocks` strictly WEST over actual cove water (`107.85 H`, `under: true`)
-  // and `kagami-east-cove-lap` (`107.90 H, w: 72`) over water only -> ZERO flat charcoal bar or cyan lap dashes on dry sloping Gate Road kerb/cliff!
+  // Round 69 (W-HUNT-69-03 #1) + Round 78 (#1130 item 3) + Round 79 (W-HUNT-79-04B): Seat `kagami-east-cove-rocks`
+  // cleanly at `y: LAKE_Y` (lifts green mossy turf shelves out of the water) strictly WEST over cove water (`107.85 H`, `under: true`)!
   b.sprite({
     id: "kagami-east-cove-rocks", plane: "play", under: true, kind: "frames",
-    x: h(107.85), y: LAKE_Y + 8,
+    x: h(107.85), y: LAKE_Y,
     p: { sets: [{ level: 1.0, base: "/art/parts/rock-cove-east/" }], reach: 450 },
     frames: 1, fps: 1, frame: 0, reflect: true, seed: 7919 * 3029,
   });

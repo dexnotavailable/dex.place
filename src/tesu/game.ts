@@ -823,7 +823,11 @@ export class TesuGame {
     // Post-boot warps/spawns/doors: immediately queue & dispatch visible tiles before the next RAF.
     // Skip during opening startup (play() -> spawnAt -> opening.start) so click-to-Ofuda never fires
     // redundant ground-level tile prefetches & 24-tile GPU uploads before the sky camera is even set.
-    if (this.shown && !this.holding && !skipPrefetch && !this.opening.active) this.prefetchCam(this.camera.state(), true, 0);
+    if (this.shown && !this.holding && !skipPrefetch && !this.opening.active) {
+      const cam = this.camera.state();
+      this.warmJettyWalkwaySprites(cam);
+      this.prefetchCam(cam, true, 0);
+    }
   }
 
   /** Puts her at world x (y = the ground there) and settles the camera. */
@@ -1121,7 +1125,10 @@ export class TesuGame {
       // reports itself loading again for a moment whenever a giant's frame set at a new zoom streams in.)
       const size = `${this.r.iw}x${this.r.ih}`;
       if (n === 0 && this.shown && size === this.drawnAt) {
-        if (!this.isScrollPaused(now)) this.store.pump(6, this.loading ? 16 : 4);
+        if (!this.isScrollPaused(now)) {
+          const cap = this.loading ? 16 : (this.holding && this.warming ? 12 : 4);
+          this.store.pump(this.holding && this.warming ? 8 : 6, cap);
+        }
         return;
       }
       this.drawnAt = size;
@@ -1709,8 +1716,42 @@ export class TesuGame {
    * while the world waits at the top, one plane every third of a second, so the window opens on them at once.
    */
   private jettyWarmAt = 0;
+  private jettyFaceDefs: SpriteDef[] | null = null;
+  private hpJettyFaceDefs: SpriteDef[] | null = null;
+
+  /**
+   * Pre-warms structural `op.jetty` boardwalk sprites (`jetty-face-0..7` in Kagami and `hp-jetty-face-*`
+   * in Hoai Pho) ahead of ambient ripples/mist so walkable wooden planks are immediately visible everywhere
+   * along 44..109 H and Hoai Pho's waterfront (W-HUNT-79-01). Scroll-guarded for 0 wheel LoAFs.
+   */
+  private warmJettyWalkwaySprites(cam: CamState, allKagami = false): void {
+    if (cam.W <= 0 || cam.H <= 0 || this.isScrollPaused()) return;
+    if (!this.jettyFaceDefs) {
+      this.jettyFaceDefs = this.world.sprites.filter((s) => s.kind === "op.jetty" && s.id.startsWith("jetty-face-"));
+      this.hpJettyFaceDefs = this.world.sprites.filter((s) => s.kind === "op.jetty" && (s.id.startsWith("hp-jetty-face-") || s.id === "hp-east-jetty-face"));
+    }
+    let queued = false;
+    if (allKagami || (cam.cy < 85 * H && cam.cx < 125 * H)) {
+      for (const def of this.jettyFaceDefs) {
+        if (this.sprites.warm(def, cam, this.manual)) queued = true;
+      }
+    }
+    if (cam.cy >= 178 * H && cam.cy < INTERIOR_Y && this.hpJettyFaceDefs) {
+      for (const def of this.hpJettyFaceDefs) {
+        if (this.sprites.warm(def, cam, this.manual)) queued = true;
+      }
+    }
+    if (queued && !this.manual) this.store.pump(6, 12);
+  }
+
   private warmJettySprites(): void {
     if (!this.holding || this.holdView.way === "bottom" || this.loading || this.tick % 20 || this.isScrollPaused()) return;
+    if (this.jettyWarmAt === 0) {
+      // First calm pre-play tick: pre-warm all 8 Kagami boardwalk planks at standard play zoom (1.0) & jetty zoom.
+      const playCam: CamState = { cx: 68 * H, cy: 62 * H, zoom: 1, anchor: 0.74, horizon: 0.4, W: this.r.iw, H: this.r.ih };
+      this.warmJettyWalkwaySprites(playCam, true);
+      this.warmJettyWalkwaySprites(this.jettyCam(), true);
+    }
     if (this.jettyWarmAt >= PLANE_IDS.length * 3) return;
     const id = PLANE_IDS[this.jettyWarmAt % PLANE_IDS.length]!;
     this.jettyWarmAt++;
@@ -1728,23 +1769,23 @@ export class TesuGame {
     // per tile, the runs of T it is on screen (a far plane's tile in the drift may come back in the ease-in);
     // (engine, perf) shared with the build's bake (plates/span.ts), so both name the same tiles
     const { span, most } = openingTiles(this.world, this.collision, W, Hf, reduced, this.levels, (f) => this.flags.has(f));
-    // what "continue" waits for, in this order: the widest frame, the drift, the skip's landing; then (streamed
-    // while it runs, as the store has room) the whip-out (from the walk on: two seconds are too few to paint it),
-    // the walk and the ease back in (each four seconds ahead: the walk is slow, the ease follows a four-second
-    // hold). One entry per run of a tile.
+    // S-HUNT-79-05: Gate "Continue" strictly on the immediate sky-fall + cloud break-out (rank 0: T < 12.6 s) and
+    // the low-level widest TESU frame (rank 1: T = 32.4..36.4 s), while streaming rank 2 (T = 12.6..20.6 s close
+    // catch, skip landing, and way-4 jetty window) in the background right after Continue appears (and across the
+    // first 12 s of the fall). Halves cold time-to-Continue while preserving 0 click LoAFs and 0 pop-in!
+    const fallEnd = BEATS.bars[6] ?? 12.61;
     const plan: WarmTile[] = [];
     for (const [k, t] of span) {
       for (const [from, until] of t.runs) {
         const widest = until >= cam.widest.from && from < cam.easeIn.from;
         const skip = until >= ui.skipTo && from <= ui.skipTo + 0.5;
-        const rank = widest ? 0 : from < walkFrom ? 1 : skip ? 2 : from >= cam.easeIn.from ? 5 : from >= cam.whip.from ? 3 : 4;
+        const rank = from < fallEnd ? 0 : widest ? 1 : (from < walkFrom || skip) ? 2 : from >= cam.easeIn.from ? 5 : from >= cam.whip.from ? 3 : 4;
         // (on screen until the next sample)
         plan.push({ id: t.id, lv: t.lv, tx: t.tx, ty: t.ty, k, from, until: until + 0.25, rank });
       }
     }
-    // (Dex 12-09, pop-in) way 4's first frame, the website's jetty window at the foot of the page: asked for with the
-    // skip's landing (rank 2), so the reader who scrolls down finds its plates painted instead of "still loading"; kept
-    // for way 4's first second (while the world waits, the store keeps every plan tile)
+    // (Dex 12-09, pop-in) way 4's first frame, the website's jetty window at the foot of the page: queued at rank 2
+    // so it streams right behind Continue unhiding without blocking the hero's cold Continue gate!
     const jc = this.jettyCam(), jT = cam.bottom.from;
     for (const id of PLANE_IDS) {
       if (id === "near" && jc.zoom > 1.6) continue;
@@ -1757,7 +1798,7 @@ export class TesuGame {
       }
     }
     plan.sort((a, b) => a.rank - b.rank || a.from - b.from);
-    const gateMax = plan.findIndex((t) => t.rank > 2);
+    const gateMax = plan.findIndex((t) => t.rank > 1);
     // the store's layers less a frame on screen and its margin (measured: about a fifth to a third of a frame's
     // tiles hold paint, the rest are empty and cost nothing)
     const budget = Math.max(64, this.planes.layers - Math.ceil(most * 0.3) - 48);
@@ -1871,7 +1912,7 @@ export class TesuGame {
 
   private warmPump(): void {
     if (!this.loading && !this.isScrollPaused()) this.warmOpeningGpu();
-    this.store.pump(6, 4);
+    if (!this.isScrollPaused()) this.store.pump(this.holding ? 8 : 6, this.holding ? 12 : 4);
   }
 
   /**
@@ -1882,8 +1923,9 @@ export class TesuGame {
     const w = this.warm;
     if (!w) return 0;
     const now = performance.now();
-    if (!this.loading && !this.isScrollPaused(now)) this.warmOpeningGpu();
-    if (now - this.warmProgAt < 100 && this.warmProgVal < 1) return this.warmProgVal;
+    const calm = !this.isScrollPaused(now);
+    if (!this.loading && calm) this.warmOpeningGpu();
+    if (now - this.warmProgAt < 60 && this.warmProgVal < 1) return this.warmProgVal;
     this.warmProgAt = now;
     const st = this.store;
     let room = w.budget - st.keptLayers(), done = 0, i = 0;
@@ -1896,13 +1938,27 @@ export class TesuGame {
         if (room <= 0) break;
         room--;
       }
-      st.keep(t.k, t.from, t.until, t.rank === 0);
+      st.keep(t.k, t.from, t.until, t.rank <= 1);
       if (l === undefined) st.want(t.id, t.lv, t.tx, t.ty, 30 + i * 0.001);
       else if (l >= 0) done++;
     }
     w.gate = i;
     w.done = done;
-    if (this.away && done < i && !this.isScrollPaused(now)) st.pump(6, 4);
+    // Once gate tiles are in, keep background-warming rank 2 (catch/skip/jetty window) while calm & holding!
+    if (done >= i && this.holding && calm && room > 0) {
+      for (let j = w.gateMax; j < w.plan.length && w.plan[j]!.rank === 2; j++) {
+        const t = w.plan[j]!;
+        const l = st.layerOf(t.k);
+        if (l === -2 || st.lost.has(t.k)) continue;
+        if (!(l !== undefined && l >= 0 && st.isKept(t.k))) {
+          if (room <= 0) break;
+          room--;
+        }
+        st.keep(t.k, t.from, t.until, false);
+        if (l === undefined) st.want(t.id, t.lv, t.tx, t.ty, 40 + j * 0.001);
+      }
+    }
+    if (this.away && done < i && calm) st.pump(8, 12);
     this.warmProgVal = i ? done / i : 1;
     return this.warmProgVal;
   }
@@ -2939,9 +2995,11 @@ export class TesuGame {
     }
     const pb = this.player.body;
     const motion = prefetchMotion(this.rides.direction(), pb.vx, pb.vy, pb.grounded, this.cloudDrop, this.cloudSpeed, this.camVel[0], this.camVel[1]);
-    const uploadCap = tileUploadCap(this.loading, !!this.cut, !!this.rides.active, motion.fastMove);
+    const uploadCap = this.holding && this.warming && !this.isScrollPaused()
+      ? 12
+      : tileUploadCap(this.loading, !!this.cut, !!this.rides.active, motion.fastMove);
     if (this.manual) this.store.drain();
-    else if (!this.isScrollPaused()) this.store.pump(6, uploadCap);
+    else if (!this.isScrollPaused()) this.store.pump(this.holding && this.warming ? 8 : 6, uploadCap);
     this.sprites.newFrame();
     this.store.frame++;
     const W = cam.W, Hf = cam.H;
@@ -2976,6 +3034,8 @@ export class TesuGame {
       if (!pd.complete) allComplete = false;
     }
     this.warmSpritesAhead(cam, motion);
+    // Pre-warm Kagami & Hoai Pho boardwalk sprites at active zoom so planks never starve behind tiles.
+    if (!this.holding && (this.tick % 12 === 0 || !this.shown)) this.warmJettyWalkwaySprites(cam);
     // Pre-warm all Prize Court actor/champion frames on court entry or during a bout so dramatic poses
     // (stagger frame 6, ceremonial bow frame 7, unmasked performers frame 8) never fall back to idle frame 0.
     if (this.court.busy || (pb.x >= 166 * H && pb.x <= 198 * H && pb.y < 80 * H)) {

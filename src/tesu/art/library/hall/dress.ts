@@ -276,12 +276,37 @@ export function dressHall(b: WorldBuilder): void {
     p: { sets: [{ level: 1.0, base: "/art/parts/hall-docs-shelf/" }], reach: 200 },
     frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8088,
   });
-  // (round 3) the lamp between the shelf and the landing's west post (26.58 H); the bench and the table under the
-  // deep landing (its posts at 26.58 and 28.92 H)
-  b.piece("play", "hall.lamp", X(26.17), FY, { w: Math.round(0.26 * H), h: Math.round(1.3 * H), at: at(X(26.17), FY) }, { z: 5 });
-  b.sprite({ id: "hall-lamp-nook-glow", plane: "play", kind: "hall.lampglow", x: X(26.17), y: FY, p: { kind: "stand", w: Math.round(0.26 * H), h: Math.round(1.3 * H), phase: 0.15 }, frames: 8, fps: 5, reflect: false, seed: 7919 * 7660 });
+  // Round 79 (W-HUNT-79-06A): Replace legacy 1F procedural `hall.lamp` & `hall.nook` with fine-1:1 NB3 carved rosewood
+  // Reading Nook set (`hall-nook-lamp`, `hall-nook-bench`, `hall-nook-table`) spliced cleanly BEFORE `seo` / `hall-cat`!
+  b.piece("play", "hall.lamp", X(26.17), FY, { w: Math.round(0.26 * H), h: Math.round(1.3 * H), at: at(X(26.17), FY) }, { z: 5, minLevel: 99 });
+  b.sprite({ id: "hall-lamp-nook-glow", plane: "play", kind: "hall.lampglow", x: X(26.17), y: FY, p: { kind: "stand", w: Math.round(0.26 * H), h: Math.round(1.3 * H), phase: 0.15 }, frames: 8, fps: 5, hidden: true, reflect: false, seed: 7919 * 7660 });
   const nookX = X(26.85);
-  b.piece("play", "hall.nook", nookX, FY, { bench: [0, h(0.64)], table: [h(0.89), h(1.34)], at: at(nookX, FY) }, { z: 4 });
+  b.piece("play", "hall.nook", nookX, FY, { bench: [0, h(0.64)], table: [h(0.89), h(1.34)], at: at(nookX, FY) }, { z: 4, minLevel: 99 });
+  {
+    const seoIdx = b.def.sprites.findIndex((s) => s.id === "seo");
+    const nookSprites = [
+      {
+        id: "hall-nook-lamp-art", plane: "play" as const, kind: "frames",
+        x: X(26.17), y: FY,
+        p: { sets: [{ level: 1.0, base: "/art/parts/hall-nook-lamp/" }], reach: 180 },
+        frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8102,
+      },
+      {
+        id: "hall-nook-bench-art", plane: "play" as const, kind: "frames",
+        x: Math.round(nookX + h(0.32)), y: FY,
+        p: { sets: [{ level: 1.0, base: "/art/parts/hall-nook-bench/" }], reach: 180 },
+        frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8103,
+      },
+      {
+        id: "hall-nook-table-art", plane: "play" as const, kind: "frames",
+        x: Math.round(nookX + h(1.115)), y: FY,
+        p: { sets: [{ level: 1.0, base: "/art/parts/hall-nook-table/" }], reach: 180 },
+        frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * 8104,
+      },
+    ];
+    if (seoIdx >= 0) b.def.sprites.splice(seoIdx, 0, ...nookSprites);
+    else nookSprites.forEach((sp) => b.sprite(sp));
+  }
   // Round 78 (W-HUNT-78-01): Replace procedural `hall.cranedesk` with fine-1:1 NB3 `hall-crane-desk`!
   const cd = sv("crane-desk");
   const cdW = cd.x1 - cd.x0, cdH = Math.round(0.6 * H);
@@ -301,8 +326,10 @@ export function dressHall(b: WorldBuilder): void {
     // (hall loop round 1) Dex's art hangs as pixelized previews at the room's 1 px, made at exactly
     // this size by tools/hall/pixelize_art.py (hall.test.mjs fails if a size has none)
     s.p = { ...s.p, src: hallArtSrc(s.id.slice(4), w, hh) };
-    b.piece("play", "hall.frame", s.x, s.y, { w, h: hh, mount: "wall", floor: 0, at: at(s.x, s.y) }, { z: 4 });
-    if (s.y < FY - h(4)) {
+    // Upstairs 2F artworks sit inside carved rosewood & antique-brass museum frames baked into NB3 `hall-screen-2f-{0,1,2}`!
+    const isUpstairs = s.y < FY - h(4);
+    b.piece("play", "hall.frame", s.x, s.y, { w, h: hh, mount: "wall", floor: 0, at: at(s.x, s.y) }, { z: 4, ...(isUpstairs ? { minLevel: 99 } : {}) });
+    if (isUpstairs) {
       b.sprite({ id: `hall-piclamp-${s.id.slice(4)}`, plane: "play", kind: "hall.piclamp", x: s.x, y: s.y, p: { w, h: hh, phase: (ai * 0.29) % 1 }, frames: 8, fps: 4, reflect: false, seed: 7919 * (7600 + ai) });
     } else {
       // Round 59 P39: 9/9 illuminated Hall artworks — Reading Nook downstairs `art-07` above Seo's bench (explicit seed -> 0 reseed!)
@@ -310,17 +337,29 @@ export function dressHall(b: WorldBuilder): void {
     }
   }
   // the screens: one per group of the upstairs hang (a group: frames less than 1 H apart)
+  // Round 79 (W-HUNT-79-06A): Retire legacy procedural `hall.screen` (`minLevel: 99`) and mount fine-1:1 NB3
+  // modular carved rosewood & crimson cloud-brocade screens spliced cleanly BEFORE `art-*` so every artwork
+  // & brass `hall-piclamp-*` renders cleanly IN FRONT OF the silk brocade inside its matching carved frame!
   const up = arts.filter((s) => s.y < FY - h(4)).map((s) => ({ x0: s.x - Number(s.p.w) / 2, x1: s.x + Number(s.p.w) / 2, top: s.y - Number(s.p.h) })).sort((a, c) => a.x0 - c.x0);
   const groups: { x0: number; x1: number; top: number }[] = [];
   for (const f of up) {
     const g = groups[groups.length - 1];
     if (g && f.x0 - g.x1 < H) { g.x1 = Math.max(g.x1, f.x1); g.top = Math.min(g.top, f.top); } else groups.push({ ...f });
   }
-  for (const g of groups) {
+  const firstArtIdx = b.def.sprites.findIndex((s) => s.id.startsWith("art-") && s.kind === "image");
+  const screenSprites = groups.map((g, gi) => {
     const x0 = g.x0 - h(0.3), x1 = g.x1 + h(0.3);
     const leaves = Math.max(2, Math.round((x1 - x0) / h(1.3)));
-    b.piece("play", "hall.screen", x0, GY, { w: x1 - x0, h: GY - g.top + h(0.49), leaves, at: at(x0, GY) }, { z: 3 });
-  }
+    b.piece("play", "hall.screen", x0, GY, { w: x1 - x0, h: GY - g.top + h(0.49), leaves, at: at(x0, GY) }, { z: 3, minLevel: 99 });
+    return {
+      id: `hall-screen-2f-art-${gi}`, plane: "play" as const, kind: "frames",
+      x: Math.round((x0 + x1) / 2), y: GY,
+      p: { sets: [{ level: 1.0, base: `/art/parts/hall-screen-2f-${gi}/` }], reach: 360 },
+      frames: 1, fps: 1, frame: 0, reflect: false, seed: 7919 * (8105 + gi),
+    };
+  });
+  if (firstArtIdx >= 0) b.def.sprites.splice(firstArtIdx, 0, ...screenSprites);
+  else screenSprites.forEach((sp) => b.sprite(sp));
   // Round 74 (W-HUNT-74-04): Replace procedural 2F Shuttered Teahouse with fine-1:1 NB3 `hall-teahouse-2f`!
   const th = sv("teahouse");
   b.piece("play", "hall.teahouse", th.x0, GY, { w: th.x1 - th.x0, h: GY - th.y0, artReplaced: true, at: at(th.x0, GY) }, { z: 4 });
