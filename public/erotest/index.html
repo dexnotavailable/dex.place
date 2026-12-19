@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#130e14">
+<meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Prime Time · An animated gallery for adults aged 18 and over.">
+<title>Prime Time · 18+</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M18 0C17 12 19 15 32 16Q16 17 14 32Q16 17 0 16Q16 15 18 0' fill='%23FF806E'/%3E%3C/svg%3E">
+<style>* { box-sizing:border-box; }
+:root {
+  --light:#fff3ec; --hot:#ff866f; --muted:#bcaeb3;
+  --ink:#150f15; --edge:#ffe6d91c; --space:clamp(14px,3vw,50px);
+  background:var(--ink); color:var(--light);
+  font:14px/1.3 'Segoe UI', system-ui, sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+html, body {margin:0; height:100%; overflow:hidden;}
+[hidden] {display:none !important;}
+#player { height:100%; height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+body[data-index="1"] { --hot:#ffc08e; --ink:#140f11; }
+body[data-index="2"] { --hot:#ff91a1; --ink:#140e16; }
+svg { fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; width:21px; height:21px; pointer-events:none; }
+.defs{ position:absolute; width:0; height:0; }
+button, select, input { color:inherit; font:inherit; cursor:pointer; background:none; border:0; padding:0; margin:0; }
+button, label { -webkit-user-select:none; user-select:none; touch-action:manipulation; }
+button { color:var(--muted); white-space:nowrap; transition:color .15s ease; }
+button:hover, button[aria-pressed="true"] { color:var(--light); }
+:focus-visible, .rate:focus-within { outline:2px solid var(--hot); outline-offset:-2px; }
+.ico { display:grid; place-items:center; width:42px; height:42px; border-radius:5px; }
+.ico:hover { background:#ffffff0c; }
+.ico[aria-pressed="true"] { color:var(--hot); }
+header,footer {
+ position:relative; z-index:1; display:grid; align-items:center; padding:0 var(--space);
+ background:var(--ink); transition:opacity .2s ease;
+}
+header {
+ grid-template-columns:1fr auto 1fr;
+ padding-top:env(safe-area-inset-top);
+ min-height:calc(clamp(56px,7.4vh,76px) + env(safe-area-inset-top));
+ border-bottom:1px solid var(--edge);
+}
+h1 { display:flex; align-items:center; margin:0; gap:4px; font:900 20px/1 'Arial Black','Segoe UI',system-ui,sans-serif; letter-spacing:-1.2px; }
+h1 i { display:inline-block; transform:skewX(-12deg); font-style:normal; }
+h1 b { color:var(--hot); font-weight:inherit; }
+.mark { width:30px; height:27px; color:var(--hot); }
+.extras,.scenes,.takes,.transport,.options { display:flex; align-items:center; }
+.extras,.options { justify-self:end; }
+.extras { gap:14px; }
+.rating { font-size:12px; font-weight:600; color:var(--muted); padding:0 4px; border:1px solid #d7cacc6e; border-radius:4px; }
+.scenes { align-self:stretch; gap:clamp(12px,3.4vw,60px); }
+.scenes button,.takes button { display:flex; align-items:center; gap:9px; min-height:40px; position:relative; font-weight:500; }
+.scenes button { height:100%; font-size:15px; }
+small, .time { font:12px Consolas,'Courier New',monospace; }
+.scenes small { color:#988991; font-size:11px; letter-spacing:.04em; align-self:baseline; margin-top:auto; margin-bottom:auto; }
+.scenes button[aria-pressed="true"] small { color:var(--hot); }
+.scenes button[aria-pressed="true"]::before { content:''; background:var(--hot); position:absolute; bottom:-1px; left:0; right:0; height:2px; }
+main { position:relative; min-height:0; width:100%; display:grid; place-items:center;
+ background:radial-gradient(ellipse at 50% 42%,#391f2973,transparent 72%), #0f0c10;
+}
+#art { position:absolute; display:block; top:50%; left:50%; transform:translate(-50%,-50%); object-fit:contain;
+ width:auto; height:100%; max-width:100%; max-height:100%; cursor:pointer; touch-action:manipulation; }
+#notice {position:absolute; width:max-content; max-width:75%; color:var(--muted); text-align:center; pointer-events:none;}
+footer { min-height:calc(clamp(64px,8vh,80px) + env(safe-area-inset-bottom)); padding-bottom:env(safe-area-inset-bottom);
+ grid-template-columns:auto minmax(0,1fr) auto; gap:clamp(16px,4vw,100px); border-top:1px solid var(--edge); }
+.takes { gap:20px; }
+.takes button { font-size:13px; gap:7px; }
+.takes small { border-radius:6px; padding:3px 6px; box-shadow:inset 0 0 0 1px #ffdfd335; line-height:17px; }
+.takes button[aria-pressed="true"] small { background:var(--hot); color:#170c0c; box-shadow:none; font-weight:bold; }
+.transport { min-width:0; }
+.transport .ico { flex-shrink:0; width:34px; }
+#back svg { transform:scaleX(-1); }
+#toggle { width:42px; color:var(--light); }
+#toggle svg { width:23px; height:23px; }
+#seek { flex:1; min-width:20px; height:40px; margin:0 16px; appearance:none; position:relative;
+ background:linear-gradient(to right,var(--hot) var(--pos,0%), #ffefeb40 var(--pos,0%)) no-repeat center/100% 3px; }
+#seek::-webkit-slider-thumb { appearance:none; width:12px; height:12px; border-radius:50%; background:var(--hot); }
+#seek::-moz-range-thumb { width:12px; height:12px; border:0; border-radius:50%; background:var(--hot); }
+.time { font-size:13px; white-space:nowrap; }
+.fulltime { color:var(--muted); }
+.rate { display:grid; place-items:center; position:relative; min-width:58px; height:40px; font-weight:500; font-variant-numeric:tabular-nums; }
+#speed { position:absolute; inset:0; width:100%; opacity:0; }
+#speed option { color:#fff; background:#221722; }
+dialog { background:var(--ink); color:var(--light); width:min(356px,90vw); box-shadow:0 20px 80px #0008; border:1px solid #fff2; border-radius:14px; padding:18px 26px 24px; }
+dialog::backdrop { background:#09060bc7; }
+dialog>div { display:flex; align-items:center; justify-content:space-between; margin-right:-10px; }
+dialog h2 { margin:0; font:italic 24px Georgia,serif; }
+dl { display:grid; grid-template-columns:1fr auto; align-items:center; gap:16px; margin:20px 0 0; }
+dt {color:var(--muted);}
+dd { text-align:right; font:14px Consolas,monospace; margin:0; }
+@media(max-width:860px){
+ footer { gap:12px; }
+ .fulltime { display:none; }
+ .takes {gap:14px;}
+ .scenes {gap:19px;}
+ #seek {margin:0 10px}
+}
+@media(max-width:740px){
+ :root { --space:16px; }
+ h1 { font-size:17px; }
+ .mark { width:22px; }
+ header, footer { grid-template-columns:minmax(0,1fr) auto; gap:0; }
+ header { padding-top:calc(4px + env(safe-area-inset-top)); }
+ .scenes { grid-column:1/3; grid-row:2; justify-content:space-between; gap:8px; }
+ .scenes button { font-size:14px; gap:6px; min-height:43px; }
+ footer { padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
+ .transport {grid-row:1;grid-column:1/3;min-height:50px;}
+ .fulltime { display:inline; }
+ .extras,.options { margin-right:-9px; }
+ .transport {margin-left:-9px;}
+ .time {font-size:12px;}
+ .takes button { font-size:12px; }
+}
+@media(max-width:410px){
+ .scenes small,.fulltime { display:none; }
+ .options .ico {width:37px;}
+ .takes {gap:10px;}
+ .takes button {gap:4px;}
+ .rate {min-width:45px;}
+}
+@media(max-width:350px){
+ .takes small,#wide {display:none;}
+}
+@media(max-height:530px) and (min-width:520px){
+ :root { --space:10px; }
+ header {grid-template-columns:1fr auto 1fr; gap:12px; padding-top:env(safe-area-inset-top);}
+ h1 {font-size:15px;}
+ .mark {width:20px;}
+ .scenes {grid-column:auto;grid-row:auto;justify-content:center;gap:16px;}
+ .scenes button {font-size:13px;}
+ .scenes small, .fulltime {display:none;}
+ header,footer {min-height:44px;}
+ footer {grid-template-columns:auto minmax(0,1fr) auto; gap:10px; padding-bottom:env(safe-area-inset-bottom);}
+ .takes {gap:8px;}
+ .takes button {font-size:12px;}
+ .transport {grid-column:auto;grid-row:auto; min-height:44px; margin:0;}
+ .extras,.options {margin:0;}
+ .ico, #toggle {width:34px;}
+ .rate {min-width:42px;}
+}
+@media(max-height:530px) and (min-width:520px) and (max-width:700px){
+ .takes small,.time,#back,#next{display:none;}
+}
+.wide #player { display:block; background:#080709; }
+.wide main { height:100%; background:#080709; }
+.wide header,.wide footer { position:absolute; width:100%; left:0; background:#100a10e6; }
+.wide header {top:0;}
+.wide footer {bottom:0;}
+.wide.quiet #art {cursor:none;}
+.wide.quiet header,.wide.quiet footer { opacity:0; pointer-events:none; }
+@media(prefers-reduced-motion:reduce) { * { transition:none !important; } }
+
+/* Only procedural decoration appears before the adult confirmation. */
+#gate {
+  height:100%; height:100dvh; overflow:auto; display:grid; place-items:center;
+  padding:calc(18px + env(safe-area-inset-top)) 0 calc(18px + env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 52% 36%, #5f293248,transparent 56%),
+             radial-gradient(ellipse at 80% 130%,#65212d5e,transparent 52%),
+             linear-gradient(155deg,#23111e,#120e15 60%,#130d11);
+}
+.intro {display:flex; flex-direction:column; align-items:center; width:min(100%,600px); position:relative; padding-top:min(20vw,100px);}
+.intro h1 {font-size:clamp(30px,10.7vw,63px); letter-spacing:-.065em; position:relative; gap:.15em; padding-right:5%;}
+.intro .mark {width:1.45em; height:1.4em;}
+.intro p {font-size:clamp(15px,2.3vw,17px); margin:min(26vw,122px) 0 22px; color:#e4cfd3; text-align:center;}
+.orbit {width:100%; position:absolute; left:0; top:min(20vw,100px); transform:translateY(-39%); pointer-events:none;}
+.orbit>svg {color:#ffab8b; width:100%; height:auto; stroke-width:.9; display:block;}
+#enter {
+  display:flex; align-items:center; justify-content:center; gap:12px; min-width:194px; min-height:54px;
+  border-radius:8px; background:var(--hot); color:#2b1012; font-size:17px; letter-spacing:.01em; font-weight:650;
+}
+#enter:hover {background:#ffa38b;}
+#enter:focus-visible {outline-color:#fff; outline-offset:5px;}
+#enter svg {width:15px;height:15px;}
+@media(max-height:500px){
+ .intro {padding-top:42px;max-width:340px;}
+ .intro h1 {font-size:34px;}
+ .intro p {margin:62px 0 16px;}
+ .orbit {top:42px;}
+}
+@media(max-width:740px) and (min-height:531px), (max-width:519px){
+ header {min-height:calc(46px + env(safe-area-inset-top));}
+ footer .scenes {grid-row:3; border-top:1px solid var(--edge); margin-top:5px; gap:0; }
+ footer .scenes button {justify-content:center; flex:1; min-height:48px;}
+ footer .scenes button[aria-pressed="true"] {color:var(--hot);}
+ footer .scenes button[aria-pressed="true"]::before {top:-1px; bottom:auto;}
+ .takes button {min-height:44px;}
+}
+@media(pointer:coarse){
+ .extras .ico {display:none;}
+ .extras {margin-right:0;}
+}
+@media (orientation:landscape) {
+ header, footer { padding-left:max(var(--space),env(safe-area-inset-left)); padding-right:max(var(--space),env(safe-area-inset-right));}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="spark" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0C13.6 9.2 14.8 10.4 24 12C14.8 13.6 13.6 14.8 12 24C10.4 14.8 9.2 13.6 0 12C9.2 10.4 10.4 9.2 12 0Z"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 4Q5 1.8 7 3L21 11Q23 12 21 13L7 21Q5 22 5 20Z"/></symbol>
+ <symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 3H10V21H5zM14 3H19V21H14z"/></symbol>
+ <symbol id="step" viewBox="0 0 24 24"><path d="m6 5 8 7-8 7ZM18 5v14"/></symbol>
+ <symbol id="theatre" viewBox="0 0 24 24"><rect x="1.8" y="5" rx="1.5" width="20.4" height="14"/><path d="M3 16h18"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+ <symbol id="collapse" viewBox="0 0 24 24"><path d="M3 9h6V3M21 9h-6V3M3 15h6v6M15 21v-6h6"/></symbol>
+ <symbol id="keys" viewBox="0 0 24 24"><rect x="1" y="5" rx="2.2" width="22" height="14"/><path stroke-width="1.65" d="M5 9h.1M8.5 9h.1M12 9h.1M15.5 9h.1M19 9h.1M5 12.3h.1M8.5 12.3h.1M12 12.3h.1M15.5 12.3h.1M19 12.3h.1M8 15.5h8"/></symbol>
+ <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+</svg>
+<section id="gate" aria-labelledby="gate-title">
+  <div class="intro">
+    <div class="orbit" aria-hidden="true">
+      <svg viewBox="0 0 460 310">
+        <defs>
+          <linearGradient id="arc" x1="0%" x2="100%" y1="0%" y2="100%">
+            <stop offset="0" stop-color="#ffb69e" stop-opacity=".9"/>
+            <stop offset=".3" stop-color="#ffaf8c" stop-opacity=".15"/>
+            <stop offset=".68" stop-color="#ed7083" stop-opacity=".16"/>
+            <stop offset="1" stop-color="#ff9659" stop-opacity=".8"/>
+          </linearGradient>
+        </defs>
+        <g transform="rotate(-21 230 155)" stroke="url(#arc)">
+          <ellipse cx="230" cy="155" rx="215" ry="95"/>
+          <ellipse cx="230" cy="155" rx="202" ry="86" opacity=".38"/>
+        </g>
+        <use href="#spark" x="337" y="30" width="30" height="30"/>
+        <use href="#spark" x="106" y="255" width="20" height="20"/>
+        <use href="#spark" x="372" y="100" width="8" height="8"/>
+        <use href="#spark" x="96" y="128" width="9" height="9"/>
+      </svg>
+    </div>
+    <h1 id="gate-title" aria-label="Prime Time"><svg class="mark" viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16 0Q15 12 30 14Q15 15 11 28Q13 16 0 14Q13 13 16 0ZM28 0Q27 4 32 5Q27 5 26 10Q26 6 21 5Q26 4 28 0Z"/></svg><i>PRIME<b>TIME</b></i></h1>
+    <p>Explicit animation for adults only.</p>
+    <button id="enter" type="button">Enter · 18+<svg aria-hidden="true"><use href="#play"/></svg></button>
+    <noscript>Enable JavaScript to play the gallery.</noscript>
+  </div>
+</section>
+<div id="player" hidden>
+<header>
+  <h1 aria-label="Prime Time"><svg class="mark" viewBox="0 0 32 28" aria-hidden="true"><path fill="currentColor" stroke="none" d="M16 0Q15 12 30 14Q15 15 11 28Q13 16 0 14Q13 13 16 0ZM28 0Q27 4 32 5Q27 5 26 10Q26 6 21 5Q26 4 28 0Z"/></svg><i>PRIME<b>TIME</b></i></h1>
+  <nav class="scenes" aria-label="Scenes">
+    <button hidden data-scene="0" aria-pressed="true" title="Pearl (1)"><small>01</small>Pearl</button>
+    <button hidden data-scene="1" aria-pressed="false" title="Mistletoe (2)"><small>02</small>Mistletoe</button>
+    <button hidden data-scene="2" aria-pressed="false" title="After Hours (3)"><small>03</small>After Hours</button>
+  </nav>
+  <div class="extras"><span class="rating">18+</span>
+  <button class="ico" id="help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><svg><use href="#keys"/></svg></button></div>
+</header>
+<main id="stage">
+  <video id="art" playsinline muted loop preload="auto" tabindex="0" role="button" aria-label="Play"></video>
+  <p id="notice" role="status">Loading…</p>
+</main>
+<footer>
+  <div class="takes" role="group" aria-label="Variants">
+    <button data-variant="0" aria-pressed="true"><small>A</small><span>Lagoon</span></button>
+    <button data-variant="1" aria-pressed="false"><small>B</small><span>Duet</span></button>
+  </div>
+  <div class="transport">
+    <button id="back" class="ico" aria-label="Previous frame" title="Previous frame (←)"><svg><use href="#step"/></svg></button>
+    <button id="toggle" class="ico" aria-label="Pause" title="Pause (Space)"><svg><use href="#pause"/></svg></button>
+    <button id="next" class="ico" aria-label="Next frame" title="Next frame (→)"><svg><use href="#step"/></svg></button>
+    <input id="seek" type="range" aria-label="Seek" min="0" max="10000" value="0">
+    <div class="time"><span id="elapsed">0.00</span><span class="fulltime"> / <span id="length">6.00</span></span></div>
+  </div>
+  <div class="options">
+    <label class="rate" title="Playback speed"><span>1×</span>
+    <select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
+    <button class="ico" id="wide" aria-label="Theatre mode" aria-pressed="false" title="Theatre mode (T)"><svg><use href="#theatre"/></svg></button>
+    <button class="ico" id="fullscreen" aria-label="Full screen" title="Full screen (F)"><svg><use href="#expand"/></svg></button>
+  </div>
+</footer>
+<dialog aria-labelledby="shortcuts">
+ <div><h2 id="shortcuts">Keyboard shortcuts</h2><button class="ico" aria-label="Close"><svg><use href="#close"/></svg></button></div>
+ <dl>
+ <dt>Play or pause</dt><dd>Space</dd>
+ <dt>Step at 30 fps</dt><dd>← / →</dd>
+ <dt>Switch scenes</dt><dd>1 / 2 / 3</dd>
+ <dt>Switch variants</dt><dd>V</dd>
+ <dt>Theatre mode</dt><dd>T</dd>
+ <dt>Full screen</dt><dd>F</dd>
+ <dt>Exit view</dt><dd>Esc</dd>
+ </dl>
+</dialog>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = q => document.querySelector(q);
+  const sessionKey = 'prime-time:adult:v1';
+  let opened = false;
+  function enter() {
+    if (opened) return;
+    opened = true;
+    try { sessionStorage.setItem(sessionKey, '1'); } catch {}
+    $('#gate').hidden = true;
+    $('#player').hidden = false;
+    init();
+  }
+  $('#enter').onclick = enter;
+  let accepted = false;
+  try { accepted = sessionStorage.getItem(sessionKey) === '1'; } catch {}
+  if (accepted) enter();
+
+  function init() {
+    const body = document.body, art = $('#art');
+    const portrait = matchMedia('(max-width:740px) and (min-height:531px), (max-width:519px)');
+    function placeTabs() {
+      if (portrait.matches) $('footer').append($('.scenes'));
+      else $('header').insertBefore($('.scenes'), $('.extras'));
+    }
+    placeTabs();
+    portrait.addEventListener('change',placeTabs);
+    const notice = $('#notice'), seek = $('#seek'), toggle = $('#toggle'), speed = $('#speed');
+    const dialog = $('dialog'), full = $('#fullscreen');
+    const tabs = [...document.querySelectorAll('[data-scene]')];
+    const takes = [...document.querySelectorAll('[data-variant]')];
+
+  const base = '/downloads/erotest/';
+  let entries=[], scene=0, take=0, seq=0, objectURL, timer, wide=false, loading;
+  let play=!matchMedia('(prefers-reduced-motion: reduce)').matches, dragging=false;
+  const pressed=(node,v)=>node.setAttribute('aria-pressed',String(v));
+  const report=text=>{notice.hidden=!text; notice.textContent=text;};
+  const active=()=>entries[scene]?.takes[take];
+  const canPlay=()=>play && !dialog.open && !document.hidden && !dragging;
+  function sync(){
+    const label=play?'Pause':'Play';
+    toggle.title=label+' (Space)';
+    toggle.setAttribute('aria-label',label);
+    $('#toggle use').setAttribute('href',play?'#pause':'#play');
+    art.setAttribute('aria-label',label+' '+(entries[scene]?.name||'scene'));
+  }
+  async function playback() {
+    sync();
+    if(!art.hasAttribute('src'))return;
+    if(!canPlay()){art.pause();return}
+    try{await art.play()}
+    catch(e){if(e.name!=='AbortError'){play=false;sync()}}
+  }
+  function update(){
+    const t=art.currentTime||0, len=art.duration||1, q=Math.round(t*10000/len);
+    if(!dragging)seek.value=q;
+    seek.style.setProperty('--pos',q/100+'%');
+    $('#elapsed').textContent=t.toFixed(2);
+  }
+  function paint(){update();if(!art.paused)raf=requestAnimationFrame(paint)}
+  let raf;
+  art.onplaying=()=>{cancelAnimationFrame(raf);paint()};
+  art.onseeked=update;
+  art.onloadeddata=()=>{report('');$('#length').textContent=art.duration.toFixed(2);art.playbackRate=+speed.value;update();playback()};
+  art.onerror=()=>{if(art.hasAttribute('src'))report('Video unavailable. Tap the scene tab to retry.')};
+  async function select(i,v=0){
+    if(!entries[i])return;
+    const n=++seq;
+    scene=i;take=v;
+    body.dataset.index=i;
+    tabs.forEach((b,j)=>pressed(b,j===scene));
+    takes.forEach((b,j)=>{pressed(b,j===take);b.querySelector('span').textContent=entries[i].takes[j].name});
+    report('Loading…');sync();
+    loading?.abort();
+    loading=new AbortController();
+    art.pause();
+    art.removeAttribute('src');art.load();
+    if(objectURL)URL.revokeObjectURL(objectURL);
+    try{
+      const file=active().file;
+      if(!/^[a-z0-9-]+\.mp4$/.test(file))throw Error();
+      const response=await fetch(base+file,{signal:loading.signal,cache:'no-store'});
+      if(!response.ok)throw Error();
+      const blob=await response.blob();
+      if(n!==seq)return;
+      objectURL=URL.createObjectURL(blob.slice(0,blob.size,'video/mp4'));
+      art.src=objectURL;
+      art.muted=true;
+      art.load();
+      playback();
+    }catch{if(n===seq)report('Unable to load. Tap the scene tab to retry.')}
+  }
+  const playPause=()=>{play=!play;playback()};
+  function step(direction,shift){
+    if(!art.duration)return;
+    play=false;playback();
+    art.currentTime=(art.duration+art.currentTime+direction*(shift?.5:1/30))%art.duration;
+  }
+  function controls() {
+      body.classList.remove('quiet');
+      clearTimeout(timer);
+      if (wide) timer = setTimeout(() => {
+        const keyboardFocus = document.querySelector('header :focus-visible, footer :focus-visible');
+        if (!dragging && !dialog.open && !keyboardFocus) body.classList.add('quiet');
+      }, 2000);
+    }
+    function display() {
+      const isFull = !!document.fullscreenElement;
+      wide = isFull || $('#wide').getAttribute('aria-pressed') === 'true';
+      body.classList.toggle('wide', wide);
+      full.title = isFull ? 'Exit full screen (F)' : 'Full screen (F)';
+      full.setAttribute('aria-label', isFull ? 'Exit full screen' : 'Full screen');
+      $('#fullscreen use').setAttribute('href', isFull ? '#collapse' : '#expand');
+      controls();
+    }
+    async function fullscreen() {
+      if (!document.fullscreenEnabled) return theatre();
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else await document.documentElement.requestFullscreen();
+      } catch { theatre(); }
+    }
+    function theatre() {
+      pressed($('#wide'), !wide);
+      if (document.fullscreenElement) document.exitFullscreen();
+      display();
+    }
+
+    tabs.forEach((el,i) => el.onclick = () => select(i));
+    takes.forEach((el,i) => el.onclick = () => select(scene, i));
+    $('#back').onclick = () => step(-1);
+    $('#next').onclick = () => step(1);
+    toggle.onclick = playPause;
+    art.onclick = event => {
+      if (wide && (event.pointerType === 'touch' || matchMedia('(pointer:coarse)').matches)) controls();
+      else playPause();
+    };
+
+  seek.onpointerdown=()=>{dragging=true;playback()};
+  function release(){if(dragging){dragging=false;playback();controls()}}
+  window.addEventListener('pointerup',release);
+  window.addEventListener('pointercancel',release);
+  window.addEventListener('blur',release);
+  seek.oninput=()=>{if(art.duration){art.currentTime=+seek.value*art.duration/10000;update()}};
+  speed.onchange=()=>{art.playbackRate=+speed.value;$('.rate span').textContent=speed.selectedOptions[0].textContent};
+  $('#wide').onclick = theatre;
+    full.onclick = fullscreen;
+    if (!document.fullscreenEnabled) full.hidden = true;
+    document.onfullscreenchange = display;
+    document.onvisibilitychange = playback;
+    const help = () => { dialog.showModal(); playback(); };
+    $('#help').onclick = help;
+    $('dialog button').onclick = () => dialog.close();
+    dialog.onclose = () => { playback(); controls(); };
+    document.addEventListener('pointermove', controls, {passive:true});
+    document.addEventListener('pointerdown', e => {
+      // Reveal hidden controls on the click after a touch. Avoid triggering
+      // an invisible button that happened to be beneath that same finger.
+      if (!body.classList.contains('quiet') || e.pointerType !== 'touch') controls();
+    }, {passive:true});
+    $('#stage').addEventListener('click', e => {
+      if (wide && e.target === $('#stage')) controls();
+    });
+    document.addEventListener('focusin', controls);
+    document.addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || dialog.open || e.target === speed) return;
+      controls();
+      const key = e.key.toLowerCase();
+      if (e.repeat && !key.startsWith('arrow')) {
+        if (key === ' ') e.preventDefault();
+        return;
+      }
+      if (key === ' ' || (e.target === art && key === 'enter')) playPause();
+      else if (key === 'arrowright') step(1,e.shiftKey);
+      else if (key === 'arrowleft') step(-1,e.shiftKey);
+      else if (key === '1' || key === '2' || key === '3') select(+key - 1);
+      else if (key === 'v') select(scene,1-take);
+      else if (key === 't') theatre();
+      else if (key === 'f') fullscreen();
+      else if (key === 'escape' && wide) theatre();
+      else if (key === '?') help();
+      else return;
+      e.preventDefault();
+    });
+
+  async function refresh(){
+    try{
+      const response=await fetch(base+'playlist.json',{cache:'no-store'});
+      if(!response.ok)throw Error();
+      const list=await response.json();
+      if(!list.length)throw Error();
+      const before=active()?.file;
+      entries=list;
+      tabs.forEach((tab,i)=>{tab.hidden=!entries[i]});
+      if(!before||before!==active()?.file)select(entries[scene]?scene:0,take);
+    }catch{if(!entries.length)report('Gallery offline. Reload to retry.')}
+  }
+  refresh();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});
+  }
+})();
+</script>
+</body>
+</html>
