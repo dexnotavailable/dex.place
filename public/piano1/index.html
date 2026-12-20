@@ -2332,7 +2332,7 @@ function isMX100R() {
 }
 
 function useModxOut() {
-  if (_wantMirror || state.mirrorFollower) return false;
+  if (state.mirrorFollower) return false;
   return !!(state.modxAudioOut && state.bridgeConnected && state.bridgeMidiOut && bridgeWs && bridgeWs.readyState === WebSocket.OPEN);
 }
 
@@ -2376,7 +2376,7 @@ function sendModxOutCC(cc, val, delaySec = 0) {
 }
 
 function sendModxPanic() {
-  if (state.mirrorFollower || _wantMirror) return;
+  if (state.mirrorFollower) return;
   if (bridgeWs && bridgeWs.readyState === WebSocket.OPEN) {
     try { bridgeWs.send(JSON.stringify({ t: 'out_panic' })); } catch {}
   }
@@ -4477,6 +4477,7 @@ function clearTriggers() {
 }
 
 function jumpToBeat(b) {
+  detachMirrorForLocalControl();
   state.scrollAnim = null;
   state.lastMissInfo = null;
   state.beat = Math.max(0, Math.min(SONG.totalBeats - 0.01, b));
@@ -4763,6 +4764,7 @@ function handleUserNoteOff(midi, fromMidi = false) {
 // schedule notes; animation frames call the same pumps (whichever comes first) and then only draw.
 const AUDIO_PUMP_MS = 25;
 const PAUSE_AFTER_ABSENCE_SEC = 2.5; // longer gap than this (frozen hidden tab, debugger) = pause, not jump
+let _pumpDirty = false;
 
 function learnFlowPump(nowMs) {
   if (!(state.waitMode && state.learnFlowing && state.learnFlowTarget !== null)) return;
@@ -4772,7 +4774,9 @@ function learnFlowPump(nowMs) {
   // Soft catch-up if player hit early before roll finished traveling, otherwise steady live adaptive BPM!
   const catchingUp = state.beat < state.learnBackingCursor - 0.04;
   const effBpm = catchingUp ? Math.min(240, state.adaptiveBpm * 2.4) : state.adaptiveBpm;
+  const prevBeat = state.beat;
   state.beat = Math.min(state.learnFlowTarget, state.beat + fdt * (effBpm / 60));
+  if (state.beat !== prevBeat) _pumpDirty = true;
 
   // Schedule in-between backing-hand notes (strictly before learnFlowTarget) a little ahead with exact
   // delays, so they land in rhythm instead of whenever the page happens to pass them.
@@ -4787,6 +4791,7 @@ function learnFlowPump(nowMs) {
   if (state.beat >= state.learnFlowTarget - 0.0005) {
     state.beat = state.learnFlowTarget;
     stopLearnFlow();
+    _pumpDirty = true;
     broadcastMirrorSync('tick');
   }
 }
@@ -4862,16 +4867,22 @@ function songPump(nowMs) {
 
 function tick(now) {
   requestAnimationFrame(tick);
+  const nowMs = performance.now();
 
   // 1. Always service Live-BPM Learn Flow, silky scroll glide & lightweight flash expiry even when auto-play is paused!
   let needRedraw = false;
+  if (_pumpDirty) {
+    _pumpDirty = false;
+    needRedraw = true;
+  }
   if (state.waitMode && state.learnFlowing && state.learnFlowTarget !== null) {
-    learnFlowPump(performance.now());
+    learnFlowPump(nowMs);
+    if (_pumpDirty) _pumpDirty = false;
     needRedraw = true;
   }
   if (state.scrollAnim) {
     const a = state.scrollAnim;
-    const t = Math.min(1, (now - a.startMs) / a.durMs);
+    const t = Math.min(1, (nowMs - a.startMs) / a.durMs);
     const ease = 1 - Math.pow(1 - t, 3); // crisp cubic ease-out
     state.beat = a.from + (a.to - a.from) * ease;
     if (t >= 1) {
@@ -4882,14 +4893,14 @@ function tick(now) {
   }
   // Expire partial chord cleanly once the chord timing window passes (no stale half-collected chords!)
   if (state.waitMode && state.learnStep && state.chordWindowMs > 0 && state.learnStep.windowStartMs > 0) {
-    if ((now - state.learnStep.windowStartMs) > state.chordWindowMs) {
+    if ((nowMs - state.learnStep.windowStartMs) > state.chordWindowMs) {
       resetPartialChord(state.learnStep);
       needRedraw = true;
     }
   }
   // Drive smooth 60fps fade-out and exact expiry of the 0.5s Memory Mode bar flash!
   if (state.memoryMode && state.memoryFlashUntil > 0) {
-    if (now >= state.memoryFlashUntil) {
+    if (nowMs >= state.memoryFlashUntil) {
       state.memoryFlashUntil = 0;
       needRedraw = true;
     } else {
@@ -4899,16 +4910,16 @@ function tick(now) {
   if (state.wrongKeys.size > 0) {
     let expired = false;
     for (const [m, exp] of state.wrongKeys) {
-      if (now >= exp) { state.wrongKeys.delete(m); expired = true; }
+      if (nowMs >= exp) { state.wrongKeys.delete(m); expired = true; }
     }
     if (expired) needRedraw = true;
     else needRedraw = true; // smooth wrong-lane fade animation while active!
   }
-  if (state.wrongFlashUntil > 0 && now >= state.wrongFlashUntil) {
+  if (state.wrongFlashUntil > 0 && nowMs >= state.wrongFlashUntil) {
     state.wrongFlashUntil = 0;
     needRedraw = true;
   }
-  if (state.lastMissInfo && now >= state.lastMissInfo.untilMs) {
+  if (state.lastMissInfo && nowMs >= state.lastMissInfo.untilMs) {
     state.lastMissInfo = null;
     needRedraw = true;
   }
@@ -4990,6 +5001,7 @@ async function setPlaying(val, releaseOutput = true) {
     return;
   }
 
+  if (val) detachMirrorForLocalControl();
   if (val && state.waitMode) {
     // Pressing Play smoothly exits Learn Mode so normal playback runs freely
     setLearnMode(false);
@@ -5078,8 +5090,18 @@ function buildMirrorSnapshot(reason = 'nav') {
   };
 }
 
+function detachMirrorForLocalControl() {
+  if (_applyingMirrorSync) return;
+  if (state.mirrorFollower) {
+    state.mirrorDetached = true;
+    state.mirrorFollower = false;
+    updateMidiBadgeUI();
+  }
+}
+
 function broadcastMirrorSync(reason = 'nav') {
-  if (_wantMirror || state.mirrorFollower || _applyingMirrorSync) return;
+  if (_forceMirror || state.mirrorFollower || _applyingMirrorSync) return;
+  if (_wantMirror && !state.mirrorDetached) return;
   if (!bridgeWs || bridgeWs.readyState !== WebSocket.OPEN) return;
   try { bridgeWs.send(JSON.stringify(buildMirrorSnapshot(reason))); } catch {}
 }
@@ -5278,7 +5300,7 @@ function toggleMirrorAttach() {
 
 // Leader periodic playhead sync (keeps smooth playback & live flow tightly locked across mirror tabs!)
 setInterval(() => {
-  if (!_wantMirror && !state.mirrorFollower && (state.playing || state.learnFlowing)) {
+  if (!_forceMirror && !state.mirrorFollower && (!_wantMirror || state.mirrorDetached) && (state.playing || state.learnFlowing)) {
     broadcastMirrorSync('tick');
   }
 }, 250);
@@ -5367,6 +5389,7 @@ function rearmStage() {
 }
 
 function enterConcertMode() {
+  detachMirrorForLocalControl();
   // If already enjoying Concert playback, pause cleanly; otherwise configure full 100% Concert + Band and play!
   const alreadyConcert = state.playing && !state.waitMode && state.speedPct === 100 && state.tier === 3 && state.handMode === 'both';
   if (alreadyConcert) {
@@ -5380,7 +5403,7 @@ function enterConcertMode() {
   if (state.speedPct !== 100) setSpeed(100);
   if (!state.pedalOn) togglePedal();
   if (state.rubatoMode !== 'subtle') setRubatoMode('subtle');
-  if (state.bridgeConnected && state.bridgeMidiOut && !_wantMirror) {
+  if (state.bridgeConnected && state.bridgeMidiOut && !state.mirrorFollower) {
     state.modxAudioOut = true;
     updateMidiBadgeUI();
   }
@@ -5391,10 +5414,11 @@ function enterConcertMode() {
 }
 
 function enterSoloPianoMode() {
+  detachMirrorForLocalControl();
   if (canControlStage() && stageStatus && stageStatus.enabled) {
     setStageEnabled(false);
   }
-  if (state.bridgeConnected && state.bridgeMidiOut && !_wantMirror) {
+  if (state.bridgeConnected && state.bridgeMidiOut && !state.mirrorFollower) {
     state.modxAudioOut = true;
     updateMidiBadgeUI();
   }
@@ -5541,7 +5565,7 @@ function updateMidiBadgeUI() {
     const active = useModxOut();
     outBtn.classList.toggle('active', active);
     const l = outBtn.querySelector('.lbl');
-    if (l) l.textContent = _wantMirror ? 'Mirror · MIDI off' : !state.modxAudioOut ? 'Browser Piano'
+    if (l) l.textContent = state.mirrorFollower ? 'Mirror · MIDI off' : !state.modxAudioOut ? 'Browser Piano'
       : isMX100R() ? 'MX100R · MOTU M4' : state.bridgeMidiOut ? 'MODX8 Sound' : 'MODX8 (Waiting)';
   }
   if (thruBtn) {
@@ -5677,7 +5701,7 @@ function connectMidiBridge(autoRetry = false) {
       if (previousMX !== isMX100R()) {
         // An output change must not start a song on a different instrument.
         state.modxPedalIdx = null;
-        if (!_wantMirror && state.modxAudioOut) {
+        if (!state.mirrorFollower && state.modxAudioOut) {
           if (state.playing) setPlaying(false, false);
           else { ++playReqSeq; syncPlayButtons(); }
         }
@@ -5704,7 +5728,7 @@ function connectMidiBridge(autoRetry = false) {
 
   ws.onerror = () => {};
   ws.onclose = () => {
-    if (isMX100R() && !_wantMirror && state.modxAudioOut && state.playing) setPlaying(false);
+    if (isMX100R() && !state.mirrorFollower && state.modxAudioOut && state.playing) setPlaying(false);
     if (bridgeWs === ws) bridgeWs = null;
     if (bridgePingTimer) { clearInterval(bridgePingTimer); bridgePingTimer = null; }
     state.bridgeConnected = false;
@@ -5881,6 +5905,7 @@ function setZoom(z) {
 }
 
 function setHand(h) {
+  detachMirrorForLocalControl();
   state.handMode = h;
   document.getElementById('handBothBtn').classList.toggle('active', h === 'both');
   document.getElementById('handRhBtn').classList.toggle('active', h === 'rh');
@@ -5921,6 +5946,7 @@ function syncLearnMemButtons() {
 }
 
 function setLearnMode(on, asMemory = false) {
+  detachMirrorForLocalControl();
   state.waitMode = !!on;
   state.memoryMode = !!(on && asMemory);
   syncLearnMemButtons();
