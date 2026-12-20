@@ -587,6 +587,256 @@
     align-items: center;
     gap: 6px;
   }
+  .hud-badge.stage-pill.following {
+    border-color: rgba(120, 220, 160, 0.45);
+    color: #bff3d2;
+    background: rgba(10, 30, 20, 0.80);
+  }
+  .hud-badge.stage-pill.lost {
+    border-color: rgba(235, 192, 102, 0.45);
+    color: #f6dca0;
+  }
+  .stage-info { display: block; color: var(--muted); font-family: var(--font-mono); font-size: 10.5px; margin-top: 2px; }
+  /* === MODX8 STAGE BAND FLOATING CONSOLE PILL === */
+  .hud-band-bar {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 6px 3px 5px;
+    border-radius: 999px;
+    background: rgba(8, 12, 20, 0.82);
+    backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .hud-band-bar.band-on {
+    border-color: rgba(110, 231, 167, 0.36);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.5), 0 0 18px rgba(74, 222, 154, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .hud-band-bar.band-blocked {
+    border-color: rgba(235, 192, 102, 0.28);
+    opacity: 0.86;
+  }
+  .hud-band-bar .band-sep {
+    width: 1px;
+    height: 14px;
+    background: rgba(255, 255, 255, 0.10);
+    margin: 0 2px;
+  }
+  .band-chip {
+    appearance: none;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--muted);
+    font-family: var(--font-ui);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    padding: 3px 8px;
+    border-radius: 999px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, transform 0.1s ease;
+    white-space: nowrap;
+  }
+  .band-chip:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.10);
+    color: var(--ink);
+  }
+  .band-chip:active:not(:disabled) { transform: scale(0.96); }
+  .band-chip:disabled { cursor: default; }
+  .band-chip .band-led {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.24);
+    transition: background 0.16s ease, box-shadow 0.16s ease;
+  }
+  .band-chip.band-master.on {
+    background: rgba(58, 196, 130, 0.18);
+    border-color: rgba(110, 231, 167, 0.45);
+    color: #c9fae0;
+  }
+  .band-chip.band-master.on .band-led {
+    background: #5ef2a8;
+    box-shadow: 0 0 8px rgba(94, 242, 168, 0.85);
+  }
+  .band-chip.part-bass.on {
+    color: #f6caa0;
+    background: rgba(245, 154, 78, 0.12);
+    border-color: rgba(245, 154, 78, 0.26);
+  }
+  .hud-band-bar.band-on .band-chip.part-bass.on {
+    background: rgba(245, 154, 78, 0.22);
+    border-color: rgba(245, 169, 98, 0.52);
+    color: #ffdcb8;
+  }
+  .band-chip.part-drums.on {
+    color: #f2d99b;
+    background: rgba(235, 192, 102, 0.12);
+    border-color: rgba(235, 192, 102, 0.26);
+  }
+  .hud-band-bar.band-on .band-chip.part-drums.on {
+    background: rgba(235, 192, 102, 0.22);
+    border-color: rgba(235, 192, 102, 0.52);
+    color: #ffecbe;
+  }
+  .band-chip.part-strings.on {
+    color: #b7e6ff;
+    background: rgba(62, 198, 255, 0.12);
+    border-color: rgba(62, 198, 255, 0.26);
+  }
+  .hud-band-bar.band-on .band-chip.part-strings.on {
+    background: rgba(62, 198, 255, 0.22);
+    border-color: rgba(110, 215, 255, 0.52);
+    color: #d9f3ff;
+  }
+  .band-chip.part-muted {
+    opacity: 0.42;
+    text-decoration: line-through;
+    text-decoration-color: rgba(255, 255, 255, 0.35);
+  }
+  .band-state {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    padding: 2px 6px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.14s ease, background 0.14s ease;
+  }
+  .band-state:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+  .band-state.following { color: #9ff5c8; }
+  .band-state.armed { color: #8ad8ff; }
+  .band-state.lost { color: #f6dca0; }
+  .band-rearm {
+    appearance: none;
+    border: 1px solid rgba(235, 192, 102, 0.45);
+    background: rgba(235, 192, 102, 0.16);
+    color: #ffe8b0;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .band-rearm:hover { background: rgba(235, 192, 102, 0.28); }
+  .hud-band-bar.readonly .band-chip { opacity: 0.85; }
+  /* === DRAWER MODX8 BAND MIXER & QUICK MODES === */
+  .quick-modes-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .quick-mode-btn {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--ink-soft);
+    border-radius: 10px;
+    padding: 8px 8px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+  }
+  .quick-mode-btn:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.18); color: var(--ink); }
+  .quick-mode-btn:active { transform: scale(0.98); }
+  .quick-mode-btn strong { font-size: 11.5px; font-weight: 650; color: var(--ink); }
+  .quick-mode-btn small { font-size: 10px; color: var(--muted); line-height: 1.25; }
+  .quick-mode-btn.qm-concert { border-color: rgba(235, 192, 102, 0.34); background: rgba(235, 192, 102, 0.09); }
+  .quick-mode-btn.qm-concert strong { color: #fce3a6; }
+  .quick-mode-btn.qm-panic { border-color: rgba(239, 106, 86, 0.28); }
+  .quick-mode-btn.qm-panic strong { color: #ffb9ad; }
+  .stage-mixer-card {
+    margin-top: 8px;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(4, 7, 13, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .stage-mixer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .stage-mixer-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .stage-ch-row {
+    display: grid;
+    grid-template-columns: 88px 1fr 30px 28px;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.025);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+  }
+  .stage-ch-row.muted { opacity: 0.5; }
+  .stage-ch-toggle {
+    appearance: none;
+    border: 1px solid var(--hairline);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ink-soft);
+    border-radius: 7px;
+    padding: 4px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    justify-content: flex-start;
+  }
+  .stage-ch-toggle .led { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.22); flex-shrink: 0; }
+  .stage-ch-toggle.active.ch-bass { border-color: rgba(245, 169, 98, 0.45); background: rgba(245, 154, 78, 0.16); color: #ffd9b3; }
+  .stage-ch-toggle.active.ch-bass .led { background: #f5a962; box-shadow: 0 0 7px rgba(245, 169, 98, 0.8); }
+  .stage-ch-toggle.active.ch-drums { border-color: rgba(235, 192, 102, 0.45); background: rgba(235, 192, 102, 0.16); color: #ffecbe; }
+  .stage-ch-toggle.active.ch-drums .led { background: #ebc066; box-shadow: 0 0 7px rgba(235, 192, 102, 0.8); }
+  .stage-ch-toggle.active.ch-strings { border-color: rgba(110, 215, 255, 0.45); background: rgba(62, 198, 255, 0.16); color: #d6f1ff; }
+  .stage-ch-toggle.active.ch-strings .led { background: #6ed7ff; box-shadow: 0 0 7px rgba(110, 215, 255, 0.8); }
+  .stage-ch-slider { width: 100%; accent-color: var(--rh); cursor: pointer; }
+  .stage-ch-val { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .stage-ch-probe {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--ink-soft);
+    border-radius: 6px;
+    height: 24px;
+    width: 26px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .stage-ch-probe:hover { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
+  @media (max-width: 1120px) {
+    .hud-band-bar .band-state { display: none; }
+  }
+  @media (max-width: 760px) {
+    .hud-band-bar .part-bass, .hud-band-bar .part-drums, .hud-band-bar .part-strings, .hud-band-bar .band-sep { display: none; }
+  }
   .hud-badge.pedal-on {
     border-color: rgba(62,198,255,0.34);
     color: var(--rh-hi);
@@ -1188,6 +1438,17 @@
             <button id="hudCalibBtn" class="hud-chip-btn gold" title="Tap then press physical Middle C (C4) on your keyboard to auto-sync transpose">Sync C4</button>
           </div>
           <div id="hudPedal" class="hud-badge">Pedal</div>
+          <div id="hudBandBar" class="hud-band-bar" style="display:none" aria-label="MODX8 Stage Band controls">
+            <button id="hudBandMaster" class="band-chip band-master" type="button" title="Toggle MODX8 Stage Band (Parts 5–7) on/off (hotkey B)">
+              <span class="band-led"></span><span>Band</span>
+            </button>
+            <span class="band-sep"></span>
+            <button id="hudPartBass" class="band-chip part-bass on" type="button" data-stage-part="bass" title="Toggle Bass (MODX Part 5 · Prec Flat Wound)">Bass</button>
+            <button id="hudPartDrums" class="band-chip part-drums on" type="button" data-stage-part="drums" title="Toggle Drums (MODX Part 6 · Real Drums Kit)">Drums</button>
+            <button id="hudPartStrings" class="band-chip part-strings on" type="button" data-stage-part="strings" title="Toggle Strings &amp; Melody (MODX Part 7 · Ballad Strings)">Strings</button>
+            <span id="hudStage" class="band-state" title="Stage band status — click to open MODX8 Band Mixer">Off</span>
+            <button id="hudStageRearm" class="band-rearm" type="button" style="display:none" title="Re-arm follower to current bar">Re-arm</button>
+          </div>
         </div>
       </div>
 
@@ -1222,6 +1483,10 @@
       <button id="memBtn" class="btn" title="Memory Mode: flashes each bar for 0.5s, then hides notes so you recall from memory (E · F to re-flash)">
         <span class="led"></span>
         <span>Memory</span>
+      </button>
+      <button id="concertBtn" class="btn dock-desktop-only" title="Concert Listen Mode: 100% tempo (125 bpm), Both Hands, Full, Stage Band ON, Loop Off — sit back and enjoy on MODX8 (hotkey C)">
+        <span class="led"></span>
+        <span>Concert</span>
       </button>
       <button id="loopBtnMob" class="btn cycler dock-mobile-only" title="Toggle section loop">Loop</button>
     </div>
@@ -1297,6 +1562,126 @@
     <button id="closeDrawerBtn" class="btn">Close</button>
   </div>
   <div class="drawer-body">
+    <!-- Yamaha MODX8 · Band Mixer, Concert Mode & MIDI Coordination (top of drawer for fast studio access!) -->
+    <div id="drawerModxSection" class="drawer-section">
+      <h3>Yamaha MODX8 · Band Mixer &amp; Coordination</h3>
+      <div class="drawer-box">
+        <div class="quick-modes-grid">
+          <button id="qmConcertBtn" class="quick-mode-btn qm-concert" type="button" title="100% speed, Both Hands, Full, Subtle Rubato, Loop Off, Band ON &amp; Play (hotkey C)">
+            <strong>Concert 100%</strong>
+            <small>Full song + Band</small>
+          </button>
+          <button id="qmSoloBtn" class="quick-mode-btn" type="button" title="Mute Stage Band (Parts 5–7) for clean solo piano practice on MODX8">
+            <strong>Solo Piano</strong>
+            <small>Band off · Piano</small>
+          </button>
+          <button id="qmPanicBtn" class="quick-mode-btn qm-panic" type="button" title="Send immediate All Notes Off to MODX8 / MX100R">
+            <strong>Silence / Panic</strong>
+            <small>Stop stuck notes</small>
+          </button>
+        </div>
+        <div id="midiStatusText" style="color:var(--muted);font-size:12px">No MIDI device connected yet. Plug MODX8 via USB or run the local loopback MIDI bridge.</div>
+        <div class="row" style="margin-top:6px">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="connectMidiBtn" class="btn primary">Web MIDI</button>
+            <button id="connectBridgeBtn" class="btn">Local Bridge</button>
+            <button id="calibC4Btn" class="btn gold-active" title="Tap then press physical Middle C (C4) on your keyboard">Sync C4</button>
+          </div>
+          <span id="lastMidiNote" style="font-size:12px;color:var(--ok);font-variant-numeric:tabular-nums">Last key: —</span>
+        </div>
+
+        <!-- MODX8 Stage Band Mixer (Parts 5-7: Bass / Drums / Strings) -->
+        <div class="stage-mixer-card" id="stageMixerCard">
+          <div class="stage-mixer-head">
+            <div>
+              <strong style="font-size:12.5px">Stage Band (MODX Parts 5&ndash;7)</strong>
+              <small id="stageInfo" class="stage-info">Needs the MODX bridge.</small>
+            </div>
+            <div class="stage-mixer-actions">
+              <button id="drawerStageBtn" class="btn" type="button" disabled title="Toggle Stage Band on/off (hotkey B)"><span class="led"></span><span class="lbl">Layers Off</span></button>
+              <button id="drawerStageRearmBtn" class="btn" type="button" disabled title="Re-arm score follower to current bar">Re-arm</button>
+              <button id="drawerStageResetMixBtn" class="btn" type="button" disabled title="Restore default band mix balance">Reset Mix</button>
+            </div>
+          </div>
+          <div class="stage-ch-row muted" id="stageRowBass">
+            <button id="drawerPartBassBtn" class="stage-ch-toggle ch-bass active" type="button" disabled data-stage-part="bass" title="Mute/unmute Bass (MODX Part 5 · Ch 5)">
+              <span class="led"></span><span>Bass · 5</span>
+            </button>
+            <input id="stageVolBass" class="stage-ch-slider" type="range" min="0" max="127" value="50" disabled data-stage-vol="bass" title="Live MODX Part 5 CC7 Volume">
+            <span id="stageVolBassVal" class="stage-ch-val">50</span>
+            <button class="stage-ch-probe" type="button" disabled data-stage-probe="bass" title="Audition Bass (Part 5 · E2)">♪</button>
+          </div>
+          <div class="stage-ch-row muted" id="stageRowDrums">
+            <button id="drawerPartDrumsBtn" class="stage-ch-toggle ch-drums active" type="button" disabled data-stage-part="drums" title="Mute/unmute Drums (MODX Part 6 · Ch 6)">
+              <span class="led"></span><span>Drums · 6</span>
+            </button>
+            <input id="stageVolDrums" class="stage-ch-slider" type="range" min="0" max="127" value="88" disabled data-stage-vol="drums" title="Live MODX Part 6 CC7 Volume">
+            <span id="stageVolDrumsVal" class="stage-ch-val">88</span>
+            <button class="stage-ch-probe" type="button" disabled data-stage-probe="drums" title="Audition Drums (Part 6 · Kick)">♪</button>
+          </div>
+          <div class="stage-ch-row muted" id="stageRowStrings">
+            <button id="drawerPartStringsBtn" class="stage-ch-toggle ch-strings active" type="button" disabled data-stage-part="strings" title="Mute/unmute Strings &amp; Melody (MODX Part 7 · Ch 7)">
+              <span class="led"></span><span>Strings · 7</span>
+            </button>
+            <input id="stageVolStrings" class="stage-ch-slider" type="range" min="0" max="127" value="76" disabled data-stage-vol="strings" title="Live MODX Part 7 CC7 Volume">
+            <span id="stageVolStringsVal" class="stage-ch-val">76</span>
+            <button class="stage-ch-probe" type="button" disabled data-stage-probe="strings" title="Audition Strings (Part 7 · E4)">♪</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <div><strong>Play Backing &amp; Song on MODX8</strong><small>Routes backing hand &amp; playback straight into your MODX8's current sound (auto-matches active parts)</small></div>
+          <button id="drawerModxOutBtn" class="btn active"><span class="led"></span><span class="lbl">MODX8 Sound</span></button>
+        </div>
+        <div class="row">
+          <div><strong>Local Control Soft-Thru</strong><small>Zero-latency key echo back to MODX8 when Local Control is OFF</small></div>
+          <button id="drawerSoftThruBtn" class="btn active"><span class="led"></span><span class="lbl">Soft-Thru On</span></button>
+        </div>
+        <div class="row">
+          <div><strong>Mute Browser Piano on MODX8</strong><small>Prevents double-piano echo when playing on your hardware keyboard</small></div>
+          <button id="drawerMidiMuteBtn" class="btn active">Auto-Mute On</button>
+        </div>
+        <div class="row">
+          <span style="font-size:12px;color:var(--muted)">MIDI input offset (<span id="midiOffsetVal">0</span>):</span>
+          <div class="seg">
+            <button data-moff="-5">-5</button>
+            <button data-moff="-4">-4</button>
+            <button data-moff="0" class="active">0</button>
+            <button data-moff="4">+4</button>
+            <button data-moff="5">+5</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><strong>Learn Rhythm Flow</strong><small>Live BPM flows in real rhythm &amp; plays the other hand between your notes at your average speed</small></div>
+          <div class="seg">
+            <button data-lflow="live" class="active rh-accent">Live BPM</button>
+            <button data-lflow="step">Instant Step</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><strong>Memory Flash Duration</strong><small>How long each bar flashes before fading out in Memory Mode (hotkey F to re-flash)</small></div>
+          <div class="seg">
+            <button data-mflash="500" class="active">0.5s</button>
+            <button data-mflash="900">0.9s</button>
+            <button data-mflash="1400">1.4s</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><strong>Chord Timing Window</strong><small>All notes of a chord must land within this window (prevents stale partial chords)</small></div>
+          <div class="seg">
+            <button data-cwin="100" class="active">100ms</button>
+            <button data-cwin="150">150ms</button>
+            <button data-cwin="220">220ms</button>
+            <button data-cwin="0">Off</button>
+          </div>
+        </div>
+        <div class="row">
+          <div><strong>Wrong Note Reset (Learn)</strong><small>Lightweight reset to the start of the current bar on a miss</small></div>
+          <button id="drawerMissResetBtn" class="btn wait-active">Reset: Bar</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Mobile & Quick Mode Switches -->
     <div class="drawer-section">
       <h3>Key, Difficulty &amp; View</h3>
@@ -1383,8 +1768,16 @@
           <input id="revSlider" type="range" min="0" max="100" step="5" value="35" style="width:155px">
         </div>
         <div class="row">
-          <div><strong>Grand Feel (Phrasing &amp; Rubato)</strong><small>Cantabile melody voicing, chord rolls &amp; cadence breaths</small></div>
+          <div><strong>Grand Feel (Phrasing)</strong><small>Cantabile melody voicing, section dynamics &amp; chord rolls</small></div>
           <button id="drawerExprBtn" class="btn active"><span class="led"></span><span class="lbl">Grand Feel</span></button>
+        </div>
+        <div class="row">
+          <div><strong>Tempo Rubato</strong><small>Steady keeps a locked pulse for practice &middot; Subtle adds gentle cadence breaths &middot; Full is the old phrase breathing</small></div>
+          <div class="seg">
+            <button data-rubato="off" class="active">Steady</button>
+            <button data-rubato="subtle">Subtle</button>
+            <button data-rubato="full">Full</button>
+          </div>
         </div>
         <div class="row">
           <div><strong>Sustain Pedal Simulation</strong><small>Syncopated legato damper clearing on chord changes</small></div>
@@ -1460,72 +1853,6 @@
         <div class="row">
           <div><strong>Biggest Dynamic Drops</strong><small>Intro (mf) → Hook (f) · Verses (mp) / Interlude (p) → Choruses (f/ff) · Bar 99 sub. pp → Bar 100 ff!</small></div>
           <button class="btn" data-jump="8,11,3,80">Bar 9 Drop</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Yamaha MODX8 / Web MIDI & Local Bridge -->
-    <div class="drawer-section">
-      <h3>Yamaha MODX8 · Learn Mode &amp; MIDI</h3>
-      <div class="drawer-box">
-        <div id="midiStatusText" style="color:var(--muted);font-size:12px">No MIDI device connected yet. Plug MODX8 via USB or run the local loopback MIDI bridge.</div>
-        <div class="row" style="margin-top:6px">
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button id="connectMidiBtn" class="btn primary">Web MIDI</button>
-            <button id="connectBridgeBtn" class="btn">Local Bridge</button>
-            <button id="calibC4Btn" class="btn gold-active" title="Tap then press physical Middle C (C4) on your keyboard">Sync C4</button>
-          </div>
-          <span id="lastMidiNote" style="font-size:12px;color:var(--ok);font-variant-numeric:tabular-nums">Last key: —</span>
-        </div>
-        <div class="row">
-          <div><strong>Learn Rhythm Flow</strong><small>Live BPM flows in real rhythm &amp; plays the other hand between your notes at your average speed</small></div>
-          <div class="seg">
-            <button data-lflow="live" class="active rh-accent">Live BPM</button>
-            <button data-lflow="step">Instant Step</button>
-          </div>
-        </div>
-        <div class="row">
-          <div><strong>Memory Flash Duration</strong><small>How long each bar flashes before fading out in Memory Mode (hotkey F to re-flash)</small></div>
-          <div class="seg">
-            <button data-mflash="500" class="active">0.5s</button>
-            <button data-mflash="900">0.9s</button>
-            <button data-mflash="1400">1.4s</button>
-          </div>
-        </div>
-        <div class="row">
-          <div><strong>Chord Timing Window</strong><small>All notes of a chord must land within this window (prevents stale partial chords)</small></div>
-          <div class="seg">
-            <button data-cwin="100" class="active">100ms</button>
-            <button data-cwin="150">150ms</button>
-            <button data-cwin="220">220ms</button>
-            <button data-cwin="0">Off</button>
-          </div>
-        </div>
-        <div class="row">
-          <div><strong>Wrong Note Reset (Learn)</strong><small>Lightweight reset to the start of the current bar on a miss</small></div>
-          <button id="drawerMissResetBtn" class="btn wait-active">Reset: Bar</button>
-        </div>
-        <div class="row">
-          <div><strong>Play Backing &amp; Song on MODX8</strong><small>Routes backing hand &amp; playback straight into your MODX8's current sound (auto-matches active parts)</small></div>
-          <button id="drawerModxOutBtn" class="btn active"><span class="led"></span><span class="lbl">MODX8 Sound</span></button>
-        </div>
-        <div class="row">
-          <div><strong>Local Control Soft-Thru</strong><small>Zero-latency key echo back to MODX8 when Local Control is OFF</small></div>
-          <button id="drawerSoftThruBtn" class="btn active"><span class="led"></span><span class="lbl">Soft-Thru On</span></button>
-        </div>
-        <div class="row">
-          <div><strong>Mute Browser Piano on MODX8</strong><small>Prevents double-piano echo when playing on your hardware keyboard</small></div>
-          <button id="drawerMidiMuteBtn" class="btn active">Auto-Mute On</button>
-        </div>
-        <div class="row">
-          <span style="font-size:12px;color:var(--muted)">MIDI input offset (<span id="midiOffsetVal">0</span>):</span>
-          <div class="seg">
-            <button data-moff="-5">-5</button>
-            <button data-moff="-4">-4</button>
-            <button data-moff="0" class="active">0</button>
-            <button data-moff="4">+4</button>
-            <button data-moff="5">+5</button>
-          </div>
         </div>
       </div>
     </div>
@@ -1679,8 +2006,13 @@ const state = {
   tier: 3,           // 1 | 2 | 3
   handMode: 'both',  // 'both' | 'rh' | 'lh'
   backingHand: true,
-  grandFeel: true,   // Cantabile voicing + chord rolls + continuous phrase rubato
+  grandFeel: true,   // Cantabile voicing + chord rolls (+ tempo rubato per rubatoMode)
+  // Tempo rubato: 'off' = steady practice pulse (only the written final ritardando), 'subtle' = gentle
+  // cadence breaths, 'full' = the original continuous phrase breathing. Steady by default: a practice
+  // reference has to keep time, and the old always-on wobble drifted ~80 ms off the beat inside a phrase.
+  rubatoMode: (() => { try { const v = localStorage.getItem('piano1_rubato'); return ['off', 'subtle', 'full'].includes(v) ? v : 'off'; } catch { return 'off'; } })(),
   pedalOn: true,     // Syncopated legato damper sustain pedal
+  modxPedalIdx: null, // MODX8 real-pedal scheduler cursor into MODX_PEDAL_EVENTS (null = resync on next frame)
   voiceMode: 'yamaha', // 'yamaha' (Concert Grand) | 'studio' (Sharp Studio) | 'felt' (Warm Felt)
   reverbMode: 'spatial',// 'spatial' (Stage) | 'film' (Hall) | 'room' (Studio) | 'dry'
   reverbPct: 35,     // 0..100 tasteful tight stage depth (default 35% = ~-10 dB wet-to-dry!)
@@ -1979,7 +2311,7 @@ function updateReverbMix() {
       const chs = state.bridgeChannels && state.bridgeChannels.length
         ? state.bridgeChannels.map(c => c + 1).join(',')
         : '1';
-      lbl.textContent = `MODX8 Sound · Ch ${chs}`;
+      lbl.textContent = `${isMX100R() ? 'MX100R' : 'MODX8 Sound'} · Ch ${chs}`;
       if (dot) { dot.classList.remove('loading'); dot.classList.add('live'); }
     } else if (sampleEngineReady) {
       const vName = state.voiceMode === 'yamaha' ? 'Steinway Grand' : (state.voiceMode === 'studio' ? 'Sharp Studio' : 'Warm Felt');
@@ -1995,22 +2327,31 @@ let mirrorEsRetryTimer = null;
 let _applyingMirrorSync = false;
 let _lastMirrorState = null;
 
+function isMX100R() {
+  return state.bridgeMidiOut && /^MX100R\b/i.test(state.bridgeOutDevice);
+}
+
 function useModxOut() {
-  if (state.mirrorFollower) return false;
+  if (_wantMirror || state.mirrorFollower) return false;
   return !!(state.modxAudioOut && state.bridgeConnected && state.bridgeMidiOut && bridgeWs && bridgeWs.readyState === WebSocket.OPEN);
 }
 
-function sendModxOutNote(midi, durSec, velocity, gainScale, delaySec, sustainSec, stacMode) {
+function sendModxOutNote(midi, durSec, velocity, gainScale, delaySec, sustainSec, stacMode, exactVel = null, stageBeat = null, stageSpb = null) {
   if (!useModxOut()) return false;
   // Align outgoing pitch with MODX8 hardware transpose offset so backing hand is 100% IN TUNE with live keys!
-  const outMidi = Math.max(21, Math.min(108, Math.round(midi - state.midiOffset)));
-  const velScale = Math.max(0.36, Math.min(1.12, gainScale));
-  const outVel = Math.max(22, Math.min(127, Math.round(velocity * velScale)));
+  // The MODX transpose calibration is local to that keyboard.
+  const outMidi = Math.max(21, Math.min(108, Math.round(midi - (isMX100R() ? 0 : state.midiOffset))));
+  // Song playback passes a MODX-profile velocity (modxVelocityFor); other callers keep the old mapping.
+  const outVel = exactVel !== null
+    ? Math.max(1, Math.min(127, Math.round(exactVel)))
+    : Math.max(22, Math.min(127, Math.round(velocity * Math.max(0.36, Math.min(1.12, gainScale)))));
   let holdSec = durSec;
   if (stacMode === 1) holdSec = Math.max(0.06, durSec * 0.90);
   else if (stacMode === 2) holdSec = Math.max(0.09, durSec * 0.92);
+  // Real MODX pedal is running: keys lift as written and the pedal does the sustaining (no double sustain).
+  else if (modxPedalLive()) holdSec = Math.max(0.05, Math.min(durSec, 8.0));
   else if (state.playing && state.pedalOn && sustainSec) holdSec = Math.max(durSec, Math.min(sustainSec, 4.5));
-  else holdSec = Math.max(0.11, Math.min(durSec, 2.8));
+  else holdSec = Math.max(0.11, Math.min(durSec, 8.0));
   try {
     bridgeWs.send(JSON.stringify({
       t: 'out_note',
@@ -2018,6 +2359,8 @@ function sendModxOutNote(midi, durSec, velocity, gainScale, delaySec, sustainSec
       v: outVel,
       dur: Math.round(holdSec * 1000),
       delay: Math.round(Math.max(0, delaySec * 1000)),
+      // Song beat of this note: the bridge fires the stage layers written for that beat when it sounds.
+      ...(stageBeat !== null ? { b: Math.round(stageBeat * 1000) / 1000, spb: Math.round(stageSpb * 10000) / 10000 } : {}),
     }));
     return true;
   } catch {
@@ -2036,6 +2379,116 @@ function sendModxPanic() {
   if (state.mirrorFollower || _wantMirror) return;
   if (bridgeWs && bridgeWs.readyState === WebSocket.OPEN) {
     try { bridgeWs.send(JSON.stringify({ t: 'out_panic' })); } catch {}
+  }
+}
+
+window.addEventListener('pagehide', () => {
+  if (useModxOut() && isMX100R() && (state.playing || state.modxPedalIdx !== null)) {
+    setPlaying(false);
+  }
+});
+
+// === MODX8 PLAYBACK PROFILE ===================================================================
+// Only used when song notes go out to the MODX8; the browser piano keeps its own rules.
+// The browser sampler treats gainScale as volume, but on the MODX velocity sets loudness AND tone, so
+// the old "velocity x gainScale" slammed choruses into 127 (93% of the Final Chorus) and sank quiet parts
+// into the muffled bottom (96% of the Interlude at <= 40). Here each note keeps the arrangement's own
+// shape, the section moves it up or down, soft limiters keep it in the MODX's musical range, and the
+// melody is lifted last so the limiter can never flatten it into the chords.
+// Stage intensity (r3): most sections sit 4-9 velocity higher (brighter MODX samples, so the piano leads
+// the stage layers), quiet sections leave the muffled bottom (none <= 48), chords and LH stay <= 116, and the
+// LH lift now goes in BEFORE the limiter so it can't out-shout the melody (Final Chorus LH sat at 117 over a
+// 114 melody; now 114 under 119). Melody peaks: in the loud sections a melody note the arrangement writes
+// hard (>= 118) on a downbeat or on a [6+] big hit gets +7 up to 127, so the brightest MODX samples ring out
+// about once a bar (Hook/choruses 124, Final 126); everything else stays <= 122.
+const MODX_VEL = {
+  center: 88, depthUp: 34, depthDown: 26, spread: 0.5, ref: 92, arc: 3,
+  kneeHi: 108, hiSlope: 0.35, kneeLo: 60, loSlope: 0.35,
+  melody: 6, backing: -12, ceil: 122, floor: 42,
+  leftHand: 8, // LH lift (before the limiter) so it holds its own against the stage layers (drums, bass, strings)
+  peakLift: 7, peakCeil: 127, peakFrom: 118, peakSp: 1.15, // melody peaks (see above)
+};
+// [6+] big hits: onsets where 6 or more notes are struck together (both hands).
+const MODX_BIG_HITS = (() => {
+  const c = new Map();
+  for (const a of SONG.notes) c.set(a[0], (c.get(a[0]) || 0) + 1);
+  return new Set([...c].filter(([, k]) => k >= 6).map(([b]) => b));
+})();
+function modxVelocityFor(n, role = 'lead') {
+  // The acoustic piano agent handles voicing and key response. Do not apply
+  // the MODX stage-layer boosts to the acoustic instrument.
+  if (isMX100R()) return Math.max(1, (state.grandFeel ? n.v : 88) - (role === 'backing' ? 12 : 0));
+  const bib = ((n.b % 4) + 4) % 4;
+  const sp = getSectionPower(n.m, bib);
+  let v = MODX_VEL.center + (sp >= 1 ? MODX_VEL.depthUp : MODX_VEL.depthDown) * Math.log2(Math.max(0.3, sp));
+  v += ((state.grandFeel ? n.v : 88) - MODX_VEL.ref) * MODX_VEL.spread;
+  if (state.grandFeel) {
+    // Gentle 4-bar phrase arc: lean into the middle of the phrase, relax into the cadence (+-3).
+    const p = (((n.b % 16) + 16) % 16) / 16;
+    v += MODX_VEL.arc * (2 * Math.sin(Math.PI * p) - 1);
+  }
+  if (role === 'backing') v += MODX_VEL.backing;
+  if (n.h === 0) v += MODX_VEL.leftHand;
+  if (v > MODX_VEL.kneeHi) v = MODX_VEL.kneeHi + (v - MODX_VEL.kneeHi) * MODX_VEL.hiSlope;
+  if (v < MODX_VEL.kneeLo) v = MODX_VEL.kneeLo - (MODX_VEL.kneeLo - v) * MODX_VEL.loSlope;
+  if (n.mel === 1) v += MODX_VEL.melody;
+  if (n.mel === 1 && sp >= MODX_VEL.peakSp && (state.grandFeel ? n.v : 88) >= MODX_VEL.peakFrom
+      && (bib === 0 || MODX_BIG_HITS.has(n.b))) {
+    return Math.max(MODX_VEL.floor, Math.min(MODX_VEL.peakCeil, Math.round(v + MODX_VEL.peakLift)));
+  }
+  return Math.max(MODX_VEL.floor, Math.min(MODX_VEL.ceil, Math.round(v)));
+}
+
+// Real sustain pedal on the MODX8. SONG.pedals ranges almost all butt up against each other, so each
+// boundary is a pedal CHANGE: lift exactly on the new harmony and re-press just after it, so the new
+// chord is caught and the old one is cleared (legato pedaling). Scheduled with the same lookahead as
+// the notes, so it never depends on frame timing (the old frame-timed lift missed some changes).
+const MODX_PEDAL_EVENTS = (() => {
+  const ev = [];
+  const P = SONG.pedals;
+  for (let i = 0; i < P.length; i++) {
+    const [p0, p1] = P[i];
+    const prevEnd = i > 0 ? P[i - 1][1] : -1;
+    ev.push({ b: p0, kind: Math.abs(prevEnd - p0) < 1e-6 ? 'change' : 'down' });
+    const nextStart = i + 1 < P.length ? P[i + 1][0] : Infinity;
+    if (Math.abs(nextStart - p1) > 1e-6) ev.push({ b: p1, kind: 'up' });
+  }
+  return ev.sort((a, b) => a.b - b.b);
+})();
+let _modxPedalSocket = null;
+
+function modxPedalDownAt(beat) {
+  const P = SONG.pedals;
+  let lo = 0, hi = P.length - 1, ans = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (P[mid][0] <= beat) { ans = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return ans >= 0 && beat < P[ans][1];
+}
+
+function modxPedalLive() {
+  return !!(state.playing && state.pedalOn && !state.waitMode && useModxOut());
+}
+
+function scheduleModxPedal(curBeat, horizonBeat, loopEndBeat, lagSec) {
+  if (!modxPedalLive()) return;
+  if (state.modxPedalIdx === null || _modxPedalSocket !== bridgeWs) {
+    // (Re)start after play / seek / loop wrap / reconnect: put the pedal where the music is right now.
+    sendModxOutCC(64, modxPedalDownAt(curBeat) ? 127 : 0, 0);
+    let i = 0;
+    while (i < MODX_PEDAL_EVENTS.length && MODX_PEDAL_EVENTS[i].b <= curBeat + 1e-6) i++;
+    state.modxPedalIdx = i;
+    _modxPedalSocket = bridgeWs;
+  }
+  const repressSec = Math.min(0.045, secondsBetweenBeats(curBeat, curBeat + 0.18));
+  while (state.modxPedalIdx < MODX_PEDAL_EVENTS.length) {
+    const ev = MODX_PEDAL_EVENTS[state.modxPedalIdx];
+    if (ev.b > horizonBeat || ev.b >= loopEndBeat) break;
+    state.modxPedalIdx++;
+    const at = Math.max(0, secondsBetweenBeats(curBeat, ev.b) - lagSec);
+    if (ev.kind === 'up' || ev.kind === 'change') sendModxOutCC(64, 0, at);
+    if (ev.kind === 'down' || ev.kind === 'change') sendModxOutCC(64, 127, at + repressSec);
   }
 }
 
@@ -2318,13 +2771,13 @@ function triggerSampleLayer(layerName, weight, midi, startAt, hold, releaseTime,
   });
 }
 
-function playPianoNote(midi, durSec = 0.5, velocity = 85, gainScale = 1.0, delaySec = 0, isMelody = false, sustainSec = null, halfPedal = false, stacMode = 0) {
+function playPianoNote(midi, durSec = 0.5, velocity = 85, gainScale = 1.0, delaySec = 0, isMelody = false, sustainSec = null, halfPedal = false, stacMode = 0, modxVel = null, stageBeat = null, stageSpb = null) {
   // Suppress local & MODX8 audio when mirroring a live practice leader (zero double-audio echo!)
   if (state.mirrorFollower) return;
   // Route straight into Dex's live Yamaha MODX8 sound engine when local bridge MIDI Out is active!
   if (useModxOut()) {
     const melBoost = isMelody ? 1.08 : 1.0;
-    if (sendModxOutNote(midi, durSec, velocity * melBoost, gainScale, delaySec, sustainSec, stacMode)) {
+    if (sendModxOutNote(midi, durSec, velocity * melBoost, gainScale, delaySec, sustainSec, stacMode, modxVel, stageBeat, stageSpb)) {
       return;
     }
   }
@@ -2458,25 +2911,57 @@ function playClick(level, delaySec = 0) {
   osc.start(now); osc.stop(now + dur + 0.01);
 }
 
-// Continuous human concert-pianist phrasing rubato across EVERY 4-bar & 2-bar phrase + dramatic cadence breaths!
+// Tempo map. state.rubatoMode: 'off' = steady pulse (only the written closing ritardando),
+// 'subtle' = half-depth cadence breaths + light phrase breathing, 'full' = the original continuous
+// 4-bar phrase breathing (+-5%, drifts ~80 ms off a steady beat inside a phrase) + breaths before drops.
+const FINAL_RIT_START_BEAT = (SONG.measures - 3) * 4; // bars 124-126: the closing ritardando is part of the piece
 function getRubatoMultiplier(beat) {
   if (!state.grandFeel || state.metronome) return 1.0;
-  // Section cadence breaths first
+  const mode = state.rubatoMode;
+  // Section cadence breaths (SONG.rubato)
   for (const [b0, b1, mult] of SONG.rubato) {
-    if (beat >= b0 && beat < b1) return mult;
+    if (beat >= b0 && beat < b1) {
+      if (b0 >= FINAL_RIT_START_BEAT || mode === 'full') return mult;
+      if (mode === 'subtle') return 1 - (1 - mult) * 0.5;
+      return 1.0;
+    }
   }
-  // Dramatic tiny breath right before huge chorus drops (Bar 8->9, Bar 32->33, Bar 64->65)
+  if (mode !== 'full' && mode !== 'subtle') return 1.0;
+  const depth = mode === 'full' ? 1.0 : 0.35;
+  // Tiny breath right before huge chorus drops (Bar 8->9, Bar 32->33, Bar 64->65)
   const m = Math.floor(beat / 4) + 1;
   const bib = beat % 4;
   if ((m === 8 || m === 32 || m === 64) && bib >= 3.20) {
-    return 0.89 - (bib - 3.20) * 0.09;
+    return 1 - (1 - (0.89 - (bib - 3.20) * 0.09)) * depth;
   }
-  // Smooth organic 4-bar phrase breathing (+3.6% gentle forward flow into bar 2-3, -4.0% cadence exhale!)
+  // Organic 4-bar phrase breathing (forward flow into bar 2-3, cadence exhale)
   const p4 = (beat % 16) / 16;
   const p2 = (beat % 8) / 8;
-  const wave4 = Math.sin(p4 * Math.PI * 2 - 0.50) * 0.036;
-  const wave2 = Math.sin(p2 * Math.PI * 2 - 0.40) * 0.014;
+  const wave4 = Math.sin(p4 * Math.PI * 2 - 0.50) * 0.036 * depth;
+  const wave2 = Math.sin(p2 * Math.PI * 2 - 0.40) * 0.014 * depth;
   return 1.0 + wave4 + wave2;
+}
+
+// Real seconds between two song positions at the current speed, following the tempo map above.
+// Every note, pedal and click delay is computed with this, so scheduling ahead stays exact even
+// where the tempo changes inside the lookahead window.
+function secondsBetweenBeats(b0, b1) {
+  const base = SONG.bpm * (state.speedPct / 100);
+  if (b1 <= b0) return (b1 - b0) * 60 / (base * getRubatoMultiplier(b1));
+  let s = 0, b = b0;
+  while (b < b1 - 1e-9) {
+    const step = Math.min(0.05, b1 - b);
+    s += step * 60 / (base * getRubatoMultiplier(b + step * 0.5));
+    b += step;
+  }
+  return s;
+}
+
+function setRubatoMode(m, broadcast = true, persist = true) {
+  state.rubatoMode = ['off', 'subtle', 'full'].includes(m) ? m : 'off';
+  if (persist) { try { localStorage.setItem('piano1_rubato', state.rubatoMode); } catch {} }
+  document.querySelectorAll('[data-rubato]').forEach(b => b.classList.toggle('active', b.dataset.rubato === state.rubatoMode));
+  if (broadcast) broadcastMirrorSync('mode');
 }
 
 function updatePedalState(beat) {
@@ -2497,7 +2982,7 @@ function updatePedalState(beat) {
   state.lastPedalIdx = pIdx;
   if (prevDown !== state.pedalDown) {
     updateReverbMix();
-    if (state.playing && useModxOut()) sendModxOutCC(64, state.pedalDown ? 127 : 0, 0);
+    // MODX8 pedal is no longer sent from here (frame-timed); scheduleModxPedal() owns it during playback.
   }
 }
 
@@ -3926,9 +4411,14 @@ function updateAdaptiveBpm(curStepBeat, nowMs) {
   state.lastStepDoneMs = nowMs;
 }
 
-function triggerBackingNotesBetween(fromBeat, toBeat) {
+// Learn-flow backing hand. refBeat = where the flow is now; notes ahead of it get exact delays
+// (the flow schedules slightly ahead), notes already reached play immediately as before.
+function triggerBackingNotesBetween(fromBeat, toBeat, refBeat = toBeat, frameMs = null) {
   if (state.handMode === 'both' || !state.backingHand || toBeat <= fromBeat) return;
   const secPerBeat = 60 / Math.max(36, state.adaptiveBpm);
+  // Lag is measured right before each send, so a slow send can't push the notes after it late.
+  const lagNow = () => frameMs !== null ? Math.max(0, (performance.now() - frameMs) / 1000) : 0;
+  const modxOut = useModxOut();
   const startIdx = lowerBoundNotes(Math.max(0, fromBeat - 0.01));
   for (let i = startIdx; i < ALL_NOTES.length; i++) {
     const n = ALL_NOTES[i];
@@ -3937,7 +4427,9 @@ function triggerBackingNotesBetween(fromBeat, toBeat) {
     if (!isNoteActiveInMode(n) || isActiveHand(n)) continue;
     const acoustic = getAcousticEndBeat(n);
     const sustainSec = Math.max(n.d, Math.min(2.5, acoustic.endBeat - n.b)) * secPerBeat;
-    playPianoNote(soundPitch(n), n.d * secPerBeat, n.v, 0.56, 0, false, sustainSec, !!acoustic.halfPedal, acoustic.stacMode || 0);
+    const delaySec = Math.max(0, (n.b - refBeat) * secPerBeat - lagNow());
+    playPianoNote(soundPitch(n), n.d * secPerBeat, n.v, 0.56, delaySec, false, sustainSec, !!acoustic.halfPedal, acoustic.stacMode || 0,
+      modxOut ? modxVelocityFor(n, 'backing') : null, n.b, secPerBeat);
   }
 }
 
@@ -3978,6 +4470,7 @@ function clearTriggers() {
   state.lastMetBeat = -1;
   state.lastMetSub = -1;
   state.lastPedalIdx = -1;
+  state.modxPedalIdx = null; // MODX pedal resyncs to the new position on the next frame
   nextTrigIdx = lowerBoundNotes(Math.max(0, state.beat - 0.01));
   if (audioCtx) stopAllVoices(audioCtx.currentTime);
   sendModxPanic();
@@ -4000,32 +4493,46 @@ function jumpToBeat(b) {
   drawAll(true);
 }
 
-// SAMPLE-ACCURATE LOOKAHEAD AUDIO SCHEDULER (O(1) monotonic cursor + full section dynamic power + dead-stop articulation!)
-const AUDIO_LOOKAHEAD_SEC = 0.085;
-function triggerNotesUpTo(prevBeat, curBeat) {
+// LOOKAHEAD AUDIO SCHEDULER (monotonic cursor + section dynamics + dead-stop articulation).
+// Notes are sent AUDIO_LOOKAHEAD_SEC ahead with exact delays, so a slow animation frame (3D hands,
+// drawing, GC) shorter than the lookahead costs no timing at all. Delays are measured from the moment
+// of sending, not from the start of the frame. A note that is already more than LATE_SKIP_SEC late
+// (a real page freeze) is dropped instead of being played late in a clump.
+// 0.35 s covers a page hitch of about a third of a second with zero timing cost. Pause/seek still cut
+// instantly: the bridge cancels queued notes on panic and Web Audio voices are stopped.
+const AUDIO_LOOKAHEAD_SEC = 0.35;
+const LATE_SKIP_SEC = 0.06;
+function triggerNotesUpTo(prevBeat, curBeat, frameMs = null) {
   const rubato = getRubatoMultiplier(curBeat);
   const bpm = SONG.bpm * (state.speedPct / 100) * rubato;
   const secPerBeat = 60 / bpm;
   const lookBeats = AUDIO_LOOKAHEAD_SEC / secPerBeat;
+  // frameMs = the moment curBeat refers to. Usually just past (positive lag); during the start pre-roll
+  // it is slightly in the future (negative lag), which pushes the first notes out to the real start.
+  // Measured right before each send (not once per call): if one send is slow (first-use audio start-up,
+  // a GC pause), the notes and clicks after it still get exact delays.
+  const lagNow = () => frameMs !== null ? (performance.now() - frameMs) / 1000 : 0;
 
   updatePedalState(curBeat);
 
   if (state.metMode !== 'off') {
     const mult = state.metMode === '1/16' ? 4 : (state.metMode === '1/8' ? 2 : 1);
-    const nextSub = Math.floor((curBeat + lookBeats) * mult);
-    if (nextSub > state.lastMetSub && nextSub >= 0) {
-      state.lastMetSub = nextSub;
-      const subBeat = nextSub / mult;
-      const delay = Math.max(0, (subBeat - curBeat) * secPerBeat);
+    // Every click inside the lookahead window (not just the last one), so none get skipped at the start.
+    const lastSub = Math.floor((curBeat + lookBeats) * mult);
+    for (let sub = Math.max(state.lastMetSub + 1, Math.ceil(curBeat * mult - 1e-6), 0); sub <= lastSub; sub++) {
+      const subBeat = sub / mult;
+      const delay = Math.max(0, secondsBetweenBeats(curBeat, subBeat) - lagNow());
       const posInBar16 = Math.round(((subBeat % 4) + 4) * 4) % 16;
       const level = (posInBar16 === 0) ? 0 : (posInBar16 % 4 === 0 ? 1 : (posInBar16 % 2 === 0 ? 2 : 3));
       playClick(level, delay);
     }
+    if (lastSub > state.lastMetSub) state.lastMetSub = lastSub;
   }
 
-  // O(1) Monotonic Lookahead Scheduling up to curBeat + lookBeats!
   const horizonBeat = curBeat + lookBeats;
   const loopEndBeat = state.loopOn ? state.loopEndBar * 4 : SONG.totalBeats;
+  const modxOut = useModxOut();
+  if (modxOut) scheduleModxPedal(curBeat, horizonBeat, loopEndBeat, lagNow());
   while (nextTrigIdx < ALL_NOTES.length) {
     const n = ALL_NOTES[nextTrigIdx];
     if (n.b > horizonBeat || n.b >= loopEndBeat) break;
@@ -4033,17 +4540,19 @@ function triggerNotesUpTo(prevBeat, curBeat) {
     if (state.triggeredIdx.has(idx)) continue;
     state.triggeredIdx.add(idx);
     if (n.b < prevBeat - 0.08 || !isVisibleNote(n)) continue;
+    const rawDelay = secondsBetweenBeats(curBeat, n.b) - lagNow();
+    if (rawDelay < -LATE_SKIP_SEC) continue;
 
     const active = isActiveHand(n);
     const secPower = getSectionPower(n.m, n.b % 4);
     const scale = (active ? 1.0 : 0.42) * secPower;
     const vel = state.grandFeel ? n.v : 88;
-    const baseDelay = Math.max(0, (n.b - curBeat) * secPerBeat);
     const microSec = state.grandFeel ? (n.roll / 1000) : 0;
-    const delaySec = Math.max(0.012, baseDelay + microSec);
+    const delaySec = Math.max(0.004, rawDelay + microSec);
     const acoustic = getAcousticEndBeat(n);
     const sustainSec = Math.max(n.d, acoustic.endBeat - n.b) * secPerBeat;
-    playPianoNote(soundPitch(n), n.d * secPerBeat, vel, scale, delaySec, n.mel === 1, sustainSec, !!acoustic.halfPedal, acoustic.stacMode || 0);
+    playPianoNote(soundPitch(n), n.d * secPerBeat, vel, scale, delaySec, n.mel === 1, sustainSec, !!acoustic.halfPedal, acoustic.stacMode || 0,
+      modxOut ? modxVelocityFor(n, active ? 'lead' : 'backing') : null, n.b, secPerBeat);
   }
 }
 
@@ -4159,8 +4668,10 @@ function handleUserNoteOn(midi, vel = 95, fromMidi = false) {
           // If practicing single hand with Backing ON, play the opposite hand's simultaneous backing note(s) gently!
           if (state.handMode !== 'both' && state.backingHand && step.backingNotes.length > 0) {
             const secPerBeat = 60 / Math.max(36, state.learnFlowMode === 'live' ? state.adaptiveBpm : (SONG.bpm * (state.speedPct / 100)));
+            const modxOut = useModxOut();
             for (const bn of step.backingNotes) {
-              playPianoNote(soundPitch(bn), bn.d * secPerBeat, bn.v, 0.56, 0, false, null, false, bn.stac);
+              playPianoNote(soundPitch(bn), bn.d * secPerBeat, bn.v, 0.56, 0, false, null, false, bn.stac,
+                modxOut ? modxVelocityFor(bn, 'backing') : null, bn.b, secPerBeat);
             }
           }
           const nextStep = findLearnStepAtOrAfter(step.beat + LEARN_STEP_EPS, true);
@@ -4245,33 +4756,117 @@ function handleUserNoteOff(midi, fromMidi = false) {
   drawKeyboard();
 }
 
+// === AUDIO PUMP: song time & note scheduling run on their own clock, not on animation frames ===
+// The browser can delay or skip animation frames for a second or more (GPU busy, OBS, window covered,
+// heavy redraw) while the page itself sits idle. Driving the music from frames made every such stall a
+// rhythm hiccup. Now a tiny worker ticks every AUDIO_PUMP_MS and the pumps below advance the song and
+// schedule notes; animation frames call the same pumps (whichever comes first) and then only draw.
+const AUDIO_PUMP_MS = 25;
+const PAUSE_AFTER_ABSENCE_SEC = 2.5; // longer gap than this (frozen hidden tab, debugger) = pause, not jump
+
+function learnFlowPump(nowMs) {
+  if (!(state.waitMode && state.learnFlowing && state.learnFlowTarget !== null)) return;
+  const fdtRaw = Math.max(0, (nowMs - (state.learnFlowLastMs || nowMs)) / 1000);
+  const fdt = fdtRaw > PAUSE_AFTER_ABSENCE_SEC ? 0 : fdtRaw;
+  state.learnFlowLastMs = nowMs;
+  // Soft catch-up if player hit early before roll finished traveling, otherwise steady live adaptive BPM!
+  const catchingUp = state.beat < state.learnBackingCursor - 0.04;
+  const effBpm = catchingUp ? Math.min(240, state.adaptiveBpm * 2.4) : state.adaptiveBpm;
+  state.beat = Math.min(state.learnFlowTarget, state.beat + fdt * (effBpm / 60));
+
+  // Schedule in-between backing-hand notes (strictly before learnFlowTarget) a little ahead with exact
+  // delays, so they land in rhythm instead of whenever the page happens to pass them.
+  const aheadBeats = catchingUp ? 0 : AUDIO_LOOKAHEAD_SEC * (effBpm / 60);
+  const safeHorizon = Math.min(state.beat + aheadBeats, state.learnFlowTarget - 0.03);
+  if (safeHorizon > state.learnBackingCursor) {
+    triggerBackingNotesBetween(state.learnBackingCursor, safeHorizon, state.beat, nowMs);
+    state.learnBackingCursor = safeHorizon;
+  }
+  updatePedalState(state.beat);
+
+  if (state.beat >= state.learnFlowTarget - 0.0005) {
+    state.beat = state.learnFlowTarget;
+    stopLearnFlow();
+    broadcastMirrorSync('tick');
+  }
+}
+
+// Advances playback by REAL elapsed time (the old 60 ms-per-frame cap made the song lose time on every
+// slow frame while already-sent notes kept real time). Returns false if playback stopped or jumped.
+function songPump(nowMs) {
+  if (!state.playing) return false;
+  if (nowMs < state.lastTime) {
+    // Start pre-roll: the song begins at state.lastTime, a hair after Play, so its first notes can be
+    // scheduled ahead like every other note instead of landing late.
+    if (state.countInLeft <= 0) triggerNotesUpTo(state.beat, state.beat, state.lastTime);
+    return true;
+  }
+  const rawDt = Math.max(0, (nowMs - state.lastTime) / 1000);
+  if (rawDt < 0.0005) return true; // timer and frame landed together; nothing new to do
+  const dt = rawDt > PAUSE_AFTER_ABSENCE_SEC ? 0 : rawDt;
+  state.lastTime = nowMs;
+
+  if (state.countInLeft > 0) {
+    const bpm = SONG.bpm * (state.speedPct / 100);
+    const prevInt = Math.ceil(state.countInLeft);
+    state.countInLeft -= dt * (bpm / 60);
+    const curInt = Math.ceil(state.countInLeft);
+    const el = document.getElementById('hudCountin');
+    if (curInt !== prevInt && curInt > 0) { playClick(curInt === 4); el.textContent = curInt; }
+    const leftSec = state.countInLeft * 60 / bpm;
+    if (state.countInLeft <= 0) {
+      // Count-in over: the song started -leftSec ago; let the next pump catch up exactly.
+      state.lastTime = nowMs + leftSec * 1000;
+      state.countInLeft = 0;
+      el.classList.remove('show');
+    }
+    // Pre-schedule the first notes during the last moment of the count-in so they land on the downbeat.
+    if (leftSec > 0 && leftSec < AUDIO_LOOKAHEAD_SEC) triggerNotesUpTo(state.beat, state.beat, nowMs + leftSec * 1000);
+    return true;
+  }
+
+  const prevBeat = state.beat;
+  // Integrate the tempo map in small steps so long gaps stay accurate where rubato changes tempo.
+  for (let left = dt; left > 1e-6;) {
+    const step = Math.min(left, 0.02);
+    state.beat += step * (SONG.bpm * (state.speedPct / 100) * getRubatoMultiplier(state.beat) / 60);
+    left -= step;
+  }
+
+  if (state.loopOn) {
+    const endBeat = state.loopEndBar * 4;
+    if (state.beat >= endBeat) { jumpToBeat((state.loopStartBar - 1) * 4); return false; }
+  } else if (state.beat >= SONG.totalBeats) {
+    finishSongRingOut();
+    return false;
+  }
+
+  triggerNotesUpTo(prevBeat, state.beat, nowMs);
+  return true;
+}
+
+(function startAudioPumpClock() {
+  const pump = () => {
+    const t = performance.now();
+    try { learnFlowPump(t); songPump(t); } catch (e) { console.error('[audio pump]', e); }
+  };
+  try {
+    // Worker timers keep ticking when the tab is in the background (page timers get throttled to 1/s).
+    const src = `setInterval(() => postMessage(0), ${AUDIO_PUMP_MS});`;
+    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = pump;
+  } catch {
+    setInterval(pump, AUDIO_PUMP_MS);
+  }
+})();
+
 function tick(now) {
   requestAnimationFrame(tick);
 
   // 1. Always service Live-BPM Learn Flow, silky scroll glide & lightweight flash expiry even when auto-play is paused!
   let needRedraw = false;
   if (state.waitMode && state.learnFlowing && state.learnFlowTarget !== null) {
-    const fdt = Math.min(0.05, Math.max(0, (now - (state.learnFlowLastMs || now)) / 1000));
-    state.learnFlowLastMs = now;
-    // Soft catch-up if player hit early before roll finished traveling, otherwise steady live adaptive BPM!
-    const catchingUp = state.beat < state.learnBackingCursor - 0.04;
-    const effBpm = catchingUp ? Math.min(240, state.adaptiveBpm * 2.4) : state.adaptiveBpm;
-    const prevBeat = state.beat;
-    state.beat = Math.min(state.learnFlowTarget, state.beat + fdt * (effBpm / 60));
-
-    // Fire any in-between backing-hand notes (strictly before learnFlowTarget) in exact rhythm!
-    const safeHorizon = Math.min(state.beat, state.learnFlowTarget - 0.03);
-    if (safeHorizon > state.learnBackingCursor) {
-      triggerBackingNotesBetween(state.learnBackingCursor, safeHorizon);
-      state.learnBackingCursor = safeHorizon;
-    }
-    updatePedalState(state.beat);
-
-    if (state.beat >= state.learnFlowTarget - 0.0005) {
-      state.beat = state.learnFlowTarget;
-      stopLearnFlow();
-      broadcastMirrorSync('tick');
-    }
+    learnFlowPump(performance.now());
     needRedraw = true;
   }
   if (state.scrollAnim) {
@@ -4330,36 +4925,9 @@ function tick(now) {
   }
 
   if (!state.playing) return;
-
-  const dt = Math.min(0.06, (now - state.lastTime) / 1000);
-  state.lastTime = now;
-
-  if (state.countInLeft > 0) {
-    const bpm = SONG.bpm * (state.speedPct / 100);
-    const prevInt = Math.ceil(state.countInLeft);
-    state.countInLeft -= dt * (bpm / 60);
-    const curInt = Math.ceil(state.countInLeft);
-    const el = document.getElementById('hudCountin');
-    if (curInt !== prevInt && curInt > 0) { playClick(curInt === 4); el.textContent = curInt; }
-    if (state.countInLeft <= 0) { state.countInLeft = 0; el.classList.remove('show'); }
-    return;
-  }
-
-  const rubato = getRubatoMultiplier(state.beat);
-  const bpm = SONG.bpm * (state.speedPct / 100) * rubato;
-  const prevBeat = state.beat;
-  state.beat += dt * (bpm / 60);
-
-  if (state.loopOn) {
-    const endBeat = state.loopEndBar * 4;
-    if (state.beat >= endBeat) { jumpToBeat((state.loopStartBar - 1) * 4); return; }
-  } else if (state.beat >= SONG.totalBeats) {
-    setPlaying(false);
-    jumpToBeat(0);
-    return;
-  }
-
-  triggerNotesUpTo(prevBeat, state.beat);
+  // Bring song time up to date (the worker clock usually already has), then draw.
+  if (!songPump(performance.now())) return;
+  if (state.countInLeft > 0) return;
   drawAll();
 }
 
@@ -4376,17 +4944,46 @@ function syncPlayButtons() {
   lsBtn.className = 'btn btn-play-hero ' + (state.playing ? 'playing' : 'primary');
   lsBtn.querySelector('span').textContent = state.playing ? 'Pause' : 'Play';
   lsBtn.querySelector('svg').innerHTML = pIcon.innerHTML;
+  const cBtn = document.getElementById('concertBtn');
+  if (cBtn) {
+    const isConcert = state.playing && !state.waitMode && state.speedPct === 100 && state.tier === 3 && state.handMode === 'both';
+    cBtn.classList.toggle('gold-active', isConcert);
+  }
 }
 
 let playReqSeq = 0;
-async function setPlaying(val) {
+
+// Natural end of the song: stop the clock but let the last chord ring (the MODX pedal stays down, the
+// stage pad and sub run out on their own) instead of cutting everything with all-notes-off on the last
+// beat. Everything is released a few seconds later, unless he has pressed Play or moved meanwhile.
+const SONG_RING_OUT_MS = 7000;
+function finishSongRingOut() {
   const reqId = ++playReqSeq;
+  const acoustic = useModxOut() && isMX100R();
+  if (acoustic) sendModxOutCC(64, 0);
+  state.playing = false;
+  state.countInLeft = 0;
+  state.beat = SONG.totalBeats - 0.01;
+  document.getElementById('hudCountin').classList.remove('show');
+  syncPlayButtons();
+  broadcastMirrorSync('play');
+  drawAll();
+  setTimeout(() => {
+    if (state.playing || reqId !== playReqSeq || state.beat < SONG.totalBeats - 0.02) return;
+    setPlaying(false);
+    jumpToBeat(0);
+  }, acoustic ? 900 : SONG_RING_OUT_MS);
+}
+
+async function setPlaying(val, releaseOutput = true) {
+  const reqId = ++playReqSeq;
+  state.modxPedalIdx = null; // MODX pedal resyncs on every start; the panic below releases it on stop
   if (!val) {
     state.playing = false;
     state.countInLeft = 0;
     document.getElementById('hudCountin').classList.remove('show');
     if (audioCtx) stopAllVoices(audioCtx.currentTime);
-    sendModxPanic();
+    if (releaseOutput) sendModxPanic();
     syncPlayButtons();
     broadcastMirrorSync('play');
     drawAll();
@@ -4440,7 +5037,11 @@ async function setPlaying(val) {
     el.textContent = '4'; el.classList.add('show');
     playClick(true);
   }
-  state.lastTime = performance.now();
+  // Clicks always play in the browser; start its audio engine now (first start takes ~0.1 s) so the
+  // first clicks aren't late when the notes themselves go to the MODX.
+  if (routingModx && (state.metMode !== 'off' || state.countIn)) ensureAudio();
+  // 30 ms start pre-roll (see songPump) so the very first notes are scheduled ahead and land on time.
+  state.lastTime = performance.now() + (state.countIn ? 0 : 30);
   broadcastMirrorSync('play');
   drawAll();
 }
@@ -4464,6 +5065,7 @@ function buildMirrorSnapshot(reason = 'nav') {
     tier: state.tier,
     keyMode: state.keyMode,
     speedPct: state.speedPct,
+    rubatoMode: state.rubatoMode,
     handsMode: state.handsMode,
     labelMode: state.labelMode,
     noteStyle: state.noteStyle,
@@ -4513,6 +5115,8 @@ function applyMirrorSync(s, source = 'ws') {
       document.getElementById('ghostBtn')?.classList.toggle('active', state.backingHand);
     }
     if (typeof s.speedPct === 'number' && s.speedPct !== state.speedPct) setSpeed(s.speedPct);
+    // Followers must run the leader's tempo map or their playhead drifts between syncs.
+    if (s.rubatoMode && s.rubatoMode !== state.rubatoMode) setRubatoMode(s.rubatoMode, false, false);
     if (s.handsMode && s.handsMode !== state.handsMode) setHandsMode(s.handsMode);
     if (s.labelMode && s.labelMode !== state.labelMode) setLabelMode(s.labelMode);
     if (s.noteStyle && s.noteStyle !== state.noteStyle) setNoteStyle(s.noteStyle);
@@ -4626,8 +5230,11 @@ function connectMirrorSSE() {
       state.mirrorSseConnected = true;
       state.mirrorLive = !!msg.live;
       state.mirrorSource = 'sse';
+      if ('stage' in msg) applyStageStatus(msg.stage, false);
       if (msg.state) applyMirrorSync(msg.state, 'sse');
       else updateMidiBadgeUI();
+    } else if (msg.t === 'stage') {
+      applyStageStatus(msg, false);
     } else if (msg.t === 'sync') {
       applyMirrorSync(msg, 'sse');
     } else if (msg.t === 'on') {
@@ -4677,6 +5284,252 @@ setInterval(() => {
 }, 250);
 
 // === WEB MIDI API + LOCAL LOOPBACK WEBSOCKET MIDI BRIDGE ===
+// === STAGE LAYERS (bridge-side follow-me bass / drums / strings on MODX Parts 5-7) ===
+const STAGE_PARTS = ['bass', 'drums', 'strings'];
+let stageStatus = null;
+let stageWanted = (() => { try { return localStorage.getItem('piano1_stage') === 'on'; } catch { return false; } })();
+let stagePartsWanted = { bass: true, drums: true, strings: true };
+let _stageVolTimers = {};
+let _stageSliderDragging = new Set();
+
+function canControlStage() {
+  return !!(state.bridgeConnected && bridgeWs && bridgeWs.readyState === WebSocket.OPEN && !(stageStatus && stageStatus.blockedBySink));
+}
+
+function sendStageMsg(payload) {
+  if (!bridgeWs || bridgeWs.readyState !== WebSocket.OPEN) return false;
+  try { bridgeWs.send(JSON.stringify(payload)); return true; } catch { return false; }
+}
+
+function setStageEnabled(on) {
+  if (!canControlStage()) return;
+  stageWanted = !!on;
+  try { localStorage.setItem('piano1_stage', stageWanted ? 'on' : 'off'); } catch {}
+  sendStageMsg({ t: 'stage_set', on: stageWanted, parts: stagePartsWanted });
+  updateStageUI();
+}
+
+function setStageWanted(on) { setStageEnabled(on); }
+
+function toggleStagePart(part) {
+  if (!STAGE_PARTS.includes(part) || !canControlStage()) return;
+  const cur = stageStatus && stageStatus.parts ? (stageStatus.parts[part] !== false) : (stagePartsWanted[part] !== false);
+  const next = !cur;
+  stagePartsWanted[part] = next;
+  sendStageMsg({ t: 'stage_parts', parts: { [part]: next } });
+  if (stageStatus && stageStatus.parts) stageStatus.parts[part] = next;
+  updateStageUI();
+}
+
+let _stageVolLastSent = {};
+function setStagePartVolume(part, vol) {
+  if (!STAGE_PARTS.includes(part) || !canControlStage()) return;
+  const v = Math.max(0, Math.min(127, Math.round(Number(vol) || 0)));
+  if (stageStatus && stageStatus.partVolume) stageStatus.partVolume[part] = v;
+  const valEl = document.getElementById('stageVol' + part[0].toUpperCase() + part.slice(1) + 'Val');
+  if (valEl) valEl.textContent = String(v);
+  const now = performance.now();
+  const elapsed = now - (_stageVolLastSent[part] || 0);
+  if (_stageVolTimers[part]) { clearTimeout(_stageVolTimers[part]); delete _stageVolTimers[part]; }
+  if (elapsed >= 35) {
+    _stageVolLastSent[part] = now;
+    sendStageMsg({ t: 'stage_vol', part, vol: v });
+  } else {
+    _stageVolTimers[part] = setTimeout(() => {
+      delete _stageVolTimers[part];
+      _stageVolLastSent[part] = performance.now();
+      sendStageMsg({ t: 'stage_vol', part, vol: v });
+    }, 35 - elapsed);
+  }
+}
+
+function probeStagePart(part) {
+  if (!canControlStage()) return;
+  const chs = (stageStatus && stageStatus.channels) || { bass: 5, drums: 6, strings: 7 };
+  const map = { bass: [chs.bass || 5, 40, 96, 0.7], drums: [chs.drums || 6, 36, 100, 0.25], strings: [chs.strings || 7, 64, 88, 1.0] };
+  const cfg = map[part];
+  if (!cfg) return;
+  sendStageMsg({ t: 'stage_probe', ch: cfg[0], m: cfg[1], v: cfg[2], dur: cfg[3] });
+}
+
+function resetStageMix() {
+  if (!canControlStage()) return;
+  for (const p of Object.keys(_stageVolTimers)) {
+    clearTimeout(_stageVolTimers[p]);
+    delete _stageVolTimers[p];
+  }
+  sendStageMsg({ t: 'stage_reset_mix' });
+}
+
+function rearmStage() {
+  if (!canControlStage()) return;
+  sendStageMsg({ t: 'stage_rearm' });
+}
+
+function enterConcertMode() {
+  // If already enjoying Concert playback, pause cleanly; otherwise configure full 100% Concert + Band and play!
+  const alreadyConcert = state.playing && !state.waitMode && state.speedPct === 100 && state.tier === 3 && state.handMode === 'both';
+  if (alreadyConcert) {
+    setPlaying(false);
+    return;
+  }
+  if (state.waitMode) setLearnMode(false, false);
+  if (state.loopOn) setLoop(false);
+  if (state.handMode !== 'both') setHand('both');
+  if (state.tier !== 3) setTier(3);
+  if (state.speedPct !== 100) setSpeed(100);
+  if (!state.pedalOn) togglePedal();
+  if (state.rubatoMode !== 'subtle') setRubatoMode('subtle');
+  if (state.bridgeConnected && state.bridgeMidiOut && !_wantMirror) {
+    state.modxAudioOut = true;
+    updateMidiBadgeUI();
+  }
+  if (canControlStage() && stageStatus && !stageStatus.enabled) {
+    setStageEnabled(true);
+  }
+  setPlaying(true);
+}
+
+function enterSoloPianoMode() {
+  if (canControlStage() && stageStatus && stageStatus.enabled) {
+    setStageEnabled(false);
+  }
+  if (state.bridgeConnected && state.bridgeMidiOut && !_wantMirror) {
+    state.modxAudioOut = true;
+    updateMidiBadgeUI();
+  }
+}
+
+function applyStageStatus(st, isHello) {
+  stageStatus = st && typeof st === 'object' ? st : null;
+  if (stageStatus && stageStatus.parts) {
+    stagePartsWanted = {
+      bass: stageStatus.parts.bass !== false,
+      drums: stageStatus.parts.drums !== false,
+      strings: stageStatus.parts.strings !== false,
+    };
+  }
+  if (!isHello && stageStatus) {
+    // Live bridge update (or another tab toggled Layers): keep localStorage aligned so reconnects never fight it!
+    stageWanted = !!stageStatus.enabled;
+    try { localStorage.setItem('piano1_stage', stageWanted ? 'on' : 'off'); } catch {}
+  } else if (isHello && stageStatus) {
+    // Restore saved preference ONLY on a cold bridge boot before any tab has explicitly toggled layers!
+    try { stageWanted = localStorage.getItem('piano1_stage') === 'on'; } catch {}
+    if (!stageStatus.userTouched && !stageStatus.enabled && stageWanted && !stageStatus.blockedBySink && !_wantMirror && !state.mirrorFollower) {
+      sendStageMsg({ t: 'stage_set', on: true, parts: stagePartsWanted });
+    } else {
+      stageWanted = !!stageStatus.enabled;
+      try { localStorage.setItem('piano1_stage', stageWanted ? 'on' : 'off'); } catch {}
+    }
+  }
+  updateStageUI();
+}
+
+function updateStageUI() {
+  const st = stageStatus;
+  const blocked = !!(st && st.blockedBySink);
+  const on = !!(st && st.enabled && !blocked);
+  const ctrl = canControlStage();
+  const parts = (st && st.parts) || stagePartsWanted;
+  const vols = (st && st.partVolume) || { bass: 50, drums: 88, strings: 76 };
+
+  // Drawer master button + actions
+  const btn = document.getElementById('drawerStageBtn');
+  if (btn) {
+    btn.classList.toggle('active', on);
+    btn.disabled = !ctrl;
+    const l = btn.querySelector('.lbl');
+    if (l) l.textContent = blocked ? 'MX100R Active' : on ? 'Layers On' : 'Layers Off';
+  }
+  const rearmDrawer = document.getElementById('drawerStageRearmBtn');
+  if (rearmDrawer) rearmDrawer.disabled = !ctrl || !on;
+  const resetDrawer = document.getElementById('drawerStageResetMixBtn');
+  if (resetDrawer) resetDrawer.disabled = !ctrl;
+
+  const info = document.getElementById('stageInfo');
+  if (info) {
+    if (blocked) {
+      info.textContent = `Paused while ${typeof st.blockedBySink === 'string' ? st.blockedBySink : 'acoustic sink'} is active.`;
+    } else if (!state.bridgeConnected && !st) {
+      info.textContent = 'Connect the local MODX bridge to control Parts 5–7.';
+    } else if (!st) {
+      info.textContent = 'Bridge connected — stage layers module unavailable.';
+    } else if (!state.bridgeConnected) {
+      info.textContent = 'Read-only live mirror of MODX Stage Band.';
+    } else {
+      info.textContent = `Map: ${st.map || '?'} · fired ${st.fired || 0}`;
+    }
+  }
+
+  // Per-part controls (floating HUD + drawer mixer)
+  for (const part of STAGE_PARTS) {
+    const cap = part[0].toUpperCase() + part.slice(1);
+    const pOn = parts[part] !== false;
+    const hudP = document.getElementById('hudPart' + cap);
+    if (hudP) {
+      hudP.classList.toggle('on', pOn);
+      hudP.classList.toggle('part-muted', !pOn);
+      hudP.disabled = !ctrl;
+    }
+    const drP = document.getElementById('drawerPart' + cap + 'Btn');
+    if (drP) {
+      drP.classList.toggle('active', pOn);
+      drP.disabled = !ctrl;
+    }
+    const row = document.getElementById('stageRow' + cap);
+    if (row) row.classList.toggle('muted', !pOn || !ctrl);
+    const sl = document.getElementById('stageVol' + cap);
+    const vl = document.getElementById('stageVol' + cap + 'Val');
+    const v = typeof vols[part] === 'number' ? vols[part] : 80;
+    if (sl) {
+      sl.disabled = !ctrl;
+      if (!_stageSliderDragging.has(part)) sl.value = String(v);
+    }
+    if (vl && !_stageSliderDragging.has(part)) vl.textContent = String(v);
+  }
+  document.querySelectorAll('[data-stage-probe]').forEach(b => { b.disabled = !ctrl; });
+
+  // Floating Stage Band Console Bar
+  const bar = document.getElementById('hudBandBar');
+  if (!bar) return;
+  const showBar = !!st && (state.bridgeConnected || on);
+  bar.style.display = showBar ? '' : 'none';
+  if (!showBar) return;
+  bar.classList.toggle('band-on', on);
+  bar.classList.toggle('band-blocked', blocked);
+  bar.classList.toggle('readonly', !ctrl);
+
+  const mBtn = document.getElementById('hudBandMaster');
+  if (mBtn) {
+    mBtn.classList.toggle('on', on);
+    mBtn.disabled = !ctrl;
+  }
+
+  const pill = document.getElementById('hudStage');
+  const rearmBtn = document.getElementById('hudStageRearm');
+  let text = 'Off';
+  let cls = '';
+  let showRearm = false;
+  if (blocked) {
+    text = 'MX100R';
+  } else if (on) {
+    if (st.mode === 'score') { text = 'Autoplay'; cls = 'following'; }
+    else if (st.done) { text = 'Done'; showRearm = ctrl; }
+    else if (st.waiting) { text = 'Armed'; cls = 'armed'; }
+    else if (st.locked) { text = `Bar ${st.bar ?? '?'} · ${Math.round(st.bpm || 0)} bpm`; cls = 'following'; }
+    else if (st.lost) { text = 'Lost'; cls = 'lost'; showRearm = ctrl; }
+    else { text = 'Ready'; cls = 'armed'; }
+  }
+  if (pill) {
+    pill.textContent = text;
+    pill.classList.toggle('following', cls === 'following');
+    pill.classList.toggle('armed', cls === 'armed');
+    pill.classList.toggle('lost', cls === 'lost');
+  }
+  if (rearmBtn) rearmBtn.style.display = showRearm ? '' : 'none';
+}
+
 function updateMidiBadgeUI() {
   const dotEl = document.getElementById('midiDot');
   const lblEl = document.getElementById('midiLabel');
@@ -4688,7 +5541,8 @@ function updateMidiBadgeUI() {
     const active = useModxOut();
     outBtn.classList.toggle('active', active);
     const l = outBtn.querySelector('.lbl');
-    if (l) l.textContent = state.modxAudioOut ? (state.bridgeMidiOut ? 'MODX8 Sound' : 'MODX8 (Waiting)') : 'Browser Piano';
+    if (l) l.textContent = _wantMirror ? 'Mirror · MIDI off' : !state.modxAudioOut ? 'Browser Piano'
+      : isMX100R() ? 'MX100R · MOTU M4' : state.bridgeMidiOut ? 'MODX8 Sound' : 'MODX8 (Waiting)';
   }
   if (thruBtn) {
     thruBtn.classList.toggle('active', !!state.bridgeSoftThru);
@@ -4717,7 +5571,7 @@ function updateMidiBadgeUI() {
     }
   } else if (state.bridgeConnected) {
     dotEl.classList.add('live');
-    const dev = (state.bridgeDevice || 'MODX8').slice(0, 12);
+    const dev = isMX100R() ? 'MX100R' : (state.bridgeDevice || 'MODX8').slice(0, 12);
     const rtt = state.bridgeRttMs !== null ? ` · ${state.bridgeRttMs}ms` : '';
     lblEl.textContent = dev + rtt;
     if (bridgeBtn) { bridgeBtn.textContent = 'Bridge Live'; bridgeBtn.classList.add('wait-active'); }
@@ -4816,16 +5670,28 @@ function connectMidiBridge(autoRetry = false) {
     } else if (msg.t === 'sync') {
       if (_wantMirror && !state.mirrorDetached) applyMirrorSync(msg, 'ws');
     } else if (msg.t === 'hello' || msg.t === 'status') {
+      const previousMX = isMX100R();
       state.bridgeDevice = msg.connected ? (msg.device || 'MIDI Bridge') : 'Bridge (waiting for MODX8)';
       state.bridgeMidiOut = !!msg.midiOutConnected;
       state.bridgeOutDevice = msg.outDevice || '';
+      if (previousMX !== isMX100R()) {
+        // An output change must not start a song on a different instrument.
+        state.modxPedalIdx = null;
+        if (!_wantMirror && state.modxAudioOut) {
+          if (state.playing) setPlaying(false, false);
+          else { ++playReqSeq; syncPlayButtons(); }
+        }
+      }
       if (typeof msg.softThru === 'boolean') state.bridgeSoftThru = msg.softThru;
       if (Array.isArray(msg.activeChannels) && msg.activeChannels.length) state.bridgeChannels = msg.activeChannels;
+      if ('stage' in msg) applyStageStatus(msg.stage, msg.t === 'hello');
       if (msg.t === 'hello' && msg.syncState && _wantMirror && !state.mirrorDetached) {
         applyMirrorSync(msg.syncState, 'ws');
       } else {
         updateMidiBadgeUI();
       }
+    } else if (msg.t === 'stage') {
+      applyStageStatus(msg, false);
     } else if (msg.t === 'pong') {
       const sent = bridgePingSentAt.get(msg.id);
       if (sent !== undefined) {
@@ -4838,11 +5704,15 @@ function connectMidiBridge(autoRetry = false) {
 
   ws.onerror = () => {};
   ws.onclose = () => {
+    if (isMX100R() && !_wantMirror && state.modxAudioOut && state.playing) setPlaying(false);
     if (bridgeWs === ws) bridgeWs = null;
     if (bridgePingTimer) { clearInterval(bridgePingTimer); bridgePingTimer = null; }
     state.bridgeConnected = false;
     state.bridgeMidiOut = false;
+    state.bridgeOutDevice = '';
     state.bridgeRttMs = null;
+    stageStatus = null;
+    updateStageUI();
     updateMidiBadgeUI();
     if (_wantMirror) connectMirrorSSE();
     if (bridgeKeepTrying) {
@@ -5230,6 +6100,8 @@ function toggleGrandFeel() {
 
 function togglePedal() {
   state.pedalOn = !state.pedalOn;
+  state.modxPedalIdx = null;
+  if (!state.pedalOn && useModxOut()) sendModxOutCC(64, 0, 0); // never leave the MODX pedal stuck down
   const db = document.getElementById('drawerPedalBtn');
   if (db) {
     db.classList.toggle('active', state.pedalOn);
@@ -5359,6 +6231,8 @@ document.getElementById('loopEnd').addEventListener('change', e => {
 
 document.getElementById('metBtn').addEventListener('click', toggleMetronome);
 document.querySelectorAll('[data-met]').forEach(b => b.addEventListener('click', () => setMetMode(b.dataset.met)));
+document.querySelectorAll('[data-rubato]').forEach(b => b.addEventListener('click', () => setRubatoMode(b.dataset.rubato)));
+setRubatoMode(state.rubatoMode, false, false); // reflect the saved choice in the drawer
 document.getElementById('exprBtn')?.addEventListener('click', toggleGrandFeel);
 document.getElementById('drawerExprBtn')?.addEventListener('click', toggleGrandFeel);
 document.getElementById('drawerPedalBtn')?.addEventListener('click', togglePedal);
@@ -5426,8 +6300,45 @@ document.getElementById('drawerMissResetBtn').addEventListener('click', toggleMi
 document.getElementById('drawerMidiMuteBtn').addEventListener('click', toggleMidiMuteLocal);
 document.getElementById('drawerModxOutBtn')?.addEventListener('click', () => {
   state.modxAudioOut = !state.modxAudioOut;
+  state.modxPedalIdx = null;
   if (!state.modxAudioOut) sendModxPanic();
   updateMidiBadgeUI();
+});
+document.getElementById('drawerStageBtn')?.addEventListener('click', () => {
+  setStageEnabled(!(stageStatus && stageStatus.enabled));
+});
+document.getElementById('hudBandMaster')?.addEventListener('click', () => {
+  setStageEnabled(!(stageStatus && stageStatus.enabled));
+});
+document.querySelectorAll('[data-stage-part]').forEach(btn => {
+  btn.addEventListener('click', () => toggleStagePart(btn.dataset.stagePart));
+});
+document.querySelectorAll('[data-stage-vol]').forEach(sl => {
+  const part = sl.dataset.stageVol;
+  sl.addEventListener('pointerdown', () => _stageSliderDragging.add(part));
+  sl.addEventListener('pointerup', () => _stageSliderDragging.delete(part));
+  sl.addEventListener('pointercancel', () => _stageSliderDragging.delete(part));
+  sl.addEventListener('change', () => _stageSliderDragging.delete(part));
+  sl.addEventListener('input', e => setStagePartVolume(part, e.target.value));
+});
+document.querySelectorAll('[data-stage-probe]').forEach(btn => {
+  btn.addEventListener('click', () => probeStagePart(btn.dataset.stageProbe));
+});
+document.getElementById('drawerStageRearmBtn')?.addEventListener('click', rearmStage);
+document.getElementById('hudStageRearm')?.addEventListener('click', rearmStage);
+document.getElementById('drawerStageResetMixBtn')?.addEventListener('click', resetStageMix);
+document.getElementById('hudStage')?.addEventListener('click', () => {
+  openDrawer();
+  document.getElementById('stageMixerCard')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+document.getElementById('concertBtn')?.addEventListener('click', enterConcertMode);
+document.getElementById('qmConcertBtn')?.addEventListener('click', () => { enterConcertMode(); closeDrawer(); });
+document.getElementById('qmSoloBtn')?.addEventListener('click', () => { enterSoloPianoMode(); closeDrawer(); });
+document.getElementById('qmPanicBtn')?.addEventListener('click', () => {
+  if (audioCtx) stopAllVoices(audioCtx.currentTime);
+  if (state.bridgeConnected && !state.mirrorFollower && bridgeWs && bridgeWs.readyState === WebSocket.OPEN) {
+    try { bridgeWs.send(JSON.stringify({ t: 'out_panic' })); } catch {}
+  }
 });
 document.getElementById('drawerSoftThruBtn')?.addEventListener('click', () => {
   const next = !state.bridgeSoftThru;
@@ -5645,6 +6556,8 @@ window.addEventListener('keydown', e => {
   else if (e.key === 'e' || e.key === 'E') toggleMemory();
   else if (e.key === 'f' || e.key === 'F') { if (state.memoryMode) triggerMemoryFlash(); }
   else if (e.key === 'l' || e.key === 'L') setLoop(!state.loopOn);
+  else if (e.key === 'b' || e.key === 'B') { if (canControlStage()) setStageEnabled(!(stageStatus && stageStatus.enabled)); }
+  else if (e.key === 'c' || e.key === 'C') enterConcertMode();
   else if (e.key === 'm' || e.key === 'M') toggleMetronome();
   else if (e.key === 'g' || e.key === 'G') cycleHandsMode();
   else if (e.key === '[') setSpeed(state.speedPct - 5);
@@ -5668,10 +6581,13 @@ resizeCanvases();
 setZoom(state.zoomMode);
 setGridMode('1/4');
 setTimelineZoom(getOneBarPxPerBeat(), true);
+updateStageUI();
 window.addEventListener('resize', resizeCanvases);
 window.addEventListener('orientationchange', () => setTimeout(resizeCanvases, 120));
 
 const _params = _urlParams;
+if (!_wantMirror && _params.get('key') === 'orig') setKeyMode('orig');
+if (!_wantMirror && _params.get('speed') === '100') setSpeed(100);
 if (_params.has('hands')) {
   setHandsMode(_params.get('hands'));
 }
@@ -5695,7 +6611,7 @@ if (_params.get('memory') === '1') setLearnMode(true, true);
 else if (_params.get('learn') === '1') setLearnMode(true, false);
 
 // Expose clean diagnostic test handle for automated biomechanical & visual verification
-window.__PIANO_APP__ = { state, jumpToBeat, setHandsMode, setLabelMode, setNoteStyle, setLearnMode, setHand, setPlaying, drawAll, getKeyLayout: () => keyLayout, broadcastMirrorSync, applyMirrorSync, toggleMirrorAttach, connectMirrorSSE };
+window.__PIANO_APP__ = { state, jumpToBeat, setHandsMode, setLabelMode, setNoteStyle, setLearnMode, setHand, setPlaying, drawAll, getKeyLayout: () => keyLayout, broadcastMirrorSync, applyMirrorSync, toggleMirrorAttach, connectMirrorSSE, setRubatoMode, modxVelocityFor, getStageStatus: () => stageStatus, setStageEnabled, toggleStagePart, setStagePartVolume, resetStageMix, rearmStage, enterConcertMode, enterSoloPianoMode };
 
 // Load 3D Rigged Anatomical Human Hands asynchronously (works on dex.place/piano1 & local bridge!)
 if (location.protocol !== 'file:' && handCanvas) {
