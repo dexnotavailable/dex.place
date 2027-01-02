@@ -1,6 +1,6 @@
 # Live status (generated)
 
-Written by `ops/pc-sync.mjs` on the PC at 2027-01-02T03:58:46.039Z (02/01/2027, 10:58:46 Bangkok).
+Written by `ops/pc-sync.mjs` on the PC at 2027-01-02T05:08:46.758Z (02/01/2027, 12:08:46 Bangkok).
 Read `HANDOFF.md` first; this file is the moving part.
 
 - main: `d5d21c83` "Handoff: HANDOFF.md and an automatic pc-sync branch"
